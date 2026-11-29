@@ -222,10 +222,8 @@ Call strdl.setup() once during startup. Planned defaults:
 
     snippets = {
       dirs = { '~/strudel/snippets' },
-      extensions = { 'strudel', 'strdl' },
-      telescope = { enabled = true },
-      fallback = 'vim.ui.select',
-      trust_external = 'warn',
+      trust_external = 'warn', -- validated; enforcement planned for WP10
+      -- WP6 reads .strudel/.strdl files and optional @strdl metadata.
     },
 
     diagnostics = {
@@ -576,11 +574,13 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
 ==============================================================================
 SNIPPETS AND TELESCOPE                                        *strdl-snippets*
 
-Saved snippets are discovered under snippets.dirs. By default only .strudel
-and .strdl files are listed.
+Saved snippets are discovered under snippets.dirs and directories added with
+strdl.snippets.register_dirs(). By default only .strudel and .strdl files are
+listed. Discovery is sorted by path; optional // @strdl title|tags|description
+metadata is accepted, and unreadable or malformed files produce non-fatal
+notices.
 
-If telescope.nvim is installed, the plugin plans to register the "strdl"
-extension:
+If telescope.nvim is installed, the plugin registers the "strdl" extension:
 
 >vim
   :Telescope strdl snippets
@@ -779,8 +779,10 @@ work.
 :StrdlVisualSummary                Textual summary of active visual streams.
 :StrdlVisualSnapshot [path]        Save a local PNG from a buffered
                                    draw/hydra frame; native uses summary.
-:StrdlSnippets [filter]            Browse snippets via Telescope or fallback.
-:Telescope strdl snippets          Telescope extension (when available).
+:StrdlSnippets [filter]            Browse snippets via Telescope or fallback
+                                   (implemented).
+:Telescope strdl snippets          Telescope extension (implemented when
+                                   telescope.nvim is available).
 :StrdlLogs                         Open captured runtime logs/errors
                                    (implemented).
 :StrdlRestartLsp                   Restart the language server (implemented).
@@ -802,8 +804,8 @@ Neovim's global gr* defaults. WP2 provides the capability-gated LSP mappings:
 <leader>sd (diagnostics), <leader>sh (hover), <leader>si (signature help),
 <leader>sr (rename), <leader>sc (code action), <leader>sy / <leader>sY
 (document and workspace symbols), <leader>sx (document highlight), <leader>sF
-(manual format), and <leader>sci / <leader>sco (call hierarchy). WP5 adds the
-eval/control mappings below. <leader>sf remains planned for WP6.
+(manual format), and <leader>sci / <leader>sco (call hierarchy). WP5 and WP6
+add the eval/control and snippet mappings below.
 
 Normal/Visual <leader>se    Evaluate scope auto (visual mode uses selection).
 Normal        <leader>sE    Evaluate whole buffer.
@@ -814,7 +816,7 @@ Normal        <leader>sm    Toggle mute.
 Normal        <leader>sa    Toggle auto-eval.
 Normal        <leader>sv    Toggle visual output.
 Normal        <leader>sd    Toggle diagnostics display.
-Normal        <leader>sf    Find snippet (planned).
+Normal        <leader>sn    Browse snippets (Telescope or fallback).
 Normal        gd            LSP definition (Neovim built-in).
 Normal        grr           LSP references (Neovim built-in, not bare "gr").
 Normal        <leader>sr    LSP rename.

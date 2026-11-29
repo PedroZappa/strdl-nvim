@@ -136,6 +136,11 @@ function M.setup(api)
     api.health()
   end, { nargs = 0, desc = 'Run :checkhealth strdl' })
 
+  define('StrdlSnippets', function(args)
+    local filter = args.args ~= '' and args.args or nil
+    api.snippets.pick({ filter = filter })
+  end, { nargs = '?', desc = 'Browse snippets with Telescope or the vim.ui.select fallback' })
+
   define('StrdlVisual', function(args)
     local parts = vim.split(args.args, '%s+', { trim = true })
     local opts = {}

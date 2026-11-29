@@ -73,6 +73,20 @@ test.run('eval and ui config values are validated', function()
   test.eq(config.get(), nil, 'invalid config is not published')
 end)
 
+test.run('snippet directories are validated', function()
+  notices = {}
+  local ok, errs = config.setup({ snippets = { dirs = { '~/snippets', 42 } } })
+  test.eq(ok, false, 'invalid snippet dirs are rejected')
+  test.ok(#errs == 1, 'one snippet dir error is reported')
+  test.ok(errs[1]:find('non%-empty strings') ~= nil, 'error explains the dir requirement')
+  test.eq(config.get(), nil, 'invalid config is not published')
+
+  local valid_ok, valid_cfg = config.setup({ snippets = { dirs = { '~/snippets' } } })
+  test.eq(valid_ok, true, 'valid snippet dirs are accepted')
+  test.eq(type(valid_cfg), 'table', 'valid config is published')
+  test.eq(valid_cfg.snippets.dirs[1], '~/snippets', 'valid snippet dir is retained')
+end)
+
 test.run('legacy autoplay true is rejected', function()
   notices = {}
   local ok, errs = config.setup({ runtime = { engine = { autoplay_gesture = true } } })

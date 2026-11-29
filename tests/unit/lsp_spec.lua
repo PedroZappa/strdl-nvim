@@ -254,12 +254,12 @@ test.run('mappings are gated by advertised capabilities', function()
   test.ok(find_map(bufnr, leader_lhs('sh')) ~= nil, 'hover mapping is created when supported')
   test.eq(find_map(bufnr, leader_lhs('sr')), nil, 'rename mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sF')), nil, 'format mapping is skipped when unsupported')
-  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'sv' }) do
-    test.ok(find_map(bufnr, leader_lhs(lhs)) ~= nil, 'WP5 mapping ' .. lhs .. ' is available')
+  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'sv', 'sn' }) do
+    test.ok(find_map(bufnr, leader_lhs(lhs)) ~= nil, 'core mapping ' .. lhs .. ' is available')
   end
   test.eq(find_map(bufnr, 'gr'), nil, 'bare gr is not shadowed')
   test.eq(find_map(bufnr, 'K'), nil, 'K is not shadowed')
-  test.eq(#created, 11, 'WP2 gated maps plus WP5 core maps are created')
+  test.eq(#created, 12, 'WP2 gated maps plus WP5/WP6 core maps are created')
 end)
 
 test.run('fake v1 server attaches with gated UX', function()

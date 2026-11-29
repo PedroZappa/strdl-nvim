@@ -536,7 +536,7 @@ function M.visual.snapshot(opts) end
 ---@param opts strdl.VisualVisibilityOpts
 function M.visual.visibility(opts) end
 
--- Planned snippet namespace: strdl.snippets.pick(...), etc.
+-- Snippet namespace (WP6): strdl.snippets.pick(...), etc.
 M.snippets = {}
 
 ---@param opts? strdl.SnippetPickOpts
@@ -552,7 +552,7 @@ function M.snippets.register_dirs(dirs) end
 return M
 ```
 
-`M.mute(state)` takes a boolean; `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` writes a local PNG from a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`.
+`M.mute(state)` takes a boolean; `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` writes a local PNG from a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata; `M.snippets.register_dirs(dirs)` adds discovery roots. Snippet actions never evaluate.
 
 All five user autocommands are implemented in the deterministic core; every payload includes `version = 'strdl/1'`:
 
@@ -580,9 +580,9 @@ new required user autocommands.
 
 ---
 
-## 5. Proposed command registry and eval policy
+## 5. Command registry and eval policy
 
-Implemented commands are thin wrappers over the public Lua API; `:StrdlSnippets` remains a planned WP6 entry.
+Implemented commands are thin wrappers over the public Lua API, including `:StrdlSnippets` and the optional `:Telescope strdl snippets` entry.
 
 ```text
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection in bufnr (default current).
@@ -1183,88 +1183,30 @@ Textual event summary returned by `strdl.visual.summary(opts)` and printed by `:
 
 ---
 
-## 10. Proposed Telescope extension registration, fallback parity, and picker sketch
+## 10. Implemented Telescope extension registration, fallback parity, and picker contract
 
-Telescope is optional. `:StrdlSnippets` plans to check for Telescope and fall back to `vim.ui.select` when it is absent. Picking a snippet must never auto-evaluate it, in either path. `strdl.snippets.available(opts)` supplies entries for both paths; `strdl.snippets.register_dirs(dirs)` adds directories to discovery.
+Telescope is optional. `:StrdlSnippets` checks for Telescope and falls back to `vim.ui.select` when it is absent. Picking a snippet never auto-evaluates it, in either path. `strdl.snippets.available(opts)` supplies entries for both paths; `strdl.snippets.register_dirs(dirs)` adds directories to discovery.
 
-Planned extension shape:
+Implemented extension shape:
 
 ```lua
--- lua/telescope/_extensions/strdl.lua sketch; not implemented.
--- The picker body lives in lua/strdl/telescope.lua.
+-- lua/telescope/_extensions/strdl.lua
 local ok, telescope = pcall(require, 'telescope')
 if not ok then
   return {}
 end
+return telescope.register_extension(require('strdl.telescope').extension())
 
-return telescope.register_extension({
-  setup = function(ext_opts)
-    -- Planned: merge ext_opts.dirs with config.snippets.dirs.
-  end,
-
-  exports = {
-    snippets = function(opts)
-      local pickers = require('telescope.pickers')
-      local finders = require('telescope.finders')
-      local conf = require('telescope.config').values
-      local previewers = require('telescope.previewers')
-      local actions = require('telescope.actions')
-      local action_state = require('telescope.actions.state')
-      local strdl_snippets = require('strdl.snippets')
-
-      local entries = strdl_snippets.available(opts)
-
-      return pickers.new(opts, {
-        prompt_title = 'Strdl snippets',
-        finder = finders.new_table({
-          results = entries,
-          entry_maker = function(entry)
-            return {
-              value = entry,
-              display = entry.name,
-              ordinal = entry.name .. ' ' .. entry.path,
-              filename = entry.path,
-            }
-          end,
-        }),
-        sorter = conf.generic_sorter(opts),
-        previewer = previewers.new_buffer_previewer({
-          define_preview = function(self, entry)
-            -- Planned: load entry.path and set filetype 'strudel' so the
-            -- preview gets Tree-sitter/LSP syntax highlighting.
-            vim.bo[self.state.bufnr].filetype = 'strudel'
-          end,
-        }),
-        attach_mappings = function(_, map)
-          actions.select_default:replace(function(prompt_bufnr)
-            local entry = action_state.get_selected_entry()
-            actions.close(prompt_bufnr)
-            -- Planned default action: load into a new buffer. No eval.
-            strdl_snippets.load(entry.value, { action = 'new_buffer' })
-          end)
-
-          map('i', '<C-i>', function(prompt_bufnr)
-            local entry = action_state.get_selected_entry()
-            -- Planned: insert at cursor in the calling buffer. No eval.
-            strdl_snippets.load(entry.value, { action = 'insert_at_cursor' })
-            actions.close(prompt_bufnr)
-          end)
-
-          map('i', '<C-p>', function()
-            local entry = action_state.get_selected_entry()
-            -- Planned: keep the preview only; no buffer change, no eval.
-            strdl_snippets.load(entry.value, { action = 'preview_only' })
-          end)
-
-          return true
-        end,
-      }):find()
-    end,
-  },
-})
+-- lua/strdl/telescope.lua
+M.extension() -- returns { setup, exports.snippets }
+M.register(ext_opts) -- registers that spec with Telescope when available
+M.load() -- calls telescope.load_extension('strdl')
+M.pick(opts) -- builds the picker, or delegates to snippets.fallback_pick
 ```
 
-Planned actions and parity (Telescope and fallback expose the same three actions):
+The picker uses `snippets.available()` for entries, `snippets.preview_lines()` for preview content, and `snippets.load()` for all three actions. Preview buffers use the configured `filetype` (`strudel` by default). Telescope is never a hard dependency; without it, only the fallback path runs.
+
+Actions and parity (Telescope and fallback expose the same three actions):
 
 | Action | Telescope key / method | Fallback key / method | Behavior |
 | --- | --- | --- | --- |
@@ -1272,33 +1214,14 @@ Planned actions and parity (Telescope and fallback expose the same three actions
 | `insert_at_cursor` | `<C-i>` (insert mode) / `strdl.snippets.load(entry, { action = 'insert_at_cursor' })` | Action chooser `2` + same `strdl.snippets.load` call | Insert snippet lines into the calling buffer in one undo step. |
 | `preview_only` | `<C-p>` (insert mode) / `strdl.snippets.load(entry, { action = 'preview_only' })` | Action chooser `3` + same `strdl.snippets.load` call | Leave buffers unchanged; only show the syntax-highlighted preview. |
 
-Planned fallback sketch for `:StrdlSnippets` when Telescope is unavailable:
+Implemented fallback flow for `:StrdlSnippets` when Telescope is unavailable:
 
 ```lua
 -- Two-step vim.ui.select parity flow; no eval in any branch.
-local snippets = require('strdl.snippets')
-local entries = snippets.available({})
-vim.ui.select(entries, {
-  prompt = 'Strdl snippets', -- <CR> selects the entry
-  format_item = function(entry) return entry.name end,
-}, function(entry)
-  if not entry then return end
-  vim.ui.select({
-    { key = '1', action = 'new_buffer', label = 'new buffer (default)' },
-    { key = '2', action = 'insert_at_cursor', label = 'insert at cursor' },
-    { key = '3', action = 'preview_only', label = 'preview only' },
-  }, {
-    prompt = 'Strdl snippet action', -- keys 1/2/3 or <CR> for the default
-    format_item = function(a) return a.key .. '  ' .. a.label end,
-  }, function(choice)
-    if choice then
-      snippets.load(entry, { action = choice.action })
-    end
-  end)
-end)
+snippets.fallback_pick({ filter, bufnr, action })
 ```
 
-The action chooser keeps the fallback at parity with the Telescope `<CR>` / `<C-i>` / `<C-p>` bindings while documenting its own keys (`1`, `2`, `3`, with `<CR>` defaulting to `new_buffer`). Exact key capture depends on the active `vim.ui.select` implementation; the Lua action method is identical in both paths.
+The fallback first offers the canonical actions (`new_buffer`, `insert_at_cursor`, `preview_only`) via `snippets.ACTIONS` and `snippets.format_action`, then offers `snippets.available({ filter = filter })` via `snippets.format_item`. An explicit `opts.action` skips the action prompt. Exact key capture depends on the active `vim.ui.select` implementation; the Lua action method is identical in both paths.
 
 ---
 

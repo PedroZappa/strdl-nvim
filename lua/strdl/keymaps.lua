@@ -14,7 +14,7 @@ end
 
 local function has_buffer_map(bufnr, mode, lhs)
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, mode)) do
-    if mapping.lhs:lower() == lhs:lower() then
+    if mapping.lhs == lhs then
       return true
     end
   end
@@ -66,6 +66,9 @@ function M.setup(bufnr, client)
   map(bufnr, created, 'n', '<leader>sv', function()
     get_api().toggle_visual()
   end, 'Strudel: toggle visual output')
+  map(bufnr, created, 'n', '<leader>sn', function()
+    get_api().snippets.pick({ bufnr = bufnr })
+  end, 'Strudel: browse snippets')
 
   map(bufnr, created, 'n', '<leader>st', function()
     local bpm

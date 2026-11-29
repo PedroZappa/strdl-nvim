@@ -75,6 +75,11 @@ local fake_api = {
   health_report = recorder('health_report'),
   checkhealth = recorder('checkhealth'),
   on_filetype = recorder('on_filetype'),
+  snippets = {
+    pick = recorder('snippets.pick'),
+    available = recorder('snippets.available'),
+    register_dirs = recorder('snippets.register_dirs'),
+  },
   ui = { show_history = recorder('ui.show_history') },
   visual = {
     show = recorder('visual.show'),
@@ -106,9 +111,10 @@ test.run('public strdl surface delegates to the canonical API', function()
   end
   test.eq(strdl.visual, fake_api.visual, 'strdl.visual is the canonical namespace')
   test.eq(strdl.ui, fake_api.ui, 'strdl.ui is the canonical namespace')
+  test.eq(strdl.snippets, fake_api.snippets, 'strdl.snippets is the canonical namespace')
 end)
 
-test.run('WP5 commands are thin wrappers over the canonical API', function()
+test.run('WP5 and WP6 commands are thin wrappers over the canonical API', function()
   local commands = require('strdl.commands')
   commands.setup(fake_api)
 
@@ -118,8 +124,8 @@ test.run('WP5 commands are thin wrappers over the canonical API', function()
     'StrdlRestartLsp', 'StrdlDiagnostics', 'StrdlStart', 'StrdlQuit',
     'StrdlConnect', 'StrdlDisconnect', 'StrdlEnableAudio',
     'StrdlToggleAutoEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
-    'StrdlTutorial', 'StrdlHealth', 'StrdlVisual', 'StrdlVisualStop',
-    'StrdlVisualSummary', 'StrdlVisualSnapshot',
+    'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlVisual',
+    'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot',
   }
   local registered = vim.api.nvim_get_commands({})
   for _, name in ipairs(expected) do
@@ -156,6 +162,8 @@ test.run('WP5 commands are thin wrappers over the canonical API', function()
   vim.cmd('StrdlInfo')
   vim.cmd('StrdlHealth')
   vim.cmd('Strdl')
+  vim.cmd('StrdlSnippets drums')
+  test.eq(calls['snippets.pick'][1].filter, 'drums', 'snippet filter reaches the API')
 
   vim.cmd('StrdlVisual draw split')
   test.eq(calls['visual.show'][1].source, 'draw', 'visual source reaches the API')

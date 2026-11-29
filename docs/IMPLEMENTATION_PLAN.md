@@ -270,7 +270,11 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP6 — Optional Telescope extension and snippet library
 
-**Status:** PENDING.
+**Status:** PARTIAL.
+
+**Implemented increment:** WP6 adds deterministic snippet discovery with sorted paths, `.strudel`/`.strdl` filtering, optional `// @strdl title|tags|description` metadata, and non-fatal errors for unreadable or malformed files. `strdl.snippets.pick/available/register_dirs` are exposed on the canonical API. A Telescope extension is registered only when `telescope.nvim` is available; its picker and the `vim.ui.select` fallback share entries, preview content, and the `new_buffer`/`insert_at_cursor`/`preview_only` actions. Pick actions never evaluate. New-buffer action sets the canonical filetype, runs filetype attach, and attaches matching LSP clients; insert is one undoable change; preview-only leaves the source buffer unchanged. Config validation covers `snippets.dirs`, and `<leader>sn` opens the picker.
+
+**Remaining for DONE:** opt-in verification with a real Telescope installation and active Tree-sitter highlighting with the pinned parser installed. Snippet trust/recents/favorites and sample browsing belong to WP10.
 
 **Goal:** Provide snippet discovery via Telescope when available, with a `vim.ui.select` fallback and non-destructive pick actions.
 

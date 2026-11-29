@@ -15,6 +15,7 @@ M.ts = ts
 M.lsp = lsp
 M.runtime = runtime
 M.visual = api.visual
+M.snippets = api.snippets
 M.ui = api.ui
 M.health = health
 

@@ -8,7 +8,7 @@ NODE=${NODE:-node}
 if [ -n "${STRDL_TEST_DIR:-}" ]; then
   set -- "$STRDL_TEST_DIR"
 else
-  set -- "$repo/tests/unit" "$repo/tests/visual"
+  set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/picker"
 fi
 
 if [ -n "${NO_COLOR:-}" ] || [ -n "${STRDL_NO_COLOR:-}" ]; then

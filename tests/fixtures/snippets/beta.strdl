@@ -1,0 +1,4 @@
+// @strdl title: Beta hat
+// @strdl tags: hats
+// @strdl description: A quiet hat pattern
+note("hh").gain(0.4)

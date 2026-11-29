@@ -504,6 +504,16 @@ local function validate(cfg)
   if not one_of(cfg.snippets.trust_external, { 'warn', 'allow', 'deny' }) then
     last_errors[#last_errors + 1] = 'snippets.trust_external must be warn, allow, or deny'
   end
+  if not is_array(cfg.snippets.dirs) then
+    last_errors[#last_errors + 1] = 'snippets.dirs must be a list of paths'
+  else
+    for _, path in ipairs(cfg.snippets.dirs) do
+      if type(path) ~= 'string' or path == '' then
+        last_errors[#last_errors + 1] = 'snippets.dirs entries must be non-empty strings'
+        break
+      end
+    end
+  end
   if not one_of(cfg.debug.level, { 'debug', 'info', 'warn', 'error' }) then
     last_errors[#last_errors + 1] = 'debug.level must be debug, info, warn, or error'
   end

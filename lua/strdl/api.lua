@@ -5,6 +5,7 @@ local eval_module = require('strdl.eval')
 local logs_module = require('strdl.logs')
 local ui = require('strdl.ui')
 local runtime = require('strdl.runtime')
+local snippets = require('strdl.snippets')
 local visual = require('strdl.visual')
 local health = require('strdl.health')
 local lsp = require('strdl.lsp')
@@ -12,6 +13,7 @@ local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
 
 M.ui = ui
+M.snippets = snippets
 M.visual = visual
 M.health = health
 
@@ -32,6 +34,7 @@ end
 function M.setup(current_cfg)
   muted = false
   eval_module.setup(current_cfg)
+  snippets.setup(current_cfg)
 end
 
 function M.eval(opts, callback)

@@ -1,0 +1,4 @@
+// @strdl title: Alpha kick
+// @strdl tags: drums, basic
+// @strdl description: A simple kick pattern
+note("bd")

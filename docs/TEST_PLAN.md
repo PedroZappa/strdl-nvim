@@ -192,19 +192,19 @@ Verify WP9 visual controls and accessibility (laid out in detail in layer 10 bel
 
 ### 6. Telescope extension, fallback picker, and snippet action tests
 
-Planned files: `tests/picker/telescope_spec.lua`, `tests/picker/fallback_spec.lua`, `tests/picker/actions_spec.lua`; fixtures `tests/harness/telescope_stub.lua`, `tests/harness/ui_select.lua`, `tests/fixtures/snippets/`.
+Implemented files: `tests/picker/telescope_spec.lua`, `tests/picker/fallback_spec.lua`, `tests/picker/actions_spec.lua`, `tests/unit/snippets_spec.lua`; fixtures `tests/harness/telescope_stub.lua`, `tests/harness/ui_select.lua`, `tests/fixtures/snippets/`.
 
-Verify:
-- With the Telescope stub installed, the `strdl` extension registers and `:Telescope strdl snippets` lists snippets from configured dirs.
-- Without Telescope, `vim.ui.select` offers the same snippet set and **the same default/insert/preview actions**, with identical ordering, labels, and preview content — assert parity by recording both paths against the same fake snippets (action-parity matrix).
-- Preview content is syntax-highlighted using the `strudel` filetype/Tree-sitter setup from the filetype tests.
-- Default pick action opens a **new** `.strudel` buffer with `filetype=strudel`; fake LSP attach and Tree-sitter highlighting are asserted in that new buffer.
-- Secondary actions insert at cursor and show preview only; neither mutates unrelated buffers. Insert is a **single undo block**: one `u` restores the prior buffer exactly, and preview-only leaves `b:changedtick` unchanged.
-- **No pick action triggers evaluation.** Assert that no provider/eval call is recorded after any pick, including from the fallback path.
-- `snippets.pick`, `snippets.available`, and `snippets.register_dirs` are asserted on the canonical API, and both picker paths call them rather than duplicating logic.
+The implemented local specs verify:
+- With the Telescope stub installed, the `strdl` extension registers and its export lists snippets from configured dirs in sorted order.
+- Without Telescope, `vim.ui.select` offers the same snippet set and canonical action labels with identical ordering and preview content — both paths are recorded against the same fixtures (action-parity matrix).
+- Preview content uses the `strudel` filetype and matches `snippets.preview_lines()`.
+- The default action opens a new buffer with `filetype=strudel`, runs filetype attach, and attaches matching fake LSP clients.
+- Secondary actions insert at the cursor and show a preview only; insert is one undo block and preview-only leaves `b:changedtick` unchanged.
+- **No pick action triggers evaluation.** The provider is replaced with an evaluator that fails the test if called.
+- `snippets.pick`, `snippets.available`, and `snippets.register_dirs` are exposed on the canonical API; both picker paths call the shared snippet implementation.
 - Configurable snippet dirs are honored; unreadable or malformed snippet files produce clear, non-fatal errors.
 
-The stub will implement only the registration and picker hooks the extension calls; no real Telescope APIs beyond those hooks will be assumed by tests.
+The stub implements only the registration and picker hooks the extension calls; no real Telescope APIs beyond those hooks are assumed by gating tests. Real Telescope installation and active highlighting with the pinned parser remain opt-in verification.
 
 ### 7. Evaluation composition and history tests
 
