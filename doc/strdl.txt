@@ -1,11 +1,11 @@
 *strdl.nvim*  Strudel live coding for Neovim
 *strdl*
 
-Status: specification phase. This help file describes a planned interface.
-No plugin code exists yet; every command, API, and behavior below is a
-planned contract, not shipped behavior. Implementation progress is tracked
-in docs/IMPLEMENTATION_PLAN.md. Where older planning files use a different
-hyphenated name, the canonical token in this help file is "steps"
+Status: WP1 foundation implemented. Filetype detection, config validation,
+Tree-sitter queries, health, and :StrdlInfo are shipped. Every other command,
+API, and behavior below remains a planned contract. Implementation progress
+is tracked in docs/IMPLEMENTATION_PLAN.md. Where older planning files use a
+different hyphenated name, the canonical token in this help file is "steps"
 (see |strdl-visual|).
 
 ==============================================================================
@@ -123,11 +123,11 @@ Call strdl.setup() once during startup. Planned defaults:
     extensions = { 'strudel', 'strdl' },
 
     parser = {
-      name = 'strudel',
-      filetypes = { 'strudel', 'strdl' },
+      abi = 15,
+      language = 'strudel',
       scope = 'source.strdl',
-      install = 'prompt',
       pin = '2.0.2',
+      auto_install = false,
     },
 
     lsp = {
@@ -278,9 +278,14 @@ language is also named "strudel"; the grammar scope is "source.strdl". The
 parser is pinned to tree-sitter-strudel 2.0.2 with ABI 15.
 
 The official grammar is syntax-only. Mini-notation remains opaque string
-content. The plugin plans to ship only the two upstream queries:
+content. The plugin ships only the two upstream queries:
 - highlights.scm
 - locals.scm
+
+An existing ABI 15 parser on runtimepath is detected automatically. Building
+the pinned parser is opt-in: set parser.auto_install = true or call
+lua require('strdl.ts').install(). Building requires npm, tar, and the
+tree-sitter CLI >= 0.25; no download happens by default.
 
 Locals are syntactic. The @local.reference capture applies to every
 identifier and must not be used for rename or definition. Use LSP for

@@ -1,0 +1,79 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local config = require('strdl.config')
+
+local notices = {}
+local original_notify = vim.notify
+vim.notify = function(message, level, opts)
+  notices[#notices + 1] = { message = tostring(message), level = level, opts = opts }
+end
+
+test.run('config defaults are canonical', function()
+  local ok, cfg = config.setup({})
+  test.ok(ok, 'default config should be valid')
+  test.eq(cfg.config_version, 1, 'config_version')
+  test.eq(config.PROTOCOL_VERSION, 'strdl/1', 'protocol version')
+  test.eq(cfg.runtime.engine.autoplay_gesture, false, 'autoplay default')
+  test.eq(cfg.runtime.eval.auto_eval_mode, 'refresh_only', 'auto eval mode')
+  test.eq(cfg.runtime.eval.in_flight, 'latest', 'in-flight policy')
+  test.eq(cfg.runtime.eval.debounce_ms, 250, 'eval debounce')
+  test.eq(cfg.runtime.history.max_entries, 200, 'history cap')
+  test.eq(cfg.visual.native.style, 'steps', 'native style')
+  test.eq(cfg.parser.auto_install, false, 'parser auto-install default')
+end)
+
+test.run('legacy config keys migrate in memory', function()
+  local ok, cfg = config.setup({
+    runtime = {
+      auto_eval_debounce_ms = 99,
+      eval = { max_entries = 12 },
+    },
+    visual = {
+      targets = { 'native' },
+      source = 'draw',
+      image = { target = 'focus' },
+      native = { style = 'step-grid' },
+    },
+    parser = { name = 'strudel', filetypes = { 'strudel', 'strdl' }, install = 'auto' },
+    keymaps = { references = 'gr' },
+  })
+  test.ok(ok, 'migrated config should be valid')
+  test.eq(cfg.runtime.eval.debounce_ms, 99, 'debounce migration')
+  test.eq(cfg.runtime.history.max_entries, 12, 'history migration')
+  test.eq(cfg.visual.sources[1], 'native', 'visual sources migration')
+  test.eq(cfg.visual.default_source, 'draw', 'visual default source migration')
+  test.eq(cfg.visual.layout, 'focus', 'visual layout migration')
+  test.eq(cfg.visual.native.style, 'steps', 'native style migration')
+  test.eq(cfg.parser.language, 'strudel', 'parser language migration')
+  test.eq(cfg.extensions[1], 'strudel', 'parser filetypes migration')
+  test.eq(cfg.parser.auto_install, true, 'parser install migration')
+  test.eq(cfg.keymaps.references, nil, 'bare gr mapping removed')
+  test.ok(#notices > 0, 'migrations produce non-modal notices')
+end)
+
+test.run('legacy autoplay true is rejected', function()
+  notices = {}
+  local ok, errs = config.setup({ runtime = { engine = { autoplay_gesture = true } } })
+  test.eq(ok, false, 'autoplay true must be rejected')
+  test.ok(#errs == 1, 'expected exactly one rejection error')
+  test.ok(errs[1]:find('rejected') ~= nil, 'error explains rejection')
+  test.eq(config.get(), nil, 'invalid config is not published')
+end)
+
+test.run('unknown keys are dropped and LSP settings are whitelisted', function()
+  local ok, cfg = config.setup({
+    unknown_key = true,
+    lsp = { settings = { strudelLsp = { diagnostics = { enabled = false, bogus = 1 }, extra = true } } },
+  })
+  test.ok(ok, 'config should remain valid')
+  test.eq(cfg.unknown_key, nil, 'unknown key dropped')
+  local settings = config.lsp_settings()
+  test.eq(settings.strudelLsp.diagnostics.enabled, false, 'allowed diagnostics setting kept')
+  test.eq(settings.strudelLsp.diagnostics.bogus, nil, 'unknown diagnostics setting dropped')
+  test.eq(settings.strudelLsp.extra, nil, 'unknown LSP namespace dropped')
+end)
+
+vim.notify = original_notify

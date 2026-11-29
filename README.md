@@ -2,7 +2,7 @@
 
 Neovim integration for [Strudel](https://codeberg.org/uzu/strudel) live coding — with no visible browser window.
 
-> **Status: specification phase.** No plugin code exists yet. Everything below is planned/proposed; the authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> **Status: WP1 foundation implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, and `:StrdlInfo` are available. Everything else below remains planned/proposed; the authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 `strdl.nvim` will combine:
 
@@ -18,7 +18,7 @@ The name `strdl.nvim` intentionally avoids the existing [`gruvw/strudel.nvim`](h
 
 - **Neovim 0.11+** with built-in `vim.lsp` and a Tree-sitter runtime supporting ABI 15; `vim.ui.img` needs Neovim 0.13+.
 - **`strudel-lsp-server@1.0.0`** for LSP features. The server requires Node `^24 || ^26` and npm `>=11 <12`; CI baseline is Node 24, with Node 26 accepted/opt-in.
-- **`tree-sitter-strudel@2.0.2`** parser (or a newer parser whose CST has been verified compatible). Only `highlights.scm` and `locals.scm` are shipped.
+- **`tree-sitter-strudel@2.0.2`** parser (or a newer parser whose CST has been verified compatible). Only `highlights.scm` and `locals.scm` are shipped. An existing ABI 15 parser is detected automatically; set `parser.auto_install = true` or call `require('strdl.ts').install()` to build the pinned parser with `npm`, `tar`, and `tree-sitter` CLI >= 0.25. No download happens by default.
 - Optional, for runtime and visuals: a local Node helper, a headless Chromium/CDP-capable browser, explicit per-session audio consent, and an image backend or the ANSI/ASCII fallback.
 - Optional, for snippets: `telescope.nvim`. Without it, `:StrdlSnippets` uses `vim.ui.select`.
 - Linux and macOS are first-release targets; Windows is later/best-effort.

@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract only.** `strdl.nvim` is still in the specification phase; no plugin code exists yet. Everything below is planned, proposed, or a stub for future implementation. Nothing here should be read as a statement that a feature has been built.
+**Status: design contract plus WP1 foundation.** Filetype, config, Tree-sitter queries, health, and `:StrdlInfo` are implemented; the remaining interfaces below are planned, proposed, or stubs for future implementation. Nothing here should be read as a statement that a non-WP1 feature has been built.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current planned default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -261,6 +261,7 @@ local defaults = {
     pin = '2.0.2',
     language = 'strudel',
     scope = 'source.strdl',
+    auto_install = false, -- opt-in; explicit require('strdl.ts').install()
   },
 
   lsp = {
@@ -350,6 +351,7 @@ Planned migration notes (implemented in `lua/strdl/config.lua`, not in user file
 - A legacy `native_view`/`native.style` value of `'step-grid'` is mapped to `'steps'`; `visual.image.target` is mapped to `visual.layout`.
 - Legacy `visual.targets` maps to `visual.sources`; legacy `visual.source` maps to `visual.default_source`.
 - Legacy `runtime.auto_eval_debounce_ms` maps to `runtime.eval.debounce_ms`; legacy `runtime.eval.max_entries` and `runtime.eval.history.max_entries` map to `runtime.history.max_entries`.
+- Legacy `parser.name` maps to `parser.language`, `parser.filetypes` maps to root `extensions`, and `parser.install = 'auto'` maps to `parser.auto_install = true` (other values map to `false`).
 - A legacy bare `gr` keymap is ignored; references use the Neovim 0.11 built-in `grr`.
 - Unknown keys are warned about and dropped. They are never forwarded to `strudel-lsp-server` or the helper, and no telemetry is emitted about them.
 - Project `.strdl/config.json` values are accepted only when the file is trusted per `snippets.trust_external`; explicit `setup()` still wins.

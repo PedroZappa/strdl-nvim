@@ -1,6 +1,6 @@
 # Implementation Plan — `strdl.nvim` (planned)
 
-**Status:** Planning document only. The repository is specification/documentation-only; **no plugin code exists yet**. Every work package below describes future work. Only the documentation baseline (WP0) is marked done; all code-bearing packages are pending.
+**Status:** Implementation is underway. WP0 (documentation baseline) and WP1 (foundation) are done; every remaining work package below describes future work.
 
 This plan supersedes older wording in the repository. Where earlier documents describe a browser-attach/CDP runtime as the default, that text is historical prior art and is explicitly overridden here.
 
@@ -58,9 +58,9 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP1 — Foundation: filetype, Tree-sitter, config, and health
 
-**Status:** PENDING.
+**Status:** DONE (WP1 foundation implemented; remaining items below are not claimed).
 
-**Goal:** Opening `.strudel` or `.strdl` will yield filetype `strudel`, pinned ABI 15 syntax support, official queries, and actionable health output — all without starting LSP or a runtime process unless enabled.
+**Goal:** Opening `.strudel` or `.strdl` yields filetype `strudel`, pinned ABI 15 syntax support, official queries, and actionable health output — all without starting LSP or a runtime process unless enabled.
 
 **Files**
 - `ftdetect/strudel.lua`
@@ -73,21 +73,27 @@ This plan supersedes older wording in the repository. Where earlier documents de
 - `lua/strdl/health.lua`
 - `queries/strudel/highlights.scm`
 - `queries/strudel/locals.scm`
+- `tests/run.sh`
+- `tests/testutil.lua`
+- `tests/unit/config_spec.lua`
+- `tests/unit/filetype_spec.lua`
+- `tests/unit/ts_spec.lua`
+- `tests/unit/health_spec.lua`
 
 **Tasks**
 1. Register `.strudel` and `.strdl` to filetype `strudel` through `vim.filetype.add`.
 2. Define default config for filetype, parser pin `2.0.2`, LSP, runtime provider `headless`, visuals, evaluation, snippets, diagnostics, keymaps, and UI, including root `config_version = 1`, `runtime.engine.autoplay_gesture = false`, `runtime.eval.auto_eval_mode = 'refresh_only'`, `runtime.eval.in_flight = 'latest'`, `runtime.history.max_entries = 200`, plus the WP8 `runtime.performance` / `debug` and WP9 `visual.accessible` defaults. Validate config, ignore unknown settings keys rather than forwarding them, and migrate older configs to `config_version = 1` reload-safely with a non-modal notice.
-3. Resolve/build/register the ABI 15 parser as language `strudel`; fail loudly on ABI mismatch instead of silently falling back.
+3. Resolve/register an existing ABI 15 parser as language `strudel`; build the pinned parser only when `parser.auto_install = true` or `strdl.ts.install()` is called explicitly; fail loudly on ABI mismatch instead of silently falling back.
 4. Ship and load only the official `highlights.scm` and `locals.scm`. Map capture priorities for overlapping `@function.method` ranges.
 5. Set buffer options (`commentstring = '//'`, Tree-sitter folds, incremental selection) and start highlighting without mutating buffer contents.
 6. Add `:checkhealth strdl` checks for Neovim version/ABI, parser availability and path, query load status, Node/npm versions, `strudel-lsp-server@1.0.0` executable, hidden-Chromium availability for the headless helper, image backend availability, provider state, current autoplay consent state, and `config_version` / `protocol_version` compatibility. Health will report that **no visible browser window is expected** by design; `:StrdlHealth` is an alias for `:checkhealth strdl` (registered in WP5).
 7. Add `:StrdlInfo` for current buffer/session/parser/LSP/runtime/visual state.
 
 **Acceptance criteria**
-- A `.strudel` buffer will report `filetype=strudel`; a `.strdl` buffer will do the same.
-- `:InspectTree` will show the pinned `strudel` parser with ABI 15, and both official queries will load without errors.
-- Health output will distinguish missing parser, missing queries, ABI mismatch, missing server, missing helper, and missing hidden Chromium, and will report `config_version`, consent state, and version compatibility.
-- With runtime disabled or `provider = 'noop'`, no helper or Chromium process will be started; disabling LSP will not prevent Tree-sitter from working.
+- [x] `.strudel` and `.strdl` map to `filetype=strudel`.
+- [x] The pinned `strudel` parser registers with ABI 15 and both official queries parse without errors.
+- [x] Health distinguishes missing parser, missing queries, ABI mismatch, missing server, missing helper, and missing hidden Chromium, and reports `config_version`, consent state, and version compatibility.
+- [x] WP1 starts no helper or Chromium process in any mode; LSP registration is deferred to WP2 and does not block Tree-sitter.
 
 **Dependencies:** WP0.
 

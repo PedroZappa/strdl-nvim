@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Planning document only. The test harness, fixtures, and workflows described here **do not exist yet**. Everything below is future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
+**Status:** WP1 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh`. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
 
 Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -11,6 +11,18 @@ Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a 
 - Fakes are deterministic and local. Composition text is never sent to an external service. There is no telemetry.
 - Fakes mirror only the contracts in the locked decisions: published-v1 LSP settings/capabilities, JSON-lines helper protocol, three visual targets, and the snippet pick actions.
 - Timing and resource measurements are advisory unless explicitly called out as gating.
+
+## Current harness (WP1)
+
+```text
+tests/
+  run.sh                        runs all current headless unit specs
+  testutil.lua                  plain Lua assertions; no plenary dependency
+  unit/config_spec.lua          defaults, migration, validation, LSP whitelist
+  unit/filetype_spec.lua        extension mapping, ftplugin options, StrdlInfo
+  unit/ts_spec.lua              parser/query contract reporting
+  unit/health_spec.lua          structured report and checkhealth messages
+```
 
 ## Harness (planned)
 

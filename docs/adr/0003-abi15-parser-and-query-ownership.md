@@ -22,7 +22,7 @@ Upstream provides no `folds.scm`, `indents.scm`, `injections.scm`, or `tags.scm`
 ## Consequences
 
 - Users get a consistent setup without `nvim-treesitter` being mandatory.
-- Parser installation remains the plugin's responsibility and must be well documented.
+- Parser detection is automatic, but building the pinned parser is opt-in (`parser.auto_install = true` or `require('strdl.ts').install()`); no network or compiler side effect occurs by default.
 - No semantic behavior is derived from Tree-sitter locals.
 - Known grammar gaps can produce parse errors; eval safety must allow a deliberate override.
 - Version drift in upstream docs must be handled by treating query files and `src/node-types.json` as source of truth.

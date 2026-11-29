@@ -1,0 +1,410 @@
+local M = {}
+
+M.PROTOCOL_VERSION = 'strdl/1'
+M.CONFIG_VERSION = 1
+
+local defaults = {
+  config_version = 1,
+
+  filetype = 'strudel',
+  extensions = { 'strudel', 'strdl' },
+
+  parser = {
+    abi = 15,
+    pin = '2.0.2',
+    language = 'strudel',
+    scope = 'source.strdl',
+    auto_install = false,
+  },
+
+  lsp = {
+    settings = {
+      strudelLsp = {
+        diagnostics = { enabled = true, severity = {} },
+        inlayHints = { enabled = false },
+      },
+    },
+  },
+
+  runtime = {
+    enable = true,
+    provider = 'headless',
+    engine = {
+      autoplay_gesture = false,
+      headless_browser = true,
+    },
+    eval = {
+      fragment_context = 'definitions',
+      autostart = true,
+      should_hush = { buffer = true, fragment = false },
+      auto_eval_mode = 'refresh_only',
+      in_flight = 'latest',
+      debounce_ms = 250,
+    },
+    history = { max_entries = 200 },
+    performance = {
+      eval_budget_ms = 16,
+      frame_budget_ms = 4,
+      track_metrics = true,
+    },
+    audio = { gain = 1.0, output_latency_ms = 20 },
+    io = {
+      osc = { enable = false, host = '127.0.0.1', port = 8080 },
+      midi = { enable = false },
+      export = { dir = '.strdl/export', wav = false, png = false, events = false },
+    },
+  },
+
+  debug = { enable = false, level = 'info', include_code = false },
+
+  visual = {
+    enable = true,
+    sources = { 'draw', 'hydra', 'native' },
+    default_source = 'all',
+    layout = 'float',
+    image = {
+      backend = 'auto',
+      fps = 15,
+      max_frame_bytes = 1048576,
+      pause_when_hidden = true,
+    },
+    native = {
+      style = 'steps',
+      width = 64,
+      height = 16,
+      event_window_cycles = 4,
+    },
+    accessible = {
+      palette = 'default',
+      no_color = false,
+      reduce_motion = false,
+      ascii_only = false,
+      event_summary = false,
+    },
+  },
+
+  snippets = {
+    dirs = {},
+    trust_external = 'warn',
+  },
+
+  workspace = {
+    config_file = '.strdl/config.json',
+    sample_root = 'samples',
+  },
+
+  session = { persist = false },
+
+  diagnostics = {},
+  keymaps = { enable = true },
+  ui = {},
+}
+
+local current = nil
+local last_errors = {}
+local notices = {}
+
+local function copy(value)
+  if type(value) ~= 'table' then
+    return value
+  end
+  local out = {}
+  for k, v in pairs(value) do
+    out[k] = copy(v)
+  end
+  return out
+end
+
+local function is_array(value)
+  if type(value) ~= 'table' then
+    return false
+  end
+  local count = 0
+  for key in pairs(value) do
+    if type(key) ~= 'number' then
+      return false
+    end
+    count = count + 1
+  end
+  return count == 0 or count == #value
+end
+
+local function path_to_string(path)
+  return table.concat(path, '.')
+end
+
+local function get_path(root, path)
+  local node = root
+  for _, key in ipairs(path) do
+    if type(node) ~= 'table' then
+      return nil
+    end
+    node = node[key]
+  end
+  return node
+end
+
+local function set_path(root, path, value)
+  local node = root
+  for i = 1, #path - 1 do
+    local key = path[i]
+    if type(node[key]) ~= 'table' then
+      node[key] = {}
+    end
+    node = node[key]
+  end
+  node[path[#path]] = value
+end
+
+local function del_path(root, path)
+  local node = root
+  for i = 1, #path - 1 do
+    node = node and node[path[i]]
+    if type(node) ~= 'table' then
+      return
+    end
+  end
+  if type(node) == 'table' then
+    node[path[#path]] = nil
+  end
+end
+
+local function note(message, level)
+  notices[#notices + 1] = { message = message, level = level or vim.log.levels.WARN }
+end
+
+local function migrate(user)
+  if get_path(user, { 'runtime', 'engine', 'autoplay_gesture' }) == true then
+    del_path(user, { 'runtime', 'engine', 'autoplay_gesture' })
+    last_errors[#last_errors + 1] = 'runtime.engine.autoplay_gesture = true is rejected; use false or "prompt" plus an explicit per-session grant'
+  end
+
+  local mappings = {
+    { { 'native_view' }, { 'visual', 'native', 'style' } },
+    { { 'visual', 'native_view' }, { 'visual', 'native', 'style' } },
+    { { 'visual', 'image', 'target' }, { 'visual', 'layout' } },
+    { { 'visual', 'targets' }, { 'visual', 'sources' } },
+    { { 'visual', 'source' }, { 'visual', 'default_source' } },
+    { { 'runtime', 'auto_eval_debounce_ms' }, { 'runtime', 'eval', 'debounce_ms' } },
+    { { 'runtime', 'eval', 'max_entries' }, { 'runtime', 'history', 'max_entries' } },
+    { { 'runtime', 'eval', 'history', 'max_entries' }, { 'runtime', 'history', 'max_entries' } },
+    { { 'parser', 'name' }, { 'parser', 'language' } },
+  }
+
+  local legacy_install = get_path(user, { 'parser', 'install' })
+  if legacy_install ~= nil then
+    set_path(user, { 'parser', 'auto_install' }, legacy_install == 'auto')
+    del_path(user, { 'parser', 'install' })
+    note('Migrated legacy parser.install to parser.auto_install', vim.log.levels.WARN)
+  end
+
+  local legacy_parser_filetypes = get_path(user, { 'parser', 'filetypes' })
+  if legacy_parser_filetypes ~= nil then
+    set_path(user, { 'extensions' }, legacy_parser_filetypes)
+    del_path(user, { 'parser', 'filetypes' })
+    note('Migrated legacy parser.filetypes to extensions', vim.log.levels.WARN)
+  end
+
+  for _, mapping in ipairs(mappings) do
+    local from, to = mapping[1], mapping[2]
+    local value = get_path(user, from)
+    if value ~= nil then
+      set_path(user, to, value)
+      del_path(user, from)
+      note(
+        'Migrated legacy config key ' .. path_to_string(from) .. ' to ' .. path_to_string(to),
+        vim.log.levels.WARN
+      )
+    end
+  end
+
+  if get_path(user, { 'visual', 'native', 'style' }) == 'step-grid' then
+    set_path(user, { 'visual', 'native', 'style' }, 'steps')
+    note('Migrated legacy native style "step-grid" to "steps"', vim.log.levels.WARN)
+  end
+
+  local references = get_path(user, { 'keymaps', 'references' })
+  if references == 'gr' then
+    del_path(user, { 'keymaps', 'references' })
+    note('Ignored legacy bare "gr" reference mapping; Neovim 0.11 uses "grr"', vim.log.levels.WARN)
+  end
+end
+
+local function merge(user, template, path, warnings)
+  for key, value in pairs(user) do
+    local child_path = {}
+    for _, part in ipairs(path) do
+      child_path[#child_path + 1] = part
+    end
+    child_path[#child_path + 1] = key
+
+    local default_value = template[key]
+    if default_value == nil then
+      warnings[#warnings + 1] = 'Ignored unknown config key ' .. path_to_string(child_path)
+    elseif type(value) == 'table' and type(default_value) == 'table' and not is_array(default_value) then
+      merge(value, default_value, child_path, warnings)
+    else
+      template[key] = copy(value)
+    end
+  end
+end
+
+local function one_of(value, allowed)
+  if value == nil then
+    return true
+  end
+  for _, candidate in ipairs(allowed) do
+    if value == candidate then
+      return true
+    end
+  end
+  return false
+end
+
+local function positive_number(value)
+  return type(value) == 'number' and value > 0
+end
+
+local function validate(cfg)
+  local runtime = cfg.runtime
+
+  if not one_of(runtime.provider, { 'headless', 'custom', 'noop' }) then
+    last_errors[#last_errors + 1] = 'runtime.provider must be headless, custom, or noop'
+  end
+  if runtime.engine.autoplay_gesture ~= false and runtime.engine.autoplay_gesture ~= 'prompt' then
+    last_errors[#last_errors + 1] = 'runtime.engine.autoplay_gesture must be false or "prompt"'
+  end
+  if not one_of(runtime.eval.auto_eval_mode, { 'refresh_only', 'autostart' }) then
+    last_errors[#last_errors + 1] = 'runtime.eval.auto_eval_mode must be refresh_only or autostart'
+  end
+  if runtime.eval.in_flight ~= 'latest' then
+    last_errors[#last_errors + 1] = 'runtime.eval.in_flight must be latest'
+  end
+  if not positive_number(runtime.eval.debounce_ms) then
+    last_errors[#last_errors + 1] = 'runtime.eval.debounce_ms must be positive'
+  end
+  if not positive_number(runtime.history.max_entries) then
+    last_errors[#last_errors + 1] = 'runtime.history.max_entries must be positive'
+  end
+  if not positive_number(runtime.performance.eval_budget_ms) then
+    last_errors[#last_errors + 1] = 'runtime.performance.eval_budget_ms must be positive'
+  end
+  if not positive_number(runtime.performance.frame_budget_ms) then
+    last_errors[#last_errors + 1] = 'runtime.performance.frame_budget_ms must be positive'
+  end
+
+  if cfg.parser.abi ~= 15 then
+    last_errors[#last_errors + 1] = 'parser.abi must be 15'
+  end
+  if cfg.parser.pin ~= '2.0.2' then
+    last_errors[#last_errors + 1] = 'parser.pin must be 2.0.2'
+  end
+  if type(cfg.parser.auto_install) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'parser.auto_install must be a boolean'
+  end
+
+  if not one_of(cfg.visual.layout, { 'float', 'split', 'buffer', 'focus' }) then
+    last_errors[#last_errors + 1] = 'visual.layout must be float, split, buffer, or focus'
+  end
+  if not one_of(cfg.visual.default_source, { 'draw', 'hydra', 'native', 'all' }) then
+    last_errors[#last_errors + 1] = 'visual.default_source must be draw, hydra, native, or all'
+  end
+  if not one_of(cfg.visual.native.style, { 'steps', 'pianoroll', 'spiral' }) then
+    last_errors[#last_errors + 1] = 'visual.native.style must be steps, pianoroll, or spiral'
+  end
+  if not one_of(cfg.visual.accessible.palette, { 'default', 'colorblind' }) then
+    last_errors[#last_errors + 1] = 'visual.accessible.palette must be default or colorblind'
+  end
+  if cfg.visual.image.backend ~= false
+    and not one_of(cfg.visual.image.backend, {
+      'auto', 'vim.ui.img', 'image.nvim', 'ueberzugpp', 'ansi', 'ascii',
+    }) then
+    last_errors[#last_errors + 1] = 'visual.image.backend is invalid'
+  end
+
+  if not one_of(cfg.snippets.trust_external, { 'warn', 'allow', 'deny' }) then
+    last_errors[#last_errors + 1] = 'snippets.trust_external must be warn, allow, or deny'
+  end
+  if not one_of(cfg.debug.level, { 'debug', 'info', 'warn', 'error' }) then
+    last_errors[#last_errors + 1] = 'debug.level must be debug, info, warn, or error'
+  end
+end
+
+local function publish_notices()
+  for _, entry in ipairs(notices) do
+    vim.notify(entry.message, entry.level, { title = 'strdl.nvim' })
+  end
+  notices = {}
+end
+
+function M.setup(opts)
+  opts = opts or {}
+  current = nil
+  last_errors = {}
+  notices = {}
+
+  if opts.config_version == nil then
+    note('config_version omitted; defaulting to 1', vim.log.levels.WARN)
+    opts = copy(opts)
+    opts.config_version = 1
+  elseif opts.config_version ~= M.CONFIG_VERSION then
+    last_errors[#last_errors + 1] = 'Unsupported config_version ' .. tostring(opts.config_version) .. '; expected 1'
+  end
+
+  local user = copy(opts)
+  migrate(user)
+
+  local warnings = {}
+  local cfg = copy(defaults)
+  merge(user, cfg, {}, warnings)
+  for _, warning in ipairs(warnings) do
+    note(warning, vim.log.levels.WARN)
+  end
+
+  validate(cfg)
+
+  if #last_errors > 0 then
+    publish_notices()
+    for _, err in ipairs(last_errors) do
+      vim.notify(err, vim.log.levels.ERROR, { title = 'strdl.nvim config' })
+    end
+    return false, last_errors
+  end
+
+  current = cfg
+  publish_notices()
+  return true, cfg
+end
+
+function M.get()
+  return current
+end
+
+function M.defaults()
+  return copy(defaults)
+end
+
+function M.errors()
+  return copy(last_errors)
+end
+
+function M.lsp_settings()
+  local src = (current or defaults).lsp.settings
+  local strudelLsp = src.strudelLsp or {}
+  local diagnostics = strudelLsp.diagnostics or {}
+  local inlay_hints = strudelLsp.inlayHints or {}
+
+  return {
+    strudelLsp = {
+      diagnostics = {
+        enabled = diagnostics.enabled,
+        severity = copy(diagnostics.severity or {}),
+      },
+      inlayHints = {
+        enabled = inlay_hints.enabled,
+      },
+    },
+  }
+end
+
+return M

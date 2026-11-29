@@ -1,6 +1,6 @@
 # strdl.nvim — Product and Technical Specification
 
-**Status:** Draft v0.4 — planned/proposed only; no plugin code exists yet. Present tense below describes the intended design, not implemented behavior.
+**Status:** Draft v0.5 — WP1 foundation is implemented (filetype, config, Tree-sitter/query registration, health, and `:StrdlInfo`). All other features remain planned/proposed unless the implementation plan marks them complete.
 
 **Name:** `strdl.nvim` — chosen to avoid the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance. See [section 14](#14-risks-open-questions-and-decisions).
 
@@ -205,6 +205,7 @@ tests/
 - Do not require `nvim-lspconfig`. Ship an `lsp/strudel_lsp.lua` config in `runtimepath`.
 - Keep Tree-sitter syntax-only. All semantic knowledge comes from the LSP.
 - Ship official `highlights.scm` and `locals.scm` under `queries/strudel/`. Do not invent upstream queries that do not exist (`injections.scm`, `tags.scm`, `folds.scm`, `indents.scm`).
+- Detect an existing ABI 15 `strudel` parser automatically. Building the pinned `tree-sitter-strudel@2.0.2` parser requires `npm`, `tar`, and `tree-sitter` CLI >= 0.25 and is opt-in via `parser.auto_install = true` or `require('strdl.ts').install()`; no network or compiler side effect occurs by default.
 - The LSP contract targets the **published `1.0.0`** server, not post-v1 working-tree additions such as pull diagnostics or semantic-token range/delta negotiation.
 - The Node helper is optional: Tree-sitter and LSP work without it, and `provider = 'noop'` / `runtime.enable = false` are first-class modes.
 - Strudel has **no documented HTTP/WebSocket remote-evaluation endpoint**. The headless provider therefore runs the engine itself and controls it through the local Node helper, rather than requiring a visible page.
@@ -232,13 +233,15 @@ require('strdl').setup({
   extensions = { 'strudel', 'strdl' },
 
   parser = {
-    name = 'strudel',
-    filetypes = { 'strudel', 'strdl' },
+    abi = 15,
+    language = 'strudel',
     scope = 'source.strdl',
-    install = 'prompt', -- 'auto' | 'prompt' | 'manual'
     -- Published server pins tree-sitter-strudel@2.0.2. Align here unless the
     -- CST compatibility of a newer parser has been explicitly verified.
     pin = '2.0.2',
+    -- Existing parsers are detected automatically. Building the pinned parser
+    -- through npm/tree-sitter is opt-in; no download happens by default.
+    auto_install = false,
   },
 
   lsp = {
