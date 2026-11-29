@@ -21,6 +21,8 @@ tree.
 - WP4: deterministic visual protocol and frame validation, bounded Lua stream
   state/backends/native renderer, source-tagged visual windows, and thin visual
   commands.
+- WP4: the opt-in real-engine smoke now asserts a real `draw`/`pianoroll` PNG
+  frame and its versioned `visual_frame` transport metadata.
 - WP5: canonical Lua API and command wrappers, whole-buffer default eval,
   explicit fragment composition, bounded history, refresh-only auto-eval with
   cancellation, eval marks, logs, and versioned `User` autocommands.
@@ -54,10 +56,14 @@ tree.
   against local Chromium with pinned `@strudel/web@1.3.0`,
   `@strudel/repl@1.3.0`, and `@strudel/draw@1.2.6`; handshake, connect,
   evaluate, and quit completed with no `eval_error`.
+- WP4: the same smoke captured a valid PNG `visual_frame` for `draw`/`pianoroll`
+  from bundled local assets, with matching dimensions and byte count, then
+  stopped the stream cleanly.
 
 ### Known limitations
 
-- WP4 remains PARTIAL until real hidden-Chromium frame capture is verified.
+- WP4 is DONE; real Hydra capture and full six-view/accessibility behavior
+  remain WP9.
 - WP5 and WP6 remain PARTIAL until broader real-engine/Telescope verification
   and the full dashboard/glossary land in later work.
 - WP8 is PARTIAL: advisory timing measurement and real-engine/high-rate

@@ -182,6 +182,25 @@ function expectOk(response, method) {
   return response.result || {};
 }
 
+function waitForEvent(predicate, label, timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + timeoutMs;
+    function check() {
+      const found = events.find(predicate);
+      if (found) {
+        resolve(found);
+        return;
+      }
+      if (Date.now() >= deadline) {
+        reject(new Error(`timed out waiting for ${label}`));
+        return;
+      }
+      setTimeout(check, 50);
+    }
+    check();
+  });
+}
+
 async function main() {
   const hello = expectOk(await request('hello', {}), 'hello');
   for (const key of ['helper_version', 'protocol_version', 'strudel_packages', 'chromium_version', 'capabilities']) {
@@ -212,6 +231,41 @@ async function main() {
     fail('helper emitted an eval_error event during the smoke check');
   }
 
+  const started = expectOk(await request('start_visual', {
+    source: 'draw',
+    view: 'pianoroll',
+    window: 'strdl://visual/draw',
+    fps: 4,
+  }), 'start_visual');
+  if (started.stream_id !== 'draw-1') fail(`unexpected draw stream: ${JSON.stringify(started)}`);
+  console.log(`INFO: start_visual ${JSON.stringify(started)}`);
+
+  const frameEvent = await waitForEvent((entry) => (
+    entry.event === 'visual_frame' && entry.params?.source === 'draw'
+  ), 'a real draw visual_frame');
+  const frame = frameEvent.params;
+  if (frame.stream_id !== started.stream_id) fail('visual_frame stream_id mismatch');
+  if (frame.window !== 'strdl://visual/draw') fail('visual_frame window mismatch');
+  if (frame.view !== 'pianoroll') fail('visual_frame view mismatch');
+  if (!Number.isInteger(frame.seq) || frame.seq < 1) fail('visual_frame seq is invalid');
+  if (!Number.isInteger(frame.width) || frame.width <= 0) fail('visual_frame width is invalid');
+  if (!Number.isInteger(frame.height) || frame.height <= 0) fail('visual_frame height is invalid');
+  if (typeof frame.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(frame.data)) {
+    fail('visual_frame data is not base64 PNG payload');
+  }
+  const png = Buffer.from(frame.data, 'base64');
+  if (png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+    fail('visual_frame payload is not a PNG');
+  }
+  if (png.length !== frame.bytes) fail('visual_frame byte count does not match payload');
+  console.log(`INFO: visual_frame ${JSON.stringify({
+    seq: frame.seq, width: frame.width, height: frame.height, bytes: frame.bytes,
+  })}`);
+
+  const stopped = expectOk(await request('stop_visual', { source: 'draw' }), 'stop_visual');
+  if (stopped.stopped !== true) fail(`draw visual did not stop: ${JSON.stringify(stopped)}`);
+  console.log(`INFO: stop_visual ${JSON.stringify(stopped)}`);
+
   const quit = expectOk(await request('quit', {}), 'quit');
   console.log(`INFO: quit ${JSON.stringify(quit)}`);
 
@@ -230,7 +284,7 @@ async function main() {
     fail(`helper exited with code=${exitInfo.code}, signal=${exitInfo.signal}`);
     return;
   }
-  finish('PASS', 'hello/connect/evaluate/quit completed against the hidden local engine');
+  finish('PASS', 'hello/connect/evaluate/draw-capture/quit completed against the hidden local engine');
 }
 
 main().catch((error) => fail(error && error.message ? error.message : String(error)));

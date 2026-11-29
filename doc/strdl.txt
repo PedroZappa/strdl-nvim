@@ -11,8 +11,8 @@ bounded history, canonical API/commands, snippet discovery, the optional
 Telescope extension, and the action-identical fallback are available. WP7 adds
 named deterministic test layers, required CI definitions, opt-in real
 integration scripts, and release notes/checklist. WP3 is DONE: the opt-in
-hidden-Chromium smoke passed with locally vendored Strudel assets; WP4 remains
-PARTIAL until real capture is verified; WP5 remains PARTIAL until measured
+hidden-Chromium smoke passed with locally vendored Strudel assets; WP4 is DONE:
+the smoke verified a real draw PNG frame; WP5 remains PARTIAL until measured
 metrics and the full dashboard/glossary land or are scoped elsewhere; WP6
 remains PARTIAL until real Telescope and active parser highlighting are
 verified; WP7 remains PARTIAL until CI is green on a release commit. Helper-side
@@ -460,7 +460,7 @@ SESSION LIFECYCLE                                    *strdl-session-lifecycle*
   its metadata and autocmd payloads.
 - VimLeavePre cleanup calls runtime quit to reap owned helper processes. WP4
   core visual-window cleanup also runs on stop, disconnect, quit, and
-  VimLeavePre; real capture remains unverified.
+  VimLeavePre; real draw capture is verified by the opt-in smoke.
 - strdl.sessions() is experimental until multi-session support is defined.
 
 RECONNECT AND STATUS REASONS                              *strdl-reconnect*
@@ -517,7 +517,7 @@ EVALUATION POLICY                                        *strdl-eval-policy*
 VISUAL OUTPUT                                                   *strdl-visual*
 
 Three visual sources are defined; the WP4 deterministic core is implemented,
-while real hidden-Chromium capture remains unverified:
+and real draw capture is verified by the opt-in hidden-Chromium smoke:
 
 1. draw: @strudel/draw canvas output. WP4 accepts pianoroll, spiral, and
    scope; punchcard, wordfall, and pitchwheel fail with invalid_view until
@@ -767,7 +767,7 @@ COMMANDS                                                      *strdl-commands*
 
 Commands marked "implemented" are live thin wrappers over the Lua API; all
 others are planned contracts. The :StrdlVisual* entries are WP4 core thin
-wrappers; real hidden-Chromium capture remains unverified. WP5 registers the
+wrappers, and the opt-in smoke verified real draw capture. WP5 registers the
 eval/control/feedback commands, :StrdlPerf, :StrdlTutorial, and bare :Strdl as
 thin wrappers; :StrdlPerf now reports WP8 advisory metrics, while the full
 dashboard/glossary remains later work.

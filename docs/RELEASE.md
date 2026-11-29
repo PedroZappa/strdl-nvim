@@ -89,8 +89,8 @@ service.
 
 - Required CI must pass on the release commit for Linux and macOS, Neovim 0.11
   and current stable, with Node 24.
-- Real hidden-Chromium startup is verified locally; real capture must still be
-  verified with bundled local Strudel assets before WP4 is complete.
+- Real hidden-Chromium startup and draw-canvas PNG capture are verified locally
+  with bundled local Strudel assets; Hydra capture is WP9.
 - Real published LSP and real Telescope smoke checks are opt-in but should be
   recorded in the release notes before tagging.
 - The pinned parser must be installed locally so active Tree-sitter highlighting
@@ -103,9 +103,9 @@ service.
 
 ## Known limitations
 
-- Real audio playback, draw-canvas capture, and Hydra capture still require a
-  local Chromium and the optional runtime; the opt-in smoke verified startup,
-  connect, no-audio evaluate, and quit, but not audio or frame capture.
+- Real audio playback and Hydra capture still require a local Chromium and the
+  optional runtime; the opt-in smoke verified startup, connect, no-audio evaluate,
+  draw-canvas PNG capture, and quit, but not audio or Hydra capture.
 - Full draw view selection, accessibility fallbacks, project-local config,
   snippet trust/recents, samples, exports, OSC/WebMIDI, onboarding, and
   multi-session are post-first-release work (WP9–WP13).

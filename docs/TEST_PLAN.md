@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 remains PARTIAL until real capture is verified; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output; advisory timing measurement and real-engine/high-rate verification remain, so WP8 is PARTIAL. WP9–WP13 layers below stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output; advisory timing measurement and real-engine/high-rate verification remain, so WP8 is PARTIAL. WP9–WP13 layers below stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -188,6 +188,7 @@ Verify frame decode and transport (WP4):
 - Configured fps, maximum frame size, queue depth, and drop/backpressure behavior are respected under synthetic streams; older queued frames are dropped and the newest queued frame wins.
 - `visual_visibility` pauses frame consumption/drawing for hidden windows; late frames are counted as drops rather than queued, and visible windows resume from fresh frames.
 - Visual window options, extmark cleanup, and `VimLeavePre` cleanup are covered by `visual_spec.lua` and `native_spec.lua`.
+- `STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh` covers the real engine path with bundled local assets: `start_visual` for `draw`/`pianoroll`, a valid base64 PNG `visual_frame` with matching dimensions and byte count, and `stop_visual`.
 
 Verify backend selection and fallback (WP4):
 - Feature-based detection follows `vim.ui.img`, `image.nvim`, `ueberzugpp`, `ansi`, and `ascii`; the experimental PNG/Kitty path is stubbed, not a real terminal protocol.
@@ -199,9 +200,9 @@ Verify native visualizer (no image protocol):
 - Dedicated headless renderer tests for `steps`, `pianoroll`, and `spiral`, note/label summary output, extmark replacement/clear, and assertions that `step-grid` never appears are implemented in `tests/visual/native_spec.lua`.
 - The visualizer works with all image backends disabled and without any image protocol available. Stopping visuals leaves evaluation and editing state unchanged.
 
-Still unverified for WP4 DONE:
-- Real hidden-Chromium/Strudel capture from bundled assets (opt-in script only).
-- Six draw views, helper-side snapshot/full export, Hydra vendoring, and accessibility flags remain WP9 work, not WP4 DONE criteria.
+Still unverified for WP9 (not WP4 DONE criteria):
+- Real Hydra capture from bundled assets.
+- Six draw views, helper-side snapshot/full export, Hydra vendoring, and accessibility flags remain WP9 work.
 
 Verify WP9 visual controls and accessibility (laid out in detail in layer 10 below):
 - All six draw views — `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope` — are selectable and produce distinct synthetic output.
