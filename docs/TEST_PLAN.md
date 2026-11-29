@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** WP1 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh`. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
+**Status:** WP1 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
 
 Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -23,6 +23,13 @@ tests/
   unit/ts_spec.lua              parser/query contract reporting
   unit/health_spec.lua          structured report and checkhealth messages
 ```
+
+`./tests/run.sh` and `make test` print colored `PASS` / `FAIL` lines for each
+check, a status line per spec, and a final summary with passed/failed/total
+check and spec counters. Failures are repeated in a final `Failure details`
+section with the assertion message and a Lua traceback. Set `NO_COLOR=1` or
+`STRDL_NO_COLOR=1` to disable ANSI color. `STRDL_TEST_DIR` can point the runner
+at an alternate spec directory for harness self-checks.
 
 ## Harness (planned)
 

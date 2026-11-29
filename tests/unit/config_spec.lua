@@ -77,3 +77,5 @@ test.run('unknown keys are dropped and LSP settings are whitelisted', function()
 end)
 
 vim.notify = original_notify
+
+test.finish()

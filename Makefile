@@ -1,0 +1,108 @@
+# Makefile — strdl.nvim
+#
+# Convenience wrapper around repository-local commands. The authoritative
+# sources are SPEC.md, docs/IMPLEMENTATION_PLAN.md, docs/TEST_PLAN.md,
+# docs/PLUGIN_SKELETON.md, doc/strdl.txt, and tests/run.sh. This file groups
+# and delegates; it does not duplicate validation logic.
+#
+# Read-only inspection needs no approval; changing it does.
+
+#==============================================================================#
+#                                  CONFIG                                      #
+#==============================================================================#
+
+NVIM ?= nvim
+TEST_RUNNER := tests/run.sh
+DOC_DIR := doc
+DOC_TAGS := $(DOC_DIR)/tags
+LUA_GLOB := **/*.lua
+
+# Colors. tput is silenced when TERM is unset (CI, headless shells), leaving
+# escape sequences empty without polluting every make invocation.
+B = $(shell tput bold 2>/dev/null)
+RED = $(shell tput setaf 1 2>/dev/null)
+GRN = $(shell tput setaf 2 2>/dev/null)
+YEL = $(shell tput setaf 3 2>/dev/null)
+BLU = $(shell tput setaf 4 2>/dev/null)
+MAG = $(shell tput setaf 5 2>/dev/null)
+CYA = $(shell tput setaf 6 2>/dev/null)
+D = $(shell tput sgr0 2>/dev/null)
+
+_SUCCESS = [$(GRN)SUCCESS$(D)]
+_INFO    = [$(BLU)INFO$(D)]
+
+.DEFAULT_GOAL := help
+
+.PHONY: help test syntax check verify health docs docs-tags parser-install clean
+
+#==============================================================================#
+#                                  RULES                                       #
+#==============================================================================#
+
+##@ Help 󰛵
+
+help: ## Display this help page
+	@awk 'BEGIN {FS = ":.*##"; \
+			printf "\n=> Usage:\n\tmake $(GRN)<target>$(D)\n"} \
+		/^[a-zA-Z_0-9-]+:.*?##/ { \
+			printf "\t$(GRN)%-18s$(D) %s\n", $$1, $$2 } \
+		/^##@/ { \
+			printf "\n=> %s\n", substr($$0, 5) } ' Makefile
+
+##@ Development 🛠
+
+test: ## Run all headless unit specs via tests/run.sh
+	@echo "$(YEL)Running headless tests...$(D)"
+	@$(TEST_RUNNER)
+	@echo "$(YEL)* $(_SUCCESS) Tests completed$(D)"
+
+syntax: ## Parse every Lua file with Neovim's Lua runtime
+	@echo "$(YEL)Parsing Lua files...$(D)"
+	@$(NVIM) --headless --noplugin -u NONE \
+		--cmd 'lua local files = vim.fn.glob("$(LUA_GLOB)", true, true); assert(#files > 0, "no Lua files found"); for _, file in ipairs(files) do assert(loadfile(file), file) end; print("[syntax] " .. #files .. " Lua files parsed")' \
+		-c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Lua syntax clean$(D)"
+
+##@ Verification ✅
+
+check: syntax test ## Run Lua syntax parsing and all headless tests
+	@echo "$(YEL)Checking tracked-file whitespace...$(D)"
+	@git diff --check
+	@echo "$(YEL)* $(_SUCCESS) Correctness checks passed$(D)"
+
+health: ## Run a structured :checkhealth strdl report in headless Neovim
+	@echo "$(YEL)Running health report...$(D)"
+	@$(NVIM) --headless --noplugin -u NONE --cmd 'set rtp+=.' \
+		-c 'lua require("strdl").setup({ config_version = 1 })' \
+		-c 'lua local function emit(prefix) return function(message) print(prefix .. tostring(message)) end end; local original = vim.health; vim.health = { start = emit("[strdl] "), ok = emit("  OK    "), warn = emit("  WARN  "), error = emit("  ERROR "), info = emit("  INFO  ") }; require("strdl").checkhealth(); vim.health = original' \
+		-c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Health report completed$(D)"
+
+verify: check health ## Alias for check plus the structured health report
+	@echo "$(YEL)* $(_INFO) Verification gate completed$(D)"
+
+##@ Documentation 📚
+
+docs: ## List project documentation files
+	@echo "$(YEL)Documentation in this repository:$(D)"
+	@find . -path ./.git -prune -o -type f -name '*.md' -print | sort
+
+docs-tags: ## Generate Vim help tags in doc/tags
+	@echo "$(YEL)Generating Vim help tags...$(D)"
+	@$(NVIM) --headless --noplugin -u NONE -c 'helptags $(DOC_DIR)' -c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Help tags generated$(D)"
+
+##@ Utility Rules 🛠
+
+parser-install: ## Build the pinned parser; opt-in network and compiler side effects
+	@echo "$(YEL)Building pinned Tree-sitter parser...$(D)"
+	@$(NVIM) --headless --noplugin -u NONE --cmd 'set rtp+=.' \
+		-c 'lua require("strdl").setup({ config_version = 1 })' \
+		-c 'lua local ok, result = require("strdl.ts").install(); assert(ok, tostring(result)); print("[parser] ready at " .. tostring(type(result) == "table" and result.parser_path or result))' \
+		-c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Parser installed$(D)"
+
+clean: ## Remove generated helptags
+	@echo "$(YEL)Removing generated output...$(D)"
+	@$(RM) $(DOC_TAGS)
+	@echo "$(YEL)* $(_SUCCESS) Generated output removed$(D)"

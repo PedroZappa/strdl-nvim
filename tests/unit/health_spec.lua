@@ -7,7 +7,7 @@ local strdl = require('strdl')
 local health = require('strdl.health')
 
 test.run('health report has stable fields', function()
-  require('strdl.config').setup({})
+  require('strdl.config').setup({ config_version = 1 })
   local report = health.report()
   test.eq(report.protocol.version, 'strdl/1', 'protocol version')
   test.eq(report.config.version, 1, 'config version')
@@ -21,7 +21,7 @@ test.run('health report has stable fields', function()
 end)
 
 test.run('consent states are distinct', function()
-  require('strdl.config').setup({ runtime = { engine = { autoplay_gesture = 'prompt' } } })
+  require('strdl.config').setup({ config_version = 1, runtime = { engine = { autoplay_gesture = 'prompt' } } })
   test.eq(health.report().runtime.consent, 'prompt configured', 'prompt state')
   vim.g.strdl_autoplay_granted = true
   test.eq(health.report().runtime.consent, 'granted', 'granted state')
@@ -29,7 +29,7 @@ test.run('consent states are distinct', function()
 end)
 
 test.run('checkhealth emits complete status', function()
-  require('strdl.config').setup({})
+  require('strdl.config').setup({ config_version = 1 })
   local messages = {}
   local original = vim.health
   vim.health = {
@@ -53,3 +53,5 @@ test.run('public health helpers are exposed', function()
   test.eq(type(strdl.health_report), 'function', 'health_report')
   test.eq(type(strdl.checkhealth), 'function', 'checkhealth')
 end)
+
+test.finish()

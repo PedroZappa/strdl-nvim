@@ -14,7 +14,7 @@ end)
 
 test.run('ftplugin sets editing options without mutating buffers', function()
   local strdl = require('strdl')
-  test.ok(strdl.setup({ runtime = { enable = false, provider = 'noop' } }), 'setup should succeed')
+  test.ok(strdl.setup({ config_version = 1, runtime = { enable = false, provider = 'noop' } }), 'setup should succeed')
 
   vim.cmd('enew!')
   vim.api.nvim_buf_set_name(0, '/tmp/wp1-example.strudel')
@@ -39,3 +39,5 @@ test.run('StrdlInfo command is registered', function()
   local commands = vim.api.nvim_get_commands({})
   test.ok(commands.StrdlInfo ~= nil, 'StrdlInfo exists')
 end)
+
+test.finish()

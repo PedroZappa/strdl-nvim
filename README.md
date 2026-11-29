@@ -118,6 +118,22 @@ Hydra/WebGL capture may fail without graphics support; the native pattern visual
 - [Test and CI plan](docs/TEST_PLAN.md)
 - [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md)
 
+## Development
+
+The [`Makefile`](Makefile) is the canonical developer entry point; run `make help` for the full target list.
+
+```sh
+make test           # all headless unit specs via tests/run.sh
+make check          # Lua syntax parsing, tests, and tracked-file whitespace
+make verify         # check plus a structured :checkhealth strdl report
+make docs-tags      # generate doc/tags locally
+make parser-install # explicit opt-in parser download/build
+```
+
+Test output is colorized by default and ends with passed/failed counters plus failure details when a check fails; set `NO_COLOR=1` or `STRDL_NO_COLOR=1` to disable ANSI color.
+
+`make parser-install` may download and build `tree-sitter-strudel@2.0.2`; it is never part of `check` or `verify`. Contributor and agent workflow rules are in [`AGENTS.md`](AGENTS.md), and the gating test policy is in [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md).
+
 ## License
 
 AGPL-3.0. See [`LICENSE`](LICENSE). This project is unofficial and is not endorsed by the Strudel maintainers; AGPL compatibility of bundled helper packages still needs verification before release.
