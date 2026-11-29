@@ -94,10 +94,11 @@ service.
 - Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets; Hydra capture is WP9.
-- Real published LSP and real Telescope smoke checks are opt-in but should be
-  recorded in the release notes before tagging.
-- The pinned parser must be installed locally so active Tree-sitter highlighting
-  can be confirmed with `:checkhealth strdl` and `STRDL_ABI_CHECK=1`.
+- The real published LSP smoke check is opt-in but should be recorded in the
+  release notes before tagging. Real Telescope registration and action
+  verification passed locally.
+- The pinned parser is installed locally and active Tree-sitter highlighting was
+  confirmed with `:checkhealth strdl` and `STRDL_ABI_CHECK=1`.
 - `runtime-helper/package-lock.json`, vendored `package.json` files, and
   `LICENSE` files exist and provide the exact `@strudel` pins and provenance.
 - AGPL-3.0 compatibility for bundled helper packages was verified from npm

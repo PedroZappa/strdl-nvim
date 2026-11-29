@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 remains PARTIAL until parser/Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9–WP13 layers below stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 is DONE after opt-in real Telescope verification and pinned-parser active highlighting passed; WP7 remains PARTIAL until CI is green on a release commit and real LSP verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9–WP13 layers below stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -226,7 +226,7 @@ The implemented local specs verify:
 - `snippets.pick`, `snippets.available`, and `snippets.register_dirs` are exposed on the canonical API; both picker paths call the shared snippet implementation.
 - Configurable snippet dirs are honored; unreadable or malformed snippet files produce clear, non-fatal errors.
 
-The stub implements only the registration and picker hooks the extension calls; no real Telescope APIs beyond those hooks are assumed by gating tests. Real Telescope installation and active highlighting with the pinned parser remain opt-in verification.
+The stub implements only the registration and picker hooks the extension calls; no real Telescope APIs beyond those hooks are assumed by gating tests. Real Telescope installation and active highlighting with the pinned parser are opt-in verification and passed locally; see the result below.
 
 ### 7. Evaluation composition and history tests
 
@@ -390,7 +390,7 @@ or contacts a network service.
 - `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-perf`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It captures a real draw PNG frame burst, runs heavier no-autostart evaluations while frames continue, checks frame ordering/payload metadata, and reads advisory helper counters directly without adding a protocol method. It prints counters and durations only, never composition text or base64 frames, and is excluded from required gates.
 - `tests/integration/real_engine_controls.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-controls`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It verifies a real no-autostart evaluation, client-visible cancellation of a delayed in-flight evaluation by `stop`, and the Lua panic control sequence (`mute`, `stop`, `hush`) against the real mirror. It adds a short local delay only to `evaluate` so cancellation is deterministic; engine work that already started may still finish in the page but its result is suppressed as `skipped`/`control_cancelled`. It prints counters and outcomes only, never composition text or base64 payloads, and is excluded from required gates.
 - `tests/integration/real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`): run with an actual `telescope.nvim` install; assert `:Telescope`, extension registration, snippet entries, preview lines, and all three shared action names. Interactive preview highlighting and key mappings are printed as a manual check.
-- `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim and parse both official query files from local sources.
+- `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim across the 0.11 function API and 0.12 numeric field, confirm the pinned parser version, parse both official query files, and assert an active highlighter with real `highlights.scm` captures.
 - `tests/integration/real_export.sh` (planned): with real `@strudel` packages, verify WAV/PNG/event-log exports to a temporary local directory and confirm audio reinitialization; no network.
 - `tests/integration/opt_in_io.sh` (planned): opt-in OSC/WebMIDI smoke checks against locally started fake peers only.
 - `tests/integration/node26.sh` (planned): repeat the helper/protocol layers on Node 26 as an opt-in compatibility check.
@@ -497,6 +497,21 @@ an already-started `page.evaluate`, this check verifies client-visible
 suppression after the engine call has begun; Lua barrier ordering remains covered
 by deterministic fakes.
 
+### Opt-in real Telescope and parser verification (not a CI gate)
+
+`STRDL_REAL_TELESCOPE=1 sh tests/integration/real_telescope.sh` passed against a
+local `telescope.nvim` checkout with Plenary available on `runtimepath`. It
+registered `:Telescope`, loaded the `strdl` extension, exported `snippets()`,
+listed the configured fixture snippets, produced preview lines, and confirmed
+`new_buffer`, `insert_at_cursor`, and `preview_only` actions. Interactive preview
+highlighting and key mappings remain a printed manual check.
+
+`STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh` passed under Neovim 0.12.6
+with ABI 15 and `tree-sitter-strudel@2.0.2`. Both official query files parsed, a
+Strudel buffer started Tree-sitter highlighting, and `highlights.scm` produced 14
+captures for active code. No real browser, server, network, visible window, or
+telemetry was involved.
+
 ## Definition of done for test coverage
 
 Checked items are covered by local deterministic gates in the current tree.
@@ -513,6 +528,7 @@ Unchecked items are future work or require an external CI run.
 - [ ] Project config precedence (`setup()` > project config > defaults), data-only enforcement, and recents/favorites opt-out are covered.
 - [x] Eval composition, safety, `bufnr` targeting, bounded history, `refresh_only` skip notice, auto-eval cancellation, and all five versioned `User` autocommands are covered.
 - [x] Opt-in real hidden-Chromium verification covers no-autostart evaluation, client-visible stop cancellation, and the panic mute/stop/hush sequence; Lua barrier ordering remains covered by deterministic fakes. This closes WP5's integration boundary.
+- [x] Opt-in real Telescope verification and pinned-parser active highlighting pass locally; interactive key mappings remain a manual check. This closes WP6's integration boundary.
 - [x] Log levels/redaction, strict control ordering, backpressure, status schema, `perf`, and `health_report` are covered.
 - [ ] WAV/PNG/event export and opt-in fake OSC/MIDI are covered with no network access.
 - [ ] Tutorial, dashboard, optional text objects, glossary/troubleshooting, statusline format, and `commentstring = '//'` are covered.

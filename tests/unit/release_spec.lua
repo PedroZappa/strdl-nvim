@@ -144,4 +144,14 @@ test.run('real control script waits for post-start cancellation', function()
     'script waits for a new evaluating status')
 end)
 
+test.run('ABI check covers current APIs and active highlighting', function()
+  local script = read(root .. '/tests/integration/abi_check.lua')
+
+  test.ok(script:find('type(language.version)', 1, true) ~= nil, 'script supports the older ABI API')
+  test.ok(script:find('vim.treesitter.language_version', 1, true) ~= nil, 'script supports the newer ABI API')
+  test.ok(script:find('parser_version_ok', 1, true) ~= nil, 'script checks the pinned parser version')
+  test.ok(script:find('highlighter.active[bufnr]', 1, true) ~= nil, 'script checks the active highlighter')
+  test.ok(script:find('iter_captures', 1, true) ~= nil, 'script checks real highlight captures')
+end)
+
 test.finish()

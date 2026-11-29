@@ -57,6 +57,9 @@ tree.
 - WP5: the opt-in real control check now waits for a new `evaluating` status and
   delayed engine entry before sending `stop`, so it verifies post-start
   cancellation instead of a pre-start queued cancel.
+- WP6: the opt-in ABI check supports both the Neovim 0.11 ABI function API and
+  the 0.12 numeric field, and now asserts active highlighting instead of
+  skipping on current Neovim.
 
 ### Verified
 
@@ -80,14 +83,17 @@ tree.
 - WP8: `NO_COLOR=1 make real-engine-perf` verified 140 real hidden-engine draw
   frames, three heavier no-autostart evaluations, and helper event samples
   capped at 128; the result is in `docs/TEST_PLAN.md`.
+- WP6: opt-in real Telescope verification registered the `strdl` extension with
+  all three shared actions; the pinned `tree-sitter-strudel@2.0.2` parser
+  produced 14 active `highlights.scm` captures under ABI 15.
 
 ### Known limitations
 
 - WP4 is DONE; real Hydra capture and full six-view/accessibility behavior
   remain WP9.
 - WP5 is DONE; the full tutorial/dashboard/glossary/troubleshooting UX is WP12
-  work and is not claimed here. WP6 remains PARTIAL until real Telescope and
-  active-parser verification land.
+  work and is not claimed here. WP6 is DONE; snippet trust/recents/favorites and
+  sample browsing are WP10 work.
 - WP8 is PARTIAL: local synthetic timing and opt-in real hidden-engine
   frame/eval/metrics verification are recorded, but a follow-on release
   increment remains. WP9–WP13 are post-first-release work and are not claimed
