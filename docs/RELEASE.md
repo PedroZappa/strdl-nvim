@@ -109,7 +109,8 @@ service.
 - Full draw view selection, accessibility fallbacks, project-local config,
   snippet trust/recents, samples, exports, OSC/WebMIDI, onboarding, and
   multi-session are post-first-release work (WP9–WP13).
-- WP8 metrics are advisory and measured only with local synthetic fixtures;
-  real hidden-engine high-rate timing remains unverified. `:StrdlTutorial`
+- WP8 metrics are advisory; `make perf-advisory` has recorded local synthetic
+  median/p95 timing in `docs/TEST_PLAN.md`, but real hidden-engine high-rate
+  timing remains unverified. `:StrdlTutorial`
   and bare `:Strdl` remain local stubs until their full UX lands; `:StrdlPerf`
   reports the implemented WP8 counters.

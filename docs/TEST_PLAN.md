@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output; advisory timing measurement and real-engine/high-rate verification remain, so WP8 is PARTIAL. WP9–WP13 layers below stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI; real-engine/high-rate verification remains, so WP8 is PARTIAL. WP9–WP13 layers below stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -27,6 +27,7 @@ tests/
   harness/                      fake LSP/runtime, Telescope, and ui.select fakes
   fixtures/                     LSP and snippet fixtures
   integration/                  opt-in real LSP/Telescope/ABI/engine scripts
+  advisory/                     local advisory timing script; excluded from gates
 ```
 
 `./tests/run.sh`, `./tests/run.sh all`, and `make test` print colored `PASS` /
@@ -54,7 +55,9 @@ Named layers:
 
 `make test-layer LAYER=<name>` delegates to the same runner. Unknown layer
 names, missing paths, and directories with no `_spec.lua` files fail the runner
-instead of producing a false-green summary.
+instead of producing a false-green summary. `make perf-advisory` runs
+`tests/advisory/perf.lua` outside the runner; it never runs in `make check` or
+`make verify`.
 
 ## Harness (planned)
 
@@ -267,7 +270,7 @@ Verify:
 
 ### 9. Performance, observability, and structured logging (WP8)
 
-Implemented files: `tests/unit/observability_spec.lua` and `tests/helper/metrics.test.mjs`, selected by `make test-layer LAYER=observability` / `tests/run.sh observability`.
+Implemented files: `tests/unit/observability_spec.lua` and `tests/helper/metrics.test.mjs`, selected by `make test-layer LAYER=observability` / `tests/run.sh observability`. `tests/advisory/perf.lua` is the local timing tool selected by `make perf-advisory`; it is not a gate.
 
 Verify:
 - Stable, versioned payload schemas for all five `User` autocommands (`StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`): assert exact field names/types from the fake events, with schema version aligned to `config_version` and protocol `strdl/1`.
@@ -444,6 +447,24 @@ How to report:
 - Compare results to the advisory budgets and record regressions as follow-up work for WP8; **never fail a required CI job on a budget miss**.
 - Include only counters and durations — no composition text and no base64 frame payloads in reports or logs.
 
+### Local advisory result (not a CI gate)
+
+`NO_COLOR=1 make perf-advisory` was run locally with fake LSP/engine/frame sources
+only. Defaults were used: 120 eval samples after a 10-eval warm-up, 2000 frames
+after a 200-frame warm-up, queue limit 4, 5 ms timer tick, and fake seed
+`20261129`. The timer recorded 3 ticks over 17.7 ms; no tick was missed. Peak RSS
+was read from `/proc/self/status` (`VmHWM`). No browser, real server, real
+Telescope, network, telemetry, composition text, or PNG payload was involved.
+
+| OS / Neovim / Node | Eval median | Eval p95 | Frame median | Frame p95 | Drops | Peak RSS | Fixture | Seed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| Linux 7.2.15-1-omarchy / 0.12.6 / v26.13.1 | 0.026 ms | 0.043 ms | 0.002 ms | 0.006 ms | 2000 | 17556 KiB | `composition_corpus_v1` | 20261129 |
+
+Both medians and p95 values are far below the 16 ms eval and 4 ms frame advisory
+budgets in this local run. No timing budget failed anything. Real-engine frame
+bursts, slow-eval behavior, and helper metrics under a real high-rate stream are
+still unverified.
+
 ## Definition of done for test coverage
 
 Checked items are covered by local deterministic gates in the current tree.
@@ -464,6 +485,6 @@ Unchecked items are future work or require an external CI run.
 - [ ] Tutorial, dashboard, optional text objects, glossary/troubleshooting, statusline format, and `commentstring = '//'` are covered.
 - [ ] Session persistence under `stdpath('data')` with opt-out, named sessions, no browser-profile persistence, and per-session cleanup are covered.
 - [x] Health distinguishes missing components, reports versions/consent, and states that no visible browser window is expected.
-- [ ] Performance budgets are measured with the advisory procedure and reported without gating required CI.
+- [x] Performance budgets are measured with the local advisory procedure and reported without gating required CI; real-engine/high-rate verification remains unchecked.
 - [x] Real server, real hidden browser, real Telescope, real export, and Node 26 checks are documented as opt-in and excluded from required CI.
 - [x] No test sends data to an external service and no telemetry is emitted.

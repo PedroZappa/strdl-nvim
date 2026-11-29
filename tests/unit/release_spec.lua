@@ -96,6 +96,22 @@ test.run('test runner rejects invalid layers and empty paths', function()
   test.ok(empty:find('ERROR: no *_spec.lua files found', 1, true) ~= nil, 'empty layer reports the cause')
 end)
 
+test.run('advisory performance tool stays outside required gates', function()
+  local makefile = read(root .. '/Makefile')
+  test.ok(makefile:find('perf-advisory:', 1, true) ~= nil, 'Makefile exposes the advisory tool')
+
+  local advisory = makefile:match('perf%-advisory:[^\n]*\n(.-)\n\n') or ''
+  test.ok(advisory:find('tests/advisory/perf.lua', 1, true) ~= nil, 'advisory target runs the local script')
+
+  local check = makefile:match('check:[^\n]*\n(.-)\n\n') or ''
+  local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
+  test.ok(check:find('perf-advisory', 1, true) == nil, 'check does not gate on advisory timing')
+  test.ok(verify:find('perf-advisory', 1, true) == nil, 'verify does not gate on advisory timing')
+
+  local runner = read(root .. '/tests/run.sh')
+  test.ok(runner:find('tests/advisory', 1, true) == nil, 'test runner excludes the advisory tool')
+end)
+
 test.run('required gate excludes opt-in integrations', function()
   local runner = read(root .. '/tests/run.sh')
   test.ok(runner:find('tests/unit', 1, true) ~= nil, 'runner includes unit specs')

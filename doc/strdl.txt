@@ -622,6 +622,10 @@ not hard gates. The current behavior is:
 - :StrdlPerf / strdl.perf() reports eval, frame, event, and control counters,
   bounded duration samples, budget overruns, eval/history/log totals, and
   observed queue depths. Values are local-only and never sent externally.
+- make perf-advisory runs tests/advisory/perf.lua with local fakes and reports
+  median/p95 timing, drop counts, timer ticks, and peak RSS. It is not part of
+  make check, make verify, or required CI; the recorded local result is in
+  docs/TEST_PLAN.md.
 - runtime.performance = { eval_budget_ms = 16, frame_budget_ms = 4,
   track_metrics = true } sets advisory budgets. A slow eval or frame stream is
   degraded by latest-wins eval coalescing and bounded frame/event queues, not

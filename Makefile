@@ -34,7 +34,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer vendor-strudel syntax check verify health real-engine-smoke docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel syntax check verify health real-engine-smoke docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -62,6 +62,12 @@ test-layer: ## Run one named layer; LAYER must be one of $(LAYER_NAMES)
 	@echo "$(YEL)Running test layer $(LAYER)...$(D)"
 	@$(TEST_RUNNER) "$(LAYER)"
 	@echo "$(YEL)* $(_SUCCESS) Layer completed$(D)"
+
+perf-advisory: ## Run local advisory timing measurement; never gates check or verify
+	@echo "$(YEL)Running advisory performance measurement (not a CI gate)...$(D)"
+	@$(NVIM) --headless --noplugin -u tests/minimal_init.lua \
+		-c 'luafile tests/advisory/perf.lua' -c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Advisory measurement completed$(D)"
 
 vendor-strudel: ## Copy installed Strudel ESM builds into public/vendor
 	@echo "$(YEL)Vendoring local Strudel packages...$(D)"
