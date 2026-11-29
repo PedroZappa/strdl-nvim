@@ -626,6 +626,11 @@ not hard gates. The current behavior is:
   median/p95 timing, drop counts, timer ticks, and peak RSS. It is not part of
   make check, make verify, or required CI; the recorded local result is in
   docs/TEST_PLAN.md.
+- make real-engine-perf runs tests/integration/real_engine_perf.mjs with a
+  local hidden Chromium. It verifies a real draw frame burst, heavier
+  no-autostart evaluations, and bounded helper counters without adding a
+  protocol method. It is opt-in, not a required gate, and its result is in
+  docs/TEST_PLAN.md.
 - runtime.performance = { eval_budget_ms = 16, frame_budget_ms = 4,
   track_metrics = true } sets advisory budgets. A slow eval or frame stream is
   degraded by latest-wins eval coalescing and bounded frame/event queues, not
@@ -1138,6 +1143,7 @@ Node 24. Nightly Neovim and Node 26 are advisory/opt-in.
 
 Opt-in scripts under tests/integration/ are never called by the required gate:
   STRDL_REAL_ENGINE=1   tests/integration/real_headless_engine.sh
+  STRDL_REAL_ENGINE=1   tests/integration/real_engine_perf.mjs
   STRDL_REAL_LSP=1      tests/integration/real_lsp.sh
   STRDL_REAL_TELESCOPE=1 tests/integration/real_telescope.sh
   STRDL_ABI_CHECK=1     tests/integration/abi_check.sh

@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus the WP1–WP7 deterministic cores/gate and the WP8 deterministic observability core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, and thin commands. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP8 implements advisory perf counters, bounded event backpressure, strict control priority with helper-side cancellation, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, a local JSON `health_report()`, and a local advisory timing tool reported in `docs/TEST_PLAN.md`. WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after that smoke verified a real draw PNG frame; WP5–WP8 remain PARTIAL until their documented real-world/CI verification completes. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, accessibility, workspace, exports, onboarding, and multi-session work is WP9–WP13. Nothing here should be read as a statement that those WP9–WP13 features have been built.
+**Status: design contract plus the WP1–WP7 deterministic cores/gate and the WP8 deterministic observability core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, and thin commands. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP8 implements advisory perf counters, bounded event backpressure, strict control priority with helper-side cancellation, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, a local JSON `health_report()`, a local advisory timing tool, and opt-in real hidden-engine frame/eval/metrics verification reported in `docs/TEST_PLAN.md`. WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after that smoke verified a real draw PNG frame; WP5–WP8 remain PARTIAL until their documented real-world/CI verification completes. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, accessibility, workspace, exports, onboarding, and multi-session work is WP9–WP13. Nothing here should be read as a statement that those WP9–WP13 features have been built.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -123,6 +123,7 @@ strdl.nvim/
     │   └── snippets/
     ├── integration/
     │   ├── real_headless_engine.sh (opt-in)
+    │   ├── real_engine_perf.mjs (opt-in)
     │   ├── real_lsp.sh + real_lsp.lua (opt-in)
     │   ├── real_telescope.sh + real_telescope.lua (opt-in)
     │   ├── abi_check.sh + abi_check.lua (opt-in)
@@ -146,6 +147,7 @@ strdl.nvim/
     │   ├── lsp_v1_spec.lua
     │   ├── headless_runtime_spec.lua
     │   ├── real_headless_engine.sh (opt-in, not a required gate)
+    │   ├── real_engine_perf.mjs (opt-in, not a required gate)
     │   ├── visual_frames_spec.lua
     │   ├── pattern_events_spec.lua
     │   └── telescope_extension_spec.lua
@@ -228,7 +230,7 @@ Notes on the proposed tree:
 | `lua/strdl/health.lua` | `:checkhealth strdl`: Neovim/ABI/parser/query/LSP/Node/helper/hidden-engine/visual-backend/config-version/consent checks plus the full negotiated handshake after start. |
 | `runtime-helper/index.mjs` | Helper process entry: stdin/stdout JSON-lines loop, request dispatch, event emission. |
 | `runtime-helper/protocol.mjs` | Shared `strdl/1` envelope helpers and validation. |
-| `runtime-helper/metrics.mjs` | Advisory helper-side eval/frame/event/control counters with bounded samples. |
+| `runtime-helper/metrics.mjs` | Advisory helper-side eval/frame/event/control counters with bounded samples; emitted frame envelopes increment event-dispatch counters. |
 | `runtime-helper/browser.mjs` | Planned hidden/headless Chromium lifecycle and page bootstrap. |
 | `runtime-helper/engine.mjs` | Planned `@strudel/web` / `@strudel/repl` bootstrap inside the hidden page. |
 | `runtime-helper/visuals.mjs` | Planned canvas capture, PNG encoding, fps/byte caps, native pattern-event normalization. |

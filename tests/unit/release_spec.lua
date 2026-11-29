@@ -123,7 +123,9 @@ test.run('required gate excludes opt-in integrations', function()
   local makefile = read(root .. '/Makefile')
   local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
   test.ok(verify:find('parser%-install', 1, true) == nil, 'verify does not install a parser')
-  test.ok(verify:find('real%-engine%-smoke', 1, true) == nil, 'verify does not run the real engine')
+  test.ok(verify:find('real%-engine%-smoke', 1, true) == nil, 'verify does not run the real engine smoke')
+  test.ok(verify:find('real%-engine%-perf', 1, true) == nil, 'verify does not run real engine performance checks')
+  test.ok(runner:find('real_engine_perf', 1, true) == nil, 'runner does not call the real performance script')
 end)
 
 test.finish()

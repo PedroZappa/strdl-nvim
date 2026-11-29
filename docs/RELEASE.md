@@ -76,6 +76,7 @@ These are local, explicit, and never part of the required gate:
 
 ```sh
 STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh
+STRDL_REAL_ENGINE=1 node tests/integration/real_engine_perf.mjs
 STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh
 STRDL_REAL_TELESCOPE=1 sh tests/integration/real_telescope.sh
 STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh
@@ -109,8 +110,9 @@ service.
 - Full draw view selection, accessibility fallbacks, project-local config,
   snippet trust/recents, samples, exports, OSC/WebMIDI, onboarding, and
   multi-session are post-first-release work (WP9–WP13).
-- WP8 metrics are advisory; `make perf-advisory` has recorded local synthetic
-  median/p95 timing in `docs/TEST_PLAN.md`, but real hidden-engine high-rate
-  timing remains unverified. `:StrdlTutorial`
-  and bare `:Strdl` remain local stubs until their full UX lands; `:StrdlPerf`
-  reports the implemented WP8 counters.
+- WP8 metrics are advisory; `make perf-advisory` records local synthetic
+  median/p95 timing and `make real-engine-perf` verified real hidden-engine
+  frame bursts, heavier no-autostart evaluation, and bounded helper counters,
+  all reported in `docs/TEST_PLAN.md`. No timing budget gates CI.
+  `:StrdlTutorial` and bare `:Strdl` remain local stubs until their full UX
+  lands; `:StrdlPerf` reports the implemented WP8 counters.

@@ -56,8 +56,21 @@ async function packageVersion(relativePaths) {
 }
 
 export function createDispatcher(options = {}) {
-  const emit = options.emit || (() => {});
   const session = options.session || 'default';
+  const metrics = createMetrics();
+  const rawEmit = options.emit || (() => {});
+  const emit = (envelope) => {
+    const frameEvent = envelope && typeof envelope.event === 'string'
+      && (envelope.event === 'visual_frame' || envelope.event === 'frame');
+    const started = frameEvent ? metrics.now() : 0;
+    try {
+      rawEmit(envelope);
+    } finally {
+      if (frameEvent) {
+        metrics.recordEvent('dispatched', envelope.event, metrics.now() - started);
+      }
+    }
+  };
 
   let state = 'absent';
   let connectedState = 'disconnected';
@@ -72,7 +85,6 @@ export function createDispatcher(options = {}) {
   let pendingEval = null;
   let visual = null;
   let cancelEpoch = 0;
-  const metrics = createMetrics();
 
   const log = (level, message, data = null) => emitLog(emit, session, level, message, data);
 

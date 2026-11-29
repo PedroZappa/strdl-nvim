@@ -4,6 +4,7 @@ import { METRICS_VERSION, createMetrics } from '../../runtime-helper/metrics.mjs
 import { request } from '../../runtime-helper/protocol.mjs';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
 
 export default [
   {
@@ -46,6 +47,42 @@ export default [
       assert.equal(metrics.snapshot().counters.eval.completed, 0, 'reset clears counters');
       metrics.recordControl('queued', 'stop');
       assert.equal(metrics.snapshot().counters.controls.priority, 1, 'priority survives reset');
+    },
+  },
+  {
+    name: 'dispatcher records emitted visual frames in bounded event metrics',
+    fn: async () => {
+      const emitted = [];
+      const engine = {
+        attach: async () => {},
+        detach() {},
+        close: async () => {},
+        captureFrame: async () => ({ data_url: PNG_DATA_URL, width: 1, height: 1 }),
+        patternEvents: async () => null,
+      };
+      const dispatcher = createDispatcher({
+        emit: (envelope) => emitted.push(envelope),
+        engineFactory: async () => engine,
+      });
+      await dispatcher.dispatch(request(1, 'hello', {}));
+      await dispatcher.dispatch(request(2, 'connect', {}));
+      const started = await dispatcher.dispatch(request(3, 'start_visual', {
+        source: 'draw',
+        fps: 1000,
+      }));
+      assert.equal(started.ok, true, 'the visual stream started');
+
+      const deadline = Date.now() + 1000;
+      while (!emitted.some((entry) => entry.event === 'visual_frame') && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const frames = emitted.filter((entry) => entry.event === 'visual_frame');
+      assert.ok(frames.length > 0, 'the helper emitted a real visual_frame envelope');
+      assert.ok(dispatcher.metrics.counters.events.dispatched >= frames.length);
+      assert.ok(dispatcher.metrics.samples.events <= 128, 'event samples stay bounded');
+
+      await dispatcher.dispatch(request(4, 'stop_visual', { source: 'draw' }));
+      await dispatcher.close();
     },
   },
   {

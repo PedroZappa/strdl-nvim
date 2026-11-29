@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI; real-engine/high-rate verification remains, so WP8 is PARTIAL. WP9–WP13 layers below stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9–WP13 layers below stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -387,6 +387,7 @@ or contacts a network service.
 
 - `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use published `strudel-lsp-server@1.0.0`; open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake.
 - `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`): opt-in real hidden/headless Chromium smoke. It checks Node, `playwright-core`, and local bundled-page prerequisites, then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, with no network, and scans emitted events for `eval_error`. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Consent/log/control/visual behavior and window visibility are covered by deterministic fakes or remain opt-in verification, not by this smoke check.
+- `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-perf`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It captures a real draw PNG frame burst, runs heavier no-autostart evaluations while frames continue, checks frame ordering/payload metadata, and reads advisory helper counters directly without adding a protocol method. It prints counters and durations only, never composition text or base64 frames, and is excluded from required gates.
 - `tests/integration/real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`): run with an actual `telescope.nvim` install; assert `:Telescope`, extension registration, snippet entries, preview lines, and all three shared action names. Interactive preview highlighting and key mappings are printed as a manual check.
 - `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim and parse both official query files from local sources.
 - `tests/integration/real_export.sh` (planned): with real `@strudel` packages, verify WAV/PNG/event-log exports to a temporary local directory and confirm audio reinitialization; no network.
@@ -461,9 +462,20 @@ Telescope, network, telemetry, composition text, or PNG payload was involved.
 | Linux 7.2.15-1-omarchy / 0.12.6 / v26.13.1 | 0.026 ms | 0.043 ms | 0.002 ms | 0.006 ms | 2000 | 17556 KiB | `composition_corpus_v1` | 20261129 |
 
 Both medians and p95 values are far below the 16 ms eval and 4 ms frame advisory
-budgets in this local run. No timing budget failed anything. Real-engine frame
-bursts, slow-eval behavior, and helper metrics under a real high-rate stream are
-still unverified.
+budgets in this local run. No timing budget failed anything.
+
+### Opt-in real-engine verification (not a CI gate)
+
+`NO_COLOR=1 make real-engine-perf` passed locally against hidden Chromium
+158.0.8127.88 and vendored `@strudel` assets, with protocol `strdl/1` and no
+audio autostart, network fetch, visible window, or telemetry. It captured 140
+real `draw`/`pianoroll` PNG frames (seq 1–140, 160×90 canvas, median 684 bytes),
+then completed three heavier no-autostart evaluations with 32/64/96 voices
+(observed median 13 ms, helper-reported median 10 ms) while frames continued. No
+`eval_error` event was emitted. Helper metrics reported
+`events_dispatched=140`, `eval_completed=3`, and `samples.events=128`, showing
+the event sample cap under a stream longer than the 128-sample bound. The script
+printed only counters and durations: no composition text or base64 payload.
 
 ## Definition of done for test coverage
 
@@ -485,6 +497,6 @@ Unchecked items are future work or require an external CI run.
 - [ ] Tutorial, dashboard, optional text objects, glossary/troubleshooting, statusline format, and `commentstring = '//'` are covered.
 - [ ] Session persistence under `stdpath('data')` with opt-out, named sessions, no browser-profile persistence, and per-session cleanup are covered.
 - [x] Health distinguishes missing components, reports versions/consent, and states that no visible browser window is expected.
-- [x] Performance budgets are measured with the local advisory procedure and reported without gating required CI; real-engine/high-rate verification remains unchecked.
+- [x] Performance budgets are measured with the local advisory procedure and reported without gating required CI; an opt-in real-engine frame burst/heavy-eval/metrics check also passed.
 - [x] Real server, real hidden browser, real Telescope, real export, and Node 26 checks are documented as opt-in and excluded from required CI.
 - [x] No test sends data to an external service and no telemetry is emitted.

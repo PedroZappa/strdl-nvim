@@ -35,8 +35,9 @@ tree.
 - WP8: advisory eval/frame/event/control counters, bounded helper-event
   backpressure, strict control priority with helper-side cancellation,
   structured/redacted logs, versioned event/status schemas, a measured
-  `:StrdlPerf`, a local JSON `health_report()`, and the `make perf-advisory`
-  timing tool outside required gates.
+  `:StrdlPerf`, a local JSON `health_report()`, the `make perf-advisory`
+  timing tool, helper event-dispatch counters, and the opt-in
+  `make real-engine-perf` verification outside required gates.
 
 ### Fixed
 
@@ -63,6 +64,9 @@ tree.
 - WP8: `NO_COLOR=1 make perf-advisory` completed on local fake LSP/engine/frame
   sources with no budget overruns, no missed timer ticks, and no telemetry; the
   median/p95 table is in `docs/TEST_PLAN.md`.
+- WP8: `NO_COLOR=1 make real-engine-perf` verified 140 real hidden-engine draw
+  frames, three heavier no-autostart evaluations, and helper event samples
+  capped at 128; the result is in `docs/TEST_PLAN.md`.
 
 ### Known limitations
 
@@ -70,6 +74,7 @@ tree.
   remain WP9.
 - WP5 and WP6 remain PARTIAL until broader real-engine/Telescope verification
   and the full dashboard/glossary land in later work.
-- WP8 is PARTIAL: the local synthetic advisory timing result is recorded, but
-  real hidden-engine high-rate verification remains. WP9–WP13 are post-first-release work and are not claimed
+- WP8 is PARTIAL: local synthetic timing and opt-in real hidden-engine
+  frame/eval/metrics verification are recorded, but a follow-on release
+  increment remains. WP9–WP13 are post-first-release work and are not claimed
   here.
