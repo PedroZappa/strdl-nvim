@@ -36,7 +36,20 @@ local defaults = {
   runtime = {
     enable = true,
     provider = 'headless',
+    default_session = 'default',
+    protocol = 'strdl/1',
+    auto_connect = true,
+    reconnect = true,
+    timeout_ms = 2000,
+    auto_eval = false,
+    helper = false,
+    adapter = false,
     engine = {
+      mode = 'hidden',
+      url = false,
+      chromium = false,
+      launch_args = {},
+      cdp_port = 0,
       autoplay_gesture = false,
       headless_browser = true,
     },
@@ -49,6 +62,10 @@ local defaults = {
       debounce_ms = 250,
     },
     history = { max_entries = 200 },
+    safety = {
+      require_parse_ok = true,
+      max_code_bytes = 65536,
+    },
     performance = {
       eval_budget_ms = 16,
       frame_budget_ms = 4,
@@ -288,6 +305,30 @@ local function string_list(value)
   return true
 end
 
+local function string_array(value)
+  if type(value) ~= 'table' then
+    return false
+  end
+  for _, item in ipairs(value) do
+    if type(item) ~= 'string' then
+      return false
+    end
+  end
+  return true
+end
+
+local function optional_table_or_false(value)
+  return value == false or type(value) == 'table'
+end
+
+local function optional_string_or_false(value)
+  return value == false or type(value) == 'string'
+end
+
+local function nonnegative_number(value)
+  return type(value) == 'number' and value >= 0
+end
+
 local function validate(cfg)
   local runtime = cfg.runtime
 
@@ -322,8 +363,60 @@ local function validate(cfg)
     last_errors[#last_errors + 1] = 'diagnostics.signs must be a boolean'
   end
 
+  if type(runtime.enable) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.enable must be a boolean'
+  end
   if not one_of(runtime.provider, { 'headless', 'custom', 'noop' }) then
     last_errors[#last_errors + 1] = 'runtime.provider must be headless, custom, or noop'
+  end
+  if type(runtime.default_session) ~= 'string' or runtime.default_session == '' then
+    last_errors[#last_errors + 1] = 'runtime.default_session must be a non-empty string'
+  end
+  if runtime.protocol ~= M.PROTOCOL_VERSION then
+    last_errors[#last_errors + 1] = 'runtime.protocol must be strdl/1'
+  end
+  if type(runtime.auto_connect) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.auto_connect must be a boolean'
+  end
+  if type(runtime.reconnect) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.reconnect must be a boolean'
+  end
+  if type(runtime.auto_eval) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.auto_eval must be a boolean'
+  end
+  if not positive_number(runtime.timeout_ms) then
+    last_errors[#last_errors + 1] = 'runtime.timeout_ms must be positive'
+  end
+  if not optional_table_or_false(runtime.helper) then
+    last_errors[#last_errors + 1] = 'runtime.helper must be false or a table'
+  end
+  if not optional_table_or_false(runtime.adapter) then
+    last_errors[#last_errors + 1] = 'runtime.adapter must be false or a table'
+  end
+  if not one_of(runtime.engine.mode, { 'hidden' }) then
+    last_errors[#last_errors + 1] = 'runtime.engine.mode must be hidden'
+  end
+  if not optional_string_or_false(runtime.engine.url) then
+    last_errors[#last_errors + 1] = 'runtime.engine.url must be false or a string'
+  elseif type(runtime.engine.url) == 'string' and runtime.engine.url == '' then
+    last_errors[#last_errors + 1] = 'runtime.engine.url must not be empty'
+  end
+  if not optional_string_or_false(runtime.engine.chromium) then
+    last_errors[#last_errors + 1] = 'runtime.engine.chromium must be false or a string'
+  elseif type(runtime.engine.chromium) == 'string' and runtime.engine.chromium == '' then
+    last_errors[#last_errors + 1] = 'runtime.engine.chromium must not be empty'
+  end
+  if not string_array(runtime.engine.launch_args) then
+    last_errors[#last_errors + 1] = 'runtime.engine.launch_args must be a string list'
+  end
+  if not nonnegative_number(runtime.engine.cdp_port) then
+    last_errors[#last_errors + 1] = 'runtime.engine.cdp_port must be non-negative'
+  end
+  if type(runtime.safety.require_parse_ok) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.safety.require_parse_ok must be a boolean'
+  end
+  if not positive_number(runtime.safety.max_code_bytes) then
+    last_errors[#last_errors + 1] = 'runtime.safety.max_code_bytes must be positive'
   end
   if runtime.engine.autoplay_gesture ~= false and runtime.engine.autoplay_gesture ~= 'prompt' then
     last_errors[#last_errors + 1] = 'runtime.engine.autoplay_gesture must be false or "prompt"'

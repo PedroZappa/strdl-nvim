@@ -120,8 +120,9 @@ strdl.nvim/
     │   ├── eval_scope_spec.lua
     │   ├── eval_policy_spec.lua
     │   ├── fragment_composition_spec.lua
-    │   ├── runtime_protocol_spec.lua
-    │   ├── session_lifecycle_spec.lua
+    │   ├── runtime_spec.lua
+    │   ├── runtime_protocol_spec.lua (planned split)
+    │   ├── session_lifecycle_spec.lua (planned split)
     │   ├── visual_stream_spec.lua
     │   ├── image_backend_spec.lua
     │   ├── native_visualizer_spec.lua
@@ -144,11 +145,18 @@ strdl.nvim/
     │   └── snippets/
     │       ├── drums.strudel
     │       └── bass.strdl
+    ├── harness/
+    │   ├── fake_lsp.lua
+    │   └── fake_runtime.lua
     └── helper/
+        ├── harness.mjs
         ├── protocol.test.mjs
         ├── engine.test.mjs
-        └── visuals.test.mjs
+        ├── run.mjs
+        └── visuals.test.mjs (planned)
 ```
+
+WP3 currently implements the runtime files above except the planned `package-lock.json`, `visuals.mjs`, and split specs; the runtime suite is consolidated in `tests/unit/runtime_spec.lua` and `tests/helper/`.
 
 Notes on the proposed tree:
 
@@ -286,16 +294,33 @@ local defaults = {
   runtime = {
     enable = true,
     provider = 'headless', -- 'headless' | 'custom' | 'noop'
+    default_session = 'default',
+    protocol = 'strdl/1',
+    auto_connect = true,
+    reconnect = true, -- retry policy is still pending WP3 verification
+    timeout_ms = 2000,
+    helper = false, -- false | { path = string }
+    adapter = false, -- false | custom provider table
+    auto_eval = false,
     engine = {
+      mode = 'hidden',
+      url = false,
+      chromium = false,
+      launch_args = {},
+      cdp_port = 0,
       autoplay_gesture = false, -- false | 'prompt'; never auto-granted
       headless_browser = true,
     },
     eval = {
+      fragment_context = 'definitions',
+      autostart = true,
+      should_hush = { buffer = true, fragment = false },
       auto_eval_mode = 'refresh_only', -- 'refresh_only' | 'autostart'
       in_flight = 'latest', -- v1: coalesced, newest wins, never concurrent
       debounce_ms = 250,
     },
     history = { max_entries = 200 },
+    safety = { require_parse_ok = true, max_code_bytes = 65536 },
     performance = {
       eval_budget_ms = 16,
       frame_budget_ms = 4,
@@ -601,9 +626,9 @@ Planned evaluation contract and policy:
 
 ---
 
-## 6. Proposed runtime provider interface
+## 6. Runtime provider interface (WP3 core implemented)
 
-The provider contract is asynchronous. Methods should not block Neovim, and callbacks should be invoked with `err` first.
+The provider contract is asynchronous. Methods must not block Neovim, and callbacks are invoked with `err` first. Provider methods are plain functions that receive their arguments followed by a callback; there is no `self`. Visual and I/O methods in this contract remain planned for later work packages.
 
 ```lua
 ---@class strdl.RuntimeCallbacks
@@ -658,8 +683,8 @@ The provider contract is asynchronous. Methods should not block Neovim, and call
 ---@field name string
 ---@field hello fun(cb: fun(err: string|nil, info: table|nil)): nil
 ---@field consent fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
----@field connect fun(opts: table, callbacks: strdl.RuntimeCallbacks): nil
----@field disconnect fun(cb?: fun(err: string|nil)): nil
+---@field connect fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
+---@field disconnect fun(cb?: fun(err: string|nil, result: table|nil)): nil
 ---@field subscribe_events fun(cb: fun(event: table)): fun(): nil
 ---@field evaluate fun(code: string, meta: strdl.EvalMeta, cb: fun(err: string|nil, result: strdl.EvalResult|nil)): nil
 ---@field stop fun(cb?: fun(err: string|nil)): nil
@@ -677,8 +702,11 @@ The provider contract is asynchronous. Methods should not block Neovim, and call
 ---@field export_png fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
 ---@field export_events fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
 ---@field configure_io fun(opts: table, cb?: fun(err: string|nil)): nil
+---@field quit fun(cb?: fun(err: string|nil, result: table|nil)): nil
 ---@field status fun(): table
 ```
+
+The WP3-implemented subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`. The visual, snapshot, export, and I/O methods above are contractual placeholders and currently answer `method_not_found` in the Node helper.
 
 Planned `meta` examples:
 
@@ -710,7 +738,7 @@ Event callback contract:
 
 - Event objects are plain Lua tables with a `type` field.
 - Planned types: `status`, `log`, `eval_error`, `eval_post`, `frame`, `pattern_events`, `visual_status`, `visual_visibility`.
-- `connect()` installs the shared `RuntimeCallbacks` fanout; `subscribe_events()` returns an unsubscribe function for additional consumers.
+- `subscribe_events()` returns an unsubscribe function. It is the event fanout used by the session; `connect()` only attaches the transport.
 - `frame` events carry a `strdl.VisualFrame`; `pattern_events` carry a `strdl.PatternEventBatch`.
 - Sequence numbers are monotonic per `stream_id`. Gaps are allowed and mean a frame/event batch was dropped by backpressure.
 - Frames are never queued without bound; the newest frame wins when the renderer is behind.
@@ -720,7 +748,7 @@ Event callback contract:
 
 ---
 
-## 7. Proposed Node helper JSON-lines protocol
+## 7. Node helper JSON-lines protocol (WP3 core implemented)
 
 Transport: one JSON object per line on stdin/stdout. stderr is reserved for human-readable diagnostics only. Every envelope carries `version = 'strdl/1'`. Request IDs are monotonic integers and are echoed in responses. Events have no `id`. No telemetry is emitted.
 
@@ -755,7 +783,7 @@ Handshake and consent:
 - `connect` only attaches the transport and no longer carries an `autoplay_consent` flag. It never performs a gesture.
 - Gesture-dependent requests require a successful `consent` with `{ "autoplay": true }` in the same session. This is driven by `:StrdlEnableAudio` / `strdl.grant_autoplay()`. `runtime.engine.autoplay_gesture = false` never grants; `'prompt'` may ask but never auto-grants. Consent is per session and is never persisted.
 
-Planned methods:
+Methods:
 
 | Method | Params | Result |
 | --- | --- | --- |
@@ -770,6 +798,7 @@ Planned methods:
 | `tempo` | `{ bpm }` | `{}` |
 | `mute` | `{ state }` | `{}` |
 | `logs` | `{}` | `{ entries }` |
+| `quit` | `{}` | `{ state = 'absent' }` |
 | `configure_visual` | `{ fps, max_frame_bytes, layout, pause_when_hidden, sources, accessible }` | `{ applied }` |
 | `start_visual` | `{ source, view?, fps?, window? }` | `{ stream_id, window }` |
 | `stop_visual` | `{ stream_id?, source? }` | `{ stopped }` |
@@ -781,13 +810,21 @@ Planned methods:
 | `export.events` | `{ path, session? }` | `{ path, count }` |
 | `osc.configure` | `{ enable?, host?, port? }` | `{ applied }` |
 | `midi.configure` | `{ enable? }` | `{ applied }` |
-| `status` | `{}` | `{ state, provider, session, engine }` |
+| `status` | `{}` | `{ state, provider, session, engine, consent }` |
 
-Planned error codes (lower snake_case strings):
+WP3 implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`. Visual, snapshot, export, and I/O rows above remain planned and currently return `method_not_found`.
+
+Error codes (lower snake_case strings; visual/I-O codes remain planned):
 
 | Code | Meaning |
 | --- | --- |
 | `protocol_version_mismatch` | `hello` reported a version other than `strdl/1`. |
+| `hello_required` | The first request on a connection was not `hello`. |
+| `invalid_params` | A required parameter was missing or invalid. |
+| `engine_not_connected` | An engine method was called before `connect`. |
+| `browser_unavailable` | Hidden Chromium could not be launched. |
+| `engine_unavailable` | The hidden Strudel page could not be loaded. |
+| `eval_superseded` | A newer evaluation replaced this request under `in_flight = 'latest'`. |
 | `autoplay_consent_required` | A gesture-dependent request arrived without per-session consent. |
 | `parse_unsafe` | Code/fragment composition failed a parse or size safety check. |
 | `frame_oversize` | A captured frame exceeded `max_frame_bytes`. |

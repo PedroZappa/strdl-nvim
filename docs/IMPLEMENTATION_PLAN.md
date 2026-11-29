@@ -1,6 +1,6 @@
 # Implementation Plan — `strdl.nvim` (planned)
 
-**Status:** Implementation is underway. WP0 (documentation baseline) and WP1 (foundation) are done; every remaining work package below describes future work.
+**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, and deterministic Lua/Node tests are implemented and passing; real hidden-Chromium integration, reconnect/backoff, and the later work packages below remain unverified or pending.
 
 This plan supersedes older wording in the repository. Where earlier documents describe a browser-attach/CDP runtime as the default, that text is historical prior art and is explicitly overridden here.
 
@@ -135,7 +135,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP3 — Headless runtime helper and provider state machine
 
-**Status:** PENDING.
+**Status:** PARTIAL — core protocol, Lua session state machine, `headless`/`custom`/`noop` providers, explicit and prompted consent, and deterministic Lua/Node tests are implemented and passing. Real hidden-Chromium/engine startup is wired but not exercised by gating tests; reconnect/backoff and visual/I-O protocol methods remain pending. This package is not marked DONE until those items are verified.
 
 **Goal:** Provide an optional, non-blocking runtime bridge with **no visible browser window**, plus `custom` and `noop` alternatives.
 
@@ -174,6 +174,8 @@ This plan supersedes older wording in the repository. Where earlier documents de
 - Logs and eval errors will surface as `User` autocommands and in the log buffer/quickfix path planned in WP5, with `evalError` producing one `StrdlRuntimeError` plus one structured log entry.
 - Disabling runtime or selecting `noop` will leave editing, Tree-sitter, and LSP unaffected.
 - Documentation and health output will describe the hidden engine, not a visible browser attach, and will report handshake versions and consent state.
+
+**Verification note (WP3):** `tests/unit/runtime_spec.lua` covers the Lua protocol, version rejection, lifecycle/cleanup, explicit and prompted consent, latest-wins eval coalescing, the single `StrdlRuntimeError` plus structured `StrdlLog` bridge, and `custom`/`noop` modes. `tests/helper/` covers the matching Node protocol, dispatcher consent gate, hidden-browser launch options with a fake browser, validated control methods, eval-error events, and helper-side coalescing. Both suites run through `tests/run.sh` without a real browser, network, or installed helper dependencies. The planned `get_code`/`set_code` mirror methods are intentionally not implemented because the locked no-hidden-buffer decision makes each eval carry its code and source `bufnr`.
 
 **Dependencies:** WP1. WP2 may proceed in parallel. WP4 depends on the protocol established here.
 

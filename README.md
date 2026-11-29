@@ -2,7 +2,7 @@
 
 Neovim integration for [Strudel](https://codeberg.org/uzu/strudel) live coding — with no visible browser window.
 
-> **Status: WP1 foundation and WP2 LSP lifecycle implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. Everything else below remains planned/proposed; the authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> **Status: WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. WP3 adds the `strdl/1` helper protocol, provider state machine, explicit/prompted autoplay consent, latest-eval coalescing, `:StrdlStart`, `:StrdlQuit`, `:StrdlConnect`, `:StrdlDisconnect`, and `:StrdlEnableAudio`. The real hidden-Chromium integration is wired but not gated; visuals, snippets, reconnect/backoff, and the rest below remain planned/proposed. The authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 `strdl.nvim` will combine:
 
@@ -52,8 +52,8 @@ Parser installation will be reported by `:checkhealth strdl`; the plugin will ow
 
 1. Open a `.strudel` file and run `:checkhealth strdl`; resolve any missing parser/server/runtime/visual items.
 2. Use `K` for hover, `<C-x><C-o>` for completion, `gd` for definition, and `grr` for references (never a `gr` mapping).
-3. Run `:StrdlStart` to create/own the helper and hidden Chromium. It reaches `ready` **without audio**; `:StrdlConnect` is for an already-running helper.
-4. Run `:StrdlEnableAudio` when you want sound. By default `runtime.engine.autoplay_gesture = false` means no gesture is simulated; `'prompt'` would ask on first audio start. The grant is per session only.
+3. Run `:StrdlStart` to create/own the helper and hidden Chromium. It reaches `ready` **without audio**; `:StrdlConnect` is for an already-running helper. The protocol and state machine are implemented and gated with fakes; actual engine startup requires the optional helper dependencies and local assets.
+4. Run `:StrdlEnableAudio` when you want sound. By default `runtime.engine.autoplay_gesture = false` means no gesture is simulated; `'prompt'` asks through `vim.ui.select` on first audio start. The grant is per session only.
 5. Evaluate with `<leader>se` (scope `auto`) or `<leader>sE` / bare `:StrdlEval` (whole buffer). Stop with `<leader>sS`; hardened panic with `<leader>sH`. Auto-eval defaults to `refresh_only` and cannot start a set.
 6. Show visuals with `:StrdlVisual native` or `<leader>sv`; use `:StrdlVisualSummary` for a textual event summary and `:StrdlVisualSnapshot [path]` for a PNG snapshot. Capture pauses when a visual is not visible.
 7. Find snippets with `<leader>sf`, `:StrdlSnippets`, or `:Telescope strdl snippets`. Picking never evaluates automatically.

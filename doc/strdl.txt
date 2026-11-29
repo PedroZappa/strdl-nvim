@@ -1,14 +1,17 @@
 *strdl.nvim*  Strudel live coding for Neovim
 *strdl*
 
-Status: WP1 foundation and WP2 LSP lifecycle are implemented. Filetype detection,
-config validation, Tree-sitter queries, health, :StrdlInfo, published-v1 stdio
-LSP, settings sync, capability-gated editing UX, :StrdlRestartLsp, and
-:StrdlDiagnostics are shipped. Every other command, API, and behavior below
-remains a planned contract. Implementation progress is tracked in
-docs/IMPLEMENTATION_PLAN.md. Where older planning files use a different
-hyphenated name, the canonical token in this help file is "steps"
-(see |strdl-visual|).
+Status: WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are
+implemented. Filetype detection, config validation, Tree-sitter queries,
+health, :StrdlInfo, published-v1 stdio LSP, settings sync, capability-gated
+editing UX, :StrdlRestartLsp, :StrdlDiagnostics, the strdl/1 helper protocol,
+provider state machine, explicit/prompted consent, latest-eval coalescing,
+and :StrdlStart/:StrdlQuit/:StrdlConnect/:StrdlDisconnect/:StrdlEnableAudio
+are shipped. Real hidden-Chromium startup is wired but not gated; visuals,
+snippets, reconnect/backoff, and the rest below remain planned contracts.
+Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Where older
+planning files use a different hyphenated name, the canonical token in this
+help file is "steps" (see |strdl-visual|).
 
 ==============================================================================
 CONTENTS                                                    *strdl-contents*
@@ -373,10 +376,13 @@ refusals use the log bridge instead.
 ==============================================================================
 HEADLESS RUNTIME AND EVALUATION                               *strdl-runtime*
 
-The planned default provider is "headless". A local Node helper launches
-Chromium in headless mode and loads a bundled Strudel page based on
-@strudel/web. No browser window is created. Web Audio via superdough runs
-inside that page.
+The default provider is "headless". A local Node helper speaks the versioned
+strdl/1 JSON-lines protocol and launches Chromium in headless mode to load a
+bundled Strudel page based on @strudel/web. No browser window is created.
+Web Audio via superdough runs inside that page. The protocol, session state
+machine, and consent gate are implemented and tested with fakes; real Chromium
+startup needs the optional helper dependencies and local assets and is not
+part of the gating suite.
 
 runtime.engine.url may point to a different page, but the default requires
 no public website. A visible debug mode is deferred, not the normal
@@ -384,7 +390,8 @@ workflow.
 
 Browser audio requires a user gesture. Consent is explicit and per session;
 see |strdl-consent|. With the default false setting, no gesture is simulated
-until :StrdlEnableAudio is used (or 'prompt' is configured and accepted).
+until :StrdlEnableAudio is used. With 'prompt', the first audio-start eval
+asks through vim.ui.select and grants only after acceptance.
 
 Strudel's own editor evaluates the whole document. strdl.nvim treats that as
 the safe default. Replacing a pattern while the scheduler runs does not
@@ -403,8 +410,9 @@ and import declarations are included before the target text so identifiers
 resolve. Fragment evaluation uses should_hush = false so named "$:" patterns
 are not wiped. Whole-buffer evaluation uses should_hush = true.
 
-All code is planned to go through the page's configured transpiler path.
-The plugin will never call raw Function().
+Code is sent through the helper's evaluate method to the page's configured
+transpiler path. The plugin never calls raw Function() and never maintains a
+hidden synced buffer.
 
 Use :StrdlStop to stop the scheduler, :StrdlPause to preserve phase where
 supported, :StrdlHush to clear named patterns and transforms, and
@@ -425,8 +433,8 @@ SESSION LIFECYCLE                                    *strdl-session-lifecycle*
   killing owned processes.
 - There is no hidden synced buffer. Evaluation carries the source bufnr in
   its metadata and autocmd payloads.
-- VimLeavePre cleanup is planned to reap all owned processes and visual
-  windows.
+- VimLeavePre cleanup calls runtime quit to reap owned helper processes;
+  visual-window cleanup remains planned with WP4.
 - strdl.sessions() is experimental until multi-session support is defined.
 
 EVALUATION POLICY                                        *strdl-eval-policy*
@@ -573,8 +581,10 @@ OBSERVABILITY BRIDGE                                       *strdl-observability*
 - Safety refusals and consent denials are structured StrdlLog entries with
   data.kind = 'safety_refusal' or 'consent_denied'. They do not introduce new
   autocommands.
-- Planned error codes include AUTOPLAY_CONSENT_REQUIRED, SAFETY_REFUSAL,
-  EVAL_ERROR, FRAME_TOO_LARGE, and METHOD_NOT_FOUND.
+- Runtime error codes use lower snake_case, for example
+  autoplay_consent_required, eval_error, eval_superseded, and
+  protocol_version_mismatch. Planned later codes include safety_refusal and
+  frame_oversize.
 - Visual frames and pattern-event batches arrive through provider callbacks.
 
 ROADMAP PACKAGES                                              *strdl-roadmap*
@@ -659,7 +669,7 @@ gap rather than guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-Planned commands (all are planned wrappers over the Lua API):
+Commands marked "implemented" are live thin wrappers over the Lua API; all others are planned contracts.
 
 :Strdl [scope]                     Status overview when bare; with a scope,
                                    same as :StrdlEval.
@@ -671,11 +681,11 @@ Planned commands (all are planned wrappers over the Lua API):
 :StrdlPanic                        Stop + hush + mute.
 :StrdlTempo {bpm}                  Set tempo; mapping prefills current BPM.
 :StrdlMute                         Toggle mute.
-:StrdlEnableAudio                  Grant autoplay gesture for this session.
-:StrdlStart                        Start owned helper/Chromium to ready (no audio).
-:StrdlQuit                         Stop/close/kill owned processes.
-:StrdlConnect                      Attach the active provider transport.
-:StrdlDisconnect                   Detach transport without killing processes.
+:StrdlEnableAudio                  Grant autoplay gesture for this session (implemented).
+:StrdlStart                        Start owned helper/Chromium to ready, no audio (implemented).
+:StrdlQuit                         Stop/close/kill owned processes (implemented).
+:StrdlConnect                      Attach the active provider transport (implemented).
+:StrdlDisconnect                   Detach transport without killing processes (implemented).
 :StrdlVisual [source]              Show/toggle draw, hydra, native, or all.
 :StrdlVisualStop [source]          Stop capture and close visual windows.
 :StrdlVisualSummary                Textual summary of active visual streams.
@@ -683,13 +693,13 @@ Planned commands (all are planned wrappers over the Lua API):
 :StrdlSnippets [filter]            Browse snippets via Telescope or fallback.
 :Telescope strdl snippets          Telescope extension (when available).
 :StrdlLogs                         Open captured runtime logs/errors.
-:StrdlRestartLsp                   Restart the language server.
-:StrdlDiagnostics mute/unmute/toggle  Control diagnostic display.
+:StrdlRestartLsp                   Restart the language server (implemented).
+:StrdlDiagnostics mute/unmute/toggle  Control diagnostic display (implemented).
 :StrdlToggleAutoEval               Toggle debounced auto-eval.
 :StrdlHistory                      Open bounded eval history.
 :StrdlPerf                         Show local performance counters.
 :StrdlTutorial                     Open a local, offline walkthrough.
-:StrdlInfo                         Show session, LSP, parser, and runtime status.
+:StrdlInfo                         Show session, LSP, parser, and runtime status (implemented).
 :StrdlHealth                       Alias of ":checkhealth strdl".
 
 ==============================================================================
@@ -726,8 +736,8 @@ consent: :StrdlEnableAudio is deliberately explicit.
 ==============================================================================
 LUA API                                                          *strdl-api*
 
-Canonical API. The WP1/WP2 entries are live; later commands are planned thin
-wrappers over these:
+Canonical API. The WP1/WP2 entries and the WP3 lifecycle entries below are
+live; later commands are planned thin wrappers over these:
 
 >lua
   local strdl = require('strdl')
@@ -779,13 +789,14 @@ structured data.
 ==============================================================================
 AUTOCOMMANDS                                              *strdl-autocommands*
 
-Exactly five User autocommands are planned, with these payload schemas:
+Exactly five User autocommands are planned, with these payload schemas. The
+runtime-emitted three are implemented and include version = 'strdl/1':
 
-  StrdlEvalPre        { bufnr, range, scope, code, session, should_hush }
-  StrdlEvalPost       { bufnr, range, scope, ok, latency_ms, error, session }
-  StrdlRuntimeError   { message, code, session, source }
-  StrdlLog            { level, message, data, session }
-  StrdlStatusChanged  { component = 'runtime'|'lsp'|'visual', state, previous, session }
+  StrdlEvalPre        { bufnr, range, scope, code, session, should_hush } (planned)
+  StrdlEvalPost       { bufnr, range, scope, ok, latency_ms, error, session } (planned)
+  StrdlRuntimeError   { message, code, session, source } (implemented)
+  StrdlLog            { level, message, data, session } (implemented)
+  StrdlStatusChanged  { component = 'runtime'|'lsp'|'visual', state, previous, session } (implemented)
 
 Example planned listener:
 
@@ -810,14 +821,15 @@ Run :StrdlHealth, or ":checkhealth strdl".
 
 Checks include Neovim version, Tree-sitter ABI, parser path/version, query
 availability, Node/npm versions, server executable/version, LSP attach state,
-status of the hidden helper and Chromium, CDP reachability, autoplay consent
-state, visual backend and capture health, Telescope availability, snippet
-directories, project config validity, and plugin conflicts.
+local helper presence and hidden-Chromium executable candidates, runtime state
+and handshake, autoplay consent state, visual backend candidates, Telescope
+availability, snippet directories, project config validity, and plugin conflicts.
 
 HEALTH REPORT                                              *strdl-health-report*
 
-The planned handshake report includes helper_version, protocol_version,
-bundled @strudel package versions, Chromium version, and capabilities.
+After a successful start, the handshake report includes helper_version,
+protocol_version, bundled @strudel package versions, Chromium version, and
+capabilities and is exposed through runtime status and health.
 strdl.health_report() returns the same data as a structured table. Consent
 is reported as "not granted", "prompt configured", or "granted". Config
 version and protocol version are reported separately from the LSP version.

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>strdl.nvim hidden engine</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html, body { margin: 0; background: #000; color: #888; font: 12px monospace; }
+    body { padding: 8px; }
+    #host { display: none; }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "@strudel/web": "./vendor/@strudel/web.js",
+      "@strudel/repl": "./vendor/@strudel/repl.js",
+      "@strudel/draw": "./vendor/@strudel/draw.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="status">strdl hidden engine: loading</div>
+  <div id="host"></div>
+  <script type="module">
+    const status = document.getElementById('status');
+
+    function unavailableMirror(message) {
+      const fail = () => Promise.reject(new Error(message));
+      window.strudelMirror = {
+        unavailable: true,
+        reason: message,
+        evaluate: fail,
+        stop: fail,
+        pause: fail,
+        hush: fail,
+        tempo: fail,
+        mute: fail,
+        logs: () => [],
+        status: () => ({ state: 'unavailable', reason: message }),
+        repl: { state: { evalError: message } },
+      };
+      status.textContent = `strdl hidden engine: ${message}`;
+    }
+
+    try {
+      const web = await import('@strudel/web');
+      const webEvaluate = typeof web.evaluate === 'function' ? web.evaluate : null;
+      if (typeof web.initStrudel === 'function') {
+        await web.initStrudel();
+      }
+
+      let editor = null;
+      try {
+        await import('@strudel/repl');
+        if (customElements.get('strudel-editor')) {
+          const element = document.createElement('strudel-editor');
+          document.getElementById('host').append(element);
+          await customElements.whenDefined('strudel-editor');
+          editor = element.editor ?? null;
+        }
+      } catch {
+        editor = null;
+      }
+
+      const logs = [];
+      const log = (...parts) => {
+        const line = parts.map((part) => String(part)).join(' ');
+        logs.push(line);
+        if (logs.length > 200) {
+          logs.shift();
+        }
+        console.log(line);
+      };
+
+      window.strudelMirror = {
+        unavailable: false,
+        async evaluate(payload = {}) {
+          const code = typeof payload.code === 'string' ? payload.code : '';
+          const meta = payload.meta ?? {};
+          const autostart = meta.autostart !== false;
+          const shouldHush = meta.should_hush === true;
+
+          try {
+            if (editor && typeof editor.evaluate === 'function') {
+              await editor.evaluate(code, { autostart, shouldHush });
+            } else if (webEvaluate) {
+              await webEvaluate(code);
+              if (!autostart && typeof web.hush === 'function') {
+                await web.hush();
+              }
+            } else {
+              throw new Error('no Strudel evaluation entrypoint is available');
+            }
+            this.repl.state.evalError = null;
+            log('evaluated', meta.scope ?? 'buffer');
+            return { ok: true, eval_error: null };
+          } catch (error) {
+            this.repl.state.evalError = error?.message ?? String(error);
+            return { ok: false, eval_error: this.repl.state.evalError };
+          }
+        },
+        async stop() {
+          if (editor && typeof editor.stop === 'function') {
+            await editor.stop();
+          } else if (typeof web.hush === 'function') {
+            await web.hush();
+          }
+        },
+        async pause() {
+          if (editor && typeof editor.pause === 'function') {
+            await editor.pause();
+          }
+        },
+        async hush() {
+          if (editor && typeof editor.hush === 'function') {
+            await editor.hush();
+          } else if (typeof web.hush === 'function') {
+            await web.hush();
+          }
+        },
+        async tempo(bpm) {
+          if (editor && typeof editor.setTempo === 'function') {
+            await editor.setTempo(bpm);
+          }
+        },
+        async mute(state) {
+          if (editor && typeof editor.setMute === 'function') {
+            await editor.setMute(Boolean(state));
+          }
+        },
+        logs: () => logs.slice(),
+        status: () => ({
+          state: editor ? 'ready' : 'limited',
+          mode: 'hidden',
+          has_editor: Boolean(editor),
+        }),
+        repl: { state: { evalError: null } },
+      };
+      status.textContent = editor
+        ? 'strdl hidden engine: ready'
+        : 'strdl hidden engine: limited (web evaluate only)';
+    } catch (error) {
+      unavailableMirror(`bundled Strudel assets are unavailable: ${error?.message ?? error}`);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "strdl-runtime-helper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local JSON-lines helper for strdl.nvim's hidden Strudel engine",
+  "license": "AGPL-3.0-or-later",
+  "main": "index.mjs",
+  "bin": {
+    "strdl-runtime-helper": "index.mjs"
+  },
+  "scripts": {
+    "test": "node ../tests/helper/run.mjs"
+  },
+  "optionalDependencies": {
+    "playwright-core": ">=1.50.0 <2"
+  },
+  "peerDependencies": {
+    "@strudel/web": "^1.3.0",
+    "@strudel/repl": "^1.3.0",
+    "@strudel/draw": "^1.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@strudel/web": { "optional": true },
+    "@strudel/repl": { "optional": true },
+    "@strudel/draw": { "optional": true }
+  }
+}

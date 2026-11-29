@@ -3,6 +3,7 @@ local M = {}
 local config = require('strdl.config')
 local ts = require('strdl.ts')
 local lsp = require('strdl.lsp')
+local runtime = require('strdl.runtime')
 
 local function trim(value)
   return (tostring(value or ''):gsub('^%s+', ''):gsub('%s+$', ''))
@@ -52,6 +53,10 @@ local function image_backends()
 end
 
 local function consent_state(cfg)
+  local session = runtime.instance()
+  if session and session.consent == 'granted' then
+    return 'granted'
+  end
   if vim.g.strdl_autoplay_granted then
     return 'granted'
   end
@@ -64,6 +69,8 @@ end
 function M.report()
   local cfg = config.get() or config.defaults()
   local parser = ts.status()
+  local session = runtime.instance()
+  local session_status = session and session:status() or nil
   local helper_path = vim.fs.joinpath(ts.plugin_root(), 'runtime-helper', 'index.mjs')
 
   return {
@@ -102,6 +109,10 @@ function M.report()
     runtime = {
       enable = cfg.runtime.enable,
       provider = cfg.runtime.provider,
+      state = session_status and session_status.state or 'absent',
+      session = session_status and session_status.session or cfg.runtime.default_session,
+      handshake = session_status and session_status.handshake or nil,
+      last_error = session_status and session_status.last_error or nil,
       helper_path = helper_path,
       helper_present = vim.fn.filereadable(helper_path) == 1,
       hidden_chromium = find_chromium(),
@@ -189,7 +200,7 @@ function M.check()
   if report.runtime.helper_present then
     vim_health.ok('Local runtime helper file is present')
   else
-    vim_health.warn('Runtime helper is not present in this work package')
+    vim_health.warn('Local runtime helper is missing')
   end
   if report.runtime.hidden_chromium then
     vim_health.ok('Hidden Chromium candidate: ' .. report.runtime.hidden_chromium)
@@ -197,7 +208,13 @@ function M.check()
     vim_health.warn('No hidden Chromium executable found')
   end
   vim_health.info('No visible browser window is expected by design')
-  vim_health.info('Runtime provider: ' .. report.runtime.provider .. '; consent: ' .. report.runtime.consent)
+  vim_health.info('Runtime provider: ' .. report.runtime.provider
+    .. '; session: ' .. report.runtime.session
+    .. '; state: ' .. report.runtime.state
+    .. '; consent: ' .. report.runtime.consent)
+  if report.runtime.last_error then
+    vim_health.warn('Runtime error: ' .. tostring(report.runtime.last_error.message))
+  end
 
   vim_health.info('Image backends: ' .. table.concat(report.visual.backends, ', '))
   vim_health.info('Visual sources: ' .. table.concat(report.visual.sources, ', ') .. '; layout: ' .. report.visual.layout)

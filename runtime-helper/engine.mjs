@@ -1,0 +1,94 @@
+import { ProtocolError } from './protocol.mjs';
+
+export function createEngine(page, options = {}) {
+  const session = options.session || 'default';
+  let detached = false;
+
+  async function callMirror(method, args = []) {
+    if (detached) {
+      throw new ProtocolError('engine_not_connected', 'The engine transport is detached.', true);
+    }
+    return page.evaluate(async ({ methodName, methodArgs }) => {
+      const mirror = window.strudelMirror;
+      if (!mirror || typeof mirror[methodName] !== 'function') {
+        throw new Error(`strudelMirror.${methodName} is unavailable`);
+      }
+      return mirror[methodName](...methodArgs);
+    }, { methodName: method, methodArgs: args });
+  }
+
+  return {
+    async evaluate(code, meta) {
+      const started = Date.now();
+      const result = await page.evaluate(async (payload) => {
+        const mirror = window.strudelMirror;
+        if (!mirror || typeof mirror.evaluate !== 'function') {
+          return { ok: false, eval_error: 'strudelMirror.evaluate is unavailable' };
+        }
+        const startedAt = performance.now();
+        const output = await mirror.evaluate({
+          code: payload.code,
+          meta: payload.meta,
+        });
+        return {
+          ok: output?.ok !== false,
+          eval_error: output?.eval_error ?? mirror.repl?.state?.evalError ?? null,
+          latency_ms: Math.round(performance.now() - startedAt),
+        };
+      }, { code, meta });
+
+      if (!result?.ok || result.eval_error) {
+        throw new ProtocolError('eval_error', String(result?.eval_error ?? 'evaluation failed'), false);
+      }
+      return {
+        ok: true,
+        eval_error: null,
+        latency_ms: Number.isFinite(result.latency_ms) ? result.latency_ms : Date.now() - started,
+      };
+    },
+
+    async stop() {
+      await callMirror('stop');
+      return {};
+    },
+
+    async pause() {
+      await callMirror('pause');
+      return {};
+    },
+
+    async hush() {
+      await callMirror('hush');
+      return {};
+    },
+
+    async tempo(bpm) {
+      await callMirror('tempo', [bpm]);
+      return {};
+    },
+
+    async mute(state) {
+      await callMirror('mute', [state]);
+      return {};
+    },
+
+    async logs() {
+      return callMirror('logs');
+    },
+
+    async status() {
+      return callMirror('status');
+    },
+
+    detach() {
+      detached = true;
+    },
+
+    async close() {
+      detached = true;
+      return {};
+    },
+
+    session,
+  };
+}

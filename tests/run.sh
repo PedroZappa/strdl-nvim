@@ -4,6 +4,7 @@ set -eu
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 export STRDL_ROOT="$repo"
 NVIM=${NVIM:-nvim}
+NODE=${NODE:-node}
 TEST_DIR=${STRDL_TEST_DIR:-$repo/tests/unit}
 
 if [ -n "${NO_COLOR:-}" ] || [ -n "${STRDL_NO_COLOR:-}" ]; then
@@ -67,6 +68,34 @@ for spec in "$TEST_DIR"/*_spec.lua; do
 
   grep '^STRDL_TEST_FAIL ' "$tmp/spec.out" >> "$tmp/failures" || true
 done
+
+printf '\n%s▶ helper tests (Node)%s\n' "$BLU" "$RESET"
+
+helper_status=ok
+if "$NODE" "$repo/tests/helper/run.mjs" > "$tmp/helper.out" 2>&1; then
+  spec_passed=$((spec_passed + 1))
+else
+  spec_failed=$((spec_failed + 1))
+  helper_status=failed
+fi
+
+cat "$tmp/helper.out"
+
+result=$(grep '^STRDL_TEST_RESULT ' "$tmp/helper.out" | tail -n 1 || true)
+passed=$(printf '%s\n' "$result" | sed -n 's/.*passed=\([0-9][0-9]*\).*/\1/p')
+failed=$(printf '%s\n' "$result" | sed -n 's/.*failed=\([0-9][0-9]*\).*/\1/p')
+[ -n "$passed" ] || passed=0
+[ -n "$failed" ] || failed=0
+total_passed=$((total_passed + passed))
+total_failed=$((total_failed + failed))
+
+if [ "$helper_status" = "ok" ]; then
+  printf '%s  ✓ spec passed%s\n' "$GRN" "$RESET"
+else
+  printf '%s  ✗ spec failed%s\n' "$RED" "$RESET"
+fi
+
+grep '^STRDL_TEST_FAIL ' "$tmp/helper.out" >> "$tmp/failures" || true
 
 spec_total=$((spec_passed + spec_failed))
 check_total=$((total_passed + total_failed))

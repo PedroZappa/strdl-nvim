@@ -530,26 +530,29 @@ Rules:
 
 The runtime is a **hidden browser process owned by the plugin**, not a window the performer must open. A local Node helper launches Chromium headlessly, loads a bundled Strudel page (or an explicitly configured URL), and exposes a JSON-lines protocol over stdio.
 
-Provider interface:
+Provider interface (WP3 core):
 
 ```lua
 {
   name = 'headless',
-  connect = function(opts, callbacks) end,
-  disconnect = function() end,
-  get_code = function(callback) end,
-  set_code = function(code, callback) end,
-  send_code = function(code, meta, callback) end, -- repl.evaluate()
+  hello = function(callback) end,
+  consent = function(opts, callback) end,
+  connect = function(opts, callback) end,
+  disconnect = function(callback) end,
+  evaluate = function(code, meta, callback) end, -- repl.evaluate()
   stop = function(callback) end,
   pause = function(callback) end,
   hush = function(callback) end,
   tempo = function(bpm, callback) end,
   mute = function(state, callback) end,
   logs = function(callback) end,
-  subscribe = function(event, callback) end, -- log, error, frame, pattern_event, status
+  subscribe_events = function(callback) end, -- unsubscribe function
+  quit = function(callback) end,
   status = function() end,
 }
 ```
+
+Provider methods are plain functions: arguments come first and an `err, result` callback is last. There is no `get_code`/`set_code` mirror path and no hidden synced buffer; every eval carries its code and authoritative `bufnr`. The WP3 implementation covers this core surface. Visual, capture, and I/O methods remain planned contracts in [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
 
 Requirements:
 
@@ -569,6 +572,8 @@ Requirements:
 - Coalesce pending evals with `in_flight = 'latest'`; latest manual eval supersedes queued work.
 - If disconnected, do not silently drop user-triggered eval: warn non-modally and record a failed history entry.
 - Runtime errors appear in quickfix/scratch and the statusline, never as a blocking modal.
+
+**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The hidden-Chromium path is wired in the Node helper but is not exercised by gating tests. Reconnect/backoff, visual/capture methods, and external I/O remain pending; see [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 #### 9.4.1 Session lifecycle and ownership
 

@@ -4,12 +4,14 @@ local config = require('strdl.config')
 local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
 local lsp = require('strdl.lsp')
+local runtime = require('strdl.runtime')
 local health = require('strdl.health')
 
 M.config = config
 M.filetype = filetype
 M.ts = ts
 M.lsp = lsp
+M.runtime = runtime
 M.health = health
 
 local setup_complete = false
@@ -43,6 +45,26 @@ local function define_commands()
     end,
     desc = 'Mute, unmute, or toggle strudel diagnostic display',
   })
+
+  define_command('StrdlStart', function()
+    M.start()
+  end, { nargs = 0, desc = 'Start the hidden strdl runtime without audio' })
+
+  define_command('StrdlQuit', function()
+    M.quit()
+  end, { nargs = 0, desc = 'Stop and clean up the strdl runtime' })
+
+  define_command('StrdlConnect', function()
+    M.connect()
+  end, { nargs = 0, desc = 'Attach the strdl runtime transport' })
+
+  define_command('StrdlDisconnect', function()
+    M.disconnect()
+  end, { nargs = 0, desc = 'Detach the strdl runtime transport' })
+
+  define_command('StrdlEnableAudio', function()
+    M.grant_autoplay()
+  end, { nargs = 0, desc = 'Grant autoplay consent for this session' })
 end
 
 function M.setup(opts)
@@ -51,7 +73,7 @@ function M.setup(opts)
     return false
   end
 
-  local ok = config.setup(opts or {})
+  local ok, cfg = config.setup(opts or {})
   if not ok then
     return false
   end
@@ -68,6 +90,17 @@ function M.setup(opts)
     return false
   end
   lsp.sync_settings()
+
+  local runtime_ok, runtime_err = pcall(runtime.setup, {
+    config = cfg,
+    helper_path = type(cfg.runtime.helper) == 'table' and cfg.runtime.helper.path or nil,
+  })
+  if not runtime_ok then
+    vim.notify('strdl.nvim runtime not initialized: ' .. tostring(runtime_err), vim.log.levels.ERROR, {
+      title = 'strdl.nvim',
+    })
+    return false
+  end
 
   define_commands()
   setup_complete = true
@@ -92,10 +125,12 @@ function M.info()
     filetype = vim.bo.filetype,
     parser = ts.status(),
     lsp = lsp.status(),
-    runtime = {
+    runtime = runtime.instance() and runtime.instance():status() or {
       enable = cfg.runtime.enable,
       provider = cfg.runtime.provider,
-      consent = health.report().runtime.consent,
+      state = 'absent',
+      session = cfg.runtime.default_session,
+      consent = 'not granted',
     },
     visual = {
       enable = cfg.visual.enable,
@@ -119,8 +154,9 @@ function M.show_info()
       .. ' locals=' .. tostring(info.parser.queries.locals and info.parser.queries.locals.ok),
     '  LSP: enable=' .. tostring(info.lsp.enable) .. ' pin=' .. info.lsp.pin
       .. ' clients=' .. tostring(info.lsp.client_count) .. ' diagnostics=' .. info.lsp.diagnostics,
-    '  runtime: enable=' .. tostring(info.runtime.enable) .. ' provider=' .. info.runtime.provider
-      .. ' consent=' .. info.runtime.consent,
+    '  runtime: provider=' .. tostring(info.runtime.provider) .. ' session=' .. tostring(info.runtime.session)
+      .. ' state=' .. tostring(info.runtime.state) .. ' consent=' .. tostring(info.runtime.consent),
+    '  protocol: ' .. tostring(info.runtime.handshake and info.runtime.handshake.protocol_version or 'not handshaked'),
     '  visual: enable=' .. tostring(info.visual.enable) .. ' source=' .. info.visual.default_source
       .. ' layout=' .. info.visual.layout,
   }
@@ -133,6 +169,43 @@ end
 
 function M.diagnostics(action)
   return lsp.diagnostics(action)
+end
+
+local function with_runtime(method, ...)
+  local session = runtime.instance()
+  if not session then
+    return false
+  end
+  return session[method](session, ...)
+end
+
+function M.start(callback)
+  return with_runtime('start', callback)
+end
+
+function M.quit(callback)
+  return with_runtime('quit', callback)
+end
+
+function M.connect(callback)
+  return with_runtime('connect', callback)
+end
+
+function M.disconnect(callback)
+  return with_runtime('disconnect', callback)
+end
+
+function M.grant_autoplay(callback)
+  return with_runtime('grant_autoplay', callback)
+end
+
+function M.status()
+  local session = runtime.instance()
+  return session and session:status() or { state = 'absent', session = 'default', provider = 'noop' }
+end
+
+function M.sessions()
+  return runtime.sessions()
 end
 
 function M.health_report()

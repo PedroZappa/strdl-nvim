@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
+**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. WP3 runtime coverage is implemented in `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/`; it runs through the same authoritative entry point. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
 
 Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -133,21 +133,24 @@ Verify:
 
 ### 4. Headless runtime helper and provider tests
 
-Planned files: `tests/runtime/provider_spec.lua`, `tests/runtime/helper_spec.mjs`; fixture `tests/fixtures/fake_headless_engine.mjs`.
+Current files: `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/{harness,protocol.test,engine.test,run}.mjs`. These run through `tests/run.sh`; no real browser, visible window, installed helper dependencies, network, or telemetry is involved.
 
-Verify:
-- JSON-lines request/response/event framing includes envelope `version = 'strdl/1'` alongside `id`, `method`, `params`, `ok`, `result`, `error`, and events. Malformed lines are ignored with a diagnostic.
-- Versioned handshake: the fake helper reports `helper_version`, `protocol_version`, bundled `@strudel` versions, Chromium version, and capabilities. A matching version reaches `ready`; an unknown `protocol_version` is rejected with an explicit error event and a structured log, and never reaches `ready`. Health and status expose the handshake result.
-- Default `headless` provider reaches `ready` against the fake engine; no visible browser or launch command is involved.
-- Explicit autoplay gesture consent: with `runtime.engine.autoplay_gesture = false` and no per-session grant, the fake engine records **zero** simulated gestures and refuses audio start; `strdl.grant_autoplay()` / `:StrdlEnableAudio` grants per session, and `'prompt'` asks only on first audio start. The fake helper independently enforces its own consent gate, so a direct helper-level gesture request without a grant is refused too.
-- Session lifecycle state transitions: `start` owns helper + Chromium to `ready` with no audio started; `connect` attaches transport; `disconnect` detaches without killing helper/Chromium; `quit` stops/closes/kills; each emits `StrdlStatusChanged`. The default session is `default`, and `sessions()` is flagged experimental. There is no hidden synced buffer — every eval carries an explicit `bufnr`.
-- Cleanup: `quit` and a simulated `VimLeavePre` leave no helper or Chromium process registered in the fake, with no residual visual windows (cross-checked in layer 5).
-- get/set code, evaluate with explicit `bufnr` and metadata (`scope`, `autostart`, `should_hush`, source range, fragment context), stop, pause, hush, tempo, mute, logs, and status dispatch correctly.
-- Fragment evals carry `should_hush = false`; whole-buffer evals carry `true` (composition itself is covered in layer 7).
-- Log events emit `StrdlLog`; each `evalError` produces exactly one `StrdlRuntimeError` plus one structured log entry; state transitions emit `StrdlStatusChanged`.
-- Reconnect/backoff, bounded timeouts, coalesced pending evals with `in_flight = 'latest'`, and failed-eval recording while disconnected.
-- `custom` provider adapter and `noop` provider behave as documented; disabling runtime starts no helper.
-- No provider method blocks the Neovim event loop; callbacks are invoked asynchronously by the fake.
+Verified now:
+- Lua and Node protocol helpers build and decode versioned JSON-lines envelopes; malformed lines and unknown versions produce structured diagnostics/failures rather than being treated as compatible.
+- The fake helper handshake reaches `ready` without audio; an unknown `protocol_version` leaves the Lua session in `error` without issuing `connect`. Health and status expose the handshake and consent state.
+- The default `headless` provider reaches `ready` against a fake transport, and the Node dispatcher reports versions/capabilities without starting a browser.
+- Explicit consent is enforced on both sides: with no grant, audio-start evaluation is refused before reaching the fake engine; `:StrdlEnableAudio`/`strdl.grant_autoplay()` grants per session. With `'prompt'`, an injected prompt is shown once on the first audio start, and a declined prompt refuses evaluation.
+- `start`, `disconnect`, `quit`, and simulated `VimLeavePre` preserve or close the fake helper as documented; each tested transition emits `StrdlStatusChanged`.
+- Evaluation carries an explicit `bufnr` and metadata. Latest-wins coalescing is covered in both Lua and Node, including the three-eval burst case where each superseded callback fires exactly once and stale callbacks are ignored.
+- One `evalError` event produces exactly one `StrdlRuntimeError` plus one structured `StrdlLog`; helper-side eval failures emit one structured `eval_error` event.
+- `custom` provider adapters and `runtime.enable = false`/`provider = 'noop'` are first-class, helper-absent modes.
+
+Still planned for full WP3 verification:
+- Real hidden-Chromium/Strudel engine startup with installed optional dependencies and bundled assets (opt-in integration only).
+- Reconnect/backoff and bounded reattach behavior after an unexpected transport loss.
+- Fragment/whole-buffer composition metadata from WP5 and visual/I-O protocol methods from WP4/WP10.
+
+The planned `get_code`/`set_code` mirror path is intentionally omitted: the locked no-hidden-buffer decision makes each eval supply its code and authoritative source `bufnr`.
 
 ### 5. Visual frame, backend, and native visualizer tests
 
