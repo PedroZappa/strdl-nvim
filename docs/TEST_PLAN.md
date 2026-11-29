@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 is DONE after opt-in real Telescope verification and pinned-parser active highlighting passed; WP7 remains PARTIAL only until CI is green on a release commit; helper lockfile/assets and the pinned-v1 real LSP smoke are verified. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9's deterministic visual-controls/accessibility layer is implemented and verified locally; Hydra vendoring remains gated on licensing/version approval, and WP10–WP13 stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 is DONE after opt-in real Telescope verification and pinned-parser active highlighting passed; WP7 is DONE: required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; helper lockfile/assets and the pinned-v1 real LSP smoke are verified. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9's deterministic visual-controls/accessibility layer is implemented and verified locally; Hydra vendoring remains gated on licensing/version approval, and WP10–WP13 stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -418,6 +418,10 @@ gating):
 | ubuntu-latest | nightly | 24 | full deterministic gate, advisory |
 | ubuntu-latest | current stable | 26 | runtime Lua and Node helper layers, advisory |
 
+Recorded required run: GitHub Actions run 46315070324 passed all four matrix
+jobs at candidate commit `670e07a`. The Node 26 and nightly advisory jobs were
+skipped. No tag or release was published by this verification.
+
 Excluded from required CI:
 
 - **Windows** — later/best-effort only.
@@ -518,7 +522,7 @@ telemetry was involved.
 Checked items are covered by local deterministic gates in the current tree.
 Unchecked items are future work or require an external CI run.
 
-- [ ] All required CI jobs pass on Linux and macOS with Neovim 0.11 and stable, Node 24; Node 26 is opt-in and Windows is excluded.
+- [x] All required CI jobs pass on Linux and macOS with Neovim 0.11 and stable, Node 24; run 46315070324 passed at candidate commit `670e07a`, while Node 26 is opt-in and Windows is excluded.
 - [x] Fake LSP pins the published-v1 contract and exact three settings keys.
 - [x] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
 - [x] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, unavailable-engine failure, `strudel.log` bridging, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.

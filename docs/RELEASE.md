@@ -68,7 +68,10 @@ Node 26 are advisory/opt-in. Windows, real Chromium, real Telescope, real LSP,
 real image protocols, network access, and telemetry are excluded.
 
 CI must be run and green on the release commit before tagging. The local
-checks above do not substitute for a workflow run.
+checks above do not substitute for a workflow run. Required run 46315070324
+passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate
+commit `670e07a`; advisory jobs were skipped. This completes WP7 but does not
+tag or publish a release.
 
 ## Opt-in checks
 
@@ -89,8 +92,9 @@ service.
 
 ## Release blockers
 
-- Required CI must pass on the release commit for Linux and macOS, Neovim 0.11
-  and current stable, with Node 24.
+- Required CI passed on candidate commit `670e07a` in run 46315070324 for Linux
+  and macOS with Neovim 0.11 and current stable and Node 24. Any later tagged
+  commit must have its own green required run.
 - Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets; Hydra capture remains gated for WP9.
@@ -114,9 +118,9 @@ service.
   audio or Hydra capture. The real control check verifies client-visible
   suppression; an already-started `page.evaluate` cannot be aborted, and Lua
   panic barrier ordering remains covered by deterministic fakes.
-- Full draw view selection, accessibility fallbacks, project-local config,
-  snippet trust/recents, samples, exports, OSC/WebMIDI, onboarding, and
-  multi-session are post-first-release work (WP9–WP13).
+- Real Hydra capture, project-local config, snippet trust/recents/favorites,
+  samples, exports, OSC/WebMIDI, onboarding, and multi-session are follow-on
+  work (WP9–WP13).
 - WP8 metrics are advisory; `make perf-advisory` records local synthetic
   median/p95 timing and frame-throughput fps, while `make real-engine-perf` and
   `make real-engine-controls` verified real hidden-engine frame bursts, heavier

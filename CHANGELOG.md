@@ -100,6 +100,9 @@ tree.
 - WP7: `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh` passed against
   isolated published `strudel-lsp-server@1.0.0`; an advisory run with `1.1.0`
   also passed without changing the locked pin.
+- WP7: required GitHub Actions run 46315070324 passed all four Linux/macOS,
+  Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; advisory
+  jobs were skipped and no tag or release was published.
 
 ### Known limitations
 
@@ -108,7 +111,8 @@ tree.
 - WP5 is DONE; the full tutorial/dashboard/glossary/troubleshooting UX is WP12
   work and is not claimed here. WP6 is DONE; snippet trust/recents/favorites and
   sample browsing are WP10 work.
-- WP7 is PARTIAL because required CI has not passed on a release commit.
+- WP7 is DONE: required CI passed all four platform/version jobs in run
+  46315070324 at candidate commit `670e07a`; no tag or release was published.
 - WP8 is PARTIAL: local synthetic timing and opt-in real hidden-engine
   frame/eval/metrics verification are recorded, but a follow-on release
   increment remains. WP9–WP13 are post-first-release work and are not claimed
