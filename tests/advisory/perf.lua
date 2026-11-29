@@ -291,6 +291,11 @@ local function finish(tick_count, elapsed_ms)
   local eval_p95 = percentile(eval_samples, 0.95)
   local frame_median = percentile(frame_samples, 0.5)
   local frame_p95 = percentile(frame_samples, 0.95)
+  local frame_rate_fps = frame_total > 0
+    and (frame_total * 1000 / math.max(elapsed_ms, 1)) or 0
+  if frame_total > 0 and frame_rate_fps <= 0 then
+    eval_errors[#eval_errors + 1] = 'frame_rate_not_measured'
+  end
   local dropped = stream.state.counters.dropped - dropped_before
   local peak_rss = peak_rss_kib()
 
@@ -302,13 +307,15 @@ local function finish(tick_count, elapsed_ms)
     eval_median, eval_p95, eval_budget, count_over(eval_samples, eval_budget)))
   print(string.format('PERF frame decode+queue ms median=%.3f p95=%.3f budget=%.1f overruns=%d drops=%d',
     frame_median, frame_p95, frame_budget, count_over(frame_samples, frame_budget), dropped))
+  print(string.format('PERF frame throughput fps=%.1f samples=%d elapsed_ms=%.1f',
+    frame_rate_fps, frame_total, elapsed_ms))
   print('PERF async tick_ms=' .. tick_ms .. ' ticks=' .. tick_count
     .. ' elapsed_ms=' .. string.format('%.1f', elapsed_ms))
   print('PERF peak_rss_kib=' .. (peak_rss or 'n/a')
     .. ' telemetry=false external_io=false')
-  print(string.format('PERF row: | %s | %s | %s | %.3f | %.3f | %.3f | %.3f | %d | %s | %s | %d |',
+  print(string.format('PERF row: | %s | %s | %s | %.3f | %.3f | %.3f | %.3f | %.1f | %d | %s | %s | %d |',
     host, nvim_version, node_version, eval_median, eval_p95,
-    frame_median, frame_p95, dropped, peak_rss or 'n/a', COMPOSITION_FIXTURE, seed))
+    frame_median, frame_p95, frame_rate_fps, dropped, peak_rss or 'n/a', COMPOSITION_FIXTURE, seed))
   print('PERF counters eval=' .. snapshot.counters.eval.completed
     .. ' frame_queued=' .. snapshot.counters.frame.queued
     .. ' history=' .. snapshot.counters.history)

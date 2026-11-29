@@ -12,12 +12,12 @@ Telescope extension, and the action-identical fallback are available. WP7 adds
 named deterministic test layers, required CI definitions, opt-in real
 integration scripts, and release notes/checklist. WP3 is DONE: the opt-in
 hidden-Chromium smoke passed with locally vendored Strudel assets; WP4 is DONE:
-the smoke verified a real draw PNG frame; WP5 remains PARTIAL until measured
-metrics and the full dashboard/glossary land or are scoped elsewhere; WP6
-remains PARTIAL until real Telescope and active parser highlighting are
+the smoke verified a real draw PNG frame; WP5 is DONE after real evaluation/
+control checks and advisory latency/fps measurement; WP6 remains PARTIAL until
+real Telescope and active parser highlighting are
 verified; WP7 remains PARTIAL until CI is green on a release commit. Helper-side
 snapshot/full export, Hydra vendoring, six draw views, accessibility,
-workspace, exports, onboarding, and multi-session are WP8-WP13.
+workspace, exports, onboarding, and multi-session are WP9-WP13.
 Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
 pins and blockers are in docs/RELEASE.md. Where older planning files use a
 different hyphenated name, the canonical token in this help file is "steps"
@@ -623,7 +623,8 @@ not hard gates. The current behavior is:
   bounded duration samples, budget overruns, eval/history/log totals, and
   observed queue depths. Values are local-only and never sent externally.
 - make perf-advisory runs tests/advisory/perf.lua with local fakes and reports
-  median/p95 timing, drop counts, timer ticks, and peak RSS. It is not part of
+  median/p95 timing, observed frame throughput fps, drop counts, timer ticks,
+  and peak RSS. It is not part of
   make check, make verify, or required CI; the recorded local result is in
   docs/TEST_PLAN.md.
 - make real-engine-perf runs tests/integration/real_engine_perf.mjs with a
@@ -631,6 +632,11 @@ not hard gates. The current behavior is:
   no-autostart evaluations, and bounded helper counters without adding a
   protocol method. It is opt-in, not a required gate, and its result is in
   docs/TEST_PLAN.md.
+- make real-engine-controls runs tests/integration/real_engine_controls.mjs
+  with a local hidden Chromium. It verifies real no-autostart evaluation,
+  client-visible stop cancellation of a delayed in-flight evaluation, and the
+  panic mute/stop/hush control sequence. It is opt-in, not a required gate,
+  and its result is in docs/TEST_PLAN.md.
 - runtime.performance = { eval_budget_ms = 16, frame_budget_ms = 4,
   track_metrics = true } sets advisory budgets. A slow eval or frame stream is
   degraded by latest-wins eval coalescing and bounded frame/event queues, not
@@ -779,7 +785,7 @@ others are planned contracts. The :StrdlVisual* entries are WP4 core thin
 wrappers, and the opt-in smoke verified real draw capture. WP5 registers the
 eval/control/feedback commands, :StrdlPerf, :StrdlTutorial, and bare :Strdl as
 thin wrappers; :StrdlPerf now reports WP8 advisory metrics, while the full
-dashboard/glossary remains later work.
+tutorial/dashboard/glossary/troubleshooting UX is WP12 work.
 
 :Strdl                             Show command/API overview (implemented).
 :StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/buffer;
@@ -1144,6 +1150,7 @@ Node 24. Nightly Neovim and Node 26 are advisory/opt-in.
 Opt-in scripts under tests/integration/ are never called by the required gate:
   STRDL_REAL_ENGINE=1   tests/integration/real_headless_engine.sh
   STRDL_REAL_ENGINE=1   tests/integration/real_engine_perf.mjs
+  STRDL_REAL_ENGINE=1   tests/integration/real_engine_controls.mjs
   STRDL_REAL_LSP=1      tests/integration/real_lsp.sh
   STRDL_REAL_TELESCOPE=1 tests/integration/real_telescope.sh
   STRDL_ABI_CHECK=1     tests/integration/abi_check.sh

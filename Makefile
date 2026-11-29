@@ -34,7 +34,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel syntax check verify health real-engine-smoke real-engine-perf docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel syntax check verify health real-engine-smoke real-engine-perf real-engine-controls docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -106,6 +106,10 @@ real-engine-smoke: ## Opt-in real hidden-engine smoke; never part of check or ve
 real-engine-perf: ## Opt-in real frame/eval/metrics verification; never part of check or verify
 	@echo "$(YEL)Running opt-in real engine performance verification...$(D)"
 	@STRDL_REAL_ENGINE=1 node tests/integration/real_engine_perf.mjs
+
+real-engine-controls: ## Opt-in real eval/stop/panic verification; never part of check or verify
+	@echo "$(YEL)Running opt-in real engine control verification...$(D)"
+	@STRDL_REAL_ENGINE=1 node tests/integration/real_engine_controls.mjs
 
 ##@ Documentation 📚
 

@@ -23,6 +23,9 @@ tree.
   commands.
 - WP4: the opt-in real-engine smoke now asserts a real `draw`/`pianoroll` PNG
   frame and its versioned `visual_frame` transport metadata.
+- WP5: the opt-in `make real-engine-controls` verification for real no-autostart
+  evaluation, stop cancellation, and the panic control sequence outside required
+  gates.
 - WP5: canonical Lua API and command wrappers, whole-buffer default eval,
   explicit fragment composition, bounded history, refresh-only auto-eval with
   cancellation, eval marks, logs, and versioned `User` autocommands.
@@ -51,6 +54,9 @@ tree.
 - WP3: the hidden helper page is served from a loopback HTTP server so locally
   vendored ESM bundles load without a network request or `file://` CORS failure,
   and evaluation now sets mirror code before calling Strudel's evaluator.
+- WP5: the opt-in real control check now waits for a new `evaluating` status and
+  delayed engine entry before sending `stop`, so it verifies post-start
+  cancellation instead of a pre-start queued cancel.
 
 ### Verified
 
@@ -61,6 +67,13 @@ tree.
 - WP4: the same smoke captured a valid PNG `visual_frame` for `draw`/`pianoroll`
   from bundled local assets, with matching dimensions and byte count, then
   stopped the stream cleanly.
+- WP5: `NO_COLOR=1 make real-engine-controls` verified a real no-autostart
+  evaluation, client-visible stop cancellation with `control_cancelled`, and the
+  `mute`/`stop`/`hush` panic sequence against hidden Chromium; no `eval_error`
+  was emitted and the result is in `docs/TEST_PLAN.md`.
+- WP5: `NO_COLOR=1 make perf-advisory` recorded advisory eval latency and
+  observed frame throughput fps on local fakes; the table is in
+  `docs/TEST_PLAN.md`.
 - WP8: `NO_COLOR=1 make perf-advisory` completed on local fake LSP/engine/frame
   sources with no budget overruns, no missed timer ticks, and no telemetry; the
   median/p95 table is in `docs/TEST_PLAN.md`.
@@ -72,8 +85,9 @@ tree.
 
 - WP4 is DONE; real Hydra capture and full six-view/accessibility behavior
   remain WP9.
-- WP5 and WP6 remain PARTIAL until broader real-engine/Telescope verification
-  and the full dashboard/glossary land in later work.
+- WP5 is DONE; the full tutorial/dashboard/glossary/troubleshooting UX is WP12
+  work and is not claimed here. WP6 remains PARTIAL until real Telescope and
+  active-parser verification land.
 - WP8 is PARTIAL: local synthetic timing and opt-in real hidden-engine
   frame/eval/metrics verification are recorded, but a follow-on release
   increment remains. WP9–WP13 are post-first-release work and are not claimed

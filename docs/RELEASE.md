@@ -77,6 +77,7 @@ These are local, explicit, and never part of the required gate:
 ```sh
 STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh
 STRDL_REAL_ENGINE=1 node tests/integration/real_engine_perf.mjs
+STRDL_REAL_ENGINE=1 node tests/integration/real_engine_controls.mjs
 STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh
 STRDL_REAL_TELESCOPE=1 sh tests/integration/real_telescope.sh
 STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh
@@ -90,8 +91,9 @@ service.
 
 - Required CI must pass on the release commit for Linux and macOS, Neovim 0.11
   and current stable, with Node 24.
-- Real hidden-Chromium startup and draw-canvas PNG capture are verified locally
-  with bundled local Strudel assets; Hydra capture is WP9.
+- Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
+  stop cancellation, and the panic control sequence are verified locally with
+  bundled local Strudel assets; Hydra capture is WP9.
 - Real published LSP and real Telescope smoke checks are opt-in but should be
   recorded in the release notes before tagging.
 - The pinned parser must be installed locally so active Tree-sitter highlighting
@@ -106,13 +108,18 @@ service.
 
 - Real audio playback and Hydra capture still require a local Chromium and the
   optional runtime; the opt-in smoke verified startup, connect, no-audio evaluate,
-  draw-canvas PNG capture, and quit, but not audio or Hydra capture.
+  draw-canvas PNG capture, stop cancellation, panic controls, and quit, but not
+  audio or Hydra capture. The real control check verifies client-visible
+  suppression; an already-started `page.evaluate` cannot be aborted, and Lua
+  panic barrier ordering remains covered by deterministic fakes.
 - Full draw view selection, accessibility fallbacks, project-local config,
   snippet trust/recents, samples, exports, OSC/WebMIDI, onboarding, and
   multi-session are post-first-release work (WP9–WP13).
 - WP8 metrics are advisory; `make perf-advisory` records local synthetic
-  median/p95 timing and `make real-engine-perf` verified real hidden-engine
-  frame bursts, heavier no-autostart evaluation, and bounded helper counters,
-  all reported in `docs/TEST_PLAN.md`. No timing budget gates CI.
-  `:StrdlTutorial` and bare `:Strdl` remain local stubs until their full UX
-  lands; `:StrdlPerf` reports the implemented WP8 counters.
+  median/p95 timing and frame-throughput fps, while `make real-engine-perf` and
+  `make real-engine-controls` verified real hidden-engine frame bursts, heavier
+  no-autostart evaluation, stop cancellation, panic controls, and bounded helper
+  counters. All results are in `docs/TEST_PLAN.md`; no timing budget gates CI.
+- WP5 is DONE; `:StrdlTutorial` and bare `:Strdl` remain local stubs until their
+  full onboarding UX lands in WP12. `:StrdlPerf` reports the implemented WP8
+  counters.

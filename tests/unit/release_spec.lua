@@ -81,6 +81,8 @@ test.run('CI workflow pins the required matrix and stays deterministic', functio
   for _, token in ipairs({
     'STRDL_REAL_ENGINE', 'STRDL_REAL_LSP', 'STRDL_REAL_TELESCOPE',
     'STRDL_ABI_CHECK', 'parser-install', 'windows-',
+    'perf-advisory', 'real-engine-controls',
+    'real_engine_controls', 'real_engine_perf',
   }) do
     test.ok(workflow:find(token, 1, true) == nil, 'workflow excludes ' .. token)
   end
@@ -103,6 +105,9 @@ test.run('advisory performance tool stays outside required gates', function()
   local advisory = makefile:match('perf%-advisory:[^\n]*\n(.-)\n\n') or ''
   test.ok(advisory:find('tests/advisory/perf.lua', 1, true) ~= nil, 'advisory target runs the local script')
 
+  local perf_script = read(root .. '/tests/advisory/perf.lua')
+  test.ok(perf_script:find('frame throughput fps', 1, true) ~= nil, 'advisory tool records frame throughput fps')
+
   local check = makefile:match('check:[^\n]*\n(.-)\n\n') or ''
   local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
   test.ok(check:find('perf-advisory', 1, true) == nil, 'check does not gate on advisory timing')
@@ -122,10 +127,21 @@ test.run('required gate excludes opt-in integrations', function()
 
   local makefile = read(root .. '/Makefile')
   local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
+  test.ok(makefile:find('real-engine-controls:', 1, true) ~= nil, 'Makefile exposes real control verification')
   test.ok(verify:find('parser%-install', 1, true) == nil, 'verify does not install a parser')
   test.ok(verify:find('real%-engine%-smoke', 1, true) == nil, 'verify does not run the real engine smoke')
   test.ok(verify:find('real%-engine%-perf', 1, true) == nil, 'verify does not run real engine performance checks')
+  test.ok(verify:find('real-engine-controls', 1, true) == nil, 'verify does not run real engine control checks')
   test.ok(runner:find('real_engine_perf', 1, true) == nil, 'runner does not call the real performance script')
+  test.ok(runner:find('real_engine_controls', 1, true) == nil, 'runner does not call the real control script')
+end)
+
+test.run('real control script waits for post-start cancellation', function()
+  local script = read(root .. '/tests/integration/real_engine_controls.mjs')
+  test.ok(script:find('evaluatingBefore', 1, true) ~= nil, 'script records the prior evaluating count')
+  test.ok(script:find('delayedEvalCalls > delayedBefore', 1, true) ~= nil, 'script waits for delayed engine entry')
+  test.ok(script:find("countStatus('evaluating') > evaluatingBefore", 1, true) ~= nil,
+    'script waits for a new evaluating status')
 end)
 
 test.finish()

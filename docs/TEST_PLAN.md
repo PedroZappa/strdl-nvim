@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9–WP13 layers below stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 remains PARTIAL until parser/Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9–WP13 layers below stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -230,7 +230,7 @@ The stub implements only the registration and picker hooks the extension calls; 
 
 ### 7. Evaluation composition and history tests
 
-Implemented WP5 files: `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`. Integration coverage with the real runtime remains future work.
+Implemented WP5 files: `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`, and the opt-in `tests/integration/real_engine_controls.mjs` described below. Deterministic specs cover the Lua boundary; the opt-in script covers the real hidden-Chromium evaluation/control boundary.
 
 The implemented local specs cover scope resolution:
 - A no-argument `eval()` resolves to `buffer`; explicit `buffer`, `node`, `line`, `selection`, and `auto` fallback are asserted, with `<leader>se` mapped to `auto` and `<leader>sE` to `buffer`.
@@ -254,11 +254,11 @@ Feedback coverage:
 - Each `evalError` yields exactly one `StrdlRuntimeError` and one structured log entry, shared with the runtime layer.
 - Eval extmarks appear/disappear; statusline handles disconnected and error states; logs open in the configured destination.
 
-Remaining WP5 coverage: explicit panic-ordering integration, measured latency/fps counters, full dashboard/glossary UX, and real hidden-Chromium evaluation. Those are not gating claims in the current increment.
+WP5 coverage is complete: deterministic specs cover eval/command/feedback behavior, `make perf-advisory` records latency and frame-throughput measurements, and the opt-in panic-ordering and real hidden-Chromium evaluation/control checks are described below. Full dashboard/glossary/troubleshooting UX is WP12 and does not gate WP5.
 
 ### 8. Health tests
 
-Planned file: `tests/unit/health_spec.lua`.
+Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
 - Missing parser, missing queries, ABI mismatch, missing Node/npm, missing `strudel-lsp-server@1.0.0`, missing helper, and missing hidden Chromium are reported distinctly.
@@ -388,6 +388,7 @@ or contacts a network service.
 - `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use published `strudel-lsp-server@1.0.0`; open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake.
 - `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`): opt-in real hidden/headless Chromium smoke. It checks Node, `playwright-core`, and local bundled-page prerequisites, then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, with no network, and scans emitted events for `eval_error`. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Consent/log/control/visual behavior and window visibility are covered by deterministic fakes or remain opt-in verification, not by this smoke check.
 - `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-perf`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It captures a real draw PNG frame burst, runs heavier no-autostart evaluations while frames continue, checks frame ordering/payload metadata, and reads advisory helper counters directly without adding a protocol method. It prints counters and durations only, never composition text or base64 frames, and is excluded from required gates.
+- `tests/integration/real_engine_controls.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-controls`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It verifies a real no-autostart evaluation, client-visible cancellation of a delayed in-flight evaluation by `stop`, and the Lua panic control sequence (`mute`, `stop`, `hush`) against the real mirror. It adds a short local delay only to `evaluate` so cancellation is deterministic; engine work that already started may still finish in the page but its result is suppressed as `skipped`/`control_cancelled`. It prints counters and outcomes only, never composition text or base64 payloads, and is excluded from required gates.
 - `tests/integration/real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`): run with an actual `telescope.nvim` install; assert `:Telescope`, extension registration, snippet entries, preview lines, and all three shared action names. Interactive preview highlighting and key mappings are printed as a manual check.
 - `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim and parse both official query files from local sources.
 - `tests/integration/real_export.sh` (planned): with real `@strudel` packages, verify WAV/PNG/event-log exports to a temporary local directory and confirm audio reinitialization; no network.
@@ -453,13 +454,15 @@ How to report:
 `NO_COLOR=1 make perf-advisory` was run locally with fake LSP/engine/frame sources
 only. Defaults were used: 120 eval samples after a 10-eval warm-up, 2000 frames
 after a 200-frame warm-up, queue limit 4, 5 ms timer tick, and fake seed
-`20261129`. The timer recorded 3 ticks over 17.7 ms; no tick was missed. Peak RSS
-was read from `/proc/self/status` (`VmHWM`). No browser, real server, real
-Telescope, network, telemetry, composition text, or PNG payload was involved.
+`20261129`. The timer recorded 4 ticks over 18.5 ms; no tick was missed. Peak RSS
+was read from `/proc/self/status` (`VmHWM`). The frame rate is observed fake-frame
+throughput over the measurement window, not a configured visual stream fps. No
+browser, real server, real Telescope, network, telemetry, composition text, or
+PNG payload was involved.
 
-| OS / Neovim / Node | Eval median | Eval p95 | Frame median | Frame p95 | Drops | Peak RSS | Fixture | Seed |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
-| Linux 7.2.15-1-omarchy / 0.12.6 / v26.13.1 | 0.026 ms | 0.043 ms | 0.002 ms | 0.006 ms | 2000 | 17556 KiB | `composition_corpus_v1` | 20261129 |
+| OS / Neovim / Node | Eval median | Eval p95 | Frame median | Frame p95 | Frame fps | Drops | Peak RSS | Fixture | Seed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| Linux 7.2.15-1-omarchy / 0.12.6 / v26.13.1 | 0.028 ms | 0.053 ms | 0.002 ms | 0.004 ms | 108012.9 | 2000 | 17604 KiB | `composition_corpus_v1` | 20261129 |
 
 Both medians and p95 values are far below the 16 ms eval and 4 ms frame advisory
 budgets in this local run. No timing budget failed anything.
@@ -477,6 +480,23 @@ then completed three heavier no-autostart evaluations with 32/64/96 voices
 the event sample cap under a stream longer than the 128-sample bound. The script
 printed only counters and durations: no composition text or base64 payload.
 
+`NO_COLOR=1 make real-engine-controls` also passed locally against the same
+hidden Chromium and vendored assets, with protocol `strdl/1`, no audio
+autostart, network, visible window, or telemetry. A real no-autostart evaluation
+completed, then the script started a second evaluation, waited for a new
+`evaluating` status and entry into the 250 ms delayed engine wrapper, and only
+then sent `stop`. That exercises the post-start cancellation path: the
+client-visible response was `skipped`/`control_cancelled`, the helper returned to
+`ready`, and no `eval_error` was emitted. The panic sequence `mute`, `stop`,
+`hush` completed against the real mirror, followed by `mute(false)` to restore
+state. The script observed `delayed_calls=2` and helper metrics reported
+`priority_controls=3`, `eval_cancelled=1`, `event_count=24`, and
+`eval_errors=0`. It printed only counters and outcomes: no composition text or
+base64 payload. Because the helper cannot abort
+an already-started `page.evaluate`, this check verifies client-visible
+suppression after the engine call has begun; Lua barrier ordering remains covered
+by deterministic fakes.
+
 ## Definition of done for test coverage
 
 Checked items are covered by local deterministic gates in the current tree.
@@ -492,6 +512,7 @@ Unchecked items are future work or require an external CI run.
 - [ ] Snippet discovery metadata, trust warnings, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
 - [ ] Project config precedence (`setup()` > project config > defaults), data-only enforcement, and recents/favorites opt-out are covered.
 - [x] Eval composition, safety, `bufnr` targeting, bounded history, `refresh_only` skip notice, auto-eval cancellation, and all five versioned `User` autocommands are covered.
+- [x] Opt-in real hidden-Chromium verification covers no-autostart evaluation, client-visible stop cancellation, and the panic mute/stop/hush sequence; Lua barrier ordering remains covered by deterministic fakes. This closes WP5's integration boundary.
 - [x] Log levels/redaction, strict control ordering, backpressure, status schema, `perf`, and `health_report` are covered.
 - [ ] WAV/PNG/event export and opt-in fake OSC/MIDI are covered with no network access.
 - [ ] Tutorial, dashboard, optional text objects, glossary/troubleshooting, statusline format, and `commentstring = '//'` are covered.
