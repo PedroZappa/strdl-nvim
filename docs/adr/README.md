@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-plugin-identity.md) | Name the plugin `strdl.nvim` | Accepted |
+| [0002](0002-neovim-011-and-builtin-lsp.md) | Target Neovim 0.11+ with built-in LSP | Accepted |
+| [0003](0003-abi15-parser-and-query-ownership.md) | Own parser registration and ship official queries | Accepted |
+| [0004](0004-browser-cdp-runtime-bridge.md) | Attach to a browser Strudel session via CDP | Superseded by 0008 |
+| [0005](0005-whole-buffer-eval-and-fragment-composition.md) | Whole-buffer evaluation by default, explicit fragment composition | Accepted |
+| [0006](0006-optional-node-helper.md) | Make the Node helper optional | Accepted |
+| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted |
+| [0008](0008-hidden-headless-engine.md) | Run Strudel in a hidden headless engine | Accepted |
+| [0009](0009-in-neovim-visual-pipeline.md) | Stream Strudel visuals into Neovim and keep a native fallback | Accepted |
+| [0010](0010-auto-detected-image-backend.md) | Auto-detect the in-Neovim image backend | Accepted |
+| [0011](0011-telescope-snippets-extension.md) | Optional Telescope snippets extension | Accepted |
+| [0012](0012-explicit-autoplay-consent.md) | Explicit per-session autoplay consent | Accepted |
+| [0013](0013-versioned-helper-protocol.md) | Versioned helper protocol and config migration | Accepted |
+| [0014](0014-session-lifecycle-and-cleanup.md) | Session lifecycle and cleanup | Accepted |
+| [0015](0015-evaluation-policy-and-api-parity.md) | Evaluation policy and API/command parity | Accepted |
+| [0016](0016-visual-source-window-and-accessibility-contract.md) | Visual source, window, and accessibility contract | Accepted |
+| [0017](0017-linux-macos-first-release-platforms.md) | Linux/macOS first-release platforms | Accepted |
+| [0018](0018-project-config-and-snippet-trust.md) | Project config and snippet trust | Accepted |
+| [0019](0019-capture-export-and-external-io.md) | Capture, export, and external I/O | Accepted |

@@ -1,0 +1,123 @@
+# strdl.nvim
+
+Neovim integration for [Strudel](https://codeberg.org/uzu/strudel) live coding — with no visible browser window.
+
+> **Status: specification phase.** No plugin code exists yet. Everything below is planned/proposed; the authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+
+`strdl.nvim` will combine:
+
+- Tree-sitter syntax highlighting and structure-aware selection for `.strudel` / `.strdl` files (filetype `strudel`, ABI 15 parser pin `tree-sitter-strudel@2.0.2`, language `strudel`, scope `source.strdl`).
+- The published [`strudel-lsp-server@1.0.0`](https://github.com/PedroZappa/strudel-lsp-server) over stdio via built-in `vim.lsp` — no mandatory `nvim-lspconfig` — for completion, hover, signature help, conservative diagnostics, navigation, refactors, semantic tokens, and mini-notation assistance.
+- A **hidden headless Strudel engine** driven by a local Node helper. Web Audio, `@strudel/draw`, and Hydra run in a browser process the performer never has to see or manage.
+- **Visuals inside Neovim** (`strdl://visual/draw|hydra|native`, filetype `strdl-visual`): streamed frames via an auto-detected image backend (`vim.ui.img` 0.13+, image.nvim/ueberzugpp, ANSI/ASCII), plus a native pattern visualizer with a `steps` style.
+- An optional **Telescope snippets picker** (`:Telescope strdl snippets`) with a `vim.ui.select` fallback that exposes the same default/insert/preview actions.
+
+The name `strdl.nvim` intentionally avoids the existing [`gruvw/strudel.nvim`](https://github.com/gruvw/strudel.nvim) and Strudel's unofficial-name guidance. Lua module: `strdl`. Health: `:checkhealth strdl` (`:StrdlHealth` is an alias). No telemetry.
+
+## Planned requirements
+
+- **Neovim 0.11+** with built-in `vim.lsp` and a Tree-sitter runtime supporting ABI 15; `vim.ui.img` needs Neovim 0.13+.
+- **`strudel-lsp-server@1.0.0`** for LSP features. The server requires Node `^24 || ^26` and npm `>=11 <12`; CI baseline is Node 24, with Node 26 accepted/opt-in.
+- **`tree-sitter-strudel@2.0.2`** parser (or a newer parser whose CST has been verified compatible). Only `highlights.scm` and `locals.scm` are shipped.
+- Optional, for runtime and visuals: a local Node helper, a headless Chromium/CDP-capable browser, explicit per-session audio consent, and an image backend or the ANSI/ASCII fallback.
+- Optional, for snippets: `telescope.nvim`. Without it, `:StrdlSnippets` uses `vim.ui.select`.
+- Linux and macOS are first-release targets; Windows is later/best-effort.
+
+Editing, Tree-sitter, and LSP features will work without the runtime helper, image backend, or Telescope.
+
+## Planned installation
+
+```lua
+{
+  'zedro/strdl.nvim',
+  -- ftdetect must run before FileType; avoid lazy-loading on FileType alone.
+  lazy = false,
+  opts = { config_version = 1 },
+}
+```
+
+A packer recipe is planned alongside the lazy.nvim recipe. Manual installation: clone this repository into a directory on `runtimepath` and call `require('strdl').setup({ config_version = 1 })`.
+
+Install the language server separately:
+
+```sh
+npm install --global strudel-lsp-server@1.0.0
+```
+
+The Node helper will be installed from the bundled `runtime-helper/` directory; release docs will record the exact helper and `@strudel` package versions from `runtime-helper/package-lock.json` rather than guessing them. Planned commands are `npm ci --prefix runtime-helper` to install and `npm install --prefix runtime-helper` after changing the pinned versions. The helper speaks envelope version `strdl/1` and reports its version, bundled package versions, Chromium version, and capabilities in a handshake.
+
+Parser installation will be reported by `:checkhealth strdl`; the plugin will own parser acquisition/registration rather than relying on `nvim-treesitter`. Generated Vim help tags (`doc/tags`) will ship with releases; until then, run `:helptags doc` locally.
+
+## Planned quick start
+
+1. Open a `.strudel` file and run `:checkhealth strdl`; resolve any missing parser/server/runtime/visual items.
+2. Use `K` for hover, `<C-x><C-o>` for completion, `gd` for definition, and `grr` for references (never a `gr` mapping).
+3. Run `:StrdlStart` to create/own the helper and hidden Chromium. It reaches `ready` **without audio**; `:StrdlConnect` is for an already-running helper.
+4. Run `:StrdlEnableAudio` when you want sound. By default `runtime.engine.autoplay_gesture = false` means no gesture is simulated; `'prompt'` would ask on first audio start. The grant is per session only.
+5. Evaluate with `<leader>se` (scope `auto`) or `<leader>sE` / bare `:StrdlEval` (whole buffer). Stop with `<leader>sS`; hardened panic with `<leader>sH`. Auto-eval defaults to `refresh_only` and cannot start a set.
+6. Show visuals with `:StrdlVisual native` or `<leader>sv`; use `:StrdlVisualSummary` for a textual event summary and `:StrdlVisualSnapshot [path]` for a PNG snapshot. Capture pauses when a visual is not visible.
+7. Find snippets with `<leader>sf`, `:StrdlSnippets`, or `:Telescope strdl snippets`. Picking never evaluates automatically.
+8. Open `:StrdlTutorial` for the interactive guide, or bare `:Strdl` for the dashboard.
+
+## Planned command and API summary
+
+This is the canonical command/API table shared with [`SPEC.md`](SPEC.md):
+
+| Command | Lua API | Purpose |
+| --- | --- | --- |
+| `:Strdl` | — | Planned dashboard: session, runtime, LSP, and visual state with common actions. |
+| `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = 'buffer', bufnr = nil })` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer`; no arguments mean `buffer` in the current buffer. |
+| `:StrdlStop` | `strdl.stop()` | Stop the scheduler via `repl.stop()`. |
+| `:StrdlPause` | `strdl.pause()` | Pause while preserving phase where the runtime supports it. |
+| `:StrdlHush` | `strdl.hush()` | Global hush: clear named patterns and transforms. |
+| `:StrdlPanic` | `strdl.panic()` | Harden stop: cancel queued/auto eval, then stop, hush, and mute. |
+| `:StrdlTempo {bpm}` | `strdl.tempo(bpm)` | Set tempo; the mapping prefills the command line, with no modal prompt. |
+| `:StrdlMute` | `strdl.mute()` | Toggle mute on the active runtime. |
+| `:StrdlStart` | `strdl.start()` | Create/own the helper and hidden Chromium; reach `ready` without audio. |
+| `:StrdlQuit` | `strdl.quit()` | Stop scheduler, close visuals, and kill owned processes. |
+| `:StrdlConnect` | `strdl.connect()` | Attach the Lua transport to an already-running helper/custom provider. |
+| `:StrdlDisconnect` | `strdl.disconnect()` | Detach the transport without killing the process. |
+| `:StrdlEnableAudio` | `strdl.grant_autoplay()` | Grant audio-gesture consent for this session only. |
+| `:StrdlVisual [source]` | `strdl.visual.show({ source = 'all' })` | Show/toggle `draw`, `hydra`, `native`, or `all`. |
+| `:StrdlVisualStop [source]` | `strdl.visual.stop({ source = 'all' })` | Stop capture and close visual windows/buffers. |
+| — | `strdl.visual.status({ source = 'all' })` | Report visual source, layout, and backend state. |
+| `:StrdlVisualSummary` | `strdl.visual.summary({ source = 'all' })` | Printable/textual event summary for accessibility. |
+| `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot({ path = nil, source = 'all' })` | Write a PNG frame snapshot; `nil` path uses a derived location. |
+| `:StrdlPerf` | `strdl.perf()` | Show measured eval/frame budgets and metrics. |
+| `:StrdlTutorial` | — | Open the interactive tutorial buffer. |
+| `:StrdlSnippets` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |
+| — | `strdl.snippets.available()` | List discovered snippets and metadata. |
+| — | `strdl.snippets.register_dirs(dirs)` | Register snippet directories at runtime. |
+| `:StrdlLogs` | `strdl.logs()` | Open structured runtime logs/errors. |
+| `:StrdlInfo` | `strdl.info()` | Show session, LSP, parser, visual, and runtime status. |
+| — | `strdl.status()` | Machine-readable current status snapshot. |
+| `:StrdlHistory` | `strdl.history()` | Open bounded eval history. |
+| `:StrdlRestartLsp` | `strdl.restart_lsp()` | Restart the language server. |
+| `:StrdlToggleAutoEval` | `strdl.toggle_auto_eval()` | Toggle opt-in auto-eval. |
+| — | `strdl.sessions()` | Experimental session listing until multi-session lands. |
+| `:StrdlDiagnostics mute|unmute|toggle` | — | Control diagnostic display without stopping the server. |
+| `:StrdlHealth` (alias of `:checkhealth strdl`) | `strdl.health()`, `strdl.health_report()` | Run health checks / export a health report. |
+| — | `strdl.setup(opts)` | Configure the plugin once at startup. |
+
+## Planned platform and terminal matrix
+
+| Platform / terminal | Planned status | Notes |
+| --- | --- | --- |
+| Linux | Required for first release | Kitty graphics best; WezTerm/iTerm2/tmux passthrough best-effort; ANSI/ASCII fallback guaranteed. |
+| macOS | Required for first release | Kitty best where available; iTerm2/tmux passthrough best-effort; ANSI/ASCII fallback guaranteed. |
+| Windows | Later / best-effort | Not a first-release target; audio/graphics behavior to be validated separately. |
+
+Hydra/WebGL capture may fail without graphics support; the native pattern visualizer and audio remain available. Local Hydra vendoring is planned to avoid an unpkg network fetch.
+
+## Documentation
+
+- [Product and technical specification](SPEC.md)
+- [Vim help reference](doc/strdl.txt)
+- [Architecture decision records](docs/adr/README.md) — existing ADRs 0001–0011; new ADRs [0012](docs/adr/0012-explicit-autoplay-consent.md) (consent), [0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability), [0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions), [0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API), [0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility), [0017](docs/adr/0017-linux-macos-first-release-platforms.md) (platforms), [0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust), [0019](docs/adr/0019-capture-export-and-external-io.md) (capture/I-O).
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [Test and CI plan](docs/TEST_PLAN.md)
+- [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md)
+
+## License
+
+AGPL-3.0. See [`LICENSE`](LICENSE). This project is unofficial and is not endorsed by the Strudel maintainers; AGPL compatibility of bundled helper packages still needs verification before release.

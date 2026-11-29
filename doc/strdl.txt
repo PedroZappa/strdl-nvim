@@ -1,0 +1,917 @@
+*strdl.nvim*  Strudel live coding for Neovim
+*strdl*
+
+Status: specification phase. This help file describes a planned interface.
+No plugin code exists yet; every command, API, and behavior below is a
+planned contract, not shipped behavior. Implementation progress is tracked
+in docs/IMPLEMENTATION_PLAN.md. Where older planning files use a different
+hyphenated name, the canonical token in this help file is "steps"
+(see |strdl-visual|).
+
+==============================================================================
+CONTENTS                                                    *strdl-contents*
+
+1. Introduction ................................... |strdl-introduction|
+2. Requirements ................................... |strdl-requirements|
+3. Setup .......................................... |strdl-setup|
+4. Configuration .................................. |strdl-configuration|
+5. Filetype and Tree-sitter ....................... |strdl-treesitter|
+6. LSP ............................................ |strdl-lsp|
+7. Diagnostics .................................... |strdl-diagnostics|
+8. Headless runtime and evaluation ................ |strdl-runtime|
+9. Visual output .................................. |strdl-visual|
+10. Snippets and Telescope ........................ |strdl-snippets|
+11. Performance and observability ................. |strdl-performance|
+12. Project workspace and snippets ................ |strdl-workspace|
+13. Accessibility and platform support ............ |strdl-accessibility|
+14. Commands ...................................... |strdl-commands|
+15. Keymaps ....................................... |strdl-keymaps|
+16. Lua API ....................................... |strdl-api|
+17. Autocommands .................................. |strdl-autocommands|
+18. Health and troubleshooting .................... |strdl-health|
+19. Troubleshooting scenarios ..................... |strdl-troubleshooting-scenarios|
+20. Glossary ...................................... |strdl-glossary|
+
+==============================================================================
+INTRODUCTION                                                *strdl-introduction*
+
+strdl.nvim is planned to make Neovim a first-class Strudel environment with
+five independent layers:
+
+1. Tree-sitter for syntax highlighting, folds, structure-aware selection, and
+   eval-range discovery.
+2. The strudel-lsp-server for semantic editing support.
+3. A hidden headless Strudel engine driven by a local Node helper. No browser
+   window needs to be opened, focused, or managed.
+4. Visual output inside Neovim: draw-canvas/Hydra frames via an auto-detected
+   image backend, plus a native pattern-event visualizer that needs no
+   graphics protocol.
+5. An optional Telescope extension for browsing saved snippets, with a
+   vim.ui.select fallback.
+
+The layers are planned to degrade independently. If the runtime is
+unavailable, editing, Tree-sitter, and LSP still work. If Hydra capture
+fails, the native visualizer and audio still work. If Telescope is absent,
+the fallback picker is used. The plugin is unofficial and is not endorsed
+by Strudel maintainers.
+
+There is no telemetry: timing, diagnostics, frames, events, and composition
+text are planned to stay local to the machine.
+
+==============================================================================
+REQUIREMENTS                                                *strdl-requirements*
+
+Required:
+- Neovim 0.11 or newer; built-in vim.lsp is used, and nvim-lspconfig is not
+  required.
+- A Tree-sitter runtime supporting ABI 15.
+- strudel-lsp-server 1.0.0 over stdio.
+- Node ^24 or ^26 and npm >=11 <12 for the language server.
+
+Optional, for runtime and visuals:
+- A local Node helper process and a hidden, CDP-capable Chromium.
+- An image backend: vim.ui.img on Neovim 0.13+, image.nvim or ueberzugpp on
+  older Neovim, or an ANSI/ASCII fallback.
+- An explicit per-session autoplay grant; see |strdl-consent|.
+
+Optional, for snippets:
+- telescope.nvim. Without it, :StrdlSnippets uses vim.ui.select.
+
+First-release platforms are Linux and macOS; Windows is planned as later,
+best-effort support. See |strdl-platforms|.
+
+==============================================================================
+SETUP                                                            *strdl-setup*
+
+With lazy.nvim:
+
+>lua
+  {
+    'zedro/strdl.nvim',
+    -- ftdetect must run before FileType; avoid lazy-loading on FileType.
+    lazy = false,
+    opts = {},
+  }
+<
+
+Manual setup:
+
+>lua
+  require('strdl').setup({})
+<
+
+Install the language server separately:
+
+>sh
+  npm install --global strudel-lsp-server@1.0.0
+<
+
+The plan is to run :StrdlHealth (an alias of ":checkhealth strdl") after
+setup. Helper startup is expected to be lazy: opening a buffer is planned to
+attach Tree-sitter and LSP without starting audio.
+
+==============================================================================
+CONFIGURATION                                              *strdl-configuration*
+
+Call strdl.setup() once during startup. Planned defaults:
+
+>lua
+  require('strdl').setup({
+    config_version = 1,
+
+    filetype = 'strudel',
+    extensions = { 'strudel', 'strdl' },
+
+    parser = {
+      name = 'strudel',
+      filetypes = { 'strudel', 'strdl' },
+      scope = 'source.strdl',
+      install = 'prompt',
+      pin = '2.0.2',
+    },
+
+    lsp = {
+      enable = true,
+      cmd = { 'strudel-lsp-server' },
+      pin = '1.0.0',
+      root_markers = { 'package.json', '.git' },
+      settings = {
+        strudelLsp = {
+          diagnostics = { enabled = true, severity = {} },
+          inlayHints = { enabled = false },
+        },
+      },
+      completion = { autotrigger = true },
+      semantic_tokens = true,
+      folding = 'treesitter',
+    },
+
+    runtime = {
+      enable = true,
+      provider = 'headless',
+      engine = {
+        mode = 'hidden',
+        url = nil,
+        chromium = nil,
+        launch_args = {},
+        cdp_port = 0,
+        autoplay_gesture = false,
+        prebake = nil,
+      },
+      auto_connect = true,
+      reconnect = true,
+      timeout_ms = 2000,
+      auto_eval = false,
+      eval = {
+        fragment_context = 'definitions',
+        autostart = true,
+        should_hush = { buffer = true, fragment = false },
+        auto_eval_mode = 'refresh_only',
+        in_flight = 'latest',
+        debounce_ms = 250,
+      },
+      history = { max_entries = 200 },
+      safety = {
+        require_parse_ok = true,
+        max_code_bytes = 65536,
+      },
+    },
+
+    visual = {
+      enable = true,
+      sources = { 'draw', 'hydra', 'native' },
+      default_source = 'all',
+      layout = 'float',
+      image = {
+        backend = 'auto',
+        fps = 15,
+        max_frame_bytes = 1048576,
+        pause_when_hidden = true,
+      },
+      native = {
+        style = 'steps',
+        width = 64,
+        height = 16,
+        event_window_cycles = 4,
+      },
+    },
+
+    workspace = {
+      config_file = '.strdl/config.json',
+    },
+
+    snippets = {
+      dirs = { '~/strudel/snippets' },
+      extensions = { 'strudel', 'strdl' },
+      telescope = { enabled = true },
+      fallback = 'vim.ui.select',
+      trust_external = 'warn',
+    },
+
+    diagnostics = {
+      update_in_insert = false,
+      virtual_text = 'current_line',
+      signs = true,
+    },
+
+    keymaps = { enabled = true, prefix = '<leader>s' },
+
+    ui = {
+      statusline = true,
+      eval_marks = true,
+      eval_mark_ttl_ms = 1500,
+      logs = 'quickfix',
+    },
+  })
+<
+
+Only these LSP settings keys are planned to be forwarded:
+- strudelLsp.diagnostics.enabled
+- strudelLsp.diagnostics.severity
+- strudelLsp.inlayHints.enabled
+
+The server ignores unknown keys. Do not configure strudelVersion, parser,
+trace, internalEngineTuning, or unknown diagnostic codes.
+
+runtime.engine.autoplay_gesture replaces the old ambiguous boolean default:
+false means "never simulate a gesture" and 'prompt' means "ask on first
+audio start". See |strdl-consent|.
+
+visual.layout accepts 'float', 'split', 'buffer', or 'focus'. Older
+drafts called this field visual.image.target; "layout" is canonical.
+visual.sources replaces the older visual.targets field, and
+visual.default_source replaces visual.source. visual.native.style uses
+'steps' consistently.
+
+CONFIG VERSIONING AND MIGRATION                        *strdl-config-versioning*
+
+- Root config_version is 1. Every helper protocol envelope is planned to
+  carry version = 'strdl/1'.
+- The helper handshake is planned to report helper_version,
+  protocol_version, bundled @strudel package versions, Chromium version,
+  and capabilities.
+- Migration is planned to be explicit and data-only: no silent rewrite of
+  user files, and no execution of project-supplied code. Unknown or newer
+  config versions fail closed with a structured log entry.
+- Semver policy: patch releases fix behavior without changing the envelope;
+  minor releases may add optional fields or capabilities; a major change
+  bumps the protocol version string and requires a new ADR.
+
+AUTOPLAY CONSENT                                            *strdl-consent*
+
+- runtime.engine.autoplay_gesture defaults to false: the helper never
+  simulates a user gesture.
+- 'prompt' asks for consent on the first audio start of a session.
+- :StrdlEnableAudio / strdl.grant_autoplay() grant consent for the current
+  session only. Grants are not persisted by default.
+- The helper enforces the gate independently; a client-side claim is not
+  sufficient. Gesture-dependent operations are planned to fail with
+  AUTOPLAY_CONSENT_REQUIRED until the session is granted.
+- Health output reports one of: "not granted", "prompt configured", or
+  "granted".
+
+==============================================================================
+FILETYPE AND TREESITTER                                      *strdl-treesitter*
+
+Files ending in .strudel or .strdl get filetype "strudel". The Tree-sitter
+language is also named "strudel"; the grammar scope is "source.strdl". The
+parser is pinned to tree-sitter-strudel 2.0.2 with ABI 15.
+
+The official grammar is syntax-only. Mini-notation remains opaque string
+content. The plugin plans to ship only the two upstream queries:
+- highlights.scm
+- locals.scm
+
+Locals are syntactic. The @local.reference capture applies to every
+identifier and must not be used for rename or definition. Use LSP for
+semantics.
+
+The grammar has known gaps. These constructs can produce real parse errors:
+- object shorthand
+- object destructuring
+- rest parameters and spread arguments
+- &&, ||, and ??
+- default imports
+- mini-notation internals
+
+Set runtime.safety.require_parse_ok = false only to intentionally work with
+these constructs. Refusals are planned as structured log entries, not new
+user autocommands (see |strdl-autocommands|).
+
+==============================================================================
+LSP                                                                *strdl-lsp*
+
+The server is planned to launch over stdio with "strudel-lsp-server" using
+built-in vim.lsp; nvim-lspconfig is not required.
+
+Published v1 capabilities include completion, hover, signature help,
+definition, references, document highlight, call hierarchy, document and
+workspace symbols, rename, code actions, formatting, range formatting,
+folding, selection ranges, inlay hints, and semantic tokens.
+
+References are planned to use Neovim's built-in "grr" mapping; the plugin
+will not map bare "gr" (it is a Neovim prefix) and will not override other
+global gr* defaults without opt-in. See |strdl-keymaps|.
+
+The plugin does not rely on declaration, type definition, implementation,
+document links, colors, code lens, linked editing, inline values, on-type
+formatting, monikers, or pull diagnostics in the published v1 contract.
+
+There is no LSP command for eval or hush. Runtime control is client-side.
+Health output is planned to include handshake/version data for the helper
+separately from the LSP server version; see |strdl-health-report|.
+
+Semantic tokens use the server's limited legend:
+- types: function, method, variable, parameter, number, operator
+- modifiers: declaration, defaultLibrary
+
+Deprecation metadata appears in completion and hover, not as a v1 semantic
+modifier.
+
+==============================================================================
+DIAGNOSTICS                                                *strdl-diagnostics*
+
+The server is deliberately conservative with incomplete input. It does not
+report cascading syntax errors or semantic conclusions while syntax is
+invalid.
+
+Configurable codes:
+- syntax-error          default warning
+- unknown-global        default information
+- unknown-pattern-method default information
+- empty-group           default warning
+- unmatched-close       default warning
+- mismatched-close      default warning
+- empty-step            default warning
+
+Allowed severities: error, warning, information, hint, off. "off" also
+suppresses the derived quick fix. :StrdlDiagnostics changes only how
+diagnostics are displayed; it does not change server configuration.
+
+Quick fixes exist only for the four mini-notation structural codes.
+Diagnostics are advisory only and must never block evaluation; safety
+refusals use the log bridge instead.
+
+==============================================================================
+HEADLESS RUNTIME AND EVALUATION                               *strdl-runtime*
+
+The planned default provider is "headless". A local Node helper launches
+Chromium in headless mode and loads a bundled Strudel page based on
+@strudel/web. No browser window is created. Web Audio via superdough runs
+inside that page.
+
+runtime.engine.url may point to a different page, but the default requires
+no public website. A visible debug mode is deferred, not the normal
+workflow.
+
+Browser audio requires a user gesture. Consent is explicit and per session;
+see |strdl-consent|. With the default false setting, no gesture is simulated
+until :StrdlEnableAudio is used (or 'prompt' is configured and accepted).
+
+Strudel's own editor evaluates the whole document. strdl.nvim treats that as
+the safe default. Replacing a pattern while the scheduler runs does not
+reset the clock; the next tick uses the new pattern.
+
+Scopes:
+- buffer: whole document, canonical Strudel path
+- node: smallest meaningful Tree-sitter ancestor
+- line: current line
+- selection: current visual selection
+- auto: visual selection, otherwise node, otherwise line
+
+Fragment evaluation is composed by the plugin. With
+runtime.eval.fragment_context = 'definitions', top-level const/let/function
+and import declarations are included before the target text so identifiers
+resolve. Fragment evaluation uses should_hush = false so named "$:" patterns
+are not wiped. Whole-buffer evaluation uses should_hush = true.
+
+All code is planned to go through the page's configured transpiler path.
+The plugin will never call raw Function().
+
+Use :StrdlStop to stop the scheduler, :StrdlPause to preserve phase where
+supported, :StrdlHush to clear named patterns and transforms, and
+:StrdlPanic for stop + hush + mute.
+
+Runtime logs come from the strudel.log DOM custom event. Errors come from
+window.strudelMirror.repl.state.evalError. Both are surfaced non-modally.
+
+SESSION LIFECYCLE                                    *strdl-session-lifecycle*
+
+- The default session name is "default".
+- :StrdlStart / strdl.start() owns the helper and hidden Chromium and brings
+  them to ready without starting audio.
+- :StrdlQuit / strdl.quit() stops, closes, and kills processes owned by the
+  session.
+- :StrdlConnect / strdl.connect() attaches the transport to a session.
+- :StrdlDisconnect / strdl.disconnect() detaches the transport without
+  killing owned processes.
+- There is no hidden synced buffer. Evaluation carries the source bufnr in
+  its metadata and autocmd payloads.
+- VimLeavePre cleanup is planned to reap all owned processes and visual
+  windows.
+- strdl.sessions() is experimental until multi-session support is defined.
+
+EVALUATION POLICY                                        *strdl-eval-policy*
+
+- No-argument :StrdlEval and strdl.eval() mean scope 'buffer'. The
+  <leader>se mapping passes scope 'auto' explicitly.
+- strdl.eval({ bufnr = N }) evaluates the given buffer; omitted bufnr means
+  the current buffer.
+- runtime.eval.auto_eval_mode is 'refresh_only' (default) or 'autostart'.
+  refresh_only re-renders the current pattern without starting playback.
+- runtime.eval.in_flight = 'latest' means newer queued work supersedes older
+  work; only the latest eval is sent.
+- Eval history is bounded by runtime.history.max_entries = 200.
+- Auto-eval is canceled on BufLeave, FocusLost, panic, stop, and error.
+- :StrdlTempo {bpm} is prefilled from the current buffer's BPM mapping where
+  one exists; the command still requires explicit invocation.
+- The should_hush policy above is unchanged: buffer true, fragment false.
+- Reference navigation uses "grr" (Neovim's built-in); no bare "gr" mapping.
+
+==============================================================================
+VISUAL OUTPUT                                                   *strdl-visual*
+
+Three visual sources are planned:
+
+1. draw: @strudel/draw canvas output such as pianoroll, spiral, and scope.
+2. hydra: Hydra/WebGL shader output.
+3. native: a Neovim-native visualizer of pattern events, drawn with
+   highlights and extmarks. Its grid-style view is called "steps"; older
+   planning files use a different hyphenated name for that view.
+
+"source" remains the canonical selector for draw, hydra, native, or all.
+Draw and Hydra frames are captured as PNG in the hidden engine and streamed
+to Neovim over the helper protocol. Frames larger than
+visual.image.max_frame_bytes are skipped with a warning. Capture pauses when
+visual.image.pause_when_hidden is true and the target window is not visible.
+
+Image backend auto-detection order:
+1. vim.ui.img on Neovim 0.13+ (experimental PNG/Kitty support).
+2. image.nvim or ueberzugpp on Neovim 0.11/0.12.
+3. ANSI/ASCII art in a dedicated terminal buffer.
+
+Set visual.image.backend explicitly to 'vim.ui.img', 'image.nvim',
+'ueberzugpp', 'ansi', 'ascii', or false to override detection. Hydra capture
+requires WebGL support; failure there never affects audio, evaluation, or
+the native visualizer.
+
+VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
+
+- Frame/native windows are named "strdl://visual/draw",
+  "strdl://visual/hydra", and "strdl://visual/native".
+- Visual buffers use filetype "strdl-visual" and never mutate the
+  composition buffer.
+- Capture and windows are cleaned up on disconnect, :StrdlVisualStop,
+  :StrdlQuit, and VimLeavePre.
+- strdl.visual.status() reports visibility records of the form
+  { source, visible, window } for each tracked source.
+- Layouts are 'float', 'split', 'buffer', and 'focus'. The 'focus' layout
+  gives the visual window focus while keeping keyboard return to the
+  composition buffer explicit.
+- :StrdlVisualSummary gives a textual summary of active streams;
+  :StrdlVisualSnapshot [path] saves a local PNG/summary snapshot.
+- Frame and event batches are delivered via provider callbacks, not new
+  user autocommands.
+
+==============================================================================
+SNIPPETS AND TELESCOPE                                        *strdl-snippets*
+
+Saved snippets are discovered under snippets.dirs. By default only .strudel
+and .strdl files are listed.
+
+If telescope.nvim is installed, the plugin plans to register the "strdl"
+extension:
+
+>vim
+  :Telescope strdl snippets
+<
+
+Without Telescope, :StrdlSnippets uses vim.ui.select over the same list.
+
+The preview is syntax-highlighted using the strudel filetype. Both paths
+expose the same three actions:
+
+- default / new_buffer: open the snippet in a new .strudel buffer, with full
+  Tree-sitter and LSP support.
+- insert / insert_at_cursor: insert snippet contents at the cursor as one
+  undoable change.
+- preview / preview_only: view the snippet without changing the current
+  buffer.
+
+Documented keys and methods:
+- Telescope picker: <CR> runs default/new_buffer; <C-i> runs
+  insert_at_cursor; <C-p> runs preview_only. These mappings are local to the
+  strdl picker and shadow Telescope's movement keys only inside that picker.
+- vim.ui.select fallback: first select an action from
+  { 'new_buffer', 'insert_at_cursor', 'preview_only' }, then select a
+  snippet. The same actions are reachable via
+  strdl.snippets.pick({ action = '...' }).
+
+Picking a snippet never evaluates it automatically. Snippet trust, metadata,
+recents, and favorites are described in |strdl-workspace|.
+
+==============================================================================
+PERFORMANCE AND OBSERVABILITY                              *strdl-performance*
+
+Performance is a planned work package, not a shipped feature. The contract
+is:
+
+- :StrdlPerf / strdl.perf() shows bounded, local-only counters: eval count,
+  last and worst eval latency_ms, helper round-trip latency, frame fps, and
+  dropped frames.
+- Counters are advisory, held in a bounded ring buffer, and never sent to an
+  external service.
+- The eval trigger path target is roughly 16 ms of synchronous work on a
+  typical buffer; visual frame handling must not block typing.
+- Slow renderers drop the newest frame first; the native visualizer keeps a
+  bounded event window (visual.native.event_window_cycles).
+- :StrdlLogs and the structured log bridge are the error path; no modal
+  prompts are planned during a set.
+
+STATUSLINE COMPONENT FORMAT                                *strdl-statusline*
+
+With ui.statusline = true, the plan is to expose one component with this
+token layout, separated by single spaces:
+
+  strdl:<session> R=<runtime> L=<lsp> V=<visual> A=<consent> E=<outcome>:<latency_ms> P=<fps>:<dropped>
+
+Where:
+- <session> is the active session name ("default" initially).
+- R is the runtime state from StrdlStatusChanged.
+- L is the LSP attach state ('attached', 'starting', 'off', or 'error').
+- V is the active visual source ('draw', 'hydra', 'native', 'all', or '-').
+- A is one of 'not granted', 'prompt configured', or 'granted'
+  (spaces shown as underscores in the rendered component).
+- E is 'pending', 'ok', or 'error'; latency_ms is '-' until completion.
+- P is observed fps and dropped-frame count; '-' is used when unavailable.
+
+Example:
+  strdl:default R=ready L=attached V=draw A=not_granted E=ok:18ms P=15:0
+
+OBSERVABILITY BRIDGE                                       *strdl-observability*
+
+- The only user autocommands are the five listed in |strdl-autocommands|.
+- Structured log entries use StrdlLog with level, message, data, and session.
+- Safety refusals and consent denials are structured StrdlLog entries with
+  data.kind = 'safety_refusal' or 'consent_denied'. They do not introduce new
+  autocommands.
+- Planned error codes include AUTOPLAY_CONSENT_REQUIRED, SAFETY_REFUSAL,
+  EVAL_ERROR, FRAME_TOO_LARGE, and METHOD_NOT_FOUND.
+- Visual frames and pattern-event batches arrive through provider callbacks.
+
+ROADMAP PACKAGES                                              *strdl-roadmap*
+
+Planned follow-on packages are grouped as performance/live-safety,
+observability/error bridge, visual controls/accessibility, workspace/snippets/
+samples, capture/export/OSC/MIDI, distribution/stability, onboarding/UX, and
+session persistence. :StrdlTutorial belongs to onboarding/UX. Capture/export,
+OSC, and MIDI are opt-in and experimental; see
+docs/adr/0019-capture-export-and-external-io.md. Session persistence is
+deferred until multi-session semantics are defined; see
+|strdl-session-lifecycle|.
+
+==============================================================================
+PROJECT WORKSPACE AND SNIPPETS                                *strdl-workspace*
+
+PROJECT CONFIG FILE                                        *strdl-config-file*
+
+- A project may carry ".strdl/config.json" (workspace.config_file). It is
+  data-only: no executable JavaScript, no command strings, and no code
+  paths are permitted.
+- Precedence is planned as: built-in defaults < project config < explicit
+  strdl.setup(opts) values. Project data never overrides an explicit user
+  choice.
+- Unsupported or executable keys are rejected with a structured log entry;
+  the project file is never rewritten automatically.
+- The file may declare data-only snippet directories, favorites, visual
+  preferences, and a local sample root.
+
+SNIPPET METADATA AND TRUST                                *strdl-snippet-trust*
+
+- Snippet metadata is planned as { path, name, description, tags } plus
+  workspace-scoped recents and favorites. Metadata is indexed locally; no
+  network lookup is planned.
+- Directories or sample roots outside the configured roots require a trust
+  warning before they are read. Trust is per session by default, is never
+  silent, and produces a structured log entry.
+- Insertion is a single undoable edit with no evaluation; undo restores the
+  buffer to its pre-insert state.
+- A local sample root is bounded to the project directory and is used only
+  for local sample resolution, never for fetching remote assets.
+
+==============================================================================
+ACCESSIBILITY AND PLATFORM SUPPORT                        *strdl-accessibility*
+
+Accessibility is planned as a baseline, not an add-on:
+
+- Every visual source has a text equivalent via :StrdlVisualSummary and
+  strdl.visual.summary(); :StrdlVisualSnapshot [path] can save a local
+  snapshot.
+- The steps view uses characters plus highlights, never color alone. Other
+  state is labeled in text (for example "ready", "not granted").
+- Highlights are planned to inherit from core Neovim groups so user themes
+  and high-contrast setups remain effective.
+- All controls are keyboard reachable. The 'focus' layout restores focus to
+  the composition buffer with a normal Neovim window command.
+- Animation is rate-limited, pausable with pause_when_hidden, and never
+  required for audio or evaluation.
+- Health checks report which visual path is usable so users can pick the
+  native view when images are unavailable.
+
+PLATFORMS                                                     *strdl-platforms*
+
+- Linux and macOS are required for the first release.
+- Windows is planned later as best-effort; no Windows-specific promise is
+  made for the first release.
+- Required CI is planned on Node 24; Node 26 is opt-in.
+- Helper and browser paths are resolved without machine-specific hardcoding.
+
+TERMINAL MATRIX                                           *strdl-terminal-matrix*
+
+  Terminal / Neovim            Planned path
+  Kitty + 0.13+                vim.ui.img (experimental PNG/Kitty)
+  Kitty + 0.11/0.12            image.nvim or ueberzugpp
+  Other graphics-capable       image.nvim / ueberzugpp if available
+  ANSI truecolor               ANSI half-block/Braille fallback
+  Plain text / no graphics     native steps view (no image protocol)
+
+Health output is planned to name the detected backend and any capability
+gap rather than guessing from a version string alone.
+
+==============================================================================
+COMMANDS                                                      *strdl-commands*
+
+Planned commands (all are planned wrappers over the Lua API):
+
+:Strdl [scope]                     Status overview when bare; with a scope,
+                                   same as :StrdlEval.
+:StrdlEval [scope]                 Evaluate auto/node/line/selection/buffer;
+                                   no argument means buffer.
+:StrdlStop                         Stop the scheduler.
+:StrdlPause                        Pause while preserving phase where possible.
+:StrdlHush                         Clear named patterns and transforms.
+:StrdlPanic                        Stop + hush + mute.
+:StrdlTempo {bpm}                  Set tempo; mapping prefills current BPM.
+:StrdlMute                         Toggle mute.
+:StrdlEnableAudio                  Grant autoplay gesture for this session.
+:StrdlStart                        Start owned helper/Chromium to ready (no audio).
+:StrdlQuit                         Stop/close/kill owned processes.
+:StrdlConnect                      Attach the active provider transport.
+:StrdlDisconnect                   Detach transport without killing processes.
+:StrdlVisual [source]              Show/toggle draw, hydra, native, or all.
+:StrdlVisualStop [source]          Stop capture and close visual windows.
+:StrdlVisualSummary                Textual summary of active visual streams.
+:StrdlVisualSnapshot [path]        Save a local visual snapshot.
+:StrdlSnippets [filter]            Browse snippets via Telescope or fallback.
+:Telescope strdl snippets          Telescope extension (when available).
+:StrdlLogs                         Open captured runtime logs/errors.
+:StrdlRestartLsp                   Restart the language server.
+:StrdlDiagnostics mute/unmute/toggle  Control diagnostic display.
+:StrdlToggleAutoEval               Toggle debounced auto-eval.
+:StrdlHistory                      Open bounded eval history.
+:StrdlPerf                         Show local performance counters.
+:StrdlTutorial                     Open a local, offline walkthrough.
+:StrdlInfo                         Show session, LSP, parser, and runtime status.
+:StrdlHealth                       Alias of ":checkhealth strdl".
+
+==============================================================================
+KEYMAPS                                                        *strdl-keymaps*
+
+Defaults are planned as leader-based mappings and avoid overriding Neovim's
+global gr* defaults.
+
+Normal/Visual <leader>se    Evaluate scope auto (or visual selection).
+Normal        <leader>sE    Evaluate whole buffer.
+Normal        <leader>sS    Stop scheduler.
+Normal        <leader>sH    Panic.
+Normal        <leader>st    Set tempo (prefilled from mapping).
+Normal        <leader>sm    Toggle mute.
+Normal        <leader>sd    Toggle diagnostics display.
+Normal/Visual <leader>sa    Toggle auto-eval.
+Normal        <leader>sv    Toggle visual output.
+Normal        <leader>sf    Find snippet.
+Normal        gd            LSP definition (Neovim built-in).
+Normal        grr           LSP references (Neovim built-in, not bare "gr").
+Normal        <leader>sr    LSP rename.
+Insert        <C-s>         Signature help (Neovim default).
+Insert        <C-x><C-o>    Omnifunc completion (Neovim default).
+
+Neovim's gra, gri, grn, grr, grt, grx, gO, and K are left alone unless the
+user explicitly configures overrides. There is no default mapping for audio
+consent: :StrdlEnableAudio is deliberately explicit.
+
+==============================================================================
+LUA API                                                          *strdl-api*
+
+Canonical planned API (commands are planned thin wrappers over these):
+
+>lua
+  local strdl = require('strdl')
+
+  strdl.setup(opts)
+  strdl.eval({ scope = 'buffer', bufnr = nil })
+  strdl.stop()
+  strdl.pause()
+  strdl.hush()
+  strdl.panic()
+  strdl.tempo(bpm)
+  strdl.mute(state)
+  strdl.start()
+  strdl.quit()
+  strdl.connect()
+  strdl.disconnect()
+  strdl.grant_autoplay()
+
+  strdl.visual.show({ source = 'all', layout = 'float' })
+  strdl.visual.stop({ source = 'all' })
+  strdl.visual.status()
+  strdl.visual.summary()
+  strdl.visual.snapshot({ path = nil })
+
+  strdl.snippets.pick({ action = 'new_buffer' })
+  strdl.snippets.available()
+  strdl.snippets.register_dirs(dirs)
+
+  strdl.logs()
+  strdl.status()
+  strdl.sessions()
+  strdl.perf()
+  strdl.restart_lsp()
+  strdl.toggle_auto_eval()
+  strdl.history()
+  strdl.info()
+  strdl.health()
+  strdl.health_report()
+<
+
+strdl.eval() with no arguments evaluates the buffer. strdl.grant_autoplay()
+grants consent for the current session only. strdl.health() runs the
+interactive check; strdl.health_report() returns structured data.
+
+==============================================================================
+AUTOCOMMANDS                                              *strdl-autocommands*
+
+Exactly five User autocommands are planned, with these payload schemas:
+
+  StrdlEvalPre        { bufnr, range, scope, code, session, should_hush }
+  StrdlEvalPost       { bufnr, range, scope, ok, latency_ms, error, session }
+  StrdlRuntimeError   { message, code, session, source }
+  StrdlLog            { level, message, data, session }
+  StrdlStatusChanged  { component = 'runtime'|'lsp'|'visual', state, previous, session }
+
+Example planned listener:
+
+>lua
+  vim.api.nvim_create_autocmd('User', {
+    pattern = 'StrdlEvalPost',
+    callback = function(args)
+      local payload = args.data -- { bufnr, range, scope, ok, latency_ms, error, session }
+    end,
+  })
+<
+
+Visual frames and pattern-event batches are delivered through provider
+callbacks, not through additional user autocommands. Safety refusals and
+consent denials are structured StrdlLog entries (data.kind =
+'safety_refusal' or 'consent_denied'), not new autocommands.
+
+==============================================================================
+HEALTH AND TROUBLESHOOTING                                    *strdl-health*
+
+Run :StrdlHealth, or ":checkhealth strdl".
+
+Checks include Neovim version, Tree-sitter ABI, parser path/version, query
+availability, Node/npm versions, server executable/version, LSP attach state,
+status of the hidden helper and Chromium, CDP reachability, autoplay consent
+state, visual backend and capture health, Telescope availability, snippet
+directories, project config validity, and plugin conflicts.
+
+HEALTH REPORT                                              *strdl-health-report*
+
+The planned handshake report includes helper_version, protocol_version,
+bundled @strudel package versions, Chromium version, and capabilities.
+strdl.health_report() returns the same data as a structured table. Consent
+is reported as "not granted", "prompt configured", or "granted". Config
+version and protocol version are reported separately from the LSP version.
+
+PLUGIN CONFLICT CHECKS                                   *strdl-plugin-conflicts*
+
+Health is planned to report, without auto-fixing:
+- other completion engines or omnifunc owners on strudel buffers;
+- other diagnostic consumers or virtual-text providers;
+- semantic-token highlight groups that shadow the published v1 legend;
+- image plugins competing for the same visual window;
+- Telescope extensions using the "strdl" name;
+- mappings that shadow <leader>s*, gd, grr, or other configured keymaps.
+
+If completion does not work, check that 'omnifunc' is set to
+"v:lua.vim.lsp.omnifunc". If highlighting looks wrong, use :Inspect and
+:InspectTree. If no audio plays, check the runtime connection and consent
+state first. If Hydra is blank, check WebGL support and try the native
+visualizer. If images do not appear, check the selected backend and terminal
+graphics support.
+
+Never paste raw LSP stdout into issue reports: it is the protocol stream and
+can contain full composition text. Helper stderr is for human-readable
+diagnostics only and should also be reviewed before sharing.
+
+==============================================================================
+TROUBLESHOOTING SCENARIOS                        *strdl-troubleshooting-scenarios*
+
+No audio after :StrdlStart:
+  Check :StrdlHealth for consent state; with autoplay_gesture = false no
+  gesture is simulated. Use :StrdlEnableAudio for this session, or configure
+  'prompt' and accept the first-start prompt.
+
+Eval refused with a parse error on valid-looking code:
+  Check known grammar gaps in |strdl-treesitter|. Use
+  runtime.safety.require_parse_ok = false only deliberately; the refusal is
+  a StrdlLog entry, not a crashed session.
+
+Auto-eval changed playback unexpectedly:
+  runtime.eval.auto_eval_mode defaults to 'refresh_only', not 'autostart'.
+  Auto-eval is canceled on BufLeave, FocusLost, stop, panic, and error.
+
+A fragment wiped named "$:" patterns:
+  Fragments are planned with should_hush = false; if composition was
+  unsafe, the plugin falls back to buffer eval with should_hush = true and a
+  non-modal notice. Check the StrdlEvalPre payload's should_hush value.
+
+Visual window stays open after disconnect:
+  :StrdlDisconnect detaches without killing owned processes; use
+  :StrdlVisualStop or :StrdlQuit. VimLeavePre cleanup is also planned.
+
+Hydra is blank but audio works:
+  Hydra requires WebGL; capture failure is isolated. Use the native source
+  and check :StrdlHealth for backend/capability details.
+
+Snippet insert cannot be undone in one step:
+  Insertion is planned as one undoable change with no auto-eval. If undo
+  stops mid-insert, report the exact action and buffer state; this is a bug
+  in the planned contract, not an expected workflow.
+
+Helper reports a version mismatch:
+  Confirm protocol_version = 'strdl/1' and config_version = 1. Do not
+  forward unknown config keys; check |strdl-config-versioning|.
+
+Snippet path is rejected:
+  Paths outside configured roots require a trust warning; see
+  |strdl-snippet-trust|. Nothing is silently trusted or fetched remotely.
+
+Telescope picker and fallback differ:
+  Both paths are planned to expose new_buffer, insert_at_cursor, and
+  preview_only; see the keys and methods in |strdl-snippets|.
+
+==============================================================================
+GLOSSARY                                                          *strdl-glossary*
+
+buffer eval
+  Canonical whole-document evaluation with should_hush = true; the meaning
+  of no-argument :StrdlEval and strdl.eval().
+
+fragment
+  Explicit node/line/selection evaluation composed with declarations and
+  imports; uses should_hush = false.
+
+session
+  Named runtime ownership scope; "default" until multi-session support is
+  defined.
+
+source
+  Visual selector: draw, hydra, native, or all.
+
+steps
+  Canonical name for the grid-style native pattern view; older planning files
+  used a different hyphenated name.
+
+gesture / grant
+  User gesture required by browser autoplay policy; the per-session grant
+  is the only planned way to simulate one.
+
+protocol envelope
+  Versioned helper JSON-lines message; planned version is 'strdl/1'.
+
+config migration
+  Explicit, data-only conversion of older config shapes; never a silent
+  rewrite or code execution.
+
+health report
+  Structured output of :checkhealth strdl via strdl.health_report().
+
+snapshot / summary
+  Local saved visual artifact / text description of active visuals.
+
+in_flight
+  Policy for queued evals; 'latest' supersedes older pending work.
+
+refresh_only / autostart
+  Auto-eval modes: refresh current pattern without starting playback, or
+  start playback explicitly.
+
+plugin conflict
+  Another plugin or mapping competing for the same keymap, diagnostic,
+  completion, image, or visual surface; reported, not auto-fixed.
+
+trust warning
+  Non-modal warning shown before a project supplies paths outside configured
+  snippet/sample roots; never silent and never persisted by default.
