@@ -5,7 +5,11 @@ repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 export STRDL_ROOT="$repo"
 NVIM=${NVIM:-nvim}
 NODE=${NODE:-node}
-TEST_DIR=${STRDL_TEST_DIR:-$repo/tests/unit}
+if [ -n "${STRDL_TEST_DIR:-}" ]; then
+  set -- "$STRDL_TEST_DIR"
+else
+  set -- "$repo/tests/unit" "$repo/tests/visual"
+fi
 
 if [ -n "${NO_COLOR:-}" ] || [ -n "${STRDL_NO_COLOR:-}" ]; then
   RED=''
@@ -37,36 +41,38 @@ total_failed=0
 
 printf '%s%s%s\n' "$BLU" 'strdl.nvim headless tests' "$RESET"
 
-for spec in "$TEST_DIR"/*_spec.lua; do
-  [ -f "$spec" ] || continue
-  name=${spec##*/}
-  printf '\n%s▶ %s%s\n' "$BLU" "$name" "$RESET"
+for spec_dir in "$@"; do
+  for spec in "$spec_dir"/*_spec.lua; do
+    [ -f "$spec" ] || continue
+    name=${spec##*/}
+    printf '\n%s▶ %s%s\n' "$BLU" "$name" "$RESET"
 
-  spec_status=ok
-  if "$NVIM" --headless --noplugin -u NONE -l "$spec" > "$tmp/spec.out" 2>&1; then
-    spec_passed=$((spec_passed + 1))
-  else
-    spec_failed=$((spec_failed + 1))
-    spec_status=failed
-  fi
+    spec_status=ok
+    if "$NVIM" --headless --noplugin -u NONE -l "$spec" > "$tmp/spec.out" 2>&1; then
+      spec_passed=$((spec_passed + 1))
+    else
+      spec_failed=$((spec_failed + 1))
+      spec_status=failed
+    fi
 
-  cat "$tmp/spec.out"
+    cat "$tmp/spec.out"
 
-  result=$(grep '^STRDL_TEST_RESULT ' "$tmp/spec.out" | tail -n 1 || true)
-  passed=$(printf '%s\n' "$result" | sed -n 's/.*passed=\([0-9][0-9]*\).*/\1/p')
-  failed=$(printf '%s\n' "$result" | sed -n 's/.*failed=\([0-9][0-9]*\).*/\1/p')
-  [ -n "$passed" ] || passed=0
-  [ -n "$failed" ] || failed=0
-  total_passed=$((total_passed + passed))
-  total_failed=$((total_failed + failed))
+    result=$(grep '^STRDL_TEST_RESULT ' "$tmp/spec.out" | tail -n 1 || true)
+    passed=$(printf '%s\n' "$result" | sed -n 's/.*passed=\([0-9][0-9]*\).*/\1/p')
+    failed=$(printf '%s\n' "$result" | sed -n 's/.*failed=\([0-9][0-9]*\).*/\1/p')
+    [ -n "$passed" ] || passed=0
+    [ -n "$failed" ] || failed=0
+    total_passed=$((total_passed + passed))
+    total_failed=$((total_failed + failed))
 
-  if [ "$spec_status" = "ok" ]; then
-    printf '%s  ✓ spec passed%s\n' "$GRN" "$RESET"
-  else
-    printf '%s  ✗ spec failed%s\n' "$RED" "$RESET"
-  fi
+    if [ "$spec_status" = "ok" ]; then
+      printf '%s  ✓ spec passed%s\n' "$GRN" "$RESET"
+    else
+      printf '%s  ✗ spec failed%s\n' "$RED" "$RESET"
+    fi
 
-  grep '^STRDL_TEST_FAIL ' "$tmp/spec.out" >> "$tmp/failures" || true
+    grep '^STRDL_TEST_FAIL ' "$tmp/spec.out" >> "$tmp/failures" || true
+  done
 done
 
 printf '\n%s▶ helper tests (Node)%s\n' "$BLU" "$RESET"

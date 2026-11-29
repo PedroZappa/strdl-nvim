@@ -2,7 +2,7 @@
 
 Neovim integration for [Strudel](https://codeberg.org/uzu/strudel) live coding — with no visible browser window.
 
-> **Status: WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. WP3 adds the `strdl/1` helper protocol, provider state machine, explicit/prompted autoplay consent, latest-eval coalescing, `:StrdlStart`, `:StrdlQuit`, `:StrdlConnect`, `:StrdlDisconnect`, and `:StrdlEnableAudio`. WP3 hardening adds bounded internal reconnect/backoff on unexpected helper exit, reason-bearing `StrdlStatusChanged` events with matching `StrdlLog` entries, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. Real hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL; visual/snapshot/capture and OSC/MIDI/I-O protocol methods are owned by WP4/WP11 and are not WP3 DONE criteria. Snippets and the rest below remain planned/proposed. The authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> **Status: WP1 foundation, WP2 LSP lifecycle, WP3 runtime core, and the WP4 deterministic visual core are implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. WP3 adds the `strdl/1` helper protocol, provider state machine, explicit/prompted autoplay consent, latest-eval coalescing, `:StrdlStart`, `:StrdlQuit`, `:StrdlConnect`, `:StrdlDisconnect`, and `:StrdlEnableAudio`. WP3 hardening adds bounded internal reconnect/backoff on unexpected helper exit, reason-bearing `StrdlStatusChanged` events with matching `StrdlLog` entries, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. Real hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL and does not claim visual/capture or external-I/O methods. WP4 adds the deterministic visual core: helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands. Real visual capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is also PARTIAL. The helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility surface belongs to WP9; OSC/MIDI/I-O belongs to WP11. Snippets and the rest below remain planned/proposed. The authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 `strdl.nvim` will combine:
 
@@ -55,7 +55,7 @@ Parser installation will be reported by `:checkhealth strdl`; the plugin will ow
 3. Run `:StrdlStart` to create/own the helper and hidden Chromium. It reaches `ready` **without audio**; `:StrdlConnect` is for an already-running helper. The protocol and state machine are implemented and gated with fakes; actual engine startup requires the optional helper dependencies and local assets. With `runtime.reconnect = true`, an unexpected helper exit triggers bounded internal exponential backoff: a fresh helper re-handshakes and reattaches the engine. Explicit disconnect/quit never retry; see the reason-bearing `StrdlStatusChanged` and `StrdlLog` events in [`doc/strdl.txt`](doc/strdl.txt).
 4. Run `:StrdlEnableAudio` when you want sound. By default `runtime.engine.autoplay_gesture = false` means no gesture is simulated; `'prompt'` asks through `vim.ui.select` on first audio start. The grant is per session only.
 5. Evaluate with `<leader>se` (scope `auto`) or `<leader>sE` / bare `:StrdlEval` (whole buffer). Stop with `<leader>sS`; hardened panic with `<leader>sH`. Auto-eval defaults to `refresh_only` and cannot start a set.
-6. Show visuals with `:StrdlVisual native` or `<leader>sv`; use `:StrdlVisualSummary` for a textual event summary and `:StrdlVisualSnapshot [path]` for a PNG snapshot. Capture pauses when a visual is not visible.
+6. Show the deterministic visual core with `:StrdlVisual native` (canonical form `:StrdlVisual [source] [layout]`; source-only is shorthand); a `<leader>sv` mapping remains planned. Use `:StrdlVisualSummary` for a textual event summary and `:StrdlVisualSnapshot [path]` for a local PNG snapshot of buffered `draw`/`hydra` frames. Native snapshot is unsupported in WP4; its text equivalent is `:StrdlVisualSummary`. Capture pauses when a visual is not visible.
 7. Find snippets with `<leader>sf`, `:StrdlSnippets`, or `:Telescope strdl snippets`. Picking never evaluates automatically.
 8. Open `:StrdlTutorial` for the interactive guide, or bare `:Strdl` for the dashboard.
 
@@ -78,11 +78,12 @@ This is the canonical command/API table shared with [`SPEC.md`](SPEC.md):
 | `:StrdlConnect` | `strdl.connect()` | Attach the Lua transport to an already-running helper/custom provider. |
 | `:StrdlDisconnect` | `strdl.disconnect()` | Detach the transport without killing the process. |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` | Grant audio-gesture consent for this session only. |
-| `:StrdlVisual [source]` | `strdl.visual.show({ source = 'all' })` | Show/toggle `draw`, `hydra`, `native`, or `all`. |
-| `:StrdlVisualStop [source]` | `strdl.visual.stop({ source = 'all' })` | Stop capture and close visual windows/buffers. |
-| — | `strdl.visual.status({ source = 'all' })` | Report visual source, layout, and backend state. |
-| `:StrdlVisualSummary` | `strdl.visual.summary({ source = 'all' })` | Printable/textual event summary for accessibility. |
-| `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot({ path = nil, source = 'all' })` | Write a PNG frame snapshot; `nil` path uses a derived location. |
+| `:StrdlVisual [source] [layout]` | `strdl.visual.show(source_or_opts)` | Show/toggle `draw`, `hydra`, `native`, or `all`; accepts a source shorthand or table opts. |
+| `:StrdlVisualStop [source]` | `strdl.visual.stop(source_or_opts)` | Stop capture and close visual windows/buffers; accepts the same shorthand/opts form. |
+| — | `strdl.visual.status({ source = 'all' })` | Report visual source, layout, and backend state; `'all'` is accepted. |
+| `:StrdlVisualSummary` | `strdl.visual.summary({})` | Printable/textual event summary; the API accepts `source = 'all'`. |
+| `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot({ path = path })` | Write a local PNG from a buffered `draw`/`hydra` frame; API-only `source` selects `draw`/`hydra`, native is unsupported in WP4. |
+| — | `strdl.visual.visibility({ source, visible, window, session })` | Send the `visual_visibility` state for a managed window. |
 | `:StrdlPerf` | `strdl.perf()` | Show measured eval/frame budgets and metrics. |
 | `:StrdlTutorial` | — | Open the interactive tutorial buffer. |
 | `:StrdlSnippets` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |

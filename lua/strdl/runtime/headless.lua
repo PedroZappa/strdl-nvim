@@ -243,6 +243,30 @@ function M.new(options)
       request('logs', {}, callback)
     end,
 
+    configure_visual = function(opts, callback)
+      request('configure_visual', opts, callback)
+    end,
+
+    start_visual = function(opts, callback)
+      request('start_visual', opts, callback)
+    end,
+
+    stop_visual = function(opts, callback)
+      request('stop_visual', opts, callback)
+    end,
+
+    ['visual.visibility'] = function(opts, callback)
+      request('visual.visibility', opts, callback)
+    end,
+
+    visual_visibility = function(opts, callback)
+      request('visual.visibility', opts, callback)
+    end,
+
+    visual_status = function(_, callback)
+      request('visual_status', {}, callback)
+    end,
+
     status = function()
       return {
         provider = M.NAME,

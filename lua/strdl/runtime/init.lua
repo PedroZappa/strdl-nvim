@@ -103,6 +103,7 @@ function M.new(options)
     consent_prompt_waiters = {},
     closed = false,
     intentional_disconnect = false,
+    event_subscribers = {},
     reconnect_attempts = 0,
     reconnect_timer = nil,
     reconnecting = false,
@@ -115,6 +116,26 @@ function M.new(options)
   end)
 
   return session
+end
+
+function Session:subscribe_events(handler)
+  if type(handler) ~= 'function' then
+    error('event handler must be a function', 2)
+  end
+  self.event_subscribers[#self.event_subscribers + 1] = handler
+  local active = true
+  return function()
+    if not active then
+      return
+    end
+    active = false
+    for i, candidate in ipairs(self.event_subscribers) do
+      if candidate == handler then
+        table.remove(self.event_subscribers, i)
+        break
+      end
+    end
+  end
 end
 
 function Session:log(level, message, data)
@@ -313,6 +334,13 @@ function Session:handle_provider_event(event)
   local limit = self.config.runtime.history.max_entries
   while #self.recent_events > limit do
     table.remove(self.recent_events, 1)
+  end
+
+  for _, handler in ipairs(vim.deepcopy(self.event_subscribers)) do
+    local ok, handler_err = pcall(handler, event)
+    if not ok then
+      self:log('warn', 'runtime event subscriber failed: ' .. tostring(handler_err))
+    end
   end
 
   if event.type == 'log' then
@@ -519,6 +547,7 @@ function Session:quit(callback)
     self.eval_current = nil
     self.pending_eval = nil
     self.closed = true
+    self.event_subscribers = {}
     self:transition('absent')
     if err then
       self:log('warn', 'runtime quit reported an error: ' .. (err.message or tostring(err)))

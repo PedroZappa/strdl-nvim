@@ -24,6 +24,95 @@
   <div id="host"></div>
   <script type="module">
     const status = document.getElementById('status');
+    const patternQueue = [];
+    const PATTERN_QUEUE_LIMIT = 512;
+    let patternCycle = 0;
+    let patternDrops = 0;
+
+    function findVisualCanvas(source, view) {
+      const canvases = Array.from(document.querySelectorAll('canvas'));
+      const tagged = canvases.filter((canvas) => {
+        if (source && canvas.dataset.strdlSource && canvas.dataset.strdlSource !== source) {
+          return false;
+        }
+        if (view && canvas.dataset.strdlView && canvas.dataset.strdlView !== view) {
+          return false;
+        }
+        return canvas.width > 0 && canvas.height > 0;
+      });
+      const candidates = tagged.length > 0 ? tagged : canvases;
+      return candidates.find((canvas) => canvas.width > 0 && canvas.height > 0) ?? null;
+    }
+
+    function captureFrame(payload = {}) {
+      const canvas = findVisualCanvas(payload.source, payload.view);
+      if (!canvas || typeof canvas.toDataURL !== 'function') {
+        return null;
+      }
+      let target = canvas;
+      const max_width = Number(payload.max_width);
+      const max_height = Number(payload.max_height);
+      if (Number.isFinite(max_width) && max_width > 0
+        && Number.isFinite(max_height) && max_height > 0
+        && (canvas.width > max_width || canvas.height > max_height)) {
+        const scale = Math.min(max_width / canvas.width, max_height / canvas.height);
+        target = document.createElement('canvas');
+        target.width = Math.max(1, Math.floor(canvas.width * scale));
+        target.height = Math.max(1, Math.floor(canvas.height * scale));
+        const context = target.getContext('2d');
+        if (!context) {
+          return null;
+        }
+        context.drawImage(canvas, 0, 0, target.width, target.height);
+      }
+      try {
+        return { data_url: target.toDataURL('image/png'), width: target.width, height: target.height };
+      } catch {
+        return null;
+      }
+    }
+
+    function patternEvents() {
+      const hook = window.__strdlPatternEvents;
+      let cycle = null;
+      const append = (value) => {
+        const values = Array.isArray(value) ? value
+          : (value && Array.isArray(value.events) ? value.events : [value]);
+        if (value === null || (typeof value !== 'object' && !Array.isArray(value))) {
+          return;
+        }
+        if (value && !Array.isArray(value) && Number.isFinite(value.cycle)) {
+          cycle = value.cycle;
+        }
+        for (const entry of values) {
+          if (!entry || typeof entry !== 'object') {
+            continue;
+          }
+          if (patternQueue.length >= PATTERN_QUEUE_LIMIT) {
+            patternQueue.shift();
+            patternDrops += 1;
+          }
+          patternQueue.push(entry);
+        }
+      };
+
+      if (typeof hook === 'function') {
+        append(hook());
+      } else if (Array.isArray(hook)) {
+        append(hook.splice(0));
+      }
+      if (patternQueue.length === 0) {
+        return null;
+      }
+      const result = {
+        cycle: cycle ?? patternCycle,
+        events: patternQueue.splice(0),
+        dropped: patternDrops,
+      };
+      patternCycle += 1 + patternDrops;
+      patternDrops = 0;
+      return result;
+    }
 
     function unavailableMirror(message) {
       const fail = () => Promise.reject(new Error(message));
@@ -38,6 +127,8 @@
         mute: fail,
         logs: () => [],
         status: () => ({ state: 'unavailable', reason: message }),
+        captureFrame: () => null,
+        patternEvents: () => null,
         repl: { state: { evalError: message } },
       };
       status.textContent = `strdl hidden engine: ${message}`;
@@ -135,6 +226,8 @@
           mode: 'hidden',
           has_editor: Boolean(editor),
         }),
+        captureFrame,
+        patternEvents,
         repl: { state: { evalError: null } },
       };
       status.textContent = editor

@@ -1,4 +1,5 @@
 import { ProtocolError } from './protocol.mjs';
+import { normalizeCaptureResult, normalizePatternPayload } from './visuals.mjs';
 
 export function createEngine(page, options = {}) {
   const session = options.session || 'default';
@@ -79,6 +80,38 @@ export function createEngine(page, options = {}) {
 
     async logs() {
       return callMirror('logs');
+    },
+
+    async captureFrame(source, view, options = {}) {
+      requireConnected();
+      const raw = await page.evaluate(async (payload) => {
+        const mirror = window.strudelMirror;
+        if (!mirror || typeof mirror.captureFrame !== 'function') {
+          throw new Error('strudelMirror.captureFrame is unavailable');
+        }
+        return mirror.captureFrame(payload);
+      }, {
+        source,
+        view,
+        max_width: options.max_width ?? null,
+        max_height: options.max_height ?? null,
+      });
+      return normalizeCaptureResult(raw);
+    },
+
+    async patternEvents(source, view, options = {}) {
+      requireConnected();
+      const raw = await page.evaluate(async (payload) => {
+        const mirror = window.strudelMirror;
+        if (!mirror || typeof mirror.patternEvents !== 'function') {
+          throw new Error('strudelMirror.patternEvents is unavailable');
+        }
+        return mirror.patternEvents(payload);
+      }, { source, view, max_events: options.max_events ?? null });
+      if (raw === null || raw === undefined) {
+        return null;
+      }
+      return normalizePatternPayload(raw);
     },
 
     async status() {

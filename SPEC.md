@@ -1,6 +1,6 @@
 # strdl.nvim — Product and Technical Specification
 
-**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 remains PARTIAL until real hidden-Chromium startup is verified. Visual/I-O protocol methods are owned by WP4/WP11. All other features remain planned/proposed unless the implementation plan marks them complete.
+**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 remains PARTIAL until real hidden-Chromium startup is verified. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is implemented; real hidden-Chromium capture remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. Helper-side snapshot/full export, Hydra vendoring, the six-draw-view selector, and accessibility flags are WP9; external I/O is WP11. All other features remain planned/proposed unless the implementation plan marks them complete.
 
 **Name:** `strdl.nvim` — chosen to avoid the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance. See [section 14](#14-risks-open-questions-and-decisions).
 
@@ -219,12 +219,12 @@ tests/
 - There is exactly one default session, `default`. `:StrdlStart` owns helper and Chromium processes; `:StrdlConnect` attaches to an external helper; `:StrdlDisconnect` never kills it. `VimLeavePre` cleans up anything the plugin owns.
 - Evaluation carries an explicit `bufnr` and no hidden synced buffer. `:StrdlEval` / `strdl.eval()` with no arguments mean `buffer`; `<leader>se` remains `auto`.
 - Auto-eval defaults to `refresh_only`: it may refresh a running set but must not start one. A skipped not-started eval is a non-modal notice. At most one eval is in flight, with latest-only coalescing.
-- Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`. Layouts are `float|split|buffer|focus`; a `visual.visibility` event pauses capture when a source is not visible.
+- Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`. Layouts are `float|split|buffer|focus`; the `visual_visibility` event pauses capture when a source is not visible, and the helper method is `visual.visibility` with `visual_visibility` as an alias.
 - Linux and macOS are the first-release targets; Windows is later/best-effort. Kitty graphics are the best path, with WezTerm/iTerm2/tmux passthrough best-effort and ANSI/ASCII as the fallback.
 
 ## 6. Configuration
 
-Proposed defaults for `config_version = 1` (nothing below is implemented yet):
+Default config schema for `config_version = 1` (implementation status is tracked in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)):
 
 ```lua
 require('strdl').setup({
@@ -323,21 +323,11 @@ require('strdl').setup({
     sources = { 'draw', 'hydra', 'native' },
     default_source = 'all',
     layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus'
-    windows = { -- read-only presentation targets, filetype strdl-visual
-      draw = 'strdl://visual/draw',
-      hydra = 'strdl://visual/hydra',
-      native = 'strdl://visual/native',
-    },
-    visibility_event = 'visual.visibility', -- { source, visible, window }
     image = {
       backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
       fps = 15,
       max_frame_bytes = 1048576,
       pause_when_hidden = true,
-    },
-    draw = {
-      -- 'pianoroll' | 'punchcard' | 'wordfall' | 'spiral' | 'pitchwheel' | 'scope'
-      view = 'pianoroll',
     },
     native = {
       style = 'steps', -- 'steps' | 'pianoroll' | 'spiral'
@@ -352,8 +342,6 @@ require('strdl').setup({
       ascii_only = false,
       event_summary = false, -- printable/textual summary; :StrdlVisualSummary
     },
-    hydra = { vendor = 'local' }, -- local vendoring avoids an unpkg network fetch
-    snapshot = { format = 'png', path = nil }, -- GIF export is deferred
   },
 
   workspace = {
@@ -401,6 +389,8 @@ require('strdl').setup({
 })
 ```
 
+Visual window names (`strdl://visual/draw|hydra|native`) and event names (`visual_frame`, `pattern_events`, `visual_status`, `visual_visibility`) are fixed protocol contracts, not config fields; see [section 9.8](#98-visual-output) and [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
+
 Only these LSP settings keys are valid: `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`. Unknown keys are ignored by the server and must not be invented by the plugin.
 
 **Versioning and migration policy (proposed):** `config_version` identifies the root config schema; version 1 is the initial schema. `setup()` validates the version, warns non-modally about unknown keys, and refuses to silently coerce incompatible shapes. Deprecated keys are accepted with a one-release warning and removed in the next major version; migration notes belong in release docs. Persisted data (snippet recents/favorites, saved session state) carries its own version and can be disabled. API stability tiers are planned as stable (`config_version`, canonical commands/API, `strdl/1` envelope), provisional (visual layouts, perf metrics, capture exports), and experimental (`strdl.sessions()`, multi-session, OSC/MIDI). Breaking changes require a version bump and release-note migration steps. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
@@ -424,11 +414,12 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlConnect` | `strdl.connect()` | Attach the Lua transport to an already-running helper/custom provider. |
 | `:StrdlDisconnect` | `strdl.disconnect()` | Detach the transport without killing the process. |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` | Grant audio-gesture consent for this session only. |
-| `:StrdlVisual [source]` | `strdl.visual.show({ source = 'all' })` | Show/toggle `draw`, `hydra`, `native`, or `all`. |
-| `:StrdlVisualStop [source]` | `strdl.visual.stop({ source = 'all' })` | Stop capture and close visual windows/buffers. |
-| — | `strdl.visual.status({ source = 'all' })` | Report visual source, layout, and backend state. |
-| `:StrdlVisualSummary` | `strdl.visual.summary({ source = 'all' })` | Printable/textual event summary for accessibility. |
-| `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot({ path = nil, source = 'all' })` | Write a PNG frame snapshot; `nil` path uses a derived location. |
+| `:StrdlVisual [source] [layout]` | `strdl.visual.show(source_or_opts)` | Show/toggle `draw`, `hydra`, `native`, or `all`; source-only is shorthand. |
+| `:StrdlVisualStop [source]` | `strdl.visual.stop(source_or_opts)` | Stop capture and close visual windows/buffers; accepts source shorthand or table opts. |
+| — | `strdl.visual.status({ source = 'all' })` | Report visual source, layout, and backend state; `'all'` is accepted. |
+| `:StrdlVisualSummary` | `strdl.visual.summary({})` | Printable/textual event summary; the API accepts `source = 'all'`. |
+| `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot({ path = path })` | Write a local PNG from a buffered draw/hydra frame; API-only `source` selects `draw`/`hydra`, native is unsupported in WP4. |
+| — | `strdl.visual.visibility({ source, visible, window, session })` | Send the `visual_visibility` state for a managed window. |
 | `:StrdlPerf` | `strdl.perf()` | Show measured eval/frame budgets and metrics. |
 | `:StrdlTutorial` | — | Open the interactive tutorial buffer. |
 | `:StrdlSnippets` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |
@@ -445,7 +436,7 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlHealth` (alias of `:checkhealth strdl`) | `strdl.health()`, `strdl.health_report()` | Run health checks / export a health report. |
 | — | `strdl.setup(opts)` | Configure the plugin once at startup. |
 
-Autocommands planned: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`, with stable payload schemas and a documented status schema in Vim help. Runtime-emitted `StrdlStatusChanged` payloads carry a `reason` alongside the existing `version = 'strdl/1'` field; see [section 9.4.1](#941-status-events-and-reconnect-reasons). Frames and pattern-event batches, including `visual.visibility { source, visible, window }`, are delivered through provider callbacks rather than user autocommands. See ADR 0015 (eval/API) and [ADR 0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility).
+Autocommands planned: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`, with stable payload schemas and a documented status schema in Vim help. Runtime-emitted `StrdlStatusChanged` payloads carry a `reason` alongside the existing `version = 'strdl/1'` field; see [section 9.4.1](#941-status-events-and-reconnect-reasons). Frames and pattern-event batches, including `visual_visibility { source, visible, window }`, are delivered through provider callbacks rather than user autocommands. See ADR 0015 (eval/API) and [ADR 0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility).
 
 ## 8. Keybindings
 
@@ -552,7 +543,7 @@ Provider interface (WP3 core):
 }
 ```
 
-Provider methods are plain functions: arguments come first and an `err, result` callback is last. There is no `get_code`/`set_code` mirror path and no hidden synced buffer; every eval carries its code and authoritative `bufnr`. WP3 covers this core surface only. Visual, snapshot, capture, and I/O methods (`configure_visual`, `start_visual`, `visual.snapshot`, `export.*`, `osc.configure`, `midi.configure`) are owned by WP4/WP11 and are **not** WP3 DONE criteria; they remain contractual placeholders answering `method_not_found`. See [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
+Provider methods are plain functions: arguments come first and an `err, result` callback is last. There is no `get_code`/`set_code` mirror path and no hidden synced buffer; every eval carries its code and authoritative `bufnr`. WP3 covers its core surface only. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility` (alias `visual_visibility`), and `visual_status`; helper `visual.snapshot` plus capture/export/I/O methods remain WP9/WP11 contractual placeholders. None of these are WP3 DONE criteria. See [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
 
 Requirements:
 
@@ -573,7 +564,7 @@ Requirements:
 - If disconnected, do not silently drop user-triggered eval: warn non-modally and record a failed history entry.
 - Runtime errors appear in quickfix/scratch and the statusline, never as a blocking modal.
 
-**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The WP3 hardening increment adds bounded reconnect/backoff, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. The hidden-Chromium path is wired in the Node helper but is not exercised by gating tests, so WP3 stays PARTIAL; visual/snapshot/capture and external I/O are WP4/WP11 and not WP3 DONE criteria. See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The WP3 hardening increment adds bounded reconnect/backoff, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. The hidden-Chromium path is wired in the Node helper but is not exercised by gating tests, so WP3 stays PARTIAL. WP4 implements the deterministic visual core and fake-based tests; real hidden-Chromium capture remains unverified because bundled Strudel assets are absent, so WP4 also stays PARTIAL. Capture/export/I-O are WP9/WP11 and not WP3 or WP4 DONE criteria. See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 #### 9.4.1 Status events and reconnect reasons
 
@@ -684,43 +675,41 @@ The grammar treats mini-notation as opaque strings, and the LSP provides the sem
 
 ### 9.8 Visual output
 
-Visual output has three independent sources: `draw`, `hydra`, and `native`. Each uses the `source` terminology throughout; the unified native token is `steps`.
+Visual output has three independent sources: `draw`, `hydra`, and `native`. Each uses the `source` terminology throughout; the unified native token is `steps`. WP4 implements the deterministic core: helper protocol/frame validation, bounded Lua streams/state/backends/native rendering, fake-based tests, and thin commands. Real capture from hidden Chromium is unverified because bundled Strudel assets are absent. Events are `visual_frame`, `pattern_events`, `visual_status`, and `visual_visibility`; the `VisualFrame` and `PatternEventBatch` field contracts are owned by [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
 
 **Canvas frames:**
 
-- The hidden engine captures `@strudel/draw` views (`pianoroll|punchcard|wordfall|spiral|pitchwheel|scope`) and Hydra/WebGL output as PNG frames.
-- Frames are sent as base64 PNG over the helper JSON-lines protocol at `visual.image.fps`; a `strdl/1` envelope wrap is required.
-- Frames exceeding `max_frame_bytes` are skipped with a non-modal warning; they are never silently truncated.
-- Capture stops when `visual.image.pause_when_hidden` is true and the visual window/buffer is not visible. A `visual.visibility { source, visible, window }` event pauses/restarts capture for the named source.
-- Hydra is vendored locally to avoid an unpkg network fetch. Capture still needs a WebGL-capable environment; failure must not affect audio or evaluation.
+- `visual_frame` carries source-tagged base64 PNG frames with bounded metadata under a `strdl/1` envelope. WP4 accepts draw views `pianoroll`, `spiral`, and `scope`; `punchcard`, `wordfall`, and `pitchwheel` are rejected with `invalid_view` until the full six-view selector lands in WP9. Real hidden-engine capture and local Hydra vendoring remain unverified WP9 work.
+- Malformed frames are discarded with a `frame_invalid` diagnostic; oversize frames are discarded with `frame_oversize`. Frames are never truncated.
+- Frame rate and queue depth are bounded. When the renderer is behind, older queued frames are dropped so the newest queued frame wins.
+- `visual_visibility` pauses/restarts capture when `visual.image.pause_when_hidden` is true and a managed window is not visible; `visual_status` reports per-stream state.
 
 **Image backend selection and layouts:**
 
-1. If `vim.ui.img` exists (Neovim 0.13+), use it with PNG bytes and anchor images using `visual.layout = 'float'|'split'|'buffer'|'focus'`.
-2. Else, if an optional image plugin or ueberzugpp is available, use that backend.
-3. Else, convert frames to ANSI/ASCII art (half-block/Braille characters with RGB highlights) in a dedicated terminal buffer.
-4. If `backend` is explicitly set, honor it; do not silently switch backends on a transient error.
+1. Use `vim.ui.img` when present on Neovim 0.13+; anchor images using `visual.layout = 'float'|'split'|'buffer'|'focus'`.
+2. Else use `image.nvim`, then `ueberzugpp`, then `ansi` with `chafa`/`viu`, then the internal `ascii` fallback.
+3. Detection is feature-based, not version-string guessing alone.
+4. An explicit `backend` override that fails reports a diagnostic and does **not** silently fall back. In `auto` mode, a runtime failure may fall through to the next candidate with a diagnostic.
 5. `focus` layout is the planned projection mode; `split`/`buffer` keep the composition visible and `float` is the default.
 
 **Native pattern visualizer:**
 
-- Subscribe to scheduler pattern events from the hidden engine and render them with Neovim highlights/extmarks in a dedicated buffer.
-- Supported styles: `steps`, `pianoroll`, and `spiral`.
+- The WP4 renderer consumes `pattern_events` and renders them with Neovim highlights/extmarks in a dedicated buffer.
+- Implemented styles: `steps`, `pianoroll`, and `spiral`; the token is always `steps`, never `step-grid`.
 - Uses `visual.native.event_window_cycles` to bound retained events.
 - Requires no image protocol and remains available when frame capture or graphics support fails.
 - Never mutates the composition buffer and never inserts text into it.
 
 **Accessibility and summary:**
 
-- `visual.accessible = { palette = 'default'|'colorblind', no_color = false, reduce_motion = false, ascii_only = false, event_summary = false }`.
-- `:StrdlVisualSummary` / `strdl.visual.summary()` produces a printable/textual event summary for screen readers and low-bandwidth terminals.
-- `:StrdlVisualSnapshot [path]` / `strdl.visual.snapshot()` writes a PNG frame snapshot; GIF export is deferred.
+- `:StrdlVisualSummary` calls `strdl.visual.summary({})`; the API also accepts `source = 'all'`. Both produce a printable/textual event summary. Native has no image snapshot in WP4; the summary is its text equivalent.
+- `strdl.visual.snapshot({ path, source })` writes a local PNG from a buffered `draw` or `hydra` frame in WP4. Helper `visual.snapshot`, GIF export, and `visual.accessible = { palette, no_color, reduce_motion, ascii_only, event_summary }` are WP9 work.
 
 **Lifecycle:**
 
-- Windows are `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`.
-- `:StrdlVisual [source]` shows or toggles the requested source; `:StrdlVisualStop [source]` closes visuals and stops capture.
-- Visual windows/buffers are plain Neovim buffers with their own options; they are cleaned up on disconnect, `:StrdlQuit`, and `VimLeavePre`.
+- Windows are `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`, non-listed, `bufhidden=wipe`, and non-modifiable.
+- `:StrdlVisual [source] [layout]` is canonical; source-only `:StrdlVisual native` is shorthand. `:StrdlVisualStop [source]` closes visuals and stops capture.
+- Visual windows/buffers are cleaned up on stop, disconnect, `:StrdlQuit`, and `VimLeavePre`.
 - Frame arrival is delivered through visual stream callbacks with bounded metadata; payload bytes are not echoed into messages or logs. See [ADR 0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility).
 
 ### 9.9 Snippets and Telescope
@@ -765,8 +754,8 @@ Visual output has three independent sources: `draw`, `hydra`, and `native`. Each
 - Fake helper tests for `strdl/1` framing, handshake fields, version mismatch handling, consent enforcement, connect/disconnect ownership, and `VimLeavePre` cleanup with no orphan processes.
 - Fake headless engine tests for connect/reconnect, `repl.evaluate` argument composition, stop/pause/hush/tempo, log events, eval errors, strict ordering, and latest-only coalescing.
 - Eval-policy tests for no-argument `buffer`, explicit `bufnr`, `refresh_only` skip notices, cancellation on `BufLeave`/`FocusLost`/panic/stop/eval error, and the 200-entry history bound.
-- Fake frame source tests for PNG decode/bounds checks, backend selection order, fallback behavior, frame-drop handling, `visual.visibility` pause/resume, and snapshot output.
-- Native visualizer tests for event parsing, bounded event windows, `steps` style, accessibility flags, textual summary, and extmark cleanup.
+- Fake frame source tests for PNG decode/bounds checks, backend selection order, fallback behavior, frame-drop handling, and `visual_visibility` pause/resume are in the WP4 core; snapshot-output and full accessibility coverage remain WP9.
+- Native visualizer tests for event parsing, bounded event windows, `steps`/`pianoroll`/`spiral` styles, textual summary, and extmark cleanup are implemented in `tests/visual/native_spec.lua`; full accessibility coverage is WP9.
 - Picker parity tests asserting Telescope and `vim.ui.select` expose the same `<CR>`/`load`, `<C-i>`/`insert`, `<C-p>`/`preview` actions, with no auto-eval on pick.
 - Fragment-composition tests proving declarations are included, `$:` labels are preserved, and no duplicate declarations are emitted.
 - Integration tests with the real published server and a real hidden engine when available.
@@ -775,7 +764,7 @@ Visual output has three independent sources: `draw`, `hydra`, and `native`. Each
 
 ## 12. Roadmap
 
-All items are planned, not implemented. Priorities follow section 4.
+The roadmap is forward-looking: WP0–WP2, the WP3 core/hardening, and the WP4 deterministic core are implemented as described in the status above; remaining items are planned. Priorities follow section 4.
 
 1. **Foundation (P0):** repo layout, filetype, ABI 15 parser/query registration, `config_version = 1` validation, health checks, generated `doc/tags`, docs. ([ADR 0013](docs/adr/0013-versioned-helper-protocol.md))
 2. **LSP layer (P0):** lifecycle with built-in `vim.lsp`, exact v1 settings, completion/hover/signature, diagnostics UX, semantic tokens.

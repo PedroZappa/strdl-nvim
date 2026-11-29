@@ -1,6 +1,6 @@
 # Implementation Plan — `strdl.nvim` (planned)
 
-**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL; visual/I-O protocol methods are owned by WP4/WP11, and the later work packages below remain pending.
+**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is in this increment; real capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9, external I/O is WP11, and the remaining work packages below stay pending.
 
 This plan supersedes older wording in the repository. Where earlier documents describe a browser-attach/CDP runtime as the default, that text is historical prior art and is explicitly overridden here.
 
@@ -135,7 +135,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP3 — Headless runtime helper and provider state machine
 
-**Status:** PARTIAL — core protocol, Lua session state machine, `headless`/`custom`/`noop` providers, explicit and prompted consent, and deterministic Lua/Node tests are implemented and passing. The hardening increment adds bounded reconnect/backoff after unexpected helper exit, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. Real hidden-Chromium/engine startup is wired but still unverified; visual/snapshot/capture and OSC/MIDI/I-O methods are WP4/WP11 and not WP3 DONE criteria. This package is not marked DONE until real hidden-Chromium startup is verified.
+**Status:** PARTIAL — core protocol, Lua session state machine, `headless`/`custom`/`noop` providers, explicit and prompted consent, and deterministic Lua/Node tests are implemented and passing. The hardening increment adds bounded reconnect/backoff after unexpected helper exit, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. Real hidden-Chromium/engine startup is wired but still unverified; helper visual/snapshot/capture methods are WP4/WP9 and OSC/MIDI/I-O is WP11, none of which are WP3 DONE criteria. This package is not marked DONE until real hidden-Chromium startup is verified.
 
 **Goal:** Provide an optional, non-blocking runtime bridge with **no visible browser window**, plus `custom` and `noop` alternatives.
 
@@ -189,7 +189,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP4 — Visual frame pipeline and native visualizer
 
-**Status:** PENDING.
+**Status:** PARTIAL — the deterministic core is implemented: helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands. Real hidden-engine capture from bundled Strudel assets remains unverified; full draw-view/Hydra/accessibility behavior and helper `visual.snapshot` are WP9. This package is not marked DONE until real capture is verified.
 
 **Goal:** Make visuals a first-class feature across all three targets, with no image protocol required for the Neovim-native target.
 
@@ -206,20 +206,20 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 **Tasks**
 1. Stream PNG frames from the hidden engine to Neovim as JSON-lines events, including frame **source** (`draw` canvas, Hydra/WebGL), sequence/timestamp, dimensions, and bounded base64 payload. Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native` and use filetype `strdl-visual`.
-2. Capture `@strudel/draw` canvases (pianoroll, spiral, scope) as PNG frames from inside the hidden page. Capture Hydra/WebGL output as PNG frames. Keep capture opt-out-able per source.
+2. Capture `@strudel/draw` canvases (pianoroll, spiral, scope) as PNG frames from inside the hidden page. Capture Hydra/WebGL output as PNG frames. Keep capture opt-out-able per source. WP4 validates and streams normalized payloads from injected fakes; real hidden-engine capture remains unverified.
 3. Implement bounded frame decoding/queueing with configurable fps, maximum frame size, and drop/backpressure policy so a slow renderer cannot starve editing.
 4. Implement backend auto-detection: `vim.ui.img` on Neovim 0.13+ (experimental, PNG/Kitty protocol); `image.nvim` or `ueberzugpp` on 0.11/0.12; ANSI/ASCII fallback via `chafa`/`viu` when available or an internal downsampler otherwise. Detection will be feature-based, not version-string guessing alone, and will allow explicit override.
-5. Implement layouts `float|split|buffer|focus` for rendered frames, with pause-when-hidden behavior and `visual.visibility { source, visible, window }` signaling exposed through the API and a stable autocommand. Visual windows are cleaned up on disconnect and `VimLeavePre`.
+5. Implement layouts `float|split|buffer|focus` for rendered frames, with pause-when-hidden behavior and the helper method `visual.visibility` (alias `visual_visibility`) exposed through `strdl.visual.visibility` and the `visual_visibility` event. Visual windows are cleaned up on stop, disconnect, quit, and `VimLeavePre`; no new user autocommand is required.
 6. Implement the **Neovim-native** pattern-event visualizer using highlights/extmarks: `steps`, pianoroll, and spiral views (token `steps`, never `step-grid`) driven by pattern-event data from the helper. It will require no image protocol and no external renderer.
-7. Define the visual API surface — `visual.show`, `visual.stop`, `visual.status`, `visual.summary`, and `visual.snapshot` — plus start/stop capture and source/view selection, registered alongside WP5's command registry. `:StrdlVisualSummary` and `:StrdlVisualSnapshot [path]` are the command wrappers; the extended draw-view set and accessibility fallbacks land in WP9.
+7. Implement the visual API surface — `visual.show`, `visual.stop`, `visual.status`, `visual.summary`, `visual.snapshot`, and `visual.visibility` — plus start/stop capture and source/view selection, registered alongside WP5's command registry. `:StrdlVisual [source] [layout]`, `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot [path]` are thin wrappers; WP4 snapshot writes a local PNG from buffered `draw`/`hydra` frames, while helper `visual.snapshot`, the extended draw-view set, and accessibility fallbacks land in WP9.
 
 **Acceptance criteria**
-- All three targets are represented in the planned surface: `@strudel/draw` PNG frames, Hydra/WebGL PNG frames, and native highlights/extmarks views, with source-tagged windows named `strdl://visual/draw|hydra|native`, filetype `strdl-visual`, and the `steps` token.
-- Frame transport will be rate-limited, size-bounded, and non-blocking; malformed or oversized frames will be discarded with a diagnostic rather than crashing Neovim.
-- Backend selection will follow the documented 0.13+/0.11-0.12/fallback order and will degrade gracefully when a preferred backend fails at runtime; `float|split|buffer|focus` layouts and `visual.visibility` signaling are honored.
-- Visual windows and native extmarks are removed on disconnect and `VimLeavePre` without affecting sessions.
-- The native visualizer will render correctly in a headless Neovim test without any image backend installed.
-- Disabling visuals will not disable audio evaluation or editing.
+- All three targets are represented in the implemented surface: `@strudel/draw` and Hydra PNG frame schemas plus native highlights/extmarks views, with source-tagged windows named `strdl://visual/draw|hydra|native`, filetype `strdl-visual`, and the `steps` token. Real frame capture is still unverified.
+- Frame transport is rate-limited, size-bounded, and non-blocking; malformed frames are discarded with `frame_invalid`, oversize frames with `frame_oversize`, and frames are never truncated.
+- Backend selection follows the feature-detected order (`vim.ui.img`, `image.nvim`, `ueberzugpp`, `ansi`, `ascii`); explicit override failures report a diagnostic without fallback, while `auto` failures may fall through with a diagnostic. `float|split|buffer|focus` layouts and `visual_visibility` signaling are honored.
+- Older queued frames are dropped under backpressure so the newest queued frame wins.
+- Visual windows and native extmarks are removed on stop, disconnect, quit, and `VimLeavePre` without affecting sessions.
+- The native visualizer renders in a headless Neovim path without any image backend installed. Disabling visuals does not disable audio evaluation or editing.
 
 **Dependencies:** WP3 (protocol and hidden engine). WP1 for config and buffer/window conventions.
 
@@ -429,7 +429,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 **Status:** PENDING (post-first-release, P1/P2).
 
-**Goal:** Complete the draw view set, focus/projection layout, local PNG snapshots, locally vendored Hydra assets, and accessible textual fallbacks that work without any image backend.
+**Goal:** Complete the draw view set, focus/projection layout, helper-side PNG snapshots, locally vendored Hydra assets, and accessible textual fallbacks that work without any image backend. WP4 already provides local PNG snapshots from buffered Lua frames.
 
 **Files**
 - `runtime-helper/visuals.mjs` (extend WP4 capture)
@@ -443,11 +443,11 @@ This plan supersedes older wording in the repository. Where earlier documents de
 **Tasks**
 1. Implement the draw views `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope`, selectable through `visual.show` per source.
 2. Implement the `focus` layout from WP4 as a projection mode for `strdl://visual/draw|hydra|native`, with window names/filetype and cleanup preserved from WP4.
-3. Implement `visual.snapshot` / `:StrdlVisualSnapshot [path]` writing a PNG to a local path; default path is under `stdpath('data')` when omitted.
+3. Implement helper-side `visual.snapshot` and extend `:StrdlVisualSnapshot [path]`/API export behavior; WP4 already writes local PNGs from buffered `draw`/`hydra` frames with a default path under `stdpath('data')`.
 4. Vendor Hydra assets locally so visuals need no network access at runtime; document the vendored version alongside the release pins.
 5. Add `visual.accessible = { palette = 'default'|'colorblind', no_color = false, reduce_motion = false, ascii_only = false, event_summary = false }` and apply it consistently across backends and the native view.
-6. Implement a textual event summary behind `visual.summary` / `:StrdlVisualSummary` and `event_summary`, readable with all image backends disabled.
-7. Honor `visual.visibility { source, visible, window }` to pause/resume streams, and keep cleanup on disconnect and `VimLeavePre`.
+6. Complete accessible `event_summary` behavior on top of the WP4 textual `visual.summary` / `:StrdlVisualSummary`, readable with all image backends disabled.
+7. Refine `visual.visibility { source, visible, window }` pause/resume behavior for real capture, and keep the WP4 cleanup on stop, disconnect, quit, and `VimLeavePre`.
 
 **Acceptance criteria**
 - All six draw views render through the existing bounded frame pipeline; `steps` remains the native token.

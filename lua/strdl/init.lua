@@ -5,6 +5,7 @@ local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
 local lsp = require('strdl.lsp')
 local runtime = require('strdl.runtime')
+local visual = require('strdl.visual')
 local health = require('strdl.health')
 
 M.config = config
@@ -12,6 +13,7 @@ M.filetype = filetype
 M.ts = ts
 M.lsp = lsp
 M.runtime = runtime
+M.visual = visual
 M.health = health
 
 local setup_complete = false
@@ -65,6 +67,69 @@ local function define_commands()
   define_command('StrdlEnableAudio', function()
     M.grant_autoplay()
   end, { nargs = 0, desc = 'Grant autoplay consent for this session' })
+
+  define_command('StrdlVisual', function(args)
+    local parts = vim.split(args.args, '%s+', { trim = true })
+    local opts = {}
+    if parts[1] and parts[1] ~= '' then
+      opts.source = parts[1]
+    end
+    if parts[2] and parts[2] ~= '' then
+      opts.layout = parts[2]
+    end
+    M.visual.show(opts)
+    return nil
+  end, {
+    nargs = '*',
+    complete = function(arg_lead)
+      local sources = { 'draw', 'hydra', 'native', 'all' }
+      local layouts = { 'float', 'split', 'buffer', 'focus' }
+      if arg_lead:find(' ', 1, true) then
+        return layouts
+      end
+      return vim.tbl_extend('force', sources, layouts)
+    end,
+    desc = 'Start or join Strudel visual streams',
+  })
+
+  define_command('StrdlVisualStop', function(args)
+    M.visual.stop({ source = args.args == '' and 'all' or args.args })
+    return nil
+  end, {
+    nargs = '?',
+    complete = function()
+      return { 'draw', 'hydra', 'native', 'all' }
+    end,
+    desc = 'Stop Strudel visual streams',
+  })
+
+  define_command('StrdlVisualSummary', function()
+    local summary, err = M.visual.summary({})
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+      return
+    end
+    if summary and summary.text then
+      vim.notify(table.concat(summary.text, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+    end
+    return nil
+  end, { nargs = 0, desc = 'Print the textual Strudel visual summary' })
+
+  define_command('StrdlVisualSnapshot', function(args)
+    local opts = {}
+    if args.args ~= '' then
+      opts.path = args.args
+    end
+    local result, err = M.visual.snapshot(opts)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+      return
+    end
+    if result then
+      vim.notify('saved snapshot: ' .. result.path, vim.log.levels.INFO, { title = 'strdl.nvim' })
+    end
+    return nil
+  end, { nargs = '?', desc = 'Save a PNG snapshot of the active Strudel visual' })
 end
 
 function M.setup(opts)
@@ -102,6 +167,7 @@ function M.setup(opts)
     return false
   end
 
+  visual.setup(cfg)
   define_commands()
   setup_complete = true
   return M
@@ -184,7 +250,9 @@ function M.start(callback)
 end
 
 function M.quit(callback)
-  return with_runtime('quit', callback)
+  local result = with_runtime('quit', callback)
+  visual.cleanup('runtime_quit')
+  return result
 end
 
 function M.connect(callback)
@@ -192,7 +260,9 @@ function M.connect(callback)
 end
 
 function M.disconnect(callback)
-  return with_runtime('disconnect', callback)
+  local result = with_runtime('disconnect', callback)
+  visual.cleanup('runtime_disconnect')
+  return result
 end
 
 function M.grant_autoplay(callback)

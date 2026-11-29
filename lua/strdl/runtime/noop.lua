@@ -49,6 +49,19 @@ function M.new()
     mute = function(_, callback) ok(callback) end,
     logs = function(callback) ok(callback, { entries = {} }) end,
 
+    configure_visual = function(_, callback) ok(callback, { applied = {} }) end,
+    start_visual = function(opts, callback)
+      ok(callback, { stream_id = (opts and opts.source or 'visual') .. '-noop', window = opts and opts.window })
+    end,
+    stop_visual = function(_, callback) ok(callback, { stopped = true }) end,
+    ['visual.visibility'] = function(opts, callback)
+      ok(callback, { visible = opts and opts.visible == true })
+    end,
+    visual_visibility = function(opts, callback)
+      ok(callback, { visible = opts and opts.visible == true })
+    end,
+    visual_status = function(_, callback) ok(callback, { streams = {} }) end,
+
     status = function()
       return { provider = M.NAME, state = state, engine = 'none' }
     end,

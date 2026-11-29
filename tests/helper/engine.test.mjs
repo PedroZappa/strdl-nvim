@@ -397,17 +397,12 @@ export default [
     },
   },
   {
-    name: 'deferred visual, export, OSC, and MIDI methods report method_not_found',
+    name: 'deferred export, OSC, MIDI, and snapshot methods report method_not_found',
     async fn() {
       const dispatcher = createDispatcher({ emit: () => {} });
       await dispatcher.dispatch(request(1, 'hello', {}));
 
       const deferred = [
-        'configure_visual',
-        'start_visual',
-        'stop_visual',
-        'visual.visibility',
-        'visual_status',
         'visual.snapshot',
         'export.wav',
         'export.png',

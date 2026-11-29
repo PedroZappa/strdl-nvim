@@ -17,6 +17,7 @@ import {
 import { createBrowser } from './browser.mjs';
 import { createEngine } from './engine.mjs';
 import { attachPageEvents, emitLog } from './events.mjs';
+import { createVisualController, visualCapabilities } from './visuals.mjs';
 
 const HELPER_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -29,11 +30,6 @@ const CAPABILITIES = Object.freeze({
 });
 
 const DEFERRED_METHODS = new Set([
-  'configure_visual',
-  'start_visual',
-  'stop_visual',
-  'visual.visibility',
-  'visual_status',
   'visual.snapshot',
   'export.wav',
   'export.png',
@@ -67,8 +63,35 @@ export function createDispatcher(options = {}) {
   let controlChain = Promise.resolve();
   let evaluating = null;
   let pendingEval = null;
+  let visual = null;
 
   const log = (level, message, data = null) => emitLog(emit, session, level, message, data);
+
+  function requireVisual() {
+    if (visual) {
+      return visual;
+    }
+    visual = createVisualController({
+      emit,
+      session,
+      captureFrame: async (source, view, visualOptions) => {
+        const activeEngine = requireEngine();
+        if (typeof activeEngine.captureFrame !== 'function') {
+          throw new ProtocolError('method_not_found', 'Engine does not implement captureFrame.', false);
+        }
+        return activeEngine.captureFrame(source, view, visualOptions);
+      },
+      patternSource: async (source, view, visualOptions) => {
+        const activeEngine = requireEngine();
+        if (typeof activeEngine.patternEvents !== 'function') {
+          throw new ProtocolError('method_not_found', 'Engine does not implement patternEvents.', false);
+        }
+        return activeEngine.patternEvents(source, view, visualOptions);
+      },
+      onWarning: (data) => log('warn', data.message, { code: data.code }),
+    });
+    return visual;
+  }
 
   function emitStatus(nextState, extra = {}) {
     state = nextState;
@@ -85,7 +108,7 @@ export function createDispatcher(options = {}) {
         '@strudel/draw': await packageVersion('node_modules/@strudel/draw/package.json'),
       },
       chromium_version: browser ? await browser.version() : 'unknown',
-      capabilities: { ...CAPABILITIES },
+      capabilities: { ...CAPABILITIES, visual: visualCapabilities() },
     };
   }
 
@@ -148,12 +171,18 @@ export function createDispatcher(options = {}) {
       if (typeof activeEngine.attach === 'function') {
         await activeEngine.attach();
       }
+      if (visual) {
+        visual.resume();
+      }
       connectedState = 'ready';
       emitStatus('ready');
       return { state: 'ready', provider: 'headless', engine: 'hidden' };
     }
 
     if (method === 'disconnect') {
+      if (visual) {
+        visual.pause();
+      }
       if (engine && typeof engine.detach === 'function') {
         engine.detach();
       }
@@ -173,6 +202,10 @@ export function createDispatcher(options = {}) {
         session,
         engine: engine ? 'hidden' : 'absent',
         consent: consentGranted ? 'granted' : 'not granted',
+        visual: {
+          streams: visual ? visual.status().streams : [],
+          applied: visual ? visual.getConfig() : visualCapabilities().applied,
+        },
       };
     }
 
@@ -205,6 +238,26 @@ export function createDispatcher(options = {}) {
     if (method === 'quit') {
       await closeInternal();
       return { state: 'absent' };
+    }
+
+    if (method === 'configure_visual') {
+      return requireVisual().configure(params);
+    }
+
+    if (method === 'start_visual') {
+      return requireVisual().start(params);
+    }
+
+    if (method === 'stop_visual') {
+      return requireVisual().stop(params);
+    }
+
+    if (method === 'visual.visibility' || method === 'visual_visibility') {
+      return requireVisual().visibility(params);
+    }
+
+    if (method === 'visual_status') {
+      return requireVisual().status();
     }
 
     if (DEFERRED_METHODS.has(method)) {
@@ -366,6 +419,10 @@ export function createDispatcher(options = {}) {
   }
 
   async function closeInternal() {
+    if (visual) {
+      await visual.close();
+      visual = null;
+    }
     if (detachPageEvents) {
       detachPageEvents();
       detachPageEvents = null;

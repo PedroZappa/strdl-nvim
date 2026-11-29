@@ -2,6 +2,13 @@ local M = {}
 
 M.NAME = 'custom'
 
+local VISUAL_METHODS = {
+  'configure_visual',
+  'start_visual',
+  'stop_visual',
+  'visual_status',
+}
+
 local REQUIRED_METHODS = {
   'hello',
   'consent',
@@ -34,6 +41,57 @@ function M.new(adapter)
 
   if type(adapter.quit) ~= 'function' then
     adapter.quit = adapter.disconnect
+  end
+
+  if type(adapter['visual.visibility']) ~= 'function' and type(adapter.visual_visibility) == 'function' then
+    adapter['visual.visibility'] = adapter.visual_visibility
+  end
+  if type(adapter.visual_visibility) ~= 'function' and type(adapter['visual.visibility']) == 'function' then
+    adapter.visual_visibility = adapter['visual.visibility']
+  end
+
+  local function fallback(method, opts_or_callback, callback)
+    local opts, cb = opts_or_callback, callback
+    if type(opts) == 'function' then
+      cb, opts = opts, nil
+    end
+    opts = type(opts) == 'table' and opts or {}
+    local result
+    if method == 'configure_visual' then
+      result = { applied = {} }
+    elseif method == 'start_visual' then
+      result = {
+        stream_id = (opts.source or 'visual') .. '-custom',
+        window = opts.window,
+      }
+    elseif method == 'stop_visual' then
+      result = { stopped = true }
+    elseif method == 'visual.visibility' then
+      result = {
+        source = opts.source,
+        visible = opts.visible == true,
+        window = opts.window,
+      }
+    else
+      result = { streams = {} }
+    end
+    if type(cb) == 'function' then
+      cb(nil, result)
+    end
+  end
+
+  for _, method in ipairs(VISUAL_METHODS) do
+    if type(adapter[method]) ~= 'function' then
+      adapter[method] = function(opts, cb)
+        fallback(method, opts, cb)
+      end
+    end
+  end
+  if type(adapter['visual.visibility']) ~= 'function' then
+    adapter['visual.visibility'] = function(opts, cb)
+      fallback('visual.visibility', opts, cb)
+    end
+    adapter.visual_visibility = adapter['visual.visibility']
   end
 
   return adapter

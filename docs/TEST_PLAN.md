@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. WP3 runtime coverage is implemented in `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/`; it runs through the same authoritative entry point. The WP3 hardening increment covers bounded reconnect/backoff, reason-bearing status/log events, full handshake health output, and helper-side reattach; real hidden-Chromium startup remains unverified and is exercised only by the opt-in script below, so WP3 is PARTIAL. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
+**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. WP3 runtime coverage is implemented in `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/`; it runs through the same authoritative entry point. The WP3 hardening increment covers bounded reconnect/backoff, reason-bearing status/log events, full handshake health output, and helper-side reattach; real hidden-Chromium startup remains unverified and is exercised only by the opt-in script below, so WP3 is PARTIAL. WP4 fake-based visual tests exist in `tests/helper/visual.test.mjs` and the Lua specs under `tests/visual/`; both run by default through `tests/run.sh`, while real hidden-engine capture remains unverified, so WP4 is PARTIAL. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
 
 Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -152,38 +152,43 @@ Hardening coverage for this increment (fake-based, no browser):
 
 Still unverified for WP3 DONE:
 - Real hidden-Chromium/Strudel engine startup with installed optional dependencies and bundled assets (opt-in script only).
-- Fragment/whole-buffer composition metadata belongs to WP5. Visual, snapshot, capture, and OSC/MIDI/I-O protocol methods belong to WP4/WP11 and are not WP3 DONE criteria.
+- Fragment/whole-buffer composition metadata belongs to WP5. Helper visual/snapshot/capture methods belong to WP4/WP9 and OSC/MIDI/I-O to WP11; none are WP3 DONE criteria.
 
 The planned `get_code`/`set_code` mirror path is intentionally omitted: the locked no-hidden-buffer decision makes each eval supply its code and authoritative source `bufnr`.
 
 ### 5. Visual frame, backend, and native visualizer tests
 
-Planned files: `tests/visual/frames_spec.lua`, `tests/visual/backends_spec.lua`, `tests/visual/native_spec.lua`; fixtures `tests/fixtures/fake_frame_source.mjs`, `tests/fixtures/frames/` (tiny generated PNG fixtures, including malformed and oversized cases).
+WP4 deterministic coverage is fake-based and local:
 
-Verify frame decode and transport:
-- Base64 PNG frames from the versioned JSON-lines event stream decode into bounded Lua data; truncated, malformed, and oversized frames are rejected without a crash.
-- **Source** tags are preserved for all three targets using source terminology (not a generic "target id"): `@strudel/draw` canvas (pianoroll/spiral/scope), Hydra/WebGL, and native pattern-event data. Frames route to windows named exactly `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`.
-- Each visual window has filetype `strdl-visual`; window options and extmarks are removed on disconnect and a simulated `VimLeavePre`, and cleanup does not kill the audio session.
-- Configured fps, maximum frame size, queue depth, and drop/backpressure behavior are respected under a synthetic high-rate frame stream.
-- `visual.visibility { source, visible, window }` pauses frame consumption/drawing for hidden windows and resumes correctly; the `focus` layout projects the selected source without reconfiguring audio.
+- `tests/helper/visual.test.mjs` runs through the authoritative `tests/run.sh` entry point and covers frame/pattern normalization, controller validation, newest-pending-frame coalescing, fps throttling, visibility pause/resume, dispatcher methods, and status/config shapes.
+- `tests/visual/frames_spec.lua`, `tests/visual/backends_spec.lua`, `tests/visual/visual_spec.lua`, and `tests/visual/native_spec.lua` run by default through `tests/run.sh`. They cover Lua-side frame validation, bounded queues, source/window/status/visibility events, backend selection/fallback, command wrappers, cleanup, and native rendering. Frame fixtures are inline fakes; no browser or real capture fixture is used.
+- `STRDL_TEST_DIR` remains available for harness self-checks and focused alternate spec directories.
 
-Verify backend selection and fallback:
-- On a simulated Neovim 0.13+ environment with `vim.ui.img` present, that backend is selected first; the experimental PNG/Kitty path is exercised via a stub, not a real terminal protocol.
-- On simulated 0.11/0.12 environments, `image.nvim` or `ueberzugpp` is selected when present.
-- When no image backend is usable, ANSI/ASCII fallback is selected (external `chafa`/`viu` stub or internal downsampler).
-- A preferred backend that fails at runtime falls through to the next candidate and emits a non-modal diagnostic.
-- Explicit backend override wins over auto-detection; layouts `float|split|buffer|focus` are honored by each stubbed backend.
+Verify frame decode and transport (WP4):
+- Base64 PNG frames from versioned events decode into bounded Lua data; PNG chunk structure, IHDR, IDAT, IEND, and CRC are checked. Malformed frames are rejected with `frame_invalid`, unsupported views with `invalid_view`, oversize frames with `frame_oversize`, and neither payload is truncated.
+- **Source** tags are preserved for draw, hydra, and native data. Frames and batches route to windows named exactly `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`.
+- Configured fps, maximum frame size, queue depth, and drop/backpressure behavior are respected under synthetic streams; older queued frames are dropped and the newest queued frame wins.
+- `visual_visibility` pauses frame consumption/drawing for hidden windows; late frames are counted as drops rather than queued, and visible windows resume from fresh frames.
+- Visual window options, extmark cleanup, and `VimLeavePre` cleanup are covered by `visual_spec.lua` and `native_spec.lua`.
+
+Verify backend selection and fallback (WP4):
+- Feature-based detection follows `vim.ui.img`, `image.nvim`, `ueberzugpp`, `ansi`, and `ascii`; the experimental PNG/Kitty path is stubbed, not a real terminal protocol.
+- Auto mode falls through on runtime failure and emits a non-modal diagnostic; explicit override failures report a diagnostic without fallback.
+- Layouts `float|split|buffer|focus` are passed through to stubbed backends. Full `focus` projection behavior is WP9.
 
 Verify native visualizer (no image protocol):
-- Synthetic pattern events render into `steps`, pianoroll, and spiral using highlights/extmarks in a headless buffer. Assert the token is `steps` and that no `step-grid` identifier/name appears in commands, config, windows, or API output.
-- Step timing, note/velocity mapping, and clearing/replacement behavior are deterministic.
-- The visualizer works with all image backends disabled and without any image protocol available.
-- Stopping visuals leaves evaluation and editing state unchanged.
+- Helper tests cover `pattern_events` normalization with `steps`, bounded event fields, and deterministic cycle/events.
+- Dedicated headless renderer tests for `steps`, `pianoroll`, and `spiral`, note/label summary output, extmark replacement/clear, and assertions that `step-grid` never appears are implemented in `tests/visual/native_spec.lua`.
+- The visualizer works with all image backends disabled and without any image protocol available. Stopping visuals leaves evaluation and editing state unchanged.
+
+Still unverified for WP4 DONE:
+- Real hidden-Chromium/Strudel capture from bundled assets (opt-in script only).
+- Six draw views, helper-side snapshot/full export, Hydra vendoring, and accessibility flags remain WP9 work, not WP4 DONE criteria.
 
 Verify WP9 visual controls and accessibility (laid out in detail in layer 10 below):
 - All six draw views — `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope` — are selectable and produce distinct synthetic output.
 - `visual.accessible` fallbacks are asserted for `palette = 'colorblind'`, `no_color`, `reduce_motion`, `ascii_only`, and `event_summary`; the textual summary is readable with every image backend disabled.
-- PNG snapshot output is validated via the local `export_sink` harness; Hydra vendored assets are loaded from a local path with no network request recorded.
+- Helper-side PNG snapshot output is validated via the local `export_sink` harness; Hydra vendored assets are loaded from a local path with no network request recorded.
 
 ### 6. Telescope extension, fallback picker, and snippet action tests
 
@@ -260,7 +265,7 @@ Verify:
 - All six draw views `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope` are selectable through `visual.show` and produce distinct synthetic frame output.
 - The `focus` layout projects a selected source into `strdl://visual/draw|hydra|native` and restores the prior layout without touching audio state.
 - `visual.accessible` fallbacks: `palette = 'colorblind'` changes generated colors deterministically; `no_color`, `reduce_motion`, and `ascii_only` alter output as documented; `event_summary` and `visual.summary` produce readable text with every image backend disabled.
-- `visual.snapshot` / `:StrdlVisualSnapshot [path]` writes a valid PNG through the local `export_sink`; the omitted-path default stays under `stdpath('data')`.
+- Helper-side `visual.snapshot` / `:StrdlVisualSnapshot [path]` writes a valid PNG through the local `export_sink`; WP4's local buffered-frame PNG already uses a default under `stdpath('data')`.
 - Hydra vendored assets resolve from a local path; zero network requests are recorded.
 - Visibility pause/resume and disconnect/`VimLeavePre` cleanup are re-asserted here for every view.
 
@@ -421,8 +426,8 @@ How to report:
 - [ ] Fake LSP pins the published-v1 contract and exact three settings keys.
 - [ ] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
 - [ ] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
-- [ ] Frame decode, backend selection/fallback, and the native visualizer are covered; no image protocol is needed for the native path, and `steps`/window names/filetype/visibility/focus layout are asserted.
-- [ ] Draw views and accessibility fallbacks, including textual event summary with no image backend, are covered.
+- [ ] WP4 frame decode, bounded queues/drop policy, backend selection/fallback, and `visual_visibility` are covered by default-run fake-based Lua and helper specs, including the dedicated native renderer spec; no image protocol is needed for the native path.
+- [ ] Draw views and full accessibility fallbacks, including textual event summary with no image backend, are covered; WP4 provides the summary baseline.
 - [ ] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.
 - [ ] Snippet discovery metadata, trust warnings, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
 - [ ] Project config precedence (`setup()` > project config > defaults), data-only enforcement, and recents/favorites opt-out are covered.

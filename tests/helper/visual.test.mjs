@@ -1,0 +1,603 @@
+import assert from 'node:assert/strict';
+import { deflateSync } from 'node:zlib';
+import { createEngine } from '../../runtime-helper/engine.mjs';
+import { createDispatcher } from '../../runtime-helper/index.mjs';
+import { ProtocolError, request } from '../../runtime-helper/protocol.mjs';
+import {
+  normalizeFrame,
+  normalizePatternBatch,
+  createVisualController,
+} from '../../runtime-helper/visuals.mjs';
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let crc = n;
+  for (let bit = 0; bit < 8; bit += 1) {
+    crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) >>> 0 : (crc >>> 1) >>> 0;
+  }
+  return crc;
+});
+
+function crc32(value) {
+  let crc = 0xffffffff;
+  for (const byte of value) {
+    crc = (CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8)) >>> 0;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type, data) {
+  const typeBuffer = Buffer.from(type, 'ascii');
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(Buffer.concat([typeBuffer, data])));
+  return Buffer.concat([length, typeBuffer, data, checksum]);
+}
+
+function png(tag = 1, extra = 0) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 0;
+  const base = Buffer.concat([
+    PNG_SIGNATURE,
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(Buffer.from([0, tag]))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+  return extra > 0 ? Buffer.concat([base, Buffer.alloc(extra)]) : base;
+}
+
+function frame(raw = {}, options = {}) {
+  return {
+    data_url: `data:image/png;base64,${png(options.tag ?? 1, options.extra ?? 0).toString('base64')}`,
+    width: 1,
+    height: 1,
+    ...raw,
+  };
+}
+
+function makeClock(initial = 0) {
+  let time = initial;
+  let next_id = 1;
+  const tasks = new Map();
+  const scheduler = (fn, delay = 0) => {
+    const id = next_id;
+    next_id += 1;
+    tasks.set(id, { fn, at: time + Math.max(0, Number(delay) || 0) });
+    return id;
+  };
+  const cancel = (id) => tasks.delete(id);
+  const advance = (ms) => {
+    time += ms;
+  };
+  const due = () => [...tasks.entries()]
+    .filter(([, task]) => task.at <= time)
+    .sort((left, right) => left[1].at - right[1].at || left[0] - right[0]);
+
+  function runNext() {
+    const next = due()[0];
+    if (!next) {
+      return false;
+    }
+    tasks.delete(next[0]);
+    next[1].fn();
+    return true;
+  }
+
+  function runLast() {
+    const available = due();
+    const last = available[available.length - 1];
+    if (!last) {
+      return false;
+    }
+    tasks.delete(last[0]);
+    last[1].fn();
+    return true;
+  }
+
+  function runDue() {
+    let count = 0;
+    while (runNext()) {
+      count += 1;
+    }
+    return count;
+  }
+
+  return { now: () => time, scheduler, cancel, advance, runNext, runLast, runDue, pending: () => tasks.size };
+}
+
+async function settle() {
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+}
+
+function makeEngineStub() {
+  const calls = { attach: 0, detach: 0, close: 0, capture: 0, patterns: 0 };
+  return {
+    calls,
+    attach() {
+      calls.attach += 1;
+      return {};
+    },
+    detach() {
+      calls.detach += 1;
+    },
+    async close() {
+      calls.close += 1;
+      return {};
+    },
+    async captureFrame() {
+      calls.capture += 1;
+      return null;
+    },
+    async patternEvents() {
+      calls.patterns += 1;
+      return null;
+    },
+  };
+}
+
+export default [
+  {
+    name: 'visual frame normalization accepts PNG data and rejects malformed or oversize payloads',
+    fn() {
+      const fixture = png(1);
+      const normalized = normalizeFrame(frame(), {
+        stream_id: 'draw-1',
+        source: 'draw',
+        seq: 3,
+        ts_ms: 1234,
+      });
+      assert.deepEqual(normalized, {
+        stream_id: 'draw-1',
+        source: 'draw',
+        view: 'pianoroll',
+        window: 'strdl://visual/draw',
+        seq: 3,
+        ts_ms: 1234,
+        encoding: 'base64-png',
+        mime: 'image/png',
+        width: 1,
+        height: 1,
+        bytes: fixture.length,
+        data: fixture.toString('base64'),
+      });
+
+      const base = { stream_id: 'draw-1', source: 'draw', seq: 1, ts_ms: 1 };
+      assert.throws(
+        () => normalizeFrame({ ...frame(), data: 'bm90LWEtcG5n' }, base),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+      assert.throws(
+        () => normalizeFrame(frame({ width: 0 }), base),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+      assert.throws(
+        () => normalizeFrame(frame({ bytes: 999 }), base),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+      assert.throws(
+        () => normalizeFrame(frame({ source: 'native' }), base),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+      assert.throws(
+        () => normalizeFrame(frame({ view: 'punchcard' }), base),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_view',
+      );
+      assert.throws(
+        () => normalizeFrame({ ...frame(), bytes: png(1).length - 8, data: png(1).subarray(0, png(1).length - 8).toString('base64') }, base),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+      assert.throws(
+        () => normalizeFrame(frame({}, { extra: 64 }), { ...base, max_frame_bytes: 8 }),
+        (error) => error instanceof ProtocolError && error.code === 'frame_oversize',
+      );
+    },
+  },
+  {
+    name: 'visual controller warns and skips invalid and oversize frames without payload data',
+    async fn() {
+      const clock = makeClock();
+      const emitted = [];
+      const warnings = [];
+      const controller = createVisualController({
+        emit: (envelope) => emitted.push(envelope),
+        now: clock.now,
+        scheduler: clock.scheduler,
+        cancel: clock.cancel,
+        onWarning: (data) => warnings.push(data),
+        captureFrame: async () => null,
+      });
+      controller.configure({ max_frame_bytes: 8 });
+      const { stream_id } = controller.start({ source: 'draw' });
+
+      controller.pushFrame(stream_id, { data_url: 'data:image/png;base64,bm90', width: 1, height: 1 });
+      controller.pushFrame(stream_id, frame({}, { extra: 64 }));
+      await settle();
+      clock.runDue();
+
+      assert.deepEqual(warnings.map((entry) => entry.code), ['frame_invalid', 'frame_oversize']);
+      assert.ok(warnings.every((entry) => !('data' in entry)));
+      assert.equal(emitted.filter((entry) => entry.event === 'visual_frame').length, 0);
+      controller.close();
+    },
+  },
+  {
+    name: 'newest frame wins with bounded queue and monotonic sequence gaps',
+    async fn() {
+      const clock = makeClock();
+      const emitted = [];
+      const controller = createVisualController({
+        emit: (envelope) => emitted.push(envelope),
+        now: clock.now,
+        scheduler: clock.scheduler,
+        cancel: clock.cancel,
+        captureFrame: async () => null,
+      });
+      const { stream_id } = controller.start({ source: 'draw', fps: 10 });
+      assert.deepEqual(controller.pushFrame(stream_id, frame({}, { tag: 1 })), { seq: 1 });
+      assert.deepEqual(controller.pushFrame(stream_id, frame({}, { tag: 2 })), { seq: 2 });
+      assert.deepEqual(controller.pushFrame(stream_id, frame({}, { tag: 3 })), { seq: 3 });
+
+      clock.runLast();
+      await settle();
+      const frames = emitted.filter((entry) => entry.event === 'visual_frame');
+      assert.equal(frames.length, 1, 'only the newest pending frame is emitted');
+      assert.equal(frames[0].params.seq, 3, 'dropped frames leave visible gaps');
+      assert.equal(frames[0].params.data, png(3).toString('base64'));
+      controller.close();
+    },
+  },
+  {
+    name: 'start_visual joins equivalent streams and replaces changed views',
+    fn() {
+      const clock = makeClock();
+      const controller = createVisualController({
+        emit: () => {},
+        now: clock.now,
+        scheduler: clock.scheduler,
+        cancel: clock.cancel,
+        captureFrame: async () => null,
+      });
+
+      const first = controller.start({ source: 'draw', view: 'spiral', fps: 10 });
+      const joined = controller.start({ source: 'draw', view: 'spiral', fps: 10 });
+      assert.equal(joined.stream_id, first.stream_id, 'equivalent start joins the active stream');
+      assert.equal(controller.status().streams.length, 1, 'joining does not create a duplicate stream');
+
+      const replaced = controller.start({ source: 'draw', view: 'scope', fps: 10 });
+      assert.notEqual(replaced.stream_id, first.stream_id, 'changed view gets a new stream_id');
+      assert.equal(controller.status().streams.length, 1, 'replaced stream is destroyed');
+      assert.equal(controller.status().streams[0].view, 'scope', 'replacement uses the requested view');
+      assert.throws(
+        () => controller.start({ source: 'draw', view: 'punchcard' }),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_view',
+      );
+      controller.close();
+    },
+  },
+  {
+    name: 'frame capture throttles against injected clock and scheduler',
+    async fn() {
+      const clock = makeClock(1000);
+      const emitted = [];
+      let captures = 0;
+      const controller = createVisualController({
+        emit: (envelope) => emitted.push(envelope),
+        now: clock.now,
+        scheduler: clock.scheduler,
+        cancel: clock.cancel,
+        captureFrame: async () => {
+          captures += 1;
+          return frame({}, { tag: captures });
+        },
+      });
+      controller.start({ source: 'draw', fps: 10 });
+
+      clock.runDue();
+      await settle();
+      clock.runDue();
+      assert.equal(captures, 1);
+
+      clock.advance(40);
+      clock.runDue();
+      assert.equal(captures, 1, 'no capture before the fps interval elapses');
+
+      clock.advance(60);
+      clock.runDue();
+      await settle();
+      clock.runDue();
+      assert.equal(captures, 2);
+      const frames = emitted.filter((entry) => entry.event === 'visual_frame');
+      assert.deepEqual(frames.map((entry) => entry.params.seq), [1, 2]);
+      controller.close();
+    },
+  },
+  {
+    name: 'visibility pauses and resumes capture with structured visibility events',
+    async fn() {
+      const clock = makeClock();
+      const emitted = [];
+      const controller = createVisualController({
+        emit: (envelope) => emitted.push(envelope),
+        now: clock.now,
+        scheduler: clock.scheduler,
+        cancel: clock.cancel,
+        captureFrame: async () => null,
+      });
+      const { stream_id } = controller.start({ source: 'draw' });
+      const paused = controller.visibility({ source: 'draw', visible: false, window: 'strdl://visual/draw' });
+      assert.equal(paused.visible, false);
+      assert.equal(controller.status().streams[0].state, 'paused');
+
+      controller.pushFrame(stream_id, frame({}, { tag: 9 }));
+      clock.runDue();
+      await settle();
+      assert.equal(emitted.filter((entry) => entry.event === 'visual_frame').length, 0);
+
+      const resumed = controller.visibility({ source: 'draw', visible: true, window: 'strdl://visual/draw' });
+      assert.equal(resumed.visible, true);
+      assert.equal(controller.status().streams[0].state, 'running');
+      controller.pushFrame(stream_id, frame({}, { tag: 10 }));
+      clock.runLast();
+      await settle();
+      assert.equal(emitted.filter((entry) => entry.event === 'visual_frame').length, 1);
+
+      const visibility = emitted.filter((entry) => entry.event === 'visual_visibility');
+      assert.deepEqual(visibility.map((entry) => entry.params.visible), [true, false, true]);
+      controller.close();
+    },
+  },
+  {
+    name: 'pause_when_hidden=false keeps capture running while a window is hidden',
+    async fn() {
+      const clock = makeClock();
+      const emitted = [];
+      let captures = 0;
+      const controller = createVisualController({
+        emit: (envelope) => emitted.push(envelope),
+        now: clock.now,
+        scheduler: clock.scheduler,
+        cancel: clock.cancel,
+        captureFrame: async () => {
+          captures += 1;
+          return frame({}, { tag: captures });
+        },
+      });
+      controller.configure({ pause_when_hidden: false });
+      controller.start({ source: 'draw', fps: 10 });
+      controller.visibility({ source: 'draw', visible: false, window: 'strdl://visual/draw' });
+      assert.equal(controller.status().streams[0].state, 'running');
+
+      clock.runNext();
+      await settle();
+      clock.runDue();
+      assert.equal(captures, 1);
+      assert.equal(emitted.filter((entry) => entry.event === 'visual_frame').length, 1);
+      controller.close();
+    },
+  },
+  {
+    name: 'visual methods dispatch over strdl/1 with stable status shape and applied config',
+    async fn() {
+      const emitted = [];
+      const engine = makeEngineStub();
+      const dispatcher = createDispatcher({
+        emit: (envelope) => emitted.push(envelope),
+        engineFactory: async () => engine,
+      });
+
+      const hello = await dispatcher.dispatch(request(1, 'hello', {}));
+      assert.deepEqual(hello.result.capabilities.visual.sources, ['draw', 'hydra', 'native']);
+      assert.equal(hello.result.capabilities.visual.applied.fps, 12);
+
+      const configured = await dispatcher.dispatch(request(2, 'configure_visual', {
+        fps: 8,
+        max_frame_bytes: 1024,
+        layout: 'focus',
+        pause_when_hidden: false,
+        sources: { draw: { enabled: true } },
+        accessible: { no_color: true },
+      }));
+      assert.equal(configured.ok, true);
+      assert.equal(configured.result.applied.fps, 8);
+      assert.equal(configured.result.applied.layout, 'focus');
+
+      const started = await dispatcher.dispatch(request(3, 'start_visual', { source: 'draw', view: 'spiral' }));
+      assert.equal(started.ok, true);
+      assert.equal(started.result.stream_id, 'draw-1');
+      assert.equal(started.result.window, 'strdl://visual/draw');
+
+      const status = await dispatcher.dispatch(request(4, 'visual_status', {}));
+      assert.deepEqual(Object.keys(status.result.streams[0]), [
+        'stream_id', 'source', 'view', 'window', 'state', 'fps', 'visible',
+      ]);
+      assert.equal(status.result.streams[0].fps, 8);
+      assert.equal(status.result.streams[0].state, 'running');
+
+      const providerStatus = await dispatcher.dispatch(request(5, 'status', {}));
+      assert.equal(providerStatus.result.visual.applied.fps, 8);
+      assert.equal(providerStatus.result.visual.streams.length, 1);
+
+      const visibility = await dispatcher.dispatch(request(6, 'visual_visibility', {
+        source: 'draw',
+        visible: false,
+        window: 'strdl://visual/draw',
+      }));
+      assert.equal(visibility.result.visible, false);
+
+      const stopped = await dispatcher.dispatch(request(7, 'stop_visual', { stream_id: 'draw-1' }));
+      assert.equal(stopped.result.stopped, true);
+      assert.equal(stopped.result.stream_id, 'draw-1');
+
+      const deferred = await dispatcher.dispatch(request(8, 'visual.snapshot', {}));
+      assert.equal(deferred.error.code, 'method_not_found');
+      assert.ok(emitted.every((entry) => entry.version === 'strdl/1'));
+      assert.ok(emitted.some((entry) => entry.event === 'visual_visibility' && entry.params.visible === false));
+      assert.ok(emitted.some((entry) => entry.event === 'visual_status' && entry.params.streams.length === 0));
+      await dispatcher.close();
+    },
+  },
+  {
+    name: 'disconnect pauses streams, connect resumes them, and quit destroys streams',
+    async fn() {
+      const emitted = [];
+      const engine = makeEngineStub();
+      const dispatcher = createDispatcher({
+        emit: (envelope) => emitted.push(envelope),
+        engineFactory: async () => engine,
+      });
+
+      await dispatcher.dispatch(request(1, 'hello', {}));
+      await dispatcher.dispatch(request(2, 'connect', {}));
+      await dispatcher.dispatch(request(3, 'start_visual', { source: 'draw' }));
+      await dispatcher.dispatch(request(4, 'start_visual', { source: 'native' }));
+      await dispatcher.dispatch(request(5, 'visual.visibility', { source: 'native', visible: false }));
+      assert.equal((await dispatcher.dispatch(request(6, 'visual_status', {}))).result.streams.length, 2);
+
+      await dispatcher.dispatch(request(7, 'disconnect', {}));
+      const paused = (await dispatcher.dispatch(request(8, 'status', {}))).result.visual.streams;
+      assert.equal(paused.length, 2);
+      assert.ok(paused.every((stream) => stream.state === 'paused'));
+      assert.equal(engine.calls.detach, 1);
+
+      await dispatcher.dispatch(request(9, 'connect', {}));
+      const resumed = (await dispatcher.dispatch(request(10, 'visual_status', {}))).result.streams;
+      assert.equal(resumed.find((stream) => stream.source === 'draw').state, 'running');
+      assert.equal(resumed.find((stream) => stream.source === 'native').state, 'paused',
+        'a stream hidden before disconnect stays paused');
+
+      await dispatcher.dispatch(request(11, 'quit', {}));
+      assert.equal(engine.calls.close, 1);
+      const statusEvents = emitted.filter((entry) => entry.event === 'visual_status');
+      assert.equal(statusEvents[statusEvents.length - 1].params.streams.length, 0);
+      await dispatcher.close();
+    },
+  },
+  {
+    name: 'pattern batches normalize event fields and stream through the controller',
+    async fn() {
+      const raw = {
+        cycle: 3,
+        events: [
+          { onset: 0, duration: 0.25, value: 'bd', note: 36, velocity: 0.9, label: 'bd' },
+          { onset: 0.5, duration: 0.25, value: 'hh' },
+        ],
+      };
+      assert.deepEqual(normalizePatternBatch(raw, { stream_id: 'native-1', seq: 2 }), {
+        stream_id: 'native-1',
+        source: 'native',
+        view: 'steps',
+        window: 'strdl://visual/native',
+        seq: 2,
+        cycle: 3,
+        events: [
+          { onset: 0, duration: 0.25, value: 'bd', note: 36, velocity: 0.9, label: 'bd' },
+          { onset: 0.5, duration: 0.25, value: 'hh', note: null, velocity: null, label: null },
+        ],
+      });
+      assert.throws(
+        () => normalizePatternBatch({ ...raw, source: 'draw' }, { stream_id: 'native-1', seq: 1 }),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+
+      const clock = makeClock();
+      const emitted = [];
+      let cycle = 0;
+      const controller = createVisualController({
+        emit: (envelope) => emitted.push(envelope),
+        now: clock.now,
+        scheduler: clock.scheduler,
+        cancel: clock.cancel,
+        patternSource: async () => {
+          cycle += 1;
+          return { cycle, events: [{ onset: 0, duration: 1, value: 'bd' }] };
+        },
+      });
+      controller.start({ source: 'native' });
+      clock.runNext();
+      await settle();
+      clock.runDue();
+
+      const batches = emitted.filter((entry) => entry.event === 'pattern_events');
+      assert.equal(batches.length, 1);
+      assert.equal(batches[0].params.cycle, 1);
+      assert.deepEqual(batches[0].params.events[0], {
+        onset: 0,
+        duration: 1,
+        value: 'bd',
+        note: null,
+        velocity: null,
+        label: null,
+      });
+      controller.close();
+    },
+  },
+  {
+    name: 'engine visual wrappers normalize mirror results and refuse detached transport',
+    async fn() {
+      const previousWindow = globalThis.window;
+      globalThis.window = {
+        strudelMirror: {
+          async captureFrame(payload) {
+            return {
+              data_url: 'data:image/png;base64,aVBCT1I=',
+              width: payload.max_width ?? 4,
+              height: payload.max_height ?? 3,
+            };
+          },
+          async patternEvents() {
+            return { cycle: 2, events: [{ onset: 0, duration: 1, value: 'bd' }] };
+          },
+        },
+      };
+
+      try {
+        const payloads = [];
+        const page = {
+          async evaluate(fn, payload) {
+            payloads.push(payload);
+            return fn(payload);
+          },
+        };
+        const engine = createEngine(page, { session: 'unit' });
+
+        const captured = await engine.captureFrame('draw', 'pianoroll', { max_width: 8 });
+        assert.deepEqual(Object.keys(captured), ['data_url', 'width', 'height']);
+        assert.equal(captured.width, 8);
+        assert.equal(payloads[0].source, 'draw');
+        assert.equal(payloads[0].view, 'pianoroll');
+
+        const patterns = await engine.patternEvents('native', 'steps');
+        assert.equal(patterns.cycle, 2);
+        assert.deepEqual(patterns.events[0], {
+          onset: 0,
+          duration: 1,
+          value: 'bd',
+          note: null,
+          velocity: null,
+          label: null,
+        });
+        assert.equal(payloads[1].source, 'native');
+
+        engine.detach();
+        const refusedFrame = await engine.captureFrame('draw', 'pianoroll').catch((error) => error);
+        const refusedPatterns = await engine.patternEvents('native', 'steps').catch((error) => error);
+        assert.ok(refusedFrame instanceof ProtocolError);
+        assert.equal(refusedFrame.code, 'engine_not_connected');
+        assert.equal(refusedPatterns.code, 'engine_not_connected');
+        assert.equal(payloads.length, 2, 'a detached engine does not touch the page');
+        await engine.close();
+      } finally {
+        if (previousWindow === undefined) {
+          delete globalThis.window;
+        } else {
+          globalThis.window = previousWindow;
+        }
+      }
+    },
+  },
+];

@@ -10,13 +10,17 @@ and :StrdlStart/:StrdlQuit/:StrdlConnect/:StrdlDisconnect/:StrdlEnableAudio
 are shipped. WP3 hardening adds bounded internal reconnect/backoff on
 unexpected helper exit, reason-bearing status/log events, full handshake
 output in :checkhealth, and helper-side reattach after disconnect. Real
-hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL.
-Visual, snapshot, capture, and I/O protocol methods belong to WP4/WP11 and
-are not WP3 DONE criteria; snippets and the rest below remain planned
-contracts. Implementation progress is tracked in
-docs/IMPLEMENTATION_PLAN.md. Where older planning files use a different
-hyphenated name, the canonical token in this help file is "steps" (see
-|strdl-visual|).
+hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL and
+does not claim visual/capture or external-I/O methods. WP4 adds the
+deterministic visual core: helper visual protocol/frame validation, bounded
+Lua stream/state/backends/native renderer, fake-based tests, and thin
+commands. Real visual capture from hidden Chromium is unverified because
+bundled Strudel assets are absent, so WP4 remains PARTIAL. Helper-side snapshot/full export,
+Hydra vendoring, six draw views, and accessibility flags are WP9; external
+I/O is WP11. Snippets and the rest below remain planned contracts.
+Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Where
+older planning files use a different hyphenated name, the canonical token in
+this help file is "steps" (see |strdl-visual|).
 
 ==============================================================================
 CONTENTS                                                    *strdl-contents*
@@ -447,8 +451,9 @@ SESSION LIFECYCLE                                    *strdl-session-lifecycle*
   killing owned processes.
 - There is no hidden synced buffer. Evaluation carries the source bufnr in
   its metadata and autocmd payloads.
-- VimLeavePre cleanup calls runtime quit to reap owned helper processes;
-  visual-window cleanup remains planned with WP4.
+- VimLeavePre cleanup calls runtime quit to reap owned helper processes. WP4
+  core visual-window cleanup also runs on stop, disconnect, quit, and
+  VimLeavePre; real capture remains unverified.
 - strdl.sessions() is experimental until multi-session support is defined.
 
 RECONNECT AND STATUS REASONS                              *strdl-reconnect*
@@ -496,27 +501,38 @@ EVALUATION POLICY                                        *strdl-eval-policy*
 ==============================================================================
 VISUAL OUTPUT                                                   *strdl-visual*
 
-Three visual sources are planned:
+Three visual sources are defined; the WP4 deterministic core is implemented,
+while real hidden-Chromium capture remains unverified:
 
-1. draw: @strudel/draw canvas output such as pianoroll, spiral, and scope.
-2. hydra: Hydra/WebGL shader output.
+1. draw: @strudel/draw canvas output. WP4 accepts pianoroll, spiral, and
+   scope; punchcard, wordfall, and pitchwheel fail with invalid_view until
+   the full six-view selector lands in WP9.
+2. hydra: Hydra/WebGL shader output; local vendoring is WP9.
 3. native: a Neovim-native visualizer of pattern events, drawn with
    highlights and extmarks. Its grid-style view is called "steps"; older
    planning files use a different hyphenated name for that view.
 
-"source" remains the canonical selector for draw, hydra, native, or all.
-Draw and Hydra frames are captured as PNG in the hidden engine and streamed
-to Neovim over the helper protocol. Frames larger than
-visual.image.max_frame_bytes are skipped with a warning. Capture pauses when
-visual.image.pause_when_hidden is true and the target window is not visible.
+"source" remains the canonical selector for draw, hydra, native, or all. The
+events are visual_frame, pattern_events, visual_status, and
+visual_visibility; VisualFrame and PatternEventBatch field schemas are owned
+by docs/PLUGIN_SKELETON.md. Malformed frames are discarded with a
+frame_invalid diagnostic and oversize frames with frame_oversize; frames are
+never truncated. Frame rate and queue depth are bounded: when the renderer
+is behind, older queued frames are dropped so the newest queued frame wins.
+Capture pauses when visual.image.pause_when_hidden is true and the managed
+window is not visible.
 
-Image backend auto-detection order:
+Image backend auto-detection is feature-based, in this order:
 1. vim.ui.img on Neovim 0.13+ (experimental PNG/Kitty support).
-2. image.nvim or ueberzugpp on Neovim 0.11/0.12.
-3. ANSI/ASCII art in a dedicated terminal buffer.
+2. image.nvim.
+3. ueberzugpp.
+4. ANSI via chafa or viu when available.
+5. The internal ascii fallback.
 
 Set visual.image.backend explicitly to 'vim.ui.img', 'image.nvim',
-'ueberzugpp', 'ansi', 'ascii', or false to override detection. Hydra capture
+'ueberzugpp', 'ansi', 'ascii', or false to override detection. An explicit
+override that fails reports a diagnostic and never silently falls back; in
+auto mode a runtime failure may fall through with a diagnostic. Hydra capture
 requires WebGL support; failure there never affects audio, evaluation, or
 the native visualizer.
 
@@ -524,19 +540,24 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
 
 - Frame/native windows are named "strdl://visual/draw",
   "strdl://visual/hydra", and "strdl://visual/native".
-- Visual buffers use filetype "strdl-visual" and never mutate the
-  composition buffer.
-- Capture and windows are cleaned up on disconnect, :StrdlVisualStop,
+- Visual buffers use filetype "strdl-visual", are non-listed with
+  'bufhidden' = "wipe" and 'nomodifiable', and never mutate the composition
+  buffer.
+- Capture and windows are cleaned up on :StrdlVisualStop, disconnect,
   :StrdlQuit, and VimLeavePre.
-- strdl.visual.status() reports visibility records of the form
-  { source, visible, window } for each tracked source.
+- strdl.visual.status({ source = 'all' }) reports visibility records of the
+  form { source, visible, window } for each tracked source. The helper method
+  is visual.visibility with visual_visibility as an alias; the Lua callback
+  name is visual_visibility.
 - Layouts are 'float', 'split', 'buffer', and 'focus'. The 'focus' layout
   gives the visual window focus while keeping keyboard return to the
   composition buffer explicit.
 - :StrdlVisualSummary gives a textual summary of active streams;
-  :StrdlVisualSnapshot [path] saves a local PNG/summary snapshot.
-- Frame and event batches are delivered via provider callbacks, not new
-  user autocommands.
+  :StrdlVisualSnapshot [path] saves a local PNG from a buffered draw/hydra
+  frame. Native snapshot is unsupported in WP4; the summary is its text
+  equivalent.
+- visual_frame, pattern_events, visual_status, and visual_visibility are
+  delivered via provider callbacks, not new user autocommands.
 
 ==============================================================================
 SNIPPETS AND TELESCOPE                                        *strdl-snippets*
@@ -588,8 +609,9 @@ is:
   external service.
 - The eval trigger path target is roughly 16 ms of synchronous work on a
   typical buffer; visual frame handling must not block typing.
-- Slow renderers drop the newest frame first; the native visualizer keeps a
-  bounded event window (visual.native.event_window_cycles).
+- Slow renderers drop older queued frames; the newest queued frame wins. The
+  native visualizer keeps a bounded event window
+  (visual.native.event_window_cycles).
 - :StrdlLogs and the structured log bridge are the error path; no modal
   prompts are planned during a set.
 
@@ -622,8 +644,9 @@ OBSERVABILITY BRIDGE                                       *strdl-observability*
   autocommands.
 - Runtime error codes use lower snake_case, for example
   autoplay_consent_required, eval_error, eval_superseded, and
-  protocol_version_mismatch. Planned later codes include safety_refusal and
-  frame_oversize.
+  protocol_version_mismatch. Visual frame validation reports frame_invalid
+  for malformed frames and frame_oversize for oversized frames; both discard
+  the frame and never truncate it.
 - Visual frames and pattern-event batches arrive through provider callbacks.
 
 ROADMAP PACKAGES                                              *strdl-roadmap*
@@ -669,11 +692,12 @@ SNIPPET METADATA AND TRUST                                *strdl-snippet-trust*
 ==============================================================================
 ACCESSIBILITY AND PLATFORM SUPPORT                        *strdl-accessibility*
 
-Accessibility is planned as a baseline, not an add-on:
+WP4 accessibility baseline (full palette/colorblind, reduce_motion, ascii_only,
+and event_summary behavior remains WP9):
 
 - Every visual source has a text equivalent via :StrdlVisualSummary and
-  strdl.visual.summary(); :StrdlVisualSnapshot [path] can save a local
-  snapshot.
+  strdl.visual.summary(); :StrdlVisualSnapshot [path] saves a local PNG only
+  for buffered draw/hydra frames, while native uses the summary.
 - The steps view uses characters plus highlights, never color alone. Other
   state is labeled in text (for example "ready", "not granted").
 - Highlights are planned to inherit from core Neovim groups so user themes
@@ -708,7 +732,9 @@ gap rather than guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-Commands marked "implemented" are live thin wrappers over the Lua API; all others are planned contracts.
+Commands marked "implemented" are live thin wrappers over the Lua API; all
+others are planned contracts. The :StrdlVisual* entries are WP4 core thin
+wrappers; real hidden-Chromium capture remains unverified.
 
 :Strdl [scope]                     Status overview when bare; with a scope,
                                    same as :StrdlEval.
@@ -725,10 +751,12 @@ Commands marked "implemented" are live thin wrappers over the Lua API; all other
 :StrdlQuit                         Stop/close/kill owned processes (implemented).
 :StrdlConnect                      Attach the active provider transport (implemented).
 :StrdlDisconnect                   Detach transport without killing processes (implemented).
-:StrdlVisual [source]              Show/toggle draw, hydra, native, or all.
+:StrdlVisual [source] [layout]     Show/start draw, hydra, native, or all in
+                                   the given layout (source-only shorthand).
 :StrdlVisualStop [source]          Stop capture and close visual windows.
 :StrdlVisualSummary                Textual summary of active visual streams.
-:StrdlVisualSnapshot [path]        Save a local visual snapshot.
+:StrdlVisualSnapshot [path]        Save a local PNG from a buffered
+                                   draw/hydra frame; native uses summary.
 :StrdlSnippets [filter]            Browse snippets via Telescope or fallback.
 :Telescope strdl snippets          Telescope extension (when available).
 :StrdlLogs                         Open captured runtime logs/errors.
@@ -775,8 +803,8 @@ consent: :StrdlEnableAudio is deliberately explicit.
 ==============================================================================
 LUA API                                                          *strdl-api*
 
-Canonical API. The WP1/WP2 entries and the WP3 lifecycle entries below are
-live; later commands are planned thin wrappers over these:
+Canonical API. The WP1/WP2 entries, WP3 lifecycle entries, and WP4 visual
+core entries below are live; later entries remain planned contracts:
 
 >lua
   local strdl = require('strdl')
@@ -795,11 +823,14 @@ live; later commands are planned thin wrappers over these:
   strdl.disconnect()
   strdl.grant_autoplay()
 
-  strdl.visual.show({ source = 'all', layout = 'float' })
-  strdl.visual.stop({ source = 'all' })
-  strdl.visual.status()
-  strdl.visual.summary()
-  strdl.visual.snapshot({ path = nil })
+  strdl.visual.show('native')  -- or a table: { source, view, native_view,
+                               --   fps, max_frame_bytes, layout,
+                               --   pause_when_hidden, backend, session }
+  strdl.visual.stop('draw')     -- source shorthand or the same table opts
+  strdl.visual.status({ source = 'all' })
+  strdl.visual.summary({ source = 'all' })
+  strdl.visual.snapshot({ path = nil, source = 'draw' })
+  strdl.visual.visibility({ source, visible, window, session })
 
   strdl.snippets.pick({ action = 'new_buffer' })
   strdl.snippets.available()
@@ -824,6 +855,13 @@ display. strdl.eval() with no arguments evaluates the buffer.
 strdl.grant_autoplay() grants consent for the current session only.
 strdl.health() runs the interactive check; strdl.health_report() returns
 structured data.
+
+strdl.visual.show() and strdl.visual.stop() accept a source shorthand or a
+table. status() and summary() accept source = 'all'. WP4 snapshot() targets
+draw or hydra frames ('all' selects the first buffered image frame); native has
+no image snapshot, so summary() is the text equivalent. strdl.visual.visibility
+uses the Lua event name visual_visibility; the helper method is
+visual.visibility with visual_visibility as an alias.
 
 ==============================================================================
 AUTOCOMMANDS                                              *strdl-autocommands*
@@ -853,10 +891,11 @@ Example planned listener:
   })
 <
 
-Visual frames and pattern-event batches are delivered through provider
-callbacks, not through additional user autocommands. Safety refusals and
-consent denials are structured StrdlLog entries (data.kind =
-'safety_refusal' or 'consent_denied'), not new autocommands.
+visual_frame, pattern_events, visual_status, and visual_visibility are
+delivered through provider callbacks, not through additional user
+autocommands. Safety refusals and consent denials are structured StrdlLog
+entries (data.kind = 'safety_refusal' or 'consent_denied'), not new
+autocommands.
 
 ==============================================================================
 HEALTH AND TROUBLESHOOTING                                    *strdl-health*
@@ -926,7 +965,8 @@ A fragment wiped named "$:" patterns:
 
 Visual window stays open after disconnect:
   :StrdlDisconnect detaches without killing owned processes; use
-  :StrdlVisualStop or :StrdlQuit. VimLeavePre cleanup is also planned.
+  :StrdlVisualStop or :StrdlQuit. WP4 also cleans up visual windows on
+  disconnect, quit, and VimLeavePre.
 
 Hydra is blank but audio works:
   Hydra requires WebGL; capture failure is isolated. Use the native source
@@ -999,7 +1039,8 @@ health report
   Structured output of :checkhealth strdl via strdl.health_report().
 
 snapshot / summary
-  Local saved visual artifact / text description of active visuals.
+  Local PNG from a buffered draw/hydra frame / text description of active
+  visuals. Native snapshot is unsupported in WP4; summary is its equivalent.
 
 in_flight
   Policy for queued evals; 'latest' supersedes older pending work.
