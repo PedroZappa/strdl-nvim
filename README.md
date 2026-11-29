@@ -2,7 +2,7 @@
 
 Neovim integration for [Strudel](https://codeberg.org/uzu/strudel) live coding — with no visible browser window.
 
-> **Status: WP1 foundation, WP2 LSP lifecycle, WP3 runtime core, WP4 deterministic visual core, and the WP5 deterministic eval/API/UI core are implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. WP3 adds the `strdl/1` helper protocol, provider state machine, explicit/prompted autoplay consent, latest-eval coalescing, `:StrdlStart`, `:StrdlQuit`, `:StrdlConnect`, `:StrdlDisconnect`, and `:StrdlEnableAudio`. WP3 hardening adds bounded internal reconnect/backoff on unexpected helper exit, reason-bearing `StrdlStatusChanged` events with matching `StrdlLog` entries, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. Real hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL and does not claim visual/capture or external-I/O methods. WP4 adds the deterministic visual core: helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands. Real visual capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is also PARTIAL. WP5 adds whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, quickfix/scratch logs, the canonical API, and thin commands. Measured performance metrics and the full dashboard/glossary remain later work, so WP5 is PARTIAL. WP6 adds deterministic snippet discovery, an optional Telescope extension with stub-based tests, an action-identical `vim.ui.select` fallback, syntax-highlighted previews, new-buffer/insert/preview-only actions, and no auto-eval-on-pick. Real Telescope installation, active Tree-sitter highlighting with the pinned parser, and snippet trust/recents/samples remain future or unverified, so WP6 is PARTIAL. The helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility surface belongs to WP9; OSC/MIDI/I-O belongs to WP11. The rest below remains planned/proposed where noted. The authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> **Status: WP1 foundation, WP2 LSP lifecycle, and the deterministic WP3–WP6 cores plus the WP7 gate increment are implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. WP3 adds the `strdl/1` helper protocol, provider state machine, explicit/prompted autoplay consent, latest-eval coalescing, `:StrdlStart`, `:StrdlQuit`, `:StrdlConnect`, `:StrdlDisconnect`, and `:StrdlEnableAudio`. WP3 hardening adds bounded internal reconnect/backoff on unexpected helper exit, reason-bearing `StrdlStatusChanged` events with matching `StrdlLog` entries, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. Real hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL and does not claim visual/capture or external-I/O methods. WP4 adds the deterministic visual core: helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands. Real visual capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is also PARTIAL. WP5 adds whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, quickfix/scratch logs, the canonical API, and thin commands. Measured performance metrics and the full dashboard/glossary remain later work, so WP5 is PARTIAL. WP6 adds deterministic snippet discovery, an optional Telescope extension with stub-based tests, an action-identical `vim.ui.select` fallback, syntax-highlighted previews, new-buffer/insert/preview-only actions, and no auto-eval-on-pick. Real Telescope installation, active Tree-sitter highlighting with the pinned parser, and snippet trust/recents/samples remain future or unverified, so WP6 is PARTIAL. WP7 adds named deterministic test layers, a first-release CI workflow, opt-in real LSP/Telescope/ABI/engine scripts, a changelog, and [`docs/RELEASE.md`](docs/RELEASE.md); CI and helper lockfile/assets are outstanding, so WP7 is PARTIAL. The helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility surface belongs to WP9; OSC/MIDI/I-O belongs to WP11. The rest below remains planned/proposed where noted. The authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 `strdl.nvim` will combine:
 
@@ -117,6 +117,8 @@ Hydra/WebGL capture may fail without graphics support; the native pattern visual
 - [Architecture decision records](docs/adr/README.md) — existing ADRs 0001–0011; new ADRs [0012](docs/adr/0012-explicit-autoplay-consent.md) (consent), [0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability), [0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions), [0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API), [0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility), [0017](docs/adr/0017-linux-macos-first-release-platforms.md) (platforms), [0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust), [0019](docs/adr/0019-capture-export-and-external-io.md) (capture/I-O).
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 - [Test and CI plan](docs/TEST_PLAN.md)
+- [Release notes and checklist](docs/RELEASE.md)
+- [Changelog](CHANGELOG.md)
 - [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md)
 
 ## Development
@@ -124,16 +126,21 @@ Hydra/WebGL capture may fail without graphics support; the native pattern visual
 The [`Makefile`](Makefile) is the canonical developer entry point; run `make help` for the full target list.
 
 ```sh
-make test           # all headless unit specs via tests/run.sh
-make check          # Lua syntax parsing, tests, and tracked-file whitespace
-make verify         # check plus a structured :checkhealth strdl report
-make docs-tags      # generate doc/tags locally
-make parser-install # explicit opt-in parser download/build
+make test                          # all deterministic specs via tests/run.sh
+make test-layer LAYER=picker       # one named layer: all|unit|lsp|runtime|visual|picker
+make check                         # Lua syntax parsing, tests, and tracked-file whitespace
+make verify                        # check plus a structured :checkhealth strdl report
+make docs-tags                     # generate doc/tags locally
+make parser-install                # explicit opt-in parser download/build
 ```
+
+The required CI matrix is in [`.github/workflows/test.yml`](.github/workflows/test.yml).
+It runs `NO_COLOR=1 make verify` on Linux and macOS with Neovim 0.11 and stable
+using Node 24; nightly Neovim and Node 26 are opt-in advisory jobs.
 
 Test output is colorized by default and ends with passed/failed counters plus failure details when a check fails; set `NO_COLOR=1` or `STRDL_NO_COLOR=1` to disable ANSI color.
 
-`tests/integration/real_headless_engine.sh` is an opt-in real-engine smoke check, not a required gate: it is never called by `tests/run.sh` or `make test`. Run it only with `STRDL_REAL_ENGINE=1` (or via `make real-engine-smoke`) and local helper dependencies; it checks Node/`playwright-core`, exchanges `hello`/`connect`/`evaluate`/`quit` over helper stdio using the bundled local page, and prints `SKIP` when not enabled or when prerequisites are absent. No installation or network access is performed by the script.
+Integration scripts under `tests/integration/` are opt-in and are never called by `tests/run.sh` or `make test`: `real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`, also `make real-engine-smoke`), `real_lsp.sh` (`STRDL_REAL_LSP=1`), `real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`), and `abi_check.sh` (`STRDL_ABI_CHECK=1`). They print `SKIP` unless enabled and prerequisites are present. No script installs software or contacts a network service. See [`docs/RELEASE.md`](docs/RELEASE.md) for release gates and blockers.
 
 `make parser-install` may download and build `tree-sitter-strudel@2.0.2`; it is never part of `check` or `verify`. Contributor and agent workflow rules are in [`AGENTS.md`](AGENTS.md), and the gating test policy is in [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md).
 

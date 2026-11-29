@@ -1,8 +1,8 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus WP1, WP2, the WP3 core/hardening, the WP4 deterministic visual core, and the WP5 deterministic eval/API/UI core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, and thin commands. WP3 remains PARTIAL until real hidden-Chromium startup is verified; WP4 remains PARTIAL until real hidden-engine capture is verified; WP5 remains PARTIAL until measured perf metrics and the full dashboard/glossary land or are explicitly scoped elsewhere. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9; external I/O is WP11. Nothing here should be read as a statement that those later features have been built.
+**Status: design contract plus the WP1–WP6 deterministic cores and the WP7 first-release gate increment.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, and thin commands. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP3–WP7 remain PARTIAL until their documented real-world/CI verification completes. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, accessibility, workspace, exports, onboarding, and multi-session work is WP8–WP13. Nothing here should be read as a statement that those later features have been built.
 
-This file supersedes older browser-attach-first wording elsewhere in the repository. The current planned default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
+This file supersedes older browser-attach-first wording elsewhere in the repository. The current default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
 ## Locked baseline for this skeleton
 
@@ -23,13 +23,18 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 ```text
 strdl.nvim/
 ├── README.md
+├── CHANGELOG.md
 ├── LICENSE
 ├── SPEC.md
+├── .github/
+│   └── workflows/
+│       └── test.yml
 ├── doc/
 │   └── strdl.txt
 ├── docs/
 │   ├── IMPLEMENTATION_PLAN.md
 │   ├── PLUGIN_SKELETON.md
+│   ├── RELEASE.md
 │   ├── TEST_PLAN.md
 │   └── adr/
 │       ├── README.md
@@ -113,6 +118,15 @@ strdl.nvim/
 │       └── index.html
 └── tests/
     ├── minimal_init.lua
+    ├── fixtures/
+    │   ├── lsp/smoke.strudel
+    │   └── snippets/
+    ├── integration/
+    │   ├── real_headless_engine.sh (opt-in)
+    │   ├── real_lsp.sh + real_lsp.lua (opt-in)
+    │   ├── real_telescope.sh + real_telescope.lua (opt-in)
+    │   ├── abi_check.sh + abi_check.lua (opt-in)
+    │   └── lsp_v1_spec.lua (planned)
     ├── unit/
     │   ├── config_spec.lua
     │   ├── config_migration_spec.lua
@@ -173,7 +187,7 @@ Notes on the proposed tree:
 
 | Proposed module | Planned responsibility |
 | --- | --- |
-| `plugin/strdl.lua` | Thin Vim `plugin/` entry point; planned to call `require('strdl').setup()` only according to the documented opt-in/user-config flow. |
+| `plugin/strdl.lua` | Thin Vim `plugin/` entry point; calls `require('strdl').setup()` with documented defaults and defers to explicit `setup(opts)` when provided. |
 | `lua/strdl/init.lua` | Public entry point; validate/merge config and coordinate subsystem setup. |
 | `lua/strdl/config.lua` | Defaults, `config_version = 1` validation and migration, project-config precedence, LSP settings whitelist, runtime/visual/snippet defaults. |
 | `lua/strdl/filetype.lua` | Register `.strudel` / `.strdl` as filetype `strudel`; coordinate buffer setup. |
@@ -184,7 +198,7 @@ Notes on the proposed tree:
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
 | `lua/strdl/mini.lua` | Detect mini-notation string contexts and delegate completion/hover to the LSP; never reparse mini strings with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval); rely on Neovim 0.11 built-in `grr` for references, never map bare `gr` or override `K` by default. |
-| `lua/strdl/commands.lua` | Define every planned `:Strdl*` command and route each to the Lua API. |
+| `lua/strdl/commands.lua` | Defines each `:Strdl*` command and routes it to the Lua API. |
 | `lua/strdl/eval.lua` | Scope resolution (default `buffer`), explicit `bufnr`, fragment composition, parse/size safety, `should_hush` policy, bounded history, latest-only coalescing, auto-eval cancellation. |
 | `lua/strdl/logs.lua` | Bounded runtime log/error buffers, structured refusal/consent-denial entries, quickfix/scratch presentation, coalescing. |
 | `lua/strdl/ui.lua` | Statusline component, eval extmarks, non-modal warnings/skipped notices, `:StrdlInfo` data collection. |
@@ -214,7 +228,7 @@ Notes on the proposed tree:
 | `runtime-helper/visuals.mjs` | Planned canvas capture, PNG encoding, fps/byte caps, native pattern-event normalization. |
 | `runtime-helper/events.mjs` | Planned log/error/status/event bridge from page to JSON-lines stdout. |
 | `runtime-helper/public/index.html` | Bundled local Strudel page loaded by the hidden engine; no public website is required by default. |
-| `tests/*` | Planned headless Neovim unit/integration tests plus Node helper tests and JSON-lines fixtures. |
+| `tests/*` | Headless Neovim unit/visual/picker specs, Node helper tests, local fakes/fixtures, and opt-in real integration scripts. |
 
 Implemented `lsp/strudel_lsp.lua` shape:
 
@@ -243,7 +257,7 @@ Only those three `strudelLsp` keys are sent. Unknown keys are ignored by the plu
 
 ## 3. Proposed config schema and migration
 
-The schema is a design stub. `setup(opts)` is planned to merge in this order: **explicit setup > project config > defaults**, with `config_version = 1` for this contract.
+The schema is enforced at runtime. `setup(opts)` validates explicit options against defaults with `config_version = 1`; project-config precedence (**explicit setup > project config > defaults**) remains planned for WP10.
 
 ```lua
 ---@class strdl.Config
@@ -593,7 +607,7 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlPanic                         Stop + hush + mute.
 :StrdlTempo {bpm}                   Set tempo.
 :StrdlMute                          Toggle mute.
-:StrdlConnect                       Attach transport to the planned runtime session.
+:StrdlConnect                       Attach transport to the current runtime session.
 :StrdlDisconnect                    Detach transport without killing the helper.
 :StrdlStart                         Start helper + hidden Chromium to ready, without audio.
 :StrdlQuit                          Stop, close visual windows, and kill helper + Chromium.
@@ -602,7 +616,7 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlVisualSummary                 Print the textual event summary; the API accepts source = 'all'.
 :StrdlVisualSnapshot [path]         Save a local PNG from a buffered draw/hydra frame; native uses summary.
 :StrdlPerf                          Show eval/frame budgets and collected metrics.
-:StrdlSnippets [filter]             Open the planned snippet picker.
+:StrdlSnippets [filter]             Open the snippet picker.
 :StrdlLogs                          Open captured runtime logs/errors.
 :StrdlRestartLsp                    Restart the language server.
 :StrdlDiagnostics mute|unmute|toggle  Control diagnostic display.
@@ -614,9 +628,9 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :Strdl                              Show command/API overview.
 ```
 
-Command-to-API mapping (WP5 core; `:StrdlSnippets` remains planned):
+Command-to-API mapping (WP5/WP6 deterministic core):
 
-| Command | Planned API call |
+| Command | API call |
 | --- | --- |
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
@@ -650,7 +664,7 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sv` | `strdl.toggle_visual()` |
 | Normal | `grr` | Neovim 0.11 built-in LSP references; no bare `gr` mapping and no `K` override |
 
-`:StrdlStart` is planned to start the helper-owned hidden Chromium instance for the default `headless` provider and wait for `hello` plus `ready`. A visible-browser attach flow would only be available as an explicitly configured advanced mode and is not part of the initial contract.
+`:StrdlStart` starts the helper-owned hidden Chromium session for the default `headless` provider and waits for `hello` plus `ready`; real hidden-Chromium startup remains an opt-in verification. A visible-browser attach flow would only be available as an explicitly configured advanced mode and is not part of the initial contract.
 
 Implemented evaluation contract and policy (WP5 deterministic core):
 

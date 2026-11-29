@@ -1,0 +1,4 @@
+// Local fixture for the opt-in published-v1 LSP smoke check.
+$: bass
+note("bd sd hh sd")
+  .slow(2)

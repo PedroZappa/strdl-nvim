@@ -13,6 +13,7 @@
 
 NVIM ?= nvim
 TEST_RUNNER := tests/run.sh
+LAYER_NAMES := all unit lsp runtime visual picker observability workspace io ux session integration
 DOC_DIR := doc
 DOC_TAGS := $(DOC_DIR)/tags
 LUA_GLOB := **/*.lua
@@ -33,7 +34,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test syntax check verify health real-engine-smoke docs docs-tags parser-install clean
+.PHONY: help test test-layer syntax check verify health real-engine-smoke docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -51,10 +52,16 @@ help: ## Display this help page
 
 ##@ Development 🛠
 
-test: ## Run all headless unit specs via tests/run.sh
+test: ## Run all deterministic Lua and Node helper specs via tests/run.sh
 	@echo "$(YEL)Running headless tests...$(D)"
 	@$(TEST_RUNNER)
 	@echo "$(YEL)* $(_SUCCESS) Tests completed$(D)"
+
+test-layer: ## Run one named layer; LAYER must be one of $(LAYER_NAMES)
+	@if [ -z "$(LAYER)" ]; then echo "Set LAYER to one of: $(LAYER_NAMES)"; exit 1; fi
+	@echo "$(YEL)Running test layer $(LAYER)...$(D)"
+	@$(TEST_RUNNER) "$(LAYER)"
+	@echo "$(YEL)* $(_SUCCESS) Layer completed$(D)"
 
 syntax: ## Parse every Lua file with Neovim's Lua runtime
 	@echo "$(YEL)Parsing Lua files...$(D)"

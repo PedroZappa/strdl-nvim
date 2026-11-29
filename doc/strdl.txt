@@ -1,32 +1,27 @@
 *strdl.nvim*  Strudel live coding for Neovim
 *strdl*
 
-Status: WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are
-implemented. Filetype detection, config validation, Tree-sitter queries,
-health, :StrdlInfo, published-v1 stdio LSP, settings sync, capability-gated
-editing UX, :StrdlRestartLsp, :StrdlDiagnostics, the strdl/1 helper protocol,
-provider state machine, explicit/prompted consent, latest-eval coalescing,
-and :StrdlStart/:StrdlQuit/:StrdlConnect/:StrdlDisconnect/:StrdlEnableAudio
-are shipped. WP3 hardening adds bounded internal reconnect/backoff on
-unexpected helper exit, reason-bearing status/log events, full handshake
-output in :checkhealth, and helper-side reattach after disconnect. Real
-hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL and
-does not claim visual/capture or external-I/O methods. WP4 adds the
-deterministic visual core: helper visual protocol/frame validation, bounded
-Lua stream/state/backends/native renderer, fake-based tests, and thin
-commands. Real visual capture from hidden Chromium is unverified because
-bundled Strudel assets are absent, so WP4 remains PARTIAL. Helper-side snapshot/full export,
-Hydra vendoring, six draw views, and accessibility flags are WP9; external
-I/O is WP11. WP5 adds the deterministic eval/feedback core: whole-buffer
-default eval, explicit fragment composition, parse/size safety, bounded
-history, refresh-only auto-eval with cancellation, versioned eval autocommands,
-eval extmarks, quickfix/scratch logs, canonical API, and thin commands.
-Measured performance metrics and the full dashboard/glossary remain later
-work, so WP5 remains PARTIAL. Snippets and the rest below remain planned
-contracts.
-Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Where
-older planning files use a different hyphenated name, the canonical token in
-this help file is "steps" (see |strdl-visual|).
+Status: the WP1 foundation, WP2 LSP lifecycle, and the deterministic cores
+for WP3 runtime, WP4 visuals, WP5 evaluation/UI, and WP6 snippets are
+implemented. Filetype detection, config validation/migration, Tree-sitter
+queries, health, :StrdlInfo, published-v1 stdio LSP, capability-gated editing
+UX, the strdl/1 helper protocol, consent gating, latest-eval coalescing,
+bounded reconnect/backoff, deterministic visuals, whole-buffer-default eval,
+bounded history, canonical API/commands, snippet discovery, the optional
+Telescope extension, and the action-identical fallback are available. WP7 adds
+named deterministic test layers, required CI definitions, opt-in real
+integration scripts, and release notes/checklist. WP3 remains PARTIAL until
+real hidden-Chromium startup is verified; WP4 remains PARTIAL until real
+capture is verified; WP5 remains PARTIAL until measured metrics and the full
+dashboard/glossary land or are scoped elsewhere; WP6 remains PARTIAL until
+real Telescope and active parser highlighting are verified; WP7 remains
+PARTIAL until CI is green and helper lockfile/assets are present. Helper-side
+snapshot/full export, Hydra vendoring, six draw views, accessibility,
+workspace, exports, onboarding, and multi-session are WP8-WP13.
+Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
+pins and blockers are in docs/RELEASE.md. Where older planning files use a
+different hyphenated name, the canonical token in this help file is "steps"
+(see |strdl-visual|).
 
 ==============================================================================
 CONTENTS                                                    *strdl-contents*
@@ -51,12 +46,13 @@ CONTENTS                                                    *strdl-contents*
 18. Health and troubleshooting .................... |strdl-health|
 19. Troubleshooting scenarios ..................... |strdl-troubleshooting-scenarios|
 20. Glossary ...................................... |strdl-glossary|
+21. Testing and release ........................... |strdl-release|
 
 ==============================================================================
 INTRODUCTION                                                *strdl-introduction*
 
-strdl.nvim is planned to make Neovim a first-class Strudel environment with
-five independent layers:
+strdl.nvim makes Neovim a first-class Strudel environment with five
+independent layers:
 
 1. Tree-sitter for syntax highlighting, folds, structure-aware selection, and
    eval-range discovery.
@@ -69,14 +65,13 @@ five independent layers:
 5. An optional Telescope extension for browsing saved snippets, with a
    vim.ui.select fallback.
 
-The layers are planned to degrade independently. If the runtime is
-unavailable, editing, Tree-sitter, and LSP still work. If Hydra capture
-fails, the native visualizer and audio still work. If Telescope is absent,
-the fallback picker is used. The plugin is unofficial and is not endorsed
-by Strudel maintainers.
+The layers degrade independently. If the runtime is unavailable, editing,
+Tree-sitter, and LSP still work. If Hydra capture fails, the native
+visualizer and audio still work. If Telescope is absent, the fallback picker
+is used. The plugin is unofficial and is not endorsed by Strudel maintainers.
 
 There is no telemetry: timing, diagnostics, frames, events, and composition
-text are planned to stay local to the machine.
+text stay local to the machine.
 
 ==============================================================================
 REQUIREMENTS                                                *strdl-requirements*
@@ -126,14 +121,14 @@ Install the language server separately:
   npm install --global strudel-lsp-server@1.0.0
 <
 
-The plan is to run :StrdlHealth (an alias of ":checkhealth strdl") after
-setup. Helper startup is expected to be lazy: opening a buffer is planned to
-attach Tree-sitter and LSP without starting audio.
+Run :StrdlHealth (an alias of ":checkhealth strdl") after setup. Helper
+startup is lazy: opening a buffer attaches Tree-sitter and LSP without
+starting audio.
 
 ==============================================================================
 CONFIGURATION                                              *strdl-configuration*
 
-Call strdl.setup() once during startup. Planned defaults:
+Call strdl.setup() once during startup. Defaults:
 
 >lua
   require('strdl').setup({
@@ -271,9 +266,9 @@ CONFIG VERSIONING AND MIGRATION                        *strdl-config-versioning*
   are reported as unavailable rather than guessed.
 - There is no new reconnect config key: runtime.reconnect = true uses
   bounded internal retry behavior; see |strdl-reconnect|.
-- Migration is planned to be explicit and data-only: no silent rewrite of
-  user files, and no execution of project-supplied code. Unknown or newer
-  config versions fail closed with a structured log entry.
+- Migration is explicit and data-only: no silent rewrite of user files, and
+  no execution of project-supplied code. Unknown or newer config versions
+  fail closed with a structured log entry.
 - Semver policy: patch releases fix behavior without changing the envelope;
   minor releases may add optional fields or capabilities; a major change
   bumps the protocol version string and requires a new ADR.
@@ -286,7 +281,7 @@ AUTOPLAY CONSENT                                            *strdl-consent*
 - :StrdlEnableAudio / strdl.grant_autoplay() grant consent for the current
   session only. Grants are not persisted by default.
 - The helper enforces the gate independently; a client-side claim is not
-  sufficient. Gesture-dependent operations are planned to fail with
+  sufficient. Gesture-dependent operations fail with
   AUTOPLAY_CONSENT_REQUIRED until the session is granted.
 - Health output reports one of: "not granted", "prompt configured", or
   "granted".
@@ -321,8 +316,8 @@ The grammar has known gaps. These constructs can produce real parse errors:
 - mini-notation internals
 
 Set runtime.safety.require_parse_ok = false only to intentionally work with
-these constructs. Refusals are planned as structured log entries, not new
-user autocommands (see |strdl-autocommands|).
+these constructs. Refusals are structured log entries, not new user
+autocommands (see |strdl-autocommands|).
 
 ==============================================================================
 LSP                                                                *strdl-lsp*
@@ -717,8 +712,8 @@ and event_summary behavior remains WP9):
   for buffered draw/hydra frames, while native uses the summary.
 - The steps view uses characters plus highlights, never color alone. Other
   state is labeled in text (for example "ready", "not granted").
-- Highlights are planned to inherit from core Neovim groups so user themes
-  and high-contrast setups remain effective.
+- Highlights inherit from core Neovim groups so user themes and
+  high-contrast setups remain effective.
 - All controls are keyboard reachable. The 'focus' layout restores focus to
   the composition buffer with a normal Neovim window command.
 - Animation is rate-limited, pausable with pause_when_hidden, and never
@@ -731,7 +726,8 @@ PLATFORMS                                                     *strdl-platforms*
 - Linux and macOS are required for the first release.
 - Windows is planned later as best-effort; no Windows-specific promise is
   made for the first release.
-- Required CI is planned on Node 24; Node 26 is opt-in.
+- Required CI is defined on Node 24 for Linux/macOS, Neovim 0.11 and stable;
+  Node 26 and nightly Neovim are opt-in advisory jobs.
 - Helper and browser paths are resolved without machine-specific hardcoding.
 
 TERMINAL MATRIX                                           *strdl-terminal-matrix*
@@ -743,8 +739,8 @@ TERMINAL MATRIX                                           *strdl-terminal-matrix
   ANSI truecolor               ANSI half-block/Braille fallback
   Plain text / no graphics     native steps view (no image protocol)
 
-Health output is planned to name the detected backend and any capability
-gap rather than guessing from a version string alone.
+Health output names the detected backend and any capability gap rather than
+guessing from a version string alone.
 
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
@@ -994,7 +990,7 @@ Auto-eval changed playback unexpectedly:
   Auto-eval is canceled on BufLeave, FocusLost, stop, panic, and error.
 
 A fragment wiped named "$:" patterns:
-  Fragments are planned with should_hush = false; if composition was
+  Fragments use should_hush = false; if composition was
   unsafe, the plugin falls back to buffer eval with should_hush = true and a
   non-modal notice. Check the StrdlEvalPre payload's should_hush value.
 
@@ -1008,9 +1004,9 @@ Hydra is blank but audio works:
   and check :StrdlHealth for backend/capability details.
 
 Snippet insert cannot be undone in one step:
-  Insertion is planned as one undoable change with no auto-eval. If undo
-  stops mid-insert, report the exact action and buffer state; this is a bug
-  in the planned contract, not an expected workflow.
+  Insertion is one undoable change with no auto-eval. If undo stops
+  mid-insert, report the exact action and buffer state; this is a bug in the
+  contract, not an expected workflow.
 
 Helper reports a version mismatch:
   Confirm protocol_version = 'strdl/1' and config_version = 1. Do not
@@ -1025,12 +1021,12 @@ Helper exited unexpectedly:
   real-engine smoke check and is not part of required gates.
 
 Snippet path is rejected:
-  Paths outside configured roots require a trust warning; see
-  |strdl-snippet-trust|. Nothing is silently trusted or fetched remotely.
+  Snippet trust warnings for paths outside configured roots are WP10 work;
+  see |strdl-snippet-trust|. Nothing is silently fetched remotely.
 
 Telescope picker and fallback differ:
-  Both paths are planned to expose new_buffer, insert_at_cursor, and
-  preview_only; see the keys and methods in |strdl-snippets|.
+  Both paths expose new_buffer, insert_at_cursor, and preview_only; see the
+  keys and methods in |strdl-snippets|.
 
 ==============================================================================
 GLOSSARY                                                          *strdl-glossary*
@@ -1056,10 +1052,10 @@ steps
 
 gesture / grant
   User gesture required by browser autoplay policy; the per-session grant
-  is the only planned way to simulate one.
+  is the only supported way to simulate one.
 
 protocol envelope
-  Versioned helper JSON-lines message; planned version is 'strdl/1'.
+  Versioned helper JSON-lines message; current version is 'strdl/1'.
 
 reconnect
   Bounded internal exponential retry after an unexpected helper exit; it
@@ -1091,3 +1087,23 @@ plugin conflict
 trust warning
   Non-modal warning shown before a project supplies paths outside configured
   snippet/sample roots; never silent and never persisted by default.
+
+==============================================================================
+TESTING AND RELEASE                                                *strdl-release*
+
+The authoritative local gate is tests/run.sh (or "make verify" for syntax,
+tests, and structured health). Named layers are all, unit, lsp, runtime,
+visual, and picker; use "make test-layer LAYER=<name>". Future layers report
+SKIP until their work packages land. Required CI is defined in
+.github/workflows/test.yml for Linux and macOS, Neovim 0.11 and stable, with
+Node 24. Nightly Neovim and Node 26 are advisory/opt-in.
+
+Opt-in scripts under tests/integration/ are never called by the required gate:
+  STRDL_REAL_ENGINE=1   tests/integration/real_headless_engine.sh
+  STRDL_REAL_LSP=1      tests/integration/real_lsp.sh
+  STRDL_REAL_TELESCOPE=1 tests/integration/real_telescope.sh
+  STRDL_ABI_CHECK=1     tests/integration/abi_check.sh
+
+Compatibility pins and release blockers are recorded in docs/RELEASE.md;
+unreleased changes are in CHANGELOG.md. No telemetry is emitted. The helper
+lockfile, vendored Strudel assets, and real CI run remain release blockers.

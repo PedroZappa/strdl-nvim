@@ -1,0 +1,113 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+
+local function read(path)
+  local file = assert(io.open(path, 'r'), 'missing release artifact: ' .. path)
+  local content = file:read('*a')
+  file:close()
+  return content
+end
+
+test.run('first-release compatibility pins are stable', function()
+  local config = require('strdl.config')
+  local defaults = config.defaults()
+
+  test.eq(config.CONFIG_VERSION, 1, 'config schema version')
+  test.eq(config.PROTOCOL_VERSION, 'strdl/1', 'helper protocol version')
+  test.eq(defaults.parser.abi, 15, 'Tree-sitter ABI pin')
+  test.eq(defaults.parser.pin, '2.0.2', 'parser version pin')
+  test.eq(defaults.lsp.pin, '1.0.0', 'language server pin')
+  test.eq(defaults.runtime.provider, 'headless', 'default runtime provider')
+  test.eq(defaults.runtime.engine.autoplay_gesture, false, 'autoplay consent default')
+  test.eq(defaults.runtime.eval.auto_eval_mode, 'refresh_only', 'auto-eval default')
+  test.eq(defaults.runtime.eval.in_flight, 'latest', 'in-flight policy pin')
+end)
+
+test.run('release notes record the same pins', function()
+  local text = read(root .. '/docs/RELEASE.md')
+  for _, token in ipairs({
+    'Neovim 0.11+', 'ABI 15', 'tree-sitter-strudel@2.0.2',
+    'strudel-lsp-server@1.0.0', 'Node 24', 'config_version = 1',
+    'strdl/1', 'No telemetry',
+  }) do
+    test.ok(text:find(token, 1, true) ~= nil, 'RELEASE.md records ' .. token)
+  end
+
+  local changelog = read(root .. '/CHANGELOG.md')
+  test.ok(changelog:find('Unreleased', 1, true) ~= nil, 'changelog has an unreleased section')
+end)
+
+test.run('CI workflow pins the required matrix and stays deterministic', function()
+  local workflow = read(root .. '/.github/workflows/test.yml')
+
+  local function job_block(name, next_name)
+    local start = assert(workflow:find('  ' .. name .. ':\n', 1, true), 'missing job ' .. name)
+    local finish = next_name
+      and assert(workflow:find('  ' .. next_name .. ':\n', start, true), 'missing job ' .. next_name)
+      or (#workflow + 1)
+    return workflow:sub(start, finish - 1)
+  end
+
+  local required = job_block('required', 'advisory-nightly')
+  local nightly = job_block('advisory-nightly', 'advisory-node26')
+  local node26 = job_block('advisory-node26', nil)
+
+  for _, entry in ipairs({
+    { required, 'required' }, { nightly, 'nightly' }, { node26, 'node26' },
+  }) do
+    test.ok(entry[1]:find('neovim: true', 1, true) ~= nil, entry[2] .. ' installs Neovim')
+  end
+
+  test.ok(required:find('os: [ubuntu-latest, macos-latest]', 1, true) ~= nil, 'required OS matrix')
+  test.ok(required:find("nvim: ['v0.11.0', stable]", 1, true) ~= nil, 'required Neovim matrix')
+  test.ok(required:find("node-version: '24'", 1, true) ~= nil, 'required Node 24 pin')
+  test.ok(node26:find("node-version: '26'", 1, true) ~= nil, 'Node 26 is advisory')
+  test.ok(required:find('run: NO_COLOR=1 make verify', 1, true) ~= nil, 'required gate runs make verify')
+  test.ok(node26:find('LAYER=runtime', 1, true) ~= nil, 'advisory Node 26 runs the runtime layer')
+
+  test.ok(required:find('continue-on-error: true', 1, true) == nil, 'required jobs cannot be advisory')
+  test.ok(required:find("github.event.inputs.advisory == 'true'", 1, true) == nil, 'required jobs are always on')
+  for _, entry in ipairs({ { nightly, 'nightly' }, { node26, 'node26' } }) do
+    test.ok(entry[1]:find('continue-on-error: true', 1, true) ~= nil, entry[2] .. ' cannot gate')
+    test.ok(entry[1]:find("github.event.inputs.advisory == 'true'", 1, true) ~= nil, entry[2] .. ' is opt-in')
+  end
+
+  test.ok(workflow:find('for script in tests/run.sh tests/integration/*.sh', 1, true) ~= nil, 'CI checks every shell script')
+  test.ok(workflow:find('sh -n tests/run.sh tests/integration/*.sh', 1, true) == nil, 'CI does not pass multiple scripts to sh -n')
+
+  for _, token in ipairs({
+    'STRDL_REAL_ENGINE', 'STRDL_REAL_LSP', 'STRDL_REAL_TELESCOPE',
+    'STRDL_ABI_CHECK', 'parser-install', 'windows-',
+  }) do
+    test.ok(workflow:find(token, 1, true) == nil, 'workflow excludes ' .. token)
+  end
+end)
+
+test.run('test runner rejects invalid layers and empty paths', function()
+  local missing = vim.fn.system({ 'sh', root .. '/tests/run.sh', 'definitely_not_a_layer' })
+  test.ok(vim.v.shell_error ~= 0, 'unknown layer exits nonzero')
+  test.ok(missing:find('ERROR: test path not found', 1, true) ~= nil, 'unknown layer reports a missing path')
+
+  local empty = vim.fn.system({ 'sh', root .. '/tests/run.sh', root .. '/tests/harness' })
+  test.ok(vim.v.shell_error ~= 0, 'directory with no specs exits nonzero')
+  test.ok(empty:find('ERROR: no *_spec.lua files found', 1, true) ~= nil, 'empty layer reports the cause')
+end)
+
+test.run('required gate excludes opt-in integrations', function()
+  local runner = read(root .. '/tests/run.sh')
+  test.ok(runner:find('tests/unit', 1, true) ~= nil, 'runner includes unit specs')
+  test.ok(runner:find('tests/visual', 1, true) ~= nil, 'runner includes visual specs')
+  test.ok(runner:find('tests/picker', 1, true) ~= nil, 'runner includes picker specs')
+  test.ok(runner:find('STRDL_REAL_ENGINE', 1, true) == nil, 'runner does not enable the real engine')
+  test.ok(runner:find('real_headless_engine', 1, true) == nil, 'runner does not call the real-engine script')
+
+  local makefile = read(root .. '/Makefile')
+  local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
+  test.ok(verify:find('parser%-install', 1, true) == nil, 'verify does not install a parser')
+  test.ok(verify:find('real%-engine%-smoke', 1, true) == nil, 'verify does not run the real engine')
+end)
+
+test.finish()

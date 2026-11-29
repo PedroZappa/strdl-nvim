@@ -1,6 +1,6 @@
 # Implementation Plan — `strdl.nvim` (planned)
 
-**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is in this increment; real capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. WP5's deterministic eval/API/UI core is in this increment: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, canonical API, and thin commands. Measured perf metrics and the full dashboard/glossary remain later work, so WP5 is PARTIAL. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9, external I/O is WP11, and the remaining work packages below stay pending.
+**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is in this increment; real capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. WP5's deterministic eval/API/UI core is in this increment: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, canonical API, and thin commands. Measured perf metrics and the full dashboard/glossary remain later work, so WP5 is PARTIAL. WP6's deterministic snippet/Telescope core is in this increment; real Telescope verification and active Tree-sitter highlighting remain outstanding, so WP6 is PARTIAL. WP7's named deterministic test layers, first-release CI workflow, opt-in real LSP/Telescope/ABI scripts, changelog, and release checklist are in this increment; CI has not been run here and the helper lockfile/assets remain absent, so WP7 is PARTIAL. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9, external I/O is WP11, and the remaining work packages below stay pending.
 
 This plan supersedes older wording in the repository. Where earlier documents describe a browser-attach/CDP runtime as the default, that text is historical prior art and is explicitly overridden here.
 
@@ -307,19 +307,25 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP7 — Tests, CI, documentation reconciliation, and release
 
-**Status:** PENDING.
+**Status:** PARTIAL — named deterministic test layers, the first-release CI workflow, opt-in real LSP/Telescope/ABI/engine scripts, compatibility/release notes, and a changelog are in this increment. Required CI has not been run here; helper lockfile pins, bundled Strudel assets, and real hidden-engine/Telescope verification remain outstanding.
 
 **Goal:** Verify the first release (WP1–WP6) with deterministic fakes, publish a compatible release, and keep all docs in line with the shipped behavior. WP8–WP13 extend the same harness and gates for later increments.
 
 **Files**
 - `tests/` (per [`docs/TEST_PLAN.md`](TEST_PLAN.md))
-- `.github/workflows/`
+- `tests/minimal_init.lua`
+- `tests/integration/real_lsp.sh` and `real_lsp.lua`
+- `tests/integration/real_telescope.sh` and `real_telescope.lua`
+- `tests/integration/abi_check.sh` and `abi_check.lua`
+- `tests/integration/real_headless_engine.sh` (existing opt-in script)
+- `tests/unit/release_spec.lua`
+- `.github/workflows/test.yml`
 - [`README.md`](../README.md)
 - [`doc/strdl.txt`](../doc/strdl.txt)
 - [`SPEC.md`](../SPEC.md)
 - [`docs/PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md)
-- `CHANGELOG.md` (planned)
-- release checklist (planned location to be confirmed against repo conventions)
+- `CHANGELOG.md`
+- [`docs/RELEASE.md`](RELEASE.md)
 
 **Tasks**
 1. Implement the headless harness, fake LSP, fake headless engine, and fake frame source described in [`docs/TEST_PLAN.md`](TEST_PLAN.md).
@@ -333,6 +339,10 @@ This plan supersedes older wording in the repository. Where earlier documents de
 - All required gates in [`docs/TEST_PLAN.md`](TEST_PLAN.md) pass in CI without a visible browser, real Chromium, real Telescope, a real server, network access, or telemetry.
 - Opt-in real checks are documented with their prerequisites and are not part of required CI; Node 26 and Windows remain opt-in/best-effort.
 - Documentation uses planned/present-accurate language and matches shipped behavior at release time.
+
+**Implemented in this increment:** `tests/run.sh` accepts `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, future-layer `SKIP` names, and an explicit `integration` `SKIP`; `make test-layer` exposes the named layers. `.github/workflows/test.yml` defines required Linux/macOS jobs on Neovim 0.11 and stable with Node 24, plus opt-in advisory nightly/Node 26 jobs. `tests/integration/real_lsp.sh`, `real_telescope.sh`, and `abi_check.sh` join the existing opt-in `real_headless_engine.sh`; none are called by the required gate. `tests/minimal_init.lua`, the real-script Lua helpers, an LSP fixture, and `tests/unit/release_spec.lua` pin the first-release contract. `CHANGELOG.md` and `docs/RELEASE.md` record the pins, known limitations, and release blockers, and the status sections in the source documents were reconciled.
+
+**Remaining for DONE:** run the workflow to green on a release commit; install the pinned parser locally to confirm active highlighting; supply `runtime-helper/package-lock.json`, bundled local Strudel assets, and exact Chromium pins; record real LSP/Telescope/hidden-engine results; and verify AGPL compatibility for bundled helper packages. WP8–WP13 extend this gate before their own follow-on releases.
 
 **Dependencies:** WP1–WP6 (first-release gate). WP8–WP13 reuse this harness and extend the gates before their own follow-on release increments.
 

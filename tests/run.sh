@@ -5,11 +5,64 @@ repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 export STRDL_ROOT="$repo"
 NVIM=${NVIM:-nvim}
 NODE=${NODE:-node}
+run_helper=1
+
 if [ -n "${STRDL_TEST_DIR:-}" ]; then
   set -- "$STRDL_TEST_DIR"
 else
-  set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/picker"
+  case "${1:-all}" in
+    all)
+      set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/picker"
+      ;;
+    unit)
+      set -- "$repo/tests/unit"
+      run_helper=0
+      ;;
+    lsp)
+      set -- "$repo/tests/unit/lsp_spec.lua"
+      run_helper=0
+      ;;
+    runtime)
+      set -- "$repo/tests/unit/runtime_spec.lua"
+      run_helper=1
+      ;;
+    visual)
+      set -- "$repo/tests/visual"
+      run_helper=0
+      ;;
+    picker)
+      set -- "$repo/tests/picker"
+      run_helper=0
+      ;;
+    observability|workspace|io|ux|session)
+      printf 'SKIP: %s layer has no required first-release specs; see docs/TEST_PLAN.md\n' "$1"
+      exit 0
+      ;;
+    integration)
+      printf 'SKIP: integration layer is opt-in; run tests/integration/*.sh directly\n'
+      exit 0
+      ;;
+    *)
+      # Explicit spec files or directories.
+      ;;
+  esac
 fi
+
+for spec_path in "$@"; do
+  if [ ! -e "$spec_path" ]; then
+    printf 'ERROR: test path not found: %s\n' "$spec_path" >&2
+    exit 1
+  fi
+  if [ -f "$spec_path" ]; then
+    case "$spec_path" in
+      *_spec.lua) ;;
+      *)
+        printf 'ERROR: explicit test file must end in _spec.lua: %s\n' "$spec_path" >&2
+        exit 1
+        ;;
+    esac
+  fi
+done
 
 if [ -n "${NO_COLOR:-}" ] || [ -n "${STRDL_NO_COLOR:-}" ]; then
   RED=''
@@ -35,73 +88,92 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
 spec_passed=0
 spec_failed=0
+specs_found=0
 total_passed=0
 total_failed=0
 : > "$tmp/failures"
 
 printf '%s%s%s\n' "$BLU" 'strdl.nvim headless tests' "$RESET"
 
+run_spec() {
+  spec=$1
+  name=${spec##*/}
+  printf '\n%s▶ %s%s\n' "$BLU" "$name" "$RESET"
+
+  spec_status=ok
+  if "$NVIM" --headless --noplugin -u NONE -l "$spec" > "$tmp/spec.out" 2>&1; then
+    spec_passed=$((spec_passed + 1))
+  else
+    spec_failed=$((spec_failed + 1))
+    spec_status=failed
+  fi
+
+  cat "$tmp/spec.out"
+
+  result=$(grep '^STRDL_TEST_RESULT ' "$tmp/spec.out" | tail -n 1 || true)
+  passed=$(printf '%s\n' "$result" | sed -n 's/.*passed=\([0-9][0-9]*\).*/\1/p')
+  failed=$(printf '%s\n' "$result" | sed -n 's/.*failed=\([0-9][0-9]*\).*/\1/p')
+  [ -n "$passed" ] || passed=0
+  [ -n "$failed" ] || failed=0
+  total_passed=$((total_passed + passed))
+  total_failed=$((total_failed + failed))
+
+  if [ "$spec_status" = "ok" ]; then
+    printf '%s  ✓ spec passed%s\n' "$GRN" "$RESET"
+  else
+    printf '%s  ✗ spec failed%s\n' "$RED" "$RESET"
+  fi
+
+  grep '^STRDL_TEST_FAIL ' "$tmp/spec.out" >> "$tmp/failures" || true
+}
+
 for spec_dir in "$@"; do
+  if [ -f "$spec_dir" ]; then
+    specs_found=$((specs_found + 1))
+    run_spec "$spec_dir"
+    continue
+  fi
   for spec in "$spec_dir"/*_spec.lua; do
     [ -f "$spec" ] || continue
-    name=${spec##*/}
-    printf '\n%s▶ %s%s\n' "$BLU" "$name" "$RESET"
-
-    spec_status=ok
-    if "$NVIM" --headless --noplugin -u NONE -l "$spec" > "$tmp/spec.out" 2>&1; then
-      spec_passed=$((spec_passed + 1))
-    else
-      spec_failed=$((spec_failed + 1))
-      spec_status=failed
-    fi
-
-    cat "$tmp/spec.out"
-
-    result=$(grep '^STRDL_TEST_RESULT ' "$tmp/spec.out" | tail -n 1 || true)
-    passed=$(printf '%s\n' "$result" | sed -n 's/.*passed=\([0-9][0-9]*\).*/\1/p')
-    failed=$(printf '%s\n' "$result" | sed -n 's/.*failed=\([0-9][0-9]*\).*/\1/p')
-    [ -n "$passed" ] || passed=0
-    [ -n "$failed" ] || failed=0
-    total_passed=$((total_passed + passed))
-    total_failed=$((total_failed + failed))
-
-    if [ "$spec_status" = "ok" ]; then
-      printf '%s  ✓ spec passed%s\n' "$GRN" "$RESET"
-    else
-      printf '%s  ✗ spec failed%s\n' "$RED" "$RESET"
-    fi
-
-    grep '^STRDL_TEST_FAIL ' "$tmp/spec.out" >> "$tmp/failures" || true
+    specs_found=$((specs_found + 1))
+    run_spec "$spec"
   done
 done
 
-printf '\n%s▶ helper tests (Node)%s\n' "$BLU" "$RESET"
-
-helper_status=ok
-if "$NODE" "$repo/tests/helper/run.mjs" > "$tmp/helper.out" 2>&1; then
-  spec_passed=$((spec_passed + 1))
-else
-  spec_failed=$((spec_failed + 1))
-  helper_status=failed
+if [ "$specs_found" -eq 0 ]; then
+  printf 'ERROR: no *_spec.lua files found in requested paths\n' >&2
+  exit 1
 fi
 
-cat "$tmp/helper.out"
+if [ "$run_helper" -eq 1 ]; then
+  printf '\n%s▶ helper tests (Node)%s\n' "$BLU" "$RESET"
 
-result=$(grep '^STRDL_TEST_RESULT ' "$tmp/helper.out" | tail -n 1 || true)
-passed=$(printf '%s\n' "$result" | sed -n 's/.*passed=\([0-9][0-9]*\).*/\1/p')
-failed=$(printf '%s\n' "$result" | sed -n 's/.*failed=\([0-9][0-9]*\).*/\1/p')
-[ -n "$passed" ] || passed=0
-[ -n "$failed" ] || failed=0
-total_passed=$((total_passed + passed))
-total_failed=$((total_failed + failed))
+  helper_status=ok
+  if "$NODE" "$repo/tests/helper/run.mjs" > "$tmp/helper.out" 2>&1; then
+    spec_passed=$((spec_passed + 1))
+  else
+    spec_failed=$((spec_failed + 1))
+    helper_status=failed
+  fi
 
-if [ "$helper_status" = "ok" ]; then
-  printf '%s  ✓ spec passed%s\n' "$GRN" "$RESET"
-else
-  printf '%s  ✗ spec failed%s\n' "$RED" "$RESET"
+  cat "$tmp/helper.out"
+
+  result=$(grep '^STRDL_TEST_RESULT ' "$tmp/helper.out" | tail -n 1 || true)
+  passed=$(printf '%s\n' "$result" | sed -n 's/.*passed=\([0-9][0-9]*\).*/\1/p')
+  failed=$(printf '%s\n' "$result" | sed -n 's/.*failed=\([0-9][0-9]*\).*/\1/p')
+  [ -n "$passed" ] || passed=0
+  [ -n "$failed" ] || failed=0
+  total_passed=$((total_passed + passed))
+  total_failed=$((total_failed + failed))
+
+  if [ "$helper_status" = "ok" ]; then
+    printf '%s  ✓ spec passed%s\n' "$GRN" "$RESET"
+  else
+    printf '%s  ✗ spec failed%s\n' "$RED" "$RESET"
+  fi
+
+  grep '^STRDL_TEST_FAIL ' "$tmp/helper.out" >> "$tmp/failures" || true
 fi
-
-grep '^STRDL_TEST_FAIL ' "$tmp/helper.out" >> "$tmp/failures" || true
 
 spec_total=$((spec_passed + spec_failed))
 check_total=$((total_passed + total_failed))

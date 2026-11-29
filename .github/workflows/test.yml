@@ -1,0 +1,88 @@
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      advisory:
+        description: Run advisory nightly and Node 26 jobs
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  required:
+    name: required (${{ matrix.os }}, nvim ${{ matrix.nvim }}, node 24)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        nvim: ['v0.11.0', stable]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.nvim }}
+      - name: Show tool versions
+        run: |
+          nvim --version | head -n 2
+          node --version
+      - name: Run deterministic gate
+        run: NO_COLOR=1 make verify
+      - name: Validate generated docs and shell scripts
+        run: |
+          make docs-tags
+          make clean
+          for script in tests/run.sh tests/integration/*.sh; do
+            sh -n "$script"
+          done
+
+  advisory-nightly:
+    name: advisory (nightly nvim, node 24)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.advisory == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: nightly
+      - name: Run deterministic gate
+        run: NO_COLOR=1 make verify
+
+  advisory-node26:
+    name: advisory (stable nvim, node 26)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.advisory == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+      - name: Run helper and protocol tests
+        run: NO_COLOR=1 make test-layer LAYER=runtime

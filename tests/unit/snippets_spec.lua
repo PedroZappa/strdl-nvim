@@ -11,8 +11,9 @@ local snippets = require('strdl.snippets')
 local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 
 local function stub(tbl, key, value, restores)
+  local original = tbl[key]
   restores[#restores + 1] = function()
-    tbl[key] = nil
+    tbl[key] = original
   end
   tbl[key] = value
 end
@@ -114,6 +115,7 @@ test.run('snippet actions never evaluate and insert is one undo block', function
   for i = #restores, 1, -1 do
     restores[i]()
   end
+  test.eq(type(vim.lsp.get_clients), 'function', 'stub restore keeps the LSP API intact')
   snippets._reset()
 end)
 

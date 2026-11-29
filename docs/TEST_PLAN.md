@@ -1,8 +1,8 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. WP3 runtime coverage is implemented in `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/`; it runs through the same authoritative entry point. The WP3 hardening increment covers bounded reconnect/backoff, reason-bearing status/log events, full handshake health output, and helper-side reattach; real hidden-Chromium startup remains unverified and is exercised only by the opt-in script below, so WP3 is PARTIAL. WP4 fake-based visual tests exist in `tests/helper/visual.test.mjs` and the Lua specs under `tests/visual/`; both run by default through `tests/run.sh`, while real hidden-engine capture remains unverified, so WP4 is PARTIAL. WP5 deterministic eval/API/UI tests exist in `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`, `tests/unit/config_spec.lua`, and `tests/unit/lsp_spec.lua`; they use fakes only. Measured perf metrics, the full dashboard/glossary, and real-engine evaluation remain unverified, so WP5 is PARTIAL. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 and WP4 remain PARTIAL until real hidden-Chromium startup/capture is verified; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and helper lockfile/assets are present. WP8–WP13 layers below stay future work.
 
-Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
+Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
 ## Test principles
 
@@ -12,33 +12,55 @@ Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a 
 - Fakes mirror only the contracts in the locked decisions: published-v1 LSP settings/capabilities, JSON-lines helper protocol, three visual targets, and the snippet pick actions.
 - Timing and resource measurements are advisory unless explicitly called out as gating.
 
-## Current harness (WP1)
+## Current harness (WP1–WP7)
 
 ```text
 tests/
-  run.sh                        runs all current headless unit specs
+  run.sh                        authoritative gate; named layers and helper suite
+  minimal_init.lua              local runtimepath/package.path bootstrap
   testutil.lua                  plain Lua assertions; no plenary dependency
-  unit/config_spec.lua          defaults, migration, validation, LSP whitelist
-  unit/filetype_spec.lua        extension mapping, ftplugin options, StrdlInfo
-  unit/ts_spec.lua              parser/query contract reporting
-  unit/health_spec.lua          structured report and checkhealth messages
-  unit/lsp_spec.lua             v1 config, settings, capabilities, fake attach
-  harness/fake_lsp.lua          in-process v1 server; no external process
+  unit/                         config, API, eval, health, LSP, runtime, snippets,
+                                Tree-sitter, and first-release contract specs
+  visual/                       frame, backend, visual-state, and native specs
+  picker/                       Telescope-stub, fallback, and action-parity specs
+  helper/                       Node protocol, engine, and visual tests
+  harness/                      fake LSP/runtime, Telescope, and ui.select fakes
+  fixtures/                     LSP and snippet fixtures
+  integration/                  opt-in real LSP/Telescope/ABI/engine scripts
 ```
 
-`./tests/run.sh` and `make test` print colored `PASS` / `FAIL` lines for each
-check, a status line per spec, and a final summary with passed/failed/total
-check and spec counters. Failures are repeated in a final `Failure details`
-section with the assertion message and a Lua traceback. Set `NO_COLOR=1` or
-`STRDL_NO_COLOR=1` to disable ANSI color. `STRDL_TEST_DIR` can point the runner
-at an alternate spec directory for harness self-checks.
+`./tests/run.sh`, `./tests/run.sh all`, and `make test` print colored `PASS` /
+`FAIL` lines for each check, a status line per spec, and a final summary with
+passed/failed/total check and spec counters. Failures are repeated in a final
+`Failure details` section with the assertion message and a Lua traceback. Set
+`NO_COLOR=1` or `STRDL_NO_COLOR=1` to disable ANSI color. `STRDL_TEST_DIR` can
+point the runner at an alternate spec file or directory for harness
+self-checks.
+
+Named layers:
+
+```sh
+./tests/run.sh             # all required first-release specs plus Node helper tests
+./tests/run.sh all         # same as above
+./tests/run.sh unit        # Lua unit specs only
+./tests/run.sh lsp         # published-v1 fake LSP spec only
+./tests/run.sh runtime     # runtime Lua spec plus Node helper tests
+./tests/run.sh visual      # deterministic visual specs only
+./tests/run.sh picker      # Telescope-stub/fallback/action specs only
+./tests/run.sh observability|workspace|io|ux|session  # SKIP until their WPs land
+./tests/run.sh integration  # SKIP; use tests/integration/*.sh explicitly
+```
+
+`make test-layer LAYER=<name>` delegates to the same runner. Unknown layer
+names, missing paths, and directories with no `_spec.lua` files fail the runner
+instead of producing a false-green summary.
 
 ## Harness (planned)
 
 ```text
 tests/
-  minimal_init.lua              minimal runtimepath/plugin loading for headless nvim
-  run.sh                        entry point; layer selection via arguments
+  minimal_init.lua              minimal runtimepath/package.path bootstrap (implemented)
+  run.sh                        entry point; named layer selection (implemented)
   harness/
     assert.lua                  plain Lua assertions; no plenary dependency
     lsp_client.lua              helpers for LspAttach and request/response inspection
@@ -71,24 +93,10 @@ tests/
   integration/
 ```
 
-Invocation will be planned as:
-
-```sh
-./tests/run.sh                 # all required layers
-./tests/run.sh unit
-./tests/run.sh lsp
-./tests/run.sh runtime
-./tests/run.sh visual
-./tests/run.sh picker
-./tests/run.sh observability    # WP8 schemas, logs, perf/health report
-./tests/run.sh workspace        # WP10 config precedence, snippets, samples
-./tests/run.sh io               # WP11 export and fake OSC/MIDI
-./tests/run.sh ux               # WP12 tutorial, dashboard, text objects
-./tests/run.sh session          # WP13 persistence and multi-session
-./tests/run.sh integration      # opt-in only; real deps required
-```
-
-Fakes will communicate with Neovim through stdio or Lua callbacks; no test will assume a real Chromium process, a real LSP server, or an installed Telescope.
+Future layers will add `observability`, `workspace`, `io`, `ux`, and `session`
+spec directories under their owning work packages. Fakes communicate with
+Neovim through stdio or Lua callbacks; no required test assumes a real Chromium
+process, a real LSP server, or an installed Telescope.
 
 ---
 
@@ -359,36 +367,39 @@ Verify:
 
 ## Opt-in real integration checks
 
-These are documented but **not required for CI**. Each will require an explicit opt-in and locally installed dependencies.
+These are documented but **not required for CI**. Each requires an explicit
+opt-in variable and locally installed dependencies. No script installs software
+or contacts a network service.
 
-- `tests/integration/real_lsp.sh`: use published `strudel-lsp-server@1.0.0`; open a fixture; check completion, symbols, diagnostics, and clean shutdown.
-- `tests/integration/real_headless_engine.sh`: opt-in real hidden/headless Chromium smoke. It requires `STRDL_REAL_ENGINE=1`, checks Node and `playwright-core` availability, and then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, with no network. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Confirm the handshake, consent gating, logs/errors, stop/hush, and that no visible window opens; capture `@strudel/draw` and Hydra frames only when available in the installed Strudel version, treating missing optional sources as skips.
-- `tests/integration/real_telescope.sh`: run with an actual `telescope.nvim` install; verify `:Telescope strdl snippets`, preview highlighting, and all three pick actions, then compare to the fallback action-parity matrix.
-- `tests/integration/abi_check.sh`: verify parser ABI compatibility with the running Neovim.
-- `tests/integration/real_export.sh`: with real `@strudel` packages, verify WAV/PNG/event-log exports to a temporary local directory and confirm audio reinitialization; no network.
-- `tests/integration/opt_in_io.sh`: opt-in OSC/WebMIDI smoke checks against locally started fake peers only.
-- `tests/integration/node26.sh`: repeat the helper/protocol layers on Node 26 as an opt-in compatibility check.
+- `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use published `strudel-lsp-server@1.0.0`; open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake.
+- `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`): opt-in real hidden/headless Chromium smoke. It checks Node, `playwright-core`, and local bundled-page prerequisites, then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, with no network, and scans emitted events for `eval_error`. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Consent/log/control/visual behavior and window visibility are covered by deterministic fakes or remain opt-in verification, not by this smoke check.
+- `tests/integration/real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`): run with an actual `telescope.nvim` install; assert `:Telescope`, extension registration, snippet entries, preview lines, and all three shared action names. Interactive preview highlighting and key mappings are printed as a manual check.
+- `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim and parse both official query files from local sources.
+- `tests/integration/real_export.sh` (planned): with real `@strudel` packages, verify WAV/PNG/event-log exports to a temporary local directory and confirm audio reinitialization; no network.
+- `tests/integration/opt_in_io.sh` (planned): opt-in OSC/WebMIDI smoke checks against locally started fake peers only.
+- `tests/integration/node26.sh` (planned): repeat the helper/protocol layers on Node 26 as an opt-in compatibility check.
 
 Real checks must be safe, local-only, and must not publish composition text or logs externally. Windows checks, if added later, are best-effort and excluded from required CI.
 
 ## CI matrix
 
-Required gating jobs (Linux and macOS only):
+Required gating jobs are defined in `.github/workflows/test.yml` (Linux and
+macOS only):
 
 | OS | Neovim | Node | Scope |
 | --- | --- | --- | --- |
-| ubuntu-latest | 0.11 | 24 | unit, LSP, runtime, visual, picker, observability, workspace, io, ux, session, eval, health |
-| ubuntu-latest | current stable | 24 | full required suite |
-| macos-latest | 0.11 | 24 | unit, LSP, runtime, visual, picker, observability, workspace, io, ux, session, eval, health |
-| macos-latest | current stable | 24 | full required suite |
+| ubuntu-latest | 0.11 | 24 | deterministic gate, docs, shell syntax |
+| ubuntu-latest | current stable | 24 | deterministic gate, docs, shell syntax |
+| macos-latest | 0.11 | 24 | deterministic gate, docs, shell syntax |
+| macos-latest | current stable | 24 | deterministic gate, docs, shell syntax |
 
-Advisory/nightly (not gating):
+Advisory jobs are opt-in via `workflow_dispatch` input `advisory=true` (not
+gating):
 
 | OS | Neovim | Node | Scope |
 | --- | --- | --- | --- |
-| ubuntu-latest | nightly | 24 | full required suite, advisory |
-| macos-latest | nightly | 24 | full required suite, advisory |
-| ubuntu-latest / macos-latest | 0.11 / stable | 26 | helper/protocol layers, opt-in |
+| ubuntu-latest | nightly | 24 | full deterministic gate, advisory |
+| ubuntu-latest | current stable | 26 | runtime Lua and Node helper layers, advisory |
 
 Excluded from required CI:
 
@@ -399,7 +410,7 @@ Notes:
 - The 0.13+ `vim.ui.img` branch is tested with an injected stub so no real 0.13 binary or image protocol is needed in required CI.
 - Required jobs never require Chromium, a visible browser, a real server install, real Telescope, network access, or telemetry; all external I/O uses local fakes.
 - Node 24 is the required baseline for the helper and LSP server checks; Node 26 is opt-in.
-- Performance measurements are collected and reported in advisory jobs only (see below); no timing gate blocks a required job.
+- The performance procedure below is advisory when implemented; no timing gate blocks a required job.
 
 ## Performance measurement procedure (advisory — not a hard CI gate)
 
@@ -424,21 +435,24 @@ How to report:
 
 ## Definition of done for test coverage
 
+Checked items are covered by local deterministic gates in the current tree.
+Unchecked items are future work or require an external CI run.
+
 - [ ] All required CI jobs pass on Linux and macOS with Neovim 0.11 and stable, Node 24; Node 26 is opt-in and Windows is excluded.
-- [ ] Fake LSP pins the published-v1 contract and exact three settings keys.
-- [ ] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
-- [ ] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
-- [ ] WP4 frame decode, bounded queues/drop policy, backend selection/fallback, and `visual_visibility` are covered by default-run fake-based Lua and helper specs, including the dedicated native renderer spec; no image protocol is needed for the native path.
+- [x] Fake LSP pins the published-v1 contract and exact three settings keys.
+- [x] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
+- [x] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
+- [x] WP4 frame decode, bounded queues/drop policy, backend selection/fallback, and `visual_visibility` are covered by default-run fake-based Lua and helper specs, including the dedicated native renderer spec; no image protocol is needed for the native path.
 - [ ] Draw views and full accessibility fallbacks, including textual event summary with no image backend, are covered; WP4 provides the summary baseline.
-- [ ] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.
+- [x] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.
 - [ ] Snippet discovery metadata, trust warnings, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
 - [ ] Project config precedence (`setup()` > project config > defaults), data-only enforcement, and recents/favorites opt-out are covered.
-- [ ] Eval composition, safety, `bufnr` targeting, bounded history, `refresh_only` skip notice, auto-eval cancellation, and all five versioned `User` autocommands are covered.
+- [x] Eval composition, safety, `bufnr` targeting, bounded history, `refresh_only` skip notice, auto-eval cancellation, and all five versioned `User` autocommands are covered.
 - [ ] Log levels/redaction, strict control ordering, backpressure, status schema, `perf`, and `health_report` are covered.
 - [ ] WAV/PNG/event export and opt-in fake OSC/MIDI are covered with no network access.
 - [ ] Tutorial, dashboard, optional text objects, glossary/troubleshooting, statusline format, and `commentstring = '//'` are covered.
 - [ ] Session persistence under `stdpath('data')` with opt-out, named sessions, no browser-profile persistence, and per-session cleanup are covered.
-- [ ] Health distinguishes missing components, reports versions/consent, and states that no visible browser window is expected.
+- [x] Health distinguishes missing components, reports versions/consent, and states that no visible browser window is expected.
 - [ ] Performance budgets are measured with the advisory procedure and reported without gating required CI.
-- [ ] Real server, real hidden browser, real Telescope, real export, and Node 26 checks are documented as opt-in and excluded from required CI.
-- [ ] No test sends data to an external service and no telemetry is emitted.
+- [x] Real server, real hidden browser, real Telescope, real export, and Node 26 checks are documented as opt-in and excluded from required CI.
+- [x] No test sends data to an external service and no telemetry is emitted.
