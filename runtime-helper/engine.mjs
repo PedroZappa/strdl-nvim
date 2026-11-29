@@ -4,10 +4,14 @@ export function createEngine(page, options = {}) {
   const session = options.session || 'default';
   let detached = false;
 
-  async function callMirror(method, args = []) {
+  function requireConnected() {
     if (detached) {
       throw new ProtocolError('engine_not_connected', 'The engine transport is detached.', true);
     }
+  }
+
+  async function callMirror(method, args = []) {
+    requireConnected();
     return page.evaluate(async ({ methodName, methodArgs }) => {
       const mirror = window.strudelMirror;
       if (!mirror || typeof mirror[methodName] !== 'function') {
@@ -19,6 +23,7 @@ export function createEngine(page, options = {}) {
 
   return {
     async evaluate(code, meta) {
+      requireConnected();
       const started = Date.now();
       const result = await page.evaluate(async (payload) => {
         const mirror = window.strudelMirror;
@@ -78,6 +83,11 @@ export function createEngine(page, options = {}) {
 
     async status() {
       return callMirror('status');
+    },
+
+    attach() {
+      detached = false;
+      return {};
     },
 
     detach() {

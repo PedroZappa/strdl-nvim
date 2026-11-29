@@ -186,9 +186,6 @@ function Client:receive(line)
 
   local message, err = M.decode(line)
   if not message then
-    if self.on_malformed then
-      self.on_malformed(err.message)
-    end
     self:publish(M.event('protocol_error', { message = err.message, code = err.code }))
     return
   end
@@ -204,9 +201,10 @@ function Client:receive(line)
 
   local callback = self.pending[message.id]
   if not callback then
-    if self.on_malformed then
-      self.on_malformed('response for unknown request id ' .. tostring(message.id))
-    end
+    self:publish(M.event('protocol_error', {
+      message = 'response for unknown request id ' .. tostring(message.id),
+      code = 'unknown_request_id',
+    }))
     return
   end
   self.pending[message.id] = nil
@@ -268,11 +266,15 @@ function Client:request(method, params, callback)
   return id
 end
 
-function Client:close()
+function Client:close(reason)
   if self.closed then
     return
   end
   self.closed = true
+
+  local lost = reason == 'connection_lost'
+  local code = lost and 'connection_lost' or 'transport_closed'
+  local message = lost and 'helper transport closed unexpectedly' or 'protocol client is closed'
 
   local pending = self.pending
   self.pending = {}
@@ -281,7 +283,7 @@ function Client:close()
       stop_timer(entry.timer)
       entry.timer = nil
     end
-    entry.fn(protocol_error('transport_closed', 'protocol client is closed', false), nil)
+    entry.fn(protocol_error(code, message, lost), nil)
   end
 
   if type(self.transport.close) == 'function' then

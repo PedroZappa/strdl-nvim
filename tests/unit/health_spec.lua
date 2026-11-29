@@ -5,6 +5,7 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 local test = require('tests.testutil')
 local strdl = require('strdl')
 local health = require('strdl.health')
+local runtime = require('strdl.runtime')
 
 test.run('health report has stable fields', function()
   require('strdl.config').setup({ config_version = 1 })
@@ -29,7 +30,22 @@ test.run('consent states are distinct', function()
 end)
 
 test.run('checkhealth emits complete status', function()
-  require('strdl.config').setup({ config_version = 1 })
+  local ok, cfg = require('strdl.config').setup({ config_version = 1 })
+  test.ok(ok, 'config setup succeeds')
+  runtime.setup({ config = cfg })
+  local session = runtime.instance()
+  test.ok(session ~= nil, 'runtime instance exists')
+  session.handshake = {
+    helper_version = '0.1.0',
+    protocol_version = 'strdl/1',
+    strudel_packages = {
+      ['@strudel/web'] = '1.2.3',
+      ['@strudel/repl'] = '1.2.3',
+      ['@strudel/draw'] = '1.2.3',
+    },
+    chromium_version = 'test-chromium',
+    capabilities = { visual_sources = { 'draw' }, layouts = { 'float' } },
+  }
   local messages = {}
   local original = vim.health
   vim.health = {
@@ -47,6 +63,11 @@ test.run('checkhealth emits complete status', function()
   test.ok(joined:find('No visible browser window is expected by design', 1, true) ~= nil, 'headless design note')
   test.ok(joined:find('highlights%.scm', 1, false) ~= nil, 'query check reported')
   test.ok(joined:find('locals%.scm', 1, false) ~= nil, 'locals check reported')
+  test.ok(joined:find('Handshake protocol: strdl/1', 1, true) ~= nil, 'handshake protocol reported')
+  test.ok(joined:find('Helper version: 0%.1%.0', 1, false) ~= nil, 'helper version reported')
+  test.ok(joined:find('%@strudel/web=1%.2%.3', 1, false) ~= nil, 'package versions reported')
+  test.ok(joined:find('Chromium version: test-chromium', 1, true) ~= nil, 'chromium version reported')
+  test.ok(joined:find('Handshake capabilities:', 1, true) ~= nil, 'capabilities reported')
 end)
 
 test.run('public health helpers are exposed', function()

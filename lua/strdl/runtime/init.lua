@@ -15,8 +15,42 @@ local unpack_fn = table.unpack or unpack
 
 local current = nil
 
+local RECONNECT_MAX_ATTEMPTS = 3
+local RECONNECT_BASE_DELAY_MS = 50
+local RECONNECT_MAX_DELAY_MS = 1000
+
 local function runtime_error(code, message, retryable)
   return { code = code, message = message, retryable = retryable == true }
+end
+
+local function default_reconnect_delay(attempt)
+  return math.min(RECONNECT_BASE_DELAY_MS * 2 ^ (attempt - 1), RECONNECT_MAX_DELAY_MS)
+end
+
+local function default_scheduler(fn, delay)
+  if delay <= 0 then
+    fn()
+    return nil
+  end
+  return vim.defer_fn(fn, delay)
+end
+
+local function stop_timer(timer)
+  if timer == nil then
+    return
+  end
+  if type(timer) == 'number' then
+    pcall(vim.fn.timer_stop, timer)
+    return
+  end
+  if type(timer) == 'userdata' then
+    if type(timer.stop) == 'function' then
+      pcall(timer.stop, timer)
+    end
+    if type(timer.close) == 'function' then
+      pcall(timer.close, timer)
+    end
+  end
 end
 
 local function default_autoplay_prompt(callback)
@@ -68,6 +102,12 @@ function M.new(options)
     consent_prompt_active = false,
     consent_prompt_waiters = {},
     closed = false,
+    intentional_disconnect = false,
+    reconnect_attempts = 0,
+    reconnect_timer = nil,
+    reconnecting = false,
+    reconnect_delays = options.reconnect_delays,
+    reconnect_scheduler = options.reconnect_scheduler or default_scheduler,
   }, Session)
 
   session.unsubscribe = provider.subscribe_events(function(event)
@@ -99,14 +139,168 @@ function Session:transition(state, extra)
   end
   local previous = self.state
   self.state = state
-  emit_user('StrdlStatusChanged', {
+  local payload = {
     component = 'runtime',
     state = state,
     previous = previous,
     session = self.name,
     provider = self.provider.name,
     reason = extra and extra.reason or nil,
+  }
+  for key, value in pairs(extra or {}) do
+    if key ~= 'reason' then
+      payload[key] = value
+    end
+  end
+  emit_user('StrdlStatusChanged', payload)
+end
+
+function Session:stop_reconnect_timer()
+  if self.reconnect_timer == nil then
+    return
+  end
+  stop_timer(self.reconnect_timer)
+  self.reconnect_timer = nil
+end
+
+function Session:cancel_reconnect()
+  self:stop_reconnect_timer()
+  self.reconnecting = false
+  self.reconnect_attempts = 0
+end
+
+function Session:fail_reconnect(attempt, reason, err)
+  self.last_error = err
+  self.reconnecting = false
+  self.reconnect_attempts = attempt
+  local transition_reason = attempt >= RECONNECT_MAX_ATTEMPTS
+    and 'reconnect_exhausted' or 'reconnect_retry'
+  self:log('warn', 'Runtime reconnect attempt failed', {
+    reason = transition_reason,
+    attempt = attempt,
+    cause = reason,
+    code = err.code,
+    message = err.message,
   })
+  self:transition(transition_reason == 'reconnect_exhausted' and 'error' or 'disconnected', {
+    reason = transition_reason,
+    attempt = attempt,
+    cause = reason,
+  })
+  if transition_reason ~= 'reconnect_exhausted' then
+    self:schedule_reconnect(reason)
+  end
+end
+
+function Session:attempt_reconnect(reason, attempt)
+  if self.closed or self.intentional_disconnect then
+    self.reconnecting = false
+    return
+  end
+
+  self:transition('connecting', {
+    reason = 'reconnect_attempt',
+    attempt = attempt,
+    cause = reason,
+  })
+  self:control('hello', {}, function(err, info)
+    if err then
+      self:fail_reconnect(attempt, reason, err)
+      return
+    end
+    if info.protocol_version ~= protocol.VERSION then
+      local mismatch = runtime_error(
+        'protocol_version_mismatch',
+        'Expected ' .. protocol.VERSION .. ', got ' .. tostring(info.protocol_version),
+        false
+      )
+      self:fail_reconnect(attempt, reason, mismatch)
+      return
+    end
+
+    self.handshake = info
+    self.last_error = nil
+    if self.config.runtime.auto_connect == false then
+      self.reconnecting = false
+      self.reconnect_attempts = 0
+      self.attached = false
+      self:transition('ready', {
+        reason = 'reconnected',
+        attempt = attempt,
+        cause = reason,
+      })
+      self:log('info', 'Runtime reconnected', {
+        reason = 'reconnected',
+        attempt = attempt,
+        cause = reason,
+      })
+      return
+    end
+
+    self:control('connect', { { provider = self.provider.name } }, function(connect_err, result)
+      if connect_err then
+        self:fail_reconnect(attempt, reason, connect_err)
+        return
+      end
+      self.reconnecting = false
+      self.reconnect_attempts = 0
+      self.attached = true
+      self:transition('ready', {
+        reason = 'reconnected',
+        attempt = attempt,
+        cause = reason,
+      })
+      self:log('info', 'Runtime reconnected', {
+        reason = 'reconnected',
+        attempt = attempt,
+        cause = reason,
+        state = result and result.state or nil,
+      })
+    end)
+  end)
+end
+
+function Session:schedule_reconnect(reason)
+  if self.closed or self.intentional_disconnect or self.reconnecting or self.reconnect_timer then
+    return
+  end
+  if self.config.runtime.reconnect == false then
+    self:log('warn', 'Runtime reconnect is disabled; helper was not restarted', { cause = reason })
+    return
+  end
+
+  local attempt = self.reconnect_attempts + 1
+  if attempt > RECONNECT_MAX_ATTEMPTS then
+    self:transition('error', {
+      reason = 'reconnect_exhausted',
+      attempt = RECONNECT_MAX_ATTEMPTS,
+      cause = reason,
+    })
+    return
+  end
+
+  local delay = self.reconnect_delays and self.reconnect_delays[attempt]
+    or default_reconnect_delay(attempt)
+  self.reconnecting = true
+  self:log('info', 'Scheduling runtime reconnect', {
+    reason = 'reconnect_attempt',
+    attempt = attempt,
+    delay_ms = delay,
+    cause = reason,
+  })
+
+  local fired = false
+  local timer = self.reconnect_scheduler(function()
+    if fired then
+      return
+    end
+    fired = true
+    self.reconnect_timer = nil
+    self:attempt_reconnect(reason, attempt)
+  end, delay)
+  if not fired and timer ~= nil then
+    self.reconnect_timer = timer
+  end
 end
 
 function Session:handle_provider_event(event)
@@ -135,6 +329,26 @@ function Session:handle_provider_event(event)
     emit_user('StrdlRuntimeError', self.last_error)
   elseif event.type == 'status' and params.handshake then
     self.handshake = params.result or self.handshake
+  elseif event.type == 'protocol_error' then
+    local err = runtime_error(
+      params.code or 'protocol_error',
+      params.message or 'protocol error',
+      false
+    )
+    self.last_error = err
+    self:log('warn', err.message, { reason = 'protocol_error', code = err.code })
+    self:transition(self.state, { reason = 'protocol_error', code = err.code })
+  elseif event.type == 'exit' then
+    self.attached = false
+    self:log('warn', 'Runtime helper exited unexpectedly', {
+      reason = 'helper_exit',
+      code = params.code,
+      signal = params.signal,
+    })
+    self:transition('disconnected', { reason = 'helper_exit' })
+    if not self.intentional_disconnect then
+      self:schedule_reconnect('helper_exit')
+    end
   end
 end
 
@@ -197,11 +411,17 @@ function Session:start(callback)
     return
   end
 
+  self:cancel_reconnect()
+  self.intentional_disconnect = false
   self:transition('starting')
   self:control('hello', {}, function(err, info)
     if err then
       self.last_error = err
-      self:transition('error')
+      self:log('error', err.message or 'runtime handshake failed', {
+        reason = 'handshake_failed',
+        code = err.code,
+      })
+      self:transition('error', { reason = 'handshake_failed', code = err.code })
       callback(err, nil)
       return
     end
@@ -213,7 +433,8 @@ function Session:start(callback)
         false
       )
       self.last_error = mismatch
-      self:transition('error')
+      self:log('error', mismatch.message, { reason = 'protocol_version_mismatch', code = mismatch.code })
+      self:transition('error', { reason = 'protocol_version_mismatch', code = mismatch.code })
       callback(mismatch, nil)
       return
     end
@@ -234,10 +455,13 @@ end
 function Session:connect(callback, handshake_info)
   callback = callback or function() end
 
+  self:cancel_reconnect()
+  self.intentional_disconnect = false
   self:control('connect', { { provider = self.provider.name } }, function(err, result)
     if err then
       self.last_error = err
-      self:transition('error')
+      self:log('error', err.message or 'runtime connect failed', { reason = 'connect_failed', code = err.code })
+      self:transition('error', { reason = 'connect_failed', code = err.code })
       callback(err, nil)
       return
     end
@@ -258,6 +482,8 @@ end
 function Session:disconnect(callback)
   callback = callback or function() end
 
+  self:cancel_reconnect()
+  self.intentional_disconnect = true
   if self.state == 'absent' or self.state == 'error' then
     callback(nil, { state = self.state })
     return
@@ -279,6 +505,8 @@ end
 function Session:quit(callback)
   callback = callback or function() end
 
+  self:cancel_reconnect()
+  self.intentional_disconnect = true
   self:control('quit', {}, function(err, result)
     if self.unsubscribe then
       self.unsubscribe()
@@ -316,9 +544,16 @@ function Session:grant_autoplay(callback)
     if result and result.granted then
       self.consent = 'granted'
       self:transition(self.state, { reason = 'consent_granted' })
+      self:log('info', 'Autoplay consent granted for this session', { reason = 'consent_granted' })
     end
     callback(nil, result)
   end)
+end
+
+function Session:record_consent_denial(err)
+  self.last_error = err
+  self:log('warn', err.message or 'autoplay consent denied', { reason = 'consent_denied', code = err.code })
+  self:transition(self.state, { reason = 'consent_denied', code = err.code })
 end
 
 function Session:prompt_for_autoplay(callback)
@@ -330,11 +565,13 @@ function Session:prompt_for_autoplay(callback)
   end
 
   if self.config.runtime.engine.autoplay_gesture ~= 'prompt' then
-    callback(runtime_error(
+    local err = runtime_error(
       'autoplay_consent_required',
       'Explicit autoplay consent is required before a user gesture.',
       true
-    ), false)
+    )
+    self:record_consent_denial(err)
+    callback(err, false)
     return
   end
 
@@ -367,11 +604,13 @@ function Session:prompt_for_autoplay(callback)
 
   local ok, prompt_err = pcall(self.autoplay_prompt, function(granted)
     if granted ~= true then
-      finish(runtime_error(
+      local err = runtime_error(
         'autoplay_consent_required',
         'Explicit autoplay consent is required before a user gesture.',
         true
-      ), false)
+      )
+      self:record_consent_denial(err)
+      finish(err, false)
       return
     end
 
@@ -395,6 +634,8 @@ function Session:evaluate(code, meta, callback)
   if self.state ~= 'ready' and self.state ~= 'evaluating' then
     local err = runtime_error('session_not_ready', 'The runtime is not ready for evaluation.', true)
     self.last_error = err
+    self:log('warn', err.message, { reason = 'eval_rejected', code = err.code })
+    self:transition(self.state, { reason = 'eval_rejected', code = err.code })
     callback(err, nil)
     return
   end
@@ -488,6 +729,8 @@ function Session:status()
     consent_prompting = self.consent_prompt_active,
     evaluating = self.eval_in_flight,
     pending_eval = self.pending_eval ~= nil,
+    reconnecting = self.reconnecting,
+    reconnect_attempts = self.reconnect_attempts,
     log_count = #self.logs,
     last_error = self.last_error and vim.deepcopy(self.last_error) or nil,
     provider_status = type(self.provider.status) == 'function' and self.provider.status() or nil,
@@ -531,6 +774,8 @@ function M.setup(options)
     provider = provider,
     config = cfg,
     autoplay_prompt = options.autoplay_prompt,
+    reconnect_delays = options.reconnect_delays,
+    reconnect_scheduler = options.reconnect_scheduler,
   })
 
   vim.api.nvim_create_augroup('strdl_runtime_cleanup', { clear = true })

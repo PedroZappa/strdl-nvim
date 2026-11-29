@@ -144,7 +144,10 @@ export function createDispatcher(options = {}) {
     }
 
     if (method === 'connect') {
-      await ensureEngine();
+      const activeEngine = await ensureEngine();
+      if (typeof activeEngine.attach === 'function') {
+        await activeEngine.attach();
+      }
       connectedState = 'ready';
       emitStatus('ready');
       return { state: 'ready', provider: 'headless', engine: 'hidden' };
@@ -205,7 +208,7 @@ export function createDispatcher(options = {}) {
     }
 
     if (DEFERRED_METHODS.has(method)) {
-      throw new ProtocolError('method_not_found', `Method is not available in WP3: ${method}`, false);
+      throw new ProtocolError('method_not_found', `Method is deferred to a later work package: ${method}`, false);
     }
 
     throw new ProtocolError('method_not_found', `Unknown method: ${method}`, false);

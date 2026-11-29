@@ -1,6 +1,6 @@
 # Implementation Plan — `strdl.nvim` (planned)
 
-**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, and deterministic Lua/Node tests are implemented and passing; real hidden-Chromium integration, reconnect/backoff, and the later work packages below remain unverified or pending.
+**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL; visual/I-O protocol methods are owned by WP4/WP11, and the later work packages below remain pending.
 
 This plan supersedes older wording in the repository. Where earlier documents describe a browser-attach/CDP runtime as the default, that text is historical prior art and is explicitly overridden here.
 
@@ -135,7 +135,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP3 — Headless runtime helper and provider state machine
 
-**Status:** PARTIAL — core protocol, Lua session state machine, `headless`/`custom`/`noop` providers, explicit and prompted consent, and deterministic Lua/Node tests are implemented and passing. Real hidden-Chromium/engine startup is wired but not exercised by gating tests; reconnect/backoff and visual/I-O protocol methods remain pending. This package is not marked DONE until those items are verified.
+**Status:** PARTIAL — core protocol, Lua session state machine, `headless`/`custom`/`noop` providers, explicit and prompted consent, and deterministic Lua/Node tests are implemented and passing. The hardening increment adds bounded reconnect/backoff after unexpected helper exit, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. Real hidden-Chromium/engine startup is wired but still unverified; visual/snapshot/capture and OSC/MIDI/I-O methods are WP4/WP11 and not WP3 DONE criteria. This package is not marked DONE until real hidden-Chromium startup is verified.
 
 **Goal:** Provide an optional, non-blocking runtime bridge with **no visible browser window**, plus `custom` and `noop` alternatives.
 
@@ -165,6 +165,9 @@ This plan supersedes older wording in the repository. Where earlier documents de
 8. Implement `custom` (user-supplied adapter) and `noop` (editing-only) providers as first-class modes.
 9. Treat browser-attach/CDP against a user-visible page as **deferred advanced prior art**: no first-release provider, command, or default config will depend on it. Do not ship a visible-browser launch path in WP3.
 10. Emit `StrdlStatusChanged` on provider/session state transitions, including `start`, `connect`, `disconnect`, `quit`, consent changes, and version-handshake failures.
+11. Add bounded internal exponential backoff triggered only by an **unexpected helper exit** when the existing `runtime.reconnect = true` is set: re-run the `strdl/1` handshake and reattach the engine on the replacement helper. Cap delay and attempt count internally; do not add a new public config key. Explicit `disconnect`, `quit`, and `VimLeavePre` never schedule a retry.
+12. Give runtime-emitted `StrdlStatusChanged` payloads a `reason` while keeping `version = 'strdl/1'` and the existing fields. Use the stable reasons `helper_exit`, `reconnect_attempt`, `reconnected`, `reconnect_retry`, `reconnect_exhausted`, `handshake_failed`, `protocol_version_mismatch`, `connect_failed`, `protocol_error`, `consent_granted`, `consent_denied`, and `eval_rejected`; emit a matching structured `StrdlLog` entry with the same reason in `data.reason`. Report protocol errors by code/message only, never payload data.
+13. Print the full negotiated handshake (`helper_version`, `protocol_version`, bundled `@strudel` package versions, Chromium version, `capabilities`) in `:checkhealth` after a successful start, and keep the helper-side engine so `connect` reattaches after an intentional disconnect instead of relaunching Chromium.
 
 **Acceptance criteria**
 - A fake helper speaking the versioned JSON-lines protocol will complete the handshake and drive the provider to `ready` without any real browser; an unknown protocol version will be rejected without entering `ready`.
@@ -173,9 +176,12 @@ This plan supersedes older wording in the repository. Where earlier documents de
 - No provider call will block Neovim; timeouts, reconnect behavior, and latest-wins eval cancellation will be bounded and observable.
 - Logs and eval errors will surface as `User` autocommands and in the log buffer/quickfix path planned in WP5, with `evalError` producing one `StrdlRuntimeError` plus one structured log entry.
 - Disabling runtime or selecting `noop` will leave editing, Tree-sitter, and LSP unaffected.
-- Documentation and health output will describe the hidden engine, not a visible browser attach, and will report handshake versions and consent state.
+- Documentation and health output will describe the hidden engine, not a visible browser attach, and will report the full negotiated handshake and consent state after start.
+- Unexpected helper exit with `runtime.reconnect = true` produces bounded exponential retries, a fresh handshake, and engine reattach; explicit disconnect/quit produce no retry. No new public config key appears.
+- Each runtime status transition listed in task 12 emits `StrdlStatusChanged` with the matching reason and a structured `StrdlLog` entry; both keep `version = 'strdl/1'`, and protocol errors contain no payload data.
+- Visual, snapshot, capture, and OSC/MIDI/I-O protocol methods are explicitly out of WP3 DONE scope; they are owned by WP4/WP11.
 
-**Verification note (WP3):** `tests/unit/runtime_spec.lua` covers the Lua protocol, version rejection, lifecycle/cleanup, explicit and prompted consent, latest-wins eval coalescing, the single `StrdlRuntimeError` plus structured `StrdlLog` bridge, and `custom`/`noop` modes. `tests/helper/` covers the matching Node protocol, dispatcher consent gate, hidden-browser launch options with a fake browser, validated control methods, eval-error events, and helper-side coalescing. Both suites run through `tests/run.sh` without a real browser, network, or installed helper dependencies. The planned `get_code`/`set_code` mirror methods are intentionally not implemented because the locked no-hidden-buffer decision makes each eval carry its code and source `bufnr`.
+**Verification note (WP3):** `tests/unit/runtime_spec.lua` covers the Lua protocol, version rejection, lifecycle/cleanup, explicit and prompted consent, latest-wins eval coalescing, the single `StrdlRuntimeError` plus structured `StrdlLog` bridge, and `custom`/`noop` modes. `tests/helper/` covers the matching Node protocol, dispatcher consent gate, hidden-browser launch options with a fake browser, validated control methods, eval-error events, and helper-side coalescing. Both suites run through `tests/run.sh` without a real browser, network, or installed helper dependencies. The hardening increment extends these fakes to cover unexpected-exit reconnect, reason-bearing status/log payloads, handshake health output, and helper-side reattach. Real hidden-Chromium startup is checked only by the opt-in `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`), which is excluded from required gates. The planned `get_code`/`set_code` mirror methods are intentionally not implemented because the locked no-hidden-buffer decision makes each eval carry its code and source `bufnr`.
 
 **Dependencies:** WP1. WP2 may proceed in parallel. WP4 depends on the protocol established here.
 
@@ -308,7 +314,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 **Tasks**
 1. Implement the headless harness, fake LSP, fake headless engine, and fake frame source described in [`docs/TEST_PLAN.md`](TEST_PLAN.md).
 2. Add unit/integration coverage for config migration, versioned handshake, consent gating, session transitions and cleanup, frame decode, backend selection and fallback, the native visualizer, Telescope extension with a stub API, fallback action parity, snippet actions, eval composition and cancellation, autocommand payload schemas, and health.
-3. Add opt-in real-server, real-hidden-browser, and real-Telescope integration scripts. Required CI will not use a real browser, a real Telescope install, a real server, network access, or telemetry.
+3. Add opt-in real-server, real-hidden-browser, and real-Telescope integration scripts, including `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`: Node/`playwright-core` check plus `hello`/`connect`/`evaluate`/`quit` over stdio, local page only). It reports `SKIP` when not enabled and is never called by `tests/run.sh`. Required CI will not use a real browser, a real Telescope install, a real server, network access, or telemetry.
 4. Add the CI matrix: Linux (ubuntu) and macOS **required** on Neovim 0.11 and current stable with Node 24; Node 26 opt-in; Windows excluded from required CI and treated as later/best-effort.
 5. Verify [`SPEC.md`](../SPEC.md), [`README.md`](../README.md), [`doc/strdl.txt`](../doc/strdl.txt), and [`docs/PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) against shipped behavior before release; they already reflect the locked headless-runtime and visuals decisions, but planned language must become present-tense only when code exists.
 6. Define release notes, compatibility pins (Neovim 0.11+, ABI 15 parser `2.0.2`, LSP `1.0.0`, Node 24, `config_version = 1`, protocol `strdl/1`, and pinned bundled `@strudel` / Chromium versions), and known limitations. Confirm no telemetry is emitted.
@@ -579,4 +585,5 @@ This plan supersedes older wording in the repository. Where earlier documents de
 - An ambiguous `true` value for `runtime.engine.autoplay_gesture` — consent is `false` or `'prompt'` plus an explicit per-session grant.
 - Browser-profile persistence, and shared-clock / multi-instance session sync (P2+, WP13 documents the limitation).
 - OSC and WebMIDI are opt-in P2 features (WP11), not part of the default runtime path.
+- Visual, snapshot, capture, and OSC/MIDI/I-O protocol methods are owned by WP4/WP11 and are not WP3 DONE criteria.
 - Windows support is later/best-effort and excluded from required CI.

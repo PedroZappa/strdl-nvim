@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus WP1 and WP2.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, and the published-v1 LSP lifecycle are implemented; the remaining interfaces below are planned, proposed, or stubs for future implementation. Nothing here should be read as a statement that a non-WP1/WP2 feature has been built.
+**Status: design contract plus WP1, WP2, and the WP3 core/hardening.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP3 remains PARTIAL until real hidden-Chromium startup is verified; visual, snapshot, capture, and I/O methods are owned by WP4/WP11. Nothing here should be read as a statement that a non-WP1/WP2/WP3 feature has been built.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current planned default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -131,6 +131,7 @@ strdl.nvim/
     ├── integration/
     │   ├── lsp_v1_spec.lua
     │   ├── headless_runtime_spec.lua
+    │   ├── real_headless_engine.sh (opt-in, not a required gate)
     │   ├── visual_frames_spec.lua
     │   ├── pattern_events_spec.lua
     │   └── telescope_extension_spec.lua
@@ -156,7 +157,7 @@ strdl.nvim/
         └── visuals.test.mjs (planned)
 ```
 
-WP3 currently implements the runtime files above except the planned `package-lock.json`, `visuals.mjs`, and split specs; the runtime suite is consolidated in `tests/unit/runtime_spec.lua` and `tests/helper/`.
+WP3 implements the runtime files above except the planned `package-lock.json`, `visuals.mjs`, and split specs; the runtime suite is consolidated in `tests/unit/runtime_spec.lua` and `tests/helper/`. The hardening increment adds reconnect/backoff, reason-bearing events/logs, handshake health output, and helper-side reattach; `tests/integration/real_headless_engine.sh` is opt-in and excluded from the required suite.
 
 Notes on the proposed tree:
 
@@ -200,12 +201,12 @@ Notes on the proposed tree:
 | `lua/strdl/visual/native.lua` | Neovim-native `steps`/pianoroll/spiral rendering with highlights/extmarks; accessibility palette and textual event summaries; no image protocol. |
 | `lua/strdl/visual/stream.lua` | Subscribe to runtime frame/event streams; throttle, coalesce, backpressure, hidden-window pause, visibility signaling. |
 | `lua/strdl/visual/state.lua` | Visual session state: active sources, windows/buffers, stream IDs, layout, last sequence numbers. |
-| `lua/strdl/runtime/init.lua` | Provider registry, session lifecycle, reconnect/backoff, event fanout, no synced-buffer mirroring. |
+| `lua/strdl/runtime/init.lua` | Provider registry, session lifecycle, bounded reconnect/backoff after unexpected helper exit, re-handshake/reattach, reason-bearing status/log events, event fanout, no synced-buffer mirroring. |
 | `lua/strdl/runtime/protocol.lua` | `strdl/1` envelope, request IDs, hello/consent/visibility handling, strict control serialization, latest-only eval coalescing, error normalization. |
 | `lua/strdl/runtime/headless.lua` | Default provider client: spawn/own helper, hello handshake, connect to hidden engine, evaluate with explicit `bufnr`, control, subscribe to frames/events. |
 | `lua/strdl/runtime/custom.lua` | Adapter for user-supplied provider tables implementing the planned provider interface. |
 | `lua/strdl/runtime/noop.lua` | Editing-only provider; used when runtime is disabled or explicitly set to `noop`. |
-| `lua/strdl/health.lua` | `:checkhealth strdl`: Neovim/ABI/parser/query/LSP/Node/helper/hidden-engine/visual-backend/config-version/consent checks. |
+| `lua/strdl/health.lua` | `:checkhealth strdl`: Neovim/ABI/parser/query/LSP/Node/helper/hidden-engine/visual-backend/config-version/consent checks plus the full negotiated handshake after start. |
 | `runtime-helper/index.mjs` | Helper process entry: stdin/stdout JSON-lines loop, request dispatch, event emission. |
 | `runtime-helper/protocol.mjs` | Shared `strdl/1` envelope helpers and validation. |
 | `runtime-helper/browser.mjs` | Planned hidden/headless Chromium lifecycle and page bootstrap. |
@@ -297,7 +298,7 @@ local defaults = {
     default_session = 'default',
     protocol = 'strdl/1',
     auto_connect = true,
-    reconnect = true, -- retry policy is still pending WP3 verification
+    reconnect = true, -- bounded internal retry on unexpected helper exit; no extra keys
     timeout_ms = 2000,
     helper = false, -- false | { path = string }
     adapter = false, -- false | custom provider table
@@ -532,17 +533,28 @@ return M
 
 `M.mute(state)` takes a boolean; `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` writes a PNG path.
 
-Planned autocommands remain:
+Planned autocommands remain; emitted runtime payloads include `version = 'strdl/1'`:
 
 ```lua
 -- StrdlEvalPre:        { bufnr, range, scope, code, session, should_hush }
 -- StrdlEvalPost:       { bufnr, range, scope, ok, latency_ms, error, session }
 -- StrdlRuntimeError:   { message, code, session, source }
--- StrdlLog:            { level, message, data, session }
--- StrdlStatusChanged:  { component = 'runtime'|'lsp'|'visual', state, previous, session }
+-- StrdlLog:            { level, message, data, session, version }
+-- StrdlStatusChanged:  { component = 'runtime'|'lsp'|'visual', state, previous,
+--                        session, provider, reason, version }
 ```
 
-Safety refusals (`parse_unsafe`) and consent denials (`autoplay_consent_required`) are structured entries in `StrdlLog` / the log buffer. They do **not** introduce new autocommands. Visual frames and pattern-event batches are delivered to Lua through provider callbacks, not through new required user autocommands.
+Runtime reason values are `helper_exit`, `reconnect_attempt`, `reconnected`,
+`reconnect_retry`, `reconnect_exhausted`, `handshake_failed`,
+`protocol_version_mismatch`, `connect_failed`, `protocol_error`,
+`consent_granted`, `consent_denied`, and `eval_rejected`. Each reason-bearing
+status transition has a matching structured `StrdlLog` entry with the same
+reason in `data.reason`;
+protocol errors report code/message only and never include payload data. Safety
+refusals (`parse_unsafe`) and consent denials (`autoplay_consent_required`) are
+also structured entries in `StrdlLog` / the log buffer. They do **not** introduce
+new autocommands. Visual frames and pattern-event batches are delivered to Lua
+through provider callbacks, not through new required user autocommands.
 
 ---
 
@@ -706,7 +718,7 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field status fun(): table
 ```
 
-The WP3-implemented subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`. The visual, snapshot, export, and I/O methods above are contractual placeholders and currently answer `method_not_found` in the Node helper.
+The WP3-implemented subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`, with bounded reconnect/backoff and helper-side reattach around that core. The visual, snapshot, export, and I/O methods above are WP4/WP11 contractual placeholders, are **not** WP3 DONE criteria, and currently answer `method_not_found` in the Node helper.
 
 Planned `meta` examples:
 
@@ -778,8 +790,8 @@ Event envelope:
 
 Handshake and consent:
 
-- The first request on every connection must be `hello`. It returns `helper_version`, `protocol_version`, `strudel_packages`, `chromium_version`, and `capabilities`. Placeholder `<resolved>` values above are discovered at handshake time; they are not asserted by this design.
-- `protocol_version` must equal `strdl/1`; otherwise the helper returns `protocol_version_mismatch` and the connection is not used.
+- The first request on every connection must be `hello`. It returns `helper_version`, `protocol_version`, `strudel_packages`, `chromium_version`, and `capabilities`. Placeholder `<resolved>` values above are discovered at handshake time; they are not asserted by this design. After a successful start, `:checkhealth strdl` prints all five fields and `health_report()` mirrors them.
+- `protocol_version` must equal `strdl/1`; otherwise the helper returns `protocol_version_mismatch` and the connection is not used. Protocol errors surface a code/message with a reason in status and logs; envelope payload data is never copied into them.
 - `connect` only attaches the transport and no longer carries an `autoplay_consent` flag. It never performs a gesture.
 - Gesture-dependent requests require a successful `consent` with `{ "autoplay": true }` in the same session. This is driven by `:StrdlEnableAudio` / `strdl.grant_autoplay()`. `runtime.engine.autoplay_gesture = false` never grants; `'prompt'` may ask but never auto-grants. Consent is per session and is never persisted.
 
@@ -812,7 +824,7 @@ Methods:
 | `midi.configure` | `{ enable? }` | `{ applied }` |
 | `status` | `{}` | `{ state, provider, session, engine, consent }` |
 
-WP3 implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`. Visual, snapshot, export, and I/O rows above remain planned and currently return `method_not_found`.
+WP3 implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus bounded reconnect after unexpected exit and helper-side reattach after disconnect. Visual, snapshot, export, and I/O rows above belong to WP4/WP11, are not WP3 DONE criteria, and currently return `method_not_found`.
 
 Error codes (lower snake_case strings; visual/I-O codes remain planned):
 
@@ -1267,7 +1279,7 @@ The action chooser keeps the fallback at parity with the Telescope `<CR>` / `<C-
 - `start()` owns the Node helper and hidden Chromium and waits until `hello` succeeds and state is `ready`. It does not start audio and performs no gesture.
 - `quit()` stops the scheduler, closes visual windows, detaches the transport, and kills the helper plus Chromium.
 - `connect()` attaches the transport to an existing session. It does not spawn a new hidden engine and never performs a gesture.
-- `disconnect()` detaches the transport and cleans visual windows but leaves the helper/Chromium alive for reconnect.
+- `disconnect()` detaches the transport but leaves the helper/Chromium alive; the helper reattaches its engine on the next `connect()`. A distinct unexpected helper exit is the only event that starts bounded internal reconnect/backoff, including a fresh handshake. Visual-window cleanup on disconnect remains planned with WP4.
 - There is **no hidden synced buffer**: Neovim buffers are the only source of code. `evaluate` receives explicit code plus `meta.bufnr`; no `get_code`/`set_code` mirroring exists.
 - `VimLeavePre` reaps helper/Chromium, closes visual windows, flushes opt-in session persistence, and drops consent state.
 - `sessions()` is experimental until P2; before then, use `status().session`.

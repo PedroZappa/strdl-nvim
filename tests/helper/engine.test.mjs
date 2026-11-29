@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { createBrowser } from '../../runtime-helper/browser.mjs';
+import { createEngine } from '../../runtime-helper/engine.mjs';
 import { createDispatcher } from '../../runtime-helper/index.mjs';
-import { request } from '../../runtime-helper/protocol.mjs';
+import { ProtocolError, request } from '../../runtime-helper/protocol.mjs';
 
 function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, latency_ms: 5 })) {
   const calls = {
@@ -12,45 +13,70 @@ function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, la
     tempo: [],
     mute: [],
     logs: 0,
+    attach: 0,
     detach: 0,
     close: 0,
   };
+  let attached = true;
+
+  function requireAttached() {
+    if (!attached) {
+      throw new ProtocolError('engine_not_connected', 'The engine transport is detached.', true);
+    }
+  }
 
   return {
     calls,
+    get attached() {
+      return attached;
+    },
     async evaluate(code, meta) {
+      requireAttached();
       calls.evaluate.push({ code, meta });
       return evaluateImpl(code, meta);
     },
     async stop() {
+      requireAttached();
       calls.stop += 1;
       return {};
     },
     async pause() {
+      requireAttached();
       calls.pause += 1;
       return {};
     },
     async hush() {
+      requireAttached();
       calls.hush += 1;
       return {};
     },
     async tempo(bpm) {
+      requireAttached();
       calls.tempo.push(bpm);
       return {};
     },
     async mute(state) {
+      requireAttached();
       calls.mute.push(state);
       return {};
     },
     async logs() {
+      requireAttached();
       calls.logs += 1;
       return [{ level: 'info', message: 'ok' }];
     },
+    attach() {
+      calls.attach += 1;
+      attached = true;
+      return {};
+    },
     detach() {
       calls.detach += 1;
+      attached = false;
     },
     async close() {
       calls.close += 1;
+      attached = false;
       return {};
     },
   };
@@ -295,6 +321,114 @@ export default [
         .filter((item) => item.ok === true && item.result && item.result.latency_ms !== undefined)
         .map((item) => item.id);
       assert.deepEqual(successIds, [4], 'superseded eval has no success response');
+      await dispatcher.close();
+    },
+  },
+  {
+    name: 'engine refuses evaluate and mirror calls while detached',
+    async fn() {
+      let evaluations = 0;
+      const page = {
+        async evaluate() {
+          evaluations += 1;
+          return { ok: true, eval_error: null, latency_ms: 1 };
+        },
+      };
+      const engine = createEngine(page, { session: 'unit' });
+
+      engine.detach();
+      const refusedEval = await engine.evaluate('note("bd")', { bufnr: 1 }).catch((error) => error);
+      const refusedControl = await engine.stop().catch((error) => error);
+      assert.ok(refusedEval instanceof ProtocolError);
+      assert.equal(refusedEval.code, 'engine_not_connected');
+      assert.equal(refusedEval.retryable, true);
+      assert.equal(refusedControl.code, 'engine_not_connected');
+      assert.equal(evaluations, 0, 'a detached engine does not touch the page');
+
+      assert.deepEqual(engine.attach(), {});
+      const result = await engine.evaluate('note("sd")', { bufnr: 2 });
+      assert.equal(result.ok, true);
+      await engine.hush();
+      assert.equal(evaluations, 2);
+      await engine.close();
+    },
+  },
+  {
+    name: 'disconnect detaches, reconnect reattaches, and evaluation resumes',
+    async fn() {
+      const engine = makeEngine();
+      const dispatcher = createDispatcher({ emit: () => {}, engineFactory: async () => engine });
+
+      await dispatcher.dispatch(request(1, 'hello', {}));
+      await dispatcher.dispatch(request(2, 'connect', {}));
+      assert.equal(engine.calls.attach, 1);
+      assert.equal(engine.attached, true);
+
+      await dispatcher.dispatch(request(3, 'disconnect', {}));
+      assert.equal(engine.attached, false);
+      assert.equal(engine.calls.close, 0, 'disconnect does not close the engine');
+
+      const refusedControl = await dispatcher.dispatch(request(4, 'stop', {}));
+      assert.equal(refusedControl.ok, false);
+      assert.equal(refusedControl.error.code, 'engine_not_connected');
+      assert.equal(refusedControl.error.retryable, true);
+      assert.equal(engine.calls.stop, 0);
+
+      const refusedEval = await dispatcher.dispatch(request(5, 'evaluate', {
+        code: 'note("bd")',
+        meta: { bufnr: 12, autostart: false },
+      }));
+      assert.equal(refusedEval.ok, false);
+      assert.equal(refusedEval.error.code, 'engine_not_connected');
+      assert.equal(engine.calls.evaluate.length, 0);
+
+      await dispatcher.dispatch(request(6, 'connect', {}));
+      assert.equal(engine.calls.attach, 2);
+      assert.equal(engine.attached, true);
+
+      const accepted = await dispatcher.dispatch(request(7, 'evaluate', {
+        code: 'note("sd")',
+        meta: { bufnr: 13, autostart: false },
+      }));
+      assert.equal(accepted.ok, true);
+      assert.equal(engine.calls.evaluate.length, 1);
+      assert.equal(engine.calls.evaluate[0].code, 'note("sd")');
+      await dispatcher.close();
+    },
+  },
+  {
+    name: 'deferred visual, export, OSC, and MIDI methods report method_not_found',
+    async fn() {
+      const dispatcher = createDispatcher({ emit: () => {} });
+      await dispatcher.dispatch(request(1, 'hello', {}));
+
+      const deferred = [
+        'configure_visual',
+        'start_visual',
+        'stop_visual',
+        'visual.visibility',
+        'visual_status',
+        'visual.snapshot',
+        'export.wav',
+        'export.png',
+        'export.events',
+        'osc.configure',
+        'midi.configure',
+      ];
+
+      let id = 2;
+      for (const method of deferred) {
+        const response = await dispatcher.dispatch(request(id, method, {}));
+        assert.equal(response.ok, false, `${method} must not succeed`);
+        assert.equal(response.error.code, 'method_not_found', method);
+        assert.equal(response.error.message, `Method is deferred to a later work package: ${method}`);
+        assert.equal(response.error.retryable, false);
+        id += 1;
+      }
+
+      const unknown = await dispatcher.dispatch(request(id, 'totally.unknown', {}));
+      assert.equal(unknown.error.code, 'method_not_found');
+      assert.equal(unknown.error.message, 'Unknown method: totally.unknown');
       await dispatcher.close();
     },
   },

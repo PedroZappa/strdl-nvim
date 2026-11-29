@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. WP3 runtime coverage is implemented in `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/`; it runs through the same authoritative entry point. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
+**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. WP3 runtime coverage is implemented in `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/`; it runs through the same authoritative entry point. The WP3 hardening increment covers bounded reconnect/backoff, reason-bearing status/log events, full handshake health output, and helper-side reattach; real hidden-Chromium startup remains unverified and is exercised only by the opt-in script below, so WP3 is PARTIAL. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
 
 Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -145,10 +145,14 @@ Verified now:
 - One `evalError` event produces exactly one `StrdlRuntimeError` plus one structured `StrdlLog`; helper-side eval failures emit one structured `eval_error` event.
 - `custom` provider adapters and `runtime.enable = false`/`provider = 'noop'` are first-class, helper-absent modes.
 
-Still planned for full WP3 verification:
-- Real hidden-Chromium/Strudel engine startup with installed optional dependencies and bundled assets (opt-in integration only).
-- Reconnect/backoff and bounded reattach behavior after an unexpected transport loss.
-- Fragment/whole-buffer composition metadata from WP5 and visual/I-O protocol methods from WP4/WP10.
+Hardening coverage for this increment (fake-based, no browser):
+- Unexpected helper exit with `runtime.reconnect = true`: bounded exponential retries that re-handshake and reattach the engine, with no retry after explicit `disconnect`, `quit`, or `VimLeavePre`.
+- Reason-bearing `StrdlStatusChanged` payloads (`helper_exit`, `reconnect_attempt`, `reconnected`, `reconnect_retry`, `reconnect_exhausted`, `handshake_failed`, `protocol_version_mismatch`, `connect_failed`, `protocol_error`, `consent_granted`, `consent_denied`, `eval_rejected`) with matching structured `StrdlLog` entries and `version = 'strdl/1'`; protocol errors carry no payload data.
+- `:checkhealth` / `health_report()` print the full negotiated handshake after start, and `connect` after `disconnect` reattaches the helper-side engine instead of relaunching Chromium.
+
+Still unverified for WP3 DONE:
+- Real hidden-Chromium/Strudel engine startup with installed optional dependencies and bundled assets (opt-in script only).
+- Fragment/whole-buffer composition metadata belongs to WP5. Visual, snapshot, capture, and OSC/MIDI/I-O protocol methods belong to WP4/WP11 and are not WP3 DONE criteria.
 
 The planned `get_code`/`set_code` mirror path is intentionally omitted: the locked no-hidden-buffer decision makes each eval supply its code and authoritative source `bufnr`.
 
@@ -351,7 +355,7 @@ Verify:
 These are documented but **not required for CI**. Each will require an explicit opt-in and locally installed dependencies.
 
 - `tests/integration/real_lsp.sh`: use published `strudel-lsp-server@1.0.0`; open a fixture; check completion, symbols, diagnostics, and clean shutdown.
-- `tests/integration/real_headless_engine.sh`: let the Node helper launch a hidden/headless Chromium running Strudel via `@strudel/web` or `@strudel/repl` with `superdough`; evaluate a safe fixture; confirm consent gating, logs/errors, stop/hush, and that no visible window is opened. Capture `@strudel/draw` and Hydra frames when those sources are available in the installed Strudel version; treat missing optional sources as skips, not failures.
+- `tests/integration/real_headless_engine.sh`: opt-in real hidden/headless Chromium smoke. It requires `STRDL_REAL_ENGINE=1`, checks Node and `playwright-core` availability, and then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, with no network. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Confirm the handshake, consent gating, logs/errors, stop/hush, and that no visible window opens; capture `@strudel/draw` and Hydra frames only when available in the installed Strudel version, treating missing optional sources as skips.
 - `tests/integration/real_telescope.sh`: run with an actual `telescope.nvim` install; verify `:Telescope strdl snippets`, preview highlighting, and all three pick actions, then compare to the fallback action-parity matrix.
 - `tests/integration/abi_check.sh`: verify parser ABI compatibility with the running Neovim.
 - `tests/integration/real_export.sh`: with real `@strudel` packages, verify WAV/PNG/event-log exports to a temporary local directory and confirm audio reinitialization; no network.
@@ -416,7 +420,7 @@ How to report:
 - [ ] All required CI jobs pass on Linux and macOS with Neovim 0.11 and stable, Node 24; Node 26 is opt-in and Windows is excluded.
 - [ ] Fake LSP pins the published-v1 contract and exact three settings keys.
 - [ ] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
-- [ ] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, reconnect, latest-wins eval, and error/log events without a browser.
+- [ ] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
 - [ ] Frame decode, backend selection/fallback, and the native visualizer are covered; no image protocol is needed for the native path, and `steps`/window names/filetype/visibility/focus layout are asserted.
 - [ ] Draw views and accessibility fallbacks, including textual event summary with no image backend, are covered.
 - [ ] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.

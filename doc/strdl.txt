@@ -7,11 +7,16 @@ health, :StrdlInfo, published-v1 stdio LSP, settings sync, capability-gated
 editing UX, :StrdlRestartLsp, :StrdlDiagnostics, the strdl/1 helper protocol,
 provider state machine, explicit/prompted consent, latest-eval coalescing,
 and :StrdlStart/:StrdlQuit/:StrdlConnect/:StrdlDisconnect/:StrdlEnableAudio
-are shipped. Real hidden-Chromium startup is wired but not gated; visuals,
-snippets, reconnect/backoff, and the rest below remain planned contracts.
-Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Where older
-planning files use a different hyphenated name, the canonical token in this
-help file is "steps" (see |strdl-visual|).
+are shipped. WP3 hardening adds bounded internal reconnect/backoff on
+unexpected helper exit, reason-bearing status/log events, full handshake
+output in :checkhealth, and helper-side reattach after disconnect. Real
+hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL.
+Visual, snapshot, capture, and I/O protocol methods belong to WP4/WP11 and
+are not WP3 DONE criteria; snippets and the rest below remain planned
+contracts. Implementation progress is tracked in
+docs/IMPLEMENTATION_PLAN.md. Where older planning files use a different
+hyphenated name, the canonical token in this help file is "steps" (see
+|strdl-visual|).
 
 ==============================================================================
 CONTENTS                                                    *strdl-contents*
@@ -164,7 +169,7 @@ Call strdl.setup() once during startup. Planned defaults:
         prebake = nil,
       },
       auto_connect = true,
-      reconnect = true,
+      reconnect = true, -- bounded internal retry after unexpected helper exit
       timeout_ms = 2000,
       auto_eval = false,
       eval = {
@@ -250,11 +255,14 @@ visual.default_source replaces visual.source. visual.native.style uses
 
 CONFIG VERSIONING AND MIGRATION                        *strdl-config-versioning*
 
-- Root config_version is 1. Every helper protocol envelope is planned to
-  carry version = 'strdl/1'.
-- The helper handshake is planned to report helper_version,
-  protocol_version, bundled @strudel package versions, Chromium version,
-  and capabilities.
+- Root config_version is 1. Every helper protocol envelope and every
+  runtime-emitted User autocmd payload carries version = 'strdl/1'.
+- The helper handshake reports helper_version, protocol_version, bundled
+  @strudel package versions, Chromium version, and capabilities. After a
+  successful start, :checkhealth prints all of them; before handshake they
+  are reported as unavailable rather than guessed.
+- There is no new reconnect config key: runtime.reconnect = true uses
+  bounded internal retry behavior; see |strdl-reconnect|.
 - Migration is planned to be explicit and data-only: no silent rewrite of
   user files, and no execution of project-supplied code. Unknown or newer
   config versions fail closed with a structured log entry.
@@ -336,8 +344,8 @@ enabled with noselect; there is no automatic formatting.
 
 There is no LSP command for eval or hush. Runtime control is client-side.
 Health output reports the server executable/version, LSP pin, enable state,
-client count, and diagnostic display state; helper handshake/version data
-remains planned with the runtime helper. See |strdl-health-report|.
+client count, and diagnostic display state; after a successful start it also
+prints the negotiated helper handshake. See |strdl-health-report|.
 
 Semantic tokens use the server's limited legend:
 - types: function, method, variable, parameter, number, operator
@@ -393,6 +401,12 @@ see |strdl-consent|. With the default false setting, no gesture is simulated
 until :StrdlEnableAudio is used. With 'prompt', the first audio-start eval
 asks through vim.ui.select and grants only after acceptance.
 
+With runtime.reconnect = true, an unexpected helper exit triggers bounded
+internal exponential backoff: a retry starts a fresh helper, re-runs the
+strdl/1 handshake, and reattaches the engine. Explicit :StrdlDisconnect,
+:StrdlQuit, and VimLeavePre cleanup never schedule a retry, and no new config
+key controls the delay or attempt cap. See |strdl-reconnect|.
+
 Strudel's own editor evaluates the whole document. strdl.nvim treats that as
 the safe default. Replacing a pattern while the scheduler runs does not
 reset the clock; the next tick uses the new pattern.
@@ -436,6 +450,31 @@ SESSION LIFECYCLE                                    *strdl-session-lifecycle*
 - VimLeavePre cleanup calls runtime quit to reap owned helper processes;
   visual-window cleanup remains planned with WP4.
 - strdl.sessions() is experimental until multi-session support is defined.
+
+RECONNECT AND STATUS REASONS                              *strdl-reconnect*
+
+Reconnect is internal to the runtime state machine. Only an unexpected helper
+exit starts it; the delay grows exponentially with a capped attempt count,
+and each attempt re-handshakes before reattaching the engine. An intentional
+disconnect detaches the transport but leaves the helper/Chromium alive; the
+next :StrdlConnect reattaches that helper-side engine instead of launching a
+new browser.
+
+Runtime-emitted StrdlStatusChanged payloads keep the existing fields and add
+a reason, while retaining version = 'strdl/1':
+
+  { component = 'runtime', state = '<runtime state>',
+    previous = '<previous state>', session = 'default',
+    provider = 'headless', reason = 'reconnect_attempt', version = 'strdl/1' }
+
+Stable reason values: helper_exit, reconnect_attempt, reconnected,
+reconnect_retry, reconnect_exhausted, handshake_failed,
+protocol_version_mismatch, connect_failed, protocol_error, consent_granted,
+consent_denied, and eval_rejected. Each transition has a matching structured
+StrdlLog entry with the same reason in data.reason. Protocol errors are reported
+by code and
+message only: payload data, composition text, and base64 frames are never
+copied into status, logs, or health output.
 
 EVALUATION POLICY                                        *strdl-eval-policy*
 
@@ -795,8 +834,13 @@ runtime-emitted three are implemented and include version = 'strdl/1':
   StrdlEvalPre        { bufnr, range, scope, code, session, should_hush } (planned)
   StrdlEvalPost       { bufnr, range, scope, ok, latency_ms, error, session } (planned)
   StrdlRuntimeError   { message, code, session, source } (implemented)
-  StrdlLog            { level, message, data, session } (implemented)
-  StrdlStatusChanged  { component = 'runtime'|'lsp'|'visual', state, previous, session } (implemented)
+  StrdlLog            { level, message, data, session, version } (implemented)
+  StrdlStatusChanged  { component = 'runtime'|'lsp'|'visual', state, previous,
+                        session, provider, reason, version } (implemented)
+
+Runtime status reasons are listed in |strdl-reconnect|. A matching StrdlLog
+entry accompanies each reason-bearing transition with data.reason set to the
+same value; protocol errors carry code/message only, never payload data.
 
 Example planned listener:
 
@@ -822,17 +866,20 @@ Run :StrdlHealth, or ":checkhealth strdl".
 Checks include Neovim version, Tree-sitter ABI, parser path/version, query
 availability, Node/npm versions, server executable/version, LSP attach state,
 local helper presence and hidden-Chromium executable candidates, runtime state
-and handshake, autoplay consent state, visual backend candidates, Telescope
-availability, snippet directories, project config validity, and plugin conflicts.
+and the full negotiated handshake when available, autoplay consent state,
+visual backend candidates, Telescope availability, snippet directories,
+project config validity, and plugin conflicts.
 
 HEALTH REPORT                                              *strdl-health-report*
 
-After a successful start, the handshake report includes helper_version,
-protocol_version, bundled @strudel package versions, Chromium version, and
-capabilities and is exposed through runtime status and health.
-strdl.health_report() returns the same data as a structured table. Consent
-is reported as "not granted", "prompt configured", or "granted". Config
-version and protocol version are reported separately from the LSP version.
+After a successful start, :checkhealth prints the full negotiated handshake:
+helper_version, protocol_version, bundled @strudel package versions,
+Chromium version, and capabilities. The same handshake is exposed through
+runtime status, and strdl.health_report() returns it as a structured table.
+Before handshake, those values are reported as unavailable rather than
+guessed. Consent is reported as "not granted", "prompt configured", or
+"granted". Config version and protocol version are reported separately from
+the LSP version.
 
 PLUGIN CONFLICT CHECKS                                   *strdl-plugin-conflicts*
 
@@ -894,6 +941,14 @@ Helper reports a version mismatch:
   Confirm protocol_version = 'strdl/1' and config_version = 1. Do not
   forward unknown config keys; check |strdl-config-versioning|.
 
+Helper exited unexpectedly:
+  With runtime.reconnect = true, check StrdlStatusChanged.reason and the
+  matching StrdlLog entry for helper_exit, reconnect_attempt, reconnect_retry,
+  reconnected, or reconnect_exhausted. Reconnect is bounded and internal; an
+  explicit disconnect or quit never retries. The opt-in
+  tests/integration/real_headless_engine.sh (STRDL_REAL_ENGINE=1) is the
+  real-engine smoke check and is not part of required gates.
+
 Snippet path is rejected:
   Paths outside configured roots require a trust warning; see
   |strdl-snippet-trust|. Nothing is silently trusted or fetched remotely.
@@ -930,6 +985,11 @@ gesture / grant
 
 protocol envelope
   Versioned helper JSON-lines message; planned version is 'strdl/1'.
+
+reconnect
+  Bounded internal exponential retry after an unexpected helper exit; it
+  re-handshakes and reattaches the engine. runtime.reconnect = true is the
+  only related config key.
 
 config migration
   Explicit, data-only conversion of older config shapes; never a silent

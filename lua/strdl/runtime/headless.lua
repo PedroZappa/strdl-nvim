@@ -26,6 +26,7 @@ function M.new(options)
   local process = nil
   local output_buffer = ''
   local closed = false
+  local closing = false
 
   local function event(kind, params)
     return { type = kind, params = params or {} }
@@ -63,6 +64,27 @@ function M.new(options)
     end
   end
 
+  local function on_exit(obj)
+    if closing then
+      return
+    end
+
+    local owned = process ~= nil
+    if client then
+      client:close('connection_lost')
+      client = nil
+    end
+    process = nil
+    output_buffer = ''
+    if owned then
+      publish(handlers, event('exit', {
+        code = obj and obj.code or nil,
+        signal = obj and obj.signal or nil,
+        expected = false,
+      }))
+    end
+  end
+
   local function create_transport()
     if options.transport_factory then
       return options.transport_factory({
@@ -80,6 +102,7 @@ function M.new(options)
       stdin = true,
       stdout = on_stdout,
       stderr = on_stderr,
+      on_exit = on_exit,
     })
     if not ok then
       error('could not start runtime helper: ' .. tostring(handle), 0)
@@ -141,6 +164,7 @@ function M.new(options)
   end
 
   local function shutdown(callback)
+    closing = true
     if client then
       client:close()
       client = nil

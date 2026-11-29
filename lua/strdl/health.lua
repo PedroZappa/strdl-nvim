@@ -216,6 +216,27 @@ function M.check()
     vim_health.warn('Runtime error: ' .. tostring(report.runtime.last_error.message))
   end
 
+  local handshake = report.runtime.handshake
+  if handshake then
+    vim_health.info('Handshake protocol: ' .. health_value(handshake.protocol_version))
+    vim_health.info('Helper version: ' .. health_value(handshake.helper_version))
+    local packages = handshake.strudel_packages or {}
+    local package_names = {}
+    for _, name in ipairs({ '@strudel/web', '@strudel/repl', '@strudel/draw' }) do
+      package_names[#package_names + 1] = name .. '=' .. health_value(packages[name])
+    end
+    vim_health.info('Strudel packages: ' .. table.concat(package_names, ', '))
+    vim_health.info('Chromium version: ' .. health_value(handshake.chromium_version))
+    local capabilities = {}
+    for key in pairs(handshake.capabilities or {}) do
+      capabilities[#capabilities + 1] = key
+    end
+    table.sort(capabilities)
+    vim_health.info('Handshake capabilities: ' .. (#capabilities > 0 and table.concat(capabilities, ', ') or 'none'))
+  else
+    vim_health.info('Runtime handshake: not negotiated')
+  end
+
   vim_health.info('Image backends: ' .. table.concat(report.visual.backends, ', '))
   vim_health.info('Visual sources: ' .. table.concat(report.visual.sources, ', ') .. '; layout: ' .. report.visual.layout)
 end

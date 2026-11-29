@@ -33,7 +33,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test syntax check verify health docs docs-tags parser-install clean
+.PHONY: help test syntax check verify health real-engine-smoke docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -80,6 +80,10 @@ health: ## Run a structured :checkhealth strdl report in headless Neovim
 
 verify: check health ## Alias for check plus the structured health report
 	@echo "$(YEL)* $(_INFO) Verification gate completed$(D)"
+
+real-engine-smoke: ## Opt-in real hidden-engine smoke; never part of check or verify
+	@echo "$(YEL)Running opt-in real headless engine smoke...$(D)"
+	@STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh
 
 ##@ Documentation 📚
 

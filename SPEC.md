@@ -1,6 +1,6 @@
 # strdl.nvim — Product and Technical Specification
 
-**Status:** Draft v0.5 — WP1 foundation and WP2 LSP lifecycle are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, and diagnostics control). All other features remain planned/proposed unless the implementation plan marks them complete.
+**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 remains PARTIAL until real hidden-Chromium startup is verified. Visual/I-O protocol methods are owned by WP4/WP11. All other features remain planned/proposed unless the implementation plan marks them complete.
 
 **Name:** `strdl.nvim` — chosen to avoid the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance. See [section 14](#14-risks-open-questions-and-decisions).
 
@@ -298,7 +298,7 @@ require('strdl').setup({
       },
     },
     auto_connect = true, -- attach to the owned helper; :StrdlConnect targets an external one
-    reconnect = true,
+    reconnect = true, -- bounded internal retry on unexpected helper exit; no extra keys
     timeout_ms = 2000,
     auto_eval = false,
     eval = {
@@ -445,7 +445,7 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlHealth` (alias of `:checkhealth strdl`) | `strdl.health()`, `strdl.health_report()` | Run health checks / export a health report. |
 | — | `strdl.setup(opts)` | Configure the plugin once at startup. |
 
-Autocommands planned: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`, with stable payload schemas and a documented status schema in Vim help. Frames and pattern-event batches, including `visual.visibility { source, visible, window }`, are delivered through provider callbacks rather than user autocommands. See ADR 0015 (eval/API) and [ADR 0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility).
+Autocommands planned: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`, with stable payload schemas and a documented status schema in Vim help. Runtime-emitted `StrdlStatusChanged` payloads carry a `reason` alongside the existing `version = 'strdl/1'` field; see [section 9.4.1](#941-status-events-and-reconnect-reasons). Frames and pattern-event batches, including `visual.visibility { source, visible, window }`, are delivered through provider callbacks rather than user autocommands. See ADR 0015 (eval/API) and [ADR 0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility).
 
 ## 8. Keybindings
 
@@ -552,7 +552,7 @@ Provider interface (WP3 core):
 }
 ```
 
-Provider methods are plain functions: arguments come first and an `err, result` callback is last. There is no `get_code`/`set_code` mirror path and no hidden synced buffer; every eval carries its code and authoritative `bufnr`. The WP3 implementation covers this core surface. Visual, capture, and I/O methods remain planned contracts in [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
+Provider methods are plain functions: arguments come first and an `err, result` callback is last. There is no `get_code`/`set_code` mirror path and no hidden synced buffer; every eval carries its code and authoritative `bufnr`. WP3 covers this core surface only. Visual, snapshot, capture, and I/O methods (`configure_visual`, `start_visual`, `visual.snapshot`, `export.*`, `osc.configure`, `midi.configure`) are owned by WP4/WP11 and are **not** WP3 DONE criteria; they remain contractual placeholders answering `method_not_found`. See [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
 
 Requirements:
 
@@ -562,20 +562,48 @@ Requirements:
 - Evaluate through the page's Strudel transpiler path: `window.strudelMirror.evaluate()` for whole-document evaluation, or `window.strudelMirror.repl.evaluate(code, autostart, shouldHush)` for explicit code. Never call raw `Function()` from the plugin.
 - Web Audio via `superdough` runs inside the hidden page. Audio output must be routed to the configured system output device; planned knobs are `maxPolyphony`, `multiChannelOrbits`, `audioDeviceName`, and `disableWorklets` (exposed in Lua as `max_polyphony`, `multi_channel_orbits`, `audio_device_name`, `disable_worklets`).
 - **Consent:** `autoplay_gesture = false` means never simulate a gesture; `'prompt'` asks on first audio start. `:StrdlEnableAudio` / `strdl.grant_autoplay()` grant consent for the current session only, and the helper enforces consent independently. Health reports `not granted`, `prompt configured`, or `granted`. No persistent grant and no browser-profile persistence by default. See [ADR 0012](docs/adr/0012-explicit-autoplay-consent.md) (consent).
-- **Versioning:** every envelope is `strdl/1`. The handshake reports helper version, protocol version, bundled `@strudel` package versions, Chromium version, and capabilities; a protocol mismatch fails with an actionable health message. Release docs pin the helper and bundled packages from `runtime-helper/package-lock.json`, and must not invent exact numbers. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
+- **Versioning:** every envelope is `strdl/1`. The handshake reports helper version, protocol version, bundled `@strudel` package versions, Chromium version, and capabilities; a protocol mismatch fails with an actionable health message. After a successful start, `:checkhealth strdl` prints the entire negotiated handshake (all five fields) and `strdl.health_report()` mirrors it; before handshake, values are reported as unavailable rather than guessed. Release docs pin the helper and bundled packages from `runtime-helper/package-lock.json`, and must not invent exact numbers. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
 - Read errors from `window.strudelMirror.repl.state.evalError`; promote this bridge to the first eval milestone. Capture logs from the `strudel.log` DOM custom event.
 - Structured logs carry level, source, timestamp, and redaction; rate-limit identical messages and keep bounded history. Never log full compositions or base64 frames by default (`debug.include_code = false`).
 - Control requests are strictly ordered; at most one eval is in flight and backpressure is applied rather than growing an unbounded queue.
 - Async only, bounded timeouts, no synchronous waits.
 - State machine: `disconnected -> connecting -> handshake -> ready -> evaluating -> ready`, with `error` and `disconnected` transitions.
-- Reconnect with backoff when enabled.
+- With `runtime.reconnect = true`, recover from an **unexpected helper exit** using bounded internal exponential backoff: re-run the handshake and reattach the engine on the replacement helper. There is no new public config key for the delay or attempt cap; explicit disconnect, quit, and `VimLeavePre` cleanup never trigger a retry.
 - Coalesce pending evals with `in_flight = 'latest'`; latest manual eval supersedes queued work.
 - If disconnected, do not silently drop user-triggered eval: warn non-modally and record a failed history entry.
 - Runtime errors appear in quickfix/scratch and the statusline, never as a blocking modal.
 
-**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The hidden-Chromium path is wired in the Node helper but is not exercised by gating tests. Reconnect/backoff, visual/capture methods, and external I/O remain pending; see [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The WP3 hardening increment adds bounded reconnect/backoff, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. The hidden-Chromium path is wired in the Node helper but is not exercised by gating tests, so WP3 stays PARTIAL; visual/snapshot/capture and external I/O are WP4/WP11 and not WP3 DONE criteria. See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
-#### 9.4.1 Session lifecycle and ownership
+#### 9.4.1 Status events and reconnect reasons
+
+`runtime.reconnect = true` enables **bounded internal exponential backoff** after an
+**unexpected helper exit** only. Explicit `:StrdlDisconnect`, `:StrdlQuit`, and
+`VimLeavePre` cleanup never schedule a retry. Each retry starts a fresh helper,
+re-runs the `strdl/1` handshake, and reattaches the engine; both the delay and
+attempt count are capped internally, with no new public config key. After an
+intentional disconnect, the helper keeps its engine and the next `connect`
+reattaches it instead of launching another Chromium.
+
+Runtime-emitted `StrdlStatusChanged` payloads keep the existing fields and add a
+`reason` while retaining `version = 'strdl/1'`:
+
+```lua
+{ component = 'runtime', state = '<runtime state>', previous = '<previous state>',
+  session = 'default', provider = 'headless', reason = 'reconnect_attempt',
+  version = 'strdl/1' }
+```
+
+Stable reasons: `helper_exit`, `reconnect_attempt`, `reconnected`,
+`reconnect_retry`, `reconnect_exhausted`, `handshake_failed`,
+`protocol_version_mismatch`, `connect_failed`, `protocol_error`,
+`consent_granted`, `consent_denied`, and `eval_rejected`. A matching structured
+`StrdlLog` entry accompanies each transition with the same reason in
+`data.reason`. Protocol
+errors are reported by code and message only: payload data, composition text,
+and base64 frames are never copied into status, logs, or health output.
+
+#### 9.4.2 Session lifecycle and ownership
 
 - The default session is named `default`; `runtime.default_session` sets its proposed name.
 - `:StrdlStart` creates and owns the helper plus hidden Chromium, performs the `strdl/1` handshake, and reaches `ready` **without starting audio**.

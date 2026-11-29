@@ -124,6 +124,22 @@ test.run('protocol validates versioned JSON-lines envelopes', function()
   test.eq(mismatch.code, 'protocol_version_mismatch', 'unknown version code')
 end)
 
+test.run('an unexpected client close is retryable', function()
+  local transport = {
+    write = function() end,
+    on_line = function() end,
+  }
+  local client = protocol.new_client(transport)
+  local close_err
+  client:request('hello', {}, function(err)
+    close_err = err
+  end)
+  client:close('connection_lost')
+
+  test.eq(close_err.code, 'connection_lost', 'unexpected close code')
+  test.eq(close_err.retryable, true, 'unexpected close is retryable')
+end)
+
 test.run('fake helper handshake reaches ready without audio', function()
   local cfg = setup_config()
   local state = { granted = false }
@@ -158,17 +174,227 @@ test.run('unknown protocol version fails before ready', function()
   local cfg = setup_config()
   local state = { granted = false, hello_version = 'strdl/2' }
   local helper = fake_runtime.new({ auto_responder = standard_responder(state) })
+  local statuses, stop_status = capture('StrdlStatusChanged')
+  local logs, stop_logs = capture('StrdlLog')
   local session = new_session(helper, cfg)
 
   local call_err
   session:start(function(err)
     call_err = err
   end)
+  stop_status()
+  stop_logs()
 
   test.ok(call_err ~= nil, 'handshake mismatch returns an error')
   test.eq(call_err.code, 'protocol_version_mismatch', 'mismatch error code')
   test.eq(session:status().state, 'error', 'session enters error state')
   test.eq(helper:find('connect'), nil, 'connect is not attempted')
+
+  local saw_mismatch = false
+  for _, payload in ipairs(statuses) do
+    if payload.state == 'error' and payload.reason == 'protocol_version_mismatch' then
+      saw_mismatch = true
+    end
+  end
+  test.ok(saw_mismatch, 'mismatch emits a reason-bearing status event')
+  test.eq(#logs, 1, 'mismatch emits one structured log')
+  test.eq(logs[1].data.code, 'protocol_version_mismatch', 'mismatch log code')
+  test.eq(logs[1].data.reason, 'protocol_version_mismatch', 'mismatch log reason')
+end)
+
+test.run('protocol errors are logged with a reason-bearing status', function()
+  local cfg = setup_config()
+  local helper = fake_runtime.new({ auto_responder = standard_responder({ granted = false }) })
+  local session = new_session(helper, cfg)
+  session:start()
+
+  local statuses, stop_status = capture('StrdlStatusChanged')
+  local logs, stop_logs = capture('StrdlLog')
+  helper:event('protocol_error', { code = 'malformed_message', message = 'bad line' })
+  stop_status()
+  stop_logs()
+
+  test.eq(session:status().last_error.code, 'malformed_message', 'protocol error recorded')
+  test.eq(#logs, 1, 'protocol error emits one structured log')
+  test.eq(logs[1].data.code, 'malformed_message', 'protocol error log code')
+  test.eq(logs[1].data.reason, 'protocol_error', 'protocol error log reason')
+
+  local saw_reason = false
+  for _, payload in ipairs(statuses) do
+    if payload.reason == 'protocol_error' and payload.code == 'malformed_message' then
+      saw_reason = true
+    end
+  end
+  test.ok(saw_reason, 'protocol error emits a reason-bearing status event')
+end)
+
+test.run('a disconnected eval is recorded as failed', function()
+  local cfg = setup_config()
+  local helper = fake_runtime.new({ auto_responder = standard_responder({ granted = false }) })
+  local session = new_session(helper, cfg)
+  session:start()
+  session:disconnect()
+
+  local statuses, stop_status = capture('StrdlStatusChanged')
+  local logs, stop_logs = capture('StrdlLog')
+  local eval_err
+  session:evaluate('note("bd")', { bufnr = 7 }, function(err)
+    eval_err = err
+  end)
+  stop_status()
+  stop_logs()
+
+  test.ok(eval_err ~= nil, 'disconnected eval returns an error')
+  test.eq(eval_err.code, 'session_not_ready', 'disconnected eval error code')
+  test.eq(helper:count('evaluate'), 0, 'disconnected eval is not sent to the helper')
+  test.eq(#logs, 1, 'disconnected eval emits one structured log')
+  test.eq(logs[1].data.code, 'session_not_ready', 'disconnected eval log code')
+  test.eq(logs[1].data.reason, 'eval_rejected', 'disconnected eval log reason')
+
+  local saw_rejection = false
+  for _, payload in ipairs(statuses) do
+    if payload.reason == 'eval_rejected' then
+      saw_rejection = true
+    end
+  end
+  test.ok(saw_rejection, 'disconnected eval emits a rejection status')
+end)
+
+test.run('unexpected helper exit reconnects with re-handshake and reattach', function()
+  local cfg = setup_config()
+  local state = { granted = false }
+  local helper = fake_runtime.new({ auto_responder = standard_responder(state) })
+  local delays = {}
+  local session = runtime.setup({
+    config = cfg,
+    transport_factory = function()
+      return helper.transport
+    end,
+    reconnect_delays = { 5, 5 },
+    reconnect_scheduler = function(fn, delay)
+      delays[#delays + 1] = delay
+      fn()
+      return nil
+    end,
+  })
+  session:start()
+  test.eq(helper:count('hello'), 1, 'initial handshake completed')
+  test.eq(helper:count('connect'), 1, 'initial connect completed')
+
+  local statuses, stop_status = capture('StrdlStatusChanged')
+  local logs, stop_logs = capture('StrdlLog')
+  helper:event('exit', { code = 1, signal = nil })
+  stop_status()
+  stop_logs()
+
+  test.eq(helper:count('hello'), 2, 'reconnect performs a new handshake')
+  test.eq(helper:count('connect'), 2, 'reconnect reattaches the transport')
+  test.eq(session:status().state, 'ready', 'session returns to ready')
+  test.eq(session:status().reconnecting, false, 'reconnect completes')
+  test.eq(#delays, 1, 'one bounded delay was used')
+
+  local saw_attempt = false
+  local saw_reconnected = false
+  for _, payload in ipairs(statuses) do
+    if payload.reason == 'reconnect_attempt' then
+      saw_attempt = true
+    elseif payload.reason == 'reconnected' then
+      saw_reconnected = true
+    end
+  end
+  test.ok(saw_attempt, 'reconnect attempt status emitted')
+  test.ok(saw_reconnected, 'reconnected status emitted')
+
+  local log_reasons = {}
+  for _, entry in ipairs(logs) do
+    log_reasons[entry.data.reason] = true
+  end
+  test.ok(log_reasons.helper_exit, 'helper exit log reason emitted')
+  test.ok(log_reasons.reconnect_attempt, 'reconnect attempt log reason emitted')
+  test.ok(log_reasons.reconnected, 'reconnected log reason emitted')
+end)
+
+test.run('reconnect attempts are bounded', function()
+  local cfg = setup_config()
+  local state = { granted = false, hello_count = 0 }
+  local helper = fake_runtime.new({
+    auto_responder = function(envelope)
+      if envelope.method == 'hello' then
+        state.hello_count = state.hello_count + 1
+        if state.hello_count > 1 then
+          return nil, { code = 'handshake_failed', message = 'boom', retryable = true }
+        end
+        return vim.deepcopy(HELLO)
+      end
+      local responder = standard_responder(state)
+      return responder(envelope)
+    end,
+  })
+  local session = runtime.setup({
+    config = cfg,
+    transport_factory = function()
+      return helper.transport
+    end,
+    reconnect_delays = { 5, 5, 5 },
+    reconnect_scheduler = function(fn)
+      fn()
+      return nil
+    end,
+  })
+  session:start()
+
+  local statuses, stop_status = capture('StrdlStatusChanged')
+  local logs, stop_logs = capture('StrdlLog')
+  helper:event('exit', { code = 1 })
+  stop_status()
+  stop_logs()
+
+  test.eq(state.hello_count, 4, 'initial handshake plus three bounded retries')
+  test.eq(session:status().state, 'error', 'exhausted reconnect enters error')
+  test.eq(session:status().reconnecting, false, 'reconnect is no longer active')
+
+  local saw_exhausted = false
+  for _, payload in ipairs(statuses) do
+    if payload.reason == 'reconnect_exhausted' then
+      saw_exhausted = true
+    end
+  end
+  test.ok(saw_exhausted, 'reconnect exhaustion emits a status reason')
+
+  local saw_retry_log = false
+  local saw_exhausted_log = false
+  for _, entry in ipairs(logs) do
+    if entry.data.reason == 'reconnect_retry' then
+      saw_retry_log = true
+    elseif entry.data.reason == 'reconnect_exhausted' then
+      saw_exhausted_log = true
+    end
+  end
+  test.ok(saw_retry_log, 'reconnect retry log reason emitted')
+  test.ok(saw_exhausted_log, 'reconnect exhaustion log reason emitted')
+end)
+
+test.run('an explicit disconnect suppresses reconnect after helper exit', function()
+  local cfg = setup_config()
+  local helper = fake_runtime.new({ auto_responder = standard_responder({ granted = false }) })
+  local session = runtime.setup({
+    config = cfg,
+    transport_factory = function()
+      return helper.transport
+    end,
+    reconnect_scheduler = function(fn)
+      fn()
+      return nil
+    end,
+  })
+  session:start()
+  session:disconnect()
+  local hello_count = helper:count('hello')
+
+  helper:event('exit', { code = 1 })
+
+  test.eq(helper:count('hello'), hello_count, 'intentional disconnect does not trigger reconnect')
+  test.eq(session:status().state, 'disconnected', 'session stays disconnected')
 end)
 
 test.run('audio evaluation requires explicit consent', function()
@@ -196,14 +422,28 @@ test.run('audio evaluation requires explicit consent', function()
   test.eq(eval_err.code, 'autoplay_consent_required', 'consent error code')
   test.eq(session:status().state, 'ready', 'session remains ready after denial')
 
+  local grant_statuses, stop_grant_status = capture('StrdlStatusChanged')
+  local grant_logs, stop_grant_logs = capture('StrdlLog')
   local grant_err, grant_result
   session:grant_autoplay(function(err, result)
     grant_err = err
     grant_result = result
   end)
+  stop_grant_status()
+  stop_grant_logs()
   test.eq(grant_err, nil, 'grant succeeds')
   test.eq(grant_result.granted, true, 'grant result')
   test.eq(session:status().consent, 'granted', 'session consent state')
+  test.eq(#grant_logs, 1, 'grant emits one structured log')
+  test.eq(grant_logs[1].data.reason, 'consent_granted', 'grant log reason')
+
+  local saw_grant = false
+  for _, payload in ipairs(grant_statuses) do
+    if payload.reason == 'consent_granted' then
+      saw_grant = true
+    end
+  end
+  test.ok(saw_grant, 'grant emits a reason-bearing status')
 
   local second_err, eval_result
   session:evaluate('note("bd sd")', {
@@ -273,10 +513,14 @@ test.run('declining the autoplay prompt refuses audio evaluation', function()
   })
   session:start()
 
+  local statuses, stop_status = capture('StrdlStatusChanged')
+  local logs, stop_logs = capture('StrdlLog')
   local eval_err
   session:evaluate('note("bd")', { bufnr = 42, autostart = true }, function(err)
     eval_err = err
   end)
+  stop_status()
+  stop_logs()
 
   test.ok(eval_err ~= nil, 'declined prompt refuses evaluation')
   test.eq(eval_err.code, 'autoplay_consent_required', 'declined prompt error code')
@@ -284,6 +528,16 @@ test.run('declining the autoplay prompt refuses audio evaluation', function()
   test.eq(helper:count('consent'), 0, 'no grant request after decline')
   test.eq(helper:count('evaluate'), 0, 'no audio evaluation after decline')
   test.eq(session:status().consent, 'not granted', 'consent remains ungranted')
+  test.eq(#logs, 1, 'declined consent emits one structured log')
+  test.eq(logs[1].data.reason, 'consent_denied', 'declined consent log reason')
+
+  local saw_denial = false
+  for _, payload in ipairs(statuses) do
+    if payload.reason == 'consent_denied' then
+      saw_denial = true
+    end
+  end
+  test.ok(saw_denial, 'declined consent emits a reason-bearing status')
 end)
 
 test.run('disconnect preserves helper and quit reaps it', function()

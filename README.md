@@ -2,7 +2,7 @@
 
 Neovim integration for [Strudel](https://codeberg.org/uzu/strudel) live coding — with no visible browser window.
 
-> **Status: WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. WP3 adds the `strdl/1` helper protocol, provider state machine, explicit/prompted autoplay consent, latest-eval coalescing, `:StrdlStart`, `:StrdlQuit`, `:StrdlConnect`, `:StrdlDisconnect`, and `:StrdlEnableAudio`. The real hidden-Chromium integration is wired but not gated; visuals, snippets, reconnect/backoff, and the rest below remain planned/proposed. The authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> **Status: WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. WP3 adds the `strdl/1` helper protocol, provider state machine, explicit/prompted autoplay consent, latest-eval coalescing, `:StrdlStart`, `:StrdlQuit`, `:StrdlConnect`, `:StrdlDisconnect`, and `:StrdlEnableAudio`. WP3 hardening adds bounded internal reconnect/backoff on unexpected helper exit, reason-bearing `StrdlStatusChanged` events with matching `StrdlLog` entries, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. Real hidden-Chromium startup is wired but unverified, so WP3 remains PARTIAL; visual/snapshot/capture and OSC/MIDI/I-O protocol methods are owned by WP4/WP11 and are not WP3 DONE criteria. Snippets and the rest below remain planned/proposed. The authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 `strdl.nvim` will combine:
 
@@ -44,7 +44,7 @@ Install the language server separately:
 npm install --global strudel-lsp-server@1.0.0
 ```
 
-The Node helper will be installed from the bundled `runtime-helper/` directory; release docs will record the exact helper and `@strudel` package versions from `runtime-helper/package-lock.json` rather than guessing them. Planned commands are `npm ci --prefix runtime-helper` to install and `npm install --prefix runtime-helper` after changing the pinned versions. The helper speaks envelope version `strdl/1` and reports its version, bundled package versions, Chromium version, and capabilities in a handshake.
+The Node helper will be installed from the bundled `runtime-helper/` directory; release docs will record the exact helper and `@strudel` package versions from `runtime-helper/package-lock.json` rather than guessing them. Planned commands are `npm ci --prefix runtime-helper` to install and `npm install --prefix runtime-helper` after changing the pinned versions. The helper speaks envelope version `strdl/1` and reports its version, bundled package versions, Chromium version, and capabilities in a handshake. After a successful start, `:checkhealth strdl` prints the full negotiated handshake (`helper_version`, `protocol_version`, bundled `@strudel` package versions, Chromium version, and capabilities); `strdl.health_report()` returns the same data.
 
 Parser installation will be reported by `:checkhealth strdl`; the plugin will own parser acquisition/registration rather than relying on `nvim-treesitter`. Generated Vim help tags (`doc/tags`) will ship with releases; until then, run `:helptags doc` locally.
 
@@ -52,7 +52,7 @@ Parser installation will be reported by `:checkhealth strdl`; the plugin will ow
 
 1. Open a `.strudel` file and run `:checkhealth strdl`; resolve any missing parser/server/runtime/visual items.
 2. Use `K` for hover, `<C-x><C-o>` for completion, `gd` for definition, and `grr` for references (never a `gr` mapping).
-3. Run `:StrdlStart` to create/own the helper and hidden Chromium. It reaches `ready` **without audio**; `:StrdlConnect` is for an already-running helper. The protocol and state machine are implemented and gated with fakes; actual engine startup requires the optional helper dependencies and local assets.
+3. Run `:StrdlStart` to create/own the helper and hidden Chromium. It reaches `ready` **without audio**; `:StrdlConnect` is for an already-running helper. The protocol and state machine are implemented and gated with fakes; actual engine startup requires the optional helper dependencies and local assets. With `runtime.reconnect = true`, an unexpected helper exit triggers bounded internal exponential backoff: a fresh helper re-handshakes and reattaches the engine. Explicit disconnect/quit never retry; see the reason-bearing `StrdlStatusChanged` and `StrdlLog` events in [`doc/strdl.txt`](doc/strdl.txt).
 4. Run `:StrdlEnableAudio` when you want sound. By default `runtime.engine.autoplay_gesture = false` means no gesture is simulated; `'prompt'` asks through `vim.ui.select` on first audio start. The grant is per session only.
 5. Evaluate with `<leader>se` (scope `auto`) or `<leader>sE` / bare `:StrdlEval` (whole buffer). Stop with `<leader>sS`; hardened panic with `<leader>sH`. Auto-eval defaults to `refresh_only` and cannot start a set.
 6. Show visuals with `:StrdlVisual native` or `<leader>sv`; use `:StrdlVisualSummary` for a textual event summary and `:StrdlVisualSnapshot [path]` for a PNG snapshot. Capture pauses when a visual is not visible.
@@ -131,6 +131,8 @@ make parser-install # explicit opt-in parser download/build
 ```
 
 Test output is colorized by default and ends with passed/failed counters plus failure details when a check fails; set `NO_COLOR=1` or `STRDL_NO_COLOR=1` to disable ANSI color.
+
+`tests/integration/real_headless_engine.sh` is an opt-in real-engine smoke check, not a required gate: it is never called by `tests/run.sh` or `make test`. Run it only with `STRDL_REAL_ENGINE=1` (or via `make real-engine-smoke`) and local helper dependencies; it checks Node/`playwright-core`, exchanges `hello`/`connect`/`evaluate`/`quit` over helper stdio using the bundled local page, and prints `SKIP` when not enabled or when prerequisites are absent. No installation or network access is performed by the script.
 
 `make parser-install` may download and build `tree-sitter-strudel@2.0.2`; it is never part of `check` or `verify`. Contributor and agent workflow rules are in [`AGENTS.md`](AGENTS.md), and the gating test policy is in [`docs/TEST_PLAN.md`](docs/TEST_PLAN.md).
 
