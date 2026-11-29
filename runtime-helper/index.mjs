@@ -18,6 +18,7 @@ import { createBrowser } from './browser.mjs';
 import { createEngine } from './engine.mjs';
 import { attachPageEvents, emitLog } from './events.mjs';
 import { createVisualController, visualCapabilities } from './visuals.mjs';
+import { createMetrics } from './metrics.mjs';
 
 const HELPER_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
@@ -64,6 +65,8 @@ export function createDispatcher(options = {}) {
   let evaluating = null;
   let pendingEval = null;
   let visual = null;
+  let cancelEpoch = 0;
+  const metrics = createMetrics();
 
   const log = (level, message, data = null) => emitLog(emit, session, level, message, data);
 
@@ -88,7 +91,10 @@ export function createDispatcher(options = {}) {
         }
         return activeEngine.patternEvents(source, view, visualOptions);
       },
-      onWarning: (data) => log('warn', data.message, { code: data.code }),
+      onWarning: (data) => {
+        metrics.recordFrame(data.code === 'frame_oversize' ? 'oversize' : 'invalid', 0);
+        log('warn', data.message, { code: data.code });
+      },
     });
     return visual;
   }
@@ -144,6 +150,21 @@ export function createDispatcher(options = {}) {
     return engine;
   }
 
+  function bumpCancelEpoch() {
+    cancelEpoch += 1;
+    cancelPendingEvaluate();
+  }
+
+  function skippedEvaluateResult() {
+    return {
+      ok: true,
+      eval_error: null,
+      latency_ms: 0,
+      skipped: true,
+      reason: 'control_cancelled',
+    };
+  }
+
   async function handle(request) {
     const method = request.method;
     const params = isRequest(request) && request.params && typeof request.params === 'object'
@@ -180,6 +201,7 @@ export function createDispatcher(options = {}) {
     }
 
     if (method === 'disconnect') {
+      bumpCancelEpoch();
       if (visual) {
         visual.pause();
       }
@@ -215,6 +237,7 @@ export function createDispatcher(options = {}) {
     }
 
     if (method === 'stop' || method === 'pause' || method === 'hush') {
+      bumpCancelEpoch();
       await requireEngine()[method]();
       return {};
     }
@@ -236,6 +259,7 @@ export function createDispatcher(options = {}) {
     }
 
     if (method === 'quit') {
+      bumpCancelEpoch();
       await closeInternal();
       return { state: 'absent' };
     }
@@ -287,9 +311,25 @@ export function createDispatcher(options = {}) {
     }
 
     const activeEngine = requireEngine();
+    const epoch = cancelEpoch;
+    metrics.recordEvalTrigger();
+    await new Promise((resolve) => setImmediate(resolve));
+    if (epoch !== cancelEpoch) {
+      metrics.recordEval(0, 'cancelled');
+      return skippedEvaluateResult();
+    }
+
+    const startedAt = metrics.now();
     emitStatus('evaluating');
     try {
       const result = await activeEngine.evaluate(params.code, meta);
+      const duration = metrics.now() - startedAt;
+      if (epoch !== cancelEpoch) {
+        metrics.recordEval(duration, 'cancelled');
+        emitStatus(connectedState);
+        return skippedEvaluateResult();
+      }
+      metrics.recordEval(duration, 'completed');
       emitStatus(connectedState);
       return {
         ok: true,
@@ -298,6 +338,13 @@ export function createDispatcher(options = {}) {
         skipped: false,
       };
     } catch (error) {
+      const duration = metrics.now() - startedAt;
+      if (epoch !== cancelEpoch) {
+        metrics.recordEval(duration, 'cancelled');
+        emitStatus(connectedState);
+        return skippedEvaluateResult();
+      }
+      metrics.recordEval(duration, 'failed');
       emitStatus(connectedState);
       const preflightCodes = new Set([
         'hello_required',
@@ -324,6 +371,18 @@ export function createDispatcher(options = {}) {
     return success(id, result);
   }
 
+  function cancelPendingEvaluate() {
+    if (!pendingEval) {
+      return;
+    }
+    const entry = pendingEval;
+    pendingEval = null;
+    const response = emitResponse(entry.request.id, skippedEvaluateResult());
+    entry.resolve(response);
+    metrics.recordEvalTrigger();
+    metrics.recordEval(0, 'cancelled');
+  }
+
   function makeFailure(id, error) {
     const info = errorInfo(error);
     return failure(id, info.code, info.message, info.retryable);
@@ -337,8 +396,11 @@ export function createDispatcher(options = {}) {
 
   async function run(request) {
     try {
-      return emitResponse(request.id, await handle(request));
+      const result = await handle(request);
+      metrics.recordControl('executed', request.method);
+      return emitResponse(request.id, result);
     } catch (error) {
+      metrics.recordControl('executed', request.method);
       return emitFailure(request.id, error);
     }
   }
@@ -356,6 +418,7 @@ export function createDispatcher(options = {}) {
       return;
     }
     entry.stale = true;
+    metrics.recordEval(0, 'superseded');
     const response = emitFailure(
       entry.request.id,
       new ProtocolError('eval_superseded', 'A newer evaluation superseded this request.', true),
@@ -409,10 +472,12 @@ export function createDispatcher(options = {}) {
       return Promise.resolve(emitFailure(message?.id ?? 0, error));
     }
 
+    metrics.recordEvent('received', request.method);
     if (request.method === 'evaluate') {
       return coalesceEvaluate(request);
     }
 
+    metrics.recordControl('queued', request.method);
     const next = () => run(request);
     controlChain = controlChain.then(next, next);
     return controlChain;
@@ -452,6 +517,9 @@ export function createDispatcher(options = {}) {
     },
     get consent() {
       return consentGranted ? 'granted' : 'not granted';
+    },
+    get metrics() {
+      return metrics.snapshot();
     },
   };
 }

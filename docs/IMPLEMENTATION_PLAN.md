@@ -1,6 +1,6 @@
 # Implementation Plan — `strdl.nvim` (planned)
 
-**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is in this increment; real capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. WP5's deterministic eval/API/UI core is in this increment: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, canonical API, and thin commands. Measured perf metrics and the full dashboard/glossary remain later work, so WP5 is PARTIAL. WP6's deterministic snippet/Telescope core is in this increment; real Telescope verification and active Tree-sitter highlighting remain outstanding, so WP6 is PARTIAL. WP7's named deterministic test layers, first-release CI workflow, opt-in real LSP/Telescope/ABI scripts, changelog, and release checklist are in this increment; CI has not been run here and the helper lockfile/assets remain absent, so WP7 is PARTIAL. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9, external I/O is WP11, and the remaining work packages below stay pending.
+**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is in this increment; real capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. WP5's deterministic eval/API/UI core is in this increment: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, canonical API, and thin commands. Measured perf metrics and the full dashboard/glossary remain later work, so WP5 is PARTIAL. WP6's deterministic snippet/Telescope core is in this increment; real Telescope verification and active Tree-sitter highlighting remain outstanding, so WP6 is PARTIAL. WP7's named deterministic test layers, first-release CI workflow, opt-in real LSP/Telescope/ABI scripts, changelog, and release checklist are in this increment; CI has not been run here and the helper lockfile/assets remain absent, so WP7 is PARTIAL. WP8's deterministic observability core is in this increment: advisory eval/frame counters, bounded helper event backpressure, strict control priority, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, and a local JSON `health_report()`. Advisory timing measurements and real-engine/high-rate verification remain outstanding, so WP8 is PARTIAL. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9, external I/O is WP11, and the remaining work packages below stay pending.
 
 This plan supersedes older wording in the repository. Where earlier documents describe a browser-attach/CDP runtime as the default, that text is historical prior art and is explicitly overridden here.
 
@@ -227,7 +227,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP5 — Evaluation, feedback, commands, and UI
 
-**Status:** PARTIAL — deterministic Lua core, API, commands, keymaps, and feedback are implemented and covered by local specs. Measured performance metrics, the full dashboard/glossary, and real-engine evaluation remain unverified or later work.
+**Status:** PARTIAL — deterministic Lua core, API, commands, keymaps, and feedback are implemented and covered by local specs. WP8 counters are implemented as advisory local measurements; the full dashboard/glossary and real-engine evaluation remain unverified or later work.
 
 **Goal:** Safe whole-buffer evaluation by default, explicit fragment composition, and non-modal performance feedback including autocommands.
 
@@ -262,7 +262,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 **Verified by:** focused local specs `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`, `tests/unit/config_spec.lua`, and `tests/unit/lsp_spec.lua`. The full deterministic gate `NO_COLOR=1 make verify` passed with 110 checks and 0 failures across 13 specs. `make syntax` parsed 42 Lua files; `sh -n tests/run.sh tests/integration/real_headless_engine.sh`, `make docs-tags && make clean`, and `git diff --check` were clean. No changed JavaScript files existed, so `node --check` was not applicable. No real browser, visible window, network, install, real LSP server, real engine, or telemetry was used.
 
-**Remaining for DONE:** measured eval/frame metrics and a bounded latency/fps counter surface (later performance work), the full dashboard/glossary/troubleshooting UX (later onboarding work), integration-level panic/stop ordering and real hidden-Chromium evaluation, and end-to-end verification on the real engine. `:StrdlPerf`, `:StrdlTutorial`, and bare `:Strdl` are registered and functional as local stubs, not as the full planned UX.
+**Remaining for DONE:** advisory timing measurement on a real high-rate stream (WP8), the full dashboard/glossary/troubleshooting UX (later onboarding work), integration-level panic/stop verification against the real hidden Chromium, and end-to-end verification on the real engine. `:StrdlPerf` reports implemented WP8 counters; `:StrdlTutorial` and bare `:Strdl` remain local stubs, not the full planned UX.
 
 **Dependencies:** WP2 and WP3; WP4 for visual integration.
 
@@ -412,7 +412,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP8 — Performance and observability
 
-**Status:** PENDING (post-first-release, P1).
+**Status:** PARTIAL (post-first-release, P1). Implemented locally with deterministic fakes; advisory timing measurement and real-engine/high-rate verification remain.
 
 **Goal:** Bound eval/frame work, enforce strict control ordering, and make behavior observable through structured logs, stable event/status schemas, a `perf` report, and an exportable health report — without blocking editing.
 
@@ -440,6 +440,10 @@ This plan supersedes older wording in the repository. Where earlier documents de
 - Control ordering is deterministic and observable in status/events; no eval runs after `panic`/`stop`.
 - Logs honor levels/redaction; default logs contain no composition text and no frame payloads, and enabling `include_code` warns.
 - Autocommand and status payload schemas are stable and documented; `perf` and `health_report` produce structured, local-only output.
+
+**Implemented:** `lua/strdl/perf.lua` records bounded eval, frame, event, and control counters with advisory budget comparisons; `lua/strdl/log.lua` emits leveled, redacted entries and warns once on `debug.include_code`; `lua/strdl/events.lua` and `lua/strdl/status.lua` expose versioned schemas; `lua/strdl/health_report.lua` produces local JSON; `runtime-helper/metrics.mjs` records matching helper-side counters. Runtime event handling uses a bounded queue with oldest-first drop. `stop`/`pause`/`hush` are prioritized ahead of default controls, and `panic` enqueues mute/stop/hush as one highest-priority barrier that blocks new evals; cancellation also reaches the helper through a cancel epoch, which clears a coalesced pending evaluate, skips a not-yet-started evaluate, and hides the result of engine work that had already started. `perf()` and `:StrdlPerf` report counters, bounded duration samples, and observed queue depths; `health_report()` returns a JSON string. Deterministic specs live in `tests/unit/observability_spec.lua` and `tests/helper/metrics.test.mjs`; the `observability` layer runs both and is no longer a `SKIP`.
+
+**Remaining for DONE:** run the advisory timing procedure in `docs/TEST_PLAN.md` on a local high-rate synthetic stream and report median/p95 without gating CI; verify real hidden-engine frame bursts and slow-eval behavior; confirm helper metrics stay bounded under a real high-rate stream; and complete a follow-on release increment. No timing budget miss may fail a required gate.
 
 **Dependencies:** WP3, WP4 (frame metrics), WP5 (events/API), WP7 (harness).
 

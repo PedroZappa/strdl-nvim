@@ -30,6 +30,10 @@ tree.
 - WP7: named deterministic test layers, first-release CI workflow, opt-in real
   LSP/Telescope/ABI/engine scripts, this changelog, and the release checklist in
   `docs/RELEASE.md`.
+- WP8: advisory eval/frame/event/control counters, bounded helper-event
+  backpressure, strict control priority with helper-side cancellation,
+  structured/redacted logs, versioned event/status schemas, a measured
+  `:StrdlPerf`, and a local JSON `health_report()`.
 
 ### Known limitations
 
@@ -37,4 +41,6 @@ tree.
   verified with local bundled Strudel assets.
 - WP5 and WP6 remain PARTIAL until real-engine/Telescope verification and the
   full dashboard/glossary land in later work.
-- WP8–WP13 are post-first-release work and are not claimed here.
+- WP8 is PARTIAL: advisory timing measurement and real-engine/high-rate
+  verification remain. WP9–WP13 are post-first-release work and are not claimed
+  here.

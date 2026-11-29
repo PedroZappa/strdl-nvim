@@ -55,8 +55,8 @@ Node helper specs, and the structured health report. It never starts a real
 browser, real server, real Telescope, network operation, or parser install.
 
 Named deterministic layers are available through `make test-layer LAYER=<name>`
-for `all`, `unit`, `lsp`, `runtime`, `visual`, and `picker`. Future layers
-(`observability`, `workspace`, `io`, `ux`, `session`) report `SKIP` until their
+for `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, and `observability`.
+Future layers (`workspace`, `io`, `ux`, `session`) report `SKIP` until their
 work packages land. The `integration` layer is opt-in only.
 
 ## Required CI
@@ -105,6 +105,8 @@ service.
   local helper dependencies that are not installed or vendored by the gate.
 - Full draw view selection, accessibility fallbacks, project-local config,
   snippet trust/recents, samples, exports, OSC/WebMIDI, onboarding, and
-  multi-session are post-first-release work (WP8–WP13).
-- `:StrdlPerf`, `:StrdlTutorial`, and bare `:Strdl` are local stubs until their
-  full UX and measured metrics land.
+  multi-session are post-first-release work (WP9–WP13).
+- WP8 metrics are advisory and measured only with local synthetic fixtures;
+  real hidden-engine high-rate timing remains unverified. `:StrdlTutorial`
+  and bare `:Strdl` remain local stubs until their full UX lands; `:StrdlPerf`
+  reports the implemented WP8 counters.

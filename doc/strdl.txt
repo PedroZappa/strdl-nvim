@@ -608,20 +608,32 @@ recents, and favorites are described in |strdl-workspace|.
 ==============================================================================
 PERFORMANCE AND OBSERVABILITY                              *strdl-performance*
 
-The WP5 feedback core is available; measured performance metrics remain a
-planned work package. The current behavior is:
+The WP8 observability core is available; timing budgets are advisory and are
+not hard gates. The current behavior is:
 
-- :StrdlPerf / strdl.perf() shows the configured eval/frame budgets plus
-  local history and log counter totals. It does not yet report measured eval
-  latency, helper round-trip time, fps, or dropped frames.
-- Counters are advisory, local-only, and never sent to an external service.
-- The eval trigger path target is roughly 16 ms of synchronous work on a
-  typical buffer; visual frame handling must not block typing.
-- Slow renderers drop older queued frames; the newest queued frame wins. The
-  native visualizer keeps a bounded event window
-  (visual.native.event_window_cycles).
-- :StrdlLogs and the structured log bridge are the error path. With
-  ui.logs = 'quickfix' (default) the log view opens in quickfix; with
+- :StrdlPerf / strdl.perf() reports eval, frame, event, and control counters,
+  bounded duration samples, budget overruns, eval/history/log totals, and
+  observed queue depths. Values are local-only and never sent externally.
+- runtime.performance = { eval_budget_ms = 16, frame_budget_ms = 4,
+  track_metrics = true } sets advisory budgets. A slow eval or frame stream is
+  degraded by latest-wins eval coalescing and bounded frame/event queues, not
+  by blocking Neovim.
+- stop, pause, and hush are applied ahead of default-priority controls and
+  cancel pending evaluation; panic cancels auto-eval, then mutes, stops, and
+  hushes as one highest-priority barrier. No queued eval is started after stop
+  or panic. The helper also cancels a not-yet-started eval on stop/pause/hush,
+  including a coalesced pending eval; engine work already in flight cannot be
+  force-aborted, but its result and errors are suppressed and helper status
+  returns to ready.
+- Helper events use a bounded queue (64 entries); oldest events are dropped
+  first and counted under counters.events.dropped. Frames use the existing
+  bounded visual queues; newest queued frames win.
+- :StrdlLogs and the structured log bridge are the error path. Structured log
+  levels are debug|info|warn|error. debug.enable = false suppresses debug
+  records and debug.level filters lower levels. Composition text and base64
+  frame payloads are redacted by default; debug.include_code = true is an
+  explicit opt-in that emits a one-time warning and never includes frames.
+  With ui.logs = 'quickfix' (default) the log view opens in quickfix; with
   'scratch' it opens in a dedicated non-listed buffer. No modal prompts are
   used during a set.
 - ui.eval_marks draws a temporary highlight over the evaluated range, cleared
@@ -749,8 +761,8 @@ Commands marked "implemented" are live thin wrappers over the Lua API; all
 others are planned contracts. The :StrdlVisual* entries are WP4 core thin
 wrappers; real hidden-Chromium capture remains unverified. WP5 registers the
 eval/control/feedback commands, :StrdlPerf, :StrdlTutorial, and bare :Strdl as
-thin wrappers; their full metrics/dashboard/glossary content remains later
-work.
+thin wrappers; :StrdlPerf now reports WP8 advisory metrics, while the full
+dashboard/glossary remains later work.
 
 :Strdl                             Show command/API overview (implemented).
 :StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/buffer;
@@ -760,7 +772,7 @@ work.
                                    (implemented).
 :StrdlHush                         Clear named patterns and transforms
                                    (implemented).
-:StrdlPanic                        Stop + hush + mute (implemented).
+:StrdlPanic                        Mute + stop + hush (implemented).
 :StrdlTempo {bpm}                  Set tempo; mapping prefills current BPM
                                    (implemented).
 :StrdlMute                         Toggle mute (implemented).
@@ -785,8 +797,8 @@ work.
 :StrdlDiagnostics mute/unmute/toggle  Control diagnostic display (implemented).
 :StrdlToggleAutoEval               Toggle debounced auto-eval (implemented).
 :StrdlHistory                      Open bounded eval history (implemented).
-:StrdlPerf                         Show local budget/counter summary
-                                   (implemented stub; measured metrics later).
+:StrdlPerf                         Show local budgets, counters, duration
+                                   samples, and observed queue depths.
 :StrdlTutorial                     Open a local, offline quick-start buffer
                                    (implemented stub; full guide later).
 :StrdlInfo                         Show session, LSP, parser, and runtime status (implemented).
@@ -884,8 +896,8 @@ strdl.restart_lsp() re-registers and re-enables the built-in config;
 strdl.diagnostics('mute'|'unmute'|'toggle') changes only namespace-scoped
 display. strdl.eval() with no arguments evaluates the buffer.
 strdl.grant_autoplay() grants consent for the current session only.
-strdl.health() runs the interactive check; strdl.health_report() returns
-structured data.
+strdl.health() runs the interactive check; strdl.health_report() returns a
+local JSON string with schema strdl/health_report/1.
 
 strdl.visual.show() and strdl.visual.stop() accept a source shorthand or a
 table. status() and summary() accept source = 'all'. WP4 snapshot() targets
@@ -897,15 +909,25 @@ visual.visibility with visual_visibility as an alias.
 ==============================================================================
 AUTOCOMMANDS                                              *strdl-autocommands*
 
-Exactly five User autocommands are implemented, with these payload schemas.
-Every payload includes version = 'strdl/1':
+Exactly five User autocommands are implemented. Schemas are versioned with
+strdl/1; every payload includes version = 'strdl/1' and event = <User name>:
 
-  StrdlEvalPre        { bufnr, range, scope, code, session, should_hush, version }
-  StrdlEvalPost       { bufnr, range, scope, ok, latency_ms, error, session, version }
-  StrdlRuntimeError   { message, code, session, source } (implemented)
-  StrdlLog            { level, message, data, session, version } (implemented)
-  StrdlStatusChanged  { component = 'runtime'|'lsp'|'visual', state, previous,
-                        session, provider, reason, version } (implemented)
+  StrdlEvalPre        { version, event, bufnr, range, scope, code, session,
+                        should_hush }
+  StrdlEvalPost       { version, event, bufnr, range, scope, ok, latency_ms,
+                        session, error? }
+  StrdlRuntimeError   { version, event, code, message, session, source,
+                        retryable? }
+  StrdlLog            { version, event, level, message, session, time, data? }
+  StrdlStatusChanged  { version, event, component, state, previous, session,
+                        provider, reason?, code?, attempt?, cause? }
+
+status schema (strdl.status(), version strdl/1): { version, schema, component,
+state, session, provider, consent, attached, evaluating, pending_eval,
+reconnecting, reconnect_attempts, log_count, event_queue_depth,
+control_queue_depth, auto_eval, muted, history_count, last_error?, handshake?,
+provider_status? }. Disconnected, error, and consent-denied states are
+represented through state/reason/code/last_error without adding fields.
 
 Runtime status reasons are listed in |strdl-reconnect|. A matching StrdlLog
 entry accompanies each reason-bearing transition with data.reason set to the
@@ -945,7 +967,9 @@ HEALTH REPORT                                              *strdl-health-report*
 After a successful start, :checkhealth prints the full negotiated handshake:
 helper_version, protocol_version, bundled @strudel package versions,
 Chromium version, and capabilities. The same handshake is exposed through
-runtime status, and strdl.health_report() returns it as a structured table.
+runtime status, and strdl.health_report() returns a local JSON string with
+schema strdl/health_report/1 containing health data, perf counters, and the
+versioned status/event schemas.
 Before handshake, those values are reported as unavailable rather than
 guessed. Consent is reported as "not granted", "prompt configured", or
 "granted". Config version and protocol version are reported separately from
@@ -1067,7 +1091,8 @@ config migration
   rewrite or code execution.
 
 health report
-  Structured output of :checkhealth strdl via strdl.health_report().
+  Local JSON report from strdl.health_report() with schema
+  strdl/health_report/1; includes :checkhealth data, perf counters, and schemas.
 
 snapshot / summary
   Local PNG from a buffered draw/hydra frame / text description of active

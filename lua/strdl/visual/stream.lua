@@ -2,6 +2,7 @@ local M = {}
 
 local visual_state = require('strdl.visual.state')
 local image = require('strdl.visual.image')
+local perf = require('strdl.perf')
 
 local FRAME_EVENTS = { visual_frame = true, frame = true }
 local HANDLED_EVENTS = {
@@ -199,12 +200,15 @@ function Stream:validate_batch(batch)
 end
 
 function Stream:queue_frame(frame)
+  local started = perf.now()
   if self.pause_when_hidden and type(frame) == 'table' and visual_state.is_source(frame.source)
     and self.state:source(frame.source).paused then
+    perf.record_frame('paused', perf.now() - started)
     return self:drop_paused(frame.source)
   end
   local record, code, message = self:validate_frame(frame)
   if not record then
+    perf.record_frame(code == 'frame_oversize' and 'oversize' or 'invalid', perf.now() - started)
     local meta = type(frame) == 'table' and {
       source = frame.source,
       stream_id = frame.stream_id,
@@ -215,6 +219,7 @@ function Stream:queue_frame(frame)
   end
 
   self.state:queue_frame(record)
+  perf.record_frame('queued', perf.now() - started)
   self.state:register_stream(record.source, record.stream_id, {
     view = record.view,
     window = record.window,
@@ -229,12 +234,15 @@ function Stream:queue_frame(frame)
 end
 
 function Stream:queue_batch(batch)
+  local started = perf.now()
   if self.pause_when_hidden and type(batch) == 'table' and batch.source == 'native'
     and self.state:source('native').paused then
+    perf.record_frame('paused', perf.now() - started)
     return self:drop_paused('native')
   end
   local record, code, message = self:validate_batch(batch)
   if not record then
+    perf.record_frame('invalid', perf.now() - started)
     local meta = type(batch) == 'table' and {
       source = batch.source,
       stream_id = batch.stream_id,
@@ -245,6 +253,7 @@ function Stream:queue_batch(batch)
   end
 
   self.state:queue_batch(record)
+  perf.record_frame('queued', perf.now() - started)
   self.state:register_stream('native', record.stream_id, {
     view = record.view,
     window = record.window,

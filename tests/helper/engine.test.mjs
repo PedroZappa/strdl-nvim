@@ -303,12 +303,14 @@ export default [
         meta: { bufnr: 2, autostart: false },
       }));
 
+      await flush();
       assert.equal(engine.calls.length, 1);
       const firstResponse = await first;
       assert.equal(firstResponse.ok, false);
       assert.equal(firstResponse.error.code, 'eval_superseded');
 
       engine.calls[0].resolve({ ok: true, eval_error: null, latency_ms: 1 });
+      await flush();
       await flush();
       assert.equal(engine.calls.length, 2);
 

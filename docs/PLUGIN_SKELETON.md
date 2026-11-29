@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus the WP1–WP6 deterministic cores and the WP7 first-release gate increment.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, and thin commands. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP3–WP7 remain PARTIAL until their documented real-world/CI verification completes. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, accessibility, workspace, exports, onboarding, and multi-session work is WP8–WP13. Nothing here should be read as a statement that those later features have been built.
+**Status: design contract plus the WP1–WP7 deterministic cores/gate and the WP8 deterministic observability core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, and thin commands. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP8 implements advisory perf counters, bounded event backpressure, strict control priority with helper-side cancellation, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, and a local JSON `health_report()`. WP3–WP8 remain PARTIAL until their documented real-world/CI verification completes. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, accessibility, workspace, exports, onboarding, and multi-session work is WP9–WP13. Nothing here should be read as a statement that those WP9–WP13 features have been built.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -203,6 +203,11 @@ Notes on the proposed tree:
 | `lua/strdl/logs.lua` | Bounded runtime log/error buffers, structured refusal/consent-denial entries, quickfix/scratch presentation, coalescing. |
 | `lua/strdl/ui.lua` | Statusline component, eval extmarks, non-modal warnings/skipped notices, `:StrdlInfo` data collection. |
 | `lua/strdl/api.lua` | Stable programmatic wrappers behind the public API, including `grant_autoplay`, `perf`, `health_report`, and `health`. |
+| `lua/strdl/perf.lua` | Advisory eval/frame/event/control counters, bounded duration samples, and status-derived queue depths. |
+| `lua/strdl/log.lua` | Leveled structured log entries with redaction and one-time `debug.include_code` warning. |
+| `lua/strdl/events.lua` | Versioned schemas and emission for the five `User` autocommands. |
+| `lua/strdl/status.lua` | Versioned runtime status schema used by `strdl.status()` and health reports. |
+| `lua/strdl/health_report.lua` | Local JSON health report with schema `strdl/health_report/1`. |
 | `lua/strdl/session.lua` | Default `default` session, lifecycle transitions, consent state, `VimLeavePre` reaping, experimental `sessions()` registry. |
 | `lua/strdl/workspace.lua` | Data-only `.strdl/config.json` loading, precedence, snippet metadata, local sample root, insert/undo semantics. |
 | `lua/strdl/capture.lua` | Stubs for WAV/PNG/event export and optional OSC/MIDI configuration. |
@@ -223,6 +228,7 @@ Notes on the proposed tree:
 | `lua/strdl/health.lua` | `:checkhealth strdl`: Neovim/ABI/parser/query/LSP/Node/helper/hidden-engine/visual-backend/config-version/consent checks plus the full negotiated handshake after start. |
 | `runtime-helper/index.mjs` | Helper process entry: stdin/stdout JSON-lines loop, request dispatch, event emission. |
 | `runtime-helper/protocol.mjs` | Shared `strdl/1` envelope helpers and validation. |
+| `runtime-helper/metrics.mjs` | Advisory helper-side eval/frame/event/control counters with bounded samples. |
 | `runtime-helper/browser.mjs` | Planned hidden/headless Chromium lifecycle and page bootstrap. |
 | `runtime-helper/engine.mjs` | Planned `@strudel/web` / `@strudel/repl` bootstrap inside the hidden page. |
 | `runtime-helper/visuals.mjs` | Planned canvas capture, PNG encoding, fps/byte caps, native pattern-event normalization. |
@@ -506,10 +512,13 @@ function M.logs() end
 -- Per-session autoplay grant; drives the protocol `consent` method.
 function M.grant_autoplay() end
 
--- Returns budgets plus collected counters when runtime.performance.track_metrics is true.
+-- Returns advisory budgets plus bounded eval/frame/event/control counters,
+-- duration sample counts, queue depths, and telemetry = false.
 function M.perf() end
 
--- Structured health data for statusline/tests; M.health() prints :checkhealth-style output.
+-- Returns a local JSON string with schema strdl/health_report/1. It contains
+-- health data, perf counters, and versioned status/event schemas; M.health()
+-- prints :checkhealth-style output.
 function M.health_report() end
 
 ---@return table
@@ -568,16 +577,27 @@ return M
 
 `M.mute(state)` takes a boolean; `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` writes a local PNG from a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata; `M.snippets.register_dirs(dirs)` adds discovery roots. Snippet actions never evaluate.
 
-All five user autocommands are implemented in the deterministic core; every payload includes `version = 'strdl/1'`:
+All five user autocommands are implemented in the deterministic core. Their
+schemas are registered in `lua/strdl/events.lua`; every payload includes
+`version = 'strdl/1'` and `event = <User name>`:
 
 ```lua
--- StrdlEvalPre:        { bufnr, range, scope, code, session, should_hush, version }
--- StrdlEvalPost:       { bufnr, range, scope, ok, latency_ms, error, session, version }
--- StrdlRuntimeError:   { message, code, session, source }
--- StrdlLog:            { level, message, data, session, version }
--- StrdlStatusChanged:  { component = 'runtime'|'lsp'|'visual', state, previous,
---                        session, provider, reason, version }
+-- StrdlEvalPre:        { version, event, bufnr, range, scope, code, session,
+--                        should_hush }
+-- StrdlEvalPost:       { version, event, bufnr, range, scope, ok, latency_ms,
+--                        session, error? }
+-- StrdlRuntimeError:   { version, event, code, message, session, source,
+--                        retryable? }
+-- StrdlLog:            { version, event, level, message, session, time, data? }
+-- StrdlStatusChanged:  { version, event, component, state, previous, session,
+--                        provider, reason?, code?, attempt?, cause? }
 ```
+
+`strdl.status()` uses `{ version, schema, component, state, session, provider,
+consent, attached, evaluating, pending_eval, reconnecting, reconnect_attempts,
+log_count, event_queue_depth, control_queue_depth, auto_eval, muted,
+history_count, last_error?, handshake?, provider_status? }`. The same schema
+is exported in `health_report()`.
 
 Runtime reason values are `helper_exit`, `reconnect_attempt`, `reconnected`,
 `reconnect_retry`, `reconnect_exhausted`, `handshake_failed`,
@@ -832,7 +852,7 @@ Event envelope:
 
 Handshake and consent:
 
-- The first request on every connection must be `hello`. It returns `helper_version`, `protocol_version`, `strudel_packages`, `chromium_version`, and `capabilities`. Placeholder `<resolved>` values above are discovered at handshake time; they are not asserted by this design. After a successful start, `:checkhealth strdl` prints all five fields and `health_report()` mirrors them.
+- The first request on every connection must be `hello`. It returns `helper_version`, `protocol_version`, `strudel_packages`, `chromium_version`, and `capabilities`. Placeholder `<resolved>` values above are discovered at handshake time; they are not asserted by this design. After a successful start, `:checkhealth strdl` prints all five fields and `health_report()` includes them alongside perf counters and versioned status/event schemas.
 - `protocol_version` must equal `strdl/1`; otherwise the helper returns `protocol_version_mismatch` and the connection is not used. Protocol errors surface a code/message with a reason in status and logs; envelope payload data is never copied into them.
 - `connect` only attaches the transport and no longer carries an `autoplay_consent` flag. It never performs a gesture.
 - Gesture-dependent requests require a successful `consent` with `{ "autoplay": true }` in the same session. This is driven by `:StrdlEnableAudio` / `strdl.grant_autoplay()`. `runtime.engine.autoplay_gesture = false` never grants; `'prompt'` may ask but never auto-grants. Consent is per session and is never persisted.

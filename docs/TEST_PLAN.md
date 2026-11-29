@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 and WP4 remain PARTIAL until real hidden-Chromium startup/capture is verified; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and helper lockfile/assets are present. WP8–WP13 layers below stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 and WP4 remain PARTIAL until real hidden-Chromium startup/capture is verified; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output; advisory timing measurement and real-engine/high-rate verification remain, so WP8 is PARTIAL. WP9–WP13 layers below stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -47,7 +47,8 @@ Named layers:
 ./tests/run.sh runtime     # runtime Lua spec plus Node helper tests
 ./tests/run.sh visual      # deterministic visual specs only
 ./tests/run.sh picker      # Telescope-stub/fallback/action specs only
-./tests/run.sh observability|workspace|io|ux|session  # SKIP until their WPs land
+./tests/run.sh observability  # Lua observability specs plus helper metrics specs
+./tests/run.sh workspace|io|ux|session  # SKIP until their WPs land
 ./tests/run.sh integration  # SKIP; use tests/integration/*.sh explicitly
 ```
 
@@ -80,12 +81,15 @@ tests/
     fake_lsp.mjs                stdio fake LSP server with pinned v1 surface
     fake_headless_engine.mjs    versioned JSON-lines fake of the hidden engine
     fake_frame_source.mjs       configurable PNG/event frame producer
+  helper/
+    run.mjs                     Node helper suite entry; STRDL_HELPER_TESTS filters suites
+    metrics.test.mjs            WP8 advisory helper-metric specs
   unit/
+    observability_spec.lua      WP8 deterministic observability specs
   lsp/
   runtime/
   visual/
   picker/
-  observability/
   workspace/
   io/
   ux/
@@ -93,8 +97,9 @@ tests/
   integration/
 ```
 
-Future layers will add `observability`, `workspace`, `io`, `ux`, and `session`
-spec directories under their owning work packages. Fakes communicate with
+The `observability` layer runs `tests/unit/observability_spec.lua` plus the
+`metrics` helper suite. Future layers will add `workspace`, `io`, `ux`, and
+`session` spec directories under their owning work packages. Fakes communicate with
 Neovim through stdio or Lua callbacks; no required test assumes a real Chromium
 process, a real LSP server, or an installed Telescope.
 
@@ -141,7 +146,7 @@ Verify:
 
 ### 4. Headless runtime helper and provider tests
 
-Current files: `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/{harness,protocol.test,engine.test,run}.mjs`. These run through `tests/run.sh`; no real browser, visible window, installed helper dependencies, network, or telemetry is involved.
+Current files: `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/{harness,protocol.test,engine.test,visual.test,metrics.test,run}.mjs`. These run through `tests/run.sh`; no real browser, visible window, installed helper dependencies, network, or telemetry is involved.
 
 Verified now:
 - Lua and Node protocol helpers build and decode versioned JSON-lines envelopes; malformed lines and unknown versions produce structured diagnostics/failures rather than being treated as compatible.
@@ -251,19 +256,19 @@ Verify:
 - Image backend status is reported for 0.13+ `vim.ui.img`, 0.11/0.12 optional backends, and ANSI/ASCII fallback.
 - Health explicitly states that **no visible browser window is expected** for the default headless provider.
 - Health reports `config_version`, `protocol_version`, handshake versions/capabilities, and current autoplay consent state; a mismatched version or denied consent is surfaced distinctly rather than shown as ready.
-- `:StrdlHealth` produces the same output as `:checkhealth strdl`, and `strdl.health_report()` produces an exportable structured report.
+- `:StrdlHealth` produces the same output as `:checkhealth strdl`, and `strdl.health_report()` returns local JSON with schema `strdl/health_report/1`.
 - Good state reports all components ready; disabling runtime/LSP suppresses their process-start checks without hiding their status.
 
 ### 9. Performance, observability, and structured logging (WP8)
 
-Planned files: `tests/observability/schemas_spec.lua`, `tests/observability/logs_spec.lua`, `tests/observability/perf_spec.lua`.
+Implemented files: `tests/unit/observability_spec.lua` and `tests/helper/metrics.test.mjs`, selected by `make test-layer LAYER=observability` / `tests/run.sh observability`.
 
 Verify:
 - Stable, versioned payload schemas for all five `User` autocommands (`StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`): assert exact field names/types from the fake events, with schema version aligned to `config_version` and protocol `strdl/1`.
 - A documented status schema feeds statusline output; disconnected, error, and consent-denied states are represented without inventing fields.
 - Log levels `debug|info|warn|error`: `debug.enable = false` suppresses debug records, `debug.level` filters as documented, and `debug.include_code = false` redacts composition text and base64 frame payloads. With `include_code = true`, a one-time warning is emitted.
 - `strdl.perf()` / `:StrdlPerf` report collected counters and durations in the documented shape; budget overruns are recorded as advisory data, never treated as a hard CI failure.
-- Strict control ordering: `stop`/`pause`/`hush`/`panic` are applied before any queued eval, and no eval runs after `panic`/`stop`.
+- Strict control ordering: `stop`/`pause`/`hush`/`panic` are applied before any queued eval, no eval runs after `panic`/`stop`, the helper cancel epoch clears a coalesced pending evaluate and skips a not-yet-started evaluate, and an already-started engine result is suppressed rather than reported as a set.
 - Backpressure counters stay bounded under a synthetic high-rate event stream; frames are dropped rather than accumulating unbounded memory.
 - `strdl.health_report()` emits a structured local JSON report; no test opens a socket or sends data externally.
 
@@ -448,7 +453,7 @@ Unchecked items are future work or require an external CI run.
 - [ ] Snippet discovery metadata, trust warnings, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
 - [ ] Project config precedence (`setup()` > project config > defaults), data-only enforcement, and recents/favorites opt-out are covered.
 - [x] Eval composition, safety, `bufnr` targeting, bounded history, `refresh_only` skip notice, auto-eval cancellation, and all five versioned `User` autocommands are covered.
-- [ ] Log levels/redaction, strict control ordering, backpressure, status schema, `perf`, and `health_report` are covered.
+- [x] Log levels/redaction, strict control ordering, backpressure, status schema, `perf`, and `health_report` are covered.
 - [ ] WAV/PNG/event export and opt-in fake OSC/MIDI are covered with no network access.
 - [ ] Tutorial, dashboard, optional text objects, glossary/troubleshooting, statusline format, and `commentstring = '//'` are covered.
 - [ ] Session persistence under `stdpath('data')` with opt-out, named sessions, no browser-profile persistence, and per-session cleanup are covered.

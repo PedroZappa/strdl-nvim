@@ -5,6 +5,9 @@ local protocol = require('strdl.runtime.protocol')
 local headless = require('strdl.runtime.headless')
 local custom = require('strdl.runtime.custom')
 local noop = require('strdl.runtime.noop')
+local events = require('strdl.events')
+local log = require('strdl.log')
+local perf = require('strdl.perf')
 
 M.protocol = protocol
 M.headless = headless
@@ -18,6 +21,8 @@ local current = nil
 local RECONNECT_MAX_ATTEMPTS = 3
 local RECONNECT_BASE_DELAY_MS = 50
 local RECONNECT_MAX_DELAY_MS = 1000
+local EVENT_QUEUE_MAX = 64
+local CONTROL_PRIORITY = { panic = 0, stop = 1, hush = 2, pause = 3 }
 
 local function runtime_error(code, message, retryable)
   return { code = code, message = message, retryable = retryable == true }
@@ -68,9 +73,9 @@ local function default_autoplay_prompt(callback)
 end
 
 local function emit_user(name, payload)
-  local data = vim.deepcopy(payload)
-  data.version = protocol.VERSION
-  vim.api.nvim_exec_autocmds('User', { pattern = name, data = data })
+  local data = events.emit(name, payload)
+  perf.record_event('user_emitted')
+  return data
 end
 
 local Session = {}
@@ -94,8 +99,12 @@ function M.new(options)
     pending_eval = nil,
     control_queue = {},
     control_busy = false,
+    control_barrier = 0,
     logs = {},
     recent_events = {},
+    event_queue = {},
+    event_dispatching = false,
+    control_sequence = 0,
     last_error = nil,
     unsubscribe = nil,
     autoplay_prompt = options.autoplay_prompt or default_autoplay_prompt,
@@ -139,19 +148,18 @@ function Session:subscribe_events(handler)
 end
 
 function Session:log(level, message, data)
-  local entry = {
-    level = level or 'info',
-    message = tostring(message),
-    data = data,
+  local entry = log.emit(level, message, data, {
+    config = self.config,
     session = self.name,
-    time = os.time(),
-  }
+  })
+  if not entry then
+    return
+  end
   self.logs[#self.logs + 1] = entry
   local limit = self.config.runtime.history.max_entries
   while #self.logs > limit do
     table.remove(self.logs, 1)
   end
-  emit_user('StrdlLog', entry)
 end
 
 function Session:transition(state, extra)
@@ -324,17 +332,8 @@ function Session:schedule_reconnect(reason)
   end
 end
 
-function Session:handle_provider_event(event)
+function Session:dispatch_provider_event(event)
   local params = event.params or {}
-  self.recent_events[#self.recent_events + 1] = {
-    type = event.type,
-    params = params,
-    session = self.name,
-  }
-  local limit = self.config.runtime.history.max_entries
-  while #self.recent_events > limit do
-    table.remove(self.recent_events, 1)
-  end
 
   for _, handler in ipairs(vim.deepcopy(self.event_subscribers)) do
     local ok, handler_err = pcall(handler, event)
@@ -380,9 +379,46 @@ function Session:handle_provider_event(event)
   end
 end
 
-function Session:control(method, args, callback)
+function Session:handle_provider_event(event)
+  local params = event.params or {}
+  self.recent_events[#self.recent_events + 1] = {
+    type = event.type,
+    params = params,
+    session = self.name,
+  }
+  local history_limit = self.config.runtime.history.max_entries
+  while #self.recent_events > history_limit do
+    table.remove(self.recent_events, 1)
+  end
+
+  perf.record_event('received', nil, event.type)
+  if #self.event_queue >= EVENT_QUEUE_MAX then
+    table.remove(self.event_queue, 1)
+    perf.record_event('dropped', nil, event.type)
+  end
+  self.event_queue[#self.event_queue + 1] = event
+
+  if self.event_dispatching then
+    return
+  end
+
+  self.event_dispatching = true
+  while #self.event_queue > 0 do
+    local queued = table.remove(self.event_queue, 1)
+    local started = perf.now()
+    local ok, dispatch_err = pcall(self.dispatch_provider_event, self, queued)
+    if not ok then
+      self:log('error', 'runtime event dispatch failed: ' .. tostring(dispatch_err))
+    end
+    perf.record_event('dispatched', perf.now() - started, queued.type)
+  end
+  self.event_dispatching = false
+end
+
+function Session:control(method, args, callback, options)
   args = args or {}
   callback = callback or function() end
+  options = type(options) == 'table' and options or {}
 
   local fn = self.provider[method]
   if type(fn) ~= 'function' then
@@ -390,18 +426,44 @@ function Session:control(method, args, callback)
     return
   end
 
-  self.control_queue[#self.control_queue + 1] = { fn = fn, args = args, callback = callback }
+  local priority = options.priority or CONTROL_PRIORITY[method] or 10
+  local barrier = priority < 10
+  local entry = {
+    fn = fn,
+    args = args,
+    callback = callback,
+    method = method,
+    priority = priority,
+    barrier = barrier,
+    sequence = self.control_sequence,
+  }
+  self.control_sequence = self.control_sequence + 1
+  if barrier then
+    self.control_barrier = self.control_barrier + 1
+  end
+
+  local insert_at = #self.control_queue + 1
+  for index, queued in ipairs(self.control_queue) do
+    if queued.priority > priority then
+      insert_at = index
+      break
+    end
+  end
+  table.insert(self.control_queue, insert_at, entry)
+  perf.record_control('queued')
+
   if self.control_busy then
     return
   end
 
   self.control_busy = true
   local function advance()
-    local entry = table.remove(self.control_queue, 1)
-    if not entry then
+    local current_entry = table.remove(self.control_queue, 1)
+    if not current_entry then
       self.control_busy = false
       return
     end
+    perf.record_control('executed')
 
     local called = false
     local function done(err, result)
@@ -409,7 +471,10 @@ function Session:control(method, args, callback)
         return
       end
       called = true
-      local ok, handler_err = pcall(entry.callback, err, result)
+      if current_entry.barrier then
+        self.control_barrier = math.max(0, self.control_barrier - 1)
+      end
+      local ok, handler_err = pcall(current_entry.callback, err, result)
       if not ok then
         self:log('error', 'runtime control callback failed: ' .. tostring(handler_err))
       end
@@ -417,12 +482,12 @@ function Session:control(method, args, callback)
     end
 
     local call_args = {}
-    for _, value in ipairs(entry.args) do
+    for _, value in ipairs(current_entry.args) do
       call_args[#call_args + 1] = value
     end
     call_args[#call_args + 1] = done
 
-    local ok, call_err = pcall(entry.fn, unpack_fn(call_args, 1, #call_args))
+    local ok, call_err = pcall(current_entry.fn, unpack_fn(call_args, 1, #call_args))
     if not ok then
       done(runtime_error('provider_error', tostring(call_err), false), nil)
     end
@@ -549,6 +614,7 @@ function Session:quit(callback)
     self.pending_eval = nil
     self.closed = true
     self.event_subscribers = {}
+    self.event_queue = {}
     self:transition('absent')
     if err then
       self:log('warn', 'runtime quit reported an error: ' .. (err.message or tostring(err)))
@@ -589,6 +655,7 @@ function Session:cancel_eval(reason, bufnr)
     self:transition('ready')
   end
   if cancelled then
+    perf.record_eval_cancel()
     self:log('info', 'Evaluation cancelled', { reason = reason or 'explicit', code = err.code })
   end
   return cancelled
@@ -596,15 +663,48 @@ end
 
 function Session:stop(callback)
   self:cancel_eval('stop')
-  self:control('stop', {}, callback)
+  self:control('stop', {}, callback, { priority = CONTROL_PRIORITY.stop })
 end
 
 function Session:pause(callback)
-  self:control('pause', {}, callback)
+  self:cancel_eval('pause')
+  self:control('pause', {}, callback, { priority = CONTROL_PRIORITY.pause })
 end
 
 function Session:hush(callback)
-  self:control('hush', {}, callback)
+  self:cancel_eval('hush')
+  self:control('hush', {}, callback, { priority = CONTROL_PRIORITY.hush })
+end
+
+function Session:panic(callback)
+  callback = callback or function() end
+  self:cancel_eval('panic')
+
+  local results = { mute = false, stop = false, hush = false }
+  local completed = 0
+  local reported = false
+  local function finish()
+    completed = completed + 1
+    if completed < 3 or reported then
+      return
+    end
+    reported = true
+    callback(results.stop and results.hush and results.mute, results)
+  end
+
+  self:control('mute', { true }, function(err)
+    results.mute = err == nil
+    finish()
+  end, { priority = CONTROL_PRIORITY.panic })
+  self:control('stop', {}, function(err)
+    results.stop = err == nil
+    finish()
+  end, { priority = CONTROL_PRIORITY.panic })
+  self:control('hush', {}, function(err)
+    results.hush = err == nil
+    finish()
+  end, { priority = CONTROL_PRIORITY.panic })
+  return false
 end
 
 function Session:tempo(bpm, callback)
@@ -739,6 +839,14 @@ function Session:evaluate(code, meta, callback)
     return
   end
 
+  if self.control_barrier > 0 then
+    local err = runtime_error('eval_cancelled', 'Evaluation was cancelled by a pending control.', true)
+    perf.record_eval_cancel()
+    self:log('info', err.message, { reason = 'control_barrier', code = err.code })
+    callback(err, nil)
+    return
+  end
+
   if type(code) ~= 'string' then
     callback(runtime_error('invalid_params', 'evaluate requires string code.', false), nil)
     return
@@ -831,6 +939,8 @@ function Session:status()
     reconnecting = self.reconnecting,
     reconnect_attempts = self.reconnect_attempts,
     log_count = #self.logs,
+    event_queue_depth = #self.event_queue,
+    control_queue_depth = #self.control_queue,
     last_error = self.last_error and vim.deepcopy(self.last_error) or nil,
     provider_status = type(self.provider.status) == 'function' and self.provider.status() or nil,
   }

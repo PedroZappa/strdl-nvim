@@ -4,6 +4,8 @@ local config = require('strdl.config')
 local runtime = require('strdl.runtime')
 local ts = require('strdl.ts')
 local ui = require('strdl.ui')
+local events = require('strdl.events')
+local perf = require('strdl.perf')
 
 local AUTOGROUP = 'strdl_eval_auto'
 local SCOPES = { auto = true, buffer = true, node = true, line = true, selection = true }
@@ -39,9 +41,9 @@ local function eval_error(code, message, retryable)
 end
 
 local function emit(name, payload)
-  local data = vim.deepcopy(payload)
-  data.version = config.PROTOCOL_VERSION
-  vim.api.nvim_exec_autocmds('User', { pattern = name, data = data })
+  local data = events.emit(name, payload)
+  perf.record_event('user_emitted')
+  return data
 end
 
 local function log(session, level, message, data)
@@ -522,11 +524,13 @@ function M.eval(opts, callback)
         error = err,
         session = session_name,
       })
+      perf.record_eval(0, err.code)
       callback(err, { ok = false, reason = err.code })
       return nil, err
     end
   end
 
+  perf.record_eval_trigger()
   emit('StrdlEvalPre', {
     bufnr = bufnr,
     range = range,
@@ -560,6 +564,7 @@ function M.eval(opts, callback)
       post.error = vim.deepcopy(err)
     end
     emit('StrdlEvalPost', post)
+    perf.record_eval(latency, reason or (err and err.code))
 
     local session = runtime.instance()
     record({

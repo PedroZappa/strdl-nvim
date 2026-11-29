@@ -15,14 +15,45 @@ local function notify_error(err)
 end
 
 local function perf_lines(perf)
+  local budgets = perf.budgets or {}
+  local counters = perf.counters or {}
+  local function value(key, fallback)
+    return type(counters[key]) == 'number' and counters[key] or fallback
+  end
+  local function nested(group, key)
+    local entry = counters[group]
+    return type(entry) == 'table' and type(entry[key]) == 'number' and entry[key] or 0
+  end
+
   return {
     'strdl.nvim performance',
-    '  eval budget: ' .. tostring(perf.budgets.eval_ms) .. 'ms',
-    '  frame budget: ' .. tostring(perf.budgets.frame_ms) .. 'ms',
-    '  metrics tracking: ' .. tostring(perf.budgets.track_metrics),
-    '  collected counters: history=' .. tostring(perf.counters.history)
-      .. ' logs=' .. tostring(perf.counters.logs),
-    '  note: extended metrics are implemented in a later work package',
+    '  eval budget: ' .. tostring(budgets.eval_ms) .. 'ms',
+    '  frame budget: ' .. tostring(budgets.frame_ms) .. 'ms',
+    '  metrics tracking: ' .. tostring(budgets.track_metrics),
+    '  history: ' .. tostring(value('history', 0)) .. ' logs: ' .. tostring(value('logs', 0)),
+    '  eval: triggered=' .. tostring(nested('eval', 'triggered'))
+      .. ' completed=' .. tostring(nested('eval', 'completed'))
+      .. ' cancelled=' .. tostring(nested('eval', 'cancelled'))
+      .. ' avg_ms=' .. string.format('%.2f', nested('eval', 'avg_ms'))
+      .. ' max_ms=' .. string.format('%.2f', nested('eval', 'max_ms'))
+      .. ' budget_exceeded=' .. tostring(nested('eval', 'budget_exceeded')),
+    '  frames: queued=' .. tostring(nested('frame', 'queued'))
+      .. ' dropped=' .. tostring(nested('frame', 'dropped'))
+      .. ' invalid=' .. tostring(nested('frame', 'invalid'))
+      .. ' avg_ms=' .. string.format('%.2f', nested('frame', 'avg_ms'))
+      .. ' max_ms=' .. string.format('%.2f', nested('frame', 'max_ms'))
+      .. ' budget_exceeded=' .. tostring(nested('frame', 'budget_exceeded')),
+    '  events: received=' .. tostring(nested('events', 'received'))
+      .. ' dispatched=' .. tostring(nested('events', 'dispatched'))
+      .. ' dropped=' .. tostring(nested('events', 'dropped')),
+    '  controls: queued=' .. tostring(nested('controls', 'queued'))
+      .. ' executed=' .. tostring(nested('controls', 'executed')),
+    '  samples: eval=' .. tostring((perf.samples or {}).eval or 0)
+      .. ' frame=' .. tostring((perf.samples or {}).frame or 0)
+      .. ' events=' .. tostring((perf.samples or {}).events or 0),
+    '  observed: event_depth=' .. tostring((perf.observed or {}).event_queue_depth or 0)
+      .. ' control_depth=' .. tostring((perf.observed or {}).control_queue_depth or 0)
+      .. ' auto_eval=' .. tostring((perf.observed or {}).auto_eval == true),
   }
 end
 

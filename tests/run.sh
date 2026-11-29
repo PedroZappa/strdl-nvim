@@ -34,7 +34,13 @@ else
       set -- "$repo/tests/picker"
       run_helper=0
       ;;
-    observability|workspace|io|ux|session)
+    observability)
+      set -- "$repo/tests/unit/observability_spec.lua"
+      run_helper=1
+      STRDL_HELPER_TESTS=metrics
+      export STRDL_HELPER_TESTS
+      ;;
+    workspace|io|ux|session)
       printf 'SKIP: %s layer has no required first-release specs; see docs/TEST_PLAN.md\n' "$1"
       exit 0
       ;;

@@ -3,11 +3,15 @@ local M = {}
 local config = require('strdl.config')
 local eval_module = require('strdl.eval')
 local logs_module = require('strdl.logs')
+local log = require('strdl.log')
 local ui = require('strdl.ui')
 local runtime = require('strdl.runtime')
 local snippets = require('strdl.snippets')
 local visual = require('strdl.visual')
 local health = require('strdl.health')
+local health_report = require('strdl.health_report')
+local status_module = require('strdl.status')
+local perf = require('strdl.perf')
 local lsp = require('strdl.lsp')
 local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
@@ -33,6 +37,8 @@ end
 
 function M.setup(current_cfg)
   muted = false
+  perf.reset()
+  log.reset()
   eval_module.setup(current_cfg)
   snippets.setup(current_cfg)
 end
@@ -101,18 +107,7 @@ function M.panic(callback)
   end
 
   muted = true
-  local results = { stop = false, hush = false, mute = false }
-  session:stop(function(stop_err)
-    results.stop = stop_err == nil
-    session:hush(function(hush_err)
-      results.hush = hush_err == nil
-      session:mute(true, function(mute_err)
-        results.mute = mute_err == nil
-        callback(stop_err == nil and hush_err == nil and mute_err == nil, results)
-      end)
-    end)
-  end)
-  return true
+  return session:panic(callback)
 end
 
 function M.tempo(bpm, callback)
@@ -149,17 +144,13 @@ function M.logs(opts)
 end
 
 function M.status()
-  local session = runtime.instance()
-  local status = session and session:status() or {
-    state = 'absent',
-    session = cfg().runtime.default_session,
-    provider = cfg().runtime.provider,
-    consent = 'not granted',
-  }
-  status.auto_eval = eval_module.auto_eval_enabled()
-  status.muted = muted
-  status.history_count = #eval_module.history({})
-  return status
+  return status_module.build({
+    config = cfg(),
+    session = runtime.instance(),
+    auto_eval = eval_module.auto_eval_enabled(),
+    muted = muted,
+    history_count = #eval_module.history({}),
+  })
 end
 
 function M.sessions()
@@ -167,20 +158,12 @@ function M.sessions()
 end
 
 function M.perf()
-  local current_cfg = cfg()
-  local session = runtime.instance()
-  return {
-    complete = false,
-    budgets = {
-      eval_ms = current_cfg.runtime.performance.eval_budget_ms,
-      frame_ms = current_cfg.runtime.performance.frame_budget_ms,
-      track_metrics = current_cfg.runtime.performance.track_metrics,
-    },
-    counters = {
-      logs = session and #session:local_logs() or 0,
-      history = #eval_module.history({}),
-    },
-  }
+  return perf.snapshot({
+    session = runtime.instance(),
+    history = eval_module.history({}),
+    logs = logs_module.entries({}),
+    auto_eval = eval_module.auto_eval_enabled(),
+  })
 end
 
 local function visual_source(info)
@@ -255,7 +238,7 @@ function M.tutorial()
     '2. :StrdlEnableAudio explicitly grants audio for this session.',
     '3. :StrdlEval or <leader>sE evaluates the whole buffer.',
     '4. <leader>se evaluates the smallest meaningful fragment.',
-    '5. :StrdlPanic or <leader>sH stops, hushes, and mutes.',
+    '5. :StrdlPanic or <leader>sH mutes, stops, and hushes.',
     '',
     'See :help strdl.txt for the full command and API reference.',
   }, 'strdl-tutorial')
@@ -289,7 +272,7 @@ function M.health()
 end
 
 function M.health_report()
-  return health.report()
+  return health_report.json()
 end
 
 function M.checkhealth()
