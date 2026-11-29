@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. WP3 runtime coverage is implemented in `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/`; it runs through the same authoritative entry point. The WP3 hardening increment covers bounded reconnect/backoff, reason-bearing status/log events, full handshake health output, and helper-side reattach; real hidden-Chromium startup remains unverified and is exercised only by the opt-in script below, so WP3 is PARTIAL. WP4 fake-based visual tests exist in `tests/helper/visual.test.mjs` and the Lua specs under `tests/visual/`; both run by default through `tests/run.sh`, while real hidden-engine capture remains unverified, so WP4 is PARTIAL. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
+**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. WP3 runtime coverage is implemented in `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/`; it runs through the same authoritative entry point. The WP3 hardening increment covers bounded reconnect/backoff, reason-bearing status/log events, full handshake health output, and helper-side reattach; real hidden-Chromium startup remains unverified and is exercised only by the opt-in script below, so WP3 is PARTIAL. WP4 fake-based visual tests exist in `tests/helper/visual.test.mjs` and the Lua specs under `tests/visual/`; both run by default through `tests/run.sh`, while real hidden-engine capture remains unverified, so WP4 is PARTIAL. WP5 deterministic eval/API/UI tests exist in `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`, `tests/unit/config_spec.lua`, and `tests/unit/lsp_spec.lua`; they use fakes only. Measured perf metrics, the full dashboard/glossary, and real-engine evaluation remain unverified, so WP5 is PARTIAL. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
 
 Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -99,7 +99,7 @@ Fakes will communicate with Neovim through stdio or Lua callbacks; no test will 
 Planned files: `tests/unit/config_spec.lua`, `tests/unit/api_spec.lua`.
 
 Verify:
-- Default config shape includes `provider = 'headless'`, `config_version = 1`, `runtime.engine.autoplay_gesture = false` (and accepts `'prompt'`, never an implicit `true`), `runtime.eval.auto_eval_mode = 'refresh_only'`, `runtime.eval.in_flight = 'latest'`, `runtime.history.max_entries = 200`, visual settings, fps/frame-size/layout/pause-when-hidden defaults, the WP8 `runtime.performance` / `debug` defaults, the WP9 `visual.accessible` defaults, and configurable snippet dirs.
+- Default config shape includes `provider = 'headless'`, `config_version = 1`, `runtime.engine.autoplay_gesture = false` (and accepts `'prompt'`, never an implicit `true`), `runtime.eval.auto_eval_mode = 'refresh_only'`, `runtime.eval.in_flight = 'latest'`, `runtime.eval.fragment_context = 'definitions'`, `runtime.eval.should_hush = { buffer = true, fragment = false }`, `runtime.history.max_entries = 200`, `keymaps.enable = true`, `ui.statusline`/`ui.eval_marks`/`ui.eval_mark_ttl_ms`/`ui.logs`, visual settings, fps/frame-size/layout/pause-when-hidden defaults, the WP8 `runtime.performance` / `debug` defaults, the WP9 `visual.accessible` defaults, and configurable snippet dirs.
 - Only the three allowed LSP settings keys survive config validation; unknown keys are not forwarded.
 - `setup()` is idempotent; provider `custom`, `noop`, and disabled runtime are accepted.
 - Public API presence and argument validation against the full canonical set in WP5, including `start`/`quit`/`connect`/`disconnect`/`grant_autoplay`, `visual.*`, `snippets.*`, `perf`, `health_report`, and `sessions`; commands are thin wrappers with no duplicated logic.
@@ -208,29 +208,31 @@ The stub will implement only the registration and picker hooks the extension cal
 
 ### 7. Evaluation composition and history tests
 
-Planned files: `tests/unit/eval_spec.lua`, `tests/integration/eval_spec.lua`.
+Implemented WP5 files: `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`. Integration coverage with the real runtime remains future work.
 
-Verify scope resolution:
+The implemented local specs cover scope resolution:
 - A no-argument `eval()` resolves to `buffer`; explicit `buffer`, `node`, `line`, `selection`, and `auto` fallback are asserted, with `<leader>se` mapped to `auto` and `<leader>sE` to `buffer`.
 - Every eval request carries an explicit `bufnr`, including fragment and auto-eval paths; there is no hidden synced buffer.
 
-Verify composition:
+Composition coverage:
 - Fragments include top-level declarations/imports exactly once; `$:` labels are preserved.
 - `should_hush = false` for fragments; `true` for whole buffer.
 - Unsafe composition falls back to whole-buffer evaluation with a non-modal notice.
 - Parse-error and size-limit refusal, explicit override path, and no buffer mutation.
 - History entries capture timestamp, `bufnr`, range, scope, provider, code, success, latency, and error; the buffer is bounded at `max_entries = 200` (oldest dropped first) and `:StrdlHistory` reflects it.
 
-Verify auto-eval and concurrency:
+Auto-eval and concurrency coverage:
 - `runtime.eval.auto_eval_mode = 'refresh_only'` (default) refreshes visuals without starting audio and emits a non-modal skip notice; `'autostart'` still **cannot start a set** — assert no set/audio-start call in either mode.
 - `runtime.eval.in_flight = 'latest'`: under a burst of fake edits, superseded evals are cancelled and exactly one latest eval is in flight at any time; no concurrent eval is observed.
 - Auto-eval is cancelled on `BufLeave`, `FocusLost`, panic, `stop`, and error; each cancellation leaves no pending eval and emits the expected status.
 - Tempo mapping prefills the command line without evaluating or starting playback.
 
-Verify feedback:
+Feedback coverage:
 - `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, and `StrdlStatusChanged` fire with documented, versioned payloads (schema assertions live in layer 9).
 - Each `evalError` yields exactly one `StrdlRuntimeError` and one structured log entry, shared with the runtime layer.
 - Eval extmarks appear/disappear; statusline handles disconnected and error states; logs open in the configured destination.
+
+Remaining WP5 coverage: explicit panic-ordering integration, measured latency/fps counters, full dashboard/glossary UX, and real hidden-Chromium evaluation. Those are not gating claims in the current increment.
 
 ### 8. Health tests
 

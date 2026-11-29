@@ -2,6 +2,10 @@ local M = {}
 
 local config = require('strdl.config')
 
+local function get_api()
+  return require('strdl.api')
+end
+
 local function supports(client, method)
   return type(client) == 'table'
     and type(client.supports_method) == 'function'
@@ -34,8 +38,45 @@ function M.setup(bufnr, client)
   end
 
   map(bufnr, created, 'n', '<leader>sd', function()
-    require('strdl.lsp').diagnostics('toggle')
+    get_api().diagnostics('toggle')
   end, 'Strudel: toggle diagnostics')
+
+  local function eval_scope(scope)
+    get_api().eval({ scope = scope, bufnr = vim.api.nvim_get_current_buf() })
+  end
+  map(bufnr, created, 'n', '<leader>se', function()
+    eval_scope('auto')
+  end, 'Strudel: evaluate auto scope')
+  map(bufnr, created, 'v', '<leader>se', ":'<,'>StrdlEval selection<CR>", 'Strudel: evaluate selection')
+  map(bufnr, created, 'n', '<leader>sE', function()
+    eval_scope('buffer')
+  end, 'Strudel: evaluate whole buffer')
+  map(bufnr, created, 'n', '<leader>sS', function()
+    get_api().stop()
+  end, 'Strudel: stop scheduler')
+  map(bufnr, created, 'n', '<leader>sH', function()
+    get_api().panic()
+  end, 'Strudel: panic stop, hush, and mute')
+  map(bufnr, created, 'n', '<leader>sm', function()
+    get_api().mute(nil)
+  end, 'Strudel: toggle mute')
+  map(bufnr, created, 'n', '<leader>sa', function()
+    get_api().toggle_auto_eval()
+  end, 'Strudel: toggle auto-eval')
+  map(bufnr, created, 'n', '<leader>sv', function()
+    get_api().toggle_visual()
+  end, 'Strudel: toggle visual output')
+
+  map(bufnr, created, 'n', '<leader>st', function()
+    local bpm
+    for _, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)) do
+      bpm = line:match('bpm%s*=%s*(%d+)') or line:match('setcpm%s*%(%s*(%d+)')
+      if bpm then
+        break
+      end
+    end
+    vim.api.nvim_feedkeys(':StrdlTempo ' .. (bpm or '') .. ' ', 'n', false)
+  end, 'Strudel: prefill tempo command')
 
   if supports(client, 'textDocument/hover') then
     map(bufnr, created, 'n', '<leader>sh', vim.lsp.buf.hover, 'Strudel: hover')

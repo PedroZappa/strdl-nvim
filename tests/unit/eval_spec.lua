@@ -1,0 +1,435 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local config = require('strdl.config')
+local runtime = require('strdl.runtime')
+local eval = require('strdl.eval')
+local ts = require('strdl.ts')
+local ui = require('strdl.ui')
+
+local function make_adapter(deferred)
+  local requests = {}
+  local pending = {}
+  local adapter = {
+    name = 'fake-eval',
+    hello = function(callback)
+      callback(nil, {
+        helper_version = 'fake-eval',
+        protocol_version = 'strdl/1',
+        capabilities = {},
+      })
+    end,
+    consent = function(_, callback)
+      callback(nil, { granted = true, scope = 'session' })
+    end,
+    connect = function(_, callback)
+      callback(nil, { state = 'ready' })
+    end,
+    disconnect = function(callback)
+      callback(nil, { state = 'disconnected' })
+    end,
+    evaluate = function(code, meta, callback)
+      requests[#requests + 1] = { code = code, meta = vim.deepcopy(meta) }
+      if deferred then
+        pending[#pending + 1] = callback
+      else
+        callback(nil, { ok = true, latency_ms = 0 })
+      end
+    end,
+    stop = function(callback) callback(nil, {}) end,
+    pause = function(callback) callback(nil, {}) end,
+    hush = function(callback) callback(nil, {}) end,
+    tempo = function(_, callback) callback(nil, {}) end,
+    mute = function(_, callback) callback(nil, {}) end,
+    logs = function(callback) callback(nil, { entries = {} }) end,
+    status = function() return { state = 'ready' } end,
+    subscribe_events = function() return function() end end,
+    quit = function(callback) callback(nil, { state = 'absent' }) end,
+  }
+  return adapter, requests, pending
+end
+
+local function setup_runtime(adapter, runtime_overrides)
+  local opts = {
+    config_version = 1,
+    runtime = { provider = 'custom', adapter = adapter },
+  }
+  for key, value in pairs(runtime_overrides or {}) do
+    opts.runtime[key] = value
+  end
+
+  local ok, cfg = config.setup(opts)
+  test.eq(ok, true, 'config setup succeeds')
+  ts.setup(cfg)
+  eval._reset()
+  local session = runtime.setup({ config = cfg, adapter = adapter })
+  eval.setup(cfg)
+
+  local start_err
+  session:start(function(err)
+    start_err = err
+  end)
+  test.eq(start_err, nil, 'fake session reaches ready')
+
+  local consent_err
+  session:grant_autoplay(function(err)
+    consent_err = err
+  end)
+  test.eq(consent_err, nil, 'fake session grants explicit consent')
+  return cfg, session
+end
+
+local function new_buffer(lines)
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  vim.bo[bufnr].filetype = 'strudel'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, lines)
+  return bufnr
+end
+
+local function capture_events(names)
+  local captured = {}
+  local ids = {}
+  for _, name in ipairs(names) do
+    captured[name] = {}
+    ids[#ids + 1] = vim.api.nvim_create_autocmd('User', {
+      pattern = name,
+      callback = function(args)
+        captured[name][#captured[name] + 1] = vim.deepcopy(args.data)
+      end,
+    })
+  end
+  return captured, function()
+    for _, id in ipairs(ids) do
+      pcall(vim.api.nvim_del_autocmd, id)
+    end
+  end
+end
+
+local function resolve_pending(pending, err, result)
+  local callback = table.remove(pending, 1)
+  if callback then
+    callback(err, result)
+  end
+end
+
+local function silence(fn)
+  local original = vim.notify
+  local messages = {}
+  vim.notify = function(message)
+    messages[#messages + 1] = tostring(message)
+  end
+  local ok, err = pcall(fn)
+  vim.notify = original
+  if not ok then
+    error(err)
+  end
+  return messages
+end
+
+local function with_fake_node(text, fn, opts)
+  opts = opts or {}
+  local original_node = ts.node_at_cursor
+  local original_range = vim.treesitter.get_node_range
+  local original_text = vim.treesitter.get_node_text
+  local start_row = opts.start_row or 1
+  local start_col = opts.start_col or 0
+  local end_row = opts.end_row or start_row
+  local end_col = opts.end_col or 9
+  local parent = {
+    type = function() return opts.parent_type or 'expression_statement' end,
+    range = function() return start_row, start_col, end_row, end_col end,
+  }
+  local node = {
+    type = function() return 'identifier' end,
+    parent = function() return parent end,
+    range = function() return start_row, start_col, end_row, end_col end,
+  }
+  ts.node_at_cursor = function() return node end
+  vim.treesitter.get_node_range = function(value) return value:range() end
+  vim.treesitter.get_node_text = function(value)
+    if value == parent then
+      return text
+    end
+    if value == node then
+      return opts.node_text or 'note("bd")'
+    end
+    return ''
+  end
+
+  local ok, err = pcall(fn)
+
+  ts.node_at_cursor = original_node
+  vim.treesitter.get_node_range = original_range
+  vim.treesitter.get_node_text = original_text
+  if not ok then
+    error(err)
+  end
+end
+
+test.run('no-argument eval uses whole buffer with should_hush true', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'const x = 1', 'note("bd")' })
+  local captured, cleanup = capture_events({ 'StrdlEvalPre', 'StrdlEvalPost' })
+
+  local err, result
+  eval.eval({ bufnr = bufnr }, function(e, r)
+    err, result = e, r
+  end)
+  cleanup()
+
+  test.eq(err, nil, 'eval succeeds')
+  test.eq(result.ok, true, 'provider result is forwarded')
+  test.eq(#requests, 1, 'one provider request')
+  test.eq(requests[1].code, 'const x = 1\nnote("bd")', 'whole buffer sent')
+  test.eq(requests[1].meta.scope, 'buffer', 'resolved scope is buffer')
+  test.eq(requests[1].meta.should_hush, true, 'buffer eval hushes named patterns')
+  test.eq(requests[1].meta.bufnr, bufnr, 'explicit bufnr forwarded')
+  test.eq(requests[1].meta.autostart, true, 'explicit eval may autostart')
+  test.eq(#captured.StrdlEvalPre, 1, 'one eval pre event')
+  test.eq(captured.StrdlEvalPre[1].version, 'strdl/1', 'pre event carries version')
+  test.eq(captured.StrdlEvalPre[1].code, requests[1].code, 'pre payload matches sent code')
+  test.eq(#captured.StrdlEvalPost, 1, 'one eval post event')
+  test.eq(captured.StrdlEvalPost[1].version, 'strdl/1', 'post event carries version')
+  test.eq(captured.StrdlEvalPost[1].ok, true, 'post reports success')
+  ui.clear_all()
+end)
+
+test.run('fragment composition includes definitions and preserves labels', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'const x = 1', '$: note("bd")', 'note(x)' })
+
+  with_fake_node('$: note("bd")', function()
+    eval.eval({ scope = 'node', bufnr = bufnr })
+  end, { parent_type = 'labeled_statement', end_col = 12 })
+
+  test.eq(#requests, 1, 'one fragment request')
+  test.eq(requests[1].code, 'const x = 1\n$: note("bd")', 'definition and label included once')
+  test.eq(requests[1].meta.scope, 'node', 'node scope preserved')
+  test.eq(requests[1].meta.should_hush, false, 'fragment eval does not hush named patterns')
+  test.eq(requests[1].meta.fragment_context, 'definitions', 'fragment context forwarded')
+  ui.clear_all()
+end)
+
+test.run('unsafe fragment falls back to whole buffer and logs a refusal', function()
+  local adapter, requests = make_adapter(false)
+  local _, session = setup_runtime(adapter)
+  local bufnr = new_buffer({ 'const x = {', '  a: 1,', '}', 'note("bd")' })
+
+  local messages = silence(function()
+    with_fake_node('note("bd")', function()
+      eval.eval({ scope = 'node', bufnr = bufnr })
+    end)
+  end)
+
+  test.eq(#requests, 1, 'one provider request after fallback')
+  test.eq(requests[1].code, 'const x = {\n  a: 1,\n}\nnote("bd")', 'unsafe fragment fell back to whole buffer')
+  test.eq(requests[1].meta.should_hush, true, 'fallback uses buffer hush policy')
+  test.ok(#messages > 0 and messages[1]:find('Unsafe fragment', 1, true), 'non-modal fallback notice emitted')
+
+  local found = false
+  for _, entry in ipairs(session:local_logs()) do
+    if type(entry.data) == 'table' and entry.data.kind == 'safety_refusal' then
+      found = true
+    end
+  end
+  test.eq(found, true, 'structured safety refusal logged')
+  ui.clear_all()
+end)
+
+test.run('size and parse safety refuse evaluation until overridden', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'const x = (' })
+
+  local err
+  silence(function()
+    eval.eval({ bufnr = bufnr }, function(e)
+      err = e
+    end)
+  end)
+  test.eq(err and err.code, 'parse_unsafe', 'parse refusal code')
+  test.eq(#requests, 0, 'unsafe code never reaches provider')
+
+  local override_err
+  eval.eval({ bufnr = bufnr, override_safety = true }, function(e)
+    override_err = e
+  end)
+  test.eq(override_err, nil, 'explicit override succeeds')
+  test.eq(#requests, 1, 'override reaches provider')
+  ui.clear_all()
+end)
+
+test.run('latest eval wins without concurrent provider evaluation', function()
+  local adapter, requests, pending = make_adapter(true)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("bd")' })
+
+  local first_err, second_err
+  eval.eval({ bufnr = bufnr }, function(err)
+    first_err = err
+  end)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, { 'note("hh")' })
+  eval.eval({ bufnr = bufnr }, function(err)
+    second_err = err
+  end)
+
+  test.eq(#requests, 1, 'second request waits for the first')
+  test.eq(first_err and first_err.code, 'eval_superseded', 'older eval superseded once')
+  test.eq(second_err, nil, 'second callback not called early')
+
+  local first_provider_callback = pending[1]
+  resolve_pending(pending, nil, { ok = true, latency_ms = 1 })
+  test.eq(#requests, 2, 'newest request starts after first response')
+  test.eq(requests[2].code, 'note("hh")', 'newest code sent')
+  first_provider_callback(nil, { ok = true, latency_ms = 99 })
+  test.eq(#requests, 2, 'late superseded response is ignored')
+
+  resolve_pending(pending, nil, { ok = true, latency_ms = 2 })
+  test.eq(second_err, nil, 'latest eval succeeds')
+  local entries = eval.history({})
+  test.eq(#entries, 2, 'both attempts recorded')
+  test.eq(entries[1].success, false, 'superseded attempt recorded as failed')
+  test.eq(entries[2].success, true, 'latest attempt recorded as success')
+  ui.clear_all()
+end)
+
+test.run('history is bounded and code is gated by debug.include_code', function()
+  local adapter = make_adapter(false)
+  setup_runtime(adapter, { history = { max_entries = 2 } })
+  local bufnr = new_buffer({ 'note("bd")' })
+
+  for index = 1, 3 do
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, { 'note("bd' .. index .. '")' })
+    eval.eval({ bufnr = bufnr })
+  end
+
+  local entries = eval.history({ limit = 10 })
+  test.eq(#entries, 2, 'history capped at configured maximum')
+  test.eq(entries[1].code, nil, 'code hidden by default')
+  test.eq(entries[1].code_length > 0, true, 'hidden code length retained')
+  test.eq(entries[2].code, nil, 'newest entry also hides code')
+
+  config.setup({
+    config_version = 1,
+    debug = { include_code = true },
+    runtime = { provider = 'custom', adapter = adapter, history = { max_entries = 2 } },
+  })
+  entries = eval.history({ include_code = true })
+  test.ok(type(entries[1].code) == 'string', 'debug opt-in exposes code')
+  ui.clear_all()
+end)
+
+test.run('auto-eval never autostarts and is cancelled on BufLeave and FocusLost', function()
+  local adapter, requests, pending = make_adapter(true)
+  local cfg = setup_runtime(adapter, { auto_eval = true })
+  local bufnr = new_buffer({ 'note("bd")' })
+  eval.set_auto_eval(true)
+
+  local notices = silence(function()
+    eval.eval({ scope = 'auto', bufnr = bufnr, auto_eval = true })
+  end)
+  test.eq(requests[1].meta.autostart, false, 'auto-eval explicitly disables autostart')
+  test.eq(cfg.runtime.eval.auto_eval_mode, 'refresh_only', 'refresh_only is the default mode')
+  test.ok(#notices > 0 and notices[1]:find('refresh_only', 1, true), 'refresh_only skip is non-modal')
+
+  local cancelled
+  eval.eval({ scope = 'auto', bufnr = bufnr, auto_eval = true }, function(err)
+    cancelled = err
+  end)
+  vim.api.nvim_exec_autocmds('BufLeave', { buffer = bufnr })
+  test.eq(cancelled and cancelled.code, 'eval_cancelled', 'BufLeave cancels pending auto-eval')
+
+  resolve_pending(pending, nil, { ok = true, latency_ms = 1 })
+  resolve_pending(pending, nil, { ok = true, latency_ms = 1 })
+
+  eval.eval({ scope = 'auto', bufnr = bufnr, auto_eval = true }, function(err)
+    cancelled = err
+  end)
+  vim.api.nvim_exec_autocmds('FocusLost', {})
+  test.eq(cancelled and cancelled.code, 'eval_cancelled', 'FocusLost cancels pending auto-eval')
+  resolve_pending(pending, nil, { ok = true, latency_ms = 1 })
+  eval.set_auto_eval(false)
+  ui.clear_all()
+end)
+
+test.run('explicit line and selection scopes keep the source buffer unchanged', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("bd")', 'note("hh")' })
+  local before = vim.deepcopy(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true))
+  local win = vim.fn.win_findbuf(bufnr)[1]
+  test.ok(win ~= nil, 'buffer is visible for line scope')
+
+  vim.api.nvim_win_set_cursor(win, { 2, 0 })
+  eval.eval({ scope = 'line', bufnr = bufnr })
+  test.eq(requests[1].meta.scope, 'line', 'line scope resolved')
+  test.eq(requests[1].code, 'note("hh")', 'line code sent')
+  test.eq(requests[1].meta.bufnr, bufnr, 'line eval carries explicit bufnr')
+
+  vim.cmd('normal! gg0v9l' .. string.char(27))
+  eval.eval({ scope = 'selection', bufnr = bufnr })
+  test.eq(requests[2].meta.scope, 'selection', 'selection scope resolved')
+  test.ok(requests[2].code:find('note', 1, true) ~= nil, 'selection code sent')
+  test.eq(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), '\n'), table.concat(before, '\n'), 'evaluation never mutates the buffer')
+  ui.clear_all()
+end)
+
+test.run('autostart auto-eval mode still refuses to start a set', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter, { eval = { auto_eval_mode = 'autostart' } })
+  local bufnr = new_buffer({ 'note("bd")' })
+  eval.set_auto_eval(true)
+
+  silence(function()
+    eval.eval({ scope = 'auto', bufnr = bufnr, auto_eval = true })
+  end)
+  test.eq(requests[1].meta.autostart, false, 'autostart mode cannot start a set')
+  eval.set_auto_eval(false)
+  ui.clear_all()
+end)
+
+test.run('stop and runtime errors cancel pending evals', function()
+  local adapter, _, pending = make_adapter(true)
+  local _, session = setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("bd")' })
+  eval.set_auto_eval(true)
+
+  local stopped
+  eval.eval({ bufnr = bufnr }, function(err)
+    stopped = err
+  end)
+  eval.cancel_auto_eval('stop')
+  test.eq(stopped and stopped.code, 'eval_cancelled', 'stop cancels the pending eval')
+  test.eq(session:status().evaluating, false, 'no eval remains in flight after stop')
+  resolve_pending(pending, nil, { ok = true })
+
+  local errored
+  eval.eval({ bufnr = bufnr }, function(err)
+    errored = err
+  end)
+  vim.api.nvim_exec_autocmds('User', { pattern = 'StrdlRuntimeError' })
+  test.eq(errored and errored.code, 'eval_cancelled', 'runtime error cancels the pending eval')
+  resolve_pending(pending, nil, { ok = true })
+
+  eval.set_auto_eval(false)
+  ui.clear_all()
+end)
+
+test.run('manual eval honours the runtime autostart setting', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter, { eval = { autostart = false } })
+  local bufnr = new_buffer({ 'note("bd")' })
+
+  eval.eval({ bufnr = bufnr })
+  test.eq(requests[1].meta.autostart, false, 'configured autostart=false is forwarded')
+  eval.eval({ bufnr = bufnr, autostart = true })
+  test.eq(requests[2].meta.autostart, true, 'explicit autostart overrides config')
+  ui.clear_all()
+end)
+
+test.finish()

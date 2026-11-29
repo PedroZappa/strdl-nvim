@@ -125,7 +125,12 @@ local defaults = {
     signs = true,
   },
   keymaps = { enable = true },
-  ui = {},
+  ui = {
+    statusline = true,
+    eval_marks = true,
+    eval_mark_ttl_ms = 1500,
+    logs = 'quickfix',
+  },
 }
 
 local current = nil
@@ -362,6 +367,21 @@ local function validate(cfg)
   if type(cfg.diagnostics.signs) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'diagnostics.signs must be a boolean'
   end
+  if type(cfg.keymaps.enable) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'keymaps.enable must be a boolean'
+  end
+  if type(cfg.ui.statusline) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'ui.statusline must be a boolean'
+  end
+  if type(cfg.ui.eval_marks) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'ui.eval_marks must be a boolean'
+  end
+  if not positive_number(cfg.ui.eval_mark_ttl_ms) then
+    last_errors[#last_errors + 1] = 'ui.eval_mark_ttl_ms must be positive'
+  end
+  if not one_of(cfg.ui.logs, { 'quickfix', 'scratch' }) then
+    last_errors[#last_errors + 1] = 'ui.logs must be quickfix or scratch'
+  end
 
   if type(runtime.enable) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'runtime.enable must be a boolean'
@@ -420,6 +440,18 @@ local function validate(cfg)
   end
   if runtime.engine.autoplay_gesture ~= false and runtime.engine.autoplay_gesture ~= 'prompt' then
     last_errors[#last_errors + 1] = 'runtime.engine.autoplay_gesture must be false or "prompt"'
+  end
+  if not one_of(runtime.eval.fragment_context, { 'none', 'definitions', 'full' }) then
+    last_errors[#last_errors + 1] = 'runtime.eval.fragment_context must be none, definitions, or full'
+  end
+  if type(runtime.eval.autostart) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.eval.autostart must be a boolean'
+  end
+  if type(runtime.eval.should_hush.buffer) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.eval.should_hush.buffer must be a boolean'
+  end
+  if type(runtime.eval.should_hush.fragment) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.eval.should_hush.fragment must be a boolean'
   end
   if not one_of(runtime.eval.auto_eval_mode, { 'refresh_only', 'autostart' }) then
     last_errors[#last_errors + 1] = 'runtime.eval.auto_eval_mode must be refresh_only or autostart'

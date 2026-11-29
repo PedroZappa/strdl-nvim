@@ -1,6 +1,6 @@
 # Implementation Plan — `strdl.nvim` (planned)
 
-**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is in this increment; real capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9, external I/O is WP11, and the remaining work packages below stay pending.
+**Status:** Implementation is underway. WP0 (documentation baseline), WP1 (foundation), and WP2 (LSP lifecycle) are done. WP3's versioned protocol, provider state machine, consent gate, deterministic Lua/Node tests, and hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, helper-side reattach after disconnect) are in this increment. Real hidden-Chromium startup remains unverified, so WP3 is PARTIAL. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is in this increment; real capture from hidden Chromium remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. WP5's deterministic eval/API/UI core is in this increment: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, canonical API, and thin commands. Measured perf metrics and the full dashboard/glossary remain later work, so WP5 is PARTIAL. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9, external I/O is WP11, and the remaining work packages below stay pending.
 
 This plan supersedes older wording in the repository. Where earlier documents describe a browser-attach/CDP runtime as the default, that text is historical prior art and is explicitly overridden here.
 
@@ -227,7 +227,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP5 — Evaluation, feedback, commands, and UI
 
-**Status:** PENDING.
+**Status:** PARTIAL — deterministic Lua core, API, commands, keymaps, and feedback are implemented and covered by local specs. Measured performance metrics, the full dashboard/glossary, and real-engine evaluation remain unverified or later work.
 
 **Goal:** Safe whole-buffer evaluation by default, explicit fragment composition, and non-modal performance feedback including autocommands.
 
@@ -257,6 +257,12 @@ This plan supersedes older wording in the repository. Where earlier documents de
 - Failed evals will be recorded and surfaced non-modally; panic will be reachable with one mapping and `grr` will not shadow bare `gr`.
 - All five `User` autocommands will fire with documented payloads, including a single structured `StrdlRuntimeError` per `evalError`.
 - Every command listed above will have a canonical API counterpart with identical behavior and no duplicated logic; `:StrdlHealth` will invoke `:checkhealth strdl`.
+
+**Implemented in this increment:** `lua/strdl/eval.lua` resolves `buffer`, `node`, `line`, `selection`, and `auto` with an explicit `bufnr`; composes definitions/imports once, preserves labels, and falls back to the whole buffer on unsafe fragments; enforces size/parse safety with an override; records bounded history with code gated by `debug.include_code`; emits versioned `StrdlEvalPre`/`StrdlEvalPost`; debounces auto-eval and cancels on buffer leave, focus loss, stop, quit, disconnect, panic, and runtime error. `lua/strdl/api.lua` and `lua/strdl/commands.lua` provide the canonical surface, while `lua/strdl/ui.lua` and `lua/strdl/logs.lua` provide eval marks, the compact statusline helper, history display, and quickfix/scratch log output. WP5 keymaps resolve the API lazily to avoid a module cycle.
+
+**Verified by:** focused local specs `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`, `tests/unit/config_spec.lua`, and `tests/unit/lsp_spec.lua`. The full deterministic gate `NO_COLOR=1 make verify` passed with 110 checks and 0 failures across 13 specs. `make syntax` parsed 42 Lua files; `sh -n tests/run.sh tests/integration/real_headless_engine.sh`, `make docs-tags && make clean`, and `git diff --check` were clean. No changed JavaScript files existed, so `node --check` was not applicable. No real browser, visible window, network, install, real LSP server, real engine, or telemetry was used.
+
+**Remaining for DONE:** measured eval/frame metrics and a bounded latency/fps counter surface (later performance work), the full dashboard/glossary/troubleshooting UX (later onboarding work), integration-level panic/stop ordering and real hidden-Chromium evaluation, and end-to-end verification on the real engine. `:StrdlPerf`, `:StrdlTutorial`, and bare `:Strdl` are registered and functional as local stubs, not as the full planned UX.
 
 **Dependencies:** WP2 and WP3; WP4 for visual integration.
 

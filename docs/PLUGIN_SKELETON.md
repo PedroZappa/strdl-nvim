@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus WP1, WP2, the WP3 core/hardening, and the WP4 deterministic visual core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP3 remains PARTIAL until real hidden-Chromium startup is verified; WP4 remains PARTIAL until real hidden-engine capture is verified. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9; external I/O is WP11. Nothing here should be read as a statement that those later features have been built.
+**Status: design contract plus WP1, WP2, the WP3 core/hardening, the WP4 deterministic visual core, and the WP5 deterministic eval/API/UI core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, and thin commands. WP3 remains PARTIAL until real hidden-Chromium startup is verified; WP4 remains PARTIAL until real hidden-engine capture is verified; WP5 remains PARTIAL until measured perf metrics and the full dashboard/glossary land or are explicitly scoped elsewhere. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, and accessibility work is WP9; external I/O is WP11. Nothing here should be read as a statement that those later features have been built.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current planned default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -374,9 +374,18 @@ local defaults = {
   },
   session = { persist = false },
 
-  diagnostics = {},
+  diagnostics = {
+    update_in_insert = false,
+    virtual_text = 'current_line',
+    signs = true,
+  },
   keymaps = { enable = true },
-  ui = {},
+  ui = {
+    statusline = true,
+    eval_marks = true,
+    eval_mark_ttl_ms = 1500,
+    logs = 'quickfix', -- 'quickfix' | 'scratch'
+  },
 }
 ```
 
@@ -545,11 +554,11 @@ return M
 
 `M.mute(state)` takes a boolean; `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` writes a local PNG from a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`.
 
-Planned autocommands remain; emitted runtime payloads include `version = 'strdl/1'`:
+All five user autocommands are implemented in the deterministic core; every payload includes `version = 'strdl/1'`:
 
 ```lua
--- StrdlEvalPre:        { bufnr, range, scope, code, session, should_hush }
--- StrdlEvalPost:       { bufnr, range, scope, ok, latency_ms, error, session }
+-- StrdlEvalPre:        { bufnr, range, scope, code, session, should_hush, version }
+-- StrdlEvalPost:       { bufnr, range, scope, ok, latency_ms, error, session, version }
 -- StrdlRuntimeError:   { message, code, session, source }
 -- StrdlLog:            { level, message, data, session, version }
 -- StrdlStatusChanged:  { component = 'runtime'|'lsp'|'visual', state, previous,
@@ -573,7 +582,7 @@ new required user autocommands.
 
 ## 5. Proposed command registry and eval policy
 
-Every command should be a thin wrapper over the public Lua API.
+Implemented commands are thin wrappers over the public Lua API; `:StrdlSnippets` remains a planned WP6 entry.
 
 ```text
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection in bufnr (default current).
@@ -605,7 +614,7 @@ Every command should be a thin wrapper over the public Lua API.
 :Strdl                              Show command/API overview.
 ```
 
-Planned command-to-API mapping:
+Command-to-API mapping (WP5 core; `:StrdlSnippets` remains planned):
 
 | Command | Planned API call |
 | --- | --- |
@@ -627,27 +636,33 @@ Planned command-to-API mapping:
 | `:StrdlTutorial` / bare `:Strdl` | tutorial stub / `strdl.info()` plus overview |
 | `:StrdlHealth` | `strdl.health()`; identical to `:checkhealth strdl` |
 
-Planned keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
+Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 
-| Mode | Mapping | Planned route |
+| Mode | Mapping | Route |
 | --- | --- | --- |
-| Normal/Visual | `<leader>se` | `strdl.eval({ scope = 'auto', bufnr = vim.api.nvim_get_current_buf() })` |
+| Normal/Visual | `<leader>se` | `strdl.eval({ scope = 'auto', bufnr = vim.api.nvim_get_current_buf() })`; Visual passes `scope = 'selection'` |
 | Normal | `<leader>sE` | `strdl.eval({ scope = 'buffer', bufnr = vim.api.nvim_get_current_buf() })` |
+| Normal | `<leader>sS` | `strdl.stop()` |
+| Normal | `<leader>sH` | `strdl.panic()` |
+| Normal | `<leader>st` | Prefill `:StrdlTempo` from a buffer BPM mapping; never evaluates |
+| Normal | `<leader>sm` | `strdl.mute(nil)` |
+| Normal | `<leader>sa` | `strdl.toggle_auto_eval()` |
+| Normal | `<leader>sv` | `strdl.toggle_visual()` |
 | Normal | `grr` | Neovim 0.11 built-in LSP references; no bare `gr` mapping and no `K` override |
 
 `:StrdlStart` is planned to start the helper-owned hidden Chromium instance for the default `headless` provider and wait for `hello` plus `ready`. A visible-browser attach flow would only be available as an explicitly configured advanced mode and is not part of the initial contract.
 
-Planned evaluation contract and policy:
+Implemented evaluation contract and policy (WP5 deterministic core):
 
-- No-arg `strdl.eval()` and `:StrdlEval` default to `scope = 'buffer'`, the current `bufnr`, the canonical whole-document path, and `should_hush = true`.
-- `<leader>se` is the opt-in `auto` scope: it resolves the smallest meaningful node/selection, composes top-level declarations/imports, and uses `should_hush = false`.
-- `auto_eval_mode = 'refresh_only'` (default) may refresh already-running output, but **cannot start a set**. A skipped start emits a non-modal notice plus a structured log entry, never a modal prompt. `'autostart'` is opt-in and still subject to consent for gesture-dependent actions.
+- No-arg `strdl.eval()` and `:StrdlEval` default to `scope = 'buffer'`, the current `bufnr`, the canonical whole-document path, and `should_hush = true`. `:StrdlEval [scope] [bufnr]` accepts explicit targets.
+- `<leader>se` is the opt-in `auto` scope: it resolves the visual selection, otherwise the smallest meaningful node, otherwise the line. It composes top-level declarations/imports and uses `should_hush = false`.
+- `auto_eval_mode = 'refresh_only'` (default) may refresh already-running output, but **cannot start a set** in either mode. A skipped start emits a non-modal notice plus a structured log entry, never a modal prompt. Manual eval honors `runtime.eval.autostart`.
 - `in_flight = 'latest'` is the only v1 value: eval requests coalesce, newest wins, and evals are never concurrent. Control requests are serialized separately (section 7).
-- Auto-eval is cancelled on `BufLeave`, `FocusLost`, `stop`, `panic`, and eval error. No pending timer or request survives those events.
-- History is bounded at `runtime.history.max_entries = 200`; older entries are dropped rather than paged from disk.
-- The `should_hush` policy is preserved: buffer replacement `true`, fragments `false`. If fragment composition is unsafe, the plan is to fall back to buffer evaluation and warn non-modally.
-- Every attempt is checked for parse errors and `max_code_bytes` unless explicitly overridden, then recorded in history and reported through `StrdlEvalPre` / `StrdlEvalPost`. Parse/size work must fit `runtime.performance.eval_budget_ms = 16`.
-- Safety refusals and consent denials are structured log entries, not new autocommands or modal dialogs.
+- Auto-eval is cancelled on `BufLeave`, `FocusLost`, `stop`, `panic`, `quit`, `disconnect`, and eval error. No pending timer or request survives those events.
+- History is bounded at `runtime.history.max_entries = 200`; older entries are dropped rather than paged from disk. `debug.include_code` must be explicitly enabled to expose code in `strdl.history()`.
+- The `should_hush` policy is preserved: buffer replacement `true`, fragments `false`. If fragment composition is unsafe, evaluation falls back to the whole buffer with a non-modal warning and a structured refusal log.
+- Every attempt is checked for parse errors and `max_code_bytes` unless explicitly overridden, then recorded in history and reported through versioned `StrdlEvalPre` / `StrdlEvalPost`. The 16 ms budget is exposed by `runtime.performance`, not enforced as a measured gate in WP5.
+- Safety refusals and consent denials are structured log entries, not new autocommands or modal dialogs. Evaluation never mutates the source buffer.
 
 ---
 

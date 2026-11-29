@@ -20,7 +20,15 @@ test.run('config defaults are canonical', function()
   test.eq(cfg.runtime.eval.auto_eval_mode, 'refresh_only', 'auto eval mode')
   test.eq(cfg.runtime.eval.in_flight, 'latest', 'in-flight policy')
   test.eq(cfg.runtime.eval.debounce_ms, 250, 'eval debounce')
+  test.eq(cfg.runtime.eval.fragment_context, 'definitions', 'fragment context')
+  test.eq(cfg.runtime.eval.should_hush.buffer, true, 'buffer hush policy')
+  test.eq(cfg.runtime.eval.should_hush.fragment, false, 'fragment hush policy')
   test.eq(cfg.runtime.history.max_entries, 200, 'history cap')
+  test.eq(cfg.keymaps.enable, true, 'keymaps enabled by default')
+  test.eq(cfg.ui.statusline, true, 'statusline enabled by default')
+  test.eq(cfg.ui.eval_marks, true, 'eval marks enabled by default')
+  test.eq(cfg.ui.eval_mark_ttl_ms, 1500, 'eval mark TTL')
+  test.eq(cfg.ui.logs, 'quickfix', 'log destination')
   test.eq(cfg.visual.native.style, 'steps', 'native style')
   test.eq(cfg.parser.auto_install, false, 'parser auto-install default')
 end)
@@ -52,6 +60,17 @@ test.run('legacy config keys migrate in memory', function()
   test.eq(cfg.parser.auto_install, true, 'parser install migration')
   test.eq(cfg.keymaps.references, nil, 'bare gr mapping removed')
   test.ok(#notices > 0, 'migrations produce non-modal notices')
+end)
+
+test.run('eval and ui config values are validated', function()
+  notices = {}
+  local ok, errs = config.setup({
+    ui = { logs = 'invalid' },
+    runtime = { eval = { fragment_context = 'invalid' } },
+  })
+  test.eq(ok, false, 'invalid eval/ui values are rejected')
+  test.ok(#errs >= 2, 'each invalid value is reported')
+  test.eq(config.get(), nil, 'invalid config is not published')
 end)
 
 test.run('legacy autoplay true is rejected', function()

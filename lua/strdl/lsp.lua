@@ -100,7 +100,13 @@ local function emit_status(next_state)
   state = next_state
   local ok, err = pcall(vim.api.nvim_exec_autocmds, 'User', {
     pattern = 'StrdlStatusChanged',
-    data = { component = 'lsp', state = next_state, previous = previous, session = 'default' },
+    data = {
+      version = config.PROTOCOL_VERSION,
+      component = 'lsp',
+      state = next_state,
+      previous = previous,
+      session = 'default',
+    },
   })
   if not ok then
     vim.notify('strdl.nvim LSP status event failed: ' .. tostring(err), vim.log.levels.WARN, { title = 'strdl.nvim' })

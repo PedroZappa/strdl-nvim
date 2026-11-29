@@ -17,7 +17,13 @@ Lua stream/state/backends/native renderer, fake-based tests, and thin
 commands. Real visual capture from hidden Chromium is unverified because
 bundled Strudel assets are absent, so WP4 remains PARTIAL. Helper-side snapshot/full export,
 Hydra vendoring, six draw views, and accessibility flags are WP9; external
-I/O is WP11. Snippets and the rest below remain planned contracts.
+I/O is WP11. WP5 adds the deterministic eval/feedback core: whole-buffer
+default eval, explicit fragment composition, parse/size safety, bounded
+history, refresh-only auto-eval with cancellation, versioned eval autocommands,
+eval extmarks, quickfix/scratch logs, canonical API, and thin commands.
+Measured performance metrics and the full dashboard/glossary remain later
+work, so WP5 remains PARTIAL. Snippets and the rest below remain planned
+contracts.
 Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Where
 older planning files use a different hyphenated name, the canonical token in
 this help file is "steps" (see |strdl-visual|).
@@ -228,7 +234,7 @@ Call strdl.setup() once during startup. Planned defaults:
       signs = true,
     },
 
-    keymaps = { enabled = true, prefix = '<leader>s' },
+    keymaps = { enable = true },
 
     ui = {
       statusline = true,
@@ -484,18 +490,26 @@ copied into status, logs, or health output.
 EVALUATION POLICY                                        *strdl-eval-policy*
 
 - No-argument :StrdlEval and strdl.eval() mean scope 'buffer'. The
-  <leader>se mapping passes scope 'auto' explicitly.
+  <leader>se mapping passes scope 'auto' explicitly; :StrdlEval accepts an
+  explicit [scope] [bufnr].
 - strdl.eval({ bufnr = N }) evaluates the given buffer; omitted bufnr means
-  the current buffer.
+  the current buffer. Evaluation never mutates the buffer.
 - runtime.eval.auto_eval_mode is 'refresh_only' (default) or 'autostart'.
-  refresh_only re-renders the current pattern without starting playback.
+  Both modes refuse to start a set; a skipped start produces a non-modal
+  notice and a structured log. Manual eval honors runtime.eval.autostart.
 - runtime.eval.in_flight = 'latest' means newer queued work supersedes older
-  work; only the latest eval is sent.
-- Eval history is bounded by runtime.history.max_entries = 200.
-- Auto-eval is canceled on BufLeave, FocusLost, panic, stop, and error.
+  work; only the latest eval is sent and no evals run concurrently.
+- Eval history is bounded by runtime.history.max_entries = 200. Code is
+  hidden unless debug.include_code = true.
+- Auto-eval is canceled on BufLeave, FocusLost, panic, stop, quit, disconnect,
+  and error. Panic cancels queued work before stop/hush/mute.
 - :StrdlTempo {bpm} is prefilled from the current buffer's BPM mapping where
   one exists; the command still requires explicit invocation.
 - The should_hush policy above is unchanged: buffer true, fragment false.
+- Unsafe fragments fall back to whole-buffer evaluation with a non-modal
+  warning; parse/size refusals are structured StrdlLog entries.
+- StrdlEvalPre/StrdlEvalPost fire for accepted and refused attempts; both
+  payloads include version = 'strdl/1'.
 - Reference navigation uses "grr" (Neovim's built-in); no bare "gr" mapping.
 
 ==============================================================================
@@ -599,41 +613,44 @@ recents, and favorites are described in |strdl-workspace|.
 ==============================================================================
 PERFORMANCE AND OBSERVABILITY                              *strdl-performance*
 
-Performance is a planned work package, not a shipped feature. The contract
-is:
+The WP5 feedback core is available; measured performance metrics remain a
+planned work package. The current behavior is:
 
-- :StrdlPerf / strdl.perf() shows bounded, local-only counters: eval count,
-  last and worst eval latency_ms, helper round-trip latency, frame fps, and
-  dropped frames.
-- Counters are advisory, held in a bounded ring buffer, and never sent to an
-  external service.
+- :StrdlPerf / strdl.perf() shows the configured eval/frame budgets plus
+  local history and log counter totals. It does not yet report measured eval
+  latency, helper round-trip time, fps, or dropped frames.
+- Counters are advisory, local-only, and never sent to an external service.
 - The eval trigger path target is roughly 16 ms of synchronous work on a
   typical buffer; visual frame handling must not block typing.
 - Slow renderers drop older queued frames; the newest queued frame wins. The
   native visualizer keeps a bounded event window
   (visual.native.event_window_cycles).
-- :StrdlLogs and the structured log bridge are the error path; no modal
-  prompts are planned during a set.
+- :StrdlLogs and the structured log bridge are the error path. With
+  ui.logs = 'quickfix' (default) the log view opens in quickfix; with
+  'scratch' it opens in a dedicated non-listed buffer. No modal prompts are
+  used during a set.
+- ui.eval_marks draws a temporary highlight over the evaluated range, cleared
+  at completion or after ui.eval_mark_ttl_ms (default 1500).
 
 STATUSLINE COMPONENT FORMAT                                *strdl-statusline*
 
-With ui.statusline = true, the plan is to expose one component with this
-token layout, separated by single spaces:
+With ui.statusline = true, the implemented component is a compact, single
+space-separated line:
 
-  strdl:<session> R=<runtime> L=<lsp> V=<visual> A=<consent> E=<outcome>:<latency_ms> P=<fps>:<dropped>
+  strdl: <state> <provider> [eval] [audio] [visual:<source>]
 
-Where:
-- <session> is the active session name ("default" initially).
-- R is the runtime state from StrdlStatusChanged.
-- L is the LSP attach state ('attached', 'starting', 'off', or 'error').
-- V is the active visual source ('draw', 'hydra', 'native', 'all', or '-').
-- A is one of 'not granted', 'prompt configured', or 'granted'
-  (spaces shown as underscores in the rendered component).
-- E is 'pending', 'ok', or 'error'; latency_ms is '-' until completion.
-- P is observed fps and dropped-frame count; '-' is used when unavailable.
+- <state> is the runtime state, such as 'ready', 'absent', or 'evaluating'.
+- <provider> is the active provider name, such as 'headless', 'custom', or
+  'noop'.
+- 'eval' appears while an evaluation is in flight.
+- 'audio' appears when consent is granted for the session.
+- 'visual:<source>' appears with opts.visual = true in a statusline callback.
+
+The fuller token format with session, LSP state, outcome/latency, and frame
+counters remains planned for a later work package.
 
 Example:
-  strdl:default R=ready L=attached V=draw A=not_granted E=ok:18ms P=15:0
+  strdl: ready headless audio
 
 OBSERVABILITY BRIDGE                                       *strdl-observability*
 
@@ -734,18 +751,23 @@ COMMANDS                                                      *strdl-commands*
 
 Commands marked "implemented" are live thin wrappers over the Lua API; all
 others are planned contracts. The :StrdlVisual* entries are WP4 core thin
-wrappers; real hidden-Chromium capture remains unverified.
+wrappers; real hidden-Chromium capture remains unverified. WP5 registers the
+eval/control/feedback commands, :StrdlPerf, :StrdlTutorial, and bare :Strdl as
+thin wrappers; their full metrics/dashboard/glossary content remains later
+work.
 
-:Strdl [scope]                     Status overview when bare; with a scope,
-                                   same as :StrdlEval.
-:StrdlEval [scope]                 Evaluate auto/node/line/selection/buffer;
-                                   no argument means buffer.
-:StrdlStop                         Stop the scheduler.
-:StrdlPause                        Pause while preserving phase where possible.
-:StrdlHush                         Clear named patterns and transforms.
-:StrdlPanic                        Stop + hush + mute.
-:StrdlTempo {bpm}                  Set tempo; mapping prefills current BPM.
-:StrdlMute                         Toggle mute.
+:Strdl                             Show command/API overview (implemented).
+:StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/buffer;
+                                   no argument means buffer (implemented).
+:StrdlStop                         Stop the scheduler (implemented).
+:StrdlPause                        Pause while preserving phase where possible
+                                   (implemented).
+:StrdlHush                         Clear named patterns and transforms
+                                   (implemented).
+:StrdlPanic                        Stop + hush + mute (implemented).
+:StrdlTempo {bpm}                  Set tempo; mapping prefills current BPM
+                                   (implemented).
+:StrdlMute                         Toggle mute (implemented).
 :StrdlEnableAudio                  Grant autoplay gesture for this session (implemented).
 :StrdlStart                        Start owned helper/Chromium to ready, no audio (implemented).
 :StrdlQuit                         Stop/close/kill owned processes (implemented).
@@ -759,37 +781,40 @@ wrappers; real hidden-Chromium capture remains unverified.
                                    draw/hydra frame; native uses summary.
 :StrdlSnippets [filter]            Browse snippets via Telescope or fallback.
 :Telescope strdl snippets          Telescope extension (when available).
-:StrdlLogs                         Open captured runtime logs/errors.
+:StrdlLogs                         Open captured runtime logs/errors
+                                   (implemented).
 :StrdlRestartLsp                   Restart the language server (implemented).
 :StrdlDiagnostics mute/unmute/toggle  Control diagnostic display (implemented).
-:StrdlToggleAutoEval               Toggle debounced auto-eval.
-:StrdlHistory                      Open bounded eval history.
-:StrdlPerf                         Show local performance counters.
-:StrdlTutorial                     Open a local, offline walkthrough.
+:StrdlToggleAutoEval               Toggle debounced auto-eval (implemented).
+:StrdlHistory                      Open bounded eval history (implemented).
+:StrdlPerf                         Show local budget/counter summary
+                                   (implemented stub; measured metrics later).
+:StrdlTutorial                     Open a local, offline quick-start buffer
+                                   (implemented stub; full guide later).
 :StrdlInfo                         Show session, LSP, parser, and runtime status (implemented).
-:StrdlHealth                       Alias of ":checkhealth strdl".
+:StrdlHealth                       Alias of ":checkhealth strdl" (implemented).
 
 ==============================================================================
 KEYMAPS                                                        *strdl-keymaps*
 
-Implemented LSP mappings are leader-based and buffer-local; they avoid
-overriding Neovim's global gr* defaults. The WP2 mappings are <leader>sd
-(diagnostics), <leader>sh (hover), <leader>si (signature help), <leader>sr
-(rename), <leader>sc (code action), <leader>sy / <leader>sY (document and
-workspace symbols), <leader>sx (document highlight), <leader>sF (manual
-format), and <leader>sci / <leader>sco (call hierarchy). Other mappings below
-remain planned.
+Implemented mappings are leader-based and buffer-local; they avoid overriding
+Neovim's global gr* defaults. WP2 provides the capability-gated LSP mappings:
+<leader>sd (diagnostics), <leader>sh (hover), <leader>si (signature help),
+<leader>sr (rename), <leader>sc (code action), <leader>sy / <leader>sY
+(document and workspace symbols), <leader>sx (document highlight), <leader>sF
+(manual format), and <leader>sci / <leader>sco (call hierarchy). WP5 adds the
+eval/control mappings below. <leader>sf remains planned for WP6.
 
-Normal/Visual <leader>se    Evaluate scope auto (or visual selection).
+Normal/Visual <leader>se    Evaluate scope auto (visual mode uses selection).
 Normal        <leader>sE    Evaluate whole buffer.
 Normal        <leader>sS    Stop scheduler.
-Normal        <leader>sH    Panic.
-Normal        <leader>st    Set tempo (prefilled from mapping).
+Normal        <leader>sH    Panic (stop, hush, and mute).
+Normal        <leader>st    Prefill :StrdlTempo from the buffer's BPM mapping.
 Normal        <leader>sm    Toggle mute.
-Normal        <leader>sd    Toggle diagnostics display.
-Normal/Visual <leader>sa    Toggle auto-eval.
+Normal        <leader>sa    Toggle auto-eval.
 Normal        <leader>sv    Toggle visual output.
-Normal        <leader>sf    Find snippet.
+Normal        <leader>sd    Toggle diagnostics display.
+Normal        <leader>sf    Find snippet (planned).
 Normal        gd            LSP definition (Neovim built-in).
 Normal        grr           LSP references (Neovim built-in, not bare "gr").
 Normal        <leader>sr    LSP rename.
@@ -803,8 +828,10 @@ consent: :StrdlEnableAudio is deliberately explicit.
 ==============================================================================
 LUA API                                                          *strdl-api*
 
-Canonical API. The WP1/WP2 entries, WP3 lifecycle entries, and WP4 visual
-core entries below are live; later entries remain planned contracts:
+Canonical API. The WP1/WP2 entries, WP3 lifecycle entries, WP4 visual core
+entries, and WP5 eval/control/feedback entries below are live; later entries
+remain planned contracts. `strdl.ui` exposes the statusline, history, and log
+view helpers:
 
 >lua
   local strdl = require('strdl')
@@ -843,10 +870,16 @@ core entries below are live; later entries remain planned contracts:
   strdl.restart_lsp()
   strdl.diagnostics(action)
   strdl.toggle_auto_eval()
+  strdl.auto_eval_enabled()
+  strdl.muted()
+  strdl.toggle_visual()
   strdl.history()
+  strdl.ui.show_history(entries)
   strdl.info()
   strdl.health()
   strdl.health_report()
+  strdl.checkhealth()
+  strdl.on_filetype(bufnr)
 <
 
 strdl.restart_lsp() re-registers and re-enables the built-in config;
@@ -866,11 +899,11 @@ visual.visibility with visual_visibility as an alias.
 ==============================================================================
 AUTOCOMMANDS                                              *strdl-autocommands*
 
-Exactly five User autocommands are planned, with these payload schemas. The
-runtime-emitted three are implemented and include version = 'strdl/1':
+Exactly five User autocommands are implemented, with these payload schemas.
+Every payload includes version = 'strdl/1':
 
-  StrdlEvalPre        { bufnr, range, scope, code, session, should_hush } (planned)
-  StrdlEvalPost       { bufnr, range, scope, ok, latency_ms, error, session } (planned)
+  StrdlEvalPre        { bufnr, range, scope, code, session, should_hush, version }
+  StrdlEvalPost       { bufnr, range, scope, ok, latency_ms, error, session, version }
   StrdlRuntimeError   { message, code, session, source } (implemented)
   StrdlLog            { level, message, data, session, version } (implemented)
   StrdlStatusChanged  { component = 'runtime'|'lsp'|'visual', state, previous,
@@ -880,7 +913,7 @@ Runtime status reasons are listed in |strdl-reconnect|. A matching StrdlLog
 entry accompanies each reason-bearing transition with data.reason set to the
 same value; protocol errors carry code/message only, never payload data.
 
-Example planned listener:
+Example listener:
 
 >lua
   vim.api.nvim_create_autocmd('User', {

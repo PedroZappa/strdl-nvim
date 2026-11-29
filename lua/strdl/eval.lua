@@ -1,0 +1,750 @@
+local M = {}
+
+local config = require('strdl.config')
+local runtime = require('strdl.runtime')
+local ts = require('strdl.ts')
+local ui = require('strdl.ui')
+
+local AUTOGROUP = 'strdl_eval_auto'
+local SCOPES = { auto = true, buffer = true, node = true, line = true, selection = true }
+local FRAGMENT_CONTEXTS = { none = true, definitions = true, full = true }
+local MEANINGFUL_NODES = {
+  expression_statement = true,
+  lexical_declaration = true,
+  variable_declaration = true,
+  variable_declarator = true,
+  function_declaration = true,
+  import_statement = true,
+  labeled_statement = true,
+  call_expression = true,
+  assignment_expression = true,
+  binary_expression = true,
+  unary_expression = true,
+  conditional_expression = true,
+  await_expression = true,
+  new_expression = true,
+}
+
+local history = {}
+local auto_eval_enabled = false
+local auto_timer = nil
+local autocmds_ready = false
+
+local function cfg()
+  return config.get() or config.defaults()
+end
+
+local function eval_error(code, message, retryable)
+  return { code = code, message = message, retryable = retryable == true }
+end
+
+local function emit(name, payload)
+  local data = vim.deepcopy(payload)
+  data.version = config.PROTOCOL_VERSION
+  vim.api.nvim_exec_autocmds('User', { pattern = name, data = data })
+end
+
+local function log(session, level, message, data)
+  if session and type(session.log) == 'function' then
+    session:log(level, message, data)
+  end
+end
+
+local function notify(message)
+  vim.notify(message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+end
+
+local function now_ms()
+  return vim.loop and vim.loop.now() or (os.clock() * 1000)
+end
+
+local function validate_bufnr(bufnr)
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return nil, eval_error('invalid_bufnr', 'eval requires a valid bufnr', false)
+  end
+  return bufnr, nil
+end
+
+local function whole_range(bufnr)
+  return {
+    start_row = 0,
+    start_col = 0,
+    end_row = vim.api.nvim_buf_line_count(bufnr),
+    end_col = 0,
+  }
+end
+
+local function line_range(bufnr)
+  local row
+  local win = vim.fn.win_findbuf(bufnr)[1]
+  if win then
+    row = vim.api.nvim_win_get_cursor(win)[1] - 1
+  else
+    row = 0
+  end
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, true)[1] or ''
+  return { start_row = row, start_col = 0, end_row = row + 1, end_col = #line }
+end
+
+local function selection_range(bufnr)
+  local start_mark = vim.api.nvim_buf_get_mark(bufnr, '<')
+  local end_mark = vim.api.nvim_buf_get_mark(bufnr, '>')
+  if not start_mark or not end_mark then
+    return nil
+  end
+
+  local start_row, start_col = start_mark[1], start_mark[2]
+  local end_row, end_col = end_mark[1], end_mark[2] + 1
+  if start_row < 0 or end_row < start_row then
+    return nil
+  end
+  if end_row == start_row and end_col <= start_col then
+    return nil
+  end
+  if end_row > vim.api.nvim_buf_line_count(bufnr) then
+    return nil
+  end
+
+  return {
+    start_row = start_row,
+    start_col = start_col,
+    end_row = end_row,
+    end_col = end_col,
+  }
+end
+
+local function node_info(node)
+  if type(node) ~= 'table' or type(node.type) ~= 'function' then
+    return nil
+  end
+  local ok, node_type = pcall(node.type, node)
+  if ok and type(node_type) == 'string' then
+    return node_type
+  end
+  return nil
+end
+
+local function parent_node(node)
+  if type(node.parent) ~= 'function' then
+    return nil
+  end
+  local ok, parent = pcall(node.parent, node)
+  if ok and parent then
+    return parent
+  end
+  return nil
+end
+
+local function node_range(bufnr)
+  local node = ts.node_at_cursor(bufnr)
+  if not node then
+    return nil
+  end
+
+  local chosen = node
+  for _ = 1, 32 do
+    local node_type = node_info(chosen)
+    if not node_type or node_type == 'source_file' then
+      break
+    end
+    if MEANINGFUL_NODES[node_type] then
+      break
+    end
+    local parent = parent_node(chosen)
+    if not parent then
+      break
+    end
+    chosen = parent
+  end
+
+  local candidate = parent_node(chosen)
+  for _ = 1, 32 do
+    if not candidate then
+      break
+    end
+    local candidate_type = node_info(candidate)
+    if not candidate_type or candidate_type == 'source_file' then
+      break
+    end
+    if candidate_type == 'labeled_statement' then
+      chosen = candidate
+      break
+    end
+    candidate = parent_node(candidate)
+  end
+
+  local range_ok, sr, sc, er, ec = pcall(function()
+    if vim.treesitter.get_node_range then
+      return vim.treesitter.get_node_range(chosen)
+    end
+    return chosen:range()
+  end)
+  if not range_ok or type(sr) ~= 'number' then
+    return nil
+  end
+
+  local text
+  if vim.treesitter.get_node_text then
+    local text_ok, value = pcall(vim.treesitter.get_node_text, chosen, bufnr)
+    if text_ok and type(value) == 'string' then
+      text = value
+    end
+  end
+
+  return {
+    start_row = sr,
+    start_col = sc,
+    end_row = er,
+    end_col = ec,
+    text = text,
+  }
+end
+
+local function code_from_range(bufnr, range)
+  local fetch_end = range.end_row == range.start_row and range.end_row + 1 or range.end_row
+  local lines = vim.api.nvim_buf_get_lines(bufnr, range.start_row, fetch_end, true)
+  if #lines == 0 then
+    return ''
+  end
+
+  local start_col = range.start_col or 0
+  local end_col = range.end_col or 0
+  if range.end_row == range.start_row then
+    return (lines[1] or ''):sub(start_col + 1, end_col)
+  end
+  if range.end_row == range.start_row + 1 then
+    local line = lines[1] or ''
+    return line:sub(start_col + 1, end_col > 0 and end_col or #line)
+  end
+
+  if start_col > 0 then
+    lines[1] = lines[1]:sub(start_col + 1)
+  end
+  if end_col > 0 then
+    lines[#lines] = lines[#lines]:sub(1, end_col)
+  end
+  return table.concat(lines, '\n')
+end
+
+local function resolve_scope(opts, bufnr)
+  local scope = opts.scope or 'buffer'
+  if not SCOPES[scope] then
+    return nil, nil, eval_error('invalid_scope', 'Unknown eval scope: ' .. tostring(scope), false)
+  end
+
+  if scope == 'buffer' then
+    return 'buffer', whole_range(bufnr), nil
+  end
+  if scope == 'line' then
+    return 'line', line_range(bufnr), nil
+  end
+  if scope == 'selection' then
+    local selected = selection_range(bufnr)
+    if selected then
+      return 'selection', selected, nil
+    end
+    return 'line', line_range(bufnr), nil
+  end
+  if scope == 'node' then
+    local ranged = node_range(bufnr)
+    if ranged then
+      return 'node', ranged, nil
+    end
+    return 'line', line_range(bufnr), nil
+  end
+
+  local selected = selection_range(bufnr)
+  if selected then
+    return 'selection', selected, nil
+  end
+  local ranged = node_range(bufnr)
+  if ranged then
+    return 'node', ranged, nil
+  end
+  return 'line', line_range(bufnr), nil
+end
+
+local function definition_line(line)
+  if line:match('^%s') then
+    return false
+  end
+  return line:match('^import%s') ~= nil
+    or line:match('^const%s') ~= nil
+    or line:match('^let%s') ~= nil
+    or line:match('^var%s') ~= nil
+    or line:match('^function%s+[%w_$]+%s*%(') ~= nil
+end
+
+local function is_label_line(line)
+  return line:match('^%s*[$][%w_$]*:') ~= nil
+end
+
+local function append_target(parts, seen, lines, target, range)
+  if target == '' then
+    return
+  end
+
+  local starts_with_label = is_label_line(target)
+  if not starts_with_label and range and range.start_row and range.start_row > 0 then
+    local previous = lines[range.start_row]
+    if previous and is_label_line(previous) and not seen[previous] then
+      seen[previous] = true
+      parts[#parts + 1] = previous
+    end
+  end
+  if not seen[target] then
+    seen[target] = true
+    parts[#parts + 1] = target
+  end
+end
+
+local function compose(opts, bufnr, scope, range, direct_text)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
+  if scope == 'buffer' then
+    return table.concat(lines, '\n'), 'buffer'
+  end
+
+  local target = direct_text
+  if not target or target == '' then
+    target = code_from_range(bufnr, range)
+  end
+
+  local context = opts.fragment_context or cfg().runtime.eval.fragment_context or 'definitions'
+  if not FRAGMENT_CONTEXTS[context] then
+    context = 'definitions'
+  end
+  if context == 'none' then
+    return target, 'fragment'
+  end
+
+  local seen = {}
+  local parts = {}
+  if context == 'full' then
+    for _, line in ipairs(lines) do
+      parts[#parts + 1] = line
+      seen[line] = true
+    end
+    append_target(parts, seen, lines, target, range)
+    return table.concat(parts, '\n'), 'fragment'
+  end
+
+  for _, line in ipairs(lines) do
+    if definition_line(line) and not seen[line] then
+      seen[line] = true
+      parts[#parts + 1] = line
+    end
+  end
+  append_target(parts, seen, lines, target, range)
+  return table.concat(parts, '\n'), 'fragment'
+end
+
+local function structurally_safe(code)
+  local stack = {}
+  local quote = nil
+  local escaped = false
+  local index = 1
+
+  while index <= #code do
+    local char = code:sub(index, index)
+    local next_char = code:sub(index + 1, index + 1)
+
+    if quote then
+      if escaped then
+        escaped = false
+      elseif char == '\\' then
+        escaped = true
+      elseif char == quote then
+        quote = nil
+      end
+      index = index + 1
+    elseif char == '/' and next_char == '/' then
+      while index <= #code and code:sub(index, index) ~= '\n' do
+        index = index + 1
+      end
+    elseif char == '/' and next_char == '*' then
+      local close = code:find('*/', index + 2, true)
+      if not close then
+        return false
+      end
+      index = close + 2
+    elseif char == '"' or char == "'" or char == '`' then
+      quote = char
+      index = index + 1
+    elseif char == '(' or char == '[' or char == '{' then
+      stack[#stack + 1] = char
+      index = index + 1
+    elseif char == ')' or char == ']' or char == '}' then
+      local expected = ({ [')'] = '(', [']'] = '[', ['}'] = '{' })[char]
+      if stack[#stack] ~= expected then
+        return false
+      end
+      stack[#stack] = nil
+      index = index + 1
+    else
+      index = index + 1
+    end
+  end
+
+  return quote == nil and #stack == 0
+end
+
+local function parse_ok(code)
+  if not structurally_safe(code) then
+    return false
+  end
+
+  local ok, parser = pcall(vim.treesitter.get_string_parser, code, 'strudel')
+  if not ok or not parser then
+    return true
+  end
+
+  local parsed_ok, trees = pcall(function()
+    return parser:parse()
+  end)
+  if not parsed_ok or not trees or not trees[1] then
+    return true
+  end
+
+  local tree_ok, root = pcall(function()
+    return trees[1]:root()
+  end)
+  if not tree_ok or type(root) ~= 'table' or type(root.has_error) ~= 'function' then
+    return true
+  end
+  return root:has_error() == false
+end
+
+local function safety_error(code, current_cfg)
+  local safety = current_cfg.runtime.safety
+  if #code > safety.max_code_bytes then
+    return eval_error('code_too_large', 'Evaluation exceeded runtime.safety.max_code_bytes', false)
+  end
+  if safety.require_parse_ok and not parse_ok(code) then
+    return eval_error('parse_unsafe', 'Evaluation failed the parse safety check', false)
+  end
+  return nil
+end
+
+local function record(entry)
+  local max_entries = cfg().runtime.history.max_entries
+  history[#history + 1] = entry
+  while #history > max_entries do
+    table.remove(history, 1)
+  end
+end
+
+local function stop_auto_timer()
+  if auto_timer == nil then
+    return
+  end
+  pcall(vim.fn.timer_stop, auto_timer)
+  auto_timer = nil
+end
+
+function M.cancel_auto_eval(reason, bufnr)
+  stop_auto_timer()
+  local session = runtime.instance()
+  if session and type(session.cancel_eval) == 'function' then
+    session:cancel_eval(reason or 'auto_eval_cancel', bufnr)
+  end
+end
+
+function M.eval(opts, callback)
+  if type(opts) ~= 'table' then
+    opts = {}
+  end
+  callback = callback or function() end
+  if not opts.auto_eval then
+    stop_auto_timer()
+  end
+
+  local bufnr, bufnr_err = validate_bufnr(opts.bufnr or vim.api.nvim_get_current_buf())
+  if bufnr_err then
+    callback(bufnr_err, nil)
+    return nil, bufnr_err
+  end
+
+  local scope, range, scope_err = resolve_scope(opts, bufnr)
+  if scope_err then
+    callback(scope_err, nil)
+    return nil, scope_err
+  end
+
+  local direct_text = range.text
+  range = vim.deepcopy(range)
+  range.text = nil
+
+  local current_cfg = cfg()
+  local node_session = runtime.instance()
+  local code, resolved_scope = compose(opts, bufnr, scope, range, direct_text)
+  local session_name = opts.session or current_cfg.runtime.default_session
+  local should_hush = current_cfg.runtime.eval.should_hush.fragment == true
+  if scope == 'buffer' then
+    should_hush = current_cfg.runtime.eval.should_hush.buffer == true
+  end
+
+  if opts.override_safety ~= true then
+    local err = safety_error(code, current_cfg)
+    if err and resolved_scope == 'fragment' then
+      local fallback_code = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), '\n')
+      local fallback_err = safety_error(fallback_code, current_cfg)
+      local fallback_reason = err.code
+      if not fallback_err then
+        code = fallback_code
+        resolved_scope = 'buffer'
+        should_hush = current_cfg.runtime.eval.should_hush.buffer == true
+        range = whole_range(bufnr)
+        err = nil
+        notify('Unsafe fragment composition; evaluating the whole buffer instead.')
+        log(node_session, 'warn', 'Unsafe fragment composition; fell back to buffer', {
+          kind = 'safety_refusal',
+          code = fallback_reason,
+          reason = 'fragment_fallback',
+        })
+      else
+        err = fallback_err or err
+      end
+    end
+
+    if err then
+      notify(err.message)
+      log(node_session, 'warn', err.message, {
+        kind = 'safety_refusal',
+        code = err.code,
+        reason = 'eval_rejected',
+      })
+      emit('StrdlEvalPost', {
+        bufnr = bufnr,
+        range = range,
+        scope = scope,
+        ok = false,
+        latency_ms = 0,
+        error = err,
+        session = session_name,
+      })
+      callback(err, { ok = false, reason = err.code })
+      return nil, err
+    end
+  end
+
+  emit('StrdlEvalPre', {
+    bufnr = bufnr,
+    range = range,
+    scope = scope,
+    code = code,
+    session = session_name,
+    should_hush = should_hush,
+  })
+  ui.mark_eval(bufnr, range)
+
+  local started = now_ms()
+  local settled = false
+  local function finish(err, result, reason)
+    if settled then
+      return
+    end
+    settled = true
+    ui.clear_eval(bufnr)
+
+    local latency = now_ms() - started
+    local ok = err == nil and (result == nil or result.ok ~= false)
+    local post = {
+      bufnr = bufnr,
+      range = range,
+      scope = scope,
+      ok = ok,
+      latency_ms = latency,
+      session = session_name,
+    }
+    if err then
+      post.error = vim.deepcopy(err)
+    end
+    emit('StrdlEvalPost', post)
+
+    local session = runtime.instance()
+    record({
+      timestamp = os.time(),
+      bufnr = bufnr,
+      range = range,
+      scope = scope,
+      resolved_scope = resolved_scope,
+      provider = session and session.provider and session.provider.name or current_cfg.runtime.provider,
+      code = code,
+      success = ok,
+      latency_ms = latency,
+      error = err and vim.deepcopy(err) or nil,
+      reason = reason,
+      session = session_name,
+    })
+
+    if err then
+      callback(err, result)
+    else
+      callback(nil, result)
+    end
+  end
+
+  if not node_session then
+    local err = eval_error('runtime_unavailable', 'Start or connect a runtime before evaluating', true)
+    finish(err, { ok = false, reason = err.code }, err.code)
+    return nil, err
+  end
+
+  local autostart = opts.autostart
+  if autostart == nil then
+    autostart = current_cfg.runtime.eval.autostart == true and opts.auto_eval ~= true
+  end
+  if opts.auto_eval then
+    autostart = false
+    if current_cfg.runtime.eval.auto_eval_mode == 'refresh_only' then
+      notify('Auto-eval refresh_only skipped starting a set.')
+    end
+    log(node_session, 'info', 'Auto-eval cannot start a set', {
+      kind = 'auto_eval_skip',
+      reason = current_cfg.runtime.eval.auto_eval_mode,
+    })
+  end
+
+  local meta = {
+    bufnr = bufnr,
+    scope = scope,
+    autostart = autostart,
+    should_hush = should_hush,
+    source_range = range,
+    fragment_context = resolved_scope == 'buffer' and 'none'
+      or current_cfg.runtime.eval.fragment_context or 'definitions',
+    session = session_name,
+  }
+
+  node_session:evaluate(code, meta, function(err, result)
+    finish(err, result, err and err.code or (result and result.reason) or nil)
+  end)
+  return true, nil
+end
+
+function M.history(opts)
+  opts = type(opts) == 'table' and opts or {}
+  local max_entries = cfg().runtime.history.max_entries
+  local limit = opts.limit
+  if type(limit) ~= 'number' then
+    limit = max_entries
+  end
+  limit = math.max(0, math.min(math.floor(limit), max_entries))
+
+  local include_code = opts.include_code == true and cfg().debug.include_code == true
+  local filtered = {}
+  for _, entry in ipairs(history) do
+    if opts.session == nil or entry.session == opts.session then
+      filtered[#filtered + 1] = vim.deepcopy(entry)
+    end
+  end
+
+  local out = {}
+  local start = math.max(1, #filtered - limit + 1)
+  for index = start, #filtered do
+    local entry = filtered[index]
+    if not include_code then
+      entry.code_length = entry.code and #entry.code or 0
+      entry.code = nil
+    end
+    out[#out + 1] = entry
+  end
+  return out
+end
+
+local function ensure_autocmds()
+  if autocmds_ready then
+    return
+  end
+  vim.api.nvim_create_augroup(AUTOGROUP, { clear = true })
+
+  vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {
+    group = AUTOGROUP,
+    callback = function(args)
+      if not auto_eval_enabled then
+        return
+      end
+      local current_cfg = cfg()
+      if vim.bo[args.buf].filetype ~= current_cfg.filetype then
+        return
+      end
+      stop_auto_timer()
+      local delay = current_cfg.runtime.eval.debounce_ms
+      auto_timer = vim.fn.timer_start(delay, function()
+        auto_timer = nil
+        if auto_eval_enabled and vim.api.nvim_buf_is_valid(args.buf) then
+          M.eval({ scope = 'auto', bufnr = args.buf, auto_eval = true })
+        end
+      end)
+    end,
+    desc = 'strdl.nvim debounced auto-eval',
+  })
+
+  vim.api.nvim_create_autocmd('BufLeave', {
+    group = AUTOGROUP,
+    callback = function(args)
+      if auto_eval_enabled then
+        M.cancel_auto_eval('buffer_leave', args.buf)
+      end
+    end,
+    desc = 'strdl.nvim auto-eval buffer cancellation',
+  })
+
+  vim.api.nvim_create_autocmd('FocusLost', {
+    group = AUTOGROUP,
+    callback = function()
+      if auto_eval_enabled then
+        M.cancel_auto_eval('focus_lost')
+      end
+    end,
+    desc = 'strdl.nvim auto-eval focus cancellation',
+  })
+
+  vim.api.nvim_create_autocmd('User', {
+    group = AUTOGROUP,
+    pattern = 'StrdlRuntimeError',
+    callback = function()
+      M.cancel_auto_eval('eval_error')
+    end,
+    desc = 'strdl.nvim auto-eval error cancellation',
+  })
+
+  autocmds_ready = true
+end
+
+function M.set_auto_eval(enabled)
+  auto_eval_enabled = enabled == true
+  if auto_eval_enabled then
+    ensure_autocmds()
+  else
+    stop_auto_timer()
+  end
+  return auto_eval_enabled
+end
+
+function M.toggle_auto_eval()
+  return M.set_auto_eval(not auto_eval_enabled)
+end
+
+function M.auto_eval_enabled()
+  return auto_eval_enabled
+end
+
+function M.setup(current_cfg)
+  history = {}
+  auto_eval_enabled = current_cfg and current_cfg.runtime and current_cfg.runtime.auto_eval == true
+  auto_timer = nil
+  autocmds_ready = false
+  vim.api.nvim_create_augroup(AUTOGROUP, { clear = true })
+  if auto_eval_enabled then
+    ensure_autocmds()
+  end
+end
+
+function M._reset()
+  history = {}
+  stop_auto_timer()
+  auto_eval_enabled = false
+end
+
+return M

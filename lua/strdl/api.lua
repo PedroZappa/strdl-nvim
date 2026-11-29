@@ -1,0 +1,300 @@
+local M = {}
+
+local config = require('strdl.config')
+local eval_module = require('strdl.eval')
+local logs_module = require('strdl.logs')
+local ui = require('strdl.ui')
+local runtime = require('strdl.runtime')
+local visual = require('strdl.visual')
+local health = require('strdl.health')
+local lsp = require('strdl.lsp')
+local filetype = require('strdl.filetype')
+local ts = require('strdl.ts')
+
+M.ui = ui
+M.visual = visual
+M.health = health
+
+local muted = false
+
+local function cfg()
+  return config.get() or config.defaults()
+end
+
+local function with_runtime(method, ...)
+  local session = runtime.instance()
+  if not session or type(session[method]) ~= 'function' then
+    return false
+  end
+  return session[method](session, ...)
+end
+
+function M.setup(current_cfg)
+  muted = false
+  eval_module.setup(current_cfg)
+end
+
+function M.eval(opts, callback)
+  return eval_module.eval(opts, callback)
+end
+
+function M.start(callback)
+  return with_runtime('start', callback)
+end
+
+function M.quit(callback)
+  eval_module.cancel_auto_eval('quit')
+  local result = with_runtime('quit', callback)
+  visual.cleanup('runtime_quit')
+  ui.clear_all()
+  return result
+end
+
+function M.connect(callback)
+  return with_runtime('connect', callback)
+end
+
+function M.disconnect(callback)
+  eval_module.cancel_auto_eval('disconnect')
+  local result = with_runtime('disconnect', callback)
+  visual.cleanup('runtime_disconnect')
+  return result
+end
+
+function M.stop(callback)
+  eval_module.cancel_auto_eval('stop')
+  return with_runtime('stop', callback)
+end
+
+function M.pause(callback)
+  return with_runtime('pause', callback)
+end
+
+function M.hush(callback)
+  return with_runtime('hush', callback)
+end
+
+function M.mute(state, callback)
+  if state == nil then
+    muted = not muted
+  else
+    muted = state == true
+  end
+  return with_runtime('mute', muted, callback)
+end
+
+function M.muted()
+  return muted
+end
+
+function M.panic(callback)
+  callback = callback or function() end
+  eval_module.cancel_auto_eval('panic')
+
+  local session = runtime.instance()
+  if not session then
+    callback(false, { stopped = false, reason = 'runtime_unavailable' })
+    return false
+  end
+
+  muted = true
+  local results = { stop = false, hush = false, mute = false }
+  session:stop(function(stop_err)
+    results.stop = stop_err == nil
+    session:hush(function(hush_err)
+      results.hush = hush_err == nil
+      session:mute(true, function(mute_err)
+        results.mute = mute_err == nil
+        callback(stop_err == nil and hush_err == nil and mute_err == nil, results)
+      end)
+    end)
+  end)
+  return true
+end
+
+function M.tempo(bpm, callback)
+  local value = tonumber(bpm)
+  if not value or value <= 0 then
+    local err = { code = 'invalid_tempo', message = 'Tempo must be a positive number', retryable = false }
+    vim.notify(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+    if callback then
+      callback(err, nil)
+    end
+    return nil, err
+  end
+  return with_runtime('tempo', value, callback)
+end
+
+function M.grant_autoplay(callback)
+  return with_runtime('grant_autoplay', callback)
+end
+
+function M.toggle_auto_eval()
+  return eval_module.toggle_auto_eval()
+end
+
+function M.auto_eval_enabled()
+  return eval_module.auto_eval_enabled()
+end
+
+function M.history(opts)
+  return eval_module.history(opts)
+end
+
+function M.logs(opts)
+  return logs_module.show(opts)
+end
+
+function M.status()
+  local session = runtime.instance()
+  local status = session and session:status() or {
+    state = 'absent',
+    session = cfg().runtime.default_session,
+    provider = cfg().runtime.provider,
+    consent = 'not granted',
+  }
+  status.auto_eval = eval_module.auto_eval_enabled()
+  status.muted = muted
+  status.history_count = #eval_module.history({})
+  return status
+end
+
+function M.sessions()
+  return runtime.sessions()
+end
+
+function M.perf()
+  local current_cfg = cfg()
+  local session = runtime.instance()
+  return {
+    complete = false,
+    budgets = {
+      eval_ms = current_cfg.runtime.performance.eval_budget_ms,
+      frame_ms = current_cfg.runtime.performance.frame_budget_ms,
+      track_metrics = current_cfg.runtime.performance.track_metrics,
+    },
+    counters = {
+      logs = session and #session:local_logs() or 0,
+      history = #eval_module.history({}),
+    },
+  }
+end
+
+local function visual_source(info)
+  return tostring(info.default_source or cfg().visual.default_source)
+end
+
+function M.info()
+  local current_cfg = cfg()
+  local session = runtime.instance()
+
+  return {
+    session = current_cfg.runtime.default_session,
+    neovim = vim.version().major .. '.' .. vim.version().minor .. '.' .. vim.version().patch,
+    buffer = vim.api.nvim_get_current_buf(),
+    filetype = vim.bo.filetype,
+    parser = ts.status(),
+    lsp = lsp.status(),
+    runtime = session and session:status() or {
+      enable = current_cfg.runtime.enable,
+      provider = current_cfg.runtime.provider,
+      state = 'absent',
+      session = current_cfg.runtime.default_session,
+      consent = 'not granted',
+    },
+    visual = visual.status({}),
+    auto_eval = eval_module.auto_eval_enabled(),
+    muted = muted,
+  }
+end
+
+function M.show_info()
+  local info = M.info()
+  local lines = {
+    'strdl.nvim info',
+    '  session: ' .. info.session,
+    '  neovim: ' .. info.neovim,
+    '  buffer: ' .. tostring(info.buffer) .. ' (' .. info.filetype .. ')',
+    '  parser: ' .. (info.parser.ready and 'ready' or 'unavailable') .. ' '
+      .. tostring(info.parser.parser_path or info.parser.error),
+    '  parser pin: ' .. info.parser.pin .. ' (detected: ' .. info.parser.parser_version .. ')',
+    '  LSP: enable=' .. tostring(info.lsp.enable) .. ' pin=' .. info.lsp.pin
+      .. ' clients=' .. tostring(info.lsp.client_count),
+    '  runtime: provider=' .. tostring(info.runtime.provider) .. ' session=' .. tostring(info.runtime.session)
+      .. ' state=' .. tostring(info.runtime.state) .. ' consent=' .. tostring(info.runtime.consent),
+    '  auto-eval: ' .. tostring(info.auto_eval) .. ' muted: ' .. tostring(info.muted),
+    '  visual: enable=' .. tostring(info.visual.enable) .. ' source=' .. visual_source(info.visual),
+  }
+  vim.notify(table.concat(lines, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+  return info
+end
+
+function M.overview()
+  local info = M.info()
+  local lines = {
+    'strdl.nvim commands',
+    '  :StrdlEval [scope] [bufnr]   evaluate buffer, auto, node, line, or selection',
+    '  :StrdlStop / :StrdlPause / :StrdlHush / :StrdlPanic',
+    '  :StrdlTempo {bpm} / :StrdlMute / :StrdlToggleAutoEval',
+    '  :StrdlHistory / :StrdlLogs / :StrdlPerf / :StrdlInfo / :StrdlHealth',
+    '  :StrdlVisual [source] [layout] / :StrdlVisualSummary / :StrdlVisualSnapshot',
+    '  session=' .. tostring(info.runtime.session) .. ' state=' .. tostring(info.runtime.state),
+  }
+  vim.notify(table.concat(lines, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+  return info
+end
+
+function M.tutorial()
+  return ui.open_buffer('strdl://tutorial', {
+    'strdl.nvim quick start',
+    '',
+    '1. :StrdlStart starts a hidden runtime without audio.',
+    '2. :StrdlEnableAudio explicitly grants audio for this session.',
+    '3. :StrdlEval or <leader>sE evaluates the whole buffer.',
+    '4. <leader>se evaluates the smallest meaningful fragment.',
+    '5. :StrdlPanic or <leader>sH stops, hushes, and mutes.',
+    '',
+    'See :help strdl.txt for the full command and API reference.',
+  }, 'strdl-tutorial')
+end
+
+function M.toggle_visual()
+  local status = visual.status({})
+  local active = false
+  for _, source in pairs(status.sources or {}) do
+    if type(source) == 'table' and source.active then
+      active = true
+      break
+    end
+  end
+  if active then
+    return visual.stop({ source = 'all' })
+  end
+  return visual.show({})
+end
+
+function M.restart_lsp()
+  return lsp.restart()
+end
+
+function M.diagnostics(action)
+  return lsp.diagnostics(action)
+end
+
+function M.health()
+  return health.check()
+end
+
+function M.health_report()
+  return health.report()
+end
+
+function M.checkhealth()
+  return M.health()
+end
+
+function M.on_filetype(bufnr)
+  return filetype.on_attach(bufnr or 0)
+end
+
+return M

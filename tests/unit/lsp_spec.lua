@@ -126,6 +126,13 @@ test.run('setup registers the built-in config and enable state', function()
   test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
   protect(function(stub)
     local calls = { config = {}, enable = {} }
+    local status_events = {}
+    local event_id = vim.api.nvim_create_autocmd('User', {
+      pattern = 'StrdlStatusChanged',
+      callback = function(args)
+        status_events[#status_events + 1] = vim.deepcopy(args.data)
+      end,
+    })
     stub(vim.lsp, 'config', function(name, cfg)
       calls.config = { name = name, cfg = cfg }
     end)
@@ -138,6 +145,9 @@ test.run('setup registers the built-in config and enable state', function()
     test.eq(calls.config.cfg.filetypes[1], 'strudel', 'registered filetype')
     test.eq(#calls.enable, 1, 'enable called once')
     test.eq(calls.enable[1].name, 'strudel_lsp', 'enabled config name')
+    test.ok(#status_events > 0, 'status event emitted during setup')
+    test.eq(status_events[1].version, 'strdl/1', 'status event is versioned')
+    pcall(vim.api.nvim_del_autocmd, event_id)
   end)
 end)
 
@@ -244,7 +254,12 @@ test.run('mappings are gated by advertised capabilities', function()
   test.ok(find_map(bufnr, leader_lhs('sh')) ~= nil, 'hover mapping is created when supported')
   test.eq(find_map(bufnr, leader_lhs('sr')), nil, 'rename mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sF')), nil, 'format mapping is skipped when unsupported')
-  test.eq(#created, 2, 'only two buffer-local mappings created')
+  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'sv' }) do
+    test.ok(find_map(bufnr, leader_lhs(lhs)) ~= nil, 'WP5 mapping ' .. lhs .. ' is available')
+  end
+  test.eq(find_map(bufnr, 'gr'), nil, 'bare gr is not shadowed')
+  test.eq(find_map(bufnr, 'K'), nil, 'K is not shadowed')
+  test.eq(#created, 11, 'WP2 gated maps plus WP5 core maps are created')
 end)
 
 test.run('fake v1 server attaches with gated UX', function()

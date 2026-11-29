@@ -1,6 +1,6 @@
 # strdl.nvim — Product and Technical Specification
 
-**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 remains PARTIAL until real hidden-Chromium startup is verified. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is implemented; real hidden-Chromium capture remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. Helper-side snapshot/full export, Hydra vendoring, the six-draw-view selector, and accessibility flags are WP9; external I/O is WP11. All other features remain planned/proposed unless the implementation plan marks them complete.
+**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 remains PARTIAL until real hidden-Chromium startup is verified. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is implemented; real hidden-Chromium capture remains unverified because bundled Strudel assets are absent, so WP4 is PARTIAL. WP5's deterministic evaluation, feedback, command, and UI core is implemented: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned `StrdlEvalPre`/`StrdlEvalPost`, eval marks, quickfix/scratch logs, canonical API, and thin commands. Measured performance metrics, the full dashboard/glossary, and real-engine behavior remain unverified, so WP5 is PARTIAL. Helper-side snapshot/full export, Hydra vendoring, the six-draw-view selector, and accessibility flags are WP9; external I/O is WP11. All other features remain planned/proposed unless the implementation plan marks them complete.
 
 **Name:** `strdl.nvim` — chosen to avoid the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance. See [section 14](#14-risks-open-questions-and-decisions).
 
@@ -564,7 +564,7 @@ Requirements:
 - If disconnected, do not silently drop user-triggered eval: warn non-modally and record a failed history entry.
 - Runtime errors appear in quickfix/scratch and the statusline, never as a blocking modal.
 
-**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The WP3 hardening increment adds bounded reconnect/backoff, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. The hidden-Chromium path is wired in the Node helper but is not exercised by gating tests, so WP3 stays PARTIAL. WP4 implements the deterministic visual core and fake-based tests; real hidden-Chromium capture remains unverified because bundled Strudel assets are absent, so WP4 also stays PARTIAL. Capture/export/I-O are WP9/WP11 and not WP3 or WP4 DONE criteria. See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The WP3 hardening increment adds bounded reconnect/backoff, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. The hidden-Chromium path is wired in the Node helper but is not exercised by gating tests, so WP3 stays PARTIAL. WP4 implements the deterministic visual core and fake-based tests; real hidden-Chromium capture remains unverified because bundled Strudel assets are absent, so WP4 also stays PARTIAL. WP5 implements deterministic eval composition/safety/history, refresh-only auto-eval cancellation, versioned eval autocommands, eval marks, log display, canonical API, and thin commands; measured perf metrics and the full dashboard remain later work, so WP5 stays PARTIAL. Capture/export/I-O are WP9/WP11 and not WP3 or WP4 DONE criteria. See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 #### 9.4.1 Status events and reconnect reasons
 
@@ -635,20 +635,20 @@ Safety:
 - Record every attempt with timestamp, range, `bufnr`, provider, success, latency, and error, bounded by `runtime.history.max_entries = 200`.
 - Tempo mapping prefills `:StrdlTempo {bpm}` on the command line; no modal `input()` prompt interrupts a set.
 
-Evaluation policy (proposed):
+Evaluation policy implemented in the WP5 core:
 
-- `runtime.eval.auto_eval_mode = 'refresh_only'` by default: auto-eval may refresh an already-running set but may not start one. A skipped not-started eval is a non-modal notice, never a modal prompt. `'autostart'` is opt-in for users who accept the risk.
+- `runtime.eval.auto_eval_mode = 'refresh_only'` by default: auto-eval may refresh an already-running set but may not start one. A skipped not-started eval emits a non-modal notice and a structured log. `'autostart'` is accepted but still cannot start a set from auto-eval. Manual eval honors `runtime.eval.autostart`.
 - `runtime.eval.in_flight = 'latest'`: a newer manual eval supersedes queued work; evals never run concurrently, and control requests keep strict order.
-- Auto-eval is cancelled on `BufLeave`, `FocusLost`, panic, stop, and eval error. Panic also cancels queued work before stop/hush/mute.
+- Auto-eval is cancelled on `BufLeave`, `FocusLost`, panic, stop, quit, disconnect, and eval error. Panic also cancels queued work before stop/hush/mute.
 - `runtime.eval.should_hush` is unchanged: `buffer = true`, `fragment = false`.
-- `runtime.performance` provides `eval_budget_ms = 16`, `frame_budget_ms = 4`, and `track_metrics = true`; `strdl.perf()` / `:StrdlPerf` report measured values rather than assumed ones.
-- `state.evalError` from the runtime is surfaced in the first eval milestone together with structured logs. See [ADR 0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API).
+- `runtime.performance` exposes `eval_budget_ms = 16`, `frame_budget_ms = 4`, and `track_metrics = true`; `strdl.perf()` / `:StrdlPerf` currently report those budgets plus local history/log counters. Measured latency and frame metrics remain WP8 work.
+- `state.evalError` from the runtime is surfaced through `StrdlRuntimeError` and structured logs. See [ADR 0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API).
 
-Visual feedback:
+Visual feedback implemented in the WP5 core:
 
-- Add a temporary extmark/sign at the evaluated range.
-- Show last eval latency and result in the statusline.
-- Preserve cursor position and scroll.
+- A temporary extmark covers the evaluated range when `ui.eval_marks` is enabled; it is removed on completion and after `ui.eval_mark_ttl_ms`.
+- The statusline component reports state, provider, in-flight eval, audio consent, and optional visual source. The fuller token format with LSP state, eval latency, and frame counters remains planned for WP8.
+- Evaluation never mutates the buffer, and extmark placement restores the saved view.
 
 ### 9.6 Mini-notation assistance
 
@@ -753,7 +753,7 @@ Visual output has three independent sources: `draw`, `hydra`, and `native`. Each
 - Fake LSP server tests for capability gating, exact settings shape, diagnostics behavior, mini-notation requests, and settings republishing.
 - Fake helper tests for `strdl/1` framing, handshake fields, version mismatch handling, consent enforcement, connect/disconnect ownership, and `VimLeavePre` cleanup with no orphan processes.
 - Fake headless engine tests for connect/reconnect, `repl.evaluate` argument composition, stop/pause/hush/tempo, log events, eval errors, strict ordering, and latest-only coalescing.
-- Eval-policy tests for no-argument `buffer`, explicit `bufnr`, `refresh_only` skip notices, cancellation on `BufLeave`/`FocusLost`/panic/stop/eval error, and the 200-entry history bound.
+- Eval-policy tests in `tests/unit/eval_spec.lua` cover no-argument `buffer`, explicit `bufnr`, `refresh_only` skip notices, cancellation on `BufLeave`/`FocusLost`/stop/error, autostart refusal, and the bounded history path; API/command parity is in `tests/unit/api_spec.lua`.
 - Fake frame source tests for PNG decode/bounds checks, backend selection order, fallback behavior, frame-drop handling, and `visual_visibility` pause/resume are in the WP4 core; snapshot-output and full accessibility coverage remain WP9.
 - Native visualizer tests for event parsing, bounded event windows, `steps`/`pianoroll`/`spiral` styles, textual summary, and extmark cleanup are implemented in `tests/visual/native_spec.lua`; full accessibility coverage is WP9.
 - Picker parity tests asserting Telescope and `vim.ui.select` expose the same `<CR>`/`load`, `<C-i>`/`insert`, `<C-p>`/`preview` actions, with no auto-eval on pick.

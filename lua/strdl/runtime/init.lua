@@ -533,6 +533,7 @@ end
 function Session:quit(callback)
   callback = callback or function() end
 
+  self:cancel_eval('quit')
   self:cancel_reconnect()
   self.intentional_disconnect = true
   self:control('quit', {}, function(err, result)
@@ -553,6 +554,75 @@ function Session:quit(callback)
       self:log('warn', 'runtime quit reported an error: ' .. (err.message or tostring(err)))
     end
     callback(err, result)
+  end)
+end
+
+function Session:cancel_eval(reason, bufnr)
+  local err = runtime_error('eval_cancelled', 'Evaluation was cancelled: ' .. (reason or 'explicit'), true)
+  local cancelled = false
+  local function matches(entry)
+    return entry ~= nil and (bufnr == nil or (entry.meta and entry.meta.bufnr == bufnr))
+  end
+
+  if matches(self.eval_current) then
+    if not self.eval_current.notified then
+      self.eval_current.notified = true
+      cancelled = true
+      self.eval_current.callback(err, nil)
+    end
+    self.eval_current = nil
+  end
+
+  if matches(self.pending_eval) then
+    if not self.pending_eval.notified then
+      self.pending_eval.notified = true
+      cancelled = true
+      self.pending_eval.callback(err, nil)
+    end
+    self.pending_eval = nil
+  end
+
+  if cancelled then
+    self.eval_in_flight = false
+  end
+  if cancelled and self.state == 'evaluating' then
+    self:transition('ready')
+  end
+  if cancelled then
+    self:log('info', 'Evaluation cancelled', { reason = reason or 'explicit', code = err.code })
+  end
+  return cancelled
+end
+
+function Session:stop(callback)
+  self:cancel_eval('stop')
+  self:control('stop', {}, callback)
+end
+
+function Session:pause(callback)
+  self:control('pause', {}, callback)
+end
+
+function Session:hush(callback)
+  self:control('hush', {}, callback)
+end
+
+function Session:tempo(bpm, callback)
+  self:control('tempo', { bpm }, callback)
+end
+
+function Session:mute(state, callback)
+  self:control('mute', { state == true }, callback)
+end
+
+function Session:logs(callback)
+  callback = callback or function() end
+  self:control('logs', {}, function(err, result)
+    if err then
+      callback(err, nil)
+      return
+    end
+    callback(nil, (result and result.entries) or {})
   end)
 end
 
@@ -712,12 +782,12 @@ function Session:evaluate(code, meta, callback)
       self.eval_current.superseded = true
     end
     supersede(self.eval_current)
-    self.pending_eval = { code = code, meta = meta, callback = callback }
+    self.pending_eval = { code = code, meta = meta, callback = callback, notified = false }
     return
   end
 
   self.eval_in_flight = true
-  local entry = { callback = callback, superseded = false, notified = false }
+  local entry = { callback = callback, meta = meta, superseded = false, notified = false }
   self.eval_current = entry
   self:transition('evaluating')
 
@@ -766,7 +836,7 @@ function Session:status()
   }
 end
 
-function Session:logs()
+function Session:local_logs()
   return vim.deepcopy(self.logs)
 end
 
