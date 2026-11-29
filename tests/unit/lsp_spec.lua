@@ -1,0 +1,339 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local config = require('strdl.config')
+local lsp = require('strdl.lsp')
+local fake_lsp = require('tests.harness.fake_lsp')
+
+local function protect(fn)
+  local restores = {}
+  local function stub(tbl, key, value)
+    local previous = tbl[key]
+    restores[#restores + 1] = function()
+      tbl[key] = previous
+    end
+    tbl[key] = value
+  end
+  local ok, err = pcall(fn, stub)
+  for i = #restores, 1, -1 do
+    restores[i]()
+  end
+  if not ok then
+    error(err, 0)
+  end
+end
+
+local function has_key(value, key)
+  return value ~= nil and value[key] ~= nil
+end
+
+local function find_notification(record, method)
+  for _, entry in ipairs(record.notifications or {}) do
+    if entry.method == method then
+      return entry
+    end
+  end
+  return nil
+end
+
+local function find_map(bufnr, lhs)
+  local wanted = lhs:lower()
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs:lower() == wanted then
+      return mapping
+    end
+  end
+  return nil
+end
+
+local function leader_lhs(suffix)
+  local leader = vim.g.mapleader ~= nil and vim.g.mapleader ~= '' and vim.g.mapleader or '\\'
+  return leader .. suffix
+end
+
+local function assert_not_strdl_map(bufnr, lhs, message)
+  local mapping = find_map(bufnr, lhs)
+  if mapping then
+    test.eq(tostring(mapping.desc):find('Strudel', 1, true), nil, message)
+  end
+end
+
+test.run('LSP config targets published v1 over stdio', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  local cfg = lsp.config()
+
+  test.eq(cfg.name, 'strudel_lsp', 'config name')
+  test.eq(#cfg.cmd, 1, 'stdio command has one element')
+  test.eq(cfg.cmd[1], 'strudel-lsp-server', 'server executable')
+  test.eq(cfg.filetypes[1], 'strudel', 'filetype')
+  test.eq(#cfg.filetypes, 1, 'only strudel attaches')
+  test.eq(cfg.root_markers[1], 'package.json', 'first root marker')
+  test.eq(cfg.root_markers[2], '.git', 'second root marker')
+
+  local settings = cfg.settings.strudelLsp
+  test.eq(settings.diagnostics.enabled, true, 'diagnostics enabled default')
+  test.eq(settings.diagnostics.severity[1], nil, 'empty severity whitelist')
+  test.eq(settings.inlayHints.enabled, false, 'inlay hints default')
+  test.eq(settings.diagnostics.bogus, nil, 'unknown diagnostics key dropped')
+  test.eq(cfg.settings.strudelLsp.extra, nil, 'unknown settings namespace dropped')
+end)
+
+test.run('client capabilities stay inside the v1 contract', function()
+  local caps = lsp.client_capabilities()
+
+  test.eq(caps.workspace.configuration, true, 'workspace configuration is supported')
+  test.eq(caps.workspace.diagnostics, false, 'workspace pull diagnostics disabled')
+  test.eq(caps.workspace.semanticTokens, false, 'workspace semantic tokens disabled')
+  test.eq(caps.workspace.fileOperations, false, 'file operations disabled')
+  test.eq(caps.textDocument.diagnostic, false, 'pull diagnostics disabled')
+  test.eq(caps.textDocument.declaration, false, 'declaration disabled')
+  test.eq(caps.textDocument.implementation, false, 'implementation disabled')
+  test.eq(caps.textDocument.typeDefinition, false, 'type definition disabled')
+  test.eq(caps.textDocument.inlineCompletion, false, 'inline completion disabled')
+  test.eq(caps.textDocument.codeLens, false, 'code lens disabled')
+  test.eq(caps.textDocument.documentLink, false, 'document links disabled')
+  test.eq(caps.textDocument.onTypeFormatting, false, 'on-type formatting disabled')
+  test.eq(caps.textDocument.semanticTokens.requests.range, false, 'semantic token ranges disabled')
+  test.eq(caps.textDocument.semanticTokens.requests.full.delta, false, 'semantic token delta disabled')
+  test.eq(caps.textDocument.completion.completionItem.preselectSupport, false, 'completion preselect disabled')
+  test.eq(#caps.textDocument.semanticTokens.tokenTypes, 6, 'v1 token type count')
+  test.eq(#caps.textDocument.semanticTokens.tokenModifiers, 2, 'v1 token modifier count')
+end)
+
+test.run('semantic highlights cover only the v1 legend', function()
+  lsp.define_semantic_highlights()
+  local groups = {
+    '@lsp.type.function.strudel',
+    '@lsp.type.method.strudel',
+    '@lsp.type.variable.strudel',
+    '@lsp.type.parameter.strudel',
+    '@lsp.type.number.strudel',
+    '@lsp.type.operator.strudel',
+    '@lsp.mod.declaration.strudel',
+    '@lsp.mod.defaultLibrary.strudel',
+  }
+  for _, group in ipairs(groups) do
+    local hl = vim.api.nvim_get_hl(0, { name = group, create = false })
+    test.ok(not vim.tbl_isempty(hl), group .. ' is defined')
+  end
+  local unsupported = vim.api.nvim_get_hl(0, { name = '@lsp.type.class.strudel', create = false })
+  test.ok(vim.tbl_isempty(unsupported), 'class token has no strudel highlight')
+end)
+
+test.run('setup registers the built-in config and enable state', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  protect(function(stub)
+    local calls = { config = {}, enable = {} }
+    stub(vim.lsp, 'config', function(name, cfg)
+      calls.config = { name = name, cfg = cfg }
+    end)
+    stub(vim.lsp, 'enable', function(name, enable)
+      calls.enable[#calls.enable + 1] = { name = name, enable = enable }
+    end)
+
+    test.ok(lsp.setup(), 'lsp setup succeeds')
+    test.eq(calls.config.name, 'strudel_lsp', 'registered config name')
+    test.eq(calls.config.cfg.filetypes[1], 'strudel', 'registered filetype')
+    test.eq(#calls.enable, 1, 'enable called once')
+    test.eq(calls.enable[1].name, 'strudel_lsp', 'enabled config name')
+  end)
+end)
+
+test.run('settings sync sends exactly the whitelisted keys', function()
+  test.ok(config.setup({
+    config_version = 1,
+    lsp = {
+      settings = {
+        strudelLsp = {
+          diagnostics = { enabled = false, severity = { 'warning' }, bogus = 1 },
+          extra = true,
+        },
+      },
+    },
+  }), 'config setup succeeds')
+
+  protect(function(stub)
+    local notifications = {}
+    local client = {
+      id = 7,
+      name = 'strudel_lsp',
+      notify = function(_, method, params)
+        notifications[#notifications + 1] = { method = method, params = params }
+        return true
+      end,
+      is_stopped = function()
+        return false
+      end,
+    }
+    stub(vim.lsp, 'get_clients', function()
+      return { client }
+    end)
+
+    test.eq(lsp.sync_settings(), 1, 'one client notified')
+    test.eq(notifications[1].method, 'workspace/didChangeConfiguration', 'configuration notification')
+    local settings = notifications[1].params.settings
+    test.eq(settings.strudelLsp.diagnostics.enabled, false, 'enabled setting forwarded')
+    test.eq(settings.strudelLsp.diagnostics.severity[1], 'warning', 'severity forwarded')
+    test.eq(settings.strudelLsp.diagnostics.bogus, nil, 'unknown diagnostics key not forwarded')
+    test.eq(settings.strudelLsp.extra, nil, 'unknown namespace not forwarded')
+  end)
+end)
+
+test.run('restart stops then enables the built-in config', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  protect(function(stub)
+    local calls = {}
+    stub(vim.lsp, 'enable', function(name, enable)
+      calls[#calls + 1] = { name = name, enable = enable }
+    end)
+
+    test.ok(lsp.restart(), 'restart succeeds')
+    test.eq(#calls, 2, 'disable then enable')
+    test.eq(calls[1].enable, false, 'first call disables')
+    test.eq(calls[2].enable, nil, 'second call enables')
+  end)
+end)
+
+test.run('diagnostics mute hides only strdl diagnostics', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  protect(function(stub)
+    local client = {
+      id = 11,
+      name = 'strudel_lsp',
+      notify = function()
+        return true
+      end,
+      is_stopped = function()
+        return false
+      end,
+    }
+    local calls = {}
+    stub(vim.lsp, 'get_clients', function()
+      return { client }
+    end)
+    stub(vim.diagnostic, 'enable', function(enabled, filter)
+      calls[#calls + 1] = { enabled = enabled, filter = filter }
+      return true
+    end)
+
+    test.eq(lsp.diagnostics('mute'), 'muted', 'mute state')
+    test.eq(calls[#calls].enabled, false, 'diagnostics hidden')
+    test.eq(lsp.diagnostics('unmute'), 'shown', 'unmute state')
+    test.eq(calls[#calls].enabled, true, 'diagnostics restored')
+    for _, call in ipairs(calls) do
+      test.eq(has_key(call.filter, 'ns_id'), true, 'scoped to a namespace')
+    end
+  end)
+end)
+
+test.run('mappings are gated by advertised capabilities', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = {
+    id = 99,
+    supports_method = function(_, method)
+      return method == 'textDocument/hover'
+    end,
+  }
+
+  local created = require('strdl.keymaps').setup(bufnr, client)
+  test.ok(find_map(bufnr, leader_lhs('sd')) ~= nil, 'diagnostics mapping is unconditional')
+  test.ok(find_map(bufnr, leader_lhs('sh')) ~= nil, 'hover mapping is created when supported')
+  test.eq(find_map(bufnr, leader_lhs('sr')), nil, 'rename mapping is skipped when unsupported')
+  test.eq(find_map(bufnr, leader_lhs('sF')), nil, 'format mapping is skipped when unsupported')
+  test.eq(#created, 2, 'only two buffer-local mappings created')
+end)
+
+test.run('fake v1 server attaches with gated UX', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  local record = {}
+  local completion_calls = {}
+
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  vim.bo[bufnr].filetype = 'strudel'
+
+  protect(function(stub)
+    local original_enable = vim.lsp.completion.enable
+    stub(vim.lsp.completion, 'enable', function(enabled, client_id, target, opts)
+      completion_calls[#completion_calls + 1] = {
+        enabled = enabled,
+        client_id = client_id,
+        bufnr = target,
+        opts = opts,
+      }
+      return original_enable(enabled, client_id, target, opts)
+    end)
+
+    local cfg = lsp.config()
+    cfg.cmd = fake_lsp.server(record)
+    cfg.root_dir = vim.uv.cwd()
+
+    local client_id = vim.lsp.start(cfg, { bufnr = bufnr, attach = true })
+    test.ok(client_id ~= nil, 'fake server client started')
+
+    vim.wait(2000, function()
+      return record.configuration ~= nil and find_notification(record, 'textDocument/didOpen') ~= nil
+    end, 10)
+
+    local initialize = nil
+    for _, request in ipairs(record.requests) do
+      if request.method == 'initialize' then
+        initialize = request
+      end
+    end
+    test.ok(initialize ~= nil, 'initialize request sent')
+    local sent_caps = initialize.params.capabilities
+    test.eq(sent_caps.workspace.configuration, true, 'client supports configuration')
+    test.eq(sent_caps.textDocument.diagnostic, false, 'client does not request pull diagnostics')
+    test.eq(sent_caps.textDocument.semanticTokens.requests.full.delta, false, 'no token deltas')
+
+    test.ok(record.configuration ~= nil, 'server configuration was queried')
+    if record.configuration then
+      test.eq(record.configuration.err, nil, 'configuration request succeeded')
+      test.eq(record.configuration.result[1].diagnostics.enabled, true, 'client returned exact settings')
+      test.eq(record.configuration.result[1].bogus, nil, 'unknown setting not returned')
+    end
+
+    test.eq(lsp.sync_settings(), 1, 'configuration change sent to fake server')
+    local did_change = find_notification(record, 'workspace/didChangeConfiguration')
+    test.ok(did_change ~= nil, 'didChangeConfiguration received')
+    if did_change then
+      test.eq(did_change.params.settings.strudelLsp.diagnostics.enabled, true, 'settings payload exact')
+      test.eq(did_change.params.settings.strudelLsp.extra, nil, 'no extra settings key')
+    end
+
+    test.eq(#completion_calls, 1, 'completion enabled once')
+    test.eq(completion_calls[1].enabled, true, 'completion enabled')
+    test.eq(completion_calls[1].bufnr, bufnr, 'completion attached to buffer')
+    test.eq(completion_calls[1].opts.autotrigger, true, 'completion autotrigger enabled')
+    test.ok(vim.bo[bufnr].completeopt:find('noselect', 1, true) ~= nil, 'completion has no preselect')
+
+    test.ok(find_map(bufnr, leader_lhs('sr')) ~= nil, 'rename mapping created')
+    test.ok(find_map(bufnr, leader_lhs('sd')) ~= nil, 'diagnostics mapping created')
+    assert_not_strdl_map(bufnr, 'K', 'K is left to the Neovim default')
+    assert_not_strdl_map(bufnr, 'gd', 'gd is not overridden')
+    assert_not_strdl_map(bufnr, 'gr', 'bare gr is not mapped')
+    assert_not_strdl_map(bufnr, 'grr', 'grr is not overridden')
+
+    local client = vim.lsp.get_client_by_id(client_id)
+    if client then
+      local ns = vim.lsp.diagnostic.get_namespace(client_id)
+      local diagnostic_config = vim.diagnostic.config(nil, ns)
+      test.eq(diagnostic_config.update_in_insert, false, 'quiet in insert mode')
+      test.eq(diagnostic_config.virtual_text.current_line, true, 'current-line virtual text')
+      test.eq(diagnostic_config.signs, true, 'diagnostic signs enabled')
+
+      lsp.diagnostics('mute')
+      test.eq(vim.diagnostic.is_enabled({ bufnr = bufnr, ns_id = ns }), false, 'mute hides diagnostics')
+      lsp.diagnostics('unmute')
+      test.eq(vim.diagnostic.is_enabled({ bufnr = bufnr, ns_id = ns }), true, 'unmute restores diagnostics')
+      client:stop(true)
+    end
+  end)
+end)
+
+test.finish()

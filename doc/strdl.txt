@@ -1,11 +1,13 @@
 *strdl.nvim*  Strudel live coding for Neovim
 *strdl*
 
-Status: WP1 foundation implemented. Filetype detection, config validation,
-Tree-sitter queries, health, and :StrdlInfo are shipped. Every other command,
-API, and behavior below remains a planned contract. Implementation progress
-is tracked in docs/IMPLEMENTATION_PLAN.md. Where older planning files use a
-different hyphenated name, the canonical token in this help file is "steps"
+Status: WP1 foundation and WP2 LSP lifecycle are implemented. Filetype detection,
+config validation, Tree-sitter queries, health, :StrdlInfo, published-v1 stdio
+LSP, settings sync, capability-gated editing UX, :StrdlRestartLsp, and
+:StrdlDiagnostics are shipped. Every other command, API, and behavior below
+remains a planned contract. Implementation progress is tracked in
+docs/IMPLEMENTATION_PLAN.md. Where older planning files use a different
+hyphenated name, the canonical token in this help file is "steps"
 (see |strdl-visual|).
 
 ==============================================================================
@@ -225,7 +227,7 @@ Call strdl.setup() once during startup. Planned defaults:
   })
 <
 
-Only these LSP settings keys are planned to be forwarded:
+Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled
 - strudelLsp.diagnostics.severity
 - strudelLsp.inlayHints.enabled
@@ -306,25 +308,33 @@ user autocommands (see |strdl-autocommands|).
 ==============================================================================
 LSP                                                                *strdl-lsp*
 
-The server is planned to launch over stdio with "strudel-lsp-server" using
-built-in vim.lsp; nvim-lspconfig is not required.
+The server launches over stdio with "strudel-lsp-server" using built-in
+vim.lsp; nvim-lspconfig is not required. The plugin registers the config as
+"strudel_lsp", resolves roots from lsp.root_markers (package.json and .git by
+default), and attaches only to filetype "strudel". :StrdlRestartLsp disables
+and re-enables the built-in config without changing the server contract.
 
 Published v1 capabilities include completion, hover, signature help,
 definition, references, document highlight, call hierarchy, document and
 workspace symbols, rename, code actions, formatting, range formatting,
-folding, selection ranges, inlay hints, and semantic tokens.
+folding, selection ranges, inlay hints, and semantic tokens. Plugin mappings
+are buffer-local and created only where client:supports_method() reports
+support.
 
-References are planned to use Neovim's built-in "grr" mapping; the plugin
-will not map bare "gr" (it is a Neovim prefix) and will not override other
-global gr* defaults without opt-in. See |strdl-keymaps|.
+References use Neovim's built-in "grr" mapping; the plugin does not map bare
+"gr" (it is a Neovim prefix) and does not override other global gr* defaults
+or K. See |strdl-keymaps|.
 
-The plugin does not rely on declaration, type definition, implementation,
-document links, colors, code lens, linked editing, inline values, on-type
-formatting, monikers, or pull diagnostics in the published v1 contract.
+The client capability payload explicitly disables declaration, type
+definition, implementation, document links, colors, code lens, linked
+editing, inline values, on-type formatting, monikers, pull diagnostics,
+semantic-token ranges, and semantic-token deltas. Completion autotrigger is
+enabled with noselect; there is no automatic formatting.
 
 There is no LSP command for eval or hush. Runtime control is client-side.
-Health output is planned to include handshake/version data for the helper
-separately from the LSP server version; see |strdl-health-report|.
+Health output reports the server executable/version, LSP pin, enable state,
+client count, and diagnostic display state; helper handshake/version data
+remains planned with the runtime helper. See |strdl-health-report|.
 
 Semantic tokens use the server's limited legend:
 - types: function, method, variable, parameter, number, operator
@@ -350,8 +360,11 @@ Configurable codes:
 - empty-step            default warning
 
 Allowed severities: error, warning, information, hint, off. "off" also
-suppresses the derived quick fix. :StrdlDiagnostics changes only how
-diagnostics are displayed; it does not change server configuration.
+suppresses the derived quick fix. The display policy is namespace-scoped:
+diagnostics.update_in_insert defaults to false (no updates in insert mode),
+virtual text is limited to the current line, and :StrdlDiagnostics
+mute/unmute/toggle changes only how strdl.nvim diagnostics are displayed;
+it does not change server configuration or stop the server.
 
 Quick fixes exist only for the four mini-notation structural codes.
 Diagnostics are advisory only and must never block evaluation; safety
@@ -682,8 +695,13 @@ Planned commands (all are planned wrappers over the Lua API):
 ==============================================================================
 KEYMAPS                                                        *strdl-keymaps*
 
-Defaults are planned as leader-based mappings and avoid overriding Neovim's
-global gr* defaults.
+Implemented LSP mappings are leader-based and buffer-local; they avoid
+overriding Neovim's global gr* defaults. The WP2 mappings are <leader>sd
+(diagnostics), <leader>sh (hover), <leader>si (signature help), <leader>sr
+(rename), <leader>sc (code action), <leader>sy / <leader>sY (document and
+workspace symbols), <leader>sx (document highlight), <leader>sF (manual
+format), and <leader>sci / <leader>sco (call hierarchy). Other mappings below
+remain planned.
 
 Normal/Visual <leader>se    Evaluate scope auto (or visual selection).
 Normal        <leader>sE    Evaluate whole buffer.
@@ -708,7 +726,8 @@ consent: :StrdlEnableAudio is deliberately explicit.
 ==============================================================================
 LUA API                                                          *strdl-api*
 
-Canonical planned API (commands are planned thin wrappers over these):
+Canonical API. The WP1/WP2 entries are live; later commands are planned thin
+wrappers over these:
 
 >lua
   local strdl = require('strdl')
@@ -742,6 +761,7 @@ Canonical planned API (commands are planned thin wrappers over these):
   strdl.sessions()
   strdl.perf()
   strdl.restart_lsp()
+  strdl.diagnostics(action)
   strdl.toggle_auto_eval()
   strdl.history()
   strdl.info()
@@ -749,9 +769,12 @@ Canonical planned API (commands are planned thin wrappers over these):
   strdl.health_report()
 <
 
-strdl.eval() with no arguments evaluates the buffer. strdl.grant_autoplay()
-grants consent for the current session only. strdl.health() runs the
-interactive check; strdl.health_report() returns structured data.
+strdl.restart_lsp() re-registers and re-enables the built-in config;
+strdl.diagnostics('mute'|'unmute'|'toggle') changes only namespace-scoped
+display. strdl.eval() with no arguments evaluates the buffer.
+strdl.grant_autoplay() grants consent for the current session only.
+strdl.health() runs the interactive check; strdl.health_report() returns
+structured data.
 
 ==============================================================================
 AUTOCOMMANDS                                              *strdl-autocommands*

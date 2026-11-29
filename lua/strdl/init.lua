@@ -3,11 +3,13 @@ local M = {}
 local config = require('strdl.config')
 local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
+local lsp = require('strdl.lsp')
 local health = require('strdl.health')
 
 M.config = config
 M.filetype = filetype
 M.ts = ts
+M.lsp = lsp
 M.health = health
 
 local setup_complete = false
@@ -17,12 +19,30 @@ local function version_supported()
   return v.major > 0 or v.minor >= 11
 end
 
-local function define_commands()
-  if vim.api.nvim_get_commands({})['StrdlInfo'] == nil then
-    vim.api.nvim_create_user_command('StrdlInfo', function()
-      M.show_info()
-    end, { nargs = 0, desc = 'Show strdl.nvim buffer, parser, LSP, runtime, and visual state' })
+local function define_command(name, callback, opts)
+  if vim.api.nvim_get_commands({})[name] == nil then
+    vim.api.nvim_create_user_command(name, callback, opts)
   end
+end
+
+local function define_commands()
+  define_command('StrdlInfo', function()
+    M.show_info()
+  end, { nargs = 0, desc = 'Show strdl.nvim buffer, parser, LSP, runtime, and visual state' })
+
+  define_command('StrdlRestartLsp', function()
+    M.restart_lsp()
+  end, { nargs = 0, desc = 'Restart the strudel language server' })
+
+  define_command('StrdlDiagnostics', function(args)
+    M.diagnostics(args.args)
+  end, {
+    nargs = 1,
+    complete = function()
+      return { 'mute', 'unmute', 'toggle' }
+    end,
+    desc = 'Mute, unmute, or toggle strudel diagnostic display',
+  })
 end
 
 function M.setup(opts)
@@ -42,6 +62,13 @@ function M.setup(opts)
     vim.notify('strdl.nvim parser not registered: ' .. tostring(ts_err), vim.log.levels.WARN, { title = 'strdl.nvim' })
   end
 
+  local lsp_ok, lsp_err = pcall(lsp.setup)
+  if not lsp_ok then
+    vim.notify('strdl.nvim LSP not registered: ' .. tostring(lsp_err), vim.log.levels.ERROR, { title = 'strdl.nvim' })
+    return false
+  end
+  lsp.sync_settings()
+
   define_commands()
   setup_complete = true
   return M
@@ -57,10 +84,6 @@ end
 
 function M.info()
   local cfg = config.get() or config.defaults()
-  local clients = {}
-  if vim.lsp.get_clients then
-    clients = vim.lsp.get_clients({ bufnr = 0 }) or {}
-  end
 
   return {
     session = 'default',
@@ -68,7 +91,7 @@ function M.info()
     buffer = vim.api.nvim_get_current_buf(),
     filetype = vim.bo.filetype,
     parser = ts.status(),
-    lsp = { client_count = #clients },
+    lsp = lsp.status(),
     runtime = {
       enable = cfg.runtime.enable,
       provider = cfg.runtime.provider,
@@ -94,13 +117,22 @@ function M.show_info()
     '  parser pin: ' .. info.parser.pin .. ' (detected: ' .. info.parser.parser_version .. ')',
     '  queries: highlights=' .. tostring(info.parser.queries.highlights and info.parser.queries.highlights.ok)
       .. ' locals=' .. tostring(info.parser.queries.locals and info.parser.queries.locals.ok),
-    '  LSP clients: ' .. tostring(info.lsp.client_count),
+    '  LSP: enable=' .. tostring(info.lsp.enable) .. ' pin=' .. info.lsp.pin
+      .. ' clients=' .. tostring(info.lsp.client_count) .. ' diagnostics=' .. info.lsp.diagnostics,
     '  runtime: enable=' .. tostring(info.runtime.enable) .. ' provider=' .. info.runtime.provider
       .. ' consent=' .. info.runtime.consent,
     '  visual: enable=' .. tostring(info.visual.enable) .. ' source=' .. info.visual.default_source
       .. ' layout=' .. info.visual.layout,
   }
   vim.notify(table.concat(lines, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+end
+
+function M.restart_lsp()
+  return lsp.restart()
+end
+
+function M.diagnostics(action)
+  return lsp.diagnostics(action)
 end
 
 function M.health_report()

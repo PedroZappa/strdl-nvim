@@ -101,7 +101,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP2 — LSP lifecycle and editing UX
 
-**Status:** PENDING.
+**Status:** DONE (published-v1 stdio LSP, capability-gated UX, and deterministic fake-server tests implemented).
 
 **Goal:** Attach the published-v1 server through built-in `vim.lsp`, with exact settings and quiet, capability-gated editing UX.
 
@@ -110,6 +110,8 @@ This plan supersedes older wording in the repository. Where earlier documents de
 - `lua/strdl/lsp.lua`
 - `lua/strdl/keymaps.lua`
 - `lua/strdl/config.lua` (settings builder; shared with WP1)
+- `tests/harness/fake_lsp.lua`
+- `tests/unit/lsp_spec.lua`
 
 **Tasks**
 1. Export a `vim.lsp.Config`-compatible config with `cmd = { 'strudel-lsp-server' }`, stdio transport, and `filetypes = { 'strudel' }` (the `.strdl` alias resolves to that filetype).
@@ -122,10 +124,10 @@ This plan supersedes older wording in the repository. Where earlier documents de
 8. Add `:StrdlRestartLsp` and attach hooks for buffer-scoped setup.
 
 **Acceptance criteria**
-- The server will attach only to `strudel` buffers and will be launched over stdio.
-- Configuration payloads will contain exactly the allowed settings keys — no more.
-- Completion, hover, signature help, definition, references, symbols, rename, code actions, formatting, folds, selection ranges, document highlights, call hierarchy, and semantic tokens will be requested only where the server advertises support.
-- Diagnostics will remain quiet on incomplete live-coding input; muting will not stop the server.
+- [x] The server attaches only to `strudel` buffers and is launched over stdio.
+- [x] Configuration payloads contain exactly the allowed settings keys — no more.
+- [x] Completion, hover, signature help, definition, references, symbols, rename, code actions, formatting, folds, selection ranges, document highlights, call hierarchy, and semantic tokens are requested only where the server advertises support.
+- [x] Diagnostics remain quiet on incomplete live-coding input; muting does not stop the server.
 
 **Dependencies:** WP1.
 

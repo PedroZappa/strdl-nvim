@@ -2,6 +2,7 @@ local M = {}
 
 local config = require('strdl.config')
 local ts = require('strdl.ts')
+local lsp = require('strdl.lsp')
 
 local function trim(value)
   return (tostring(value or ''):gsub('^%s+', ''):gsub('%s+$', ''))
@@ -87,7 +88,10 @@ function M.report()
     lsp = {
       executable = executable_info('strudel-lsp-server'),
       version = command_version('strudel-lsp-server', { '--version' }),
+      pin = cfg.lsp.pin,
+      enable = cfg.lsp.enable,
       settings = config.lsp_settings(),
+      status = lsp.status(),
     },
     node = {
       executable = executable_info('node'),
@@ -178,6 +182,9 @@ function M.check()
   else
     vim_health.warn('strudel-lsp-server not found; editing and Tree-sitter still work')
   end
+  vim_health.info('LSP pin ' .. report.lsp.pin .. '; enable=' .. tostring(report.lsp.enable)
+    .. '; clients=' .. tostring(report.lsp.status.client_count)
+    .. '; diagnostics=' .. report.lsp.status.diagnostics)
 
   if report.runtime.helper_present then
     vim_health.ok('Local runtime helper file is present')

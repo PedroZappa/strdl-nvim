@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus WP1 foundation.** Filetype, config, Tree-sitter queries, health, and `:StrdlInfo` are implemented; the remaining interfaces below are planned, proposed, or stubs for future implementation. Nothing here should be read as a statement that a non-WP1 feature has been built.
+**Status: design contract plus WP1 and WP2.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, and the published-v1 LSP lifecycle are implemented; the remaining interfaces below are planned, proposed, or stubs for future implementation. Nothing here should be read as a statement that a non-WP1/WP2 feature has been built.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current planned default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -207,10 +207,9 @@ Notes on the proposed tree:
 | `runtime-helper/public/index.html` | Bundled local Strudel page loaded by the hidden engine; no public website is required by default. |
 | `tests/*` | Planned headless Neovim unit/integration tests plus Node helper tests and JSON-lines fixtures. |
 
-Proposed `lsp/strudel_lsp.lua` shape:
+Implemented `lsp/strudel_lsp.lua` shape:
 
 ```lua
--- Planned config module; not present yet.
 return {
   name = 'strudel_lsp',
   cmd = { 'strudel-lsp-server' }, -- stdio only
@@ -222,10 +221,14 @@ return {
       inlayHints = { enabled = false },
     },
   },
+  capabilities = require('strdl.lsp').client_capabilities(),
+  on_attach = function(client, bufnr)
+    require('strdl.lsp').on_attach(client, bufnr)
+  end,
 }
 ```
 
-Only those three `strudelLsp` keys would be sent. Unknown keys should be ignored by the plugin rather than forwarded.
+Only those three `strudelLsp` keys are sent. Unknown keys are ignored by the plugin rather than forwarded.
 
 ---
 
@@ -265,12 +268,19 @@ local defaults = {
   },
 
   lsp = {
+    enable = true,
+    cmd = { 'strudel-lsp-server' },
+    pin = '1.0.0',
+    root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
         diagnostics = { enabled = true, severity = {} },
         inlayHints = { enabled = false },
       },
     },
+    completion = { autotrigger = true },
+    semantic_tokens = true,
+    folding = 'treesitter', -- 'treesitter' | 'lsp'
   },
 
   runtime = {
@@ -562,6 +572,7 @@ Planned command-to-API mapping:
 | `:StrdlPerf` | `strdl.perf()` |
 | `:StrdlSnippets [filter]` | `strdl.snippets.pick({ filter = filter })` |
 | `:StrdlLogs` / `:StrdlRestartLsp` | `strdl.logs()` / `strdl.restart_lsp()` |
+| `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` |
 | `:StrdlToggleAutoEval` / `:StrdlHistory` | `strdl.toggle_auto_eval()` / `strdl.history({})` |
 | `:StrdlTutorial` / bare `:Strdl` | tutorial stub / `strdl.info()` plus overview |
 | `:StrdlHealth` | `strdl.health()`; identical to `:checkhealth strdl` |

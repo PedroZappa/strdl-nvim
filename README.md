@@ -2,7 +2,7 @@
 
 Neovim integration for [Strudel](https://codeberg.org/uzu/strudel) live coding — with no visible browser window.
 
-> **Status: WP1 foundation implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, and `:StrdlInfo` are available. Everything else below remains planned/proposed; the authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> **Status: WP1 foundation and WP2 LSP lifecycle implemented.** Filetype detection, config validation/migration, Tree-sitter query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated editing UX, `:StrdlRestartLsp`, and `:StrdlDiagnostics` are available. Everything else below remains planned/proposed; the authoritative design is [`SPEC.md`](SPEC.md), and delivery order is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 `strdl.nvim` will combine:
 
@@ -23,7 +23,7 @@ The name `strdl.nvim` intentionally avoids the existing [`gruvw/strudel.nvim`](h
 - Optional, for snippets: `telescope.nvim`. Without it, `:StrdlSnippets` uses `vim.ui.select`.
 - Linux and macOS are first-release targets; Windows is later/best-effort.
 
-Editing, Tree-sitter, and LSP features will work without the runtime helper, image backend, or Telescope.
+Editing, Tree-sitter, and LSP features work without the runtime helper, image backend, or Telescope.
 
 ## Planned installation
 
@@ -95,7 +95,7 @@ This is the canonical command/API table shared with [`SPEC.md`](SPEC.md):
 | `:StrdlRestartLsp` | `strdl.restart_lsp()` | Restart the language server. |
 | `:StrdlToggleAutoEval` | `strdl.toggle_auto_eval()` | Toggle opt-in auto-eval. |
 | — | `strdl.sessions()` | Experimental session listing until multi-session lands. |
-| `:StrdlDiagnostics mute|unmute|toggle` | — | Control diagnostic display without stopping the server. |
+| `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` | Control diagnostic display without stopping the server. |
 | `:StrdlHealth` (alias of `:checkhealth strdl`) | `strdl.health()`, `strdl.health_report()` | Run health checks / export a health report. |
 | — | `strdl.setup(opts)` | Configure the plugin once at startup. |
 

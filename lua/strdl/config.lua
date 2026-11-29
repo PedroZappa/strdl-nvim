@@ -18,12 +18,19 @@ local defaults = {
   },
 
   lsp = {
+    enable = true,
+    cmd = { 'strudel-lsp-server' },
+    pin = '1.0.0',
+    root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
         diagnostics = { enabled = true, severity = {} },
         inlayHints = { enabled = false },
       },
     },
+    completion = { autotrigger = true },
+    semantic_tokens = true,
+    folding = 'treesitter',
   },
 
   runtime = {
@@ -95,7 +102,11 @@ local defaults = {
 
   session = { persist = false },
 
-  diagnostics = {},
+  diagnostics = {
+    update_in_insert = false,
+    virtual_text = 'current_line',
+    signs = true,
+  },
   keymaps = { enable = true },
   ui = {},
 }
@@ -265,8 +276,51 @@ local function positive_number(value)
   return type(value) == 'number' and value > 0
 end
 
+local function string_list(value)
+  if type(value) ~= 'table' or #value == 0 then
+    return false
+  end
+  for _, item in ipairs(value) do
+    if type(item) ~= 'string' then
+      return false
+    end
+  end
+  return true
+end
+
 local function validate(cfg)
   local runtime = cfg.runtime
+
+  if type(cfg.lsp.enable) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'lsp.enable must be a boolean'
+  end
+  if not string_list(cfg.lsp.cmd) then
+    last_errors[#last_errors + 1] = 'lsp.cmd must be a non-empty string list'
+  end
+  if cfg.lsp.pin ~= '1.0.0' then
+    last_errors[#last_errors + 1] = 'lsp.pin must be 1.0.0'
+  end
+  if not string_list(cfg.lsp.root_markers) then
+    last_errors[#last_errors + 1] = 'lsp.root_markers must be a non-empty string list'
+  end
+  if type(cfg.lsp.completion.autotrigger) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'lsp.completion.autotrigger must be a boolean'
+  end
+  if type(cfg.lsp.semantic_tokens) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'lsp.semantic_tokens must be a boolean'
+  end
+  if not one_of(cfg.lsp.folding, { 'treesitter', 'lsp' }) then
+    last_errors[#last_errors + 1] = 'lsp.folding must be treesitter or lsp'
+  end
+  if type(cfg.diagnostics.update_in_insert) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'diagnostics.update_in_insert must be a boolean'
+  end
+  if not one_of(cfg.diagnostics.virtual_text, { false, true, 'current_line' }) then
+    last_errors[#last_errors + 1] = 'diagnostics.virtual_text must be false, true, or "current_line"'
+  end
+  if type(cfg.diagnostics.signs) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'diagnostics.signs must be a boolean'
+  end
 
   if not one_of(runtime.provider, { 'headless', 'custom', 'noop' }) then
     last_errors[#last_errors + 1] = 'runtime.provider must be headless, custom, or noop'

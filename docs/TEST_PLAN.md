@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** WP1 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
+**Status:** WP1 and WP2 unit tests exist in `tests/unit/` and are runnable with `./tests/run.sh` or `make test`; WP2 LSP coverage uses the local in-process fake in `tests/harness/fake_lsp.lua`. All other fixtures, layers, and workflows below are future work aligned with [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), including the post-first-release packages WP8–WP13.
 
 Required CI will use headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -22,6 +22,8 @@ tests/
   unit/filetype_spec.lua        extension mapping, ftplugin options, StrdlInfo
   unit/ts_spec.lua              parser/query contract reporting
   unit/health_spec.lua          structured report and checkhealth messages
+  unit/lsp_spec.lua             v1 config, settings, capabilities, fake attach
+  harness/fake_lsp.lua          in-process v1 server; no external process
 ```
 
 `./tests/run.sh` and `make test` print colored `PASS` / `FAIL` lines for each
@@ -118,7 +120,7 @@ Verify:
 
 ### 3. LSP tests with a fake server
 
-Planned files: `tests/lsp/capabilities_spec.lua`, `tests/lsp/settings_spec.lua`, `tests/lsp/diagnostics_spec.lua`; fixture `tests/fixtures/fake_lsp.mjs`.
+Planned files: `tests/lsp/capabilities_spec.lua`, `tests/lsp/settings_spec.lua`, `tests/lsp/diagnostics_spec.lua`; fixture `tests/fixtures/fake_lsp.mjs`. WP2 currently covers this layer through `tests/unit/lsp_spec.lua` and `tests/harness/fake_lsp.lua`.
 
 Verify:
 - Built-in `vim.lsp` config attaches only to `strudel` buffers; `nvim-lspconfig` is neither required nor probed.
