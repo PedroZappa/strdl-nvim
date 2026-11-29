@@ -60,6 +60,9 @@ tree.
 - WP6: the opt-in ABI check supports both the Neovim 0.11 ABI function API and
   the 0.12 numeric field, and now asserts active highlighting instead of
   skipping on current Neovim.
+- WP7: the opt-in real LSP smoke now blocks for server attach and response using
+  the registered client name instead of exiting before async events, with a
+  deterministic regression guard.
 
 ### Verified
 
@@ -86,6 +89,9 @@ tree.
 - WP6: opt-in real Telescope verification registered the `strdl` extension with
   all three shared actions; the pinned `tree-sitter-strudel@2.0.2` parser
   produced 14 active `highlights.scm` captures under ABI 15.
+- WP7: `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh` passed against
+  isolated published `strudel-lsp-server@1.0.0`; an advisory run with `1.1.0`
+  also passed without changing the locked pin.
 
 ### Known limitations
 
@@ -94,6 +100,7 @@ tree.
 - WP5 is DONE; the full tutorial/dashboard/glossary/troubleshooting UX is WP12
   work and is not claimed here. WP6 is DONE; snippet trust/recents/favorites and
   sample browsing are WP10 work.
+- WP7 is PARTIAL only because required CI has not been run on a release commit.
 - WP8 is PARTIAL: local synthetic timing and opt-in real hidden-engine
   frame/eval/metrics verification are recorded, but a follow-on release
   increment remains. WP9–WP13 are post-first-release work and are not claimed

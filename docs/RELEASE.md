@@ -94,8 +94,9 @@ service.
 - Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets; Hydra capture is WP9.
-- The real published LSP smoke check is opt-in but should be recorded in the
-  release notes before tagging. Real Telescope registration and action
+- The real published LSP smoke passed locally against the pinned
+  `strudel-lsp-server@1.0.0`, including client attach, exact settings keys, and a
+  `textDocument/documentSymbol` response. Real Telescope registration and action
   verification passed locally.
 - The pinned parser is installed locally and active Tree-sitter highlighting was
   confirmed with `:checkhealth strdl` and `STRDL_ABI_CHECK=1`.
@@ -121,6 +122,9 @@ service.
   `make real-engine-controls` verified real hidden-engine frame bursts, heavier
   no-autostart evaluation, stop cancellation, panic controls, and bounded helper
   counters. All results are in `docs/TEST_PLAN.md`; no timing budget gates CI.
+- `strudel-lsp-server@1.1.0` is published and passed the same opt-in smoke as an
+  advisory compatibility check; the locked `1.0.0` pin is unchanged and post-v1
+  capabilities are not consumed.
 - WP5 is DONE; `:StrdlTutorial` and bare `:Strdl` remain local stubs until their
   full onboarding UX lands in WP12. `:StrdlPerf` reports the implemented WP8
   counters.

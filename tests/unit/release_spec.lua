@@ -40,6 +40,17 @@ test.run('release notes record the same pins', function()
   test.ok(changelog:find('Unreleased', 1, true) ~= nil, 'changelog has an unreleased section')
 end)
 
+test.run('real LSP smoke blocks until the server responds', function()
+  local script = read(root .. '/tests/integration/real_lsp.lua')
+  test.ok(script:find('while vim.loop.now() < attach_deadline', 1, true) ~= nil, 'LSP smoke polls until attach')
+  test.ok(script:find('while not responded and vim.loop.now() < response_deadline', 1, true) ~= nil, 'LSP smoke polls for response')
+  test.ok(script:find('vim.wait(50)', 1, true) ~= nil, 'LSP smoke yields to server events while polling')
+  test.ok(script:find("require('strdl.lsp')", 1, true) ~= nil, 'LSP smoke uses the plugin client name')
+  test.ok(script:find('candidate.name == lsp.NAME', 1, true) ~= nil, 'LSP smoke matches the registered client name')
+  test.ok(script:find('vim.loop.new_timer', 1, true) == nil, 'LSP smoke does not depend on a timer after -l returns')
+  test.ok(script:find("client:request('textDocument/documentSymbol'", 1, true) ~= nil, 'LSP smoke exercises documentSymbol')
+end)
+
 test.run('CI workflow pins the required matrix and stays deterministic', function()
   local workflow = read(root .. '/.github/workflows/test.yml')
 

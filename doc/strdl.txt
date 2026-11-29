@@ -15,7 +15,7 @@ hidden-Chromium smoke passed with locally vendored Strudel assets; WP4 is DONE:
 the smoke verified a real draw PNG frame; WP5 is DONE after real evaluation/
 control checks and advisory latency/fps measurement; WP6 is DONE after real
 Telescope registration/action verification and pinned-parser active highlighting;
-WP7 remains PARTIAL until CI is green on a release commit and real LSP
+WP7 remains PARTIAL only until CI is green on a release commit; real LSP
 verification is recorded. Helper-side
 snapshot/full export, Hydra vendoring, six draw views, accessibility,
 workspace, exports, onboarding, and multi-session are WP9-WP13.
