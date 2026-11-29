@@ -68,6 +68,37 @@ test.run('checkhealth emits complete status', function()
   test.ok(joined:find('%@strudel/web=1%.2%.3', 1, false) ~= nil, 'package versions reported')
   test.ok(joined:find('Chromium version: test-chromium', 1, true) ~= nil, 'chromium version reported')
   test.ok(joined:find('Handshake capabilities:', 1, true) ~= nil, 'capabilities reported')
+  test.ok(joined:find('visual_sources=%[draw%]', 1, false) ~= nil, 'capability values reported')
+  test.ok(joined:find('layouts=%[float%]', 1, false) ~= nil, 'layout capability values reported')
+end)
+
+test.run('health flags unresolved handshake versions', function()
+  local ok, cfg = require('strdl.config').setup({ config_version = 1 })
+  test.ok(ok, 'config setup succeeds')
+  runtime.setup({ config = cfg })
+  local session = runtime.instance()
+  session.handshake = {
+    helper_version = '0.1.0',
+    protocol_version = 'strdl/1',
+    strudel_packages = {},
+    chromium_version = 'unknown',
+    capabilities = {},
+  }
+
+  local messages = {}
+  local original = vim.health
+  vim.health = {
+    start = function() end,
+    ok = function() end,
+    warn = function(message) messages[#messages + 1] = message end,
+    error = function() end,
+    info = function() end,
+  }
+  local checked, err = pcall(health.check)
+  vim.health = original
+  test.ok(checked, 'health.check should not throw: ' .. tostring(err))
+  test.ok(table.concat(messages, '\n'):find('Handshake versions unavailable', 1, true) ~= nil,
+    'unresolved handshake values are surfaced')
 end)
 
 test.run('public health helpers are exposed', function()

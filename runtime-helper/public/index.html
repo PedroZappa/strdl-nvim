@@ -14,7 +14,8 @@
     "imports": {
       "@strudel/web": "./vendor/@strudel/web.js",
       "@strudel/repl": "./vendor/@strudel/repl.js",
-      "@strudel/draw": "./vendor/@strudel/draw.js"
+      "@strudel/draw": "./vendor/@strudel/draw.js",
+      "@strudel/core": "./vendor/@strudel/web.js"
     }
   }
   </script>
@@ -161,7 +162,9 @@
         if (logs.length > 200) {
           logs.shift();
         }
-        console.log(line);
+        window.dispatchEvent(new CustomEvent('strudel.log', {
+          detail: { level: 'info', message: line, data: null },
+        }));
       };
 
       window.strudelMirror = {
@@ -174,9 +177,16 @@
 
           try {
             if (editor && typeof editor.evaluate === 'function') {
-              await editor.evaluate(code, { autostart, shouldHush });
+              if (typeof editor.setCode === 'function') {
+                editor.setCode(code);
+              }
+              if (typeof editor.repl?.evaluate === 'function') {
+                await editor.repl.evaluate(code, autostart, shouldHush);
+              } else {
+                await editor.evaluate(autostart);
+              }
             } else if (webEvaluate) {
-              await webEvaluate(code);
+              await webEvaluate(code, autostart, shouldHush);
               if (!autostart && typeof web.hush === 'function') {
                 await web.hush();
               }

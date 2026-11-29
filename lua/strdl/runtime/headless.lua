@@ -180,11 +180,21 @@ function M.new(options)
     end
   end
 
+  local function engine_config()
+    return {
+      mode = 'hidden',
+      url = cfg.runtime.engine.url or false,
+      chromium = cfg.runtime.engine.chromium or false,
+      launch_args = vim.deepcopy(cfg.runtime.engine.launch_args or {}),
+      cdp_port = cfg.runtime.engine.cdp_port,
+    }
+  end
+
   local provider = {
     name = M.NAME,
 
     hello = function(callback)
-      request('hello', {}, callback)
+      request('hello', { engine = engine_config() }, callback)
     end,
 
     consent = function(opts, callback)
@@ -195,13 +205,7 @@ function M.new(options)
       opts = opts or {}
       request('connect', {
         provider = M.NAME,
-        engine = {
-          mode = 'hidden',
-          url = cfg.runtime.engine.url or false,
-          chromium = cfg.runtime.engine.chromium or false,
-          launch_args = vim.deepcopy(cfg.runtime.engine.launch_args or {}),
-          cdp_port = cfg.runtime.engine.cdp_port,
-        },
+        engine = engine_config(),
       }, callback)
     end,
 

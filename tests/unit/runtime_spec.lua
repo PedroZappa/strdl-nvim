@@ -170,6 +170,26 @@ test.run('fake helper handshake reaches ready without audio', function()
   test.ok(saw_ready, 'StrdlStatusChanged emitted for ready')
 end)
 
+test.run('headless handshake sends engine options for version resolution', function()
+  local cfg = setup_config({
+    runtime = { engine = { chromium = '/tmp/test-chromium', launch_args = { '--no-sandbox' } } },
+  })
+  local helper = fake_runtime.new({ auto_responder = standard_responder({ granted = false }) })
+  local session = new_session(helper, cfg)
+
+  local call_err
+  session:start(function(err)
+    call_err = err
+  end)
+
+  test.eq(call_err, nil, 'start succeeds')
+  local hello = helper:find('hello')
+  test.ok(hello ~= nil, 'hello was sent')
+  test.eq(hello.params.engine.chromium, '/tmp/test-chromium', 'configured Chromium is in handshake')
+  test.eq(hello.params.engine.launch_args[1], '--no-sandbox', 'launch args are in handshake')
+  session:quit()
+end)
+
 test.run('unknown protocol version fails before ready', function()
   local cfg = setup_config()
   local state = { granted = false, hello_version = 'strdl/2' }

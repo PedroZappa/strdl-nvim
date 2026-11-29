@@ -121,6 +121,7 @@ export default [
       assert.equal(response.result.helper_version, '0.1.0');
       assert.ok(Array.isArray(response.result.capabilities.visual_sources));
       assert.deepEqual(response.result.capabilities.layouts, ['float', 'split', 'buffer', 'focus']);
+      assert.deepEqual(response.result.capabilities.export, [], 'deferred exports are not advertised');
       assert.equal(browserLaunches, 0);
       assert.equal(emitted.some((item) => item.event === 'status' && item.params.handshake === true), true);
 
@@ -178,9 +179,10 @@ export default [
   {
     name: 'hidden browser factory receives headless launch options',
     async fn() {
-      const calls = { launch: null, goto: null, waits: 0, closes: 0 };
+      const calls = { launch: null, goto: null, waits: 0, closes: 0, order: [] };
       const page = {
         async goto(url, options) {
+          calls.order.push('goto');
           calls.goto = { url, options };
         },
         async waitForFunction() {
@@ -205,6 +207,9 @@ export default [
           calls.launch = options;
           return browser;
         },
+        onPage: async () => {
+          calls.order.push('onPage');
+        },
       });
 
       assert.equal(calls.launch.headless, true);
@@ -212,10 +217,106 @@ export default [
       assert.deepEqual(calls.launch.args, []);
       assert.equal(calls.goto.url, 'about:blank');
       assert.equal(calls.goto.options.waitUntil, 'domcontentloaded');
+      assert.deepEqual(calls.order, ['onPage', 'goto'], 'page hooks run before navigation');
       assert.equal(calls.waits, 1);
       assert.equal(await opened.version(), 'test-chromium');
       await opened.close();
       assert.equal(calls.closes, 1);
+    },
+  },
+  {
+    name: 'default hidden page is served from loopback HTTP',
+    async fn() {
+      let requested = null;
+      const page = {
+        async goto(url) {
+          requested = url;
+        },
+        async waitForFunction() {},
+      };
+      const browser = {
+        async newPage() {
+          return page;
+        },
+        async version() {
+          return 'test-chromium';
+        },
+        async close() {},
+      };
+
+      const opened = await createBrowser({ chromiumFactory: async () => browser });
+      assert.match(requested, /^http:\/\/127\.0\.0\.1:\d+\/index\.html$/, 'local page uses loopback HTTP');
+
+      const response = await fetch(requested);
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /strdl hidden engine/);
+
+      await opened.close();
+      await assert.rejects(fetch(requested), 'local server closes with the browser');
+    },
+  },
+  {
+    name: 'an unavailable hidden engine fails connect with an actionable error',
+    async fn() {
+      const calls = { waits: 0, closes: 0 };
+      const page = {
+        async goto() {},
+        async waitForFunction() {
+          calls.waits += 1;
+          throw new Error('timed out waiting for function');
+        },
+        async evaluate() {
+          return 'bundled Strudel assets are unavailable: missing vendor files';
+        },
+      };
+      const browser = {
+        async newPage() {
+          return page;
+        },
+        async version() {
+          return 'test-chromium';
+        },
+        async close() {
+          calls.closes += 1;
+        },
+      };
+
+      const error = await createBrowser({
+        url: 'about:blank',
+        chromiumFactory: async () => browser,
+      }).catch((failure) => failure);
+
+      assert.ok(error instanceof ProtocolError, 'createBrowser rejects with a protocol error');
+      assert.equal(error.code, 'engine_unavailable');
+      assert.match(error.message, /bundled Strudel assets are unavailable/);
+      assert.equal(calls.waits, 1);
+      assert.equal(calls.closes, 1, 'a failed engine launch closes the browser');
+    },
+  },
+  {
+    name: 'handshake resolves the chromium version without launching a browser',
+    async fn() {
+      let browserLaunches = 0;
+      let resolverOptions = null;
+      const dispatcher = createDispatcher({
+        emit: () => {},
+        chromium: '/tmp/chromium-test',
+        chromiumVersionResolver: async (options) => {
+          resolverOptions = options;
+          return 'Chromium 140.0.0';
+        },
+        browserFactory: async () => {
+          browserLaunches += 1;
+          throw new Error('hello must not launch a browser');
+        },
+      });
+
+      const response = await dispatcher.dispatch(request(1, 'hello', {}));
+      assert.equal(response.ok, true);
+      assert.equal(response.result.chromium_version, 'Chromium 140.0.0');
+      assert.equal(resolverOptions.chromium, '/tmp/chromium-test');
+      assert.equal(browserLaunches, 0);
+      await dispatcher.close();
     },
   },
   {

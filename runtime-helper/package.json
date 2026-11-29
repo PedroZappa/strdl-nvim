@@ -10,19 +10,13 @@
     "strdl-runtime-helper": "index.mjs"
   },
   "scripts": {
-    "test": "node ../tests/helper/run.mjs"
+    "test": "node ../tests/helper/run.mjs",
+    "vendor-strudel": "node vendor-strudel.mjs"
   },
   "optionalDependencies": {
+    "@strudel/draw": "1.2.6",
+    "@strudel/repl": "1.3.0",
+    "@strudel/web": "1.3.0",
     "playwright-core": ">=1.50.0 <2"
-  },
-  "peerDependencies": {
-    "@strudel/web": "^1.3.0",
-    "@strudel/repl": "^1.3.0",
-    "@strudel/draw": "^1.3.0"
-  },
-  "peerDependenciesMeta": {
-    "@strudel/web": { "optional": true },
-    "@strudel/repl": { "optional": true },
-    "@strudel/draw": { "optional": true }
   }
 }

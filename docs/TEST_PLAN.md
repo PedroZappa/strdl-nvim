@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 and WP4 remain PARTIAL until real hidden-Chromium startup/capture is verified; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output; advisory timing measurement and real-engine/high-rate verification remain, so WP8 is PARTIAL. WP9–WP13 layers below stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 remains PARTIAL until real capture is verified; WP5 and WP6 remain PARTIAL until their remaining real-engine, parser, dashboard, and Telescope verification lands; WP7 remains PARTIAL until CI is green on a release commit and real LSP/Telescope verification lands, while helper lockfile/assets are present. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output; advisory timing measurement and real-engine/high-rate verification remain, so WP8 is PARTIAL. WP9–WP13 layers below stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -162,9 +162,14 @@ Hardening coverage for this increment (fake-based, no browser):
 - Unexpected helper exit with `runtime.reconnect = true`: bounded exponential retries that re-handshake and reattach the engine, with no retry after explicit `disconnect`, `quit`, or `VimLeavePre`.
 - Reason-bearing `StrdlStatusChanged` payloads (`helper_exit`, `reconnect_attempt`, `reconnected`, `reconnect_retry`, `reconnect_exhausted`, `handshake_failed`, `protocol_version_mismatch`, `connect_failed`, `protocol_error`, `consent_granted`, `consent_denied`, `eval_rejected`) with matching structured `StrdlLog` entries and `version = 'strdl/1'`; protocol errors carry no payload data.
 - `:checkhealth` / `health_report()` print the full negotiated handshake after start, and `connect` after `disconnect` reattaches the helper-side engine instead of relaunching Chromium.
+- A hidden page with only an unavailable mirror fails `connect` with `engine_unavailable`; browser/page hooks are installed before navigation so early `strudel.log` events are not lost.
+- Structured `strudel.log` DOM events become versioned `StrdlLog` envelopes, the hidden page emits those events from its bounded log buffer, and health warns when handshake package or Chromium versions remain unresolved while still printing capability values.
+- The hidden page sets the mirror code before calling Strudel's evaluator, so an explicit `evaluate` request uses the supplied code rather than the empty editor default.
 
-Still unverified for WP3 DONE:
-- Real hidden-Chromium/Strudel engine startup with installed optional dependencies and bundled assets (opt-in script only).
+Verified for WP3 DONE:
+- Real hidden-Chromium/Strudel engine startup with installed optional dependencies and locally vendored assets passed the opt-in `STRDL_REAL_ENGINE=1` smoke: `hello` → `connect` → `evaluate` (no audio autostart) → `quit`, with no `eval_error` event.
+
+Out of WP3 DONE scope:
 - Fragment/whole-buffer composition metadata belongs to WP5. Helper visual/snapshot/capture methods belong to WP4/WP9 and OSC/MIDI/I-O to WP11; none are WP3 DONE criteria.
 
 The planned `get_code`/`set_code` mirror path is intentionally omitted: the locked no-hidden-buffer decision makes each eval supply its code and authoritative source `bufnr`.
@@ -446,7 +451,7 @@ Unchecked items are future work or require an external CI run.
 - [ ] All required CI jobs pass on Linux and macOS with Neovim 0.11 and stable, Node 24; Node 26 is opt-in and Windows is excluded.
 - [x] Fake LSP pins the published-v1 contract and exact three settings keys.
 - [x] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
-- [x] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
+- [x] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, unavailable-engine failure, `strudel.log` bridging, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
 - [x] WP4 frame decode, bounded queues/drop policy, backend selection/fallback, and `visual_visibility` are covered by default-run fake-based Lua and helper specs, including the dedicated native renderer spec; no image protocol is needed for the native path.
 - [ ] Draw views and full accessibility fallbacks, including textual event summary with no image backend, are covered; WP4 provides the summary baseline.
 - [x] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.

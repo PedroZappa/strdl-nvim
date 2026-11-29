@@ -1,38 +1,114 @@
 import { event } from './protocol.mjs';
 
+const LOG_BINDING = '__strdlEmitLog';
+const LEVELS = new Set(['debug', 'info', 'warn', 'error']);
+
 export function emitLog(emit, session, level, message, data = null) {
   emit(event('log', { level, message, data, session }));
 }
 
-export function attachPageEvents(page, emit, session = 'default') {
-  const handlers = [];
+function logLevel(value) {
+  if (LEVELS.has(value)) {
+    return value;
+  }
+  const text = String(value ?? '').toLowerCase();
+  if (text.includes('error')) {
+    return 'error';
+  }
+  if (text.includes('warn')) {
+    return 'warn';
+  }
+  return 'info';
+}
 
-  if (typeof page?.on !== 'function') {
-    return () => {};
+function normalizeLogDetail(detail) {
+  if (typeof detail === 'string') {
+    return { level: 'info', message: detail, data: null };
+  }
+  if (!detail || typeof detail !== 'object') {
+    return { level: 'info', message: String(detail ?? ''), data: null };
   }
 
-  const onConsole = (message) => {
-    if (typeof message?.text !== 'function') {
+  const level = logLevel(detail.level ?? detail.type);
+  const rawMessage = detail.message ?? detail.text ?? detail;
+  const message = typeof rawMessage === 'string' ? rawMessage : String(rawMessage);
+  let data = detail.data ?? null;
+  if (detail.type !== undefined) {
+    data = data && typeof data === 'object' && !Array.isArray(data)
+      ? { type: detail.type, ...data }
+      : { type: detail.type };
+  }
+  return { level, message, data };
+}
+
+function installStrudelLogBridge() {
+  const bindingName = '__strdlEmitLog';
+  const handled = new WeakSet();
+  const forward = (logEvent) => {
+    if (!logEvent || handled.has(logEvent)) {
       return;
     }
-    const text = message.text();
-    if (text.length === 0 || text.includes('data:image/')) {
+    handled.add(logEvent);
+    const bridge = window[bindingName];
+    if (typeof bridge !== 'function') {
       return;
     }
-    emitLog(emit, session, 'info', text);
-  };
-  const onPageError = (error) => {
-    emitLog(emit, session, 'error', error?.message ?? String(error));
+    bridge(logEvent.detail !== undefined ? logEvent.detail : '');
   };
 
-  page.on('console', onConsole);
-  page.on('pageerror', onPageError);
-  handlers.push(() => page.off?.('console', onConsole));
-  handlers.push(() => page.off?.('pageerror', onPageError));
+  window.addEventListener('strudel.log', forward);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('strudel.log', forward);
+  }
+}
 
-  return () => {
-    for (const detach of handlers) {
+export async function attachPageEvents(page, emit, session = 'default') {
+  const detachments = [];
+
+  if (typeof page?.on === 'function') {
+    const onConsole = (message) => {
+      if (typeof message?.text !== 'function') {
+        return;
+      }
+      const text = message.text();
+      if (text.length === 0 || text.includes('data:image/')) {
+        return;
+      }
+      emitLog(emit, session, 'info', text);
+    };
+    const onPageError = (error) => {
+      emitLog(emit, session, 'error', error?.message ?? String(error));
+    };
+
+    page.on('console', onConsole);
+    page.on('pageerror', onPageError);
+    detachments.push(() => page.off?.('console', onConsole));
+    detachments.push(() => page.off?.('pageerror', onPageError));
+  }
+
+  let bindingInstalled = false;
+  if (typeof page?.exposeFunction === 'function') {
+    await page.exposeFunction(LOG_BINDING, (detail) => {
+      const normalized = normalizeLogDetail(detail);
+      emitLog(emit, session, normalized.level, normalized.message, normalized.data);
+    });
+    bindingInstalled = true;
+  }
+
+  if (typeof page?.addInitScript === 'function') {
+    await page.addInitScript(installStrudelLogBridge);
+  }
+
+  return async () => {
+    for (const detach of detachments) {
       detach();
+    }
+    if (bindingInstalled && typeof page?.removeExposedFunction === 'function') {
+      try {
+        await page.removeExposedFunction(LOG_BINDING);
+      } catch (error) {
+        console.error(`strdl helper could not remove log binding: ${error.message}`);
+      }
     }
   };
 }

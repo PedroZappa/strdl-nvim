@@ -135,6 +135,29 @@ local function health_value(value)
   return tostring(value)
 end
 
+local function unresolved_version(value)
+  local text = health_value(value)
+  return text == 'missing' or text == '' or text == 'unknown' or text == 'unavailable'
+end
+
+local function format_capability(value)
+  if type(value) ~= 'table' then
+    return health_value(value)
+  end
+
+  local entries = {}
+  for _, item in ipairs(value) do
+    entries[#entries + 1] = health_value(item)
+  end
+  if #entries == 0 then
+    for key, item in pairs(value) do
+      entries[#entries + 1] = key .. '=' .. health_value(item)
+    end
+    table.sort(entries)
+  end
+  return '[' .. table.concat(entries, ', ') .. ']'
+end
+
 function M.check()
   local report = M.report()
   local vim_health = vim.health
@@ -218,18 +241,36 @@ function M.check()
 
   local handshake = report.runtime.handshake
   if handshake then
+    local unresolved = {}
+    if unresolved_version(handshake.protocol_version) then
+      unresolved[#unresolved + 1] = 'protocol'
+    end
+    if unresolved_version(handshake.helper_version) then
+      unresolved[#unresolved + 1] = 'helper'
+    end
+
     vim_health.info('Handshake protocol: ' .. health_value(handshake.protocol_version))
     vim_health.info('Helper version: ' .. health_value(handshake.helper_version))
     local packages = handshake.strudel_packages or {}
     local package_names = {}
     for _, name in ipairs({ '@strudel/web', '@strudel/repl', '@strudel/draw' }) do
       package_names[#package_names + 1] = name .. '=' .. health_value(packages[name])
+      if unresolved_version(packages[name]) then
+        unresolved[#unresolved + 1] = name
+      end
     end
     vim_health.info('Strudel packages: ' .. table.concat(package_names, ', '))
+    if unresolved_version(handshake.chromium_version) then
+      unresolved[#unresolved + 1] = 'chromium'
+    end
     vim_health.info('Chromium version: ' .. health_value(handshake.chromium_version))
+    if #unresolved > 0 then
+      vim_health.warn('Handshake versions unavailable: ' .. table.concat(unresolved, ', '))
+    end
+
     local capabilities = {}
-    for key in pairs(handshake.capabilities or {}) do
-      capabilities[#capabilities + 1] = key
+    for key, value in pairs(handshake.capabilities or {}) do
+      capabilities[#capabilities + 1] = key .. '=' .. format_capability(value)
     end
     table.sort(capabilities)
     vim_health.info('Handshake capabilities: ' .. (#capabilities > 0 and table.concat(capabilities, ', ') or 'none'))

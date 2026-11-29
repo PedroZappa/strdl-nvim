@@ -1,12 +1,14 @@
 import { run } from './harness.mjs';
 import protocolTests from './protocol.test.mjs';
 import engineTests from './engine.test.mjs';
+import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
 import metricsTests from './metrics.test.mjs';
 
 const suites = {
   protocol: protocolTests,
   engine: engineTests,
+  events: eventsTests,
   visual: visualTests,
   metrics: metricsTests,
 };

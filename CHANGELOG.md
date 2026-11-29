@@ -35,12 +35,31 @@ tree.
   structured/redacted logs, versioned event/status schemas, a measured
   `:StrdlPerf`, and a local JSON `health_report()`.
 
+### Fixed
+
+- WP3: an unavailable hidden engine now fails `connect` with an actionable
+  `engine_unavailable` error instead of reporting a false `ready` state.
+- WP3: structured `strudel.log` DOM events are bridged to versioned `StrdlLog`
+  envelopes, with the page binding installed before navigation.
+- WP3: handshake resolves the configured/discovered Chromium version at hello
+  time; unresolved package or Chromium versions produce an explicit health
+  warning, and `:checkhealth` prints capability values.
+- WP3: the hidden helper page is served from a loopback HTTP server so locally
+  vendored ESM bundles load without a network request or `file://` CORS failure,
+  and evaluation now sets mirror code before calling Strudel's evaluator.
+
+### Verified
+
+- WP3: `STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh` passed
+  against local Chromium with pinned `@strudel/web@1.3.0`,
+  `@strudel/repl@1.3.0`, and `@strudel/draw@1.2.6`; handshake, connect,
+  evaluate, and quit completed with no `eval_error`.
+
 ### Known limitations
 
-- WP3 and WP4 remain PARTIAL until real hidden-Chromium startup and capture are
-  verified with local bundled Strudel assets.
-- WP5 and WP6 remain PARTIAL until real-engine/Telescope verification and the
-  full dashboard/glossary land in later work.
+- WP4 remains PARTIAL until real hidden-Chromium frame capture is verified.
+- WP5 and WP6 remain PARTIAL until broader real-engine/Telescope verification
+  and the full dashboard/glossary land in later work.
 - WP8 is PARTIAL: advisory timing measurement and real-engine/high-rate
   verification remain. WP9–WP13 are post-first-release work and are not claimed
   here.

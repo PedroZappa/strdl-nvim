@@ -34,7 +34,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer syntax check verify health real-engine-smoke docs docs-tags parser-install clean
+.PHONY: help test test-layer vendor-strudel syntax check verify health real-engine-smoke docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -62,6 +62,11 @@ test-layer: ## Run one named layer; LAYER must be one of $(LAYER_NAMES)
 	@echo "$(YEL)Running test layer $(LAYER)...$(D)"
 	@$(TEST_RUNNER) "$(LAYER)"
 	@echo "$(YEL)* $(_SUCCESS) Layer completed$(D)"
+
+vendor-strudel: ## Copy installed Strudel ESM builds into public/vendor
+	@echo "$(YEL)Vendoring local Strudel packages...$(D)"
+	@node runtime-helper/vendor-strudel.mjs
+	@echo "$(YEL)* $(_SUCCESS) Strudel assets vendored$(D)"
 
 syntax: ## Parse every Lua file with Neovim's Lua runtime
 	@echo "$(YEL)Parsing Lua files...$(D)"

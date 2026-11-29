@@ -18,13 +18,14 @@ before a release is published.
 | Helper envelope | `strdl/1` |
 | Helper package | `strdl-runtime-helper` 0.1.0 (see `runtime-helper/package.json`) |
 | Helper browser dependency | `playwright-core >=1.50.0 <2` (optional) |
-| Helper Strudel packages | `@strudel/web`, `@strudel/repl`, `@strudel/draw` `^1.3.0` (optional peers) |
+| Helper Strudel packages | `@strudel/web@1.3.0`, `@strudel/repl@1.3.0`, `@strudel/draw@1.2.6` (exact optional dependencies) |
 | Platforms | Linux and macOS required; Windows later/best-effort |
 
-The helper lockfile and bundled local Strudel assets are **not yet present** in
-the repository. Do not invent exact `@strudel` or Chromium release numbers;
-record them from `runtime-helper/package-lock.json` and the vendored asset
-manifest before tagging a release.
+The helper lockfile and local Strudel ESM assets are present in the repository.
+Exact `@strudel` versions come from `runtime-helper/package-lock.json` and the
+vendored `package.json` files; each vendored package includes its AGPL license
+file. Chromium remains a locally discovered executable and is reported by the
+handshake, so no machine-specific version is fabricated as a release pin.
 
 ## Release notes summary
 
@@ -88,21 +89,23 @@ service.
 
 - Required CI must pass on the release commit for Linux and macOS, Neovim 0.11
   and current stable, with Node 24.
-- Real hidden-Chromium startup and capture must be verified with bundled local
-  Strudel assets; WP3 and WP4 stay PARTIAL until then.
+- Real hidden-Chromium startup is verified locally; real capture must still be
+  verified with bundled local Strudel assets before WP4 is complete.
 - Real published LSP and real Telescope smoke checks are opt-in but should be
   recorded in the release notes before tagging.
 - The pinned parser must be installed locally so active Tree-sitter highlighting
   can be confirmed with `:checkhealth strdl` and `STRDL_ABI_CHECK=1`.
-- `runtime-helper/package-lock.json` and the vendored asset manifest must exist
-  and provide the exact `@strudel` and Chromium pins recorded in this file.
-- AGPL-3.0 compatibility for bundled helper packages must be verified before
-  distribution.
+- `runtime-helper/package-lock.json`, vendored `package.json` files, and
+  `LICENSE` files exist and provide the exact `@strudel` pins and provenance.
+- AGPL-3.0 compatibility for bundled helper packages was verified from npm
+  metadata and the installed package metadata/licenses; see
+  [ADR-0020](adr/0020-local-strudel-assets.md).
 
 ## Known limitations
 
-- Real audio playback, draw-canvas capture, and Hydra capture depend on optional
-  local helper dependencies that are not installed or vendored by the gate.
+- Real audio playback, draw-canvas capture, and Hydra capture still require a
+  local Chromium and the optional runtime; the opt-in smoke verified startup,
+  connect, no-audio evaluate, and quit, but not audio or frame capture.
 - Full draw view selection, accessibility fallbacks, project-local config,
   snippet trust/recents, samples, exports, OSC/WebMIDI, onboarding, and
   multi-session are post-first-release work (WP9–WP13).

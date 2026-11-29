@@ -14,7 +14,7 @@ import {
   serialize,
   success,
 } from './protocol.mjs';
-import { createBrowser } from './browser.mjs';
+import { createBrowser, resolveChromiumVersion } from './browser.mjs';
 import { createEngine } from './engine.mjs';
 import { attachPageEvents, emitLog } from './events.mjs';
 import { createVisualController, visualCapabilities } from './visuals.mjs';
@@ -27,7 +27,7 @@ const CAPABILITIES = Object.freeze({
   layouts: ['float', 'split', 'buffer', 'focus'],
   osc: false,
   midi: false,
-  export: ['wav', 'png', 'events'],
+  export: [],
 });
 
 const DEFERRED_METHODS = new Set([
@@ -39,14 +39,20 @@ const DEFERRED_METHODS = new Set([
   'midi.configure',
 ]);
 
-async function packageVersion(relativePath) {
-  try {
-    const file = path.join(HELPER_ROOT, relativePath);
-    const data = JSON.parse(await readFile(file, 'utf8'));
-    return typeof data.version === 'string' ? data.version : 'unknown';
-  } catch {
-    return 'unavailable';
+async function packageVersion(relativePaths) {
+  const paths = Array.isArray(relativePaths) ? relativePaths : [relativePaths];
+  for (const relativePath of paths) {
+    try {
+      const file = path.join(HELPER_ROOT, relativePath);
+      const data = JSON.parse(await readFile(file, 'utf8'));
+      if (typeof data.version === 'string') {
+        return data.version;
+      }
+    } catch {
+      // Try the next metadata location.
+    }
   }
+  return 'unavailable';
 }
 
 export function createDispatcher(options = {}) {
@@ -104,35 +110,67 @@ export function createDispatcher(options = {}) {
     emit(event('status', { state, provider: 'headless', session, ...extra }));
   }
 
-  async function helloResult() {
+  function engineOptions(params = {}) {
+    const requested = params.engine && typeof params.engine === 'object' ? params.engine : {};
+    return { ...options, ...requested };
+  }
+
+  async function helloResult(params = {}) {
+    const resolved = engineOptions(params);
+    const resolver = resolved.chromiumVersionResolver || options.chromiumVersionResolver;
+    let chromiumVersion = 'unknown';
+    if (browser && typeof browser.version === 'function') {
+      chromiumVersion = await browser.version();
+    } else if (typeof resolver === 'function') {
+      chromiumVersion = await resolver(resolved);
+    } else {
+      chromiumVersion = await resolveChromiumVersion(resolved);
+    }
+
     return {
       helper_version: await packageVersion('package.json'),
       protocol_version: VERSION,
       strudel_packages: {
-        '@strudel/web': await packageVersion('node_modules/@strudel/web/package.json'),
-        '@strudel/repl': await packageVersion('node_modules/@strudel/repl/package.json'),
-        '@strudel/draw': await packageVersion('node_modules/@strudel/draw/package.json'),
+        '@strudel/web': await packageVersion([
+          'public/vendor/@strudel/web/package.json',
+          'node_modules/@strudel/web/package.json',
+        ]),
+        '@strudel/repl': await packageVersion([
+          'public/vendor/@strudel/repl/package.json',
+          'node_modules/@strudel/repl/package.json',
+        ]),
+        '@strudel/draw': await packageVersion([
+          'public/vendor/@strudel/draw/package.json',
+          'node_modules/@strudel/draw/package.json',
+        ]),
       },
-      chromium_version: browser ? await browser.version() : 'unknown',
+      chromium_version: chromiumVersion,
       capabilities: { ...CAPABILITIES, visual: visualCapabilities() },
     };
   }
 
-  async function ensureEngine() {
+  async function attachPage(page) {
+    detachPageEvents = await attachPageEvents(page, emit, session);
+  }
+
+  async function ensureEngine(params = {}) {
     if (engine) {
       return engine;
     }
 
+    const resolved = engineOptions(params);
     if (options.engineFactory) {
-      engine = await options.engineFactory({}, { session });
+      engine = await options.engineFactory(resolved, { session });
       return engine;
     }
 
     browser = await (options.browserFactory
-      ? options.browserFactory(options)
-      : createBrowser(options));
+      ? options.browserFactory({ ...resolved, onPage: attachPage })
+      : createBrowser({ ...resolved, onPage: attachPage }));
     page = browser.page;
-    detachPageEvents = attachPageEvents(page, emit, session);
+    if (!detachPageEvents) {
+      await attachPage(page);
+    }
     engine = createEngine(page, { session });
     return engine;
   }
@@ -172,7 +210,7 @@ export function createDispatcher(options = {}) {
       : {};
 
     if (method === 'hello') {
-      const result = await helloResult();
+      const result = await helloResult(params);
       helloDone = true;
       connectedState = 'ready';
       emitStatus('ready', { handshake: true });
@@ -188,7 +226,7 @@ export function createDispatcher(options = {}) {
     }
 
     if (method === 'connect') {
-      const activeEngine = await ensureEngine();
+      const activeEngine = await ensureEngine(params);
       if (typeof activeEngine.attach === 'function') {
         await activeEngine.attach();
       }
@@ -489,7 +527,7 @@ export function createDispatcher(options = {}) {
       visual = null;
     }
     if (detachPageEvents) {
-      detachPageEvents();
+      await detachPageEvents();
       detachPageEvents = null;
     }
     if (engine && typeof engine.close === 'function') {

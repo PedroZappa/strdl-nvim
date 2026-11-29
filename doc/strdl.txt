@@ -10,12 +10,12 @@ bounded reconnect/backoff, deterministic visuals, whole-buffer-default eval,
 bounded history, canonical API/commands, snippet discovery, the optional
 Telescope extension, and the action-identical fallback are available. WP7 adds
 named deterministic test layers, required CI definitions, opt-in real
-integration scripts, and release notes/checklist. WP3 remains PARTIAL until
-real hidden-Chromium startup is verified; WP4 remains PARTIAL until real
-capture is verified; WP5 remains PARTIAL until measured metrics and the full
-dashboard/glossary land or are scoped elsewhere; WP6 remains PARTIAL until
-real Telescope and active parser highlighting are verified; WP7 remains
-PARTIAL until CI is green and helper lockfile/assets are present. Helper-side
+integration scripts, and release notes/checklist. WP3 is DONE: the opt-in
+hidden-Chromium smoke passed with locally vendored Strudel assets; WP4 remains
+PARTIAL until real capture is verified; WP5 remains PARTIAL until measured
+metrics and the full dashboard/glossary land or are scoped elsewhere; WP6
+remains PARTIAL until real Telescope and active parser highlighting are
+verified; WP7 remains PARTIAL until CI is green on a release commit. Helper-side
 snapshot/full export, Hydra vendoring, six draw views, accessibility,
 workspace, exports, onboarding, and multi-session are WP8-WP13.
 Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
@@ -263,7 +263,9 @@ CONFIG VERSIONING AND MIGRATION                        *strdl-config-versioning*
 - The helper handshake reports helper_version, protocol_version, bundled
   @strudel package versions, Chromium version, and capabilities. After a
   successful start, :checkhealth prints all of them; before handshake they
-  are reported as unavailable rather than guessed.
+  are reported as unavailable rather than guessed. Unresolved package or
+  Chromium versions are warned about explicitly after an otherwise successful
+  handshake; they are never fabricated.
 - There is no new reconnect config key: runtime.reconnect = true uses
   bounded internal retry behavior; see |strdl-reconnect|.
 - Migration is explicit and data-only: no silent rewrite of user files, and
@@ -391,13 +393,17 @@ The default provider is "headless". A local Node helper speaks the versioned
 strdl/1 JSON-lines protocol and launches Chromium in headless mode to load a
 bundled Strudel page based on @strudel/web. No browser window is created.
 Web Audio via superdough runs inside that page. The protocol, session state
-machine, and consent gate are implemented and tested with fakes; real Chromium
-startup needs the optional helper dependencies and local assets and is not
-part of the gating suite.
+machine, and consent gate are implemented and tested with fakes. The default
+page is served from an ephemeral 127.0.0.1 HTTP server so vendored ESM bundles
+load without a network request; the opt-in real-engine smoke has passed
+hello/connect/evaluate/quit with local Chromium and vendored Strudel assets.
+If the bundled page cannot initialise a usable mirror, connect fails with an
+actionable engine_unavailable error instead of reporting a false ready state.
 
 runtime.engine.url may point to a different page, but the default requires
 no public website. A visible debug mode is deferred, not the normal
-workflow.
+workflow. runtime.engine.chromium overrides the executable used for both the
+handshake version and the headless launch.
 
 Browser audio requires a user gesture. Consent is explicit and per session;
 see |strdl-consent|. With the default false setting, no gesture is simulated
@@ -435,8 +441,10 @@ Use :StrdlStop to stop the scheduler, :StrdlPause to preserve phase where
 supported, :StrdlHush to clear named patterns and transforms, and
 :StrdlPanic for stop + hush + mute.
 
-Runtime logs come from the strudel.log DOM custom event. Errors come from
-window.strudelMirror.repl.state.evalError. Both are surfaced non-modally.
+The hidden page emits structured strudel.log DOM custom events from its
+bounded log buffer; the helper bridges them to versioned StrdlLog events.
+Errors come from window.strudelMirror.repl.state.evalError. Both are surfaced
+non-modally.
 
 SESSION LIFECYCLE                                    *strdl-session-lifecycle*
 
@@ -966,14 +974,15 @@ HEALTH REPORT                                              *strdl-health-report*
 
 After a successful start, :checkhealth prints the full negotiated handshake:
 helper_version, protocol_version, bundled @strudel package versions,
-Chromium version, and capabilities. The same handshake is exposed through
+Chromium version, and capability values. The same handshake is exposed through
 runtime status, and strdl.health_report() returns a local JSON string with
 schema strdl/health_report/1 containing health data, perf counters, and the
 versioned status/event schemas.
 Before handshake, those values are reported as unavailable rather than
-guessed. Consent is reported as "not granted", "prompt configured", or
-"granted". Config version and protocol version are reported separately from
-the LSP version.
+guessed. Missing local package metadata or an unresolvable Chromium executable
+also produces an explicit warning after the handshake; no version is invented.
+Consent is reported as "not granted", "prompt configured", or "granted". Config
+version and protocol version are reported separately from the LSP version.
 
 PLUGIN CONFLICT CHECKS                                   *strdl-plugin-conflicts*
 
@@ -1131,4 +1140,5 @@ Opt-in scripts under tests/integration/ are never called by the required gate:
 
 Compatibility pins and release blockers are recorded in docs/RELEASE.md;
 unreleased changes are in CHANGELOG.md. No telemetry is emitted. The helper
-lockfile, vendored Strudel assets, and real CI run remain release blockers.
+lockfile and vendored Strudel assets are present, and the real hidden-engine
+smoke passes locally; a real CI run remains a release blocker.
