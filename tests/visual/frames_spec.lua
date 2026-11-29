@@ -114,9 +114,9 @@ test.run('malformed and oversize frames are discarded with diagnostics', functio
   test.eq(record, nil, 'truncated PNG with a valid signature is not queued')
   test.eq(err.code, 'frame_invalid', 'truncated PNG code')
 
-  local bad_view = make_frame({ view = 'punchcard' })
+  local bad_view = make_frame({ view = 'unknown-view' })
   record, err = stream:queue_frame(bad_view)
-  test.eq(record, nil, 'deferred draw view is not queued from an event')
+  test.eq(record, nil, 'unknown draw view is not queued from an event')
   test.eq(err.code, 'invalid_view', 'event view code')
 
   local oversize = make_frame({ bytes = 129 })

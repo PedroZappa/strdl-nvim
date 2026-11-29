@@ -93,7 +93,7 @@ service.
   and current stable, with Node 24.
 - Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
   stop cancellation, and the panic control sequence are verified locally with
-  bundled local Strudel assets; Hydra capture is WP9.
+  bundled local Strudel assets; Hydra capture remains gated for WP9.
 - The real published LSP smoke passed locally against the pinned
   `strudel-lsp-server@1.0.0`, including client attach, exact settings keys, and a
   `textDocument/documentSymbol` response. Real Telescope registration and action

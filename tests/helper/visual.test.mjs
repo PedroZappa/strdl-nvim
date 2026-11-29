@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { createEngine } from '../../runtime-helper/engine.mjs';
 import { createDispatcher } from '../../runtime-helper/index.mjs';
@@ -110,11 +113,12 @@ function makeClock(initial = 0) {
 }
 
 async function settle() {
+  await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setImmediate(resolve));
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-function makeEngineStub() {
+function makeEngineStub(overrides = {}) {
   const calls = { attach: 0, detach: 0, close: 0, capture: 0, patterns: 0 };
   return {
     calls,
@@ -131,7 +135,7 @@ function makeEngineStub() {
     },
     async captureFrame() {
       calls.capture += 1;
-      return null;
+      return typeof overrides.capture === 'function' ? overrides.capture() : null;
     },
     async patternEvents() {
       calls.patterns += 1;
@@ -183,8 +187,11 @@ export default [
         () => normalizeFrame(frame({ source: 'native' }), base),
         (error) => error instanceof ProtocolError && error.code === 'invalid_params',
       );
+      for (const view of ['pianoroll', 'punchcard', 'wordfall', 'spiral', 'pitchwheel', 'scope']) {
+        assert.equal(normalizeFrame(frame({ view }), base).view, view, `${view} is canonical`);
+      }
       assert.throws(
-        () => normalizeFrame(frame({ view: 'punchcard' }), base),
+        () => normalizeFrame(frame({ view: 'unknown-view' }), base),
         (error) => error instanceof ProtocolError && error.code === 'invalid_view',
       );
       assert.throws(
@@ -273,7 +280,7 @@ export default [
       assert.equal(controller.status().streams.length, 1, 'replaced stream is destroyed');
       assert.equal(controller.status().streams[0].view, 'scope', 'replacement uses the requested view');
       assert.throws(
-        () => controller.start({ source: 'draw', view: 'punchcard' }),
+        () => controller.start({ source: 'draw', view: 'step-grid' }),
         (error) => error instanceof ProtocolError && error.code === 'invalid_view',
       );
       controller.close();
@@ -384,7 +391,7 @@ export default [
     name: 'visual methods dispatch over strdl/1 with stable status shape and applied config',
     async fn() {
       const emitted = [];
-      const engine = makeEngineStub();
+      const engine = makeEngineStub({ capture: () => frame() });
       const dispatcher = createDispatcher({
         emit: (envelope) => emitted.push(envelope),
         engineFactory: async () => engine,
@@ -394,7 +401,10 @@ export default [
       assert.deepEqual(hello.result.capabilities.visual.sources, ['draw', 'hydra', 'native']);
       assert.equal(hello.result.capabilities.visual.applied.fps, 12);
 
-      const configured = await dispatcher.dispatch(request(2, 'configure_visual', {
+      const connected = await dispatcher.dispatch(request(2, 'connect', {}));
+      assert.equal(connected.ok, true);
+
+      const configured = await dispatcher.dispatch(request(3, 'configure_visual', {
         fps: 8,
         max_frame_bytes: 1024,
         layout: 'focus',
@@ -405,36 +415,58 @@ export default [
       assert.equal(configured.ok, true);
       assert.equal(configured.result.applied.fps, 8);
       assert.equal(configured.result.applied.layout, 'focus');
+      assert.deepEqual(configured.result.applied.accessible, { no_color: true });
 
-      const started = await dispatcher.dispatch(request(3, 'start_visual', { source: 'draw', view: 'spiral' }));
+      const started = await dispatcher.dispatch(request(4, 'start_visual', { source: 'draw', view: 'spiral' }));
       assert.equal(started.ok, true);
       assert.equal(started.result.stream_id, 'draw-1');
       assert.equal(started.result.window, 'strdl://visual/draw');
 
-      const status = await dispatcher.dispatch(request(4, 'visual_status', {}));
+      const status = await dispatcher.dispatch(request(5, 'visual_status', {}));
       assert.deepEqual(Object.keys(status.result.streams[0]), [
         'stream_id', 'source', 'view', 'window', 'state', 'fps', 'visible',
       ]);
       assert.equal(status.result.streams[0].fps, 8);
       assert.equal(status.result.streams[0].state, 'running');
 
-      const providerStatus = await dispatcher.dispatch(request(5, 'status', {}));
+      const providerStatus = await dispatcher.dispatch(request(6, 'status', {}));
       assert.equal(providerStatus.result.visual.applied.fps, 8);
       assert.equal(providerStatus.result.visual.streams.length, 1);
 
-      const visibility = await dispatcher.dispatch(request(6, 'visual_visibility', {
+      const snapshotDir = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp9-'));
+      try {
+        await settle();
+        const snapshotPath = path.join(snapshotDir, 'draw.png');
+        const saved = await dispatcher.dispatch(request(7, 'visual.snapshot', {
+          path: snapshotPath,
+          source: 'draw',
+          window: 'strdl://visual/draw',
+        }));
+        assert.equal(saved.ok, true, saved.error?.message);
+        assert.deepEqual(Object.keys(saved.result), ['path', 'bytes']);
+        assert.equal(saved.result.path, snapshotPath);
+        assert.equal(saved.result.bytes, png(1).length);
+        assert.deepEqual(await readFile(snapshotPath), png(1));
+
+        const denied = await dispatcher.dispatch(request(8, 'visual.snapshot', {
+          path: path.join(snapshotDir, 'native.png'),
+          source: 'native',
+        }));
+        assert.ok(['invalid_params', 'snapshot_unavailable'].includes(denied.error.code));
+      } finally {
+        await rm(snapshotDir, { recursive: true, force: true });
+      }
+
+      const visibility = await dispatcher.dispatch(request(9, 'visual_visibility', {
         source: 'draw',
         visible: false,
         window: 'strdl://visual/draw',
       }));
       assert.equal(visibility.result.visible, false);
 
-      const stopped = await dispatcher.dispatch(request(7, 'stop_visual', { stream_id: 'draw-1' }));
+      const stopped = await dispatcher.dispatch(request(10, 'stop_visual', { stream_id: 'draw-1' }));
       assert.equal(stopped.result.stopped, true);
       assert.equal(stopped.result.stream_id, 'draw-1');
-
-      const deferred = await dispatcher.dispatch(request(8, 'visual.snapshot', {}));
-      assert.equal(deferred.error.code, 'method_not_found');
       assert.ok(emitted.every((entry) => entry.version === 'strdl/1'));
       assert.ok(emitted.some((entry) => entry.event === 'visual_visibility' && entry.params.visible === false));
       assert.ok(emitted.some((entry) => entry.event === 'visual_status' && entry.params.streams.length === 0));

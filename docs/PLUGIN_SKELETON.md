@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus the WP1–WP7 deterministic cores/gate and the WP8 deterministic observability core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, thin commands, and opt-in real hidden-Chromium evaluation/stop/panic-control verification reported in `docs/TEST_PLAN.md`. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP8 implements advisory perf counters, bounded event backpressure, strict control priority with helper-side cancellation, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, a local JSON `health_report()`, a local advisory timing tool, and opt-in real hidden-engine frame/eval/metrics verification reported in `docs/TEST_PLAN.md`. WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after that smoke verified a real draw PNG frame; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and advisory latency/fps measurement with onboarding UX scoped to WP12; WP6 is DONE after opt-in real Telescope and pinned-parser highlighting verification; WP7–WP8 remain PARTIAL until their documented real-world/CI verification completes. Helper-side snapshot/full export, Hydra-vendoring, six-draw-view, accessibility, workspace, exports, onboarding, and multi-session work is WP9–WP13. Nothing here should be read as a statement that those WP9–WP13 features have been built.
+**Status: design contract plus the WP1–WP7 deterministic cores/gate, the WP8 deterministic observability core, and the WP9 deterministic visual core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, thin commands, and opt-in real hidden-Chromium evaluation/stop/panic-control verification reported in `docs/TEST_PLAN.md`. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP8 implements advisory perf counters, bounded event backpressure, strict control priority with helper-side cancellation, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, a local JSON `health_report()`, a local advisory timing tool, and opt-in real hidden-engine frame/eval/metrics verification reported in `docs/TEST_PLAN.md`. WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after that smoke verified a real draw PNG frame; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and advisory latency/fps measurement with onboarding UX scoped to WP12; WP6 is DONE after opt-in real Telescope and pinned-parser highlighting verification; WP7–WP8 remain PARTIAL until their documented real-world/CI verification completes. WP9's deterministic six-view/focus/snapshot/accessibility core is implemented and verified locally; Hydra vendoring remains gated on licensing/version approval. Full export, workspace, onboarding, and multi-session work remains WP10–WP13.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -581,7 +581,7 @@ function M.snippets.register_dirs(dirs) end
 return M
 ```
 
-`M.mute(state)` takes a boolean; `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` writes a local PNG from a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata; `M.snippets.register_dirs(dirs)` adds discovery roots. Snippet actions never evaluate.
+`M.mute(state)` takes a boolean; `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` requests a helper-side PNG and falls back to a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata; `M.snippets.register_dirs(dirs)` adds discovery roots. Snippet actions never evaluate.
 
 All five user autocommands are implemented in the deterministic core. Their
 schemas are registered in `lua/strdl/events.lua`; every payload includes
@@ -786,7 +786,7 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field status fun(): table
 ```
 
-The WP3-implemented subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`, with bounded reconnect/backoff and helper-side reattach around that core. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility` (alias `visual_visibility`), and `visual_status`. Helper `visual.snapshot`, export, and I/O methods above remain WP9/WP11 contractual placeholders and currently answer `method_not_found` in the Node helper.
+The WP3-implemented subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`, with bounded reconnect/backoff and helper-side reattach around that core. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility` (alias `visual_visibility`), and `visual_status`. WP9 adds helper `visual.snapshot`; export and I/O methods above remain WP11 contractual placeholders and currently answer `method_not_found` in the Node helper.
 
 Planned `meta` examples:
 
@@ -892,7 +892,7 @@ Methods:
 | `midi.configure` | `{ enable? }` | `{ applied }` |
 | `status` | `{}` | `{ state, provider, session, engine, consent }` |
 
-WP3 implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus bounded reconnect after unexpected exit and helper-side reattach after disconnect. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`/`visual_visibility`, and `visual_status`. Helper `visual.snapshot`, export, and I/O rows above belong to WP9/WP11, are not WP3 or WP4 DONE criteria, and currently return `method_not_found`.
+WP3 implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus bounded reconnect after unexpected exit and helper-side reattach after disconnect. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`/`visual_visibility`, and `visual_status`. WP9 implements helper `visual.snapshot`; export and I/O rows above belong to WP11 and currently return `method_not_found`.
 
 Error codes (lower snake_case strings; visual frame codes are implemented, I-O codes remain planned):
 
@@ -935,7 +935,7 @@ Concrete request examples:
 {"version":"strdl/1","id":7,"method":"visual.visibility","params":{"source":"native","visible":false,"window":"strdl://visual/native"}}
 ```
 
-The following `visual.snapshot` example is a WP9 contract example; the helper currently returns `method_not_found` while WP4 writes local PNGs from buffered Lua frames.
+The following `visual.snapshot` example is implemented in WP9; buffered-frame fallback from WP4 remains available when the helper has no captured frame.
 
 ```json
 {"version":"strdl/1","id":8,"method":"visual.snapshot","params":{"source":"draw","window":"strdl://visual/draw","path":".strdl/export/draw.png"}}
@@ -1087,15 +1087,15 @@ Additional planned details:
 
 ---
 
-## 9. Visual contract: WP4 core implemented, WP9 controls pending
+## 9. Visual contract: WP4 core and WP9 deterministic controls implemented
 
 ### 9.1 Sources, views, and window names
 
-WP4 routes and validates the WP4 source/view subset below; the remaining draw views are rejected with `invalid_view`. Real `draw` capture is verified by the opt-in smoke; real Hydra capture, distinct draw-view output, and local Hydra vendoring are WP9.
+The source/view registry below is implemented, including all six draw views; the legacy `step-grid` token is rejected for `draw`. Real `draw` capture is verified by the opt-in smoke; real Hydra capture and local Hydra vendoring remain gated on local assets and licensing approval.
 
 | Source | Views | Window name |
 | --- | --- | --- |
-| `draw` | WP4: `pianoroll`, `spiral`, `scope`; WP9: `punchcard`, `wordfall`, `pitchwheel` | `strdl://visual/draw` |
+| `draw` | `pianoroll`, `punchcard`, `wordfall`, `spiral`, `pitchwheel`, `scope` | `strdl://visual/draw` |
 | `hydra` | `hydra` | `strdl://visual/hydra` |
 | `native` | `steps`, `pianoroll`, `spiral` | `strdl://visual/native` |
 | `all` | Union of the implemented views; one managed window per source | One of the three above |
@@ -1183,7 +1183,7 @@ select_backend(config):
 
 - Detection is feature-based; `vim.ui.img` is preferred but reported as experimental by health checks.
 - In `auto` mode, a runtime failure is reported non-modally and the next candidate is tried. An explicit override that fails reports a diagnostic and does not fall back.
-- Layouts `float|split|buffer|focus` are passed to the selected renderer; the full `focus` projection behavior is WP9.
+- Layouts `float|split|buffer|focus` are passed to the selected renderer; `focus` records and restores the prior window on stop.
 - Hidden windows pause capture via `visual.visibility` and `pause_when_hidden`.
 
 ### 9.3 Neovim-native rendering and accessibility
@@ -1197,9 +1197,9 @@ WP4 native rendering approach:
 - Spiral: cycle/position is projected onto a coarse character grid; the nearest cell receives an extmark or virtual-text marker.
 - Redraw only dirty rows, coalesce batches at the configured `fps`, preserve cursor/scroll/folds, and clear extmarks when the stream or window is removed.
 
-Accessibility fields from `visual.accessible` (WP4 retains the fields; full behavior is WP9, except that the native renderer honors `no_color` and the summary is available):
+Accessibility fields from `visual.accessible` are validated and applied across native rendering, image backends, and event summaries:
 
-| Field | Planned effect |
+| Field | Effect |
 | --- | --- |
 | `palette = 'default'|'colorblind'` | Selects the highlight palette; `'colorblind'` avoids red/green-only distinctions. |
 | `no_color = true` | Removes color attributes; rendering relies on glyphs/text. |

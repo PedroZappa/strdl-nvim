@@ -153,14 +153,20 @@ test.run('show creates source-tagged windows for every layout', function()
   end
 end)
 
-test.run('WP4 rejects draw views reserved for WP9', function()
+test.run('WP9 accepts all six canonical draw views', function()
   local session = new_session()
   setup_visual(session)
 
-  local result, err = visual.show({ source = 'draw', view = 'punchcard' })
-  test.eq(result, nil, 'deferred draw view is rejected')
-  test.eq(err and err.code, 'invalid_view', 'deferred draw view error code')
-  test.eq(visual.status().sources.draw.active, false, 'no window opened for deferred view')
+  for _, view in ipairs({ 'pianoroll', 'punchcard', 'wordfall', 'spiral', 'pitchwheel', 'scope' }) do
+    local result, err = visual.show({ source = 'draw', view = view })
+    test.eq(err, nil, view .. ' show succeeds: ' .. tostring(err and err.message))
+    test.eq(result.sources.draw.view, view, view .. ' is recorded')
+    visual.stop({ source = 'draw' })
+  end
+
+  local result, err = visual.show({ source = 'draw', view = 'step-grid' })
+  test.eq(result, nil, 'legacy token is still rejected')
+  test.eq(err and err.code, 'invalid_view', 'legacy token error code')
 end)
 
 test.run('multi-source view validation happens before windows open', function()

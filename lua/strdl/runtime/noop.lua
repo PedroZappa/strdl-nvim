@@ -61,6 +61,11 @@ function M.new()
       ok(callback, { visible = opts and opts.visible == true })
     end,
     visual_status = function(_, callback) ok(callback, { streams = {} }) end,
+    ['visual.snapshot'] = function(_, callback)
+      if callback then
+        callback({ code = 'method_not_found', message = 'noop provider has no PNG snapshot', retryable = false }, nil)
+      end
+    end,
 
     status = function()
       return { provider = M.NAME, state = state, engine = 'none' }

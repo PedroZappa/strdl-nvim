@@ -41,6 +41,11 @@ tree.
   `:StrdlPerf`, a local JSON `health_report()`, the `make perf-advisory`
   timing tool, helper event-dispatch counters, and the opt-in
   `make real-engine-perf` verification outside required gates.
+- WP9: six canonical draw views, focus-window projection with prior-window
+  restore, helper-side `visual.snapshot` with buffered-frame fallback,
+  validated `visual.accessible` settings, accessible native/backend output, and
+  structured event summaries. Hydra asset vendoring remains gated on
+  licensing/version approval.
 
 ### Fixed
 
@@ -95,8 +100,8 @@ tree.
 
 ### Known limitations
 
-- WP4 is DONE; real Hydra capture and full six-view/accessibility behavior
-  remain WP9.
+- WP4 is DONE; real Hydra capture remains gated on licensing/version approval,
+  while the WP9 six-view/focus/snapshot/accessibility core is implemented.
 - WP5 is DONE; the full tutorial/dashboard/glossary/troubleshooting UX is WP12
   work and is not claimed here. WP6 is DONE; snippet trust/recents/favorites and
   sample browsing are WP10 work.

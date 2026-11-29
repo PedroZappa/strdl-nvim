@@ -271,6 +271,10 @@ function M.new(options)
       request('visual_status', {}, callback)
     end,
 
+    ['visual.snapshot'] = function(opts, callback)
+      request('visual.snapshot', opts, callback)
+    end,
+
     status = function()
       return {
         provider = M.NAME,

@@ -491,8 +491,17 @@ local function validate(cfg)
   if not one_of(cfg.visual.native.style, { 'steps', 'pianoroll', 'spiral' }) then
     last_errors[#last_errors + 1] = 'visual.native.style must be steps, pianoroll, or spiral'
   end
-  if not one_of(cfg.visual.accessible.palette, { 'default', 'colorblind' }) then
-    last_errors[#last_errors + 1] = 'visual.accessible.palette must be default or colorblind'
+  if type(cfg.visual.accessible) ~= 'table' then
+    last_errors[#last_errors + 1] = 'visual.accessible must be a table'
+  else
+    if not one_of(cfg.visual.accessible.palette, { 'default', 'colorblind' }) then
+      last_errors[#last_errors + 1] = 'visual.accessible.palette must be default or colorblind'
+    end
+    for _, flag in ipairs({ 'no_color', 'reduce_motion', 'ascii_only', 'event_summary' }) do
+      if type(cfg.visual.accessible[flag]) ~= 'boolean' then
+        last_errors[#last_errors + 1] = 'visual.accessible.' .. flag .. ' must be a boolean'
+      end
+    end
   end
   if cfg.visual.image.backend ~= false
     and not one_of(cfg.visual.image.backend, {

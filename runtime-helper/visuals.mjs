@@ -1,10 +1,14 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { ProtocolError, event } from './protocol.mjs';
 import { emitLog } from './events.mjs';
 
 const SOURCES = new Set(['draw', 'hydra', 'native']);
 const IMAGE_SOURCES = new Set(['draw', 'hydra']);
 const LAYOUTS = new Set(['float', 'split', 'buffer', 'focus']);
-const DRAW_VIEWS = new Set(['pianoroll', 'spiral', 'scope']);
+const DRAW_VIEWS = new Set([
+  'pianoroll', 'punchcard', 'wordfall', 'spiral', 'pitchwheel', 'scope',
+]);
 const HYDRA_VIEWS = new Set(['hydra']);
 const NATIVE_VIEWS = new Set(['steps', 'pianoroll', 'spiral']);
 const VIEWS = { draw: DRAW_VIEWS, hydra: HYDRA_VIEWS, native: NATIVE_VIEWS };
@@ -453,6 +457,7 @@ export function createVisualController(options = {}) {
           cycle: stream.cycle + 1,
         });
         stream.cycle = params.cycle;
+        stream.latest_batch = params;
         stream.pending = { name: 'pattern_events', params };
       } else {
         const params = normalizeFrame(raw, {
@@ -464,6 +469,7 @@ export function createVisualController(options = {}) {
           ts_ms: now(),
           max_frame_bytes: config.max_frame_bytes,
         });
+        stream.latest_frame = params;
         stream.pending = { name: 'visual_frame', params };
       }
     } catch (error) {
@@ -605,6 +611,8 @@ export function createVisualController(options = {}) {
       capture_timer: null,
       flush_timer: null,
       pending: null,
+      latest_frame: null,
+      latest_batch: null,
       resume_on_connect: false,
       resume_visible: true,
     };
@@ -722,6 +730,49 @@ export function createVisualController(options = {}) {
     return { seq: stream.seq };
   }
 
+  async function snapshot(params) {
+    if (!isObject(params)) {
+      throw invalid('visual.snapshot params must be an object.');
+    }
+    let source = params.source;
+    if (source === undefined) {
+      const candidates = [...streams.values()]
+        .filter((stream) => IMAGE_SOURCES.has(stream.source) && stream.latest_frame !== null)
+        .sort((left, right) => right.latest_frame.seq - left.latest_frame.seq);
+      source = candidates[0]?.source;
+    }
+    if (!IMAGE_SOURCES.has(source)) {
+      throw new ProtocolError(
+        'snapshot_unavailable',
+        'visual.snapshot requires an active draw or hydra frame.',
+        false,
+      );
+    }
+    const window = requireWindow(source, params.window);
+    const candidates = [...streams.values()]
+      .filter((stream) => stream.source === source && stream.latest_frame !== null)
+      .sort((left, right) => right.latest_frame.seq - left.latest_frame.seq);
+    const latest = candidates[0]?.latest_frame;
+    if (!latest || latest.window !== window) {
+      throw new ProtocolError(
+        'snapshot_unavailable',
+        `No captured PNG frame is available for ${source}.`,
+        false,
+      );
+    }
+    const png = Buffer.from(latest.data, 'base64');
+    if (!isPng(png, latest.width, latest.height)) {
+      throw invalid('The captured frame is not a valid PNG.');
+    }
+    const target = typeof params.path === 'string' && params.path.length > 0
+      ? params.path
+      : path.join(process.cwd(), '.strdl', 'export', `${source}.png`);
+    const resolved = path.resolve(target);
+    await mkdir(path.dirname(resolved), { recursive: true });
+    await writeFile(resolved, png);
+    return { path: resolved, bytes: png.length };
+  }
+
   function close() {
     if (closed) {
       return;
@@ -744,6 +795,7 @@ export function createVisualController(options = {}) {
     resume,
     pushFrame,
     pushPattern,
+    snapshot,
     close,
   };
 }

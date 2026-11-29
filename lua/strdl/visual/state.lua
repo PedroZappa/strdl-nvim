@@ -1,5 +1,7 @@
 local M = {}
 
+local views = require('strdl.visual.views')
+
 M.SOURCES = { 'draw', 'hydra', 'native' }
 M.IMAGE_SOURCES = { 'draw', 'hydra' }
 M.WINDOWS = {
@@ -8,11 +10,7 @@ M.WINDOWS = {
   native = 'strdl://visual/native',
 }
 M.LAYOUTS = { 'float', 'split', 'buffer', 'focus' }
-M.VIEWS = {
-  draw = { 'pianoroll', 'spiral', 'scope' },
-  hydra = { 'hydra' },
-  native = { 'steps', 'pianoroll', 'spiral' },
-}
+M.VIEWS = views.BY_SOURCE
 
 local DEFAULT_QUEUE_LIMIT = 4
 local DEFAULT_DIAGNOSTIC_LIMIT = 32
@@ -50,6 +48,7 @@ local function new_source_record(source)
     visible = true,
     paused = false,
     layout = nil,
+    focus_origin_win = nil,
     bufnr = nil,
     win = nil,
     frames = {},
@@ -103,6 +102,11 @@ function State:activate(source, options)
   record.active = true
   record.view = options.view or record.view
   record.layout = options.layout or record.layout
+  if options.focus_origin_win ~= nil then
+    record.focus_origin_win = options.focus_origin_win
+  elseif record.layout ~= 'focus' then
+    record.focus_origin_win = nil
+  end
   record.bufnr = options.bufnr or record.bufnr
   record.win = options.win or record.win
   if options.stream_id then
@@ -123,6 +127,7 @@ function State:deactivate(source)
   record.latest_batch = nil
   record.visible = true
   record.paused = false
+  record.focus_origin_win = nil
   record.bufnr = nil
   record.win = nil
   for stream_id, entry in pairs(self.streams) do
@@ -274,6 +279,7 @@ function State:status(options)
         visible = record.visible,
         paused = record.paused,
         layout = record.layout,
+        focus_origin_win = record.focus_origin_win,
         bufnr = record.bufnr,
         win = record.win,
         frames_queued = #record.frames,

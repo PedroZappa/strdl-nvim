@@ -7,6 +7,7 @@ local VISUAL_METHODS = {
   'start_visual',
   'stop_visual',
   'visual_status',
+  'visual.snapshot',
 }
 
 local REQUIRED_METHODS = {
@@ -72,6 +73,15 @@ function M.new(adapter)
         visible = opts.visible == true,
         window = opts.window,
       }
+    elseif method == 'visual.snapshot' then
+      if type(cb) == 'function' then
+        cb({
+          code = 'method_not_found',
+          message = 'custom provider does not implement visual.snapshot',
+          retryable = false,
+        }, nil)
+      end
+      return
     else
       result = { streams = {} }
     end

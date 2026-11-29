@@ -1,9 +1,12 @@
 local M = {}
 
 local unpack_fn = table.unpack or unpack
+local accessibility = require('strdl.visual.accessibility')
+local summary_module = require('strdl.visual.summary')
 
 M.NAMESPACE = 'strdl_visual_native'
 M.HIGHLIGHT = 'StrdlVisualNote'
+M.COLORBLIND_HIGHLIGHT = 'StrdlVisualNoteColorblind'
 M.WINDOW = 'strdl://visual/native'
 
 local Renderer = {}
@@ -20,7 +23,17 @@ local function label_of(event, index)
 end
 
 local function label_char(label)
-  return label:sub(1, 1)
+  local first = label:byte(1)
+  if not first then
+    return ''
+  elseif first < 0x80 then
+    return label:sub(1, 1)
+  elseif first < 0xe0 then
+    return label:sub(1, 2)
+  elseif first < 0xf0 then
+    return label:sub(1, 3)
+  end
+  return label:sub(1, 4)
 end
 
 local function clamp(value, low, high)
@@ -52,13 +65,24 @@ local function hash_label(label)
   return hash
 end
 
+function M.define_highlights()
+  pcall(vim.api.nvim_set_hl, 0, M.HIGHLIGHT, { default = true, fg = '#a3be8c' })
+  pcall(vim.api.nvim_set_hl, 0, M.COLORBLIND_HIGHLIGHT, { default = true, fg = '#56b4e9', bold = true })
+end
+
 function M.new(options)
   options = options or {}
+  local accessible_source = type(options.accessible) == 'table' and options.accessible or {
+    no_color = options.no_color == true or options.accessible_no_color == true,
+  }
+  local accessible = accessibility.normalize(accessible_source)
+  M.define_highlights()
   return setmetatable({
     width = options.width or 64,
     height = options.height or 16,
     event_window_cycles = options.event_window_cycles or 4,
-    no_color = options.no_color == true or options.accessible_no_color == true,
+    accessible = accessible,
+    no_color = accessible.no_color,
     ns = vim.api.nvim_create_namespace(M.NAMESPACE),
   }, Renderer)
 end
@@ -77,8 +101,9 @@ function Renderer:positions(events, view, cycle)
       row = clamp(((event.note or hash_label(label)) % height) + 1, 1, height)
     elseif view == 'spiral' then
       local angle = (event.onset or 0) * math.pi * 2
-      local radius = (((event.cycle or cycle or 0) % self.event_window_cycles) + 1)
-        / self.event_window_cycles
+      local radius = self.accessible.reduce_motion and 0.65
+        or (((event.cycle or cycle or 0) % self.event_window_cycles) + 1)
+          / self.event_window_cycles
       local x = math.cos(angle) * radius * (width / 2 - 1)
       local y = math.sin(angle) * radius * (height / 2 - 1)
       col = clamp(math.floor(width / 2 + x) + 1, 1, width)
@@ -91,7 +116,7 @@ function Renderer:positions(events, view, cycle)
       row = row,
       col = col,
       label = label,
-      char = label_char(label),
+      char = accessibility.glyph(self.accessible, label, label_char(label)),
       event = event,
     }
   end
@@ -118,6 +143,10 @@ function Renderer:build(batch, view)
 
   local header = 'strdl native ' .. view .. ' cycle=' .. tostring(cycle)
     .. ' events=' .. tostring(#events) .. ' window=' .. M.WINDOW
+  local tags = accessibility.tags(self.accessible)
+  if tags ~= '' then
+    header = header .. ' ' .. tags
+  end
   return { header, unpack_fn(rows) }, positions
 end
 
@@ -141,7 +170,7 @@ function Renderer:render(bufnr, batch, options)
   vim.api.nvim_buf_set_option(bufnr, 'modifiable', modifiable)
 
   local marks = {}
-  local highlight = self.no_color and '' or M.HIGHLIGHT
+  local highlight = accessibility.highlight(self.accessible, M.HIGHLIGHT, M.COLORBLIND_HIGHLIGHT)
   for _, position in ipairs(positions) do
     local virt_text = { { position.char, highlight } }
     local ok, mark_id = pcall(vim.api.nvim_buf_set_extmark, bufnr, self.ns, position.row, position.col - 1, {
@@ -165,6 +194,8 @@ function Renderer:render(bufnr, batch, options)
     window = M.WINDOW,
     cycle = batch and batch.cycle or 0,
     event_count = #(batch and batch.events or {}),
+    highlight = highlight,
+    accessible = self.accessible,
     lines = lines,
     marks = marks,
   }
@@ -184,58 +215,14 @@ function Renderer:summary(visual_state, options)
   if visual_state and type(visual_state.source) == 'function' then
     record = visual_state:source('native')
   end
-  local view = options.view or (record and record.view) or 'steps'
   local batch = record and record.latest_batch or nil
-  local cycle = batch and batch.cycle or (record and record.last_seq or 0)
-  local cycle_window = options.cycle_window or self.event_window_cycles
-  local min_cycle = cycle - cycle_window + 1
-  local events = {}
-  local batches = record and record.history or {}
-  if #batches > 0 then
-    for _, retained in ipairs(batches) do
-      if #events >= 256 then
-        break
-      end
-      if (retained.cycle or 0) >= min_cycle then
-        for _, event in ipairs(retained.events or {}) do
-          if #events >= 256 then
-            break
-          end
-          events[#events + 1] = event
-        end
-      end
-    end
-  elseif batch then
-    events = batch.events or {}
-  end
-
-  local text = {
-    'native ' .. view .. ' window=' .. M.WINDOW .. ' cycle=' .. tostring(cycle)
-      .. ' events=' .. tostring(#events),
-  }
-  for index, event in ipairs(events) do
-    text[#text + 1] = string.format(
-      '  %d onset=%.3f duration=%.3f %s%s%s',
-      index,
-      event.onset or 0,
-      event.duration or 0,
-      label_of(event, index),
-      event.note and (' note=' .. tostring(event.note)) or '',
-      event.velocity and (' velocity=' .. tostring(event.velocity)) or ''
-    )
-  end
-  if #events == 0 then
-    text[#text + 1] = '  no pattern events'
-  end
-
-  return {
-    source = 'native',
-    view = view,
-    window = M.WINDOW,
-    cycle = cycle,
-    events = vim.deepcopy(events),
-    text = text,
-  }
+  return summary_module.from_batches(record and record.history or {}, {
+    view = options.view or (record and record.view) or 'steps',
+    cycle = batch and batch.cycle or (record and record.last_seq or 0),
+    cycle_window = options.cycle_window or self.event_window_cycles,
+    accessible = options.accessible or self.accessible,
+    latest = batch,
+  })
 end
 
 return M

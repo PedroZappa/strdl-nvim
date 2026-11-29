@@ -31,7 +31,6 @@ const CAPABILITIES = Object.freeze({
 });
 
 const DEFERRED_METHODS = new Set([
-  'visual.snapshot',
   'export.wav',
   'export.png',
   'export.events',
@@ -332,6 +331,10 @@ export function createDispatcher(options = {}) {
 
     if (method === 'visual_status') {
       return requireVisual().status();
+    }
+
+    if (method === 'visual.snapshot') {
+      return requireVisual().snapshot(params);
     }
 
     if (DEFERRED_METHODS.has(method)) {

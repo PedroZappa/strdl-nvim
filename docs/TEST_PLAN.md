@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 is DONE after opt-in real Telescope verification and pinned-parser active highlighting passed; WP7 remains PARTIAL only until CI is green on a release commit; helper lockfile/assets and the pinned-v1 real LSP smoke are verified. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9–WP13 layers below stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 is DONE after opt-in real Telescope verification and pinned-parser active highlighting passed; WP7 remains PARTIAL only until CI is green on a release commit; helper lockfile/assets and the pinned-v1 real LSP smoke are verified. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, so only the follow-on release increment keeps WP8 PARTIAL. WP9's deterministic visual-controls/accessibility layer is implemented and verified locally; Hydra vendoring remains gated on licensing/version approval, and WP10–WP13 stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -196,21 +196,20 @@ Verify frame decode and transport (WP4):
 Verify backend selection and fallback (WP4):
 - Feature-based detection follows `vim.ui.img`, `image.nvim`, `ueberzugpp`, `ansi`, and `ascii`; the experimental PNG/Kitty path is stubbed, not a real terminal protocol.
 - Auto mode falls through on runtime failure and emits a non-modal diagnostic; explicit override failures report a diagnostic without fallback.
-- Layouts `float|split|buffer|focus` are passed through to stubbed backends. Full `focus` projection behavior is WP9.
+- Layouts `float|split|buffer|focus` are passed through to stubbed backends. `focus` projection and restoration are covered in WP9.
 
 Verify native visualizer (no image protocol):
 - Helper tests cover `pattern_events` normalization with `steps`, bounded event fields, and deterministic cycle/events.
 - Dedicated headless renderer tests for `steps`, `pianoroll`, and `spiral`, note/label summary output, extmark replacement/clear, and assertions that `step-grid` never appears are implemented in `tests/visual/native_spec.lua`.
 - The visualizer works with all image backends disabled and without any image protocol available. Stopping visuals leaves evaluation and editing state unchanged.
 
-Still unverified for WP9 (not WP4 DONE criteria):
-- Real Hydra capture from bundled assets.
-- Six draw views, helper-side snapshot/full export, Hydra vendoring, and accessibility flags remain WP9 work.
+Still gated for WP9 (not part of the local deterministic core):
+- Hydra asset vendoring and real Hydra capture require licensing/version approval and local assets; no network access is used.
 
-Verify WP9 visual controls and accessibility (laid out in detail in layer 10 below):
+Verified WP9 visual controls and accessibility (laid out in detail in layer 10 below):
 - All six draw views — `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope` — are selectable and produce distinct synthetic output.
 - `visual.accessible` fallbacks are asserted for `palette = 'colorblind'`, `no_color`, `reduce_motion`, `ascii_only`, and `event_summary`; the textual summary is readable with every image backend disabled.
-- Helper-side PNG snapshot output is validated via the local `export_sink` harness; Hydra vendored assets are loaded from a local path with no network request recorded.
+- Helper-side PNG snapshot output is validated through the local dispatcher with a temporary path; the buffered-frame fallback uses an inline PNG fixture.
 
 ### 6. Telescope extension, fallback picker, and snippet action tests
 
@@ -283,15 +282,17 @@ Verify:
 
 ### 10. Visual controls and accessibility (WP9)
 
-Planned files: `tests/visual/views_spec.lua`, `tests/visual/accessibility_spec.lua`, `tests/visual/snapshot_spec.lua`; fixture `tests/fixtures/frames/`; harness `tests/harness/export_sink.lua`.
+Implemented files: `tests/visual/views_spec.lua`, `tests/visual/focus_spec.lua`, `tests/visual/accessibility_spec.lua`, `tests/visual/snapshot_spec.lua`, plus WP9 cases in `tests/visual/visual_spec.lua`, `tests/visual/frames_spec.lua`, `tests/visual/native_spec.lua`, and `tests/helper/visual.test.mjs`. PNG fixtures are inline base64; helper snapshot output uses a temporary directory.
 
-Verify:
-- All six draw views `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope` are selectable through `visual.show` and produce distinct synthetic frame output.
-- The `focus` layout projects a selected source into `strdl://visual/draw|hydra|native` and restores the prior layout without touching audio state.
-- `visual.accessible` fallbacks: `palette = 'colorblind'` changes generated colors deterministically; `no_color`, `reduce_motion`, and `ascii_only` alter output as documented; `event_summary` and `visual.summary` produce readable text with every image backend disabled.
-- Helper-side `visual.snapshot` / `:StrdlVisualSnapshot [path]` writes a valid PNG through the local `export_sink`; WP4's local buffered-frame PNG already uses a default under `stdpath('data')`.
-- Hydra vendored assets resolve from a local path; zero network requests are recorded.
-- Visibility pause/resume and disconnect/`VimLeavePre` cleanup are re-asserted here for every view.
+Verified:
+- All six draw views `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope` are selectable through `visual.show` and pass through the bounded frame pipeline.
+- The `focus` layout projects a selected source into `strdl://visual/draw|hydra|native`, records the prior window, and restores it on stop without touching audio state.
+- `visual.accessible` fallbacks: `palette = 'colorblind'` selects a distinct native highlight group; `no_color`, `reduce_motion`, and `ascii_only` alter output as documented; `event_summary` and `visual.summary` produce readable text with every image backend disabled.
+- Helper-side `visual.snapshot` / `:StrdlVisualSnapshot [path]` writes a valid PNG with `{ path, bytes }`; WP4's buffered-frame fallback remains available under `stdpath('data')`.
+- Visibility pause/resume and disconnect/`VimLeavePre` cleanup are re-asserted for every view.
+
+Still gated:
+- Hydra vendored assets and real Hydra capture require licensing/version approval before any assets are adopted.
 
 ### 11. Workspace, snippets, and samples (WP10)
 

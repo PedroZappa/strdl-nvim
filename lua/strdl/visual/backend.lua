@@ -1,5 +1,7 @@
 local M = {}
 
+local accessibility = require('strdl.visual.accessibility')
+
 M.BACKEND_ORDER = { 'vim.ui.img', 'image.nvim', 'ueberzugpp', 'ansi', 'ascii' }
 M.NAME_SET = {}
 for _, name in ipairs(M.BACKEND_ORDER) do
@@ -26,9 +28,15 @@ local function text_lines(name, frame, context)
   local view = context and context.view or frame.view or '-'
   local layout = context and context.layout or '-'
   local source = context and context.source or frame.source or '-'
+  local tags = accessibility.tags(context and context.accessible or {})
+  local line = 'source=' .. tostring(source) .. ' view=' .. tostring(view)
+    .. ' layout=' .. tostring(layout)
+  if tags ~= '' then
+    line = line .. ' ' .. tags
+  end
   return {
     'strdl visual (' .. name .. ')',
-    'source=' .. tostring(source) .. ' view=' .. tostring(view) .. ' layout=' .. tostring(layout),
+    line,
     'seq=' .. tostring(frame.seq or 0) .. ' size=' .. tostring(frame.width or 0) .. 'x'
       .. tostring(frame.height or 0) .. ' bytes=' .. tostring(frame.bytes or 0),
   }
@@ -143,6 +151,7 @@ function M.new(options)
       explicit = true,
       enabled = false,
       candidates = {},
+      accessible = accessibility.normalize(options.accessible),
     }, Selector)
   end
   if not M.NAME_SET[requested] and requested ~= 'auto' then
@@ -177,6 +186,7 @@ function M.new(options)
     explicit = requested ~= 'auto',
     enabled = #candidates > 0,
     candidates = candidates,
+    accessible = accessibility.normalize(options.accessible),
   }, Selector)
 end
 
@@ -198,9 +208,16 @@ function Selector:render(frame, context, on_diagnostic)
     return false, { code = 'backend_disabled', message = 'Image backend is disabled' }, {}
   end
 
+  local render_context = vim.deepcopy(type(context) == 'table' and context or {})
+  render_context.accessible = vim.tbl_deep_extend(
+    'force',
+    self.accessible or accessibility.normalize(),
+    type(context) == 'table' and type(context.accessible) == 'table' and context.accessible or {}
+  )
+
   local failures = {}
   for _, candidate in ipairs(self.candidates) do
-    local ok, result = pcall(candidate.render, frame, context)
+    local ok, result = pcall(candidate.render, frame, render_context)
     local failed = not ok or result == false
     if not failed then
       return true, candidate.name, failures

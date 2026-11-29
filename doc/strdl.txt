@@ -17,8 +17,9 @@ control checks and advisory latency/fps measurement; WP6 is DONE after real
 Telescope registration/action verification and pinned-parser active highlighting;
 WP7 remains PARTIAL only until CI is green on a release commit; real LSP
 verification is recorded. Helper-side
-snapshot/full export, Hydra vendoring, six draw views, accessibility,
-workspace, exports, onboarding, and multi-session are WP9-WP13.
+snapshot and the six-view/focus/accessibility surface are implemented in WP9;
+Hydra vendoring and real Hydra capture remain gated. Full export, workspace,
+onboarding, and multi-session are WP10-WP13.
 Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
 pins and blockers are in docs/RELEASE.md. Where older planning files use a
 different hyphenated name, the canonical token in this help file is "steps"
@@ -520,10 +521,11 @@ VISUAL OUTPUT                                                   *strdl-visual*
 Three visual sources are defined; the WP4 deterministic core is implemented,
 and real draw capture is verified by the opt-in hidden-Chromium smoke:
 
-1. draw: @strudel/draw canvas output. WP4 accepts pianoroll, spiral, and
-   scope; punchcard, wordfall, and pitchwheel fail with invalid_view until
-   the full six-view selector lands in WP9.
-2. hydra: Hydra/WebGL shader output; local vendoring is WP9.
+1. draw: @strudel/draw canvas output. The canonical selector accepts
+   pianoroll, punchcard, wordfall, spiral, pitchwheel, and scope; the legacy
+   step-grid token remains rejected.
+2. hydra: Hydra/WebGL shader output; local vendoring is gated on licensing and
+   version approval.
 3. native: a Neovim-native visualizer of pattern events, drawn with
    highlights and extmarks. Its grid-style view is called "steps"; older
    planning files use a different hyphenated name for that view.
@@ -537,6 +539,18 @@ never truncated. Frame rate and queue depth are bounded: when the renderer
 is behind, older queued frames are dropped so the newest queued frame wins.
 Capture pauses when visual.image.pause_when_hidden is true and the managed
 window is not visible.
+
+visual.accessible is validated at setup and forwarded to the helper. Its fields
+are palette = 'default'|'colorblind' and the booleans no_color, reduce_motion,
+ascii_only, and event_summary (all false by default). 'colorblind' selects
+StrdlVisualNoteColorblind in the native view, no_color removes native highlight
+attributes, reduce_motion freezes the spiral radius between cycles, ascii_only
+maps non-ASCII glyphs to ASCII, and event_summary emits structured StrdlLog
+entries with code visual_event_summary.
+
+strdl.visual.snapshot requests a PNG from the helper first; when the helper
+defers or has no captured frame, it falls back to the most recent buffered
+draw/hydra frame. Native remains textual and uses strdl.visual.summary instead.
 
 Image backend auto-detection is feature-based, in this order:
 1. vim.ui.img on Neovim 0.13+ (experimental PNG/Kitty support).
@@ -569,8 +583,8 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
   gives the visual window focus while keeping keyboard return to the
   composition buffer explicit.
 - :StrdlVisualSummary gives a textual summary of active streams;
-  :StrdlVisualSnapshot [path] saves a local PNG from a buffered draw/hydra
-  frame. Native snapshot is unsupported in WP4; the summary is its text
+  :StrdlVisualSnapshot [path] saves a local PNG from the helper or a buffered
+  draw/hydra frame. Native snapshot is unsupported; the summary is its text
   equivalent.
 - visual_frame, pattern_events, visual_status, and visual_visibility are
   delivered via provider callbacks, not new user autocommands.
@@ -740,12 +754,12 @@ SNIPPET METADATA AND TRUST                                *strdl-snippet-trust*
 ==============================================================================
 ACCESSIBILITY AND PLATFORM SUPPORT                        *strdl-accessibility*
 
-WP4 accessibility baseline (full palette/colorblind, reduce_motion, ascii_only,
-and event_summary behavior remains WP9):
+Accessibility settings are validated and applied across native rendering,
+image backends, and summaries:
 
 - Every visual source has a text equivalent via :StrdlVisualSummary and
-  strdl.visual.summary(); :StrdlVisualSnapshot [path] saves a local PNG only
-  for buffered draw/hydra frames, while native uses the summary.
+  strdl.visual.summary(); :StrdlVisualSnapshot [path] saves a helper-side or
+  buffered draw/hydra PNG, while native uses the summary.
 - The steps view uses characters plus highlights, never color alone. Other
   state is labeled in text (for example "ready", "not granted").
 - Highlights inherit from core Neovim groups so user themes and
@@ -924,9 +938,10 @@ strdl.health() runs the interactive check; strdl.health_report() returns a
 local JSON string with schema strdl/health_report/1.
 
 strdl.visual.show() and strdl.visual.stop() accept a source shorthand or a
-table. status() and summary() accept source = 'all'. WP4 snapshot() targets
-draw or hydra frames ('all' selects the first buffered image frame); native has
-no image snapshot, so summary() is the text equivalent. strdl.visual.visibility
+table. status() and summary() accept source = 'all'. snapshot() requests a
+helper-side PNG first and falls back to a buffered draw/hydra frame ('all'
+selects the first buffered image frame); native has no image snapshot, so
+summary() is the text equivalent. strdl.visual.visibility
 uses the Lua event name visual_visibility; the helper method is
 visual.visibility with visual_visibility as an alias.
 
@@ -1120,8 +1135,8 @@ health report
   strdl/health_report/1; includes :checkhealth data, perf counters, and schemas.
 
 snapshot / summary
-  Local PNG from a buffered draw/hydra frame / text description of active
-  visuals. Native snapshot is unsupported in WP4; summary is its equivalent.
+  Local PNG from the helper or a buffered draw/hydra frame / text description
+  of active visuals. Native snapshot is unsupported; summary is its equivalent.
 
 in_flight
   Policy for queued evals; 'latest' supersedes older pending work.

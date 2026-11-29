@@ -7,6 +7,10 @@ local visual_stream = require('strdl.visual.stream')
 local backend_module = require('strdl.visual.backend')
 local image = require('strdl.visual.image')
 local native = require('strdl.visual.native')
+local focus = require('strdl.visual.focus')
+local snapshot_module = require('strdl.visual.snapshot')
+local accessibility = require('strdl.visual.accessibility')
+local summary_module = require('strdl.visual.summary')
 
 local FILETYPE = 'strdl-visual'
 local TRANSITION_HOOK = '__strdl_visual_transition_hook'
@@ -139,8 +143,9 @@ local function close_source(source)
   local bufnr = record.bufnr
 
   if win and vim.api.nvim_win_is_valid(win) then
-    local active_win = vim.api.nvim_get_current_win()
-    if active_win == win and current.origin_win and vim.api.nvim_win_is_valid(current.origin_win) then
+    focus.restore(record)
+    if record.layout ~= 'focus' and vim.api.nvim_get_current_win() == win
+      and current.origin_win and vim.api.nvim_win_is_valid(current.origin_win) then
       pcall(vim.api.nvim_set_current_win, current.origin_win)
     end
     if win == current.origin_win and current.origin_bufnr
@@ -199,16 +204,19 @@ local function open_source(source, layout)
     return nil, visual_error('window_open_failed', 'could not open visual window: ' .. tostring(open_err))
   end
 
+  local origin_win = current.origin_win or vim.api.nvim_get_current_win()
   vim.w[win].strdl_layout = layout
   vim.w[win].strdl_source = source
   if layout == 'focus' then
-    current.origin_win = current.origin_win or vim.api.nvim_get_current_win()
+    current.origin_win = origin_win
+    local focus_origin = focus.project(win, source, origin_win)
     local focus_ok, focus_err = pcall(vim.api.nvim_set_current_win, win)
     if not focus_ok then
       pcall(vim.api.nvim_win_close, win, true)
       pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
       return nil, visual_error('window_open_failed', 'could not focus visual window: ' .. tostring(focus_err))
     end
+    return bufnr, win, focus_origin
   end
 
   return bufnr, win
@@ -252,12 +260,14 @@ function M.setup(cfg, options)
   local session = options.session or runtime.instance()
   local enabled = cfg.visual.enable ~= false
   local visual_cfg = cfg.visual or {}
+  local accessible = accessibility.normalize(visual_cfg.accessible)
 
   local selector, selector_err = backend_module.new({
     backend = options.backend or (visual_cfg.image and visual_cfg.image.backend) or 'auto',
     features = options.features,
     executable = options.executable,
     write_lines = write_lines,
+    accessible = accessible,
   })
 
   local visual = visual_state.new({
@@ -268,13 +278,14 @@ function M.setup(cfg, options)
     width = visual_cfg.native and visual_cfg.native.width,
     height = visual_cfg.native and visual_cfg.native.height,
     event_window_cycles = visual_cfg.native and visual_cfg.native.event_window_cycles,
-    no_color = visual_cfg.accessible and visual_cfg.accessible.no_color,
+    accessible = accessible,
   })
 
   current = {
     cfg = cfg,
     session = session,
     enabled = enabled,
+    accessible = accessible,
     notify = options.notify or vim.notify,
     features = options.features,
     executable = options.executable,
@@ -288,6 +299,18 @@ function M.setup(cfg, options)
       max_frame_bytes = visual_cfg.image and visual_cfg.image.max_frame_bytes or 1048576,
       on_warning = function(code, message)
         notify('strdl visual: ' .. code .. ': ' .. message, vim.log.levels.WARN)
+      end,
+      on_batch = function(batch)
+        if not current or not current.accessible.event_summary then
+          return
+        end
+        local summary = summary_module.from_batch(batch, {
+          view = batch.view,
+          cycle = batch.cycle,
+          cycle_window = current.cfg.visual.native and current.cfg.visual.native.event_window_cycles,
+          accessible = current.accessible,
+        })
+        accessibility.log_summary(current.session, summary, current.accessible)
       end,
     }),
     restore_transition = nil,
@@ -370,7 +393,10 @@ function M.tick()
   if native_record.active and not (pause_when_hidden and native_record.paused) then
     local batch = current.state:pop_batch('native')
     if batch then
-      local rendered, err = current.native:render(native_record.bufnr, batch, { view = native_record.view })
+      local rendered, err = current.native:render(native_record.bufnr, batch, {
+        view = native_record.view,
+        accessible = current.accessible,
+      })
       if rendered then
         current.state:mark_rendered('native')
       else
@@ -435,6 +461,7 @@ function M.show(opts)
       features = current.features,
       executable = current.executable,
       write_lines = write_lines,
+      accessible = current.accessible,
     })
     if err then
       return nil, err
@@ -463,6 +490,7 @@ function M.show(opts)
     max_frame_bytes = max_frame_bytes,
     layout = layout,
     pause_when_hidden = pause_when_hidden,
+    accessible = vim.deepcopy(current.accessible),
     sources = {
       draw = { enabled = current.state:source('draw').active or vim.tbl_contains(sources, 'draw') },
       hydra = { enabled = current.state:source('hydra').active or vim.tbl_contains(sources, 'hydra') },
@@ -478,11 +506,17 @@ function M.show(opts)
     local view = views[source]
     local record = current.state:source(source)
     if not record.active then
-      local bufnr, win = open_source(source, layout)
+      local bufnr, win, focus_origin = open_source(source, layout)
       if not bufnr then
         return nil, win
       end
-      current.state:activate(source, { view = view, layout = layout, bufnr = bufnr, win = win })
+      current.state:activate(source, {
+        view = view,
+        layout = layout,
+        bufnr = bufnr,
+        win = win,
+        focus_origin_win = focus_origin,
+      })
       if source == 'native' then
         current.native:render(bufnr, {
           stream_id = '',
@@ -504,6 +538,14 @@ function M.show(opts)
       record.layout = layout
       if record.win and vim.api.nvim_win_is_valid(record.win) then
         vim.w[record.win].strdl_layout = layout
+        if layout == 'focus' then
+          local origin = current.origin_win or vim.api.nvim_get_current_win()
+          record.focus_origin_win = focus.remember(record.win, source, origin)
+          pcall(vim.api.nvim_set_current_win, record.win)
+        else
+          vim.w[record.win][focus.ORIGIN_KEY] = nil
+          record.focus_origin_win = nil
+        end
       end
     end
 
@@ -625,6 +667,7 @@ function M.summary(opts)
     local summary = current.native:summary(current.state, {
       view = opts.view or record.view,
       cycle_window = opts.cycle_window or current.cfg.visual.native.event_window_cycles,
+      accessible = opts.accessible or current.accessible,
     })
     if source == 'all' then
       for _, name in ipairs(visual_state.IMAGE_SOURCES) do
@@ -668,6 +711,9 @@ function M.snapshot(opts)
     return nil, visual_error('unsupported_source',
       'Native visuals are textual; use strdl.visual.summary() instead')
   end
+  if not vim.tbl_contains(visual_state.IMAGE_SOURCES, source) and source ~= 'all' then
+    return nil, visual_error('unsupported_source', 'Snapshots require draw or hydra frames')
+  end
 
   local selected = source
   if source == 'all' then
@@ -678,6 +724,8 @@ function M.snapshot(opts)
         break
       end
     end
+    selected = selected or current.state:source('draw').active and 'draw'
+      or current.state:source('hydra').active and 'hydra' or nil
     if not selected then
       return nil, visual_error('snapshot_unavailable', 'No captured PNG frame is available')
     end
@@ -685,13 +733,9 @@ function M.snapshot(opts)
 
   local record = current.state:source(selected)
   local frame = record.latest_frame
-  if not frame then
-    return nil, visual_error('snapshot_unavailable', 'No captured PNG frame is available for ' .. selected)
-  end
-
-  local window = opts.window or frame.window
-  if window ~= frame.window then
-    return nil, visual_error('invalid_window', 'snapshot window does not match the captured frame')
+  local window = opts.window or (frame and frame.window) or visual_state.WINDOWS[selected]
+  if window ~= visual_state.WINDOWS[selected] or (frame and window ~= frame.window) then
+    return nil, visual_error('invalid_window', 'snapshot window does not match the visual source')
   end
 
   local path = opts.path
@@ -700,7 +744,28 @@ function M.snapshot(opts)
     vim.fn.mkdir(vim.fn.fnamemodify(path, ':h'), 'p')
   end
 
-  return image.snapshot(frame, path, { source = selected, window = window })
+  local helper_result, helper_err, completed = snapshot_module.helper(current.session, {
+    path = path,
+    source = selected,
+    window = window,
+  })
+  if completed then
+    if helper_result and helper_result.path and not helper_err then
+      helper_result.path = path
+      helper_result.source = selected
+      helper_result.window = window
+      helper_result.helper = true
+      return helper_result, nil
+    end
+    if helper_err and not snapshot_module.should_fallback(helper_err) then
+      return nil, helper_err
+    end
+  end
+
+  if not frame then
+    return nil, visual_error('snapshot_unavailable', 'No captured PNG frame is available for ' .. selected)
+  end
+  return snapshot_module.fallback(frame, path, selected, window)
 end
 
 function M.visibility(opts)
