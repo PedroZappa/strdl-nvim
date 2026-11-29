@@ -68,8 +68,8 @@ tree.
 - WP7: the opt-in real LSP smoke now blocks for server attach and response using
   the registered client name instead of exiting before async events, with a
   deterministic regression guard.
-- WP7: client capabilities explicitly disable workspace pull diagnostics when
-  older Neovim baselines omit the key, with a regression guard for the 0.11
+- WP7: client capabilities now explicitly assert every v1 exclusion when older
+  Neovim baselines omit unsupported keys, with a regression guard for the 0.11
   matrix.
 
 ### Verified

@@ -102,17 +102,33 @@ test.run('client capabilities stay inside the v1 contract', function()
   test.eq(#caps.textDocument.semanticTokens.tokenModifiers, 2, 'v1 token modifier count')
 end)
 
-test.run('absent workspace pull diagnostics remain disabled', function()
+test.run('absent v1 capability keys remain explicitly disabled', function()
+  local workspace_keys = { 'diagnostics', 'semanticTokens', 'fileOperations' }
+  local document_keys = {
+    'diagnostic', 'declaration', 'implementation', 'typeDefinition',
+    'inlineCompletion', 'codeLens', 'documentLink', 'onTypeFormatting',
+  }
+
   protect(function(stub)
     local make_capabilities = vim.lsp.protocol.make_client_capabilities
     stub(vim.lsp.protocol, 'make_client_capabilities', function()
       local capabilities = make_capabilities()
-      capabilities.workspace.diagnostics = nil
+      for _, key in ipairs(workspace_keys) do
+        capabilities.workspace[key] = nil
+      end
+      for _, key in ipairs(document_keys) do
+        capabilities.textDocument[key] = nil
+      end
       return capabilities
     end)
 
     local caps = lsp.client_capabilities()
-    test.eq(caps.workspace.diagnostics, false, 'absent pull diagnostics stays disabled')
+    for _, key in ipairs(workspace_keys) do
+      test.eq(caps.workspace[key], false, 'absent workspace.' .. key .. ' stays disabled')
+    end
+    for _, key in ipairs(document_keys) do
+      test.eq(caps.textDocument[key], false, 'absent textDocument.' .. key .. ' stays disabled')
+    end
   end)
 end)
 

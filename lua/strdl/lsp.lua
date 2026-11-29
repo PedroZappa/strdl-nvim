@@ -62,6 +62,15 @@ local TEXT_DOCUMENT_CAPABILITIES = {
   callHierarchy = true,
 }
 
+local DISABLED_WORKSPACE_CAPABILITIES = {
+  'diagnostics', 'semanticTokens', 'fileOperations',
+}
+
+local DISABLED_TEXT_DOCUMENT_CAPABILITIES = {
+  'diagnostic', 'declaration', 'implementation', 'typeDefinition',
+  'inlineCompletion', 'codeLens', 'documentLink', 'onTypeFormatting',
+}
+
 local SEMANTIC_HIGHLIGHTS = {
   { '@lsp.type.function.strudel', { link = '@function' } },
   { '@lsp.type.method.strudel', { link = '@function.method' } },
@@ -124,7 +133,8 @@ function M.client_capabilities()
   local capabilities = vim.lsp.protocol.make_client_capabilities()
 
   -- Neovim force-merges default capabilities into a client config; nil cannot
-  -- remove a default, so unsupported groups are explicitly disabled.
+  -- remove a default, so unsupported groups are explicitly disabled. Older
+  -- baselines omit some keys entirely, so the v1 exclusions are asserted too.
   for key in pairs(capabilities.workspace) do
     if not WORKSPACE_CAPABILITIES[key] then
       capabilities.workspace[key] = false
@@ -135,10 +145,15 @@ function M.client_capabilities()
       capabilities.textDocument[key] = false
     end
   end
+  for _, key in ipairs(DISABLED_WORKSPACE_CAPABILITIES) do
+    capabilities.workspace[key] = false
+  end
+  for _, key in ipairs(DISABLED_TEXT_DOCUMENT_CAPABILITIES) do
+    capabilities.textDocument[key] = false
+  end
 
   capabilities.workspace.configuration = true
   capabilities.workspace.workspaceFolders = true
-  capabilities.workspace.diagnostics = false
   capabilities.workspace.didChangeConfiguration = { dynamicRegistration = false }
   capabilities.workspace.symbol.dynamicRegistration = false
   capabilities.workspace.symbol.resolveSupport = { properties = { 'location.range' } }
