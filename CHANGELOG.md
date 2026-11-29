@@ -68,6 +68,9 @@ tree.
 - WP7: the opt-in real LSP smoke now blocks for server attach and response using
   the registered client name instead of exiting before async events, with a
   deterministic regression guard.
+- WP7: client capabilities explicitly disable workspace pull diagnostics when
+  older Neovim baselines omit the key, with a regression guard for the 0.11
+  matrix.
 
 ### Verified
 
@@ -105,7 +108,7 @@ tree.
 - WP5 is DONE; the full tutorial/dashboard/glossary/troubleshooting UX is WP12
   work and is not claimed here. WP6 is DONE; snippet trust/recents/favorites and
   sample browsing are WP10 work.
-- WP7 is PARTIAL only because required CI has not been run on a release commit.
+- WP7 is PARTIAL because required CI has not passed on a release commit.
 - WP8 is PARTIAL: local synthetic timing and opt-in real hidden-engine
   frame/eval/metrics verification are recorded, but a follow-on release
   increment remains. WP9–WP13 are post-first-release work and are not claimed

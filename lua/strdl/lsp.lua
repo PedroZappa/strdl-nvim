@@ -138,6 +138,7 @@ function M.client_capabilities()
 
   capabilities.workspace.configuration = true
   capabilities.workspace.workspaceFolders = true
+  capabilities.workspace.diagnostics = false
   capabilities.workspace.didChangeConfiguration = { dynamicRegistration = false }
   capabilities.workspace.symbol.dynamicRegistration = false
   capabilities.workspace.symbol.resolveSupport = { properties = { 'location.range' } }

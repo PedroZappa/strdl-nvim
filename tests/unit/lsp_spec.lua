@@ -102,6 +102,20 @@ test.run('client capabilities stay inside the v1 contract', function()
   test.eq(#caps.textDocument.semanticTokens.tokenModifiers, 2, 'v1 token modifier count')
 end)
 
+test.run('absent workspace pull diagnostics remain disabled', function()
+  protect(function(stub)
+    local make_capabilities = vim.lsp.protocol.make_client_capabilities
+    stub(vim.lsp.protocol, 'make_client_capabilities', function()
+      local capabilities = make_capabilities()
+      capabilities.workspace.diagnostics = nil
+      return capabilities
+    end)
+
+    local caps = lsp.client_capabilities()
+    test.eq(caps.workspace.diagnostics, false, 'absent pull diagnostics stays disabled')
+  end)
+end)
+
 test.run('semantic highlights cover only the v1 legend', function()
   lsp.define_semantic_highlights()
   local groups = {
