@@ -1,10 +1,13 @@
 # Changelog
 
-All notable changes to `strdl.nvim` are recorded here. This project has not
-published a first release yet; entries below describe the unreleased working
-tree.
+All notable changes to `strdl.nvim` are recorded here. Version `v0.1.0` is
+prepared as a release candidate but has not been tagged or published.
 
 ## Unreleased
+
+No unreleased changes yet.
+
+## [0.1.0] - 2026-11-30
 
 ### Added
 
@@ -103,6 +106,9 @@ tree.
 - WP7: required GitHub Actions run 46315070324 passed all four Linux/macOS,
   Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; advisory
   jobs were skipped and no tag or release was published.
+- WP8: required GitHub Actions run 46315665788 passed the same four jobs at
+  code commit `1c44c25`. The v0.1.0 preparation commit must have its own green
+  required run before tagging.
 
 ### Known limitations
 
@@ -113,7 +119,7 @@ tree.
   sample browsing are WP10 work.
 - WP7 is DONE: required CI passed all four platform/version jobs in run
   46315070324 at candidate commit `670e07a`; no tag or release was published.
-- WP8 is PARTIAL: local synthetic timing and opt-in real hidden-engine
-  frame/eval/metrics verification are recorded, but a follow-on release
-  increment remains. WP9–WP13 are post-first-release work and are not claimed
-  here.
+- WP8 is PARTIAL: v0.1.0 release documentation is prepared and local synthetic
+  timing plus opt-in real hidden-engine verification are recorded, but tagging
+  and publication remain explicit approvals. WP9–WP13 are post-first-release
+  work and are not claimed here.

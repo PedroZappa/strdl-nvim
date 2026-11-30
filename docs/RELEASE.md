@@ -1,8 +1,9 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** first-release candidate, not tagged. The deterministic local gate is
-in place, but the checks listed under **Release blockers** must be completed
-before a release is published.
+**Status:** v0.1.0 release candidate prepared, not tagged. The deterministic
+local gate and required CI are green on the first-release code line; the
+v0.1.0 preparation commit must pass its own required run before tagging, and
+publication remains a separate explicit decision.
 
 ## Compatibility pins
 
@@ -70,8 +71,10 @@ real image protocols, network access, and telemetry are excluded.
 CI must be run and green on the release commit before tagging. The local
 checks above do not substitute for a workflow run. Required run 46315070324
 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate
-commit `670e07a`; advisory jobs were skipped. This completes WP7 but does not
-tag or publish a release.
+commit `670e07a`, and run 46315665788 passed the same matrix at code commit
+`1c44c25`; advisory jobs were skipped. These runs complete WP7, but the
+v0.1.0 preparation commit still needs its own green run before tagging. No
+tag or publication has been performed.
 
 ## Opt-in checks
 
@@ -92,9 +95,10 @@ service.
 
 ## Release blockers
 
-- Required CI passed on candidate commit `670e07a` in run 46315070324 for Linux
-  and macOS with Neovim 0.11 and current stable and Node 24. Any later tagged
-  commit must have its own green required run.
+- Required CI passed on candidate commit `670e07a` in run 46315070324 and on
+  code commit `1c44c25` in run 46315665788 for Linux and macOS with Neovim
+  0.11 and current stable and Node 24. The v0.1.0 preparation commit must also
+  have a green required run before any tag is created.
 - Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets; Hydra capture remains gated for WP9.

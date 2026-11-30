@@ -1158,8 +1158,9 @@ TESTING AND RELEASE                                                *strdl-releas
 
 The authoritative local gate is tests/run.sh (or "make verify" for syntax,
 tests, and structured health). Named layers are all, unit, lsp, runtime,
-visual, and picker; use "make test-layer LAYER=<name>". Future layers report
-SKIP until their work packages land. Required CI is defined in
+visual, picker, and observability; use "make test-layer LAYER=<name>". Workspace,
+io, ux, and session layers report SKIP until their work packages land. Required
+CI is defined in
 .github/workflows/test.yml for Linux and macOS, Neovim 0.11 and stable, with
 Node 24. Nightly Neovim and Node 26 are advisory/opt-in.
 
@@ -1172,6 +1173,7 @@ Opt-in scripts under tests/integration/ are never called by the required gate:
   STRDL_ABI_CHECK=1     tests/integration/abi_check.sh
 
 Compatibility pins and release blockers are recorded in docs/RELEASE.md;
-unreleased changes are in CHANGELOG.md. No telemetry is emitted. The helper
-lockfile and vendored Strudel assets are present, and the real hidden-engine
-smoke passes locally; a real CI run remains a release blocker.
+changes are in CHANGELOG.md. No telemetry is emitted. The helper lockfile and
+vendored Strudel assets are present, the real hidden-engine smoke passes locally,
+and required CI is green. Version v0.1.0 is prepared as a release candidate but
+is not tagged or published.

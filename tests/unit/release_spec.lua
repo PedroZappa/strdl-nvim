@@ -40,6 +40,22 @@ test.run('release notes record the same pins', function()
   test.ok(changelog:find('Unreleased', 1, true) ~= nil, 'changelog has an unreleased section')
 end)
 
+test.run('release preparation records the v0.1.0 candidate', function()
+  local help = read(root .. '/doc/strdl.txt')
+  test.ok(help:find('a real CI run remains a release blocker', 1, true) == nil,
+    'help no longer calls required CI a blocker')
+  test.ok(help:find('observability', 1, true) ~= nil,
+    'help lists the implemented observability layer')
+
+  local release = read(root .. '/docs/RELEASE.md')
+  test.ok(release:find('v0.1.0 release candidate', 1, true) ~= nil,
+    'release notes identify the prepared candidate')
+
+  local changelog = read(root .. '/CHANGELOG.md')
+  test.ok(changelog:find('## [0.1.0] - 2026-11-30', 1, true) ~= nil,
+    'changelog has a dated v0.1.0 section')
+end)
+
 test.run('real LSP smoke blocks until the server responds', function()
   local script = read(root .. '/tests/integration/real_lsp.lua')
   test.ok(script:find('while vim.loop.now() < attach_deadline', 1, true) ~= nil, 'LSP smoke polls until attach')
