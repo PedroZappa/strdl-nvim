@@ -19,13 +19,16 @@ were published after that green run.
 | Helper package | `strdl-runtime-helper` 0.1.0 (see `runtime-helper/package.json`) |
 | Helper browser dependency | `playwright-core >=1.50.0 <2` (optional) |
 | Helper Strudel packages | `@strudel/web@1.3.0`, `@strudel/repl@1.3.0`, `@strudel/draw@1.2.6` (exact optional dependencies) |
+| Helper Hydra packages | `@strudel/hydra@1.2.6`, `hydra-synth@1.4.0` (exact optional dependencies, vendored locally) |
 | Platforms | Linux and macOS required; Windows later/best-effort |
 
-The helper lockfile and local Strudel ESM assets are present in the repository.
-Exact `@strudel` versions come from `runtime-helper/package-lock.json` and the
+The helper lockfile and local Strudel/Hydra ESM assets are present in the
+repository. Exact versions come from `runtime-helper/package-lock.json` and the
 vendored `package.json` files; each vendored package includes its AGPL license
-file. Chromium remains a locally discovered executable and is reported by the
-handshake, so no machine-specific version is fabricated as a release pin.
+file. See [ADR-0020](adr/0020-local-strudel-assets.md) and
+[ADR-0021](adr/0021-hydra-local-assets.md) for the accepted provenance
+decisions. Chromium remains a locally discovered executable and is reported by
+the handshake, so no machine-specific version is fabricated as a release pin.
 
 ## Release notes summary
 
@@ -101,7 +104,8 @@ service.
   release are published.
 - Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
   stop cancellation, and the panic control sequence are verified locally with
-  bundled local Strudel assets; Hydra capture remains gated for WP9.
+  bundled local Strudel assets. WP9 adds verified opt-in real Hydra PNG capture
+  from the same local origin with no network fetch.
 - The real published LSP smoke passed locally against the pinned
   `strudel-lsp-server@1.0.0`, including client attach, exact settings keys, and a
   `textDocument/documentSymbol` response. Real Telescope registration and action
@@ -112,17 +116,20 @@ service.
   `LICENSE` files exist and provide the exact `@strudel` pins and provenance.
 - AGPL-3.0 compatibility for bundled helper packages was verified from npm
   metadata and the installed package metadata/licenses; see
-  [ADR-0020](adr/0020-local-strudel-assets.md).
+  [ADR-0020](adr/0020-local-strudel-assets.md) and
+  [ADR-0021](adr/0021-hydra-local-assets.md).
 
 ## Known limitations
 
-- Real audio playback and Hydra capture still require a local Chromium and the
-  optional runtime; the opt-in smoke verified startup, connect, no-audio evaluate,
-  draw-canvas PNG capture, stop cancellation, panic controls, and quit, but not
-  audio or Hydra capture. The real control check verifies client-visible
-  suppression; an already-started `page.evaluate` cannot be aborted, and Lua
-  panic barrier ordering remains covered by deterministic fakes.
-- Real Hydra capture remains gated on licensing/version approval (WP9). WP10's
+- Real audio playback still requires a local Chromium and the optional runtime;
+  the opt-in smoke verified startup, connect, no-audio evaluate, draw-canvas PNG
+  capture, stop cancellation, panic controls, and quit, but not audio. WP9's
+  opt-in `make real-engine-hydra` verified a real local Hydra PNG frame without
+  network access; WebGL capability still depends on the local Chromium. The real
+  control check verifies client-visible suppression; an already-started
+  `page.evaluate` cannot be aborted, and Lua panic barrier ordering remains
+  covered by deterministic fakes.
+- WP9 is DONE with approved AGPL Hydra pins and vendored local assets. WP10's
   deterministic project config, snippet trust/recents/favorites, and local
   sample browsing are implemented and locally verified; opt-in real Telescope
   and real LSP checks were not re-run for that increment. Exports, OSC/WebMIDI,

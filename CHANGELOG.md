@@ -10,6 +10,8 @@ published on 2026-11-30 at release commit `e330338`.
 - WP10: data-only `.strdl/config.json` discovery with explicit `setup()` > project > defaults precedence, non-fatal rejection of unsupported versions and executable/unknown keys, and structured `StrdlLog` reasons.
 - WP10: deterministic snippet entries with stable `snippet:` ids, `// @strdl` metadata (`-- @strdl` compatibility alias), session-scoped external-path trust via `strdl.workspace.accept_external(path)`, and bounded versioned recents/favorites under `stdpath('data')` with `workspace.store_state = false` as the opt-out.
 - WP10: local sample browsing with stable `sample:` ids through `strdl.samples('local:', opts)`, `strdl.samples_available(opts)`, `:StrdlSamples [filter]`, and the `strdl` Telescope `samples` export, sharing the snippet picker/fallback with no remote fetch or auto-evaluation.
+- WP9: vendored `@strudel/hydra@1.2.6` and `hydra-synth@1.4.0` locally with their AGPL licenses, mapped the hidden page to local assets, exposed `initHydra`/`clearHydra`/`H` with a same-origin `src`, and tagged the Hydra canvas for source-aware capture. See [ADR-0021](docs/adr/0021-hydra-local-assets.md).
+- WP9: added `make real-engine-hydra` and `tests/unit/hydra_spec.lua`; the opt-in real check captured a 160x90 Hydra PNG frame from the hidden local engine with no network fetch.
 
 ### Fixed
 
@@ -55,8 +57,8 @@ published on 2026-11-30 at release commit `e330338`.
 - WP9: six canonical draw views, focus-window projection with prior-window
   restore, helper-side `visual.snapshot` with buffered-frame fallback,
   validated `visual.accessible` settings, accessible native/backend output, and
-  structured event summaries. Hydra asset vendoring remains gated on
-  licensing/version approval.
+  structured event summaries. Hydra asset vendoring remained gated on
+  licensing/version approval at v0.1.0 and was completed under Unreleased.
 
 ### Fixed
 
@@ -120,8 +122,9 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Known limitations
 
-- WP4 is DONE; real Hydra capture remains gated on licensing/version approval,
-  while the WP9 six-view/focus/snapshot/accessibility core is implemented.
+- WP4 is DONE; real Hydra capture remained gated on licensing/version approval
+  at v0.1.0, while the WP9 six-view/focus/snapshot/accessibility core was
+  implemented. The gate was cleared later under Unreleased.
 - WP5 is DONE; the full tutorial/dashboard/glossary/troubleshooting UX is WP12
   work and is not claimed here. WP6 is DONE; snippet trust/recents/favorites and
   sample browsing are implemented in the WP10 increment under Unreleased.

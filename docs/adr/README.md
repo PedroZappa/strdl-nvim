@@ -22,3 +22,4 @@
 | [0018](0018-project-config-and-snippet-trust.md) | Project config and snippet trust | Accepted |
 | [0019](0019-capture-export-and-external-io.md) | Capture, export, and external I/O | Accepted |
 | [0020](0020-local-strudel-assets.md) | Vendor pinned Strudel ESM assets for the hidden helper page | Accepted |
+| [0021](0021-hydra-local-assets.md) | Vendor pinned Hydra assets for the hidden helper page | Accepted |

@@ -15,6 +15,7 @@
       "@strudel/web": "./vendor/@strudel/web.js",
       "@strudel/repl": "./vendor/@strudel/repl.js",
       "@strudel/draw": "./vendor/@strudel/draw.js",
+      "@strudel/hydra": "./vendor/@strudel/hydra.js",
       "@strudel/core": "./vendor/@strudel/web.js"
     }
   }
@@ -166,6 +167,26 @@
           detail: { level: 'info', message: line, data: null },
         }));
       };
+
+      const hydraSynthSrc = new URL('./vendor/hydra-synth/dist/hydra-synth.js', document.baseURI).href;
+      try {
+        const hydra = await import('@strudel/hydra');
+        if (typeof hydra.initHydra === 'function') {
+          globalThis.initHydra = async (options = {}) => {
+            const result = await hydra.initHydra({ ...options, src: hydraSynthSrc });
+            const canvas = document.getElementById('hydra-canvas');
+            if (canvas) {
+              canvas.dataset.strdlSource = 'hydra';
+              canvas.dataset.strdlView = 'hydra';
+            }
+            return result;
+          };
+          globalThis.clearHydra = hydra.clearHydra;
+          globalThis.H = hydra.H;
+        }
+      } catch (error) {
+        log('hydra_unavailable', error?.message ?? String(error));
+      }
 
       window.strudelMirror = {
         unavailable: false,

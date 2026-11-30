@@ -18,7 +18,8 @@ Telescope registration/action verification and pinned-parser active highlighting
 WP7 is DONE: required CI run 46315070324 passed all four platform/version jobs
 at candidate commit 670e07a, and real LSP verification is recorded. Helper-side
 snapshot and the six-view/focus/accessibility surface are implemented in WP9;
-Hydra vendoring and real Hydra capture remain gated. WP10 adds data-only project
+Hydra assets are vendored locally and real Hydra PNG capture passed the opt-in
+check, so WP9 is DONE. WP10 adds data-only project
 config, workspace-scoped snippet trust/state, and local sample browsing. Full
 export, onboarding, and multi-session are WP11-WP13.
 Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
@@ -527,8 +528,8 @@ and real draw capture is verified by the opt-in hidden-Chromium smoke:
 1. draw: @strudel/draw canvas output. The canonical selector accepts
    pianoroll, punchcard, wordfall, spiral, pitchwheel, and scope; the legacy
    step-grid token remains rejected.
-2. hydra: Hydra/WebGL shader output; local vendoring is gated on licensing and
-   version approval.
+2. hydra: Hydra/WebGL shader output from locally vendored assets; the opt-in
+   real-engine check captures a PNG frame without network access.
 3. native: a Neovim-native visualizer of pattern events, drawn with
    highlights and extmarks. Its grid-style view is called "steps"; older
    planning files use a different hyphenated name for that view.
@@ -1191,6 +1192,7 @@ Opt-in scripts under tests/integration/ are never called by the required gate:
   STRDL_REAL_ENGINE=1   tests/integration/real_headless_engine.sh
   STRDL_REAL_ENGINE=1   tests/integration/real_engine_perf.mjs
   STRDL_REAL_ENGINE=1   tests/integration/real_engine_controls.mjs
+  STRDL_REAL_ENGINE=1   tests/integration/real_engine_hydra.mjs
   STRDL_REAL_LSP=1      tests/integration/real_lsp.sh
   STRDL_REAL_TELESCOPE=1 tests/integration/real_telescope.sh
   STRDL_ABI_CHECK=1     tests/integration/abi_check.sh
