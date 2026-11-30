@@ -7,6 +7,8 @@ local log = require('strdl.log')
 local ui = require('strdl.ui')
 local runtime = require('strdl.runtime')
 local snippets = require('strdl.snippets')
+local samples = require('strdl.samples')
+local workspace = require('strdl.workspace')
 local visual = require('strdl.visual')
 local health = require('strdl.health')
 local health_report = require('strdl.health_report')
@@ -18,6 +20,9 @@ local ts = require('strdl.ts')
 
 M.ui = ui
 M.snippets = snippets
+M.samples = samples.pick
+M.samples_available = samples.available
+M.workspace = workspace
 M.visual = visual
 M.health = health
 
@@ -223,6 +228,7 @@ function M.overview()
     '  :StrdlStop / :StrdlPause / :StrdlHush / :StrdlPanic',
     '  :StrdlTempo {bpm} / :StrdlMute / :StrdlToggleAutoEval',
     '  :StrdlHistory / :StrdlLogs / :StrdlPerf / :StrdlInfo / :StrdlHealth',
+    '  :StrdlSnippets / :StrdlSamples / <leader>sn',
     '  :StrdlVisual [source] [layout] / :StrdlVisualSummary / :StrdlVisualSnapshot',
     '  session=' .. tostring(info.runtime.session) .. ' state=' .. tostring(info.runtime.state),
   }

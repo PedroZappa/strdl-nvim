@@ -1,0 +1,4 @@
+{
+  "config_version": 1,
+  "snippet_dirs": ["../project_b/external_snippets"]
+}

@@ -5,7 +5,15 @@ prepared as a release candidate but has not been tagged or published.
 
 ## Unreleased
 
-No unreleased changes yet.
+### Added
+
+- WP10: data-only `.strdl/config.json` discovery with explicit `setup()` > project > defaults precedence, non-fatal rejection of unsupported versions and executable/unknown keys, and structured `StrdlLog` reasons.
+- WP10: deterministic snippet entries with stable `snippet:` ids, `// @strdl` metadata (`-- @strdl` compatibility alias), session-scoped external-path trust via `strdl.workspace.accept_external(path)`, and bounded versioned recents/favorites under `stdpath('data')` with `workspace.store_state = false` as the opt-out.
+- WP10: local sample browsing with stable `sample:` ids through `strdl.samples('local:', opts)`, `strdl.samples_available(opts)`, `:StrdlSamples [filter]`, and the `strdl` Telescope `samples` export, sharing the snippet picker/fallback with no remote fetch or auto-evaluation.
+
+### Fixed
+
+- WP10: accepted directories now authorize descendant files, `deny` mode refuses explicit acceptance, and symlinks resolve before trust comparison.
 
 ## [0.1.0] - 2026-11-30
 
@@ -116,7 +124,7 @@ No unreleased changes yet.
   while the WP9 six-view/focus/snapshot/accessibility core is implemented.
 - WP5 is DONE; the full tutorial/dashboard/glossary/troubleshooting UX is WP12
   work and is not claimed here. WP6 is DONE; snippet trust/recents/favorites and
-  sample browsing are WP10 work.
+  sample browsing are implemented in the WP10 increment under Unreleased.
 - WP7 is DONE: required CI passed all four platform/version jobs in run
   46315070324 at candidate commit `670e07a`; no tag or release was published.
 - WP8 is PARTIAL: v0.1.0 release documentation is prepared and local synthetic

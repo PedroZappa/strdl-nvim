@@ -31,6 +31,10 @@ test.run('config defaults are canonical', function()
   test.eq(cfg.ui.logs, 'quickfix', 'log destination')
   test.eq(cfg.visual.native.style, 'steps', 'native style')
   test.eq(cfg.parser.auto_install, false, 'parser auto-install default')
+  test.eq(cfg.workspace.config_file, '.strdl/config.json', 'project config file default')
+  test.eq(cfg.workspace.sample_root, 'samples', 'local sample root default')
+  test.eq(cfg.workspace.store_state, true, 'workspace state storage default')
+  test.eq(cfg.snippets.trust_external, 'warn', 'external snippet trust default')
 end)
 
 test.run('legacy config keys migrate in memory', function()
@@ -85,6 +89,16 @@ test.run('snippet directories are validated', function()
   test.eq(valid_ok, true, 'valid snippet dirs are accepted')
   test.eq(type(valid_cfg), 'table', 'valid config is published')
   test.eq(valid_cfg.snippets.dirs[1], '~/snippets', 'valid snippet dir is retained')
+end)
+
+test.run('workspace config values are validated', function()
+  notices = {}
+  local ok, errs = config.setup({
+    workspace = { config_file = '', sample_root = '', store_state = 'yes' },
+  })
+  test.eq(ok, false, 'invalid workspace values are rejected')
+  test.eq(#errs, 3, 'all invalid workspace fields are reported')
+  test.eq(config.get(), nil, 'invalid config is not published')
 end)
 
 test.run('legacy autoplay true is rejected', function()

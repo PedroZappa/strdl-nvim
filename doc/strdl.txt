@@ -18,8 +18,9 @@ Telescope registration/action verification and pinned-parser active highlighting
 WP7 is DONE: required CI run 46315070324 passed all four platform/version jobs
 at candidate commit 670e07a, and real LSP verification is recorded. Helper-side
 snapshot and the six-view/focus/accessibility surface are implemented in WP9;
-Hydra vendoring and real Hydra capture remain gated. Full export, workspace,
-onboarding, and multi-session are WP10-WP13.
+Hydra vendoring and real Hydra capture remain gated. WP10 adds data-only project
+config, workspace-scoped snippet trust/state, and local sample browsing. Full
+export, onboarding, and multi-session are WP11-WP13.
 Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
 pins and blockers are in docs/RELEASE.md. Where older planning files use a
 different hyphenated name, the canonical token in this help file is "steps"
@@ -215,12 +216,14 @@ Call strdl.setup() once during startup. Defaults:
 
     workspace = {
       config_file = '.strdl/config.json',
+      sample_root = 'samples',
+      store_state = true, -- false disables recents/favorites storage
     },
 
     snippets = {
-      dirs = { '~/strudel/snippets' },
-      trust_external = 'warn', -- validated; enforcement planned for WP10
-      -- WP6 reads .strudel/.strdl files and optional @strdl metadata.
+      dirs = {}, -- add explicit trusted snippet roots here
+      trust_external = 'warn', -- 'warn' | 'deny' | 'allow'
+      -- Stable snippet:<workspace-relative> ids and optional @strdl metadata.
     },
 
     diagnostics = {
@@ -594,17 +597,22 @@ SNIPPETS AND TELESCOPE                                        *strdl-snippets*
 
 Saved snippets are discovered under snippets.dirs and directories added with
 strdl.snippets.register_dirs(). By default only .strudel and .strdl files are
-listed. Discovery is sorted by path; optional // @strdl title|tags|description
-metadata is accepted, and unreadable or malformed files produce non-fatal
+listed. Discovery is sorted by path and uses stable snippet:<workspace-relative>
+ids. Optional // @strdl title|tags|description metadata is accepted (-- @strdl
+is a compatibility alias), and unreadable or malformed files produce non-fatal
 notices.
 
 If telescope.nvim is installed, the plugin registers the "strdl" extension:
 
 >vim
   :Telescope strdl snippets
+  :Telescope strdl samples
 <
 
-Without Telescope, :StrdlSnippets uses vim.ui.select over the same list.
+The samples export browses workspace.sample_root with the same picker contract;
+:StrdlSamples [filter] and strdl.samples('local:', opts) use it as well. Without
+Telescope, :StrdlSnippets and :StrdlSamples use vim.ui.select over the same
+respective lists.
 
 The preview is syntax-highlighted using the strudel filetype. Both paths
 expose the same three actions:
@@ -729,27 +737,37 @@ PROJECT CONFIG FILE                                        *strdl-config-file*
 
 - A project may carry ".strdl/config.json" (workspace.config_file). It is
   data-only: no executable JavaScript, no command strings, and no code
-  paths are permitted.
-- Precedence is planned as: built-in defaults < project config < explicit
-  strdl.setup(opts) values. Project data never overrides an explicit user
-  choice.
-- Unsupported or executable keys are rejected with a structured log entry;
-  the project file is never rewritten automatically.
-- The file may declare data-only snippet directories, favorites, visual
-  preferences, and a local sample root.
+  paths are permitted. Accepted keys are config_version, snippet_dirs,
+  sample_root, and numeric audio.gain/audio.output_latency_ms.
+- Precedence is built-in defaults < project config < explicit strdl.setup(opts)
+  values. Project data never overrides an explicit user choice, including
+  after workspace.reload().
+- Unsupported config versions are ignored non-fatally. Unsupported or
+  executable keys are rejected with a structured StrdlLog entry; the project
+  file is never rewritten automatically.
+- Project-supplied snippet and sample roots do not grant trust by themselves.
 
 SNIPPET METADATA AND TRUST                                *strdl-snippet-trust*
 
-- Snippet metadata is planned as { path, name, description, tags } plus
-  workspace-scoped recents and favorites. Metadata is indexed locally; no
-  network lookup is planned.
-- Directories or sample roots outside the configured roots require a trust
-  warning before they are read. Trust is per session by default, is never
-  silent, and produces a structured log entry.
+- Snippet metadata is { path, id, name, description, tags } with stable ids
+  of the form "snippet:<workspace-relative-path>". Recents (20 max) and
+  favorites (100 max) are workspace-scoped, versioned, and stored under
+  stdpath('data') .. '/strdl/workspace/'.
+- Set workspace.store_state = false to disable writing recents and favorites.
+  An unsupported state version is ignored without blocking startup.
+- Directories or files outside trusted roots are refused in 'deny' mode;
+  explicit acceptance cannot override deny. In 'warn' mode they require
+  explicit acceptance through require('strdl').workspace.accept_external(path)
+  (or workspace.trust(path)) for the current session; 'allow' accepts them by
+  configuration. Accepting a directory also accepts files beneath it.
+  Acceptance resolves symlinks before comparing paths and is session-scoped.
+  Every decision produces a structured StrdlLog entry; warn/deny are non-modal.
 - Insertion is a single undoable edit with no evaluation; undo restores the
   buffer to its pre-insert state.
-- A local sample root is bounded to the project directory and is used only
-  for local sample resolution, never for fetching remote assets.
+- Local samples are discovered recursively under workspace.sample_root with
+  stable "sample:<workspace-relative-path>" ids. They are browseable with
+  :StrdlSamples [filter], strdl.samples('local:', opts), and the "strdl"
+  Telescope samples export, never fetched remotely or evaluated on pick.
 
 ==============================================================================
 ACCESSIBILITY AND PLATFORM SUPPORT                        *strdl-accessibility*
@@ -827,8 +845,11 @@ tutorial/dashboard/glossary/troubleshooting UX is WP12 work.
                                    draw/hydra frame; native uses summary.
 :StrdlSnippets [filter]            Browse snippets via Telescope or fallback
                                    (implemented).
+:StrdlSamples [filter]             Browse local samples via Telescope or
+                                   fallback (implemented).
 :Telescope strdl snippets          Telescope extension (implemented when
                                    telescope.nvim is available).
+:Telescope strdl samples           Local sample picker from the same extension.
 :StrdlLogs                         Open captured runtime logs/errors
                                    (implemented).
 :StrdlRestartLsp                   Restart the language server (implemented).
@@ -1085,8 +1106,10 @@ Helper exited unexpectedly:
   real-engine smoke check and is not part of required gates.
 
 Snippet path is rejected:
-  Snippet trust warnings for paths outside configured roots are WP10 work;
-  see |strdl-snippet-trust|. Nothing is silently fetched remotely.
+  Paths outside trusted roots require explicit acceptance via
+  require('strdl').workspace.accept_external(path) in warn mode; deny mode
+  refuses them outright. See |strdl-snippet-trust|. Nothing is silently
+  fetched remotely.
 
 Telescope picker and fallback differ:
   Both paths expose new_buffer, insert_at_cursor, and preview_only; see the
@@ -1158,7 +1181,7 @@ TESTING AND RELEASE                                                *strdl-releas
 
 The authoritative local gate is tests/run.sh (or "make verify" for syntax,
 tests, and structured health). Named layers are all, unit, lsp, runtime,
-visual, picker, and observability; use "make test-layer LAYER=<name>". Workspace,
+visual, picker, observability, and workspace; use "make test-layer LAYER=<name>".
 io, ux, and session layers report SKIP until their work packages land. Required
 CI is defined in
 .github/workflows/test.yml for Linux and macOS, Neovim 0.11 and stable, with

@@ -57,8 +57,8 @@ Node helper specs, and the structured health report. It never starts a real
 browser, real server, real Telescope, network operation, or parser install.
 
 Named deterministic layers are available through `make test-layer LAYER=<name>`
-for `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, and `observability`.
-Future layers (`workspace`, `io`, `ux`, `session`) report `SKIP` until their
+for `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, `observability`, and
+`workspace`. Future layers (`io`, `ux`, `session`) report `SKIP` until their
 work packages land. The `integration` layer is opt-in only.
 
 ## Required CI
@@ -122,9 +122,11 @@ service.
   audio or Hydra capture. The real control check verifies client-visible
   suppression; an already-started `page.evaluate` cannot be aborted, and Lua
   panic barrier ordering remains covered by deterministic fakes.
-- Real Hydra capture, project-local config, snippet trust/recents/favorites,
-  samples, exports, OSC/WebMIDI, onboarding, and multi-session are follow-on
-  work (WP9–WP13).
+- Real Hydra capture remains gated on licensing/version approval (WP9). WP10's
+  deterministic project config, snippet trust/recents/favorites, and local
+  sample browsing are implemented and locally verified; opt-in real Telescope
+  and real LSP checks were not re-run for that increment. Exports, OSC/WebMIDI,
+  onboarding, and multi-session remain follow-on work (WP11–WP13).
 - WP8 metrics are advisory; `make perf-advisory` records local synthetic
   median/p95 timing and frame-throughput fps, while `make real-engine-perf` and
   `make real-engine-controls` verified real hidden-engine frame bursts, heavier

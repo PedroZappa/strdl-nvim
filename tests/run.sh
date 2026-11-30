@@ -12,7 +12,7 @@ if [ -n "${STRDL_TEST_DIR:-}" ]; then
 else
   case "${1:-all}" in
     all)
-      set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/picker"
+      set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/picker" "$repo/tests/workspace"
       ;;
     unit)
       set -- "$repo/tests/unit"
@@ -40,8 +40,12 @@ else
       STRDL_HELPER_TESTS=metrics
       export STRDL_HELPER_TESTS
       ;;
-    workspace|io|ux|session)
-      printf 'SKIP: %s layer has no required first-release specs; see docs/TEST_PLAN.md\n' "$1"
+    workspace)
+      set -- "$repo/tests/workspace"
+      run_helper=0
+      ;;
+    io|ux|session)
+      printf 'SKIP: %s layer has no required specs; see docs/TEST_PLAN.md\n' "$1"
       exit 0
       ;;
     integration)

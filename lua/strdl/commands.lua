@@ -172,6 +172,11 @@ function M.setup(api)
     api.snippets.pick({ filter = filter })
   end, { nargs = '?', desc = 'Browse snippets with Telescope or the vim.ui.select fallback' })
 
+  define('StrdlSamples', function(args)
+    local filter = args.args ~= '' and args.args or nil
+    api.samples('local:', { filter = filter })
+  end, { nargs = '?', desc = 'Browse local samples with Telescope or the vim.ui.select fallback' })
+
   define('StrdlVisual', function(args)
     local parts = vim.split(args.args, '%s+', { trim = true })
     local opts = {}

@@ -115,6 +115,7 @@ local defaults = {
   workspace = {
     config_file = '.strdl/config.json',
     sample_root = 'samples',
+    store_state = true,
   },
 
   session = { persist = false },
@@ -278,6 +279,18 @@ local function merge(user, template, path, warnings)
       merge(value, default_value, child_path, warnings)
     else
       template[key] = copy(value)
+    end
+  end
+end
+
+local function deep_override(target, source)
+  for key, value in pairs(source) do
+    local existing = target[key]
+    if type(value) == 'table' and type(existing) == 'table'
+      and not is_array(value) and not is_array(existing) then
+      deep_override(existing, value)
+    else
+      target[key] = copy(value)
     end
   end
 end
@@ -523,6 +536,15 @@ local function validate(cfg)
       end
     end
   end
+  if type(cfg.workspace.config_file) ~= 'string' or cfg.workspace.config_file == '' then
+    last_errors[#last_errors + 1] = 'workspace.config_file must be a non-empty string'
+  end
+  if type(cfg.workspace.sample_root) ~= 'string' or cfg.workspace.sample_root == '' then
+    last_errors[#last_errors + 1] = 'workspace.sample_root must be a non-empty string'
+  end
+  if type(cfg.workspace.store_state) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'workspace.store_state must be a boolean'
+  end
   if not one_of(cfg.debug.level, { 'debug', 'info', 'warn', 'error' }) then
     last_errors[#last_errors + 1] = 'debug.level must be debug, info, warn, or error'
   end
@@ -535,21 +557,27 @@ local function publish_notices()
   notices = {}
 end
 
-function M.setup(opts)
-  opts = opts or {}
+function M.setup_sources(opts, project)
+  opts = type(opts) == 'table' and copy(opts) or {}
+  project = type(project) == 'table' and copy(project) or {}
   current = nil
   last_errors = {}
   notices = {}
 
-  if opts.config_version == nil then
+  local version = opts.config_version
+  if version == nil then
+    version = project.config_version
+  end
+  if version == nil then
     note('config_version omitted; defaulting to 1', vim.log.levels.WARN)
-    opts = copy(opts)
-    opts.config_version = 1
-  elseif opts.config_version ~= M.CONFIG_VERSION then
-    last_errors[#last_errors + 1] = 'Unsupported config_version ' .. tostring(opts.config_version) .. '; expected 1'
+    version = 1
+  elseif version ~= M.CONFIG_VERSION then
+    last_errors[#last_errors + 1] = 'Unsupported config_version ' .. tostring(version) .. '; expected 1'
   end
 
-  local user = copy(opts)
+  local user = project
+  user.config_version = nil
+  deep_override(user, opts)
   migrate(user)
 
   local warnings = {}
@@ -572,6 +600,10 @@ function M.setup(opts)
   current = cfg
   publish_notices()
   return true, cfg
+end
+
+function M.setup(opts)
+  return M.setup_sources(opts, {})
 end
 
 function M.get()

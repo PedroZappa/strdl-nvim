@@ -12,28 +12,40 @@ implicit evaluation, no surprise buffer rewrites, and a single undo step.
 
 ## Decision
 
-- A project may carry `.strdl/config.json`; it is data-only. Executable
-  JavaScript, command strings, and code paths are rejected.
-- Precedence is planned as built-in defaults < project config < explicit
-  `strdl.setup(opts)` values. An explicit user choice always wins.
-- Snippet metadata is planned as `{ path, name, description, tags }` with
-  workspace-scoped recents and favorites. Indexing stays local.
-- Paths outside configured snippet/sample roots require a trust warning
-  before they are read. Trust is per session by default, never silent, and
-  reported as a structured `StrdlLog` entry.
+- A project may carry `.strdl/config.json`; it is data-only. Only
+  `config_version`, `snippet_dirs`, `sample_root`, and numeric `audio` knobs
+  are accepted; executable-style and unknown keys are rejected with structured
+  `StrdlLog` entries. Unsupported versions are ignored non-fatally.
+- Precedence is built-in defaults < project config < explicit
+  `strdl.setup(opts)` values. An explicit user choice always wins, including
+  after `workspace.reload()`.
+- Snippet entries are `{ path, id, name, description, tags }` with stable
+  `snippet:<workspace-relative>` ids and workspace-scoped recents/favorites.
+  Indexing stays local; `-- @strdl` is accepted as a metadata alias.
+- Project-supplied roots do not grant trust implicitly. Paths outside trusted
+  roots require `workspace.accept_external(path)` (aliased as
+  `workspace.trust(path)`) in the default `warn` mode; `deny` refuses them even
+  with explicit acceptance and `allow` accepts them explicitly. Accepting a
+  directory also accepts files beneath it, and symlinks resolve before the
+  trust comparison. Trust is per session, never silent, and reported as a
+  structured `StrdlLog` entry.
 - Insertion is one undoable change with no auto-eval; undo restores the prior
   buffer state.
-- A local sample root is bounded to the project directory and is used only
-  for local sample resolution, never for remote fetching.
+- Recents are capped at 20 and favorites at 100. They are versioned and stored
+  under `stdpath('data')/strdl/workspace/` with `workspace.store_state = false`
+  as the explicit opt-out.
+- A local sample root is resolved relative to the project root and is used only
+  for local sample resolution, never for remote fetching. Sample entries use
+  stable `sample:<workspace-relative>` ids and share the snippet picker.
 
 ## Consequences
 
 - Opening an untrusted project cannot execute project-supplied code.
-- Trust decisions do not persist by default and can be re-evaluated per
-  session.
-- Recents/favorites are workspace data, not global state.
-- Tests are planned for precedence, rejected keys, undo semantics, and
-  out-of-root paths.
+- Trust decisions do not persist and are re-evaluated per session.
+- Recents/favorites are workspace data, not global state, and can be disabled
+  entirely.
+- Deterministic tests cover precedence, rejected keys, undo semantics,
+  out-of-root paths, state opt-out, and local sample browsing.
 
 ## Alternatives considered
 

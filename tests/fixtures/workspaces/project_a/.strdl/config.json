@@ -1,0 +1,11 @@
+{
+  "config_version": 1,
+  "snippet_dirs": [".strdl/snippets"],
+  "sample_root": "./samples",
+  "audio": {
+    "gain": 0.8,
+    "output_latency_ms": 20,
+    "bogus": 1
+  },
+  "cmd": ["echo this must never execute"]
+}

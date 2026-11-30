@@ -1,6 +1,6 @@
 # strdl.nvim — Product and Technical Specification
 
-**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 is DONE after the opt-in real hidden-Chromium smoke passed with local vendored assets. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is implemented; the opt-in hidden-Chromium smoke verified a real draw PNG frame from bundled assets, so WP4 is DONE. WP5's deterministic evaluation, feedback, command, and UI core is implemented: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned `StrdlEvalPre`/`StrdlEvalPost`, eval marks, quickfix/scratch logs, canonical API, and thin commands. Opt-in real hidden-Chromium evaluation/stop/panic-control verification and the local advisory latency/fps measurement passed; onboarding UX is scoped to WP12, so WP5 is DONE. WP6's deterministic snippet/Telescope core is implemented: sorted discovery with optional metadata and non-fatal errors, a Telescope extension registered only when Telescope is available, an action-identical `vim.ui.select` fallback, syntax-highlighted previews, new-buffer/insert/preview-only actions, and no auto-eval-on-pick. Opt-in real Telescope verification and active Tree-sitter highlighting with the pinned parser passed; snippet trust/recents/samples remain WP10 work, so WP6 is DONE. WP7's named deterministic test layers, first-release CI workflow, opt-in real LSP/Telescope/ABI/engine scripts, changelog, and release checklist are in this increment; helper lockfile pins, bundled Strudel assets, the real hidden-engine smoke, and the pinned-v1 real LSP smoke are present and verified on this machine. Required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`, so WP7 is DONE. WP8's deterministic observability core is implemented: advisory eval/frame/event/control counters, bounded event backpressure, strict control priority, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, and a local JSON `health_report()`. The local advisory timing measurement and the opt-in real hidden-engine frame burst/heavy-eval/bounded-metrics verification are reported in `docs/TEST_PLAN.md` without gating CI; v0.1.0 documentation is prepared, and tagging/publication remain explicit approvals before WP8 is DONE. WP9's deterministic six-view/focus/snapshot/accessibility core is implemented and verified locally; Hydra vendoring remains gated on licensing/version approval. Full export and external I/O are WP11. All other features remain planned/proposed unless the implementation plan marks them complete.
+**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 is DONE after the opt-in real hidden-Chromium smoke passed with local vendored assets. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is implemented; the opt-in hidden-Chromium smoke verified a real draw PNG frame from bundled assets, so WP4 is DONE. WP5's deterministic evaluation, feedback, command, and UI core is implemented: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned `StrdlEvalPre`/`StrdlEvalPost`, eval marks, quickfix/scratch logs, canonical API, and thin commands. Opt-in real hidden-Chromium evaluation/stop/panic-control verification and the local advisory latency/fps measurement passed; onboarding UX is scoped to WP12, so WP5 is DONE. WP6's deterministic snippet/Telescope core is implemented: sorted discovery with optional metadata and non-fatal errors, a Telescope extension registered only when Telescope is available, an action-identical `vim.ui.select` fallback, syntax-highlighted previews, new-buffer/insert/preview-only actions, and no auto-eval-on-pick. Opt-in real Telescope verification and active Tree-sitter highlighting with the pinned parser passed; snippet trust/recents/samples are implemented in WP10, so WP6 is DONE. WP7's named deterministic test layers, first-release CI workflow, opt-in real LSP/Telescope/ABI/engine scripts, changelog, and release checklist are in this increment; helper lockfile pins, bundled Strudel assets, the real hidden-engine smoke, and the pinned-v1 real LSP smoke are present and verified on this machine. Required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`, so WP7 is DONE. WP8's deterministic observability core is implemented: advisory eval/frame/event/control counters, bounded event backpressure, strict control priority, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, and a local JSON `health_report()`. The local advisory timing measurement and the opt-in real hidden-engine frame burst/heavy-eval/bounded-metrics verification are reported in `docs/TEST_PLAN.md` without gating CI; v0.1.0 documentation is prepared, and tagging/publication remain explicit approvals before WP8 is DONE. WP9's deterministic six-view/focus/snapshot/accessibility core is implemented and verified locally; Hydra vendoring remains gated on licensing/version approval. WP10 is implemented: data-only project config, deterministic snippet trust/state, and local sample browsing. Full export and external I/O are WP11. All other features remain planned/proposed unless the implementation plan marks them complete.
 
 **Name:** `strdl.nvim` — chosen to avoid the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance. See [section 14](#14-risks-open-questions-and-decisions).
 
@@ -161,11 +161,13 @@ lua/strdl/
   onboarding.lua           tutorial buffer and dashboard
   ui.lua                   statusline, eval marks, floating previews
   api.lua                  stable programmatic API
-  snippets.lua             snippet discovery and fallback picker
+  workspace.lua            data-only project config, external trust, and versioned state
+  snippets.lua             snippet discovery, metadata, and fallback picker
+  samples.lua              local sample discovery and shared picker source
   telescope.lua            shared Telescope picker implementation
   visual.lua               public visual facade
 telescope/_extensions/
-  strdl.lua                thin Telescope entrypoint for :Telescope strdl snippets
+  strdl.lua                thin Telescope entrypoint for snippets and samples
   runtime/
     init.lua               provider interface and session state machine
     protocol.lua           JSON-lines framing and correlation
@@ -347,17 +349,15 @@ require('strdl').setup({
   workspace = {
     config_file = '.strdl/config.json', -- data only; no Lua execution
     precedence = { 'setup', 'project', 'defaults' },
+    sample_root = 'samples', -- local browsing root, relative to the project root
+    store_state = true, -- false disables recents/favorites storage
   },
 
   snippets = {
-    dirs = { '~/strudel/snippets' }, -- WP6: discovery roots
-    trust_external = 'warn', -- validated in WP1; enforcement planned in WP10
-    -- Planned WP10: extensions, telescope/fallback toggles, recents, favorites,
-    -- and insert cursor restoration. Optional @strdl metadata is read in WP6.
-  },
-
-  samples = {
-    local_root = nil, -- set to enable samples('local:') browsing
+    dirs = { '~/strudel/snippets' }, -- discovery roots
+    trust_external = 'warn', -- 'warn' | 'deny' | 'allow'; enforced by WP10
+    -- Stable snippet:<workspace-relative> ids, optional @strdl metadata,
+    -- bounded recents/favorites, and explicit external-path acceptance.
   },
 
   capture = {
@@ -420,6 +420,10 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlSnippets` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |
 | — | `strdl.snippets.available()` | List discovered snippets and metadata. |
 | — | `strdl.snippets.register_dirs(dirs)` | Register snippet directories at runtime. |
+| `:StrdlSamples [filter]` / `:Telescope strdl samples` | `strdl.samples('local:', opts)` | Browse local samples through the shared picker; no remote fetch or auto-eval. |
+| — | `strdl.samples_available(opts)` | List deterministic local sample entries. |
+| — | `strdl.workspace.accept_external(path)` / `strdl.workspace.trust(path)` | Explicitly accept an external path for the current session. |
+| — | `strdl.workspace.reload()` / `strdl.workspace.state()` | Reload project data or inspect recents/favorites and storage state. |
 | `:StrdlLogs` | `strdl.logs()` | Open structured runtime logs/errors. |
 | `:StrdlInfo` | `strdl.info()` | Show session, LSP, parser, visual, and runtime status. |
 | — | `strdl.status()` | Machine-readable current status snapshot. |
@@ -666,7 +670,8 @@ The grammar treats mini-notation as opaque strings, and the LSP provides the sem
 - Cross-file definition/references require explicit relative `.strudel` imports and verified exported declarations. Use double quotes for reliable navigation.
 - Workspace symbols use case-insensitive subsequence matching and bounded results; range resolution depends on client `workspace.symbol.resolveSupport`.
 - Do not build a separate persistent index or watcher.
-- A project-local `.strdl/config.json` is planned for data only (paths, snippet dirs, sample roots); it must never execute Lua. Precedence is explicit `setup()` options > project config > defaults. See [ADR 0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust).
+- A project-local `.strdl/config.json` is loaded as data only (`snippet_dirs`, `sample_root`, and numeric `audio` knobs); it never executes Lua. Precedence is explicit `setup()` options > project config > defaults. Unsupported versions are ignored non-fatally; executable-style or unknown keys are rejected with structured logs. Project-supplied roots do not grant trust by themselves. See [ADR 0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust).
+- Workspace state is scoped to the detected project root and written under `stdpath('data')/strdl/workspace/` with `workspace.store_state = false` as the explicit opt-out. Recents are capped at 20 and favorites at 100; the state payload is versioned and incompatible payloads are ignored without blocking startup.
 
 ### 9.8 Visual output
 
@@ -710,8 +715,8 @@ Visual output has three independent sources: `draw`, `hydra`, and `native`. Each
 ### 9.9 Snippets and Telescope
 
 - Snippet directories are configurable via `snippets.dirs`; discovery is deterministic (sorted paths) and only `.strudel` / `.strdl` files are listed by default.
-- Optional `// @strdl title|tags|description` metadata is parsed for display; files without it use the filename as the display name.
-- The plugin registers a Telescope extension named `strdl` when `telescope.nvim` is present, exposing `:Telescope strdl snippets`.
+- Optional `// @strdl title|tags|description` metadata is parsed for display; `-- @strdl` is accepted as a compatibility alias. Files without metadata use the filename as the display name. Entries use stable `snippet:<workspace-relative>` ids.
+- The plugin registers a Telescope extension named `strdl` when `telescope.nvim` is present, exposing `:Telescope strdl snippets` and `:Telescope strdl samples`.
 - Without Telescope, `:StrdlSnippets` first chooses an action, then chooses a snippet with `vim.ui.select` over the same file list. Telescope uses `<CR>` for the default action, `<C-i>` for insert, and `<C-p>` for preview; all paths call the same `strdl.snippets` implementation.
 - The picker preview is syntax-highlighted using the canonical `strudel` filetype.
 - Pick actions:
@@ -719,7 +724,8 @@ Visual output has three independent sources: `draw`, `hydra`, and `native`. Each
   - Secondary (`<C-i>`, `insert_at_cursor`): insert snippet contents at the cursor as one undoable change and move the cursor to the end of the inserted text.
   - Secondary (`<C-p>`, `preview_only`): preview only, leaving the current buffer untouched.
 - Picking a snippet never evaluates it automatically.
-- Snippet paths are resolved and validated before reading. Trust warnings for paths outside configured roots, recents/favorites under `stdpath('data')`, and local sample browsing are planned for WP10. See [ADR 0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust).
+- Snippet paths are resolved and validated before reading. Paths outside trusted roots are refused in `deny` mode, including explicit acceptance, and require `strdl.workspace.accept_external(path)` in `warn` mode; `allow` mode accepts them explicitly. Accepting a directory also accepts files beneath it; symlinks resolve before trust comparison. Recents/favorites are bounded and stored under `stdpath('data')` unless opted out. See [ADR 0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust).
+- Local samples are discovered recursively under `workspace.sample_root`, use stable `sample:<workspace-relative>` ids, and are exposed through `:StrdlSamples [filter]`, `strdl.samples('local:', opts)`, and the `strdl` Telescope `samples` export. Sample entries carry a relative reference for preview/pick and never fetch remotely or evaluate automatically.
 
 ## 10. Health checks
 
@@ -764,7 +770,7 @@ The roadmap is forward-looking: WP0–WP2, the WP3 core/hardening, and the WP4�
 2. **LSP layer (P0):** lifecycle with built-in `vim.lsp`, exact v1 settings, completion/hover/signature, diagnostics UX, semantic tokens.
 3. **Session, consent, and eval (P0):** helper `strdl/1` handshake with lockfile pins, default session `default`, `:StrdlStart`/`:StrdlQuit`/`:StrdlConnect`/`:StrdlDisconnect`, `VimLeavePre` cleanup, per-session consent via `:StrdlEnableAudio`, whole-buffer and fragment eval with explicit `bufnr`, stop/hush/hardened panic, bounded history. ([ADR 0012](docs/adr/0012-explicit-autoplay-consent.md), [ADR 0014](docs/adr/0014-session-lifecycle-and-cleanup.md), [ADR 0015](docs/adr/0015-evaluation-policy-and-api-parity.md))
 4. **Visual pipeline (P0/P1):** draw/Hydra frame capture, auto-detected image backend, ANSI fallback, `steps` native visualizer, window names/layouts, `visual.visibility`, summary/snapshot, accessibility options, local Hydra vendoring. ([ADR 0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md))
-5. **Snippets and workspace (P0/P1):** deterministic discovery, `@strdl` metadata, Telescope extension and action-identical `vim.ui.select` fallback, trust warnings, project-local data-only config, recents/favorites opt-out, local sample root. ([ADR 0018](docs/adr/0018-project-config-and-snippet-trust.md))
+5. **Snippets and workspace (P0/P1, implemented in WP6/WP10):** deterministic discovery, `@strdl` metadata, Telescope extension and action-identical `vim.ui.select` fallback, trust warnings, project-local data-only config, recents/favorites opt-out, local sample root. ([ADR 0018](docs/adr/0018-project-config-and-snippet-trust.md))
 6. **Live-safety and observability (P1):** measured eval/frame budgets, strict control ordering, latest-only coalescing, backpressure, safe refresh-only auto-eval, structured logs, `evalError` bridge (first eval milestone), stable event/status schemas, `strdl.perf()`, `health_report()`. ([ADR 0015](docs/adr/0015-evaluation-policy-and-api-parity.md))
 7. **Capture and external I/O (P2, opt-in):** WAV via `renderPatternAudio()` with audio reinit, event-log JSON, PNG snapshots; GIF, OSC WebSocket host/port, WebMIDI. ([ADR 0019](docs/adr/0019-capture-export-and-external-io.md))
 8. **Onboarding and UX (P1):** `:StrdlTutorial`, bare `:Strdl` dashboard, glossary (`$:`/cycle/hush-vs-stop/fragment/mini-notation), scenario troubleshooting, documented statusline component format, optional `ic`/`ac` text objects, `commentstring = '//'`.

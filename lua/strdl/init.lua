@@ -7,6 +7,7 @@ local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
 local lsp = require('strdl.lsp')
 local runtime = require('strdl.runtime')
+local workspace = require('strdl.workspace')
 local health = require('strdl.health')
 
 M.config = config
@@ -16,6 +17,9 @@ M.lsp = lsp
 M.runtime = runtime
 M.visual = api.visual
 M.snippets = api.snippets
+M.samples = api.samples
+M.samples_available = api.samples_available
+M.workspace = api.workspace
 M.ui = api.ui
 M.health = health
 
@@ -25,6 +29,7 @@ local api_names = {
   'logs', 'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
   'toggle_auto_eval', 'auto_eval_enabled', 'history', 'info', 'show_info',
   'overview', 'tutorial', 'toggle_visual', 'health', 'health_report',
+  'samples_available',
   'checkhealth', 'on_filetype',
 }
 for _, name in ipairs(api_names) do
@@ -44,7 +49,7 @@ function M.setup(opts)
     return false
   end
 
-  local ok, cfg = config.setup(opts or {})
+  local ok, cfg = workspace.setup(opts or {})
   if not ok then
     return false
   end

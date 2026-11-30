@@ -2,6 +2,7 @@ local M = {}
 
 local config = require('strdl.config')
 local snippets = require('strdl.snippets')
+local workspace = require('strdl.workspace')
 
 local function get_telescope()
   local ok, telescope = pcall(require, 'telescope')
@@ -25,6 +26,9 @@ function M.extension()
     exports = {
       snippets = function(opts)
         return M.pick(opts)
+      end,
+      samples = function(opts)
+        return require('strdl.samples').pick('local:', opts)
       end,
     },
   }
@@ -79,25 +83,39 @@ function M.pick(opts)
     return snippets.fallback_pick(opts)
   end
 
-  local entries = snippets.available({ filter = opts.filter })
-  local default_action, action_err = snippets.normalize_action(opts.action or 'new_buffer')
+  local source = opts.source or snippets
+  local available = source.available or snippets.available
+  local normalize_action = source.normalize_action or snippets.normalize_action
+  local format_item = source.format_item or snippets.format_item
+  local preview_lines = source.preview_lines or snippets.preview_lines
+  local load = source.load or snippets.load
+  local prompt = opts.prompt or 'Strdl snippets'
+
+  local entries = available({ filter = opts.filter })
+  local default_action, action_err = normalize_action(opts.action or 'new_buffer')
   if not default_action then
-    vim.notify(action_err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+    vim.notify(action_err and action_err.message or 'Unknown action', vim.log.levels.WARN, { title = 'strdl.nvim' })
     return false
   end
 
   local source_bufnr = opts.bufnr or vim.api.nvim_get_current_buf()
+  local function pick_action(entry, action)
+    local result = load(entry, { action = action, bufnr = source_bufnr })
+    if result ~= false then
+      workspace.record_recent(entry)
+    end
+  end
   local values = modules.conf.values or {}
   local filetype_name = (config.get() or config.defaults()).filetype or 'strudel'
 
   local picker = modules.pickers.new(opts.telescope or {}, {
-    prompt_title = 'Strdl snippets',
+    prompt_title = prompt,
     finder = modules.finders.new_table({
       results = entries,
       entry_maker = function(entry)
         return {
           value = entry,
-          display = snippets.format_item(entry),
+          display = format_item(entry),
           ordinal = entry.name .. ' ' .. entry.path,
           filename = entry.path,
         }
@@ -106,7 +124,7 @@ function M.pick(opts)
     sorter = values.generic_sorter and values.generic_sorter(opts.telescope or {}) or nil,
     previewer = modules.previewers.new_buffer_previewer({
       define_preview = function(self, entry)
-        local lines = snippets.preview_lines(entry.value)
+        local lines = preview_lines(entry.value)
         if not lines then
           return
         end
@@ -119,7 +137,7 @@ function M.pick(opts)
         local entry = selected_entry(modules.action_state)
         modules.actions.close(prompt_bufnr)
         if entry then
-          snippets.load(entry, { action = default_action, bufnr = source_bufnr })
+          pick_action(entry, default_action)
         end
       end)
 
@@ -127,7 +145,7 @@ function M.pick(opts)
         local entry = selected_entry(modules.action_state)
         modules.actions.close(prompt_bufnr)
         if entry then
-          snippets.load(entry, { action = 'insert_at_cursor', bufnr = source_bufnr })
+          pick_action(entry, 'insert_at_cursor')
         end
       end)
 
@@ -135,7 +153,7 @@ function M.pick(opts)
         local entry = selected_entry(modules.action_state)
         modules.actions.close(prompt_bufnr)
         if entry then
-          snippets.load(entry, { action = 'preview_only', bufnr = source_bufnr })
+          pick_action(entry, 'preview_only')
         end
       end)
       return true

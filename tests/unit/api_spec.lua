@@ -80,6 +80,14 @@ local fake_api = {
     available = recorder('snippets.available'),
     register_dirs = recorder('snippets.register_dirs'),
   },
+  samples = recorder('samples'),
+  samples_available = recorder('samples_available'),
+  workspace = {
+    setup = recorder('workspace.setup'),
+    reload = recorder('workspace.reload'),
+    accept_external = recorder('workspace.accept_external'),
+    state = recorder('workspace.state'),
+  },
   ui = { show_history = recorder('ui.show_history') },
   visual = {
     show = recorder('visual.show'),
@@ -112,6 +120,9 @@ test.run('public strdl surface delegates to the canonical API', function()
   test.eq(strdl.visual, fake_api.visual, 'strdl.visual is the canonical namespace')
   test.eq(strdl.ui, fake_api.ui, 'strdl.ui is the canonical namespace')
   test.eq(strdl.snippets, fake_api.snippets, 'strdl.snippets is the canonical namespace')
+  test.eq(strdl.workspace, fake_api.workspace, 'strdl.workspace is the canonical namespace')
+  test.eq(strdl.samples, fake_api.samples, 'strdl.samples uses the canonical API')
+  test.eq(strdl.samples_available, fake_api.samples_available, 'strdl.samples_available uses the canonical API')
 end)
 
 test.run('WP5 and WP6 commands are thin wrappers over the canonical API', function()

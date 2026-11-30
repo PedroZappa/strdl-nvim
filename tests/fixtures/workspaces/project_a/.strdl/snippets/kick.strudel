@@ -1,0 +1,4 @@
+// @strdl title: Fixture kick
+// @strdl tags: drums, fixture
+// @strdl description: Deterministic workspace fixture
+note("bd")

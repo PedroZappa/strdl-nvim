@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim` (planned)
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 is DONE after opt-in real Telescope verification and pinned-parser active highlighting passed; WP7 is DONE: required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; helper lockfile/assets and the pinned-v1 real LSP smoke are verified. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, v0.1.0 release documentation is prepared, and tagging/publication remain explicit approvals before WP8 is DONE. WP9's deterministic visual-controls/accessibility layer is implemented and verified locally; Hydra vendoring remains gated on licensing/version approval, and WP10–WP13 stay future work.
+**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 is DONE after opt-in real Telescope verification and pinned-parser active highlighting passed; WP7 is DONE: required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; helper lockfile/assets and the pinned-v1 real LSP smoke are verified. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, v0.1.0 release documentation is prepared, and tagging/publication remain explicit approvals before WP8 is DONE. WP9's deterministic visual-controls/accessibility layer is implemented and verified locally; Hydra vendoring remains gated on licensing/version approval. WP10's deterministic workspace layer is implemented and verified locally through the `workspace` layer; `NO_COLOR=1 make verify` passed with 190 checks and 0 failures across 26 specs. WP11–WP13 stay future work.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -12,7 +12,7 @@ Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake
 - Fakes mirror only the contracts in the locked decisions: published-v1 LSP settings/capabilities, JSON-lines helper protocol, three visual targets, and the snippet pick actions.
 - Timing and resource measurements are advisory unless explicitly called out as gating.
 
-## Current harness (WP1–WP7)
+## Current harness (WP1–WP10)
 
 ```text
 tests/
@@ -23,6 +23,7 @@ tests/
                                 Tree-sitter, and first-release contract specs
   visual/                       frame, backend, visual-state, and native specs
   picker/                       Telescope-stub, fallback, and action-parity specs
+  workspace/                    project config, snippet trust/state, and sample specs
   helper/                       Node protocol, engine, and visual tests
   harness/                      fake LSP/runtime, Telescope, and ui.select fakes
   fixtures/                     LSP and snippet fixtures
@@ -49,7 +50,8 @@ Named layers:
 ./tests/run.sh visual      # deterministic visual specs only
 ./tests/run.sh picker      # Telescope-stub/fallback/action specs only
 ./tests/run.sh observability  # Lua observability specs plus helper metrics specs
-./tests/run.sh workspace|io|ux|session  # SKIP until their WPs land
+./tests/run.sh workspace  # project config, snippet trust, and local samples
+./tests/run.sh io|ux|session  # SKIP until their WPs land
 ./tests/run.sh integration  # SKIP; use tests/integration/*.sh explicitly
 ```
 
@@ -101,7 +103,8 @@ tests/
 ```
 
 The `observability` layer runs `tests/unit/observability_spec.lua` plus the
-`metrics` helper suite. Future layers will add `workspace`, `io`, `ux`, and
+`metrics` helper suite. The `workspace` layer runs `tests/workspace/` with a
+cwd/`stdpath('data')` isolation harness; future layers will add `io`, `ux`, and
 `session` spec directories under their owning work packages. Fakes communicate with
 Neovim through stdio or Lua callbacks; no required test assumes a real Chromium
 process, a real LSP server, or an installed Telescope.
@@ -296,7 +299,7 @@ Still gated:
 
 ### 11. Workspace, snippets, and samples (WP10)
 
-Planned files: `tests/workspace/config_spec.lua`, `tests/workspace/snippets_spec.lua`, `tests/workspace/samples_spec.lua`; fixtures `tests/fixtures/workspaces/`, `tests/fixtures/snippets/`.
+Implemented files: `tests/workspace/config_spec.lua`, `tests/workspace/snippets_spec.lua`, `tests/workspace/samples_spec.lua`; harness `tests/harness/workspace_env.lua`; fixtures `tests/fixtures/workspaces/`, `tests/fixtures/snippets/`.
 
 Verify:
 - Precedence is explicit `setup()` > project-local `.strdl/config.json` > defaults, including after reload; project config is data-only and executes no code.
@@ -305,6 +308,8 @@ Verify:
 - Recents/favorites are stored under `stdpath('data')` and disappear when opted out.
 - Insert/undo semantics match layer 6: one undo block, no unrelated buffer mutation; preview-only never changes `b:changedtick`.
 - `samples('local:')` resolves a local sample root and populates the same picker/fallback path; no network request is recorded while browsing.
+
+**Verification:** `NO_COLOR=1 tests/run.sh workspace` passes 18 checks across 3 specs for precedence/version rejection/structured logging/reload/opt-out, stable snippet ids/metadata/trust, accepted-root loading, strict deny, symlink escape rejection, recents/favorites persistence, local sample discovery, Telescope/fallback parity, command delegation, and status documentation. Existing layer-6 assertions cover insert-undo and no-auto-eval; opt-in real Telescope and real LSP checks were not re-run for this increment.
 
 ### 12. Export and external I/O (WP11)
 
@@ -529,8 +534,8 @@ Unchecked items are future work or require an external CI run.
 - [x] WP4 frame decode, bounded queues/drop policy, backend selection/fallback, and `visual_visibility` are covered by default-run fake-based Lua and helper specs, including the dedicated native renderer spec; no image protocol is needed for the native path.
 - [ ] Draw views and full accessibility fallbacks, including textual event summary with no image backend, are covered; WP4 provides the summary baseline.
 - [x] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.
-- [ ] Snippet discovery metadata, trust warnings, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
-- [ ] Project config precedence (`setup()` > project config > defaults), data-only enforcement, and recents/favorites opt-out are covered.
+- [x] Snippet discovery metadata, session-scoped trust warnings and explicit acceptance, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
+- [x] Project config precedence (`setup()` > project config > defaults), data-only enforcement, unsupported-version handling, and recents/favorites opt-out are covered.
 - [x] Eval composition, safety, `bufnr` targeting, bounded history, `refresh_only` skip notice, auto-eval cancellation, and all five versioned `User` autocommands are covered.
 - [x] Opt-in real hidden-Chromium verification covers no-autostart evaluation, client-visible stop cancellation, and the panic mute/stop/hush sequence; Lua barrier ordering remains covered by deterministic fakes. This closes WP5's integration boundary.
 - [x] Opt-in real Telescope verification and pinned-parser active highlighting pass locally; interactive key mappings remain a manual check. This closes WP6's integration boundary.

@@ -2,6 +2,7 @@ local M = {}
 
 local config = require('strdl.config')
 local filetype = require('strdl.filetype')
+local workspace = require('strdl.workspace')
 
 M.ACTIONS = {
   { key = '1', action = 'new_buffer', label = 'new buffer (default)' },
@@ -32,7 +33,10 @@ local function normalize_path(path)
   if type(path) ~= 'string' or path == '' then
     return nil
   end
-  return vim.fs.normalize(vim.fn.expand(path, ':p'))
+  if vim.fs.abspath then
+    return vim.fs.normalize(vim.fs.abspath(path))
+  end
+  return vim.fs.normalize(vim.fn.fnamemodify(path, ':p'))
 end
 
 local function record_error(path, message)
@@ -53,11 +57,20 @@ local function split_tags(value)
   return tags
 end
 
+local function stable_id(path)
+  local root = workspace.root()
+  local relative = root and path:sub(1, #root + 1) == root .. '/' and path:sub(#root + 2) or nil
+  return 'snippet:' .. (relative or path)
+end
+
 local function parse_lines(path, lines)
   local meta = {}
   for _, line in ipairs(lines) do
-    if line:match('^%s*//%s*@strdl') then
+    if line:match('^%s*//%s*@strdl') or line:match('^%s*%-%-%s*@strdl') then
       local key, value = line:match('^%s*//%s*@strdl%s+([%w_]+)%s*:%s*(.-)%s*$')
+      if not key then
+        key, value = line:match('^%s*%-%-%s*@strdl%s+([%w_]+)%s*:%s*(.-)%s*$')
+      end
       if not key or not METADATA_KEYS[key] or not value or value == '' then
         return nil, 'malformed @strdl metadata'
       end
@@ -68,7 +81,7 @@ local function parse_lines(path, lines)
   local name = vim.fs.basename(path):gsub('%.[^%.]+$', '')
   return {
     path = path,
-    id = path,
+    id = stable_id(path),
     name = meta.title or name,
     description = meta.description or '',
     tags = split_tags(meta.tags),
@@ -152,6 +165,10 @@ function M.register_dirs(dirs)
     end
     local normalized = normalize_path(path)
     if normalized then
+      local accepted, accept_err = workspace.accept_external(normalized, { context = 'snippet_dir' })
+      if not accepted then
+        return false, accept_err
+      end
       added[#added + 1] = normalized
     end
   end
@@ -175,7 +192,10 @@ function M.available(opts)
 
   local by_path = {}
   for _, dir in ipairs(configured_dirs()) do
-    if vim.fn.isdirectory(dir) ~= 1 then
+    local readable, trust_err = workspace.ensure_readable(dir, 'snippet_dir')
+    if not readable then
+      record_error(dir, trust_err.message)
+    elseif vim.fn.isdirectory(dir) ~= 1 then
       record_error(dir, 'directory is missing')
     else
       local paths = vim.fn.glob(vim.fs.joinpath(dir, '*'), true, true)
@@ -186,7 +206,9 @@ function M.available(opts)
         if normalized and not by_path[normalized]
           and (lower:match('%.strudel$') ~= nil or lower:match('%.strdl$') ~= nil) then
           by_path[normalized] = true
-          if vim.fn.filereadable(normalized) ~= 1 then
+          if not workspace.is_trusted(normalized) then
+            record_error(normalized, 'file is outside trusted roots')
+          elseif vim.fn.filereadable(normalized) ~= 1 then
             record_error(normalized, 'file is not readable')
           else
             local entry, err = read_entry(normalized)
@@ -257,12 +279,16 @@ local function entry_from(value)
 end
 
 local function entry_lines(entry)
+  local readable, trust_err = workspace.ensure_readable(entry.path, 'snippet_load')
+  if not readable then
+    return nil, trust_err
+  end
   if type(entry.lines) == 'table' then
     return vim.deepcopy(entry.lines)
   end
   local lines, err = read_entry(entry.path)
   if not lines then
-    return nil, err
+    return nil, { code = 'unreadable_snippet', message = err or 'snippet is not readable' }
   end
   return vim.deepcopy(lines.lines)
 end
@@ -364,21 +390,18 @@ function M.preview_lines(entry)
   return entry_lines(candidate)
 end
 
-function M.load(entry, opts)
+function M.apply_lines(entry, lines, opts)
   opts = type(opts) == 'table' and opts or {}
   local candidate = entry_from(entry)
   if not candidate then
     return false, { code = 'invalid_entry', message = 'snippet entry is missing a path' }
   end
-
   local action, action_err = M.normalize_action(opts.action or 'new_buffer')
   if not action then
     return false, action_err
   end
-
-  local lines, read_err = entry_lines(candidate)
-  if not lines then
-    return false, read_err or { code = 'unreadable_snippet', message = 'snippet is not readable' }
+  if type(lines) ~= 'table' then
+    return false, { code = 'invalid_lines', message = 'snippet lines must be a list' }
   end
 
   if action == 'new_buffer' then
@@ -390,37 +413,65 @@ function M.load(entry, opts)
   return preview_only(candidate, lines)
 end
 
+function M.load(entry, opts)
+  local candidate = entry_from(entry)
+  if not candidate then
+    return false, { code = 'invalid_entry', message = 'snippet entry is missing a path' }
+  end
+  local lines, read_err = entry_lines(candidate)
+  if not lines then
+    return false, read_err or { code = 'unreadable_snippet', message = 'snippet is not readable' }
+  end
+  return M.apply_lines(candidate, lines, opts)
+end
+
 function M.fallback_pick(opts)
   opts = type(opts) == 'table' and opts or {}
-  local entries = M.available({ filter = opts.filter })
+  local source = opts.source or M
+  local available = source.available or M.available
+  local normalize_action = source.normalize_action or M.normalize_action
+  local format_item = source.format_item or M.format_item
+  local format_action = source.format_action or M.format_action
+  local actions = source.ACTIONS or M.ACTIONS
+  local prompt = opts.prompt or 'Strdl snippets'
+  local empty_message = opts.empty_message or 'strdl.nvim: no snippets found'
+
+  local entries = available({ filter = opts.filter })
   if #entries == 0 then
-    vim.notify('strdl.nvim: no snippets found', vim.log.levels.INFO, { title = 'strdl.nvim' })
+    vim.notify(empty_message, vim.log.levels.INFO, { title = 'strdl.nvim' })
     return false
   end
 
   local source_bufnr = opts.bufnr or vim.api.nvim_get_current_buf()
+  local function load_entry(entry, action)
+    local result = source.load(entry, { action = action, bufnr = source_bufnr })
+    if result ~= false then
+      workspace.record_recent(entry)
+    end
+  end
+
   local function choose_entry(action)
     vim.ui.select(entries, {
-      prompt = 'Strdl snippets',
-      format_item = M.format_item,
+      prompt = prompt,
+      format_item = format_item,
     }, function(entry)
       if entry then
-        M.load(entry, { action = action, bufnr = source_bufnr })
+        load_entry(entry, action)
       end
     end)
   end
 
   if opts.action then
-    local action, err = M.normalize_action(opts.action)
+    local action, err = normalize_action(opts.action)
     if not action then
-      vim.notify(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+      vim.notify(err and err.message or 'Unknown action', vim.log.levels.WARN, { title = 'strdl.nvim' })
       return false
     end
     choose_entry(action)
   else
-    vim.ui.select(M.ACTIONS, {
-      prompt = 'Strdl snippet action',
-      format_item = M.format_action,
+    vim.ui.select(actions, {
+      prompt = prompt .. ' action',
+      format_item = format_action,
     }, function(choice)
       if choice then
         choose_entry(choice.action)
