@@ -1198,5 +1198,5 @@ Opt-in scripts under tests/integration/ are never called by the required gate:
 Compatibility pins and release blockers are recorded in docs/RELEASE.md;
 changes are in CHANGELOG.md. No telemetry is emitted. The helper lockfile and
 vendored Strudel assets are present, the real hidden-engine smoke passes locally,
-and required CI is green. Version v0.1.0 is prepared as a release candidate but
-is not tagged or published.
+and required CI run 46380252373 passed at release commit e330338. Version v0.1.0
+is tagged and published.

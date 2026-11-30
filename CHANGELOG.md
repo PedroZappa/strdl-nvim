@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes to `strdl.nvim` are recorded here. Version `v0.1.0` is
-prepared as a release candidate but has not been tagged or published.
+All notable changes to `strdl.nvim` are recorded here. `v0.1.0` was tagged and
+published on 2026-11-30 at release commit `e330338`.
 
 ## Unreleased
 
@@ -115,8 +115,8 @@ prepared as a release candidate but has not been tagged or published.
   Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; advisory
   jobs were skipped and no tag or release was published.
 - WP8: required GitHub Actions run 46315665788 passed the same four jobs at
-  code commit `1c44c25`. The v0.1.0 preparation commit must have its own green
-  required run before tagging.
+  code commit `1c44c25`; run 46380252373 passed them at release commit
+  `e330338`, after which `v0.1.0` was tagged and published.
 
 ### Known limitations
 
@@ -126,8 +126,9 @@ prepared as a release candidate but has not been tagged or published.
   work and is not claimed here. WP6 is DONE; snippet trust/recents/favorites and
   sample browsing are implemented in the WP10 increment under Unreleased.
 - WP7 is DONE: required CI passed all four platform/version jobs in run
-  46315070324 at candidate commit `670e07a`; no tag or release was published.
-- WP8 is PARTIAL: v0.1.0 release documentation is prepared and local synthetic
-  timing plus opt-in real hidden-engine verification are recorded, but tagging
-  and publication remain explicit approvals. WP9–WP13 are post-first-release
-  work and are not claimed here.
+  46315070324 at candidate commit `670e07a`; the v0.1.0 tag and GitHub release
+  were published later.
+- WP8 is DONE: required CI run 46380252373 passed at release commit `e330338`,
+  and tag `v0.1.0` plus the GitHub release are published; local synthetic timing
+  and opt-in real hidden-engine verification are recorded in `docs/TEST_PLAN.md`.
+  WP9–WP13 are post-first-release work and are not claimed here.
