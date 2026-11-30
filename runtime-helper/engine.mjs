@@ -82,6 +82,41 @@ export function createEngine(page, options = {}) {
       return callMirror('logs');
     },
 
+    async renderPatternAudio(options = {}) {
+      requireConnected();
+      const raw = await page.evaluate(async (payload) => {
+        const mirror = window.strudelMirror;
+        if (!mirror || typeof mirror.renderPatternAudio !== 'function') {
+          throw new Error('strudelMirror.renderPatternAudio is unavailable');
+        }
+        return mirror.renderPatternAudio(payload);
+      }, options);
+      if (!raw) {
+        throw new ProtocolError('invalid_export', 'The hidden engine returned no audio data.', false);
+      }
+      if (typeof raw === 'string') {
+        return Buffer.from(raw, 'base64');
+      }
+      if (raw.encoding === 'base64' && typeof raw.data === 'string') {
+        return Buffer.from(raw.data, 'base64');
+      }
+      throw new ProtocolError('invalid_export', 'The hidden engine returned unsupported audio data.', false);
+    },
+
+    async initAudio(options = {}) {
+      await callMirror('initAudio', [options]);
+      return {};
+    },
+
+    async configureAudio(options = {}) {
+      await callMirror('configureAudio', [options]);
+      return {};
+    },
+
+    async configureMidi(options = {}) {
+      return callMirror('configureMidi', [options]);
+    },
+
     async captureFrame(source, view, options = {}) {
       requireConnected();
       const raw = await page.evaluate(async (payload) => {

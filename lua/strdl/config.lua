@@ -71,7 +71,14 @@ local defaults = {
       frame_budget_ms = 4,
       track_metrics = true,
     },
-    audio = { gain = 1.0, output_latency_ms = 20 },
+    audio = {
+      gain = 1.0,
+      output_latency_ms = 20,
+      max_polyphony = 16,
+      multi_channel_orbits = false,
+      audio_device_name = false,
+      disable_worklets = false,
+    },
     io = {
       osc = { enable = false, host = '127.0.0.1', port = 8080 },
       midi = { enable = false },
@@ -483,6 +490,43 @@ local function validate(cfg)
   end
   if not positive_number(runtime.performance.frame_budget_ms) then
     last_errors[#last_errors + 1] = 'runtime.performance.frame_budget_ms must be positive'
+  end
+  if type(runtime.audio.max_polyphony) ~= 'number'
+    or runtime.audio.max_polyphony < 1 or runtime.audio.max_polyphony % 1 ~= 0 then
+    last_errors[#last_errors + 1] = 'runtime.audio.max_polyphony must be a positive integer'
+  end
+  if type(runtime.audio.multi_channel_orbits) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.audio.multi_channel_orbits must be a boolean'
+  end
+  if not optional_string_or_false(runtime.audio.audio_device_name) then
+    last_errors[#last_errors + 1] = 'runtime.audio.audio_device_name must be false or a string'
+  elseif type(runtime.audio.audio_device_name) == 'string' and runtime.audio.audio_device_name == '' then
+    last_errors[#last_errors + 1] = 'runtime.audio.audio_device_name must not be empty'
+  end
+  if type(runtime.audio.disable_worklets) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.audio.disable_worklets must be a boolean'
+  end
+  if type(runtime.io.osc.enable) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.io.osc.enable must be a boolean'
+  end
+  if type(runtime.io.osc.host) ~= 'string' or runtime.io.osc.host == '' then
+    last_errors[#last_errors + 1] = 'runtime.io.osc.host must be a non-empty string'
+  end
+  if type(runtime.io.osc.port) ~= 'number'
+    or runtime.io.osc.port < 1 or runtime.io.osc.port > 65535
+    or runtime.io.osc.port % 1 ~= 0 then
+    last_errors[#last_errors + 1] = 'runtime.io.osc.port must be an integer between 1 and 65535'
+  end
+  if type(runtime.io.midi.enable) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.io.midi.enable must be a boolean'
+  end
+  if type(runtime.io.export.dir) ~= 'string' or runtime.io.export.dir == '' then
+    last_errors[#last_errors + 1] = 'runtime.io.export.dir must be a non-empty string'
+  end
+  for _, kind in ipairs({ 'wav', 'png', 'events' }) do
+    if type(runtime.io.export[kind]) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'runtime.io.export.' .. kind .. ' must be a boolean'
+    end
   end
 
   if cfg.parser.abi ~= 15 then

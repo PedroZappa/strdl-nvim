@@ -20,6 +20,7 @@ M.snippets = api.snippets
 M.samples = api.samples
 M.samples_available = api.samples_available
 M.workspace = api.workspace
+M.export = api.export
 M.ui = api.ui
 M.health = health
 
@@ -30,6 +31,7 @@ local api_names = {
   'toggle_auto_eval', 'auto_eval_enabled', 'history', 'info', 'show_info',
   'overview', 'tutorial', 'toggle_visual', 'health', 'health_report',
   'samples_available',
+  'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
   'checkhealth', 'on_filetype',
 }
 for _, name in ipairs(api_names) do

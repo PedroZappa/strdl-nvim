@@ -10,6 +10,7 @@ local snippets = require('strdl.snippets')
 local samples = require('strdl.samples')
 local workspace = require('strdl.workspace')
 local visual = require('strdl.visual')
+local export_module = require('strdl.export')
 local health = require('strdl.health')
 local health_report = require('strdl.health_report')
 local status_module = require('strdl.status')
@@ -24,6 +25,7 @@ M.samples = samples.pick
 M.samples_available = samples.available
 M.workspace = workspace
 M.visual = visual
+M.export = export_module
 M.health = health
 
 local muted = false
@@ -132,6 +134,26 @@ function M.grant_autoplay(callback)
   return with_runtime('grant_autoplay', callback)
 end
 
+function M.export_wav(opts, callback)
+  return export_module.wav(opts, callback)
+end
+
+function M.export_png(opts, callback)
+  return export_module.png(opts, callback)
+end
+
+function M.export_events(opts, callback)
+  return export_module.events(opts, callback)
+end
+
+function M.configure_osc(opts, callback)
+  return export_module.configure_osc(opts, callback)
+end
+
+function M.configure_midi(opts, callback)
+  return export_module.configure_midi(opts, callback)
+end
+
 function M.toggle_auto_eval()
   return eval_module.toggle_auto_eval()
 end
@@ -230,6 +252,7 @@ function M.overview()
     '  :StrdlHistory / :StrdlLogs / :StrdlPerf / :StrdlInfo / :StrdlHealth',
     '  :StrdlSnippets / :StrdlSamples / <leader>sn',
     '  :StrdlVisual [source] [layout] / :StrdlVisualSummary / :StrdlVisualSnapshot',
+    '  :StrdlExportWav / :StrdlExportPng / :StrdlExportEvents / :StrdlConfigureOsc / :StrdlConfigureMidi',
     '  session=' .. tostring(info.runtime.session) .. ' state=' .. tostring(info.runtime.state),
   }
   vim.notify(table.concat(lines, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })

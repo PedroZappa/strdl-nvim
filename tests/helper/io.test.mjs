@@ -1,0 +1,345 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createDispatcher, handleLine } from '../../runtime-helper/index.mjs';
+import { request, serialize } from '../../runtime-helper/protocol.mjs';
+import { createOscPeer } from '../harness/osc_peer.mjs';
+
+function wavBytes() {
+  const data = Buffer.from([0x00, 0x01, 0x00, 0xff]);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(8000, 24);
+  header.writeUInt32LE(16000, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
+}
+
+function makeEngine() {
+  return {
+    calls: [],
+    audioApplied: [],
+    reinitCount: 0,
+    async configureAudio(options) {
+      this.audioApplied.push(options);
+      return { applied: { ...options } };
+    },
+    async renderPatternAudio(options) {
+      this.calls.push({ method: 'renderPatternAudio', options });
+      return wavBytes();
+    },
+    async initAudio() {
+      this.reinitCount += 1;
+    },
+    async logs() {
+      return [];
+    },
+    async stop() {},
+    async pause() {},
+    async hush() {},
+    async tempo() {},
+    async mute() {},
+    async close() {},
+  };
+}
+
+function makeMidiPeer() {
+  return {
+    requests: [],
+    configure(options) {
+      this.requests.push(options);
+      return { applied: options.enable === true };
+    },
+  };
+}
+
+function dispatcherFor(options = {}) {
+  const emitted = [];
+  const dispatcher = createDispatcher({
+    chromiumVersionResolver: async () => 'fake-chromium',
+    engineFactory: async () => options.engine || makeEngine(),
+    ...options,
+    emit: (message) => emitted.push(message),
+  });
+  return {
+    dispatcher,
+    emitted,
+    close: () => dispatcher.close(),
+  };
+}
+
+async function call(handle, id, method, params = {}) {
+  handle.emitted.length = 0;
+  await handleLine(serialize(request(id, method, params)), handle.dispatcher, (message) => handle.emitted.push(message));
+  const response = handle.emitted.find((message) => message.id === id && typeof message.ok === 'boolean');
+  assert.ok(response, `no response for ${method}`);
+  return response;
+}
+
+async function ready(handle) {
+  const hello = await call(handle, 1, 'hello', { engine: { mode: 'hidden' } });
+  assert.equal(hello.ok, true);
+  const connect = await call(handle, 2, 'connect', { provider: 'headless' });
+  assert.equal(connect.ok, true);
+}
+
+export default [
+  {
+    name: 'I/O capabilities reflect explicit opt-in settings',
+    fn: async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp11-cap-'));
+      const dispatcher = dispatcherFor({
+        io: {
+          export: { dir: root, wav: true, png: false, events: true },
+          osc: { enable: true, host: '127.0.0.1', port: 9001 },
+          midi: { enable: false },
+        },
+      });
+      const defaults = dispatcherFor({});
+      try {
+        const hello = await call(dispatcher, 1, 'hello', {});
+        assert.equal(hello.ok, true);
+        assert.deepEqual(hello.result.capabilities.export, ['wav', 'events']);
+        assert.equal(hello.result.capabilities.osc, true);
+        assert.equal(hello.result.capabilities.midi, false);
+
+        const defaultHello = await call(defaults, 1, 'hello', {});
+        assert.deepEqual(defaultHello.result.capabilities.export, []);
+        assert.equal(defaultHello.result.capabilities.osc, false);
+        assert.equal(defaultHello.result.capabilities.midi, false);
+      } finally {
+        await dispatcher.close();
+        await defaults.close();
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'hello I/O settings drive helper capabilities and export gates',
+    fn: async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp11-hello-io-'));
+      const engine = makeEngine();
+      const dispatcher = dispatcherFor({ engine });
+      try {
+        const hello = await call(dispatcher, 1, 'hello', {
+          io: {
+            export: { dir: root, wav: true, png: false, events: false },
+            osc: { enable: false, host: '127.0.0.1', port: 9003 },
+            midi: { enable: true },
+          },
+        });
+        assert.equal(hello.ok, true);
+        assert.deepEqual(hello.result.capabilities.export, ['wav']);
+        assert.equal(hello.result.capabilities.osc, false);
+        assert.equal(hello.result.capabilities.midi, true);
+
+        const connect = await call(dispatcher, 2, 'connect', {
+          provider: 'headless',
+          io: { export: { dir: root, wav: true, png: false, events: false } },
+        });
+        assert.equal(connect.ok, true);
+        const result = await call(dispatcher, 3, 'export.wav', { path: path.join(root, 'hello.wav') });
+        assert.equal(result.ok, true);
+        assert.equal(engine.reinitCount, 1);
+        const bytes = await readFile(path.join(root, 'hello.wav'));
+        assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
+      } finally {
+        await dispatcher.close();
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'audio knobs respect the reported Strudel version',
+    fn: async () => {
+      const engineParams = {
+        max_polyphony: 24,
+        multi_channel_orbits: true,
+        audio_device_name: 'BuiltIn',
+        disable_worklets: true,
+      };
+      const expected = {
+        maxPolyphony: 24,
+        multiChannelOrbits: true,
+        audioDeviceName: 'BuiltIn',
+        disableWorklets: true,
+      };
+      const supportedEngine = makeEngine();
+      const supported = dispatcherFor({
+        engine: supportedEngine,
+        strudelPackages: {
+          '@strudel/web': '1.3.0',
+          '@strudel/repl': '1.3.0',
+          '@strudel/draw': '1.2.6',
+        },
+      });
+      const legacyEngine = makeEngine();
+      const legacy = dispatcherFor({
+        engine: legacyEngine,
+        strudelPackages: {
+          '@strudel/web': '1.2.0',
+          '@strudel/repl': '1.2.0',
+          '@strudel/draw': '1.2.6',
+        },
+      });
+
+      try {
+        const supportedHello = await call(supported, 1, 'hello', { engine: engineParams });
+        assert.equal(supportedHello.ok, true);
+        assert.deepEqual(supportedHello.result.audio.applied, expected);
+        assert.deepEqual(supportedHello.result.audio.ignored, []);
+        const supportedConnect = await call(supported, 2, 'connect', { provider: 'headless' });
+        assert.equal(supportedConnect.ok, true);
+        assert.ok(supportedEngine.audioApplied.length > 0);
+        assert.deepEqual(supportedEngine.audioApplied.at(-1), expected);
+
+        const legacyHello = await call(legacy, 1, 'hello', { engine: engineParams });
+        assert.equal(legacyHello.ok, true);
+        assert.deepEqual(legacyHello.result.audio.applied, {});
+        assert.deepEqual(legacyHello.result.audio.ignored, Object.keys(engineParams));
+        const legacyConnect = await call(legacy, 2, 'connect', { provider: 'headless' });
+        assert.equal(legacyConnect.ok, true);
+        assert.deepEqual(legacyEngine.audioApplied, []);
+      } finally {
+        await supported.close();
+        await legacy.close();
+      }
+    },
+  },
+  {
+    name: 'hidden WAV rendering suppresses the vendored download click',
+    fn: async () => {
+      const html = await readFile(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
+      assert.match(html, /HTMLAnchorElement\.prototype\.click\s*=\s*function suppressDownloadClick/);
+      assert.match(html, /this\.download\s*&&\s*String\(this\.href\)\.startsWith\('blob:'\)/);
+      assert.match(html, /return 'blob:strdl-local-export'/);
+      assert.match(html, /HTMLAnchorElement\.prototype\.click\s*=\s*anchorClick/);
+    },
+  },
+  {
+    name: 'WAV export writes local bytes and reinitializes audio',
+    fn: async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp11-wav-'));
+      const engine = makeEngine();
+      const dispatcher = dispatcherFor({
+        engine,
+        io: { export: { dir: root, wav: true }, osc: { enable: false }, midi: { enable: false } },
+      });
+      try {
+        await ready(dispatcher);
+        const target = path.join(root, 'set.wav');
+        const result = await call(dispatcher, 3, 'export.wav', { path: target, session: 'default' });
+        assert.equal(result.ok, true);
+        assert.equal(result.result.audio_reinitialized, true);
+        assert.equal(engine.reinitCount, 1);
+        assert.equal(engine.calls[0].method, 'renderPatternAudio');
+        const bytes = await readFile(target);
+        assert.equal(bytes.subarray(0, 4).toString(), 'RIFF');
+        assert.equal(bytes.subarray(8, 12).toString(), 'WAVE');
+
+        const escaped = await call(dispatcher, 4, 'export.wav', { path: '/tmp/outside.wav' });
+        assert.equal(escaped.ok, false);
+        assert.equal(escaped.error.code, 'path_outside_export_dir');
+      } finally {
+        await dispatcher.close();
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'disabled exports and event-log redaction are enforced',
+    fn: async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp11-events-'));
+      const dispatcher = dispatcherFor({ io: { export: { dir: root, wav: false, events: false } } });
+      try {
+        await ready(dispatcher);
+        const disabled = await call(dispatcher, 3, 'export.events', { path: path.join(root, 'off.jsonl') });
+        assert.equal(disabled.ok, false);
+        assert.equal(disabled.error.code, 'io_disabled');
+      } finally {
+        await dispatcher.close();
+      }
+
+      const enabledDispatcher = dispatcherFor({
+        io: { export: { dir: root, wav: false, events: true } },
+      });
+      try {
+        await ready(enabledDispatcher);
+        const target = path.join(root, 'events.jsonl');
+        const result = await call(enabledDispatcher, 4, 'export.events', { path: target });
+        assert.equal(result.ok, true);
+        assert.ok(result.result.count >= 1);
+        const lines = (await readFile(target, 'utf8')).trim().split('\n');
+        for (const line of lines) {
+          const entry = JSON.parse(line);
+          assert.equal(entry.code, 'status');
+          assert.equal(entry.code_ready === undefined, true);
+          assert.equal(entry.base64 === undefined, true);
+        }
+      } finally {
+        await enabledDispatcher.close();
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'OSC peer records connections only when enabled',
+    fn: async () => {
+      const peer = createOscPeer();
+      const dispatcher = dispatcherFor({ oscPeer: peer, io: { osc: { enable: false } } });
+      try {
+        await ready(dispatcher);
+        const off = await call(dispatcher, 3, 'osc.configure', { enable: false });
+        assert.equal(off.ok, true);
+        assert.equal(peer.attempts.length, 0);
+
+        const on = await call(dispatcher, 4, 'osc.configure', {
+          enable: true,
+          host: '127.0.0.1',
+          port: 9002,
+        });
+        assert.equal(on.ok, true);
+        assert.equal(peer.attempts.length, 1);
+        assert.equal(peer.attempts[0].host, '127.0.0.1');
+        assert.equal(peer.attempts[0].port, 9002);
+
+        const invalid = await call(dispatcher, 5, 'osc.configure', { enable: true, port: 70000 });
+        assert.equal(invalid.ok, false);
+        assert.equal(invalid.error.code, 'invalid_params');
+        assert.equal(peer.attempts.length, 1);
+      } finally {
+        await dispatcher.close();
+      }
+    },
+  },
+  {
+    name: 'MIDI peer records access only when enabled',
+    fn: async () => {
+      const peer = makeMidiPeer();
+      const dispatcher = dispatcherFor({ midiPeer: peer, io: { midi: { enable: false } } });
+      try {
+        await ready(dispatcher);
+        const off = await call(dispatcher, 3, 'midi.configure', { enable: false });
+        assert.equal(off.ok, true);
+        assert.equal(peer.requests.length, 0);
+
+        const on = await call(dispatcher, 4, 'midi.configure', { enable: true });
+        assert.equal(on.ok, true);
+        assert.equal(peer.requests.length, 1);
+        assert.equal(peer.requests[0].enable, true);
+      } finally {
+        await dispatcher.close();
+      }
+    },
+  },
+];

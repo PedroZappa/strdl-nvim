@@ -187,6 +187,18 @@ function M.new(options)
       chromium = cfg.runtime.engine.chromium or false,
       launch_args = vim.deepcopy(cfg.runtime.engine.launch_args or {}),
       cdp_port = cfg.runtime.engine.cdp_port,
+      max_polyphony = cfg.runtime.audio.max_polyphony,
+      multi_channel_orbits = cfg.runtime.audio.multi_channel_orbits,
+      audio_device_name = cfg.runtime.audio.audio_device_name or false,
+      disable_worklets = cfg.runtime.audio.disable_worklets,
+    }
+  end
+
+  local function io_config()
+    return {
+      export = vim.deepcopy(cfg.runtime.io.export or {}),
+      osc = vim.deepcopy(cfg.runtime.io.osc or {}),
+      midi = vim.deepcopy(cfg.runtime.io.midi or {}),
     }
   end
 
@@ -194,7 +206,7 @@ function M.new(options)
     name = M.NAME,
 
     hello = function(callback)
-      request('hello', { engine = engine_config() }, callback)
+      request('hello', { engine = engine_config(), io = io_config() }, callback)
     end,
 
     consent = function(opts, callback)
@@ -206,6 +218,7 @@ function M.new(options)
       request('connect', {
         provider = M.NAME,
         engine = engine_config(),
+        io = io_config(),
       }, callback)
     end,
 
@@ -273,6 +286,26 @@ function M.new(options)
 
     ['visual.snapshot'] = function(opts, callback)
       request('visual.snapshot', opts, callback)
+    end,
+
+    ['export.wav'] = function(opts, callback)
+      request('export.wav', opts, callback)
+    end,
+
+    ['export.png'] = function(opts, callback)
+      request('export.png', opts, callback)
+    end,
+
+    ['export.events'] = function(opts, callback)
+      request('export.events', opts, callback)
+    end,
+
+    ['osc.configure'] = function(opts, callback)
+      request('osc.configure', opts, callback)
+    end,
+
+    ['midi.configure'] = function(opts, callback)
+      request('midi.configure', opts, callback)
     end,
 
     status = function()

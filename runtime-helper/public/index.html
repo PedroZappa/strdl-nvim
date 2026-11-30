@@ -30,6 +30,8 @@
     const PATTERN_QUEUE_LIMIT = 512;
     let patternCycle = 0;
     let patternDrops = 0;
+    let repl = null;
+    let audioConfig = {};
 
     function findVisualCanvas(source, view) {
       const canvases = Array.from(document.querySelectorAll('canvas'));
@@ -116,6 +118,15 @@
       return result;
     }
 
+    async function blobToBase64(blob) {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = '';
+      for (let index = 0; index < bytes.length; index += 8192) {
+        binary += String.fromCharCode(...bytes.subarray(index, index + 8192));
+      }
+      return btoa(binary);
+    }
+
     function unavailableMirror(message) {
       const fail = () => Promise.reject(new Error(message));
       window.strudelMirror = {
@@ -131,6 +142,10 @@
         status: () => ({ state: 'unavailable', reason: message }),
         captureFrame: () => null,
         patternEvents: () => null,
+        renderPatternAudio: fail,
+        initAudio: fail,
+        configureAudio: () => ({ applied: {} }),
+        configureMidi: () => ({ applied: { enable: false } }),
         repl: { state: { evalError: message } },
       };
       status.textContent = `strdl hidden engine: ${message}`;
@@ -140,7 +155,7 @@
       const web = await import('@strudel/web');
       const webEvaluate = typeof web.evaluate === 'function' ? web.evaluate : null;
       if (typeof web.initStrudel === 'function') {
-        await web.initStrudel();
+        repl = await web.initStrudel();
       }
 
       let editor = null;
@@ -249,6 +264,87 @@
         async mute(state) {
           if (editor && typeof editor.setMute === 'function') {
             await editor.setMute(Boolean(state));
+          }
+        },
+        async renderPatternAudio(payload = {}) {
+          const pattern = editor?.repl?.state?.pattern ?? repl?.state?.pattern ?? null;
+          if (!pattern || typeof pattern.queryArc !== 'function') {
+            throw new Error('no active pattern is available to render');
+          }
+          const cps = Number(payload.cps) > 0 ? Number(payload.cps) : (Number(repl?.state?.cps) || 1);
+          const begin = Number.isFinite(Number(payload.begin)) ? Number(payload.begin) : 0;
+          const end = Number(payload.end) > begin ? Number(payload.end) : begin + 4;
+          const sampleRate = Number(payload.sample_rate) > 0 ? Number(payload.sample_rate) : 44100;
+          const maxPolyphony = payload.maxPolyphony ?? audioConfig.maxPolyphony;
+          const multiChannelOrbits = payload.multiChannelOrbits ?? audioConfig.multiChannelOrbits;
+
+          let captured = null;
+          const createObjectURL = URL.createObjectURL;
+          const anchorClick = HTMLAnchorElement.prototype.click;
+          URL.createObjectURL = (object) => {
+            if (object instanceof Blob && String(object.type).includes('audio')) {
+              captured = object;
+              return 'blob:strdl-local-export';
+            }
+            return createObjectURL.call(URL, object);
+          };
+          HTMLAnchorElement.prototype.click = function suppressDownloadClick() {
+            if (this.download && String(this.href).startsWith('blob:')) {
+              return;
+            }
+            return anchorClick.call(this);
+          };
+          try {
+            await web.renderPatternAudio(
+              pattern,
+              cps,
+              begin,
+              end,
+              sampleRate,
+              maxPolyphony,
+              multiChannelOrbits,
+            );
+          } finally {
+            URL.createObjectURL = createObjectURL;
+            HTMLAnchorElement.prototype.click = anchorClick;
+          }
+          if (!captured) {
+            throw new Error('renderPatternAudio did not produce an audio blob');
+          }
+          return { encoding: 'base64', data: await blobToBase64(captured) };
+        },
+        async initAudio(options = {}) {
+          if (typeof web.initAudio !== 'function') {
+            return { applied: false };
+          }
+          await web.initAudio({ ...audioConfig, ...options });
+          return { applied: true };
+        },
+        configureAudio(options = {}) {
+          for (const key of [
+            'maxPolyphony',
+            'multiChannelOrbits',
+            'audioDeviceName',
+            'disableWorklets',
+          ]) {
+            if (options[key] !== undefined) {
+              audioConfig[key] = options[key];
+            }
+          }
+          return { applied: { ...audioConfig } };
+        },
+        async configureMidi(options = {}) {
+          if (options.enable !== true) {
+            return { applied: { enable: false } };
+          }
+          if (typeof navigator.requestMIDIAccess !== 'function') {
+            return { applied: { enable: false, reason: 'unsupported' } };
+          }
+          try {
+            await navigator.requestMIDIAccess();
+            return { applied: { enable: true } };
+          } catch (error) {
+            return { applied: { enable: false, reason: error?.name ?? 'denied' } };
           }
         },
         logs: () => logs.slice(),

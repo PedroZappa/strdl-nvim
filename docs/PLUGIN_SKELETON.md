@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus the WP1–WP7 deterministic cores/gate, the WP8 deterministic observability core, and the WP9 deterministic visual core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, thin commands, and opt-in real hidden-Chromium evaluation/stop/panic-control verification reported in `docs/TEST_PLAN.md`. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP8 implements advisory perf counters, bounded event backpressure, strict control priority with helper-side cancellation, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, a local JSON `health_report()`, a local advisory timing tool, and opt-in real hidden-engine frame/eval/metrics verification reported in `docs/TEST_PLAN.md`. WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after that smoke verified a real draw PNG frame; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and advisory latency/fps measurement with onboarding UX scoped to WP12; WP6 is DONE after opt-in real Telescope and pinned-parser highlighting verification; WP7 is DONE after required CI run 46315070324 passed all four platform/version jobs at candidate commit `670e07a`; WP8 is DONE after required CI run 46380252373 passed at release commit `e330338` and the v0.1.0 tag and GitHub release were published. WP9's six-view/focus/snapshot/accessibility core is implemented, Hydra assets are vendored with approved AGPL pins, and the opt-in real Hydra PNG capture passed, so WP9 is DONE. WP10 implements data-only project config, stable snippet/sample ids, session-scoped trust, bounded versioned state under `stdpath('data')`, and local sample browsing through the shared picker; it is verified locally. Full export, onboarding, and multi-session work remains WP11–WP13.
+**Status: design contract plus the WP1–WP7 deterministic cores/gate, the WP8 deterministic observability core, the WP9 deterministic visual core, and the WP11 deterministic I/O core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, thin commands, and opt-in real hidden-Chromium evaluation/stop/panic-control verification reported in `docs/TEST_PLAN.md`. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP8 implements advisory perf counters, bounded event backpressure, strict control priority with helper-side cancellation, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, a local JSON `health_report()`, a local advisory timing tool, and opt-in real hidden-engine frame/eval/metrics verification reported in `docs/TEST_PLAN.md`. WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after that smoke verified a real draw PNG frame; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and advisory latency/fps measurement with onboarding UX scoped to WP12; WP6 is DONE after opt-in real Telescope and pinned-parser highlighting verification; WP7 is DONE after required CI run 46315070324 passed all four platform/version jobs at candidate commit `670e07a`; WP8 is DONE after required CI run 46380252373 passed at release commit `e330338` and the v0.1.0 tag and GitHub release were published. WP9's six-view/focus/snapshot/accessibility core is implemented, Hydra assets are vendored with approved AGPL pins, and the opt-in real Hydra PNG capture passed, so WP9 is DONE. WP10 implements data-only project config, stable snippet/sample ids, session-scoped trust, bounded versioned state under `stdpath('data')`, and local sample browsing through the shared picker; it is verified locally. WP11 implements local WAV/PNG/event-log export, opt-in OSC/WebMIDI configuration, and validated audio knobs behind explicit runtime gates; it passes 211 deterministic checks with no network, device, or telemetry. Onboarding and multi-session work remains WP12–WP13.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -86,7 +86,7 @@ strdl.nvim/
 │   │   ├── api.lua
 │   │   ├── session.lua
 │   │   ├── workspace.lua
-│   │   ├── capture.lua
+│   │   ├── export.lua
 │   │   ├── snippets.lua
 │   │   ├── visual.lua
 │   │   ├── telescope.lua
@@ -183,7 +183,7 @@ Notes on the proposed tree:
 - `lsp/strudel_lsp.lua` is a config module loaded through `runtimepath`; it does not implement a language server.
 - `runtime-helper/browser.mjs` would own the hidden Chromium instance for the `headless` provider. It is not a user-facing browser-attach bridge.
 - No file for the old visible-browser attach provider is planned in the initial skeleton; that mode is deferred/advanced only.
-- `lua/strdl/session.lua` and `lua/strdl/capture.lua` remain design stubs for the lifecycle and export contracts in section 11; `lua/strdl/workspace.lua` implements the data-only project-config, trust, and state contract.
+- `lua/strdl/session.lua` remains a design stub for the multi-session contract in section 11; `lua/strdl/export.lua` implements the section 11.4 gates, and `lua/strdl/workspace.lua` implements the data-only project-config, trust, and state contract.
 
 ---
 
@@ -214,7 +214,7 @@ Notes on the proposed tree:
 | `lua/strdl/health_report.lua` | Local JSON health report with schema `strdl/health_report/1`. |
 | `lua/strdl/session.lua` | Default `default` session, lifecycle transitions, consent state, `VimLeavePre` reaping, experimental `sessions()` registry. |
 | `lua/strdl/workspace.lua` | Data-only `.strdl/config.json` loading, precedence, snippet metadata, local sample root, insert/undo semantics. |
-| `lua/strdl/capture.lua` | Stubs for WAV/PNG/event export and optional OSC/MIDI configuration. |
+| `lua/strdl/export.lua` | Explicit local WAV/PNG/event export and opt-in OSC/MIDI configuration through the shared runtime gates. |
 | `lua/strdl/snippets.lua` | Snippet directory discovery, entry normalization, `vim.ui.select` fallback parity, load/insert/preview actions. |
 | `lua/telescope/_extensions/strdl.lua` | Thin Telescope entrypoint that registers the `strdl` extension and delegates to `lua/strdl/telescope.lua`. |
 | `lua/strdl/telescope.lua` | Shared picker implementation, syntax-highlighted preview, action mappings, and Telescope availability checks. |
@@ -351,7 +351,14 @@ local defaults = {
       frame_budget_ms = 4,
       track_metrics = true,
     },
-    audio = { gain = 1.0, output_latency_ms = 20 },
+    audio = {
+      gain = 1.0,
+      output_latency_ms = 20,
+      max_polyphony = 16,
+      multi_channel_orbits = false,
+      audio_device_name = false,
+      disable_worklets = false,
+    },
     io = {
       osc = { enable = false, host = '127.0.0.1', port = 8080 },
       midi = { enable = false },
@@ -789,7 +796,7 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field status fun(): table
 ```
 
-The WP3-implemented subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`, with bounded reconnect/backoff and helper-side reattach around that core. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility` (alias `visual_visibility`), and `visual_status`. WP9 adds helper `visual.snapshot`; export and I/O methods above remain WP11 contractual placeholders and currently answer `method_not_found` in the Node helper.
+The WP3-implemented subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`, with bounded reconnect/backoff and helper-side reattach around that core. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility` (alias `visual_visibility`), and `visual_status`. WP9 adds helper `visual.snapshot`; WP11 adds `export.wav`, `export.png`, `export.events`, `osc.configure`, and `midi.configure` with default-off gates.
 
 Planned `meta` examples:
 
@@ -861,7 +868,7 @@ Event envelope:
 
 Handshake and consent:
 
-- The first request on every connection must be `hello`. It returns `helper_version`, `protocol_version`, `strudel_packages`, `chromium_version`, and `capabilities`. Placeholder `<resolved>` values above are discovered at handshake time from local package metadata and the configured/discovered Chromium executable; they are not asserted by this design. Unresolvable values remain `unavailable`/`unknown` and health warns rather than inventing them. `capabilities.export` stays empty while export methods are deferred. After a successful start, `:checkhealth strdl` prints all five fields with capability values and `health_report()` includes them alongside perf counters and versioned status/event schemas.
+- The first request on every connection must be `hello`. The headless provider sends `{ engine, io }`; the helper applies validated audio and I/O settings and returns `helper_version`, `protocol_version`, `strudel_packages`, `chromium_version`, `capabilities`, and `audio`. Placeholder `<resolved>` values above are discovered at handshake time from local package metadata and the configured/discovered Chromium executable; they are not asserted by this design. Unresolvable values remain `unavailable`/`unknown` and health warns rather than inventing them. `audio.applied` and `audio.ignored` mirror the knobs accepted for the reported `@strudel/web` version; a version below 1.3.0 or an unresolvable version leaves the engine config unchanged and emits an `audio_knobs_ignored` warning. `capabilities.export` lists only locally enabled kinds, and `capabilities.osc`/`capabilities.midi` reflect explicit opt-in. `connect` repeats the same configuration so a reattached helper agrees with the client. After a successful start, `:checkhealth strdl` prints all five handshake fields with capability values and `health_report()` includes them alongside perf counters and versioned status/event schemas.
 - `protocol_version` must equal `strdl/1`; otherwise the helper returns `protocol_version_mismatch` and the connection is not used. Protocol errors surface a code/message with a reason in status and logs; envelope payload data is never copied into them.
 - `connect` only attaches the transport and no longer carries an `autoplay_consent` flag. It never performs a gesture.
 - Gesture-dependent requests require a successful `consent` with `{ "autoplay": true }` in the same session. This is driven by `:StrdlEnableAudio` / `strdl.grant_autoplay()`. `runtime.engine.autoplay_gesture = false` never grants; `'prompt'` may ask but never auto-grants. Consent is per session and is never persisted.
@@ -870,9 +877,9 @@ Methods:
 
 | Method | Params | Result |
 | --- | --- | --- |
-| `hello` | `{}` | `{ helper_version, protocol_version, strudel_packages, chromium_version, capabilities }` |
+| `hello` | `{ engine?, io? }` | `{ helper_version, protocol_version, strudel_packages, chromium_version, capabilities, audio }` |
 | `consent` | `{ autoplay }` | `{ granted, scope = 'session' }` |
-| `connect` | `{ provider }` | `{ state, provider, engine }` |
+| `connect` | `{ provider, engine?, io? }` | `{ state, provider, engine }` |
 | `disconnect` | `{}` | `{ state }` |
 | `evaluate` | `{ code, meta }` | `{ ok, eval_error?, latency_ms, skipped?, reason? }` |
 | `stop` | `{}` | `{}` |
@@ -895,9 +902,9 @@ Methods:
 | `midi.configure` | `{ enable? }` | `{ applied }` |
 | `status` | `{}` | `{ state, provider, session, engine, consent }` |
 
-WP3 implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus bounded reconnect after unexpected exit and helper-side reattach after disconnect. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`/`visual_visibility`, and `visual_status`. WP9 implements helper `visual.snapshot`; export and I/O rows above belong to WP11 and currently return `method_not_found`.
+WP3 implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus bounded reconnect after unexpected exit and helper-side reattach after disconnect. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`/`visual_visibility`, and `visual_status`. WP9 implements helper `visual.snapshot`; WP11 implements all export and I/O rows above behind explicit gates.
 
-Error codes (lower snake_case strings; visual frame codes are implemented, I-O codes remain planned):
+Error codes (lower snake_case strings; visual frame and I/O codes are implemented):
 
 | Code | Meaning |
 | --- | --- |
@@ -914,6 +921,11 @@ Error codes (lower snake_case strings; visual frame codes are implemented, I-O c
 | `invalid_view` | A visual view is not in the active WP4 source/view subset; the payload is discarded. |
 | `frame_oversize` | A captured frame exceeded `max_frame_bytes`; the payload is discarded. |
 | `method_not_found` | Unknown method name. |
+| `io_disabled` | The requested export kind or I/O output is disabled by `runtime.io`. |
+| `path_outside_export_dir` | A requested export path escaped `runtime.io.export.dir`. |
+| `invalid_export` | The engine returned no usable audio or PNG bytes. |
+| `audio_reinit_failed` | Audio could not be reinitialized after WAV rendering. |
+| `io_unavailable` | The helper has no WebSocket client or WebMIDI backend available. |
 | `eval_error` | Strudel evaluation reported an error. |
 
 Concrete request examples:
@@ -943,6 +955,8 @@ The following `visual.snapshot` example is implemented in WP9; buffered-frame fa
 ```json
 {"version":"strdl/1","id":8,"method":"visual.snapshot","params":{"source":"draw","window":"strdl://visual/draw","path":".strdl/export/draw.png"}}
 ```
+
+The following WP11 examples are explicit requests; exports write only within the configured local export directory and OSC/MIDI stay disconnected unless enabled.
 
 ```json
 {"version":"strdl/1","id":9,"method":"export.events","params":{"path":".strdl/export/events.jsonl","session":"default"}}
@@ -1328,20 +1342,26 @@ Recents (capped at 20) and favorites (capped at 100) are workspace-scoped, versi
 
 ### 11.4 Capture, OSC/MIDI, and audio knobs
 
-`lua/strdl/capture.lua` is a stub for the `runtime.io.export` and `runtime.io.osc` / `runtime.io.midi` gates:
+`lua/strdl/export.lua` implements the `runtime.io.export`, `runtime.io.osc`, and `runtime.io.midi` gates:
 
 ```lua
--- Design stubs; no implementation exists.
--- strdl.capture.wav({ path, session? })   -> protocol export.wav
--- strdl.capture.png({ path, source, window? }) -> protocol visual.snapshot / export.png
--- strdl.capture.events({ path, session? }) -> protocol export.events
--- strdl.capture.configure_osc({ enable?, host?, port? }) -> protocol osc.configure
--- strdl.capture.configure_midi({ enable? }) -> protocol midi.configure
+-- Explicit local exports; paths are resolved inside runtime.io.export.dir.
+strdl.export.wav({ path?, session? }, callback)
+strdl.export.png({ path?, source?, window? }, callback)
+strdl.export.events({ path?, session? }, callback)
+
+-- Opt-in external configuration; both default to disabled.
+strdl.export.configure_osc({ enable?, host?, port? }, callback)
+strdl.export.configure_midi({ enable? }, callback)
 ```
 
-- All export methods default to disabled (`runtime.io.export.wav/png/events = false`) and write only under `runtime.io.export.dir`.
-- OSC defaults to `enable = false`, `host = '127.0.0.1'`, `port = 8080`; MIDI defaults to `enable = false`. No socket or MIDI port is opened unless explicitly enabled.
-- Audio knobs (`runtime.audio.gain`, `runtime.audio.output_latency_ms`) are applied only after consent; no audio starts before an explicit grant.
+The public facade exposes the same operations as `strdl.export_wav`, `strdl.export_png`, `strdl.export_events`, `strdl.configure_osc`, and `strdl.configure_midi`. The matching commands are `:StrdlExportWav [path]`, `:StrdlExportPng [path]`, `:StrdlExportEvents [path]`, `:StrdlConfigureOsc on|off [host] [port]`, and `:StrdlConfigureMidi on|off`.
+
+- All export methods default to disabled (`runtime.io.export.wav/png/events = false`) and write only under `runtime.io.export.dir` (default `.strdl/export`). Client and helper both enforce the boundary.
+- WAV export renders the active pattern with offline `renderPatternAudio()`, writes validated RIFF/WAVE bytes, and calls `initAudio()` afterward; the result reports `audio_reinitialized`. PNG export reuses helper `visual.snapshot`. Event export writes bounded JSONL containing only redacted structured fields.
+- OSC defaults to `enable = false`, `host = '127.0.0.1'`, `port = 8080`; MIDI defaults to `enable = false`. No socket or MIDI access is requested unless explicitly enabled through `configure_osc`/`configure_midi`.
+- `runtime.audio` defaults are `max_polyphony = 16`, `multi_channel_orbits = false`, `audio_device_name = false`, and `disable_worklets = false`. They are validated at setup, sent as `{ engine, io }` in `hello`/`connect`, and mapped to Strudel camelCase knobs by the helper. The helper gates them on the handshake-reported `@strudel/web` version (minimum 1.3.0), reports `audio.applied` / `audio.ignored`, and leaves the engine config unchanged with an `audio_knobs_ignored` warning on an unresolvable or unsupported version. `custom`/`noop` providers ignore unsupported audio safely.
+- No export or I/O action starts during evaluation. Audio still requires the existing per-session `:StrdlEnableAudio` grant before a pattern starts.
 
 ---
 
@@ -1383,4 +1403,4 @@ plugin/strdl.lua
               └── subscribe to status/log/error/frame/pattern-events/visual-status callbacks
 ```
 
-Initialization must not start the Node helper when `runtime.enable = false` or `provider = 'noop'`, must not open a visible browser window for the default provider, and must not start audio, visuals, OSC, MIDI, or exports without the planned explicit consent/config gates. All subsystems degrade independently: editing, Tree-sitter, LSP, runtime evaluation, and visuals have separate failure boundaries, so a failure in one does not disable the others.
+Initialization must not start the Node helper when `runtime.enable = false` or `provider = 'noop'`, must not open a visible browser window for the default provider, and must not start audio, visuals, OSC, MIDI, or exports without the explicit consent/config gates. All subsystems degrade independently: editing, Tree-sitter, LSP, runtime evaluation, and visuals have separate failure boundaries, so a failure in one does not disable the others.

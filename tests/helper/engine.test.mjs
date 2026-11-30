@@ -500,28 +500,32 @@ export default [
     },
   },
   {
-    name: 'deferred export, OSC, and MIDI methods report method_not_found',
+    name: 'I/O defaults are disabled and unknown methods report method_not_found',
     async fn() {
       const dispatcher = createDispatcher({ emit: () => {} });
-      await dispatcher.dispatch(request(1, 'hello', {}));
-
-      const deferred = [
-        'export.wav',
-        'export.png',
-        'export.events',
-        'osc.configure',
-        'midi.configure',
-      ];
+      const hello = await dispatcher.dispatch(request(1, 'hello', {}));
+      assert.deepEqual(hello.result.capabilities.export, []);
+      assert.equal(hello.result.capabilities.osc, false);
+      assert.equal(hello.result.capabilities.midi, false);
 
       let id = 2;
-      for (const method of deferred) {
+      for (const method of ['export.wav', 'export.png', 'export.events']) {
         const response = await dispatcher.dispatch(request(id, method, {}));
         assert.equal(response.ok, false, `${method} must not succeed`);
-        assert.equal(response.error.code, 'method_not_found', method);
-        assert.equal(response.error.message, `Method is deferred to a later work package: ${method}`);
+        assert.equal(response.error.code, 'io_disabled', method);
         assert.equal(response.error.retryable, false);
         id += 1;
       }
+
+      const osc = await dispatcher.dispatch(request(id, 'osc.configure', {}));
+      assert.equal(osc.ok, true);
+      assert.equal(osc.result.applied.enable, false);
+      id += 1;
+
+      const midi = await dispatcher.dispatch(request(id, 'midi.configure', {}));
+      assert.equal(midi.ok, true);
+      assert.equal(midi.result.applied.enable, false);
+      id += 1;
 
       const snapshot = await dispatcher.dispatch(request(id, 'visual.snapshot', { source: 'draw' }));
       assert.equal(snapshot.ok, false);

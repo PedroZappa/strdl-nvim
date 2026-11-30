@@ -4,6 +4,7 @@ import engineTests from './engine.test.mjs';
 import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
 import metricsTests from './metrics.test.mjs';
+import ioTests from './io.test.mjs';
 
 const suites = {
   protocol: protocolTests,
@@ -11,6 +12,7 @@ const suites = {
   events: eventsTests,
   visual: visualTests,
   metrics: metricsTests,
+  io: ioTests,
 };
 
 const selected = process.env.STRDL_HELPER_TESTS;

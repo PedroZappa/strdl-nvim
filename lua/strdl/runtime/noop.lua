@@ -8,6 +8,16 @@ local function ok(callback, result)
   end
 end
 
+local function unavailable(method, callback)
+  if callback then
+    callback({
+      code = 'method_not_found',
+      message = 'noop provider does not implement ' .. method,
+      retryable = false,
+    }, nil)
+  end
+end
+
 function M.new()
   local state = 'ready'
 
@@ -65,6 +75,22 @@ function M.new()
       if callback then
         callback({ code = 'method_not_found', message = 'noop provider has no PNG snapshot', retryable = false }, nil)
       end
+    end,
+
+    ['export.wav'] = function(_, callback)
+      unavailable('export.wav', callback)
+    end,
+    ['export.png'] = function(_, callback)
+      unavailable('export.png', callback)
+    end,
+    ['export.events'] = function(_, callback)
+      unavailable('export.events', callback)
+    end,
+    ['osc.configure'] = function(_, callback)
+      ok(callback, { applied = { enable = false } })
+    end,
+    ['midi.configure'] = function(_, callback)
+      ok(callback, { applied = { enable = false } })
     end,
 
     status = function()

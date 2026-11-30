@@ -1,6 +1,6 @@
 # strdl.nvim — Product and Technical Specification
 
-**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 is DONE after the opt-in real hidden-Chromium smoke passed with local vendored assets. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is implemented; the opt-in hidden-Chromium smoke verified a real draw PNG frame from bundled assets, so WP4 is DONE. WP5's deterministic evaluation, feedback, command, and UI core is implemented: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned `StrdlEvalPre`/`StrdlEvalPost`, eval marks, quickfix/scratch logs, canonical API, and thin commands. Opt-in real hidden-Chromium evaluation/stop/panic-control verification and the local advisory latency/fps measurement passed; onboarding UX is scoped to WP12, so WP5 is DONE. WP6's deterministic snippet/Telescope core is implemented: sorted discovery with optional metadata and non-fatal errors, a Telescope extension registered only when Telescope is available, an action-identical `vim.ui.select` fallback, syntax-highlighted previews, new-buffer/insert/preview-only actions, and no auto-eval-on-pick. Opt-in real Telescope verification and active Tree-sitter highlighting with the pinned parser passed; snippet trust/recents/samples are implemented in WP10, so WP6 is DONE. WP7's named deterministic test layers, first-release CI workflow, opt-in real LSP/Telescope/ABI/engine scripts, changelog, and release checklist are in this increment; helper lockfile pins, bundled Strudel assets, the real hidden-engine smoke, and the pinned-v1 real LSP smoke are present and verified on this machine. Required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`, so WP7 is DONE. WP8's deterministic observability core is implemented: advisory eval/frame/event/control counters, bounded event backpressure, strict control priority, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, and a local JSON `health_report()`. The local advisory timing measurement and the opt-in real hidden-engine frame burst/heavy-eval/bounded-metrics verification are reported in `docs/TEST_PLAN.md` without gating CI; required CI run 46380252373 passed at release commit `e330338`, and the v0.1.0 tag and GitHub release are published, so WP8 is DONE. WP9's six-view/focus/snapshot/accessibility core is implemented, Hydra assets are vendored with approved AGPL pins, and the opt-in real hidden-Chromium Hydra PNG capture passed, so WP9 is DONE. WP10 is implemented: data-only project config, deterministic snippet trust/state, and local sample browsing. Full export and external I/O are WP11. All other features remain planned/proposed unless the implementation plan marks them complete.
+**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 is DONE after the opt-in real hidden-Chromium smoke passed with local vendored assets. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is implemented; the opt-in hidden-Chromium smoke verified a real draw PNG frame from bundled assets, so WP4 is DONE. WP5's deterministic evaluation, feedback, command, and UI core is implemented: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned `StrdlEvalPre`/`StrdlEvalPost`, eval marks, quickfix/scratch logs, canonical API, and thin commands. Opt-in real hidden-Chromium evaluation/stop/panic-control verification and the local advisory latency/fps measurement passed; onboarding UX is scoped to WP12, so WP5 is DONE. WP6's deterministic snippet/Telescope core is implemented: sorted discovery with optional metadata and non-fatal errors, a Telescope extension registered only when Telescope is available, an action-identical `vim.ui.select` fallback, syntax-highlighted previews, new-buffer/insert/preview-only actions, and no auto-eval-on-pick. Opt-in real Telescope verification and active Tree-sitter highlighting with the pinned parser passed; snippet trust/recents/samples are implemented in WP10, so WP6 is DONE. WP7's named deterministic test layers, first-release CI workflow, opt-in real LSP/Telescope/ABI/engine scripts, changelog, and release checklist are in this increment; helper lockfile pins, bundled Strudel assets, the real hidden-engine smoke, and the pinned-v1 real LSP smoke are present and verified on this machine. Required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`, so WP7 is DONE. WP8's deterministic observability core is implemented: advisory eval/frame/event/control counters, bounded event backpressure, strict control priority, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, and a local JSON `health_report()`. The local advisory timing measurement and the opt-in real hidden-engine frame burst/heavy-eval/bounded-metrics verification are reported in `docs/TEST_PLAN.md` without gating CI; required CI run 46380252373 passed at release commit `e330338`, and the v0.1.0 tag and GitHub release are published, so WP8 is DONE. WP9's six-view/focus/snapshot/accessibility core is implemented, Hydra assets are vendored with approved AGPL pins, and the opt-in real hidden-Chromium Hydra PNG capture passed, so WP9 is DONE. WP10 is implemented: data-only project config, deterministic snippet trust/state, and local sample browsing. WP11's deterministic export/OSC/MIDI/audio-knob layer is implemented and passes 211 checks with fakes only; real external devices are opt-in. All other features remain planned/proposed unless the implementation plan marks them complete.
 
 **Name:** `strdl.nvim` — chosen to avoid the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance. See [section 14](#14-risks-open-questions-and-decisions).
 
@@ -290,14 +290,23 @@ require('strdl').setup({
       -- false = never simulate a gesture; 'prompt' = ask on first audio start.
       autoplay_gesture = false,
       prebake = nil, -- optional JS prebake callback name/expression
-      -- Lua snake_case mirrors Strudel knobs maxPolyphony, multiChannelOrbits,
-      -- audioDeviceName, and disableWorklets where the runtime supports them.
-      audio = { -- planned knobs forwarded to the Strudel runtime
-        max_polyphony = nil,
-        multi_channel_orbits = nil,
-        audio_device_name = nil,
-        disable_worklets = false,
-      },
+    },
+    -- Canonical audio schema: these Lua snake_case names mirror the Strudel
+    -- knobs maxPolyphony, multiChannelOrbits, audioDeviceName, and
+    -- disableWorklets. The older runtime.engine.audio and capture.* planning
+    -- names were never accepted by config_version = 1 and are not migrated.
+    audio = {
+      gain = 1.0,
+      output_latency_ms = 20,
+      max_polyphony = 16,
+      multi_channel_orbits = false,
+      audio_device_name = false, -- false = configured system output
+      disable_worklets = false,
+    },
+    io = {
+      osc = { enable = false, host = '127.0.0.1', port = 8080 },
+      midi = { enable = false },
+      export = { dir = '.strdl/export', wav = false, png = false, events = false },
     },
     auto_connect = true, -- attach to the owned helper; :StrdlConnect targets an external one
     reconnect = true, -- bounded internal retry on unexpected helper exit; no extra keys
@@ -358,13 +367,6 @@ require('strdl').setup({
     trust_external = 'warn', -- 'warn' | 'deny' | 'allow'; enforced by WP10
     -- Stable snippet:<workspace-relative> ids, optional @strdl metadata,
     -- bounded recents/favorites, and explicit external-path acceptance.
-  },
-
-  capture = {
-    wav = { enabled = false, path = nil }, -- planned renderPatternAudio() export
-    event_log_json = false,
-    osc = { enabled = false, transport = 'websocket', host = '127.0.0.1', port = 9000 }, -- P2 opt-in
-    midi = { enabled = false }, -- P2 opt-in WebMIDI output
   },
 
   diagnostics = {
@@ -542,7 +544,7 @@ Provider interface (WP3 core):
 }
 ```
 
-Provider methods are plain functions: arguments come first and an `err, result` callback is last. There is no `get_code`/`set_code` mirror path and no hidden synced buffer; every eval carries its code and authoritative `bufnr`. WP3 covers its core surface only. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility` (alias `visual_visibility`), and `visual_status`; WP9 adds helper `visual.snapshot`, while export/I/O methods remain WP11 placeholders. None of these are WP3 DONE criteria. See [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
+Provider methods are plain functions: arguments come first and an `err, result` callback is last. There is no `get_code`/`set_code` mirror path and no hidden synced buffer; every eval carries its code and authoritative `bufnr`. WP3 covers its core surface only. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility` (alias `visual_visibility`), and `visual_status`; WP9 adds helper `visual.snapshot`; WP11 adds `export.wav`, `export.png`, `export.events`, `osc.configure`, and `midi.configure`. None of these are WP3 DONE criteria. See [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
 
 Requirements:
 
@@ -550,7 +552,7 @@ Requirements:
 - Use a bundled local page based on `@strudel/web` (or `@strudel/repl`) so no public site is required. `runtime.engine.url` may override this for advanced users.
 - Launch Chromium with `--headless` and a remote-debugging port. No visible window is created in normal use. `connect` must fail with `engine_unavailable` if the bundled page does not produce a usable mirror; a placeholder "unavailable" mirror must not be treated as ready.
 - Evaluate through the page's Strudel transpiler path: `window.strudelMirror.evaluate()` for whole-document evaluation, or `window.strudelMirror.repl.evaluate(code, autostart, shouldHush)` for explicit code. Never call raw `Function()` from the plugin.
-- Web Audio via `superdough` runs inside the hidden page. Audio output must be routed to the configured system output device; planned knobs are `maxPolyphony`, `multiChannelOrbits`, `audioDeviceName`, and `disableWorklets` (exposed in Lua as `max_polyphony`, `multi_channel_orbits`, `audio_device_name`, `disable_worklets`).
+- Web Audio via `superdough` runs inside the hidden page. Audio output must be routed to the configured system output device; the validated knobs `maxPolyphony`, `multiChannelOrbits`, `audioDeviceName`, and `disableWorklets` (Lua `max_polyphony`, `multi_channel_orbits`, `audio_device_name`, `disable_worklets`) are forwarded by the headless provider, applied only when the handshake reports `@strudel/web` 1.3.0 or newer, and ignored safely by providers without audio support.
 - **Consent:** `autoplay_gesture = false` means never simulate a gesture; `'prompt'` asks on first audio start. `:StrdlEnableAudio` / `strdl.grant_autoplay()` grant consent for the current session only, and the helper enforces consent independently. Health reports `not granted`, `prompt configured`, or `granted`. No persistent grant and no browser-profile persistence by default. See [ADR 0012](docs/adr/0012-explicit-autoplay-consent.md) (consent).
 - **Versioning:** every envelope is `strdl/1`. The handshake reports helper version, protocol version, bundled `@strudel` package versions, Chromium version, and capabilities; a protocol mismatch fails with an actionable health message. Local package metadata and the configured/discovered Chromium executable are resolved at handshake time; when a value cannot be resolved it stays `unavailable`/`unknown` and `:checkhealth strdl` warns explicitly. After a successful start, `:checkhealth strdl` prints the entire negotiated handshake (all five fields) with capability values, and `strdl.health_report()` includes it alongside perf counters and versioned status/event schemas; before handshake, values are reported as unavailable rather than guessed. Release docs pin the helper and bundled packages from `runtime-helper/package-lock.json`, and must not invent exact numbers. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
 - Read errors from `window.strudelMirror.repl.state.evalError`; promote this bridge to the first eval milestone. The hidden page dispatches structured `strudel.log` DOM custom events from its bounded log buffer, and the helper bridges them to versioned `StrdlLog` events.
@@ -563,7 +565,7 @@ Requirements:
 - If disconnected, do not silently drop user-triggered eval: warn non-modally and record a failed history entry.
 - Runtime errors appear in quickfix/scratch and the statusline, never as a blocking modal.
 
-**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The WP3 hardening increment adds bounded reconnect/backoff, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. The audit increment also makes an unavailable engine fail `connect`, bridges `strudel.log` DOM events, resolves the Chromium version at handshake time, and warns on unresolved handshake values. The hidden-Chromium path is not exercised by required gating tests, but the opt-in smoke passed handshake, connect, evaluate, and quit with pinned local packages, so WP3 is DONE. WP4 implements the deterministic visual core and fake-based tests; the opt-in smoke verified a real draw PNG frame, so WP4 is DONE. WP5 implements deterministic eval composition/safety/history, refresh-only auto-eval cancellation, versioned eval autocommands, eval marks, log display, canonical API, and thin commands; opt-in real evaluation/control verification and advisory latency/fps measurement passed, onboarding UX is WP12, so WP5 is DONE. Hydra assets are vendored locally and real Hydra capture passed the opt-in check, so WP9 is DONE; full export and I-O are WP11. See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+**Implementation status:** WP3 implements the versioned protocol, session state machine, consent gate, latest-wins eval queue, structured log/error bridge, and `custom`/`noop` fallbacks. The WP3 hardening increment adds bounded reconnect/backoff, reason-bearing status/log events, full handshake output in `:checkhealth`, and helper-side reattach after disconnect. The audit increment also makes an unavailable engine fail `connect`, bridges `strudel.log` DOM events, resolves the Chromium version at handshake time, and warns on unresolved handshake values. The hidden-Chromium path is not exercised by required gating tests, but the opt-in smoke passed handshake, connect, evaluate, and quit with pinned local packages, so WP3 is DONE. WP4 implements the deterministic visual core and fake-based tests; the opt-in smoke verified a real draw PNG frame, so WP4 is DONE. WP5 implements deterministic eval composition/safety/history, refresh-only auto-eval cancellation, versioned eval autocommands, eval marks, log display, canonical API, and thin commands; opt-in real evaluation/control verification and advisory latency/fps measurement passed, onboarding UX is WP12, so WP5 is DONE. Hydra assets are vendored locally and real Hydra capture passed the opt-in check, so WP9 is DONE; WP11's deterministic export/OSC/MIDI layer is implemented with local fakes and no implicit external I/O. See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
 #### 9.4.1 Status events and reconnect reasons
 
@@ -785,7 +787,7 @@ The roadmap is forward-looking: WP0–WP2, the WP3 core/hardening, and the WP4�
 - Shared-session sync could use Strudel's optional `sync: true` / `NeoCyclist` mode; defer until multi-session support is justified (P2).
 - Sample/effect browsing could consume runtime sample maps, but no stable global sample diagnostic exists.
 - Frame throughput and GPU capture costs should be measured on real hardware before raising default fps above 15; budget numbers are targets until `strdl.perf()` reports measurements.
-- GIF capture, OSC/WebSocket, and WebMIDI are opt-in P2 ideas; they add process/security surface and need explicit consent before shipping.
+- GIF capture remains a future idea. OSC/WebSocket and WebMIDI are implemented as opt-in P2 settings that add process/security surface and require explicit enablement before any connection or device access.
 - Named sessions with persisted set state are P2; keep persistence under `stdpath('data')`, versioned and opt-out, never in the browser profile.
 - Local timing should remain advisory; no production telemetry is planned.
 
@@ -812,7 +814,7 @@ The roadmap is forward-looking: WP0–WP2, the WP3 core/hardening, and the WP4�
 - **Auto-eval risk:** aggressive auto-eval can be musically dangerous; keep `refresh_only` default, opt-in `autostart`, and cancel on BufLeave/FocusLost/panic/stop/error.
 - **Workspace trust:** `.strdl/config.json` is data only; snippet paths and recents/favorites must not become arbitrary code execution or leak private paths. (ADR 0018)
 - **Platform limits:** Linux/macOS are required first; Windows is later/best-effort. Kitty graphics are best, WezTerm/iTerm2/tmux passthrough is best-effort, and ANSI/ASCII is the guaranteed fallback. (ADR 0017)
-- **Capture/I-O surface:** `renderPatternAudio()` must reinitialize audio after rendering, and OSC/WebMIDI are opt-in P2 features with their own security/permission questions. (ADR 0019)
+- **Capture/I-O surface:** `renderPatternAudio()` reinitializes audio after rendering, and OSC/WebMIDI are opt-in P2 features with their own security/permission questions. Real-device verification is opt-in and outside the deterministic gate. (ADR 0019)
 - **Latency numbers are advisory:** server benchmarks are not editor latency guarantees; only `strdl.perf()` measurements should be presented as plugin budgets.
 - **Licensing check:** AGPL-3.0 compatibility for bundled helper packages still needs verification before release.
 

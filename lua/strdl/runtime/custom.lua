@@ -10,6 +10,20 @@ local VISUAL_METHODS = {
   'visual.snapshot',
 }
 
+local IO_METHODS = {
+  'export.wav',
+  'export.png',
+  'export.events',
+  'osc.configure',
+  'midi.configure',
+}
+
+local EXPORT_METHODS = {
+  ['export.wav'] = true,
+  ['export.png'] = true,
+  ['export.events'] = true,
+}
+
 local REQUIRED_METHODS = {
   'hello',
   'consent',
@@ -82,6 +96,17 @@ function M.new(adapter)
         }, nil)
       end
       return
+    elseif method == 'osc.configure' or method == 'midi.configure' then
+      result = { applied = opts }
+    elseif EXPORT_METHODS[method] then
+      if type(cb) == 'function' then
+        cb({
+          code = 'method_not_found',
+          message = 'custom provider does not implement ' .. method,
+          retryable = false,
+        }, nil)
+      end
+      return
     else
       result = { streams = {} }
     end
@@ -102,6 +127,14 @@ function M.new(adapter)
       fallback('visual.visibility', opts, cb)
     end
     adapter.visual_visibility = adapter['visual.visibility']
+  end
+
+  for _, method in ipairs(IO_METHODS) do
+    if type(adapter[method]) ~= 'function' then
+      adapter[method] = function(opts, cb)
+        fallback(method, opts, cb)
+      end
+    end
   end
 
   return adapter

@@ -235,6 +235,70 @@ function M.setup(api)
       vim.notify('saved snapshot: ' .. result.path, vim.log.levels.INFO, { title = 'strdl.nvim' })
     end
   end, { nargs = '?', desc = 'Save a PNG snapshot of the active Strudel visual' })
+
+  local function export_command(method, label)
+    return function(args)
+      local opts = { path = args.args ~= '' and args.args or nil }
+      api[method](opts, function(err, result)
+        if err then
+          notify_error(err)
+          return
+        end
+        if result and result.path then
+          vim.notify('saved ' .. label .. ': ' .. result.path, vim.log.levels.INFO, { title = 'strdl.nvim' })
+        end
+      end)
+    end
+  end
+
+  define('StrdlExportWav', export_command('export_wav', 'WAV'), {
+    nargs = '?', desc = 'Export the active pattern to a local WAV file',
+  })
+  define('StrdlExportPng', export_command('export_png', 'PNG'), {
+    nargs = '?', desc = 'Export an active visual source to a local PNG file',
+  })
+  define('StrdlExportEvents', export_command('export_events', 'event log'), {
+    nargs = '?', desc = 'Export redacted runtime events to a local JSONL file',
+  })
+
+  define('StrdlConfigureOsc', function(args)
+    local parts = vim.split(args.args, '%s+', { trim = true })
+    local opts = {}
+    if parts[1] and parts[1] ~= '' then
+      opts.enable = parts[1] == 'on'
+    end
+    if parts[2] and parts[2] ~= '' then
+      opts.host = parts[2]
+    end
+    if parts[3] and parts[3] ~= '' then
+      opts.port = tonumber(parts[3])
+    end
+    api.configure_osc(opts, function(err)
+      notify_error(err)
+    end)
+  end, {
+    nargs = '*',
+    complete = function()
+      return { 'on', 'off' }
+    end,
+    desc = 'Opt in or out of local OSC output (off by default)',
+  })
+
+  define('StrdlConfigureMidi', function(args)
+    local opts = {}
+    if args.args ~= '' then
+      opts.enable = args.args == 'on'
+    end
+    api.configure_midi(opts, function(err)
+      notify_error(err)
+    end)
+  end, {
+    nargs = '?',
+    complete = function()
+      return { 'on', 'off' }
+    end,
+    desc = 'Opt in or out of WebMIDI output (off by default)',
+  })
 end
 
 return M

@@ -7,6 +7,8 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- WP11: local-only WAV, PNG, and redacted JSONL event-log export behind explicit `runtime.io.export` gates, with client/helper path containment and WAV audio reinitialization.
+- WP11: opt-in OSC/WebMIDI configuration, validated `runtime.audio` knobs gated on the handshake-reported `@strudel/web` version, public `strdl.export_*` / `strdl.configure_*` APIs, and thin `:StrdlExport*` / `:StrdlConfigure*` commands. All external I/O is off by default.
 - WP10: data-only `.strdl/config.json` discovery with explicit `setup()` > project > defaults precedence, non-fatal rejection of unsupported versions and executable/unknown keys, and structured `StrdlLog` reasons.
 - WP10: deterministic snippet entries with stable `snippet:` ids, `// @strdl` metadata (`-- @strdl` compatibility alias), session-scoped external-path trust via `strdl.workspace.accept_external(path)`, and bounded versioned recents/favorites under `stdpath('data')` with `workspace.store_state = false` as the opt-out.
 - WP10: local sample browsing with stable `sample:` ids through `strdl.samples('local:', opts)`, `strdl.samples_available(opts)`, `:StrdlSamples [filter]`, and the `strdl` Telescope `samples` export, sharing the snippet picker/fallback with no remote fetch or auto-evaluation.

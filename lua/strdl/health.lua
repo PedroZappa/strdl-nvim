@@ -125,6 +125,12 @@ function M.report()
       default_source = cfg.visual.default_source,
       layout = cfg.visual.layout,
     },
+    io = {
+      osc = vim.deepcopy(cfg.runtime.io.osc),
+      midi = vim.deepcopy(cfg.runtime.io.midi),
+      export = vim.deepcopy(cfg.runtime.io.export),
+      audio = vim.deepcopy(cfg.runtime.audio),
+    },
   }
 end
 
@@ -280,6 +286,16 @@ function M.check()
 
   vim_health.info('Image backends: ' .. table.concat(report.visual.backends, ', '))
   vim_health.info('Visual sources: ' .. table.concat(report.visual.sources, ', ') .. '; layout: ' .. report.visual.layout)
+  local enabled_exports = {}
+  for _, kind in ipairs({ 'wav', 'png', 'events' }) do
+    if report.io.export[kind] then
+      enabled_exports[#enabled_exports + 1] = kind
+    end
+  end
+  vim_health.info('I/O: osc=' .. tostring(report.io.osc.enable)
+    .. ' midi=' .. tostring(report.io.midi.enable)
+    .. ' export=' .. table.concat(enabled_exports, ',')
+    .. ' dir=' .. report.io.export.dir)
 end
 
 return M

@@ -19,8 +19,15 @@ import { createEngine } from './engine.mjs';
 import { attachPageEvents, emitLog } from './events.mjs';
 import { createVisualController, visualCapabilities } from './visuals.mjs';
 import { createMetrics } from './metrics.mjs';
+import { createEventLog, createExporter } from './export.mjs';
+import { createOscController } from './osc.mjs';
+import { createMidiController } from './midi.mjs';
 
 const HELPER_ROOT = path.dirname(fileURLToPath(import.meta.url));
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
 
 const CAPABILITIES = Object.freeze({
   visual_sources: ['draw', 'hydra', 'native'],
@@ -30,13 +37,66 @@ const CAPABILITIES = Object.freeze({
   export: [],
 });
 
-const DEFERRED_METHODS = new Set([
-  'export.wav',
-  'export.png',
-  'export.events',
-  'osc.configure',
-  'midi.configure',
-]);
+const EXPORT_KINDS = ['wav', 'png', 'events'];
+const AUDIO_KNOBS = Object.freeze({
+  max_polyphony: 'maxPolyphony',
+  multi_channel_orbits: 'multiChannelOrbits',
+  audio_device_name: 'audioDeviceName',
+  disable_worklets: 'disableWorklets',
+});
+const AUDIO_KNOB_MIN_WEB_VERSION = '1.3.0';
+
+const DEFAULT_IO = Object.freeze({
+  export: Object.freeze({
+    dir: '.strdl/export',
+    wav: false,
+    png: false,
+    events: false,
+  }),
+  osc: Object.freeze({ enable: false, host: '127.0.0.1', port: 8080 }),
+  midi: Object.freeze({ enable: false }),
+});
+
+function booleanOr(value, fallback) {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function normalizeIo(candidate, base = DEFAULT_IO) {
+  const source = isObject(candidate) ? candidate : {};
+  const exportConfig = isObject(source.export) ? source.export : {};
+  const oscConfig = isObject(source.osc) ? source.osc : {};
+  const midiConfig = isObject(source.midi) ? source.midi : {};
+
+  if (oscConfig.host !== undefined
+    && (typeof oscConfig.host !== 'string' || oscConfig.host.length === 0)) {
+    throw new ProtocolError('invalid_params', 'io.osc.host must be a non-empty string.', false);
+  }
+  if (oscConfig.port !== undefined
+    && (!Number.isInteger(oscConfig.port) || oscConfig.port < 1 || oscConfig.port > 65535)) {
+    throw new ProtocolError('invalid_params', 'io.osc.port must be an integer between 1 and 65535.', false);
+  }
+
+  return {
+    export: {
+      dir: typeof exportConfig.dir === 'string' && exportConfig.dir.length > 0
+        ? exportConfig.dir
+        : base.export.dir,
+      wav: booleanOr(exportConfig.wav, base.export.wav),
+      png: booleanOr(exportConfig.png, base.export.png),
+      events: booleanOr(exportConfig.events, base.export.events),
+    },
+    osc: {
+      enable: booleanOr(oscConfig.enable, base.osc.enable),
+      host: typeof oscConfig.host === 'string' && oscConfig.host.length > 0
+        ? oscConfig.host
+        : base.osc.host,
+      port: Number.isInteger(oscConfig.port) ? oscConfig.port : base.osc.port,
+    },
+    midi: {
+      enable: booleanOr(midiConfig.enable, base.midi.enable),
+    },
+  };
+}
 
 async function packageVersion(relativePaths) {
   const paths = Array.isArray(relativePaths) ? relativePaths : [relativePaths];
@@ -54,11 +114,33 @@ async function packageVersion(relativePaths) {
   return 'unavailable';
 }
 
+function parseVersion(value) {
+  const match = typeof value === 'string' ? /^(\d+)\.(\d+)\.(\d+)/.exec(value) : null;
+  return match ? match.slice(1).map(Number) : null;
+}
+
+function versionAtLeast(value, minimum) {
+  const actual = parseVersion(value);
+  const required = parseVersion(minimum);
+  if (!actual || !required) {
+    return false;
+  }
+  for (let index = 0; index < required.length; index += 1) {
+    if (actual[index] !== required[index]) {
+      return actual[index] > required[index];
+    }
+  }
+  return true;
+}
+
 export function createDispatcher(options = {}) {
   const session = options.session || 'default';
   const metrics = createMetrics();
+  let io = normalizeIo(options.io);
+  const eventLog = options.eventLog || createEventLog({ max_entries: options.event_log_max_entries });
   const rawEmit = options.emit || (() => {});
   const emit = (envelope) => {
+    eventLog.record(envelope);
     const frameEvent = envelope && typeof envelope.event === 'string'
       && (envelope.event === 'visual_frame' || envelope.event === 'frame');
     const started = frameEvent ? metrics.now() : 0;
@@ -83,6 +165,12 @@ export function createDispatcher(options = {}) {
   let evaluating = null;
   let pendingEval = null;
   let visual = null;
+  let exporter = null;
+  let osc = null;
+  let midi = null;
+  let audioConfig = {};
+  let audioGate = { applied: {}, ignored: [] };
+  let reportedStrudelPackages = {};
   let cancelEpoch = 0;
 
   const log = (level, message, data = null) => emitLog(emit, session, level, message, data);
@@ -116,6 +204,126 @@ export function createDispatcher(options = {}) {
     return visual;
   }
 
+  function requireExporter() {
+    if (!exporter) {
+      exporter = createExporter({ io, eventLog });
+    }
+    return exporter;
+  }
+
+  function requireOsc() {
+    if (!osc) {
+      osc = createOscController({ io, oscPeer: options.oscPeer, oscPeerFactory: options.oscPeerFactory });
+    }
+    return osc;
+  }
+
+  function requireMidi() {
+    if (!midi) {
+      midi = createMidiController({ io, midiPeer: options.midiPeer, engine });
+    }
+    return midi;
+  }
+
+  function applyIo(params = {}) {
+    if (!isObject(params.io)) {
+      return;
+    }
+    const next = normalizeIo(params.io, io);
+    if (osc) {
+      osc.close();
+      osc = null;
+    }
+    if (midi) {
+      midi.close();
+      midi = null;
+    }
+    exporter = null;
+    io = next;
+  }
+
+  function normalizeAudio(params = {}) {
+    const requested = isObject(params.engine) ? params.engine : {};
+    const supported = versionAtLeast(
+      reportedStrudelPackages['@strudel/web'],
+      AUDIO_KNOB_MIN_WEB_VERSION,
+    );
+    const applied = {};
+    const ignored = [];
+
+    for (const [luaName, camelName] of Object.entries(AUDIO_KNOBS)) {
+      const value = requested[luaName];
+      if (value === undefined) {
+        continue;
+      }
+      if (!supported) {
+        ignored.push(luaName);
+        continue;
+      }
+      if (camelName === 'maxPolyphony'
+        && (!Number.isInteger(value) || value < 1)) {
+        throw new ProtocolError('invalid_params', 'engine.max_polyphony must be a positive integer.', false);
+      }
+      if ((camelName === 'multiChannelOrbits' || camelName === 'disableWorklets')
+        && typeof value !== 'boolean') {
+        throw new ProtocolError('invalid_params', `engine.${luaName} must be a boolean.`, false);
+      }
+      if (camelName === 'audioDeviceName'
+        && value !== false
+        && (typeof value !== 'string' || value.length === 0)) {
+        throw new ProtocolError('invalid_params', 'engine.audio_device_name must be false or a non-empty string.', false);
+      }
+      applied[camelName] = value;
+    }
+
+    return { applied, ignored };
+  }
+
+  function recordAudioConfig(params = {}, replace = false) {
+    const normalized = normalizeAudio(params);
+    audioConfig = replace ? normalized.applied : { ...audioConfig, ...normalized.applied };
+    audioGate = { applied: { ...normalized.applied }, ignored: [...normalized.ignored] };
+    if (normalized.ignored.length > 0) {
+      log('warn', 'audio knobs ignored for an unsupported Strudel version', {
+        code: 'audio_knobs_ignored',
+        strudel_web_version: reportedStrudelPackages['@strudel/web'] || 'unavailable',
+        knobs: normalized.ignored,
+      });
+    }
+    return audioGate;
+  }
+
+  async function resolveStrudelPackages() {
+    if (isObject(options.strudelPackages)) {
+      return { ...options.strudelPackages };
+    }
+    return {
+      '@strudel/web': await packageVersion([
+        'public/vendor/@strudel/web/package.json',
+        'node_modules/@strudel/web/package.json',
+      ]),
+      '@strudel/repl': await packageVersion([
+        'public/vendor/@strudel/repl/package.json',
+        'node_modules/@strudel/repl/package.json',
+      ]),
+      '@strudel/draw': await packageVersion([
+        'public/vendor/@strudel/draw/package.json',
+        'node_modules/@strudel/draw/package.json',
+      ]),
+    };
+  }
+
+  function ioCapabilities() {
+    const exportConfig = isObject(io.export) ? io.export : {};
+    const oscConfig = isObject(io.osc) ? io.osc : {};
+    const midiConfig = isObject(io.midi) ? io.midi : {};
+    return {
+      export: EXPORT_KINDS.filter((kind) => exportConfig[kind] === true),
+      osc: oscConfig.enable === true,
+      midi: midiConfig.enable === true,
+    };
+  }
+
   function emitStatus(nextState, extra = {}) {
     state = nextState;
     emit(event('status', { state, provider: 'headless', session, ...extra }));
@@ -123,10 +331,13 @@ export function createDispatcher(options = {}) {
 
   function engineOptions(params = {}) {
     const requested = params.engine && typeof params.engine === 'object' ? params.engine : {};
-    return { ...options, ...requested };
+    return { ...options, ...requested, audio: { ...audioConfig } };
   }
 
   async function helloResult(params = {}) {
+    applyIo(params);
+    reportedStrudelPackages = await resolveStrudelPackages();
+    recordAudioConfig(params, true);
     const resolved = engineOptions(params);
     const resolver = resolved.chromiumVersionResolver || options.chromiumVersionResolver;
     let chromiumVersion = 'unknown';
@@ -141,22 +352,10 @@ export function createDispatcher(options = {}) {
     return {
       helper_version: await packageVersion('package.json'),
       protocol_version: VERSION,
-      strudel_packages: {
-        '@strudel/web': await packageVersion([
-          'public/vendor/@strudel/web/package.json',
-          'node_modules/@strudel/web/package.json',
-        ]),
-        '@strudel/repl': await packageVersion([
-          'public/vendor/@strudel/repl/package.json',
-          'node_modules/@strudel/repl/package.json',
-        ]),
-        '@strudel/draw': await packageVersion([
-          'public/vendor/@strudel/draw/package.json',
-          'node_modules/@strudel/draw/package.json',
-        ]),
-      },
+      strudel_packages: { ...reportedStrudelPackages },
       chromium_version: chromiumVersion,
-      capabilities: { ...CAPABILITIES, visual: visualCapabilities() },
+      capabilities: { ...CAPABILITIES, visual: visualCapabilities(), ...ioCapabilities() },
+      audio: { ...audioGate },
     };
   }
 
@@ -172,6 +371,7 @@ export function createDispatcher(options = {}) {
     const resolved = engineOptions(params);
     if (options.engineFactory) {
       engine = await options.engineFactory(resolved, { session });
+      await applyAudioConfig();
       return engine;
     }
 
@@ -197,6 +397,12 @@ export function createDispatcher(options = {}) {
       throw new ProtocolError('engine_not_connected', 'Connect to the hidden engine first.', true);
     }
     return engine;
+  }
+
+  async function applyAudioConfig() {
+    if (engine && Object.keys(audioConfig).length > 0 && typeof engine.configureAudio === 'function') {
+      await engine.configureAudio({ ...audioConfig });
+    }
   }
 
   function bumpCancelEpoch() {
@@ -237,7 +443,10 @@ export function createDispatcher(options = {}) {
     }
 
     if (method === 'connect') {
+      applyIo(params);
+      recordAudioConfig(params);
       const activeEngine = await ensureEngine(params);
+      await applyAudioConfig();
       if (typeof activeEngine.attach === 'function') {
         await activeEngine.attach();
       }
@@ -277,6 +486,8 @@ export function createDispatcher(options = {}) {
           streams: visual ? visual.status().streams : [],
           applied: visual ? visual.getConfig() : visualCapabilities().applied,
         },
+        audio: { ...audioConfig },
+        io: { ...ioCapabilities() },
       };
     }
 
@@ -337,8 +548,28 @@ export function createDispatcher(options = {}) {
       return requireVisual().snapshot(params);
     }
 
-    if (DEFERRED_METHODS.has(method)) {
-      throw new ProtocolError('method_not_found', `Method is deferred to a later work package: ${method}`, false);
+    if (method === 'export.wav') {
+      return requireExporter().wav(params, {
+        engine,
+        session,
+        audio: audioConfig,
+      });
+    }
+
+    if (method === 'export.png') {
+      return requireExporter().png(params, { visual: requireVisual() });
+    }
+
+    if (method === 'export.events') {
+      return requireExporter().events(params);
+    }
+
+    if (method === 'osc.configure') {
+      return requireOsc().configure(params);
+    }
+
+    if (method === 'midi.configure') {
+      return requireMidi().configure(params);
     }
 
     throw new ProtocolError('method_not_found', `Unknown method: ${method}`, false);
@@ -540,6 +771,14 @@ export function createDispatcher(options = {}) {
     if (visual) {
       await visual.close();
       visual = null;
+    }
+    if (osc) {
+      osc.close();
+      osc = null;
+    }
+    if (midi) {
+      midi.close();
+      midi = null;
     }
     if (detachPageEvents) {
       await detachPageEvents();

@@ -132,8 +132,10 @@ service.
 - WP9 is DONE with approved AGPL Hydra pins and vendored local assets. WP10's
   deterministic project config, snippet trust/recents/favorites, and local
   sample browsing are implemented and locally verified; opt-in real Telescope
-  and real LSP checks were not re-run for that increment. Exports, OSC/WebMIDI,
-  onboarding, and multi-session remain follow-on work (WP11–WP13).
+  and real LSP checks were not re-run for that increment. WP11's exports,
+  OSC/WebMIDI configuration, and audio knobs are implemented and locally
+  verified with fakes; real WAV rendering against local Strudel assets and real
+  external devices remain opt-in. Onboarding and multi-session are WP12–WP13.
 - WP8 metrics are advisory; `make perf-advisory` records local synthetic
   median/p95 timing and frame-throughput fps, while `make real-engine-perf` and
   `make real-engine-controls` verified real hidden-engine frame bursts, heavier

@@ -20,8 +20,10 @@ at candidate commit 670e07a, and real LSP verification is recorded. Helper-side
 snapshot and the six-view/focus/accessibility surface are implemented in WP9;
 Hydra assets are vendored locally and real Hydra PNG capture passed the opt-in
 check, so WP9 is DONE. WP10 adds data-only project
-config, workspace-scoped snippet trust/state, and local sample browsing. Full
-export, onboarding, and multi-session are WP11-WP13.
+config, workspace-scoped snippet trust/state, and local sample browsing. WP11
+adds local WAV/PNG/event-log export, opt-in OSC/WebMIDI configuration, and
+audio knobs behind explicit gates; deterministic checks use fakes only.
+Onboarding and multi-session remain WP12-WP13.
 Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
 pins and blockers are in docs/RELEASE.md. Where older planning files use a
 different hyphenated name, the canonical token in this help file is "steps"
@@ -39,18 +41,19 @@ CONTENTS                                                    *strdl-contents*
 7. Diagnostics .................................... |strdl-diagnostics|
 8. Headless runtime and evaluation ................ |strdl-runtime|
 9. Visual output .................................. |strdl-visual|
-10. Snippets and Telescope ........................ |strdl-snippets|
-11. Performance and observability ................. |strdl-performance|
-12. Project workspace and snippets ................ |strdl-workspace|
-13. Accessibility and platform support ............ |strdl-accessibility|
-14. Commands ...................................... |strdl-commands|
-15. Keymaps ....................................... |strdl-keymaps|
-16. Lua API ....................................... |strdl-api|
-17. Autocommands .................................. |strdl-autocommands|
-18. Health and troubleshooting .................... |strdl-health|
-19. Troubleshooting scenarios ..................... |strdl-troubleshooting-scenarios|
-20. Glossary ...................................... |strdl-glossary|
-21. Testing and release ........................... |strdl-release|
+10. Capture, export, and external I/O ............. |strdl-io|
+11. Snippets and Telescope ........................ |strdl-snippets|
+12. Performance and observability ................. |strdl-performance|
+13. Project workspace and snippets ................ |strdl-workspace|
+14. Accessibility and platform support ............ |strdl-accessibility|
+15. Commands ...................................... |strdl-commands|
+16. Keymaps ....................................... |strdl-keymaps|
+17. Lua API ....................................... |strdl-api|
+18. Autocommands .................................. |strdl-autocommands|
+19. Health and troubleshooting .................... |strdl-health|
+20. Troubleshooting scenarios ..................... |strdl-troubleshooting-scenarios|
+21. Glossary ...................................... |strdl-glossary|
+22. Testing and release ........................... |strdl-release|
 
 ==============================================================================
 INTRODUCTION                                                *strdl-introduction*
@@ -193,6 +196,19 @@ Call strdl.setup() once during startup. Defaults:
       safety = {
         require_parse_ok = true,
         max_code_bytes = 65536,
+      },
+      audio = {
+        gain = 1.0,
+        output_latency_ms = 20,
+        max_polyphony = 16,
+        multi_channel_orbits = false,
+        audio_device_name = false,
+        disable_worklets = false,
+      },
+      io = {
+        osc = { enable = false, host = '127.0.0.1', port = 8080 },
+        midi = { enable = false },
+        export = { dir = '.strdl/export', wav = false, png = false, events = false },
       },
     },
 
@@ -594,6 +610,42 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
   delivered via provider callbacks, not new user autocommands.
 
 ==============================================================================
+CAPTURE, EXPORT, AND EXTERNAL I/O                                   *strdl-io*
+
+All export methods are explicit, local-only, and disabled by default. A path
+may be omitted; the helper then writes a default filename under
+runtime.io.export.dir. Client and helper both refuse paths outside that
+directory with path_outside_export_dir.
+
+- strdl.export.wav({ path?, session? }, cb) renders the active pattern with
+  renderPatternAudio(), validates RIFF/WAVE bytes, writes them locally, and
+  calls initAudio() afterward. The result includes audio_reinitialized. Audio
+  still requires :StrdlEnableAudio before a live set starts.
+- strdl.export.png({ path?, source?, window? }, cb) reuses helper
+  visual.snapshot for draw/hydra. Native is textual and has no PNG export.
+- strdl.export.events({ path?, session? }, cb) writes bounded JSONL with only
+  redacted structured fields; composition code and base64 payloads are never
+  written.
+- The commands :StrdlExportWav [path], :StrdlExportPng [path], and
+  :StrdlExportEvents [path] are thin wrappers around those functions.
+
+OSC and WebMIDI are opt-in and off by default. No socket is opened and no MIDI
+access is requested until :StrdlConfigureOsc on [host] [port] or
+:StrdlConfigureMidi on is used (or the API equivalent is called). The defaults
+are runtime.io.osc = { enable = false, host = '127.0.0.1', port = 8080 } and
+runtime.io.midi = { enable = false }. Use "off" to disable again; close/quit
+also releases configured peers.
+
+runtime.audio.max_polyphony (16), multi_channel_orbits (false),
+audio_device_name (false), and disable_worklets (false) are validated at setup
+and sent with runtime.io in hello/connect. The helper maps them to Strudel's
+camelCase knobs only when the handshake reports @strudel/web 1.3.0 or newer;
+otherwise it ignores them with an audio_knobs_ignored warning and reports them
+in hello.result.audio. custom/noop providers ignore them safely. Runtime I/O
+settings reach the helper in the handshake, so client gates and helper
+capabilities agree. See docs/adr/0019-capture-export-and-external-io.md.
+
+==============================================================================
 SNIPPETS AND TELESCOPE                                        *strdl-snippets*
 
 Saved snippets are discovered under snippets.dirs and directories added with
@@ -724,11 +776,11 @@ ROADMAP PACKAGES                                              *strdl-roadmap*
 
 Planned follow-on packages are grouped as performance/live-safety,
 observability/error bridge, visual controls/accessibility, workspace/snippets/
-samples, capture/export/OSC/MIDI, distribution/stability, onboarding/UX, and
-session persistence. :StrdlTutorial belongs to onboarding/UX. Capture/export,
-OSC, and MIDI are opt-in and experimental; see
-docs/adr/0019-capture-export-and-external-io.md. Session persistence is
-deferred until multi-session semantics are defined; see
+samples, distribution/stability, onboarding/UX, and session persistence.
+WP11 implemented capture/export, OSC, and MIDI behind explicit opt-in gates;
+they remain experimental. :StrdlTutorial belongs to onboarding/UX. See
+docs/adr/0019-capture-export-and-external-io.md and |strdl-io|. Session
+persistence is deferred until multi-session semantics are defined; see
 |strdl-session-lifecycle|.
 
 ==============================================================================
@@ -819,7 +871,9 @@ others are planned contracts. The :StrdlVisual* entries are WP4 core thin
 wrappers, and the opt-in smoke verified real draw capture. WP5 registers the
 eval/control/feedback commands, :StrdlPerf, :StrdlTutorial, and bare :Strdl as
 thin wrappers; :StrdlPerf now reports WP8 advisory metrics, while the full
-tutorial/dashboard/glossary/troubleshooting UX is WP12 work.
+tutorial/dashboard/glossary/troubleshooting UX is WP12 work. WP11 adds the
+explicit export and I/O commands below; none starts recording or external I/O
+implicitly.
 
 :Strdl                             Show command/API overview (implemented).
 :StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/buffer;
@@ -844,6 +898,17 @@ tutorial/dashboard/glossary/troubleshooting UX is WP12 work.
 :StrdlVisualSummary                Textual summary of active visual streams.
 :StrdlVisualSnapshot [path]        Save a local PNG from a buffered
                                    draw/hydra frame; native uses summary.
+:StrdlExportWav [path]             Export the active pattern to a local WAV
+                                   and reinitialize audio (implemented).
+:StrdlExportPng [path]             Export a draw/hydra PNG locally
+                                   (implemented).
+:StrdlExportEvents [path]          Export redacted JSONL events locally
+                                   (implemented).
+:StrdlConfigureOsc on|off [host] [port]
+                                   Opt in/out of OSC output; off by default
+                                   (implemented).
+:StrdlConfigureMidi on|off         Opt in/out of WebMIDI access; off by
+                                   default (implemented).
 :StrdlSnippets [filter]            Browse snippets via Telescope or fallback
                                    (implemented).
 :StrdlSamples [filter]             Browse local samples via Telescope or
@@ -899,9 +964,9 @@ consent: :StrdlEnableAudio is deliberately explicit.
 LUA API                                                          *strdl-api*
 
 Canonical API. The WP1/WP2 entries, WP3 lifecycle entries, WP4 visual core
-entries, and WP5 eval/control/feedback entries below are live; later entries
-remain planned contracts. `strdl.ui` exposes the statusline, history, and log
-view helpers:
+entries, WP5 eval/control/feedback entries, and WP11 export/I/O entries below
+are live; later entries remain planned contracts. `strdl.ui` exposes the
+statusline, history, and log view helpers:
 
 >lua
   local strdl = require('strdl')
@@ -928,6 +993,12 @@ view helpers:
   strdl.visual.summary({ source = 'all' })
   strdl.visual.snapshot({ path = nil, source = 'draw' })
   strdl.visual.visibility({ source, visible, window, session })
+
+  strdl.export_wav({ path = nil, session = nil })
+  strdl.export_png({ path = nil, source = 'draw', window = nil })
+  strdl.export_events({ path = nil, session = nil })
+  strdl.configure_osc({ enable = false, host = '127.0.0.1', port = 8080 })
+  strdl.configure_midi({ enable = false })
 
   strdl.snippets.pick({ action = 'new_buffer' })
   strdl.snippets.available()
