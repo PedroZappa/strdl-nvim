@@ -58,7 +58,7 @@ Parser installation will be reported by `:checkhealth strdl`; the plugin will ow
 6. Show the deterministic visual core with `:StrdlVisual native` (canonical form `:StrdlVisual [source] [layout]`; source-only is shorthand), or toggle it with `<leader>sv`. Use `:StrdlVisualSummary` for a textual event summary and `:StrdlVisualSnapshot [path]` for a local PNG snapshot from the helper or a buffered `draw`/`hydra` frame. Native snapshot is unsupported; its text equivalent is `:StrdlVisualSummary`. Capture pauses when a visual is not visible.
 7. Browse snippets with `<leader>sn`, `:StrdlSnippets`, or `:Telescope strdl snippets` when Telescope is installed. Add directories with `snippets.dirs`; an opt-in example set lives in `snippets/`. Picking never evaluates automatically.
 8. Browse local samples with `:StrdlSamples [filter]`, `strdl.samples('local:', opts)`, or `:Telescope strdl samples`. Samples are resolved under `workspace.sample_root` (default `samples`) relative to the project root. Paths outside trusted roots require `strdl.workspace.accept_external(path)` in the default `warn` mode.
-9. Open `:StrdlTutorial` for the local quick-start stub, or bare `:Strdl` for the command overview. The full interactive guide and dashboard are later work; `:StrdlPerf` shows advisory budgets, counters, duration samples, and observed queue depths. `make perf-advisory` records local median/p95 timing and frame-throughput fps from fakes outside the required gates.
+9. Open `:StrdlTutorial` for the local quick-start guide, or bare `:Strdl` for the dashboard showing session, consent, and visual state. `:StrdlPerf` shows advisory budgets, counters, duration samples, and observed queue depths. `make perf-advisory` records local median/p95 timing and frame-throughput fps from fakes outside the required gates.
 10. Export explicitly with `:StrdlExportWav [path]`, `:StrdlExportPng [path]`, or `:StrdlExportEvents [path]`. All exports are disabled until their `runtime.io.export` kind is enabled and all paths stay under `runtime.io.export.dir` (default `.strdl/export`). OSC and WebMIDI are off by default; `:StrdlConfigureOsc on [host] [port]` and `:StrdlConfigureMidi on` are separate opt-ins. Audio knobs are applied only when the helper handshake reports `@strudel/web` 1.3.0 or newer. See [`:help strdl-io`](doc/strdl.txt) for the full contract.
 
 ## Command and API summary (current subset)
@@ -67,7 +67,7 @@ This is the canonical command/API table shared with [`SPEC.md`](SPEC.md); entrie
 
 | Command | Lua API | Purpose |
 | --- | --- | --- |
-| `:Strdl` | `strdl.info()` | Command/API overview; the full dashboard is planned. |
+| `:Strdl` | `strdl.dashboard()` | Dashboard showing session, consent, visual state, and common actions. |
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = 'buffer', bufnr = nil })` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer`; no arguments mean `buffer` in the current buffer. |
 | `:StrdlStop` | `strdl.stop()` | Stop the scheduler via `repl.stop()`. |
 | `:StrdlPause` | `strdl.pause()` | Pause while preserving phase where the runtime supports it. |
