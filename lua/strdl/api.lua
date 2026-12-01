@@ -36,11 +36,33 @@ local function cfg()
   return config.get() or config.defaults()
 end
 
+local function resolve_session(opts)
+  if type(opts) == 'table' and opts.session ~= nil then
+    return runtime.instance(opts.session)
+  end
+  return runtime.instance()
+end
+
 local function with_runtime(method, ...)
-  local session = runtime.instance()
+  local args = { ... }
+  local session_opts = nil
+  if type(args[1]) == 'table' and args[1].session ~= nil and type(args[2]) == 'function' then
+    session_opts = args[1]
+  elseif type(args[1]) == 'table' and args[1].session ~= nil and #args == 1 then
+    session_opts = args[1]
+  end
+  -- heuristic: first table with session key
+  for _, a in ipairs(args) do
+    if type(a) == 'table' and a.session ~= nil then
+      session_opts = a
+      break
+    end
+  end
+  local session = resolve_session(session_opts or {})
   if not session or type(session[method]) ~= 'function' then
     return false
   end
+  -- strip session-only opts? pass through
   return session[method](session, ...)
 end
 
@@ -56,8 +78,17 @@ function M.eval(opts, callback)
   return eval_module.eval(opts, callback)
 end
 
-function M.start(callback)
-  return with_runtime('start', callback)
+function M.start(opts, callback)
+  if type(opts) == 'function' then
+    callback = opts
+    opts = nil
+  end
+  opts = type(opts) == 'table' and opts or {}
+  local session = runtime.ensure_session(opts.session, { config = cfg() })
+  if not session or type(session.start) ~= 'function' then
+    return false
+  end
+  return session:start(callback)
 end
 
 function M.quit(callback)

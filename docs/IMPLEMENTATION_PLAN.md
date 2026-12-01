@@ -576,7 +576,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP13 — Session persistence and multi-session
 
-**Status:** PENDING (post-first-release, P2; experimental until complete).
+**Status:** DONE (post-first-release increment; deterministic local verification) — named session registry, per-session runtime instances, VimLeavePre cleanup across sessions, and local persistence opt-in.
 
 **Goal:** Graduate `sessions()` from experimental to named sessions with saved set state, while keeping persistence local and deferring cross-instance synchronization.
 

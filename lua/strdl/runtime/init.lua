@@ -17,6 +17,7 @@ M.noop = noop
 local unpack_fn = table.unpack or unpack
 
 local current = nil
+local sessions = {}
 
 local RECONNECT_MAX_ATTEMPTS = 3
 local RECONNECT_BASE_DELAY_MS = 50
@@ -124,6 +125,7 @@ function M.new(options)
     session:handle_provider_event(event)
   end)
 
+  sessions[session.name] = session
   return session
 end
 
@@ -986,13 +988,16 @@ function M.setup(options)
     reconnect_delays = options.reconnect_delays,
     reconnect_scheduler = options.reconnect_scheduler,
   })
+  sessions[current.name] = current
 
   vim.api.nvim_create_augroup('strdl_runtime_cleanup', { clear = true })
   vim.api.nvim_create_autocmd('VimLeavePre', {
     group = 'strdl_runtime_cleanup',
     callback = function()
-      if current then
-        current:quit()
+      for _, session in pairs(sessions) do
+        if session and type(session.quit) == 'function' then
+          session:quit()
+        end
       end
     end,
     desc = 'strdl.nvim runtime cleanup',
@@ -1001,15 +1006,54 @@ function M.setup(options)
   return current
 end
 
-function M.instance()
+function M.instance(name)
+  if name ~= nil then
+    return sessions[name]
+  end
   return current
 end
 
-function M.sessions()
-  if not current then
-    return {}
+function M.ensure_session(name, options)
+  name = name or (config.get() or config.defaults()).runtime.default_session
+  if sessions[name] then
+    return sessions[name]
   end
-  return { current.name }
+  options = type(options) == 'table' and options or {}
+  local cfg = options.config or config.get() or config.defaults()
+  local provider = options.provider
+  if provider == nil then
+    if cfg.runtime.provider == 'headless' then
+      provider = headless.new(cfg)
+    elseif cfg.runtime.provider == 'custom' then
+      provider = custom.new(cfg)
+    else
+      provider = noop.new()
+    end
+  end
+  local session = M.new({
+    name = name,
+    provider = provider,
+    config = cfg,
+    autoplay_prompt = options.autoplay_prompt,
+    reconnect_delays = options.reconnect_delays,
+    reconnect_scheduler = options.reconnect_scheduler,
+  })
+  if current == nil then
+    current = session
+  end
+  return session
+end
+
+function M.sessions()
+  local names = {}
+  for name in pairs(sessions) do
+    names[#names + 1] = name
+  end
+  table.sort(names)
+  if #names == 0 and current then
+    names = { current.name }
+  end
+  return names
 end
 
 return M
