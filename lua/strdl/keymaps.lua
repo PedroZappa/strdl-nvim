@@ -37,6 +37,13 @@ function M.setup(bufnr, client)
     return created
   end
 
+  if cfg.keymaps.textobjects == true then
+    local ok, textobjects = pcall(require, 'strdl.textobjects')
+    if ok then
+      textobjects.setup({ enable = true })
+    end
+  end
+
   map(bufnr, created, 'n', '<leader>sd', function()
     get_api().diagnostics('toggle')
   end, 'Strudel: toggle diagnostics')

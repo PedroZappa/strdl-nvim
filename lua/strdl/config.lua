@@ -132,7 +132,7 @@ local defaults = {
     virtual_text = 'current_line',
     signs = true,
   },
-  keymaps = { enable = true },
+  keymaps = { enable = true, textobjects = false },
   ui = {
     statusline = true,
     eval_marks = true,
@@ -389,6 +389,9 @@ local function validate(cfg)
   end
   if type(cfg.keymaps.enable) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'keymaps.enable must be a boolean'
+  end
+  if type(cfg.keymaps.textobjects) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'keymaps.textobjects must be a boolean'
   end
   if type(cfg.ui.statusline) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'ui.statusline must be a boolean'

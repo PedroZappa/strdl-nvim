@@ -546,7 +546,7 @@ This plan supersedes older wording in the repository. Where earlier documents de
 
 ## WP12 — Onboarding and editor UX
 
-**Status:** PENDING (post-first-release, P1/P2); owns the onboarding UX deferred from WP5.
+**Status:** DONE (post-first-release increment; deterministic local verification) — tutorial, dashboard, optional text objects, statusline helper, and docs entries implemented.
 
 **Goal:** Make the plugin discoverable in-editor through a tutorial, a bare-command dashboard, optional text objects, glossary/troubleshooting docs, and a documented statusline format.
 

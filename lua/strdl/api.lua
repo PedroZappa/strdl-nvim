@@ -15,6 +15,8 @@ local health = require('strdl.health')
 local health_report = require('strdl.health_report')
 local status_module = require('strdl.status')
 local perf = require('strdl.perf')
+local tutorial_mod = require('strdl.tutorial')
+local dashboard_mod = require('strdl.dashboard')
 local lsp = require('strdl.lsp')
 local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
@@ -243,34 +245,23 @@ function M.show_info()
 end
 
 function M.overview()
+  return M.dashboard()
+end
+
+function M.dashboard()
   local info = M.info()
-  local lines = {
-    'strdl.nvim commands',
-    '  :StrdlEval [scope] [bufnr]   evaluate buffer, auto, node, line, or selection',
-    '  :StrdlStop / :StrdlPause / :StrdlHush / :StrdlPanic',
-    '  :StrdlTempo {bpm} / :StrdlMute / :StrdlToggleAutoEval',
-    '  :StrdlHistory / :StrdlLogs / :StrdlPerf / :StrdlInfo / :StrdlHealth',
-    '  :StrdlSnippets / :StrdlSamples / <leader>sn',
-    '  :StrdlVisual [source] [layout] / :StrdlVisualSummary / :StrdlVisualSnapshot',
-    '  :StrdlExportWav / :StrdlExportPng / :StrdlExportEvents / :StrdlConfigureOsc / :StrdlConfigureMidi',
-    '  session=' .. tostring(info.runtime.session) .. ' state=' .. tostring(info.runtime.state),
-  }
-  vim.notify(table.concat(lines, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
-  return info
+  local bufnr = dashboard_mod.open({})
+  local st = dashboard_mod.state()
+  vim.notify(table.concat({
+    'strdl.nvim dashboard',
+    'session=' .. tostring(st.session) .. ' state=' .. tostring(st.state),
+    'provider=' .. tostring(st.provider) .. ' consent=' .. tostring(st.consent),
+  }, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+  return { info = info, status = st, bufnr = bufnr }
 end
 
 function M.tutorial()
-  return ui.open_buffer('strdl://tutorial', {
-    'strdl.nvim quick start',
-    '',
-    '1. :StrdlStart starts a hidden runtime without audio.',
-    '2. :StrdlEnableAudio explicitly grants audio for this session.',
-    '3. :StrdlEval or <leader>sE evaluates the whole buffer.',
-    '4. <leader>se evaluates the smallest meaningful fragment.',
-    '5. :StrdlPanic or <leader>sH mutes, stops, and hushes.',
-    '',
-    'See :help strdl.txt for the full command and API reference.',
-  }, 'strdl-tutorial')
+  return tutorial_mod.open({})
 end
 
 function M.toggle_visual()
