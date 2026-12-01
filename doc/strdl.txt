@@ -23,7 +23,7 @@ check, so WP9 is DONE. WP10 adds data-only project
 config, workspace-scoped snippet trust/state, and local sample browsing. WP11
 adds local WAV/PNG/event-log export, opt-in OSC/WebMIDI configuration, and
 audio knobs behind explicit gates; deterministic checks use fakes only.
-Onboarding and multi-session remain WP12-WP13.
+WP12 onboarding (tutorial, dashboard, text objects, statusline) and WP13 named sessions/persistence are implemented.
 Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
 pins and blockers are in docs/RELEASE.md. Where older planning files use a
 different hyphenated name, the canonical token in this help file is "steps"
@@ -871,7 +871,7 @@ others are planned contracts. The :StrdlVisual* entries are WP4 core thin
 wrappers, and the opt-in smoke verified real draw capture. WP5 registers the
 eval/control/feedback commands, :StrdlPerf, :StrdlTutorial, and bare :Strdl as
 thin wrappers; :StrdlPerf now reports WP8 advisory metrics, while the full
-tutorial/dashboard/glossary/troubleshooting UX is WP12 work. WP11 adds the
+tutorial, dashboard, glossary, troubleshooting, and text objects are WP12 work (implemented). WP11 adds the
 explicit export and I/O commands below; none starts recording or external I/O
 implicitly.
 
