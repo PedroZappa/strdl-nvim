@@ -4,6 +4,7 @@ local config = require('strdl.config')
 local ts = require('strdl.ts')
 local lsp = require('strdl.lsp')
 local runtime = require('strdl.runtime')
+local bootstrap = require('strdl.bootstrap')
 
 local function trim(value)
   return (tostring(value or ''):gsub('^%s+', ''):gsub('%s+$', ''))
@@ -24,6 +25,48 @@ end
 local function executable_info(cmd)
   local path = vim.fn.exepath(cmd)
   return path ~= '' and path or nil
+end
+
+-- The published server has no --version flag; probing it would start a stdio
+-- session that never exits. Read package metadata from the configured command
+-- instead, so a local checkout is reported without invoking the server.
+local function package_version_from_path(path)
+  if not path or path == '' then
+    return nil
+  end
+  local current = vim.fs.dirname(path)
+  for _ = 1, 8 do
+    local file = io.open(vim.fs.joinpath(current, 'package.json'), 'r')
+    if file then
+      local content = file:read('*a')
+      file:close()
+      local ok, data = pcall(vim.json.decode, content)
+      if ok and type(data) == 'table' and data.name == 'strudel-lsp-server'
+        and type(data.version) == 'string' then
+        return data.version
+      end
+    end
+    local parent = vim.fs.dirname(current)
+    if parent == current then
+      break
+    end
+    current = parent
+  end
+  return nil
+end
+
+local function lsp_command_info(cmd)
+  local first = type(cmd) == 'table' and cmd[1] or nil
+  if type(first) ~= 'string' or first == '' then
+    return nil, nil
+  end
+  local script = type(cmd[2]) == 'string' and cmd[2] or nil
+  if script and vim.fn.filereadable(script) == 1 then
+    local absolute = vim.fn.resolve(vim.fn.fnamemodify(script, ':p'))
+    return executable_info(first), package_version_from_path(absolute)
+  end
+  local path = executable_info(first)
+  return path, package_version_from_path(path and vim.fn.resolve(path) or nil)
 end
 
 local function find_chromium()
@@ -66,12 +109,68 @@ local function consent_state(cfg)
   return 'not granted'
 end
 
+local function plugin_conflicts()
+  local found = {
+    completion = {},
+    diagnostics = {},
+    image = {},
+    telescope = {},
+    mappings = {},
+    omnifunc = nil,
+  }
+  for _, name in ipairs({ 'cmp', 'blink', 'coc' }) do
+    if package.loaded[name] then
+      found.completion[#found.completion + 1] = name
+    end
+  end
+  for _, name in ipairs({ 'trouble', 'lspsaga' }) do
+    if package.loaded[name] then
+      found.diagnostics[#found.diagnostics + 1] = name
+    end
+  end
+  for _, name in ipairs({ 'image', 'images', 'nvim-image' }) do
+    if package.loaded[name] then
+      found.image[#found.image + 1] = name
+    end
+  end
+
+  local own_extension = vim.fs.joinpath(ts.plugin_root(), 'lua', 'telescope', '_extensions', 'strdl.lua')
+  for _, path in ipairs(vim.api.nvim_get_runtime_file('lua/telescope/_extensions/strdl.lua', true)) do
+    if path ~= own_extension then
+      found.telescope[#found.telescope + 1] = path
+    end
+  end
+
+  local leader = vim.g.mapleader or '\\'
+  for _, mapping in ipairs(vim.api.nvim_get_keymap('n')) do
+    local lhs = tostring(mapping.lhs or '')
+    local desc = tostring(mapping.desc or '')
+    if lhs:find(leader .. 's', 1, true) == 1 and not desc:lower():find('strudel', 1, true) then
+      found.mappings[#found.mappings + 1] = lhs
+    end
+  end
+
+  local omnifunc = vim.bo[vim.api.nvim_get_current_buf()].omnifunc
+  if omnifunc ~= '' and omnifunc ~= 'v:lua.vim.lsp.omnifunc' then
+    found.omnifunc = omnifunc
+  end
+  return found
+end
+
 function M.report()
   local cfg = config.get() or config.defaults()
   local parser = ts.status()
   local session = runtime.instance()
   local session_status = session and session:status() or nil
   local helper_path = vim.fs.joinpath(ts.plugin_root(), 'runtime-helper', 'index.mjs')
+  local lsp_cmd = vim.deepcopy(cfg.lsp.cmd)
+  if lsp_cmd[1] == 'strudel-lsp-server' then
+    local bootstrapped = bootstrap.lsp_bin()
+    if bootstrapped then
+      lsp_cmd[1] = bootstrapped
+    end
+  end
+  local lsp_executable, lsp_version = lsp_command_info(lsp_cmd)
 
   return {
     neovim = {
@@ -93,8 +192,9 @@ function M.report()
       version = config.PROTOCOL_VERSION,
     },
     lsp = {
-      executable = executable_info('strudel-lsp-server'),
-      version = command_version('strudel-lsp-server', { '--version' }),
+      cmd = lsp_cmd,
+      executable = lsp_executable,
+      version = lsp_version,
       pin = cfg.lsp.pin,
       enable = cfg.lsp.enable,
       settings = config.lsp_settings(),
@@ -125,6 +225,7 @@ function M.report()
       default_source = cfg.visual.default_source,
       layout = cfg.visual.layout,
     },
+    conflicts = plugin_conflicts(),
     io = {
       osc = vim.deepcopy(cfg.runtime.io.osc),
       midi = vim.deepcopy(cfg.runtime.io.midi),
@@ -194,7 +295,8 @@ function M.check()
   if report.parser.parser_version_ok then
     vim_health.ok('Parser pin ' .. report.parser.pin .. ' verified')
   else
-    vim_health.warn('Parser version is ' .. report.parser.parser_version .. '; expected ' .. report.parser.pin)
+    vim_health.warn('Parser version is ' .. report.parser.parser_version .. '; expected ' .. report.parser.pin
+      .. '. Remove stdpath("data")/strdl/parser and re-run :StrdlBootstrap')
   end
 
   for _, name in ipairs({ 'highlights', 'locals' }) do
@@ -217,14 +319,52 @@ function M.check()
     vim_health.warn('npm is not on PATH; parser installation is unavailable')
   end
 
+  local lsp_command = table.concat(report.lsp.cmd, ' ')
   if report.lsp.executable then
-    vim_health.ok('strudel-lsp-server found at ' .. report.lsp.executable .. ' (' .. health_value(report.lsp.version) .. ')')
+    vim_health.ok('LSP command ' .. lsp_command .. ' found at ' .. report.lsp.executable
+      .. ' (version ' .. health_value(report.lsp.version) .. ')')
   else
-    vim_health.warn('strudel-lsp-server not found; editing and Tree-sitter still work')
+    vim_health.warn('LSP command ' .. lsp_command .. ' not found; editing and Tree-sitter still work. '
+      .. 'Run :StrdlBootstrap or npm install --global strudel-lsp-server@' .. report.lsp.pin)
   end
   vim_health.info('LSP pin ' .. report.lsp.pin .. '; enable=' .. tostring(report.lsp.enable)
     .. '; clients=' .. tostring(report.lsp.status.client_count)
     .. '; diagnostics=' .. report.lsp.status.diagnostics)
+  if report.lsp.version and report.lsp.version ~= report.lsp.pin then
+    vim_health.warn('LSP version ' .. report.lsp.version .. ' does not match pin ' .. report.lsp.pin
+      .. '. Remove stdpath("data")/strdl/npm and re-run :StrdlBootstrap')
+  end
+
+  local conflicts = report.conflicts or {}
+  conflicts.completion = conflicts.completion or {}
+  conflicts.diagnostics = conflicts.diagnostics or {}
+  conflicts.image = conflicts.image or {}
+  conflicts.telescope = conflicts.telescope or {}
+  conflicts.mappings = conflicts.mappings or {}
+  local conflict_notes = {}
+  if #conflicts.completion > 0 then
+    conflict_notes[#conflict_notes + 1] = 'possible completion engines: ' .. table.concat(conflicts.completion, ', ')
+  end
+  if conflicts.omnifunc then
+    conflict_notes[#conflict_notes + 1] = 'buffer omnifunc: ' .. conflicts.omnifunc
+  end
+  if #conflicts.diagnostics > 0 then
+    conflict_notes[#conflict_notes + 1] = 'possible diagnostic consumers: ' .. table.concat(conflicts.diagnostics, ', ')
+  end
+  if #conflicts.image > 0 then
+    conflict_notes[#conflict_notes + 1] = 'possible image plugins: ' .. table.concat(conflicts.image, ', ')
+  end
+  if #conflicts.telescope > 0 then
+    conflict_notes[#conflict_notes + 1] = 'other strdl Telescope extension: ' .. table.concat(conflicts.telescope, ', ')
+  end
+  if #conflicts.mappings > 0 then
+    conflict_notes[#conflict_notes + 1] = 'other <leader>s* mappings: ' .. table.concat(conflicts.mappings, ', ')
+  end
+  if #conflict_notes > 0 then
+    vim_health.warn('Editor conflicts (not auto-fixed): ' .. table.concat(conflict_notes, '; '))
+  else
+    vim_health.ok('No known editor conflicts detected')
+  end
 
   if report.runtime.helper_present then
     vim_health.ok('Local runtime helper file is present')

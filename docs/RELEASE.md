@@ -10,8 +10,8 @@ were published after that green run.
 | --- | --- |
 | Neovim | Neovim 0.11+; `vim.ui.img` backend requires 0.13+ |
 | Tree-sitter | ABI 15 |
-| Parser | `tree-sitter-strudel@2.0.2`, language `strudel`, scope `source.strdl` |
-| LSP server | `strudel-lsp-server@1.0.0` over stdio |
+| Parser | `tree-sitter-strudel@2.1.0`, language `strudel`, scope `source.strdl` |
+| LSP server | `strudel-lsp-server@1.2.1` over stdio |
 | Node | Node 24 required in CI; Node 26 opt-in |
 | npm | `>=11 <12` for the published LSP server |
 | Root config | `config_version = 1` |
@@ -29,6 +29,21 @@ file. See [ADR-0020](adr/0020-local-strudel-assets.md) and
 [ADR-0021](adr/0021-hydra-local-assets.md) for the accepted provenance
 decisions. Chromium remains a locally discovered executable and is reported by
 the handshake, so no machine-specific version is fabricated as a release pin.
+
+### Compatibility matrix (tested vs advisory)
+
+| Combination | Status | Evidence |
+| --- | --- | --- |
+| Linux x64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | CI runs 46315070324, 46315665788, 46380252373 |
+| macOS arm64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | Same CI runs |
+| Node 26 / Neovim nightly | Advisory / opt-in | Kept non-gating: Node 24 is the published server's baseline CI version and nightly Neovim can change APIs between runs. Both run via `workflow_dispatch` with `advisory=true`. |
+| Windows | Best-effort, advisory | Added as an opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not yet validated enough to gate `v1.0.0` (ADR-0017). |
+| Chromium for the hidden engine | Locally discovered, version reported in handshake | No exact release pin; opt-in real smoke passed on this machine |
+| `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
+| Kitty / WezTerm / iTerm2 / tmux passthrough | Best-effort; ANSI/ASCII guaranteed | Real-terminal measurement is ROADMAP R-21 |
+
+See [ADR-0024](adr/0024-v1-api-stability.md) for the stable, opt-in-stable, and
+experimental surface tiers.
 
 ## Release notes summary
 
@@ -106,18 +121,19 @@ service.
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets. WP9 adds verified opt-in real Hydra PNG capture
   from the same local origin with no network fetch.
-- The real published LSP smoke passed locally against the pinned
-  `strudel-lsp-server@1.0.0`, including client attach, exact settings keys, and a
-  `textDocument/documentSymbol` response. Real Telescope registration and action
-  verification passed locally.
+- The opt-in real LSP smoke first passed against the `1.2.0` checkout, then
+  against the **installed `1.2.1`** binary produced by `make bootstrap`: client
+  attach, exact settings keys, and a `textDocument/documentSymbol` response. Real
+  Telescope registration and action verification passed locally.
 - The pinned parser is installed locally and active Tree-sitter highlighting was
   confirmed with `:checkhealth strdl` and `STRDL_ABI_CHECK=1`.
 - `runtime-helper/package-lock.json`, vendored `package.json` files, and
   `LICENSE` files exist and provide the exact `@strudel` pins and provenance.
-- AGPL-3.0 compatibility for bundled helper packages was verified from npm
-  metadata and the installed package metadata/licenses; see
-  [ADR-0020](adr/0020-local-strudel-assets.md) and
-  [ADR-0021](adr/0021-hydra-local-assets.md).
+- The formal AGPL-3.0 license and provenance audit is complete in
+  [ADR-0025](adr/0025-license-and-provenance-audit.md); every vendored package
+  keeps its upstream `LICENSE`. `strudel-atlas` is excluded until it declares a
+  license. Privacy and security boundaries are recorded in
+  [ADR-0026](adr/0026-privacy-and-security-boundaries.md).
 
 ## Known limitations
 
@@ -141,9 +157,65 @@ service.
   `make real-engine-controls` verified real hidden-engine frame bursts, heavier
   no-autostart evaluation, stop cancellation, panic controls, and bounded helper
   counters. All results are in `docs/TEST_PLAN.md`; no timing budget gates CI.
-- `strudel-lsp-server@1.1.0` is published and passed the same opt-in smoke as an
-  advisory compatibility check; the locked `1.0.0` pin is unchanged and post-v1
-  capabilities are not consumed.
-- WP5 is DONE; `:StrdlTutorial` and bare `:Strdl` remain local stubs until their
-  full onboarding UX lands in WP12. `:StrdlPerf` reports the implemented WP8
-  counters.
+- `strudel-lsp-server@1.1.0` passed the same opt-in smoke as an advisory
+  compatibility check while the pin was still `1.0.0`. The current pin is
+  `1.2.1` (ADR-0022); post-v1 negotiated capabilities remain unconsumed.
+- WP5 is DONE, and WP12 completed the offline tutorial lessons, dashboard,
+  text objects, statusline helper, and docs entries. `:StrdlPerf` reports the
+  implemented WP8 counters. Future onboarding polish is tracked in
+  [`ROADMAP.md`](ROADMAP.md).
+
+## `v0.1.0` → `v1.0.0` upgrade guide
+
+- **Config:** `config_version = 1` remains current. Legacy `parser.name`,
+  `parser.install`, and `parser.filetypes` keys are still migrated in memory with
+  a warning. No new root config key is required by the pin upgrade or bootstrap.
+- **Pins:** update installs to `strudel-lsp-server@1.2.1` and
+  `tree-sitter-strudel@2.1.0`. Existing bootstrapped installs can be refreshed
+  with `:StrdlBootstrap` after removing the old data-prefix artifacts; the
+  detailed rollback procedure is an open v1.0.0 item (ROADMAP R-36).
+- **LSP behavior:** capability gating is unchanged. Formatter-backed formatting
+  and additive negotiated features from newer servers are not enabled by this
+  release.
+- **Commands/API:** the `:Strdl*` command set and canonical `strdl.*` functions
+  are stable per ADR-0024. `:StrdlBootstrap` is additive; no existing command is
+  renamed.
+- **Helpers/protocol:** `strdl/1` envelopes, consent states, and
+  `strdl/health_report/1` are unchanged. Visual source names and window URIs are
+  unchanged.
+
+## Dependency install, update, and rollback
+
+`:StrdlBootstrap` / `make bootstrap` installs exact top-level pins from
+`lua/strdl/config.lua`: `strudel-lsp-server@1.2.1` into
+`stdpath('data')/strdl/npm` and `tree-sitter-strudel@2.1.0` into
+`stdpath('data')/strdl/parser`. npm resolves transitive dependencies; the plugin
+does not vendor a consumer lockfile. The helper's own dependencies remain pinned
+by `runtime-helper/package-lock.json`; `make helper-refresh` reinstalls them from
+that lockfile and re-vendors the Strudel assets. It is explicitly opt-in and is
+never part of `check`, `verify`, or CI.
+
+- **Update:** edit the validated pins in `config.lua` (with an ADR), remove the
+  old data-prefix artifacts, and re-run `:StrdlBootstrap`.
+- **Rollback:** remove `stdpath('data')/strdl/npm` and
+  `stdpath('data')/strdl/parser`, restore the previous pins, and re-run the
+  bootstrap. No global npm state is changed.
+- **Mismatch:** `:checkhealth strdl` reports installed vs expected versions and
+  names the exact directory to remove before re-running the bootstrap.
+- **Offline users:** install the published artifacts manually and leave
+  `parser.auto_install = false`; health still reports what is missing.
+
+See [ADR-0023](adr/0023-opt-in-tooling-bootstrap.md) for why installation is
+opt-in and [ADR-0026](adr/0026-privacy-and-security-boundaries.md) for the
+network/filesystem boundaries.
+
+## Release artifact checklist
+
+- [ ] `NO_COLOR=1 make verify` green on the release commit.
+- [ ] `make docs-tags` run and `doc/tags` included in the release artifact.
+- [ ] Required CI matrix green (Linux/macOS, Neovim 0.11/stable, Node 24).
+- [ ] Opt-in `v1.0.0` gate items in `docs/ROADMAP.md` marked `Done` with evidence.
+- [ ] `CHANGELOG.md` contains a `v1.0.0` section with pins and known limitations.
+- [ ] Tag `v1.0.0` created only after the checklist is complete.
+
+Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.

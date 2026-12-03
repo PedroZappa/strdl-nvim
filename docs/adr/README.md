@@ -4,11 +4,11 @@
 | --- | --- | --- |
 | [0001](0001-plugin-identity.md) | Name the plugin `strdl.nvim` | Accepted |
 | [0002](0002-neovim-011-and-builtin-lsp.md) | Target Neovim 0.11+ with built-in LSP | Accepted |
-| [0003](0003-abi15-parser-and-query-ownership.md) | Own parser registration and ship official queries | Accepted |
+| [0003](0003-abi15-parser-and-query-ownership.md) | Own parser registration and ship official queries | Accepted; pin superseded by 0022 |
 | [0004](0004-browser-cdp-runtime-bridge.md) | Attach to a browser Strudel session via CDP | Superseded by 0008 |
 | [0005](0005-whole-buffer-eval-and-fragment-composition.md) | Whole-buffer evaluation by default, explicit fragment composition | Accepted |
 | [0006](0006-optional-node-helper.md) | Make the Node helper optional | Accepted |
-| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted |
+| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022 |
 | [0008](0008-hidden-headless-engine.md) | Run Strudel in a hidden headless engine | Accepted |
 | [0009](0009-in-neovim-visual-pipeline.md) | Stream Strudel visuals into Neovim and keep a native fallback | Accepted |
 | [0010](0010-auto-detected-image-backend.md) | Auto-detect the in-Neovim image backend | Accepted |
@@ -23,3 +23,10 @@
 | [0019](0019-capture-export-and-external-io.md) | Capture, export, and external I/O | Accepted |
 | [0020](0020-local-strudel-assets.md) | Vendor pinned Strudel ESM assets for the hidden helper page | Accepted |
 | [0021](0021-hydra-local-assets.md) | Vendor pinned Hydra assets for the hidden helper page | Accepted |
+| [0022](0022-upgrade-package-pins.md) | Upgrade compatibility pins to the latest published Strudel tooling | Accepted |
+| [0023](0023-opt-in-tooling-bootstrap.md) | Opt-in tooling bootstrap instead of bundled or automatic installs | Accepted |
+| [0024](0024-v1-api-stability.md) | v1.0.0 API stability tiers and deprecation policy | Accepted |
+| [0025](0025-license-and-provenance-audit.md) | License and provenance audit for v1.0.0 | Accepted |
+| [0026](0026-privacy-and-security-boundaries.md) | Privacy and security boundaries for v1.0.0 | Accepted |
+| [0027](0027-language-tooling-evolution-decisions.md) | Language tooling evolution decisions for v1.0.0 | Accepted |
+| [0028](0028-visual-performance-and-export-decisions.md) | Visual performance and export decisions for v1.0.0 | Accepted |

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Superseded in part by:** [ADR-0022](0022-upgrade-package-pins.md) (parser pin now `2.1.0`; ABI/query ownership unchanged)
 
 ## Context
 

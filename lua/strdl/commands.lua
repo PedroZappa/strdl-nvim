@@ -167,6 +167,10 @@ function M.setup(api)
     api.health()
   end, { nargs = 0, desc = 'Run :checkhealth strdl' })
 
+  define('StrdlBootstrap', function()
+    api.bootstrap()
+  end, { nargs = 0, desc = 'Install pinned Strudel LSP and parser into the Neovim data directory' })
+
   define('StrdlSnippets', function(args)
     local filter = args.args ~= '' and args.args or nil
     api.snippets.pick({ filter = filter })

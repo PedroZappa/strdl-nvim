@@ -2,6 +2,7 @@ local M = {}
 
 local config = require('strdl.config')
 local runtime = require('strdl.runtime')
+local perf = require('strdl.perf')
 
 local EVAL_NS = vim.api.nvim_create_namespace('strdl_eval')
 local mark_timers = {}
@@ -29,21 +30,61 @@ function M.statusline(opts)
   end
 
   local session = runtime.instance()
-  local state = session and session:status() or {
+  local state = opts.state
+  if type(state) == 'string' then
+    state = { state = state }
+  end
+  state = state or (session and session:status() or {
     state = 'absent',
     provider = current_cfg.runtime.provider,
     consent = 'not granted',
-  }
+  })
+  local provider = state.provider or current_cfg.runtime.provider
+  local consent = state.consent or 'not granted'
 
   local parts = {
     'strdl: ' .. tostring(state.state),
-    tostring(state.provider),
+    tostring(provider),
   }
+  local clients = vim.lsp.get_clients and vim.lsp.get_clients({ name = 'strudel_lsp' }) or {}
+  parts[#parts + 1] = 'lsp:' .. (#clients > 0 and 'on' or 'off')
   if state.evaluating then
     parts[#parts + 1] = 'eval'
   end
-  if state.consent == 'granted' then
+  if state.pending_eval then
+    parts[#parts + 1] = 'pending'
+  end
+  if state.reconnecting then
+    parts[#parts + 1] = 'reconnect:' .. tostring(state.reconnect_attempts or 0)
+  end
+  if state.last_error then
+    parts[#parts + 1] = 'error'
+  end
+
+  local snapshot = opts.perf_snapshot
+  if snapshot == nil then
+    local ok, value = pcall(perf.snapshot, {})
+    snapshot = ok and value or nil
+  end
+  if type(snapshot) == 'table' then
+    local counters = snapshot.counters or {}
+    local eval = counters.eval or {}
+    local frame = counters.frame or {}
+    if eval.avg_ms and eval.avg_ms > 0 then
+      parts[#parts + 1] = string.format('eval:%.1fms', eval.avg_ms)
+    end
+    if frame.count and frame.count > 0 then
+      parts[#parts + 1] = 'frames:' .. tostring(frame.count)
+    end
+  end
+
+  if consent == 'granted' then
     parts[#parts + 1] = 'audio'
+  elseif consent == 'prompt configured' then
+    parts[#parts + 1] = 'audio:prompt'
+  end
+  if state.muted then
+    parts[#parts + 1] = 'muted'
   end
   if opts.visual and current_cfg.visual.enable then
     parts[#parts + 1] = 'visual:' .. current_cfg.visual.default_source

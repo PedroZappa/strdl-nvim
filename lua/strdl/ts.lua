@@ -6,7 +6,7 @@ local state = {
   language = 'strudel',
   scope = 'source.strdl',
   abi = 15,
-  pin = '2.0.2',
+  pin = '2.1.0',
   ready = false,
   parser_path = nil,
   parser_version = 'unknown',
@@ -183,7 +183,7 @@ local function ensure(opts)
 
   state.error = table.concat(errors, '; ')
   if state.error == '' then
-    state.error = 'No strudel parser found. Set parser.auto_install = true or call require("strdl.ts").install().'
+    state.error = 'No strudel parser found. Run :StrdlBootstrap or make parser-install.'
   end
   check_queries()
 
@@ -295,7 +295,7 @@ function M.setup(cfg)
   state.language = cfg.parser.language or 'strudel'
   state.scope = cfg.parser.scope or 'source.strdl'
   state.abi = cfg.parser.abi or 15
-  state.pin = cfg.parser.pin or '2.0.2'
+  state.pin = cfg.parser.pin or '2.1.0'
 
   if vim.treesitter.language.register then
     pcall(vim.treesitter.language.register, state.language, cfg.filetype or 'strudel')

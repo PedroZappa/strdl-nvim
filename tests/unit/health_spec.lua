@@ -7,6 +7,11 @@ local strdl = require('strdl')
 local health = require('strdl.health')
 local runtime = require('strdl.runtime')
 
+-- Deterministic gate: never depend on a bootstrapped binary on this machine.
+require('strdl.bootstrap').lsp_bin = function()
+  return nil
+end
+
 test.run('health report has stable fields', function()
   require('strdl.config').setup({ config_version = 1 })
   local report = health.report()
@@ -19,6 +24,52 @@ test.run('health report has stable fields', function()
   test.eq(report.visual.default_source, 'all', 'visual default source')
   test.eq(report.visual.layout, 'float', 'visual layout')
   test.ok(test.contains(report.visual.backends, 'ansi'), 'ANSI fallback reported')
+end)
+
+test.run('health reports the configured LSP command without probing --version', function()
+  local fixture = root .. '/tests/fixtures/lsp/dev-server/server.js'
+  require('strdl.config').setup({
+    config_version = 1,
+    lsp = { cmd = { 'node', fixture } },
+  })
+  local report = health.report()
+  test.eq(report.lsp.cmd[2], fixture, 'configured command is reported')
+  test.ok(report.lsp.executable ~= nil, 'executable comes from the configured command')
+  test.eq(report.lsp.version, '9.9.9', 'version comes from local package metadata')
+  test.eq(report.lsp.pin, '1.2.1', 'published pin is unchanged')
+end)
+
+test.run('health reports editor conflicts without auto-fixing', function()
+  package.loaded['cmp'] = true
+  local original_leader = vim.g.mapleader
+  vim.g.mapleader = 'ZZ' -- avoid matching the plugin's own <leader>s* mappings
+  local report = health.report()
+  test.ok(vim.tbl_contains(report.conflicts.completion, 'cmp'), 'loaded completion engine is reported')
+  test.eq(report.conflicts.omnifunc, nil, 'no foreign omnifunc is invented')
+  package.loaded['cmp'] = nil
+  vim.g.mapleader = original_leader
+end)
+
+test.run('checkhealth surfaces conflict details', function()
+  package.loaded['cmp'] = true
+  local original_leader = vim.g.mapleader
+  vim.g.mapleader = 'ZZ'
+  local messages = {}
+  local original = vim.health
+  vim.health = {
+    start = function() end,
+    ok = function() end,
+    warn = function(message) messages[#messages + 1] = message end,
+    error = function() end,
+    info = function() end,
+  }
+  local checked, err = pcall(health.check)
+  vim.health = original
+  package.loaded['cmp'] = nil
+  vim.g.mapleader = original_leader
+  test.ok(checked, 'health.check should not throw: ' .. tostring(err))
+  test.ok(table.concat(messages, '\n'):find('possible completion engines: cmp', 1, true) ~= nil,
+    'conflict details are printed')
 end)
 
 test.run('consent states are distinct', function()
@@ -70,6 +121,32 @@ test.run('checkhealth emits complete status', function()
   test.ok(joined:find('Handshake capabilities:', 1, true) ~= nil, 'capabilities reported')
   test.ok(joined:find('visual_sources=%[draw%]', 1, false) ~= nil, 'capability values reported')
   test.ok(joined:find('layouts=%[float%]', 1, false) ~= nil, 'layout capability values reported')
+end)
+
+test.run('health flags version mismatches with recovery guidance', function()
+  local original_report = health.report
+  health.report = function()
+    local report = original_report()
+    report.lsp.version = '0.0.0'
+    report.parser.parser_version = '0.0.0'
+    report.parser.parser_version_ok = false
+    return report
+  end
+  local messages = {}
+  local original_health = vim.health
+  vim.health = {
+    start = function() end,
+    ok = function() end,
+    warn = function(message) messages[#messages + 1] = message end,
+    error = function() end,
+    info = function() end,
+  }
+  local checked = pcall(health.check)
+  vim.health = original_health
+  health.report = original_report
+  local text = table.concat(messages, '\n')
+  test.ok(checked, 'health.check should not throw')
+  test.ok(text:find('re%-run :StrdlBootstrap', 1, false) ~= nil, 'recovery guidance is printed')
 end)
 
 test.run('health flags unresolved handshake versions', function()

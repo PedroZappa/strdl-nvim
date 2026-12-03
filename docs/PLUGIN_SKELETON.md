@@ -7,8 +7,8 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 ## Locked baseline for this skeleton
 
 - Neovim **0.11+** with built-in `vim.lsp`; no required `nvim-lspconfig`.
-- LSP target: published **`strudel-lsp-server@1.0.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
-- Tree-sitter: **ABI 15**, parser pin **`2.0.2`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
+- LSP target: published **`strudel-lsp-server@1.2.1`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
+- Tree-sitter: **ABI 15**, parser pin **`2.1.0`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
 - Runtime default: **`headless`** provider. A local Node helper owns a hidden/headless Chromium instance; no visible browser window is required. `custom` and `noop` remain first-class extension/degraded modes. The old browser-attach provider is deferred/advanced only.
 - Visuals are first-class: PNG frames from `@strudel/draw`, PNG frames from Hydra/WebGL, and a Neovim-native pattern-event visualizer using highlights/extmarks with no image protocol. The image backend is auto-detected.
 - Evaluation default: whole-buffer canonical eval. Fragments are explicit and composed with top-level declarations/imports; `should_hush = false` for fragments, `true` for whole-buffer replacement.
@@ -183,7 +183,7 @@ Notes on the proposed tree:
 - `lsp/strudel_lsp.lua` is a config module loaded through `runtimepath`; it does not implement a language server.
 - `runtime-helper/browser.mjs` would own the hidden Chromium instance for the `headless` provider. It is not a user-facing browser-attach bridge.
 - No file for the old visible-browser attach provider is planned in the initial skeleton; that mode is deferred/advanced only.
-- `lua/strdl/session.lua` remains a design stub for the multi-session contract in section 11; `lua/strdl/export.lua` implements the section 11.4 gates, and `lua/strdl/workspace.lua` implements the data-only project-config, trust, and state contract.
+- `lua/strdl/session.lua` implements the named-session contract from section 11 (WP13); `lua/strdl/export.lua` implements the section 11.4 gates, and `lua/strdl/workspace.lua` implements the data-only project-config, trust, and state contract.
 
 ---
 
@@ -197,8 +197,8 @@ Notes on the proposed tree:
 | `lua/strdl/filetype.lua` | Register `.strudel` / `.strdl` as filetype `strudel`; coordinate buffer setup. |
 | `ftdetect/strudel.lua` | Runtimepath file-detection hook calling into `lua/strdl/filetype.lua`. |
 | `ftplugin/strudel.lua` | Per-buffer options, comments, folds, Tree-sitter start, keymaps, LSP attach hooks. |
-| `lua/strdl/ts.lua` | ABI 15 guard, parser `2.0.2` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
-| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.0.0` over stdio. |
+| `lua/strdl/ts.lua` | ABI 15 guard, parser `2.1.0` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
+| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.2.1` over stdio. |
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
 | `lua/strdl/mini.lua` | Detect mini-notation string contexts and delegate completion/hover to the LSP; never reparse mini strings with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval); rely on Neovim 0.11 built-in `grr` for references, never map bare `gr` or override `K` by default. |
@@ -294,7 +294,7 @@ local defaults = {
 
   parser = {
     abi = 15,
-    pin = '2.0.2',
+    pin = '2.1.0',
     language = 'strudel',
     scope = 'source.strdl',
     auto_install = false, -- opt-in; explicit require('strdl.ts').install()
@@ -303,7 +303,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.0.0',
+    pin = '1.2.1',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -656,10 +656,11 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlRestartLsp                    Restart the language server.
 :StrdlDiagnostics mute|unmute|toggle  Control diagnostic display.
 :StrdlToggleAutoEval                Toggle opt-in auto-eval.
-:StrdlTutorial                      Open the implemented local tutorial stub; full guide is WP12.
+:StrdlTutorial                      Open the offline local tutorial lessons (WP12).
 :StrdlHistory                       Open eval history (bounded to 200).
 :StrdlInfo                          Show session/LSP/parser/runtime/visual status.
 :StrdlHealth                        Alias of :checkhealth strdl.
+:StrdlBootstrap                     Confirm, then install the pinned LSP and parser into the Neovim data directory (opt-in, network).
 :Strdl                              Show command/API overview.
 ```
 
@@ -683,8 +684,9 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlLogs` / `:StrdlRestartLsp` | `strdl.logs()` / `strdl.restart_lsp()` |
 | `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` |
 | `:StrdlToggleAutoEval` / `:StrdlHistory` | `strdl.toggle_auto_eval()` / `strdl.history({})` |
-| `:StrdlTutorial` / bare `:Strdl` | tutorial stub / `strdl.info()` plus overview |
+| `:StrdlTutorial` / bare `:Strdl` | offline tutorial lessons / `strdl.info()` plus overview |
 | `:StrdlHealth` | `strdl.health()`; identical to `:checkhealth strdl` |
+| `:StrdlBootstrap` | `strdl.bootstrap()`; opt-in install, never automatic |
 
 Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 
@@ -1375,7 +1377,7 @@ plugin/strdl.lua
         ├── 2. Load project .strdl/config.json when trusted; apply precedence
         │      explicit setup > project config > defaults.
         ├── 3. Register filetype strudel via lua/strdl/filetype.lua + ftdetect/strudel.lua.
-        ├── 4. Register ABI 15 parser pin 2.0.2, language strudel, scope source.strdl.
+        ├── 4. Register ABI 15 parser pin 2.1.0, language strudel, scope source.strdl.
         ├── 5. Load queries/strudel/highlights.scm and locals.scm only.
         ├── 6. Register lsp/strudel_lsp.lua through vim.lsp.config(); enable on strudel buffers.
         │     └── Forward only the three allowed strudelLsp settings keys.

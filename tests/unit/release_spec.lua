@@ -18,8 +18,8 @@ test.run('first-release compatibility pins are stable', function()
   test.eq(config.CONFIG_VERSION, 1, 'config schema version')
   test.eq(config.PROTOCOL_VERSION, 'strdl/1', 'helper protocol version')
   test.eq(defaults.parser.abi, 15, 'Tree-sitter ABI pin')
-  test.eq(defaults.parser.pin, '2.0.2', 'parser version pin')
-  test.eq(defaults.lsp.pin, '1.0.0', 'language server pin')
+  test.eq(defaults.parser.pin, '2.1.0', 'parser version pin')
+  test.eq(defaults.lsp.pin, '1.2.1', 'language server pin')
   test.eq(defaults.runtime.provider, 'headless', 'default runtime provider')
   test.eq(defaults.runtime.engine.autoplay_gesture, false, 'autoplay consent default')
   test.eq(defaults.runtime.eval.auto_eval_mode, 'refresh_only', 'auto-eval default')
@@ -29,8 +29,8 @@ end)
 test.run('release notes record the same pins', function()
   local text = read(root .. '/docs/RELEASE.md')
   for _, token in ipairs({
-    'Neovim 0.11+', 'ABI 15', 'tree-sitter-strudel@2.0.2',
-    'strudel-lsp-server@1.0.0', 'Node 24', 'config_version = 1',
+    'Neovim 0.11+', 'ABI 15', 'tree-sitter-strudel@2.1.0',
+    'strudel-lsp-server@1.2.1', 'Node 24', 'config_version = 1',
     'strdl/1', 'No telemetry',
   }) do
     test.ok(text:find(token, 1, true) ~= nil, 'RELEASE.md records ' .. token)
@@ -38,6 +38,22 @@ test.run('release notes record the same pins', function()
 
   local changelog = read(root .. '/CHANGELOG.md')
   test.ok(changelog:find('Unreleased', 1, true) ~= nil, 'changelog has an unreleased section')
+end)
+
+test.run('docs point to the roadmap and avoid stale status wording', function()
+  local spec = read(root .. '/SPEC.md')
+  test.ok(spec:find('docs/ROADMAP.md', 1, true) ~= nil, 'SPEC points to the roadmap')
+  local plan = read(root .. '/docs/IMPLEMENTATION_PLAN.md')
+  test.ok(plan:find('ROADMAP.md', 1, true) ~= nil, 'plan points to the roadmap')
+  local release = read(root .. '/docs/RELEASE.md')
+  test.ok(release:find('Compatibility matrix', 1, true) ~= nil, 'release notes define a compatibility matrix')
+  test.ok(release:find('Do not tag `v1.0.0`', 1, true) ~= nil, 'release notes link the v1.0.0 gate')
+  test.ok(release:find('installed `1.2.1`', 1, true) ~= nil,
+    'release notes record the verified installed-server run')
+  for _, path in ipairs({ 'README.md', 'docs/RELEASE.md', 'docs/PLUGIN_SKELETON.md', 'doc/strdl.txt' }) do
+    local text = read(root .. '/' .. path)
+    test.eq(text:find('implemented stub', 1, true), nil, path .. ' has no implemented-stub wording')
+  end
 end)
 
 test.run('release notes record the v0.1.0 publication', function()
@@ -82,10 +98,12 @@ test.run('CI workflow pins the required matrix and stays deterministic', functio
 
   local required = job_block('required', 'advisory-nightly')
   local nightly = job_block('advisory-nightly', 'advisory-node26')
-  local node26 = job_block('advisory-node26', nil)
+  local node26 = job_block('advisory-node26', 'advisory-windows')
+  local windows = job_block('advisory-windows', nil)
 
   for _, entry in ipairs({
     { required, 'required' }, { nightly, 'nightly' }, { node26, 'node26' },
+    { windows, 'windows' },
   }) do
     test.ok(entry[1]:find('neovim: true', 1, true) ~= nil, entry[2] .. ' installs Neovim')
   end
@@ -99,22 +117,33 @@ test.run('CI workflow pins the required matrix and stays deterministic', functio
 
   test.ok(required:find('continue-on-error: true', 1, true) == nil, 'required jobs cannot be advisory')
   test.ok(required:find("github.event.inputs.advisory == 'true'", 1, true) == nil, 'required jobs are always on')
-  for _, entry in ipairs({ { nightly, 'nightly' }, { node26, 'node26' } }) do
+  for _, entry in ipairs({ { nightly, 'nightly' }, { node26, 'node26' }, { windows, 'windows' } }) do
     test.ok(entry[1]:find('continue-on-error: true', 1, true) ~= nil, entry[2] .. ' cannot gate')
     test.ok(entry[1]:find("github.event.inputs.advisory == 'true'", 1, true) ~= nil, entry[2] .. ' is opt-in')
   end
+  test.ok(windows:find('runs-on: windows-latest', 1, true) ~= nil, 'advisory Windows job exists')
+  test.ok(required:find('windows-latest', 1, true) == nil, 'required matrix excludes Windows')
 
   test.ok(workflow:find('for script in tests/run.sh tests/integration/*.sh', 1, true) ~= nil, 'CI checks every shell script')
   test.ok(workflow:find('sh -n tests/run.sh tests/integration/*.sh', 1, true) == nil, 'CI does not pass multiple scripts to sh -n')
 
   for _, token in ipairs({
     'STRDL_REAL_ENGINE', 'STRDL_REAL_LSP', 'STRDL_REAL_TELESCOPE',
-    'STRDL_ABI_CHECK', 'parser-install', 'windows-',
+    'STRDL_ABI_CHECK', 'parser-install',
     'perf-advisory', 'real-engine-controls',
     'real_engine_controls', 'real_engine_perf',
   }) do
     test.ok(workflow:find(token, 1, true) == nil, 'workflow excludes ' .. token)
   end
+end)
+
+test.run('Makefile exposes helper refresh without gating CI', function()
+  local makefile = read(root .. '/Makefile')
+  test.ok(makefile:find('helper-refresh:', 1, true) ~= nil, 'helper refresh target exists')
+  test.ok(makefile:find('npm ci --prefix runtime-helper', 1, true) ~= nil, 'refresh uses the helper lockfile')
+  test.ok(makefile:find('vendor-strudel', 1, true) ~= nil, 'refresh re-vendors Strudel assets')
+  local workflow = read(root .. '/.github/workflows/test.yml')
+  test.eq(workflow:find('helper-refresh', 1, true), nil, 'helper refresh is not a CI gate')
 end)
 
 test.run('test runner rejects invalid layers and empty paths', function()

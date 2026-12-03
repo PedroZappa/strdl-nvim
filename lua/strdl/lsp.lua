@@ -4,7 +4,7 @@ local config = require('strdl.config')
 local keymaps = require('strdl.keymaps')
 
 M.NAME = 'strudel_lsp'
-M.PIN = '1.0.0'
+M.PIN = '1.2.1'
 
 M.METHODS = {
   'textDocument/completion',
@@ -190,9 +190,16 @@ end
 
 function M.config()
   local cfg = current_config()
+  local cmd = vim.deepcopy(cfg.lsp.cmd)
+  if cmd[1] == 'strudel-lsp-server' then
+    local bootstrapped = require('strdl.bootstrap').lsp_bin()
+    if bootstrapped then
+      cmd[1] = bootstrapped
+    end
+  end
   return {
     name = M.NAME,
-    cmd = vim.deepcopy(cfg.lsp.cmd),
+    cmd = cmd,
     filetypes = { 'strudel' },
     root_markers = vim.deepcopy(cfg.lsp.root_markers),
     settings = config.lsp_settings(),

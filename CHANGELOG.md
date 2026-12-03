@@ -7,6 +7,15 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- P1/P2 scope expansion for `v1.0.0`: documented statusline tokens (R-10), fresh-install health hints and quick start (R-07), lazy/packer recipes and migration policy (R-08), `make helper-refresh` (R-09), real-I/O/cleanup/consent decisions (R-12–R-14), and ADR-0027/ADR-0028 for language-tooling and visual/export evolution (R-15–R-23). A fresh advisory perf run is recorded in `docs/TEST_PLAN.md`; deferred non-goals R-24–R-33 remain out of scope.
+- Phase 4 (v1.0.0 gate): opt-in advisory Windows CI job added; required Linux/macOS Node 24 matrix unchanged. Node 26 and nightly remain advisory with a documented rationale in `docs/RELEASE.md` (R-04).
+- Phase 3 (v1.0.0 gate): ADR-0025 completes the license/provenance audit (atlas excluded until licensed), and ADR-0026 records privacy/security boundaries. `docs/RELEASE.md` adds dependency install/update/rollback guidance; health reports version mismatches with recovery steps (R-03, R-35, R-36).
+- Phase 2 (v1.0.0 gate): `tests/run.sh` isolates `XDG_CONFIG_HOME`/`XDG_DATA_HOME` and uses `-i NONE` (R-06). A real `make bootstrap` installed the pinned LSP/parser under `stdpath('data')/strdl`; opt-in real LSP and ABI checks then passed against the installed `1.2.1`/`2.1.0` artifacts (R-02, R-01), with evidence in `docs/TEST_PLAN.md`.
+- Phase 1 (v1.0.0 gate): ADR-0024 defines stable, opt-in-stable, and experimental API tiers with deprecation rules. `docs/RELEASE.md` adds a tested-vs-advisory compatibility matrix, a `v0.1.0` → `v1.0.0` upgrade guide, and a release artifact checklist. Health now reports editor conflicts without auto-fixing (R-37); docs consistency is guarded by `tests/unit/release_spec.lua` (R-05).
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) now owns all future improvements, deferred items, and production-readiness exit criteria. [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) is the completed WP0–WP13 record; `SPEC.md` and `AGENTS.md` point to the roadmap instead of duplicating it. Stale "tutorial stub"/"WP12 pending" wording in current-state docs was corrected.
+- [ADR-0023](docs/adr/0023-opt-in-tooling-bootstrap.md): opt-in `:StrdlBootstrap` / `strdl.bootstrap()` and `make bootstrap`. With confirmation, they install the pinned LSP into `stdpath('data')/strdl/npm` and build the pinned parser; a bootstrapped server is then found automatically. No install happens in `setup()`, nothing is bundled, and deterministic specs use injected runners.
+- Portable dev workflow: `make dev-config` (`scripts/local-dev.sh`) generates a standalone init file using published npm packages and pins read from `config.lua`; no sibling checkout, install, build, or vendoring is required. `docs/LOCAL_DEVELOPMENT.md` documents the fresh-machine steps and optional manual checkout overrides. `tests/unit/dev_config_spec.lua` guards against local paths returning.
+- [ADR-0022](docs/adr/0022-upgrade-package-pins.md): upgraded compatibility pins to published `strudel-lsp-server@1.2.1` and `tree-sitter-strudel@2.1.0`, kept conservative LSP capability gating, and synced `highlights.scm` to the official 2.1.0 captures with the local method-call priority tweak. `strudel-formatter@0.1.0` and `strudel-atlas@0.1.0` are documented as related versions only.
 - WP11: local-only WAV, PNG, and redacted JSONL event-log export behind explicit `runtime.io.export` gates, with client/helper path containment and WAV audio reinitialization.
 - WP11: opt-in OSC/WebMIDI configuration, validated `runtime.audio` knobs gated on the handshake-reported `@strudel/web` version, public `strdl.export_*` / `strdl.configure_*` APIs, and thin `:StrdlExport*` / `:StrdlConfigure*` commands. All external I/O is off by default.
 - WP10: data-only `.strdl/config.json` discovery with explicit `setup()` > project > defaults precedence, non-fatal rejection of unsupported versions and executable/unknown keys, and structured `StrdlLog` reasons.
@@ -17,6 +26,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- Health reporting resolves the configured `lsp.cmd` executable and reads the server version from package metadata instead of invoking `--version`, which the published server does not implement and which could start a stdio session that never exits.
 - WP10: accepted directories now authorize descendant files, `deny` mode refuses explicit acceptance, and symlinks resolve before trust comparison.
 
 ## [0.1.0] - 2026-11-30

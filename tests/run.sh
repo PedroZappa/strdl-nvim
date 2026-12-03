@@ -102,6 +102,11 @@ fi
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/strdl-tests.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 
+# Deterministic gate: do not inherit the developer's user config or data dir.
+export XDG_CONFIG_HOME="$tmp/config"
+export XDG_DATA_HOME="$tmp/data"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+
 spec_passed=0
 spec_failed=0
 specs_found=0
@@ -117,7 +122,7 @@ run_spec() {
   printf '\n%s▶ %s%s\n' "$BLU" "$name" "$RESET"
 
   spec_status=ok
-  if "$NVIM" --headless --noplugin -u NONE -l "$spec" > "$tmp/spec.out" 2>&1; then
+  if "$NVIM" --headless --noplugin -u NONE -i NONE -l "$spec" > "$tmp/spec.out" 2>&1; then
     spec_passed=$((spec_passed + 1))
   else
     spec_failed=$((spec_failed + 1))

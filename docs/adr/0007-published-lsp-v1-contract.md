@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Superseded in part by:** [ADR-0022](0022-upgrade-package-pins.md) (published pin now `1.2.1`; conservative capability matrix unchanged)
 
 ## Context
 

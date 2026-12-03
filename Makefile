@@ -34,7 +34,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -80,6 +80,23 @@ syntax: ## Parse every Lua file with Neovim's Lua runtime
 		--cmd 'lua local files = vim.fn.glob("$(LUA_GLOB)", true, true); assert(#files > 0, "no Lua files found"); for _, file in ipairs(files) do assert(loadfile(file), file) end; print("[syntax] " .. #files .. " Lua files parsed")' \
 		-c 'qa!'
 	@echo "$(YEL)* $(_SUCCESS) Lua syntax clean$(D)"
+
+helper-refresh: ## Opt-in: reinstall helper dependencies from the lockfile and re-vendor assets
+	@echo "$(YEL)Refreshing helper dependencies from runtime-helper/package-lock.json...$(D)"
+	@npm ci --prefix runtime-helper
+	@$(MAKE) vendor-strudel
+	@echo "$(YEL)* $(_SUCCESS) Helper dependencies and vendored assets refreshed$(D)"
+
+dev-config: ## Print a portable dev config using published npm packages; no install or build
+	@sh scripts/local-dev.sh
+
+bootstrap: ## Opt-in install of pinned LSP + parser into the Neovim data directory
+	@echo "$(YEL)Bootstrapping pinned Strudel tooling (network access required)...$(D)"
+	@$(NVIM) --headless --noplugin -u NONE --cmd 'set rtp+=.' \
+		-c 'lua require("strdl").setup({ config_version = 1 })' \
+		-c 'lua local r = require("strdl.bootstrap").run({ assume_yes = true }); assert(r.ok, tostring(r.message)); print("[bootstrap] " .. tostring(r.message))' \
+		-c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Bootstrap completed$(D)"
 
 ##@ Verification ✅
 

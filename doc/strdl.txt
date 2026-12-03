@@ -87,7 +87,7 @@ Required:
 - Neovim 0.11 or newer; built-in vim.lsp is used, and nvim-lspconfig is not
   required.
 - A Tree-sitter runtime supporting ABI 15.
-- strudel-lsp-server 1.0.0 over stdio.
+- strudel-lsp-server 1.2.1 over stdio.
 - Node ^24 or ^26 and npm >=11 <12 for the language server.
 
 Optional, for runtime and visuals:
@@ -125,7 +125,7 @@ Manual setup:
 Install the language server separately:
 
 >sh
-  npm install --global strudel-lsp-server@1.0.0
+  npm install --global strudel-lsp-server@1.2.1
 <
 
 Run :StrdlHealth (an alias of ":checkhealth strdl") after setup. Helper
@@ -148,14 +148,14 @@ Call strdl.setup() once during startup. Defaults:
       abi = 15,
       language = 'strudel',
       scope = 'source.strdl',
-      pin = '2.0.2',
+      pin = '2.1.0',
       auto_install = false,
     },
 
     lsp = {
       enable = true,
       cmd = { 'strudel-lsp-server' },
-      pin = '1.0.0',
+      pin = '1.2.1',
       root_markers = { 'package.json', '.git' },
       settings = {
         strudelLsp = {
@@ -315,7 +315,7 @@ FILETYPE AND TREESITTER                                      *strdl-treesitter*
 
 Files ending in .strudel or .strdl get filetype "strudel". The Tree-sitter
 language is also named "strudel"; the grammar scope is "source.strdl". The
-parser is pinned to tree-sitter-strudel 2.0.2 with ABI 15.
+parser is pinned to tree-sitter-strudel 2.1.0 with ABI 15.
 
 The official grammar is syntax-only. Mini-notation remains opaque string
 content. The plugin ships only the two upstream queries:
@@ -370,7 +370,8 @@ semantic-token ranges, and semantic-token deltas. Completion autotrigger is
 enabled with noselect; there is no automatic formatting.
 
 There is no LSP command for eval or hush. Runtime control is client-side.
-Health output reports the server executable/version, LSP pin, enable state,
+Health output reports the configured server command, its executable and
+package version (the server has no --version flag), LSP pin, enable state,
 client count, and diagnostic display state; after a successful start it also
 prints the negotiated helper handshake. See |strdl-health-report|.
 
@@ -740,20 +741,24 @@ not hard gates. The current behavior is:
 
 STATUSLINE COMPONENT FORMAT                                *strdl-statusline*
 
-With ui.statusline = true, the implemented component is a compact, single
-space-separated line:
+With ui.statusline = true, the component is a compact, space-separated line:
 
-  strdl: <state> <provider> [eval] [audio] [visual:<source>]
+  strdl: <state> <provider> lsp:<on|off> [eval] [pending]
+  [reconnect:<attempts>] [error] [eval:<avg>ms] [frames:<count>]
+  [audio|audio:prompt] [muted] [visual:<source>]
 
-- <state> is the runtime state, such as 'ready', 'absent', or 'evaluating'.
-- <provider> is the active provider name, such as 'headless', 'custom', or
-  'noop'.
-- 'eval' appears while an evaluation is in flight.
-- 'audio' appears when consent is granted for the session.
+- <state> is the runtime state: 'absent', 'disconnected', 'connecting',
+  'ready', 'evaluating', or 'error'. 'error' also appears as a separate token
+  when the last status carries an error.
+- <provider> is 'headless', 'custom', or 'noop'.
+- 'lsp:on'/'lsp:off' reflects clients named strudel_lsp for the current buffer.
+- 'eval' appears while an evaluation is in flight; 'pending' means one is queued.
+- 'reconnect:<attempts>' appears during bounded reconnect.
+- 'eval:<avg>ms' and 'frames:<count>' come from advisory WP8 counters and are
+  omitted when their values are zero. They are local measurements, not budgets.
+- 'audio' means consent was granted; 'audio:prompt' means consent is configured
+  but not yet granted. 'muted' reflects session mute state.
 - 'visual:<source>' appears with opts.visual = true in a statusline callback.
-
-The fuller token format with session, LSP state, outcome/latency, and frame
-counters remains planned for a later work package.
 
 Example:
   strdl: ready headless audio
@@ -925,9 +930,12 @@ implicitly.
 :StrdlPerf                         Show local budgets, counters, duration
                                    samples, and observed queue depths.
 :StrdlTutorial                     Open a local, offline quick-start buffer
-                                   (implemented stub; full guide later).
+                                   (offline lessons implemented in WP12).
 :StrdlInfo                         Show session, LSP, parser, and runtime status (implemented).
 :StrdlHealth                       Alias of ":checkhealth strdl" (implemented).
+:StrdlBootstrap                    Confirm, then install the pinned LSP into
+                                   stdpath("data")/strdl/npm and build the
+                                   pinned parser. Opt-in; uses the network.
 
 ==============================================================================
 KEYMAPS                                                        *strdl-keymaps*
@@ -1019,6 +1027,7 @@ statusline, history, and log view helpers:
   strdl.info()
   strdl.health()
   strdl.health_report()
+  strdl.bootstrap(opts)
   strdl.checkhealth()
   strdl.on_filetype(bufnr)
 <
@@ -1028,7 +1037,10 @@ strdl.diagnostics('mute'|'unmute'|'toggle') changes only namespace-scoped
 display. strdl.eval() with no arguments evaluates the buffer.
 strdl.grant_autoplay() grants consent for the current session only.
 strdl.health() runs the interactive check; strdl.health_report() returns a
-local JSON string with schema strdl/health_report/1.
+local JSON string with schema strdl/health_report/1. strdl.bootstrap(opts)
+prompts, installs the pinned LSP under stdpath("data")/strdl/npm, and builds
+the pinned parser; pass { assume_yes = true } to skip the prompt. It never runs
+during setup and emits no plugin telemetry.
 
 strdl.visual.show() and strdl.visual.stop() accept a source shorthand or a
 table. status() and summary() accept source = 'all'. snapshot() requests a
@@ -1110,13 +1122,15 @@ version and protocol version are reported separately from the LSP version.
 
 PLUGIN CONFLICT CHECKS                                   *strdl-plugin-conflicts*
 
-Health is planned to report, without auto-fixing:
-- other completion engines or omnifunc owners on strudel buffers;
-- other diagnostic consumers or virtual-text providers;
-- semantic-token highlight groups that shadow the published v1 legend;
-- image plugins competing for the same visual window;
-- Telescope extensions using the "strdl" name;
-- mappings that shadow <leader>s*, gd, grr, or other configured keymaps.
+Health reports, without auto-fixing:
+- loaded completion engines (cmp, blink, coc) and a non-LSP buffer omnifunc;
+- loaded diagnostic consumers (trouble, lspsaga);
+- loaded image plugins (image, images, nvim-image);
+- another Telescope extension file using the "strdl" name on runtimepath;
+- other <leader>s* normal-mode mappings without a Strudel description.
+
+Semantic-token highlight shadowing is not auto-detected; use the documented v1
+legend and inspect the semantic-token section above if colors look wrong.
 
 If completion does not work, check that 'omnifunc' is set to
 "v:lua.vim.lsp.omnifunc". If highlighting looks wrong, use :Inspect and

@@ -13,6 +13,7 @@ local visual = require('strdl.visual')
 local export_module = require('strdl.export')
 local health = require('strdl.health')
 local health_report = require('strdl.health_report')
+local bootstrap = require('strdl.bootstrap')
 local status_module = require('strdl.status')
 local perf = require('strdl.perf')
 local tutorial_mod = require('strdl.tutorial')
@@ -320,6 +321,10 @@ end
 
 function M.health()
   return health.check()
+end
+
+function M.bootstrap(opts)
+  return bootstrap.run(opts)
 end
 
 function M.health_report()

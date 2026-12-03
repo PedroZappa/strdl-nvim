@@ -13,7 +13,7 @@ test.run('parser contract is reported', function()
   test.eq(status.language, 'strudel', 'language')
   test.eq(status.scope, 'source.strdl', 'scope')
   test.eq(status.abi, 15, 'ABI')
-  test.eq(status.pin, '2.0.2', 'parser pin')
+  test.eq(status.pin, '2.1.0', 'parser pin')
   test.eq(status.abi_mismatch, false, 'no ABI mismatch with a loadable parser')
 end)
 

@@ -16,7 +16,7 @@ live coding. The plugin is an **editor integration and runtime client**, not a
 language server. It provides:
 
 - filetype and Tree-sitter editing support for `.strudel` / `.strdl`;
-- a client for the published `strudel-lsp-server@1.0.0`;
+- a client for the published `strudel-lsp-server@1.2.1`;
 - a hidden/headless Node + Chromium runtime with no visible browser window;
 - draw, Hydra, and native pattern visuals inside Neovim;
 - explicit, local, auditable workflows with no telemetry.
@@ -29,7 +29,8 @@ future Strudel compatibility in mind.
 | Document | Ownership |
 | --- | --- |
 | `SPEC.md` | Product and technical specification; locked decisions |
-| `docs/IMPLEMENTATION_PLAN.md` | Work packages, status, dependencies, exit criteria |
+| `docs/IMPLEMENTATION_PLAN.md` | Completed work packages, status, dependencies, exit criteria |
+| `docs/ROADMAP.md` | Future improvements, deferred items, priorities, production-readiness backlog |
 | `docs/TEST_PLAN.md` | Test architecture, gating policy, CI plan |
 | `docs/PLUGIN_SKELETON.md` | Canonical config schema, API/command surface, protocol and visual/session contracts |
 | `doc/strdl.txt` | User-facing Vim help and command/API reference |
@@ -66,7 +67,7 @@ mark a work package complete until its exit criteria are verified.
 
 ### LSP client
 
-- Consume `strudel-lsp-server@1.0.0` over stdio through built-in `vim.lsp`.
+- Consume `strudel-lsp-server@1.2.1` over stdio through built-in `vim.lsp`.
 - Forward only `strudelLsp.diagnostics.enabled`,
   `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`.
 - Do not depend on post-v1 server additions such as pull diagnostics or
@@ -77,7 +78,7 @@ mark a work package complete until its exit criteria are verified.
 
 ### Tree-sitter
 
-- Use ABI 15 with parser pin `tree-sitter-strudel@2.0.2`, language `strudel`,
+- Use ABI 15 with parser pin `tree-sitter-strudel@2.1.0`, language `strudel`,
   and scope `source.strdl`.
 - Ship only the official `highlights.scm` and `locals.scm` under
   `queries/strudel/`. Do not invent upstream query files.
@@ -112,6 +113,10 @@ mark a work package complete until its exit criteria are verified.
 - Linux and macOS are first-release targets; Windows is later/best-effort.
 - Avoid new dependencies. Before proposing one, check necessity, maintenance,
   compatibility, security posture, and license.
+- Tooling provisioning is opt-in: `:StrdlBootstrap` / `strdl.bootstrap()` installs
+  the pinned LSP into the user data prefix and builds the pinned parser only
+  after confirmation. Never install, download, or build from `setup()` or the
+  required test gate; see ADR-0023.
 - Ask for explicit approval before installing dependencies, software, or
   optional tooling.
 
@@ -158,11 +163,11 @@ mark a work package complete until its exit criteria are verified.
 
 ## 7. Roadmap and decisions
 
-- Follow the phases in `docs/IMPLEMENTATION_PLAN.md`. WP0 and WP1 are done;
-  later work packages are pending until verified.
-- Each phase must state dependencies, tasks, and exit criteria. Do not claim a
-  phase complete early.
-- Record significant deviations in `docs/IMPLEMENTATION_PLAN.md` or a new ADR.
+- `docs/IMPLEMENTATION_PLAN.md` is the completed work-package record. Future
+  improvements are owned by `docs/ROADMAP.md`; do not add a backlog to the plan.
+- Each roadmap item must state the problem, proposed outcome, dependencies, and
+  exit criteria. Do not claim an item complete early.
+- Record significant deviations in `docs/ROADMAP.md` or a new ADR.
 - Do not reopen completed historical records without an explicit decision.
 - For significant architectural decisions, explain the problem, list viable
   alternatives, give a recommendation and rationale, then stop and request

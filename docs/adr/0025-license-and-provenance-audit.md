@@ -1,0 +1,61 @@
+# ADR-0025: License and provenance audit for `v1.0.0`
+
+- **Status:** Accepted
+- **Date:** 2026-12-03
+- **Relates to:** [ADR-0020](0020-local-strudel-assets.md), [ADR-0021](0021-hydra-local-assets.md), [ADR-0022](0022-upgrade-package-pins.md)
+
+## Context
+
+`SPEC.md` carried an open blocker: AGPL compatibility of bundled helper packages
+still needed verification. Before calling the next release `v1.0.0`, every
+vendored or installed artifact must have a known license, preserve its license
+text, and be compatible with this project's AGPL-3.0 license. `strudel-atlas`
+has no LICENSE file and no `license` field in its crate manifest, so its data
+cannot be treated as licensed for redistribution.
+
+## Decision
+
+The audited inventory is:
+
+| Artifact | Version | License | Distribution |
+| --- | --- | --- | --- |
+| `strdl.nvim` | `v0.1.0` baseline | AGPL-3.0 (`LICENSE`) | This repository |
+| `@strudel/web` | 1.3.0 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
+| `@strudel/repl` | 1.3.0 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
+| `@strudel/draw` | 1.2.6 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
+| `@strudel/hydra` | 1.2.6 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
+| `hydra-synth` | 1.4.0 | AGPL-3.0 (`LICENSE` text) | Vendored dist + `LICENSE` |
+| `playwright-core` | 1.65.1 from lockfile | Apache-2.0 | Optional npm dependency, not vendored into `public/vendor` |
+| `strudel-lsp-server` | 1.2.1 | AGPL-3.0-only | npm artifact; separate stdio process; not vendored |
+| `tree-sitter-strudel` | 2.1.0 | AGPL-3.0-only | npm artifact; locally built parser; grammar not vendored |
+| `strudel-formatter` | 0.1.0 | AGPL-3.0-only | Transitive npm dependency of the server |
+| `strudel-atlas` | 0.1.0 local | **No license declaration** | Excluded; no data vendored |
+
+Compatibility conclusion: the vendored AGPL packages and AGPL-3.0 project are
+compatible when upstream copyright and license texts are preserved, which the
+vendoring script already does. Apache-2.0 `playwright-core` is an optional
+dependency used to drive a local browser and is not bundled as vendored source;
+its license remains in `node_modules`. No license conflict blocks `v1.0.0`.
+
+`strudel-atlas` remains excluded from distribution until its license is resolved.
+No atlas data is copied into this repository, and hover/completion continue to
+come from the LSP.
+
+## Consequences
+
+- The release artifact checklist must verify the presence of every vendored
+  `LICENSE` file.
+- Any version bump of a vendored package requires its license metadata and
+  license file to be rechecked and this ADR updated.
+- `SPEC.md`, `README.md`, and `docs/RELEASE.md` no longer describe the license
+  audit as open; the remaining atlas decision is tracked as a non-goal.
+- No change to the project's AGPL-3.0 license is made.
+
+## Alternatives considered
+
+- **Dual-license the plugin:** rejected; requires explicit user approval and is
+  unnecessary.
+- **Vendor the LSP server or parser:** rejected for licensing, platform, and ABI
+  reasons; both remain published artifacts.
+- **Vendor atlas data without a license:** rejected; redistribution rights are
+  unresolved.

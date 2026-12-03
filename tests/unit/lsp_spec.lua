@@ -3,6 +3,11 @@ vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 
 local test = require('tests.testutil')
+
+-- Deterministic gate: never depend on a bootstrapped binary on this machine.
+require('strdl.bootstrap').lsp_bin = function()
+  return nil
+end
 local config = require('strdl.config')
 local lsp = require('strdl.lsp')
 local fake_lsp = require('tests.harness.fake_lsp')

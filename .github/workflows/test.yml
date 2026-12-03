@@ -86,3 +86,21 @@ jobs:
           version: stable
       - name: Run helper and protocol tests
         run: NO_COLOR=1 make test-layer LAYER=runtime
+
+  # Windows remains best-effort (ADR-0017) and cannot gate v1.0.0.
+  advisory-windows:
+    name: advisory (windows, stable nvim, node 24)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.advisory == 'true'
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: stable
+      - name: Run deterministic gate
+        run: NO_COLOR=1 make verify
