@@ -11,13 +11,47 @@ local focus = require('strdl.visual.focus')
 local snapshot_module = require('strdl.visual.snapshot')
 local accessibility = require('strdl.visual.accessibility')
 local summary_module = require('strdl.visual.summary')
+local inline_renderer = require('strdl.visual.inline')
 
 local FILETYPE = 'strdl-visual'
 local TRANSITION_HOOK = '__strdl_visual_transition_hook'
 local DEFAULT_QUEUE_LIMIT = 4
 local MAX_CLEANUPS = 16
+local INLINE_GROUP = 'strdl_visual_inline'
 
 local current = nil
+
+-- The helper only knows the original four layouts. Inline is a Neovim-only
+-- presentation mode, so advertise the closest existing layout on the wire.
+local function wire_layout(layout)
+  return layout == 'inline' and 'buffer' or layout
+end
+
+local function cursor_row()
+  local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+  return math.max(0, row)
+end
+
+local function resolve_anchor(opts)
+  opts = opts or {}
+  local bufnr = opts.bufnr or current.anchor and current.anchor.bufnr
+  if not bufnr or not vim.api.nvim_buf_is_valid(bufnr) then
+    bufnr = vim.api.nvim_get_current_buf()
+  end
+  local row
+  local range = opts.source_range or (current.anchor and current.anchor.range)
+  if type(range) == 'table' and type(range.end_row) == 'number' then
+    -- Whole-buffer evals cover the file; the generating expression is the
+    -- last line of the range, not its first line.
+    row = range.end_row
+  elseif type(range) == 'table' and type(range.start_row) == 'number' then
+    row = range.start_row
+  else
+    row = cursor_row()
+  end
+  local line_count = vim.api.nvim_buf_line_count(bufnr)
+  return bufnr, math.max(0, math.min(math.floor(row), math.max(0, line_count - 1)))
+end
 
 local function is_integer(value)
   return type(value) == 'number' and value == math.floor(value)
@@ -28,10 +62,17 @@ local function visual_error(code, message)
 end
 
 local function notify(message, level)
-  local fn = current and current.notify or vim.notify
-  local ok, err = pcall(fn, message, level or vim.log.levels.WARN, { title = 'strdl.nvim visual' })
-  if not ok then
-    vim.notify('strdl visual notification failed: ' .. tostring(err), vim.log.levels.WARN)
+  local function fire()
+    local fn = current and current.notify or vim.notify
+    local ok, err = pcall(fn, message, level or vim.log.levels.WARN, { title = 'strdl.nvim visual' })
+    if not ok then
+      pcall(vim.notify, 'strdl visual notification failed: ' .. tostring(err), vim.log.levels.WARN)
+    end
+  end
+  if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+    vim.schedule(fire)
+  else
+    fire()
   end
 end
 
@@ -142,6 +183,18 @@ local function close_source(source)
   local win = record.win
   local bufnr = record.bufnr
 
+  if record.layout == 'inline' then
+    if record.anchor_bufnr and vim.api.nvim_buf_is_valid(record.anchor_bufnr) then
+      current.inline:clear(record.anchor_bufnr)
+    end
+    if bufnr and vim.api.nvim_buf_is_valid(bufnr)
+      and vim.api.nvim_buf_get_name(bufnr):find('strdl://visual/', 1, true) == 1 then
+      pcall(vim.api.nvim_buf_delete, bufnr, { force = true })
+    end
+    current.state:deactivate(source)
+    return true
+  end
+
   if win and vim.api.nvim_win_is_valid(win) then
     focus.restore(record)
     if record.layout ~= 'focus' and vim.api.nvim_get_current_win() == win
@@ -169,6 +222,22 @@ end
 
 local function open_source(source, layout)
   local name = visual_state.WINDOWS[source]
+  if layout == 'inline' then
+    -- No managed window: the visual lives as virtual lines in the source
+    -- buffer. Keep a hidden scratch buffer so status/cleanup shapes stay
+    -- identical to the window layouts.
+    local inline_bufnr = vim.api.nvim_create_buf(false, true)
+    local named, name_err = pcall(vim.api.nvim_buf_set_name, inline_bufnr, name)
+    if not named then
+      pcall(vim.api.nvim_buf_delete, inline_bufnr, { force = true })
+      return nil, visual_error('window_conflict', 'visual window name is already in use: ' .. tostring(name_err))
+    end
+    vim.api.nvim_buf_set_option(inline_bufnr, 'buflisted', false)
+    vim.api.nvim_buf_set_option(inline_bufnr, 'bufhidden', 'wipe')
+    vim.api.nvim_buf_set_option(inline_bufnr, 'modifiable', false)
+    vim.api.nvim_buf_set_option(inline_bufnr, 'filetype', FILETYPE)
+    return inline_bufnr, nil
+  end
   local bufnr = vim.api.nvim_create_buf(false, true)
   local named, name_err = pcall(vim.api.nvim_buf_set_name, bufnr, name)
   if not named then
@@ -291,6 +360,11 @@ function M.setup(cfg, options)
     executable = options.executable,
     state = visual,
     native = native_renderer,
+    inline = inline_renderer.new({
+      max_lines = visual_cfg.inline and visual_cfg.inline.max_lines or 12,
+      show_header = not (visual_cfg.inline and visual_cfg.inline.show_header == false),
+    }),
+    anchor = nil,
     selector = selector,
     selector_err = selector_err,
     stream = visual_stream.new({
@@ -323,6 +397,49 @@ function M.setup(cfg, options)
   if enabled and session then
     current.restore_transition = hook_transition(session)
   end
+
+  -- Remember the last evaluated range so an inline visual can attach to the
+  -- code line that generated it without changing the helper protocol.
+  vim.api.nvim_create_augroup(INLINE_GROUP, { clear = true })
+  vim.api.nvim_create_autocmd('User', {
+    group = INLINE_GROUP,
+    pattern = 'StrdlEvalPre',
+    callback = function(args)
+      local data = args.data or {}
+      if type(data.bufnr) == 'number' and vim.api.nvim_buf_is_valid(data.bufnr) then
+        current.anchor = { bufnr = data.bufnr, range = data.range, code = data.code }
+      end
+    end,
+    desc = 'strdl.nvim inline visual anchor',
+  })
+  vim.api.nvim_create_autocmd('User', {
+    group = INLINE_GROUP,
+    pattern = 'StrdlEvalPost',
+    callback = function(args)
+      local record = current and current.state:source('native')
+      if not current or not record or not record.active or record.layout ~= 'inline' then
+        return
+      end
+      local data = args.data or {}
+      local anchor_bufnr, anchor_row = resolve_anchor({
+        bufnr = data.bufnr,
+        source_range = data.range,
+      })
+      record.anchor_bufnr = anchor_bufnr
+      record.anchor_row = anchor_row
+      local code = data.code or (current.anchor and current.anchor.code)
+      if not code then
+        return
+      end
+      local lines = current.inline:from_code(code, {
+        width = current.cfg.visual.native and current.cfg.visual.native.width or 32,
+      })
+      current.inline:render(record.anchor_bufnr, record.anchor_row, lines, {
+        highlight = 'StrdlVisualNote',
+      })
+    end,
+    desc = 'strdl.nvim inline visual eval refresh',
+  })
 
   vim.api.nvim_create_augroup('strdl_visual_cleanup', { clear = true })
   vim.api.nvim_create_autocmd('VimLeavePre', {
@@ -393,10 +510,22 @@ function M.tick()
   if native_record.active and not (pause_when_hidden and native_record.paused) then
     local batch = current.state:pop_batch('native')
     if batch then
-      local rendered, err = current.native:render(native_record.bufnr, batch, {
-        view = native_record.view,
-        accessible = current.accessible,
-      })
+      local rendered, err
+      if native_record.layout == 'inline' then
+        local lines = current.native:build(batch, native_record.view)
+        local highlight = accessibility.highlight(
+          current.accessible, 'StrdlVisualNote', 'StrdlVisualNoteColorblind'
+        )
+        rendered, err = current.inline:render(
+          native_record.anchor_bufnr, native_record.anchor_row, lines,
+          { highlight = highlight }
+        )
+      else
+        rendered, err = current.native:render(native_record.bufnr, batch, {
+          view = native_record.view,
+          accessible = current.accessible,
+        })
+      end
       if rendered then
         current.state:mark_rendered('native')
       else
@@ -427,7 +556,22 @@ function M.show(opts)
   end
   local layout = opts.layout or current.cfg.visual.layout
   if not visual_state.is_layout(layout) then
-    return nil, visual_error('invalid_layout', 'layout must be float, split, buffer, or focus')
+    return nil, visual_error('invalid_layout', 'layout must be float, split, buffer, focus, or inline')
+  end
+  if layout == 'inline' and opts.source == nil then
+    opts.source = 'native'
+    sources, source_err = requested_sources(opts, current.cfg.visual.default_source)
+    if source_err then
+      return nil, source_err
+    end
+  end
+  if layout == 'inline' then
+    for _, source in ipairs(sources or {}) do
+      if source ~= 'native' then
+        return nil, visual_error('inline_source_unsupported',
+          'inline layout supports the native source only; PNG draw/hydra frames cannot render in virtual lines')
+      end
+    end
   end
   if opts.session and current.session and opts.session ~= current.session.name then
     return nil, visual_error('session_mismatch', 'visual supports only the active runtime session')
@@ -488,7 +632,7 @@ function M.show(opts)
   control('configure_visual', {
     fps = fps,
     max_frame_bytes = max_frame_bytes,
-    layout = layout,
+    layout = wire_layout(layout),
     pause_when_hidden = pause_when_hidden,
     accessible = vim.deepcopy(current.accessible),
     sources = {
@@ -502,9 +646,13 @@ function M.show(opts)
     end
   end)
 
+  local anchor_bufnr, anchor_row = resolve_anchor(opts)
   for _, source in ipairs(sources) do
     local view = views[source]
     local record = current.state:source(source)
+    if record.active and record.layout ~= layout then
+      close_source(source)
+    end
     if not record.active then
       local bufnr, win, focus_origin = open_source(source, layout)
       if not bufnr then
@@ -516,8 +664,20 @@ function M.show(opts)
         bufnr = bufnr,
         win = win,
         focus_origin_win = focus_origin,
+        anchor_bufnr = layout == 'inline' and anchor_bufnr or nil,
+        anchor_row = layout == 'inline' and anchor_row or nil,
       })
-      if source == 'native' then
+      if layout == 'inline' then
+        record = current.state:source(source)
+        record.visible = true
+        record.paused = false
+        local rendered, render_err = current.inline:render(record.anchor_bufnr, record.anchor_row, {
+          'strdl native ' .. view .. ' waiting for pattern events',
+        }, { highlight = 'Comment' })
+        if not rendered then
+          return nil, render_err
+        end
+      elseif source == 'native' then
         current.native:render(bufnr, {
           stream_id = '',
           source = 'native',
@@ -536,6 +696,15 @@ function M.show(opts)
     else
       record.view = view
       record.layout = layout
+      if layout == 'inline' then
+        record.anchor_bufnr = anchor_bufnr
+        record.anchor_row = anchor_row
+        record.visible = true
+        record.paused = false
+        current.inline:render(anchor_bufnr, anchor_row, {
+          'strdl native ' .. view .. ' waiting for pattern events',
+        }, { highlight = 'Comment' })
+      end
       if record.win and vim.api.nvim_win_is_valid(record.win) then
         vim.w[record.win].strdl_layout = layout
         if layout == 'focus' then
@@ -828,6 +997,7 @@ function M.shutdown()
   if not ok then
     vim.api.nvim_create_augroup('strdl_visual_cleanup', { clear = true })
   end
+  pcall(vim.api.nvim_clear_autocmds, { group = INLINE_GROUP })
   current = nil
   return true
 end

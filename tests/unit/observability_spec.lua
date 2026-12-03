@@ -6,6 +6,7 @@ local test = require('tests.testutil')
 local config = require('strdl.config')
 local runtime = require('strdl.runtime')
 local events = require('strdl.events')
+local ui = require('strdl.ui')
 local log = require('strdl.log')
 local perf = require('strdl.perf')
 local status = require('strdl.status')
@@ -45,6 +46,38 @@ local function make_deferred_provider()
   end
   return provider
 end
+
+test.run('events and UI work from a fast context are deferred safely', function()
+  config.setup({ config_version = 1 })
+  local original_in_fast_event = vim.in_fast_event
+  local original_schedule = vim.schedule
+  local scheduled = {}
+  vim.in_fast_event = function()
+    return true
+  end
+  vim.schedule = function(fn)
+    scheduled[#scheduled + 1] = fn
+  end
+
+  local payload = events.emit('StrdlLog', {
+    level = 'info',
+    message = 'from fast context',
+    session = 'default',
+    time = 1,
+  })
+  ui.clear_eval(1)
+  ui.mark_eval(1, { start_row = 0, end_row = 0 })
+
+  vim.in_fast_event = original_in_fast_event
+  vim.schedule = original_schedule
+
+  test.eq(#scheduled, 3, 'fast-context emission and UI work are scheduled')
+  test.eq(payload.event, 'StrdlLog', 'scheduled emission still returns its payload')
+  for _, fn in ipairs(scheduled) do
+    local ok = pcall(fn)
+    test.eq(ok, true, 'deferred callback does not raise')
+  end
+end)
 
 test.run('event schemas are stable and emitted payloads validate', function()
   perf.reset()

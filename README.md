@@ -36,7 +36,10 @@ work record and [`docs/ROADMAP.md`](docs/ROADMAP.md) for deferred work.
   (filetype `strdl-visual`) with an auto-detected image backend
   (`vim.ui.img` 0.13+, `image.nvim`, `ueberzugpp`, ANSI, ASCII), six canonical
   draw views, focus projection, accessible fallbacks, and a native `steps`
-  visualizer that needs no image protocol.
+  visualizer that needs no image protocol. An `inline` layout renders the native
+  pattern widget as virtual lines directly under the evaluated code line, like
+  Strudel's `_pianoroll()` widgets, without opening a window or changing the
+  buffer.
 - **Safe evaluation** — whole-buffer default with explicit fragments, bounded
   history, latest-only coalescing, parse/size safety, and non-modal feedback.
 - **Snippets and samples** — optional `:Telescope strdl snippets` / `samples`
@@ -93,7 +96,9 @@ Install the language server separately with
 `:StrdlBootstrap` command. It asks for confirmation, then installs the pinned
 server under `stdpath('data')/strdl/npm` plus the pinned parser, without
 touching global npm. The shell equivalent `make bootstrap` is non-interactive.
-Nothing is downloaded or built during `setup()`.
+Nothing is downloaded or built during `setup()`. Runtime consent is still
+explicit: `:StrdlEnableAudio` must be run each session, and it now reports an
+error if the runtime has not been started.
 
 An existing ABI 15 parser is detected automatically. To build the pinned
 parser, set `parser.auto_install = true`, call `require('strdl.ts').install()`,
@@ -110,9 +115,10 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    install the LSP and parser manually as described above.
 2. Open a `.strudel` file and run `:checkhealth strdl` (`:StrdlHealth` is an
    alias). Resolve any missing server, parser, helper, or Chromium item.
-3. Use `K` for hover, `<C-x><C-o>` for omnifunc completion, `gd` for
-   definition, and `grr` for references. Leader-based LSP mappings such as
-   `<leader>sh` and `<leader>sr` are added where the server advertises support.
+3. Use `K` for hover, `gd` for definition, `grr` for references, and
+   `<C-x><C-o>` for omnifunc completion. These follow the conventional Neovim
+   LSP bindings; leader aliases such as `<leader>sh` remain available, and
+   mappings are added only where the server advertises support.
 4. Run `:StrdlStart` to start the helper and hidden Chromium. It reaches
    `ready` **without audio**. `:StrdlConnect` attaches to a running helper (or
    launches and owns one if none is running). With `runtime.reconnect = true`,
@@ -127,8 +133,9 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    stop, and hush. Auto-eval is `refresh_only` by default and cannot start a set.
 7. Show visuals with `:StrdlVisual native`, `:StrdlVisual draw`, or
    `:StrdlVisual hydra` (canonical form: `:StrdlVisual [source] [layout]`), or
-   toggle with `<leader>sv`. Use `:StrdlVisualSummary` for a text equivalent and
-   `:StrdlVisualSnapshot [path]` for a local PNG.
+   toggle with `<leader>sv`. Use `:StrdlVisual native inline` for an inline text
+   widget under the last evaluated line. Use `:StrdlVisualSummary` for a text
+   equivalent and `:StrdlVisualSnapshot [path]` for a local PNG.
 8. Browse snippets with `<leader>sn`, `:StrdlSnippets`, or
    `:Telescope strdl snippets`; local samples with `:StrdlSamples [filter]` or
    `:Telescope strdl samples`. Picking never evaluates.
@@ -169,6 +176,12 @@ Default keymaps are leader-scoped (`<leader>s`). The core mappings are
 and `<leader>sn` (snippets). Neovim's built-in `gd`, `grr`, `K`, and other
 `gr*` mappings are not overridden. Set `keymaps.enable = false` to disable all
 default mappings.
+
+The plugin also maps standard LSP keys where the server supports them: `K`
+(hover), `gd` (definition), `grr` (references, Neovim built-in), `grn` (rename),
+`gra` (code action), `gO` (document symbols), and `<C-s>` in insert mode
+(signature help). The leader LSP mappings are kept as aliases;
+`keymaps.enable = false` disables all of them.
 
 The full command and Lua API tables are in the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api),
@@ -229,11 +242,22 @@ make check                         # Lua syntax parsing, tests, tracked-file whi
 make verify                        # check plus a structured :checkhealth strdl report
 make docs-tags                     # generate doc/tags locally
 make dev-config                    # portable dev config using published npm packages
+make install-runtime               # opt-in helper deps + vendored Strudel/Hydra assets
+make dev-session                   # isolated interactive Neovim feature check
 make bootstrap                     # opt-in LSP + parser install into the data directory
 make parser-install                # explicit opt-in parser download/build
 make helper-refresh                # opt-in helper reinstall + re-vendor assets
 make perf-advisory                 # local advisory timing (never a CI gate)
 ```
+
+`make install-runtime` installs the helper dependencies from the lockfile and
+re-vendors the local Strudel/Hydra bundles (it is equivalent to
+`make helper-refresh` with a clearer name). Run it once before
+`make dev-session`, which starts Neovim with an isolated config directory, the
+plugin loaded, and a local Hydra/draw demo pattern. It exports `CHROMIUM_PATH`
+when a system browser is found, starts the hidden runtime automatically, and
+checks prerequisites but never installs anything itself. Run
+`:StrdlEnableAudio` for sound, then `:StrdlEval`.
 
 Named layers are `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`,
 `observability`, `workspace`, `io`, `ux`, and `session`; the `integration` layer

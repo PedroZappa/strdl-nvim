@@ -201,7 +201,7 @@ Notes on the proposed tree:
 | `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.2.1` over stdio. |
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
 | `lua/strdl/mini.lua` | Detect mini-notation string contexts and delegate completion/hover to the LSP; never reparse mini strings with a custom parser. |
-| `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval); rely on Neovim 0.11 built-in `grr` for references, never map bare `gr` or override `K` by default. |
+| `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval) plus standard LSP `K` (hover) and `gd` (definition); rely on Neovim 0.11 built-in `grr` for references and never map bare `gr`. |
 | `lua/strdl/commands.lua` | Defines each `:Strdl*` command and routes it to the Lua API. |
 | `lua/strdl/eval.lua` | Scope resolution (default `buffer`), explicit `bufnr`, fragment composition, parse/size safety, `should_hush` policy, bounded history, latest-only coalescing, auto-eval cancellation. |
 | `lua/strdl/logs.lua` | Bounded runtime log/error buffers, structured refusal/consent-denial entries, quickfix/scratch presentation, coalescing. |
@@ -372,7 +372,8 @@ local defaults = {
     enable = true,
     sources = { 'draw', 'hydra', 'native' },
     default_source = 'all', -- 'draw' | 'hydra' | 'native' | 'all'
-    layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus'
+    layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
+    inline = { max_lines = 18, show_header = true },
     image = {
       backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
       fps = 15,
@@ -711,10 +712,11 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sa` | `strdl.toggle_auto_eval()` |
 | Normal | `<leader>sv` | `strdl.toggle_visual()` |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
-| Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action |
+| Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |
+| Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases) |
 | Normal (capability-gated) | `<leader>sy`, `<leader>sY`, `<leader>sx`, `<leader>sF` | Document/workspace symbols, document highlight, format |
 | Normal (capability-gated) | `<leader>sci`, `<leader>sco` | Incoming/outgoing calls |
-| Normal | `grr` | Neovim 0.11 built-in LSP references; no bare `gr` mapping and no `K` override |
+| Normal | `grr`, `grn`, `gra`, `gO` | Neovim 0.11 built-in LSP references, rename, code action, document symbols; no bare `gr` mapping |
 
 `:StrdlStart` starts the helper-owned hidden Chromium session for the default `headless` provider and waits for `hello` plus `ready`; real hidden-Chromium startup remains an opt-in verification. A visible-browser attach flow would only be available as an explicitly configured advanced mode and is not part of the initial contract.
 
@@ -1154,6 +1156,7 @@ Cleanup runs on `:StrdlVisualStop`, `disconnect()`, `:StrdlQuit`, and `VimLeaveP
 | `split` | Managed split in the current tab. |
 | `buffer` | Dedicated non-listed buffer shown in the current window. |
 | `focus` | Dedicated window that takes focus; restores the previous window on close. |
+| `inline` | No managed window; native pattern text is placed as extmark `virt_lines` below the evaluated code line. Native only; sent to the helper as `buffer`. |
 
 Visibility signaling:
 
@@ -1170,7 +1173,7 @@ visual = {
   enable = true,
   sources = { 'draw', 'hydra', 'native' },
   default_source = 'all', -- 'draw' | 'hydra' | 'native' | 'all'
-  layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus'
+  layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
   image = {
     backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
     fps = 15,
@@ -1218,7 +1221,7 @@ select_backend(config):
 
 - Detection is feature-based; `vim.ui.img` is preferred but reported as experimental by health checks.
 - In `auto` mode, a runtime failure is reported non-modally and the next candidate is tried. An explicit override that fails reports a diagnostic and does not fall back.
-- Layouts `float|split|buffer|focus` are passed to the selected renderer; `focus` records and restores the prior window on stop.
+- Layouts `float|split|buffer|focus` are passed to the selected renderer; `focus` records and restores the prior window on stop. `inline` is a Neovim-only presentation: it renders native text as virtual lines under the evaluated line and sends `buffer` to the helper.
 - Hidden windows pause capture via `visual.visibility` and `pause_when_hidden`.
 
 ### 9.3 Neovim-native rendering and accessibility

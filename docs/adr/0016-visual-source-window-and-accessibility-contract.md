@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Implementation:** Completed in WP4/WP9. "Planned" below is decision-time wording and describes this accepted contract, not outstanding work.
+- **Implementation:** Completed in WP4/WP9. "Planned" below is decision-time wording and describes this accepted contract, not outstanding work. A later `inline` layout renders native text as virtual lines under the evaluated line without a managed window; image sources remain window-only because PNG frames cannot be painted inside virtual lines.
 
 ## Context
 

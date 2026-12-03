@@ -156,6 +156,7 @@
       const webEvaluate = typeof web.evaluate === 'function' ? web.evaluate : null;
       if (typeof web.initStrudel === 'function') {
         repl = await web.initStrudel();
+        globalThis.__strdlRepl = repl;
       }
 
       let editor = null;
@@ -182,6 +183,55 @@
           detail: { level: 'info', message: line, data: null },
         }));
       };
+
+      // Feed the native visual stream from the pattern that Strudel last
+      // evaluated. The helper polls __strdlPatternEvents; without this hook it
+      // never receives a batch, so inline/native visuals only show a
+      // placeholder. Query one cycle at a time and keep the payload small.
+      if (typeof web.getPattern === 'function') {
+        let inlineCycle = 0;
+        globalThis.__strdlPatternEvents = () => {
+          try {
+            // web.getPattern() can come from a separate bundled core instance.
+            // Mirror.evaluate stores the pattern actually returned by the REPL.
+            const pattern = globalThis.__strdlPattern
+              || globalThis.__strdlRepl?.state?.pattern
+              || web.getPattern?.();
+            if (!pattern || typeof pattern.queryArc !== 'function') {
+              return null;
+            }
+            const cycle = inlineCycle;
+            inlineCycle += 1;
+            const haps = pattern.queryArc(cycle, cycle + 1) || [];
+            const events = [];
+            for (const hap of haps) {
+              if (events.length >= 64) {
+                break;
+              }
+              if (typeof hap.hasOnset === 'function' && !hap.hasOnset()) {
+                continue;
+              }
+              const value = hap.value || {};
+              const begin = hap.whole?.begin?.valueOf?.() ?? hap.part?.begin?.valueOf?.() ?? 0;
+              const duration = hap.duration?.valueOf?.() ?? 0;
+              const note = Number.isFinite(value.note) ? Math.round(value.note) : null;
+              const label = typeof value.s === 'string' && value.s !== ''
+                ? value.s : (note !== null ? String(note) : null);
+              events.push({
+                onset: Math.max(0, begin - cycle),
+                duration,
+                value: label ?? 'x',
+                note,
+                velocity: Number.isFinite(value.velocity) ? value.velocity : null,
+                label,
+              });
+            }
+            return events.length > 0 ? { cycle, events } : null;
+          } catch {
+            return null;
+          }
+        };
+      }
 
       const hydraSynthSrc = new URL('./vendor/hydra-synth/dist/hydra-synth.js', document.baseURI).href;
       try {
@@ -217,10 +267,14 @@
                 editor.setCode(code);
               }
               if (typeof editor.repl?.evaluate === 'function') {
-                await editor.repl.evaluate(code, autostart, shouldHush);
+                const evaluatedPattern = await editor.repl.evaluate(code, autostart, shouldHush);
+                globalThis.__strdlPattern = evaluatedPattern || null;
               } else {
                 await editor.evaluate(autostart);
               }
+            } else if (repl && typeof repl.evaluate === 'function') {
+              const evaluatedPattern = await repl.evaluate(code, autostart, shouldHush);
+              globalThis.__strdlPattern = evaluatedPattern || null;
             } else if (webEvaluate) {
               await webEvaluate(code, autostart, shouldHush);
               if (!autostart && typeof web.hush === 'function') {

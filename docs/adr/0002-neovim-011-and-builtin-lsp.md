@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Implementation note:** `K` (hover) and `gd` (definition) are now mapped by default as conventional LSP bindings; the `gr*` defaults remain untouched. `keymaps.enable = false` opts out.
 
 ## Context
 

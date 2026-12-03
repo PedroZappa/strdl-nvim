@@ -3,6 +3,7 @@ local M = {}
 local config = require('strdl.config')
 local ts = require('strdl.ts')
 local protocol = require('strdl.runtime.protocol')
+local notify = require('strdl.notify')
 
 M.NAME = 'headless'
 
@@ -10,7 +11,7 @@ local function publish(handlers, event)
   for _, handler in ipairs(vim.deepcopy(handlers)) do
     local ok, err = pcall(handler, event)
     if not ok then
-      vim.notify('strdl runtime event handler failed: ' .. tostring(err), vim.log.levels.WARN, {
+      notify.safe('strdl runtime event handler failed: ' .. tostring(err), vim.log.levels.WARN, {
         title = 'strdl.nvim',
       })
     end

@@ -1,6 +1,7 @@
 local M = {}
 
 local visual_state = require('strdl.visual.state')
+local notify = require('strdl.notify')
 local image = require('strdl.visual.image')
 local perf = require('strdl.perf')
 
@@ -77,7 +78,7 @@ function Stream:warn(code, message, meta)
   local entry = self.state:record_diagnostic(code, message, meta)
   local ok, err = pcall(self.on_warning, code, message, meta)
   if not ok then
-    vim.notify('strdl visual warning handler failed: ' .. tostring(err), vim.log.levels.WARN, {
+    notify.safe('strdl visual warning handler failed: ' .. tostring(err), vim.log.levels.WARN, {
       title = 'strdl.nvim',
     })
   end
@@ -226,7 +227,7 @@ function Stream:queue_frame(frame)
   })
   local ok, err = pcall(self.on_frame, record)
   if not ok then
-    vim.notify('strdl visual frame handler failed: ' .. tostring(err), vim.log.levels.WARN, {
+    notify.safe('strdl visual frame handler failed: ' .. tostring(err), vim.log.levels.WARN, {
       title = 'strdl.nvim',
     })
   end
@@ -260,7 +261,7 @@ function Stream:queue_batch(batch)
   })
   local ok, err = pcall(self.on_batch, record)
   if not ok then
-    vim.notify('strdl visual batch handler failed: ' .. tostring(err), vim.log.levels.WARN, {
+    notify.safe('strdl visual batch handler failed: ' .. tostring(err), vim.log.levels.WARN, {
       title = 'strdl.nvim',
     })
   end
@@ -289,7 +290,7 @@ function Stream:set_visibility(options)
   }
   local ok, err = pcall(self.on_visibility, result)
   if not ok then
-    vim.notify('strdl visual visibility handler failed: ' .. tostring(err), vim.log.levels.WARN, {
+    notify.safe('strdl visual visibility handler failed: ' .. tostring(err), vim.log.levels.WARN, {
       title = 'strdl.nvim',
     })
   end

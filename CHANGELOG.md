@@ -5,9 +5,15 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## Unreleased
 
+### Changed
+
+- LSP keymaps now follow conventional Neovim bindings: `K` for hover and `gd` for definition are added as buffer-local, capability-gated mappings. Existing leader mappings remain as aliases; Neovim built-ins (`grr`, `grn`, `gra`, `gO`, `<C-s>`) are unchanged. This is an editor-side change in `strdl.nvim`, not in the language server.
+
 ### Added
 
-- Dedicated `ux` and `session` test layers: `tests/ux/` covers the tutorial, dashboard, text objects, statusline tokens, and history presentation, while `tests/session/` covers opt-in persistence, named-session isolation, and `VimLeavePre` cleanup with a stubbed data directory. `tests/run.sh` now runs both layers in the required gate; the full deterministic suite passes 243 checks across 36 specs.
+- Inline visual layout: `:StrdlVisual native inline` renders native pattern text as extmark virtual lines below the evaluated code line, with `visual.inline.max_lines` and `visual.inline.show_header` configuration. It mirrors Strudel's inline `_pianoroll()` widgets, never mutates the source buffer or opens a window, and rejects PNG sources that cannot render in virtual lines. The widget is derived from the evaluated mini-notation on `StrdlEvalPost`, with live `pattern_events` replacing it when available.
+- Developer workflow: `make dev-session` opens an isolated interactive Neovim session with a local Hydra/draw demo, and `make install-runtime` is the opt-in install for helper dependencies and vendored Strudel/Hydra assets. Neither runs during `setup()` or the required gate.
+- Dedicated `ux` and `session` test layers: `tests/ux/` covers the tutorial, dashboard, text objects, statusline tokens, and history presentation, while `tests/session/` covers opt-in persistence, named-session isolation, and `VimLeavePre` cleanup with a stubbed data directory. `tests/run.sh` now runs both layers in the required gate; the full deterministic suite passes 251 checks across 36 specs.
 - P1/P2 scope expansion for `v1.0.0`: documented statusline tokens (R-10), fresh-install health hints and quick start (R-07), lazy/packer recipes and migration policy (R-08), `make helper-refresh` (R-09), real-I/O/cleanup/consent decisions (R-12–R-14), and ADR-0027/ADR-0028 for language-tooling and visual/export evolution (R-15–R-23). A fresh advisory perf run is recorded in `docs/TEST_PLAN.md`; deferred non-goals R-24–R-33 remain out of scope.
 - Phase 4 (v1.0.0 gate): opt-in advisory Windows CI job added; required Linux/macOS Node 24 matrix unchanged. Node 26 and nightly remain advisory with a documented rationale in `docs/RELEASE.md` (R-04).
 - Phase 3 (v1.0.0 gate): ADR-0025 completes the license/provenance audit (atlas excluded until licensed), and ADR-0026 records privacy/security boundaries. `docs/RELEASE.md` adds dependency install/update/rollback guidance; health reports version mismatches with recovery steps (R-03, R-35, R-36).
@@ -27,6 +33,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- Native inline visuals now receive live `pattern_events`: the bundled page stores the pattern returned by the REPL on evaluation, and the helper queries it on each capture tick. The inline widget updates its cycle header over time and anchors below the last line of the evaluated range.
+- Autoplay consent now calls `initAudio()` in the hidden engine, so Web Audio is initialized when `:StrdlEnableAudio` is granted. Actual audible output still requires a working system audio device.
+- Runtime events and eval UI cleanup emitted from the helper's stdout callback are deferred when Neovim is in a fast event context, avoiding `E5560` during `start()` and `:StrdlEval`.
+- `:StrdlEnableAudio` now reports runtime-not-ready and other errors instead of silently discarding them; the controlled dev session exports `CHROMIUM_PATH` for a system browser and starts the hidden runtime automatically.
 - Health reporting resolves the configured `lsp.cmd` executable and reads the server version from package metadata instead of invoking `--version`, which the published server does not implement and which could start a stdio session that never exits.
 - WP10: accepted directories now authorize descendant files, `deny` mode refuses explicit acceptance, and symlinks resolve before trust comparison.
 

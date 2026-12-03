@@ -108,6 +108,73 @@ printf '2.1.0\n' > "$data_parser/strudel.version"
 A version mismatch warning then means the local artifact differs from the pin,
 not that the pin should be changed casually. See ADR-0022 for the pin upgrade.
 
+## 5. Controlled dev session and Hydra assets
+
+For an interactive check of the real hidden engine, use the opt-in runtime
+install and the isolated session target:
+
+```sh
+make install-runtime   # npm ci --prefix runtime-helper + make vendor-strudel
+make dev-session       # isolated Neovim with a local Hydra/draw demo
+```
+
+`install-runtime` is the discoverable name for the helper dependency install:
+it uses `runtime-helper/package-lock.json` and re-vendors `web`, `repl`, `draw`,
+`hydra`, and `hydra-synth` into `runtime-helper/public/vendor/`. Hydra assets
+are therefore local and need no network fetch at runtime. It is equivalent to
+`make helper-refresh` and, like `make bootstrap`, is never run from `setup()` or
+the required gate.
+
+`dev-session` delegates to `scripts/dev-session.sh`, which:
+
+- isolates `XDG_CONFIG_HOME` so user plugins and mappings cannot affect the
+  result, while leaving the data directory available for bootstrapped LSP and
+  parser artifacts;
+- verifies that Node, Neovim, the helper dependencies, and the vendored Hydra
+  assets are present, and prints `make install-runtime` if they are not;
+- opens `examples/hydra-demo.strudel` as a startup file argument, so filetype
+  detection, the `ftplugin` that starts Tree-sitter, and LSP attach all run
+  normally; it then prints the commands to try (`:StrdlStart`,
+  `:StrdlEnableAudio`, `:StrdlEval`, `:StrdlVisual hydra`, `:StrdlVisual draw`,
+  `:checkhealth strdl`).
+
+The session warns at startup if no `strudel-lsp-server` binary is found, prints
+a message when `strudel_lsp` attaches, exports `CHROMIUM_PATH` when a system
+Chromium is available, and starts the hidden runtime automatically. It reports
+a runtime startup failure instead of leaving evaluation silently unavailable.
+Audio still requires an explicit `:StrdlEnableAudio` in each session. To verify editing layers from inside Neovim, run:
+
+```vim
+:checkhealth strdl
+:lua print(vim.bo.filetype)
+:lua print(vim.inspect(vim.lsp.get_clients()))
+:lua print(vim.inspect(vim.treesitter.highlighter.active))
+```
+
+`vim.bo.filetype` should be `strudel`, the client list should include
+`strudel_lsp`, and the highlighter table should contain the current buffer.
+Hover is `K` (with `<leader>sh` kept as an alias).
+
+Go-to-definition resolves declarations that exist in workspace files and
+imports. It cannot follow `initHydra`: that global is injected by the bundled
+helper page at runtime, and the LSP has no Hydra source in its index. Open the
+vendored files directly instead:
+`runtime-helper/public/vendor/@strudel/hydra/dist/index.mjs`,
+`runtime-helper/public/vendor/hydra-synth/dist/hydra-synth.js`, and the import
+map in `runtime-helper/public/index.html`.
+
+Completion is method-oriented: the server advertises only `.` as a trigger
+character, so the built-in popup opens after typing a dot (for example
+`note("bd sd").`). There is no `nvim-cmp`/`blink` in the isolated session, so
+typing a partial word alone will not open a menu. Use `<C-x><C-o>` for omnifunc
+completion anywhere, or `<C-space>` (mapped by the dev session) to trigger it
+explicitly, then `<C-y>` to accept an item.
+
+It never installs or builds anything itself. Extra arguments are passed to
+Neovim, so `make dev-session` can be followed by flags after `--` through the
+script when needed. Real browser, audio, and graphics behavior still depends on
+the local Chromium and terminal; the deterministic gate does not cover it.
+
 ## Verification
 
 ```sh

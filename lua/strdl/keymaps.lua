@@ -48,6 +48,15 @@ function M.setup(bufnr, client)
     get_api().diagnostics('toggle')
   end, 'Strudel: toggle diagnostics')
 
+  -- Conventional LSP bindings. These are buffer-local and capability-gated;
+  -- the leader mappings below remain as aliases for existing users.
+  if supports(client, 'textDocument/hover') then
+    map(bufnr, created, 'n', 'K', vim.lsp.buf.hover, 'Strudel: hover')
+  end
+  if supports(client, 'textDocument/definition') then
+    map(bufnr, created, 'n', 'gd', vim.lsp.buf.definition, 'Strudel: goto definition')
+  end
+
   local function eval_scope(scope)
     get_api().eval({ scope = scope, bufnr = vim.api.nvim_get_current_buf() })
   end

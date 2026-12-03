@@ -34,7 +34,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh install-runtime dev-session dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -86,6 +86,13 @@ helper-refresh: ## Opt-in: reinstall helper dependencies from the lockfile and r
 	@npm ci --prefix runtime-helper
 	@$(MAKE) vendor-strudel
 	@echo "$(YEL)* $(_SUCCESS) Helper dependencies and vendored assets refreshed$(D)"
+
+install-runtime: helper-refresh ## Opt-in: install the helper deps and vendored Strudel/Hydra assets
+	@echo "$(YEL)* $(_INFO) Runtime assets are ready; no install happens in setup()$(D)"
+
+dev-session: ## Launch an isolated interactive Neovim session for feature checks
+	@echo "$(YEL)Starting controlled strdl.nvim dev session...$(D)"
+	@sh scripts/dev-session.sh
 
 dev-config: ## Print a portable dev config using published npm packages; no install or build
 	@sh scripts/local-dev.sh

@@ -70,7 +70,18 @@ end
 
 function M.emit(name, payload)
   local data = M.normalize(name, payload)
-  vim.api.nvim_exec_autocmds('User', { pattern = name, data = data })
+  local function fire()
+    -- A user autocommand must never abort a runtime control callback.
+    pcall(vim.api.nvim_exec_autocmds, 'User', { pattern = name, data = data })
+  end
+  -- Helper stdout/stderr handlers run in a fast event context where
+  -- nvim_exec_autocmds is forbidden (E5560). Defer those emissions until the
+  -- main loop is safe again; vim.schedule preserves emission order.
+  if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+    vim.schedule(fire)
+  else
+    fire()
+  end
   return data
 end
 

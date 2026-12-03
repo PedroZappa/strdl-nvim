@@ -438,6 +438,13 @@ export function createDispatcher(options = {}) {
 
     if (method === 'consent') {
       consentGranted = params.autoplay === true;
+      if (consentGranted && engine && typeof engine.initAudio === 'function') {
+        try {
+          await engine.initAudio();
+        } catch (error) {
+          log('warn', 'audio_init_failed', { message: error?.message ?? String(error) });
+        }
+      }
       emitStatus(state, { consent: consentGranted ? 'granted' : 'not granted' });
       return { granted: consentGranted, scope: 'session' };
     }

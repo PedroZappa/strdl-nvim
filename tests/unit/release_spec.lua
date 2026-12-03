@@ -146,6 +146,30 @@ test.run('Makefile exposes helper refresh without gating CI', function()
   test.eq(workflow:find('helper-refresh', 1, true), nil, 'helper refresh is not a CI gate')
 end)
 
+test.run('developer workflow exposes isolated session and runtime install', function()
+  local makefile = read(root .. '/Makefile')
+  test.ok(makefile:find('install-runtime:', 1, true) ~= nil, 'runtime install target exists')
+  test.ok(makefile:find('dev-session:', 1, true) ~= nil, 'dev session target exists')
+  test.ok(makefile:find('scripts/dev-session.sh', 1, true) ~= nil, 'dev session delegates to its script')
+  local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
+  test.eq(verify:find('dev-session', 1, true), nil, 'dev session is outside verify')
+  test.eq(verify:find('install-runtime', 1, true), nil, 'runtime install is outside verify')
+end)
+
+test.run('dev session enables filetypes and opens the demo at startup', function()
+  local script = read(root .. '/scripts/dev-session.sh')
+  test.ok(script:find("vim.cmd.filetype('plugin indent on')", 1, true) ~= nil,
+    'generated init enables filetype detection and ftplugins')
+  test.ok(script:find('"$demo" "$@"', 1, true) ~= nil,
+    'demo pattern is passed as a startup file argument')
+  test.ok(script:find('LspAttach', 1, true) ~= nil, 'session reports LSP attachment')
+  test.ok(script:find("require('strdl.bootstrap').lsp_bin()", 1, true) ~= nil,
+    'session warns when the LSP server is missing')
+  test.ok(script:find('<C-space>', 1, true) ~= nil, 'session offers explicit completion triggering')
+  local demo = read(root .. '/examples/hydra-demo.strudel')
+  test.ok(demo:find('const groove', 1, true) ~= nil, 'demo has a local symbol for gd to resolve')
+end)
+
 test.run('test runner rejects invalid layers and empty paths', function()
   local missing = vim.fn.system({ 'sh', root .. '/tests/run.sh', 'definitely_not_a_layer' })
   test.ok(vim.v.shell_error ~= 0, 'unknown layer exits nonzero')

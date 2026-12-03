@@ -286,15 +286,16 @@ test.run('mappings are gated by advertised capabilities', function()
 
   local created = require('strdl.keymaps').setup(bufnr, client)
   test.ok(find_map(bufnr, leader_lhs('sd')) ~= nil, 'diagnostics mapping is unconditional')
-  test.ok(find_map(bufnr, leader_lhs('sh')) ~= nil, 'hover mapping is created when supported')
+  test.ok(find_map(bufnr, leader_lhs('sh')) ~= nil, 'hover alias is created when supported')
+  test.ok(find_map(bufnr, 'K') ~= nil, 'standard K hover mapping is created when supported')
+  test.eq(find_map(bufnr, 'gd'), nil, 'definition mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sr')), nil, 'rename mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sF')), nil, 'format mapping is skipped when unsupported')
   for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'sv', 'sn' }) do
     test.ok(find_map(bufnr, leader_lhs(lhs)) ~= nil, 'core mapping ' .. lhs .. ' is available')
   end
   test.eq(find_map(bufnr, 'gr'), nil, 'bare gr is not shadowed')
-  test.eq(find_map(bufnr, 'K'), nil, 'K is not shadowed')
-  test.eq(#created, 12, 'WP2 gated maps plus WP5/WP6 core maps are created')
+  test.eq(#created, 13, 'WP2 gated maps plus WP5/WP6 core maps are created')
 end)
 
 test.run('fake v1 server attaches with gated UX', function()
@@ -364,8 +365,8 @@ test.run('fake v1 server attaches with gated UX', function()
 
     test.ok(find_map(bufnr, leader_lhs('sr')) ~= nil, 'rename mapping created')
     test.ok(find_map(bufnr, leader_lhs('sd')) ~= nil, 'diagnostics mapping created')
-    assert_not_strdl_map(bufnr, 'K', 'K is left to the Neovim default')
-    assert_not_strdl_map(bufnr, 'gd', 'gd is not overridden')
+    test.ok(find_map(bufnr, 'K') ~= nil, 'K hover mapping is created')
+    test.ok(find_map(bufnr, 'gd') ~= nil, 'gd definition mapping is created')
     assert_not_strdl_map(bufnr, 'gr', 'bare gr is not mapped')
     assert_not_strdl_map(bufnr, 'grr', 'grr is not overridden')
 

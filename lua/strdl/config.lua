@@ -93,6 +93,7 @@ local defaults = {
     sources = { 'draw', 'hydra', 'native' },
     default_source = 'all',
     layout = 'float',
+    inline = { max_lines = 18, show_header = true },
     image = {
       backend = 'auto',
       fps = 15,
@@ -542,8 +543,18 @@ local function validate(cfg)
     last_errors[#last_errors + 1] = 'parser.auto_install must be a boolean'
   end
 
-  if not one_of(cfg.visual.layout, { 'float', 'split', 'buffer', 'focus' }) then
-    last_errors[#last_errors + 1] = 'visual.layout must be float, split, buffer, or focus'
+  if not one_of(cfg.visual.layout, { 'float', 'split', 'buffer', 'focus', 'inline' }) then
+    last_errors[#last_errors + 1] = 'visual.layout must be float, split, buffer, focus, or inline'
+  end
+  if type(cfg.visual.inline) ~= 'table' then
+    last_errors[#last_errors + 1] = 'visual.inline must be a table'
+  else
+    if not positive_number(cfg.visual.inline.max_lines) then
+      last_errors[#last_errors + 1] = 'visual.inline.max_lines must be positive'
+    end
+    if type(cfg.visual.inline.show_header) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'visual.inline.show_header must be a boolean'
+    end
   end
   if not one_of(cfg.visual.default_source, { 'draw', 'hydra', 'native', 'all' }) then
     last_errors[#last_errors + 1] = 'visual.default_source must be draw, hydra, native, or all'

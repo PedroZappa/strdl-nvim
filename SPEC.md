@@ -221,7 +221,7 @@ tests/
 - There is exactly one default session, `default`. `:StrdlStart` owns helper and Chromium processes; `:StrdlConnect` attaches to an external helper; `:StrdlDisconnect` never kills it. `VimLeavePre` cleans up anything the plugin owns.
 - Evaluation carries an explicit `bufnr` and no hidden synced buffer. `:StrdlEval` / `strdl.eval()` with no arguments mean `buffer`; `<leader>se` remains `auto`.
 - Auto-eval defaults to `refresh_only`: it may refresh a running set but must not start one. A skipped not-started eval is a non-modal notice. At most one eval is in flight, with latest-only coalescing.
-- Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`. Layouts are `float|split|buffer|focus`; the `visual_visibility` event pauses capture when a source is not visible, and the helper method is `visual.visibility` with `visual_visibility` as an alias.
+- Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`. Layouts are `float|split|buffer|focus|inline`; `inline` renders the native source as virtual lines under the evaluated code line without a managed window and is Neovim-only (the helper is told `buffer`). The `visual_visibility` event pauses capture when a source is not visible, and the helper method is `visual.visibility` with `visual_visibility` as an alias.
 - Linux and macOS are the first-release targets; Windows is later/best-effort. Kitty graphics are the best path, with WezTerm/iTerm2/tmux passthrough best-effort and ANSI/ASCII as the fallback.
 
 ## 6. Configuration
@@ -331,7 +331,8 @@ require('strdl').setup({
     enable = true,
     sources = { 'draw', 'hydra', 'native' },
     default_source = 'all',
-    layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus'
+    layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
+    inline = { max_lines = 18, show_header = true },
     image = {
       backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
       fps = 15,
@@ -453,7 +454,11 @@ Autocommands implemented: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, 
 
 ## 8. Keybindings
 
-Defaults are leader-based to avoid fighting Neovim and common LSP mappings.
+Plugin commands use leader-based defaults. LSP navigation follows the
+conventional Neovim bindings: the plugin adds `K` (hover) and `gd` (definition)
+as buffer-local, capability-gated mappings, while Neovim 0.11+ already provides
+`grr`, `grn`, `gra`, `gO`, and insert-mode `<C-s>`. The leader LSP mappings are
+kept as aliases.
 
 | Mode | Mapping | Action |
 | --- | --- | --- |
@@ -467,14 +472,15 @@ Defaults are leader-based to avoid fighting Neovim and common LSP mappings.
 | Normal | `<leader>sa` | Toggle auto-eval. |
 | Normal | `<leader>sv` | Toggle visual output. |
 | Normal | `<leader>sn` | Browse snippets (Telescope or fallback). |
-| Normal | `gd`, `grr` | LSP definition/references (Neovim built-ins; not mapped by the plugin). |
-| Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action. |
+| Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin. |
+| Normal | `grr`, `grn`, `gra`, `gO` | References, rename, code action, document symbols (Neovim built-ins). |
+| Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases). |
 | Normal (capability-gated) | `<leader>sy`, `<leader>sY`, `<leader>sx`, `<leader>sF` | Document/workspace symbols, document highlight, format. |
 | Normal (capability-gated) | `<leader>sci`, `<leader>sco` | Incoming/outgoing calls. |
 | Insert | `<C-s>` | Signature help (Neovim default). |
 | Insert | `<C-x><C-o>` | Omnifunc completion (Neovim default). |
 
-Do not map `gr` alone; use Neovim's default `grr` for references. Do not override other global `gr*` defaults (`gra`, `gri`, `grn`, `grt`, `gO`) or `K` unless explicitly configured. Optional `ic` / `ac` comment text objects are proposed for onboarding, not enabled by default.
+Do not map `gr` alone; use Neovim's default `grr` for references. The plugin does not override `gra`, `gri`, `grn`, `grt`, `grx`, or `gO`. `K` is intentionally mapped to hover by default; disable it with `keymaps.enable = false`. Optional `ic` / `ac` comment text objects are proposed for onboarding, not enabled by default.
 
 ## 9. Detailed behavior
 
@@ -703,7 +709,7 @@ Visual output has three independent sources: `draw`, `hydra`, and `native`. Each
 
 **Image backend selection and layouts:**
 
-1. Use `vim.ui.img` when present on Neovim 0.13+; anchor images using `visual.layout = 'float'|'split'|'buffer'|'focus'`.
+1. Use `vim.ui.img` when present on Neovim 0.13+; anchor images using `visual.layout = 'float'|'split'|'buffer'|'focus'`. The `inline` layout is text-only and cannot host PNG frames.
 2. Else use `image.nvim`, then `ueberzugpp`, then `ansi` with `chafa`/`viu`, then the internal `ascii` fallback.
 3. Detection is feature-based, not version-string guessing alone.
 4. An explicit `backend` override that fails reports a diagnostic and does **not** silently fall back. In `auto` mode, a runtime failure may fall through to the next candidate with a diagnostic.

@@ -165,6 +165,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('StrdlConnect')
   vim.cmd('StrdlDisconnect')
   vim.cmd('StrdlEnableAudio')
+  test.eq(type(calls.grant_autoplay[1]), 'function', 'audio command supplies an error callback')
   vim.cmd('StrdlToggleAutoEval')
   vim.cmd('StrdlHistory')
   vim.cmd('StrdlLogs')

@@ -281,11 +281,18 @@ code actions (`quickfix`, `refactor.inline`, `refactor.extract`).
 The plugin does **not** depend on declaration, type definition, implementation,
 document links, colors, code lens, linked editing, inline values, on-type
 formatting, monikers, or pull diagnostics from the server. Completion uses
-Neovim's built-in omnifunc (`<C-x><C-o>`); `<C-s>` invokes signature help.
-References use Neovim's built-in `grr` — the plugin never maps bare `gr` and
-does not override `K`, `gra`, `gri`, `grn`, `grt`, `grx`, or `gO`.
+Neovim's built-in omnifunc (`<C-x><C-o>`); `<C-s>` invokes signature help. The
+published server advertises only `.` as a completion trigger character, so
+built-in autocompletion appears after a dot (for example `note("bd").`), not on
+every keystroke. There is no bundled `nvim-cmp`/`blink` engine; install one in
+your own config if you want fuzzy completion-on-typing.
+Conventional LSP bindings are used where possible. The plugin adds buffer-local,
+capability-gated mappings for `K` (hover) and `gd` (definition). Neovim 0.11+
+already provides `grr` (references), `grn` (rename), `gra` (code action), `gO`
+(document symbols), and `<C-s>` in insert mode (signature help); the plugin does
+not override them, and it never maps bare `gr`.
 
-Capability-gated leader mappings added by the plugin:
+Capability-gated leader aliases added by the plugin:
 
 | Mapping | Action |
 | --- | --- |
@@ -298,9 +305,17 @@ Capability-gated leader mappings added by the plugin:
 | `<leader>sF` | Format buffer |
 | `<leader>sci` / `<leader>sco` | Incoming / outgoing calls |
 
-`gd` (definition) and `grr` (references) are Neovim 0.11 built-ins and remain
-untouched. `:StrdlRestartLsp` re-registers and re-enables the config without
-changing the server contract.
+`gd` (definition) resolves symbols that have a declaration in a workspace file
+or an import. Built-in functions such as `note` and runtime-injected globals
+such as `initHydra` have no workspace declaration, so `gd` returns nothing for
+them — that is a server limitation, not a failed mapping. To read the Hydra
+implementation, open the vendored helper assets directly:
+`runtime-helper/public/vendor/@strudel/hydra/dist/index.mjs` and
+`runtime-helper/public/vendor/hydra-synth/dist/hydra-synth.js`; the import map
+is in `runtime-helper/public/index.html`.
+
+`:StrdlRestartLsp` re-registers and re-enables the config without changing the
+server contract.
 
 ### 5.3 Diagnostics
 
@@ -477,11 +492,49 @@ non-modifiable, wiped on close, and never mutate your composition buffer.
 :StrdlVisualStop draw        " stop one source
 ```
 
-Layouts are `float`, `split`, `buffer`, and `focus`. The `focus` layout gives
-the visual window focus while keyboard return to the composition buffer stays
-a normal Neovim window command. `<leader>sv` toggles visual output. Capture
-pauses when a managed window is hidden and
+Layouts are `float`, `split`, `buffer`, `focus`, and `inline`. The `focus`
+layout gives the visual window focus while keyboard return to the composition
+buffer stays a normal Neovim window command. `<leader>sv` toggles visual
+output. Capture pauses when a managed window is hidden and
 `visual.image.pause_when_hidden = true` (the default).
+
+### 8.2.1 Inline visuals
+
+`:StrdlVisual native inline` renders a text pattern widget as **virtual lines
+below the code line that was evaluated**, without opening a visual window,
+split, or new buffer. It is the Neovim equivalent of Strudel's inline
+`_pianoroll()` / `_punchcard()` widgets: upstream, a leading `_` places the
+widget inside the code; here the `inline` layout does so for the native
+`steps`, `pianoroll`, or `spiral` view.
+
+The anchor is taken from the most recent `StrdlEvalPre` event, so evaluating a
+single line with `<leader>se` places the widget directly beneath that line. You
+can also pass an explicit `bufnr` and `source_range` through the Lua API:
+
+```lua
+require('strdl').visual.show({
+  source = 'native',
+  layout = 'inline',
+  bufnr = vim.api.nvim_get_current_buf(),
+  source_range = { start_row = 3, end_row = 3 },
+})
+```
+
+`visual.inline.max_lines` (default `18`, enough for the 16-row native grid plus
+its header) caps the widget height and
+`visual.inline.show_header` (default `true`) controls the one-line header.
+Only the `native` source can be rendered inline: PNG frames from `draw` and
+`hydra` cannot be painted inside Neovim virtual lines, so an inline request for
+those sources is rejected with `inline_source_unsupported`. Continue to use a
+window layout for PNG frames, or `:StrdlVisualSnapshot` to save one locally.
+The widget is anchored to the **last line of the evaluated range** (the line
+holding the generating expression for a whole-buffer eval), and is refreshed on
+`StrdlEvalPost` from the evaluated mini-notation string, so it appears
+immediately and does not depend on helper frame/event delivery. Live
+`pattern_events` then replace it with the running pattern grid and update its
+cycle header over time. The source buffer is never modified; only a dedicated
+extmark namespace is updated, and it is cleared on `:StrdlVisualStop`, quit,
+disconnect, and `VimLeavePre`.
 
 ### 8.2 Image backends
 
@@ -758,7 +811,9 @@ The complete, authoritative default schema and migration notes are in
 | Normal | `<leader>sa` | Toggle auto-eval |
 | Normal | `<leader>sv` | Toggle visuals |
 | Normal | `<leader>sn` | Browse snippets |
-| Normal | `<leader>sh` / `<leader>si` | Hover / signature help |
+| Normal | `K` / `<leader>sh` | Hover (standard key / alias) |
+| `gd` | Go to definition |
+| `<leader>si` | Signature help alias (`<C-s>` is the Neovim default) |
 | Normal | `<leader>sr` / `<leader>sc` | Rename / code action |
 | Normal | `<leader>sy` / `<leader>sY` | Document / workspace symbols |
 | Normal | `<leader>sx` / `<leader>sF` | Document highlight / format |
@@ -892,11 +947,24 @@ make check                      # Lua syntax + tests + tracked-file whitespace
 make verify                     # check + structured :checkhealth strdl
 make docs-tags                  # generate doc/tags locally
 make dev-config                 # portable dev config using published npm packages
+make install-runtime            # opt-in helper deps + vendored Strudel/Hydra assets
+make dev-session                # isolated interactive Neovim feature check
 make bootstrap                  # opt-in LSP + parser install
 make parser-install             # explicit opt-in parser download/build
 make helper-refresh             # opt-in helper reinstall + re-vendor
 make perf-advisory              # local advisory timing, never a CI gate
 ```
+
+Run `make install-runtime` once to install the helper dependencies and
+re-vendor the local Strudel/Hydra assets; it is the opt-in equivalent of
+`make helper-refresh`. Then `make dev-session` starts Neovim with an isolated
+config directory, the plugin loaded from this checkout, and a Hydra/draw demo
+pattern in `examples/hydra-demo.strudel`. The session exports `CHROMIUM_PATH`
+when a system browser is found and starts the hidden runtime automatically; it
+checks prerequisites but never installs or builds anything itself. Inside that
+session, run `:StrdlEnableAudio` for sound, then `:StrdlEval`, `:StrdlVisual
+hydra`, and `:StrdlVisual draw`. If the runtime failed to start, the session
+prints the error instead of silently leaving evaluation unavailable.
 
 `tests/run.sh` is the authoritative test gate. Named layers are `all`, `unit`,
 `lsp`, `runtime`, `visual`, `picker`, `observability`, `workspace`, `io`, `ux`,

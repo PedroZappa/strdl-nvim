@@ -9,7 +9,7 @@ M.WINDOWS = {
   hydra = 'strdl://visual/hydra',
   native = 'strdl://visual/native',
 }
-M.LAYOUTS = { 'float', 'split', 'buffer', 'focus' }
+M.LAYOUTS = { 'float', 'split', 'buffer', 'focus', 'inline' }
 M.VIEWS = views.BY_SOURCE
 
 local DEFAULT_QUEUE_LIMIT = 4
@@ -51,6 +51,8 @@ local function new_source_record(source)
     focus_origin_win = nil,
     bufnr = nil,
     win = nil,
+    anchor_bufnr = nil,
+    anchor_row = nil,
     frames = {},
     batches = {},
     history = {},
@@ -109,6 +111,8 @@ function State:activate(source, options)
   end
   record.bufnr = options.bufnr or record.bufnr
   record.win = options.win or record.win
+  record.anchor_bufnr = options.anchor_bufnr or record.anchor_bufnr
+  record.anchor_row = options.anchor_row or record.anchor_row
   if options.stream_id then
     self:register_stream(source, options.stream_id, options)
   end
@@ -130,6 +134,8 @@ function State:deactivate(source)
   record.focus_origin_win = nil
   record.bufnr = nil
   record.win = nil
+  record.anchor_bufnr = nil
+  record.anchor_row = nil
   for stream_id, entry in pairs(self.streams) do
     if entry.source == source then
       self.streams[stream_id] = nil
@@ -282,6 +288,8 @@ function State:status(options)
         focus_origin_win = record.focus_origin_win,
         bufnr = record.bufnr,
         win = record.win,
+        anchor_bufnr = record.anchor_bufnr,
+        anchor_row = record.anchor_row,
         frames_queued = #record.frames,
         batches_queued = #record.batches,
         events_retained = #record.history,

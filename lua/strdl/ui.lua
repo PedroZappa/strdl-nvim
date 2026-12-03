@@ -11,6 +11,18 @@ local function cfg()
   return config.get() or config.defaults()
 end
 
+-- Helper stdout callbacks run in a fast event context where buffer/window API
+-- calls are forbidden (E5560). Defer the whole UI operation in that case.
+-- Returns true when the operation ran immediately, false when it was queued.
+local function ui_call(fn)
+  if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+    vim.schedule(fn)
+    return false
+  end
+  fn()
+  return true
+end
+
 local function valid_range(bufnr, range)
   if type(range) ~= 'table' then
     return false
@@ -93,19 +105,18 @@ function M.statusline(opts)
 end
 
 function M.clear_eval(bufnr)
-  if mark_timers[bufnr] then
-    pcall(vim.fn.timer_stop, mark_timers[bufnr])
-    mark_timers[bufnr] = nil
-  end
-  if bufnr and vim.api.nvim_buf_is_valid(bufnr) then
-    vim.api.nvim_buf_clear_namespace(bufnr, EVAL_NS, 0, -1)
-  end
+  ui_call(function()
+    if mark_timers[bufnr] then
+      pcall(vim.fn.timer_stop, mark_timers[bufnr])
+      mark_timers[bufnr] = nil
+    end
+    if bufnr and vim.api.nvim_buf_is_valid(bufnr) then
+      vim.api.nvim_buf_clear_namespace(bufnr, EVAL_NS, 0, -1)
+    end
+  end)
 end
 
-function M.mark_eval(bufnr, range)
-  if cfg().ui.eval_marks == false then
-    return false
-  end
+local function do_mark_eval(bufnr, range)
   if not bufnr or not vim.api.nvim_buf_is_valid(bufnr) or not valid_range(bufnr, range) then
     return false
   end
@@ -133,13 +144,26 @@ function M.mark_eval(bufnr, range)
   return ok
 end
 
+function M.mark_eval(bufnr, range)
+  if cfg().ui.eval_marks == false then
+    return false
+  end
+  local result
+  local immediate = ui_call(function()
+    result = do_mark_eval(bufnr, range)
+  end)
+  return immediate and result == true
+end
+
 function M.clear_all()
-  for bufnr in pairs(mark_timers) do
-    M.clear_eval(bufnr)
-  end
-  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
-    M.clear_eval(bufnr)
-  end
+  ui_call(function()
+    for bufnr in pairs(mark_timers) do
+      M.clear_eval(bufnr)
+    end
+    for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+      M.clear_eval(bufnr)
+    end
+  end)
 end
 
 local function scratch_buffer(name, lines, filetype)
@@ -166,7 +190,7 @@ local function scratch_buffer(name, lines, filetype)
   return bufnr
 end
 
-function M.open_buffer(name, lines, filetype)
+local function do_open_buffer(name, lines, filetype)
   local bufnr = scratch_buffer(name, lines, filetype)
   local win = vim.fn.win_findbuf(bufnr)[1]
   if not win and vim.api.nvim_get_current_win() then
@@ -175,7 +199,15 @@ function M.open_buffer(name, lines, filetype)
   return bufnr
 end
 
-function M.show_lines(name, lines, filetype)
+function M.open_buffer(name, lines, filetype)
+  local result
+  local immediate = ui_call(function()
+    result = do_open_buffer(name, lines, filetype)
+  end)
+  return immediate and result or nil
+end
+
+local function do_show_lines(name, lines, filetype)
   local entries = #lines > 0 and lines or { 'no entries' }
   local current_cfg = cfg()
   if current_cfg.ui.logs == 'quickfix' then
@@ -188,6 +220,14 @@ function M.show_lines(name, lines, filetype)
   end
 
   return M.open_buffer(name, entries, filetype)
+end
+
+function M.show_lines(name, lines, filetype)
+  local result
+  local immediate = ui_call(function()
+    result = do_show_lines(name, lines, filetype)
+  end)
+  return immediate and result or nil
 end
 
 function M.show_history(entries)

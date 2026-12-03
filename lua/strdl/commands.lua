@@ -1,5 +1,7 @@
 local M = {}
 
+local notify = require('strdl.notify')
+
 local SCOPES = { 'auto', 'buffer', 'node', 'line', 'selection' }
 
 local function define(name, callback, opts)
@@ -10,7 +12,7 @@ end
 
 local function notify_error(err)
   if err and err.message then
-    vim.notify(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+    notify.safe(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
   end
 end
 
@@ -136,12 +138,22 @@ function M.setup(api)
   end, { nargs = 0, desc = 'Detach the strdl runtime transport' })
 
   define('StrdlEnableAudio', function()
-    api.grant_autoplay()
+    api.grant_autoplay(function(err, result)
+      if err then
+        notify_error(err)
+        return
+      end
+      if result and result.granted then
+        notify.safe('strdl.nvim: audio enabled for this session', vim.log.levels.INFO, {
+          title = 'strdl.nvim',
+        })
+      end
+    end)
   end, { nargs = 0, desc = 'Grant autoplay consent for this session' })
 
   define('StrdlToggleAutoEval', function()
     local enabled = api.toggle_auto_eval()
-    vim.notify('strdl.nvim auto-eval ' .. (enabled and 'enabled' or 'disabled'), vim.log.levels.INFO, {
+    notify.safe('strdl.nvim auto-eval ' .. (enabled and 'enabled' or 'disabled'), vim.log.levels.INFO, {
       title = 'strdl.nvim',
     })
   end, { nargs = 0, desc = 'Toggle debounced auto-eval' })
@@ -156,7 +168,7 @@ function M.setup(api)
   end, { nargs = 0, desc = 'Open captured runtime logs and errors' })
 
   define('StrdlPerf', function()
-    vim.notify(table.concat(perf_lines(api.perf()), '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+    notify.safe(table.concat(perf_lines(api.perf()), '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
   end, { nargs = 0, desc = 'Show evaluation and frame budgets' })
 
   define('StrdlTutorial', function()
@@ -195,7 +207,7 @@ function M.setup(api)
     nargs = '*',
     complete = function(arg_lead)
       local sources = { 'draw', 'hydra', 'native', 'all' }
-      local layouts = { 'float', 'split', 'buffer', 'focus' }
+      local layouts = { 'float', 'split', 'buffer', 'focus', 'inline' }
       if arg_lead:find(' ', 1, true) then
         return layouts
       end
@@ -221,7 +233,7 @@ function M.setup(api)
       return
     end
     if summary and summary.text then
-      vim.notify(table.concat(summary.text, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+      notify.safe(table.concat(summary.text, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
     end
   end, { nargs = 0, desc = 'Print the textual Strudel visual summary' })
 
@@ -236,7 +248,7 @@ function M.setup(api)
       return
     end
     if result then
-      vim.notify('saved snapshot: ' .. result.path, vim.log.levels.INFO, { title = 'strdl.nvim' })
+      notify.safe('saved snapshot: ' .. result.path, vim.log.levels.INFO, { title = 'strdl.nvim' })
     end
   end, { nargs = '?', desc = 'Save a PNG snapshot of the active Strudel visual' })
 
@@ -249,7 +261,7 @@ function M.setup(api)
           return
         end
         if result and result.path then
-          vim.notify('saved ' .. label .. ': ' .. result.path, vim.log.levels.INFO, { title = 'strdl.nvim' })
+          notify.safe('saved ' .. label .. ': ' .. result.path, vim.log.levels.INFO, { title = 'strdl.nvim' })
         end
       end)
     end

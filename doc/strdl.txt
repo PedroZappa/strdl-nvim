@@ -280,7 +280,10 @@ runtime.engine.autoplay_gesture replaces the old ambiguous boolean default:
 false means "never simulate a gesture" and 'prompt' means "ask on first
 audio start". See |strdl-consent|.
 
-visual.layout accepts 'float', 'split', 'buffer', or 'focus'. Older
+visual.layout accepts 'float', 'split', 'buffer', 'focus', or 'inline'. The
+'inline' layout renders native pattern text as virtual lines below the
+evaluated code line; visual.inline.max_lines and visual.inline.show_header
+control its height and header. Older
 drafts called this field visual.image.target; "layout" is canonical.
 visual.sources replaces the older visual.targets field, and
 visual.default_source replaces visual.source. visual.native.style uses
@@ -368,8 +371,8 @@ are buffer-local and created only where client:supports_method() reports
 support.
 
 References use Neovim's built-in "grr" mapping; the plugin does not map bare
-"gr" (it is a Neovim prefix) and does not override other global gr* defaults
-or K. See |strdl-keymaps|.
+"gr" (it is a Neovim prefix) and does not override other global gr* defaults.
+K is intentionally mapped to hover and gd to definition. See |strdl-keymaps|.
 
 The client capability payload explicitly disables declaration, type
 definition, implementation, document links, colors, code lens, linked
@@ -609,9 +612,12 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
   form { source, visible, window } for each tracked source. The helper method
   is visual.visibility with visual_visibility as an alias; the Lua callback
   name is visual_visibility.
-- Layouts are 'float', 'split', 'buffer', and 'focus'. The 'focus' layout
-  gives the visual window focus while keeping keyboard return to the
-  composition buffer explicit.
+- Layouts are 'float', 'split', 'buffer', 'focus', and 'inline'. The 'focus'
+  layout gives the visual window focus while keeping keyboard return to the
+  composition buffer explicit. The 'inline' layout opens no visual window: a
+  native pattern widget is drawn as virtual lines below the evaluated code
+  line, like Strudel's inline _pianoroll() widgets. It is text-only; PNG
+  draw/hydra frames still require a window layout.
 - :StrdlVisualSummary gives a textual summary of active streams;
   :StrdlVisualSnapshot [path] saves a local PNG from the helper or a buffered
   draw/hydra frame. Native snapshot is unsupported; the summary is its text
@@ -950,8 +956,10 @@ implicitly.
 ==============================================================================
 KEYMAPS                                                        *strdl-keymaps*
 
-Implemented mappings are leader-based and buffer-local; they avoid overriding
-Neovim's global gr* defaults. WP2 provides the capability-gated LSP mappings:
+Plugin command mappings are leader-based and buffer-local. LSP navigation uses
+standard Neovim bindings: the plugin adds capability-gated K (hover) and gd
+(definition), while grr, grn, gra, gO, and insert-mode <C-s> are Neovim built-ins.
+The leader LSP mappings are aliases kept for compatibility. WP2 provides:
 <leader>sd (diagnostics), <leader>sh (hover), <leader>si (signature help),
 <leader>sr (rename), <leader>sc (code action), <leader>sy / <leader>sY
 (document and workspace symbols), <leader>sx (document highlight), <leader>sF
@@ -968,15 +976,21 @@ Normal        <leader>sa    Toggle auto-eval.
 Normal        <leader>sv    Toggle visual output.
 Normal        <leader>sd    Toggle diagnostics display.
 Normal        <leader>sn    Browse snippets (Telescope or fallback).
-Normal        gd            LSP definition (Neovim built-in).
+Normal        K             LSP hover (capability-gated, added by the plugin).
+Normal        gd            LSP definition (capability-gated, added by the plugin).
 Normal        grr           LSP references (Neovim built-in, not bare "gr").
-Normal        <leader>sr    LSP rename.
+Normal        grn           LSP rename (Neovim built-in).
+Normal        gra           Code action (Neovim built-in).
+Normal        gO            Document symbols (Neovim built-in).
+Normal        <leader>sh    Hover alias.
+Normal        <leader>sr    LSP rename alias.
 Insert        <C-s>         Signature help (Neovim default).
 Insert        <C-x><C-o>    Omnifunc completion (Neovim default).
 
-Neovim's gra, gri, grn, grr, grt, grx, gO, and K are left alone unless the
-user explicitly configures overrides. There is no default mapping for audio
-consent: :StrdlEnableAudio is deliberately explicit.
+Neovim's gra, gri, grn, grr, grt, grx, and gO built-ins are not overridden. K
+is intentionally mapped to hover by default; use keymaps.enable = false to
+disable all default mappings. There is no default mapping for audio consent:
+:StrdlEnableAudio is deliberately explicit.
 
 ==============================================================================
 LUA API                                                          *strdl-api*
