@@ -1,6 +1,6 @@
 # strdl.nvim — Product and Technical Specification
 
-**Status:** Draft v0.6 — WP1 foundation, WP2 LSP lifecycle, and the WP3 runtime core are implemented (filetype, config, Tree-sitter/query registration, health, `:StrdlInfo`, published-v1 stdio LSP attach, settings sync, capability-gated UX, diagnostics control, the `strdl/1` provider state machine, consent gate, and latest-wins eval). WP3 hardening (bounded reconnect/backoff, reason-bearing status/log events, full handshake in `:checkhealth`, helper-side reattach after disconnect) belongs to this increment, but WP3 is DONE after the opt-in real hidden-Chromium smoke passed with local vendored assets. WP4's deterministic visual core (helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin commands) is implemented; the opt-in hidden-Chromium smoke verified a real draw PNG frame from bundled assets, so WP4 is DONE. WP5's deterministic evaluation, feedback, command, and UI core is implemented: whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned `StrdlEvalPre`/`StrdlEvalPost`, eval marks, quickfix/scratch logs, canonical API, and thin commands. Opt-in real hidden-Chromium evaluation/stop/panic-control verification and the local advisory latency/fps measurement passed; onboarding UX is scoped to WP12, so WP5 is DONE. WP6's deterministic snippet/Telescope core is implemented: sorted discovery with optional metadata and non-fatal errors, a Telescope extension registered only when Telescope is available, an action-identical `vim.ui.select` fallback, syntax-highlighted previews, new-buffer/insert/preview-only actions, and no auto-eval-on-pick. Opt-in real Telescope verification and active Tree-sitter highlighting with the pinned parser passed; snippet trust/recents/samples are implemented in WP10, so WP6 is DONE. WP7's named deterministic test layers, first-release CI workflow, opt-in real LSP/Telescope/ABI/engine scripts, changelog, and release checklist are in this increment; helper lockfile pins, bundled Strudel assets, the real hidden-engine smoke, and the pinned-v1 real LSP smoke are present and verified on this machine. Required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`, so WP7 is DONE. WP8's deterministic observability core is implemented: advisory eval/frame/event/control counters, bounded event backpressure, strict control priority, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, and a local JSON `health_report()`. The local advisory timing measurement and the opt-in real hidden-engine frame burst/heavy-eval/bounded-metrics verification are reported in `docs/TEST_PLAN.md` without gating CI; required CI run 46380252373 passed at release commit `e330338`, and the v0.1.0 tag and GitHub release are published, so WP8 is DONE. WP9's six-view/focus/snapshot/accessibility core is implemented, Hydra assets are vendored with approved AGPL pins, and the opt-in real hidden-Chromium Hydra PNG capture passed, so WP9 is DONE. WP10 is implemented: data-only project config, deterministic snippet trust/state, and local sample browsing. WP11's deterministic export/OSC/MIDI/audio-knob layer is implemented and passes 211 checks with fakes only; real external devices are opt-in. All other features remain planned/proposed unless the implementation plan marks them complete.
+**Status:** All work packages WP0–WP13 are implemented and recorded in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md). `v0.1.0` is tagged and published; `v1.0.0` release-readiness work is tracked in [`CHANGELOG.md`](CHANGELOG.md) and [`docs/RELEASE.md`](docs/RELEASE.md). WP10 is implemented: data-only project config, deterministic snippet trust/state, and local sample browsing. Future improvements and deferred items live in [`docs/ROADMAP.md`](docs/ROADMAP.md). This specification describes the implemented contract; where a detail is still aspirational it is marked as such.
 
 **Name:** `strdl.nvim` — chosen to avoid the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance. See [section 14](#14-risks-open-questions-and-decisions).
 
@@ -14,7 +14,7 @@ This specification defines a Neovim plugin for Strudel live coding. It is ground
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 - [Test and CI plan](docs/TEST_PLAN.md)
 - [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md)
-- [ADR index](docs/adr/README.md): [0001–0011](docs/adr/README.md) are existing decisions; new decisions are [0012](docs/adr/0012-explicit-autoplay-consent.md) (audio consent), [0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability), [0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions), [0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API), [0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility), [0017](docs/adr/0017-linux-macos-first-release-platforms.md) (platforms), [0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust), and [0019](docs/adr/0019-capture-export-and-external-io.md) (capture/I-O).
+- [ADR index](docs/adr/README.md): decisions 0001–0028, including [0012](docs/adr/0012-explicit-autoplay-consent.md) (audio consent), [0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability), [0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions), [0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API), [0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals), [0017](docs/adr/0017-linux-macos-first-release-platforms.md) (platforms), [0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace trust), [0019](docs/adr/0019-capture-export-and-external-io.md) (I/O), [0020](docs/adr/0020-local-strudel-assets.md) and [0021](docs/adr/0021-hydra-local-assets.md) (local assets), [0022](docs/adr/0022-upgrade-package-pins.md) (pins), [0023](docs/adr/0023-opt-in-tooling-bootstrap.md) (bootstrap), [0024](docs/adr/0024-v1-api-stability.md) (API tiers), [0025](docs/adr/0025-license-and-provenance-audit.md) (licensing), [0026](docs/adr/0026-privacy-and-security-boundaries.md) (privacy), [0027](docs/adr/0027-language-tooling-evolution-decisions.md) (language tooling), and [0028](docs/adr/0028-visual-performance-and-export-decisions.md) (visual/export performance).
 
 Locked decisions: `strdl.nvim`; Lua module `strdl`; commands `:Strdl*` with health at `:checkhealth strdl` (`:StrdlHealth` is an alias); filetype `strudel` for `.strudel`/`.strdl`; Neovim 0.11+ built-in `vim.lsp` with no mandatory `nvim-lspconfig`; published `strudel-lsp-server@1.2.1` over stdio with only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`; Tree-sitter ABI 15 with parser pin `tree-sitter-strudel@2.1.0`, language `strudel`, scope `source.strdl`, and only `highlights.scm` + `locals.scm`; a **hidden headless Strudel engine with no visible browser window** owned by a local Node helper; **in-Neovim visuals** (draw canvas, Hydra/WebGL, native pattern visualizer); an **auto-detected image backend** (`vim.ui.img` 0.13+, image.nvim/ueberzugpp, ANSI/ASCII); an **optional Telescope snippets extension** with `vim.ui.select` fallback; no auto-eval-on-pick; whole-buffer eval as the canonical default with explicit fragments; no telemetry; Linux/macOS as first-release supported platforms, with Windows later/best-effort.
 
@@ -114,7 +114,7 @@ Priority: **P0** = first release, **P1** = important follow-up, **P2** = later/o
 | F-32 | Optional OSC / WebMIDI | P2 opt-in | Helper WebSocket OSC with host/port; WebMIDI output; both off by default. |
 | F-33 | Distribution and stability | P1 | Semver/API tiers, migration policy, lazy.nvim/packer recipes, generated `doc/tags`, Node 24 CI, AGPL check. |
 | F-34 | Onboarding and UX | P1 | `:StrdlTutorial`, bare `:Strdl` dashboard, optional `ic`/`ac` text objects, glossary, troubleshooting. |
-| F-35 | Session persistence | P2 | Named sessions and saved set state under `stdpath('data')` with opt-out; no browser-profile state. |
+| F-35 | Session persistence | P2 | Named sessions and explicit `strdl.session.save()` state under `stdpath('data')`, gated by opt-in `session.persist = true`; no browser-profile state. |
 | F-36 | Shared-clock / multi-instance sync | P2 deferred | Explore `sync`/`NeoCyclist` only after multi-session proves useful. |
 
 ## 5. Architecture
@@ -268,7 +268,7 @@ require('strdl').setup({
 
   debug = {
     enable = false,
-    level = 'info', -- 'trace' | 'debug' | 'info' | 'warn' | 'error'
+    level = 'info', -- 'debug' | 'info' | 'warn' | 'error'
     include_code = false, -- never log full compositions or base64 frames by default
   },
 
@@ -277,19 +277,16 @@ require('strdl').setup({
     provider = 'headless', -- 'headless' | 'custom' | 'noop'
     default_session = 'default',
     protocol = 'strdl/1', -- JSON-lines envelope version; helper must agree
-    helper = {
-      version = nil, -- resolved from runtime-helper/package-lock.json in a release
-      bundled_packages = nil, -- resolved from the same lockfile; versions are not invented here
-    },
+    helper = false, -- false | { path = string }; no version fields are config keys
     engine = {
       mode = 'hidden', -- 'hidden' now; visible debug mode is opt-in later
-      url = nil, -- nil = bundled local engine page
-      chromium = nil,
+      url = false, -- false = bundled local engine page
+      chromium = false,
       launch_args = {},
       cdp_port = 0, -- 0 = ephemeral port
       -- false = never simulate a gesture; 'prompt' = ask on first audio start.
       autoplay_gesture = false,
-      prebake = nil, -- optional JS prebake callback name/expression
+      headless_browser = true,
     },
     -- Canonical audio schema: these Lua snake_case names mirror the Strudel
     -- knobs maxPolyphony, multiChannelOrbits, audioDeviceName, and
@@ -308,6 +305,7 @@ require('strdl').setup({
       midi = { enable = false },
       export = { dir = '.strdl/export', wav = false, png = false, events = false },
     },
+    adapter = false, -- false | user-supplied provider table
     auto_connect = true, -- attach to the owned helper; :StrdlConnect targets an external one
     reconnect = true, -- bounded internal retry on unexpected helper exit; no extra keys
     timeout_ms = 2000,
@@ -357,13 +355,14 @@ require('strdl').setup({
 
   workspace = {
     config_file = '.strdl/config.json', -- data only; no Lua execution
-    precedence = { 'setup', 'project', 'defaults' },
     sample_root = 'samples', -- local browsing root, relative to the project root
     store_state = true, -- false disables recents/favorites storage
   },
 
+  session = { persist = false }, -- opt-in local session state
+
   snippets = {
-    dirs = { '~/strudel/snippets' }, -- discovery roots
+    dirs = {}, -- discovery roots; add trusted directories explicitly
     trust_external = 'warn', -- 'warn' | 'deny' | 'allow'; enforced by WP10
     -- Stable snippet:<workspace-relative> ids, optional @strdl metadata,
     -- bounded recents/favorites, and explicit external-path acceptance.
@@ -375,13 +374,13 @@ require('strdl').setup({
     signs = true,
   },
 
-  keymaps = { enabled = true, prefix = '<leader>s' },
+  keymaps = { enable = true, textobjects = false },
 
   ui = {
     statusline = true,
     eval_marks = true,
     eval_mark_ttl_ms = 1500,
-    logs = 'quickfix', -- 'quickfix' | 'scratch' | false
+    logs = 'quickfix', -- 'quickfix' | 'scratch'
   },
 })
 ```
@@ -389,6 +388,8 @@ require('strdl').setup({
 Visual window names (`strdl://visual/draw|hydra|native`) and event names (`visual_frame`, `pattern_events`, `visual_status`, `visual_visibility`) are fixed protocol contracts, not config fields; see [section 9.8](#98-visual-output) and [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md).
 
 Only these LSP settings keys are valid: `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`. Unknown keys are ignored by the server and must not be invented by the plugin.
+
+Configuration precedence is built-in defaults < data-only project config (`.strdl/config.json`) < explicit `setup()` options; it is behavior implemented by `lua/strdl/workspace.lua`, not a config key. Unknown user keys are warned about and dropped before any subsystem starts.
 
 **Versioning and migration policy (proposed):** `config_version` identifies the root config schema; version 1 is the initial schema. `setup()` validates the version, warns non-modally about unknown keys, and refuses to silently coerce incompatible shapes. Deprecated keys are accepted with a one-release warning and removed in the next major version; migration notes belong in release docs. Persisted data (snippet recents/favorites, saved session state) carries its own version and can be disabled. API stability tiers are planned as stable (`config_version`, canonical commands/API, `strdl/1` envelope), provisional (visual layouts, perf metrics, capture exports), and experimental (`strdl.sessions()`, multi-session, OSC/MIDI). Breaking changes require a version bump and release-note migration steps. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
 
@@ -398,7 +399,7 @@ This is the canonical command/API table; the same table appears in the [README](
 
 | Command | Lua API | Purpose |
 | --- | --- | --- |
-| `:Strdl` | — | Planned dashboard: session, runtime, LSP, and visual state with common actions. |
+| `:Strdl` | `strdl.overview()` / `strdl.dashboard()` | Dashboard: session, runtime, LSP, and visual state with common actions. |
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = 'buffer', bufnr = nil })` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer`; no arguments mean `buffer` in the current buffer. |
 | `:StrdlStop` | `strdl.stop()` | Stop the scheduler via `repl.stop()`. |
 | `:StrdlPause` | `strdl.pause()` | Pause while preserving phase where the runtime supports it. |
@@ -417,9 +418,14 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlVisualSummary` | `strdl.visual.summary({})` | Printable/textual event summary; the API accepts `source = 'all'`. |
 | `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot({ path = path })` | Write a local PNG from the helper or a buffered draw/hydra frame; API-only `source` selects `draw`/`hydra`, native is unsupported. |
 | — | `strdl.visual.visibility({ source, visible, window, session })` | Send the `visual_visibility` state for a managed window. |
-| `:StrdlPerf` | `strdl.perf()` | Show measured eval/frame budgets and metrics. |
-| `:StrdlTutorial` | — | Open the interactive tutorial buffer. |
-| `:StrdlSnippets` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |
+| `:StrdlExportWav [path]` | `strdl.export_wav({ path?, session? })` | Render the active pattern to a local WAV and reinitialize audio. |
+| `:StrdlExportPng [path]` | `strdl.export_png({ path?, source?, window? })` | Write a helper-side PNG snapshot for `draw`/`hydra`. |
+| `:StrdlExportEvents [path]` | `strdl.export_events({ path?, session? })` | Write redacted structured events as local JSONL. |
+| `:StrdlConfigureOsc on\|off [host] [port]` | `strdl.configure_osc({ enable?, host?, port? })` | Opt in/out of OSC output; disabled by default. |
+| `:StrdlConfigureMidi on\|off` | `strdl.configure_midi({ enable? })` | Opt in/out of WebMIDI access; disabled by default. |
+| `:StrdlPerf` | `strdl.perf()` | Show advisory eval/frame budgets, counters, and queue depths. |
+| `:StrdlTutorial` | `strdl.tutorial()` | Open the offline quick-start tutorial buffer. |
+| `:StrdlSnippets [filter]` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |
 | — | `strdl.snippets.available()` | List discovered snippets and metadata. |
 | — | `strdl.snippets.register_dirs(dirs)` | Register snippet directories at runtime. |
 | `:StrdlSamples [filter]` / `:Telescope strdl samples` | `strdl.samples('local:', opts)` | Browse local samples through the shared picker; no remote fetch or auto-eval. |
@@ -427,7 +433,12 @@ This is the canonical command/API table; the same table appears in the [README](
 | — | `strdl.workspace.accept_external(path)` / `strdl.workspace.trust(path)` | Explicitly accept an external path for the current session. |
 | — | `strdl.workspace.reload()` / `strdl.workspace.state()` | Reload project data or inspect recents/favorites and storage state. |
 | `:StrdlLogs` | `strdl.logs()` | Open structured runtime logs/errors. |
-| `:StrdlInfo` | `strdl.info()` | Show session, LSP, parser, visual, and runtime status. |
+| `:StrdlInfo` | `strdl.show_info()` | Show session, LSP, parser, visual, and runtime status. |
+| — | `strdl.info()` | Return the combined status snapshot. |
+| — | `strdl.muted()` / `strdl.auto_eval_enabled()` | Query mute and auto-eval state. |
+| — | `strdl.toggle_visual()` | Toggle visual output (used by `<leader>sv`). |
+| — | `strdl.checkhealth()` | Run `:checkhealth strdl` programmatically. |
+| — | `strdl.on_filetype(bufnr)` | Run the filetype setup hook for a buffer. |
 | — | `strdl.status()` | Machine-readable current status snapshot. |
 | `:StrdlHistory` | `strdl.history()` | Open bounded eval history. |
 | `:StrdlRestartLsp` | `strdl.restart_lsp()` | Restart the language server. |
@@ -436,8 +447,9 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` | Control diagnostic display without stopping the server. |
 | `:StrdlHealth` (alias of `:checkhealth strdl`) | `strdl.health()`, `strdl.health_report()` | Run health checks / export a health report. |
 | — | `strdl.setup(opts)` | Configure the plugin once at startup. |
+| `:StrdlBootstrap` | `strdl.bootstrap()` | Opt-in install of the pinned LSP and parser into the data directory. |
 
-Autocommands planned: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`, with stable payload schemas and a documented status schema in Vim help. Runtime-emitted `StrdlStatusChanged` payloads carry a `reason` alongside the existing `version = 'strdl/1'` field; see [section 9.4.1](#941-status-events-and-reconnect-reasons). Frames and pattern-event batches, including `visual_visibility { source, visible, window }`, are delivered through provider callbacks rather than user autocommands. See ADR 0015 (eval/API) and [ADR 0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility).
+Autocommands implemented: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`, with stable payload schemas and a documented status schema in Vim help. Runtime-emitted `StrdlStatusChanged` payloads carry a `reason` alongside the existing `version = 'strdl/1'` field; see [section 9.4.1](#941-status-events-and-reconnect-reasons). Frames and pattern-event batches, including `visual_visibility { source, visible, window }`, are delivered through provider callbacks rather than user autocommands. See ADR 0015 (eval/API) and [ADR 0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals/accessibility).
 
 ## 8. Keybindings
 
@@ -452,10 +464,13 @@ Defaults are leader-based to avoid fighting Neovim and common LSP mappings.
 | Normal | `<leader>st` | Prefill `:StrdlTempo ` on the command line; no modal `input()` prompt. |
 | Normal | `<leader>sm` | Toggle mute. |
 | Normal | `<leader>sd` | Toggle diagnostics display. |
-| Normal/Visual | `<leader>sa` | Toggle auto-eval. |
+| Normal | `<leader>sa` | Toggle auto-eval. |
 | Normal | `<leader>sv` | Toggle visual output. |
 | Normal | `<leader>sn` | Browse snippets (Telescope or fallback). |
-| Normal | `gd`, `grr`, `<leader>sr` | LSP definition/references/rename as appropriate. |
+| Normal | `gd`, `grr` | LSP definition/references (Neovim built-ins; not mapped by the plugin). |
+| Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action. |
+| Normal (capability-gated) | `<leader>sy`, `<leader>sY`, `<leader>sx`, `<leader>sF` | Document/workspace symbols, document highlight, format. |
+| Normal (capability-gated) | `<leader>sci`, `<leader>sco` | Incoming/outgoing calls. |
 | Insert | `<C-s>` | Signature help (Neovim default). |
 | Insert | `<C-x><C-o>` | Omnifunc completion (Neovim default). |
 
@@ -551,7 +566,7 @@ Requirements:
 - Default provider is `headless`; `custom` and `noop` remain available. A browser-attach provider is deferred and is not required for first release.
 - Use a bundled local page based on `@strudel/web` (or `@strudel/repl`) so no public site is required. `runtime.engine.url` may override this for advanced users.
 - Launch Chromium with `--headless` and a remote-debugging port. No visible window is created in normal use. `connect` must fail with `engine_unavailable` if the bundled page does not produce a usable mirror; a placeholder "unavailable" mirror must not be treated as ready.
-- Evaluate through the page's Strudel transpiler path: `window.strudelMirror.evaluate()` for whole-document evaluation, or `window.strudelMirror.repl.evaluate(code, autostart, shouldHush)` for explicit code. Never call raw `Function()` from the plugin.
+- Evaluate through the page's Strudel transpiler path: the helper calls `window.strudelMirror.evaluate({ code, meta })` for every scope, and the bundled page applies the transpiler and `repl.evaluate(code, autostart, shouldHush)` internally. Never call raw `Function()` from the plugin.
 - Web Audio via `superdough` runs inside the hidden page. Audio output must be routed to the configured system output device; the validated knobs `maxPolyphony`, `multiChannelOrbits`, `audioDeviceName`, and `disableWorklets` (Lua `max_polyphony`, `multi_channel_orbits`, `audio_device_name`, `disable_worklets`) are forwarded by the headless provider, applied only when the handshake reports `@strudel/web` 1.3.0 or newer, and ignored safely by providers without audio support.
 - **Consent:** `autoplay_gesture = false` means never simulate a gesture; `'prompt'` asks on first audio start. `:StrdlEnableAudio` / `strdl.grant_autoplay()` grant consent for the current session only, and the helper enforces consent independently. Health reports `not granted`, `prompt configured`, or `granted`. No persistent grant and no browser-profile persistence by default. See [ADR 0012](docs/adr/0012-explicit-autoplay-consent.md) (consent).
 - **Versioning:** every envelope is `strdl/1`. The handshake reports helper version, protocol version, bundled `@strudel` package versions, Chromium version, and capabilities; a protocol mismatch fails with an actionable health message. Local package metadata and the configured/discovered Chromium executable are resolved at handshake time; when a value cannot be resolved it stays `unavailable`/`unknown` and `:checkhealth strdl` warns explicitly. After a successful start, `:checkhealth strdl` prints the entire negotiated handshake (all five fields) with capability values, and `strdl.health_report()` includes it alongside perf counters and versioned status/event schemas; before handshake, values are reported as unavailable rather than guessed. Release docs pin the helper and bundled packages from `runtime-helper/package-lock.json`, and must not invent exact numbers. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
@@ -559,7 +574,7 @@ Requirements:
 - Structured logs carry level, source, timestamp, and redaction; rate-limit identical messages and keep bounded history. Never log full compositions or base64 frames by default (`debug.include_code = false`).
 - Control requests are strictly ordered; at most one eval is in flight and backpressure is applied rather than growing an unbounded queue.
 - Async only, bounded timeouts, no synchronous waits.
-- State machine: `disconnected -> connecting -> handshake -> ready -> evaluating -> ready`, with `error` and `disconnected` transitions.
+- State machine: `absent -> starting -> handshake -> ready -> evaluating -> ready`, with `connecting` used during reconnect and `error`/`disconnected` transitions.
 - With `runtime.reconnect = true`, recover from an **unexpected helper exit** using bounded internal exponential backoff: re-run the handshake and reattach the engine on the replacement helper. There is no new public config key for the delay or attempt cap; explicit disconnect, quit, and `VimLeavePre` cleanup never trigger a retry.
 - Coalesce pending evals with `in_flight = 'latest'`; latest manual eval supersedes queued work.
 - If disconnected, do not silently drop user-triggered eval: warn non-modally and record a failed history entry.
@@ -603,7 +618,7 @@ and base64 frames are never copied into status, logs, or health output.
 - `:StrdlConnect` attaches the Lua transport to an already-running helper or a custom provider; `:StrdlDisconnect` detaches the transport without killing that process.
 - There is no hidden synced buffer: eval messages carry an explicit `bufnr`, so multi-buffer sets do not depend on buffer-switch synchronization.
 - A `VimLeavePre` handler performs the same cleanup as `:StrdlQuit`; no helper or Chromium process is left orphaned.
-- Named sessions and buffer bindings are future work. `strdl.sessions()` is experimental until multi-session lands. See [ADR 0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions).
+- Named sessions are implemented through `strdl.session.list/get/start/quit/save/load`; `strdl.sessions()` remains an experimental listing. See [ADR 0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions).
 
 ### 9.5 Evaluation
 
@@ -648,7 +663,7 @@ Evaluation policy implemented in the WP5 core:
 Visual feedback implemented in the WP5 core:
 
 - A temporary extmark covers the evaluated range when `ui.eval_marks` is enabled; it is removed on completion and after `ui.eval_mark_ttl_ms`.
-- The statusline component reports state, provider, in-flight eval, audio consent, and optional visual source. The fuller token format with LSP state, eval latency, and frame counters is deferred onboarding UX in WP12.
+- The statusline component reports state, provider, in-flight eval, audio consent, and optional visual source. The fuller token format with LSP state, eval latency, and frame counters is implemented in WP12; its exact format is documented in Vim help.
 - Evaluation never mutates the buffer, and extmark placement restores the saved view.
 
 ### 9.6 Mini-notation assistance
@@ -726,7 +741,7 @@ Visual output has three independent sources: `draw`, `hydra`, and `native`. Each
   - Secondary (`<C-i>`, `insert_at_cursor`): insert snippet contents at the cursor as one undoable change and move the cursor to the end of the inserted text.
   - Secondary (`<C-p>`, `preview_only`): preview only, leaving the current buffer untouched.
 - Picking a snippet never evaluates it automatically.
-- Snippet paths are resolved and validated before reading. Paths outside trusted roots are refused in `deny` mode, including explicit acceptance, and require `strdl.workspace.accept_external(path)` in `warn` mode; `allow` mode accepts them explicitly. Accepting a directory also accepts files beneath it; symlinks resolve before trust comparison. Recents/favorites are bounded and stored under `stdpath('data')` unless opted out. See [ADR 0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust).
+- Snippet paths are resolved and validated before reading. In `deny` mode new external paths are refused and cannot be newly accepted, though roots accepted before switching modes remain trusted for the session. `warn` mode requires `strdl.workspace.accept_external(path)`; `allow` mode accepts them by configuration. Accepting a directory also accepts files beneath it; symlinks resolve before trust comparison. Recents/favorites are bounded and stored under `stdpath('data')` unless opted out. See [ADR 0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace/snippet trust).
 - Local samples are discovered recursively under `workspace.sample_root`, use stable `sample:<workspace-relative>` ids, and are exposed through `:StrdlSamples [filter]`, `strdl.samples('local:', opts)`, and the `strdl` Telescope `samples` export. Sample entries carry a relative reference for preview/pick and never fetch remotely or evaluate automatically.
 
 ## 10. Health checks
@@ -736,12 +751,12 @@ Visual output has three independent sources: `draw`, `hydra`, and `native`. Each
 - Neovim version and `vim.treesitter.language_version` compatibility with ABI 15.
 - Parser availability for `strudel`, including path and version where discoverable.
 - Query availability and load status for `highlights.scm` and `locals.scm`.
-- Node/npm versions and whether they satisfy the LSP server requirement; Node 24 in CI, Node 26 accepted/opt-in.
+- Node/npm versions as reported locally; the published server requires Node `^24 || ^26` and npm `>=11 <12`, Node 24 is the CI baseline, and Node 26 is accepted/opt-in. Health reports detected versions rather than enforcing the range itself.
 - `strudel-lsp-server@1.2.1` executable path and version, and LSP attach status for the current buffer.
 - Config schema version (`config_version = 1`), protocol version (`strdl/1`), helper release, bundled `@strudel` package versions from the lockfile, Chromium version, and handshake capabilities.
-- Headless engine status: helper process ownership, hidden Chromium executable, CDP reachability, bundled page load, and last error.
+- Headless engine status: helper file presence, hidden Chromium executable candidates, runtime state, and last error. It does not probe CDP reachability or page load directly.
 - Autoplay consent state as `not granted`, `prompt configured`, or `granted`; consent is per session.
-- Visual status: selected targets, layouts, window names, available image backend, terminal graphics support where detectable, capture health, accessibility options, and native visualizer state.
+- Visual status: selected sources, layout, and available image backends. Accessibility options are validated at setup rather than reported individually by health.
 - Performance metrics (`eval_budget_ms`, `frame_budget_ms`) from `strdl.perf()` when metrics tracking is enabled.
 - Telescope availability and snippet directory validity, including project config precedence and trust warnings.
 - Settings conflicts with other plugins (completion, diagnostics, semantic tokens, image rendering).

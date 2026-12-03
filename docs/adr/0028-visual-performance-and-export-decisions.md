@@ -22,7 +22,9 @@ gate.
   `ascii_only`, and `event_summary` remain verified through native rendering and
   stubs. Real image backends are not required for `v1.0.0`; the textual
   `visual.summary` / `:StrdlVisualSummary` path works with all backends disabled.
-  Residual real-backend verification is documented, not claimed.
+  A 2026-12-03 headless smoke in a tmux session with no Kitty/WezTerm/iTerm2 and
+  no `vim.ui.img` rendered through the detected `ansi` backend and the injected
+  `ascii` fallback. Residual real-backend verification is documented, not claimed.
 - **R-23 — capture/export polish:** keep the implemented helper snapshot, PNG,
   WAV, and JSONL event exports with local path containment. GIF and any other
   format remain rejected unless a concrete use case and a new ADR justify the

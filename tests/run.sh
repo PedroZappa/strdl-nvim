@@ -12,7 +12,8 @@ if [ -n "${STRDL_TEST_DIR:-}" ]; then
 else
   case "${1:-all}" in
     all)
-      set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/picker" "$repo/tests/workspace" "$repo/tests/io"
+      set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/picker" \
+        "$repo/tests/workspace" "$repo/tests/io" "$repo/tests/ux" "$repo/tests/session"
       ;;
     unit)
       set -- "$repo/tests/unit"
@@ -50,9 +51,13 @@ else
       STRDL_HELPER_TESTS=io
       export STRDL_HELPER_TESTS
       ;;
-    ux|session)
-      printf 'SKIP: %s layer has no required specs; see docs/TEST_PLAN.md\n' "$1"
-      exit 0
+    ux)
+      set -- "$repo/tests/ux"
+      run_helper=0
+      ;;
+    session)
+      set -- "$repo/tests/session"
+      run_helper=0
       ;;
     integration)
       printf 'SKIP: integration layer is opt-in; run tests/integration/*.sh directly\n'

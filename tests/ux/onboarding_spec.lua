@@ -1,0 +1,141 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local config = require('strdl.config')
+local api = require('strdl.api')
+local tutorial = require('strdl.tutorial')
+local dashboard = require('strdl.dashboard')
+local textobjects = require('strdl.textobjects')
+
+test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+
+test.run('tutorial is an offline scratch buffer with local lessons', function()
+  local lines = tutorial.lines()
+  test.ok(lines[1]:find('quick start', 1, true) ~= nil, 'tutorial has a heading')
+  test.ok(table.concat(lines, '\n'):find(':StrdlEnableAudio', 1, true) ~= nil, 'audio consent is taught')
+  test.ok(table.concat(lines, '\n'):find(':StrdlEval', 1, true) ~= nil, 'evaluation is taught')
+
+  local bufnr = tutorial.open({})
+  test.eq(vim.api.nvim_buf_get_name(bufnr), 'strdl://tutorial', 'tutorial uses a stable URI')
+  test.eq(vim.api.nvim_buf_get_option(bufnr, 'filetype'), 'strdl-tutorial', 'tutorial has its own filetype')
+  test.eq(vim.api.nvim_buf_get_option(bufnr, 'buftype'), 'nofile', 'tutorial is scratch')
+  test.eq(vim.api.nvim_buf_get_option(bufnr, 'modifiable'), false, 'tutorial is read-only')
+  test.eq(vim.api.nvim_buf_line_count(bufnr), #lines, 'buffer contains the documented lessons')
+  test.eq(tutorial.open({}), bufnr, 'reopening reuses the same buffer')
+end)
+
+test.run('dashboard reports session state and common actions', function()
+  local lines = dashboard.lines()
+  local text = table.concat(lines, '\n')
+  test.ok(text:find('strdl.nvim dashboard', 1, true) ~= nil, 'dashboard has a heading')
+  for _, field in ipairs({ 'Session:', 'State:', 'Provider:', 'Consent:', 'Auto-eval:', 'Muted:' }) do
+    test.ok(text:find(field, 1, true) ~= nil, 'dashboard shows ' .. field)
+  end
+  test.ok(text:find(':StrdlEnableAudio / :StrdlEval / :StrdlPanic', 1, true) ~= nil, 'common actions are listed')
+
+  local bufnr = dashboard.open({})
+  test.eq(vim.api.nvim_buf_get_name(bufnr), 'strdl://dashboard', 'dashboard uses a stable URI')
+  test.eq(dashboard.open({}), bufnr, 'reopening reuses the dashboard buffer')
+end)
+
+test.run('api onboarding entry points delegate to tutorial and dashboard', function()
+  local tutorial_open = tutorial.open
+  local dashboard_open = dashboard.open
+  local dashboard_state = dashboard.state
+  local api_info = api.info
+  local api_tutorial = api.tutorial
+  local api_dashboard = api.dashboard
+  local tutorial_opts
+  local dashboard_opts
+
+  tutorial.open = function(opts)
+    tutorial_opts = opts
+    return 91
+  end
+  dashboard.open = function(opts)
+    dashboard_opts = opts
+    return 92
+  end
+  dashboard.state = function()
+    return { session = 'default', state = 'ready', provider = 'noop', consent = 'not granted' }
+  end
+  api.info = function()
+    return { session = 'default' }
+  end
+
+  local tutorial_bufnr = api.tutorial()
+  local result = api.dashboard()
+
+  api.dashboard = function()
+    return 'overview called'
+  end
+  local overview = api.overview()
+
+  api.tutorial = api_tutorial
+  api.dashboard = api_dashboard
+  api.info = api_info
+  tutorial.open = tutorial_open
+  dashboard.open = dashboard_open
+  dashboard.state = dashboard_state
+
+  test.eq(tutorial_bufnr, 91, 'api.tutorial returns the tutorial buffer')
+  test.eq(type(tutorial_opts), 'table', 'tutorial receives opts')
+  test.eq(result.bufnr, 92, 'api.dashboard returns the dashboard buffer')
+  test.eq(result.status.state, 'ready', 'api.dashboard includes the status snapshot')
+  test.eq(type(dashboard_opts), 'table', 'dashboard receives opts')
+  test.eq(overview, 'overview called', 'api.overview delegates to dashboard')
+end)
+
+test.run('text objects find inner and around composition fragments', function()
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, {
+    'note("bd sd")',
+    '  .slow(2)',
+    '',
+    'note("hh")',
+    '  .degradeBy(0.2)',
+    '',
+    'note("cp")',
+  })
+  local previous = vim.api.nvim_get_current_buf()
+  vim.api.nvim_win_set_buf(0, bufnr)
+  vim.api.nvim_win_set_cursor(0, { 4, 0 })
+
+  local inner = textobjects.inner(bufnr)
+  local around = textobjects.around(bufnr)
+  local selected = textobjects.select('inner', bufnr)
+  local mode = vim.fn.mode()
+
+  vim.api.nvim_win_set_buf(0, previous)
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+
+  test.eq(inner.start_row, 3, 'inner fragment starts at the first non-empty line')
+  test.eq(inner.end_row, 4, 'inner fragment ends at the last non-empty line')
+  test.eq(around.start_row, 2, 'around fragment includes the preceding blank line')
+  test.eq(around.end_row, 5, 'around fragment includes the following blank line')
+  test.eq(selected, true, 'select succeeds on a valid buffer')
+  test.eq(mode, 'V', 'select leaves a linewise visual selection active')
+end)
+
+test.run('text objects are opt-in and do not clobber existing mappings', function()
+  local created_off = textobjects.setup({ enable = false })
+  test.eq(#created_off, 0, 'disabled setup creates no mappings')
+
+  vim.keymap.set('x', 'ic', function() end, { desc = 'Preexisting inner mapping' })
+  local created_on = textobjects.setup({ enable = true })
+  local existing = vim.fn.maparg('ic', 'x', false, true)
+  local created_ac = vim.tbl_contains(created_on, 'ac')
+  local created_ic = vim.tbl_contains(created_on, 'ic')
+
+  pcall(vim.keymap.del, 'x', 'ic')
+  pcall(vim.keymap.del, 'x', 'ac')
+  pcall(vim.keymap.del, 'o', 'ac')
+
+  test.eq(created_ic, false, 'an existing ic mapping is not overwritten')
+  test.eq(existing.desc, 'Preexisting inner mapping', 'the preexisting mapping survives')
+  test.eq(created_ac, true, 'an unused ac mapping is created')
+end)
+
+test.finish()

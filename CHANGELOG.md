@@ -7,6 +7,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Dedicated `ux` and `session` test layers: `tests/ux/` covers the tutorial, dashboard, text objects, statusline tokens, and history presentation, while `tests/session/` covers opt-in persistence, named-session isolation, and `VimLeavePre` cleanup with a stubbed data directory. `tests/run.sh` now runs both layers in the required gate; the full deterministic suite passes 243 checks across 36 specs.
 - P1/P2 scope expansion for `v1.0.0`: documented statusline tokens (R-10), fresh-install health hints and quick start (R-07), lazy/packer recipes and migration policy (R-08), `make helper-refresh` (R-09), real-I/O/cleanup/consent decisions (R-12–R-14), and ADR-0027/ADR-0028 for language-tooling and visual/export evolution (R-15–R-23). A fresh advisory perf run is recorded in `docs/TEST_PLAN.md`; deferred non-goals R-24–R-33 remain out of scope.
 - Phase 4 (v1.0.0 gate): opt-in advisory Windows CI job added; required Linux/macOS Node 24 matrix unchanged. Node 26 and nightly remain advisory with a documented rationale in `docs/RELEASE.md` (R-04).
 - Phase 3 (v1.0.0 gate): ADR-0025 completes the license/provenance audit (atlas excluded until licensed), and ADR-0026 records privacy/security boundaries. `docs/RELEASE.md` adds dependency install/update/rollback guidance; health reports version mismatches with recovery steps (R-03, R-35, R-36).
@@ -120,11 +121,13 @@ published on 2026-11-30 at release commit `e330338`.
   frames, three heavier no-autostart evaluations, and helper event samples
   capped at 128; the result is in `docs/TEST_PLAN.md`.
 - WP6: opt-in real Telescope verification registered the `strdl` extension with
-  all three shared actions; the pinned `tree-sitter-strudel@2.0.2` parser
-  produced 14 active `highlights.scm` captures under ABI 15.
+  all three shared actions; the then-current `tree-sitter-strudel@2.0.2` parser
+  produced 14 active `highlights.scm` captures under ABI 15. Current pins are
+  `2.1.0` (parser) and `1.2.1` (server) per ADR-0022 and `docs/RELEASE.md`.
 - WP7: `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh` passed against
   isolated published `strudel-lsp-server@1.0.0`; an advisory run with `1.1.0`
-  also passed without changing the locked pin.
+  also passed. Those are historical verification pins; the current pin is
+  `1.2.1`.
 - WP7: required GitHub Actions run 46315070324 passed all four Linux/macOS,
   Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; advisory
   jobs were skipped and no tag or release was published.

@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract plus the WP1–WP7 deterministic cores/gate, the WP8 deterministic observability core, the WP9 deterministic visual core, and the WP11 deterministic I/O core.** Filetype, config, Tree-sitter queries, health, `:StrdlInfo`, the published-v1 LSP lifecycle, the `strdl/1` runtime core, bounded reconnect/backoff, reason-bearing status/log events, full handshake in health, and helper-side reattach are implemented. WP4 implements the helper visual protocol/frame validation, bounded Lua stream/state/backends/native renderer, fake-based tests, and thin visual commands. WP5 implements whole-buffer default eval, explicit fragment composition, parse/size safety, bounded history, refresh-only auto-eval with cancellation, versioned eval autocommands, eval marks, log display, the canonical API, thin commands, and opt-in real hidden-Chromium evaluation/stop/panic-control verification reported in `docs/TEST_PLAN.md`. WP6 implements snippet discovery, the optional Telescope extension, the action-identical fallback, and no auto-eval-on-pick. WP7 implements named test layers, required CI definitions, opt-in real integration scripts, and release notes/checklist. WP8 implements advisory perf counters, bounded event backpressure, strict control priority with helper-side cancellation, structured/redacted logs, versioned event/status schemas, a measured `:StrdlPerf`, a local JSON `health_report()`, a local advisory timing tool, and opt-in real hidden-engine frame/eval/metrics verification reported in `docs/TEST_PLAN.md`. WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after that smoke verified a real draw PNG frame; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and advisory latency/fps measurement with onboarding UX scoped to WP12; WP6 is DONE after opt-in real Telescope and pinned-parser highlighting verification; WP7 is DONE after required CI run 46315070324 passed all four platform/version jobs at candidate commit `670e07a`; WP8 is DONE after required CI run 46380252373 passed at release commit `e330338` and the v0.1.0 tag and GitHub release were published. WP9's six-view/focus/snapshot/accessibility core is implemented, Hydra assets are vendored with approved AGPL pins, and the opt-in real Hydra PNG capture passed, so WP9 is DONE. WP10 implements data-only project config, stable snippet/sample ids, session-scoped trust, bounded versioned state under `stdpath('data')`, and local sample browsing through the shared picker; it is verified locally. WP11 implements local WAV/PNG/event-log export, opt-in OSC/WebMIDI configuration, and validated audio knobs behind explicit runtime gates; it passes 211 deterministic checks with no network, device, or telemetry. Onboarding and multi-session work remains WP12–WP13.
+**Status: design contract for the implemented plugin.** All work packages WP0–WP13 are complete. WP10 implements data-only project config, stable snippet/sample ids, session-scoped trust, bounded versioned state under `stdpath('data')`, and local sample browsing through the shared picker. This document owns the canonical configuration schema, API/command surface, protocol envelopes, and visual/session contracts; [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) is the completed work-package record, [`docs/USER_MANUAL.md`](USER_MANUAL.md) is the guided user reference, and [`doc/strdl.txt`](../doc/strdl.txt) is the in-editor reference. Real-browser, real-server, real-Telescope, device I/O, and timing measurements are opt-in and are reported in [`docs/TEST_PLAN.md`](TEST_PLAN.md); no required gate uses them.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -290,7 +290,7 @@ local defaults = {
   config_version = 1,
 
   filetype = 'strudel',
-  extensions = {},
+  extensions = { 'strudel', 'strdl' },
 
   parser = {
     abi = 15,
@@ -411,7 +411,7 @@ local defaults = {
     virtual_text = 'current_line',
     signs = true,
   },
-  keymaps = { enable = true },
+  keymaps = { enable = true, textobjects = false },
   ui = {
     statusline = true,
     eval_marks = true,
@@ -589,7 +589,9 @@ function M.snippets.register_dirs(dirs) end
 return M
 ```
 
-`M.mute(state)` takes a boolean; `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` requests a helper-side PNG and falls back to a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
+`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` requests a helper-side PNG and falls back to a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
+
+Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
 
 All five user autocommands are implemented in the deterministic core. Their
 schemas are registered in `lua/strdl/events.lua`; every payload includes
@@ -649,7 +651,12 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlVisualStop [source]           Stop one or all visual streams.
 :StrdlVisualSummary                 Print the textual event summary; the API accepts source = 'all'.
 :StrdlVisualSnapshot [path]         Save a local PNG from a buffered draw/hydra frame; native uses summary.
-:StrdlPerf                          Show eval/frame budgets and collected metrics.
+:StrdlExportWav [path]              Export the active pattern to a local WAV.
+:StrdlExportPng [path]              Export a draw/hydra PNG locally.
+:StrdlExportEvents [path]           Export redacted structured events as JSONL.
+:StrdlConfigureOsc on|off [host] [port]  Opt in/out of OSC output (off by default).
+:StrdlConfigureMidi on|off          Opt in/out of WebMIDI access (off by default).
+:StrdlPerf                          Show advisory eval/frame budgets and collected metrics.
 :StrdlSnippets [filter]             Open the snippet picker.
 :StrdlSamples [filter]              Open the local sample picker.
 :StrdlLogs                          Open captured runtime logs/errors.
@@ -671,13 +678,15 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | `strdl.stop()` / `strdl.pause()` / `strdl.hush()` / `strdl.panic()` |
-| `:StrdlTempo {bpm}` / `:StrdlMute` | `strdl.tempo(bpm)` / `strdl.mute(true|false)` |
+| `:StrdlTempo {bpm}` / `:StrdlMute` | `strdl.tempo(bpm)` / `strdl.mute(nil)` (nil toggles) |
 | `:StrdlStart` / `:StrdlQuit` | `strdl.start()` / `strdl.quit()` |
 | `:StrdlConnect` / `:StrdlDisconnect` | `strdl.connect()` / `strdl.disconnect()` |
-| `:StrdlVisual [source] [layout]` | `strdl.visual.show({ source = source or 'all', layout = layout or config.visual.layout })` |
+| `:StrdlVisual [source] [layout]` | `strdl.visual.show({ source = <arg> or config.visual.default_source, layout = <arg> or config.visual.layout })` |
 | `:StrdlVisualStop [source]` | `strdl.visual.stop({ source = source or 'all' })` |
 | `:StrdlVisualSummary` | `strdl.visual.summary({})` |
 | `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot({ path = path })`; API-only `source` selects `draw`/`hydra`/`all` |
+| `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | `strdl.export_wav({ path })` / `strdl.export_png({ path })` / `strdl.export_events({ path })` |
+| `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | `strdl.configure_osc({ enable, host?, port? })` / `strdl.configure_midi({ enable })` |
 | `:StrdlPerf` | `strdl.perf()` |
 | `:StrdlSnippets [filter]` | `strdl.snippets.pick({ filter = filter })` |
 | `:StrdlSamples [filter]` | `strdl.samples('local:', { filter = filter })` |
@@ -698,8 +707,13 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sH` | `strdl.panic()` |
 | Normal | `<leader>st` | Prefill `:StrdlTempo` from a buffer BPM mapping; never evaluates |
 | Normal | `<leader>sm` | `strdl.mute(nil)` |
+| Normal | `<leader>sd` | `strdl.diagnostics('toggle')` |
 | Normal | `<leader>sa` | `strdl.toggle_auto_eval()` |
 | Normal | `<leader>sv` | `strdl.toggle_visual()` |
+| Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
+| Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action |
+| Normal (capability-gated) | `<leader>sy`, `<leader>sY`, `<leader>sx`, `<leader>sF` | Document/workspace symbols, document highlight, format |
+| Normal (capability-gated) | `<leader>sci`, `<leader>sco` | Incoming/outgoing calls |
 | Normal | `grr` | Neovim 0.11 built-in LSP references; no bare `gr` mapping and no `K` override |
 
 `:StrdlStart` starts the helper-owned hidden Chromium session for the default `headless` provider and waits for `hello` plus `ready`; real hidden-Chromium startup remains an opt-in verification. A visible-browser attach flow would only be available as an explicitly configured advanced mode and is not part of the initial contract.
@@ -789,11 +803,12 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field start_visual fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil -- result has stream_id, window
 ---@field stop_visual fun(opts: table, cb?: fun(err: string|nil)): nil
 ---@field visual_visibility fun(opts: table, cb?: fun(err: string|nil)): nil -- Lua alias for visual.visibility
----@field snapshot fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
----@field export_wav fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
----@field export_png fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
----@field export_events fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
----@field configure_io fun(opts: table, cb?: fun(err: string|nil)): nil
+---@field ['visual.snapshot'] fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
+---@field ['export.wav'] fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
+---@field ['export.png'] fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
+---@field ['export.events'] fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
+---@field ['osc.configure'] fun(opts: table, cb?: fun(err: string|nil)): nil
+---@field ['midi.configure'] fun(opts: table, cb?: fun(err: string|nil)): nil
 ---@field quit fun(cb?: fun(err: string|nil, result: table|nil)): nil
 ---@field status fun(): table
 ```
@@ -1046,7 +1061,7 @@ Request ordering and backpressure:
 - **Latest-only eval coalescing:** `evaluate` is not queued behind older evals. Only the newest pending eval is kept, evals never run concurrently, and `runtime.eval.in_flight = 'latest'` is the only v1 value.
 - **Backpressure:** frames and native event batches are dropped when the renderer is behind; monotonic `seq` gaps make the drop visible. `runtime.performance.frame_budget_ms = 4` bounds per-frame Neovim work and `track_metrics` controls collection.
 - **No reverse echo into buffers:** there are no `get_code`/`set_code` protocol methods in v1. Neovim buffers are authoritative; `evaluate` receives explicit code plus `meta.bufnr`; the helper never writes code back into buffers.
-- The helper rejects unknown methods with `method_not_found`, oversized frames with `frame_oversize`, unsafe composition with `parse_unsafe`, and any gesture-dependent action without consent with `autoplay_consent_required`.
+- The helper rejects unknown methods with `method_not_found`, oversized frames with `frame_oversize`, and gesture-dependent evaluation without consent with `autoplay_consent_required`. Composition safety is checked by the Lua eval layer (`parse_unsafe`), not by the helper; see section 5.
 
 ---
 
@@ -1102,7 +1117,7 @@ Additional planned details:
 - Canvas capture is planned through `canvas.toDataURL('image/png')` for `@strudel/draw` and Hydra/WebGL canvases, with CDP `Page.captureScreenshot` as an alternative fallback.
 - Before emission, data URLs are normalized to `{ encoding: 'base64-png', data, bytes, width, height, window }`, checked against `max_frame_bytes` (`frame_oversize` on failure), and throttled to the configured `fps`.
 - Pattern events are planned from scheduler callbacks/haps exposed by the pinned `@strudel` packages, normalized to `{ onset, duration, value, note, velocity, label, cycle }`, and batched per frame tick. The exact callback hook must be validated against the pinned package versions during implementation.
-- Autoplay remains gated: with `runtime.engine.autoplay_gesture = false` (default), the helper never performs a gesture workaround. `'prompt'` only asks. A gesture requires a successful `consent` request in the current session originating from `:StrdlEnableAudio` / `strdl.grant_autoplay()`; otherwise gesture-dependent `connect`/`evaluate` requests fail with `autoplay_consent_required`.
+- Autoplay remains gated: with `runtime.engine.autoplay_gesture = false` (default), the helper never performs a gesture workaround. `'prompt'` only asks. A gesture requires a successful `consent` request in the current session originating from `:StrdlEnableAudio` / `strdl.grant_autoplay()`; otherwise gesture-dependent `evaluate` requests with `meta.autostart = true` fail with `autoplay_consent_required`. `connect` never checks consent or performs a gesture.
 
 ---
 
@@ -1153,7 +1168,8 @@ Configuration fields (part of the section 3 defaults):
 ```lua
 visual = {
   enable = true,
-  source = 'all',
+  sources = { 'draw', 'hydra', 'native' },
+  default_source = 'all', -- 'draw' | 'hydra' | 'native' | 'all'
   layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus'
   image = {
     backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
@@ -1291,23 +1307,25 @@ The fallback first offers the canonical actions (`new_buffer`, `insert_at_cursor
 - The default session id is `default`; every API call and protocol request carries a `session`, defaulting to `default`.
 - `start()` owns the Node helper and hidden Chromium and waits until `hello` succeeds and state is `ready`. It does not start audio and performs no gesture.
 - `quit()` stops the scheduler, closes visual windows, detaches the transport, and kills the helper plus Chromium.
-- `connect()` attaches the transport to an existing session. It does not spawn a new hidden engine and never performs a gesture.
+- `connect()` attaches the transport to an existing session. If no helper process exists, the headless provider launches and owns one; it never performs a gesture.
 - `disconnect()` detaches the transport but leaves the helper/Chromium alive; the helper reattaches its engine on the next `connect()`. A distinct unexpected helper exit is the only event that starts bounded internal reconnect/backoff, including a fresh handshake. WP4 visual-window cleanup runs on disconnect, as well as stop, quit, and `VimLeavePre`.
 - There is **no hidden synced buffer**: Neovim buffers are the only source of code. `evaluate` receives explicit code plus `meta.bufnr`; no `get_code`/`set_code` mirroring exists.
-- `VimLeavePre` reaps helper/Chromium, closes visual windows, flushes opt-in session persistence, and drops consent state.
+- `VimLeavePre` reaps helper/Chromium, closes visual windows, and drops consent state. Session persistence is never flushed automatically; it is written only by an explicit `strdl.session.save()` call.
 - `sessions()` is experimental until P2; before then, use `status().session`.
 
 ```lua
--- Stub state transitions; design only, not implemented.
+-- Implemented state transitions:
 -- 'absent' --start()--> 'starting' --hello + ready--> 'ready'
--- 'ready' --connect()--> 'attached' --disconnect()--> 'ready'
--- 'ready'|'attached' --quit()--> 'absent'
--- VimLeavePre: any state -> 'absent' (reap helper/Chromium, close visuals, drop consent)
+-- 'ready' --evaluate()--> 'evaluating' --result--> 'ready'
+-- 'ready' --disconnect()--> 'disconnected' --connect()--> 'connecting' --> 'handshake' --> 'ready'
+-- 'ready'|'evaluating'|'disconnected' --quit()--> 'absent'
+-- errors transition to 'error'; VimLeavePre: any state -> 'absent'
+-- (reap helper/Chromium, close visuals, drop consent)
 ```
 
 ### 11.2 Workspace and project config
 
-Precedence is **explicit `setup(opts)` > project `.strdl/config.json` > defaults**. The project file named by `workspace.config_file` is data-only: no callbacks, no code evaluation, no auto-eval. Only `config_version`, `snippet_dirs`, `sample_root`, and numeric `audio.gain`/`audio.output_latency_ms` are accepted; executable-style or unknown keys are rejected with structured `StrdlLog` entries, and unsupported versions are ignored non-fatally. Project-supplied roots do not grant trust implicitly: paths outside explicit setup roots and the project root require `workspace.accept_external(path)` (aliased as `workspace.trust(path)`) for the current session under `snippets.trust_external = 'warn'|'allow'|'deny'`. Accepting a directory also accepts files beneath it; symlinks resolve before trust comparison, and `deny` refuses external paths even after explicit acceptance.
+Precedence is **explicit `setup(opts)` > project `.strdl/config.json` > defaults**. The project file named by `workspace.config_file` is data-only: no callbacks, no code evaluation, no auto-eval. Only `config_version`, `snippet_dirs`, `sample_root`, and numeric `audio.gain`/`audio.output_latency_ms` are accepted; executable-style or unknown keys are rejected with structured `StrdlLog` entries, and unsupported versions are ignored non-fatally. Project-supplied roots do not grant trust implicitly: paths outside explicit setup roots and the project root require `workspace.accept_external(path)` (aliased as `workspace.trust(path)`) for the current session under `snippets.trust_external = 'warn'|'allow'|'deny'`. Accepting a directory also accepts files beneath it; symlinks resolve before trust comparison. `deny` refuses new external paths and new acceptances; roots accepted earlier in the session remain trusted until it ends.
 
 ```json
 {
@@ -1340,7 +1358,7 @@ Recents (capped at 20) and favorites (capped at 100) are workspace-scoped, versi
 
 ### 11.3 Session persistence
 
-`session.persist = false` by default. When enabled, non-secret state (tempo, mute, visual layout/source, last active buffer path) is stored under `vim.fn.stdpath('data') .. '/strdl/sessions/<id>.json'` and restored during setup. Autoplay consent is never persisted; a restored session still requires `:StrdlEnableAudio` / `strdl.grant_autoplay()`.
+`session.persist = false` by default. When enabled, `strdl.session.save(name, state)` writes the supplied non-secret state under `vim.fn.stdpath('data') .. '/strdl/sessions/<id>.json'`, and `strdl.session.load(name)` reads it back. Nothing is saved or restored automatically at startup or shutdown. Autoplay consent is never persisted; any saved session still requires `:StrdlEnableAudio` / `strdl.grant_autoplay()`.
 
 ### 11.4 Capture, OSC/MIDI, and audio knobs
 

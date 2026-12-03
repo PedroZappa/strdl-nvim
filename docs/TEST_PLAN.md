@@ -1,6 +1,6 @@
-# Test and CI Plan — `strdl.nvim` (planned)
+# Test and CI Plan — `strdl.nvim`
 
-**Status:** Required gates are deterministic and local. WP1/WP2 unit, WP3 runtime, WP4 visual, WP5 eval/API/UI, and WP6 picker specs run through `tests/run.sh` with local fakes only. WP7 adds named layer selection, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI scripts, a first-release contract spec, and release notes in [`docs/RELEASE.md`](RELEASE.md). WP3 is DONE after the opt-in real hidden-Chromium smoke passed; WP4 is DONE after the opt-in real hidden-Chromium smoke verified draw PNG capture; WP5 is DONE after deterministic specs, opt-in real evaluation/control verification, and recorded latency/fps measurement; onboarding UX is owned by WP12; WP6 is DONE after opt-in real Telescope verification and pinned-parser active highlighting passed; WP7 is DONE: required CI run 46315070324 passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; helper lockfile/assets and the pinned-v1 real LSP smoke are verified. WP8's deterministic `observability` layer now runs local Lua and Node specs for schemas, redaction, counters, backpressure, control ordering, and exportable health output. The local advisory timing measurement (`make perf-advisory`) has run on synthetic fakes and is reported below without gating CI. The opt-in real-engine frame burst/heavy-eval/metrics verification has also passed, required CI run 46380252373 passed at release commit `e330338`, and the v0.1.0 tag and GitHub release are published, so WP8 is DONE. WP9's deterministic visual-controls/accessibility layer is implemented, Hydra assets are vendored with approved AGPL pins, and the opt-in real hidden-Chromium Hydra PNG capture passed, so WP9 is DONE. WP10's deterministic workspace layer is implemented and verified locally through the `workspace` layer; `NO_COLOR=1 make verify` passed with 190 checks and 0 failures across 26 specs before the WP11 increment. WP11's deterministic `io` layer is implemented with local fakes only; `NO_COLOR=1 tests/run.sh io` passes 21 checks across 4 specs and `NO_COLOR=1 make verify` passes 211 checks and 0 failures across 30 specs. No export or I/O test contacts a network service, device, or telemetry endpoint. WP12 and WP13 stay future work.
+**Status:** Required gates are deterministic and local. All deterministic specs run through `tests/run.sh` with local fakes only: config/API/eval/health for WP1/WP5, runtime for WP3, LSP for WP2, visual for WP4/WP9, picker for WP6, observability for WP8, workspace for WP10, and I/O for WP11. Named layers, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI/engine scripts, and release notes in [`docs/RELEASE.md`](RELEASE.md) are in place. Required CI passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at the v0.1.0 release commit, and the v0.1.0 tag and GitHub release are published. WP12 onboarding (tutorial, dashboard, text objects, statusline) and WP13 named sessions/persistence now have dedicated `ux` and `session` layers: 10 checks across 2 UX specs and 7 checks in 1 session spec. At the WP11 increment `NO_COLOR=1 tests/run.sh io` passed 21 checks across 4 specs and `NO_COLOR=1 make verify` passed 211 checks and 0 failures across 30 specs. The current tree passes `NO_COLOR=1 sh tests/run.sh` with 243 checks and 0 failures across 36 specs. No export or I/O test contacts a network service, device, or telemetry endpoint. Advisory timing and real-browser/real-server checks are opt-in and never gate CI.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -12,7 +12,7 @@ Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake
 - Fakes mirror only the contracts in the locked decisions: published-v1 LSP settings/capabilities, JSON-lines helper protocol, three visual targets, and the snippet pick actions.
 - Timing and resource measurements are advisory unless explicitly called out as gating.
 
-## Current harness (WP1–WP10)
+## Current harness (WP1–WP13)
 
 ```text
 tests/
@@ -51,7 +51,9 @@ Named layers:
 ./tests/run.sh picker      # Telescope-stub/fallback/action specs only
 ./tests/run.sh observability  # Lua observability specs plus helper metrics specs
 ./tests/run.sh workspace  # project config, snippet trust, and local samples
-./tests/run.sh io|ux|session  # SKIP until their WPs land
+./tests/run.sh io            # local export/OSC/MIDI fakes
+./tests/run.sh ux            # tutorial, dashboard, text objects, statusline, history
+./tests/run.sh session       # opt-in persistence, named sessions, VimLeavePre cleanup
 ./tests/run.sh integration  # SKIP; use tests/integration/*.sh explicitly
 ```
 
@@ -61,53 +63,43 @@ instead of producing a false-green summary. `make perf-advisory` runs
 `tests/advisory/perf.lua` outside the runner; it never runs in `make check` or
 `make verify`.
 
-## Harness (planned)
+## Harness inventory
 
 ```text
 tests/
-  minimal_init.lua              minimal runtimepath/package.path bootstrap (implemented)
-  run.sh                        entry point; named layer selection (implemented)
+  run.sh                        authoritative entry point; named layer selection
+  minimal_init.lua              local runtimepath/package.path bootstrap
+  testutil.lua                  plain Lua assertions; no plenary dependency
   harness/
-    assert.lua                  plain Lua assertions; no plenary dependency
-    lsp_client.lua              helpers for LspAttach and request/response inspection
-    fake_engine.lua             Lua-side fake JSON-lines helper peer
-    frame_source.lua            deterministic synthetic frame/event stream
+    fake_lsp.lua                stdio fake LSP with the published v1 surface
+    fake_runtime.lua            versioned JSON-lines fake helper peer
     telescope_stub.lua          minimal telescope.nvim stand-in
     ui_select.lua               recording vim.ui.select replacement
-    export_sink.lua             local-only file write recorder for exports
-    osc_peer.mjs                fake WebSocket OSC peer (opt-in layer)
-    midi_peer.lua               fake WebMIDI peer (opt-in layer)
+    export_sink.lua             local-only file-write recorder for exports
+    midi_peer.lua               fake WebMIDI peer
+    osc_peer.mjs                fake WebSocket OSC peer
+    workspace_env.lua           cwd/stdpath isolation for project config tests
   fixtures/
-    compositions/               representative .strudel files
-    syntax_gaps/                known grammar-gap inputs
-    recovery/                   incomplete/erroneous inputs
-    snippets/                   snippet dirs for picker tests
+    lsp/                        fake server and smoke input
+    snippets/                   snippet discovery and trust inputs
     workspaces/                 project-local .strdl/config.json cases
-    fake_lsp.mjs                stdio fake LSP server with pinned v1 surface
-    fake_headless_engine.mjs    versioned JSON-lines fake of the hidden engine
-    fake_frame_source.mjs       configurable PNG/event frame producer
   helper/
+    *.test.mjs                  Node helper protocol/engine/metrics/visual specs
     run.mjs                     Node helper suite entry; STRDL_HELPER_TESTS filters suites
-    metrics.test.mjs            WP8 advisory helper-metric specs
-  unit/
-    observability_spec.lua      WP8 deterministic observability specs
-  lsp/
-  runtime/
-  visual/
-  picker/
-  workspace/
-  io/
-  ux/
-  session/
-  integration/
+  unit/ visual/ picker/ workspace/ io/ ux/ session/  deterministic Lua specs
+  integration/                  opt-in real LSP/Telescope/ABI/engine scripts
+  advisory/                     local advisory timing script; excluded from gates
 ```
 
 The `observability` layer runs `tests/unit/observability_spec.lua` plus the
 `metrics` helper suite. The `workspace` layer runs `tests/workspace/` with a
-cwd/`stdpath('data')` isolation harness; future layers will add `io`, `ux`, and
-`session` spec directories under their owning work packages. Fakes communicate with
-Neovim through stdio or Lua callbacks; no required test assumes a real Chromium
-process, a real LSP server, or an installed Telescope.
+cwd/`stdpath('data')` isolation harness; the `io` layer runs `tests/io/` plus
+the `io` helper suite. The `ux` layer runs `tests/ux/onboarding_spec.lua` and
+`tests/ux/statusline_spec.lua`; the `session` layer runs
+`tests/session/session_spec.lua` with a `stdpath('data')` stub and the noop
+provider. Fakes communicate with Neovim through stdio or Lua callbacks; no
+required test assumes a real Chromium process, a real LSP server, or an
+installed Telescope.
 
 ---
 
@@ -329,26 +321,54 @@ Verified:
 
 ### 13. Onboarding and editor UX (WP12)
 
-Planned files: `tests/ux/tutorial_spec.lua`, `tests/ux/dashboard_spec.lua`, `tests/ux/textobjects_spec.lua`.
+Layer files: `tests/ux/onboarding_spec.lua`, `tests/ux/statusline_spec.lua`. Both
+run headlessly with local buffers and no audio, consent grant, helper, or
+Telescope install.
 
-Verify:
-- `:StrdlTutorial` presents local step-by-step lessons with fakes; no implicit audio or consent grant occurs while stepping through.
-- Bare `:Strdl` opens a dashboard showing session/consent/visual state sourced from the WP8 status schema and links to local docs.
-- Optional `ic` / `ac` text objects operate only on `strudel` buffers, are undo-safe, and do not override pre-existing mappings when disabled or already mapped.
-- Glossary and scenario-based troubleshooting topics (denied consent, version mismatch, missing parser/helper, visual backend failure) are present in the docs and map to concrete health/status signals.
-- `commentstring = '//'` remains effective after snippet insertion and project config reload.
+Verified:
+- The tutorial is an offline, read-only `strdl://tutorial` buffer with a
+  `strdl-tutorial` filetype, the documented consent/eval lessons, and buffer
+  reuse; `api.tutorial()` delegates to it.
+- The dashboard reports session, state, provider, consent, auto-eval, and mute
+  in a reusable `strdl://dashboard` buffer; `api.dashboard()` /
+  `api.overview()` delegate to it and include the status snapshot.
+- `ic` / `ac` text objects compute inner and around fragment bounds, select a
+  linewise range, stay opt-in, and do not overwrite an existing `ic` mapping.
+- The statusline renders state/provider/LSP/eval/pending/reconnect/error/audio/
+  mute/visual tokens, accepts a state string, shows `audio:prompt` without
+  implying a grant, can be disabled, and delegates through
+  `strdl.statusline.render`.
+- History is formatted into quickfix by default and into a `strdl://history`
+  scratch buffer when `ui.logs = 'scratch'`.
+
+Still covered elsewhere or manual: glossary/troubleshooting prose is checked by
+documentation-consistency specs; `commentstring` after snippet insertion is
+covered by layer 11; interactive window focus behavior remains a manual check.
 
 ### 14. Session persistence and multi-session (WP13)
 
-Planned files: `tests/session/persistence_spec.lua`, `tests/session/multi_spec.lua`.
+Layer file: `tests/session/session_spec.lua`. It stubs `vim.fn.stdpath('data')`
+with a temporary directory and uses the noop provider, so no helper or Chromium
+process is launched and no real user data is written.
 
-Verify:
-- Named sessions default to `default`; `sessions()` is flagged experimental until the multi-session layer is complete, then reports the named set.
-- Saved set state (tempo/mute/visual layout) round-trips under `stdpath('data')`, includes `config_version`, and is absent when opted out.
-- No browser profile is persisted or reused; only plugin-side state is written.
-- Multiple sessions isolate transport, eval `bufnr` targeting, and visual windows; `sessions()` stays stable across `start`/`quit`/`connect`/`disconnect`.
-- `quit` and simulated `VimLeavePre` leave no helper/Chromium process in a multi-session scenario.
-- Shared-clock / multi-instance sync is asserted absent and documented as deferred P2+, not silently assumed.
+Verified:
+- `session.persist` defaults to `false` and `persistence.save()` refuses writes
+  while disabled with an explicit `persistence disabled` reason.
+- With the opt-in enabled, state writes a versioned, session-scoped JSON file
+  under `stdpath('data')/strdl/sessions/`, carries `config_version` and the
+  session name, round-trips supplied fields, and returns no state for an
+  unsaved session. `persistence.delete()` removes only the named file.
+- `strdl.session.save/load` delegate to the persistence module.
+- Named sessions are addressable and listed; quitting one leaves another
+  ready, and `api.start({ session = ... })` reuses an existing session instead
+  of creating another.
+- A simulated `VimLeavePre` quits the owned default session and all named
+  sessions, dropping consent state. No browser profile is persisted.
+
+Still gated or deferred: real helper/Chromium process reaping in a multi-session
+scenario is an opt-in integration concern; shared-clock / multi-instance sync
+remains deferred P2+ and is documented as such. `strdl.sessions()` stays an
+experimental listing even though `strdl.session.list()` is stable.
 
 ### 15. Tooling bootstrap (ADR-0023)
 
@@ -440,6 +460,7 @@ gating):
 | --- | --- | --- | --- |
 | ubuntu-latest | nightly | 24 | full deterministic gate, advisory |
 | ubuntu-latest | current stable | 26 | runtime Lua and Node helper layers, advisory |
+| windows-latest | current stable | 24 | deterministic gate, advisory (`continue-on-error`) |
 
 Recorded required run: GitHub Actions run 46315070324 passed all four matrix
 jobs at candidate commit `670e07a`. The Node 26 and nightly advisory jobs were
@@ -447,14 +468,14 @@ skipped. No tag or release was published by this verification.
 
 Excluded from required CI:
 
-- **Windows** — later/best-effort only.
+- **Windows** — later/best-effort only; present as an opt-in advisory job, never gating.
 - Real browser/Chromium, real Telescope installation, real `strudel-lsp-server`, real image protocols, network access, and telemetry.
 
 Notes:
 - The 0.13+ `vim.ui.img` branch is tested with an injected stub so no real 0.13 binary or image protocol is needed in required CI.
 - Required jobs never require Chromium, a visible browser, a real server install, real Telescope, network access, or telemetry; all external I/O uses local fakes.
 - Node 24 is the required baseline for the helper and LSP server checks; Node 26 is opt-in.
-- The performance procedure below is advisory when implemented; no timing gate blocks a required job.
+- The performance procedure below is advisory; no timing gate blocks a required job.
 
 ## Performance measurement procedure (advisory — not a hard CI gate)
 
@@ -493,8 +514,18 @@ fixture `composition_corpus_v1`, seed `20261129`) recorded eval median/p95
 0.025/0.050 ms against a 16 ms advisory budget, frame median/p95 0.002/0.005 ms
 against a 4 ms budget, 0 overruns, 2000 dropped frames under the synthetic burst,
 and 17,424 KiB peak RSS. Real Kitty/WezTerm/iTerm2/tmux terminal throughput was
-not measured; only ANSI/ASCII backends were available locally. Budgets remain
-advisory and never gate CI.
+not measured. A 2026-12-03 check confirmed why: `kitty`, `wezterm`, and iTerm2
+are not installed in this Linux/tmux session (`TERM=xterm-256color`,
+`TERM_PROGRAM=tmux`), and Neovim 0.12.6 has no `vim.ui.img`. Backend detection
+returned only `ansi` and `ascii`. A real headless smoke rendered a frame through
+the auto-selected `ansi` backend and, with all executables injected as absent,
+through the `ascii` fallback; both wrote the expected source/view/layout lines.
+`NO_COLOR=1 sh tests/run.sh visual` passed 41 checks. Budgets remain advisory and
+never gate CI.
+
+The table below records a separate advisory run on the same day with Node
+26.13.1; small differences from the follow-up figures above are run-to-run
+variation, not conflicting results.
 
 | OS / Neovim / Node | Eval median | Eval p95 | Frame median | Frame p95 | Frame fps | Drops | Peak RSS | Fixture | Seed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
@@ -554,14 +585,15 @@ server, network, visible window, or telemetry was involved.
 ## Definition of done for test coverage
 
 Checked items are covered by local deterministic gates in the current tree.
-Unchecked items are future work or require an external CI run.
+Unchecked items require an external opt-in run or cover behavior that is
+documented but outside the deterministic harness.
 
 - [x] All required CI jobs pass on Linux and macOS with Neovim 0.11 and stable, Node 24; run 46315070324 passed at candidate commit `670e07a`, while Node 26 is opt-in and Windows is excluded.
 - [x] Fake LSP pins the published-v1 contract and exact three settings keys.
 - [x] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
 - [x] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, unavailable-engine failure, `strudel.log` bridging, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
 - [x] WP4 frame decode, bounded queues/drop policy, backend selection/fallback, and `visual_visibility` are covered by default-run fake-based Lua and helper specs, including the dedicated native renderer spec; no image protocol is needed for the native path.
-- [ ] Draw views and full accessibility fallbacks, including textual event summary with no image backend, are covered; WP4 provides the summary baseline.
+- [x] Draw views and full accessibility fallbacks, including textual event summary with no image backend, are covered by layer 10 (`tests/visual/views_spec.lua`, `focus_spec.lua`, `accessibility_spec.lua`, `snapshot_spec.lua`).
 - [x] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.
 - [x] Snippet discovery metadata, session-scoped trust warnings and explicit acceptance, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
 - [x] Project config precedence (`setup()` > project config > defaults), data-only enforcement, unsupported-version handling, and recents/favorites opt-out are covered.
@@ -570,9 +602,9 @@ Unchecked items are future work or require an external CI run.
 - [x] Opt-in real Telescope verification and pinned-parser active highlighting pass locally; interactive key mappings remain a manual check. This closes WP6's integration boundary.
 - [x] Log levels/redaction, strict control ordering, backpressure, status schema, `perf`, and `health_report` are covered.
 - [x] WAV/PNG/event export and opt-in fake OSC/MIDI are covered with no network access.
-- [ ] Tutorial, dashboard, optional text objects, glossary/troubleshooting, statusline format, and `commentstring = '//'` are covered.
-- [ ] Session persistence under `stdpath('data')` with opt-out, named sessions, no browser-profile persistence, and per-session cleanup are covered.
+- [x] Tutorial, dashboard, optional text objects, statusline format, and history presentation are covered by the dedicated `ux` layer (`tests/ux/onboarding_spec.lua`, `statusline_spec.lua`). Glossary/troubleshooting prose and `commentstring = '//'` after snippet insertion remain covered by documentation-consistency and workspace specs.
+- [x] Session persistence under `stdpath('data')` with opt-in `session.persist`, explicit `strdl.session.save()`, named-session isolation, no browser-profile persistence, and simulated `VimLeavePre` cleanup are covered by the dedicated `session` layer with a stubbed data directory and the noop provider.
 - [x] Health distinguishes missing components, reports versions/consent, and states that no visible browser window is expected.
 - [x] Performance budgets are measured with the local advisory procedure and reported without gating required CI; an opt-in real-engine frame burst/heavy-eval/metrics check also passed.
-- [x] Real server, real hidden browser, real Telescope, real export, and Node 26 checks are documented as opt-in and excluded from required CI.
+- [x] Real server, real hidden browser, real Telescope, and hidden-engine performance/control/Hydra checks are documented as opt-in and excluded from required CI. Real-export, opt-in-I/O, and Node 26 local scripts remain planned; Node 26 has an advisory CI job, not a required one.
 - [x] No test sends data to an external service and no telemetry is emitted.

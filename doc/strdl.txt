@@ -1,33 +1,19 @@
 *strdl.nvim*  Strudel live coding for Neovim
 *strdl*
 
-Status: the WP1 foundation, WP2 LSP lifecycle, and the deterministic cores
-for WP3 runtime, WP4 visuals, WP5 evaluation/UI, and WP6 snippets are
-implemented. Filetype detection, config validation/migration, Tree-sitter
-queries, health, :StrdlInfo, published-v1 stdio LSP, capability-gated editing
-UX, the strdl/1 helper protocol, consent gating, latest-eval coalescing,
-bounded reconnect/backoff, deterministic visuals, whole-buffer-default eval,
-bounded history, canonical API/commands, snippet discovery, the optional
-Telescope extension, and the action-identical fallback are available. WP7 adds
-named deterministic test layers, required CI definitions, opt-in real
-integration scripts, and release notes/checklist. WP3 is DONE: the opt-in
-hidden-Chromium smoke passed with locally vendored Strudel assets; WP4 is DONE:
-the smoke verified a real draw PNG frame; WP5 is DONE after real evaluation/
-control checks and advisory latency/fps measurement; WP6 is DONE after real
-Telescope registration/action verification and pinned-parser active highlighting;
-WP7 is DONE: required CI run 46315070324 passed all four platform/version jobs
-at candidate commit 670e07a, and real LSP verification is recorded. Helper-side
-snapshot and the six-view/focus/accessibility surface are implemented in WP9;
-Hydra assets are vendored locally and real Hydra PNG capture passed the opt-in
-check, so WP9 is DONE. WP10 adds data-only project
-config, workspace-scoped snippet trust/state, and local sample browsing. WP11
-adds local WAV/PNG/event-log export, opt-in OSC/WebMIDI configuration, and
-audio knobs behind explicit gates; deterministic checks use fakes only.
-WP12 onboarding (tutorial, dashboard, text objects, statusline) and WP13 named sessions/persistence are implemented.
-Implementation progress is tracked in docs/IMPLEMENTATION_PLAN.md. Release
-pins and blockers are in docs/RELEASE.md. Where older planning files use a
-different hyphenated name, the canonical token in this help file is "steps"
-(see |strdl-visual|).
+Status: all work packages WP0-WP13 are implemented. Filetype detection,
+config validation/migration, Tree-sitter queries, health, published-v1 stdio
+LSP with capability-gated editing UX, the strdl/1 helper protocol with consent
+gating and bounded reconnect, deterministic visuals with draw/Hydra/native
+sources, whole-buffer-default evaluation with bounded history and canonical
+API/commands, snippets and samples with a Telescope extension and an
+action-identical fallback, export/OSC/MIDI behind explicit opt-in gates,
+onboarding (tutorial, dashboard, text objects, statusline), named sessions, and
+opt-in local session state are available. v0.1.0 is tagged and published.
+Implementation progress is recorded in docs/IMPLEMENTATION_PLAN.md, future work
+in docs/ROADMAP.md, and release pins/blockers in docs/RELEASE.md. The canonical
+native view name is "steps"; older planning files use a different hyphenated
+name (see |strdl-visual|). For a guided tour, see docs/USER_MANUAL.md.
 
 ==============================================================================
 CONTENTS                                                    *strdl-contents*
@@ -88,7 +74,9 @@ Required:
   required.
 - A Tree-sitter runtime supporting ABI 15.
 - strudel-lsp-server 1.2.1 over stdio.
-- Node ^24 or ^26 and npm >=11 <12 for the language server.
+- Node ^24 or ^26 and npm >=11 <12, as required by the published language
+  server. Health reports the locally detected versions; it does not enforce
+  the range itself.
 
 Optional, for runtime and visuals:
 - A local Node helper process and a hidden, CDP-capable Chromium.
@@ -109,7 +97,7 @@ With lazy.nvim:
 
 >lua
   {
-    'zedro/strdl.nvim',
+    'PedroZappa/strdl.nvim',
     -- ftdetect must run before FileType; avoid lazy-loading on FileType.
     lazy = false,
     opts = {},
@@ -170,15 +158,19 @@ Call strdl.setup() once during startup. Defaults:
 
     runtime = {
       enable = true,
-      provider = 'headless',
+      provider = 'headless', -- 'headless' | 'custom' | 'noop'
+      default_session = 'default',
+      protocol = 'strdl/1',
+      helper = false, -- false | { path = string }
+      adapter = false, -- false | custom provider table
       engine = {
         mode = 'hidden',
-        url = nil,
-        chromium = nil,
+        url = false, -- false = bundled local engine page
+        chromium = false,
         launch_args = {},
         cdp_port = 0,
-        autoplay_gesture = false,
-        prebake = nil,
+        autoplay_gesture = false, -- false | 'prompt'
+        headless_browser = true,
       },
       auto_connect = true,
       reconnect = true, -- bounded internal retry after unexpected helper exit
@@ -197,6 +189,11 @@ Call strdl.setup() once during startup. Defaults:
         require_parse_ok = true,
         max_code_bytes = 65536,
       },
+      performance = {
+        eval_budget_ms = 16,
+        frame_budget_ms = 4,
+        track_metrics = true,
+      },
       audio = {
         gain = 1.0,
         output_latency_ms = 20,
@@ -211,6 +208,8 @@ Call strdl.setup() once during startup. Defaults:
         export = { dir = '.strdl/export', wav = false, png = false, events = false },
       },
     },
+
+    debug = { enable = false, level = 'info', include_code = false },
 
     visual = {
       enable = true,
@@ -229,6 +228,13 @@ Call strdl.setup() once during startup. Defaults:
         height = 16,
         event_window_cycles = 4,
       },
+      accessible = {
+        palette = 'default',
+        no_color = false,
+        reduce_motion = false,
+        ascii_only = false,
+        event_summary = false,
+      },
     },
 
     workspace = {
@@ -236,6 +242,8 @@ Call strdl.setup() once during startup. Defaults:
       sample_root = 'samples',
       store_state = true, -- false disables recents/favorites storage
     },
+
+    session = { persist = false }, -- opt-in; explicit strdl.session.save() writes state
 
     snippets = {
       dirs = {}, -- add explicit trusted snippet roots here
@@ -249,13 +257,13 @@ Call strdl.setup() once during startup. Defaults:
       signs = true,
     },
 
-    keymaps = { enable = true },
+    keymaps = { enable = true, textobjects = false },
 
     ui = {
       statusline = true,
       eval_marks = true,
       eval_mark_ttl_ms = 1500,
-      logs = 'quickfix',
+      logs = 'quickfix', -- 'quickfix' | 'scratch'
     },
   })
 <
@@ -306,7 +314,7 @@ AUTOPLAY CONSENT                                            *strdl-consent*
   session only. Grants are not persisted by default.
 - The helper enforces the gate independently; a client-side claim is not
   sufficient. Gesture-dependent operations fail with
-  AUTOPLAY_CONSENT_REQUIRED until the session is granted.
+  autoplay_consent_required until the session is granted.
 - Health output reports one of: "not granted", "prompt configured", or
   "granted".
 
@@ -476,7 +484,8 @@ SESSION LIFECYCLE                                    *strdl-session-lifecycle*
   them to ready without starting audio.
 - :StrdlQuit / strdl.quit() stops, closes, and kills processes owned by the
   session.
-- :StrdlConnect / strdl.connect() attaches the transport to a session.
+- :StrdlConnect / strdl.connect() attaches the transport to a session,
+  launching and owning a helper if none is running.
 - :StrdlDisconnect / strdl.disconnect() detaches the transport without
   killing owned processes.
 - There is no hidden synced buffer. Evaluation carries the source bufnr in
@@ -747,9 +756,10 @@ With ui.statusline = true, the component is a compact, space-separated line:
   [reconnect:<attempts>] [error] [eval:<avg>ms] [frames:<count>]
   [audio|audio:prompt] [muted] [visual:<source>]
 
-- <state> is the runtime state: 'absent', 'disconnected', 'connecting',
-  'ready', 'evaluating', or 'error'. 'error' also appears as a separate token
-  when the last status carries an error.
+- <state> is the runtime state: 'absent', 'starting', 'handshake',
+  'disconnected', 'connecting' (during reconnect), 'ready', 'evaluating', or
+  'error'. 'error' also appears as a separate token when the last status
+  carries an error.
 - <provider> is 'headless', 'custom', or 'noop'.
 - 'lsp:on'/'lsp:off' reflects clients named strudel_lsp for the current buffer.
 - 'eval' appears while an evaluation is in flight; 'pending' means one is queued.
@@ -784,9 +794,9 @@ observability/error bridge, visual controls/accessibility, workspace/snippets/
 samples, distribution/stability, onboarding/UX, and session persistence.
 WP11 implemented capture/export, OSC, and MIDI behind explicit opt-in gates;
 they remain experimental. :StrdlTutorial belongs to onboarding/UX. See
-docs/adr/0019-capture-export-and-external-io.md and |strdl-io|. Session
-persistence is deferred until multi-session semantics are defined; see
-|strdl-session-lifecycle|.
+docs/adr/0019-capture-export-and-external-io.md and |strdl-io|. Named sessions
+and opt-in session persistence are implemented; see |strdl-session-lifecycle|
+and docs/USER_MANUAL.md.
 
 ==============================================================================
 PROJECT WORKSPACE AND SNIPPETS                                *strdl-workspace*
@@ -1064,7 +1074,8 @@ strdl/1; every payload includes version = 'strdl/1' and event = <User name>:
                         retryable? }
   StrdlLog            { version, event, level, message, session, time, data? }
   StrdlStatusChanged  { version, event, component, state, previous, session,
-                        provider, reason?, code?, attempt?, cause? }
+                        provider, reason?, code?, attempt?, cause?, delay_ms?,
+                        signal? }
 
 status schema (strdl.status(), version strdl/1): { version, schema, component,
 state, session, provider, consent, attached, evaluating, pending_eval,
@@ -1267,8 +1278,10 @@ TESTING AND RELEASE                                                *strdl-releas
 
 The authoritative local gate is tests/run.sh (or "make verify" for syntax,
 tests, and structured health). Named layers are all, unit, lsp, runtime,
-visual, picker, observability, and workspace; use "make test-layer LAYER=<name>".
-io, ux, and session layers report SKIP until their work packages land. Required
+visual, picker, observability, workspace, io, ux, and session; use
+"make test-layer LAYER=<name>". The ux layer covers onboarding, text objects,
+statusline, and history; the session layer covers opt-in persistence, named
+sessions, and VimLeavePre cleanup with a stubbed data directory. Required
 CI is defined in
 .github/workflows/test.yml for Linux and macOS, Neovim 0.11 and stable, with
 Node 24. Nightly Neovim and Node 26 are advisory/opt-in.

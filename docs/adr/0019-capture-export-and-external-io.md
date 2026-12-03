@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
+- **Implementation:** Completed in WP11. "Planned" below is decision-time wording and describes this accepted contract, not outstanding work.
 
 ## Context
 

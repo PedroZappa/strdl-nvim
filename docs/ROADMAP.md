@@ -145,7 +145,7 @@ These are already delivered and verified. They are listed here to distinguish
 ### R-06 — Deterministic test environment hygiene
 
 - [x] **Status:** Done
-- **Evidence:** `tests/run.sh` now exports isolated `XDG_CONFIG_HOME`/`XDG_DATA_HOME` and passes `-i NONE`; `NO_COLOR=1 make test` passes 222/0 with no user-config or Tree-sitter errors in the output, and lsp/health specs stub `lsp_bin()`.
+- **Evidence:** `tests/run.sh` now exports isolated `XDG_CONFIG_HOME`/`XDG_DATA_HOME` and passes `-i NONE`; `NO_COLOR=1 make test` passes 243/0 across 36 specs with no user-config or Tree-sitter errors in the output, and lsp/health specs stub `lsp_bin()`.
 - **Problem:** Test runs can pick up the developer's user ftplugin/data dir and
   print unrelated Tree-sitter errors. Gate results should not depend on machine
   state.
@@ -422,7 +422,7 @@ These are already delivered and verified. They are listed here to distinguish
 ### R-21 — Real-terminal performance measurement
 
 - [x] **Status:** Done
-- **Evidence:** A fresh `NO_COLOR=1 make perf-advisory` run is recorded in `docs/TEST_PLAN.md` (eval p95 0.050 ms, frame p95 0.005 ms, zero budget overruns). ADR-0028 keeps defaults unchanged until real terminal-protocol hardware data exists.
+- **Evidence:** A fresh `NO_COLOR=1 make perf-advisory` run is recorded in `docs/TEST_PLAN.md` (eval p95 0.050 ms, frame p95 0.005 ms, zero budget overruns). Kitty/WezTerm/iTerm2 are absent locally; backend detection returned `ansi,ascii`, and real headless smoke rendered through both the auto-selected `ansi` backend and the injected `ascii` fallback. ADR-0028 keeps defaults unchanged until real terminal-protocol hardware data exists.
 - **Problem:** fps/frame budgets are advisory; real terminal protocols and GPU
   capture costs are not measured across Kitty/WezTerm/iTerm2/tmux.
 - **Outcome:** Evidence-based defaults instead of intuition.

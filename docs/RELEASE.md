@@ -74,9 +74,12 @@ Node helper specs, and the structured health report. It never starts a real
 browser, real server, real Telescope, network operation, or parser install.
 
 Named deterministic layers are available through `make test-layer LAYER=<name>`
-for `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, `observability`, and
-`workspace`. Future layers (`io`, `ux`, `session`) report `SKIP` until their
-work packages land. The `integration` layer is opt-in only.
+for `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, `observability`,
+`workspace`, `io`, `ux`, and `session`. The `ux` layer covers tutorial,
+dashboard, text objects, statusline, and history views; the `session` layer
+covers opt-in persistence, named sessions, and `VimLeavePre` cleanup with a
+stubbed data directory and the noop provider. The `integration` layer is opt-in
+only.
 
 ## Required CI
 
@@ -101,6 +104,7 @@ These are local, explicit, and never part of the required gate:
 STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh
 STRDL_REAL_ENGINE=1 node tests/integration/real_engine_perf.mjs
 STRDL_REAL_ENGINE=1 node tests/integration/real_engine_controls.mjs
+STRDL_REAL_ENGINE=1 node tests/integration/real_engine_hydra.mjs
 STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh
 STRDL_REAL_TELESCOPE=1 sh tests/integration/real_telescope.sh
 STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh
@@ -151,7 +155,9 @@ service.
   and real LSP checks were not re-run for that increment. WP11's exports,
   OSC/WebMIDI configuration, and audio knobs are implemented and locally
   verified with fakes; real WAV rendering against local Strudel assets and real
-  external devices remain opt-in. Onboarding and multi-session are WP12–WP13.
+  external devices remain opt-in. WP12 onboarding and WP13 named sessions with
+  opt-in local persistence are implemented, with dedicated `ux` and `session`
+  test layers in the required gate.
 - WP8 metrics are advisory; `make perf-advisory` records local synthetic
   median/p95 timing and frame-throughput fps, while `make real-engine-perf` and
   `make real-engine-controls` verified real hidden-engine frame bursts, heavier
