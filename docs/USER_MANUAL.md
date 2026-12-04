@@ -71,9 +71,9 @@ explicit buffer number.
 | --- | --- | --- |
 | Neovim | 0.11+; built-in `vim.lsp` (no `nvim-lspconfig` required) | Everything |
 | Tree-sitter runtime | ABI 15 | Highlighting and structure-aware eval |
-| `strudel-lsp-server` | `1.2.1` over stdio | Completion, hover, diagnostics, navigation |
+| `strudel-lsp-server` | `1.3.0` over stdio | Completion, hover, diagnostics, navigation |
 | Node / npm | Node `^24 \|\| ^26`, npm `>=11 <12` (required by the published server; health reports the detected versions) | Language server and runtime helper |
-| `tree-sitter-strudel` parser | `2.1.0` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
+| `tree-sitter-strudel` parser | `2.1.1` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
 | Chromium | Local, CDP-capable, headless-capable | Hidden runtime and capture |
 | Image backend | `vim.ui.img` (Neovim 0.13+), `image.nvim`, `ueberzugpp`, ANSI, or ASCII | Streamed draw/Hydra frames |
 | `telescope.nvim` | Optional | `:Telescope strdl ...` pickers |
@@ -97,7 +97,7 @@ lazy.nvim:
 
 ```lua
 {
-  'PedroZappa/strdl.nvim',
+  'PedroZappa/strdl-nvim',
   -- ftdetect must run before FileType; do not lazy-load on FileType alone.
   lazy = false,
   opts = { config_version = 1 },
@@ -108,7 +108,7 @@ packer.nvim:
 
 ```lua
 use({
-  'PedroZappa/strdl.nvim',
+  'PedroZappa/strdl-nvim',
   config = function()
     require('strdl').setup({ config_version = 1 })
   end,
@@ -123,7 +123,7 @@ and call `require('strdl').setup({ config_version = 1 })` once during startup.
 Either install it globally:
 
 ```sh
-npm install --global strudel-lsp-server@1.2.1
+npm install --global strudel-lsp-server@1.3.0
 ```
 
 Or run the opt-in bootstrap command inside Neovim:
@@ -141,7 +141,7 @@ installed, or built during `setup()`. From a shell the equivalent is
 ### 3.3 Parser
 
 An existing ABI 15 `strudel` parser on `runtimepath` is detected automatically.
-To have the plugin build the pinned `2.1.0` parser, either set
+To have the plugin build the pinned `2.1.1` parser, either set
 `parser.auto_install = true` or call `require('strdl.ts').install()` (shell
 equivalent: `make parser-install`). Building needs `npm`, `tar`, and the
 `tree-sitter` CLI `>= 0.25`; it is never done implicitly.
@@ -699,7 +699,7 @@ require('strdl').setup({
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.2.1',
+    pin = '1.3.0',
     settings = {
       strudelLsp = {
         diagnostics = { enabled = true, severity = {} },
@@ -708,7 +708,7 @@ require('strdl').setup({
     },
   },
 
-  parser = { pin = '2.1.0', auto_install = false },
+  parser = { pin = '2.1.1', auto_install = false },
 
   runtime = {
     enable = true,

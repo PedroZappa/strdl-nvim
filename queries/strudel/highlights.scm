@@ -126,11 +126,12 @@
 (call_expression
   function: (identifier) @function.call)
 
-; Keep method-call captures above generic @property captures when both match.
+; The method name intentionally overlaps the generic @property capture below.
+; The explicit priority resolves that overlap in favour of @function.method.
 ((call_expression
   function: (member_expression
-    property: (identifier)) @function.method)
-  (#set! "priority" 110))
+    property: (identifier) @function.method))
+  (#set! priority 110))
 
 (tagged_template_expression
   tag: (identifier) @function.call)

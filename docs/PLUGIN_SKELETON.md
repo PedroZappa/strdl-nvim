@@ -7,8 +7,8 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 ## Locked baseline for this skeleton
 
 - Neovim **0.11+** with built-in `vim.lsp`; no required `nvim-lspconfig`.
-- LSP target: published **`strudel-lsp-server@1.2.1`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
-- Tree-sitter: **ABI 15**, parser pin **`2.1.0`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
+- LSP target: published **`strudel-lsp-server@1.3.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
+- Tree-sitter: **ABI 15**, parser pin **`2.1.1`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
 - Runtime default: **`headless`** provider. A local Node helper owns a hidden/headless Chromium instance; no visible browser window is required. `custom` and `noop` remain first-class extension/degraded modes. The old browser-attach provider is deferred/advanced only.
 - Visuals are first-class: PNG frames from `@strudel/draw`, PNG frames from Hydra/WebGL, and a Neovim-native pattern-event visualizer using highlights/extmarks with no image protocol. The image backend is auto-detected.
 - Evaluation default: whole-buffer canonical eval. Fragments are explicit and composed with top-level declarations/imports; `should_hush = false` for fragments, `true` for whole-buffer replacement.
@@ -197,8 +197,8 @@ Notes on the proposed tree:
 | `lua/strdl/filetype.lua` | Register `.strudel` / `.strdl` as filetype `strudel`; coordinate buffer setup. |
 | `ftdetect/strudel.lua` | Runtimepath file-detection hook calling into `lua/strdl/filetype.lua`. |
 | `ftplugin/strudel.lua` | Per-buffer options, comments, folds, Tree-sitter start, keymaps, LSP attach hooks. |
-| `lua/strdl/ts.lua` | ABI 15 guard, parser `2.1.0` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
-| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.2.1` over stdio. |
+| `lua/strdl/ts.lua` | ABI 15 guard, parser `2.1.1` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
+| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.3.0` over stdio. |
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
 | `lua/strdl/mini.lua` | Detect mini-notation string contexts and delegate completion/hover to the LSP; never reparse mini strings with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval) plus standard LSP `K` (hover) and `gd` (definition); rely on Neovim 0.11 built-in `grr` for references and never map bare `gr`. |
@@ -294,7 +294,7 @@ local defaults = {
 
   parser = {
     abi = 15,
-    pin = '2.1.0',
+    pin = '2.1.1',
     language = 'strudel',
     scope = 'source.strdl',
     auto_install = false, -- opt-in; explicit require('strdl.ts').install()
@@ -303,7 +303,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.2.1',
+    pin = '1.3.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -1398,7 +1398,7 @@ plugin/strdl.lua
         ├── 2. Load project .strdl/config.json when trusted; apply precedence
         │      explicit setup > project config > defaults.
         ├── 3. Register filetype strudel via lua/strdl/filetype.lua + ftdetect/strudel.lua.
-        ├── 4. Register ABI 15 parser pin 2.1.0, language strudel, scope source.strdl.
+        ├── 4. Register ABI 15 parser pin 2.1.1, language strudel, scope source.strdl.
         ├── 5. Load queries/strudel/highlights.scm and locals.scm only.
         ├── 6. Register lsp/strudel_lsp.lua through vim.lsp.config(); enable on strudel buffers.
         │     └── Forward only the three allowed strudelLsp settings keys.

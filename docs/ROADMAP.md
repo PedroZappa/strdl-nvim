@@ -36,10 +36,10 @@ These come from `SPEC.md` and the ADRs and apply to every item:
   gate. Tooling provisioning is opt-in via `:StrdlBootstrap` (ADR-0023).
 - Hidden/headless runtime by default; audio consent is `false` or `'prompt'`
   plus an explicit per-session grant (ADR-0008, ADR-0012).
-- Published artifacts only: `strudel-lsp-server@1.2.1` and
-  `tree-sitter-strudel@2.1.0` (ADR-0022). No vendored grammar or parser binary.
+- Published artifacts only: `strudel-lsp-server@1.3.0` and
+  `tree-sitter-strudel@2.1.1` (ADR-0029). No vendored grammar or parser binary.
 - Conservative LSP capability gating; no dependence on post-v1 negotiated
-  features (ADR-0007, ADR-0022).
+  features (ADR-0007, ADR-0022, ADR-0029).
 - Linux and macOS first; Windows later/best-effort (ADR-0017).
 - AGPL-3.0 project; preserve upstream license provenance.
 
@@ -64,6 +64,7 @@ These are already delivered and verified. They are listed here to distinguish
 - [x] WP12 — tutorial lessons, dashboard, text objects, statusline helper
 - [x] WP13 — named sessions, local persistence, per-session cleanup
 - [x] ADR-0022 — pins upgraded to published `strudel-lsp-server@1.2.1` and `tree-sitter-strudel@2.1.0`
+- [x] ADR-0029 — pins advanced to published `strudel-lsp-server@1.3.0` and `tree-sitter-strudel@2.1.1`
 - [x] ADR-0023 — opt-in bootstrap command with user-data install prefix
 
 ---
@@ -455,6 +456,26 @@ These are already delivered and verified. They are listed here to distinguish
 - **Exit criteria:**
   - GIF or any new format accepted only with a concrete use case and ADR.
   - Existing local-only path and redaction guarantees preserved.
+
+### R-38 — Verify installed `1.3.0` / `2.1.1` artifacts
+
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-04, after explicit approval, stale `stdpath('data')/strdl/npm`
+  and `.../parser` directories were removed and `make bootstrap` installed
+  `strudel-lsp-server@1.3.0` and built `tree-sitter-strudel@2.1.1`. The opt-in real
+  LSP and ABI checks passed against those installed artifacts, health reports both
+  pins verified, and `NO_COLOR=1 make verify` stayed green (251 checks, 0 failures).
+  Recorded in `docs/TEST_PLAN.md`.
+- **Problem:** ADR-0029 advanced the pins to `strudel-lsp-server@1.3.0` and
+  `tree-sitter-strudel@2.1.1`; the recorded installed-artifact evidence covered
+  the previous `1.2.1` / `2.1.0` pair only.
+- **Outcome:** Record opt-in evidence that the current pinned npm artifacts work
+  end to end without changing the required gate.
+- **Depends on:** ADR-0029; no clean-install blocker.
+- **Exit criteria:**
+  - `STRDL_REAL_LSP=1 STRDL_LSP_BIN=<installed 1.3.0> sh tests/integration/real_lsp.sh` passes with the exact three settings keys.
+  - `STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh` passes with installed `2.1.1` and the official 2.1.1 queries.
+  - Results recorded in `docs/TEST_PLAN.md`; no install or build added to `make verify`.
 
 ---
 

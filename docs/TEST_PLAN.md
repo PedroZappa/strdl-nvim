@@ -127,7 +127,7 @@ Verify:
 - Only `highlights.scm` and `locals.scm` are loaded; expected captures resolve; overlapping `@function.method` priorities are deterministic.
 - `commentstring`, folds, and incremental selection options are set without buffer mutation.
 - `has_error()` handling on the recovery corpus; known grammar gaps are treated as graceful-degradation cases.
-- Parser pin `2.1.0` is reflected in health/config reporting.
+- Parser pin `2.1.1` is reflected in health/config reporting.
 
 ### 3. LSP tests with a fake server
 
@@ -256,7 +256,7 @@ WP5 coverage is complete: deterministic specs cover eval/command/feedback behavi
 Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
-- Missing parser, missing queries, ABI mismatch, missing Node/npm, missing `strudel-lsp-server@1.2.1`, missing helper, and missing hidden Chromium are reported distinctly.
+- Missing parser, missing queries, ABI mismatch, missing Node/npm, missing `strudel-lsp-server@1.3.0`, missing helper, and missing hidden Chromium are reported distinctly.
 - Image backend status is reported for 0.13+ `vim.ui.img`, 0.11/0.12 optional backends, and ANSI/ASCII fallback.
 - Health explicitly states that **no visible browser window is expected** for the default headless provider.
 - Health reports `config_version`, `protocol_version`, handshake versions/capabilities, and current autoplay consent state; a mismatched version or denied consent is surfaced distinctly rather than shown as ready.
@@ -429,8 +429,8 @@ These are documented but **not required for CI**. Each requires an explicit
 opt-in variable and locally installed dependencies. No script installs software
 or contacts a network service.
 
-- `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use published `strudel-lsp-server@1.2.1`; open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake. Historically this check passed against pinned `1.0.0` and, advisory only, `1.1.0`. An advisory run against the local `1.2.0` checkout (the same contract as `1.2.1`) attached with the exact three settings keys and answered `documentSymbol`. On 2026-12-03 the opt-in check also passed against the **installed `strudel-lsp-server@1.2.1`** binary under `stdpath('data')/strdl/npm/node_modules/.bin/`: PASS, exact settings and `documentSymbol`.
-- `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into `stdpath('data')/strdl/parser`. On 2026-12-03 a real run completed with no global npm mutation; health then reported the resolved LSP command, version `1.2.1`, and parser pin `2.1.0` verified. Required gates never invoke it.
+- `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use published `strudel-lsp-server@1.3.0`; open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake. Historically this check passed against pinned `1.0.0` and, advisory only, `1.1.0`. An advisory run against the local `1.2.0` checkout (the same contract as `1.2.1`) attached with the exact three settings keys and answered `documentSymbol`. On 2026-12-03 the opt-in check also passed against the **installed `strudel-lsp-server@1.2.1`** binary under `stdpath('data')/strdl/npm/node_modules/.bin/`: PASS, exact settings and `documentSymbol`. On 2026-12-04 it passed against the **installed `strudel-lsp-server@1.3.0`** binary at the same path after the opt-in bootstrap refresh: `PASS: published-v1 server attached with exact settings and answered documentSymbol`.
+- `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into `stdpath('data')/strdl/parser`. On 2026-12-03 a real run completed with no global npm mutation; health then reported the resolved LSP command, version `1.2.1`, and parser pin `2.1.0` verified. Required gates never invoke it. On 2026-12-04, with explicit approval, the stale `stdpath('data')/strdl/npm` and `.../parser` directories were removed and `make bootstrap` installed `1.3.0` / built `2.1.1` without global npm mutation; health then reported LSP version `1.3.0` and parser pin `2.1.1` verified.
 - `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`): opt-in real hidden/headless Chromium smoke. It checks Node, `playwright-core`, and local bundled-page prerequisites, then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, with no network, and scans emitted events for `eval_error`. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Consent/log/control/visual behavior and window visibility are covered by deterministic fakes or remain opt-in verification, not by this smoke check.
 - `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-perf`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It captures a real draw PNG frame burst, runs heavier no-autostart evaluations while frames continue, checks frame ordering/payload metadata, and reads advisory helper counters directly without adding a protocol method. It prints counters and durations only, never composition text or base64 frames, and is excluded from required gates.
 - `tests/integration/real_engine_controls.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-controls`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It verifies a real no-autostart evaluation, client-visible cancellation of a delayed in-flight evaluation by `stop`, and the Lua panic control sequence (`mute`, `stop`, `hush`) against the real mirror. It adds a short local delay only to `evaluate` so cancellation is deterministic; engine work that already started may still finish in the page but its result is suppressed as `skipped`/`control_cancelled`. It prints counters and outcomes only, never composition text or base64 payloads, and is excluded from required gates.
@@ -580,7 +580,10 @@ with ABI 15 and `tree-sitter-strudel@2.0.2` (historical evidence). After the
 passed against the **installed `tree-sitter-strudel@2.1.0` parser** built by
 `make bootstrap` into `stdpath('data')/strdl/parser/`: ABI 15, pinned version
 verified, both official query files parsed, and 14 highlight captures active for
-the fixture. The earlier local-checkout run also passed. No real browser,
+the fixture. After the ADR-0029 pin upgrade, the same check passed on 2026-12-04
+against the **installed `tree-sitter-strudel@2.1.1` parser**: `PASS: ABI 15,
+pinned parser 2.1.1, both official queries parse, and 14 highlight captures are
+active`. The earlier local-checkout and 2.1.0 runs also passed. No real browser,
 server, network, visible window, or telemetry was involved.
 
 ## Definition of done for test coverage

@@ -23,10 +23,11 @@
 | [0019](0019-capture-export-and-external-io.md) | Capture, export, and external I/O | Accepted |
 | [0020](0020-local-strudel-assets.md) | Vendor pinned Strudel ESM assets for the hidden helper page | Accepted |
 | [0021](0021-hydra-local-assets.md) | Vendor pinned Hydra assets for the hidden helper page | Accepted |
-| [0022](0022-upgrade-package-pins.md) | Upgrade compatibility pins to the latest published Strudel tooling | Accepted |
+| [0022](0022-upgrade-package-pins.md) | Upgrade compatibility pins to the latest published Strudel tooling | Accepted; pins superseded by 0029 |
 | [0023](0023-opt-in-tooling-bootstrap.md) | Opt-in tooling bootstrap instead of bundled or automatic installs | Accepted |
 | [0024](0024-v1-api-stability.md) | v1.0.0 API stability tiers and deprecation policy | Accepted |
 | [0025](0025-license-and-provenance-audit.md) | License and provenance audit for v1.0.0 | Accepted |
 | [0026](0026-privacy-and-security-boundaries.md) | Privacy and security boundaries for v1.0.0 | Accepted |
 | [0027](0027-language-tooling-evolution-decisions.md) | Language tooling evolution decisions for v1.0.0 | Accepted |
 | [0028](0028-visual-performance-and-export-decisions.md) | Visual performance and export decisions for v1.0.0 | Accepted |
+| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade pins to `strudel-lsp-server@1.3.0` and `tree-sitter-strudel@2.1.1` | Accepted |

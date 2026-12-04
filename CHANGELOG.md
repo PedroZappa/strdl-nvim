@@ -7,6 +7,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Changed
 
+- Language-tooling pins now target the current published artifacts: `strudel-lsp-server@1.3.0` and `tree-sitter-strudel@2.1.1` (ADR-0029). The shipped `highlights.scm` matches the official 2.1.1 query; the LSP capability matrix, three-key settings payload, ABI 15 guard, and three existing settings are unchanged. Installing or rebuilding these artifacts remains opt-in; on 2026-12-04 an approved opt-in bootstrap refresh installed both artifacts, and the real LSP and ABI checks passed.
 - LSP keymaps now follow conventional Neovim bindings: `K` for hover and `gd` for definition are added as buffer-local, capability-gated mappings. Existing leader mappings remain as aliases; Neovim built-ins (`grr`, `grn`, `gra`, `gO`, `<C-s>`) are unchanged. This is an editor-side change in `strdl.nvim`, not in the language server.
 
 ### Added

@@ -73,7 +73,7 @@ Required:
 - Neovim 0.11 or newer; built-in vim.lsp is used, and nvim-lspconfig is not
   required.
 - A Tree-sitter runtime supporting ABI 15.
-- strudel-lsp-server 1.2.1 over stdio.
+- strudel-lsp-server 1.3.0 over stdio.
 - Node ^24 or ^26 and npm >=11 <12, as required by the published language
   server. Health reports the locally detected versions; it does not enforce
   the range itself.
@@ -97,7 +97,7 @@ With lazy.nvim:
 
 >lua
   {
-    'PedroZappa/strdl.nvim',
+    'PedroZappa/strdl-nvim',
     -- ftdetect must run before FileType; avoid lazy-loading on FileType.
     lazy = false,
     opts = {},
@@ -113,7 +113,7 @@ Manual setup:
 Install the language server separately:
 
 >sh
-  npm install --global strudel-lsp-server@1.2.1
+  npm install --global strudel-lsp-server@1.3.0
 <
 
 Run :StrdlHealth (an alias of ":checkhealth strdl") after setup. Helper
@@ -136,14 +136,14 @@ Call strdl.setup() once during startup. Defaults:
       abi = 15,
       language = 'strudel',
       scope = 'source.strdl',
-      pin = '2.1.0',
+      pin = '2.1.1',
       auto_install = false,
     },
 
     lsp = {
       enable = true,
       cmd = { 'strudel-lsp-server' },
-      pin = '1.2.1',
+      pin = '1.3.0',
       root_markers = { 'package.json', '.git' },
       settings = {
         strudelLsp = {
@@ -326,7 +326,7 @@ FILETYPE AND TREESITTER                                      *strdl-treesitter*
 
 Files ending in .strudel or .strdl get filetype "strudel". The Tree-sitter
 language is also named "strudel"; the grammar scope is "source.strdl". The
-parser is pinned to tree-sitter-strudel 2.1.0 with ABI 15.
+parser is pinned to tree-sitter-strudel 2.1.1 with ABI 15.
 
 The official grammar is syntax-only. Mini-notation remains opaque string
 content. The plugin ships only the two upstream queries:

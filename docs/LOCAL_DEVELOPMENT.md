@@ -32,7 +32,7 @@ installed during `setup()`. If you prefer to install manually, the commands
 below are what the script prints:
 
 ```sh
-npm install --global strudel-lsp-server@1.2.1   # version read from config.lua
+npm install --global strudel-lsp-server@1.3.0   # version read from config.lua
 ```
 
 - Node `^24 || ^26` and npm `>=11 <12`, matching the server's declared engines.
@@ -49,10 +49,11 @@ The generated config uses the default `lsp.cmd = { 'strudel-lsp-server' }` from
 reads its version from package metadata rather than running `--version`, which
 the server does not implement.
 
-Published `1.2.1` is a documentation-only patch over `1.2.0`: formatter-backed
-formatting and parser `2.1.0` were added in `1.2.0`, but no capability,
-configuration key, or diagnostic code changed. The plugin keeps its conservative
-capability gating and three-key settings payload.
+Published `1.3.0` adds Pattern-method facts for runtime-registered Strudel
+functions and removes false `unknown-pattern-method` findings for complete
+chained calls. Its advertised capabilities, configuration keys, and diagnostic
+codes are unchanged; formatter-backed formatting came from `1.2.0`. The plugin
+keeps its conservative capability gating and three-key settings payload.
 
 ## 2. `tree-sitter-strdl`
 
@@ -60,9 +61,9 @@ capability gating and three-key settings payload.
 `<stdpath('data')>/strdl/parser/strudel.so`. With `parser.auto_install = true`,
 a missing parser is built from the pinned npm package on first setup; the build
 writes a `strudel.version` file so `:checkhealth strdl` can verify the pin
-(`2.1.0`, ABI 15). Without `auto_install`, use `make parser-install`.
+(`2.1.1`, ABI 15). Without `auto_install`, use `make parser-install`.
 
-The shipped `highlights.scm` is the official `2.1.0` query with a local
+The shipped `highlights.scm` is the official `2.1.1` query with a local
 `@function.method` priority tweak, so mini-notation captures are available.
 `locals.scm` is byte-identical upstream. Upgrading the parser later requires
 matching queries and a new decision record.
@@ -102,7 +103,7 @@ data_parser="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/strdl/parser"
 mkdir -p "$data_parser"
 ln -sfn /absolute/path/to/tree-sitter-strdl/libtree-sitter-strudel.so \
   "$data_parser/strudel.so"
-printf '2.1.0\n' > "$data_parser/strudel.version"
+printf '2.1.1\n' > "$data_parser/strudel.version"
 ```
 
 A version mismatch warning then means the local artifact differs from the pin,

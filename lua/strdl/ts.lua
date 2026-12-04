@@ -6,7 +6,7 @@ local state = {
   language = 'strudel',
   scope = 'source.strdl',
   abi = 15,
-  pin = '2.1.0',
+  pin = '2.1.1',
   ready = false,
   parser_path = nil,
   parser_version = 'unknown',
@@ -295,7 +295,7 @@ function M.setup(cfg)
   state.language = cfg.parser.language or 'strudel'
   state.scope = cfg.parser.scope or 'source.strdl'
   state.abi = cfg.parser.abi or 15
-  state.pin = cfg.parser.pin or '2.1.0'
+  state.pin = cfg.parser.pin or '2.1.1'
 
   if vim.treesitter.language.register then
     pcall(vim.treesitter.language.register, state.language, cfg.filetype or 'strudel')

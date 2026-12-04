@@ -4,7 +4,7 @@ local config = require('strdl.config')
 local keymaps = require('strdl.keymaps')
 
 M.NAME = 'strudel_lsp'
-M.PIN = '1.2.1'
+M.PIN = '1.3.0'
 
 M.METHODS = {
   'textDocument/completion',

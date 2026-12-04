@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-03
 - **Relates to:** [ADR-0003](0003-abi15-parser-and-query-ownership.md), [ADR-0007](0007-published-lsp-v1-contract.md)
+- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (pins now `1.3.0` / `2.1.1`; compatibility matrix and query ownership unchanged)
 
 ## Context
 

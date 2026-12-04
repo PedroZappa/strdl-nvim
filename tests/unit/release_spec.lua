@@ -18,8 +18,8 @@ test.run('first-release compatibility pins are stable', function()
   test.eq(config.CONFIG_VERSION, 1, 'config schema version')
   test.eq(config.PROTOCOL_VERSION, 'strdl/1', 'helper protocol version')
   test.eq(defaults.parser.abi, 15, 'Tree-sitter ABI pin')
-  test.eq(defaults.parser.pin, '2.1.0', 'parser version pin')
-  test.eq(defaults.lsp.pin, '1.2.1', 'language server pin')
+  test.eq(defaults.parser.pin, '2.1.1', 'parser version pin')
+  test.eq(defaults.lsp.pin, '1.3.0', 'language server pin')
   test.eq(defaults.runtime.provider, 'headless', 'default runtime provider')
   test.eq(defaults.runtime.engine.autoplay_gesture, false, 'autoplay consent default')
   test.eq(defaults.runtime.eval.auto_eval_mode, 'refresh_only', 'auto-eval default')
@@ -29,8 +29,8 @@ end)
 test.run('release notes record the same pins', function()
   local text = read(root .. '/docs/RELEASE.md')
   for _, token in ipairs({
-    'Neovim 0.11+', 'ABI 15', 'tree-sitter-strudel@2.1.0',
-    'strudel-lsp-server@1.2.1', 'Node 24', 'config_version = 1',
+    'Neovim 0.11+', 'ABI 15', 'tree-sitter-strudel@2.1.1',
+    'strudel-lsp-server@1.3.0', 'Node 24', 'config_version = 1',
     'strdl/1', 'No telemetry',
   }) do
     test.ok(text:find(token, 1, true) ~= nil, 'RELEASE.md records ' .. token)

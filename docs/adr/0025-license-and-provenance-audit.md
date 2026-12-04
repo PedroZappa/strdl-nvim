@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (pins advanced to `1.3.0` / `2.1.1`; both keep AGPL-3.0-only per npm metadata, so license provenance is unchanged)
 - **Relates to:** [ADR-0020](0020-local-strudel-assets.md), [ADR-0021](0021-hydra-local-assets.md), [ADR-0022](0022-upgrade-package-pins.md)
 
 ## Context

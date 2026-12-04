@@ -36,7 +36,7 @@ test.run('health reports the configured LSP command without probing --version', 
   test.eq(report.lsp.cmd[2], fixture, 'configured command is reported')
   test.ok(report.lsp.executable ~= nil, 'executable comes from the configured command')
   test.eq(report.lsp.version, '9.9.9', 'version comes from local package metadata')
-  test.eq(report.lsp.pin, '1.2.1', 'published pin is unchanged')
+  test.eq(report.lsp.pin, '1.3.0', 'published pin is unchanged')
 end)
 
 test.run('health reports editor conflicts without auto-fixing', function()

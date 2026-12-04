@@ -11,7 +11,7 @@ local defaults = {
 
   parser = {
     abi = 15,
-    pin = '2.1.0',
+    pin = '2.1.1',
     language = 'strudel',
     scope = 'source.strdl',
     auto_install = false,
@@ -20,7 +20,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.2.1',
+    pin = '1.3.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -364,8 +364,8 @@ local function validate(cfg)
   if not string_list(cfg.lsp.cmd) then
     last_errors[#last_errors + 1] = 'lsp.cmd must be a non-empty string list'
   end
-  if cfg.lsp.pin ~= '1.2.1' then
-    last_errors[#last_errors + 1] = 'lsp.pin must be 1.2.1'
+  if cfg.lsp.pin ~= '1.3.0' then
+    last_errors[#last_errors + 1] = 'lsp.pin must be 1.3.0'
   end
   if not string_list(cfg.lsp.root_markers) then
     last_errors[#last_errors + 1] = 'lsp.root_markers must be a non-empty string list'
@@ -536,8 +536,8 @@ local function validate(cfg)
   if cfg.parser.abi ~= 15 then
     last_errors[#last_errors + 1] = 'parser.abi must be 15'
   end
-  if cfg.parser.pin ~= '2.1.0' then
-    last_errors[#last_errors + 1] = 'parser.pin must be 2.1.0'
+  if cfg.parser.pin ~= '2.1.1' then
+    last_errors[#last_errors + 1] = 'parser.pin must be 2.1.1'
   end
   if type(cfg.parser.auto_install) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'parser.auto_install must be a boolean'
