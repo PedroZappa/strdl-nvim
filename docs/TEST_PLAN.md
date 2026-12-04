@@ -427,7 +427,9 @@ Verify:
 
 These are documented but **not required for CI**. Each requires an explicit
 opt-in variable and locally installed dependencies. No script installs software
-or contacts a network service.
+or contacts a network service. Interactive manual sessions (`make dev-session`
+and `make visual-session`) are also outside the gate: `visual-session` opens a
+Neovim buffer with inline native and draw visuals for observation, not assertion.
 
 - `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use published `strudel-lsp-server@1.3.0`; open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake. Historically this check passed against pinned `1.0.0` and, advisory only, `1.1.0`. An advisory run against the local `1.2.0` checkout (the same contract as `1.2.1`) attached with the exact three settings keys and answered `documentSymbol`. On 2026-12-03 the opt-in check also passed against the **installed `strudel-lsp-server@1.2.1`** binary under `stdpath('data')/strdl/npm/node_modules/.bin/`: PASS, exact settings and `documentSymbol`. On 2026-12-04 it passed against the **installed `strudel-lsp-server@1.3.0`** binary at the same path after the opt-in bootstrap refresh: `PASS: published-v1 server attached with exact settings and answered documentSymbol`.
 - `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into `stdpath('data')/strdl/parser`. On 2026-12-03 a real run completed with no global npm mutation; health then reported the resolved LSP command, version `1.2.1`, and parser pin `2.1.0` verified. Required gates never invoke it. On 2026-12-04, with explicit approval, the stale `stdpath('data')/strdl/npm` and `.../parser` directories were removed and `make bootstrap` installed `1.3.0` / built `2.1.1` without global npm mutation; health then reported LSP version `1.3.0` and parser pin `2.1.1` verified.

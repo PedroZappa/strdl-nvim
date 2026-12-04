@@ -507,6 +507,12 @@ split, or new buffer. It is the Neovim equivalent of Strudel's inline
 widget inside the code; here the `inline` layout does so for the native
 `steps`, `pianoroll`, or `spiral` view.
 
+To check this interactively from a checkout, run `make visual-session`; it opens
+an isolated Neovim instance with an inline native visual already active. The
+procedure and expected observations are in
+[`LOCAL_DEVELOPMENT.md`](LOCAL_DEVELOPMENT.md#visual-session). This is a manual
+opt-in check, not part of `make verify`.
+
 The anchor is taken from the most recent `StrdlEvalPre` event, so evaluating a
 single line with `<leader>se` places the widget directly beneath that line. You
 can also pass an explicit `bufnr` and `source_range` through the Lua API:
@@ -949,6 +955,7 @@ make docs-tags                  # generate doc/tags locally
 make dev-config                 # portable dev config using published npm packages
 make install-runtime            # opt-in helper deps + vendored Strudel/Hydra assets
 make dev-session                # isolated interactive Neovim feature check
+make visual-session             # isolated interactive visual check (inline + draw)
 make bootstrap                  # opt-in LSP + parser install
 make parser-install             # explicit opt-in parser download/build
 make helper-refresh             # opt-in helper reinstall + re-vendor

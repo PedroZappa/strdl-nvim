@@ -1,0 +1,16 @@
+// @strdl title: Inline visual smoke pattern
+// Based on Strudel's visual-feedback forms:
+//   - mini notation with <...> and * for active-step highlighting;
+//   - numeric note(...) so native events carry note positions, s(...) for labels;
+//   - .euclid(...) / .color(...) for transformation and color feedback;
+//   - ._pianoroll(...) for the inline canvas widget / draw-frame capture.
+// Gain is tiny; audio still requires :StrdlEnableAudio in each session.
+const notes = note("<0 2 1 3 2>*2")
+  .euclid(5, 8)
+  .color("cyan magenta")
+
+const drums = s("bd sd hh*2 cp")
+
+stack(notes, drums)
+  .gain(0.001)
+  ._pianoroll({ labels: 1, cycles: 4, playhead: 0.5 })

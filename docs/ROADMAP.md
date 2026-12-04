@@ -479,6 +479,94 @@ These are already delivered and verified. They are listed here to distinguish
 
 ---
 
+## P0 — Next release: web-REPL-style inline graphics
+
+This is the primary objective for the next release. It is a new active section;
+it does **not** reopen the completed `v1.0.0` gate. No item is complete until its
+exit criteria are verified and evidence is recorded here.
+
+**Baseline evidence (2026-12-04):** `NO_COLOR=1 make test-layer LAYER=visual`
+passed 46 checks across 9 specs, and the opt-in
+`STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh` passed with
+the hidden local engine. The helper advertises layouts `float|split|buffer|focus`;
+`inline` is a Neovim-only presentation. The current inline output is a
+code-derived text widget plus a 16-row native grid of ASCII glyphs, demonstrated
+by `note("c4 e4 g4 bd sd").s("piano")` rendering as `c e g b s` with a `|` beat
+marker. It does not yet reproduce the active-step highlighting, `.color()`
+feedback, inline `_pianoroll()` / `_punchcard()` widgets, options, or multiple
+per-block visuals documented in the [Strudel visual-feedback guide](https://strudel.cc/learn/visual-feedback).
+
+### R-39 — Define the inline visual parity contract
+
+- [ ] **Status:** Proposed
+- **Evidence:** official Strudel [visual feedback](https://strudel.cc/learn/visual-feedback) and [REPL manual](https://strudel.cc/technical-manual/repl); local inline demo and visual test layer above.
+- **Problem:** `docs/USER_MANUAL.md` calls the inline layout the Neovim equivalent of `_pianoroll()` / `_punchcard()`, but only a text approximation exists. There is no recorded target behavior, option mapping, or parity boundary.
+- **Outcome:** accept an ADR defining the target: active mini-notation highlighting, inline widget calls and their options (`cycles`, `playhead`, `vertical`, `labels`, `flip*`, colors), multiple widgets per evaluated block, native-first rendering, and explicit non-goals for canvas/WebGL pixels. Correct `SPEC.md` and `USER_MANUAL.md` so current behavior and target behavior are distinguishable.
+- **Depends on:** ADR-0009, ADR-0016, Strudel `@strudel/web@1.3.0` local assets.
+- **Exit criteria:**
+  - ADR accepted with alternatives, rationale, and a written parity boundary.
+  - A fixture corpus of at least six representative patterns with expected inline states is committed under `tests/fixtures/`.
+  - No user-facing doc claims implemented parity that the code does not provide.
+
+### R-40 — Enrich the helper pattern-event contract
+
+- [ ] **Status:** Proposed
+- **Problem:** `runtime-helper/visuals.mjs` normalizes pattern events to `onset`, `duration`, `value`, `note`, `velocity`, and `label`; it drops `color`, active-hap identity, source spans, and widget descriptors. The editor cannot derive web-REPL-style highlighting or colors from that payload.
+- **Outcome:** extend `pattern_events` additively within `strdl/1` with bounded, optional fields for color, active state, source range, widget id/type, options, and playhead. Older clients ignore unknown fields; no new transport and no telemetry.
+- **Depends on:** R-39, ADR-0013.
+- **Exit criteria:**
+  - Helper unit tests cover new fields, bounds, and unknown-field tolerance; resolver/stream tests still pass.
+  - A fake newer-helper event drives the client while an older-helper event remains valid.
+  - No protocol-version bump or migration unless the ADR proves it necessary.
+
+### R-41 — Detect inline widget calls and options
+
+- [ ] **Status:** Proposed
+- **Problem:** `lua/strdl/visual/inline.lua` infers the longest quoted string from evaluated code. It cannot distinguish `_pianoroll()`, `_punchcard()`, or other inline widgets, cannot read their options, and cannot anchor multiple widgets in one block. Only official Tree-sitter query files may ship.
+- **Outcome:** use the pinned ABI 15 parser node/range helpers to detect inline widget calls and option literals syntax-only, with an LSP-independent fallback. Map each widget to its source range and evaluated block without mutating the buffer.
+- **Depends on:** R-39, R-40, pinned `tree-sitter-strudel@2.1.1` and `strudel-lsp-server@1.3.0`.
+- **Exit criteria:**
+  - Unit tests cover chained calls, option objects, multiple widgets, and malformed input.
+  - No new Tree-sitter query file is added; the fallback text widget still works when detection fails.
+  - Source ranges resolve to `StrdlEvalPre` anchors without editing buffer lines.
+
+### R-42 — Live native inline renderer with playhead and color
+
+- [ ] **Status:** Proposed
+- **Problem:** the current live grid is static ASCII glyphs with no playhead, color mapping, label options, active-step highlight, or transformation-aware punchcard view.
+- **Outcome:** drive the extmark/virtual-line renderer from enriched `pattern_events`; support `steps`, `pianoroll`, and, where the contract allows, `punchcard`, with playhead, `.color()` mapping, labels, and options. Keep the no-window, no-buffer-mutation, bounded-height, and accessibility guarantees.
+- **Depends on:** R-39–R-41, ADR-0016.
+- **Exit criteria:**
+  - Deterministic tests assert playhead movement, color mapping, labels, multiple anchors, and `visual.inline.max_lines` truncation.
+  - An opt-in real hidden-engine check shows live inline updates from an evaluated pattern with no visible browser window.
+  - A render-latency baseline is measured before any budget is set; measurements remain advisory unless an ADR gates them.
+  - `NO_COLOR=1 make verify` stays green.
+
+### R-43 — Image-backed inline widgets feasibility decision
+
+- [ ] **Status:** Proposed
+- **Problem:** web-REPL inline widgets are canvas graphics. PNG `draw` frames are explicitly rejected by the inline layout, and Neovim virtual lines cannot host pixels directly; `vim.ui.img` is experimental in 0.13+.
+- **Outcome:** record an ADR comparing native Unicode/braille approximation, `vim.ui.img` inline placement, and image.nvim/external protocols. Recommend a native-first baseline and decide whether pixel-accurate inline mode is worth a backend dependency. Do not implement image-backed inline visuals before the ADR.
+- **Depends on:** R-39; a Neovim 0.13+ build for measurement if available.
+- **Exit criteria:**
+  - ADR records evidence, feasibility limits, licensing/compatibility considerations, and the selected direction.
+  - If image-backed mode is accepted, a separate implementation item is added here; if rejected, it is recorded as a documented parity boundary.
+  - The default path still works with no image backend.
+
+### R-44 — Next-release gate and accurate documentation
+
+- [ ] **Status:** Proposed
+- **Problem:** current docs overstate inline parity and the test plan has no opt-in real inline-graphics check; there is no acceptance gate for the next release.
+- **Outcome:** align `README.md`, `doc/strdl.txt`, `docs/USER_MANUAL.md`, `docs/PLUGIN_SKELETON.md`, `docs/TEST_PLAN.md`, and `CHANGELOG.md`; add an opt-in real inline check; define the next-release acceptance boundary from R-39–R-43.
+- **Depends on:** R-39–R-43.
+- **Exit criteria:**
+  - Docs state exactly which inline behaviors are implemented and which are native approximations.
+  - The opt-in real inline check passes against the local hidden engine with no network, visible window, or telemetry.
+  - `NO_COLOR=1 make verify` passes and results are recorded in `docs/TEST_PLAN.md`.
+  - No item above is marked Done without its own recorded exit-criteria evidence.
+
+---
+
 ## P2 — Deferred / explicit non-goals
 
 These are intentionally not scheduled. The boxes below are ticked because the

@@ -34,7 +34,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh install-runtime dev-session dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh install-runtime dev-session visual-session dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -93,6 +93,10 @@ install-runtime: helper-refresh ## Opt-in: install the helper deps and vendored 
 dev-session: ## Launch an isolated interactive Neovim session for feature checks
 	@echo "$(YEL)Starting controlled strdl.nvim dev session...$(D)"
 	@sh scripts/dev-session.sh
+
+visual-session: ## Launch an isolated interactive Neovim visual check (inline + draw)
+	@echo "$(YEL)Starting controlled strdl.nvim visual session...$(D)"
+	@sh scripts/visual-session.sh
 
 dev-config: ## Print a portable dev config using published npm packages; no install or build
 	@sh scripts/local-dev.sh

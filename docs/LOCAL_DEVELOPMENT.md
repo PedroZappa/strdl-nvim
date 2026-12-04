@@ -117,6 +117,7 @@ install and the isolated session target:
 ```sh
 make install-runtime   # npm ci --prefix runtime-helper + make vendor-strudel
 make dev-session       # isolated Neovim with a local Hydra/draw demo
+make visual-session    # isolated Neovim with inline/draw visuals already active
 ```
 
 `install-runtime` is the discoverable name for the helper dependency install:
@@ -175,6 +176,49 @@ It never installs or builds anything itself. Extra arguments are passed to
 Neovim, so `make dev-session` can be followed by flags after `--` through the
 script when needed. Real browser, audio, and graphics behavior still depends on
 the local Chromium and terminal; the deterministic gate does not cover it.
+
+### Visual session
+
+`make visual-session` delegates to `scripts/visual-session.sh`. It uses the same
+isolated config and prerequisite checks as `dev-session`, but opens
+`examples/visual-demo.strudel` with `visual.layout = 'inline'` and the native
+`pianoroll` style. It starts the hidden runtime, evaluates the demo, and opens
+the inline visual automatically; it never installs, builds, or fetches anything.
+
+The demo deliberately uses the visual-feedback forms from Strudel's
+[official guide](https://strudel.cc/learn/visual-feedback):
+
+- numeric `note("<0 2 1 3 2>*2")` and `s("bd sd hh*2 cp")` so helper
+  `pattern_events` carry note positions and sample labels;
+- `.euclid(5, 8)` and `.color("cyan magenta")` for transformation and color
+  feedback;
+- `._pianoroll({ labels: 1, ... })` for the inline canvas widget that the hidden
+  page exposes to the `draw` frame capture.
+
+Color and active mini-notation step highlighting are web-REPL features that the
+current `strdl/1` event payload does not forward, so they are parity targets in
+[`ROADMAP.md`](ROADMAP.md) R-40/R-42 rather than visible behavior here.
+
+What to check in the session:
+
+1. At startup, virtual lines appear immediately below the last evaluated code
+   line. No split or visual window opens and the source buffer is unchanged.
+2. Once helper `pattern_events` arrive, the native grid replaces the initial
+   text widget and its cycle header advances while the pattern runs.
+3. `:StrdlVisual native inline` re-opens the inline widget after stopping it;
+   `:StrdlVisual draw float` shows PNG frames from `@strudel/draw` in a managed
+   window. Draw and Hydra PNG frames are deliberately rejected by the inline
+   layout.
+4. `:StrdlVisualStop` clears the extmark and stops the streams;
+   `:StrdlEnableAudio` is still required for sound, and `:checkhealth strdl`
+   reports the runtime, LSP, and parser state.
+
+As with `dev-session`, extra Neovim arguments can be passed after `--`, and a
+missing Chromium is reported without any install attempt. This is a manual,
+opt-in check: it is not called by `tests/run.sh`, `make check`, or `make verify`.
+The current inline visual is a native text approximation, not the web REPL's
+canvas widget; the parity gap and next-release plan are in
+[`ROADMAP.md`](ROADMAP.md) R-39–R-44.
 
 ## Verification
 
