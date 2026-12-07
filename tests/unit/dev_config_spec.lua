@@ -22,4 +22,26 @@ test.run('dev config uses published npm packages, not sibling checkouts', functi
   test.eq(text:find('%-%-root', 1, true), nil, 'no sibling root option is emitted')
 end)
 
+test.run('dev launchers select a validated browser', function()
+  for _, path in ipairs({
+    'scripts/nvim-dev.sh',
+    'scripts/dev-session.sh',
+    'scripts/visual-session.sh',
+  }) do
+    local file = assert(io.open(root .. '/' .. path, 'r'), 'missing ' .. path)
+    local text = file:read('*a')
+    file:close()
+    test.ok(text:find('chromium-env.sh', 1, true) ~= nil, path .. ' sources browser selection')
+  end
+
+  local helper = assert(io.open(root .. '/scripts/chromium-env.sh', 'r'), 'missing browser helper')
+  local text = helper:read('*a')
+  helper:close()
+  test.ok(text:find('--version', 1, true) ~= nil, 'candidates are validated with --version')
+  test.ok(text:find('/Applications/Google Chrome.app', 1, true) ~= nil,
+    'macOS Chrome fallback is available')
+  test.eq(text:find('command -v chromium', 1, true), nil,
+    'broken PATH chromium is not trusted without validation')
+end)
+
 test.finish()

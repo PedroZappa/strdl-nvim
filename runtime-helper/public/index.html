@@ -283,6 +283,16 @@
             } else {
               throw new Error('no Strudel evaluation entrypoint is available');
             }
+            // Strudel records engine failures in repl state instead of throwing.
+            // Surface them so the client does not report a silent no-op as success.
+            const engineError = editor?.repl?.state?.evalError
+              ?? globalThis.__strdlRepl?.state?.evalError
+              ?? repl?.state?.evalError;
+            if (engineError) {
+              const message = String(engineError?.message ?? engineError);
+              this.repl.state.evalError = message;
+              return { ok: false, eval_error: message };
+            }
             this.repl.state.evalError = null;
             log('evaluated', meta.scope ?? 'buffer');
             return { ok: true, eval_error: null };

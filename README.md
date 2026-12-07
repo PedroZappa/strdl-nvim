@@ -244,6 +244,7 @@ make docs-tags                     # generate doc/tags locally
 make dev-config                    # portable dev config using published npm packages
 make install-runtime               # opt-in helper deps + vendored Strudel/Hydra assets
 make dev-session                   # isolated interactive Neovim feature check
+make dev-nvim                      # your config, but this checkout's strdl.nvim
 make bootstrap                     # opt-in LSP + parser install into the data directory
 make parser-install                # explicit opt-in parser download/build
 make helper-refresh                # opt-in helper reinstall + re-vendor assets

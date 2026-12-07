@@ -1,0 +1,40 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+
+local init_file = vim.fn.tempname() .. '.lua'
+local check = table.concat({
+  "lua print('DEV_SOURCE=' .. tostring(debug.getinfo(require('strdl').setup).source));",
+  "print('DEV_ROOT=' .. require('strdl.ts').plugin_root());",
+  "print('LOADED_GUARD=' .. tostring(vim.g.loaded_strdl))",
+}, '')
+
+test.run('nvim-dev overrides the published plugin after a manager-style rtp reset', function()
+  local init = assert(io.open(init_file, 'w'))
+  -- Simulate a plugin manager that resets runtimepath during setup() and then
+  -- configures the plugin from a published checkout on that new path.
+  init:write(table.concat({
+    'vim.opt.rtp = { vim.env.VIMRUNTIME }',
+    'require("strdl").setup({ config_version = 1 })',
+  }, '\n'))
+  init:close()
+
+  local result = vim.system({
+    'sh', root .. '/scripts/nvim-dev.sh', '--headless', '-u', init_file,
+    '-c', check, '-c', 'qa!',
+  }, { text = true }):wait()
+  vim.fn.delete(init_file)
+  local output = result.stdout .. result.stderr
+
+  test.eq(result.code, 0, 'dev Neovim launch succeeds')
+  test.ok(output:find('DEV_SOURCE=@' .. root .. '/lua/strdl/init.lua', 1, true) ~= nil,
+    'setup comes from the dev checkout, not the published plugin')
+  test.ok(output:find('DEV_ROOT=' .. root, 1, true) ~= nil,
+    'plugin root resolves to the dev checkout')
+  test.ok(output:find('LOADED_GUARD=1', 1, true) ~= nil,
+    'published plugin/strdl.lua cannot set up with defaults first')
+end)
+
+test.finish()

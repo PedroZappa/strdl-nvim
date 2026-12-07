@@ -62,17 +62,9 @@ if [ ! -f "$demo" ]; then
   exit 1
 fi
 
+. "$script_dir/chromium-env.sh"
 chromium_found=0
-if [ -z "${CHROMIUM_PATH:-}" ]; then
-  for candidate in chromium chromium-browser google-chrome google-chrome-stable; do
-    if command -v "$candidate" >/dev/null 2>&1; then
-      CHROMIUM_PATH=$(command -v "$candidate")
-      export CHROMIUM_PATH
-      chromium_found=1
-      break
-    fi
-  done
-else
+if [ -n "${CHROMIUM_PATH:-}" ]; then
   chromium_found=1
 fi
 if [ "$chromium_found" -eq 0 ]; then

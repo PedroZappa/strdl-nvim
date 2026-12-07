@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createBrowser } from '../../runtime-helper/browser.mjs';
 import { createEngine } from '../../runtime-helper/engine.mjs';
 import { createDispatcher } from '../../runtime-helper/index.mjs';
@@ -102,6 +103,15 @@ async function flush() {
 }
 
 export default [
+  {
+    name: 'hidden engine surfaces Strudel evaluation errors',
+    async fn() {
+      const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
+      assert.ok(html.includes('engineError'), 'checks Strudel repl state for errors');
+      assert.ok(html.includes('return { ok: false, eval_error: message }'),
+        'reports engine errors back to the helper');
+    },
+  },
   {
     name: 'handshake reports versions and capabilities without starting a browser',
     async fn() {
@@ -213,8 +223,11 @@ export default [
       });
 
       assert.equal(calls.launch.headless, true);
-      assert.equal(calls.launch.executablePath, undefined);
+      assert.equal(calls.launch.executablePath, process.env.CHROMIUM_PATH || undefined,
+        'launcher honors CHROMIUM_PATH when provided');
       assert.deepEqual(calls.launch.args, []);
+      assert.deepEqual(calls.launch.ignoreDefaultArgs, ['--mute-audio'],
+        'headless Chromium must not be launched with Playwright\'s default mute flag');
       assert.equal(calls.goto.url, 'about:blank');
       assert.equal(calls.goto.options.waitUntil, 'domcontentloaded');
       assert.deepEqual(calls.order, ['onPage', 'goto'], 'page hooks run before navigation');

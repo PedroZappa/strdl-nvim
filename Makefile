@@ -12,6 +12,8 @@
 #==============================================================================#
 
 NVIM ?= nvim
+# Extra arguments forwarded to Neovim by `make dev-nvim`, e.g. NVIM_ARGS='file.strudel'
+NVIM_ARGS ?=
 TEST_RUNNER := tests/run.sh
 LAYER_NAMES := all unit lsp runtime visual picker observability workspace io ux session integration
 DOC_DIR := doc
@@ -34,7 +36,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh install-runtime dev-session visual-session dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh install-runtime dev-session visual-session dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -100,6 +102,9 @@ visual-session: ## Launch an isolated interactive Neovim visual check (inline + 
 
 dev-config: ## Print a portable dev config using published npm packages; no install or build
 	@sh scripts/local-dev.sh
+
+dev-nvim: ## Launch Neovim with your config but this checkout's strdl.nvim; NVIM_ARGS for extra args
+	@NVIM_BIN="$(NVIM)" sh scripts/nvim-dev.sh $(NVIM_ARGS)
 
 bootstrap: ## Opt-in install of pinned LSP + parser into the Neovim data directory
 	@echo "$(YEL)Bootstrapping pinned Strudel tooling (network access required)...$(D)"

@@ -8,4 +8,3 @@ await initHydra({ detectAudio: false });
 osc(10, 0.1, 1.2).out(o0);
 const groove = note("bd sd hh*2 cp")
 groove.gain(0.001)
-

@@ -111,7 +111,30 @@ printf '2.1.1\n' > "$data_parser/strudel.version"
 A version mismatch warning then means the local artifact differs from the pin,
 not that the pin should be changed casually. See ADR-0029 for the current pin upgrade.
 
-## 5. Controlled dev session and Hydra assets
+## 5. Dev checkout inside your own Neovim config
+
+When the published plugin is installed by a plugin manager, run
+
+```sh
+make dev-nvim                       # add files: NVIM_ARGS='pattern.strudel'
+```
+
+This starts Neovim with the normal user config and replaces the published
+`strdl.nvim` with this checkout. No config file, data file, or plugin-manager
+spec is changed; extra arguments are forwarded to Neovim.
+
+`scripts/nvim-dev.sh` uses `--cmd` to preload this checkout's Lua module before
+the user config loads and sets `vim.g.loaded_strdl` so the published
+`plugin/strdl.lua` cannot set up with defaults first. The user's own plugin
+manager still calls `setup()` with its configured options, but on the cached dev
+module. It also restores the checkout on `runtimepath` at `VimEnter`, because
+managers such as lazy.nvim reset `runtimepath` during their setup; that keeps
+`ftplugin`, `ftdetect`, and query lookups on the dev checkout too.
+
+Unlike `make dev-session`, this mode keeps all user plugins, mappings, and
+options. It does not install or build anything and does not start the runtime.
+
+## 6. Controlled dev session and Hydra assets
 
 For an interactive check of the real hidden engine, use the opt-in runtime
 install and the isolated session target:

@@ -101,6 +101,8 @@ export async function createBrowser(options = {}) {
       headless: true,
       executablePath: options.chromium || process.env.CHROMIUM_PATH || undefined,
       args: Array.isArray(options.launch_args) ? options.launch_args : [],
+      // Playwright mutes headless Chromium by default; consent still gates audio.
+      ignoreDefaultArgs: ['--mute-audio'],
     });
   } catch (error) {
     throw new ProtocolError('browser_unavailable', `Could not start hidden Chromium: ${error.message}`, true);

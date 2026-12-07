@@ -13,6 +13,15 @@ Do not move roadmap items into the implementation plan, and do not duplicate
 roadmap detail in `SPEC.md`. Completed items should be recorded in the CHANGELOG
 and, when they change the contract, in an ADR.
 
+## Current direction
+
+- **Audio REPL:** offline audio is synth-only (`s("sine")`, `s("saw")`,
+  `note(...).s(...)`). No local sample bundle and no network sample loading;
+  sample-based sounds are deferred (ADR-0030).
+- **Visuals:** rendered visual integration is deferred to Scyllium; keep the
+  Neovim-native/steps path and avoid further render work until Scyllium is
+  ready for integration.
+
 ## Priorities and status
 
 - **P0 — production blocker:** must pass before the next release is called
