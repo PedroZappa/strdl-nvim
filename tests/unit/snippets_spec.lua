@@ -119,4 +119,19 @@ test.run('snippet actions never evaluate and insert is one undo block', function
   snippets._reset()
 end)
 
+test.run('shipped drum snippets use sample syntax, not note syntax', function()
+  for path, sample in pairs({
+    ['snippets/hat.strdl'] = 'hh',
+    ['snippets/kick.strudel'] = 'bd',
+  }) do
+    local file = assert(io.open(root .. '/' .. path, 'r'), 'missing ' .. path)
+    local text = file:read('*a')
+    file:close()
+    test.ok(text:find('s("' .. sample .. '")', 1, true) ~= nil,
+      path .. ' selects the sample with s()')
+    test.eq(text:find('note("' .. sample .. '")', 1, true), nil,
+      path .. ' does not treat the sample name as a pitch')
+  end
+end)
+
 test.finish()

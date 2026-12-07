@@ -1,4 +1,4 @@
 // @strdl title: Four-on-floor kick
 // @strdl tags: drums, kick
 // @strdl description: A simple steady kick pattern
-note("bd").gain(0.9)
+s("bd").gain(0.9)
