@@ -73,7 +73,7 @@ Required:
 - Neovim 0.11 or newer; built-in vim.lsp is used, and nvim-lspconfig is not
   required.
 - A Tree-sitter runtime supporting ABI 15.
-- strudel-lsp-server 1.3.0 over stdio.
+- strudel-lsp-server 1.4.0 over stdio.
 - Node ^24 or ^26 and npm >=11 <12, as required by the published language
   server. Health reports the locally detected versions; it does not enforce
   the range itself.
@@ -113,7 +113,7 @@ Manual setup:
 Install the language server separately:
 
 >sh
-  npm install --global strudel-lsp-server@1.3.0
+  npm install --global strudel-lsp-server@1.4.0
 <
 
 Run :StrdlHealth (an alias of ":checkhealth strdl") after setup. Helper
@@ -143,7 +143,7 @@ Call strdl.setup() once during startup. Defaults:
     lsp = {
       enable = true,
       cmd = { 'strudel-lsp-server' },
-      pin = '1.3.0',
+      pin = '1.4.0',
       root_markers = { 'package.json', '.git' },
       settings = {
         strudelLsp = {

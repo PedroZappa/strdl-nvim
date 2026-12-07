@@ -7,7 +7,7 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 ## Locked baseline for this skeleton
 
 - Neovim **0.11+** with built-in `vim.lsp`; no required `nvim-lspconfig`.
-- LSP target: published **`strudel-lsp-server@1.3.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
+- LSP target: published **`strudel-lsp-server@1.4.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
 - Tree-sitter: **ABI 15**, parser pin **`2.1.1`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
 - Runtime default: **`headless`** provider. A local Node helper owns a hidden/headless Chromium instance; no visible browser window is required. `custom` and `noop` remain first-class extension/degraded modes. The old browser-attach provider is deferred/advanced only.
 - Visuals are first-class: PNG frames from `@strudel/draw`, PNG frames from Hydra/WebGL, and a Neovim-native pattern-event visualizer using highlights/extmarks with no image protocol. The image backend is auto-detected.
@@ -198,7 +198,7 @@ Notes on the proposed tree:
 | `ftdetect/strudel.lua` | Runtimepath file-detection hook calling into `lua/strdl/filetype.lua`. |
 | `ftplugin/strudel.lua` | Per-buffer options, comments, folds, Tree-sitter start, keymaps, LSP attach hooks. |
 | `lua/strdl/ts.lua` | ABI 15 guard, parser `2.1.1` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
-| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.3.0` over stdio. |
+| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.4.0` over stdio. |
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
 | `lua/strdl/mini.lua` | Detect mini-notation string contexts and delegate completion/hover to the LSP; never reparse mini strings with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval) plus standard LSP `K` (hover) and `gd` (definition); rely on Neovim 0.11 built-in `grr` for references and never map bare `gr`. |
@@ -303,7 +303,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.3.0',
+    pin = '1.4.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {

@@ -20,7 +20,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.3.0',
+    pin = '1.4.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -364,8 +364,8 @@ local function validate(cfg)
   if not string_list(cfg.lsp.cmd) then
     last_errors[#last_errors + 1] = 'lsp.cmd must be a non-empty string list'
   end
-  if cfg.lsp.pin ~= '1.3.0' then
-    last_errors[#last_errors + 1] = 'lsp.pin must be 1.3.0'
+  if cfg.lsp.pin ~= '1.4.0' then
+    last_errors[#last_errors + 1] = 'lsp.pin must be 1.4.0'
   end
   if not string_list(cfg.lsp.root_markers) then
     last_errors[#last_errors + 1] = 'lsp.root_markers must be a non-empty string list'

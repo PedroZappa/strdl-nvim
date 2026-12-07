@@ -32,7 +32,7 @@ installed during `setup()`. If you prefer to install manually, the commands
 below are what the script prints:
 
 ```sh
-npm install --global strudel-lsp-server@1.3.0   # version read from config.lua
+npm install --global strudel-lsp-server@1.4.0   # version read from config.lua
 ```
 
 - Node `^24 || ^26` and npm `>=11 <12`, matching the server's declared engines.
@@ -49,11 +49,12 @@ The generated config uses the default `lsp.cmd = { 'strudel-lsp-server' }` from
 reads its version from package metadata rather than running `--version`, which
 the server does not implement.
 
-Published `1.3.0` adds Pattern-method facts for runtime-registered Strudel
-functions and removes false `unknown-pattern-method` findings for complete
-chained calls. Its advertised capabilities, configuration keys, and diagnostic
-codes are unchanged; formatter-backed formatting came from `1.2.0`. The plugin
-keeps its conservative capability gating and three-key settings payload.
+The pinned server is `1.4.0`. Upstream `1.3.0` and `1.4.0` are additive MINOR
+releases: they fix false positives on valid chains and add Hydra/Strudel facts,
+without changing capabilities, configuration keys or diagnostic codes. Earlier,
+`1.2.1` was a documentation-only patch over `1.2.0`, which added formatter-backed
+formatting and parser `2.1.0`. The plugin keeps its conservative capability
+gating and three-key settings payload.
 
 ## 2. `tree-sitter-strdl`
 
@@ -63,10 +64,11 @@ a missing parser is built from the pinned npm package on first setup; the build
 writes a `strudel.version` file so `:checkhealth strdl` can verify the pin
 (`2.1.1`, ABI 15). Without `auto_install`, use `make parser-install`.
 
-The shipped `highlights.scm` is the official `2.1.1` query with a local
-`@function.method` priority tweak, so mini-notation captures are available.
-`locals.scm` is byte-identical upstream. Upgrading the parser later requires
-matching queries and a new decision record.
+The shipped `highlights.scm` is the official `2.1.1` query; upstream now captures
+only the method's property identifier with the explicit priority, which replaced
+the earlier local `@function.method` tweak. Mini-notation captures remain
+available and `locals.scm` is byte-identical upstream. Upgrading the parser
+later requires matching official queries and a new decision record.
 
 ## 3. `strudel-formatter`
 
@@ -107,7 +109,7 @@ printf '2.1.1\n' > "$data_parser/strudel.version"
 ```
 
 A version mismatch warning then means the local artifact differs from the pin,
-not that the pin should be changed casually. See ADR-0022 for the pin upgrade.
+not that the pin should be changed casually. See ADR-0029 for the current pin upgrade.
 
 ## 5. Controlled dev session and Hydra assets
 

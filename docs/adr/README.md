@@ -4,11 +4,11 @@
 | --- | --- | --- |
 | [0001](0001-plugin-identity.md) | Name the plugin `strdl.nvim` | Accepted |
 | [0002](0002-neovim-011-and-builtin-lsp.md) | Target Neovim 0.11+ with built-in LSP | Accepted |
-| [0003](0003-abi15-parser-and-query-ownership.md) | Own parser registration and ship official queries | Accepted; pin superseded by 0022 |
+| [0003](0003-abi15-parser-and-query-ownership.md) | Own parser registration and ship official queries | Accepted; pin superseded by 0022, 0029 |
 | [0004](0004-browser-cdp-runtime-bridge.md) | Attach to a browser Strudel session via CDP | Superseded by 0008 |
 | [0005](0005-whole-buffer-eval-and-fragment-composition.md) | Whole-buffer evaluation by default, explicit fragment composition | Accepted |
 | [0006](0006-optional-node-helper.md) | Make the Node helper optional | Accepted |
-| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022 |
+| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022, 0029 |
 | [0008](0008-hidden-headless-engine.md) | Run Strudel in a hidden headless engine | Accepted |
 | [0009](0009-in-neovim-visual-pipeline.md) | Stream Strudel visuals into Neovim and keep a native fallback | Accepted |
 | [0010](0010-auto-detected-image-backend.md) | Auto-detect the in-Neovim image backend | Accepted |
@@ -30,4 +30,4 @@
 | [0026](0026-privacy-and-security-boundaries.md) | Privacy and security boundaries for v1.0.0 | Accepted |
 | [0027](0027-language-tooling-evolution-decisions.md) | Language tooling evolution decisions for v1.0.0 | Accepted |
 | [0028](0028-visual-performance-and-export-decisions.md) | Visual performance and export decisions for v1.0.0 | Accepted |
-| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade pins to `strudel-lsp-server@1.3.0` and `tree-sitter-strudel@2.1.1` | Accepted |
+| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade compatibility pins to `1.4.0` / `2.1.1` | Accepted |

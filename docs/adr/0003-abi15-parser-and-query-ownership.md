@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Superseded in part by:** [ADR-0022](0022-upgrade-package-pins.md), then [ADR-0029](0029-upgrade-language-tooling-pins.md) (parser pin now `2.1.1`; ABI/query ownership unchanged)
+- **Superseded in part by:** [ADR-0022](0022-upgrade-package-pins.md) (parser pin advanced to `2.1.0`), [ADR-0029](0029-upgrade-language-tooling-pins.md) (parser pin now `2.1.1`; ABI/query ownership unchanged)
 
 ## Context
 

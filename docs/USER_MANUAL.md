@@ -71,7 +71,7 @@ explicit buffer number.
 | --- | --- | --- |
 | Neovim | 0.11+; built-in `vim.lsp` (no `nvim-lspconfig` required) | Everything |
 | Tree-sitter runtime | ABI 15 | Highlighting and structure-aware eval |
-| `strudel-lsp-server` | `1.3.0` over stdio | Completion, hover, diagnostics, navigation |
+| `strudel-lsp-server` | `1.4.0` over stdio | Completion, hover, diagnostics, navigation |
 | Node / npm | Node `^24 \|\| ^26`, npm `>=11 <12` (required by the published server; health reports the detected versions) | Language server and runtime helper |
 | `tree-sitter-strudel` parser | `2.1.1` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
 | Chromium | Local, CDP-capable, headless-capable | Hidden runtime and capture |
@@ -123,7 +123,7 @@ and call `require('strdl').setup({ config_version = 1 })` once during startup.
 Either install it globally:
 
 ```sh
-npm install --global strudel-lsp-server@1.3.0
+npm install --global strudel-lsp-server@1.4.0
 ```
 
 Or run the opt-in bootstrap command inside Neovim:
@@ -705,7 +705,7 @@ require('strdl').setup({
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.3.0',
+    pin = '1.4.0',
     settings = {
       strudelLsp = {
         diagnostics = { enabled = true, severity = {} },

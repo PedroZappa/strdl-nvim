@@ -36,7 +36,7 @@ These come from `SPEC.md` and the ADRs and apply to every item:
   gate. Tooling provisioning is opt-in via `:StrdlBootstrap` (ADR-0023).
 - Hidden/headless runtime by default; audio consent is `false` or `'prompt'`
   plus an explicit per-session grant (ADR-0008, ADR-0012).
-- Published artifacts only: `strudel-lsp-server@1.3.0` and
+- Published artifacts only: `strudel-lsp-server@1.4.0` and
   `tree-sitter-strudel@2.1.1` (ADR-0029). No vendored grammar or parser binary.
 - Conservative LSP capability gating; no dependence on post-v1 negotiated
   features (ADR-0007, ADR-0022, ADR-0029).
@@ -64,7 +64,7 @@ These are already delivered and verified. They are listed here to distinguish
 - [x] WP12 — tutorial lessons, dashboard, text objects, statusline helper
 - [x] WP13 — named sessions, local persistence, per-session cleanup
 - [x] ADR-0022 — pins upgraded to published `strudel-lsp-server@1.2.1` and `tree-sitter-strudel@2.1.0`
-- [x] ADR-0029 — pins advanced to published `strudel-lsp-server@1.3.0` and `tree-sitter-strudel@2.1.1`
+- [x] ADR-0029 — pins upgraded to published `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`
 - [x] ADR-0023 — opt-in bootstrap command with user-data install prefix
 
 ---
@@ -457,18 +457,19 @@ These are already delivered and verified. They are listed here to distinguish
   - GIF or any new format accepted only with a concrete use case and ADR.
   - Existing local-only path and redaction guarantees preserved.
 
-### R-38 — Verify installed `1.3.0` / `2.1.1` artifacts
+### R-38 — Verify installed `1.3.0` / `2.1.1` artifacts (historical)
 
 - [x] **Status:** Done
+- **Scope:** point-in-time verification of the 2026-12-04 artifacts; the current
+  pins are `1.4.0` / `2.1.1` per ADR-0029.
 - **Evidence:** on 2026-12-04, after explicit approval, stale `stdpath('data')/strdl/npm`
   and `.../parser` directories were removed and `make bootstrap` installed
   `strudel-lsp-server@1.3.0` and built `tree-sitter-strudel@2.1.1`. The opt-in real
   LSP and ABI checks passed against those installed artifacts, health reports both
   pins verified, and `NO_COLOR=1 make verify` stayed green (251 checks, 0 failures).
   Recorded in `docs/TEST_PLAN.md`.
-- **Problem:** ADR-0029 advanced the pins to `strudel-lsp-server@1.3.0` and
-  `tree-sitter-strudel@2.1.1`; the recorded installed-artifact evidence covered
-  the previous `1.2.1` / `2.1.0` pair only.
+- **Problem:** recorded opt-in evidence for the then-current `1.3.0` / `2.1.1`
+  pair; earlier installed-artifact evidence covered only `1.2.1` / `2.1.0`.
 - **Outcome:** Record opt-in evidence that the current pinned npm artifacts work
   end to end without changing the required gate.
 - **Depends on:** ADR-0029; no clean-install blocker.
@@ -524,7 +525,7 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 - [ ] **Status:** Proposed
 - **Problem:** `lua/strdl/visual/inline.lua` infers the longest quoted string from evaluated code. It cannot distinguish `_pianoroll()`, `_punchcard()`, or other inline widgets, cannot read their options, and cannot anchor multiple widgets in one block. Only official Tree-sitter query files may ship.
 - **Outcome:** use the pinned ABI 15 parser node/range helpers to detect inline widget calls and option literals syntax-only, with an LSP-independent fallback. Map each widget to its source range and evaluated block without mutating the buffer.
-- **Depends on:** R-39, R-40, pinned `tree-sitter-strudel@2.1.1` and `strudel-lsp-server@1.3.0`.
+- **Depends on:** R-39, R-40, pinned `tree-sitter-strudel@2.1.1` and `strudel-lsp-server@1.4.0`.
 - **Exit criteria:**
   - Unit tests cover chained calls, option objects, multiple widgets, and malformed input.
   - No new Tree-sitter query file is added; the fallback text widget still works when detection fails.

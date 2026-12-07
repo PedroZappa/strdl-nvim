@@ -23,6 +23,19 @@ test.run('plugin query files resolve', function()
   test.eq(vim.fn.filereadable(root_path .. '/queries/strudel/locals.scm'), 1, 'locals.scm exists')
 end)
 
+test.run('shipped highlight query matches the official 2.1.1 method capture', function()
+  local path = ts.plugin_root() .. '/queries/strudel/highlights.scm'
+  local file = assert(io.open(path, 'r'), 'missing highlights.scm')
+  local highlights = file:read('*a')
+  file:close()
+  test.ok(highlights:find('property: (identifier) @function.method', 1, true) ~= nil,
+    'method capture targets the property identifier')
+  test.ok(highlights:find('(#set! priority 110)', 1, true) ~= nil,
+    'official priority directive is shipped')
+  test.eq(highlights:find('(#set! "priority" 110)', 1, true), nil,
+    'no local priority directive variant remains')
+end)
+
 test.run('query status follows parser availability', function()
   local status = ts.status()
   for _, name in ipairs({ 'highlights', 'locals' }) do

@@ -7,7 +7,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Changed
 
-- Language-tooling pins now target the current published artifacts: `strudel-lsp-server@1.3.0` and `tree-sitter-strudel@2.1.1` (ADR-0029). The shipped `highlights.scm` matches the official 2.1.1 query; the LSP capability matrix, three-key settings payload, ABI 15 guard, and three existing settings are unchanged. Installing or rebuilding these artifacts remains opt-in; on 2026-12-04 an approved opt-in bootstrap refresh installed both artifacts, and the real LSP and ABI checks passed.
+- [ADR-0029](docs/adr/0029-upgrade-language-tooling-pins.md): upgraded the compatibility pins to published `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`. The LSP releases are additive, the parser keeps ABI 15 and the same CST, and the shipped `highlights.scm` now matches the official 2.1.1 query (which includes the method-call priority fix). Conservative LSP capability gating, the three-key settings payload, stdio transport, opt-in bootstrap, and no-telemetry behavior are unchanged. On 2026-12-04 an approved opt-in bootstrap refreshed the artifacts to `1.3.0` / `2.1.1` and the real LSP and ABI checks passed; that evidence is point-in-time for those versions. This change installs or vendors nothing, and the opt-in checks have not been re-run against `1.4.0`.
 - LSP keymaps now follow conventional Neovim bindings: `K` for hover and `gd` for definition are added as buffer-local, capability-gated mappings. Existing leader mappings remain as aliases; Neovim built-ins (`grr`, `grn`, `gra`, `gO`, `<C-s>`) are unchanged. This is an editor-side change in `strdl.nvim`, not in the language server.
 
 ### Added
@@ -133,12 +133,13 @@ published on 2026-11-30 at release commit `e330338`.
   capped at 128; the result is in `docs/TEST_PLAN.md`.
 - WP6: opt-in real Telescope verification registered the `strdl` extension with
   all three shared actions; the then-current `tree-sitter-strudel@2.0.2` parser
-  produced 14 active `highlights.scm` captures under ABI 15. Current pins are
-  `2.1.0` (parser) and `1.2.1` (server) per ADR-0022 and `docs/RELEASE.md`.
+  produced 14 active `highlights.scm` captures under ABI 15. The pins then were
+  `2.1.0` (parser) and `1.2.1` (server) per ADR-0022; ADR-0029 records the
+  current pins.
 - WP7: `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh` passed against
   isolated published `strudel-lsp-server@1.0.0`; an advisory run with `1.1.0`
-  also passed. Those are historical verification pins; the current pin is
-  `1.2.1`.
+  also passed. Those are historical verification pins; the pin at that time
+  was `1.2.1` (see ADR-0029 for the current pin).
 - WP7: required GitHub Actions run 46315070324 passed all four Linux/macOS,
   Neovim 0.11/stable, Node 24 jobs at candidate commit `670e07a`; advisory
   jobs were skipped and no tag or release was published.
