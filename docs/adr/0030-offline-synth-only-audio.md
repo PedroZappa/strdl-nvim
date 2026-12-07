@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-07
 - **Relates to:** [ADR-0008](0008-hidden-headless-engine.md), [ADR-0020](0020-local-strudel-assets.md), [ADR-0026](0026-privacy-and-security-boundaries.md)
+- **Superseded by:** [ADR-0031](0031-network-sample-maps.md) (full sample support via network sample maps)
 
 ## Context
 

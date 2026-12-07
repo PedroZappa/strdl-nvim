@@ -159,6 +159,35 @@
         globalThis.__strdlRepl = repl;
       }
 
+      // Match the regular Strudel web REPL: register the published sample maps
+      // with the playback instance. Sample files themselves load on demand.
+      const sampleMapUrls = [
+        'https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json',
+        'https://raw.githubusercontent.com/felixroos/dough-samples/main/Dirt-Samples.json',
+        'https://raw.githubusercontent.com/felixroos/dough-samples/main/piano.json',
+        'https://raw.githubusercontent.com/felixroos/dough-samples/main/vcsl.json',
+        'https://raw.githubusercontent.com/felixroos/dough-samples/main/mridangam.json',
+        'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json',
+        'https://raw.githubusercontent.com/todepond/samples/main/tidal-drum-machines-alias.json',
+      ];
+      const sampleRegistration = (async () => {
+        if (typeof web.samples !== 'function') return;
+        for (const url of sampleMapUrls) {
+          try {
+            await web.samples(url);
+          } catch (error) {
+            window.dispatchEvent(new CustomEvent('strudel.log', {
+              detail: {
+                level: 'warn',
+                message: `sample map unavailable: ${url}`,
+                data: { code: 'sample_map_unavailable', message: String(error?.message ?? error) },
+              },
+            }));
+          }
+        }
+      })();
+      globalThis.__strdlSampleMaps = { urls: sampleMapUrls, ready: sampleRegistration };
+
       let editor = null;
       try {
         await import('@strudel/repl');
@@ -262,7 +291,15 @@
           const shouldHush = meta.should_hush === true;
 
           try {
-            if (editor && typeof editor.evaluate === 'function') {
+            // Give the sample maps a bounded chance to register before evaluating.
+            await Promise.race([
+              sampleRegistration,
+              new Promise((resolve) => setTimeout(resolve, 12000)),
+            ]);
+            if (repl && typeof repl.evaluate === 'function') {
+              const evaluatedPattern = await repl.evaluate(code, autostart, shouldHush);
+              globalThis.__strdlPattern = evaluatedPattern || repl.state?.pattern || null;
+            } else if (editor && typeof editor.evaluate === 'function') {
               if (typeof editor.setCode === 'function') {
                 editor.setCode(code);
               }
@@ -272,9 +309,6 @@
               } else {
                 await editor.evaluate(autostart);
               }
-            } else if (repl && typeof repl.evaluate === 'function') {
-              const evaluatedPattern = await repl.evaluate(code, autostart, shouldHush);
-              globalThis.__strdlPattern = evaluatedPattern || null;
             } else if (webEvaluate) {
               await webEvaluate(code, autostart, shouldHush);
               if (!autostart && typeof web.hush === 'function') {
@@ -285,9 +319,9 @@
             }
             // Strudel records engine failures in repl state instead of throwing.
             // Surface them so the client does not report a silent no-op as success.
-            const engineError = editor?.repl?.state?.evalError
+            const engineError = repl?.state?.evalError
               ?? globalThis.__strdlRepl?.state?.evalError
-              ?? repl?.state?.evalError;
+              ?? editor?.repl?.state?.evalError;
             if (engineError) {
               const message = String(engineError?.message ?? engineError);
               this.repl.state.evalError = message;
@@ -302,25 +336,40 @@
           }
         },
         async stop() {
+          if (repl && typeof repl.stop === 'function') {
+            await repl.stop();
+          }
           if (editor && typeof editor.stop === 'function') {
             await editor.stop();
-          } else if (typeof web.hush === 'function') {
+          }
+          if (!repl && !editor && typeof web.hush === 'function') {
             await web.hush();
           }
         },
         async pause() {
+          if (repl && typeof repl.pause === 'function') {
+            await repl.pause();
+          }
           if (editor && typeof editor.pause === 'function') {
             await editor.pause();
           }
         },
         async hush() {
+          if (repl && typeof repl.stop === 'function') {
+            await repl.stop();
+          }
           if (editor && typeof editor.hush === 'function') {
             await editor.hush();
-          } else if (typeof web.hush === 'function') {
+          }
+          if (typeof web.hush === 'function') {
             await web.hush();
           }
         },
         async tempo(bpm) {
+          const cps = Number(bpm) > 0 ? Number(bpm) / 60 : null;
+          if (repl && typeof repl.setCps === 'function' && cps) {
+            await repl.setCps(cps);
+          }
           if (editor && typeof editor.setTempo === 'function') {
             await editor.setTempo(bpm);
           }
@@ -331,7 +380,7 @@
           }
         },
         async renderPatternAudio(payload = {}) {
-          const pattern = editor?.repl?.state?.pattern ?? repl?.state?.pattern ?? null;
+          const pattern = repl?.state?.pattern ?? editor?.repl?.state?.pattern ?? null;
           if (!pattern || typeof pattern.queryArc !== 'function') {
             throw new Error('no active pattern is available to render');
           }

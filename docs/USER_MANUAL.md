@@ -919,7 +919,7 @@ start it prints the full negotiated handshake rather than guessing versions.
 | Symptom | What to check |
 | --- | --- |
 | No audio after `:StrdlStart` | Consent state in health; run `:StrdlEnableAudio`, or configure `'prompt'` and accept. If consent is granted but playback is silent, restart the session (`:StrdlQuit` then `:StrdlStart`) so the helper relaunches Chromium without the browser-level mute flag |
-| Sample patterns are silent (e.g. `s("bd")`) | The offline helper bundles no sample map, so sample sounds cannot load; use synth sounds such as `s("sine")` or `note("c4 e4 g4").s("saw")`. Syntax/engine evaluation errors are reported through `StrdlRuntimeError` / `StrdlLogs` |
+| Sample patterns are silent (e.g. `s("bd")`) | The hidden engine registers upstream sample maps over the network; check connectivity to `raw.githubusercontent.com` and look for `sample_map_unavailable` in `StrdlLogs`. Synth sounds such as `s("sine")` still work without network |
 | Completion does not work | `'omnifunc'` should be `v:lua.vim.lsp.omnifunc`; verify the LSP attach state |
 | Highlighting looks wrong | Use `:Inspect` / `:InspectTree`; check parser ABI and active queries |
 | Evaluation refused for valid-looking code | Known grammar gaps; `runtime.safety.require_parse_ok` is `true` by default |

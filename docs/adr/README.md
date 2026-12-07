@@ -31,4 +31,5 @@
 | [0027](0027-language-tooling-evolution-decisions.md) | Language tooling evolution decisions for v1.0.0 | Accepted |
 | [0028](0028-visual-performance-and-export-decisions.md) | Visual performance and export decisions for v1.0.0 | Accepted |
 | [0029](0029-upgrade-language-tooling-pins.md) | Upgrade compatibility pins to `1.4.0` / `2.1.1` | Accepted |
-| [0030](0030-offline-synth-only-audio.md) | Offline synth-only audio for the Neovim REPL | Accepted |
+| [0030](0030-offline-synth-only-audio.md) | Offline synth-only audio for the Neovim REPL | Accepted; superseded by 0031 |
+| [0031](0031-network-sample-maps.md) | Network sample maps for the Strudel REPL | Accepted |

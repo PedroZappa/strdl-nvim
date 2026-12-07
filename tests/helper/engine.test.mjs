@@ -113,6 +113,19 @@ export default [
     },
   },
   {
+    name: 'hidden engine registers upstream sample maps for playback',
+    async fn() {
+      const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
+      assert.ok(html.includes('web.samples(url)'), 'registers maps with the playback instance');
+      assert.ok(html.includes('tidal-drum-machines.json'), 'uses the upstream drum-machine map');
+      assert.ok(html.includes('Dirt-Samples.json'), 'uses the upstream Dirt-Samples map');
+      assert.ok(html.includes('sampleRegistration'), 'evaluation waits for sample registration');
+      assert.ok(html.indexOf('repl.evaluate(code, autostart, shouldHush)')
+        < html.indexOf('editor.repl.evaluate(code, autostart, shouldHush)'),
+      'the web playback instance is preferred over the editor instance');
+    },
+  },
+  {
     name: 'handshake reports versions and capabilities without starting a browser',
     async fn() {
       const emitted = [];

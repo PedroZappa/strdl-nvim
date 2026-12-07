@@ -15,9 +15,10 @@ and, when they change the contract, in an ADR.
 
 ## Current direction
 
-- **Audio REPL:** offline audio is synth-only (`s("sine")`, `s("saw")`,
-  `note(...).s(...)`). No local sample bundle and no network sample loading;
-  sample-based sounds are deferred (ADR-0030).
+- **Audio REPL:** the hidden engine registers upstream Strudel sample maps over
+  the network and fetches samples on demand, so sample patterns such as
+  `s("bd sd")` work alongside synth sounds (ADR-0031). No sample files are
+  bundled; required gates remain local and offline.
 - **Visuals:** rendered visual integration is deferred to Scyllium; keep the
   Neovim-native/steps path and avoid further render work until Scyllium is
   ready for integration.

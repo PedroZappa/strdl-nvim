@@ -543,6 +543,8 @@ Rules:
 
 The runtime is a **hidden browser process owned by the plugin**, not a window the performer must open. A local Node helper launches Chromium headlessly, loads a bundled Strudel page (or an explicitly configured URL), and exposes a JSON-lines protocol over stdio.
 
+The bundled page registers the published Strudel sample maps over HTTP GETs at engine startup (ADR-0031) and lets the browser fetch sample files on demand, so sample-based patterns work alongside synth sounds. No sample files are vendored, and no composition text, frames, or telemetry are sent externally. Required gating tests remain offline and deterministic.
+
 Provider interface (WP3 core):
 
 ```lua
