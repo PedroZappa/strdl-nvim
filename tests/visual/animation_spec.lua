@@ -26,7 +26,7 @@ end
 
 local function playhead_column(frame)
   for index, chunk in ipairs(frame.chunks[2]) do
-    if chunk[1] == '>' then
+    if chunk[1] == '|' then
       return index
     end
   end
@@ -38,21 +38,27 @@ test.run('playhead moves with the animation clock', function()
   local early = animation.frames(widgets, { cycle = 3, time = 3.25, events = {} }, state_at(3.25, 3))
   local late = animation.frames(widgets, { cycle = 3, time = 3.75, events = {} }, state_at(3.75, 3))
   test.eq(#early, 1, 'one frame per widget')
-  test.eq(playhead_column(early[1]), 2, 'quarter cycle marker')
-  test.eq(playhead_column(late[1]), 4, 'three-quarter cycle marker')
+  test.eq(playhead_column(early[1]), 17, 'playhead stays centred in the four-cycle window')
+  test.eq(playhead_column(late[1]), 17, 'playhead is time-invariant like the REPL')
   test.ok(frame_text(early[1]):find('t=0.25', 1, true) ~= nil, 'early phase in header')
   test.ok(frame_text(late[1]):find('t=0.75', 1, true) ~= nil, 'late phase in header')
+  test.ok(frame_text(early[1]) ~= frame_text(late[1]), 'header advances with playback')
 end)
 
 test.run('sounding events highlight their step', function()
   local widgets = { { name = '_punchcard', text = 'bd sd hh cp', row = 0 } }
   local batch = {
     cycle = 3, time = 3.5,
-    events = { { onset = 0.5, duration = 0.25, value = 'hh', active = true } },
+    events = {
+      { onset = 0.6, begin = 3.6, ['end'] = 3.85, duration = 0.25, note = 60, active = true },
+      { onset = 0.7, begin = 3.7, ['end'] = 3.95, duration = 0.25, note = 64, active = false },
+    },
   }
   local frames = animation.frames(widgets, batch, state_at(3.5, 3))
-  test.eq(frames[1].chunks[3][3][2], 'StrdlVisualNote', 'active step highlighted')
-  test.eq(frames[1].chunks[3][1][2], 'Comment', 'inactive step stays quiet')
+  test.eq(frames[1].chunks[2][19][1], '#', 'sounding step is drawn')
+  test.eq(frames[1].chunks[2][19][2], 'StrdlVisualNote', 'sounding step highlighted')
+  test.eq(frames[1].chunks[3][22][2], 'Comment', 'inactive step stays quiet')
+  test.eq(#frames[1].chunks, 3, 'one grid row per distinct pitch')
 end)
 
 test.run('reduced motion freezes the playhead', function()
@@ -60,7 +66,7 @@ test.run('reduced motion freezes the playhead', function()
   local first = animation.frames(widgets, { cycle = 3, time = 3.1, events = {} }, state_at(3.1, 3, true))
   local second = animation.frames(widgets, { cycle = 3, time = 3.9, events = {} }, state_at(3.9, 3, true))
   test.eq(frame_text(first[1]), frame_text(second[1]), 'no sweep under reduced motion')
-  test.eq(playhead_column(first[1]), 3, 'frozen midpoint marker')
+  test.eq(playhead_column(first[1]), 17, 'frozen midpoint marker')
 end)
 
 test.run('render writes animated frames into the inline namespace', function()
@@ -73,7 +79,7 @@ test.run('render writes animated frames into the inline namespace', function()
   local marks = vim.api.nvim_buf_get_extmarks(bufnr, renderer.ns, 0, -1, { details = true })
   test.eq(#marks, 1, 'one extmark for the widget')
   local text = vim.inspect(marks[1][4].virt_lines)
-  test.ok(text:find('>', 1, true) ~= nil, 'playhead glyph present')
+  test.ok(text:find('|', 1, true) ~= nil, 'playhead glyph present')
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
@@ -151,16 +157,41 @@ test.run('spectrum keeps a bounded scrolling history', function()
 end)
 
 test.run('event labels and colors reach inline frames', function()
-  local widgets = { { name = '_pianoroll', text = 'bd sd hh cp', row = 0 } }
+  local widgets = { {
+    name = '_pianoroll', text = 'bd sd hh cp', row = 0,
+    options = { labels = true },
+  } }
   local batch = {
-    cycle = 1, time = 1.5,
+    cycle = 3, time = 3.5,
     events = {
-      { onset = 0.5, duration = 0.25, active = true, color = 'red', activeLabel = 'BD', label = 'bd' },
+      {
+        onset = 0.7, begin = 3.7, ['end'] = 3.95, duration = 0.25,
+        note = 60, active = true, color = 'red', activeLabel = 'BD', label = 'bd',
+      },
     },
   }
-  local frames = animation.frames(widgets, batch, state_at(1.5, 1))
-  test.eq(frames[1].chunks[3][3][2], 'StrdlVisualColorred', 'event color maps to a highlight')
-  test.ok(frame_text(frames[1]):find('label=BD', 1, true) ~= nil, 'active label shown in header')
+  local frames = animation.frames(widgets, batch, state_at(3.5, 3))
+  test.eq(frames[1].chunks[2][18][1], 'B', 'active label glyph drawn at the event')
+  test.eq(frames[1].chunks[2][18][2], 'StrdlVisualColorred', 'event color maps to a highlight')
+end)
+
+test.run('pianoroll honours reduced colour and ASCII modes', function()
+  local widgets = { { name = '_pianoroll', text = 'bd sd', row = 0 } }
+  local batch = {
+    cycle = 3, time = 3.5,
+    events = {
+      { onset = 0.6, begin = 3.6, ['end'] = 3.85, duration = 0.25, note = 60,
+        active = true, color = 'red' },
+    },
+  }
+  local plain = animation.frames(widgets, batch, state_at(3.5, 3), {
+    accessible = { no_color = true },
+  })
+  test.eq(plain[1].chunks[2][19][2], '', 'no_color removes highlight')
+  local ascii = animation.frames(widgets, batch, state_at(3.5, 3), {
+    accessible = { ascii_only = true },
+  })
+  test.ok(frame_text(ascii[1]):find('#', 1, true) ~= nil, 'ASCII glyphs remain readable')
 end)
 
 test.finish()

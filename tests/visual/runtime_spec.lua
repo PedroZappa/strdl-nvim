@@ -200,7 +200,7 @@ test.run('pattern events animate the registered inline widgets', function()
   local early = emit(3.25)
   local late = emit(3.75)
   test.ok(early ~= late, 'frame changes as playback time advances')
-  test.ok(early:find('>', 1, true) ~= nil, 'playhead glyph rendered')
+  test.ok(early:find('|', 1, true) ~= nil, 'playhead glyph rendered')
 
   runtime_visual.shutdown()
   test.eq(#vim.api.nvim_buf_get_extmarks(bufnr, INLINE_NS, 0, -1, {}), 0,

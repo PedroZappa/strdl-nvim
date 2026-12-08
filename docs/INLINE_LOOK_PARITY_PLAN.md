@@ -124,7 +124,7 @@ unknown fields. Exit: a fake batch at `time=3.75` yields phase 0.75 and the
 sounding step highlighted; stop/disconnect clears; helper and Lua specs cover
 the fields. Regressions: current animation/clock specs must still pass.
 
-### Stage 1 — Faithful pianoroll / punchcard grid (R-55)
+### Stage 1 — Faithful pianoroll / punchcard grid (R-55, implemented 2026-12-08)
 
 Fixed four-cycle grid with playhead at 0.5W, rank rows from `fold=1` distinct
 values or `fold=0` MIDI 10..90, x from `(begin-time)/4`, width from

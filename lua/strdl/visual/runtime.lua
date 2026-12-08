@@ -305,7 +305,10 @@ function M.setup(opts)
   end
   editor = opts.editor
   state.clock = clock.new({ reduce_motion = opts.reduce_motion == true })
-  state.animator = animation.new({ max_lines = opts.max_lines })
+  state.animator = animation.new({
+    max_lines = opts.max_lines,
+    accessible = opts.accessible,
+  })
   state.tick_enabled = opts.tick == true
   state.tick_ms = type(opts.tick_ms) == 'number' and opts.tick_ms or 83
   state.last_events = {}

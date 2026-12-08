@@ -754,7 +754,16 @@ pinned Strudel REPL. Detailed evidence and stages are in
 
 ### R-55 — Faithful pianoroll and punchcard grid
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, `pianoroll_frame` in
+  `lua/strdl/visual/animation.lua` renders `_pianoroll` / `_punchcard` as a
+  four-cycle grid with a centred playhead, distinct-value or MIDI rank rows,
+  duration spans, active/inactive glyphs, `velocity*gain` intensity, labels,
+  and `fold`/`flipTime`/`flipValues`/`hideInactive`/`colorizeInactive` options.
+  Colours and glyphs go through `accessibility.highlight` / `glyph`, so
+  `no_color` and `ascii_only` work. `tests/visual/animation_spec.lua` passed
+  10/10 and `NO_COLOR=1 make check` passed 347/347 across 49 specs. Canvas
+  antialiasing and pixel alpha remain out of scope.
 - **Problem:** current frames use one glyph per token with no rank axis,
   duration width, fold/vertical/flip options, or accurate labels/alpha.
 - **Outcome:** four-cycle grid with playhead at 0.5W, rank rows, duration

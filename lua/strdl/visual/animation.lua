@@ -3,6 +3,7 @@ local M = {}
 local inline = require('strdl.visual.inline')
 local clock = require('strdl.visual.clock')
 local decorations = require('strdl.editor.decorations')
+local accessibility = require('strdl.visual.accessibility')
 
 local ACTIVE_HL = 'StrdlVisualNote'
 local PLAYHEAD_HL = 'Search'
@@ -213,6 +214,128 @@ local function spectrum_frame(widget, batch, opts)
   return { row = widget.row or 0, chunks = chunks }
 end
 
+local function event_value(event)
+  if type(event.note) == 'number' then
+    return event.note
+  end
+  if type(event.freq) == 'number' and event.freq > 0 then
+    return math.floor(12 * math.log(event.freq / 440, 2) + 69)
+  end
+  if type(event.s) == 'string' and event.s ~= '' then
+    return 60 + (#event.s % 24)
+  end
+  return nil
+end
+
+-- Four-cycle roll with a rank axis, duration spans and a centre playhead,
+-- following the vendored draw painter (draw/dist/index.mjs:334-449).
+local function pianoroll_frame(widget, batch, clock_state, opts, phase)
+  local options = type(widget.options) == 'table' and widget.options or {}
+  local cycles = tonumber(options.cycles) or 4
+  cycles = math.max(1, math.min(16, cycles))
+  local playhead = tonumber(options.playhead) or 0.5
+  playhead = math.max(0, math.min(1, playhead))
+  local width = math.max(8, math.min(opts.width or 32, 64))
+  local height = math.max(2, math.min(opts.height or 12, 18))
+  local time = type(batch.time) == 'number' and batch.time or 0
+  local events = batch and batch.events or {}
+  local accessible = accessibility.normalize(opts.accessible)
+  local fold = options.fold ~= false and options.fold ~= 0
+  local min_midi = tonumber(options.minMidi) or 10
+  local max_midi = tonumber(options.maxMidi) or 90
+
+  local values, seen = {}, {}
+  for _, event in ipairs(events) do
+    local value = event_value(event)
+    if value and not seen[value] and #values < height then
+      seen[value] = true
+      values[#values + 1] = value
+    end
+  end
+  if #values == 0 then
+    values[1] = 60
+  end
+  table.sort(values)
+
+  local grid = {}
+  for row = 1, #values do
+    grid[row] = {}
+    for col = 1, width do
+      grid[row][col] = { '.', IDLE_HL }
+    end
+  end
+
+  for _, event in ipairs(events) do
+    local begin = type(event.begin) == 'number' and event.begin
+      or time + (type(event.onset) == 'number' and event.onset or 0)
+    local duration = type(event.duration) == 'number' and event.duration or 0.25
+    local active = event.active
+    if active == nil then
+      active = begin <= time and time < begin + duration
+    end
+    if active or not (options.hideInactive == true or options.hideInactive == 1) then
+      local value = event_value(event) or values[1]
+      local row
+      if fold then
+        row = 1
+        for index, candidate in ipairs(values) do
+          if candidate <= value then
+            row = index
+          end
+        end
+      else
+        row = math.floor((value - min_midi) / math.max(1, max_midi - min_midi) * #values) + 1
+      end
+      row = math.max(1, math.min(#values, row))
+      if options.flipValues then
+        row = #values - row + 1
+      end
+      local x0 = ((begin - time) / cycles + playhead) * width
+      local x1 = ((begin - time + duration) / cycles + playhead) * width
+      local from_col = math.floor(x0) + 1
+      local to_col = math.max(from_col, math.ceil(x1))
+      if options.flipTime then
+        from_col, to_col = width - to_col + 1, width - from_col + 1
+      end
+      from_col = math.max(1, math.min(width, from_col))
+      to_col = math.max(1, math.min(width, to_col))
+      local alpha = (type(event.velocity) == 'number' and event.velocity or 1)
+        * (type(event.gain) == 'number' and event.gain or 1)
+      local glyph = accessibility.glyph(accessible, event.activeLabel or event.label,
+        active and '#' or (alpha < 0.4 and '.' or 'o'))
+      local base = active and color_hl(event.color or options.active)
+        or color_hl(options.inactive or event.color)
+      if not active and not (options.colorizeInactive == true or options.colorizeInactive == 1) then
+        base = color_hl(options.inactive)
+      end
+      local hl = accessibility.highlight(accessible, base, 'StrdlVisualNoteColorblind')
+      for col = from_col, to_col do
+        grid[row][col] = { glyph, hl }
+        if options.labels and col == from_col then
+          grid[row][col] = {
+            accessibility.glyph(accessible, event.activeLabel or event.label or tostring(value)),
+            hl,
+          }
+        end
+      end
+    end
+  end
+
+  local play_col = math.floor(playhead * width) + 1
+  for row = 1, #values do
+    grid[row][play_col] = { '|', PLAYHEAD_HL }
+  end
+  local header = 'strdl inline ' .. tostring(widget.name)
+    .. ' cycle=' .. tostring(batch and batch.cycle or 0)
+    .. ' t=' .. string.format('%.2f', phase)
+    .. ' cycles=' .. tostring(cycles) .. ' rows=' .. tostring(#values)
+  local chunks = { { { header, 'Comment' } } }
+  for row = 1, #values do
+    chunks[#chunks + 1] = grid[row]
+  end
+  return { row = widget.row or 0, chunks = chunks }
+end
+
 -- One animated virtual-line frame per widget, built from the current clock
 -- and pattern events. No source buffer lines are changed.
 function M.frames(widgets, batch, clock_state, opts)
@@ -221,7 +344,9 @@ function M.frames(widgets, batch, clock_state, opts)
   local phase = clock.playhead(clock_state) or 0
   local frames = {}
   for _, widget in ipairs(widgets or {}) do
-    if widget.name == '_pitchwheel' then
+    if widget.name == '_pianoroll' or widget.name == '_punchcard' then
+      frames[#frames + 1] = pianoroll_frame(widget, batch, clock_state, opts, phase)
+    elseif widget.name == '_pitchwheel' then
       frames[#frames + 1] = pitchwheel_frame(widget, batch, clock_state, opts)
     elseif widget.name == '_spiral' then
       frames[#frames + 1] = spiral_frame(widget, batch, clock_state, opts)
