@@ -96,16 +96,30 @@ local function render(anchor, batch)
   local cycle = type(batch.cycle) == 'number' and batch.cycle or 0
   local entries = {}
   for index, event in ipairs(active_events(batch, cycle)) do
-    local col = start_col + ((index - 1) % width)
-    if col < #line then
+    local mapped = type(event.source_range) == 'table'
+      and source_map.event_range(anchor, event.source_range) or nil
+    if mapped then
       entries[#entries + 1] = {
-        row = row,
-        col = col,
-        end_row = row,
-        end_col = math.min(col + 1, #line),
+        row = mapped.start_row,
+        col = mapped.start_col,
+        end_row = mapped.end_row,
+        end_col = mapped.end_col,
         hl_group = HIGHLIGHT,
-        priority = editor.decorations.PRIORITY.overlay,
+        priority = editor.decorations.PRIORITY.content,
       }
+    elseif event.source_range == nil then
+      -- Legacy events without source info keep the bounded anchor approximation.
+      local col = start_col + ((index - 1) % width)
+      if col < #line then
+        entries[#entries + 1] = {
+          row = row,
+          col = col,
+          end_row = row,
+          end_col = math.min(col + 1, #line),
+          hl_group = HIGHLIGHT,
+          priority = editor.decorations.PRIORITY.overlay,
+        }
+      end
     end
   end
   entries[#entries + 1] = {

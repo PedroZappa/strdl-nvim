@@ -208,6 +208,55 @@ test.run('pattern events animate the registered inline widgets', function()
   runtime_visual.setup({ editor = editor, session = fake_session(), enable = true })
 end)
 
+test.run('source offsets resolve to evaluated buffer positions', function()
+  source_map.clear()
+  local lines = { 'note("c4 e4")', 's("bd sd")' }
+  local bufnr = scratch(lines)
+  source_map.note_eval({
+    bufnr = bufnr, session = 'default', code = table.concat(lines, '\n'),
+    range = { start_row = 0, start_col = 0, end_row = 2, end_col = 0 },
+  })
+  local anchor = source_map.resolve({ session = 'default' })
+  test.ok(anchor ~= nil, 'anchor resolved')
+  local first = source_map.locate(anchor, 0, 4)
+  test.eq(first.start_row, 0, 'first line row')
+  test.eq(first.end_col, 4, 'offset mapped to column')
+  local second = source_map.locate(anchor, 14, 16)
+  test.eq(second.start_row, 1, 'second line row')
+  test.eq(second.start_col, 0, 'second line column')
+  test.eq(source_map.locate(anchor, 999, 1000), nil, 'out-of-range offset rejected')
+end)
+
+test.run('mapped events decorate their exact source range', function()
+  source_map.clear()
+  local lines = { 'note("c4 e4")', 's("bd sd")' }
+  local bufnr = scratch(lines)
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  source_map.note_eval({
+    bufnr = bufnr, session = 'default', code = table.concat(lines, '\n'),
+    range = { start_row = 0, start_col = 0, end_row = 2, end_col = 0 },
+  })
+  session:emit({ type = 'pattern_events', params = {
+    cycle = 1, time = 1.2, session = 'default',
+    events = {
+      { onset = 0.1, duration = 0.2, active = true, source_range = { start = 14, ['end'] = 16 } },
+      { onset = 0.2, duration = 0.2, active = true, source_range = { start = 999, ['end'] = 1000 } },
+    },
+  } })
+  local detail = vim.api.nvim_buf_get_extmarks(
+    bufnr, editor.decorations.namespace('runtime_visual'), 0, -1, { details = true })
+  test.eq(#detail, 2, 'one mapped decoration plus the cycle label')
+  local found_row = false
+  for _, mark in ipairs(detail) do
+    if mark[2] == 1 then
+      found_row = true
+      test.eq(mark[3], 0, 'mapped decoration starts at source column zero')
+    end
+  end
+  test.eq(found_row, true, 'event decorated its source line')
+end)
+
 test.run('shutdown unsubscribes and removes the provider', function()
   local session = fake_session()
   runtime_visual.setup({ editor = editor, session = session, enable = true })

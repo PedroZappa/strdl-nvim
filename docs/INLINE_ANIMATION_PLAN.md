@@ -131,7 +131,7 @@ additions, not replacements.
   under `reduce_motion`.
 - **Exit:** active-set tests, marker tests, reduced-motion tests, bounded extmark counts.
 
-### Step 5 — Source-range highlighting (R-42 / R-49)
+### Step 5 — Source-range highlighting (R-42 / R-49, implemented 2026-12-08)
 
 - Map `source_range`/`context.locations` through the shared `source_map` so
   the evaluated code line highlights the currently sounding expression.

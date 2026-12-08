@@ -34,6 +34,59 @@ function M.resolve(opts)
   return anchor
 end
 
+-- Converts a Strudel source offset (relative to the evaluated code) into a
+-- buffer range. Offsets that do not resolve are rejected rather than guessed.
+local function offset_to_position(lines, base_row, offset)
+  local consumed = 0
+  for index, line in ipairs(lines) do
+    if offset <= consumed + #line then
+      return base_row + index - 1, offset - consumed
+    end
+    consumed = consumed + #line + 1
+  end
+  return nil
+end
+
+function M.locate(anchor, start_offset, stop_offset)
+  if type(anchor) ~= 'table' or not vim.api.nvim_buf_is_valid(anchor.bufnr) then
+    return nil
+  end
+  if type(start_offset) ~= 'number' or type(stop_offset) ~= 'number'
+    or start_offset < 0 or stop_offset < start_offset then
+    return nil
+  end
+  local base_row = type(anchor.range) == 'table' and type(anchor.range.start_row) == 'number'
+    and anchor.range.start_row or 0
+  local lines = vim.api.nvim_buf_get_lines(anchor.bufnr, base_row, -1, false)
+  local total = 0
+  for _, line in ipairs(lines) do
+    total = total + #line + 1
+  end
+  if start_offset > total or stop_offset > total then
+    return nil
+  end
+  local start_row, start_col = offset_to_position(lines, base_row, start_offset)
+  local end_row, end_col = offset_to_position(lines, base_row, stop_offset)
+  if not start_row or not end_row then
+    return nil
+  end
+  local start_line = lines[start_row - base_row + 1] or ''
+  local end_line = lines[end_row - base_row + 1] or ''
+  return {
+    start_row = start_row,
+    start_col = math.min(start_col, #start_line),
+    end_row = end_row,
+    end_col = math.min(end_col, #end_line),
+  }
+end
+
+function M.event_range(anchor, source_range)
+  if type(source_range) ~= 'table' then
+    return nil
+  end
+  return M.locate(anchor, source_range.start, source_range['end'])
+end
+
 function M.clear(session)
   if session == nil then
     anchors = {}

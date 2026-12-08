@@ -782,13 +782,13 @@ investigation and the chosen strategy are recorded.
 **Investigation result (2026-12-08):** `StrdlEvalPre` already carries `bufnr`,
 `range`, `scope`, `code`, and `session`, eval metadata carries `source_range`,
 and the inline visual anchors to that range. Normalized helper
-`pattern_events` still expose only `onset`, `duration`, `value`, `note`,
-`velocity`, and `label`: there is no per-event source span, active-hap
-identity, or widget descriptor, and R-40/R-41 remain Proposed. The chosen v1
-strategy is a shared `lua/strdl/source_map.lua` that records the latest eval
-anchor per session; runtime visualization consumes it and decorates only when
-an anchor exists. Precise per-event mapping still requires R-40/R-41 and is
-not claimed by R-49.
+`pattern_events` originally exposed only `onset`, `duration`, `value`, `note`,
+`velocity`, and `label`. R-40 added additive source spans, active-hap fields,
+and widget tags, and R-41 detects widget calls from source code. The shared
+`lua/strdl/source_map.lua` records the latest eval anchor per session and now
+also converts per-event source offsets into buffer ranges (`source_map.locate`
+/ `event_range`); unmappable or missing spans get no guessed decoration. The
+anchor-range approximation remains for legacy events without source info.
 
 ### R-45 — Editor foundation (Phase 1)
 
