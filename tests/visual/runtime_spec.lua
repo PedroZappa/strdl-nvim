@@ -252,6 +252,7 @@ test.run('mapped events decorate their exact source range', function()
     if mark[2] == 1 then
       found_row = true
       test.eq(mark[3], 0, 'mapped decoration starts at source column zero')
+      test.eq(mark[4].hl_group, 'StrdlSourceOutline', 'source uses an outline-style highlight')
     end
   end
   test.eq(found_row, true, 'event decorated its source line')

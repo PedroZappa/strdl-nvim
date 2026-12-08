@@ -124,7 +124,8 @@ function M.parser_detect(code)
             calls[#calls + 1] = {
               name = name,
               text = text,
-              row = start_row,
+              -- REPL block widgets sit after the expression, at its end.
+              row = end_row,
               col = start_col,
               end_row = end_row,
               end_col = end_col,

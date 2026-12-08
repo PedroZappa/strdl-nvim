@@ -155,7 +155,7 @@ C2 dots, `flake`/`polygon`/`hapcircles`, alpha `velocity*gain`. Spiral:
 Exit: root/edo mapping tests, active-only pitch classes, marker position,
 frozen-motion tests.
 
-### Stage 4 — Scope, spectrum, placement, and gate (R-58)
+### Stage 4 — Scope, spectrum, placement, and gate (R-58, implemented 2026-12-08)
 
 Scope with `pos=0.5`, `scale=1`, optional trigger alignment; spectrum as
 horizontal log-y bars with left shift, sticky colour and bounded history;

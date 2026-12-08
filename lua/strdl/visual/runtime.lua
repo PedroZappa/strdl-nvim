@@ -11,6 +11,7 @@ local editor = nil
 local AUGROUP = 'strdl_visual_runtime'
 local PROVIDER = 'runtime_visual'
 local HIGHLIGHT = 'StrdlVisualNote'
+local SOURCE_HL = 'StrdlSourceOutline'
 local STOP_STATES = { stopped = true, disconnected = true, absent = true, error = true }
 local MAX_ACTIVE = 32
 
@@ -120,7 +121,7 @@ local function render(anchor, batch)
         col = mapped.start_col,
         end_row = mapped.end_row,
         end_col = mapped.end_col,
-        hl_group = HIGHLIGHT,
+        hl_group = SOURCE_HL,
         priority = editor.decorations.PRIORITY.content,
       }
     elseif event.source_range == nil then
@@ -132,7 +133,7 @@ local function render(anchor, batch)
           col = col,
           end_row = row,
           end_col = math.min(col + 1, #line),
-          hl_group = HIGHLIGHT,
+          hl_group = SOURCE_HL,
           priority = editor.decorations.PRIORITY.overlay,
         }
       end
@@ -380,6 +381,9 @@ function M.setup(opts)
     return false
   end
   editor = opts.editor
+  pcall(editor.decorations.highlight, SOURCE_HL, {
+    link = 'Search', default = true, underline = true,
+  })
   state.clock = clock.new({ reduce_motion = opts.reduce_motion == true })
   state.animator = animation.new({
     max_lines = opts.max_lines,

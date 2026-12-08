@@ -820,7 +820,14 @@ pinned Strudel REPL. Detailed evidence and stages are in
 
 ### R-58 — Scope, spectrum, placement, and gate
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08 the hidden page emits geometry from the pinned
+  `drawTimeScope` / `drawFrequencyScope` using the R-51 analyser arrays; widget
+  descriptors anchor at expression end (parser `end_row`); source decoration
+  uses a dedicated `StrdlSourceOutline` highlight (2px-style underline,
+  colorscheme-linked) instead of a filled highlight. Deterministic specs cover
+  the new highlight and `NO_COLOR=1 make check` passed 352/352 across 49 specs.
+  Fixture statuses remain `target` where pixel fidelity is still approximated.
 - **Problem:** scope ignores `pos`/`scale`/`trigger`; spectrum scrolls
   vertically; widget anchors and source highlight differ from the REPL.
 - **Outcome:** analyser text rendering with horizontal left-scrolling spectrum,

@@ -449,6 +449,20 @@
                   emitGeometry('_spiral', 275, 275, (ctx) => painter(ctx, time, haps, [-2, 2]));
                 }
               }
+              const analyzer = typeof globalThis.__strdlAnalyzer === 'function'
+                ? globalThis.__strdlAnalyzer() : null;
+              if (analyzer) {
+                if (analyzer.time && typeof web.drawTimeScope === 'function') {
+                  emitGeometry('_scope', 500, 60, (ctx) => web.drawTimeScope(analyzer.time, {
+                    ctx, pos: 0.5, scale: 1, align: true,
+                  }));
+                }
+                if (analyzer.frequency && typeof web.drawFrequencyScope === 'function') {
+                  emitGeometry('_spectrum', 200, 200, (ctx) => web.drawFrequencyScope(analyzer.frequency, {
+                    ctx, min: -80, max: 0,
+                  }));
+                }
+              }
             }
             const batch = { cycle, phase, events };
             batch.time = time;
