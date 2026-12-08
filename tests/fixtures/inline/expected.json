@@ -1,22 +1,31 @@
 {
   "version": 1,
   "contract": "ADR-0033",
-  "note": "All entries describe target behavior, not implemented parity.",
+  "note": "All entries describe target behavior, not implemented parity. Widget names are the six inline graphics methods registered by the Strudel REPL.",
+  "graphics_methods": [
+    "_pianoroll",
+    "_punchcard",
+    "_spiral",
+    "_scope",
+    "_pitchwheel",
+    "_spectrum"
+  ],
   "fixtures": [
     {
       "file": "steps-basic.strudel",
       "status": "target",
-      "widget": "steps",
-      "steps": 4,
+      "widget": "none",
+      "steps": 0,
       "options": {},
       "playhead": false,
       "colors": false,
-      "anchors": 1
+      "anchors": 0
     },
     {
       "file": "pianoroll.strudel",
       "status": "target",
-      "widget": "pianoroll",
+      "syntax": "chained",
+      "widget": "_pianoroll",
       "steps": 3,
       "options": {},
       "playhead": false,
@@ -26,7 +35,8 @@
     {
       "file": "punchcard.strudel",
       "status": "target",
-      "widget": "punchcard",
+      "syntax": "chained",
+      "widget": "_punchcard",
       "steps": 4,
       "options": {},
       "playhead": false,
@@ -36,14 +46,14 @@
     {
       "file": "options.strudel",
       "status": "target",
-      "widget": "pianoroll",
+      "syntax": "chained",
+      "widget": "_pianoroll",
       "steps": 2,
       "options": {
         "cycles": 2,
         "playhead": true,
         "vertical": false,
-        "labels": true,
-        "flipX": true
+        "labels": true
       },
       "playhead": true,
       "colors": false,
@@ -52,7 +62,8 @@
     {
       "file": "color.strudel",
       "status": "target",
-      "widget": "steps",
+      "syntax": "chained",
+      "widget": "_pianoroll",
       "steps": 3,
       "options": {},
       "playhead": false,
@@ -62,7 +73,8 @@
     {
       "file": "multiple.strudel",
       "status": "target",
-      "widget": "pianoroll+punchcard",
+      "syntax": "chained",
+      "widget": "_pianoroll+_punchcard",
       "steps": 4,
       "options": {},
       "playhead": false,

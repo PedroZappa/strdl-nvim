@@ -505,8 +505,11 @@ Inline is now the default: `:StrdlVisual` renders a text pattern widget as
 visual window, split, or new buffer. Evaluation also posts the inline widget
 by default (`visual.eval_inline = true`). Each detected widget call in the
 evaluated code produces one bounded, code-derived text widget anchored below
-the line that created it, so a block with `_pianoroll()` and `_punchcard()` on
-separate lines shows each under its own line. Pass `:StrdlVisual native float`
+the line that created it. Only Strudel's six REPL graphics methods are
+recognized: `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, and
+`_spectrum`, used as chained calls such as `note("c4 e4")._pianoroll()`.
+`.color()`, plain patterns, and other methods render no inline graphic. Pass
+`:StrdlVisual native float`
 (or set `visual.layout = 'float'`) for a window; an explicitly requested image
 source still gets one. This is **not** web-REPL parity: widget options,
 playhead, color mapping, and per-event active-step highlighting remain target

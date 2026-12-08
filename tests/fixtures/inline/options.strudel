@@ -1,1 +1,1 @@
-_pianoroll(note("c4 e4"), { cycles: 2, playhead: true, vertical: false, labels: true, flipX: true })
+note("c4 e4")._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })

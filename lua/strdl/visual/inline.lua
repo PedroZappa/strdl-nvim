@@ -33,14 +33,37 @@ local function pattern_lines(text, width)
   return { table.concat(beats), table.concat(steps, ' ') }
 end
 
+-- Exact inline graphics methods registered by the vendored Strudel REPL
+-- (runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:46347).
+-- Draw view names, Hydra, .color(), and other underscore calls are not graphics.
+local GRAPHIC_METHODS = {
+  _pianoroll = true,
+  _punchcard = true,
+  _spiral = true,
+  _scope = true,
+  _pitchwheel = true,
+  _spectrum = true,
+}
+
+local function quoted_value(text)
+  return text:match('"([^"]*)"') or text:match("'([^']*)'")
+end
+
+-- Detects chained widget calls (note(...)._pianoroll({...})) and the bare
+-- shorthand used by fixtures. No generic widget is invented for plain code.
 local function widget_calls(code)
   local calls = {}
   local row = 0
   for line in tostring(code or ''):gmatch('([^\n]*)\n?') do
-    for name, body in line:gmatch('_(%w+)%s*%(([^)]*)%)') do
-      local value = body:match('"([^"]*)"') or body:match("'([^']*)'")
-      if value and value ~= '' then
-        calls[#calls + 1] = { name = name, text = value, row = row }
+    for position, name, body in line:gmatch('()(_%w+)%s*%(([^)]*)%)') do
+      if GRAPHIC_METHODS[name] then
+        local value = quoted_value(body)
+        if not value then
+          value = quoted_value(line:sub(1, position - 1))
+        end
+        if value and value ~= '' then
+          calls[#calls + 1] = { name = name, text = value, row = row }
+        end
       end
     end
     row = row + 1
@@ -48,54 +71,12 @@ local function widget_calls(code)
   return calls
 end
 
-local function code_lines(code, opts)
-  opts = opts or {}
-  local width = math.max(8, math.min(opts.width or 32, 64))
-  local calls = widget_calls(code)
-  if #calls == 0 then
-    local best = ''
-    for _, quoted in ipairs({ '"([^"]*)"', "'([^']*)'" }) do
-      for value in tostring(code or ''):gmatch(quoted) do
-        if #value > #best then
-          best = value
-        end
-      end
-    end
-    if best == '' then
-      return { 'strdl inline: no mini-notation string in the evaluated code' }
-    end
-    local body = pattern_lines(best, width)
-    if not body then
-      return { 'strdl inline: empty mini-notation string' }
-    end
-    return { 'strdl inline steps  pattern=' .. best, body[1], body[2] }
-  end
-
-  local lines = {}
-  for _, call in ipairs(calls) do
-    local body = pattern_lines(call.text, width)
-    if body then
-      lines[#lines + 1] = 'strdl inline ' .. call.name .. '  pattern=' .. call.text
-      lines[#lines + 1] = body[1]
-      lines[#lines + 1] = body[2]
-    end
-  end
-  if #lines == 0 then
-    return { 'strdl inline: no usable mini-notation in widget calls' }
-  end
-  return lines
-end
-
 -- One section per widget call, keeping the source line it came from so the
 -- renderer can place each widget directly below that line.
 local function code_sections(code, opts)
   local width = math.max(8, math.min(opts and opts.width or 32, 64))
-  local calls = widget_calls(code)
-  if #calls == 0 then
-    return { { row = 0, lines = code_lines(code, opts) } }
-  end
   local sections = {}
-  for _, call in ipairs(calls) do
+  for _, call in ipairs(widget_calls(code)) do
     local body = pattern_lines(call.text, width)
     if body then
       sections[#sections + 1] = {
@@ -108,10 +89,17 @@ local function code_sections(code, opts)
       }
     end
   end
-  if #sections == 0 then
-    sections[1] = { row = 0, lines = { 'strdl inline: no usable mini-notation in widget calls' } }
-  end
   return sections
+end
+
+local function code_lines(code, opts)
+  local lines = {}
+  for _, section in ipairs(code_sections(code, opts)) do
+    for _, line in ipairs(section.lines) do
+      lines[#lines + 1] = line
+    end
+  end
+  return lines
 end
 
 local function defer(fn)
@@ -151,7 +139,7 @@ function M.new(options)
     local immediate = defer(function()
       vim.api.nvim_buf_clear_namespace(bufnr, self.ns, 0, -1)
       if type(sections) ~= 'table' or #sections == 0 then
-        sections = { { row = 0, lines = { 'strdl native: waiting for pattern events' } } }
+        return
       end
       for _, section in ipairs(sections) do
         if placed >= self.max_lines then

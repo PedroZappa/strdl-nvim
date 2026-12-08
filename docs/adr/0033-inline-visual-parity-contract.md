@@ -6,9 +6,25 @@
   `inline`, `visual.eval_inline` defaults to true so evaluation posts inline
   output, and the renderer emits one text widget per detected widget call in
   the evaluated code (lightweight text detection, not parser-based), anchored
-  below the source line that created each widget. Playhead, color mapping,
+  below the source line that created each widget, and only for the six
+  REPL-registered graphics methods listed below. Playhead, color mapping,
   option parsing, and per-event source mapping remain target
   behavior owned by R-40–R-44; R-41/R-42 are still Proposed.
+
+## Verified inline graphics methods
+
+The vendored Strudel REPL bundle registers exactly six inline graphics widget
+methods (`runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:46347-46387`):
+
+`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`
+
+They are chained Pattern methods (`note("c4 e4")._pianoroll({ cycles: 4 })`).
+The REPL transpiler detects only these `CallExpression` callee names and gives
+each occurrence its own widget id (`index-1NNF4L0p.js:14070-14090`). `_print`
+(1.4.0+) is a text widget, not graphics; `wordfall` is a non-inline draw view;
+`slider` is a control widget; `.color()`, `.label()`, `.s()`, and `.note()` do
+not render graphics. The plugin's inline renderer therefore uses this allowlist
+and renders nothing for other code.
 
 ## Context
 

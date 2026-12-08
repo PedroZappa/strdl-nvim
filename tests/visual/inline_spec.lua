@@ -163,7 +163,7 @@ test.run('inline anchor follows StrdlEvalPre', function()
       bufnr = bufnr,
       range = { start_row = 2, end_row = 2 },
       scope = 'line',
-      code = 'note("bd sd hh*2 cp")',
+      code = 'note("bd sd hh*2 cp")._pianoroll()',
     },
   })
 

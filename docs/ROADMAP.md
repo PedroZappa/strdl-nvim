@@ -527,8 +527,12 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
   widgets by default (`visual.eval_inline`), and made the renderer emit one
   text widget per detected widget call, anchored below the source line that
   created it; `tests/visual/inline_default_spec.lua` covers the reported
-  `multiple.strudel` case and passed 4/4. `NO_COLOR=1 make check` passed
-  315/315 across 46 specs. `README.md`, `SPEC.md`,
+  `multiple.strudel` case and passed 5/5. Inspection of the vendored Strudel
+  REPL bundle (`index-1NNF4L0p.js:46347-46387`) established the exact inline
+  graphics allowlist (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`,
+  `_pitchwheel`, `_spectrum`); rendering is now restricted to those chained
+  methods, and fixtures use real Strudel syntax. `NO_COLOR=1 make check` passed
+  316/316 across 46 specs. `README.md`, `SPEC.md`,
   `doc/strdl.txt`, and `docs/USER_MANUAL.md` distinguish current from target
   behavior; a docs scan guards against parity overclaims. Per the 2026-12-08
   decision the target is native-text first, additive event fields only,

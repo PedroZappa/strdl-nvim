@@ -51,8 +51,8 @@ end
 local function source_buffer()
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, {
-    '_pianoroll(note("c4 e4"))',
-    '_punchcard(s("bd sd"))',
+    'note("c4 e4")._pianoroll()',
+    's("bd sd")._punchcard()',
   })
   vim.api.nvim_win_set_buf(0, bufnr)
   return bufnr
@@ -116,7 +116,7 @@ test.run('eval_inline=false suppresses automatic inline output', function()
   })
   vim.api.nvim_exec_autocmds('User', {
     pattern = 'StrdlEvalPre',
-    data = { bufnr = bufnr, range = { start_row = 0, end_row = 2 }, code = '_pianoroll(note("c4 e4"))' },
+    data = { bufnr = bufnr, range = { start_row = 0, end_row = 2 }, code = 'note("c4 e4")._pianoroll()' },
   })
   vim.api.nvim_exec_autocmds('User', {
     pattern = 'StrdlEvalPost',
@@ -175,6 +175,25 @@ test.run('each widget renders below its own source line', function()
   test.ok(text_of(second):find('bd sd', 1, true) ~= nil, 'second anchor holds its pattern')
   test.eq(vim.deep_equal(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), before), true,
     'per-line rendering does not mutate source lines')
+end)
+
+test.run('plain patterns and non-graphic methods render no inline widget', function()
+  local bufnr = source_buffer()
+  setup()
+  local range = { start_row = 0, end_row = 2 }
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPre',
+    data = {
+      bufnr = bufnr, range = range, scope = 'buffer',
+      code = 'note("c4 e4").color("red").s("piano")._foo("bd sd")',
+    },
+  })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPost',
+    data = { bufnr = bufnr, range = range, scope = 'buffer', ok = true },
+  })
+  test.eq(#vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, {}), 0,
+    'no graphic method means no inline extmark')
 end)
 
 visual.stop({ source = 'all' })
