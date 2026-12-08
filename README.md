@@ -36,10 +36,11 @@ work record and [`docs/ROADMAP.md`](docs/ROADMAP.md) for deferred work.
   (filetype `strdl-visual`) with an auto-detected image backend
   (`vim.ui.img` 0.13+, `image.nvim`, `ueberzugpp`, ANSI, ASCII), six canonical
   draw views, focus projection, accessible fallbacks, and a native `steps`
-  visualizer that needs no image protocol. An `inline` layout renders a
-  code-derived text widget as virtual lines directly under the evaluated code
-  line, without opening a window or changing the buffer; full web-REPL widget
-  parity is a documented target, not current behavior (ADR-0033).
+  visualizer that needs no image protocol. The default `inline` layout renders
+  code-derived text widgets as virtual lines directly under the evaluated code
+  line, one per detected widget call, without opening a window or changing the
+  buffer. Pass `layout = 'float'` for a window; playhead, color mapping, and
+  option parsing remain target behavior (ADR-0033).
 - **Safe evaluation** — whole-buffer default with explicit fragments, bounded
   history, latest-only coalescing, parse/size safety, and non-modal feedback.
 - **Snippets and samples** — optional `:Telescope strdl snippets` / `samples`

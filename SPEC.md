@@ -222,9 +222,10 @@ tests/
 - There is exactly one default session, `default`. `:StrdlStart` owns helper and Chromium processes; `:StrdlConnect` attaches to an external helper; `:StrdlDisconnect` never kills it. `VimLeavePre` cleans up anything the plugin owns.
 - Evaluation carries an explicit `bufnr` and no hidden synced buffer. `:StrdlEval` / `strdl.eval()` with no arguments mean `buffer`; `<leader>se` remains `auto`.
 - Auto-eval defaults to `refresh_only`: it may refresh a running set but must not start one. A skipped not-started eval is a non-modal notice. At most one eval is in flight, with latest-only coalescing.
-- Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`. Layouts are `float|split|buffer|focus|inline`; `inline` renders the native source as virtual lines under the evaluated code line without a managed window and is Neovim-only (the helper is told `buffer`). The `visual_visibility` event pauses capture when a source is not visible, and the helper method is `visual.visibility` with `visual_visibility` as an alias. The inline widget is currently a code-derived
-text approximation; the native-text parity target and its explicit non-goals
-are owned by ADR-0033 and are not implemented claims.
+- Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`. Layouts are `float|split|buffer|focus|inline`; `inline` renders the native source as virtual lines under the evaluated code line without a managed window and is Neovim-only (the helper is told `buffer`). The `visual_visibility` event pauses capture when a source is not visible, and the helper method is `visual.visibility` with `visual_visibility` as an alias. The inline widget is code-derived text: evaluation posts one widget per
+detected widget call, with no window or buffer mutation. Playhead, colors,
+option parsing, and per-event source mapping remain target behavior under
+ADR-0033; R-41/R-42 still own those increments.
 - Linux and macOS are the first-release targets; Windows is later/best-effort. Kitty graphics are the best path, with WezTerm/iTerm2/tmux passthrough best-effort and ANSI/ASCII as the fallback.
 
 ## 6. Configuration
@@ -334,7 +335,8 @@ require('strdl').setup({
     enable = true,
     sources = { 'draw', 'hydra', 'native' },
     default_source = 'all',
-    layout = 'float', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
+    layout = 'inline', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
+    eval_inline = true, -- post inline widgets after evaluation
     inline = { max_lines = 18, show_header = true },
     image = {
       backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false

@@ -2,26 +2,13 @@ local M = {}
 
 M.NAMESPACE = 'strdl_visual_inline'
 
--- Turn a Strudel mini-notation string from the evaluated code into a compact
--- text widget. This keeps inline visuals independent of helper frame/event
--- delivery: the widget appears as soon as the evaluation is posted.
-local function code_lines(code, opts)
-  opts = opts or {}
-  local width = math.max(8, math.min(opts.width or 32, 64))
-  local best = ''
-  for _, quoted in ipairs({ '"([^"]*)"', "'([^']*)'" }) do
-    for value in tostring(code or ''):gmatch(quoted) do
-      if #value > #best then
-        best = value
-      end
-    end
-  end
-  if best == '' then
-    return { 'strdl inline: no mini-notation string in the evaluated code' }
-  end
-
+-- Turn Strudel mini-notation from the evaluated code into compact text
+-- widgets. Widget calls are detected syntax-only from the evaluated text;
+-- the renderer stays independent of helper frame/event delivery so output
+-- appears as soon as the evaluation is posted.
+local function pattern_lines(text, width)
   local steps = {}
-  for token in best:gmatch('%S+') do
+  for token in text:gmatch('%S+') do
     local name, count = token:match('^(.-)%*(%d+)$')
     name = name or token
     count = math.min(tonumber(count or '1') or 1, width)
@@ -36,21 +23,63 @@ local function code_lines(code, opts)
       break
     end
   end
-
   if #steps == 0 then
-    return { 'strdl inline: empty mini-notation string' }
+    return nil
   end
-
-  local row = table.concat(steps, ' ')
   local beats = {}
   for index = 1, #steps do
     beats[index] = (index - 1) % 4 == 0 and '|' or ' '
   end
-  return {
-    'strdl inline steps  pattern=' .. best,
-    table.concat(beats),
-    row,
-  }
+  return { table.concat(beats), table.concat(steps, ' ') }
+end
+
+local function widget_calls(code)
+  local calls = {}
+  for name, body in tostring(code or ''):gmatch('_(%w+)%s*%(([^)]*)%)') do
+    local value = body:match('"([^"]*)"') or body:match("'([^']*)'")
+    if value and value ~= '' then
+      calls[#calls + 1] = { name = name, text = value }
+    end
+  end
+  return calls
+end
+
+local function code_lines(code, opts)
+  opts = opts or {}
+  local width = math.max(8, math.min(opts.width or 32, 64))
+  local calls = widget_calls(code)
+  if #calls == 0 then
+    local best = ''
+    for _, quoted in ipairs({ '"([^"]*)"', "'([^']*)'" }) do
+      for value in tostring(code or ''):gmatch(quoted) do
+        if #value > #best then
+          best = value
+        end
+      end
+    end
+    if best == '' then
+      return { 'strdl inline: no mini-notation string in the evaluated code' }
+    end
+    local body = pattern_lines(best, width)
+    if not body then
+      return { 'strdl inline: empty mini-notation string' }
+    end
+    return { 'strdl inline steps  pattern=' .. best, body[1], body[2] }
+  end
+
+  local lines = {}
+  for _, call in ipairs(calls) do
+    local body = pattern_lines(call.text, width)
+    if body then
+      lines[#lines + 1] = 'strdl inline ' .. call.name .. '  pattern=' .. call.text
+      lines[#lines + 1] = body[1]
+      lines[#lines + 1] = body[2]
+    end
+  end
+  if #lines == 0 then
+    return { 'strdl inline: no usable mini-notation in widget calls' }
+  end
+  return lines
 end
 
 local function defer(fn)

@@ -416,8 +416,7 @@ function M.setup(cfg, options)
     group = INLINE_GROUP,
     pattern = 'StrdlEvalPost',
     callback = function(args)
-      local record = current and current.state:source('native')
-      if not current or not record or not record.active or record.layout ~= 'inline' then
+      if not current then
         return
       end
       local data = args.data or {}
@@ -425,8 +424,17 @@ function M.setup(cfg, options)
         bufnr = data.bufnr,
         source_range = data.range,
       })
-      record.anchor_bufnr = anchor_bufnr
-      record.anchor_row = anchor_row
+      if not anchor_bufnr then
+        return
+      end
+      local record = current.state:source('native')
+      if record and record.active and record.layout == 'inline' then
+        record.anchor_bufnr = anchor_bufnr
+        record.anchor_row = anchor_row
+      end
+      if current.cfg.visual.eval_inline == false then
+        return
+      end
       local code = data.code or (current.anchor and current.anchor.code)
       if not code then
         return
@@ -434,7 +442,7 @@ function M.setup(cfg, options)
       local lines = current.inline:from_code(code, {
         width = current.cfg.visual.native and current.cfg.visual.native.width or 32,
       })
-      current.inline:render(record.anchor_bufnr, record.anchor_row, lines, {
+      current.inline:render(anchor_bufnr, anchor_row, lines, {
         highlight = 'StrdlVisualNote',
       })
     end,
@@ -563,6 +571,15 @@ function M.show(opts)
     sources, source_err = requested_sources(opts, current.cfg.visual.default_source)
     if source_err then
       return nil, source_err
+    end
+  elseif opts.layout == nil and layout == 'inline' then
+    -- Inline is the default, but an explicitly requested image source still
+    -- needs a window because PNG frames cannot live in virtual lines.
+    for _, source in ipairs(sources or {}) do
+      if source ~= 'native' then
+        layout = 'float'
+        break
+      end
     end
   end
   if layout == 'inline' then

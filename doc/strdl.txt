@@ -215,7 +215,8 @@ Call strdl.setup() once during startup. Defaults:
       enable = true,
       sources = { 'draw', 'hydra', 'native' },
       default_source = 'all',
-      layout = 'float',
+      layout = 'inline',
+      eval_inline = true,
       image = {
         backend = 'auto',
         fps = 15,
@@ -304,10 +305,14 @@ runtime.engine.autoplay_gesture replaces the old ambiguous boolean default:
 false means "never simulate a gesture" and 'prompt' means "ask on first
 audio start". See |strdl-consent|.
 
-visual.layout accepts 'float', 'split', 'buffer', 'focus', or 'inline'. The
-'inline' layout renders native pattern text as virtual lines below the
-evaluated code line; visual.inline.max_lines and visual.inline.show_header
-control its height and header. Older
+visual.layout accepts 'float', 'split', 'buffer', 'focus', or 'inline' and
+defaults to 'inline'. The 'inline' layout renders native pattern text as
+virtual lines below the evaluated code line; visual.inline.max_lines and
+visual.inline.show_header control its height and header. visual.eval_inline
+defaults to true, so evaluation posts one code-derived text widget per
+detected widget call without opening a window. An explicitly requested image
+source still gets a window. Playhead, colors, and option parsing remain
+target behavior (ADR-0033). Older
 drafts called this field visual.image.target; "layout" is canonical.
 visual.sources replaces the older visual.targets field, and
 visual.default_source replaces visual.source. visual.native.style uses
@@ -641,9 +646,9 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
   composition buffer explicit. The 'inline' layout opens no visual window: a
   native pattern widget is drawn as virtual lines below the evaluated code
   line. It is text-only; PNG draw/hydra frames still require a window layout.
-  The current widget is code-derived and bounded; widget-call detection,
-  options, playhead, colors, and active-step highlighting are target behavior
-  only (ADR-0033), not implemented parity.
+  The widget is code-derived and bounded; each detected widget call in the
+  evaluated code produces one text widget. Option parsing, playhead, colors,
+  and per-event active-step highlighting remain target behavior (ADR-0033).
 - :StrdlVisualSummary gives a textual summary of active streams;
   :StrdlVisualSnapshot [path] saves a local PNG from the helper or a buffered
   draw/hydra frame. Native snapshot is unsupported; the summary is its text

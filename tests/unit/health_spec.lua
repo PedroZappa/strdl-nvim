@@ -22,7 +22,7 @@ test.run('health report has stable fields', function()
   test.eq(report.runtime.provider, 'headless', 'default provider')
   test.eq(report.runtime.consent, 'not granted', 'default consent')
   test.eq(report.visual.default_source, 'all', 'visual default source')
-  test.eq(report.visual.layout, 'float', 'visual layout')
+  test.eq(report.visual.layout, 'inline', 'visual layout')
   test.ok(test.contains(report.visual.backends, 'ansi'), 'ANSI fallback reported')
 end)
 

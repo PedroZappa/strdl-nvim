@@ -1,0 +1,140 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local config = require('strdl.config')
+local visual = require('strdl.visual')
+local inline = require('strdl.visual.inline')
+
+local NS = vim.api.nvim_create_namespace(inline.NAMESPACE)
+
+local function new_session()
+  local handlers = {}
+  local session = { name = 'default', requests = {} }
+  function session:subscribe_events(handler)
+    handlers[#handlers + 1] = handler
+    return function() end
+  end
+  function session:control(method, args, callback)
+    self.requests[#self.requests + 1] = { method = method, params = args[1] }
+    local result = {}
+    if method == 'start_visual' then
+      result.stream_id = args[1].source .. '-1'
+    end
+    if callback then
+      callback(nil, result)
+    end
+  end
+  function session:status()
+    return { state = 'ready', provider = 'fake', session = 'default' }
+  end
+  function session:transition() end
+  return session
+end
+
+local function setup()
+  local session = new_session()
+  local ok, cfg = config.setup({
+    config_version = 1,
+    runtime = { enable = false, provider = 'noop' },
+  })
+  test.ok(ok, 'config setup succeeds: ' .. table.concat(config.errors(), '; '))
+  visual.setup(cfg, {
+    session = session,
+    features = { ['vim.ui.img'] = false, ['image.nvim'] = false, ueberzugpp = false, ansi = false, ascii = false },
+    notify = function() end,
+  })
+  return session
+end
+
+local function source_buffer()
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, {
+    '_pianoroll(note("c4 e4"))',
+    '_punchcard(s("bd sd"))',
+  })
+  vim.api.nvim_win_set_buf(0, bufnr)
+  return bufnr
+end
+
+local function inline_text(bufnr)
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, { details = true })
+  local text = ''
+  for _, mark in ipairs(marks) do
+    for _, line in ipairs(mark[4].virt_lines or {}) do
+      for _, chunk in ipairs(line) do
+        text = text .. tostring(chunk[1]) .. '\n'
+      end
+    end
+  end
+  return text
+end
+
+test.run('inline is the default layout and eval renders inline', function()
+  local bufnr = source_buffer()
+  local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
+  local windows = #vim.api.nvim_list_wins()
+  setup()
+  test.eq(config.get().visual.layout, 'inline', 'default layout is inline')
+  test.eq(config.get().visual.eval_inline, true, 'eval renders inline by default')
+  local result, err = visual.show({})
+  test.eq(err, nil, tostring(err and err.message))
+  test.eq(result.sources.native.layout, 'inline', 'default show uses inline')
+  test.eq(#vim.api.nvim_list_wins(), windows, 'default show opens no float window')
+
+  local code = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), '\n')
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPre',
+    data = { bufnr = bufnr, range = { start_row = 0, end_row = 2 }, scope = 'buffer', code = code },
+  })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPost',
+    data = { bufnr = bufnr, range = { start_row = 0, end_row = 2 }, scope = 'buffer', ok = true },
+  })
+  local text = inline_text(bufnr)
+  test.ok(text:find('pianoroll', 1, true) ~= nil, 'pianoroll widget rendered')
+  test.ok(text:find('punchcard', 1, true) ~= nil, 'punchcard widget rendered')
+  test.ok(text:find('c4 e4', 1, true) ~= nil, 'first mini string rendered')
+  test.ok(text:find('bd sd', 1, true) ~= nil, 'second mini string rendered')
+  test.eq(vim.deep_equal(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), before), true,
+    'buffer lines are untouched')
+end)
+
+test.run('eval_inline=false suppresses automatic inline output', function()
+  local bufnr = source_buffer()
+  local ok, cfg = config.setup({
+    config_version = 1,
+    visual = { eval_inline = false },
+    runtime = { enable = false, provider = 'noop' },
+  })
+  test.ok(ok, 'config accepts eval_inline=false')
+  visual.setup(cfg, {
+    session = new_session(),
+    features = { ['vim.ui.img'] = false, ['image.nvim'] = false, ueberzugpp = false, ansi = false, ascii = false },
+    notify = function() end,
+  })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPre',
+    data = { bufnr = bufnr, range = { start_row = 0, end_row = 2 }, code = '_pianoroll(note("c4 e4"))' },
+  })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPost',
+    data = { bufnr = bufnr, range = { start_row = 0, end_row = 2 }, ok = true },
+  })
+  test.eq(inline_text(bufnr), '', 'no automatic inline widget')
+end)
+
+test.run('explicit image source still gets a window', function()
+  local bufnr = source_buffer()
+  local windows = #vim.api.nvim_list_wins()
+  setup()
+  local result, err = visual.show({ source = 'draw' })
+  test.eq(err, nil, tostring(err and err.message))
+  test.eq(result.sources.draw.layout, 'float', 'float fallback for image source')
+  test.ok(#vim.api.nvim_list_wins() > windows, 'a float window was opened')
+end)
+
+visual.stop({ source = 'all' })
+config.setup({ config_version = 1 })
+test.finish()

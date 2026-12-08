@@ -500,13 +500,16 @@ output. Capture pauses when a managed window is hidden and
 
 ### 8.2.1 Inline visuals
 
-`:StrdlVisual native inline` renders a text pattern widget as **virtual lines
-below the code line that was evaluated**, without opening a visual window,
-split, or new buffer. The current output is a code-derived text widget plus a
-bounded native grid. It is **not yet** equivalent to Strudel's inline
-`_pianoroll()` / `_punchcard()` widgets: widget-call detection, options,
-playhead, color mapping, and active-step highlighting are target behavior only
-(ADR-0033). R-40–R-44 implement that target incrementally; no pixel or
+Inline is now the default: `:StrdlVisual` renders a text pattern widget as
+**virtual lines below the code line that was evaluated**, without opening a
+visual window, split, or new buffer. Evaluation also posts the inline widget
+by default (`visual.eval_inline = true`). Each detected widget call in the
+evaluated code produces one bounded, code-derived text widget, so a block with
+`_pianoroll()` and `_punchcard()` shows both. Pass `:StrdlVisual native float`
+(or set `visual.layout = 'float'`) for a window; an explicitly requested image
+source still gets one. This is **not** web-REPL parity: widget options,
+playhead, color mapping, and per-event active-step highlighting remain target
+behavior (ADR-0033) implemented incrementally by R-40–R-44. No pixel or
 canvas/WebGL fidelity is promised.
 
 To check this interactively from a checkout, run `make visual-session`; it opens

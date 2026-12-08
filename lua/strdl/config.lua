@@ -92,7 +92,8 @@ local defaults = {
     enable = true,
     sources = { 'draw', 'hydra', 'native' },
     default_source = 'all',
-    layout = 'float',
+    layout = 'inline',
+    eval_inline = true,
     inline = { max_lines = 18, show_header = true },
     image = {
       backend = 'auto',
@@ -568,6 +569,9 @@ local function validate(cfg)
 
   if not one_of(cfg.visual.layout, { 'float', 'split', 'buffer', 'focus', 'inline' }) then
     last_errors[#last_errors + 1] = 'visual.layout must be float, split, buffer, focus, or inline'
+  end
+  if type(cfg.visual.eval_inline) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'visual.eval_inline must be a boolean'
   end
   if type(cfg.visual.inline) ~= 'table' then
     last_errors[#last_errors + 1] = 'visual.inline must be a table'

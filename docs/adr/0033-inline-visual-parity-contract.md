@@ -2,8 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
-- **Implementation:** Contract only. The target below is **not** implemented yet;
-  R-40–R-44 own the incremental work and each item needs its own evidence.
+- **Implementation:** Partial (2026-12-08). `visual.layout` now defaults to
+  `inline`, `visual.eval_inline` defaults to true so evaluation posts inline
+  output, and the renderer emits one text widget per detected widget call in
+  the evaluated code (lightweight text detection, not parser-based). Playhead,
+  color mapping, option parsing, and per-event source mapping remain target
+  behavior owned by R-40–R-44; R-41/R-42 are still Proposed.
 
 ## Context
 
@@ -23,10 +27,13 @@ has a testable target.
 
 ## Decision
 
-1. **Native text is the parity baseline.** The inline target is the native
-   `steps`, `pianoroll`, and `punchcard` views rendered as virtual lines with
-   extmarks and highlights. It stays terminal- and colorscheme-friendly,
-   bounded by `visual.inline.max_lines`, and never mutates the source buffer.
+1. **Native text is the parity baseline and now the default.** The inline
+   target is the native `steps`, `pianoroll`, and `punchcard` views rendered as
+   virtual lines with extmarks and highlights. `visual.layout` defaults to
+   `inline` and evaluation posts code-derived inline widgets by default;
+   an explicit image source still gets a window. Output stays terminal- and
+   colorscheme-friendly, bounded by `visual.inline.max_lines`, and never
+   mutates the source buffer.
 2. **Target behaviors** (none claimed implemented by this ADR):
    - active mini-notation step highlighting driven by playback;
    - detection of inline widget calls (`_pianoroll()`, `_punchcard()`, and
