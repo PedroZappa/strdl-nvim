@@ -592,7 +592,15 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-42 — Live native inline renderer with playhead and color
 
-- [ ] **Status:** Proposed
+- [ ] **Status:** In progress
+- **Evidence:** on 2026-12-08, `lua/strdl/visual/animation.lua` renders animated
+  inline frames from the R-51 clock and R-40 events: the playhead advances with
+  scheduler time, sounding steps highlight, the cycle/phase readout updates,
+  and `reduce_motion` freezes the sweep. `editor.runtime_visual` now defaults to
+  true so evaluation produces moving graphics without extra setup.
+  `tests/visual/animation_spec.lua` passed 4/4 and `tests/visual/runtime_spec.lua`
+  10/10. Still outstanding: labels, colour mapping, transformation-aware
+  punchcard colour, the opt-in real hidden-engine check, and a latency baseline.
 - **Problem:** the current live grid is static ASCII glyphs with no playhead, color mapping, label options, active-step highlight, or transformation-aware punchcard view.
 - **Outcome:** drive the extmark/virtual-line renderer from enriched `pattern_events`; support `steps`, `pianoroll`, and, where the contract allows, `punchcard`, with playhead, `.color()` mapping, labels, and options. Keep the no-window, no-buffer-mutation, bounded-height, and accessibility guarantees.
 - **Depends on:** R-39–R-41, ADR-0016.

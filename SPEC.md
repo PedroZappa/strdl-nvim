@@ -373,7 +373,7 @@ require('strdl').setup({
   editor = {
     enable = false, -- opt-in internal editor engine (ADR-0032)
     providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
-    runtime_visual = false,
+    runtime_visual = true,
     navigation = false,
     documentation = false,
     semantic_highlights = false,

@@ -7,6 +7,7 @@ local config = require('strdl.config')
 local editor = require('strdl.editor')
 local source_map = require('strdl.source_map')
 local runtime_visual = require('strdl.visual.runtime')
+local INLINE_NS = vim.api.nvim_create_namespace(require('strdl.visual.inline').NAMESPACE)
 
 local buffers = {}
 
@@ -46,7 +47,7 @@ end
 
 test.run('runtime visual config is validated and opt-in', function()
   test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
-  test.eq(config.get().editor.runtime_visual, false, 'runtime visual disabled by default')
+  test.eq(config.get().editor.runtime_visual, true, 'animated runtime visuals enabled by default')
   test.eq(config.setup({ config_version = 1, editor = { runtime_visual = 'yes' } }), false,
     'non-boolean runtime_visual rejected')
   config.setup({ config_version = 1 })
@@ -176,6 +177,35 @@ test.run('explicit active flag selects sounding events', function()
     },
   } })
   test.eq(#marks(bufnr), 2, 'only the active event mark plus the cycle label')
+end)
+
+test.run('pattern events animate the registered inline widgets', function()
+  source_map.clear()
+  local bufnr = scratch({ 'note("c4 e4")._pianoroll()' })
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  test.eq(runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4 e4', row = 0, options = {} },
+  }), true, 'widget descriptors registered')
+  test.eq(runtime_visual.status().widgets, 1, 'widget count reported')
+
+  local function emit(time)
+    session:emit({ type = 'pattern_events', params = {
+      cycle = 3, time = time, session = 'default', events = {},
+    } })
+    local marks = vim.api.nvim_buf_get_extmarks(bufnr, INLINE_NS, 0, -1, { details = true })
+    test.eq(#marks, 1, 'animated frame present')
+    return vim.inspect(marks[1][4].virt_lines)
+  end
+  local early = emit(3.25)
+  local late = emit(3.75)
+  test.ok(early ~= late, 'frame changes as playback time advances')
+  test.ok(early:find('>', 1, true) ~= nil, 'playhead glyph rendered')
+
+  runtime_visual.shutdown()
+  test.eq(#vim.api.nvim_buf_get_extmarks(bufnr, INLINE_NS, 0, -1, {}), 0,
+    'shutdown clears animated inline frames')
+  runtime_visual.setup({ editor = editor, session = fake_session(), enable = true })
 end)
 
 test.run('shutdown unsubscribes and removes the provider', function()

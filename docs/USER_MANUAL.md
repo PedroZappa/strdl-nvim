@@ -508,7 +508,10 @@ evaluated code produces one bounded, code-derived text widget anchored below
 the line that created it. Only Strudel's six REPL graphics methods are
 recognized: `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, and
 `_spectrum`, used as chained calls such as `note("c4 e4")._pianoroll()`.
-`.color()`, plain patterns, and other methods render no inline graphic. Pass
+`.color()`, plain patterns, and other methods render no inline graphic. While a
+set plays, the inline widget animates: the playhead marker advances, sounding
+steps highlight, and the cycle readout updates. `visual.accessible.reduce_motion`
+freezes the sweep. Pass
 `:StrdlVisual native float`
 (or set `visual.layout = 'float'`) for a window; an explicitly requested image
 source still gets one. This is **not** web-REPL parity: widget options,

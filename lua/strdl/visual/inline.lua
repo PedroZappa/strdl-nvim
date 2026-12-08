@@ -51,6 +51,8 @@ local function code_sections(code, opts)
     if body then
       sections[#sections + 1] = {
         row = call.row,
+        name = call.name,
+        text = call.text,
         source = call.source,
         options = call.options,
         source_range = call.source_range,
@@ -148,6 +150,47 @@ function M.new(options)
           virt_lines_overflow = 'trunc',
           priority = 100,
         })
+      end
+    end)
+    return immediate, nil
+  end
+
+  -- Animated frames carry explicit highlight chunks instead of plain lines.
+  function renderer:render_frames(bufnr, frames, opts)
+    if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+      return false, { code = 'invalid_buffer', message = 'inline visual needs a valid source buffer' }
+    end
+    local line_count = vim.api.nvim_buf_line_count(bufnr)
+    local placed = 0
+    local immediate = defer(function()
+      vim.api.nvim_buf_clear_namespace(bufnr, self.ns, 0, -1)
+      if type(frames) ~= 'table' then
+        return
+      end
+      for _, frame in ipairs(frames) do
+        if placed >= self.max_lines or type(frame.chunks) ~= 'table' then
+          break
+        end
+        local chunks = {}
+        for _, line in ipairs(frame.chunks) do
+          if placed >= self.max_lines then
+            break
+          end
+          chunks[#chunks + 1] = line
+          placed = placed + 1
+        end
+        if #chunks > 0 then
+          local anchor = math.max(0, math.floor(tonumber(frame.row) or 0))
+          if anchor >= line_count then
+            anchor = math.max(0, line_count - 1)
+          end
+          vim.api.nvim_buf_set_extmark(bufnr, self.ns, anchor, 0, {
+            virt_lines = chunks,
+            virt_lines_above = false,
+            virt_lines_overflow = 'trunc',
+            priority = 100,
+          })
+        end
       end
     end)
     return immediate, nil

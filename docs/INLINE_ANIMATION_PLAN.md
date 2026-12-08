@@ -116,7 +116,7 @@ additions, not replacements.
 - **Exit:** tests for chained calls, option objects, malformed input, multiple
   widgets; no new query files; buffer lines untouched.
 
-### Step 3 — Pianoroll + punchcard animation (R-42)
+### Step 3 — Pianoroll + punchcard animation (R-42, in progress)
 
 - Four-cycle scrolling window, active/inactive highlights, playhead column,
   labels, `vertical`/`flip*`/`fold`/`smear` approximations, colour mapping.

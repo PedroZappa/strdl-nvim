@@ -132,7 +132,7 @@ local defaults = {
   editor = {
     enable = false,
     providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
-    runtime_visual = false,
+    runtime_visual = true,
     navigation = false,
     documentation = false,
     semantic_highlights = false,

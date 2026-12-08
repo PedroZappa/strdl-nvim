@@ -3,6 +3,7 @@ local M = {}
 local runtime = require('strdl.runtime')
 local source_map = require('strdl.source_map')
 local clock = require('strdl.visual.clock')
+local animation = require('strdl.visual.animation')
 
 local editor = nil
 local AUGROUP = 'strdl_visual_runtime'
@@ -20,11 +21,20 @@ local state = {
   playing = false,
   latest = nil,
   clock = nil,
+  widgets = {},
+  animator = nil,
 }
 
 local function clear()
   if state.enabled and editor then
     editor.decorations.clear_provider(PROVIDER)
+  end
+  if state.animator then
+    for bufnr in pairs(state.widgets) do
+      if vim.api.nvim_buf_is_valid(bufnr) then
+        state.animator.renderer:clear(bufnr)
+      end
+    end
   end
   state.cycle = nil
   state.playing = false
@@ -124,6 +134,47 @@ function M.flush()
   return result
 end
 
+-- Called by the eval hook with the widget descriptors found in evaluated code.
+-- They are the target for animated frames driven by later pattern events.
+function M.note_widgets(bufnr, sections)
+  if not state.enabled or type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return false
+  end
+  local widgets = {}
+  for _, section in ipairs(sections or {}) do
+    if type(section.options) == 'table' or section.source then
+      widgets[#widgets + 1] = {
+        name = section.name,
+        text = section.text,
+        row = section.row,
+        options = section.options,
+      }
+    end
+  end
+  if #widgets == 0 then
+    state.widgets[bufnr] = nil
+    return false
+  end
+  state.widgets[bufnr] = widgets
+  return true
+end
+
+local function animate(params)
+  if not state.animator then
+    return false
+  end
+  local rendered = false
+  for bufnr, widgets in pairs(state.widgets) do
+    if vim.api.nvim_buf_is_valid(bufnr) then
+      state.animator:render(bufnr, widgets, params, state.clock)
+      rendered = true
+    else
+      state.widgets[bufnr] = nil
+    end
+  end
+  return rendered
+end
+
 function M.on_event(event)
   if type(event) ~= 'table' then
     return false
@@ -144,6 +195,7 @@ function M.on_event(event)
       batch = params,
       session = params.session or (state.session and state.session.name) or 'default',
     }
+    animate(params)
     -- Runtime callbacks can run in a fast event; window/buffer work is
     -- scheduled through Neovim's event loop. Tests call flush directly.
     if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
@@ -183,8 +235,11 @@ function M.setup(opts)
   end
   editor = opts.editor
   state.clock = clock.new({ reduce_motion = opts.reduce_motion == true })
+  state.animator = animation.new({ max_lines = opts.max_lines })
   source_map.setup()
-  editor.register_provider(PROVIDER)
+  if editor.is_enabled() then
+    editor.register_provider(PROVIDER)
+  end
   state.enabled = true
   state.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   vim.api.nvim_create_autocmd('User', {
@@ -224,6 +279,7 @@ function M.status()
     playing = state.playing,
     anchor = source_map.status(),
     clock = state.clock and clock.status(state.clock) or nil,
+    widgets = vim.tbl_count(state.widgets),
   }
 end
 
@@ -236,13 +292,15 @@ function M.shutdown()
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil
   end
-  if editor then
+  if editor and editor.is_enabled() then
     pcall(editor.unregister_provider, PROVIDER)
   end
   clear()
   source_map.shutdown()
   state.session = nil
   state.clock = nil
+  state.animator = nil
+  state.widgets = {}
   state.enabled = false
   editor = nil
 end

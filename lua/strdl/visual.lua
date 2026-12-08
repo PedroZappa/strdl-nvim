@@ -12,6 +12,7 @@ local snapshot_module = require('strdl.visual.snapshot')
 local accessibility = require('strdl.visual.accessibility')
 local summary_module = require('strdl.visual.summary')
 local inline_renderer = require('strdl.visual.inline')
+local runtime_visual = require('strdl.visual.runtime')
 
 local FILETYPE = 'strdl-visual'
 local TRANSITION_HOOK = '__strdl_visual_transition_hook'
@@ -453,6 +454,7 @@ function M.setup(cfg, options)
       current.inline:render_at(anchor_bufnr, sections, {
         highlight = 'StrdlVisualNote',
       })
+      pcall(runtime_visual.note_widgets, anchor_bufnr, sections)
     end,
     desc = 'strdl.nvim inline visual eval refresh',
   })
