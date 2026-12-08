@@ -148,7 +148,7 @@ additions, not replacements.
 - **Exit:** ADR accepted; default path works with no analyser and no image
   backend; tests cover missing-analyser behavior.
 
-### Step 7 — Release gate and documentation (R-44)
+### Step 7 — Release gate and documentation (R-44, completed 2026-12-08)
 
 - State exactly which methods/animations are implemented, approximated, or
   out of scope; add the opt-in real inline check; keep CI deterministic.

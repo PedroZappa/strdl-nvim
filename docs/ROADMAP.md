@@ -592,18 +592,17 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-42 — Live native inline renderer with playhead and color
 
-- [ ] **Status:** In progress
-- **Evidence:** on 2026-12-08, `lua/strdl/visual/animation.lua` renders animated
-  inline frames from the R-51 clock and R-40 events: the playhead advances with
-  scheduler time, sounding steps highlight, the cycle/phase readout updates,
-  and `reduce_motion` freezes the sweep. `editor.runtime_visual` now defaults to
-  true so evaluation produces moving graphics without extra setup.
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, `lua/strdl/visual/animation.lua` rendered animated
+  inline frames from the R-51 clock and R-40 events: playhead, sounding-step
+  highlight, cycle readout, labels, colour mapping, multiple anchors, bounded
+  height/extmarks, and `reduce_motion` freeze. `editor.runtime_visual` defaults
+  to true so evaluation produces moving graphics without extra setup.
   `tests/visual/animation_spec.lua` passed 9/9 and `tests/visual/runtime_spec.lua`
-  12/12. Labels, event colour mapping, and an advisory latency baseline
-  (`make perf-advisory`: eval p95 0.069 ms, frame p95 0.004 ms, zero overruns)
-  are now recorded. The opt-in real check exists as
-  `tests/integration/real_inline.mjs` but has not been executed; R-42 stays
-  `In progress` until that check passes.
+  12/12. `make perf-advisory` recorded eval p95 0.069 ms, frame p95 0.004 ms, and
+  zero budget overruns. `make real-engine-inline` passed against the local hidden
+  engine (`PASS: 1 pattern batches from the real hidden engine`) with no audio
+  consent, visible window, network, or telemetry.
 - **Problem:** the current live grid is static ASCII glyphs with no playhead, color mapping, label options, active-step highlight, or transformation-aware punchcard view.
 - **Outcome:** drive the extmark/virtual-line renderer from enriched `pattern_events`; support `steps`, `pianoroll`, and, where the contract allows, `punchcard`, with playhead, `.color()` mapping, labels, and options. Keep the no-window, no-buffer-mutation, bounded-height, and accessibility guarantees.
 - **Depends on:** R-39–R-41, ADR-0016.
@@ -631,12 +630,15 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-44 — Next-release gate and accurate documentation
 
-- [ ] **Status:** In progress
-- **Evidence:** docs now distinguish implemented animations from coarse native
-  approximations; `tests/integration/real_inline.mjs` and `make real-engine-inline`
-  provide the opt-in real check, and `docs/TEST_PLAN.md` records it as never part
-  of `make check`/`make verify`. The check has not been executed yet; the gate
-  stays open until it passes and R-42 is complete.
+- [x] **Status:** Done
+- **Evidence:** `README.md`, `SPEC.md`, `doc/strdl.txt`, `docs/USER_MANUAL.md`,
+  `docs/PLUGIN_SKELETON.md`, `docs/TEST_PLAN.md`, and `CHANGELOG.md` now state
+  exactly which inline animations are implemented and which remain coarse
+  native approximations. `tests/integration/real_inline.mjs` /
+  `make real-engine-inline` passed on 2026-12-08 and is recorded in
+  `docs/TEST_PLAN.md`; it is never part of `make check`/`make verify`.
+  `NO_COLOR=1 make check` passes 343/343 across 49 specs. R-39–R-43 all have
+  recorded exit-criteria evidence.
 - **Problem:** current docs overstate inline parity and the test plan has no opt-in real inline-graphics check; there is no acceptance gate for the next release.
 - **Outcome:** align `README.md`, `doc/strdl.txt`, `docs/USER_MANUAL.md`, `docs/PLUGIN_SKELETON.md`, `docs/TEST_PLAN.md`, and `CHANGELOG.md`; add an opt-in real inline check; define the next-release acceptance boundary from R-39–R-43.
 - **Depends on:** R-39–R-43.
