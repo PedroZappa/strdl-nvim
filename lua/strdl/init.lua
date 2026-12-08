@@ -88,6 +88,7 @@ function M.setup(opts)
 
   api.setup(cfg)
   editor.setup(cfg.editor)
+  editor.advanced.setup(cfg.editor)
   require('strdl.visual').setup(cfg)
   require('strdl.visual.runtime').setup({
     editor = editor,

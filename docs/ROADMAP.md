@@ -808,8 +808,26 @@ not claimed by R-49.
 
 ### R-50 — Advanced editor experience (Phase 6)
 
-- [ ] **Status:** Proposed
-- **Scope:** deliberately flexible; this is a pool of candidates, not a
+- [x] **Status:** Done
+- **Use case:** fast live-set editing — fewer keystrokes and less window
+  juggling while a pattern plays. This is the recorded justification for the
+  items implemented below; nothing was added merely because it appeared in the
+  candidate list.
+- **Selected scope:** structural navigation, contextual documentation,
+  advisory semantic highlights, and one interactive live-set panel. All four
+  are opt-in via `editor.*` flags and share the R-45 engine lifecycle.
+- **Excluded:** multiple-cursor integration (no native Neovim API; would add a
+  third-party dependency) and improved pattern visualization (still blocked by
+  the unresolved per-event source spans in R-40/R-41).
+- **Evidence:** on 2026-12-08, `make perf-advisory` recorded eval p95 0.062 ms,
+  frame p95 0.004 ms, and zero budget overruns before implementation.
+  `tests/unit/editor_advanced_spec.lua` passed 7/7 and `NO_COLOR=1 make check`
+  passed 308/308 across 44 specs. Implemented in `lua/strdl/editor/`
+  (`advanced.lua`, `navigation.lua`, `documentation.lua`, `semantic.lua`,
+  `panels.lua`). No new ADR was required: each item stays inside ADR-0032's
+  provider/decoration/UI boundaries rather than changing an architectural
+  responsibility.
+- **Scope note (historical):** originally a pool of candidates, not a
   commitment.
 - **Problem:** advanced navigation, documentation, and visualization ideas
   need evidence of real value before adding complexity.

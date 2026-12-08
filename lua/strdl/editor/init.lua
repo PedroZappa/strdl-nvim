@@ -4,11 +4,13 @@ local decorations = require('strdl.editor.decorations')
 local interactions = require('strdl.editor.interactions')
 local editing = require('strdl.editor.editing')
 local providers = require('strdl.editor.providers')
+local advanced = require('strdl.editor.advanced')
 
 M.decorations = decorations
 M.interactions = interactions
 M.editing = editing
 M.builtin_providers = providers
+M.advanced = advanced
 
 local AUGROUP = 'strdl_editor'
 local state = { enabled = false, augroup = nil, providers = {} }
@@ -133,6 +135,7 @@ function M.shutdown()
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil
   end
+  advanced.shutdown()
   providers.shutdown()
   decorations.clear_all()
   decorations.clear_highlights()

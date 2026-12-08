@@ -249,6 +249,10 @@ Call strdl.setup() once during startup. Defaults:
       enable = false, -- opt-in internal editor engine (ADR-0032)
       providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
       runtime_visual = false,
+      navigation = false,
+      documentation = false,
+      semantic_highlights = false,
+      panels = false,
     },
 
     snippets = {
@@ -284,7 +288,9 @@ matching, and indent, with no default mappings. Built-in LSP, Tree-sitter,
 Inspector, and Formatter providers can be enabled independently; formatting is
 only a capability-gated LSP adapter. The opt-in runtime_visual setting maps
 pattern events to the latest eval source range and adds no decoration when no
-mapping exists.
+mapping exists. Other opt-in editor flags add fast structural navigation,
+live-set shortcut documentation, advisory semantic highlight layers, and a
+managed live-set panel.
 
 Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled

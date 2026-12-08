@@ -96,7 +96,12 @@ strdl.nvim/
 │   │   │   ├── decorations.lua
 │   │   │   ├── interactions.lua
 │   │   │   ├── editing.lua
-│   │   │   └── providers.lua
+│   │   │   ├── providers.lua
+│   │   │   ├── advanced.lua
+│   │   │   ├── navigation.lua
+│   │   │   ├── documentation.lua
+│   │   │   ├── semantic.lua
+│   │   │   └── panels.lua
 │   │   ├── runtime/
 │   │   │   ├── init.lua
 │   │   │   ├── protocol.lua
@@ -218,6 +223,11 @@ Notes on the proposed tree:
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, and Formatter adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
 | `lua/strdl/visual/runtime.lua` | Opt-in runtime visualization consumer: maps pattern events to the shared anchor, applies editor decorations, and clears them on stop/disconnect/shutdown. |
+| `lua/strdl/editor/advanced.lua` | Opt-in R-50 aggregator sharing the engine setup/shutdown lifecycle. |
+| `lua/strdl/editor/navigation.lua` | Fast jumps between mini strings, logical blocks, and top-level statements; no buffer mutation. |
+| `lua/strdl/editor/documentation.lua` | Adds live-set shortcut documentation to the R-46 hover float. |
+| `lua/strdl/editor/semantic.lua` | Bounded, colorscheme-friendly advisory decoration layers from diagnostics, mini spans, and the source anchor. |
+| `lua/strdl/editor/panels.lua` | Reusable managed float panel plus a bounded live-set status panel. |
 | `lua/strdl/eval.lua` | Scope resolution (default `buffer`), explicit `bufnr`, fragment composition, parse/size safety, `should_hush` policy, bounded history, latest-only coalescing, auto-eval cancellation. |
 | `lua/strdl/logs.lua` | Bounded runtime log/error buffers, structured refusal/consent-denial entries, quickfix/scratch presentation, coalescing. |
 | `lua/strdl/ui.lua` | Statusline component, eval extmarks, non-modal warnings/skipped notices, `:StrdlInfo` data collection. |
@@ -425,6 +435,10 @@ local defaults = {
     enable = false,
     providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
     runtime_visual = false,
+    navigation = false,
+    documentation = false,
+    semantic_highlights = false,
+    panels = false,
   },
 
   diagnostics = {
