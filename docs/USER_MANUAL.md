@@ -502,10 +502,12 @@ output. Capture pauses when a managed window is hidden and
 
 `:StrdlVisual native inline` renders a text pattern widget as **virtual lines
 below the code line that was evaluated**, without opening a visual window,
-split, or new buffer. It is the Neovim equivalent of Strudel's inline
-`_pianoroll()` / `_punchcard()` widgets: upstream, a leading `_` places the
-widget inside the code; here the `inline` layout does so for the native
-`steps`, `pianoroll`, or `spiral` view.
+split, or new buffer. The current output is a code-derived text widget plus a
+bounded native grid. It is **not yet** equivalent to Strudel's inline
+`_pianoroll()` / `_punchcard()` widgets: widget-call detection, options,
+playhead, color mapping, and active-step highlighting are target behavior only
+(ADR-0033). R-40–R-44 implement that target incrementally; no pixel or
+canvas/WebGL fidelity is promised.
 
 To check this interactively from a checkout, run `make visual-session`; it opens
 an isolated Neovim instance with an inline native visual already active. The

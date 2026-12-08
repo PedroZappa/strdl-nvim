@@ -519,8 +519,16 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-39 — Define the inline visual parity contract
 
-- [ ] **Status:** Proposed
-- **Evidence:** official Strudel [visual feedback](https://strudel.cc/learn/visual-feedback) and [REPL manual](https://strudel.cc/technical-manual/repl); local inline demo and visual test layer above.
+- [x] **Status:** Done
+- **Evidence:** ADR-0033 is accepted and indexed; `tests/fixtures/inline/`
+  contains six target patterns plus `expected.json`; the new
+  `tests/unit/inline_contract_spec.lua` passed 3/3 and `NO_COLOR=1 make check`
+  passed 311/311 across 45 specs. `README.md`, `SPEC.md`, `doc/strdl.txt`, and
+  `docs/USER_MANUAL.md` now separate current behavior from target behavior; a
+  docs scan guards against parity overclaims. Per the 2026-12-08 decision the
+  target is native-text first, additive event fields only, deterministic gates
+  only, and no image-backed mode until R-43.
+- **Source evidence:** official Strudel [visual feedback](https://strudel.cc/learn/visual-feedback) and [REPL manual](https://strudel.cc/technical-manual/repl); local inline demo and visual test layer above.
 - **Problem:** `docs/USER_MANUAL.md` calls the inline layout the Neovim equivalent of `_pianoroll()` / `_punchcard()`, but only a text approximation exists. There is no recorded target behavior, option mapping, or parity boundary.
 - **Outcome:** accept an ADR defining the target: active mini-notation highlighting, inline widget calls and their options (`cycles`, `playhead`, `vertical`, `labels`, `flip*`, colors), multiple widgets per evaluated block, native-first rendering, and explicit non-goals for canvas/WebGL pixels. Correct `SPEC.md` and `USER_MANUAL.md` so current behavior and target behavior are distinguishable.
 - **Depends on:** ADR-0009, ADR-0016, Strudel `@strudel/web@1.3.0` local assets.

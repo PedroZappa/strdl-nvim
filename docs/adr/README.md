@@ -34,3 +34,4 @@
 | [0030](0030-offline-synth-only-audio.md) | Offline synth-only audio for the Neovim REPL | Accepted; superseded by 0031 |
 | [0031](0031-network-sample-maps.md) | Network sample maps for the Strudel REPL | Accepted |
 | [0032](0032-strdl-editor-engine.md) | Strdl Editor Engine as internal Neovim-native infrastructure | Accepted |
+| [0033](0033-inline-visual-parity-contract.md) | Inline visual parity contract (native-text first) | Accepted |

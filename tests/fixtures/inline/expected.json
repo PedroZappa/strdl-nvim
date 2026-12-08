@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "contract": "ADR-0033",
+  "note": "All entries describe target behavior, not implemented parity.",
+  "fixtures": [
+    {
+      "file": "steps-basic.strudel",
+      "status": "target",
+      "widget": "steps",
+      "steps": 4,
+      "options": {},
+      "playhead": false,
+      "colors": false,
+      "anchors": 1
+    },
+    {
+      "file": "pianoroll.strudel",
+      "status": "target",
+      "widget": "pianoroll",
+      "steps": 3,
+      "options": {},
+      "playhead": false,
+      "colors": false,
+      "anchors": 1
+    },
+    {
+      "file": "punchcard.strudel",
+      "status": "target",
+      "widget": "punchcard",
+      "steps": 4,
+      "options": {},
+      "playhead": false,
+      "colors": false,
+      "anchors": 1
+    },
+    {
+      "file": "options.strudel",
+      "status": "target",
+      "widget": "pianoroll",
+      "steps": 2,
+      "options": {
+        "cycles": 2,
+        "playhead": true,
+        "vertical": false,
+        "labels": true,
+        "flipX": true
+      },
+      "playhead": true,
+      "colors": false,
+      "anchors": 1
+    },
+    {
+      "file": "color.strudel",
+      "status": "target",
+      "widget": "steps",
+      "steps": 3,
+      "options": {},
+      "playhead": false,
+      "colors": true,
+      "anchors": 1
+    },
+    {
+      "file": "multiple.strudel",
+      "status": "target",
+      "widget": "pianoroll+punchcard",
+      "steps": 4,
+      "options": {},
+      "playhead": false,
+      "colors": false,
+      "anchors": 2
+    }
+  ]
+}

@@ -640,8 +640,10 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
   layout gives the visual window focus while keeping keyboard return to the
   composition buffer explicit. The 'inline' layout opens no visual window: a
   native pattern widget is drawn as virtual lines below the evaluated code
-  line, like Strudel's inline _pianoroll() widgets. It is text-only; PNG
-  draw/hydra frames still require a window layout.
+  line. It is text-only; PNG draw/hydra frames still require a window layout.
+  The current widget is code-derived and bounded; widget-call detection,
+  options, playhead, colors, and active-step highlighting are target behavior
+  only (ADR-0033), not implemented parity.
 - :StrdlVisualSummary gives a textual summary of active streams;
   :StrdlVisualSnapshot [path] saves a local PNG from the helper or a buffered
   draw/hydra frame. Native snapshot is unsupported; the summary is its text
