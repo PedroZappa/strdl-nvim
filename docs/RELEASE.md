@@ -55,6 +55,13 @@ visual frame and native pattern-event pipelines; whole-buffer-default
 evaluation with bounded history and non-modal feedback; and an optional
 Telescope snippets picker with an action-identical fallback.
 
+The inline layout now animates with live patterns: the six Strudel REPL
+graphics methods render as bounded Neovim virtual lines driven by scheduler
+time, pattern events, and optional analyser samples. Upstream painter geometry
+is reused additively under `strdl/1` (ADR-0035) with the local renderer as a
+fallback; no image backend, visible browser, or new dependency is required.
+Fidelity is native-text approximation, not canvas pixels.
+
 No telemetry is emitted. Composition text, frames, logs, and metrics stay
 local. Performance numbers are advisory and are never sent anywhere.
 

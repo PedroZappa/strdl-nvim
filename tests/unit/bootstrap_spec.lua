@@ -35,6 +35,13 @@ test.run('plan uses config pins and the user data prefix', function()
     'LSP installs below the Neovim data directory')
 end)
 
+test.run('plan treats a stale installed LSP as not installed', function()
+  local pin = config.defaults().lsp.pin
+  test.eq(bootstrap.plan(pin).lsp.installed, true, 'matching version is installed')
+  test.eq(bootstrap.plan('1.3.0').lsp.installed, false,
+    'a stale binary is reinstalled rather than reported ready')
+end)
+
 test.run('run installs LSP and parser with injected commands', function()
   local commands = {}
   local raw_command = nil

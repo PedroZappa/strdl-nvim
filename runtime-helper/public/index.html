@@ -355,8 +355,12 @@
                 continue;
               }
               const value = hap.value || {};
-              const begin = hap.whole?.begin?.valueOf?.() ?? hap.part?.begin?.valueOf?.() ?? 0;
-              const duration = hap.duration?.valueOf?.() ?? 0;
+              // Strudel fractions stringify through valueOf; coerce explicitly
+              // so the helper receives finite numbers, not object wrappers.
+              const rawBegin = hap.whole?.begin?.valueOf?.() ?? hap.part?.begin?.valueOf?.() ?? 0;
+              const rawDuration = hap.duration?.valueOf?.() ?? 0;
+              const begin = Number(rawBegin);
+              const duration = Number(rawDuration);
               const note = Number.isFinite(value.note) ? Math.round(value.note) : null;
               const s = typeof value.s === 'string' && value.s !== '' ? value.s : null;
               const label = s ?? (note !== null ? String(note) : null);

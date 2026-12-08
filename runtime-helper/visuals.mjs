@@ -243,10 +243,12 @@ export function normalizePatternPayload(raw, options = {}) {
     }
     const begin = entry.begin ?? null;
     const end = entry.end ?? null;
-    if (begin !== null && (!isFiniteNumber(begin) || begin < 0)) {
+    // The [-2, +2] query window yields haps with negative absolute boundaries
+    // for patterns already sounding before the current cycle.
+    if (begin !== null && (!isFiniteNumber(begin) || begin < -4 || begin > 1e4)) {
       throw invalid(`Pattern event ${index} has an invalid absolute begin.`);
     }
-    if (end !== null && (!isFiniteNumber(end) || end < 0)) {
+    if (end !== null && (!isFiniteNumber(end) || end < -4 || end > 1e4)) {
       throw invalid(`Pattern event ${index} has an invalid absolute end.`);
     }
     const value = entry.value ?? null;

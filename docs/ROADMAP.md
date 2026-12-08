@@ -618,7 +618,7 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-43 — Image-backed inline widgets feasibility decision
 
-- [ ] **Status:** In progress (ADR-0034 accepted: native analyser path)
+- [x] **Status:** Done (ADR-0034 accepted: native analyser path; R-53 implemented it)
 - **Evidence:** ADR-0034 compares downsampled analyser text rendering,
   `vim.ui.img`, image.nvim/external protocols, and a parity boundary. The
   native analyser path was accepted on 2026-12-08 with no new dependency;
@@ -1093,6 +1093,47 @@ anchor-range approximation remains for legacy events without source info.
     here.
   - Performance is profiled before optimization; defaults stay conservative
     and advisory (ADR-0028).
+
+---
+
+## P1 — Approved next initiatives
+
+The user approved two directions on 2026-12-08. Both are planned only; no code
+is written for them yet, and no existing active item is reopened or reordered.
+
+### R-59 — Opt-in image-backed inline widgets
+
+- [ ] **Status:** Proposed — direction approved, implementation gated
+- **Decision:** ADR-0036 accepts the direction. Pixel rendering of inline
+  widget geometry is opt-in and must never replace the native-text default,
+  require a visible browser, contact the network, or add a dependency without
+  explicit approval.
+- **Problem:** native virtual lines cannot host canvas pixels, so
+  `_pianoroll`/`_punchcard`/`_spiral`/`_pitchwheel`/`_scope`/`_spectrum` remain
+  coarse text approximations despite ADR-0035 geometry parity.
+- **Outcome:** choose and approve a backend (`vim.ui.img` on Neovim 0.13+,
+  `image.nvim`, or another protocol), amend ADR-0036 with that decision, then
+  render bounded `visual_geometry`/analyser shapes as local images with cleanup
+  on buffer close, stop, disconnect, and `VimLeavePre`.
+- **Depends on:** ADR-0033/0034/0035/0036, R-54–R-58; explicit backend approval.
+- **Exit criteria:** backend ADR amendment accepted; no backend path degrades
+  to native text; `reduce_motion` and `no_color` honored; deterministic gates
+  unchanged; real validation opt-in.
+
+### R-60 — Shared clock / multi-instance sync
+
+- [ ] **Status:** Proposed
+- **Decision:** the user approved revisiting the previously deferred shared
+  clock (R-26). This supersedes that deferral without rewriting its record.
+- **Problem:** named sessions are isolated; patterns in different buffers or
+  sessions cannot share one scheduler phase, so live sets cannot be aligned.
+- **Outcome:** design an opt-in shared clock (or `sync` group) over the
+  existing `strdl/1` transport, with explicit ownership, consent, bounded
+  membership, and no implicit cross-session coupling.
+- **Depends on:** WP13 named sessions, ADR-0014, ADR-0013, R-51 time base.
+- **Exit criteria:** ADR for clock ownership and protocol fields; fake-based
+  tests for join/leave/drift/stop; no coupling when disabled; `VimLeavePre`
+  cleanup; real check opt-in.
 
 ---
 

@@ -593,6 +593,11 @@ export default [
         events: [{ onset: -1.5, begin: 2.5, duration: 0.25, value: 'bd' }],
       }, { stream_id: 'native-1', seq: 4 });
       assert.equal(withPastHaps.events[0].onset, -1.5);
+      assert.equal(withPastHaps.events[0].begin, 2.5);
+      assert.doesNotThrow(() => normalizePatternBatch({
+        cycle: 4, time: 4.5, phase: 0.5,
+        events: [{ onset: -2, begin: -2, end: -1.5, duration: 0.5, value: 'bd' }],
+      }, { stream_id: 'native-1', seq: 6 }));
       assert.throws(
         () => normalizePatternBatch({
           cycle: 4, time: 4.5, phase: 2,
@@ -614,9 +619,12 @@ export default [
         () => normalizePatternBatch({ cycle: 1, time: -1, events: [] }, { stream_id: 'native-1', seq: 1 }),
         (error) => error instanceof ProtocolError && error.code === 'invalid_params',
       );
+      assert.equal(normalizePatternBatch({
+        cycle: 1, events: [{ onset: -2, duration: 1, begin: -2, end: -1 }],
+      }, { stream_id: 'native-1', seq: 7 }).events[0].begin, -2);
       assert.throws(
         () => normalizePatternBatch({
-          cycle: 1, events: [{ onset: 0, duration: 1, begin: -2 }],
+          cycle: 1, events: [{ onset: 0, duration: 1, begin: -5 }],
         }, { stream_id: 'native-1', seq: 1 }),
         (error) => error instanceof ProtocolError && error.code === 'invalid_params',
       );

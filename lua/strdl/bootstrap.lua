@@ -24,13 +24,33 @@ function M.lsp_bin()
   return vim.fn.executable(bin) == 1 and bin or nil
 end
 
-function M.plan()
+-- The published server has no --version flag; read the installed package
+-- metadata instead so a stale binary is not mistaken for the pin.
+function M.installed_version()
+  if not M.lsp_bin() then
+    return nil
+  end
+  local package_path = vim.fs.joinpath(M.paths().data, 'npm', 'node_modules',
+    'strudel-lsp-server', 'package.json')
+  local file = io.open(package_path, 'r')
+  if not file then
+    return nil
+  end
+  local content = file:read('*a')
+  file:close()
+  local ok, data = pcall(vim.json.decode, content)
+  return ok and type(data) == 'table' and type(data.version) == 'string'
+    and data.version or nil
+end
+
+function M.plan(installed_version)
   local cfg = config.get() or config.defaults()
   local paths = M.paths()
   local parser = ts.status()
+  local version = installed_version ~= nil and installed_version or M.installed_version()
   return {
     lsp = {
-      installed = M.lsp_bin() ~= nil,
+      installed = version == cfg.lsp.pin,
       bin = paths.lsp_bin,
       prefix = paths.npm_prefix,
       pin = cfg.lsp.pin,
@@ -103,7 +123,9 @@ function M.run(opts)
       return lsp.restart()
     end
   end
-  local verify_lsp = opts.verify_lsp or M.lsp_bin
+  local verify_lsp = opts.verify_lsp or function()
+    return M.installed_version() == plan.lsp.pin and M.lsp_bin() or nil
+  end
   local mkdir = opts.mkdir or vim.fn.mkdir
 
   local function execute()
