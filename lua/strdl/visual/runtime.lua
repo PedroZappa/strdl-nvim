@@ -2,6 +2,7 @@ local M = {}
 
 local runtime = require('strdl.runtime')
 local source_map = require('strdl.source_map')
+local clock = require('strdl.visual.clock')
 
 local editor = nil
 local AUGROUP = 'strdl_visual_runtime'
@@ -18,6 +19,7 @@ local state = {
   cycle = nil,
   playing = false,
   latest = nil,
+  clock = nil,
 }
 
 local function clear()
@@ -29,10 +31,28 @@ local function clear()
   state.latest = nil
 end
 
+local function event_start(event, cycle)
+  if type(event.begin) == 'number' then
+    return event.begin
+  end
+  -- The helper sends onset as a cycle-relative fraction in [0, 1).
+  return cycle + (type(event.onset) == 'number' and event.onset or 0)
+end
+
 local function active_events(batch, cycle)
   local result = {}
+  local now = type(batch.time) == 'number' and batch.time or nil
   for _, event in ipairs(batch.events or {}) do
-    if type(event.onset) == 'number' and event.onset >= cycle and event.onset < cycle + 1 then
+    local start = event_start(event, cycle)
+    local active
+    if now then
+      local finish = type(event['end']) == 'number' and event['end']
+        or start + (type(event.duration) == 'number' and event.duration or 0)
+      active = start <= now and now < finish
+    else
+      active = start >= cycle and start < cycle + 1
+    end
+    if active then
       result[#result + 1] = event
       if #result >= MAX_ACTIVE then
         break
@@ -40,6 +60,11 @@ local function active_events(batch, cycle)
     end
   end
   return result
+end
+
+local function clock_label(cycle)
+  local phase = state.clock and clock.playhead(state.clock) or nil
+  return ' cycle ' .. tostring(cycle) .. (phase and (' t=' .. string.format('%.2f', phase)) or '') .. ' '
 end
 
 local function render(anchor, batch)
@@ -74,7 +99,7 @@ local function render(anchor, batch)
   entries[#entries + 1] = {
     row = row,
     col = start_col,
-    virt_text = { { ' cycle ' .. tostring(cycle) .. ' ', 'Comment' } },
+    virt_text = { { clock_label(cycle), 'Comment' } },
     virt_text_pos = 'eol',
     priority = editor.decorations.PRIORITY.overlay,
   }
@@ -108,6 +133,11 @@ function M.on_event(event)
     end
     state.playing = true
     state.cycle = params.cycle
+    if state.clock then
+      clock.set_paused(state.clock, false)
+      clock.update(state.clock, params)
+      clock.flush(state.clock)
+    end
     state.latest = {
       batch = params,
       session = params.session or (state.session and state.session.name) or 'default',
@@ -122,6 +152,9 @@ function M.on_event(event)
     end
     return M.flush()
   elseif event.type == 'status' and STOP_STATES[params.state] then
+    if state.clock then
+      clock.set_paused(state.clock, true)
+    end
     clear()
   end
   return false
@@ -147,6 +180,7 @@ function M.setup(opts)
     return false
   end
   editor = opts.editor
+  state.clock = clock.new({ reduce_motion = opts.reduce_motion == true })
   source_map.setup()
   editor.register_provider(PROVIDER)
   state.enabled = true
@@ -157,6 +191,9 @@ function M.setup(opts)
     callback = function(args)
       local data = args.data or {}
       if STOP_STATES[data.state] then
+        if state.clock then
+          clock.set_paused(state.clock, true)
+        end
         clear()
       elseif data.state == 'ready' and not state.unsubscribe then
         M.attach(runtime.instance())
@@ -184,6 +221,7 @@ function M.status()
     cycle = state.cycle,
     playing = state.playing,
     anchor = source_map.status(),
+    clock = state.clock and clock.status(state.clock) or nil,
   }
 end
 
@@ -202,6 +240,7 @@ function M.shutdown()
   clear()
   source_map.shutdown()
   state.session = nil
+  state.clock = nil
   state.enabled = false
   editor = nil
 end

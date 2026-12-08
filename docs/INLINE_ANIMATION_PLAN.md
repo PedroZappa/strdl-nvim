@@ -63,10 +63,10 @@ the current event contract.
    keeps the same six (`visuals.mjs:231-262`). No `color`, `active`,
    `begin`/`end`, `freq`/`s`, `gain`, `label`/`activeLabel`, widget id/type,
    options, playhead/time, or source ranges.
-2. **Time base bug:** helper sends **cycle-relative** `onset ∈ [0,1)`, but
-   `lua/strdl/visual/runtime.lua:32-43` compares it as absolute
-   (`onset >= cycle and onset < cycle+1`), so active decoration stops matching
-   after the first batch.
+2. **Time base (fixed in R-51):** the helper still sends cycle-relative
+   `onset ∈ [0,1)`, but payloads now add absolute `begin`/`end` and optional
+   scheduler `time`; runtime active-event selection uses absolute time when
+   present rather than comparing relative `onset` as absolute.
 3. **Clock:** `inlineCycle` increments per poll, not scheduler time
    (`index.html:232-234`); helper default 12 fps versus Strudel's rAF (~60 Hz).
    Fast events alias or disappear.
@@ -85,7 +85,7 @@ the current event contract.
 Steps are ordered by dependency. IDs map to roadmap items; new IDs are
 additions, not replacements.
 
-### Step 0 — Establish the animation clock (R-51, new)
+### Step 0 — Establish the animation clock (R-51, implemented 2026-12-08)
 
 - Fix the relative/absolute `onset` mismatch and expose scheduler time and
   absolute hap boundaries in one additive field set.

@@ -84,9 +84,11 @@ test.run('pattern events decorate the mapped source range', function()
   })
 
   session:emit({ type = 'pattern_events', params = {
-    cycle = 3, session = 'default',
+    cycle = 3, time = 3.5, session = 'default',
     events = {
-      { onset = 3.1, note = 60 }, { onset = 3.5, note = 62 }, { onset = 4.2, note = 64 },
+      { onset = 0.4, duration = 0.2, note = 60 },
+      { onset = 0.5, duration = 0.2, note = 62 },
+      { onset = 1.2, duration = 0.2, note = 64 },
     },
   } })
   test.ok(#marks(bufnr) >= 2, 'active events produced decorations')
@@ -109,7 +111,7 @@ test.run('no mapping means no guessed decorations', function()
   local session = fake_session()
   runtime_visual.setup({ editor = editor, session = session, enable = true })
   session:emit({ type = 'pattern_events', params = {
-    cycle = 1, session = 'default', events = { { onset = 1.2, note = 60 } },
+    cycle = 1, time = 1.2, session = 'default', events = { { onset = 0.2, duration = 0.2, note = 60 } },
   } })
   test.eq(#marks(bufnr), 0, 'nothing decorated without an eval anchor')
   test.eq(runtime_visual.flush(), false, 'flush reports no mapping')
@@ -127,9 +129,11 @@ test.run('rapid updates keep only the latest bounded batch', function()
   for cycle = 1, 100 do
     local events = {}
     for index = 1, 40 do
-      events[index] = { onset = cycle + index / 100, note = 60 }
+      events[index] = { onset = index / 100, duration = 0.01, note = 60 }
     end
-    session:emit({ type = 'pattern_events', params = { cycle = cycle, session = 'default', events = events } })
+    session:emit({ type = 'pattern_events', params = {
+      cycle = cycle, time = cycle + 0.5, session = 'default', events = events,
+    } })
   end
   test.ok(#marks(bufnr) <= 33, 'active events are capped with one cycle label')
   test.eq(runtime_visual.status().cycle, 100, 'latest cycle wins')
@@ -145,7 +149,8 @@ test.run('stop and disconnect clear stale decorations', function()
     range = { start_row = 0, start_col = 0, end_row = 0, end_col = 18 },
   })
   session:emit({ type = 'pattern_events', params = {
-    cycle = 2, session = 'default', events = { { onset = 2.1, note = 60 } },
+    cycle = 2, time = 2.1, session = 'default',
+    events = { { onset = 0.1, duration = 0.2, note = 60 } },
   } })
   test.ok(#marks(bufnr) > 0, 'decorations present while playing')
   vim.api.nvim_exec_autocmds('User', { pattern = 'StrdlStatusChanged', data = { state = 'stopped' } })

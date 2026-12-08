@@ -94,6 +94,7 @@ function M.setup(opts)
     editor = editor,
     session = runtime.instance(),
     enable = cfg.editor.runtime_visual == true,
+    reduce_motion = cfg.visual.accessible and cfg.visual.accessible.reduce_motion == true,
   })
   commands.setup(M)
   setup_complete = true

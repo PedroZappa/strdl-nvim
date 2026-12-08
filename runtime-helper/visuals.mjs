@@ -236,6 +236,14 @@ export function normalizePatternPayload(raw, options = {}) {
     if (!isFiniteNumber(onset) || onset < 0 || !isFiniteNumber(duration) || duration < 0) {
       throw invalid(`Pattern event ${index} requires non-negative onset and duration.`);
     }
+    const begin = entry.begin ?? null;
+    const end = entry.end ?? null;
+    if (begin !== null && (!isFiniteNumber(begin) || begin < 0)) {
+      throw invalid(`Pattern event ${index} has an invalid absolute begin.`);
+    }
+    if (end !== null && (!isFiniteNumber(end) || end < 0)) {
+      throw invalid(`Pattern event ${index} has an invalid absolute end.`);
+    }
     const value = entry.value ?? null;
     const note = entry.note ?? null;
     const velocity = entry.velocity ?? null;
@@ -252,14 +260,29 @@ export function normalizePatternPayload(raw, options = {}) {
     if (label !== null && typeof label !== 'string') {
       throw invalid(`Pattern event ${index} has an invalid label.`);
     }
-    return { onset, duration, value, note, velocity, label };
+    const event = { onset, duration, value, note, velocity, label };
+    if (begin !== null) {
+      event.begin = begin;
+    }
+    if (end !== null) {
+      event.end = end;
+    }
+    return event;
   });
 
   const cycle = raw.cycle ?? 0;
   if (!isFiniteNumber(cycle) || cycle < 0) {
     throw invalid('Pattern cycle must be a non-negative number.');
   }
-  return { cycle, events };
+  const time = raw.time ?? null;
+  if (time !== null && (!isFiniteNumber(time) || time < 0)) {
+    throw invalid('Pattern time must be a non-negative number.');
+  }
+  const result = { cycle, events };
+  if (time !== null) {
+    result.time = time;
+  }
+  return result;
 }
 
 export function normalizePatternBatch(raw, options = {}) {
@@ -280,9 +303,9 @@ export function normalizePatternBatch(raw, options = {}) {
     throw invalid('Pattern view must be steps, pianoroll, or spiral.');
   }
   const window = requireWindow(source, raw?.window ?? options.window);
-  const { cycle, events } = normalizePatternPayload(raw, options);
+  const { cycle, events, time } = normalizePatternPayload(raw, options);
 
-  return {
+  const batch = {
     stream_id,
     source: 'native',
     view,
@@ -291,6 +314,10 @@ export function normalizePatternBatch(raw, options = {}) {
     cycle,
     events,
   };
+  if (time !== undefined) {
+    batch.time = time;
+  }
+  return batch;
 }
 
 export function normalizeCaptureResult(raw) {

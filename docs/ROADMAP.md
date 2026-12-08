@@ -617,7 +617,15 @@ without reopening or reordering them. Status for all new items: `Proposed`.
 
 ### R-51 — Animation clock and time base
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08 the helper preserves additive `time`, `begin`,
+  and `end` under `strdl/1` (older payloads unchanged); Lua validation keeps
+  those fields; runtime active-event selection now uses absolute time when
+  present instead of comparing cycle-relative `onset` as absolute; and the new
+  `lua/strdl/visual/clock.lua` provides coalescing, hidden/paused gating,
+  `reduce_motion`, and a fractional playhead. `tests/visual/clock_spec.lua`
+  passed 6/6, `tests/visual/runtime_spec.lua` 8/8, and `NO_COLOR=1 make check`
+  passed 323/323 across 47 specs.
 - **Problem:** the helper emits cycle-relative `onset`, but
   `lua/strdl/visual/runtime.lua:32-43` treats it as absolute, so active-event
   decoration stops matching after the first batch. `inlineCycle` advances per

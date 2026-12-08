@@ -173,6 +173,9 @@ function Stream:validate_batch(batch)
   if not is_number(batch.cycle) then
     return nil, 'frame_invalid', 'pattern_events cycle must be a number'
   end
+  if batch.time ~= nil and (not is_number(batch.time) or batch.time < 0) then
+    return nil, 'frame_invalid', 'pattern_events time must be a non-negative number'
+  end
   if type(batch.events) ~= 'table' then
     return nil, 'frame_invalid', 'pattern_events events must be a list'
   end
@@ -193,6 +196,12 @@ function Stream:validate_batch(batch)
       velocity = is_number(event.velocity) and event.velocity or nil,
       label = type(event.label) == 'string' and event.label or nil,
     }
+    if is_number(event.begin) then
+      events[index].begin = event.begin
+    end
+    if is_number(event['end']) then
+      events[index]['end'] = event['end']
+    end
   end
 
   local record = vim.deepcopy(batch)

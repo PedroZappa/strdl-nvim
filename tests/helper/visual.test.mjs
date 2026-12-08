@@ -569,6 +569,32 @@ export default [
     },
   },
   {
+    name: 'pattern batches preserve additive time and absolute bounds',
+    async fn() {
+      const normalized = normalizePatternBatch({
+        cycle: 4,
+        time: 4.5,
+        events: [
+          { onset: 0.25, begin: 4.25, end: 4.75, duration: 0.5, value: 'bd' },
+        ],
+      }, { stream_id: 'native-1', seq: 1 });
+      assert.equal(normalized.time, 4.5);
+      assert.equal(normalized.events[0].begin, 4.25);
+      assert.equal(normalized.events[0].end, 4.75);
+      assert.equal(normalized.events[0].onset, 0.25);
+      assert.throws(
+        () => normalizePatternBatch({ cycle: 1, time: -1, events: [] }, { stream_id: 'native-1', seq: 1 }),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+      assert.throws(
+        () => normalizePatternBatch({
+          cycle: 1, events: [{ onset: 0, duration: 1, begin: -2 }],
+        }, { stream_id: 'native-1', seq: 1 }),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+    },
+  },
+  {
     name: 'engine visual wrappers normalize mirror results and refuse detached transport',
     async fn() {
       const previousWindow = globalThis.window;
