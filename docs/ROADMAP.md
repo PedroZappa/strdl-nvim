@@ -667,7 +667,13 @@ without reopening or reordering them. Status for all new items: `Proposed`.
 
 ### R-52 — Pitchwheel and spiral animation
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, `lua/strdl/visual/animation.lua` renders
+  `_pitchwheel` as an `edo`/`root` pitch-class grid with active notes highlighted
+  and `_spiral` as a bounded character grid with phase-driven rotation, a
+  playhead marker, and `reduce_motion` freeze. `tests/visual/animation_spec.lua`
+  passed 6/6 and `NO_COLOR=1 make check` passed 336/336 across 49 specs. These
+  are quantized native approximations, not canvas fidelity.
 - **Problem:** the native renderer covers `steps`/`pianoroll`/`spiral` as static
   grids; `_pitchwheel` has no view, and spiral has no rotation, fade, or marker.
 - **Outcome:** active-hap pitch-class cells for `_pitchwheel` (`edo`, `root`,

@@ -124,7 +124,7 @@ additions, not replacements.
 - **Exit:** deterministic playhead/colour/label tests; opt-in real hidden-engine
   check; latency baseline measured before any budget.
 
-### Step 4 — Pitchwheel + spiral animation (R-52, new)
+### Step 4 — Pitchwheel + spiral animation (R-52, implemented 2026-12-08)
 
 - Pitchwheel: active-hap pitch-class cells with `edo`/`root`, colour, velocity.
 - Spiral: quantised radial arcs, marker, `steady` rotation and fade; frozen

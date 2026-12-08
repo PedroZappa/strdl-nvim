@@ -510,8 +510,9 @@ recognized: `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, and
 `_spectrum`, used as chained calls such as `note("c4 e4")._pianoroll()`.
 `.color()`, plain patterns, and other methods render no inline graphic. While a
 set plays, the inline widget animates: the playhead marker advances, sounding
-steps highlight, and the cycle readout updates. `visual.accessible.reduce_motion`
-freezes the sweep. Pass
+steps highlight, and the cycle readout updates. `_pitchwheel` shows an active
+pitch-class ring and `_spiral` a quantized rotating grid; both freeze their
+sweep under `visual.accessible.reduce_motion`. Pass
 `:StrdlVisual native float`
 (or set `visual.layout = 'float'`) for a window; an explicitly requested image
 source still gets one. This is **not** web-REPL parity: widget options,

@@ -77,4 +77,43 @@ test.run('render writes animated frames into the inline namespace', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('pitchwheel highlights active pitch classes', function()
+  local widgets = { {
+    name = '_pitchwheel', text = '', row = 0,
+    options = { edo = 12, root = 0 },
+  } }
+  local batch = {
+    cycle = 1, time = 1.5,
+    events = {
+      { onset = 0.1, note = 60, active = true },
+      { onset = 0.2, note = 64, active = false },
+    },
+  }
+  local frames = animation.frames(widgets, batch, state_at(1.5, 1))
+  test.eq(#frames, 1, 'pitchwheel frame produced')
+  test.eq(#frames[1].chunks[2], 12, 'default edo grid')
+  test.eq(frames[1].chunks[2][1][2], 'StrdlVisualNote', 'note 60 lights first cell')
+  test.eq(frames[1].chunks[2][5][2], 'Comment', 'inactive note stays dark')
+  test.ok(frame_text(frames[1]):find('edo=12', 1, true) ~= nil, 'edo shown in header')
+end)
+
+test.run('spiral rotates with playback and freezes under reduced motion', function()
+  local widgets = { {
+    name = '_spiral', text = '', row = 0,
+    options = { steady = 1 },
+  } }
+  local batch = {
+    cycle = 2, time = 2.25,
+    events = { { onset = 0.25, note = 64, active = true } },
+  }
+  local early = animation.frames(widgets, batch, state_at(2.25, 2))
+  local late = animation.frames(widgets, batch, state_at(2.75, 2))
+  test.eq(#early, 1, 'spiral frame produced')
+  test.ok(#early[1].chunks > 3, 'spiral renders a grid')
+  test.ok(frame_text(early[1]) ~= frame_text(late[1]), 'spiral changes with phase')
+  local frozen_a = animation.frames(widgets, batch, state_at(2.25, 2, true))
+  local frozen_b = animation.frames(widgets, batch, state_at(2.75, 2, true))
+  test.eq(frame_text(frozen_a[1]), frame_text(frozen_b[1]), 'reduced motion freezes rotation')
+end)
+
 test.finish()
