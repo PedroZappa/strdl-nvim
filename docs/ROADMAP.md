@@ -22,6 +22,12 @@ and, when they change the contract, in an ADR.
 - **Visuals:** rendered visual integration is deferred to Scyllium; keep the
   Neovim-native/steps path and avoid further render work until Scyllium is
   ready for integration.
+- **Editor engine (proposed):** add an internal, provider-based Strdl Editor
+  Engine as shared decoration/interaction/UI infrastructure for live coding.
+  It reimplements useful CodeMirror 6 capabilities with native Neovim APIs and
+  does not embed CodeMirror or add a browser editor. See the `P1 — Strdl Editor
+  Engine` section below; Phase 1 is the recommended next implementation
+  milestone after the inline-graphics release.
 
 ## Priorities and status
 
@@ -37,6 +43,10 @@ and, when they change the contract, in an ADR.
 - **Checkboxes:** `- [ ]` means the work is outstanding; `- [x]` means the exit
   criteria are met and evidence is recorded. In the deferred section, `[x]`
   means the *decision to defer* is recorded — never that the feature was built.
+- **Initiative ordering:** the active P0 inline-graphics items R-39–R-44 remain
+  the next-release objective. The Editor Engine (R-45–R-50) is P1 / High,
+  additive, and not a blocker for that release. No existing item is reordered;
+  Phase 1 (R-45) is the recommended first milestone afterward.
 
 ## Guiding constraints (unchanged)
 
@@ -578,12 +588,213 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ---
 
+## P1 — Strdl Editor Engine (proposed initiative)
+
+- [ ] **Status:** Proposed
+- **Priority:** High (P1). Internal subsystem of `strdl.nvim`, not a separate
+  plugin and not a release blocker for the P0 inline-graphics release.
+- **Objective:** provide a modular, extensible editing, interaction, and
+  decoration framework inspired by CodeMirror 6. Reimplement the valuable
+  capabilities with native Neovim APIs; do not embed CodeMirror, add a
+  browser-based editor, or introduce a new dependency.
+- **Core principle:** reimplement capabilities, not CodeMirror itself. Preserve
+  Neovim's native editing experience, terminal rendering, keyboard workflow,
+  colorschemes, and plugin ecosystem.
+- **Architectural position:** first-class internal infrastructure shared by
+  existing and future Strudel systems. The proposed directory tree is a
+  conceptual target, not an instruction to create every directory at once:
+  existing modules stay authoritative and the layout may grow incrementally.
+
+### Ownership boundaries
+
+| Component | Owns | Existing code to consume, not replace |
+| --- | --- | --- |
+| Editor Engine | Decorations, interactions, editor primitives | New `lua/strdl/editor/` facade over native extmarks, namespaces, and floats |
+| LSP | Language intelligence and protocol features | `lua/strdl/lsp.lua`, capability-gated `K` / `gd` in `lua/strdl/keymaps.lua` |
+| Tree-sitter | Syntax parsing and structural queries | `lua/strdl/ts.lua` and the two official queries (R-20, R-30) |
+| Inspector | Strudel and mini-notation inspection | LSP hover/completion data; R-32 keeps Atlas out |
+| Formatter | Formatting and formatting interactions | Capability-gated `vim.lsp.buf.format`; R-31 rules out a Node shim |
+| Runtime | Evaluation and playback transport | `lua/strdl/runtime/*`, the `strdl/1` protocol, and the provider interface |
+| Visualization | Strudel-specific visual representation | `lua/strdl/visual/*`, which must consume editor decoration/interaction APIs |
+
+The engine consumes information from these systems instead of duplicating
+their responsibilities. It must not become another parser, language server,
+formatter, or Strudel runtime, and the Visualization subsystem must not build
+a second decoration framework.
+
+### Provider rules
+
+- Providers have explicit interfaces, independent registration, and explicit
+  lifecycle (register / start / stop / unregister).
+- A provider never manipulates another provider's decorations or namespaces.
+- Provider failures are explicit; optional providers may be absent.
+- Follow the existing `headless|custom|noop` provider precedent instead of
+  inventing a new abstraction layer: Node-style `callback(err, result)` methods
+  and `subscribe_events` returning an unsubscribe closure.
+- Tests include a helper-absent path (`runtime.enable = false`,
+  `provider = 'noop'`).
+- Design interfaces against actual needs; no speculative hooks.
+
+### Prerequisites, conflicts, and ordering
+
+- R-39–R-44 stay the primary next-release objective; no existing item is
+  reordered here.
+- R-42 already renders inline output with extmarks and virtual lines. R-45
+  should give it a shared decoration API where practical, but R-42 is not
+  blocked by R-45.
+- R-40's additive source-range fields and R-41's widget/source-range detection
+  are the first concrete inputs to the source-mapping prerequisite below.
+- R-43 defers image-backed inline widgets. This initiative does not reopen it,
+  nor R-24/R-25 (visible browser) or the Scyllium render deferral above.
+- R-37 conflict detection and ADR-0024 stability tiers constrain new config
+  keys and mappings: opt-in, non-clobbering, and documented.
+- [ADR-0032](adr/0032-strdl-editor-engine.md) is accepted and owns the
+  subsystem boundary, namespace ownership, provider lifecycle, and config
+  surface. It unblocks R-45. Implementation of R-45–R-50 happens on the `dev`
+  branch and is merged only after a phase's exit criteria are verified.
+- Configuration stays minimal: opt-in subsystems/providers, sensible defaults,
+  validation through the existing `config.lua` conventions, and no implicit
+  install, download, or build (ADR-0023).
+
+### Source mapping — prerequisite for runtime visualization
+
+Runtime events must eventually map back to source ranges in the composition
+buffer for active-event highlighting, cycle feedback, mini-notation feedback,
+and pattern relationships. Eval requests already carry `source_range` in their
+metadata and the inline visual anchors to that eval range, but normalized
+`pattern_events` expose only `onset`, `duration`, `value`, `note`, `velocity`,
+and `label`. Do not assume Strudel events already carry enough source-location
+metadata: inspect the runtime and parser first, then decide. If extra mapping
+is needed, it belongs to shared Strudel intelligence infrastructure, not
+isolated per-visualization logic. R-49 cannot be marked Done until the
+investigation and the chosen strategy are recorded.
+
+### R-45 — Editor foundation (Phase 1)
+
+- [ ] **Status:** Proposed
+- **Priority:** Critical within this initiative.
+- **Problem:** extmark and namespace handling is spread across `strdl_eval`,
+  `strdl_visual_inline`, `strdl_visual_native`, and LSP diagnostic namespaces.
+  Eval marks are TTL-driven, visual renderers clear their own namespaces, and
+  there is no shared ownership, layering, or lifecycle contract.
+- **Outcome:** editor initialization, config interface, buffer/window lifecycle,
+  shared state where necessary, namespace ownership, centralized extmark API,
+  highlight management, virtual text and virtual lines, decoration priorities,
+  and deterministic invalidation/cleanup.
+- **Depends on:** ADR-0032 (accepted); ADR-0009 and ADR-0016 for visual cleanup
+  expectations; config conventions from WP1.
+- **Exit criteria:**
+  - Independent providers register, update, and remove decorations without
+    interfering with one another; namespace ownership is explicit.
+  - Buffer deletion, buffer unloading, window closure, disabling, and
+    `VimLeavePre` all clean up decorations with no stale extmarks.
+  - Updates are incremental and batched; no full-buffer redraws. Rapid
+    successive updates and large buffers are covered by tests.
+  - Eval marks, inline/native visuals, LSP behavior, and native editing are
+    unchanged; `NO_COLOR=1 make verify` stays green.
+  - Tests start in `tests/unit/editor_spec.lua` (picked up by the existing
+    `unit` layer); a dedicated `tests/editor/` layer requires updating
+    `tests/run.sh`, `Makefile`, and `docs/TEST_PLAN.md`.
+
+### R-46 — Interaction infrastructure (Phase 2)
+
+- [ ] **Status:** Proposed
+- **Problem:** hover and signature help are plain `vim.lsp.buf.*` bindings and
+  each feature builds its own float or scratch buffer (snippet preview, visual
+  windows). There is no reusable, provider-neutral interaction surface.
+- **Outcome:** hover infrastructure, contextual floating windows, tooltips,
+  documentation display, cursor-aware interactions, and interaction lifecycle
+  management.
+- **Depends on:** R-45; LSP hover/signature help in `lua/strdl/keymaps.lua`.
+- **Exit criteria:**
+  - Existing LSP hover/signature help is reused, not duplicated.
+  - Multiple providers can supply contextual information; floating windows
+    follow one consistent lifecycle.
+  - Provider failure and window closure are covered by tests.
+
+### R-47 — Structural editing (Phase 3)
+
+- [ ] **Status:** Proposed
+- **Problem:** structure-aware selection consists of eval scope resolution
+  (Tree-sitter node ranges) and opt-in text objects that use a blank-line
+  heuristic. `vim.b.strdl_incremental_selection` is set but not consumed, and
+  mini-notation navigation, indent, and bracket helpers do not exist.
+- **Outcome:** structural selection, Tree-sitter-aware selection expansion,
+  mini-notation-aware selection, contextual editing operations, smart indent
+  improvements, and bracket navigation/handling.
+- **Depends on:** R-45; `lua/strdl/ts.lua` node helpers and the existing
+  `ic` / `ac` text objects; R-20 and R-30 query ownership rules.
+- **Exit criteria:**
+  - Operations respect the actual syntax structure, including nested
+    mini-notation, and never mutate the buffer.
+  - Enhancements are opt-in; with them disabled, standard Neovim editing is
+    unchanged and no mappings are clobbered.
+  - Tests cover nested mini-notation, malformed input, and disabled mode.
+
+### R-48 — Intelligence integration (Phase 4)
+
+- [ ] **Status:** Proposed
+- **Problem:** LSP, Tree-sitter, inspection, and formatting are implemented
+  independently and cannot yet feed one contextual interface.
+- **Outcome:** LSP, Tree-sitter, Inspector, and Formatter providers, a shared
+  contextual information interface, and semantic decoration support.
+- **Depends on:** R-45, R-46, R-47; ADR-0007 and ADR-0015.
+- **Exit criteria:**
+  - Existing LSP, Tree-sitter, formatter, and inspection code remains
+    authoritative; no second parser or semantic engine is introduced.
+  - Providers can be enabled and disabled independently; registration,
+    removal, and provider failure are tested.
+  - The Formatter provider is an adapter over capability-gated LSP formatting,
+    not the shim rejected by R-31.
+
+### R-49 — Runtime visualization (Phase 5)
+
+- [ ] **Status:** Proposed
+- **Problem:** pattern events and playback state are rendered by the visual
+  subsystem, but there is no shared, source-mapped decoration path for active
+  events or cycle feedback.
+- **Outcome:** Runtime provider and event interface, investigation and
+  implementation of source mapping, active event highlighting, cycle-aware
+  feedback, playback state visualization, and runtime decoration lifecycle.
+- **Depends on:** R-45, R-48; the source-mapping prerequisite above; R-40 and
+  R-41 for additive event fields and source ranges; ADR-0013 and ADR-0016.
+- **Exit criteria:**
+  - Runtime events become source decorations where mapping is available; the
+    mapping investigation and strategy are recorded before completion.
+  - Updates are scheduled safely through Neovim's event loop, following the
+    existing `vim.in_fast_event()` guards, and never block playback or the
+    main thread; high-frequency events and rapid updates are tested.
+  - Stale decorations are removed on stop, disconnect, quit, buffer close, and
+    `VimLeavePre`; no incorrect visual state survives.
+
+### R-50 — Advanced editor experience (Phase 6)
+
+- [ ] **Status:** Proposed
+- **Scope:** deliberately flexible; this is a pool of candidates, not a
+  commitment.
+- **Problem:** advanced navigation, documentation, and visualization ideas
+  need evidence of real value before adding complexity.
+- **Outcome:** candidates include advanced structural navigation, enhanced
+  contextual documentation, interactive panels, advanced semantic
+  highlighting, multiple-cursor integration, and improved pattern
+  visualization.
+- **Depends on:** R-45–R-49 and measured usage/performance data.
+- **Exit criteria:**
+  - Each item is justified by a concrete use case and a recorded ADR where it
+    changes architecture; no feature is implemented merely because it appears
+    here.
+  - Performance is profiled before optimization; defaults stay conservative
+    and advisory (ADR-0028).
+
+---
+
 ## P2 — Deferred / explicit non-goals
 
 These are intentionally not scheduled. The boxes below are ticked because the
 **decision to defer** is recorded — not because the feature was implemented.
 Move an item to P2 active work only with an explicit decision and an ADR where
-architecture changes.
+architecture changes. The Strdl Editor Engine (R-45–R-50) does not reopen any
+of these decisions.
 
 - [x] **R-24 — Visible browser-attach/CDP provider:** superseded by the hidden engine; advanced prior art only (ADR-0008).
 - [x] **R-25 — Visible debug browser mode:** useful for diagnosis but must stay opt-in and outside the default workflow.
