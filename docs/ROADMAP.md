@@ -19,9 +19,11 @@ and, when they change the contract, in an ADR.
   the network and fetches samples on demand, so sample patterns such as
   `s("bd sd")` work alongside synth sounds (ADR-0031). No sample files are
   bundled; required gates remain local and offline.
-- **Visuals:** rendered visual integration is deferred to Scyllium; keep the
-  Neovim-native/steps path and avoid further render work until Scyllium is
-  ready for integration.
+- **Visuals:** image-backed render integration is deferred to Scyllium; keep the
+  Neovim-native/steps path and avoid further canvas/WebGL render work until
+  Scyllium is ready. Native text animation of the six Strudel inline graphics
+  methods is a separate, active next phase — see
+  [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
 - **Editor engine (proposed):** add an internal, provider-based Strdl Editor
   Engine as shared decoration/interaction/UI infrastructure for live coding.
   It reimplements useful CodeMirror 6 capabilities with native Neovim APIs and
@@ -607,11 +609,60 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ---
 
-## P1 — Strdl Editor Engine (proposed initiative)
+## P0 — Animated inline visual parity (next phase)
+
+This is the next implementation phase after R-39–R-44. The step-by-step plan
+is [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md); it refines R-40–R-44
+without reopening or reordering them. Status for all new items: `Proposed`.
+
+### R-51 — Animation clock and time base
 
 - [ ] **Status:** Proposed
+- **Problem:** the helper emits cycle-relative `onset`, but
+  `lua/strdl/visual/runtime.lua:32-43` treats it as absolute, so active-event
+  decoration stops matching after the first batch. `inlineCycle` advances per
+  poll rather than scheduler time, and inline widgets never animate.
+- **Outcome:** additive absolute `begin`/`end` and scheduler time fields, plus a
+  bounded animation tick scheduled through Neovim's event loop with
+  `vim.in_fast_event()` guards, latest-batch coalescing, hidden-window pause,
+  and `reduce_motion` freeze.
+- **Depends on:** R-39, R-40, ADR-0013, ADR-0016.
+- **Exit criteria:** a fake clock advances a playhead deterministically; 100
+  rapid batches leave one latest frame; no blocking callbacks; reduced motion
+  freezes sweeps while discrete state still updates.
+
+### R-52 — Pitchwheel and spiral animation
+
+- [ ] **Status:** Proposed
+- **Problem:** the native renderer covers `steps`/`pianoroll`/`spiral` as static
+  grids; `_pitchwheel` has no view, and spiral has no rotation, fade, or marker.
+- **Outcome:** active-hap pitch-class cells for `_pitchwheel` (`edo`, `root`,
+  colour, velocity) and quantised radial arcs with `steady` rotation, fade, and
+  playhead marker for `_spiral`, both bounded by `visual.inline.max_lines`.
+- **Depends on:** R-40, R-41, R-42, R-51.
+- **Exit criteria:** deterministic active-set, marker, reduced-motion, and
+  bounded-extmark tests; no buffer mutation.
+
+### R-53 — Scope/spectrum analyser feed or parity boundary
+
+- [ ] **Status:** Proposed
+- **Problem:** `_scope` and `_spectrum` are analyser-driven (time/frequency
+  sample arrays) and cannot animate from the current event payload; image-backed
+  inline mode is deferred by R-43.
+- **Outcome:** accept the R-43 feasibility ADR first; either add bounded
+  downsampled analyser samples and coarse ASCII/braille text rendering, or
+  record an explicit documented parity boundary.
+- **Depends on:** R-43, R-40, R-51; explicit audio consent for analyser data.
+- **Exit criteria:** ADR accepted; default path works with no analyser and no
+  image backend; missing-analyser behavior is tested and documented.
+
+---
+
+## P1 — Strdl Editor Engine (implemented initiative)
+
+- [x] **Status:** Implemented — R-45–R-50 are Done with recorded evidence.
 - **Priority:** High (P1). Internal subsystem of `strdl.nvim`, not a separate
-  plugin and not a release blocker for the P0 inline-graphics release.
+  plugin and not a release blocker for the inline-graphics releases.
 - **Objective:** provide a modular, extensible editing, interaction, and
   decoration framework inspired by CodeMirror 6. Reimplement the valuable
   capabilities with native Neovim APIs; do not embed CodeMirror, add a

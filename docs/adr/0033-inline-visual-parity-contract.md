@@ -110,4 +110,6 @@ has a testable target.
 - [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) —
   layouts, cleanup, accessibility.
 - [ADR-0032](0032-strdl-editor-engine.md) — editor decoration infrastructure.
-- [`../ROADMAP.md`](../ROADMAP.md) — R-39–R-44.
+- [`../ROADMAP.md`](../ROADMAP.md) — R-39–R-44 and R-51–R-53.
+- [`../INLINE_ANIMATION_PLAN.md`](../INLINE_ANIMATION_PLAN.md) — per-method
+  animation inventory and step-by-step implementation order.
