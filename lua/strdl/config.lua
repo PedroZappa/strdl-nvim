@@ -128,7 +128,10 @@ local defaults = {
 
   session = { persist = false },
 
-  editor = { enable = false },
+  editor = {
+    enable = false,
+    providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+  },
 
   diagnostics = {
     update_in_insert = false,
@@ -383,6 +386,11 @@ local function validate(cfg)
   end
   if type(cfg.editor.enable) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'editor.enable must be a boolean'
+  end
+  for _, name in ipairs({ 'lsp', 'treesitter', 'inspector', 'formatter' }) do
+    if type(cfg.editor.providers[name]) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'editor.providers.' .. name .. ' must be a boolean'
+    end
   end
   if type(cfg.diagnostics.update_in_insert) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'diagnostics.update_in_insert must be a boolean'

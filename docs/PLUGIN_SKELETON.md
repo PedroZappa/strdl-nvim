@@ -93,7 +93,9 @@ strdl.nvim/
 │   │   ├── editor/
 │   │   │   ├── init.lua
 │   │   │   ├── decorations.lua
-│   │   │   └── interactions.lua
+│   │   │   ├── interactions.lua
+│   │   │   ├── editing.lua
+│   │   │   └── providers.lua
 │   │   ├── runtime/
 │   │   │   ├── init.lua
 │   │   │   ├── protocol.lua
@@ -210,6 +212,8 @@ Notes on the proposed tree:
 | `lua/strdl/editor/init.lua` | Opt-in editor engine facade (ADR-0032): provider registration/lifecycle, buffer cleanup autocmds, shutdown, status. |
 | `lua/strdl/editor/decorations.lua` | Namespace-owned extmark API: range highlights, virtual text/lines, priorities, batched apply, removal and cleanup. |
 | `lua/strdl/editor/interactions.lua` | Cursor-aware context aggregation from provider handlers and `textDocument/hover`; one managed float with explicit close/lifecycle rules. |
+| `lua/strdl/editor/editing.lua` | Opt-in mini-notation spans and step navigation, structural scope selection reusing `eval.node_range`, bracket matching, and single-line indent. No default mappings. |
+| `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, and Formatter adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
 | `lua/strdl/eval.lua` | Scope resolution (default `buffer`), explicit `bufnr`, fragment composition, parse/size safety, `should_hush` policy, bounded history, latest-only coalescing, auto-eval cancellation. |
 | `lua/strdl/logs.lua` | Bounded runtime log/error buffers, structured refusal/consent-denial entries, quickfix/scratch presentation, coalescing. |
 | `lua/strdl/ui.lua` | Statusline component, eval extmarks, non-modal warnings/skipped notices, `:StrdlInfo` data collection. |
@@ -413,7 +417,10 @@ local defaults = {
     store_state = true, -- false disables recents/favorites writes
   },
   session = { persist = false },
-  editor = { enable = false },
+  editor = {
+    enable = false,
+    providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+  },
 
   diagnostics = {
     update_in_insert = false,

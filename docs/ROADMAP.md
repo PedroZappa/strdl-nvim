@@ -724,7 +724,13 @@ investigation and the chosen strategy are recorded.
 
 ### R-47 — Structural editing (Phase 3)
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, `tests/unit/editor_editing_spec.lua` passed 8/8
+  checks covering mini spans/nesting, step navigation, structural marks, the
+  `strdl_incremental_selection` gate, quote-aware bracket matching, indent, and
+  absence of added mappings or query files. Implemented in
+  `lua/strdl/editor/editing.lua`; `eval.node_range` is now shared rather than
+  duplicated.
 - **Problem:** structure-aware selection consists of eval scope resolution
   (Tree-sitter node ranges) and opt-in text objects that use a blank-line
   heuristic. `vim.b.strdl_incremental_selection` is set but not consumed, and
@@ -743,7 +749,13 @@ investigation and the chosen strategy are recorded.
 
 ### R-48 — Intelligence integration (Phase 4)
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, `tests/unit/editor_providers_spec.lua` passed 8/8
+  checks covering opt-in registration, consistent context, independent
+  enable/disable, mini-notation inspection, capability-gated LSP formatting,
+  namespace-owned semantic decorations, and shutdown. Implemented in
+  `lua/strdl/editor/providers.lua`; `M.providers()` remains the engine registry
+  and the built-in module is exposed as `strdl.editor.builtin_providers`.
 - **Problem:** LSP, Tree-sitter, inspection, and formatting are implemented
   independently and cannot yet feed one contextual interface.
 - **Outcome:** LSP, Tree-sitter, Inspector, and Formatter providers, a shared

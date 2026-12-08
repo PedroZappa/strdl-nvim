@@ -1,0 +1,125 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local config = require('strdl.config')
+local editor = require('strdl.editor')
+local editing = editor.editing
+local eval = require('strdl.eval')
+
+local buffers = {}
+local original_node_range = eval.node_range
+
+local function scratch(lines)
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  buffers[#buffers + 1] = bufnr
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, lines)
+  vim.api.nvim_win_set_buf(0, bufnr)
+  return bufnr
+end
+
+config.setup({ config_version = 1 })
+editor.shutdown()
+
+test.run('editing helpers require the enabled engine', function()
+  local bufnr = scratch({ 'note("c4 e4")' })
+  test.eq(pcall(editing.mini_spans, bufnr), false, 'disabled engine refuses editing helpers')
+  editor.setup({ enable = true })
+  test.eq(editing.is_enabled(), true, 'editing enabled with the engine')
+  test.eq(#editing.mini_spans(bufnr), 1, 'mini span detected once enabled')
+end)
+
+test.run('mini spans respect quotes and nesting', function()
+  local bufnr = scratch({
+    'note("c4 e4 [g4 b4] sd")',
+    "s('bd sd')",
+    'let bad = "unclosed',
+  })
+  local spans = editing.mini_spans(bufnr)
+  test.eq(#spans, 2, 'unclosed quote is ignored')
+  test.eq(spans[1].text, 'c4 e4 [g4 b4] sd', 'double-quoted mini string captured')
+  test.eq(spans[2].text, 'bd sd', 'single-quoted mini string captured')
+  vim.api.nvim_win_set_cursor(0, { 1, 8 })
+  local at = editing.mini_at_cursor(bufnr)
+  test.ok(at ~= nil, 'cursor inside mini string resolves a span')
+  test.eq(at.text, spans[1].text, 'resolved span matches')
+end)
+
+test.run('mini step navigation handles nested brackets and wraps', function()
+  local bufnr = scratch({ 'note("c4 e4 [g4 b4] sd")' })
+  vim.api.nvim_win_set_cursor(0, { 1, 8 })
+  test.eq(editing.goto_mini_step(bufnr, 2), 2, 'second step selected')
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  test.eq(cursor[2], 9, 'cursor moves to the second step')
+  test.eq(editing.goto_mini_step(bufnr, 4), 4, 'step after nested bracket selected')
+  test.eq(editing.goto_mini_step(bufnr, 5), 1, 'index wraps')
+end)
+
+test.run('structural selection sets marks without mutating the buffer', function()
+  local bufnr = scratch({ 'let x = 1', 'note("c4 e4")' })
+  local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
+  eval.node_range = function()
+    return { start_row = 0, start_col = 0, end_row = 0, end_col = 9 }
+  end
+  local range = editing.select_scope(bufnr, 'node')
+  test.eq(range.end_col, 9, 'Tree-sitter range is reused')
+  test.eq(vim.api.nvim_buf_get_mark(bufnr, '<')[1], 0, 'start mark set')
+  test.eq(vim.api.nvim_buf_get_mark(bufnr, '>')[1], 0, 'end mark set')
+  test.eq(vim.deep_equal(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), before), true,
+    'selection never changes lines')
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local line = editing.select_scope(bufnr, 'line')
+  test.eq(line.start_row, 1, 'line scope resolves current line')
+  vim.api.nvim_win_set_cursor(0, { 2, 8 })
+  local mini = editing.select_scope(bufnr, 'auto')
+  test.eq(mini.text, 'c4 e4', 'auto scope prefers the mini span')
+end)
+
+test.run('incremental selection is opt-in per buffer', function()
+  local bufnr = scratch({ 'note("c4 e4")' })
+  vim.api.nvim_win_set_cursor(0, { 1, 8 })
+  vim.b[bufnr].strdl_incremental_selection = false
+  test.eq(editing.expand(bufnr), nil, 'no expansion without the buffer flag')
+  vim.b[bufnr].strdl_incremental_selection = true
+  local range = editing.expand(bufnr)
+  test.ok(range ~= nil, 'flag enables structural expansion')
+  test.eq(range.text, 'c4 e4', 'expansion resolves the mini span')
+end)
+
+test.run('bracket matching skips quoted text and handles nesting', function()
+  local bufnr = scratch({ 'stack({ [1, 2], ")" })' })
+  local match = editing.match_bracket(bufnr, 0, 6)
+  test.ok(match ~= nil, 'outer brace matched')
+  test.eq(match.col, 20, 'closing brace position')
+  local reverse = editing.match_bracket(bufnr, 0, 20)
+  test.eq(reverse.col, 6, 'reverse match returns the opening brace')
+  test.eq(editing.match_bracket(bufnr, 0, 17), nil, 'quote content is not a bracket')
+end)
+
+test.run('indent follows bracket balance and keeps edits to one line', function()
+  local bufnr = scratch({ 'stack({', 'x', '}' })
+  vim.bo[bufnr].shiftwidth = 2
+  test.eq(editing.indent(bufnr, 1), true, 'indent changed the middle line')
+  test.eq(vim.api.nvim_buf_get_lines(bufnr, 1, 2, false)[1], '  x', 'indent increased after open bracket')
+  test.eq(editing.indent(bufnr, 2), false, 'closing brace already at base indent')
+end)
+
+test.run('editing adds no mappings and does not modify queries', function()
+  test.eq(vim.fn.maparg('ic', 'x'), '', 'no inner text object mapping added')
+  test.eq(vim.fn.maparg('ac', 'x'), '', 'no around text object mapping added')
+  local queries = vim.api.nvim_get_runtime_file('queries/strudel/*.scm', true)
+  table.sort(queries)
+  test.eq(#queries, 2, 'only the two official queries ship')
+end)
+
+eval.node_range = original_node_range
+editor.shutdown()
+config.setup({ config_version = 1 })
+for _, bufnr in ipairs(buffers) do
+  if vim.api.nvim_buf_is_valid(bufnr) then
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+  end
+end
+
+test.finish()

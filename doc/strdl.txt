@@ -245,7 +245,10 @@ Call strdl.setup() once during startup. Defaults:
 
     session = { persist = false }, -- opt-in; explicit strdl.session.save() writes state
 
-    editor = { enable = false }, -- opt-in internal editor engine (ADR-0032)
+    editor = {
+      enable = false, -- opt-in internal editor engine (ADR-0032)
+      providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+    },
 
     snippets = {
       dirs = {}, -- add explicit trusted snippet roots here
@@ -274,7 +277,11 @@ editor.enable is opt-in (ADR-0032). When true, require('strdl').editor exposes
 namespace-owned extmark decorations and independently registered providers;
 it does not replace LSP, Tree-sitter, or the visual subsystem. Providers can
 register context handlers; strdl.editor.hover() shows one managed float that
-combines them with the standard LSP hover result.
+combines them with the standard LSP hover result. strdl.editor.editing adds
+opt-in mini-notation spans/step navigation, structural selection, bracket
+matching, and indent, with no default mappings. Built-in LSP, Tree-sitter,
+Inspector, and Formatter providers can be enabled independently; formatting is
+only a capability-gated LSP adapter.
 
 Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled

@@ -2,9 +2,13 @@ local M = {}
 
 local decorations = require('strdl.editor.decorations')
 local interactions = require('strdl.editor.interactions')
+local editing = require('strdl.editor.editing')
+local providers = require('strdl.editor.providers')
 
 M.decorations = decorations
 M.interactions = interactions
+M.editing = editing
+M.builtin_providers = providers
 
 local AUGROUP = 'strdl_editor'
 local state = { enabled = false, augroup = nil, providers = {} }
@@ -40,10 +44,13 @@ function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   M.shutdown()
   if opts.enable ~= true then
+    editing.setup({ enable = false })
     return false
   end
   state.enabled = true
+  editing.setup({ enable = true })
   ensure_autocmds()
+  providers.setup(M, opts.providers)
   return true
 end
 
@@ -126,9 +133,11 @@ function M.shutdown()
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil
   end
+  providers.shutdown()
   decorations.clear_all()
   decorations.clear_highlights()
   interactions.shutdown()
+  editing.setup({ enable = false })
   state.providers = {}
   state.enabled = false
 end

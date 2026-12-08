@@ -202,6 +202,10 @@ local function node_range(bufnr)
   }
 end
 
+-- Shared structural range lookup; the editor engine reuses it instead of
+-- building a second syntax-aware range finder.
+M.node_range = node_range
+
 local function code_from_range(bufnr, range)
   local fetch_end = range.end_row == range.start_row and range.end_row + 1 or range.end_row
   local lines = vim.api.nvim_buf_get_lines(bufnr, range.start_row, fetch_end, true)

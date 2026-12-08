@@ -213,7 +213,7 @@ tests/
 - Strudel has **no documented HTTP/WebSocket remote-evaluation endpoint**. The headless provider therefore runs the engine itself and controls it through the local Node helper, rather than requiring a visible page.
 - The engine is hidden by default. A visible debug mode may be added for troubleshooting, but it is not the normal workflow.
 - Browser audio requires a user gesture. The provider must obtain explicit consent before sending any gesture/autoplay workaround, even in hidden mode.
-- The internal Strdl Editor Engine (ADR-0032) is opt-in via `editor.enable = false`. It supplies namespace-owned extmarks and provider registration with native Neovim APIs; it does not replace LSP, Tree-sitter, or the visual subsystem. Its interaction layer aggregates provider context with the published `textDocument/hover` result in one managed float.
+- The internal Strdl Editor Engine (ADR-0032) is opt-in via `editor.enable = false`. It supplies namespace-owned extmarks and provider registration with native Neovim APIs; it does not replace LSP, Tree-sitter, or the visual subsystem. Its interaction layer aggregates provider context with the published `textDocument/hover` result in one managed float. Its editing layer adds opt-in mini-notation spans/step navigation and structural selection that reuse `eval.node_range`; it adds no default mappings and never mutates the buffer for selection. Built-in LSP, Tree-sitter, Inspector, and Formatter providers are independently enableable adapters; the formatter provider only calls capability-gated `vim.lsp.buf.format`.
 - Visual output is three independent paths: draw-canvas frames, Hydra frames, and a native pattern-event visualizer. The native visualizer is guaranteed; frame fidelity depends on the terminal and backend.
 - Image backends are auto-detected in this order: `vim.ui.img` (Neovim 0.13+), optional image plugin/ueberzugpp, then ANSI/ASCII.
 - Telescope is optional. The plugin registers an extension only when Telescope is available and otherwise provides `:StrdlSnippets` backed by `vim.ui.select`; both pickers expose the same default/insert/preview actions.
@@ -363,7 +363,10 @@ require('strdl').setup({
 
   session = { persist = false }, -- opt-in local session state
 
-  editor = { enable = false }, -- opt-in internal editor engine (ADR-0032)
+  editor = {
+    enable = false, -- opt-in internal editor engine (ADR-0032)
+    providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+  },
 
   snippets = {
     dirs = {}, -- discovery roots; add trusted directories explicitly
