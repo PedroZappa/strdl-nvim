@@ -294,6 +294,28 @@ test.run('helper phase drives the animated playhead', function()
   test.ok(text:find('t=0.75', 1, true) ~= nil, 'playhead uses helper phase')
 end)
 
+test.run('visual geometry events drive inline frames', function()
+  local bufnr = scratch({ 'note("c4 e4")._pianoroll()' })
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4 e4', row = 0, options = {} },
+  })
+  session:emit({ type = 'visual_geometry', params = {
+    stream_id = 'native-1', source = 'native', view = 'steps', seq = 1,
+    time = 3.5, phase = 0.5, widget_type = '_pianoroll',
+    shapes = { { kind = 'rect', x = 0, y = 0, w = 250, h = 30, color = 'red', fill = true } },
+  } })
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, INLINE_NS, 0, -1, { details = true })
+  test.eq(#marks, 1, 'geometry frame rendered')
+  test.ok(vim.inspect(marks[1][4].virt_lines):find('geometry widget=_pianoroll', 1, true) ~= nil,
+    'upstream geometry replaces the local approximation')
+
+  session:emit({ type = 'visual_geometry', params = { shapes = { { kind = 'bogus' } } } })
+  test.eq(#vim.api.nvim_buf_get_extmarks(bufnr, INLINE_NS, 0, -1, {}), 1,
+    'malformed geometry is ignored')
+end)
+
 test.run('shutdown unsubscribes and removes the provider', function()
   local session = fake_session()
   runtime_visual.setup({ editor = editor, session = session, enable = true })

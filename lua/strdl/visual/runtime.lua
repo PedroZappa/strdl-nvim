@@ -33,11 +33,14 @@ local state = {
   tick_enabled = false,
   last_events = {},
   last_event_at = 0,
+  geometry = nil,
 }
 
 local function clear()
   stop_timer()
   state.last_events = {}
+  state.geometry = nil
+  state.geometry_meta = nil
   if state.enabled and editor then
     editor.decorations.clear_provider(PROVIDER)
   end
@@ -180,6 +183,59 @@ local function start_timer()
   end)
 end
 
+local function validate_shapes(shapes)
+  if type(shapes) ~= 'table' or #shapes == 0 or #shapes > 512 then
+    return nil
+  end
+  local result = {}
+  for index, shape in ipairs(shapes) do
+    if type(shape) ~= 'table' or type(shape.kind) ~= 'string' then
+      return nil
+    end
+    local entry = { kind = shape.kind }
+    for _, key in ipairs({ 'x', 'y', 'w', 'h', 'r', 'from', 'to', 'alpha' }) do
+      if shape[key] ~= nil then
+        if type(shape[key]) ~= 'number' or math.abs(shape[key]) > 1e4 then
+          return nil
+        end
+        entry[key] = shape[key]
+      end
+    end
+    if shape.color ~= nil and (type(shape.color) ~= 'string' or #shape.color > 64) then
+      return nil
+    end
+    if shape.text ~= nil and (type(shape.text) ~= 'string' or #shape.text > 64) then
+      return nil
+    end
+    if shape.color then
+      entry.color = shape.color
+    end
+    if shape.text then
+      entry.text = shape.text
+    end
+    if type(shape.fill) == 'boolean' then
+      entry.fill = shape.fill
+    end
+    if type(shape.stroke) == 'boolean' then
+      entry.stroke = shape.stroke
+    end
+    if shape.points ~= nil then
+      if type(shape.points) ~= 'table' or #shape.points < 2 or #shape.points > 16 then
+        return nil
+      end
+      entry.points = {}
+      for point_index, point in ipairs(shape.points) do
+        if type(point.x) ~= 'number' or type(point.y) ~= 'number' then
+          return nil
+        end
+        entry.points[point_index] = { x = point.x, y = point.y }
+      end
+    end
+    result[index] = entry
+  end
+  return result
+end
+
 -- Local fallback clock: keeps the inline playhead moving between (or without)
 -- helper event batches. Real events still supply the authoritative event state.
 function M.tick(now)
@@ -234,7 +290,7 @@ animate = function(params)
   local rendered = false
   for bufnr, widgets in pairs(state.widgets) do
     if vim.api.nvim_buf_is_valid(bufnr) then
-      state.animator:render(bufnr, widgets, params, state.clock)
+      state.animator:render(bufnr, widgets, params, state.clock, state.geometry, state.geometry_meta)
       rendered = true
     else
       state.widgets[bufnr] = nil
@@ -275,6 +331,24 @@ function M.on_event(event)
       return true
     end
     return M.flush()
+  elseif event.type == 'visual_geometry' then
+    local shapes = validate_shapes(params.shapes)
+    if not shapes then
+      return false
+    end
+    state.geometry = shapes
+    state.geometry_meta = {
+      widget_type = params.widget_type,
+      time = params.time,
+      phase = params.phase,
+    }
+    if state.clock then
+      clock.update(state.clock, { time = params.time, cycle = params.time and math.floor(params.time) or nil,
+        phase = params.phase })
+      clock.flush(state.clock)
+    end
+    animate(params)
+    return true
   elseif event.type == 'status' and STOP_STATES[params.state] then
     if state.clock then
       clock.set_paused(state.clock, true)

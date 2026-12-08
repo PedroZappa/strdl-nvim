@@ -1,6 +1,8 @@
 import { event } from './protocol.mjs';
+import { normalizeGeometry } from './geometry.mjs';
 
 const LOG_BINDING = '__strdlEmitLog';
+const GEOMETRY_BINDING = '__strdlEmitGeometry';
 const LEVELS = new Set(['debug', 'info', 'warn', 'error']);
 
 export function emitLog(emit, session, level, message, data = null) {
@@ -92,6 +94,14 @@ export async function attachPageEvents(page, emit, session = 'default') {
       const normalized = normalizeLogDetail(detail);
       emitLog(emit, session, normalized.level, normalized.message, normalized.data);
     });
+    await page.exposeFunction(GEOMETRY_BINDING, (detail) => {
+      try {
+        const params = normalizeGeometry(detail);
+        emit(event('visual_geometry', { ...params, session }));
+      } catch {
+        // Malformed geometry is additive and ignored; never fail playback.
+      }
+    });
     bindingInstalled = true;
   }
 
@@ -104,10 +114,12 @@ export async function attachPageEvents(page, emit, session = 'default') {
       detach();
     }
     if (bindingInstalled && typeof page?.removeExposedFunction === 'function') {
-      try {
-        await page.removeExposedFunction(LOG_BINDING);
-      } catch (error) {
-        console.error(`strdl helper could not remove log binding: ${error.message}`);
+      for (const binding of [LOG_BINDING, GEOMETRY_BINDING]) {
+        try {
+          await page.removeExposedFunction(binding);
+        } catch (error) {
+          console.error(`strdl helper could not remove ${binding} binding: ${error.message}`);
+        }
       }
     }
   };

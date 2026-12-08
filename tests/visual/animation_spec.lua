@@ -194,4 +194,19 @@ test.run('pianoroll honours reduced colour and ASCII modes', function()
   test.ok(frame_text(ascii[1]):find('#', 1, true) ~= nil, 'ASCII glyphs remain readable')
 end)
 
+test.run('upstream geometry shapes replace the local frame', function()
+  local frames = animation.frames({}, {}, state_at(1.5, 1), {
+    geometry = {
+      { kind = 'rect', x = 0, y = 0, w = 250, h = 30, color = 'red', fill = true },
+      { kind = 'text', x = 10, y = 12, text = 'c4' },
+    },
+    geometry_meta = { widget_type = '_pianoroll' },
+  })
+  test.eq(#frames, 1, 'one geometry frame')
+  test.ok(frame_text(frames[1]):find('geometry widget=_pianoroll', 1, true) ~= nil,
+    'widget attribution shown')
+  test.ok(frame_text(frames[1]):find('#', 1, true) ~= nil, 'rects quantised to glyphs')
+  test.ok(frame_text(frames[1]):find('c4', 1, true) ~= nil, 'text shape preserved')
+end)
+
 test.finish()

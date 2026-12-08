@@ -336,10 +336,71 @@ local function pianoroll_frame(widget, batch, clock_state, opts, phase)
   return { row = widget.row or 0, chunks = chunks }
 end
 
+-- Upstream geometry shapes are canvas coordinates; quantise them onto the
+-- same bounded virtual-line grid used by the local renderers.
+local function geometry_frame(geometry, opts, meta)
+  local width = math.max(8, math.min(opts.width or 32, 64))
+  local height = math.max(3, math.min(opts.height or 12, 18))
+  local canvas_width, canvas_height = 500, 60
+  local accessible = accessibility.normalize(opts.accessible)
+  local grid = {}
+  for row = 1, height do
+    grid[row] = {}
+    for col = 1, width do
+      grid[row][col] = { ' ', IDLE_HL }
+    end
+  end
+  local function put(x, y, glyph, hl)
+    local col = math.floor((x or 0) / canvas_width * width) + 1
+    local row = math.floor((y or 0) / canvas_height * height) + 1
+    if row >= 1 and row <= height and col >= 1 and col <= width then
+      grid[row][col] = { glyph, hl }
+    end
+  end
+  for _, shape in ipairs(geometry or {}) do
+    local hl = accessibility.highlight(accessible, color_hl(shape.color), 'StrdlVisualNoteColorblind')
+    if shape.kind == 'rect' then
+      local x0, y0 = shape.x or 0, shape.y or 0
+      local from_col = math.floor(x0 / canvas_width * width) + 1
+      local to_col = math.floor((x0 + (shape.w or 0)) / canvas_width * width) + 1
+      local from_row = math.floor(y0 / canvas_height * height) + 1
+      local to_row = math.floor((y0 + (shape.h or 0)) / canvas_height * height) + 1
+      local glyph = shape.text and tostring(shape.text):sub(1, 1) or (shape.fill and '#' or '.')
+      for row = math.max(1, from_row), math.min(height, to_row) do
+        for col = math.max(1, from_col), math.min(width, to_col) do
+          grid[row][col] = { glyph, hl }
+        end
+      end
+    elseif shape.kind == 'text' then
+      local label = tostring(shape.text)
+      for index = 1, #label do
+        local char = accessibility.glyph(accessible, label:sub(index, index), label:sub(index, index))
+        put(shape.x + (index - 1) * canvas_width / width, shape.y, char, hl)
+      end
+    elseif shape.kind == 'arc' then
+      put(shape.x, shape.y, 'o', hl)
+    elseif shape.kind == 'poly' and shape.points then
+      for _, point in ipairs(shape.points) do
+        put(point.x, point.y, '-', hl)
+      end
+    end
+  end
+  local header = 'strdl inline geometry widget=' .. tostring(meta and meta.widget_type or 'native')
+    .. ' shapes=' .. tostring(#geometry)
+  local chunks = { { { header, 'Comment' } } }
+  for row = 1, height do
+    chunks[#chunks + 1] = grid[row]
+  end
+  return { row = 0, chunks = chunks }
+end
+
 -- One animated virtual-line frame per widget, built from the current clock
 -- and pattern events. No source buffer lines are changed.
 function M.frames(widgets, batch, clock_state, opts)
   opts = opts or {}
+  if opts.geometry and #opts.geometry > 0 then
+    return { geometry_frame(opts.geometry, opts, opts.geometry_meta) }
+  end
   local width = math.max(8, math.min(opts.width or 32, 64))
   local phase = clock.playhead(clock_state) or 0
   local frames = {}
@@ -415,10 +476,12 @@ function M.new(opts)
   return {
     renderer = renderer,
     history = history,
-    render = function(self, bufnr, widgets, batch, clock_state)
+    render = function(self, bufnr, widgets, batch, clock_state, geometry, meta)
       local frame_opts = vim.tbl_extend('force', {}, opts)
       frame_opts.bufnr = bufnr
       frame_opts.history = history
+      frame_opts.geometry = geometry
+      frame_opts.geometry_meta = meta
       local frames = M.frames(widgets, batch, clock_state, frame_opts)
       return renderer:render_frames(bufnr, frames)
     end,

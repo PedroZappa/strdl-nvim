@@ -136,7 +136,7 @@ punchcard uses post-transformation colour. Route every colour through
 Exit: fixture-driven row/column/label assertions and `no_color` / `ascii_only`
 variants.
 
-### Stage 2 — Upstream geometry feed (R-56, decision-gated)
+### Stage 2 — Upstream geometry feed (R-56, implemented 2026-12-08 under ADR-0035)
 
 **Requires a new ADR and your explicit acceptance before code.** Add the fake
 context emitter in the hidden page, call exported painters, emit bounded

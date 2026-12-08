@@ -663,8 +663,11 @@ protocol errors report code/message only and never include payload data. Safety
 refusals (`parse_unsafe`) and consent denials (`autoplay_consent_required`) are
 also structured entries in `StrdlLog` / the log buffer. They do **not** introduce
 new autocommands. `visual_frame`, `pattern_events`, `visual_status`, and
-`visual_visibility` are delivered to Lua through provider callbacks, not through
-new required user autocommands.
+`visual_visibility` are delivered via provider callbacks, not user autocommands.
+`visual_geometry` is an additive provider event carrying bounded canvas
+primitives (`kind`, coordinates, colour, alpha, text, points) from the pinned
+Strudel painters; older helpers/clients may ignore it and the local renderer
+remains the fallback. No PNG or pixel data is transported.
 
 ---
 

@@ -776,7 +776,15 @@ pinned Strudel REPL. Detailed evidence and stages are in
 
 ### R-56 — Upstream geometry feed (decision-gated)
 
-- [ ] **Status:** Proposed — requires a new ADR and explicit acceptance
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, under accepted ADR-0035, the hidden page calls
+  the pinned `__pianoroll` painter with a bounded fake 2D context and emits an
+  additive `visual_geometry` event; `runtime-helper/geometry.mjs` caps shapes,
+  events.mjs forwards them, and Lua validation/routing replaces local frames
+  with quantised upstream shapes. Older helpers and malformed geometry keep the
+  local renderer fallback. `tests/helper/geometry.test.mjs`,
+  `tests/visual/animation_spec.lua` (11/11), and `tests/visual/runtime_spec.lua`
+  cover the path; `NO_COLOR=1 make check` passed 350/350 across 49 specs.
 - **Problem:** locally duplicated painter formulas will drift from the pinned
   `@strudel/draw` / `@strudel/web` packages.
 - **Outcome:** evaluate a fake-canvas emitter in the hidden page that calls

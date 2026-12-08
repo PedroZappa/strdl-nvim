@@ -30,6 +30,7 @@
     const PATTERN_QUEUE_LIMIT = 512;
     let patternCycle = 0;
     let patternDrops = 0;
+    let patternGeometrySeq = 0;
     let repl = null;
     let audioConfig = {};
 
@@ -74,6 +75,63 @@
       } catch {
         return null;
       }
+    }
+
+    // Records the primitives used by @strudel/draw painters as compact
+    // geometry instead of pixels. Never touches a real canvas or the DOM.
+    function geometryContext(width, height, limit = 512) {
+      const shapes = [];
+      let path = [];
+      const push = (shape) => {
+        if (shapes.length < limit) {
+          shapes.push(shape);
+        }
+      };
+      const context = {
+        canvas: { width, height },
+        fillStyle: '#fff',
+        strokeStyle: '#fff',
+        globalAlpha: 1,
+        lineWidth: 1,
+        lineCap: 'butt',
+        font: '',
+        textBaseline: '',
+        clearRect() {},
+        fillRect(x, y, w, h) {
+          push({ kind: 'rect', x, y, w, h, color: this.fillStyle, alpha: this.globalAlpha, fill: true });
+        },
+        strokeRect(x, y, w, h) {
+          push({ kind: 'rect', x, y, w, h, color: this.strokeStyle, alpha: this.globalAlpha, stroke: true });
+        },
+        beginPath() {
+          path = [];
+        },
+        moveTo(x, y) {
+          path.push({ x, y });
+        },
+        lineTo(x, y) {
+          path.push({ x, y });
+        },
+        arc(x, y, r, from, to) {
+          push({ kind: 'arc', x, y, r, from, to, color: this.strokeStyle, alpha: this.globalAlpha });
+        },
+        stroke() {
+          if (path.length > 1) {
+            push({ kind: 'poly', points: path.slice(), color: this.strokeStyle, alpha: this.globalAlpha });
+          }
+          path = [];
+        },
+        fill() {
+          if (path.length > 1) {
+            push({ kind: 'poly', points: path.slice(), color: this.fillStyle, alpha: this.globalAlpha, fill: true });
+          }
+          path = [];
+        },
+        fillText(text, x, y) {
+          push({ kind: 'text', text: String(text), x, y, color: this.fillStyle, alpha: this.globalAlpha });
+        },
+      };
+      return { ctx: context, shapes };
     }
 
     function patternEvents() {
@@ -158,6 +216,12 @@
 
     try {
       const web = await import('@strudel/web');
+      let drawModule = null;
+      try {
+        drawModule = await import('@strudel/draw');
+      } catch {
+        drawModule = null;
+      }
       const webEvaluate = typeof web.evaluate === 'function' ? web.evaluate : null;
 
       // Bounded analyser samples for native text scope/spectrum widgets. No
@@ -341,6 +405,26 @@
             }
             if (events.length === 0) {
               return null;
+            }
+            if (drawModule && typeof drawModule.__pianoroll === 'function' && haps.length > 0) {
+              try {
+                const geometry = geometryContext(500, 60);
+                drawModule.__pianoroll({
+                  time, haps, ctx: geometry.ctx, cycles: 4, playhead: 0.5, fold: 1,
+                });
+                if (geometry.shapes.length > 0) {
+                  if (typeof window.__strdlEmitGeometry === 'function') {
+                    window.__strdlEmitGeometry({
+                      stream_id: 'native-1', source: 'native', view: 'steps',
+                      seq: patternGeometrySeq++, time, phase,
+                      widget_id: 'inline_pianoroll_0', widget_type: '_pianoroll',
+                      shapes: geometry.shapes,
+                    });
+                  }
+                }
+              } catch {
+                // Geometry is additive; the local renderer remains the fallback.
+              }
             }
             const batch = { cycle, phase, events };
             batch.time = time;
