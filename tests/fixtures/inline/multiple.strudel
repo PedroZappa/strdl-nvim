@@ -1,2 +1,2 @@
-note("c4 e4")._pianoroll()
+note("c4 g3 e4")._pianoroll()
 s("bd sd")._punchcard()
