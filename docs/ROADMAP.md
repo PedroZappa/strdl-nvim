@@ -574,7 +574,14 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-41 — Detect inline widget calls and options
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, `lua/strdl/visual/widgets.lua` detects chained
+  graphics calls from ABI 15 `call_expression`/`member_expression` nodes,
+  extracts option literals and source ranges, and falls back to the text
+  detector when no parser is available. No new query files were added. The
+  inline renderer consumes those descriptors. `tests/visual/widgets_spec.lua`
+  passed 4/4 (including a fake parser tree); `NO_COLOR=1 make check` passed
+  329/329 across 48 specs.
 - **Problem:** `lua/strdl/visual/inline.lua` infers the longest quoted string from evaluated code. It cannot distinguish `_pianoroll()`, `_punchcard()`, or other inline widgets, cannot read their options, and cannot anchor multiple widgets in one block. Only official Tree-sitter query files may ship.
 - **Outcome:** use the pinned ABI 15 parser node/range helpers to detect inline widget calls and option literals syntax-only, with an LSP-independent fallback. Map each widget to its source range and evaluated block without mutating the buffer.
 - **Depends on:** R-39, R-40, pinned `tree-sitter-strudel@2.1.1` and `strudel-lsp-server@1.4.0`.

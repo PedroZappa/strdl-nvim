@@ -33,42 +33,12 @@ local function pattern_lines(text, width)
   return { table.concat(beats), table.concat(steps, ' ') }
 end
 
--- Exact inline graphics methods registered by the vendored Strudel REPL
--- (runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:46347).
--- Draw view names, Hydra, .color(), and other underscore calls are not graphics.
-local GRAPHIC_METHODS = {
-  _pianoroll = true,
-  _punchcard = true,
-  _spiral = true,
-  _scope = true,
-  _pitchwheel = true,
-  _spectrum = true,
-}
+local widgets = require('strdl.visual.widgets')
 
-local function quoted_value(text)
-  return text:match('"([^"]*)"') or text:match("'([^']*)'")
-end
-
--- Detects chained widget calls (note(...)._pianoroll({...})) and the bare
--- shorthand used by fixtures. No generic widget is invented for plain code.
+-- Detection lives in strdl.visual.widgets: ABI 15 parser nodes first, text
+-- fallback second. The renderer only turns descriptors into virtual lines.
 local function widget_calls(code)
-  local calls = {}
-  local row = 0
-  for line in tostring(code or ''):gmatch('([^\n]*)\n?') do
-    for position, name, body in line:gmatch('()(_%w+)%s*%(([^)]*)%)') do
-      if GRAPHIC_METHODS[name] then
-        local value = quoted_value(body)
-        if not value then
-          value = quoted_value(line:sub(1, position - 1))
-        end
-        if value and value ~= '' then
-          calls[#calls + 1] = { name = name, text = value, row = row }
-        end
-      end
-    end
-    row = row + 1
-  end
-  return calls
+  return widgets.detect(code)
 end
 
 -- One section per widget call, keeping the source line it came from so the
@@ -81,6 +51,9 @@ local function code_sections(code, opts)
     if body then
       sections[#sections + 1] = {
         row = call.row,
+        source = call.source,
+        options = call.options,
+        source_range = call.source_range,
         lines = {
           'strdl inline ' .. call.name .. '  pattern=' .. call.text,
           body[1],

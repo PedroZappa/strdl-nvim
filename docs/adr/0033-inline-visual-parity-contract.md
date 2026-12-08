@@ -5,7 +5,7 @@
 - **Implementation:** Partial (2026-12-08). `visual.layout` now defaults to
   `inline`, `visual.eval_inline` defaults to true so evaluation posts inline
   output, and the renderer emits one text widget per detected widget call in
-  the evaluated code (lightweight text detection, not parser-based), anchored
+  the evaluated code (ABI 15 parser detection with a text fallback), anchored
   below the source line that created each widget, and only for the six
   REPL-registered graphics methods listed below. Playhead, color mapping,
   option parsing, and per-event source mapping remain target

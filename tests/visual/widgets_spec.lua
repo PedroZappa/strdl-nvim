@@ -1,0 +1,114 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local widgets = require('strdl.visual.widgets')
+
+local original_parser = vim.treesitter.get_string_parser
+local original_node_text = vim.treesitter.get_node_text
+
+test.run('text detection finds chained and bare graphics methods', function()
+  local calls = widgets.text_detect(table.concat({
+    'note("c4 e4")._pianoroll()',
+    '_punchcard(s("bd sd"))',
+    'note("c4").color("red")._foo("x")',
+  }, '\n'))
+  test.eq(#calls, 2, 'only graphics methods are detected')
+  test.eq(calls[1].name, '_pianoroll', 'chained method name')
+  test.eq(calls[1].text, 'c4 e4', 'receiver mini string')
+  test.eq(calls[1].row, 0, 'first call source row')
+  test.eq(calls[2].name, '_punchcard', 'bare shorthand name')
+  test.eq(calls[2].text, 'bd sd', 'nested mini string')
+  test.eq(calls[2].row, 1, 'second call source row')
+  test.eq(calls[1].source, 'text', 'text detection is labeled')
+end)
+
+test.run('option literals are parsed without a parser', function()
+  local calls = widgets.text_detect(
+    'note("c4")._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })')
+  test.eq(#calls, 1, 'one widget found')
+  test.eq(calls[1].options.cycles, 2, 'numeric option')
+  test.eq(calls[1].options.playhead, true, 'boolean true option')
+  test.eq(calls[1].options.vertical, false, 'boolean false option')
+  test.eq(calls[1].options.labels, true, 'second boolean option')
+end)
+
+test.run('parser path uses call expressions and member properties', function()
+  local function fake_node(kind, text, fields, range, children)
+    return {
+      _kind = kind, _text = text, _fields = fields or {}, _range = range or { 0, 0, 0, 1 },
+      _children = children or {},
+      type = function(self) return self._kind end,
+      field = function(self, name)
+        local value = self._fields[name]
+        return value and { value } or {}
+      end,
+      range = function(self) return unpack(self._range) end,
+      iter_children = function(self)
+        local index = 0
+        return function()
+          index = index + 1
+          return self._children[index]
+        end
+      end,
+    }
+  end
+  local property = fake_node('identifier', '_pianoroll')
+  local object = fake_node('call_expression', 'note("c4 e4")')
+  local callee = fake_node('member_expression', 'note("c4 e4")._pianoroll', {
+    property = property, object = object,
+  })
+  local arguments = fake_node('object', '{ cycles: 2, labels: true }')
+  local call = fake_node('call_expression', 'note("c4 e4")._pianoroll({ cycles: 2 })', {
+    ['function'] = callee, arguments = arguments,
+  }, { 0, 0, 0, 12 })
+  local tree = { root = function() return fake_node('program', '', {}, nil, { call }) end }
+
+  vim.treesitter.get_string_parser = function()
+    return { parse = function() return { tree } end }
+  end
+  vim.treesitter.get_node_text = function(node)
+    return node._text
+  end
+
+  local calls, source = widgets.detect('note("c4 e4")._pianoroll({ cycles: 2 })')
+  test.eq(source, 'parser', 'parser path selected')
+  test.eq(#calls, 1, 'one parser-detected widget')
+  test.eq(calls[1].name, '_pianoroll', 'method from member property')
+  test.eq(calls[1].text, 'c4 e4', 'mini string from receiver node')
+  test.eq(calls[1].options.cycles, 2, 'options from arguments node')
+  test.eq(calls[1].source_range.start_row, 0, 'source range row')
+
+  vim.treesitter.get_string_parser = original_parser
+  vim.treesitter.get_node_text = original_node_text
+end)
+
+test.run('fixture corpus descriptors match expected methods', function()
+  local directory = root .. '/tests/fixtures/inline/'
+  local expected = vim.json.decode(table.concat({
+    '{',
+    '"fixtures":[',
+    '{"file":"pianoroll.strudel","widget":"_pianoroll"},',
+    '{"file":"punchcard.strudel","widget":"_punchcard"},',
+    '{"file":"multiple.strudel","widget":"_pianoroll+_punchcard"}',
+    ']}',
+  }))
+  for _, entry in ipairs(expected.fixtures) do
+    local file = io.open(directory .. entry.file, 'r')
+    local code = file:read('*a')
+    file:close()
+    local calls = widgets.text_detect(code)
+    local names = {}
+    for _, call in ipairs(calls) do
+      names[#names + 1] = call.name
+    end
+    table.sort(names)
+    local expected_names = vim.split(entry.widget, '+')
+    table.sort(expected_names)
+    test.eq(table.concat(names, ','), table.concat(expected_names, ','),
+      entry.file .. ' methods match the corpus')
+  end
+end)
+
+test.finish()

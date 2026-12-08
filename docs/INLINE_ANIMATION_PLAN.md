@@ -108,7 +108,7 @@ additions, not replacements.
 - **Exit:** helper tests cover bounds and unknown-field tolerance; newer fake
   event drives the client while an older event remains valid.
 
-### Step 2 — Parser-based widget descriptors (R-41)
+### Step 2 — Parser-based widget descriptors (R-41, implemented 2026-12-08)
 
 - Replace text-level detection with pinned ABI 15 node/range helpers: chained
   call names, option literals, multiple widgets per block, source ranges.
