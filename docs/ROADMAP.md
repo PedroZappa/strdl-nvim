@@ -1103,7 +1103,15 @@ is written for them yet, and no existing active item is reopened or reordered.
 
 ### R-59 — Opt-in image-backed inline widgets
 
-- [ ] **Status:** Proposed — direction approved, implementation gated
+- [x] **Status:** Done
+- **Evidence:** ADR-0036 accepts `image.nvim` as the opt-in backend; `vim.ui.img`
+  is deferred until Neovim 0.13+ is stable. The hidden page renders ADR-0035
+  geometry onto an offscreen canvas and the helper writes a bounded local PNG,
+  emitting only a path as additive `visual_image`. `lua/strdl/visual/inline_image.lua`
+  renders it with `image.nvim` `inline = true` bound to the source buffer/window;
+  no backend means native text. `tests/visual/inline_image_spec.lua` (3/3) and
+  `tests/visual/runtime_spec.lua` (17/17) cover the path; `NO_COLOR=1 make check`
+  passed 361/361 across 51 specs. No dependency install was performed.
 - **Decision:** ADR-0036 accepts the direction. Pixel rendering of inline
   widget geometry is opt-in and must never replace the native-text default,
   require a visible browser, contact the network, or add a dependency without

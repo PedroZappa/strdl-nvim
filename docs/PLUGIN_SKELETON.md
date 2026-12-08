@@ -116,7 +116,8 @@ strdl.nvim/
 │   │       ├── stream.lua
 │   │       ├── state.lua
 │   │       ├── runtime.lua
-│   │       └── widgets.lua
+│   │       ├── widgets.lua
+│   │       └── inline_image.lua
 │   └── telescope/
 │       └── _extensions/
 │           └── strdl.lua
@@ -226,6 +227,7 @@ Notes on the proposed tree:
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
 | `lua/strdl/visual/runtime.lua` | Opt-in runtime visualization consumer: maps pattern events to the shared anchor, applies editor decorations, and clears them on stop/disconnect/shutdown. |
 | `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls and option literals, with a text fallback and shared six-method allowlist. |
+| `lua/strdl/visual/inline_image.lua` | Opt-in image.nvim inline image placement from local helper-generated PNG paths, with buffer-bound cleanup. |
 | `lua/strdl/editor/advanced.lua` | Opt-in R-50 aggregator sharing the engine setup/shutdown lifecycle. |
 | `lua/strdl/editor/navigation.lua` | Fast jumps between mini strings, logical blocks, and top-level statements; no buffer mutation. |
 | `lua/strdl/editor/documentation.lua` | Adds live-set shortcut documentation to the R-46 hover float. |
@@ -403,7 +405,7 @@ local defaults = {
     default_source = 'all', -- 'draw' | 'hydra' | 'native' | 'all'
     layout = 'inline', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
     eval_inline = true, -- post inline widgets after evaluation
-    inline = { max_lines = 18, show_header = true },
+    inline = { max_lines = 18, show_header = true, image_backend = false },
     image = {
       backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
       fps = 15,

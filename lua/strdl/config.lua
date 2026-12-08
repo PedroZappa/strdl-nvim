@@ -94,7 +94,7 @@ local defaults = {
     default_source = 'all',
     layout = 'inline',
     eval_inline = true,
-    inline = { max_lines = 18, show_header = true },
+    inline = { max_lines = 18, show_header = true, image_backend = false },
     image = {
       backend = 'auto',
       fps = 15,
@@ -581,6 +581,9 @@ local function validate(cfg)
     end
     if type(cfg.visual.inline.show_header) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'visual.inline.show_header must be a boolean'
+    end
+    if not one_of(cfg.visual.inline.image_backend, { false, 'image.nvim' }) then
+      last_errors[#last_errors + 1] = 'visual.inline.image_backend must be false or "image.nvim"'
     end
   end
   if not one_of(cfg.visual.default_source, { 'draw', 'hydra', 'native', 'all' }) then

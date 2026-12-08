@@ -354,6 +354,34 @@ test.run('pianoroll and punchcard both render with their own geometry', function
   test.eq(keyboard, true, 'pianoroll shows a keyboard strip, not a ring')
 end)
 
+test.run('visual_image events render through the image backend', function()
+  local bufnr = scratch({ 'note("c4")._pianoroll()' })
+  local session = fake_session()
+  local calls = {}
+  local renderer = {
+    setup = function() end,
+    render = function(_, target, row, opts)
+      calls[#calls + 1] = { bufnr = target, row = row, path = opts.path }
+      return true
+    end,
+    clear_all = function() end,
+  }
+  runtime_visual.setup({
+    editor = editor, session = session, enable = true,
+    image_backend = 'image.nvim', image_renderer = renderer,
+  })
+  runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4', row = 0, options = {} },
+  })
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl-inline.png', seq = 1,
+  } })
+  test.eq(#calls, 1, 'image rendered once')
+  test.eq(calls[1].bufnr, bufnr, 'image target buffer')
+  test.eq(calls[1].row, 0, 'image target row')
+  test.eq(calls[1].path, '/tmp/strdl-inline.png', 'local path routed')
+end)
+
 test.run('shutdown unsubscribes and removes the provider', function()
   local session = fake_session()
   runtime_visual.setup({ editor = editor, session = session, enable = true })

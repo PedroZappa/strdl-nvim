@@ -37,5 +37,5 @@
 | [0033](0033-inline-visual-parity-contract.md) | Inline visual parity contract (native-text first) | Accepted |
 | [0034](0034-scope-and-spectrum-inline-feasibility.md) | Feasibility of animated `_scope` and `_spectrum` inline widgets | Accepted |
 | [0035](0035-upstream-geometry-feed.md) | Bounded upstream geometry feed for inline visuals | Accepted |
-| [0036](0036-image-backed-inline-widgets.md) | Image-backed inline widgets (approved direction) | Accepted direction |
+| [0036](0036-image-backed-inline-widgets.md) | Image-backed inline widgets (image.nvim backend) | Accepted |
 | [0037](0037-shared-clock-and-sync-groups.md) | Opt-in shared clock and sync groups | Accepted |

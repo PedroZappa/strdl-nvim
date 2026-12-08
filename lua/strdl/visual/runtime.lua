@@ -4,6 +4,7 @@ local runtime = require('strdl.runtime')
 local source_map = require('strdl.source_map')
 local clock = require('strdl.visual.clock')
 local sync = require('strdl.sync')
+local inline_image = require('strdl.visual.inline_image')
 local animation = require('strdl.visual.animation')
 
 local uv = vim.uv or vim.loop
@@ -37,11 +38,17 @@ local state = {
   last_event_at = 0,
   geometry = {},
   geometry_meta = {},
+  image_paths = {},
+  image_renderer = nil,
 }
 
 local function clear()
   stop_timer()
   state.last_events = {}
+  if state.image_renderer then
+    state.image_renderer:clear_all()
+  end
+  state.image_paths = {}
   state.geometry = {}
   state.geometry_meta = {}
   if state.enabled and editor then
@@ -303,6 +310,24 @@ animate = function(params)
   return rendered
 end
 
+local function render_image(widget_type, path)
+  if not state.image_renderer or type(path) ~= 'string' then
+    return false
+  end
+  for bufnr, widgets in pairs(state.widgets) do
+    if vim.api.nvim_buf_is_valid(bufnr) then
+      for _, widget in ipairs(widgets) do
+        if widget.name == widget_type then
+          return state.image_renderer:render(bufnr, widget.row, {
+            path = path, width = 50, height = 6,
+          })
+        end
+      end
+    end
+  end
+  return false
+end
+
 function M.on_event(event)
   if type(event) ~= 'table' then
     return false
@@ -357,6 +382,13 @@ function M.on_event(event)
     end
     animate(params)
     return true
+  elseif event.type == 'visual_image' then
+    local widget_type = params.widget_type
+    if type(widget_type) ~= 'string' or type(params.path) ~= 'string' then
+      return false
+    end
+    state.image_paths[widget_type] = params.path
+    return render_image(widget_type, params.path)
   elseif event.type == 'status' and STOP_STATES[params.state] then
     if state.clock then
       clock.set_paused(state.clock, true)
@@ -394,6 +426,10 @@ function M.setup(opts)
     max_lines = opts.max_lines,
     accessible = opts.accessible,
   })
+  state.image_renderer = opts.image_renderer or inline_image
+  if state.image_renderer == inline_image then
+    state.image_renderer.setup({ backend = opts.image_backend })
+  end
   state.tick_enabled = opts.tick == true
   state.tick_ms = type(opts.tick_ms) == 'number' and opts.tick_ms or 83
   state.last_events = {}
@@ -459,6 +495,10 @@ function M.shutdown()
   end
   clear()
   source_map.shutdown()
+  if state.image_renderer then
+    state.image_renderer:clear_all()
+    state.image_renderer = nil
+  end
   state.session = nil
   state.clock = nil
   state.animator = nil

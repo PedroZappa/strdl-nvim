@@ -100,6 +100,7 @@ function M.setup(opts)
     reduce_motion = cfg.visual.accessible and cfg.visual.accessible.reduce_motion == true,
     max_lines = cfg.visual.inline and cfg.visual.inline.max_lines or 18,
     accessible = cfg.visual.accessible,
+    image_backend = cfg.visual.inline and cfg.visual.inline.image_backend or false,
     tick = true,
   })
   commands.setup(M)

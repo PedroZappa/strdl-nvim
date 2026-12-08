@@ -1,7 +1,8 @@
 # ADR-0036: Image-backed inline widgets (approved direction)
 
-- **Status:** Accepted direction (2026-12-08). Implementation is gated by an
-  explicit backend/dependency choice and a follow-up ADR amendment.
+- **Status:** Accepted (2026-12-08). Backend decision: `image.nvim`, which is
+  already present locally. `vim.ui.img` is deferred until Neovim 0.13+ is a
+  stable release. The backend remains opt-in (`visual.inline.image_backend`).
 - **Date:** 2026-12-08
 - **Context:** ADR-0033 and ADR-0034 established native text as the inline
   baseline and accepted coarse analyser text for `_scope` / `_spectrum`.
@@ -17,11 +18,13 @@
   arbitrary DOM canvases, must remain bounded (size, count, fps), must respect
   `reduce_motion` and `no_color`, and must work with no backend installed
   (native text fallback).
-- **Still to decide before code:** concrete backend (`vim.ui.img` on Neovim
-  0.13+, `image.nvim`, or another external protocol) and explicit dependency
-  approval; DPI/geometry mapping; lifecycle and cleanup of image placements;
-  licensing/compatibility verification. These belong in an amendment to this
-  ADR and a new roadmap item (R-59).
+- **Backend decision (2026-12-08):** use `image.nvim` via `api.from_file` with
+  `inline = true`, bound to the source buffer/window. The hidden page renders
+  the ADR-0035 geometry onto an offscreen canvas and the helper writes a bounded
+  PNG into the OS temp directory, emitting only the local path as `visual_image`;
+  no pixel bytes enter `strdl/1` and no DOM widget canvas is captured. `vim.ui.img`
+  is deferred until Neovim 0.13+ is stable. DPI/geometry mapping and plugin
+  compatibility are covered by the R-59 implementation and its opt-in check.
 - **Alternatives considered:** keep native text only (current baseline),
   force all users to install an image plugin (rejected: default must remain
   dependency-free), embed a browser window (rejected by ADR-0008/0033).

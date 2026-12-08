@@ -1,8 +1,12 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { event } from './protocol.mjs';
 import { normalizeGeometry } from './geometry.mjs';
 
 const LOG_BINDING = '__strdlEmitLog';
 const GEOMETRY_BINDING = '__strdlEmitGeometry';
+const IMAGE_BINDING = '__strdlEmitInlineImage';
 const LEVELS = new Set(['debug', 'info', 'warn', 'error']);
 
 export function emitLog(emit, session, level, message, data = null) {
@@ -94,6 +98,25 @@ export async function attachPageEvents(page, emit, session = 'default') {
       const normalized = normalizeLogDetail(detail);
       emitLog(emit, session, normalized.level, normalized.message, normalized.data);
     });
+    await page.exposeFunction(IMAGE_BINDING, (detail) => {
+      try {
+        const match = /^data:image\/png;base64,(.+)$/.exec(String(detail?.data_url || ''));
+        if (!match) {
+          return;
+        }
+        const name = String(detail.widget_type || 'widget').replace(/[^a-zA-Z0-9_]/g, '_');
+        const file = path.join(os.tmpdir(), `strdl-inline-${process.pid}-${name}.png`);
+        fs.writeFileSync(file, Buffer.from(match[1], 'base64'));
+        emit(event('visual_image', {
+          path: file,
+          widget_type: detail.widget_type,
+          seq: detail.seq,
+          session,
+        }));
+      } catch {
+        // Image output is additive; a failed local write never affects audio.
+      }
+    });
     await page.exposeFunction(GEOMETRY_BINDING, (detail) => {
       try {
         const params = normalizeGeometry(detail);
@@ -114,7 +137,7 @@ export async function attachPageEvents(page, emit, session = 'default') {
       detach();
     }
     if (bindingInstalled && typeof page?.removeExposedFunction === 'function') {
-      for (const binding of [LOG_BINDING, GEOMETRY_BINDING]) {
+      for (const binding of [LOG_BINDING, GEOMETRY_BINDING, IMAGE_BINDING]) {
         try {
           await page.removeExposedFunction(binding);
         } catch (error) {

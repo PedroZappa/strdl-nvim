@@ -134,6 +134,47 @@
       return { ctx: context, shapes };
     }
 
+    // Replays recorded primitives onto an offscreen canvas for the opt-in
+    // image.nvim path. Only a local PNG path crosses the protocol.
+    function geometryToPng(shapes, width, height) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          return null;
+        }
+        ctx.clearRect(0, 0, width, height);
+        for (const shape of shapes) {
+          ctx.globalAlpha = Number.isFinite(shape.alpha) ? shape.alpha : 1;
+          ctx.fillStyle = shape.color && shape.color !== 'transparent' ? shape.color : '#ffffff';
+          ctx.strokeStyle = ctx.fillStyle;
+          if (shape.kind === 'rect' && shape.fill) {
+            ctx.fillRect(shape.x || 0, shape.y || 0, shape.w || 0, shape.h || 0);
+          } else if (shape.kind === 'rect') {
+            ctx.strokeRect(shape.x || 0, shape.y || 0, shape.w || 0, shape.h || 0);
+          } else if (shape.kind === 'text' && shape.text) {
+            ctx.font = '10px monospace';
+            ctx.fillText(shape.text, shape.x || 0, shape.y || 0);
+          } else if (shape.kind === 'arc') {
+            ctx.beginPath();
+            ctx.arc(shape.x || 0, shape.y || 0, shape.r || 0, shape.from || 0, shape.to || 0);
+            ctx.stroke();
+          } else if (shape.kind === 'poly' && Array.isArray(shape.points)) {
+            ctx.beginPath();
+            shape.points.forEach((point, index) => {
+              if (index === 0) ctx.moveTo(point.x, point.y); else ctx.lineTo(point.x, point.y);
+            });
+            ctx.stroke();
+          }
+        }
+        return canvas.toDataURL('image/png');
+      } catch {
+        return null;
+      }
+    }
+
     function patternEvents() {
       const hook = window.__strdlPatternEvents;
       let cycle = null;
@@ -418,12 +459,21 @@
                 const geometry = geometryContext(width, height);
                 paint(geometry.ctx);
                 if (geometry.shapes.length > 0) {
+                  const seq = patternGeometrySeq++;
                   window.__strdlEmitGeometry({
                     stream_id: 'native-1', source: 'native', view: 'steps',
-                    seq: patternGeometrySeq++, time, phase,
+                    seq, time, phase,
                     widget_id: 'inline_' + widgetType + '_0', widget_type: widgetType,
                     shapes: geometry.shapes,
                   });
+                  if (typeof window.__strdlEmitInlineImage === 'function') {
+                    const data_url = geometryToPng(geometry.shapes, width, height);
+                    if (data_url) {
+                      window.__strdlEmitInlineImage({
+                        widget_type: widgetType, seq, data_url,
+                      });
+                    }
+                  }
                 }
               } catch {
                 // Geometry is additive; the local renderer remains the fallback.

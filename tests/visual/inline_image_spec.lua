@@ -1,0 +1,54 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local inline_image = require('strdl.visual.inline_image')
+
+local function fake_api(records)
+  return {
+    from_file = function(path, opts)
+      records[#records + 1] = { path = path, opts = opts }
+      return {
+        render = function()
+          records[#records + 1] = { render = true }
+        end,
+        clear = function()
+          records[#records + 1] = { clear = true }
+        end,
+      }
+    end,
+  }
+end
+
+test.run('image backend is opt-in and requires image.nvim', function()
+  inline_image.setup({ backend = false }, fake_api({}))
+  test.eq(inline_image.available(), false, 'disabled backend is unavailable')
+  inline_image.setup({ backend = 'image.nvim' }, fake_api({}))
+  test.eq(inline_image.available(), true, 'image.nvim backend available when injected')
+end)
+
+test.run('render binds an image inline and clear releases it', function()
+  local records = {}
+  inline_image.setup({ backend = 'image.nvim' }, fake_api(records))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  test.eq(inline_image.render(bufnr, 3, { path = '/tmp/strdl.png', width = 40, height = 5 }), true,
+    'image rendered')
+  test.eq(records[1].opts.inline, true, 'image is inline')
+  test.eq(records[1].opts.buffer, bufnr, 'image bound to the source buffer')
+  test.eq(records[1].opts.y, 3, 'image anchored at the source row')
+  test.eq(records[2].render, true, 'render called')
+  test.eq(inline_image.status().images, 1, 'one image tracked')
+  test.eq(inline_image.clear(bufnr), true, 'image cleared')
+  test.eq(records[3].clear, true, 'clear called')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('invalid paths are rejected without touching the backend', function()
+  local records = {}
+  inline_image.setup({ backend = 'image.nvim' }, fake_api(records))
+  test.eq(inline_image.render(0, 0, {}), false, 'no path is rejected')
+  test.eq(#records, 0, 'backend untouched')
+end)
+
+test.finish()

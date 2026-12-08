@@ -309,7 +309,10 @@ visual.layout accepts 'float', 'split', 'buffer', 'focus', or 'inline' and
 defaults to 'inline'. The 'inline' layout renders native pattern text as
 virtual lines below the evaluated code line; visual.inline.max_lines and
 visual.inline.show_header control its height and header.
-visual.eval_inline
+visual.inline.image_backend is false by default; set it to 'image.nvim' to
+render the same geometry as an inline image when that plugin is available.
+The helper writes only a bounded local PNG path, never pixel bytes or a remote
+URL; vim.ui.img is deferred until Neovim 0.13+ is stable. visual.eval_inline
 defaults to true, so evaluation posts one code-derived text widget per
 detected widget call without opening a window. An explicitly requested image
 source still gets a window. Playhead, colors, and option parsing remain
