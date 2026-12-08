@@ -217,4 +217,38 @@ test.run('events preserve source tags, windows, status, and visibility', functio
   test.eq(visual:source('hydra').paused, false, 'visible source resumes')
 end)
 
+test.run('pattern batches preserve additive animation fields', function()
+  local visual = visual_state.new()
+  local stream = visual_stream.new({ state = visual, max_frame_bytes = 1024 })
+  local record = stream:queue_batch(make_batch({
+    time = 4.5,
+    events = {
+      {
+        onset = 0.2, duration = 0.3, value = 'bd', note = 36, velocity = 0.9, label = 'bd',
+        begin = 4.2, ['end'] = 4.5, color = 'red', gain = 0.8, freq = 261.6,
+        s = 'bd', activeLabel = 'BD', active = true,
+        source_range = { start = 1, ['end'] = 9 }, tags = { 'native-1-widget_0' },
+      },
+    },
+  }))
+  test.ok(record ~= nil, 'batch with additive fields accepted')
+  local event = record.events[1]
+  test.eq(record.time, 4.5, 'scheduler time preserved')
+  test.eq(event.begin, 4.2, 'absolute begin preserved')
+  test.eq(event['end'], 4.5, 'absolute end preserved')
+  test.eq(event.color, 'red', 'color preserved')
+  test.eq(event.gain, 0.8, 'gain preserved')
+  test.eq(event.freq, 261.6, 'frequency preserved')
+  test.eq(event.activeLabel, 'BD', 'active label preserved')
+  test.eq(event.active, true, 'active flag preserved')
+  test.eq(event.source_range['end'], 9, 'source range preserved')
+  test.eq(event.tags[1], 'native-1-widget_0', 'widget tag preserved')
+
+  local tolerant = stream:queue_batch(make_batch({
+    events = { { onset = 0, duration = 1, value = 'bd', color = string.rep('x', 65) } },
+  }))
+  test.ok(tolerant ~= nil, 'client tolerates additive fields the helper would reject')
+  test.eq(tolerant.events[1].color, nil, 'out-of-bounds color is ignored')
+end)
+
 test.finish()

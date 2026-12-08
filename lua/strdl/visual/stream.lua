@@ -162,7 +162,7 @@ function Stream:validate_batch(batch)
     return nil, 'frame_invalid', 'pattern_events stream_id must be a non-empty string'
   end
   if not visual_state.is_view('native', batch.view) then
-    return nil, 'frame_invalid', 'pattern_events view must be steps, pianoroll, or spiral'
+    return nil, 'frame_invalid', 'pattern_events view must be a canonical native view'
   end
   if batch.window ~= visual_state.WINDOWS.native then
     return nil, 'frame_invalid', 'pattern_events window must be strdl://visual/native'
@@ -201,6 +201,38 @@ function Stream:validate_batch(batch)
     end
     if is_number(event['end']) then
       events[index]['end'] = event['end']
+    end
+    for _, field in ipairs({ 'color', 's', 'activeLabel' }) do
+      if type(event[field]) == 'string' and event[field] ~= '' and #event[field] <= 64 then
+        events[index][field] = event[field]
+      end
+    end
+    for _, field in ipairs({ 'gain', 'freq' }) do
+      if is_number(event[field]) and event[field] >= 0 and event[field] <= 1e6 then
+        events[index][field] = event[field]
+      end
+    end
+    if type(event.active) == 'boolean' then
+      events[index].active = event.active
+    end
+    if type(event.source_range) == 'table' and is_number(event.source_range.start)
+      and is_number(event.source_range['end']) and event.source_range.start >= 0
+      and event.source_range['end'] >= event.source_range.start then
+      events[index].source_range = {
+        start = event.source_range.start,
+        ['end'] = event.source_range['end'],
+      }
+    end
+    if type(event.tags) == 'table' and #event.tags <= 8 then
+      local tags = {}
+      for _, tag in ipairs(event.tags) do
+        if type(tag) == 'string' and tag ~= '' and #tag <= 64 then
+          tags[#tags + 1] = tag
+        end
+      end
+      if #tags > 0 then
+        events[index].tags = tags
+      end
     end
   end
 

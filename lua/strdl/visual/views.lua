@@ -2,7 +2,7 @@ local M = {}
 
 M.DRAW = { 'pianoroll', 'punchcard', 'wordfall', 'spiral', 'pitchwheel', 'scope' }
 M.HYDRA = { 'hydra' }
-M.NATIVE = { 'steps', 'pianoroll', 'spiral' }
+M.NATIVE = { 'steps', 'pianoroll', 'spiral', 'punchcard', 'pitchwheel', 'spectrum' }
 M.BY_SOURCE = {
   draw = M.DRAW,
   hydra = M.HYDRA,

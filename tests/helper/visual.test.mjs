@@ -575,13 +575,27 @@ export default [
         cycle: 4,
         time: 4.5,
         events: [
-          { onset: 0.25, begin: 4.25, end: 4.75, duration: 0.5, value: 'bd' },
+          {
+            onset: 0.25, begin: 4.25, end: 4.75, duration: 0.5, value: 'bd',
+            color: 'red', gain: 0.8, freq: 261.6, s: 'bd', activeLabel: 'BD',
+            active: true, source_range: { start: 1, end: 9 }, tags: ['native-1-widget_0'],
+          },
         ],
       }, { stream_id: 'native-1', seq: 1 });
       assert.equal(normalized.time, 4.5);
       assert.equal(normalized.events[0].begin, 4.25);
       assert.equal(normalized.events[0].end, 4.75);
       assert.equal(normalized.events[0].onset, 0.25);
+      assert.equal(normalized.events[0].color, 'red');
+      assert.equal(normalized.events[0].active, true);
+      assert.equal(normalized.events[0].source_range.end, 9);
+      assert.deepEqual(normalized.events[0].tags, ['native-1-widget_0']);
+      assert.throws(
+        () => normalizePatternBatch({
+          cycle: 1, events: [{ onset: 0, duration: 1, color: 'x'.repeat(65) }],
+        }, { stream_id: 'native-1', seq: 1 }),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
       assert.throws(
         () => normalizePatternBatch({ cycle: 1, time: -1, events: [] }, { stream_id: 'native-1', seq: 1 }),
         (error) => error instanceof ProtocolError && error.code === 'invalid_params',

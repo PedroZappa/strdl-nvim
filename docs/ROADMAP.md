@@ -552,7 +552,18 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-40 — Enrich the helper pattern-event contract
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08 the browser/helper emit bounded optional `color`,
+  `gain`, `freq`, `s`, `activeLabel`, `active`, `source_range`, and `tags`
+  alongside the absolute time fields from R-51, without a `strdl/1` bump;
+  older payload shapes are unchanged. Lua validation preserves these fields,
+  explicitly tolerates out-of-range additions, and uses the `active` flag when
+  selecting sounding events. Native view allowlists now include `punchcard`,
+  `pitchwheel`, and `spectrum` (acceptance only; rendering follows R-42/R-52/R-53).
+  `tests/helper/visual.test.mjs`, `tests/visual/frames_spec.lua`, and
+  `tests/visual/runtime_spec.lua` cover the new fields; `NO_COLOR=1 make check`
+  passed 325/325 across 47 specs. Widget descriptors are still derived from
+  source code in R-41 rather than guessed by the helper.
 - **Problem:** `runtime-helper/visuals.mjs` normalizes pattern events to `onset`, `duration`, `value`, `note`, `velocity`, and `label`; it drops `color`, active-hap identity, source spans, and widget descriptors. The editor cannot derive web-REPL-style highlighting or colors from that payload.
 - **Outcome:** extend `pattern_events` additively within `strdl/1` with bounded, optional fields for color, active state, source range, widget id/type, options, and playhead. Older clients ignore unknown fields; no new transport and no telemetry.
 - **Depends on:** R-39, ADR-0013.

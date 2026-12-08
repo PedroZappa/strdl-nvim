@@ -159,6 +159,25 @@ test.run('stop and disconnect clear stale decorations', function()
   test.eq(#marks(bufnr), 0, 'disconnect leaves no decorations')
 end)
 
+test.run('explicit active flag selects sounding events', function()
+  source_map.clear()
+  local bufnr = scratch()
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  source_map.note_eval({
+    bufnr = bufnr, session = 'default',
+    range = { start_row = 0, start_col = 0, end_row = 0, end_col = 18 },
+  })
+  session:emit({ type = 'pattern_events', params = {
+    cycle = 5, session = 'default',
+    events = {
+      { onset = 0.1, duration = 0.2, note = 60, active = true },
+      { onset = 0.2, duration = 0.2, note = 62, active = false },
+    },
+  } })
+  test.eq(#marks(bufnr), 2, 'only the active event mark plus the cycle label')
+end)
+
 test.run('shutdown unsubscribes and removes the provider', function()
   local session = fake_session()
   runtime_visual.setup({ editor = editor, session = session, enable = true })

@@ -10,7 +10,9 @@ const DRAW_VIEWS = new Set([
   'pianoroll', 'punchcard', 'wordfall', 'spiral', 'pitchwheel', 'scope',
 ]);
 const HYDRA_VIEWS = new Set(['hydra']);
-const NATIVE_VIEWS = new Set(['steps', 'pianoroll', 'spiral']);
+const NATIVE_VIEWS = new Set([
+  'steps', 'pianoroll', 'spiral', 'punchcard', 'pitchwheel', 'spectrum',
+]);
 const VIEWS = { draw: DRAW_VIEWS, hydra: HYDRA_VIEWS, native: NATIVE_VIEWS };
 
 export const VISUAL_WINDOWS = Object.freeze({
@@ -266,6 +268,47 @@ export function normalizePatternPayload(raw, options = {}) {
     }
     if (end !== null) {
       event.end = end;
+    }
+    for (const field of ['color', 's', 'activeLabel']) {
+      const text = entry[field] ?? null;
+      if (text === null) {
+        continue;
+      }
+      if (typeof text !== 'string' || text.length === 0 || text.length > 64) {
+        throw invalid(`Pattern event ${index} has an invalid ${field}.`);
+      }
+      event[field] = text;
+    }
+    for (const field of ['gain', 'freq']) {
+      const number = entry[field] ?? null;
+      if (number === null) {
+        continue;
+      }
+      if (!isFiniteNumber(number) || number < 0 || number > 1e6) {
+        throw invalid(`Pattern event ${index} has an invalid ${field}.`);
+      }
+      event[field] = number;
+    }
+    if (entry.active !== undefined && typeof entry.active !== 'boolean') {
+      throw invalid(`Pattern event ${index} has an invalid active flag.`);
+    }
+    if (entry.active !== undefined) {
+      event.active = entry.active;
+    }
+    if (entry.source_range !== undefined && entry.source_range !== null) {
+      const range = entry.source_range;
+      if (!isObject(range) || !isFiniteNumber(range.start) || !isFiniteNumber(range.end)
+        || range.start < 0 || range.end < range.start) {
+        throw invalid(`Pattern event ${index} has an invalid source_range.`);
+      }
+      event.source_range = { start: range.start, end: range.end };
+    }
+    if (entry.tags !== undefined && entry.tags !== null) {
+      if (!Array.isArray(entry.tags) || entry.tags.length > 8
+        || entry.tags.some((tag) => typeof tag !== 'string' || tag.length === 0 || tag.length > 64)) {
+        throw invalid(`Pattern event ${index} has invalid tags.`);
+      }
+      event.tags = entry.tags.slice();
     }
     return event;
   });

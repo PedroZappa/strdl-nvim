@@ -816,11 +816,12 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@class strdl.PatternEventBatch
 ---@field stream_id string
 ---@field source 'native'
----@field view 'steps'|'pianoroll'|'spiral'
+---@field view 'steps'|'pianoroll'|'spiral'|'punchcard'|'pitchwheel'|'spectrum'
 ---@field window string -- 'strdl://visual/native'
 ---@field seq integer
 ---@field cycle number
----@field events table[]
+---@field time? number -- optional scheduler time for animation
+---@field events table[] -- additive optional fields: begin, end, color, gain, freq, s, activeLabel, active, source_range, tags
 
 ---@class strdl.Provider
 ---@field name string

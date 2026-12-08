@@ -45,7 +45,9 @@ local function active_events(batch, cycle)
   for _, event in ipairs(batch.events or {}) do
     local start = event_start(event, cycle)
     local active
-    if now then
+    if type(event.active) == 'boolean' then
+      active = event.active
+    elseif now then
       local finish = type(event['end']) == 'number' and event['end']
         or start + (type(event.duration) == 'number' and event.duration or 0)
       active = start <= now and now < finish

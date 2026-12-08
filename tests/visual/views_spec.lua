@@ -89,7 +89,8 @@ test.run('draw view registry contains the six canonical tokens', function()
   end
   test.eq(visual_state.is_view('draw', 'step-grid'), false, 'legacy token is still rejected for draw')
   test.eq(visual_state.is_view('native', 'steps'), true, 'native steps remains canonical')
-  test.eq(visual_state.is_view('native', 'punchcard'), false, 'draw views are not native views')
+  test.eq(visual_state.is_view('native', 'punchcard'), true, 'punchcard is now a native view')
+  test.eq(visual_state.is_view('native', 'spectrum'), true, 'spectrum is a canonical native view')
 end)
 
 test.run('all six draw views are selectable through visual.show', function()

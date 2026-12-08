@@ -58,11 +58,11 @@ the current event contract.
 
 ## 3. Current gaps (verified)
 
-1. **Payload:** browser emits only `onset`, `duration`, `value`, `note`,
-   `velocity`, `label` (`public/index.html:236-256`); helper normalization
-   keeps the same six (`visuals.mjs:231-262`). No `color`, `active`,
-   `begin`/`end`, `freq`/`s`, `gain`, `label`/`activeLabel`, widget id/type,
-   options, playhead/time, or source ranges.
+1. **Payload (partly addressed in R-40/R-51):** the six legacy event fields
+   remain, and bounded optional `time`, `begin`/`end`, `color`, `active`,
+   `gain`, `freq`, `s`, `activeLabel`, `source_range`, and `tags` are now
+   emitted and preserved. Widget id/type and option descriptors are still
+   derived from source code in R-41 rather than from the helper.
 2. **Time base (fixed in R-51):** the helper still sends cycle-relative
    `onset ∈ [0,1)`, but payloads now add absolute `begin`/`end` and optional
    scheduler `time`; runtime active-event selection uses absolute time when
@@ -97,7 +97,7 @@ additions, not replacements.
 - **Exit:** fake clock advances a playhead deterministically; 100 rapid batches
   leave one latest frame; no blocking callbacks; `reduce_motion` freezes motion.
 
-### Step 1 — Complete the additive event contract (R-40)
+### Step 1 — Complete the additive event contract (R-40, implemented 2026-12-08)
 
 - Helper/browser emit optional bounded fields: `begin`, `end`, `active`,
   `color`, `gain`, `freq`/`s`, `activeLabel`, `widget_id`, `widget_type`,

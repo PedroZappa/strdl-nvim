@@ -246,9 +246,9 @@
               const begin = hap.whole?.begin?.valueOf?.() ?? hap.part?.begin?.valueOf?.() ?? 0;
               const duration = hap.duration?.valueOf?.() ?? 0;
               const note = Number.isFinite(value.note) ? Math.round(value.note) : null;
-              const label = typeof value.s === 'string' && value.s !== ''
-                ? value.s : (note !== null ? String(note) : null);
-              events.push({
+              const s = typeof value.s === 'string' && value.s !== '' ? value.s : null;
+              const label = s ?? (note !== null ? String(note) : null);
+              const event = {
                 onset: Math.max(0, begin - cycle),
                 begin,
                 end: begin + duration,
@@ -257,7 +257,39 @@
                 note,
                 velocity: Number.isFinite(value.velocity) ? value.velocity : null,
                 label,
-              });
+              };
+              if (typeof value.color === 'string' && value.color !== '') {
+                event.color = value.color;
+              }
+              if (Number.isFinite(value.gain)) {
+                event.gain = value.gain;
+              }
+              if (Number.isFinite(value.freq)) {
+                event.freq = value.freq;
+              }
+              if (s !== null) {
+                event.s = s;
+              }
+              if (typeof value.activeLabel === 'string' && value.activeLabel !== '') {
+                event.activeLabel = value.activeLabel;
+              }
+              if (Number.isFinite(time) && typeof hap.isActive === 'function') {
+                event.active = hap.isActive(time);
+              }
+              const locations = Array.isArray(hap.context?.locations) ? hap.context.locations : null;
+              if (locations && locations.length > 0 && Number.isFinite(locations[0].start)
+                && Number.isFinite(locations[0].end)) {
+                event.source_range = { start: locations[0].start, end: locations[0].end };
+              }
+              if (Array.isArray(hap.context?.tags)) {
+                const tags = hap.context.tags
+                  .filter((tag) => typeof tag === 'string' && tag !== '')
+                  .slice(0, 8);
+                if (tags.length > 0) {
+                  event.tags = tags;
+                }
+              }
+              events.push(event);
             }
             if (events.length === 0) {
               return null;
