@@ -704,7 +704,11 @@ investigation and the chosen strategy are recorded.
 
 ### R-46 — Interaction infrastructure (Phase 2)
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, `tests/unit/editor_interactions_spec.lua` passed
+  7/7 checks covering context aggregation, provider failure, LSP hover reuse,
+  managed float rendering, close triggers, and the engine gate. Implemented in
+  `lua/strdl/editor/interactions.lua` and exposed as `strdl.editor.hover()`.
 - **Problem:** hover and signature help are plain `vim.lsp.buf.*` bindings and
   each feature builds its own float or scratch buffer (snippet preview, visual
   windows). There is no reusable, provider-neutral interaction surface.

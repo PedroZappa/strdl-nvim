@@ -92,7 +92,8 @@ strdl.nvim/
 │   │   ├── telescope.lua
 │   │   ├── editor/
 │   │   │   ├── init.lua
-│   │   │   └── decorations.lua
+│   │   │   ├── decorations.lua
+│   │   │   └── interactions.lua
 │   │   ├── runtime/
 │   │   │   ├── init.lua
 │   │   │   ├── protocol.lua
@@ -208,6 +209,7 @@ Notes on the proposed tree:
 | `lua/strdl/commands.lua` | Defines each `:Strdl*` command and routes it to the Lua API. |
 | `lua/strdl/editor/init.lua` | Opt-in editor engine facade (ADR-0032): provider registration/lifecycle, buffer cleanup autocmds, shutdown, status. |
 | `lua/strdl/editor/decorations.lua` | Namespace-owned extmark API: range highlights, virtual text/lines, priorities, batched apply, removal and cleanup. |
+| `lua/strdl/editor/interactions.lua` | Cursor-aware context aggregation from provider handlers and `textDocument/hover`; one managed float with explicit close/lifecycle rules. |
 | `lua/strdl/eval.lua` | Scope resolution (default `buffer`), explicit `bufnr`, fragment composition, parse/size safety, `should_hush` policy, bounded history, latest-only coalescing, auto-eval cancellation. |
 | `lua/strdl/logs.lua` | Bounded runtime log/error buffers, structured refusal/consent-denial entries, quickfix/scratch presentation, coalescing. |
 | `lua/strdl/ui.lua` | Statusline component, eval extmarks, non-modal warnings/skipped notices, `:StrdlInfo` data collection. |

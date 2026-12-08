@@ -1,8 +1,10 @@
 local M = {}
 
 local decorations = require('strdl.editor.decorations')
+local interactions = require('strdl.editor.interactions')
 
 M.decorations = decorations
+M.interactions = interactions
 
 local AUGROUP = 'strdl_editor'
 local state = { enabled = false, augroup = nil, providers = {} }
@@ -86,6 +88,12 @@ function M.register_provider(id)
   function provider:unregister()
     return M.unregister_provider(id)
   end
+  function provider:on_context(handler)
+    return interactions.register(id, handler)
+  end
+  function provider:off_context()
+    return interactions.unregister(id)
+  end
   state.providers[id] = provider
   return provider
 end
@@ -96,8 +104,17 @@ function M.unregister_provider(id)
     return false
   end
   decorations.clear_provider(id)
+  interactions.unregister(id)
   state.providers[id] = nil
   return true
+end
+
+-- Show contextual information at the current cursor through the shared float.
+function M.hover(bufnr)
+  if not state.enabled then
+    error('strdl.editor: enable the editor engine before showing hover', 2)
+  end
+  return interactions.show(bufnr)
 end
 
 function M.status()
@@ -111,6 +128,7 @@ function M.shutdown()
   end
   decorations.clear_all()
   decorations.clear_highlights()
+  interactions.shutdown()
   state.providers = {}
   state.enabled = false
 end

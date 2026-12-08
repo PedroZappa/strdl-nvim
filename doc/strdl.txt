@@ -272,7 +272,9 @@ Call strdl.setup() once during startup. Defaults:
 
 editor.enable is opt-in (ADR-0032). When true, require('strdl').editor exposes
 namespace-owned extmark decorations and independently registered providers;
-it does not replace LSP, Tree-sitter, or the visual subsystem.
+it does not replace LSP, Tree-sitter, or the visual subsystem. Providers can
+register context handlers; strdl.editor.hover() shows one managed float that
+combines them with the standard LSP hover result.
 
 Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled
