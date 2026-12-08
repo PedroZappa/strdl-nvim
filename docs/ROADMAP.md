@@ -669,6 +669,17 @@ is needed, it belongs to shared Strudel intelligence infrastructure, not
 isolated per-visualization logic. R-49 cannot be marked Done until the
 investigation and the chosen strategy are recorded.
 
+**Investigation result (2026-12-08):** `StrdlEvalPre` already carries `bufnr`,
+`range`, `scope`, `code`, and `session`, eval metadata carries `source_range`,
+and the inline visual anchors to that range. Normalized helper
+`pattern_events` still expose only `onset`, `duration`, `value`, `note`,
+`velocity`, and `label`: there is no per-event source span, active-hap
+identity, or widget descriptor, and R-40/R-41 remain Proposed. The chosen v1
+strategy is a shared `lua/strdl/source_map.lua` that records the latest eval
+anchor per session; runtime visualization consumes it and decorates only when
+an anchor exists. Precise per-event mapping still requires R-40/R-41 and is
+not claimed by R-49.
+
 ### R-45 — Editor foundation (Phase 1)
 
 - [x] **Status:** Done
@@ -771,7 +782,13 @@ investigation and the chosen strategy are recorded.
 
 ### R-49 — Runtime visualization (Phase 5)
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, `tests/visual/runtime_spec.lua` passed 8/8
+  checks covering the shared eval anchor, mapped active-event decorations,
+  graceful no-mapping behavior, 100 rapid batches with bounded marks, stop and
+  disconnect cleanup, and subscription teardown. `NO_COLOR=1 make check`
+  passed 301/301 across 43 specs. Implemented in `lua/strdl/source_map.lua`
+  and `lua/strdl/visual/runtime.lua`; `editor.runtime_visual` is opt-in.
 - **Problem:** pattern events and playback state are rendered by the visual
   subsystem, but there is no shared, source-mapped decoration path for active
   events or cycle feedback.

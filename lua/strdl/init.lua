@@ -89,6 +89,11 @@ function M.setup(opts)
   api.setup(cfg)
   editor.setup(cfg.editor)
   require('strdl.visual').setup(cfg)
+  require('strdl.visual.runtime').setup({
+    editor = editor,
+    session = runtime.instance(),
+    enable = cfg.editor.runtime_visual == true,
+  })
   commands.setup(M)
   setup_complete = true
   return M

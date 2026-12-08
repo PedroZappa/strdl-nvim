@@ -89,6 +89,7 @@ strdl.nvim/
 │   │   ├── export.lua
 │   │   ├── snippets.lua
 │   │   ├── visual.lua
+│   │   ├── source_map.lua
 │   │   ├── telescope.lua
 │   │   ├── editor/
 │   │   │   ├── init.lua
@@ -107,7 +108,8 @@ strdl.nvim/
 │   │       ├── image.lua
 │   │       ├── native.lua
 │   │       ├── stream.lua
-│   │       └── state.lua
+│   │       ├── state.lua
+│   │       └── runtime.lua
 │   └── telescope/
 │       └── _extensions/
 │           └── strdl.lua
@@ -214,6 +216,8 @@ Notes on the proposed tree:
 | `lua/strdl/editor/interactions.lua` | Cursor-aware context aggregation from provider handlers and `textDocument/hover`; one managed float with explicit close/lifecycle rules. |
 | `lua/strdl/editor/editing.lua` | Opt-in mini-notation spans and step navigation, structural scope selection reusing `eval.node_range`, bracket matching, and single-line indent. No default mappings. |
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, and Formatter adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
+| `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
+| `lua/strdl/visual/runtime.lua` | Opt-in runtime visualization consumer: maps pattern events to the shared anchor, applies editor decorations, and clears them on stop/disconnect/shutdown. |
 | `lua/strdl/eval.lua` | Scope resolution (default `buffer`), explicit `bufnr`, fragment composition, parse/size safety, `should_hush` policy, bounded history, latest-only coalescing, auto-eval cancellation. |
 | `lua/strdl/logs.lua` | Bounded runtime log/error buffers, structured refusal/consent-denial entries, quickfix/scratch presentation, coalescing. |
 | `lua/strdl/ui.lua` | Statusline component, eval extmarks, non-modal warnings/skipped notices, `:StrdlInfo` data collection. |
@@ -420,6 +424,7 @@ local defaults = {
   editor = {
     enable = false,
     providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+    runtime_visual = false,
   },
 
   diagnostics = {

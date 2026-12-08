@@ -1,0 +1,209 @@
+local M = {}
+
+local runtime = require('strdl.runtime')
+local source_map = require('strdl.source_map')
+
+local editor = nil
+local AUGROUP = 'strdl_visual_runtime'
+local PROVIDER = 'runtime_visual'
+local HIGHLIGHT = 'StrdlVisualNote'
+local STOP_STATES = { stopped = true, disconnected = true, absent = true, error = true }
+local MAX_ACTIVE = 32
+
+local state = {
+  enabled = false,
+  augroup = nil,
+  unsubscribe = nil,
+  session = nil,
+  cycle = nil,
+  playing = false,
+  latest = nil,
+}
+
+local function clear()
+  if state.enabled and editor then
+    editor.decorations.clear_provider(PROVIDER)
+  end
+  state.cycle = nil
+  state.playing = false
+  state.latest = nil
+end
+
+local function active_events(batch, cycle)
+  local result = {}
+  for _, event in ipairs(batch.events or {}) do
+    if type(event.onset) == 'number' and event.onset >= cycle and event.onset < cycle + 1 then
+      result[#result + 1] = event
+      if #result >= MAX_ACTIVE then
+        break
+      end
+    end
+  end
+  return result
+end
+
+local function render(anchor, batch)
+  local bufnr = anchor.bufnr
+  if not vim.api.nvim_buf_is_valid(bufnr) or type(anchor.range) ~= 'table' then
+    return false
+  end
+  local range = anchor.range
+  if type(range.start_row) ~= 'number' or type(range.start_col) ~= 'number' then
+    return false
+  end
+  local row = math.min(range.start_row, math.max(0, vim.api.nvim_buf_line_count(bufnr) - 1))
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+  local start_col = math.min(range.start_col, #line)
+  local width = math.max(1, math.min(#line - start_col, type(range.end_col) == 'number'
+    and range.end_col - start_col or 1))
+  local cycle = type(batch.cycle) == 'number' and batch.cycle or 0
+  local entries = {}
+  for index, event in ipairs(active_events(batch, cycle)) do
+    local col = start_col + ((index - 1) % width)
+    if col < #line then
+      entries[#entries + 1] = {
+        row = row,
+        col = col,
+        end_row = row,
+        end_col = math.min(col + 1, #line),
+        hl_group = HIGHLIGHT,
+        priority = editor.decorations.PRIORITY.overlay,
+      }
+    end
+  end
+  entries[#entries + 1] = {
+    row = row,
+    col = start_col,
+    virt_text = { { ' cycle ' .. tostring(cycle) .. ' ', 'Comment' } },
+    virt_text_pos = 'eol',
+    priority = editor.decorations.PRIORITY.overlay,
+  }
+  editor.decorations.apply(bufnr, PROVIDER, entries)
+  return true
+end
+
+-- Applies the latest collected batch using the shared eval anchor. With no
+-- mapping available this is a no-op, not a guess.
+function M.flush()
+  if not state.latest then
+    return false
+  end
+  local anchor = source_map.resolve({ session = state.latest.session })
+  if not anchor then
+    return false
+  end
+  local result = render(anchor, state.latest.batch)
+  state.latest = nil
+  return result
+end
+
+function M.on_event(event)
+  if type(event) ~= 'table' then
+    return false
+  end
+  local params = event.params or {}
+  if event.type == 'pattern_events' then
+    if type(params.events) ~= 'table' then
+      return false
+    end
+    state.playing = true
+    state.cycle = params.cycle
+    state.latest = {
+      batch = params,
+      session = params.session or (state.session and state.session.name) or 'default',
+    }
+    -- Runtime callbacks can run in a fast event; window/buffer work is
+    -- scheduled through Neovim's event loop. Tests call flush directly.
+    if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+      vim.schedule(function()
+        M.flush()
+      end)
+      return true
+    end
+    return M.flush()
+  elseif event.type == 'status' and STOP_STATES[params.state] then
+    clear()
+  end
+  return false
+end
+
+function M.attach(session)
+  if state.unsubscribe then
+    pcall(state.unsubscribe)
+    state.unsubscribe = nil
+  end
+  state.session = type(session) == 'table' and session or nil
+  if state.session and type(state.session.subscribe_events) == 'function' then
+    state.unsubscribe = state.session:subscribe_events(function(event)
+      M.on_event(event)
+    end)
+  end
+end
+
+function M.setup(opts)
+  opts = type(opts) == 'table' and opts or {}
+  M.shutdown()
+  if opts.enable ~= true or type(opts.editor) ~= 'table' then
+    return false
+  end
+  editor = opts.editor
+  source_map.setup()
+  editor.register_provider(PROVIDER)
+  state.enabled = true
+  state.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
+  vim.api.nvim_create_autocmd('User', {
+    group = state.augroup,
+    pattern = 'StrdlStatusChanged',
+    callback = function(args)
+      local data = args.data or {}
+      if STOP_STATES[data.state] then
+        clear()
+      elseif data.state == 'ready' and not state.unsubscribe then
+        M.attach(runtime.instance())
+      end
+    end,
+    desc = 'strdl.nvim runtime visual lifecycle',
+  })
+  vim.api.nvim_create_autocmd('VimLeavePre', {
+    group = state.augroup,
+    callback = function()
+      M.shutdown()
+    end,
+    desc = 'strdl.nvim runtime visual cleanup',
+  })
+  if opts.session then
+    M.attach(opts.session)
+  end
+  return true
+end
+
+function M.status()
+  return {
+    enable = state.enabled,
+    session = state.session and state.session.name or nil,
+    cycle = state.cycle,
+    playing = state.playing,
+    anchor = source_map.status(),
+  }
+end
+
+function M.shutdown()
+  if state.unsubscribe then
+    pcall(state.unsubscribe)
+    state.unsubscribe = nil
+  end
+  if state.augroup then
+    pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
+    state.augroup = nil
+  end
+  if editor then
+    pcall(editor.unregister_provider, PROVIDER)
+  end
+  clear()
+  source_map.shutdown()
+  state.session = nil
+  state.enabled = false
+  editor = nil
+end
+
+return M

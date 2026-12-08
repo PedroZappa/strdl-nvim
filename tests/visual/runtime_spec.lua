@@ -1,0 +1,175 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local config = require('strdl.config')
+local editor = require('strdl.editor')
+local source_map = require('strdl.source_map')
+local runtime_visual = require('strdl.visual.runtime')
+
+local buffers = {}
+
+local function scratch(lines)
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  buffers[#buffers + 1] = bufnr
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, lines or { 'note("c4 e4 g4 b4")' })
+  return bufnr
+end
+
+local function fake_session(name)
+  return {
+    name = name or 'default',
+    handlers = {},
+    subscribe_events = function(self, handler)
+      self.handlers[#self.handlers + 1] = handler
+      return function()
+        for index, candidate in ipairs(self.handlers) do
+          if candidate == handler then
+            table.remove(self.handlers, index)
+            break
+          end
+        end
+      end
+    end,
+    emit = function(self, event)
+      for _, handler in ipairs(vim.deepcopy(self.handlers)) do
+        handler(event)
+      end
+    end,
+  }
+end
+
+local function marks(bufnr)
+  return vim.api.nvim_buf_get_extmarks(bufnr, editor.decorations.namespace('runtime_visual'), 0, -1, {})
+end
+
+test.run('runtime visual config is validated and opt-in', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  test.eq(config.get().editor.runtime_visual, false, 'runtime visual disabled by default')
+  test.eq(config.setup({ config_version = 1, editor = { runtime_visual = 'yes' } }), false,
+    'non-boolean runtime_visual rejected')
+  config.setup({ config_version = 1 })
+end)
+
+test.run('source map records eval anchors from shared intelligence', function()
+  source_map.clear()
+  local bufnr = scratch()
+  test.eq(source_map.note_eval({ bufnr = bufnr, range = { start_row = 0, start_col = 0, end_col = 18 } }), true,
+    'valid eval anchor recorded')
+  test.eq(source_map.note_eval({ bufnr = 99999, range = {} }), false, 'invalid buffer rejected')
+  local anchor = source_map.resolve({ session = 'default' })
+  test.ok(anchor ~= nil, 'anchor resolves by session')
+  test.eq(anchor.bufnr, bufnr, 'anchor keeps the source buffer')
+  source_map.clear('default')
+  test.eq(source_map.resolve({ session = 'default' }), nil, 'cleared anchor is unavailable')
+end)
+
+test.run('disabled setup registers nothing', function()
+  editor.shutdown()
+  editor.setup({ enable = true, providers = {} })
+  test.eq(runtime_visual.setup({ editor = editor, enable = false }), false, 'disabled setup returns false')
+  test.eq(editor.provider('runtime_visual'), nil, 'no provider registered')
+end)
+
+test.run('pattern events decorate the mapped source range', function()
+  source_map.clear()
+  local bufnr = scratch()
+  local session = fake_session()
+  test.eq(runtime_visual.setup({ editor = editor, session = session, enable = true }), true, 'enabled setup')
+  test.ok(editor.provider('runtime_visual') ~= nil, 'provider registered')
+  source_map.note_eval({
+    bufnr = bufnr, session = 'default',
+    range = { start_row = 0, start_col = 0, end_row = 0, end_col = 18 },
+  })
+
+  session:emit({ type = 'pattern_events', params = {
+    cycle = 3, session = 'default',
+    events = {
+      { onset = 3.1, note = 60 }, { onset = 3.5, note = 62 }, { onset = 4.2, note = 64 },
+    },
+  } })
+  test.ok(#marks(bufnr) >= 2, 'active events produced decorations')
+  test.eq(runtime_visual.status().cycle, 3, 'cycle is recorded')
+  test.eq(runtime_visual.status().playing, true, 'playback state recorded')
+  local details = vim.api.nvim_buf_get_extmarks(
+    bufnr, editor.decorations.namespace('runtime_visual'), 0, -1, { details = true })
+  local has_label = false
+  for _, mark in ipairs(details) do
+    if mark[4] and mark[4].virt_text then
+      has_label = true
+    end
+  end
+  test.eq(has_label, true, 'cycle label rendered as virtual text')
+end)
+
+test.run('no mapping means no guessed decorations', function()
+  source_map.clear()
+  local bufnr = scratch()
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  session:emit({ type = 'pattern_events', params = {
+    cycle = 1, session = 'default', events = { { onset = 1.2, note = 60 } },
+  } })
+  test.eq(#marks(bufnr), 0, 'nothing decorated without an eval anchor')
+  test.eq(runtime_visual.flush(), false, 'flush reports no mapping')
+end)
+
+test.run('rapid updates keep only the latest bounded batch', function()
+  source_map.clear()
+  local bufnr = scratch()
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  source_map.note_eval({
+    bufnr = bufnr, session = 'default',
+    range = { start_row = 0, start_col = 0, end_row = 0, end_col = 18 },
+  })
+  for cycle = 1, 100 do
+    local events = {}
+    for index = 1, 40 do
+      events[index] = { onset = cycle + index / 100, note = 60 }
+    end
+    session:emit({ type = 'pattern_events', params = { cycle = cycle, session = 'default', events = events } })
+  end
+  test.ok(#marks(bufnr) <= 33, 'active events are capped with one cycle label')
+  test.eq(runtime_visual.status().cycle, 100, 'latest cycle wins')
+end)
+
+test.run('stop and disconnect clear stale decorations', function()
+  source_map.clear()
+  local bufnr = scratch()
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  source_map.note_eval({
+    bufnr = bufnr, session = 'default',
+    range = { start_row = 0, start_col = 0, end_row = 0, end_col = 18 },
+  })
+  session:emit({ type = 'pattern_events', params = {
+    cycle = 2, session = 'default', events = { { onset = 2.1, note = 60 } },
+  } })
+  test.ok(#marks(bufnr) > 0, 'decorations present while playing')
+  vim.api.nvim_exec_autocmds('User', { pattern = 'StrdlStatusChanged', data = { state = 'stopped' } })
+  test.eq(#marks(bufnr), 0, 'stop clears decorations')
+  session:emit({ type = 'status', params = { state = 'disconnected' } })
+  test.eq(#marks(bufnr), 0, 'disconnect leaves no decorations')
+end)
+
+test.run('shutdown unsubscribes and removes the provider', function()
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  test.eq(#session.handlers, 1, 'session subscribed')
+  runtime_visual.shutdown()
+  test.eq(#session.handlers, 0, 'subscription removed')
+  test.eq(editor.provider('runtime_visual'), nil, 'provider unregistered')
+end)
+
+runtime_visual.shutdown()
+editor.shutdown()
+config.setup({ config_version = 1 })
+for _, bufnr in ipairs(buffers) do
+  if vim.api.nvim_buf_is_valid(bufnr) then
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+  end
+end
+
+test.finish()

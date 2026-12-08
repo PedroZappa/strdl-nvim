@@ -131,6 +131,7 @@ local defaults = {
   editor = {
     enable = false,
     providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+    runtime_visual = false,
   },
 
   diagnostics = {
@@ -391,6 +392,9 @@ local function validate(cfg)
     if type(cfg.editor.providers[name]) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'editor.providers.' .. name .. ' must be a boolean'
     end
+  end
+  if type(cfg.editor.runtime_visual) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'editor.runtime_visual must be a boolean'
   end
   if type(cfg.diagnostics.update_in_insert) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'diagnostics.update_in_insert must be a boolean'
