@@ -598,9 +598,12 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
   scheduler time, sounding steps highlight, the cycle/phase readout updates,
   and `reduce_motion` freezes the sweep. `editor.runtime_visual` now defaults to
   true so evaluation produces moving graphics without extra setup.
-  `tests/visual/animation_spec.lua` passed 4/4 and `tests/visual/runtime_spec.lua`
-  10/10. Still outstanding: labels, colour mapping, transformation-aware
-  punchcard colour, the opt-in real hidden-engine check, and a latency baseline.
+  `tests/visual/animation_spec.lua` passed 9/9 and `tests/visual/runtime_spec.lua`
+  12/12. Labels, event colour mapping, and an advisory latency baseline
+  (`make perf-advisory`: eval p95 0.069 ms, frame p95 0.004 ms, zero overruns)
+  are now recorded. The opt-in real check exists as
+  `tests/integration/real_inline.mjs` but has not been executed; R-42 stays
+  `In progress` until that check passes.
 - **Problem:** the current live grid is static ASCII glyphs with no playhead, color mapping, label options, active-step highlight, or transformation-aware punchcard view.
 - **Outcome:** drive the extmark/virtual-line renderer from enriched `pattern_events`; support `steps`, `pianoroll`, and, where the contract allows, `punchcard`, with playhead, `.color()` mapping, labels, and options. Keep the no-window, no-buffer-mutation, bounded-height, and accessibility guarantees.
 - **Depends on:** R-39–R-41, ADR-0016.
@@ -628,7 +631,12 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-44 — Next-release gate and accurate documentation
 
-- [ ] **Status:** Proposed
+- [ ] **Status:** In progress
+- **Evidence:** docs now distinguish implemented animations from coarse native
+  approximations; `tests/integration/real_inline.mjs` and `make real-engine-inline`
+  provide the opt-in real check, and `docs/TEST_PLAN.md` records it as never part
+  of `make check`/`make verify`. The check has not been executed yet; the gate
+  stays open until it passes and R-42 is complete.
 - **Problem:** current docs overstate inline parity and the test plan has no opt-in real inline-graphics check; there is no acceptance gate for the next release.
 - **Outcome:** align `README.md`, `doc/strdl.txt`, `docs/USER_MANUAL.md`, `docs/PLUGIN_SKELETON.md`, `docs/TEST_PLAN.md`, and `CHANGELOG.md`; add an opt-in real inline check; define the next-release acceptance boundary from R-39–R-43.
 - **Depends on:** R-39–R-43.

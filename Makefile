@@ -36,7 +36,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh install-runtime dev-session visual-session dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh install-runtime dev-session visual-session dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra real-engine-inline docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -147,6 +147,10 @@ real-engine-controls: ## Opt-in real eval/stop/panic verification; never part of
 real-engine-hydra: ## Opt-in real Hydra capture verification; never part of check or verify
 	@echo "$(YEL)Running opt-in real Hydra capture verification...$(D)"
 	@STRDL_REAL_ENGINE=1 node tests/integration/real_engine_hydra.mjs
+
+real-engine-inline: ## Opt-in real inline visual verification; never part of check or verify
+	@echo "$(YEL)Running opt-in real inline visual verification...$(D)"
+	@STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs
 
 ##@ Documentation 📚
 

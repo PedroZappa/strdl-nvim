@@ -2,11 +2,31 @@ local M = {}
 
 local inline = require('strdl.visual.inline')
 local clock = require('strdl.visual.clock')
+local decorations = require('strdl.editor.decorations')
 
 local ACTIVE_HL = 'StrdlVisualNote'
 local PLAYHEAD_HL = 'Search'
 local IDLE_HL = 'Comment'
 local RAMP = ' .:-=+*#%@'
+
+local COLOR_LINKS = {
+  red = 'DiagnosticError', green = 'DiagnosticOk', blue = 'DiagnosticInfo',
+  yellow = 'DiagnosticWarn', magenta = 'DiagnosticHint', cyan = 'Search',
+}
+for key, link in pairs(COLOR_LINKS) do
+  pcall(decorations.highlight, 'StrdlVisualColor' .. key, { link = link, default = true })
+end
+
+local function color_hl(color)
+  if type(color) ~= 'string' then
+    return ACTIVE_HL
+  end
+  local key = color:lower():match('^%a+')
+  if not key or not COLOR_LINKS[key] then
+    return ACTIVE_HL
+  end
+  return 'StrdlVisualColor' .. key
+end
 
 local function ramp(value)
   local index = math.floor(math.max(0, math.min(1, value)) * (#RAMP - 1)) + 1
@@ -34,7 +54,7 @@ local function glyphs(text, width)
 end
 
 local function active_indexes(events, count, time)
-  local indexes = {}
+  local found = {}
   for _, event in ipairs(events or {}) do
     local onset = type(event.onset) == 'number' and event.onset or 0
     local active = event.active
@@ -48,10 +68,10 @@ local function active_indexes(events, count, time)
       elseif index > count then
         index = count
       end
-      indexes[index] = true
+      found[index] = event
     end
   end
-  return indexes
+  return found
 end
 
 local function is_active(event, time)
@@ -88,7 +108,7 @@ local function pitchwheel_frame(widget, batch, state, opts)
       local note = event_note(event)
       if note then
         local index = ((math.floor(note) - math.floor(root)) % edo) + 1
-        cells[index] = { tostring(index - 1), ACTIVE_HL }
+        cells[index] = { tostring(index - 1), color_hl(event.color) }
       end
     end
   end
@@ -222,7 +242,11 @@ function M.frames(widgets, batch, clock_state, opts)
         local beats = {}
         local row = {}
         for index = 1, #steps do
-          row[#row + 1] = { steps[index], active[index] and ACTIVE_HL or IDLE_HL }
+          local event = active[index]
+          row[#row + 1] = {
+            steps[index],
+            event and color_hl(event.color) or IDLE_HL,
+          }
           if index == play_index then
             beats[#beats + 1] = { '>', PLAYHEAD_HL }
           elseif (index - 1) % 4 == 0 then
@@ -231,10 +255,20 @@ function M.frames(widgets, batch, clock_state, opts)
             beats[#beats + 1] = { ' ', IDLE_HL }
           end
         end
+        local label = nil
+        for index = 1, #steps do
+          if active[index] then
+            label = active[index].activeLabel or active[index].label
+            if label then
+              break
+            end
+          end
+        end
         local header = 'strdl inline ' .. tostring(widget.name)
           .. ' cycle=' .. tostring(batch and batch.cycle or 0)
           .. ' t=' .. string.format('%.2f', phase)
           .. ' pattern=' .. tostring(widget.text)
+          .. (label and (' label=' .. tostring(label)) or '')
         frames[#frames + 1] = {
           row = widget.row or 0,
           chunks = {

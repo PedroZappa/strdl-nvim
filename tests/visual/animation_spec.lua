@@ -150,4 +150,17 @@ test.run('spectrum keeps a bounded scrolling history', function()
   test.eq(#history[7], 3, 'history capped at configured height')
 end)
 
+test.run('event labels and colors reach inline frames', function()
+  local widgets = { { name = '_pianoroll', text = 'bd sd hh cp', row = 0 } }
+  local batch = {
+    cycle = 1, time = 1.5,
+    events = {
+      { onset = 0.5, duration = 0.25, active = true, color = 'red', activeLabel = 'BD', label = 'bd' },
+    },
+  }
+  local frames = animation.frames(widgets, batch, state_at(1.5, 1))
+  test.eq(frames[1].chunks[3][3][2], 'StrdlVisualColorred', 'event color maps to a highlight')
+  test.ok(frame_text(frames[1]):find('label=BD', 1, true) ~= nil, 'active label shown in header')
+end)
+
 test.finish()
