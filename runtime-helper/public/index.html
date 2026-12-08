@@ -258,9 +258,10 @@
       // Feed the native visual stream from the pattern that Strudel last
       // evaluated. The helper polls __strdlPatternEvents; without this hook it
       // never receives a batch, so inline/native visuals only show a
-      // placeholder. Query one cycle at a time and keep the payload small.
+      // placeholder. Use scheduler time (not a poll counter) for the cycle so
+      // active haps and the playhead agree with what is audible.
       if (typeof web.getPattern === 'function') {
-        let inlineCycle = 0;
+        let fallbackCycle = 0;
         globalThis.__strdlPatternEvents = () => {
           try {
             // web.getPattern() can come from a separate bundled core instance.
@@ -271,11 +272,16 @@
             if (!pattern || typeof pattern.queryArc !== 'function') {
               return null;
             }
-            const cycle = inlineCycle;
-            inlineCycle += 1;
             const scheduler = globalThis.__strdlRepl?.scheduler || web.getScheduler?.();
-            const time = typeof scheduler?.now === 'function' ? scheduler.now() : null;
-            const haps = pattern.queryArc(cycle, cycle + 1) || [];
+            const schedulerTime = typeof scheduler?.now === 'function' ? scheduler.now() : null;
+            const cycle = Number.isFinite(schedulerTime)
+              ? Math.floor(schedulerTime) : fallbackCycle;
+            const time = Number.isFinite(schedulerTime) ? schedulerTime : cycle + 0.5;
+            const phase = time - cycle;
+            fallbackCycle = cycle + 1;
+            // Repo pinned widgets use a four-cycle window with the playhead
+            // at its centre (-2 .. +2 cycles around the current time).
+            const haps = pattern.queryArc(cycle - 2, cycle + 2) || [];
             const events = [];
             for (const hap of haps) {
               if (events.length >= 64) {
@@ -291,7 +297,7 @@
               const s = typeof value.s === 'string' && value.s !== '' ? value.s : null;
               const label = s ?? (note !== null ? String(note) : null);
               const event = {
-                onset: Math.max(0, begin - cycle),
+                onset: begin - cycle,
                 begin,
                 end: begin + duration,
                 duration,
@@ -336,10 +342,8 @@
             if (events.length === 0) {
               return null;
             }
-            const batch = { cycle, events };
-            if (Number.isFinite(time)) {
-              batch.time = time;
-            }
+            const batch = { cycle, phase, events };
+            batch.time = time;
             return batch;
           } catch {
             return null;

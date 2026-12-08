@@ -29,7 +29,11 @@ function M.update(clock, frame)
   if clock.hidden or clock.paused then
     return false
   end
-  clock.pending = { time = time, cycle = cycle }
+  clock.pending = {
+    time = time,
+    cycle = cycle,
+    phase = type(frame.phase) == 'number' and frame.phase or nil,
+  }
   if time then
     clock.time = time
   end
@@ -61,7 +65,7 @@ function M.playhead(clock)
   if not frame or not frame.time or not frame.cycle then
     return nil
   end
-  local phase = frame.time - frame.cycle
+  local phase = frame.phase or (frame.time - frame.cycle)
   return math.max(0, math.min(1, phase - math.floor(phase)))
 end
 

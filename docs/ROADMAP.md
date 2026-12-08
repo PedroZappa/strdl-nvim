@@ -20,12 +20,12 @@ and, when they change the contract, in an ADR.
   `s("bd sd")` work alongside synth sounds (ADR-0031). No sample files are
   bundled; required gates remain local and offline.
 - **Visuals:** image-backed render integration is deferred to Scyllium; keep the
-  Neovim-native/steps path and avoid further canvas/WebGL render work until
-  Scyllium is ready. Native text animation of the six Strudel inline graphics
-  methods is a separate, active next phase — see
+  Neovim-native/steps path and avoid canvas/WebGL pixels inline. Native text
+  animation is implemented; the next phase is **look parity** with the pinned
+  REPL — see [`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md) and
   [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
-- **Editor engine (proposed):** add an internal, provider-based Strdl Editor
-  Engine as shared decoration/interaction/UI infrastructure for live coding.
+- **Editor engine (implemented):** an internal, provider-based Strdl Editor
+  Engine provides shared decoration/interaction/UI infrastructure for live coding.
   It reimplements useful CodeMirror 6 capabilities with native Neovim APIs and
   does not embed CodeMirror or add a browser editor. See the `P1 — Strdl Editor
   Engine` section below; Phase 1 is the recommended next implementation
@@ -605,7 +605,8 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
   consent, visible window, network, or telemetry. A follow-up fix made eval-only
   workflows animate: `visual.ensure_inline_stream` starts the native event stream
   after `StrdlEvalPost`, and a bounded local clock advances frames when no
-  batches arrive. Both have regression tests that failed before the fix.
+  batches arrive. Both have regression tests that failed before the fix, and an
+  authorised post-fix re-run of `make real-engine-inline` passed again.
 - **Problem:** the current live grid is static ASCII glyphs with no playhead, color mapping, label options, active-step highlight, or transformation-aware punchcard view.
 - **Outcome:** drive the extmark/virtual-line renderer from enriched `pattern_events`; support `steps`, `pianoroll`, and, where the contract allows, `punchcard`, with playhead, `.color()` mapping, labels, and options. Keep the no-window, no-buffer-mutation, bounded-height, and accessibility guarantees.
 - **Depends on:** R-39–R-41, ADR-0016.
@@ -722,6 +723,84 @@ without reopening or reordering them. Status for all new items: `Proposed`.
 - **Depends on:** R-43, R-40, R-51; explicit audio consent for analyser data.
 - **Exit criteria:** ADR accepted; default path works with no analyser and no
   image backend; missing-analyser behavior is tested and documented.
+
+---
+
+## P0 — Inline look parity (next phase)
+
+The motion/data work is complete; this phase targets **look parity** with the
+pinned Strudel REPL. Detailed evidence and stages are in
+[`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md). All new items are
+`Proposed`; none of R-39–R-44 or R-51–R-53 are reopened.
+
+### R-54 — Correct the helper time base
+
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08 the hidden page derives `cycle = floor(scheduler
+  time)` and additive `phase = time % 1` (falling back to a counter only when no
+  scheduler is available), queries `queryArc(cycle-2, cycle+2)`, and helper/Lua
+  validation preserve bounded negative onsets and `phase`. The clock prefers the
+  helper phase. `tests/visual/clock_spec.lua` passed 7/7,
+  `tests/visual/runtime_spec.lua` 14/14, and `NO_COLOR=1 make check` passed
+  346/346 across 49 specs.
+- **Problem:** `inlineCycle` is a poll counter used as `cycle`, while `time` is
+  scheduler time; `queryArc(cycle, cycle+1)` drifts from the audible position.
+- **Outcome:** emit `cycle = floor(time)` and `phase = time % 1` additively,
+  query a `[-2, +2]` cycle window, keep `strdl/1` unchanged.
+- **Depends on:** R-39–R-43, ADR-0013.
+- **Exit criteria:** fake batch at `time=3.75` yields phase 0.75 and the
+  sounding step highlighted; helper/Lua specs cover new fields; existing
+  animation specs stay green.
+
+### R-55 — Faithful pianoroll and punchcard grid
+
+- [ ] **Status:** Proposed
+- **Problem:** current frames use one glyph per token with no rank axis,
+  duration width, fold/vertical/flip options, or accurate labels/alpha.
+- **Outcome:** four-cycle grid with playhead at 0.5W, rank rows, duration
+  widths, outlined active vs filled inactive haps, `velocity*gain` alpha,
+  labels, and `vertical`/`flipTime`/`flipValues`/`hideInactive`/
+  `colorizeInactive`/`smear`; punchcard sees post-transformation colour.
+- **Depends on:** R-54, R-40–R-42, ADR-0016.
+- **Exit criteria:** fixture-driven row/column/label tests plus `no_color` and
+  `ascii_only` variants; no buffer mutation.
+
+### R-56 — Upstream geometry feed (decision-gated)
+
+- [ ] **Status:** Proposed — requires a new ADR and explicit acceptance
+- **Problem:** locally duplicated painter formulas will drift from the pinned
+  `@strudel/draw` / `@strudel/web` packages.
+- **Outcome:** evaluate a fake-canvas emitter in the hidden page that calls
+  exported painters and emits bounded `visual_geometry` shapes; no pixels, PNG,
+  new dependency, or visible browser. If rejected, document the boundary and
+  keep local approximations.
+- **Depends on:** R-54, R-55; ADR-0026; AGPL provenance review.
+- **Exit criteria:** new ADR accepted; golden shape tests for six fixtures;
+  deterministic gates unchanged; attribution preserved.
+
+### R-57 — Pitchwheel and spiral geometry
+
+- [ ] **Status:** Proposed
+- **Problem:** pitchwheel renders digits with root 0; spiral radius comes from
+  note instead of time and has no arc marker or faithful fade.
+- **Outcome:** C2-root pitch phase with `flake`/`polygon`/`hapcircles`, alpha;
+  Archimedean spiral `radius=55*t`, playhead arc, `steady` rotation and fade,
+  frozen under `reduce_motion`.
+- **Depends on:** R-54, R-56 decision, ADR-0016.
+- **Exit criteria:** root/edo, active-only pitch classes, marker and
+  reduced-motion tests.
+
+### R-58 — Scope, spectrum, placement, and gate
+
+- [ ] **Status:** Proposed
+- **Problem:** scope ignores `pos`/`scale`/`trigger`; spectrum scrolls
+  vertically; widget anchors and source highlight differ from the REPL.
+- **Outcome:** analyser text rendering with horizontal left-scrolling spectrum,
+  block placement at expression end, and a 2px outline-style source highlight;
+  update fixtures and user docs only as stages are verified.
+- **Depends on:** R-54–R-57, R-44, ADR-0034.
+- **Exit criteria:** synthetic analyser tests, missing-analyser path, accurate
+  docs, `NO_COLOR=1 make verify` green, real checks opt-in.
 
 ---
 

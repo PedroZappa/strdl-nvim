@@ -36,6 +36,13 @@ test.run('playhead is derived from scheduler time within the cycle', function()
   test.eq(clock.playhead(state), 0.75, 'playhead advances')
 end)
 
+test.run('explicit scheduler phase takes precedence over time arithmetic', function()
+  local state = clock.new()
+  clock.update(state, { cycle = 3, time = 3.1, phase = 0.75 })
+  clock.flush(state)
+  test.eq(clock.playhead(state), 0.75, 'phase from the helper is authoritative')
+end)
+
 test.run('reduced motion freezes the sweep', function()
   local state = clock.new({ reduce_motion = true })
   clock.update(state, { cycle = 3, time = 3.9 })

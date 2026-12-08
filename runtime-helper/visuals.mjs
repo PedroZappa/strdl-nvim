@@ -235,8 +235,11 @@ export function normalizePatternPayload(raw, options = {}) {
       throw invalid(`Pattern event ${index} must be an object.`);
     }
     const { onset, duration } = entry;
-    if (!isFiniteNumber(onset) || onset < 0 || !isFiniteNumber(duration) || duration < 0) {
-      throw invalid(`Pattern event ${index} requires non-negative onset and duration.`);
+    // With a [-2, +2] query window, onset is relative to the current cycle and
+    // may be negative for haps already sounding before this batch.
+    if (!isFiniteNumber(onset) || onset < -4 || onset > 4
+      || !isFiniteNumber(duration) || duration < 0) {
+      throw invalid(`Pattern event ${index} requires bounded onset and non-negative duration.`);
     }
     const begin = entry.begin ?? null;
     const end = entry.end ?? null;
@@ -321,9 +324,16 @@ export function normalizePatternPayload(raw, options = {}) {
   if (time !== null && (!isFiniteNumber(time) || time < 0)) {
     throw invalid('Pattern time must be a non-negative number.');
   }
+  const phase = raw.phase ?? null;
+  if (phase !== null && (!isFiniteNumber(phase) || phase < 0 || phase > 1)) {
+    throw invalid('Pattern phase must be a number between 0 and 1.');
+  }
   const result = { cycle, events };
   if (time !== null) {
     result.time = time;
+  }
+  if (phase !== null) {
+    result.phase = phase;
   }
   return result;
 }
@@ -373,7 +383,7 @@ export function normalizePatternBatch(raw, options = {}) {
     throw invalid('Pattern view must be steps, pianoroll, or spiral.');
   }
   const window = requireWindow(source, raw?.window ?? options.window);
-  const { cycle, events, time } = normalizePatternPayload(raw, options);
+  const { cycle, events, time, phase } = normalizePatternPayload(raw, options);
 
   const batch = {
     stream_id,
@@ -386,6 +396,9 @@ export function normalizePatternBatch(raw, options = {}) {
   };
   if (time !== undefined) {
     batch.time = time;
+  }
+  if (phase !== undefined) {
+    batch.phase = phase;
   }
   const analyzer = normalizeAnalyzer(raw.analyzer);
   if (analyzer !== undefined) {

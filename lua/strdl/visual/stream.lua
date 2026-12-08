@@ -176,6 +176,9 @@ function Stream:validate_batch(batch)
   if batch.time ~= nil and (not is_number(batch.time) or batch.time < 0) then
     return nil, 'frame_invalid', 'pattern_events time must be a non-negative number'
   end
+  if batch.phase ~= nil and (not is_number(batch.phase) or batch.phase < 0 or batch.phase > 1) then
+    return nil, 'frame_invalid', 'pattern_events phase must be between 0 and 1'
+  end
   if type(batch.events) ~= 'table' then
     return nil, 'frame_invalid', 'pattern_events events must be a list'
   end

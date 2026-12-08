@@ -574,6 +574,7 @@ export default [
       const normalized = normalizePatternBatch({
         cycle: 4,
         time: 4.5,
+        phase: 0.5,
         events: [
           {
             onset: 0.25, begin: 4.25, end: 4.75, duration: 0.5, value: 'bd',
@@ -583,9 +584,22 @@ export default [
         ],
       }, { stream_id: 'native-1', seq: 1 });
       assert.equal(normalized.time, 4.5);
+      assert.equal(normalized.phase, 0.5);
       assert.equal(normalized.events[0].begin, 4.25);
       assert.equal(normalized.events[0].end, 4.75);
       assert.equal(normalized.events[0].onset, 0.25);
+      const withPastHaps = normalizePatternBatch({
+        cycle: 4, time: 4.5, phase: 0.5,
+        events: [{ onset: -1.5, begin: 2.5, duration: 0.25, value: 'bd' }],
+      }, { stream_id: 'native-1', seq: 4 });
+      assert.equal(withPastHaps.events[0].onset, -1.5);
+      assert.throws(
+        () => normalizePatternBatch({
+          cycle: 4, time: 4.5, phase: 2,
+          events: [{ onset: 0, duration: 1, value: 'bd' }],
+        }, { stream_id: 'native-1', seq: 5 }),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
       assert.equal(normalized.events[0].color, 'red');
       assert.equal(normalized.events[0].active, true);
       assert.equal(normalized.events[0].source_range.end, 9);

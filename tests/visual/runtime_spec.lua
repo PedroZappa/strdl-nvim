@@ -276,6 +276,24 @@ test.run('local tick advances inline frames without helper events', function()
   test.ok(early ~= late, 'playhead moves on local ticks alone')
 end)
 
+test.run('helper phase drives the animated playhead', function()
+  source_map.clear()
+  local bufnr = scratch({ 'note("c4 e4")._pianoroll()' })
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4 e4 g4 b4', row = 0, options = {} },
+  })
+  session:emit({ type = 'pattern_events', params = {
+    cycle = 3, time = 3.75, phase = 0.75, session = 'default',
+    events = { { onset = 0.75, duration = 0.1, active = true } },
+  } })
+  test.eq(runtime_visual.status().clock.playhead, 0.75, 'scheduler phase reported')
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, INLINE_NS, 0, -1, { details = true })
+  local text = vim.inspect(marks[1][4].virt_lines)
+  test.ok(text:find('t=0.75', 1, true) ~= nil, 'playhead uses helper phase')
+end)
+
 test.run('shutdown unsubscribes and removes the provider', function()
   local session = fake_session()
   runtime_visual.setup({ editor = editor, session = session, enable = true })

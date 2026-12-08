@@ -113,3 +113,5 @@ has a testable target.
 - [`../ROADMAP.md`](../ROADMAP.md) — R-39–R-44 and R-51–R-53.
 - [`../INLINE_ANIMATION_PLAN.md`](../INLINE_ANIMATION_PLAN.md) — per-method
   animation inventory and step-by-step implementation order.
+- [`../INLINE_LOOK_PARITY_PLAN.md`](../INLINE_LOOK_PARITY_PLAN.md) — pinned-REPL
+  look contract, reuse options, and the staged look-parity plan.
