@@ -349,7 +349,7 @@ end
 
 -- Upstream geometry shapes are canvas coordinates; quantise them onto the
 -- same bounded virtual-line grid used by the local renderers.
-local function geometry_frame(geometry, opts, meta)
+local function geometry_frame(geometry, opts, meta, widget_row)
   local width = math.max(8, math.min(opts.width or 32, 64))
   local height = math.max(3, math.min(opts.height or 12, 18))
   local widget_type = meta and meta.widget_type or ''
@@ -408,21 +408,43 @@ local function geometry_frame(geometry, opts, meta)
   for row = 1, height do
     chunks[#chunks + 1] = grid[row]
   end
-  return { row = 0, chunks = chunks }
+  if widget_type == '_pianoroll' or widget_type == '_punchcard' then
+    -- A keyboard strip: black-key positions follow the 12-tone layout so the
+    -- piano roll reads as notes on keys rather than a ring of glyphs.
+    local keys = {}
+    for row = 1, height do
+      local pitch_class = (row - 1) % 12
+      local black = pitch_class == 1 or pitch_class == 3 or pitch_class == 6
+        or pitch_class == 8 or pitch_class == 10
+      keys[#keys + 1] = { black and '#' or '=', IDLE_HL }
+    end
+    chunks[#chunks + 1] = keys
+  end
+  return { row = widget_row or 0, chunks = chunks }
 end
 
 -- One animated virtual-line frame per widget, built from the current clock
 -- and pattern events. No source buffer lines are changed.
 function M.frames(widgets, batch, clock_state, opts)
   opts = opts or {}
-  if opts.geometry and #opts.geometry > 0 then
-    return { geometry_frame(opts.geometry, opts, opts.geometry_meta) }
+  local geometry_map = opts.geometry_map or {}
+  local geometry_meta = opts.geometry_meta or {}
+  if geometry_meta.widget_type then
+    geometry_meta = { [geometry_meta.widget_type] = geometry_meta }
+  end
+  if not next(geometry_map) and opts.geometry and #opts.geometry > 0 then
+    local key = next(geometry_meta) or '_pianoroll'
+    geometry_map[key] = opts.geometry
   end
   local width = math.max(8, math.min(opts.width or 32, 64))
   local phase = clock.playhead(clock_state) or 0
   local frames = {}
   for _, widget in ipairs(widgets or {}) do
-    if widget.name == '_pianoroll' or widget.name == '_punchcard' then
+    if geometry_map[widget.name] then
+      frames[#frames + 1] = geometry_frame(
+        geometry_map[widget.name], opts,
+        geometry_meta[widget.name], widget.row)
+    elseif widget.name == '_pianoroll' or widget.name == '_punchcard' then
       frames[#frames + 1] = pianoroll_frame(widget, batch, clock_state, opts, phase)
     elseif widget.name == '_pitchwheel' then
       frames[#frames + 1] = pitchwheel_frame(widget, batch, clock_state, opts)
@@ -497,7 +519,7 @@ function M.new(opts)
       local frame_opts = vim.tbl_extend('force', {}, opts)
       frame_opts.bufnr = bufnr
       frame_opts.history = history
-      frame_opts.geometry = geometry
+      frame_opts.geometry_map = geometry
       frame_opts.geometry_meta = meta
       local frames = M.frames(widgets, batch, clock_state, frame_opts)
       return renderer:render_frames(bufnr, frames)

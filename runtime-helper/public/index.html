@@ -436,6 +436,12 @@
                   haps, ctx,
                 }));
               }
+              if (typeof drawModule.getPunchcardPainter === 'function') {
+                emitGeometry('_punchcard', 500, 60, (ctx) => {
+                  const painter = drawModule.getPunchcardPainter({ fold: 1 });
+                  painter(ctx, time, haps, [-2, 2]);
+                });
+              }
               if (typeof pattern.spiral === 'function') {
                 const painters = [];
                 pattern.spiral().queryArc(0, 0, { painters });

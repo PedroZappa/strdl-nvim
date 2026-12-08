@@ -33,14 +33,15 @@ local state = {
   tick_enabled = false,
   last_events = {},
   last_event_at = 0,
-  geometry = nil,
+  geometry = {},
+  geometry_meta = {},
 }
 
 local function clear()
   stop_timer()
   state.last_events = {}
-  state.geometry = nil
-  state.geometry_meta = nil
+  state.geometry = {}
+  state.geometry_meta = {}
   if state.enabled and editor then
     editor.decorations.clear_provider(PROVIDER)
   end
@@ -336,9 +337,10 @@ function M.on_event(event)
     if not shapes then
       return false
     end
-    state.geometry = shapes
-    state.geometry_meta = {
-      widget_type = params.widget_type,
+    local widget_type = params.widget_type or '_pianoroll'
+    state.geometry[widget_type] = shapes
+    state.geometry_meta[widget_type] = {
+      widget_type = widget_type,
       time = params.time,
       phase = params.phase,
     }

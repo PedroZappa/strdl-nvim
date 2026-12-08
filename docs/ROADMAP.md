@@ -762,8 +762,12 @@ pinned Strudel REPL. Detailed evidence and stages are in
   and `fold`/`flipTime`/`flipValues`/`hideInactive`/`colorizeInactive` options.
   Colours and glyphs go through `accessibility.highlight` / `glyph`, so
   `no_color` and `ascii_only` work. `tests/visual/animation_spec.lua` passed
-  12/12 and `NO_COLOR=1 make check` passed 351/351 across 49 specs. Canvas
-  antialiasing and pixel alpha remain out of scope.
+  12/12 and `NO_COLOR=1 make check` passed 352/352 across 49 specs. A follow-up
+  fix kept per-widget geometry keyed by widget type, so a buffer with both
+  `_pianoroll` and `_punchcard` renders both at their own source lines, and gave
+  the piano roll a 12-tone keyboard strip instead of ring-like glyphs; the
+  regression test fails before the fix. Canvas antialiasing and pixel alpha
+  remain out of scope.
 - **Problem:** current frames use one glyph per token with no rank axis,
   duration width, fold/vertical/flip options, or accurate labels/alpha.
 - **Outcome:** four-cycle grid with playhead at 0.5W, rank rows, duration

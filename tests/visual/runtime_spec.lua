@@ -316,6 +316,43 @@ test.run('visual geometry events drive inline frames', function()
     'malformed geometry is ignored')
 end)
 
+test.run('pianoroll and punchcard both render with their own geometry', function()
+  local bufnr = scratch({
+    'note("c4 g3 e4")._pianoroll()',
+    's("bd sd")._punchcard()',
+  })
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4 g3 e4', row = 0, options = {} },
+    { name = '_punchcard', text = 'bd sd', row = 1, options = {} },
+  })
+  for index, widget_type in ipairs({ '_pianoroll', '_punchcard' }) do
+    session:emit({ type = 'visual_geometry', params = {
+      stream_id = 'native-1', source = 'native', view = 'steps', seq = index,
+      time = 3.5, phase = 0.5, widget_type = widget_type,
+      shapes = { { kind = 'rect', x = 10, y = 10, w = 40, h = 5, color = 'white', fill = true } },
+    } })
+  end
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, INLINE_NS, 0, -1, { details = true })
+  test.eq(#marks, 2, 'both widgets rendered')
+  local rows = {}
+  for _, mark in ipairs(marks) do
+    rows[#rows + 1] = mark[2]
+  end
+  table.sort(rows)
+  test.eq(rows[1], 0, 'pianoroll anchored to its source line')
+  test.eq(rows[2], 1, 'punchcard anchored to its source line')
+  local keyboard = false
+  for _, mark in ipairs(marks) do
+    local text = vim.inspect(mark[4].virt_lines)
+    if text:find('geometry widget=_pianoroll', 1, true) and text:find('=', 1, true) then
+      keyboard = true
+    end
+  end
+  test.eq(keyboard, true, 'pianoroll shows a keyboard strip, not a ring')
+end)
+
 test.run('shutdown unsubscribes and removes the provider', function()
   local session = fake_session()
   runtime_visual.setup({ editor = editor, session = session, enable = true })
