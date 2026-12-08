@@ -135,6 +135,48 @@ test.run('explicit image source still gets a window', function()
   test.ok(#vim.api.nvim_list_wins() > windows, 'a float window was opened')
 end)
 
+test.run('each widget renders below its own source line', function()
+  local bufnr = source_buffer()
+  local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
+  setup()
+  local range = { start_row = 0, end_row = 2 }
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPre',
+    data = { bufnr = bufnr, range = range, scope = 'buffer', code = table.concat(before, '\n') },
+  })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPost',
+    data = { bufnr = bufnr, range = range, scope = 'buffer', ok = true },
+  })
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, { details = true })
+  test.eq(#marks, 2, 'one extmark per detected widget call')
+  local rows = {}
+  for _, mark in ipairs(marks) do
+    rows[#rows + 1] = mark[2]
+  end
+  table.sort(rows)
+  test.eq(rows[1], 0, 'pianoroll anchored to the first source line')
+  test.eq(rows[2], 1, 'punchcard anchored to the second source line')
+
+  local function text_of(mark)
+    local out = ''
+    for _, line in ipairs(mark[4].virt_lines or {}) do
+      for _, chunk in ipairs(line) do
+        out = out .. tostring(chunk[1]) .. '\n'
+      end
+    end
+    return out
+  end
+  local first = marks[1][2] == 0 and marks[1] or marks[2]
+  local second = marks[1][2] == 1 and marks[1] or marks[2]
+  test.ok(text_of(first):find('pianoroll', 1, true) ~= nil, 'first anchor holds pianoroll')
+  test.ok(text_of(first):find('c4 e4', 1, true) ~= nil, 'first anchor holds its pattern')
+  test.ok(text_of(second):find('punchcard', 1, true) ~= nil, 'second anchor holds punchcard')
+  test.ok(text_of(second):find('bd sd', 1, true) ~= nil, 'second anchor holds its pattern')
+  test.eq(vim.deep_equal(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), before), true,
+    'per-line rendering does not mutate source lines')
+end)
+
 visual.stop({ source = 'all' })
 config.setup({ config_version = 1 })
 test.finish()

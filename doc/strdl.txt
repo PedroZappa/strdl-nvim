@@ -647,7 +647,8 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
   native pattern widget is drawn as virtual lines below the evaluated code
   line. It is text-only; PNG draw/hydra frames still require a window layout.
   The widget is code-derived and bounded; each detected widget call in the
-  evaluated code produces one text widget. Option parsing, playhead, colors,
+  evaluated code produces one text widget anchored below the source line that
+  created it. Option parsing, playhead, colors,
   and per-event active-step highlighting remain target behavior (ADR-0033).
 - :StrdlVisualSummary gives a textual summary of active streams;
   :StrdlVisualSnapshot [path] saves a local PNG from the helper or a buffered

@@ -525,9 +525,10 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
   `tests/unit/inline_contract_spec.lua` passed 3/3. A follow-up fix on
   2026-12-08 made `inline` the default layout, made evaluation post inline
   widgets by default (`visual.eval_inline`), and made the renderer emit one
-  text widget per detected widget call; `tests/visual/inline_default_spec.lua`
-  covers the reported `multiple.strudel` case and passed 3/3. `NO_COLOR=1 make
-  check` passed 314/314 across 46 specs. `README.md`, `SPEC.md`,
+  text widget per detected widget call, anchored below the source line that
+  created it; `tests/visual/inline_default_spec.lua` covers the reported
+  `multiple.strudel` case and passed 4/4. `NO_COLOR=1 make check` passed
+  315/315 across 46 specs. `README.md`, `SPEC.md`,
   `doc/strdl.txt`, and `docs/USER_MANUAL.md` distinguish current from target
   behavior; a docs scan guards against parity overclaims. Per the 2026-12-08
   decision the target is native-text first, additive event fields only,

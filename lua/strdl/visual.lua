@@ -439,10 +439,18 @@ function M.setup(cfg, options)
       if not code then
         return
       end
-      local lines = current.inline:from_code(code, {
+      local range = data.range or (current.anchor and current.anchor.range)
+      local base_row = anchor_row
+      if type(range) == 'table' and type(range.start_row) == 'number' then
+        base_row = range.start_row
+      end
+      local sections = current.inline:from_code_sections(code, {
         width = current.cfg.visual.native and current.cfg.visual.native.width or 32,
       })
-      current.inline:render(anchor_bufnr, anchor_row, lines, {
+      for _, section in ipairs(sections) do
+        section.row = math.max(0, base_row + section.row)
+      end
+      current.inline:render_at(anchor_bufnr, sections, {
         highlight = 'StrdlVisualNote',
       })
     end,

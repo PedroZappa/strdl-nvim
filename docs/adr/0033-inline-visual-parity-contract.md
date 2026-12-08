@@ -5,8 +5,9 @@
 - **Implementation:** Partial (2026-12-08). `visual.layout` now defaults to
   `inline`, `visual.eval_inline` defaults to true so evaluation posts inline
   output, and the renderer emits one text widget per detected widget call in
-  the evaluated code (lightweight text detection, not parser-based). Playhead,
-  color mapping, option parsing, and per-event source mapping remain target
+  the evaluated code (lightweight text detection, not parser-based), anchored
+  below the source line that created each widget. Playhead, color mapping,
+  option parsing, and per-event source mapping remain target
   behavior owned by R-40–R-44; R-41/R-42 are still Proposed.
 
 ## Context
