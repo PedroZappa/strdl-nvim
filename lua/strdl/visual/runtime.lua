@@ -3,6 +3,7 @@ local M = {}
 local runtime = require('strdl.runtime')
 local source_map = require('strdl.source_map')
 local clock = require('strdl.visual.clock')
+local sync = require('strdl.sync')
 local animation = require('strdl.visual.animation')
 
 local uv = vim.uv or vim.loop
@@ -244,8 +245,9 @@ function M.tick(now)
   if not state.enabled or not state.animator then
     return false
   end
-  local time = type(now) == 'number' and now
-    or (uv and type(uv.now) == 'function' and uv.now() / 1000 or os.clock())
+  local time = sync.time(state.session)
+    or (type(now) == 'number' and now
+      or (uv and type(uv.now) == 'function' and uv.now() / 1000 or os.clock()))
   local cycle = math.floor(time)
   clock.update(state.clock, { time = time, cycle = cycle })
   clock.flush(state.clock)
@@ -312,6 +314,9 @@ function M.on_event(event)
     end
     state.playing = true
     state.cycle = params.cycle
+    if state.session then
+      sync.update(state.session, event)
+    end
     state.last_events = params.events
     state.last_event_at = uv and type(uv.now) == 'function' and uv.now() or 0
     if state.clock then

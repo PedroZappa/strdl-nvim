@@ -308,7 +308,8 @@ audio start". See |strdl-consent|.
 visual.layout accepts 'float', 'split', 'buffer', 'focus', or 'inline' and
 defaults to 'inline'. The 'inline' layout renders native pattern text as
 virtual lines below the evaluated code line; visual.inline.max_lines and
-visual.inline.show_header control its height and header. visual.eval_inline
+visual.inline.show_header control its height and header.
+visual.eval_inline
 defaults to true, so evaluation posts one code-derived text widget per
 detected widget call without opening a window. An explicitly requested image
 source still gets a window. Playhead, colors, and option parsing remain
@@ -1073,6 +1074,11 @@ statusline, history, and log view helpers:
   strdl.logs()
   strdl.status()
   strdl.sessions()
+  strdl.sync.create(name, session) -- opt-in coordinator group
+  strdl.sync.join(session, name)
+  strdl.sync.leave(session)
+  strdl.sync.status()
+  strdl.sync.shutdown()
   strdl.perf()
   strdl.restart_lsp()
   strdl.diagnostics(action)

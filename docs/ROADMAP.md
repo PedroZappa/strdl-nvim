@@ -1122,7 +1122,13 @@ is written for them yet, and no existing active item is reopened or reordered.
 
 ### R-60 — Shared clock / multi-instance sync
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** ADR-0037 was accepted on 2026-12-08; `lua/strdl/sync.lua`
+  implements opt-in coordinator/follower groups with bounded membership (8),
+  coordinator-only clock updates, bounded drift correction, explicit leave, and
+  `VimLeavePre` cleanup. Unjoined sessions keep local time; runtime visuals use
+  the shared clock when joined. `tests/unit/sync_spec.lua` passed 4/4 and
+  `NO_COLOR=1 make check` passed 357/357 across 50 specs.
 - **Decision:** the user approved revisiting the previously deferred shared
   clock (R-26). This supersedes that deferral without rewriting its record.
 - **Problem:** named sessions are isolated; patterns in different buffers or

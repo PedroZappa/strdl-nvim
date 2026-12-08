@@ -8,6 +8,7 @@ local ts = require('strdl.ts')
 local lsp = require('strdl.lsp')
 local runtime = require('strdl.runtime')
 local editor = require('strdl.editor')
+local sync = require('strdl.sync')
 local workspace = require('strdl.workspace')
 local health = require('strdl.health')
 
@@ -23,6 +24,7 @@ M.samples_available = api.samples_available
 M.workspace = api.workspace
 M.textobjects = require('strdl.textobjects')
 M.editor = editor
+M.sync = sync
 M.session = require('strdl.session')
 M.persistence = require('strdl.persistence')
 M.export = api.export
@@ -89,6 +91,7 @@ function M.setup(opts)
   api.setup(cfg)
   editor.setup(cfg.editor)
   editor.advanced.setup(cfg.editor)
+  sync.setup()
   require('strdl.visual').setup(cfg)
   require('strdl.visual.runtime').setup({
     editor = editor,
