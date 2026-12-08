@@ -599,10 +599,13 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
   height/extmarks, and `reduce_motion` freeze. `editor.runtime_visual` defaults
   to true so evaluation produces moving graphics without extra setup.
   `tests/visual/animation_spec.lua` passed 9/9 and `tests/visual/runtime_spec.lua`
-  12/12. `make perf-advisory` recorded eval p95 0.069 ms, frame p95 0.004 ms, and
+  13/13. `make perf-advisory` recorded eval p95 0.069 ms, frame p95 0.004 ms, and
   zero budget overruns. `make real-engine-inline` passed against the local hidden
   engine (`PASS: 1 pattern batches from the real hidden engine`) with no audio
-  consent, visible window, network, or telemetry.
+  consent, visible window, network, or telemetry. A follow-up fix made eval-only
+  workflows animate: `visual.ensure_inline_stream` starts the native event stream
+  after `StrdlEvalPost`, and a bounded local clock advances frames when no
+  batches arrive. Both have regression tests that failed before the fix.
 - **Problem:** the current live grid is static ASCII glyphs with no playhead, color mapping, label options, active-step highlight, or transformation-aware punchcard view.
 - **Outcome:** drive the extmark/virtual-line renderer from enriched `pattern_events`; support `steps`, `pianoroll`, and, where the contract allows, `punchcard`, with playhead, `.color()` mapping, labels, and options. Keep the no-window, no-buffer-mutation, bounded-height, and accessibility guarantees.
 - **Depends on:** R-39–R-41, ADR-0016.

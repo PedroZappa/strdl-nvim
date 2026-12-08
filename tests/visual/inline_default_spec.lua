@@ -75,7 +75,7 @@ test.run('inline is the default layout and eval renders inline', function()
   local bufnr = source_buffer()
   local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
   local windows = #vim.api.nvim_list_wins()
-  setup()
+  local session = setup()
   test.eq(config.get().visual.layout, 'inline', 'default layout is inline')
   test.eq(config.get().visual.eval_inline, true, 'eval renders inline by default')
   local result, err = visual.show({})
@@ -97,6 +97,13 @@ test.run('inline is the default layout and eval renders inline', function()
   test.ok(text:find('punchcard', 1, true) ~= nil, 'punchcard widget rendered')
   test.ok(text:find('c4 e4', 1, true) ~= nil, 'first mini string rendered')
   test.ok(text:find('bd sd', 1, true) ~= nil, 'second mini string rendered')
+  local started = false
+  for _, request in ipairs(session.requests) do
+    if request.method == 'start_visual' and request.params.source == 'native' then
+      started = true
+    end
+  end
+  test.eq(started, true, 'eval posts a native visual stream so events can drive animation')
   test.eq(vim.deep_equal(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), before), true,
     'buffer lines are untouched')
 end)

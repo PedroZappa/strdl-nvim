@@ -257,6 +257,25 @@ test.run('mapped events decorate their exact source range', function()
   test.eq(found_row, true, 'event decorated its source line')
 end)
 
+test.run('local tick advances inline frames without helper events', function()
+  source_map.clear()
+  local bufnr = scratch({ 'note("c4 e4")._pianoroll()' })
+  local session = fake_session()
+  runtime_visual.setup({ editor = editor, session = session, enable = true })
+  runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4 e4', row = 0, options = {} },
+  })
+  local function frame_at(time)
+    test.eq(runtime_visual.tick(time), true, 'tick rendered a frame')
+    local marks = vim.api.nvim_buf_get_extmarks(bufnr, INLINE_NS, 0, -1, { details = true })
+    test.eq(#marks, 1, 'one inline frame')
+    return vim.inspect(marks[1][4].virt_lines)
+  end
+  local early = frame_at(1.25)
+  local late = frame_at(1.75)
+  test.ok(early ~= late, 'playhead moves on local ticks alone')
+end)
+
 test.run('shutdown unsubscribes and removes the provider', function()
   local session = fake_session()
   runtime_visual.setup({ editor = editor, session = session, enable = true })

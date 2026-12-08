@@ -105,6 +105,27 @@ local function control(method, params, callback)
   return ok
 end
 
+-- Starts the native event stream needed by animated inline widgets without
+-- rendering a placeholder over their already-posted virtual lines.
+function M.ensure_inline_stream(bufnr)
+  if not current or not current.enabled then
+    return false
+  end
+  local record = current.state:source('native')
+  if record.active then
+    return true
+  end
+  local view = current.cfg.visual.native and current.cfg.visual.native.style or 'steps'
+  return control('start_visual', {
+    source = 'native',
+    view = view,
+    window = visual_state.WINDOWS.native,
+    layout = wire_layout('inline'),
+    fps = current.cfg.visual.image and current.cfg.visual.image.fps or 12,
+    bufnr = bufnr,
+  })
+end
+
 local function stop_timer()
   if not current or not current.timer then
     return
@@ -455,6 +476,12 @@ function M.setup(cfg, options)
         highlight = 'StrdlVisualNote',
       })
       pcall(runtime_visual.note_widgets, anchor_bufnr, sections)
+      -- Inline widgets need a native event stream to animate. Starting it here
+      -- keeps eval-only workflows animated without an explicit :StrdlVisual.
+      local native_record = current.state:source('native')
+      if not native_record.active then
+        M.ensure_inline_stream(anchor_bufnr)
+      end
     end,
     desc = 'strdl.nvim inline visual eval refresh',
   })

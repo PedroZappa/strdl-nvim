@@ -5,12 +5,17 @@ local source_map = require('strdl.source_map')
 local clock = require('strdl.visual.clock')
 local animation = require('strdl.visual.animation')
 
+local uv = vim.uv or vim.loop
+
 local editor = nil
 local AUGROUP = 'strdl_visual_runtime'
 local PROVIDER = 'runtime_visual'
 local HIGHLIGHT = 'StrdlVisualNote'
 local STOP_STATES = { stopped = true, disconnected = true, absent = true, error = true }
 local MAX_ACTIVE = 32
+
+local stop_timer
+local animate
 
 local state = {
   enabled = false,
@@ -23,9 +28,16 @@ local state = {
   clock = nil,
   widgets = {},
   animator = nil,
+  timer = nil,
+  tick_ms = 83,
+  tick_enabled = false,
+  last_events = {},
+  last_event_at = 0,
 }
 
 local function clear()
+  stop_timer()
+  state.last_events = {}
   if state.enabled and editor then
     editor.decorations.clear_provider(PROVIDER)
   end
@@ -148,6 +160,45 @@ function M.flush()
   return result
 end
 
+stop_timer = function()
+  if state.timer then
+    state.timer:stop()
+    pcall(function() state.timer:close() end)
+    state.timer = nil
+  end
+end
+
+local function start_timer()
+  if state.timer or not uv or type(uv.new_timer) ~= 'function' then
+    return
+  end
+  state.timer = uv.new_timer()
+  state.timer:start(state.tick_ms, state.tick_ms, function()
+    vim.schedule(function()
+      M.tick()
+    end)
+  end)
+end
+
+-- Local fallback clock: keeps the inline playhead moving between (or without)
+-- helper event batches. Real events still supply the authoritative event state.
+function M.tick(now)
+  if not state.enabled or not state.animator then
+    return false
+  end
+  local time = type(now) == 'number' and now
+    or (uv and type(uv.now) == 'function' and uv.now() / 1000 or os.clock())
+  local cycle = math.floor(time)
+  clock.update(state.clock, { time = time, cycle = cycle })
+  clock.flush(state.clock)
+  return animate({
+    cycle = cycle,
+    time = time,
+    events = state.last_events,
+    session = state.session and state.session.name or 'default',
+  })
+end
+
 -- Called by the eval hook with the widget descriptors found in evaluated code.
 -- They are the target for animated frames driven by later pattern events.
 function M.note_widgets(bufnr, sections)
@@ -170,10 +221,13 @@ function M.note_widgets(bufnr, sections)
     return false
   end
   state.widgets[bufnr] = widgets
+  if state.tick_enabled then
+    start_timer()
+  end
   return true
 end
 
-local function animate(params)
+animate = function(params)
   if not state.animator then
     return false
   end
@@ -200,6 +254,8 @@ function M.on_event(event)
     end
     state.playing = true
     state.cycle = params.cycle
+    state.last_events = params.events
+    state.last_event_at = uv and type(uv.now) == 'function' and uv.now() or 0
     if state.clock then
       clock.set_paused(state.clock, false)
       clock.update(state.clock, params)
@@ -250,6 +306,9 @@ function M.setup(opts)
   editor = opts.editor
   state.clock = clock.new({ reduce_motion = opts.reduce_motion == true })
   state.animator = animation.new({ max_lines = opts.max_lines })
+  state.tick_enabled = opts.tick == true
+  state.tick_ms = type(opts.tick_ms) == 'number' and opts.tick_ms or 83
+  state.last_events = {}
   source_map.setup()
   if editor.is_enabled() then
     editor.register_provider(PROVIDER)
@@ -298,6 +357,7 @@ function M.status()
 end
 
 function M.shutdown()
+  stop_timer()
   if state.unsubscribe then
     pcall(state.unsubscribe)
     state.unsubscribe = nil

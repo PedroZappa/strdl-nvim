@@ -96,6 +96,7 @@ function M.setup(opts)
     enable = cfg.editor.runtime_visual == true,
     reduce_motion = cfg.visual.accessible and cfg.visual.accessible.reduce_motion == true,
     max_lines = cfg.visual.inline and cfg.visual.inline.max_lines or 18,
+    tick = true,
   })
   commands.setup(M)
   setup_complete = true

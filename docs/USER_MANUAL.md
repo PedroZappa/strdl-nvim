@@ -503,7 +503,10 @@ output. Capture pauses when a managed window is hidden and
 Inline is now the default: `:StrdlVisual` renders a text pattern widget as
 **virtual lines below the code line that was evaluated**, without opening a
 visual window, split, or new buffer. Evaluation also posts the inline widget
-by default (`visual.eval_inline = true`). Each detected widget call in the
+by default (`visual.eval_inline = true`). Evaluation also starts the native
+event stream needed for playback-driven frames, with a bounded local clock as a
+fallback when no events arrive, so animation works without running
+`:StrdlVisual` first. Each detected widget call in the
 evaluated code produces one bounded, code-derived text widget anchored below
 the line that created it. Only Strudel's six REPL graphics methods are
 recognized: `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, and
