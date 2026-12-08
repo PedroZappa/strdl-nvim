@@ -146,7 +146,7 @@ Exit: golden shape tests for the six fixtures; deterministic gates unchanged.
 If rejected, Stages 3–5 duplicate the upstream formulas locally instead and
 the difference is documented as a parity boundary.
 
-### Stage 3 — Pitchwheel and spiral geometry (R-57)
+### Stage 3 — Pitchwheel and spiral geometry (R-57, implemented 2026-12-08)
 
 Pitchwheel: `root = freqToMidi(36)`, `phase = 0.5 - log2(freq/root) % 1`,
 C2 dots, `flake`/`polygon`/`hapcircles`, alpha `velocity*gain`. Spiral:

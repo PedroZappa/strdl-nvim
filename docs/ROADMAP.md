@@ -762,7 +762,7 @@ pinned Strudel REPL. Detailed evidence and stages are in
   and `fold`/`flipTime`/`flipValues`/`hideInactive`/`colorizeInactive` options.
   Colours and glyphs go through `accessibility.highlight` / `glyph`, so
   `no_color` and `ascii_only` work. `tests/visual/animation_spec.lua` passed
-  10/10 and `NO_COLOR=1 make check` passed 347/347 across 49 specs. Canvas
+  12/12 and `NO_COLOR=1 make check` passed 351/351 across 49 specs. Canvas
   antialiasing and pixel alpha remain out of scope.
 - **Problem:** current frames use one glyph per token with no rank axis,
   duration width, fold/vertical/flip options, or accurate labels/alpha.
@@ -797,7 +797,14 @@ pinned Strudel REPL. Detailed evidence and stages are in
 
 ### R-57 — Pitchwheel and spiral geometry
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08 the hidden page calls the pinned `pitchwheel`
+  painter and the spiral `onPaint` painter through the ADR-0035 fake context;
+  `visual_geometry` carries their shapes with per-widget canvas sizes, and
+  `animation.lua` quantises them with attribution. Local fallbacks now use C2
+  root with `0.5 - log2(freq/root) % 1` pitch phase and time-derived spiral
+  radius. `tests/visual/animation_spec.lua` passed 12/12 and `NO_COLOR=1 make
+  check` passed 351/351 across 49 specs.
 - **Problem:** pitchwheel renders digits with root 0; spiral radius comes from
   note instead of time and has no arc marker or faithful fade.
 - **Outcome:** C2-root pitch phase with `flake`/`polygon`/`hapcircles`, alpha;

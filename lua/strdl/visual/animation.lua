@@ -99,7 +99,8 @@ local function pitchwheel_frame(widget, batch, state, opts)
   local options = type(widget.options) == 'table' and widget.options or {}
   local edo = tonumber(options.edo) or 12
   edo = math.max(2, math.min(24, math.floor(edo)))
-  local root = tonumber(options.root) or 0
+  local root = tonumber(options.root) or 36 -- C2, matching the pinned painter
+  local root_freq = 440 * 2 ^ ((root - 69) / 12)
   local cells = {}
   for index = 1, edo do
     cells[index] = { tostring((index - 1) % 10), IDLE_HL }
@@ -107,8 +108,16 @@ local function pitchwheel_frame(widget, batch, state, opts)
   for _, event in ipairs(batch and batch.events or {}) do
     if is_active(event, batch and batch.time) then
       local note = event_note(event)
-      if note then
-        local index = ((math.floor(note) - math.floor(root)) % edo) + 1
+      local freq = type(event.freq) == 'number' and event.freq > 0 and event.freq
+        or (note and 440 * 2 ^ ((note - 69) / 12) or nil)
+      if freq then
+        local pitch_phase = 0.5 - (math.log(freq / root_freq, 2) % 1)
+        local index = math.floor(pitch_phase * edo) + 1
+        if index < 1 then
+          index = 1
+        elseif index > edo then
+          index = edo
+        end
         cells[index] = { tostring(index - 1), color_hl(event.color) }
       end
     end
@@ -140,7 +149,9 @@ local function spiral_frame(widget, batch, state, opts)
       local onset = type(event.onset) == 'number' and event.onset or 0
       local note = event_note(event) or 60
       local angle = (onset - phase) * 2 * math.pi + rotation
-      local radius = 1 + (math.floor(note) % math.max(1, math.floor(height / 2)))
+      -- Strudel's spiral radius comes from time (margin * t), not pitch.
+      local relative = (onset - phase + 2) % 4
+      local radius = math.floor(relative / 4 * math.max(1, math.floor(height / 2))) + 1
       local col = math.floor(width / 2 + math.cos(angle) * radius * 2) + 1
       local row = math.floor(height / 2 + math.sin(angle) * radius) + 1
       if row >= 1 and row <= height and col >= 1 and col <= width then
@@ -341,7 +352,13 @@ end
 local function geometry_frame(geometry, opts, meta)
   local width = math.max(8, math.min(opts.width or 32, 64))
   local height = math.max(3, math.min(opts.height or 12, 18))
+  local widget_type = meta and meta.widget_type or ''
   local canvas_width, canvas_height = 500, 60
+  if widget_type == '_pitchwheel' then
+    canvas_width, canvas_height = 200, 200
+  elseif widget_type == '_spiral' then
+    canvas_width, canvas_height = 275, 275
+  end
   local accessible = accessibility.normalize(opts.accessible)
   local grid = {}
   for row = 1, height do

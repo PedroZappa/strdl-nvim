@@ -406,24 +406,42 @@
             if (events.length === 0) {
               return null;
             }
-            if (drawModule && typeof drawModule.__pianoroll === 'function' && haps.length > 0) {
+            const emitGeometry = (widgetType, width, height, paint) => {
+              if (typeof window.__strdlEmitGeometry !== 'function') {
+                return;
+              }
               try {
-                const geometry = geometryContext(500, 60);
-                drawModule.__pianoroll({
-                  time, haps, ctx: geometry.ctx, cycles: 4, playhead: 0.5, fold: 1,
-                });
+                const geometry = geometryContext(width, height);
+                paint(geometry.ctx);
                 if (geometry.shapes.length > 0) {
-                  if (typeof window.__strdlEmitGeometry === 'function') {
-                    window.__strdlEmitGeometry({
-                      stream_id: 'native-1', source: 'native', view: 'steps',
-                      seq: patternGeometrySeq++, time, phase,
-                      widget_id: 'inline_pianoroll_0', widget_type: '_pianoroll',
-                      shapes: geometry.shapes,
-                    });
-                  }
+                  window.__strdlEmitGeometry({
+                    stream_id: 'native-1', source: 'native', view: 'steps',
+                    seq: patternGeometrySeq++, time, phase,
+                    widget_id: 'inline_' + widgetType + '_0', widget_type: widgetType,
+                    shapes: geometry.shapes,
+                  });
                 }
               } catch {
                 // Geometry is additive; the local renderer remains the fallback.
+              }
+            };
+            if (drawModule && haps.length > 0) {
+              if (typeof drawModule.__pianoroll === 'function') {
+                emitGeometry('_pianoroll', 500, 60, (ctx) => drawModule.__pianoroll({
+                  time, haps, ctx, cycles: 4, playhead: 0.5, fold: 1,
+                }));
+              }
+              if (typeof drawModule.pitchwheel === 'function') {
+                emitGeometry('_pitchwheel', 200, 200, (ctx) => drawModule.pitchwheel({
+                  haps, ctx,
+                }));
+              }
+              if (typeof pattern.spiral === 'function') {
+                const painters = [];
+                pattern.spiral().queryArc(0, 0, { painters });
+                for (const painter of painters) {
+                  emitGeometry('_spiral', 275, 275, (ctx) => painter(ctx, time, haps, [-2, 2]));
+                }
               }
             }
             const batch = { cycle, phase, events };

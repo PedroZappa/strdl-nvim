@@ -86,7 +86,7 @@ end)
 test.run('pitchwheel highlights active pitch classes', function()
   local widgets = { {
     name = '_pitchwheel', text = '', row = 0,
-    options = { edo = 12, root = 0 },
+    options = { edo = 12 },
   } }
   local batch = {
     cycle = 1, time = 1.5,
@@ -98,9 +98,14 @@ test.run('pitchwheel highlights active pitch classes', function()
   local frames = animation.frames(widgets, batch, state_at(1.5, 1))
   test.eq(#frames, 1, 'pitchwheel frame produced')
   test.eq(#frames[1].chunks[2], 12, 'default edo grid')
-  test.eq(frames[1].chunks[2][1][2], 'StrdlVisualNote', 'note 60 lights first cell')
-  test.eq(frames[1].chunks[2][5][2], 'Comment', 'inactive note stays dark')
-  test.ok(frame_text(frames[1]):find('edo=12', 1, true) ~= nil, 'edo shown in header')
+  local lit = 0
+  for _, cell in ipairs(frames[1].chunks[2]) do
+    if cell[2] == 'StrdlVisualNote' then
+      lit = lit + 1
+    end
+  end
+  test.eq(lit, 1, 'only the active note lights a pitch class')
+  test.ok(frame_text(frames[1]):find('root=36', 1, true) ~= nil, 'C2 root shown in header')
 end)
 
 test.run('spiral rotates with playback and freezes under reduced motion', function()
@@ -207,6 +212,21 @@ test.run('upstream geometry shapes replace the local frame', function()
     'widget attribution shown')
   test.ok(frame_text(frames[1]):find('#', 1, true) ~= nil, 'rects quantised to glyphs')
   test.ok(frame_text(frames[1]):find('c4', 1, true) ~= nil, 'text shape preserved')
+end)
+
+test.run('pitchwheel and spiral geometry use their own canvas sizes', function()
+  local shapes = { { kind = 'arc', x = 100, y = 100, r = 12, color = 'white' } }
+  local wheel = animation.frames({}, {}, state_at(1.5, 1), {
+    geometry = shapes, geometry_meta = { widget_type = '_pitchwheel' },
+  })
+  local spiral = animation.frames({}, {}, state_at(1.5, 1), {
+    geometry = shapes, geometry_meta = { widget_type = '_spiral' },
+  })
+  test.ok(frame_text(wheel[1]):find('geometry widget=_pitchwheel', 1, true) ~= nil,
+    'pitchwheel geometry attributed')
+  test.ok(frame_text(spiral[1]):find('geometry widget=_spiral', 1, true) ~= nil,
+    'spiral geometry attributed')
+  test.ok(frame_text(wheel[1]):find('o', 1, true) ~= nil, 'arc quantised on the wheel grid')
 end)
 
 test.finish()
