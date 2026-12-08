@@ -90,6 +90,9 @@ strdl.nvim/
 │   │   ├── snippets.lua
 │   │   ├── visual.lua
 │   │   ├── telescope.lua
+│   │   ├── editor/
+│   │   │   ├── init.lua
+│   │   │   └── decorations.lua
 │   │   ├── runtime/
 │   │   │   ├── init.lua
 │   │   │   ├── protocol.lua
@@ -203,6 +206,8 @@ Notes on the proposed tree:
 | `lua/strdl/mini.lua` | Detect mini-notation string contexts and delegate completion/hover to the LSP; never reparse mini strings with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval) plus standard LSP `K` (hover) and `gd` (definition); rely on Neovim 0.11 built-in `grr` for references and never map bare `gr`. |
 | `lua/strdl/commands.lua` | Defines each `:Strdl*` command and routes it to the Lua API. |
+| `lua/strdl/editor/init.lua` | Opt-in editor engine facade (ADR-0032): provider registration/lifecycle, buffer cleanup autocmds, shutdown, status. |
+| `lua/strdl/editor/decorations.lua` | Namespace-owned extmark API: range highlights, virtual text/lines, priorities, batched apply, removal and cleanup. |
 | `lua/strdl/eval.lua` | Scope resolution (default `buffer`), explicit `bufnr`, fragment composition, parse/size safety, `should_hush` policy, bounded history, latest-only coalescing, auto-eval cancellation. |
 | `lua/strdl/logs.lua` | Bounded runtime log/error buffers, structured refusal/consent-denial entries, quickfix/scratch presentation, coalescing. |
 | `lua/strdl/ui.lua` | Statusline component, eval extmarks, non-modal warnings/skipped notices, `:StrdlInfo` data collection. |
@@ -406,6 +411,7 @@ local defaults = {
     store_state = true, -- false disables recents/favorites writes
   },
   session = { persist = false },
+  editor = { enable = false },
 
   diagnostics = {
     update_in_insert = false,

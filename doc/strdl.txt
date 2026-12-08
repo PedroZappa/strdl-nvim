@@ -245,6 +245,8 @@ Call strdl.setup() once during startup. Defaults:
 
     session = { persist = false }, -- opt-in; explicit strdl.session.save() writes state
 
+    editor = { enable = false }, -- opt-in internal editor engine (ADR-0032)
+
     snippets = {
       dirs = {}, -- add explicit trusted snippet roots here
       trust_external = 'warn', -- 'warn' | 'deny' | 'allow'
@@ -267,6 +269,10 @@ Call strdl.setup() once during startup. Defaults:
     },
   })
 <
+
+editor.enable is opt-in (ADR-0032). When true, require('strdl').editor exposes
+namespace-owned extmark decorations and independently registered providers;
+it does not replace LSP, Tree-sitter, or the visual subsystem.
 
 Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled

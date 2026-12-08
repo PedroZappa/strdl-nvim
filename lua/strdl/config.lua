@@ -128,6 +128,8 @@ local defaults = {
 
   session = { persist = false },
 
+  editor = { enable = false },
+
   diagnostics = {
     update_in_insert = false,
     virtual_text = 'current_line',
@@ -378,6 +380,9 @@ local function validate(cfg)
   end
   if not one_of(cfg.lsp.folding, { 'treesitter', 'lsp' }) then
     last_errors[#last_errors + 1] = 'lsp.folding must be treesitter or lsp'
+  end
+  if type(cfg.editor.enable) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'editor.enable must be a boolean'
   end
   if type(cfg.diagnostics.update_in_insert) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'diagnostics.update_in_insert must be a boolean'

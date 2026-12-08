@@ -671,7 +671,13 @@ investigation and the chosen strategy are recorded.
 
 ### R-45 — Editor foundation (Phase 1)
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, the focused `tests/unit/editor_spec.lua` run
+  passed 13/13 checks, and `NO_COLOR=1 make check` passed 267/267 across 39
+  specs with clean whitespace. Implemented in `lua/strdl/editor/init.lua`,
+  `lua/strdl/editor/decorations.lua`, plus opt-in `editor.enable` config and
+  setup wiring. `editor.enable` defaults to false, so existing behavior is
+  unchanged.
 - **Priority:** Critical within this initiative.
 - **Problem:** extmark and namespace handling is spread across `strdl_eval`,
   `strdl_visual_inline`, `strdl_visual_native`, and LSP diagnostic namespaces.
