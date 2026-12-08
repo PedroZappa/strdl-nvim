@@ -609,6 +609,28 @@ export default [
     },
   },
   {
+    name: 'analyzer samples are bounded and additive to pattern batches',
+    async fn() {
+      const batch = normalizePatternBatch({
+        cycle: 1,
+        events: [{ onset: 0, duration: 1, value: 'bd' }],
+        analyzer: { time: [0, 0.5, -0.5], frequency: [-90, -40, 0] },
+      }, { stream_id: 'native-1', seq: 1 });
+      assert.deepEqual(batch.analyzer, { time: [0, 0.5, -0.5], frequency: [-90, -40, 0] });
+      const noAnalyzer = normalizePatternBatch({
+        cycle: 1, events: [{ onset: 0, duration: 1, value: 'bd' }],
+      }, { stream_id: 'native-1', seq: 2 });
+      assert.equal(noAnalyzer.analyzer, undefined);
+      assert.throws(
+        () => normalizePatternBatch({
+          cycle: 1, events: [{ onset: 0, duration: 1, value: 'bd' }],
+          analyzer: { time: new Array(65).fill(0) },
+        }, { stream_id: 'native-1', seq: 3 }),
+        (error) => error instanceof ProtocolError && error.code === 'invalid_params',
+      );
+    },
+  },
+  {
     name: 'engine visual wrappers normalize mirror results and refuse detached transport',
     async fn() {
       const previousWindow = globalThis.window;

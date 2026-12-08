@@ -6,6 +6,12 @@ local clock = require('strdl.visual.clock')
 local ACTIVE_HL = 'StrdlVisualNote'
 local PLAYHEAD_HL = 'Search'
 local IDLE_HL = 'Comment'
+local RAMP = ' .:-=+*#%@'
+
+local function ramp(value)
+  local index = math.floor(math.max(0, math.min(1, value)) * (#RAMP - 1)) + 1
+  return RAMP:sub(index, index)
+end
 
 local function glyphs(text, width)
   local out = {}
@@ -136,6 +142,57 @@ local function spiral_frame(widget, batch, state, opts)
   return { row = widget.row or 0, chunks = chunks }
 end
 
+local function scope_frame(widget, batch, opts)
+  local samples = batch and batch.analyzer and batch.analyzer.time or {}
+  local width = math.max(8, math.min(opts.width or 32, 64))
+  local line = {}
+  for index = 1, width do
+    if #samples == 0 then
+      line[index] = { '-', IDLE_HL }
+    else
+      local sample = samples[((index - 1) % #samples) + 1] or 0
+      line[index] = { ramp((sample + 1) / 2), ACTIVE_HL }
+    end
+  end
+  return {
+    row = widget.row or 0,
+    chunks = {
+      { { 'strdl inline ' .. tostring(widget.name) .. ' samples=' .. tostring(#samples), 'Comment' } },
+      line,
+    },
+  }
+end
+
+local function spectrum_frame(widget, batch, opts)
+  local samples = batch and batch.analyzer and batch.analyzer.frequency or {}
+  local width = math.max(8, math.min(opts.width or 32, 64))
+  local line = {}
+  for index = 1, width do
+    if #samples == 0 then
+      line[index] = { '-', IDLE_HL }
+    else
+      local sample = samples[((index - 1) % #samples) + 1] or -100
+      line[index] = { ramp((sample + 100) / 100), ACTIVE_HL }
+    end
+  end
+  local history = opts.history or {}
+  local key = opts.bufnr or 0
+  local frames = history[key] or {}
+  frames[#frames + 1] = line
+  local limit = math.max(2, math.min(opts.height or 6, 12))
+  while #frames > limit do
+    table.remove(frames, 1)
+  end
+  history[key] = frames
+  local chunks = {
+    { { 'strdl inline ' .. tostring(widget.name) .. ' bins=' .. tostring(#samples), 'Comment' } },
+  }
+  for _, frame in ipairs(frames) do
+    chunks[#chunks + 1] = frame
+  end
+  return { row = widget.row or 0, chunks = chunks }
+end
+
 -- One animated virtual-line frame per widget, built from the current clock
 -- and pattern events. No source buffer lines are changed.
 function M.frames(widgets, batch, clock_state, opts)
@@ -148,6 +205,10 @@ function M.frames(widgets, batch, clock_state, opts)
       frames[#frames + 1] = pitchwheel_frame(widget, batch, clock_state, opts)
     elseif widget.name == '_spiral' then
       frames[#frames + 1] = spiral_frame(widget, batch, clock_state, opts)
+    elseif widget.name == '_scope' then
+      frames[#frames + 1] = scope_frame(widget, batch, opts)
+    elseif widget.name == '_spectrum' then
+      frames[#frames + 1] = spectrum_frame(widget, batch, opts)
     else
       local steps = glyphs(widget.text, width)
       if #steps > 0 then
@@ -189,11 +250,17 @@ function M.frames(widgets, batch, clock_state, opts)
 end
 
 function M.new(opts)
-  local renderer = inline.new({ max_lines = opts and opts.max_lines or 18 })
+  opts = opts or {}
+  local renderer = inline.new({ max_lines = opts.max_lines or 18 })
+  local history = {}
   return {
     renderer = renderer,
+    history = history,
     render = function(self, bufnr, widgets, batch, clock_state)
-      local frames = M.frames(widgets, batch, clock_state, opts)
+      local frame_opts = vim.tbl_extend('force', {}, opts)
+      frame_opts.bufnr = bufnr
+      frame_opts.history = history
+      local frames = M.frames(widgets, batch, clock_state, frame_opts)
       return renderer:render_frames(bufnr, frames)
     end,
   }

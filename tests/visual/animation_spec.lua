@@ -116,4 +116,38 @@ test.run('spiral rotates with playback and freezes under reduced motion', functi
   test.eq(frame_text(frozen_a[1]), frame_text(frozen_b[1]), 'reduced motion freezes rotation')
 end)
 
+test.run('scope renders analyser samples and a flat line when absent', function()
+  local widgets = { { name = '_scope', text = '', row = 0 } }
+  local with_data = animation.frames(widgets, {
+    cycle = 1, time = 1.1, analyzer = { time = { -1, 0, 1 } }, events = {},
+  }, state_at(1.1, 1), { width = 12 })
+  local text = frame_text(with_data[1])
+  test.ok(text:find('samples=3', 1, true) ~= nil, 'sample count shown')
+  test.ok(text:find('@', 1, true) ~= nil, 'peak amplitude rendered')
+  local flat = animation.frames(widgets, { cycle = 1, time = 1.2, events = {} },
+    state_at(1.2, 1), { width = 12 })
+  test.ok(frame_text(flat[1]):find('-----', 1, true) ~= nil, 'missing analyser gives a flat line')
+end)
+
+test.run('spectrum keeps a bounded scrolling history', function()
+  local widgets = { { name = '_spectrum', text = '', row = 0 } }
+  local history = {}
+  local opts = { width = 12, height = 3, bufnr = 7, history = history }
+  local first = animation.frames(widgets, {
+    cycle = 1, time = 1.1, analyzer = { frequency = { -90 } }, events = {},
+  }, state_at(1.1, 1), opts)
+  test.eq(#first[1].chunks, 2, 'one history line after first frame')
+  animation.frames(widgets, {
+    cycle = 1, time = 1.2, analyzer = { frequency = { -20 } }, events = {},
+  }, state_at(1.2, 1), opts)
+  local third = animation.frames(widgets, {
+    cycle = 1, time = 1.3, analyzer = { frequency = { -60 } }, events = {},
+  }, state_at(1.3, 1), opts)
+  test.eq(#third[1].chunks, 4, 'header plus three bounded history lines')
+  animation.frames(widgets, {
+    cycle = 1, time = 1.4, analyzer = { frequency = { -10 } }, events = {},
+  }, state_at(1.4, 1), opts)
+  test.eq(#history[7], 3, 'history capped at configured height')
+end)
+
 test.finish()

@@ -251,4 +251,20 @@ test.run('pattern batches preserve additive animation fields', function()
   test.eq(tolerant.events[1].color, nil, 'out-of-bounds color is ignored')
 end)
 
+test.run('analyzer samples survive validation with bounds', function()
+  local visual = visual_state.new()
+  local stream = visual_stream.new({ state = visual, max_frame_bytes = 1024 })
+  local record = stream:queue_batch(make_batch({
+    analyzer = { time = { 0, 0.5, -0.5 }, frequency = { -90, -40, 0 } },
+  }))
+  test.ok(record ~= nil and type(record.analyzer) == 'table', 'analyzer batch accepted')
+  test.eq(record.analyzer.time[2], 0.5, 'time samples preserved')
+  test.eq(record.analyzer.frequency[3], 0, 'frequency samples preserved')
+
+  local bad = stream:queue_batch(make_batch({
+    analyzer = { time = { 0, 2000 } },
+  }))
+  test.eq(bad, nil, 'out-of-bounds analyzer rejected')
+end)
+
 test.finish()

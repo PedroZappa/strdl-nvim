@@ -179,6 +179,32 @@ function Stream:validate_batch(batch)
   if type(batch.events) ~= 'table' then
     return nil, 'frame_invalid', 'pattern_events events must be a list'
   end
+  local analyzer = nil
+  if batch.analyzer ~= nil then
+    if type(batch.analyzer) ~= 'table' then
+      return nil, 'frame_invalid', 'pattern_events analyzer must be a table'
+    end
+    analyzer = {}
+    for _, kind in ipairs({ 'time', 'frequency' }) do
+      local values = batch.analyzer[kind]
+      if values ~= nil then
+        if type(values) ~= 'table' or #values > 64 then
+          return nil, 'frame_invalid', 'analyzer samples are out of bounds'
+        end
+        local samples = {}
+        for _, value in ipairs(values) do
+          if not is_number(value) or value < -1e3 or value > 1e3 then
+            return nil, 'frame_invalid', 'analyzer sample is not finite'
+          end
+          samples[#samples + 1] = value
+        end
+        analyzer[kind] = samples
+      end
+    end
+    if next(analyzer) == nil then
+      return nil, 'frame_invalid', 'analyzer payload is empty'
+    end
+  end
 
   local events = {}
   for index, event in ipairs(batch.events) do
@@ -238,6 +264,9 @@ function Stream:validate_batch(batch)
 
   local record = vim.deepcopy(batch)
   record.events = events
+  if analyzer then
+    record.analyzer = analyzer
+  end
   return record
 end
 

@@ -612,7 +612,12 @@ per-block visuals documented in the [Strudel visual-feedback guide](https://stru
 
 ### R-43 — Image-backed inline widgets feasibility decision
 
-- [ ] **Status:** Proposed
+- [ ] **Status:** In progress (ADR-0034 accepted: native analyser path)
+- **Evidence:** ADR-0034 compares downsampled analyser text rendering,
+  `vim.ui.img`, image.nvim/external protocols, and a parity boundary. The
+  native analyser path was accepted on 2026-12-08 with no new dependency;
+  image-backed modes remain deferred to a separate ADR and explicit approval.
+  R-53 implements that decision.
 - **Problem:** web-REPL inline widgets are canvas graphics. PNG `draw` frames are explicitly rejected by the inline layout, and Neovim virtual lines cannot host pixels directly; `vim.ui.img` is experimental in 0.13+.
 - **Outcome:** record an ADR comparing native Unicode/braille approximation, `vim.ui.img` inline placement, and image.nvim/external protocols. Recommend a native-first baseline and decide whether pixel-accurate inline mode is worth a backend dependency. Do not implement image-backed inline visuals before the ADR.
 - **Depends on:** R-39; a Neovim 0.13+ build for measurement if available.
@@ -685,7 +690,16 @@ without reopening or reordering them. Status for all new items: `Proposed`.
 
 ### R-53 — Scope/spectrum analyser feed or parity boundary
 
-- [ ] **Status:** Proposed
+- [x] **Status:** Done
+- **Evidence:** on 2026-12-08, under accepted ADR-0034, the hidden page emits
+  bounded downsampled `analyzer` samples (max 64, numeric only), the helper and
+  Lua validation preserve them additively under `strdl/1`, and
+  `lua/strdl/visual/animation.lua` renders `_scope` as a text waveform and
+  `_spectrum` as a bounded scrolling text waterfall with a flat/empty fallback
+  when no analyser exists. No new dependency or image backend was added.
+  `tests/visual/animation_spec.lua` passed 8/8, `tests/visual/frames_spec.lua`
+  6/6, and `NO_COLOR=1 make check` passed 342/342 across 49 specs. Fidelity is
+  coarse native text, not canvas pixels.
 - **Problem:** `_scope` and `_spectrum` are analyser-driven (time/frequency
   sample arrays) and cannot animate from the current event payload; image-backed
   inline mode is deferred by R-43.

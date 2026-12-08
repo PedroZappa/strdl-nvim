@@ -138,7 +138,7 @@ additions, not replacements.
 - **Exit:** mapping available → decoration on correct range; unavailable → no
   guessed decoration; cleanup on stop/disconnect.
 
-### Step 6 — Scope and spectrum decision (R-43, then R-53 if accepted)
+### Step 6 — Scope and spectrum decision (R-43 / ADR-0034 / R-53, implemented 2026-12-08)
 
 - Record the feasibility ADR: native downsampled analyser arrays + text
   graphics versus image-backed inline widgets (explicitly deferred).

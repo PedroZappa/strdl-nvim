@@ -113,6 +113,11 @@
         events: patternQueue.splice(0),
         dropped: patternDrops,
       };
+      const analyzer = typeof globalThis.__strdlAnalyzer === 'function'
+        ? globalThis.__strdlAnalyzer() : null;
+      if (analyzer) {
+        result.analyzer = analyzer;
+      }
       patternCycle += 1 + patternDrops;
       patternDrops = 0;
       return result;
@@ -154,6 +159,43 @@
     try {
       const web = await import('@strudel/web');
       const webEvaluate = typeof web.evaluate === 'function' ? web.evaluate : null;
+
+      // Bounded analyser samples for native text scope/spectrum widgets. No
+      // composition text, no frames, and nothing emitted without an analyser.
+      const ANALYZER_LIMIT = 64;
+      const downsample = (values) => {
+        if (!values || typeof values.length !== 'number' || values.length === 0) {
+          return null;
+        }
+        const step = Math.max(1, Math.ceil(values.length / ANALYZER_LIMIT));
+        const out = [];
+        for (let index = 0; index < values.length && out.length < ANALYZER_LIMIT; index += step) {
+          const value = Number(values[index]);
+          if (Number.isFinite(value)) {
+            out.push(Math.round(value * 1000) / 1000);
+          }
+        }
+        return out.length > 0 ? out : null;
+      };
+      globalThis.__strdlAnalyzer = () => {
+        if (typeof web.getAnalyzerData !== 'function') {
+          return null;
+        }
+        try {
+          const analyzer = {};
+          const time = downsample(web.getAnalyzerData('time', 1));
+          const frequency = downsample(web.getAnalyzerData('frequency', 1));
+          if (time) {
+            analyzer.time = time;
+          }
+          if (frequency) {
+            analyzer.frequency = frequency;
+          }
+          return Object.keys(analyzer).length > 0 ? analyzer : null;
+        } catch {
+          return null;
+        }
+      };
       if (typeof web.initStrudel === 'function') {
         repl = await web.initStrudel();
         globalThis.__strdlRepl = repl;

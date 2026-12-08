@@ -328,6 +328,33 @@ export function normalizePatternPayload(raw, options = {}) {
   return result;
 }
 
+const MAX_ANALYZER_SAMPLES = 64;
+
+function normalizeAnalyzer(raw) {
+  if (raw === undefined || raw === null) {
+    return undefined;
+  }
+  if (!isObject(raw)) {
+    throw invalid('Analyzer payload must be an object.');
+  }
+  const result = {};
+  for (const kind of ['time', 'frequency']) {
+    const values = raw[kind];
+    if (values === undefined) {
+      continue;
+    }
+    if (!Array.isArray(values) || values.length > MAX_ANALYZER_SAMPLES
+      || values.some((value) => !isFiniteNumber(value) || value < -1e3 || value > 1e3)) {
+      throw invalid(`Analyzer ${kind} samples are invalid.`);
+    }
+    result[kind] = values.slice();
+  }
+  if (Object.keys(result).length === 0) {
+    throw invalid('Analyzer payload is empty.');
+  }
+  return result;
+}
+
 export function normalizePatternBatch(raw, options = {}) {
   const source = raw?.source ?? options.source ?? 'native';
   if (source !== 'native') {
@@ -359,6 +386,10 @@ export function normalizePatternBatch(raw, options = {}) {
   };
   if (time !== undefined) {
     batch.time = time;
+  }
+  const analyzer = normalizeAnalyzer(raw.analyzer);
+  if (analyzer !== undefined) {
+    batch.analyzer = analyzer;
   }
   return batch;
 }

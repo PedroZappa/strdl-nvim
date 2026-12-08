@@ -823,6 +823,7 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field seq integer
 ---@field cycle number
 ---@field time? number -- optional scheduler time for animation
+---@field analyzer? table -- optional bounded numeric arrays: time?, frequency? (max 64 samples each)
 ---@field events table[] -- additive optional fields: begin, end, color, gain, freq, s, activeLabel, active, source_range, tags
 
 ---@class strdl.Provider
