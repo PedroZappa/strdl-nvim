@@ -633,7 +633,7 @@ new required user autocommands.
 
 ## 5. Command registry and eval policy
 
-Implemented commands are thin wrappers over the public Lua API, including `:StrdlSnippets`, `:StrdlSamples`, and the optional `Telescope strdl snippets`/`samples` entries.
+Implemented commands are thin wrappers over the public Lua API, including `:StrdlSnippets`, `:StrdlSamples`, and the optional `Telescope strdl snippets`/`samples` entries. For a consolidated list of each command's role and necessity assessment, see [`docs/COMMANDS.md`](COMMANDS.md); this section remains the canonical surface contract.
 
 ```text
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection in bufnr (default current).

@@ -894,7 +894,8 @@ eval/control/feedback commands, :StrdlPerf, :StrdlTutorial, and bare :Strdl as
 thin wrappers; :StrdlPerf now reports WP8 advisory metrics, while the full
 tutorial, dashboard, glossary, troubleshooting, and text objects are WP12 work (implemented). WP11 adds the
 explicit export and I/O commands below; none starts recording or external I/O
-implicitly.
+implicitly. For a consolidated role and necessity assessment of every command,
+see docs/COMMANDS.md.
 
 :Strdl                             Show command/API overview (implemented).
 :StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/buffer;
