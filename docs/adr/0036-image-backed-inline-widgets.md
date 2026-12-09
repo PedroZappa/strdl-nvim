@@ -3,6 +3,10 @@
 - **Status:** Accepted (2026-12-08). Backend decision: `image.nvim`, which is
   already present locally. `vim.ui.img` is deferred until Neovim 0.13+ is a
   stable release. The backend remains opt-in (`visual.inline.image_backend`).
+  Partially superseded by [ADR-0038](0038-real-canvas-inline-frames.md)
+  (proposed 2026-12-09): the geometry-only / no-canvas-capture constraint is
+  relaxed for an opt-in real-canvas inline path; the `image.nvim` backend
+  decision is unchanged.
 - **Date:** 2026-12-08
 - **Context:** ADR-0033 and ADR-0034 established native text as the inline
   baseline and accepted coarse analyser text for `_scope` / `_spectrum`.

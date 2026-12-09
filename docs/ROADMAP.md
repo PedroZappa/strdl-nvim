@@ -19,11 +19,16 @@ and, when they change the contract, in an ADR.
   the network and fetches samples on demand, so sample patterns such as
   `s("bd sd")` work alongside synth sounds (ADR-0031). No sample files are
   bundled; required gates remain local and offline.
-- **Visuals:** image-backed render integration is deferred to Scyllium; keep the
-  Neovim-native/steps path and avoid canvas/WebGL pixels inline. Native text
-  animation is implemented; the next phase is **look parity** with the pinned
-  REPL — see [`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md) and
-  [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
+- **Visuals:** image-backed render integration is generally deferred to
+  Scyllium; the Neovim-native/steps path remains the default and canvas/WebGL
+  pixels are not placed inline by default. Native text animation is
+  implemented; the next phase is **look parity** with the pinned REPL — see
+  [`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md) and
+  [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md). Scoped exception:
+  ADR-0038 proposes an opt-in, `image.nvim`-only real-canvas inline frame path
+  for draw-backed widgets, including a new plugin-specific `_animate` widget;
+  it is pending approval and changes neither the native default nor the
+  `vim.ui.img` deferral (see [`docs/adr/0038-real-canvas-inline-frames.md`](docs/adr/0038-real-canvas-inline-frames.md)).
 - **Editor engine (implemented):** an internal, provider-based Strdl Editor
   Engine provides shared decoration/interaction/UI infrastructure for live coding.
   It reimplements useful CodeMirror 6 capabilities with native Neovim APIs and
