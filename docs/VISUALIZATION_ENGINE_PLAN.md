@@ -7,10 +7,16 @@
 **Status:** ADR-0042 accepted 2026-12-09. Phase 0 research, the full R-65
 renderer-free foundation, R-66 piano roll/punchcard, R-67 spiral/pitchwheel
 geometry, R-68 pattern-driven animation, R-69 analyser-driven scope/spectrum,
-and R-70 editor/source-range integration are implemented. No renderer or visual
-window is implemented; presentation remains image.nvim inline frames. Evidence:
-`NO_COLOR=1 make test-layer LAYER=visualization` passed 42 checks across 9 specs,
-and `NO_COLOR=1 make check` passed 342 checks across 49 specs.
+R-70 editor/source-range integration, and R-71 backend capability investigation
+are implemented. No renderer or visual window is implemented; presentation
+remains image.nvim inline frames. Evidence:
+`NO_COLOR=1 make test-layer LAYER=visualization` passed 45 checks across 10 specs,
+and `NO_COLOR=1 make check` passed 345 checks across 50 specs.
+
+**Backend boundary:** R-71 added advisory capability detection only. Verified
+findings are in [`BACKEND_CAPABILITIES.md`](BACKEND_CAPABILITIES.md). No Kitty or
+Sixel encoder, canvas backend, external command, or dependency was added; a
+protocol implementation needs separate explicit approval and an ADR.
 
 **Analyser availability:** the helper already attaches bounded time/frequency
 samples to `pattern_events` from `web.getAnalyzerData`, so R-69 needed no new

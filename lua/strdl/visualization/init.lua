@@ -13,6 +13,7 @@ M.history = require('strdl.visualization.core.history')
 M.painters = require('strdl.visualization.core.painters')
 M.collector = require('strdl.visualization.core.collector')
 M.backends = require('strdl.visualization.backends.interface')
+M.capabilities = require('strdl.visualization.backends.capabilities')
 M.visualizers = require('strdl.visualization.visualizers')
 M.editor = require('strdl.visualization.editor')
 
