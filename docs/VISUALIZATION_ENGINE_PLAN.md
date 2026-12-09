@@ -6,10 +6,11 @@
 
 **Status:** ADR-0042 accepted 2026-12-09. Phase 0 research, the full R-65
 renderer-free foundation, R-66 piano roll/punchcard, R-67 spiral/pitchwheel
-geometry, R-68 pattern-driven animation, and R-69 analyser-driven scope/spectrum
-are implemented. No renderer or visual window is implemented. Evidence:
-`NO_COLOR=1 make test-layer LAYER=visualization` passed 38 checks across 8 specs,
-and `NO_COLOR=1 make check` passed 337 checks across 48 specs.
+geometry, R-68 pattern-driven animation, R-69 analyser-driven scope/spectrum,
+and R-70 editor/source-range integration are implemented. No renderer or visual
+window is implemented; presentation remains image.nvim inline frames. Evidence:
+`NO_COLOR=1 make test-layer LAYER=visualization` passed 42 checks across 9 specs,
+and `NO_COLOR=1 make check` passed 342 checks across 49 specs.
 
 **Analyser availability:** the helper already attaches bounded time/frequency
 samples to `pattern_events` from `web.getAnalyzerData`, so R-69 needed no new

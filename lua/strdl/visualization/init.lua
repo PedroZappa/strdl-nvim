@@ -14,6 +14,7 @@ M.painters = require('strdl.visualization.core.painters')
 M.collector = require('strdl.visualization.core.collector')
 M.backends = require('strdl.visualization.backends.interface')
 M.visualizers = require('strdl.visualization.visualizers')
+M.editor = require('strdl.visualization.editor')
 
 function M.status()
   return {

@@ -42,15 +42,6 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 
 ## Outstanding work
 
-### R-70 — Editor visualization integration
-
-- [ ] **Status:** Proposed; blocked by R-65/R-66.
-- **Priority:** P1.
-- **Outcome:** integrate visualizers with the Editor Engine and mini-notation
-  source highlighting through `source_map.lua` and editor decorations; define
-  presentation surfaces only after ADR-0042 resolves ADR-0041's window ban.
-- **Depends on:** ADR-0032, ADR-0042, R-65, R-66.
-
 ### R-71 — Advanced rendering backends
 
 - [ ] **Status:** Proposed; exploratory.
@@ -63,7 +54,7 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 ## Deferred and completed work
 
 - Recorded non-goals (R-24–R-33), the v1.0.0 release gate, every completed item
-  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-65/R-66/R-67/R-68/R-69 records are preserved in
+  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-65/R-66/R-67/R-68/R-69/R-70 records are preserved in
   [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md). They
   are not reopened here. R-61's phased breakdown remains in
   [`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md), R-62's in

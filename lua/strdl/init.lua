@@ -100,6 +100,13 @@ function M.setup(opts)
     enable = cfg.editor.runtime_visual == true and cfg.visual.enable ~= false,
     image_backend = cfg.visual.inline and cfg.visual.inline.image_backend or false,
   })
+  -- Source-range highlighting is opt-in with the Editor Engine and reuses its
+  -- decorations, source_map and mini-notation spans. It adds no visual window.
+  require('strdl.visualization.editor').setup({
+    enable = cfg.editor.enable == true and cfg.editor.runtime_visual == true
+      and cfg.visual.enable ~= false,
+    session = runtime.instance(),
+  })
   commands.setup(M)
   setup_complete = true
   return M

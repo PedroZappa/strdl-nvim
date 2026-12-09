@@ -2,9 +2,10 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
-- **Implementation:** Not started. The six phases are tracked as R-45–R-50 in
-  [`../ROADMAP.md`](../ROADMAP.md). Implementation happens on the `dev` branch
-  and is merged only after a phase's exit criteria are verified.
+- **Implementation:** Complete. The six phases R-45–R-50 are recorded as Done in
+  [`../archive/ROADMAP-2026-12-09.md`](../archive/ROADMAP-2026-12-09.md).
+  R-70 consumes the Engine's decorations through `source_map`; no second
+  decoration framework was introduced.
 
 ## Context
 

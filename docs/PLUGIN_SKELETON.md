@@ -240,6 +240,7 @@ Notes on the proposed tree:
 | `lua/strdl/visualization/visualizers/animate.lua` | Backend-independent pattern animation: smear encoding, rect/ellipse geometry, pure parameter transforms, and an explicit cancelling session lifecycle. |
 | `lua/strdl/visualization/visualizers/scope.lua` | Backend-independent time-domain waveform geometry from bounded analyser samples, with upstream trigger alignment and baseline fallback. |
 | `lua/strdl/visualization/visualizers/spectrum.lua` | Backend-independent frequency-domain bar geometry from bounded analyser samples with dB normalization. |
+| `lua/strdl/visualization/editor.lua` | Opt-in bridge from `pattern_events` source ranges to Editor Engine decorations via `source_map` and reused mini-notation spans; inline images remain the only presentation surface. |
 | `lua/strdl/editor/advanced.lua` | Opt-in R-50 aggregator sharing the engine setup/shutdown lifecycle. |
 | `lua/strdl/editor/navigation.lua` | Fast jumps between mini strings, logical blocks, and top-level statements; no buffer mutation. |
 | `lua/strdl/editor/documentation.lua` | Adds live-set shortcut documentation to the R-46 hover float. |
