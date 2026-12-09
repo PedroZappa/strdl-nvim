@@ -32,7 +32,7 @@ For most sessions only a handful matter:
 | When | Commands |
 | --- | --- |
 | First set, minimum | `:StrdlStart` → `:StrdlEnableAudio` → `:StrdlEval` → `:StrdlStop` / `:StrdlPanic` → `:StrdlQuit` |
-| Normal live editing | `:StrdlEval [scope]`, `:StrdlTempo`, `:StrdlMute`, `:StrdlVisual`, `:StrdlVisualStop`, `:StrdlToggleAutoEval` |
+| Normal live editing | `:StrdlEval [scope]`, `:StrdlTempo`, `:StrdlMute`, `:StrdlToggleAutoEval` (`:StrdlVisual*` are retired no-ops) |
 | Looking at state | `:StrdlInfo`, `:StrdlPerf`, `:StrdlHistory`, `:StrdlLogs`, `:StrdlHealth` |
 | Opt-in / advanced (never implicit) | `:StrdlEnableAudio`, `:StrdlExport*`, `:StrdlConfigure*`, `:StrdlBootstrap`, `:StrdlRestartLsp`, `:StrdlDiagnostics` |
 
@@ -50,7 +50,7 @@ surface exactly.
 | --- | --- | --- | --- |
 | `:Strdl` | Open the dashboard buffer with session state and a list of common actions. | `overview()` → `dashboard()` | Convenience |
 | `:StrdlInfo` | One-shot notification of buffer, parser, LSP, runtime, visual, auto-eval, and mute state. | `show_info()` → `info()` | Convenience |
-| `:StrdlTutorial` | Open the offline five-lesson quick-start buffer (start, consent, eval, stop/panic, visuals). | `tutorial()` | Contract |
+| `:StrdlTutorial` | Open the offline five-lesson quick-start buffer (start, consent, eval, stop/panic, inline visuals). | `tutorial()` | Contract |
 
 ### 3.2 Evaluation
 
@@ -65,9 +65,9 @@ surface exactly.
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
 | `:StrdlStart` | Create/ensure the session and start the owned helper + hidden Chromium to `ready`, **without audio**. | `start()` | Core |
-| `:StrdlQuit` | Cancel auto-eval, stop/close/kill processes owned by the session, clean up visuals and UI. | `quit()` | Core |
+| `:StrdlQuit` | Cancel auto-eval, stop/close/kill processes owned by the session, clear inline images and UI. | `quit()` | Core |
 | `:StrdlConnect` | Attach the transport to a session, launching and owning a helper if none runs. | `connect()` | Core |
-| `:StrdlDisconnect` | Detach the transport, cancel auto-eval and clean up visuals, but **keep the helper alive** for the next connect. | `disconnect()` | Core |
+| `:StrdlDisconnect` | Detach the transport, cancel auto-eval and clear inline images, but **keep the helper alive** for the next connect. | `disconnect()` | Core |
 
 ### 3.4 Playback control and consent
 
@@ -81,14 +81,20 @@ surface exactly.
 | `:StrdlMute` | Toggle session mute. | `mute(nil)` | Core |
 | `:StrdlEnableAudio` | Grant per-session autoplay consent. Deliberately has **no default keymap**; without it no gesture is simulated. | `grant_autoplay()` | Core |
 
-### 3.5 Visual output
+### 3.5 Visual output (retired commands)
+
+Visuals are image-only inline per ADR-0041: `image.nvim` renders real
+`@strudel/draw` canvas PNG frames emitted during evaluation of code with
+graphics calls. There are no windows, layouts, source pickers, text renderers,
+or fallbacks. These four commands remain defined solely for compatibility; each
+prints image-only guidance and performs no visual action.
 
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
-| `:StrdlVisual [source] [layout]` | Start or join `draw`, `hydra`, `native`, or `all` in `float`, `split`, `buffer`, `focus`, or `inline`. | `visual.show(opts)` | Core |
-| `:StrdlVisualStop [source]` | Stop one source or all streams and close the managed windows. | `visual.stop(opts)` | Core |
-| `:StrdlVisualSummary` | Print the textual event summary; the accessibility equivalent for the text-only `native` source. | `visual.summary({})` | Contract |
-| `:StrdlVisualSnapshot [path]` | Save a local PNG of an active draw/hydra frame (default `stdpath('data')/strdl/<source>.png`, with buffered-frame fallback). Native is textual and is refused. | `visual.snapshot(opts)` | Contract |
+| `:StrdlVisual [source] [layout]` | Retired no-op; ignores legacy args and prints image-only guidance. | `visual.show(opts)` | Compatibility |
+| `:StrdlVisualStop [source]` | Retired no-op; no streams or windows to stop. | `visual.stop(opts)` | Compatibility |
+| `:StrdlVisualSummary` | Retired no-op; returns/prints guidance, not an event summary. | `visual.summary({})` | Compatibility |
+| `:StrdlVisualSnapshot [path]` | Retired no-op; writes no PNG. Use `:StrdlExportPng` under an explicit export gate. | `visual.snapshot(opts)` | Compatibility |
 
 ### 3.6 Export and external I/O
 
@@ -125,9 +131,12 @@ surface exactly.
 
 ## 4. Are they all necessary?
 
-**Verdict: yes, all 34 are justified; none is dead code.** By the scale above,
-14 are Core, 17 are Contract, 2 are Convenience, and 1 is an Alias. No command
-is a pure duplicate of another command's behavior.
+**Verdict: 34 commands are still defined.** By the scale above, 12 are Core,
+15 are Contract, 2 are Convenience, 1 is an Alias, and the four `:StrdlVisual*`
+entries are Compatibility no-ops kept so existing muscle memory prints
+image-only guidance instead of failing. The visual commands no longer implement
+a feature; visuals happen automatically during evaluation of code with graphics
+calls.
 
 The apparent overlaps, and why they are not redundant:
 
@@ -143,13 +152,10 @@ The apparent overlaps, and why they are not redundant:
   spellings of "stop": they differ in phase preservation, pattern cleanup, and
   whether mute and pending-work cancellation are part of the operation. Panic
   is the documented safety barrier.
-- **`:StrdlVisualSummary` and `:StrdlVisualSnapshot`** serve the accessibility
-  contract: a text equivalent and a PNG from a buffered frame. Native visuals
-  are text-only, so summary is their only capture path.
-- **`:StrdlVisualSnapshot` vs `:StrdlExportPng`** both produce PNGs but are
-  intentionally separate: Snapshot is a quick local capture with a default
-  path under `stdpath('data')`, while ExportPng is gated by
-  `runtime.io.export.png` and writes into the project export directory.
+- **`:StrdlVisual*` commands** no longer overlap with any live feature: all
+  four are retired no-ops. `:StrdlExportPng` remains the only PNG-producing
+  command, gated by `runtime.io.export.png` and writing into the project export
+  directory.
 - **`:StrdlHealth`** is an exact alias of `:checkhealth strdl`. It is the only
   command that could be removed with zero loss of capability.
 

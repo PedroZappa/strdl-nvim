@@ -39,3 +39,4 @@
 | [0035](0035-upstream-geometry-feed.md) | Bounded upstream geometry feed for inline visuals | Accepted |
 | [0036](0036-image-backed-inline-widgets.md) | Image-backed inline widgets (image.nvim backend) | Accepted |
 | [0037](0037-shared-clock-and-sync-groups.md) | Opt-in shared clock and sync groups | Accepted |
+| [0041](0041-image-only-inline-visuals.md) | Image-only inline visuals; supersedes earlier visual/renderer decisions | Accepted (2026-12-09) |

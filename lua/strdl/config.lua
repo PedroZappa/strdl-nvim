@@ -90,30 +90,8 @@ local defaults = {
 
   visual = {
     enable = true,
-    sources = { 'draw', 'hydra', 'native' },
-    default_source = 'all',
-    layout = 'inline',
-    eval_inline = true,
-    inline = { max_lines = 18, show_header = true, image_backend = 'image.nvim' },
-    image = {
-      backend = 'auto',
-      fps = 15,
-      max_frame_bytes = 1048576,
-      pause_when_hidden = true,
-    },
-    native = {
-      style = 'steps',
-      width = 64,
-      height = 16,
-      event_window_cycles = 4,
-    },
-    accessible = {
-      palette = 'default',
-      no_color = false,
-      reduce_motion = false,
-      ascii_only = false,
-      event_summary = false,
-    },
+    inline = { image_backend = 'image.nvim' },
+    image = { fps = 15, max_frame_bytes = 1048576 },
   },
 
   snippets = {
@@ -244,7 +222,6 @@ local function migrate(user)
     { { 'visual', 'native_view' }, { 'visual', 'native', 'style' } },
     { { 'visual', 'image', 'target' }, { 'visual', 'layout' } },
     { { 'visual', 'targets' }, { 'visual', 'sources' } },
-    { { 'visual', 'source' }, { 'visual', 'default_source' } },
     { { 'runtime', 'auto_eval_debounce_ms' }, { 'runtime', 'eval', 'debounce_ms' } },
     { { 'runtime', 'eval', 'max_entries' }, { 'runtime', 'history', 'max_entries' } },
     { { 'runtime', 'eval', 'history', 'max_entries' }, { 'runtime', 'history', 'max_entries' } },
@@ -276,11 +253,6 @@ local function migrate(user)
         vim.log.levels.WARN
       )
     end
-  end
-
-  if get_path(user, { 'visual', 'native', 'style' }) == 'step-grid' then
-    set_path(user, { 'visual', 'native', 'style' }, 'steps')
-    note('Migrated legacy native style "step-grid" to "steps"', vim.log.levels.WARN)
   end
 
   local references = get_path(user, { 'keymaps', 'references' })
@@ -588,48 +560,23 @@ local function validate(cfg)
     last_errors[#last_errors + 1] = 'parser.auto_install must be a boolean'
   end
 
-  if not one_of(cfg.visual.layout, { 'float', 'split', 'buffer', 'focus', 'inline' }) then
-    last_errors[#last_errors + 1] = 'visual.layout must be float, split, buffer, focus, or inline'
-  end
-  if type(cfg.visual.eval_inline) ~= 'boolean' then
-    last_errors[#last_errors + 1] = 'visual.eval_inline must be a boolean'
+  if type(cfg.visual.enable) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'visual.enable must be a boolean'
   end
   if type(cfg.visual.inline) ~= 'table' then
     last_errors[#last_errors + 1] = 'visual.inline must be a table'
+  elseif not one_of(cfg.visual.inline.image_backend, { false, 'image.nvim' }) then
+    last_errors[#last_errors + 1] = 'visual.inline.image_backend must be false or "image.nvim"'
+  end
+  if type(cfg.visual.image) ~= 'table' then
+    last_errors[#last_errors + 1] = 'visual.image must be a table'
   else
-    if not positive_number(cfg.visual.inline.max_lines) then
-      last_errors[#last_errors + 1] = 'visual.inline.max_lines must be positive'
+    if not positive_number(cfg.visual.image.fps) then
+      last_errors[#last_errors + 1] = 'visual.image.fps must be positive'
     end
-    if type(cfg.visual.inline.show_header) ~= 'boolean' then
-      last_errors[#last_errors + 1] = 'visual.inline.show_header must be a boolean'
+    if not positive_number(cfg.visual.image.max_frame_bytes) then
+      last_errors[#last_errors + 1] = 'visual.image.max_frame_bytes must be positive'
     end
-    if not one_of(cfg.visual.inline.image_backend, { false, 'image.nvim' }) then
-      last_errors[#last_errors + 1] = 'visual.inline.image_backend must be false or "image.nvim"'
-    end
-  end
-  if not one_of(cfg.visual.default_source, { 'draw', 'hydra', 'native', 'all' }) then
-    last_errors[#last_errors + 1] = 'visual.default_source must be draw, hydra, native, or all'
-  end
-  if not one_of(cfg.visual.native.style, { 'steps', 'pianoroll', 'spiral' }) then
-    last_errors[#last_errors + 1] = 'visual.native.style must be steps, pianoroll, or spiral'
-  end
-  if type(cfg.visual.accessible) ~= 'table' then
-    last_errors[#last_errors + 1] = 'visual.accessible must be a table'
-  else
-    if not one_of(cfg.visual.accessible.palette, { 'default', 'colorblind' }) then
-      last_errors[#last_errors + 1] = 'visual.accessible.palette must be default or colorblind'
-    end
-    for _, flag in ipairs({ 'no_color', 'reduce_motion', 'ascii_only', 'event_summary' }) do
-      if type(cfg.visual.accessible[flag]) ~= 'boolean' then
-        last_errors[#last_errors + 1] = 'visual.accessible.' .. flag .. ' must be a boolean'
-      end
-    end
-  end
-  if cfg.visual.image.backend ~= false
-    and not one_of(cfg.visual.image.backend, {
-      'auto', 'vim.ui.img', 'image.nvim', 'ueberzugpp', 'ansi', 'ascii',
-    }) then
-    last_errors[#last_errors + 1] = 'visual.image.backend is invalid'
   end
 
   if not one_of(cfg.snippets.trust_external, { 'warn', 'allow', 'deny' }) then

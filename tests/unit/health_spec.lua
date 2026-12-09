@@ -21,13 +21,13 @@ test.run('health report has stable fields', function()
   test.eq(report.abi.required, 15, 'ABI requirement')
   test.eq(report.runtime.provider, 'headless', 'default provider')
   test.eq(report.runtime.consent, 'not granted', 'default consent')
-  test.eq(report.visual.default_source, 'all', 'visual default source')
-  test.eq(report.visual.layout, 'inline', 'visual layout')
-  test.ok(test.contains(report.visual.backends, 'ansi'), 'ANSI fallback reported')
+  test.eq(#report.visual.backends <= 1, true, 'only image.nvim can be reported')
+  test.ok(test.contains(report.visual.backends, 'image.nvim') == true
+    or #report.visual.backends == 0, 'no ANSI or ASCII backend')
   test.eq(report.visual.image.configured, 'image.nvim', 'draw pixels are the default backend')
   test.ok(type(report.visual.image.guidance) == 'string'
-    and report.visual.image.guidance:find('image_backend', 1, true) ~= nil,
-  'health explains how to opt in')
+    and report.visual.image.guidance:find('text fallback', 1, true) ~= nil,
+  'health explains image-only behavior')
 end)
 
 test.run('health reports the configured LSP command without probing --version', function()

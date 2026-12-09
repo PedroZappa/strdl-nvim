@@ -8,12 +8,12 @@
 //
 // Manual test sequence:
 //   1. `make visual-session` (opens this file and starts the hidden runtime).
-//   2. :StrdlEval — draw canvas frames render inline below the widget line
-//      when image.nvim is available; otherwise native ASCII is shown.
-//   3. :StrdlVisualSummary — inspect stream state.
-//   4. :StrdlVisual draw float — ONLY if you explicitly want a managed window.
-//   5. :StrdlVisualStop then :StrdlQuit
-//   6. Helper-only smoke: `make real-engine-inline`.
+//   2. :StrdlEval — @strudel/draw canvas frames render inline below the
+//      widget line via image.nvim.
+//   3. :checkhealth strdl — inspect the image backend.
+//   4. :StrdlQuit
+//   5. Helper-only smoke: `make real-engine-inline`.
+// Without image.nvim, a notice is shown and no visual is rendered; audio works.
 const notes = note("<0 2 1 3 2>*2")
   .euclid(5, 8)
   .color("cyan magenta")

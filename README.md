@@ -5,9 +5,9 @@ with no visible browser window.
 
 `strdl.nvim` is an editor integration and runtime client, not a language server.
 It brings Tree-sitter editing, the published Strudel language server, a hidden
-Node + Chromium engine, and visuals into Neovim. It is local-first and emits no
-telemetry: composition text, frames, diagnostics, events, and timing data stay
-on your machine.
+Node + Chromium engine, and image-only inline visuals into Neovim. It is
+local-first and emits no telemetry: composition text, frames, diagnostics,
+events, and timing data stay on your machine.
 
 **Status:** all work packages WP0–WP13 are implemented; `v0.1.0` is tagged and
 published, and the `v1.0.0` release-readiness work is recorded in
@@ -34,15 +34,12 @@ completed roadmap items are archived in
   `@strudel/web`, Web Audio, `@strudel/draw`, and Hydra. No browser window needs
   to be opened, focused, or managed. Audio starts only after explicit,
   per-session consent.
-- **Visuals in Neovim** — `strdl://visual/draw|hydra|native` windows
-  (filetype `strdl-visual`) with an auto-detected image backend
-  (`vim.ui.img` 0.13+, `image.nvim`, `ueberzugpp`, ANSI, ASCII), six canonical
-  draw views, focus projection, accessible fallbacks, and a native `steps`
-  visualizer that needs no image protocol. The default `inline` layout renders
-  code-derived text widgets as virtual lines directly under the evaluated code
-  line, one per detected widget call, without opening a window or changing the
-  buffer. Pass `layout = 'float'` for a window; playhead, color mapping, and
-  option parsing remain target behavior (ADR-0033).
+- **Visuals in Neovim (image-only)** — real `@strudel/draw` canvas PNG frames
+  are rendered inline under the evaluated code line by `image.nvim`, one per
+  graphics call (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`,
+  `_spectrum`, `_animate`). No text/ASCII renderer, managed window, layout, or
+  backend fallback exists. If `image.nvim` cannot render, one notice is shown,
+  no visual is drawn, and audio is unaffected ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md)).
 - **Safe evaluation** — whole-buffer default with explicit fragments, bounded
   history, latest-only coalescing, parse/size safety, and non-modal feedback.
 - **Snippets and samples** — optional `:Telescope strdl snippets` / `samples`
@@ -55,17 +52,17 @@ completed roadmap items are archived in
 
 | Component | Requirement |
 | --- | --- |
-| Neovim | 0.11+ with built-in `vim.lsp`; `vim.ui.img` needs 0.13+ |
+| Neovim | 0.11+ with built-in `vim.lsp` |
 | Tree-sitter runtime | ABI 15 |
 | LSP server | `strudel-lsp-server@1.4.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
 | Parser | `tree-sitter-strudel@2.1.1` (language `strudel`, scope `source.strdl`) |
-| Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium, image backend or ANSI/ASCII fallback |
+| Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium, `image.nvim` with a working terminal image backend; no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
 | Platforms | Linux and macOS first; Windows later / best-effort |
 
-Editing, Tree-sitter, and LSP all work without the runtime helper, an image
-backend, or Telescope. CI targets Node 24; Node 26 and nightly Neovim are
-opt-in advisory jobs.
+Editing, Tree-sitter, and LSP all work without the runtime helper, `image.nvim`,
+or Telescope. Audio does not require visuals. CI targets Node 24; Node 26 and
+nightly Neovim are opt-in advisory jobs.
 
 ## Installation
 
@@ -134,11 +131,12 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    (`auto`: selection, otherwise node, otherwise line). Stop with
    `<leader>sS`; use `<leader>sH` or `:StrdlPanic` to cancel pending work, mute,
    stop, and hush. Auto-eval is `refresh_only` by default and cannot start a set.
-7. Show visuals with `:StrdlVisual native`, `:StrdlVisual draw`, or
-   `:StrdlVisual hydra` (canonical form: `:StrdlVisual [source] [layout]`), or
-   toggle with `<leader>sv`. Use `:StrdlVisual native inline` for an inline text
-   widget under the last evaluated line. Use `:StrdlVisualSummary` for a text
-   equivalent and `:StrdlVisualSnapshot [path]` for a local PNG.
+7. Evaluate code containing a graphics call such as
+   `note("c4 e4")._pianoroll()`; the real canvas frame appears inline under the
+   evaluated line when `image.nvim` is configured. `<leader>sv` is a
+   compatibility toggle. The `:StrdlVisual*` commands (including `:StrdlVisual`,
+   `:StrdlVisualSummary`, and `:StrdlVisualSnapshot`) are retired no-ops that
+   only print guidance; there is no text fallback.
 8. Browse snippets with `<leader>sn`, `:StrdlSnippets`, or
    `:Telescope strdl snippets`; local samples with `:StrdlSamples [filter]` or
    `:Telescope strdl samples`. Picking never evaluates.
@@ -162,8 +160,8 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo / mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
 | `:StrdlEnableAudio` | Per-session audio consent |
-| `:StrdlVisual [source] [layout]` / `:StrdlVisualStop [source]` | Visual streams |
-| `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Text summary / PNG snapshot |
+| `:StrdlVisual [source] [layout]` / `:StrdlVisualStop [source]` | Retired no-ops (image-only guidance) |
+| `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (no summary or PNG) |
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Explicit local exports |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | Explicit external I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers (Telescope or fallback) |
@@ -175,8 +173,8 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 Default keymaps are leader-scoped (`<leader>s`). The core mappings are
 `<leader>se` (auto eval), `<leader>sE` (buffer eval), `<leader>sS` (stop),
 `<leader>sH` (panic), `<leader>st` (prefill tempo), `<leader>sm` (mute),
-`<leader>sd` (diagnostics), `<leader>sa` (auto-eval), `<leader>sv` (visuals),
-and `<leader>sn` (snippets). Neovim's built-in `gd`, `grr`, `K`, and other
+`<leader>sd` (diagnostics), `<leader>sa` (auto-eval), `<leader>sv`
+(compatibility toggle for inline visuals), and `<leader>sn` (snippets). Neovim's built-in `gd`, `grr`, `K`, and other
 `gr*` mappings are not overridden. Set `keymaps.enable = false` to disable all
 default mappings.
 
@@ -205,7 +203,7 @@ require('strdl').setup({
     engine = { autoplay_gesture = false },
     eval = { auto_eval_mode = 'refresh_only' },
   },
-  visual = { native = { style = 'steps' } },
+  visual = { inline = { image_backend = 'image.nvim' } },
   snippets = { dirs = {} },
   ui = { logs = 'quickfix' },
 })
@@ -230,7 +228,7 @@ See [`:help strdl-configuration`](doc/strdl.txt) and
 - [Test and CI plan](docs/TEST_PLAN.md) — test architecture and gating policy
 - [Release notes and checklist](docs/RELEASE.md) — release gates and compatibility
 - [Local development](docs/LOCAL_DEVELOPMENT.md) — portable development setup
-- [Architecture decision records](docs/adr/README.md) — design decisions and rationale
+- [Architecture decision records](docs/adr/README.md) — design decisions and rationale, including [ADR-0041](docs/adr/0041-image-only-inline-visuals.md) (image-only visuals)
 - [Changelog](CHANGELOG.md) — user-visible changes
 
 ## Development

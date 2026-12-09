@@ -99,9 +99,7 @@ require('strdl').setup({
   config_version = 1,
   parser = { auto_install = false },
   visual = {
-    layout = 'inline',
-    native = { style = 'pianoroll' },
-    inline = { max_lines = 18, show_header = true },
+    inline = { image_backend = 'image.nvim' },
   },
   runtime = { engine = { autoplay_gesture = false } },
 })
@@ -116,39 +114,26 @@ vim.api.nvim_create_autocmd('VimEnter', {
   once = true,
   callback = function()
     message(table.concat({
-      'strdl.nvim controlled visual session',
-      ':StrdlEval                 re-evaluate the demo pattern',
-      ':StrdlVisual native inline re-open the inline native widget',
-      ':StrdlEval                 draw canvas frames appear inline during eval',
-      ':StrdlVisualStop           stop active visual streams',
+      'strdl.nvim controlled image-only visual session',
+      ':StrdlEval                 re-evaluate the demo pattern; draw frames render inline',
+      'No ASCII fallback and no visual windows: without image.nvim, audio only',
       ':StrdlEnableAudio          grant audio for this session',
-      ':checkhealth strdl         inspect runtime, LSP, and parser',
+      ':checkhealth strdl         inspect runtime, LSP, and image backend',
     }, '\\n'))
 
     local bufnr = vim.api.nvim_get_current_buf()
-    local last_row = math.max(0, vim.api.nvim_buf_line_count(bufnr) - 1)
     strdl.start(function(start_err)
       if start_err then
         message('runtime failed to start: ' .. tostring(start_err.message or start_err), vim.log.levels.ERROR)
         return
       end
-      message('hidden runtime ready; evaluating demo and opening inline visual', vim.log.levels.INFO)
+      message('hidden runtime ready; evaluating demo for inline canvas images', vim.log.levels.INFO)
       strdl.eval({ bufnr = bufnr }, function(eval_err)
         if eval_err then
           message('evaluation failed: ' .. tostring(eval_err.message or eval_err), vim.log.levels.ERROR)
           return
         end
-        local _, show_err = strdl.visual.show({
-          source = 'native',
-          layout = 'inline',
-          bufnr = bufnr,
-          source_range = { start_row = 0, end_row = last_row },
-        })
-        if show_err then
-          message('inline visual failed: ' .. tostring(show_err.message or show_err), vim.log.levels.ERROR)
-        else
-          message('inline native visual active; virtual lines follow pattern events', vim.log.levels.INFO)
-        end
+        message('evaluated; image.nvim places draw frames inline below graphics calls', vim.log.levels.INFO)
       end)
     end)
   end,

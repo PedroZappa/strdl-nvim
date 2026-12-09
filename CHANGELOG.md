@@ -5,6 +5,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## Unreleased
 
+### Removed
+
+- [ADR-0041](docs/adr/0041-image-only-inline-visuals.md): removed all ASCII/native text pattern rendering, managed draw/hydra/native visual windows and layouts, `visual_frame`/`visual_geometry` frames, visual snapshots/summaries, and backend fallbacks. Visuals are now only `image.nvim` inline renders of real `@strudel/draw` canvas PNG frames emitted during evaluation of graphics calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, `_animate`). If `image.nvim` is unavailable or a render fails, one non-modal notice is shown, zero visuals are drawn, and audio is unaffected. Config is reduced to `visual.enable`, `visual.inline.image_backend`, `visual.image.fps`, and `visual.image.max_frame_bytes`; removed keys are ignored with warnings. `:StrdlVisual*` commands and `strdl.visual.show/stop/summary/snapshot/visibility` are retired no-ops that print guidance; `strdl.visual.status()` reports inline image state. The helper keeps its `native` source only as a transport-only event pump. Audio consent, LSP, parser, snippets, export, and session behavior are unchanged.
+
 ### Changed
 
 - [ADR-0029](docs/adr/0029-upgrade-language-tooling-pins.md): upgraded the compatibility pins to published `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`. The LSP releases are additive, the parser keeps ABI 15 and the same CST, and the shipped `highlights.scm` now matches the official 2.1.1 query (which includes the method-call priority fix). Conservative LSP capability gating, the three-key settings payload, stdio transport, opt-in bootstrap, and no-telemetry behavior are unchanged. On 2026-12-04 an approved opt-in bootstrap refreshed the artifacts to `1.3.0` / `2.1.1` and the real LSP and ABI checks passed; that evidence is point-in-time for those versions. This change installs or vendors nothing, and the opt-in checks have not been re-run against `1.4.0`.
@@ -18,6 +22,9 @@ published on 2026-11-30 at release commit `e330338`.
 - The hidden engine now reports Strudel evaluation failures back to the client instead of returning `ok: true` with a silent no-op. Sample-based patterns such as `s("bd")` still need a sample map, which the offline helper does not bundle; use synth sounds such as `s("sine")` or `note("c4 e4 g4").s("saw")` until local sample assets are added.
 
 ### Added
+
+The following are earlier additions recorded for history. Visual-specific
+items are superseded by the image-only removal at the top of this section.
 
 - Full Strudel sample support: the hidden engine registers upstream sample maps over the network and evaluates patterns through the `@strudel/web` playback instance, so `s("bd sd")` loads samples and renders real audio. Sample files are fetched on demand; none are vendored or packaged, and no composition data is sent externally. See [ADR-0031](docs/adr/0031-network-sample-maps.md); this supersedes the synth-only direction in ADR-0030.
 - Inline visual layout: `:StrdlVisual native inline` renders native pattern text as extmark virtual lines below the evaluated code line, with `visual.inline.max_lines` and `visual.inline.show_header` configuration. It is a code-derived native approximation, not pixel or full web-REPL parity (ADR-0033); it never mutates the source buffer or opens a window, and rejects PNG sources that cannot render in virtual lines. The widget is derived from the evaluated mini-notation on `StrdlEvalPost`, with live `pattern_events` replacing it when available.

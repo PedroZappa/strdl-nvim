@@ -1,22 +1,26 @@
-# Inline visual parity fixtures
+# Inline visual fixtures (image-only)
 
-These patterns and `expected.json` are the acceptance corpus owned by ADR-0033
-and roadmap item R-39. They describe **target** states for the inline layout;
-they are not claims about the current renderer. R-41/R-42 will drive tests from
-this corpus.
+These `.strudel` files are manual smoke patterns for the image-only renderer
+introduced by ADR-0041. Each file carries the exact plugin command sequence in
+comments. They describe no textual/ASCII expected output.
 
-## Format
+## Using a fixture
 
-- One `.strudel` file per representative case.
-- `expected.json` maps each file to its target widget, step count, option
-  literals, playhead/color flags, and number of source anchors per evaluated
-  block. Its `graphics_methods` list is the authoritative inline set from the
-  vendored Strudel REPL: `_pianoroll`, `_punchcard`, `_spiral`, `_scope`,
-  `_pitchwheel`, `_spectrum`.
-- Graphics widgets are chained pattern methods (`note(...)._pianoroll()`).
-  `steps-basic.strudel` is a deliberate negative case: no graphics method means
-  no inline graphic.
-- `status: "target"` is deliberate: no fixture claims implemented parity.
+1. Open the file in Neovim with this checkout on runtimepath (for example
+   `make visual-session` for the bundled demo, or `make dev-nvim <file>`).
+2. Run `:StrdlStart`, then `:StrdlEval`.
+3. With image.nvim available, `@strudel/draw` canvas frames render inline below
+   graphics calls. Without it, a notice is shown and no visual is rendered;
+   audio still works.
 
-The corpus stays syntax-only. No new Tree-sitter query files are added, and no
-fixture requires a browser, network access, or an image backend.
+## Cases
+
+- `pianoroll.strudel` — basic `_pianoroll()`.
+- `punchcard.strudel` — basic `_punchcard()`.
+- `options.strudel` — `_pianoroll` options.
+- `color.strudel` — `.color()` feedback.
+- `multiple.strudel` — two widgets anchored on separate source lines.
+- `steps-basic.strudel` — negative case: no graphics call means no visual.
+
+The fixtures stay syntax-only: no new Tree-sitter query files are added, and no
+fixture requires network access or an image backend to be evaluated.

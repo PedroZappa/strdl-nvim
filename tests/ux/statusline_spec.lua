@@ -28,7 +28,7 @@ test.run('statusline renders live-set tokens from plugin state', function()
 
   for _, token in ipairs({
     'strdl: ready', 'headless', 'lsp:', 'eval', 'pending', 'reconnect:2',
-    'error', 'eval:1.5ms', 'frames:3', 'audio', 'muted', 'visual:all',
+    'error', 'eval:1.5ms', 'frames:3', 'audio', 'muted', 'visual:image',
   }) do
     test.ok(text:find(token, 1, true) ~= nil, 'statusline contains ' .. token)
   end

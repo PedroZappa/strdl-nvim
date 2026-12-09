@@ -101,7 +101,7 @@ dev-session: ## Launch an isolated interactive Neovim session for feature checks
 	@echo "$(YEL)Starting controlled strdl.nvim dev session...$(D)"
 	@sh scripts/dev-session.sh
 
-visual-session: ## Launch an isolated interactive Neovim visual check (inline + draw)
+visual-session: ## Launch an isolated interactive Neovim image-only visual check
 	@echo "$(YEL)Starting controlled strdl.nvim visual session...$(D)"
 	@sh scripts/visual-session.sh
 

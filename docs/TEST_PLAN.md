@@ -1,8 +1,8 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Status:** Required gates are deterministic and local. All deterministic specs run through `tests/run.sh` with local fakes only: config/API/eval/health for WP1/WP5, runtime for WP3, LSP for WP2, visual for WP4/WP9, picker for WP6, observability for WP8, workspace for WP10, and I/O for WP11. Named layers, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI/engine scripts, and release notes in [`docs/RELEASE.md`](RELEASE.md) are in place. Required CI passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at the v0.1.0 release commit, and the v0.1.0 tag and GitHub release are published. WP12 onboarding (tutorial, dashboard, text objects, statusline) and WP13 named sessions/persistence now have dedicated `ux` and `session` layers: 10 checks across 2 UX specs and 7 checks in 1 session spec. At the WP11 increment `NO_COLOR=1 tests/run.sh io` passed 21 checks across 4 specs and `NO_COLOR=1 make verify` passed 211 checks and 0 failures across 30 specs. The current tree passes `NO_COLOR=1 sh tests/run.sh` with 251 checks and 0 failures across 36 specs. No export or I/O test contacts a network service, device, or telemetry endpoint. Advisory timing and real-browser/real-server checks are opt-in and never gate CI.
+**Status:** Required gates are deterministic and local. All deterministic specs run through `tests/run.sh` with local fakes only: config/API/eval/health for WP1/WP5, runtime for WP3, LSP for WP2, image-only inline visuals for the current visual layer (ADR-0041), picker for WP6, observability for WP8, workspace for WP10, and I/O for WP11. Named layers, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI/engine scripts, and release notes in [`docs/RELEASE.md`](RELEASE.md) are in place. Required CI passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at the v0.1.0 release commit, and the v0.1.0 tag and GitHub release are published. WP12 onboarding (tutorial, dashboard, text objects, statusline) and WP13 named sessions/persistence now have dedicated `ux` and `session` layers: 10 checks across 2 UX specs and 7 checks in 1 session spec. At the WP11 increment `NO_COLOR=1 tests/run.sh io` passed 21 checks across 4 specs and `NO_COLOR=1 make verify` passed 211 checks and 0 failures across 30 specs. Before the image-only visual change, `NO_COLOR=1 sh tests/run.sh` passed 251 checks across 36 specs; that count is historical, not a claim about the current tree. No export or I/O test contacts a network service, device, or telemetry endpoint. Advisory timing and real-browser/real-server checks are opt-in and never gate CI.
 
-Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake frame source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
+Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake `visual_image` source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
 **Current pins (ADR-0029):** `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`. The deterministic gate asserts these pins and the official 2.1.1 highlight-query form. The opt-in real LSP and ABI checks have not been re-run against the new artifacts by this change; the installed-artifact evidence recorded below remains point-in-time evidence for the versions current when it ran.
 
@@ -11,7 +11,7 @@ Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake
 - Test observable behavior (states, emitted events, buffer/window contents, protocol messages), not internal implementation details.
 - Every layer must have a helper-absent path; `runtime.enable = false` and `provider = 'noop'` are tested explicitly.
 - Fakes are deterministic and local. Composition text is never sent to an external service. There is no telemetry.
-- Fakes mirror only the contracts in the locked decisions: published-v1 LSP settings/capabilities, JSON-lines helper protocol, three visual targets, and the snippet pick actions.
+- Fakes mirror only the contracts in the locked decisions: published-v1 LSP settings/capabilities, JSON-lines helper protocol, the `visual_image` inline event, and the snippet pick actions.
 - Timing and resource measurements are advisory unless explicitly called out as gating.
 
 ## Current harness (WP1–WP13)
@@ -23,7 +23,7 @@ tests/
   testutil.lua                  plain Lua assertions; no plenary dependency
   unit/                         config, API, eval, health, LSP, runtime, snippets,
                                 Tree-sitter, and first-release contract specs
-  visual/                       frame, backend, visual-state, and native specs
+  visual/                       widget, runtime, and inline-image specs
   picker/                       Telescope-stub, fallback, and action-parity specs
   workspace/                    project config, snippet trust/state, and sample specs
   helper/                       Node protocol, engine, and visual tests
@@ -112,12 +112,12 @@ installed Telescope.
 Planned files: `tests/unit/config_spec.lua`, `tests/unit/api_spec.lua`.
 
 Verify:
-- Default config shape includes `provider = 'headless'`, `config_version = 1`, `runtime.engine.autoplay_gesture = false` (and accepts `'prompt'`, never an implicit `true`), `runtime.eval.auto_eval_mode = 'refresh_only'`, `runtime.eval.in_flight = 'latest'`, `runtime.eval.fragment_context = 'definitions'`, `runtime.eval.should_hush = { buffer = true, fragment = false }`, `runtime.history.max_entries = 200`, `keymaps.enable = true`, `ui.statusline`/`ui.eval_marks`/`ui.eval_mark_ttl_ms`/`ui.logs`, visual settings, fps/frame-size/layout/pause-when-hidden defaults, the WP8 `runtime.performance` / `debug` defaults, the WP9 `visual.accessible` defaults, and configurable snippet dirs.
+- Default config shape includes `provider = 'headless'`, `config_version = 1`, `runtime.engine.autoplay_gesture = false` (and accepts `'prompt'`, never an implicit `true`), `runtime.eval.auto_eval_mode = 'refresh_only'`, `runtime.eval.in_flight = 'latest'`, `runtime.eval.fragment_context = 'definitions'`, `runtime.eval.should_hush = { buffer = true, fragment = false }`, `runtime.history.max_entries = 200`, `keymaps.enable = true`, `ui.statusline`/`ui.eval_marks`/`ui.eval_mark_ttl_ms`/`ui.logs`, image-only visual settings (`visual.enable`, `visual.inline.image_backend`, `visual.image.fps`, `visual.image.max_frame_bytes`), the WP8 `runtime.performance` / `debug` defaults, and configurable snippet dirs.
 - Only the three allowed LSP settings keys survive config validation; unknown keys are not forwarded.
 - `setup()` is idempotent; provider `custom`, `noop`, and disabled runtime are accepted.
 - Public API presence and argument validation against the full canonical set in WP5, including `start`/`quit`/`connect`/`disconnect`/`grant_autoplay`, `visual.*`, `snippets.*`, `perf`, `health_report`, and `sessions`; commands are thin wrappers with no duplicated logic.
 - `config_version` migration and reload: older and unknown versions migrate deterministically to `1` with a non-modal notice, repeated `setup()`/reload does not compound migration, and unknown future versions are rejected without silently accepting a downgrade.
-- Invalid fps, frame size, severity, layout, auto-eval mode, in-flight policy, consent value, and snippet dir inputs are rejected or normalized predictably.
+- Invalid fps, frame size, severity, auto-eval mode, in-flight policy, consent value, and snippet dir inputs are rejected or normalized predictably; legacy visual keys are ignored with warnings.
 
 ### 2. Filetype and Tree-sitter tests
 
@@ -174,40 +174,28 @@ Out of WP3 DONE scope:
 
 The planned `get_code`/`set_code` mirror path is intentionally omitted: the locked no-hidden-buffer decision makes each eval supply its code and authoritative source `bufnr`.
 
-### 5. Visual frame, backend, and native visualizer tests
+### 5. Image-only inline visual tests
 
-WP4 deterministic coverage is fake-based and local:
+Current deterministic coverage is fake-based and local. ADR-0041 removed the
+text renderer, managed windows/layouts, backend chain, geometry feed, snapshot,
+summary, and accessibility glyph options; no required test expects text pattern
+output.
 
-- `tests/helper/visual.test.mjs` runs through the authoritative `tests/run.sh` entry point and covers frame/pattern normalization, controller validation, newest-pending-frame coalescing, fps throttling, visibility pause/resume, dispatcher methods, and status/config shapes.
-- `tests/visual/frames_spec.lua`, `tests/visual/backends_spec.lua`, `tests/visual/visual_spec.lua`, and `tests/visual/native_spec.lua` run by default through `tests/run.sh`. They cover Lua-side frame validation, bounded queues, source/window/status/visibility events, backend selection/fallback, command wrappers, cleanup, and native rendering. Frame fixtures are inline fakes; no browser or real capture fixture is used.
+- `tests/helper/events.test.mjs` runs through the authoritative `tests/run.sh` entry point and covers bounded `visual_image` forwarding (`widget_type`, local path, optional `seq`/`width`/`height`/`source = 'canvas'`), byte/dimension/widget/fps caps, and failure-isolated local PNG writes.
+- `tests/visual/widgets_spec.lua`, `tests/visual/runtime_spec.lua`, and `tests/visual/inline_image_spec.lua` run by default through `tests/run.sh`. They cover graphics-call detection, `visual_image` fast-event scheduling, successful inline image placement, zero text extmarks, failed render or unavailable `image.nvim` producing one notice and no visual, and per-widget cleanup.
 - `STRDL_TEST_DIR` remains available for harness self-checks and focused alternate spec directories.
 
-Verify frame decode and transport (WP4):
-- Base64 PNG frames from versioned events decode into bounded Lua data; PNG chunk structure, IHDR, IDAT, IEND, and CRC are checked. Malformed frames are rejected with `frame_invalid`, unsupported views with `invalid_view`, oversize frames with `frame_oversize`, and neither payload is truncated.
-- **Source** tags are preserved for draw, hydra, and native data. Frames and batches route to windows named exactly `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`.
-- Configured fps, maximum frame size, queue depth, and drop/backpressure behavior are respected under synthetic streams; older queued frames are dropped and the newest queued frame wins.
-- `visual_visibility` pauses frame consumption/drawing for hidden windows; late frames are counted as drops rather than queued, and visible windows resume from fresh frames.
-- Visual window options, extmark cleanup, and `VimLeavePre` cleanup are covered by `visual_spec.lua` and `native_spec.lua`.
-- `STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh` covers the real engine path with bundled local assets: `start_visual` for `draw`/`pianoroll`, a valid base64 PNG `visual_frame` with matching dimensions and byte count, and `stop_visual`.
+Verify transport and rendering (image-only):
+- PNG paths are local and bounded; no pixel bytes enter `strdl/1`. The helper's native stream is only an event pump.
+- `visual_image` events received in a fast event context are scheduled before any buffer/window work.
+- A successful render places an image for the matching widget and writes no text extmarks; a failed render clears that widget and emits one notice per session.
+- With `visual.inline.image_backend = false` or no image.nvim module, zero visuals are rendered and audio evaluation is unchanged.
+- Stop, disconnect, quit, and `VimLeavePre` clear placements; no window/buffer cleanup is needed.
 
-Verify backend selection and fallback (WP4):
-- Feature-based detection follows `vim.ui.img`, `image.nvim`, `ueberzugpp`, `ansi`, and `ascii`; the experimental PNG/Kitty path is stubbed, not a real terminal protocol.
-- Auto mode falls through on runtime failure and emits a non-modal diagnostic; explicit override failures report a diagnostic without fallback.
-- Layouts `float|split|buffer|focus` are passed through to stubbed backends. `focus` projection and restoration are covered in WP9.
-
-Verify native visualizer (no image protocol):
-- Helper tests cover `pattern_events` normalization with `steps`, bounded event fields, and deterministic cycle/events.
-- Dedicated headless renderer tests for `steps`, `pianoroll`, and `spiral`, note/label summary output, extmark replacement/clear, and assertions that `step-grid` never appears are implemented in `tests/visual/native_spec.lua`.
-- The visualizer works with all image backends disabled and without any image protocol available. Stopping visuals leaves evaluation and editing state unchanged.
-
-Verified for WP9 after licensing/version approval (opt-in, not part of the deterministic gate):
-- `NO_COLOR=1 sh tests/run.sh unit` passed 87 checks across 12 specs, including `tests/unit/hydra_spec.lua`, which asserts the exact pins, vendored assets/licenses, the local import map/`src` wiring, and the opt-in check contract.
-- `STRDL_REAL_ENGINE=1 node tests/integration/real_engine_hydra.mjs` passed against a local Chromium: `await initHydra()` using the vendored `hydra-synth`, a real 160x90 `visual_frame` PNG on `strdl://visual/hydra`, and no network fetch. The existing hidden-engine draw smoke still passed after the page change. See [ADR-0021](adr/0021-hydra-local-assets.md).
-
-Verified WP9 visual controls and accessibility (laid out in detail in layer 10 below):
-- All six draw views — `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope` — are selectable and produce distinct synthetic output.
-- `visual.accessible` fallbacks are asserted for `palette = 'colorblind'`, `no_color`, `reduce_motion`, `ascii_only`, and `event_summary`; the textual summary is readable with every image backend disabled.
-- Helper-side PNG snapshot output is validated through the local dispatcher with a temporary path; the buffered-frame fallback uses an inline PNG fixture.
+Historical opt-in evidence (superseded visual decisions recorded for context):
+- `STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh` remains the real engine hello/connect/evaluate/quit smoke; it no longer asserts a visual window frame.
+- Hydra assets remain vendored locally for the hidden engine; there is no Hydra visual surface in Neovim. See [ADR-0021](adr/0021-hydra-local-assets.md).
+- The opt-in `make real-engine-inline` now checks real canvas PNG emission including `_animate`; see the layer-10 note and the opt-in integration list below.
 
 ### 6. Telescope extension, fallback picker, and snippet action tests
 
@@ -259,7 +247,7 @@ Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
 - Missing parser, missing queries, ABI mismatch, missing Node/npm, missing `strudel-lsp-server@1.4.0`, missing helper, and missing hidden Chromium are reported distinctly.
-- Image backend status is reported for 0.13+ `vim.ui.img`, 0.11/0.12 optional backends, and ANSI/ASCII fallback.
+- Image backend status is reported as image.nvim availability/configured backend with guidance; a missing/unusable backend produces one notice and no text fallback claim.
 - Health explicitly states that **no visible browser window is expected** for the default headless provider.
 - Health reports `config_version`, `protocol_version`, handshake versions/capabilities, and current autoplay consent state; a mismatched version or denied consent is surfaced distinctly rather than shown as ready.
 - `:StrdlHealth` produces the same output as `:checkhealth strdl`, and `strdl.health_report()` returns local JSON with schema `strdl/health_report/1`.
@@ -278,21 +266,20 @@ Verify:
 - Backpressure counters stay bounded under a synthetic high-rate event stream; frames are dropped rather than accumulating unbounded memory.
 - `strdl.health_report()` emits a structured local JSON report; no test opens a socket or sends data externally.
 
-### 10. Visual controls and accessibility (WP9)
+### 10. Image-only inline visual coverage
 
-Implemented files: `tests/visual/views_spec.lua`, `tests/visual/focus_spec.lua`, `tests/visual/accessibility_spec.lua`, `tests/visual/snapshot_spec.lua`, plus WP9 cases in `tests/visual/visual_spec.lua`, `tests/visual/frames_spec.lua`, `tests/visual/native_spec.lua`, and `tests/helper/visual.test.mjs`. PNG fixtures are inline base64; helper snapshot output uses a temporary directory.
+Implemented files: `tests/visual/widgets_spec.lua`, `tests/visual/runtime_spec.lua`, `tests/visual/inline_image_spec.lua`, plus `tests/helper/events.test.mjs`. Fixtures use local temporary PNG paths, not inline base64 payloads. The old view/focus/accessibility/snapshot/animation/native files were removed with ADR-0041.
 
 Verified:
-- All six draw views `pianoroll|punchcard|wordfall|spiral|pitchwheel|scope` are selectable through `visual.show` and pass through the bounded frame pipeline.
-- The `focus` layout projects a selected source into `strdl://visual/draw|hydra|native`, records the prior window, and restores it on stop without touching audio state.
-- `visual.accessible` fallbacks: `palette = 'colorblind'` selects a distinct native highlight group; `no_color`, `reduce_motion`, and `ascii_only` alter output as documented; `event_summary` and `visual.summary` produce readable text with every image backend disabled.
-- Helper-side `visual.snapshot` / `:StrdlVisualSnapshot [path]` writes a valid PNG with `{ path, bytes }`; WP4's buffered-frame fallback remains available under `stdpath('data')`.
-- Visibility pause/resume and disconnect/`VimLeavePre` cleanup are re-asserted for every view.
-- The `inline` layout places native pattern text as virtual lines under the evaluated code line with no managed window, leaves the source buffer unmodified, follows `StrdlEvalPre` anchors, refreshes from the evaluated mini-notation on `StrdlEvalPost`, clears its extmark on stop, and rejects PNG-only sources.
-- R-61 real-canvas path (ADR-0038): `tests/helper/events.test.mjs` covers bounded `visual_image` forwarding (`width`, `height`, `source = 'canvas'`), byte/dimension/widget/fps caps, geometry-feed preservation, `_animate` shim wiring, and the pinned `@strudel/draw` bundle assumptions. `tests/visual/{widgets,animation,runtime,inline_image}_spec.lua` cover `_animate` detection/fallback, event-dimension mapping, accessibility suppression, and native fallback. The deterministic gate stays backend-free. On 2026-12-09 `NO_COLOR=1 make check` passed 371/371, `STRDL_HELPER_TESTS=events node tests/helper/run.mjs` passed 9/9, the page module syntax check passed, and the opt-in `make real-engine-inline` passed with `PASS: 2 pattern batches from the real hidden engine` and `PASS: 9 inline images, including real-canvas _animate frames`. `make perf-advisory` recorded eval p95 0.070 ms, frame p95 0.003 ms, and zero budget overruns; no fps or budget default changed. The real check remains excluded from `make check`, `make verify`, and CI.
+- Graphics-call detection covers `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and `_animate` for source rows; other code produces no widget.
+- `visual_image` events are scheduled out of fast event contexts before buffer work; successful renders place a matching inline PNG and write zero text extmarks.
+- A failed render or unavailable `image.nvim` yields one notice, zero visuals, and unchanged audio state; no window or alternate backend is opened.
+- Disconnect, stop, quit, and `VimLeavePre` clear images per widget/buffer.
+- The retired `:StrdlVisual*` commands and APIs are checked as guidance-only no-ops.
+- Opt-in real check: `make real-engine-inline` (`STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs`) evaluates a widget fixture against the hidden local engine and requires real `visual_image` paths, including a real-canvas `_animate` frame. It prints `SKIP` without the flag/Chromium/assets and is never part of `make check`, `make verify`, or CI. Historical runs recorded real canvas PNG frames; those counts are point-in-time, not a current gate result.
 
-Still gated:
-- Hydra vendored assets and real Hydra capture require licensing/version approval before any assets are adopted.
+Still gated/out of scope:
+- No text renderer, window layout, visual snapshot, geometry feed, or accessibility glyph option exists to test.
 
 ### 11. Workspace, snippets, and samples (WP10)
 
@@ -405,10 +392,10 @@ Verify:
 
 ### Synthetic visual fixtures
 
-- Deterministic pattern-event streams covering `steps`, notes, velocities, and empty frames; source-tagged for `draw`/Hydra/native.
-- Tiny generated PNG frames (valid, truncated, oversized, and wrong dimensions) plus Hydra/source-tagged frames for all six draw views.
-- High-rate frame source with configurable jitter to exercise backpressure without a browser.
-- Local vendored-Hydra stand-ins so no fixture requires network access.
+- Bounded `visual_image` events with local temporary PNG paths, `widget_type`, optional `seq`, `width`, `height`, and `source = 'canvas'`.
+- Injected image renderer that records successful placements and failures; no real image protocol or browser is used.
+- High-rate inline image bursts to exercise helper caps and backpressure without a browser.
+- Graphics-call fixture code covering the seven recognized widget names.
 
 ### Workspace, config, and export fixtures
 
@@ -421,7 +408,7 @@ Verify:
 
 - `fake_lsp.mjs`: pinned v1 capability surface, exact settings assertions, deterministic diagnostics.
 - `fake_headless_engine.mjs`: versioned JSON-lines subset for handshake, connect/evaluate/control/log/error/status, gesture-consent recording, and per-session `start`/`quit`/`connect`/`disconnect` ownership tracking.
-- `fake_frame_source.mjs`: PNG and native-event frames with source tags and all six draw views.
+- Fake inline image source: bounded `visual_image` events with local PNG paths for widget detection, placement, and failure paths.
 - `osc_peer.mjs` / `midi_peer.lua`: opt-in fakes that record zero attempts until explicitly enabled.
 
 ---
@@ -437,13 +424,13 @@ Verify:
   entries. Generation is opt-in via `make reference-refresh`; no install or
   network access occurs in `make check` or `make verify`.
 - `tests/visual/runtime_spec.lua` asserts that `visual_image` events received in
-  a fast event context are scheduled before any buffer/window work; a real
-  instrumented run produced 314 successful image renders and zero inline ASCII
-  marks for the two widgets in `multiple.strudel`.
-- The inline image backend defaults to `image.nvim` when available; tests assert
-  that a successful pixel render excludes that widget from the animated ASCII
-  frame list, while a failed render or `reduce_motion`/`no_color` keeps native
-  text. No float window is opened by evaluation-driven visuals.
+  a fast event context are scheduled before any buffer/window work, and that a
+  successful render writes no text extmarks. A historical instrumented run
+  recorded 314 successful image renders and zero inline ASCII marks before the
+  text path was removed.
+- The only inline backend is `image.nvim`; current tests assert successful
+  placement, per-widget cleanup, and that a failed render or unavailable module
+  yields one notice and zero visuals. No float window or text fallback exists.
 - Default hover output is unchanged when `editor.providers.reference` is false;
   the provider appends context and never replaces LSP hover.
 - On 2026-12-09 `NO_COLOR=1 make check` passed 376/376 across 52 specs,
@@ -474,14 +461,14 @@ Verify:
 These are documented but **not required for CI**. Each requires an explicit
 opt-in variable and locally installed dependencies. No script installs software
 or contacts a network service. Interactive manual sessions (`make dev-session`
-and `make visual-session`) are also outside the gate: `visual-session` opens a
-Neovim buffer with inline native and draw visuals for observation, not assertion.
+and `make visual-session`) are also outside the gate: `visual-session` is an
+interactive image-only inline check for observation, not assertion.
 
 - `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned `strudel-lsp-server` (currently `@1.4.0`); open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake. Historically this check passed against pinned `1.0.0` and, advisory only, `1.1.0`. An advisory run against the local `1.2.0` checkout (the same contract as `1.2.1`) attached with the exact three settings keys and answered `documentSymbol`. On 2026-12-03 the opt-in check also passed against the **installed `strudel-lsp-server@1.2.1`** binary under `stdpath('data')/strdl/npm/node_modules/.bin/`: PASS, exact settings and `documentSymbol`. On 2026-12-04 it passed against the **installed `strudel-lsp-server@1.3.0`** binary at the same path after the opt-in bootstrap refresh: `PASS: published-v1 server attached with exact settings and answered documentSymbol`.
 - `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into `stdpath('data')/strdl/parser`. On 2026-12-03 a real run completed with no global npm mutation; health then reported the resolved LSP command, version `1.2.1`, and parser pin `2.1.0` verified. Required gates never invoke it. On 2026-12-04, with explicit approval, the stale `stdpath('data')/strdl/npm` and `.../parser` directories were removed and `make bootstrap` installed `1.3.0` / built `2.1.1` without global npm mutation; health then reported LSP version `1.3.0` and parser pin `2.1.1` verified.
-- `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`): opt-in real hidden/headless Chromium smoke. It checks Node, `playwright-core`, and local bundled-page prerequisites, then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, and scans emitted events for `eval_error`. The page registers upstream sample maps over HTTP GETs (no composition data is sent); those requests are outside the required gate. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Consent/log/control/visual behavior and window visibility are covered by deterministic fakes or remain opt-in verification, not by this smoke check.
-- `tests/integration/real_inline.mjs` (`make real-engine-inline`, `STRDL_REAL_ENGINE=1`): opt-in real inline visual verification. It evaluates `tests/fixtures/inline/multiple.strudel`, starts a native visual stream, and requires at least one `pattern_events` batch with events from the real hidden engine. It prints `SKIP` without the opt-in flag, `playwright-core`, bundled assets, or a local Chromium, and is never part of `make check` or `make verify`. No audio consent, visible window, network, or telemetry is added. On 2026-12-08 an authorised opt-in run passed with `PASS: 1 pattern batches from the real hidden engine`, and authorised post-fix re-runs passed after eval-only stream startup, per-widget geometry, and analyser/scope paths were added; the required deterministic gate remains unchanged. A real-engine regression exposed negative absolute `begin` values from the `[-2, +2]` window, now bounded symmetrically in the helper and covered by a helper spec. On 2026-12-08 an authorised `make bootstrap` reinstalled the pinned LSP after a bootstrap bug was fixed (stale binaries had been reported ready): health now reports `strudel-lsp-server` 1.4.0 matching the pin and parser 2.1.1, `NO_COLOR=1 make verify` passes without the version warning, and `NO_COLOR=1 make check` passes 353/353.
-- `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-perf`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It captures a real draw PNG frame burst, runs heavier no-autostart evaluations while frames continue, checks frame ordering/payload metadata, and reads advisory helper counters directly without adding a protocol method. It prints counters and durations only, never composition text or base64 frames, and is excluded from required gates.
+- `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`): opt-in real hidden/headless Chromium smoke. It checks Node, `playwright-core`, and local bundled-page prerequisites, then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, and scans emitted events for `eval_error`. The page registers upstream sample maps over HTTP GETs (no composition data is sent); those requests are outside the required gate. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Consent/log/control behavior is covered by deterministic fakes; inline image verification is the separate opt-in `make real-engine-inline` check, not part of this smoke.
+- `tests/integration/real_inline.mjs` (`make real-engine-inline`, `STRDL_REAL_ENGINE=1`): opt-in real inline image verification. It evaluates a graphics-call fixture in the hidden local engine, uses the native stream only as a transport pump, and requires real `visual_image` events with local PNG paths and dimensions, including a real-canvas `_animate` frame. It prints `SKIP` without the opt-in flag, `playwright-core`, bundled assets, or a local Chromium, and is never part of `make check` or `make verify`. No audio consent, visible window, network, or telemetry is added. Historical runs recorded real canvas PNG frames; those counts are point-in-time evidence, not a claim about the current gate.
+- `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-perf`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It captures a real draw PNG frame burst as transport/export evidence (not a Neovim visual surface), runs heavier no-autostart evaluations while frames continue, checks frame ordering/payload metadata, and reads advisory helper counters directly without adding a protocol method. It prints counters and durations only, never composition text or base64 frames, and is excluded from required gates.
 - `tests/integration/real_engine_controls.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-controls`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It verifies a real no-autostart evaluation, client-visible cancellation of a delayed in-flight evaluation by `stop`, and the Lua panic control sequence (`mute`, `stop`, `hush`) against the real mirror. It adds a short local delay only to `evaluate` so cancellation is deterministic; engine work that already started may still finish in the page but its result is suppressed as `skipped`/`control_cancelled`. It prints counters and outcomes only, never composition text or base64 payloads, and is excluded from required gates.
 - `tests/integration/real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`): run with an actual `telescope.nvim` install; assert `:Telescope`, extension registration, snippet entries, preview lines, and all three shared action names. Interactive preview highlighting and key mappings are printed as a manual check.
 - `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim across the 0.11 function API and 0.12 numeric field, confirm the pinned parser version, parse both official query files, and assert an active highlighter with real `highlights.scm` captures.
@@ -522,7 +509,7 @@ Excluded from required CI:
 - Real browser/Chromium, real Telescope installation, real `strudel-lsp-server`, real image protocols, network access, and telemetry.
 
 Notes:
-- The 0.13+ `vim.ui.img` branch is tested with an injected stub so no real 0.13 binary or image protocol is needed in required CI.
+- Required visual checks use an injected image renderer and fake `visual_image` events, so no terminal image protocol or real backend is needed in CI.
 - Required jobs never require Chromium, a visible browser, a real server install, real Telescope, network access, or telemetry; all external I/O uses local fakes.
 - Node 24 is the required baseline for the helper and LSP server checks; Node 26 is opt-in.
 - The performance procedure below is advisory; no timing gate blocks a required job.
@@ -559,19 +546,14 @@ throughput over the measurement window, not a configured visual stream fps. No
 browser, real server, real Telescope, network, telemetry, composition text, or
 PNG payload was involved.
 
-A follow-up advisory run on 2026-12-03 (Linux, Neovim 0.12.6, Node 26.14.0,
+A historical advisory run on 2026-12-03 (Linux, Neovim 0.12.6, Node 26.14.0,
 fixture `composition_corpus_v1`, seed `20261129`) recorded eval median/p95
 0.025/0.050 ms against a 16 ms advisory budget, frame median/p95 0.002/0.005 ms
 against a 4 ms budget, 0 overruns, 2000 dropped frames under the synthetic burst,
 and 17,424 KiB peak RSS. Real Kitty/WezTerm/iTerm2/tmux terminal throughput was
-not measured. A 2026-12-03 check confirmed why: `kitty`, `wezterm`, and iTerm2
-are not installed in this Linux/tmux session (`TERM=xterm-256color`,
-`TERM_PROGRAM=tmux`), and Neovim 0.12.6 has no `vim.ui.img`. Backend detection
-returned only `ansi` and `ascii`. A real headless smoke rendered a frame through
-the auto-selected `ansi` backend and, with all executables injected as absent,
-through the `ascii` fallback; both wrote the expected source/view/layout lines.
-`NO_COLOR=1 sh tests/run.sh visual` passed 41 checks. Budgets remain advisory and
-never gate CI.
+not measured. That run predates ADR-0041; its text-renderer and backend-fallback
+results are recorded only as historical context and describe no current visual
+path. Budgets remain advisory and never gate CI.
 
 The table below records a separate advisory run on the same day with Node
 26.13.1; small differences from the follow-up figures above are run-to-run
@@ -645,8 +627,13 @@ documented but outside the deterministic harness.
 - [x] Fake LSP pins the published-v1 contract and exact three settings keys.
 - [x] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
 - [x] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, unavailable-engine failure, `strudel.log` bridging, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
-- [x] WP4 frame decode, bounded queues/drop policy, backend selection/fallback, and `visual_visibility` are covered by default-run fake-based Lua and helper specs, including the dedicated native renderer spec; no image protocol is needed for the native path.
-- [x] Draw views and full accessibility fallbacks, including textual event summary with no image backend, are covered by layer 10 (`tests/visual/views_spec.lua`, `focus_spec.lua`, `accessibility_spec.lua`, `snapshot_spec.lua`).
+- [x] Image-only visuals are covered by default-run fake-based Lua and helper specs: widget detection, fast-event `visual_image` handling, successful inline placement, zero text extmarks, one notice and zero visuals on failure, and cleanup. The helper's native stream is a transport-only pump.
+- [x] The opt-in `make real-engine-inline` check verifies real canvas PNG paths including `_animate`; the retired `:StrdlVisual*` commands are checked as guidance-only no-ops. No window, layout, backend fallback, text summary, or snapshot path exists to test.
+- On 2026-12-09, after the image-only removal, `NO_COLOR=1 make check` passed
+  293/293 across 40 specs, `NO_COLOR=1 make verify` passed, helper tests passed
+  56 checks, and `make real-engine-inline` recorded `PASS: 1 pattern batches
+  from the real hidden engine` plus `PASS: 9 inline images, including
+  real-canvas _animate frames`. No `visual_geometry` events remain.
 - [x] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.
 - [x] Snippet discovery metadata, session-scoped trust warnings and explicit acceptance, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
 - [x] Project config precedence (`setup()` > project config > defaults), data-only enforcement, unsupported-version handling, and recents/favorites opt-out are covered.

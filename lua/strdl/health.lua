@@ -80,19 +80,10 @@ local function find_chromium()
 end
 
 local function image_backends()
-  local backends = {}
-  if vim.ui and vim.ui.img then
-    backends[#backends + 1] = 'vim.ui.img'
-  end
   if pcall(require, 'image') then
-    backends[#backends + 1] = 'image.nvim'
+    return { 'image.nvim' }
   end
-  if executable_info('ueberzugpp') then
-    backends[#backends + 1] = 'ueberzugpp'
-  end
-  backends[#backends + 1] = 'ansi'
-  backends[#backends + 1] = 'ascii'
-  return backends
+  return {}
 end
 
 local function image_backend_guidance(cfg)
@@ -100,11 +91,11 @@ local function image_backend_guidance(cfg)
   local available = pcall(require, 'image') and true or false
   local guidance
   if configured ~= 'image.nvim' then
-    guidance = 'Inline pixels are opt-in: set visual.inline.image_backend = "image.nvim". Native text stays the default.'
+    guidance = 'Inline visuals are disabled; set visual.inline.image_backend = "image.nvim". No text fallback is rendered.'
   elseif not available then
-    guidance = 'visual.inline.image_backend = "image.nvim" is enabled but image.nvim is missing. Add 3rd/image.nvim with your plugin manager; strdl.nvim never installs plugins.'
+    guidance = 'image.nvim is missing. Add 3rd/image.nvim with your plugin manager; strdl.nvim installs no plugins and renders no text fallback.'
   else
-    guidance = 'visual.inline.image_backend = "image.nvim" is enabled and image.nvim is available; ensure ImageMagick and a Kitty, ueberzugpp, or Sixel backend are configured. In tmux with Ghostty, set kitty_method = "unicode-placeholders" in image.nvim.'
+    guidance = 'image.nvim is available; ensure ImageMagick and a Kitty, ueberzugpp, or Sixel backend are configured. In tmux with Ghostty, set kitty_method = "unicode-placeholders". No text fallback is rendered.'
   end
   return { configured = configured, available = available, guidance = guidance }
 end
@@ -235,9 +226,6 @@ function M.report()
     visual = {
       enable = cfg.visual.enable,
       backends = image_backends(),
-      sources = vim.deepcopy(cfg.visual.sources),
-      default_source = cfg.visual.default_source,
-      layout = cfg.visual.layout,
       image = image_backend_guidance(cfg),
     },
     conflicts = plugin_conflicts(),
@@ -442,7 +430,7 @@ function M.check()
   vim_health.info('Image backends: ' .. table.concat(report.visual.backends, ', '))
   vim_health.info('Inline image backend: ' .. tostring(report.visual.image.configured)
     .. ' — ' .. report.visual.image.guidance)
-  vim_health.info('Visual sources: ' .. table.concat(report.visual.sources, ', ') .. '; layout: ' .. report.visual.layout)
+  vim_health.info('Visual mode: image-only inline; no text fallback and no visual windows')
   local enabled_exports = {}
   for _, kind in ipairs({ 'wav', 'png', 'events' }) do
     if report.io.export[kind] then

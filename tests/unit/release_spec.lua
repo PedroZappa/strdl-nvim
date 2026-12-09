@@ -166,8 +166,8 @@ test.run('dev session enables filetypes and opens the demo at startup', function
   test.ok(script:find("require('strdl.bootstrap').lsp_bin()", 1, true) ~= nil,
     'session warns when the LSP server is missing')
   test.ok(script:find('<C-space>', 1, true) ~= nil, 'session offers explicit completion triggering')
-  local demo = read(root .. '/examples/hydra-demo.strudel')
-  test.ok(demo:find('const groove', 1, true) ~= nil, 'demo has a local symbol for gd to resolve')
+  local demo = read(root .. '/examples/visual-demo.strudel')
+  test.ok(demo:find('const notes', 1, true) ~= nil, 'demo has a local symbol for gd to resolve')
 end)
 
 test.run('test runner rejects invalid layers and empty paths', function()

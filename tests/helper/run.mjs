@@ -3,7 +3,6 @@ import protocolTests from './protocol.test.mjs';
 import engineTests from './engine.test.mjs';
 import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
-import geometryTests from './geometry.test.mjs';
 import metricsTests from './metrics.test.mjs';
 import ioTests from './io.test.mjs';
 import referenceTests from './reference.test.mjs';
@@ -13,7 +12,6 @@ const suites = {
   engine: engineTests,
   events: eventsTests,
   visual: visualTests,
-  geometry: geometryTests,
   metrics: metricsTests,
   io: ioTests,
   reference: referenceTests,

@@ -159,11 +159,10 @@ the required gate.
   parser artifacts;
 - verifies that Node, Neovim, the helper dependencies, and the vendored Hydra
   assets are present, and prints `make install-runtime` if they are not;
-- opens `examples/hydra-demo.strudel` as a startup file argument, so filetype
+- opens `examples/visual-demo.strudel` as a startup file argument, so filetype
   detection, the `ftplugin` that starts Tree-sitter, and LSP attach all run
   normally; it then prints the commands to try (`:StrdlStart`,
-  `:StrdlEnableAudio`, `:StrdlEval`, `:StrdlVisual hydra`, `:StrdlVisual draw`,
-  `:checkhealth strdl`).
+  `:StrdlEnableAudio`, `:StrdlEval`, `:checkhealth strdl`).
 
 The session warns at startup if no `strudel-lsp-server` binary is found, prints
 a message when `strudel_lsp` attaches, exports `CHROMIUM_PATH` when a system

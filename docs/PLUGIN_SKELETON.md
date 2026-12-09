@@ -1,6 +1,6 @@
 # Proposed Plugin Skeleton and Interface Contracts
 
-**Status: design contract for the implemented plugin.** All work packages WP0–WP13 are complete. WP10 implements data-only project config, stable snippet/sample ids, session-scoped trust, bounded versioned state under `stdpath('data')`, and local sample browsing through the shared picker. This document owns the canonical configuration schema, API/command surface, protocol envelopes, and visual/session contracts; [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) is the completed work-package record, [`docs/USER_MANUAL.md`](USER_MANUAL.md) is the guided user reference, and [`doc/strdl.txt`](../doc/strdl.txt) is the in-editor reference. Real-browser, real-server, real-Telescope, device I/O, and timing measurements are opt-in and are reported in [`docs/TEST_PLAN.md`](TEST_PLAN.md); no required gate uses them.
+**Status: design contract for the implemented plugin.** All work packages WP0–WP13 are complete. WP10 implements data-only project config, stable snippet/sample ids, session-scoped trust, bounded versioned state under `stdpath('data')`, and local sample browsing through the shared picker. Visuals are image-only inline per [ADR-0041](adr/0041-image-only-inline-visuals.md): text renderers, managed windows/layouts, and backend fallbacks are removed. This document owns the canonical configuration schema, API/command surface, protocol envelopes, and visual/session contracts; [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) is the completed work-package record, [`docs/USER_MANUAL.md`](USER_MANUAL.md) is the guided user reference, and [`doc/strdl.txt`](../doc/strdl.txt) is the in-editor reference. Real-browser, real-server, real-Telescope, device I/O, and timing measurements are opt-in and are reported in [`docs/TEST_PLAN.md`](TEST_PLAN.md); no required gate uses them.
 
 This file supersedes older browser-attach-first wording elsewhere in the repository. The current default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
 
@@ -10,7 +10,7 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 - LSP target: published **`strudel-lsp-server@1.4.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
 - Tree-sitter: **ABI 15**, parser pin **`2.1.1`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
 - Runtime default: **`headless`** provider. A local Node helper owns a hidden/headless Chromium instance; no visible browser window is required. `custom` and `noop` remain first-class extension/degraded modes. The old browser-attach provider is deferred/advanced only.
-- Visuals are first-class: PNG frames from `@strudel/draw`, PNG frames from Hydra/WebGL, and a Neovim-native pattern-event visualizer using highlights/extmarks with no image protocol. The image backend is auto-detected.
+- Visuals are first-class but image-only: real `@strudel/draw` canvas PNG frames arrive as `visual_image` events and are placed inline by `image.nvim`. There is no native/ASCII renderer, no Hydra visual stream, no managed window/layout, and no backend fallback (ADR-0041).
 - Evaluation default: whole-buffer canonical eval. Fragments are explicit and composed with top-level declarations/imports; `should_hush = false` for fragments, `true` for whole-buffer replacement.
 - Autoplay is never implicit: `runtime.engine.autoplay_gesture` defaults to `false`; consent is per session and is never persisted.
 - **No telemetry** is emitted by the plugin or helper. First release targets **Linux and macOS** only.
@@ -110,11 +110,6 @@ strdl.nvim/
 │   │   │   ├── custom.lua
 │   │   │   └── noop.lua
 │   │   └── visual/
-│   │       ├── backend.lua
-│   │       ├── image.lua
-│   │       ├── native.lua
-│   │       ├── stream.lua
-│   │       ├── state.lua
 │   │       ├── runtime.lua
 │   │       ├── widgets.lua
 │   │       └── inline_image.lua
@@ -155,19 +150,19 @@ strdl.nvim/
     │   ├── runtime_spec.lua
     │   ├── runtime_protocol_spec.lua (planned split)
     │   ├── session_lifecycle_spec.lua (planned split)
-    │   ├── visual_stream_spec.lua
-    │   ├── image_backend_spec.lua
-    │   ├── native_visualizer_spec.lua
     │   ├── snippets_spec.lua
     │   └── telescope_spec.lua
+    ├── visual/
+    │   ├── widgets_spec.lua
+    │   ├── runtime_spec.lua
+    │   └── inline_image_spec.lua
     ├── integration/
     │   ├── lsp_v1_spec.lua
     │   ├── headless_runtime_spec.lua
     │   ├── real_headless_engine.sh (opt-in, not a required gate)
     │   ├── real_engine_perf.mjs (opt-in, not a required gate)
     │   ├── real_engine_controls.mjs (opt-in, not a required gate)
-    │   ├── visual_frames_spec.lua
-    │   ├── pattern_events_spec.lua
+    │   ├── real_inline.mjs (opt-in, not a required gate)
     │   └── telescope_extension_spec.lua
     ├── fixtures/
     │   ├── patterns/
@@ -228,9 +223,9 @@ Notes on the proposed tree:
 | `lua/strdl/sidebar.lua` | Opt-in native right-hand Strudel resource sidebar `strdl://sidebar` with Current, Reference, Resources, and Live set sections; no third-party dependency and no auto-evaluation. |
 | `lua/strdl/data/reference.json` | Generated, attributed subset of the vendored `@strudel/reference@1.2.2` dataset; rebuilt only by `make reference-refresh`. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
-| `lua/strdl/visual/runtime.lua` | Opt-in runtime visualization consumer: maps pattern events to the shared anchor, applies editor decorations, and clears them on stop/disconnect/shutdown. |
-| `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls and option literals, with a text fallback and shared six-method allowlist. |
-| `lua/strdl/visual/inline_image.lua` | Opt-in image.nvim inline image placement from local helper-generated PNG paths, with buffer-bound cleanup. |
+| `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
+| `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, plugin-specific `_animate`) for source rows. No text rendering. |
+| `lua/strdl/visual/inline_image.lua` | image.nvim inline PNG placement from local helper-generated paths, with per-widget/buffer-bound cleanup. |
 | `lua/strdl/editor/advanced.lua` | Opt-in R-50 aggregator sharing the engine setup/shutdown lifecycle. |
 | `lua/strdl/editor/navigation.lua` | Fast jumps between mini strings, logical blocks, and top-level statements; no buffer mutation. |
 | `lua/strdl/editor/documentation.lua` | Adds live-set shortcut documentation to the R-46 hover float. |
@@ -252,24 +247,19 @@ Notes on the proposed tree:
 | `lua/strdl/snippets.lua` | Snippet directory discovery, entry normalization, `vim.ui.select` fallback parity, load/insert/preview actions. |
 | `lua/telescope/_extensions/strdl.lua` | Thin Telescope entrypoint that registers the `strdl` extension and delegates to `lua/strdl/telescope.lua`. |
 | `lua/strdl/telescope.lua` | Shared picker implementation, syntax-highlighted preview, action mappings, and Telescope availability checks. |
-| `lua/strdl/visual.lua` | Public visual facade: `show`, `stop`, `status`, `summary`, `snapshot`; coordinates image and native targets. |
-| `lua/strdl/visual/backend.lua` | Image backend auto-detection and capability checks (`vim.ui.img`, `image.nvim`, `ueberzugpp`, ANSI, ASCII). |
-| `lua/strdl/visual/image.lua` | PNG frame presentation for float/split/buffer/focus layouts; scaling, placement, backend degradation. |
-| `lua/strdl/visual/native.lua` | Neovim-native `steps`/pianoroll/spiral rendering with highlights/extmarks; accessibility palette and textual event summaries; no image protocol. |
-| `lua/strdl/visual/stream.lua` | Subscribe to runtime frame/event streams; throttle, coalesce, backpressure, hidden-window pause, visibility signaling. |
-| `lua/strdl/visual/state.lua` | Visual session state: active sources, windows/buffers, stream IDs, layout, last sequence numbers. |
+| `lua/strdl/visual.lua` | Image-only visual facade: installs eval autocmds, registers widget rows, ensures the transport pump, reports `strdl.visual.status()`, and keeps retired `:StrdlVisual*` APIs as compatibility no-ops. |
 | `lua/strdl/runtime/init.lua` | Provider registry, session lifecycle, bounded reconnect/backoff after unexpected helper exit, re-handshake/reattach, reason-bearing status/log events, event fanout, no synced-buffer mirroring. |
 | `lua/strdl/runtime/protocol.lua` | `strdl/1` envelope, request IDs, hello/consent/visibility handling, strict control serialization, latest-only eval coalescing, error normalization. |
 | `lua/strdl/runtime/headless.lua` | Default provider client: spawn/own helper, hello handshake, connect to hidden engine, evaluate with explicit `bufnr`, control, subscribe to frames/events. |
 | `lua/strdl/runtime/custom.lua` | Adapter for user-supplied provider tables implementing the planned provider interface. |
 | `lua/strdl/runtime/noop.lua` | Editing-only provider; used when runtime is disabled or explicitly set to `noop`. |
-| `lua/strdl/health.lua` | `:checkhealth strdl`: Neovim/ABI/parser/query/LSP/Node/helper/hidden-engine/visual-backend/config-version/consent checks plus the full negotiated handshake after start. |
+| `lua/strdl/health.lua` | `:checkhealth strdl`: Neovim/ABI/parser/query/LSP/Node/helper/hidden-engine/image.nvim/config-version/consent checks plus the full negotiated handshake after start. |
 | `runtime-helper/index.mjs` | Helper process entry: stdin/stdout JSON-lines loop, request dispatch, event emission. |
 | `runtime-helper/protocol.mjs` | Shared `strdl/1` envelope helpers and validation. |
 | `runtime-helper/metrics.mjs` | Advisory helper-side eval/frame/event/control counters with bounded samples; emitted frame envelopes increment event-dispatch counters. |
 | `runtime-helper/browser.mjs` | Planned hidden/headless Chromium lifecycle and page bootstrap. |
 | `runtime-helper/engine.mjs` | Planned `@strudel/web` / `@strudel/repl` bootstrap inside the hidden page. |
-| `runtime-helper/visuals.mjs` | Planned canvas capture, PNG encoding, fps/byte caps, native pattern-event normalization. |
+| `runtime-helper/visuals.mjs` | Real-canvas PNG capture, fps/byte caps, and the native event pump used to drive `visual_image`; no text rendering. |
 | `runtime-helper/events.mjs` | Planned log/error/status/event bridge from page to JSON-lines stdout. |
 | `runtime-helper/public/index.html` | Bundled local Strudel page loaded by the hidden engine; no public website is required by default. |
 | `tests/*` | Headless Neovim unit/visual/picker specs, Node helper tests, local fakes/fixtures, and opt-in real integration scripts. |
@@ -404,30 +394,8 @@ local defaults = {
 
   visual = {
     enable = true,
-    sources = { 'draw', 'hydra', 'native' },
-    default_source = 'all', -- 'draw' | 'hydra' | 'native' | 'all'
-    layout = 'inline', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
-    eval_inline = true, -- post inline widgets after evaluation
-    inline = { max_lines = 18, show_header = true, image_backend = 'image.nvim' },
-    image = {
-      backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
-      fps = 15,
-      max_frame_bytes = 1048576,
-      pause_when_hidden = true,
-    },
-    native = {
-      style = 'steps', -- 'steps' | 'pianoroll' | 'spiral'
-      width = 64,
-      height = 16,
-      event_window_cycles = 4,
-    },
-    accessible = {
-      palette = 'default', -- 'default' | 'colorblind'
-      no_color = false,
-      reduce_motion = false,
-      ascii_only = false,
-      event_summary = false,
-    },
+    inline = { image_backend = 'image.nvim' }, -- image.nvim only; false disables visuals
+    image = { fps = 15, max_frame_bytes = 1048576 },
   },
 
   snippets = {
@@ -450,7 +418,7 @@ local defaults = {
       lsp = true, treesitter = true, inspector = false, formatter = false,
       reference = false,
     },
-    runtime_visual = true,
+    runtime_visual = true, -- image-only inline visual switch (ADR-0041)
     navigation = false,
     documentation = false,
     semantic_highlights = false,
@@ -476,8 +444,7 @@ Planned migration notes (implemented in `lua/strdl/config.lua`, not in user file
 
 - `config_version` is mandatory as `1` for this contract; an omitted field is treated as `1` with a non-modal note. Other versions are rejected before any subsystem starts.
 - A legacy `runtime.engine.autoplay_gesture = true` is rejected: use `false` or `'prompt'` plus an explicit per-session grant. `'prompt'` may ask, but must never auto-grant.
-- A legacy `visual.native.style` value of `'step-grid'` is mapped to `'steps'`; legacy `native_view` keys and `visual.image.target` are mapped to `visual.native.style` and `visual.layout`.
-- Legacy `visual.targets` maps to `visual.sources`; legacy `visual.source` maps to `visual.default_source`.
+- Legacy visual keys (`native_view`, `visual.native.*`, `visual.image.target`, `visual.targets`, `visual.sources`, `visual.default_source`, `visual.layout`, `visual.eval_inline`, `visual.image.backend`, `visual.inline.max_lines`, `show_header`, and all `visual.accessible.*` flags) are ignored with warnings. None is migrated into a removed renderer/layout setting (ADR-0041).
 - Legacy `runtime.auto_eval_debounce_ms` maps to `runtime.eval.debounce_ms`; legacy `runtime.eval.max_entries` and `runtime.eval.history.max_entries` map to `runtime.history.max_entries`.
 - Legacy `parser.name` maps to `parser.language`, `parser.filetypes` maps to root `extensions`, and `parser.install = 'auto'` maps to `parser.auto_install = true` (other values map to `false`).
 - A legacy bare `gr` keymap is ignored; references use the Neovim 0.11 built-in `grr`.
@@ -503,47 +470,14 @@ These are signatures only. Bodies are intentionally empty.
 ---@field session? string
 ---@field include_code? boolean -- gated by debug.include_code
 
----@class strdl.VisualShowOpts
----@field source? 'draw'|'hydra'|'native'|'all'
----@field view? string -- view for the selected image source
----@field draw_view? 'pianoroll'|'punchcard'|'wordfall'|'spiral'|'pitchwheel'|'scope'
----@field native_view? 'steps'|'pianoroll'|'spiral'
----@field fps? integer
----@field max_frame_bytes? integer
----@field layout? 'float'|'split'|'buffer'|'focus'
----@field pause_when_hidden? boolean
----@field backend? 'auto'|'vim.ui.img'|'image.nvim'|'ueberzugpp'|'ansi'|'ascii'|false
+---@class strdl.VisualStatus
+---@field enable boolean
+---@field backend string|boolean -- visual.inline.image_backend
 ---@field session? string
+---@field image table -- inline image state: enable, session, images, widgets, notices
 
----@class strdl.VisualStopOpts
----@field source? 'draw'|'hydra'|'native'|'all'
----@field stream_id? string
-
----@class strdl.VisualSummaryOpts
----@field session? string
----@field source? 'draw'|'hydra'|'native'|'all'
----@field view? string
----@field cycle_window? integer -- defaults to visual.native.event_window_cycles
-
----@class strdl.VisualSnapshotOpts
----@field path? string
----@field source? 'draw'|'hydra'|'all' -- native has no image snapshot in WP4
----@field window? string -- e.g. 'strdl://visual/draw'
----@field session? string
-
----@class strdl.VisualVisibilityOpts
----@field source 'draw'|'hydra'|'native'
----@field visible boolean
----@field window? string -- must match the source window
----@field session? string
-
----@class strdl.VisualEventSummary
----@field source 'native'
----@field view 'steps'|'pianoroll'|'spiral'
----@field window string
----@field cycle number
----@field events table[]
----@field text string[]
+-- Retired visual APIs (`show`, `stop`, `summary`, `snapshot`, `visibility`) take
+-- optional legacy opts and only print guidance; they create no UI or files.
 
 ---@class strdl.SnippetPickOpts
 ---@field dirs? string[]
@@ -601,27 +535,27 @@ function M.history(opts) end
 function M.info() end
 function M.health() end
 
--- Planned visual namespace: strdl.visual.show(...), etc.
+-- Visual namespace: image-only inline rendering; the show/stop/summary/
+-- snapshot/visibility members are retired compatibility no-ops (ADR-0041).
 M.visual = {}
 
----@param opts? strdl.VisualShowOpts
+---@param opts? table -- ignored legacy opts
 function M.visual.show(opts) end
 
----@param opts? strdl.VisualStopOpts
+---@param opts? table -- ignored legacy opts
 function M.visual.stop(opts) end
 
----@param opts? table -- { source = 'draw'|'hydra'|'native'|'all' }
----@return table
-function M.visual.status(opts) end
+---@return strdl.VisualStatus
+function M.visual.status() end
 
----@return strdl.VisualEventSummary
----@param opts? strdl.VisualSummaryOpts
+---@param opts? table -- ignored legacy opts
+---@return table -- guidance text only
 function M.visual.summary(opts) end
 
----@param opts? strdl.VisualSnapshotOpts
+---@param opts? table -- ignored legacy opts
 function M.visual.snapshot(opts) end
 
----@param opts strdl.VisualVisibilityOpts
+---@param opts? table -- ignored legacy opts
 function M.visual.visibility(opts) end
 
 -- Snippet namespace (WP6): strdl.snippets.pick(...), etc.
@@ -640,7 +574,7 @@ function M.snippets.register_dirs(dirs) end
 return M
 ```
 
-`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.summary(opts)` returns a textual `strdl.VisualEventSummary`; `M.visual.snapshot(opts)` requests a helper-side PNG and falls back to a buffered `draw`/`hydra` frame. `M.visual.visibility(opts)` updates the managed window's visibility state; the WP4 Lua callback name is `visual_visibility`. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
+`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
 
 Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
 
@@ -675,24 +609,19 @@ reason in `data.reason`;
 protocol errors report code/message only and never include payload data. Safety
 refusals (`parse_unsafe`) and consent denials (`autoplay_consent_required`) are
 also structured entries in `StrdlLog` / the log buffer. They do **not** introduce
-new autocommands. `visual_frame`, `pattern_events`, `visual_status`, and
-`visual_visibility` are delivered via provider callbacks, not user autocommands.
-`visual_geometry` is an additive provider event carrying bounded canvas
-primitives (`kind`, coordinates, colour, alpha, text, points) from the pinned
-Strudel painters; older helpers/clients may ignore it and the local renderer
-remains the fallback. No PNG or pixel data is transported.
+new autocommands. `visual_image` is the only visual event delivered via
+provider callbacks, not user autocommands. The helper still keeps the `native`
+stream and visual control methods as a transport-only event pump; its
+advertised capabilities are retained for protocol compatibility and do not
+describe a renderer. No pattern text is rendered in Neovim.
 `visual_image` is an additive event that carries a local PNG `path` for an
 inline widget: `widget_type`, optional `seq`, and optional `width`, `height`,
-and `source = 'canvas'`. Those fields are ignored by older clients. When
-`source` is `canvas`, the hidden page called the pinned painter on an offscreen
-real 2D canvas; the legacy geometry-replay image omits `source`. Rendering is
-enabled by default via `visual.inline.image_backend = 'image.nvim'` when the
-module is available; `false` or a missing backend falls back to native text.
-A rendered pixel frame suppresses the quantized ASCII frame for that widget,
-so images and text do not overlay. `reduce_motion` and `no_color` suppress
-pixels. See
-[ADR-0038](adr/0038-real-canvas-inline-frames.md) for the contract and
-[`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md) for its phases.
+and `source = 'canvas'`. The hidden page calls the pinned painter on an
+offscreen real 2D canvas before emission; no pixel bytes enter `strdl/1`.
+Rendering requires `visual.inline.image_backend = 'image.nvim'` and a working
+renderer. `false`, a missing module, or a failed render gives one non-modal
+notice and zero visuals — never text and never a window. See
+[ADR-0041](adr/0041-image-only-inline-visuals.md).
 
 ---
 
@@ -712,11 +641,11 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlConnect                       Attach transport to the current runtime session.
 :StrdlDisconnect                    Detach transport without killing the helper.
 :StrdlStart                         Start helper + hidden Chromium to ready, without audio.
-:StrdlQuit                          Stop, close visual windows, and kill helper + Chromium.
-:StrdlVisual [source] [layout]      Start or join visual stream(s); source-only is shorthand.
-:StrdlVisualStop [source]           Stop one or all visual streams.
-:StrdlVisualSummary                 Print the textual event summary; the API accepts source = 'all'.
-:StrdlVisualSnapshot [path]         Save a local PNG from a buffered draw/hydra frame; native uses summary.
+:StrdlQuit                          Stop, clear inline images, and kill helper + Chromium.
+:StrdlVisual [source] [layout]      Retired no-op; prints image-only guidance (no UI).
+:StrdlVisualStop [source]           Retired no-op; prints image-only guidance.
+:StrdlVisualSummary                 Retired no-op; returns/prints guidance, not an event summary.
+:StrdlVisualSnapshot [path]         Retired no-op; writes no PNG.
 :StrdlExportWav [path]              Export the active pattern to a local WAV.
 :StrdlExportPng [path]              Export a draw/hydra PNG locally.
 :StrdlExportEvents [path]           Export redacted structured events as JSONL.
@@ -747,10 +676,10 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlTempo {bpm}` / `:StrdlMute` | `strdl.tempo(bpm)` / `strdl.mute(nil)` (nil toggles) |
 | `:StrdlStart` / `:StrdlQuit` | `strdl.start()` / `strdl.quit()` |
 | `:StrdlConnect` / `:StrdlDisconnect` | `strdl.connect()` / `strdl.disconnect()` |
-| `:StrdlVisual [source] [layout]` | `strdl.visual.show({ source = <arg> or config.visual.default_source, layout = <arg> or config.visual.layout })` |
-| `:StrdlVisualStop [source]` | `strdl.visual.stop({ source = source or 'all' })` |
-| `:StrdlVisualSummary` | `strdl.visual.summary({})` |
-| `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot({ path = path })`; API-only `source` selects `draw`/`hydra`/`all` |
+| `:StrdlVisual [source] [layout]` | `strdl.visual.show(opts)` (retired no-op; legacy args ignored) |
+| `:StrdlVisualStop [source]` | `strdl.visual.stop(opts)` (retired no-op) |
+| `:StrdlVisualSummary` | `strdl.visual.summary({})` (retired no-op; guidance text) |
+| `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot(opts)` (retired no-op; no file written) |
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | `strdl.export_wav({ path })` / `strdl.export_png({ path })` / `strdl.export_events({ path })` |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | `strdl.configure_osc({ enable, host?, port? })` / `strdl.configure_midi({ enable })` |
 | `:StrdlPerf` | `strdl.perf()` |
@@ -775,7 +704,7 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sm` | `strdl.mute(nil)` |
 | Normal | `<leader>sd` | `strdl.diagnostics('toggle')` |
 | Normal | `<leader>sa` | `strdl.toggle_auto_eval()` |
-| Normal | `<leader>sv` | `strdl.toggle_visual()` |
+| Normal | `<leader>sv` | `strdl.toggle_visual()` (compatibility path through retired visual no-ops) |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |
 | Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases) |
@@ -801,16 +730,14 @@ Implemented evaluation contract and policy (WP5 deterministic core):
 
 ## 6. Runtime provider interface (WP3 core implemented)
 
-The provider contract is asynchronous. Methods must not block Neovim, and callbacks are invoked with `err` first. Provider methods are plain functions that receive their arguments followed by a callback; there is no `self`. WP4 implements the visual control methods below; export and I/O methods remain later work packages.
+The provider contract is asynchronous. Methods must not block Neovim, and callbacks are invoked with `err` first. Provider methods are plain functions that receive their arguments followed by a callback; there is no `self`. The only visual callback is `visual_image`; the helper's remaining visual methods are a transport-only event pump (ADR-0041). Export and I/O methods are explicit opt-ins.
 
 ```lua
 ---@class strdl.RuntimeCallbacks
 ---@field on_status fun(status: table)
 ---@field on_log fun(entry: table)
 ---@field on_error fun(entry: table)
----@field on_frame fun(frame: strdl.VisualFrame)
----@field on_pattern_events fun(batch: strdl.PatternEventBatch)
----@field on_visual_status fun(status: table)
+---@field on_visual_image fun(image: strdl.VisualImage)
 
 ---@class strdl.EvalMeta
 ---@field bufnr integer -- explicit source buffer; no hidden synced buffer
@@ -829,31 +756,14 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field skipped? boolean -- refresh_only refused to start a set
 ---@field reason? string
 
----@class strdl.VisualFrame
----@field stream_id string
----@field source 'draw'|'hydra'
----@field view 'pianoroll'|'punchcard'|'wordfall'|'spiral'|'pitchwheel'|'scope'|'hydra'
----@field window string -- 'strdl://visual/draw' | 'strdl://visual/hydra'
----@field seq integer
----@field ts_ms integer
----@field encoding 'base64-png'
----@field mime 'image/png'
----@field width integer
----@field height integer
----@field bytes integer
----@field data string
-
----@class strdl.PatternEventBatch
----@field stream_id string
----@field source 'native'
----@field view 'steps'|'pianoroll'|'spiral'|'punchcard'|'pitchwheel'|'spectrum'
----@field window string -- 'strdl://visual/native'
----@field seq integer
----@field cycle number
----@field time? number -- optional scheduler time for animation
----@field phase? number -- optional scheduler phase within the current cycle (0..1)
----@field analyzer? table -- optional bounded numeric arrays: time?, frequency? (max 64 samples each)
----@field events table[] -- additive optional fields: begin, end, color, gain, freq, s, activeLabel, active, source_range, tags
+---@class strdl.VisualImage
+---@field widget_type string -- graphics call that produced the frame
+---@field path string -- local bounded PNG path; no pixel bytes in strdl/1
+---@field seq? integer
+---@field width? integer
+---@field height? integer
+---@field source? 'canvas' -- real @strudel/draw offscreen canvas
+---@field session? string
 
 ---@class strdl.Provider
 ---@field name string
@@ -869,11 +779,6 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field tempo fun(bpm: number, cb?: fun(err: string|nil)): nil
 ---@field mute fun(state: boolean, cb?: fun(err: string|nil)): nil
 ---@field logs fun(cb: fun(err: string|nil, entries: table[])): nil
----@field configure_visual fun(config: table, cb?: fun(err: string|nil)): nil
----@field start_visual fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil -- result has stream_id, window
----@field stop_visual fun(opts: table, cb?: fun(err: string|nil)): nil
----@field visual_visibility fun(opts: table, cb?: fun(err: string|nil)): nil -- Lua alias for visual.visibility
----@field ['visual.snapshot'] fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
 ---@field ['export.wav'] fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
 ---@field ['export.png'] fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
 ---@field ['export.events'] fun(opts: table, cb: fun(err: string|nil, result: table|nil)): nil
@@ -883,7 +788,7 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field status fun(): table
 ```
 
-The WP3-implemented subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`, with bounded reconnect/backoff and helper-side reattach around that core. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility` (alias `visual_visibility`), and `visual_status`. WP9 adds helper `visual.snapshot`; WP11 adds `export.wav`, `export.png`, `export.events`, `osc.configure`, and `midi.configure` with default-off gates.
+The core subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`, with bounded reconnect/backoff and helper-side reattach. The helper also retains `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`/`visual_visibility`, `visual_status`, and `visual.snapshot` internally for the native event pump and export support; they are not a user-facing visual surface (ADR-0041). `export.wav`, `export.png`, `export.events`, `osc.configure`, and `midi.configure` remain explicit default-off gates.
 
 Planned `meta` examples:
 
@@ -914,14 +819,12 @@ Planned `meta` examples:
 Event callback contract:
 
 - Event objects are plain Lua tables with a `type` field.
-- Types: `status`, `log`, `eval_error`, `eval_post`, `visual_frame`, `pattern_events`, `visual_status`, `visual_visibility`.
+- User-visible types: `status`, `log`, `eval_error`, `eval_post`, and `visual_image`. The helper may also emit internal `pattern_events`, `visual_status`, and `visual_visibility` on the transport-only native stream; no text is rendered from them.
 - `subscribe_events()` returns an unsubscribe function. It is the event fanout used by the session; `connect()` only attaches the transport.
-- `visual_frame` carries a `strdl.VisualFrame`; `pattern_events` carry a `strdl.PatternEventBatch`. The Lua stream also accepts the legacy `frame` type.
-- Sequence numbers are monotonic per `stream_id`. Gaps are allowed and mean a frame/event batch was dropped by backpressure.
-- Frames are never queued without bound; older queued frames are dropped and the newest queued frame wins.
-- `visual_status` includes `source`, `view`, `window`, `state`, `fps`, and `visible` per stream.
+- `visual_image` carries a `strdl.VisualImage`; `seq` gaps mean a frame was dropped by transport backpressure.
+- No frame queue or window visibility state exists in the Lua visual layer; images are placed only when a renderer is available.
 - No reverse echo into buffers: the helper never writes evaluated code back to Neovim. There is no hidden synced buffer and no `get_code`/`set_code` mirror path; `meta.bufnr` identifies the authoritative source buffer.
-- `configure_visual`, `start_visual`, `stop_visual`, and `visual.visibility` (alias `visual_visibility`) control the hidden engine’s capture pipeline.
+- `configure_visual`, `start_visual`, `stop_visual`, and `visual.visibility` (alias `visual_visibility`) drive the hidden engine's transport-only event pump; they do not open a window or render text (ADR-0041).
 
 ---
 
@@ -940,6 +843,10 @@ Success envelope:
 ```json
 {"version":"strdl/1","id":1,"ok":true,"result":{"helper_version":"<resolved>","protocol_version":"strdl/1","strudel_packages":{"@strudel/web":"<resolved>","@strudel/repl":"<resolved>","@strudel/draw":"<resolved>"},"chromium_version":"<resolved>","capabilities":{"visual_sources":["draw","hydra","native"],"layouts":["float","split","buffer","focus"],"osc":false,"midi":false,"export":[]}}}
 ```
+
+`visual_sources` and `layouts` are retained in the handshake for compatibility
+with the helper's transport-only native pump. They do **not** advertise any
+renderer, window, or layout in Neovim; ADR-0041 removed those surfaces.
 
 Error envelope:
 
@@ -976,12 +883,12 @@ Methods:
 | `mute` | `{ state }` | `{}` |
 | `logs` | `{}` | `{ entries }` |
 | `quit` | `{}` | `{ state = 'absent' }` |
-| `configure_visual` | `{ fps, max_frame_bytes, layout, pause_when_hidden, sources, accessible }` | `{ applied }` |
-| `start_visual` | `{ source, view?, fps?, window? }` | `{ stream_id, window }` |
-| `stop_visual` | `{ stream_id?, source? }` | `{ stopped }` |
-| `visual.visibility` (alias `visual_visibility`) | `{ source, visible, window }` | `{ visible }` |
-| `visual_status` | `{}` | `{ streams }` |
-| `visual.snapshot` (WP9) | `{ path?, source?, window? }` | `{ path, bytes }` |
+| `configure_visual` (internal pump) | `{ fps, max_frame_bytes }` | `{ applied }` |
+| `start_visual` (internal pump) | `{ source, view?, fps?, window?, layout?, bufnr? }` | `{ stream_id, window }` |
+| `stop_visual` (internal pump) | `{ stream_id?, source? }` | `{ stopped }` |
+| `visual.visibility` (alias `visual_visibility`, internal) | `{ source, visible, window }` | `{ visible }` |
+| `visual_status` (internal) | `{}` | `{ streams }` |
+| `visual.snapshot` (export support only) | `{ path?, source?, window? }` | `{ path, bytes }` |
 | `export.wav` | `{ path, session? }` | `{ path, bytes }` |
 | `export.png` | `{ path, source, window? }` | `{ path, bytes }` |
 | `export.events` | `{ path, session? }` | `{ path, count }` |
@@ -989,7 +896,7 @@ Methods:
 | `midi.configure` | `{ enable? }` | `{ applied }` |
 | `status` | `{}` | `{ state, provider, session, engine, consent }` |
 
-WP3 implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus bounded reconnect after unexpected exit and helper-side reattach after disconnect. WP4 adds `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`/`visual_visibility`, and `visual_status`. WP9 implements helper `visual.snapshot`; WP11 implements all export and I/O rows above behind explicit gates.
+The helper implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus bounded reconnect after unexpected exit and helper-side reattach after disconnect. The visual rows above are transport/export internals, not a user-facing renderer (ADR-0041). Export and I/O rows are explicit default-off gates.
 
 Error codes (lower snake_case strings; visual frame and I/O codes are implemented):
 
@@ -1022,26 +929,22 @@ Concrete request examples:
 ```
 
 ```json
-{"version":"strdl/1","id":4,"method":"configure_visual","params":{"fps":12,"max_frame_bytes":1048576,"layout":"float","pause_when_hidden":true,"accessible":{"palette":"default","no_color":false,"reduce_motion":false,"ascii_only":false,"event_summary":false},"sources":{"draw":{"enabled":true,"view":"pianoroll"},"hydra":{"enabled":false},"native":{"enabled":true,"view":"steps"}}}}
+{"version":"strdl/1","id":4,"method":"configure_visual","params":{"fps":15,"max_frame_bytes":1048576}}
 ```
 
+The helper still accepts `start_visual` with `source = 'native'` as a transport
+pump; it carries no window or layout semantics and no text is rendered from it:
+
 ```json
-{"version":"strdl/1","id":5,"method":"start_visual","params":{"source":"draw","view":"spiral","fps":8,"window":"strdl://visual/draw"}}
+{"version":"strdl/1","id":5,"method":"start_visual","params":{"source":"native","view":"steps","fps":15,"layout":"buffer"}}
 ```
 
 ```json
 {"version":"strdl/1","id":6,"method":"consent","params":{"autoplay":true}}
 ```
 
-```json
-{"version":"strdl/1","id":7,"method":"visual.visibility","params":{"source":"native","visible":false,"window":"strdl://visual/native"}}
-```
-
-The following `visual.snapshot` example is implemented in WP9; buffered-frame fallback from WP4 remains available when the helper has no captured frame.
-
-```json
-{"version":"strdl/1","id":8,"method":"visual.snapshot","params":{"source":"draw","window":"strdl://visual/draw","path":".strdl/export/draw.png"}}
-```
+PNG export is a separate, explicit local export path (`:StrdlExportPng`), not a
+visual snapshot; it remains governed by `runtime.io.export.png`.
 
 The following WP11 examples are explicit requests; exports write only within the configured local export directory and OSC/MIDI stay disconnected unless enabled.
 
@@ -1060,11 +963,11 @@ Concrete success examples:
 ```
 
 ```json
-{"version":"strdl/1","id":4,"ok":true,"result":{"applied":{"fps":12,"max_frame_bytes":1048576,"layout":"float","pause_when_hidden":true}}}
+{"version":"strdl/1","id":4,"ok":true,"result":{"applied":{"fps":15,"max_frame_bytes":1048576}}}
 ```
 
 ```json
-{"version":"strdl/1","id":5,"ok":true,"result":{"stream_id":"draw-1","window":"strdl://visual/draw"}}
+{"version":"strdl/1","id":5,"ok":true,"result":{"stream_id":"native-1","window":"strdl://visual/native"}}
 ```
 
 ```json
@@ -1089,25 +992,13 @@ Concrete error examples:
 {"version":"strdl/1","id":13,"ok":false,"error":{"code":"frame_oversize","message":"Frame exceeded max_frame_bytes.","retryable":true}}
 ```
 
-Frame delivery event with base64 PNG:
+Inline image event carrying a local PNG path (no pixel bytes, no window):
 
 ```json
-{"version":"strdl/1","event":"visual_frame","params":{"stream_id":"draw-1","source":"draw","view":"spiral","window":"strdl://visual/draw","seq":42,"ts_ms":1764403200123,"encoding":"base64-png","mime":"image/png","width":1280,"height":720,"bytes":98304,"data":"iVBORw0KGgoAAAANSUhEUgA..."}}
+{"version":"strdl/1","event":"visual_image","params":{"path":"/tmp/strdl-inline-1234-_pianoroll.png","widget_type":"_pianoroll","seq":42,"width":1280,"height":720,"source":"canvas","session":"default"}}
 ```
 
-Hydra/WebGL frame delivery event:
-
-```json
-{"version":"strdl/1","event":"visual_frame","params":{"stream_id":"hydra-1","source":"hydra","view":"hydra","window":"strdl://visual/hydra","seq":19,"ts_ms":1764403200200,"encoding":"base64-png","mime":"image/png","width":1024,"height":768,"bytes":131072,"data":"iVBORw0KGgoAAAANSUhEUgA..."}}
-```
-
-Pattern-event batch for the Neovim-native visualizer:
-
-```json
-{"version":"strdl/1","event":"pattern_events","params":{"stream_id":"native-1","source":"native","view":"steps","window":"strdl://visual/native","seq":17,"cycle":4,"events":[{"onset":0,"duration":0.25,"value":"bd","note":36,"velocity":0.9,"label":"bd"},{"onset":0.5,"duration":0.25,"value":"hh","note":42,"velocity":0.6,"label":"hh"}]}}
-```
-
-Log/error/status/visibility events:
+Log/error/status events:
 
 ```json
 {"version":"strdl/1","event":"log","params":{"level":"info","message":"pattern loaded","data":null,"session":"default"}}
@@ -1117,19 +1008,11 @@ Log/error/status/visibility events:
 {"version":"strdl/1","event":"eval_error","params":{"message":"Unexpected token","code":"eval_error","session":"default"}}
 ```
 
-```json
-{"version":"strdl/1","event":"visual_status","params":{"streams":[{"stream_id":"draw-1","source":"draw","view":"spiral","window":"strdl://visual/draw","state":"running","fps":8,"visible":true},{"stream_id":"native-1","source":"native","view":"steps","window":"strdl://visual/native","state":"running","visible":false}]}}
-```
-
-```json
-{"version":"strdl/1","event":"visual_visibility","params":{"source":"native","visible":false,"window":"strdl://visual/native"}}
-```
-
 Request ordering and backpressure:
 
-- **Strict control-request serialization:** one control request at a time — `hello`, `consent`, `connect`, `disconnect`, `stop`, `pause`, `hush`, `tempo`, `mute`, `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`, `visual.snapshot`, `export.*`, `osc.configure`, `midi.configure`. Later control requests queue in order; none are dropped.
+- **Strict control-request serialization:** one control request at a time — `hello`, `consent`, `connect`, `disconnect`, `stop`, `pause`, `hush`, `tempo`, `mute`, the internal visual pump methods (`configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`), `visual.snapshot` for export, `export.*`, `osc.configure`, `midi.configure`. Later control requests queue in order; none are dropped.
 - **Latest-only eval coalescing:** `evaluate` is not queued behind older evals. Only the newest pending eval is kept, evals never run concurrently, and `runtime.eval.in_flight = 'latest'` is the only v1 value.
-- **Backpressure:** frames and native event batches are dropped when the renderer is behind; monotonic `seq` gaps make the drop visible. `runtime.performance.frame_budget_ms = 4` bounds per-frame Neovim work and `track_metrics` controls collection.
+- **Backpressure:** inline image emission is rate-limited and bounded by helper byte/dimension/widget caps; monotonic `seq` gaps make drops visible. `runtime.performance.frame_budget_ms = 4` remains an advisory metric, not a text-renderer budget.
 - **No reverse echo into buffers:** there are no `get_code`/`set_code` protocol methods in v1. Neovim buffers are authoritative; `evaluate` receives explicit code plus `meta.bufnr`; the helper never writes code back into buffers.
 - The helper rejects unknown methods with `method_not_found`, oversized frames with `frame_oversize`, and gesture-dependent evaluation without consent with `autoplay_consent_required`. Composition safety is checked by the Lua eval layer (`parse_unsafe`), not by the helper; see section 5.
 
@@ -1191,142 +1074,59 @@ Additional planned details:
 
 ---
 
-## 9. Visual contract: WP4 core and WP9 deterministic controls implemented
+## 9. Visual contract: image-only inline (ADR-0041)
 
-### 9.1 Sources, views, and window names
+### 9.1 Events and widget detection
 
-The source/view registry below is implemented, including all six draw views; the legacy `step-grid` token is rejected for `draw`. Real `draw` and Hydra capture are verified by opt-in smokes using locally vendored assets.
+There are no source selectors, view registries, managed windows, layouts, or
+`strdl-visual` buffers. The only visual event is `visual_image`, carrying a local
+PNG path, `widget_type`, optional `seq`, `width`, `height`, and `source =
+'canvas'`. The hidden page calls the pinned `@strudel/draw` painters on real
+offscreen canvases; no pixel bytes cross `strdl/1`.
 
-| Source | Views | Window name |
-| --- | --- | --- |
-| `draw` | `pianoroll`, `punchcard`, `wordfall`, `spiral`, `pitchwheel`, `scope` | `strdl://visual/draw` |
-| `hydra` | `hydra` | `strdl://visual/hydra` |
-| `native` | `steps`, `pianoroll`, `spiral` | `strdl://visual/native` |
-| `all` | Union of the implemented views; one managed window per source | One of the three above |
+`StrdlEvalPost` detects these graphics calls in the evaluated code and anchors
+one image per detected call below its source row: `_pianoroll`, `_punchcard`,
+`_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and the plugin-specific
+`_animate`. Other code produces no visual. `editor.runtime_visual` is the
+image-only inline switch.
 
-The legacy token `step-grid` is eliminated in favor of `steps`; it is only accepted as a migration alias (section 3).
+The helper keeps its `native` source and visual control methods as a
+transport-only event pump that drives `visual_image` emission. Its handshake
+still advertises `visual_sources` and `layouts` for compatibility, but those
+fields describe no renderer, window, or layout in Neovim. No pattern text is
+rendered from any helper event.
 
-WP4 managed visual buffers use these options:
+### 9.2 Rendering and failure behavior
 
-```lua
--- Applied per managed visual window.
-vim.bo[bufnr].filetype = 'strdl-visual'
-vim.bo[bufnr].buflisted = false
-vim.bo[bufnr].bufhidden = 'wipe'
-vim.bo[bufnr].modifiable = false
-```
-
-Cleanup runs on `:StrdlVisualStop`, `disconnect()`, `:StrdlQuit`, and `VimLeavePre`: close visual windows, wipe their buffers, and unsubscribe their streams. Layout is selected per `:StrdlVisual [source] [layout]` or `visual.layout`:
-
-| Layout | Planned behavior |
-| --- | --- |
-| `float` | Floating window over the current layout. |
-| `split` | Managed split in the current tab. |
-| `buffer` | Dedicated non-listed buffer shown in the current window. |
-| `focus` | Dedicated window that takes focus; restores the previous window on close. |
-| `inline` | No managed window; native pattern text is placed as extmark `virt_lines` below the evaluated code line. Native only; sent to the helper as `buffer`. |
-
-Visibility signaling:
-
-- `strdl.visual.visibility({ source, visible, window })` sends the `visual_visibility` state for a managed window; the helper method is `visual.visibility` with `visual_visibility` as an alias. The helper emits `visual_visibility` when capture starts, pauses, or stops.
-- `visual_status` includes `visible` and `window` for every stream.
-- `pause_when_hidden = true` stops requesting/capturing frames for invisible windows and resumes on visibility; no frames are queued while hidden.
-
-### 9.2 Image backend selection
-
-Configuration fields (part of the section 3 defaults):
+Configuration (part of the section 3 defaults):
 
 ```lua
 visual = {
   enable = true,
-  sources = { 'draw', 'hydra', 'native' },
-  default_source = 'all', -- 'draw' | 'hydra' | 'native' | 'all'
-  layout = 'inline', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
-  eval_inline = true,
-  image = {
-    backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
-    fps = 15,
-    max_frame_bytes = 1048576,
-    pause_when_hidden = true,
-  },
-  native = {
-    style = 'steps', -- 'steps' | 'pianoroll' | 'spiral'
-    width = 64,
-    height = 16,
-    event_window_cycles = 4,
-  },
-  accessible = {
-    palette = 'default', -- 'default' | 'colorblind'
-    no_color = false,
-    reduce_motion = false,
-    ascii_only = false,
-    event_summary = false,
-  },
+  inline = { image_backend = 'image.nvim' },
+  image = { fps = 15, max_frame_bytes = 1048576 },
 }
 ```
 
-Backend selection behavior:
+- `image.nvim` is the only backend. It is not installed by the plugin; health
+  reports its availability and terminal setup guidance.
+- A successful render places the PNG inline under the source row without
+  mutating the composition buffer and without opening a window.
+- If the backend is disabled, missing, unsupported, or a render fails, the
+  plugin emits one non-modal notice per session and renders zero visuals.
+  There is no ASCII/text, `vim.ui.img`, ueberzugpp, or window fallback, and
+  audio evaluation is unaffected.
+- Placements are cleared on stop, disconnect, `:StrdlQuit`, and `VimLeavePre`;
+  there are no windows or buffers to clean up.
 
-```text
-select_backend(config):
-  if config.image.backend == false:
-      return 'disabled'
-  if config.image.backend ~= 'auto':
-      require_feature(config.image.backend)  -- explicit failure: no fallback
-      return config.image.backend
+### 9.3 Retired user surface
 
-  candidates = []
-  if vim.ui.img is available:
-      candidates += 'vim.ui.img'  -- experimental on 0.13+
-  if 'image.nvim' is available:
-      candidates += 'image.nvim'
-  if executable('ueberzugpp'):
-      candidates += 'ueberzugpp'
-  if executable('chafa') or executable('viu'):
-      candidates += 'ansi'
-  candidates += 'ascii'  -- no image protocol required
-  return candidates
-```
-
-- Detection is feature-based; `vim.ui.img` is preferred but reported as experimental by health checks.
-- In `auto` mode, a runtime failure is reported non-modally and the next candidate is tried. An explicit override that fails reports a diagnostic and does not fall back.
-- Layouts `float|split|buffer|focus` are passed to the selected renderer; `focus` records and restores the prior window on stop. `inline` is a Neovim-only presentation: it renders native text as virtual lines under the evaluated line and sends `buffer` to the helper.
-- Hidden windows pause capture via `visual.visibility` and `pause_when_hidden`.
-
-### 9.3 Neovim-native rendering and accessibility
-
-WP4 native rendering approach:
-
-- Consume `pattern_events` only; do not use an image protocol.
-- Maintain a dedicated namespace, for example `strdl_visual`, and reuse a managed `strdl://visual/native` buffer/window per native stream.
-- Steps (`style = 'steps'`): columns are subdivisions/steps, rows are cycles or active labels; extmarks apply highlight groups such as `StrdlVisualHit`, `StrdlVisualRest`, and `StrdlVisualCursor`.
-- Pianoroll: rows are notes/pitches, columns are steps; notes become short extmark spans with velocity mapped to highlight intensity.
-- Spiral: cycle/position is projected onto a coarse character grid; the nearest cell receives an extmark or virtual-text marker.
-- Redraw only dirty rows, coalesce batches at the configured `fps`, preserve cursor/scroll/folds, and clear extmarks when the stream or window is removed.
-
-Accessibility fields from `visual.accessible` are validated and applied across native rendering, image backends, and event summaries:
-
-| Field | Effect |
-| --- | --- |
-| `palette = 'default'|'colorblind'` | Selects the highlight palette; `'colorblind'` avoids red/green-only distinctions. |
-| `no_color = true` | Removes color attributes; rendering relies on glyphs/text. |
-| `reduce_motion = true` | Disables animation/cursor sweeps; redraws are discrete and paced. |
-| `ascii_only = true` | Restricts glyphs to ASCII for screen readers and simple terminals. |
-| `event_summary = true` | Emits/updates the textual event summary described below. |
-
-Textual event summary returned by `strdl.visual.summary(opts)` and printed by `:StrdlVisualSummary`:
-
-```lua
----@class strdl.VisualEventSummary
----@field source 'native'
----@field view 'steps'|'pianoroll'|'spiral'
----@field window string -- 'strdl://visual/native'
----@field cycle number
----@field events table[] -- { onset, duration, value, label, note?, velocity? }
----@field text string[]  -- stable lines, e.g. '0.00 bd (36)  0.25 hh (42)'
-```
-
-`text` is readable without color, animation, or an image backend. The summary is derived from the same `pattern_events` batch as the visual renderer.
+`:StrdlVisual`, `:StrdlVisualStop`, `:StrdlVisualSummary`, and
+`:StrdlVisualSnapshot` remain as compatibility no-ops that print guidance.
+`strdl.visual.show/stop/summary/snapshot/visibility` are retired the same way;
+`strdl.visual.status()` reports `{ enable, backend, session, image }`. PNG
+export remains a separate explicit path (`:StrdlExportPng` under
+`runtime.io.export.png`), not a visual snapshot.
 
 ---
 
@@ -1378,11 +1178,11 @@ The fallback first offers the canonical actions (`new_buffer`, `insert_at_cursor
 
 - The default session id is `default`; every API call and protocol request carries a `session`, defaulting to `default`.
 - `start()` owns the Node helper and hidden Chromium and waits until `hello` succeeds and state is `ready`. It does not start audio and performs no gesture.
-- `quit()` stops the scheduler, closes visual windows, detaches the transport, and kills the helper plus Chromium.
+- `quit()` stops the scheduler, clears inline image placements, detaches the transport, and kills the helper plus Chromium.
 - `connect()` attaches the transport to an existing session. If no helper process exists, the headless provider launches and owns one; it never performs a gesture.
-- `disconnect()` detaches the transport but leaves the helper/Chromium alive; the helper reattaches its engine on the next `connect()`. A distinct unexpected helper exit is the only event that starts bounded internal reconnect/backoff, including a fresh handshake. WP4 visual-window cleanup runs on disconnect, as well as stop, quit, and `VimLeavePre`.
+- `disconnect()` detaches the transport but leaves the helper/Chromium alive; the helper reattaches its engine on the next `connect()`. A distinct unexpected helper exit is the only event that starts bounded internal reconnect/backoff, including a fresh handshake. Inline image cleanup runs on disconnect, as well as stop, quit, and `VimLeavePre`.
 - There is **no hidden synced buffer**: Neovim buffers are the only source of code. `evaluate` receives explicit code plus `meta.bufnr`; no `get_code`/`set_code` mirroring exists.
-- `VimLeavePre` reaps helper/Chromium, closes visual windows, and drops consent state. Session persistence is never flushed automatically; it is written only by an explicit `strdl.session.save()` call.
+- `VimLeavePre` reaps helper/Chromium, clears inline image placements, and drops consent state. Session persistence is never flushed automatically; it is written only by an explicit `strdl.session.save()` call.
 - `sessions()` is experimental until P2; before then, use `status().session`.
 
 ```lua
@@ -1392,7 +1192,7 @@ The fallback first offers the canonical actions (`new_buffer`, `insert_at_cursor
 -- 'ready' --disconnect()--> 'disconnected' --connect()--> 'connecting' --> 'handshake' --> 'ready'
 -- 'ready'|'evaluating'|'disconnected' --quit()--> 'absent'
 -- errors transition to 'error'; VimLeavePre: any state -> 'absent'
--- (reap helper/Chromium, close visuals, drop consent)
+-- (reap helper/Chromium, clear inline images, drop consent)
 ```
 
 ### 11.2 Workspace and project config
@@ -1450,7 +1250,7 @@ strdl.export.configure_midi({ enable? }, callback)
 The public facade exposes the same operations as `strdl.export_wav`, `strdl.export_png`, `strdl.export_events`, `strdl.configure_osc`, and `strdl.configure_midi`. The matching commands are `:StrdlExportWav [path]`, `:StrdlExportPng [path]`, `:StrdlExportEvents [path]`, `:StrdlConfigureOsc on|off [host] [port]`, and `:StrdlConfigureMidi on|off`.
 
 - All export methods default to disabled (`runtime.io.export.wav/png/events = false`) and write only under `runtime.io.export.dir` (default `.strdl/export`). Client and helper both enforce the boundary.
-- WAV export renders the active pattern with offline `renderPatternAudio()`, writes validated RIFF/WAVE bytes, and calls `initAudio()` afterward; the result reports `audio_reinitialized`. PNG export reuses helper `visual.snapshot`. Event export writes bounded JSONL containing only redacted structured fields.
+- WAV export renders the active pattern with offline `renderPatternAudio()`, writes validated RIFF/WAVE bytes, and calls `initAudio()` afterward; the result reports `audio_reinitialized`. PNG export uses the helper's local PNG capture path and is unrelated to the retired visual snapshot command. Event export writes bounded JSONL containing only redacted structured fields.
 - OSC defaults to `enable = false`, `host = '127.0.0.1'`, `port = 8080`; MIDI defaults to `enable = false`. No socket or MIDI access is requested unless explicitly enabled through `configure_osc`/`configure_midi`.
 - `runtime.audio` defaults are `max_polyphony = 16`, `multi_channel_orbits = false`, `audio_device_name = false`, and `disable_worklets = false`. They are validated at setup, sent as `{ engine, io }` in `hello`/`connect`, and mapped to Strudel camelCase knobs by the helper. The helper gates them on the handshake-reported `@strudel/web` version (minimum 1.3.0), reports `audio.applied` / `audio.ignored`, and leaves the engine config unchanged with an `audio_knobs_ignored` warning on an unresolvable or unsupported version. `custom`/`noop` providers ignore unsupported audio safely.
 - No export or I/O action starts during evaluation. Audio still requires the existing per-session `:StrdlEnableAudio` grant before a pattern starts.
@@ -1474,12 +1274,12 @@ plugin/strdl.lua
         ├── 7. Install ftplugin buffer options, keymaps (<leader>se; built-in grr, no bare gr),
         │      and Tree-sitter start hooks.
         ├── 8. Define commands/public API wrappers, including :StrdlEnableAudio, :StrdlPerf,
-        │      :StrdlVisualSummary, :StrdlVisualSnapshot, :StrdlTutorial, bare :Strdl, and
+        │      :StrdlTutorial, bare :Strdl, retired :StrdlVisual* no-ops, and
         │      :StrdlHealth as an alias of :checkhealth strdl.
         ├── 9. Initialize logs, eval history (cap 200), status state, Strdl* autocommands, and
-        │      VimLeavePre cleanup (reap helper/Chromium, close visual windows, drop consent).
-        ├── 10. Prepare visual state/backend detector with source/window/layout/accessibility
-        │       defaults; do not start streams without config/consent gates.
+        │      VimLeavePre cleanup (reap helper/Chromium, clear inline images, drop consent).
+        ├── 10. Prepare image-only inline visuals (image.nvim backend, widget rows);
+        │       no windows, layouts, or text renderer are initialized.
         ├── 11. If Telescope is available, register the optional strdl.snippets extension;
         │       otherwise keep the parity vim.ui.select fallback ready. Never auto-eval.
         ├── 12. If session.persist = true, restore non-consent state from
@@ -1492,7 +1292,7 @@ plugin/strdl.lua
               ├── check consent state: false = no gesture, 'prompt' = ask only on explicit
               │   gesture and never auto-grant; consent is per session and not persisted
               ├── if auto_connect: connect() attaches transport without a gesture
-              └── subscribe to status/log/error/frame/pattern-events/visual-status callbacks
+              └── subscribe to status/log/error/visual_image and internal transport callbacks
 ```
 
 Initialization must not start the Node helper when `runtime.enable = false` or `provider = 'noop'`, must not open a visible browser window for the default provider, and must not start audio, visuals, OSC, MIDI, or exports without the explicit consent/config gates. All subsystems degrade independently: editing, Tree-sitter, LSP, runtime evaluation, and visuals have separate failure boundaries, so a failure in one does not disable the others.

@@ -12,11 +12,7 @@ local perf = require('strdl.perf')
 local status = require('strdl.status')
 local health_report = require('strdl.health_report')
 local eval_module = require('strdl.eval')
-local visual_state = require('strdl.visual.state')
-local visual_stream = require('strdl.visual.stream')
 
-local PNG = vim.base64.decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')
-local PNG_B64 = vim.base64.encode(PNG)
 
 local function setup_config(overrides)
   local options = { config_version = 1 }
@@ -200,35 +196,14 @@ test.run('eval and frame metrics are advisory and observable', function()
   end)
   test.eq(eval_err, nil, 'evaluation succeeds: ' .. tostring(eval_err and (eval_err.code or eval_err.message)))
 
-  local stream = visual_stream.new({ session = session })
-  local frame = {
-    stream_id = 'draw-1',
-    source = 'draw',
-    view = 'spiral',
-    window = 'strdl://visual/draw',
-    seq = 1,
-    ts_ms = 1000,
-    encoding = 'base64-png',
-    mime = 'image/png',
-    width = 1,
-    height = 1,
-    bytes = #PNG,
-    data = PNG_B64,
-  }
-  stream:queue_frame(frame)
-
   local snapshot = perf.snapshot({ history = eval_module.history({}) })
   test.eq(snapshot.complete, true, 'perf report is complete')
   test.eq(snapshot.advisory, true, 'perf budgets remain advisory')
   test.eq(snapshot.telemetry, false, 'perf report emits no telemetry')
   test.eq(snapshot.counters.eval.triggered, 1, 'eval trigger is counted')
   test.eq(snapshot.counters.eval.completed, 1, 'eval completion is counted')
-  test.eq(snapshot.counters.frame.queued, 1, 'valid frame queue is counted')
   test.eq(snapshot.budgets.eval_ms, 16, 'eval budget is reported')
   test.eq(snapshot.budgets.frame_ms, 4, 'frame budget is reported')
-  test.ok(visual_state.is_source('draw'), 'visual state contract remains intact')
-
-  stream:detach()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 

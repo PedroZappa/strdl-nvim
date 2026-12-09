@@ -97,12 +97,8 @@ function M.setup(opts)
   require('strdl.visual.runtime').setup({
     editor = editor,
     session = runtime.instance(),
-    enable = cfg.editor.runtime_visual == true,
-    reduce_motion = cfg.visual.accessible and cfg.visual.accessible.reduce_motion == true,
-    max_lines = cfg.visual.inline and cfg.visual.inline.max_lines or 18,
-    accessible = cfg.visual.accessible,
+    enable = cfg.editor.runtime_visual == true and cfg.visual.enable ~= false,
     image_backend = cfg.visual.inline and cfg.visual.inline.image_backend or false,
-    tick = true,
   })
   commands.setup(M)
   setup_complete = true

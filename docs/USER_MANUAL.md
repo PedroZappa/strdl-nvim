@@ -41,13 +41,13 @@ layers work together:
 | Filetype + Tree-sitter | Syntax highlighting, folds, incremental selection, eval ranges | Yes |
 | Language server | Completion, hover, signature help, diagnostics, navigation, refactors | Yes |
 | Headless runtime | Web Audio Strudel in a hidden Node/Chromium process | No (needed for sound) |
-| In-Neovim visuals | Draw/Hydra frame streams and a native pattern visualizer | Partly (native needs no image protocol) |
+| In-Neovim visuals | Inline `@strudel/draw` canvas PNG frames via `image.nvim` | No (visuals need image.nvim) |
 | Snippet/sample picker | Optional Telescope extension with a `vim.ui.select` fallback | Yes |
 
 The layers degrade independently. If the runtime cannot start, editing,
-highlighting, and LSP still work. If Hydra capture fails, audio and the native
-visualizer still work. If Telescope is not installed, the built-in fallback
-picker is used. There is no visible browser window in the normal workflow, and
+highlighting, and LSP still work. If `image.nvim` cannot render, one notice is
+shown, no visual is drawn, and audio still works. If Telescope is not installed,
+the built-in fallback picker is used. There is no visible browser window in the normal workflow, and
 there is no hidden "synced composition buffer": every evaluation carries an
 explicit buffer number.
 
@@ -60,8 +60,8 @@ explicit buffer number.
 - It does not simulate a browser audio gesture without explicit, per-session
   consent.
 - It does not send code, frames, or events to any external service.
-- It does not guarantee Hydra output on a terminal without a usable graphics
-  path; the native visualizer is the portable fallback.
+- It does not render any visual without a working `image.nvim` backend. There
+  is no text fallback, native grid, script, or managed visual window.
 
 ---
 
@@ -75,12 +75,12 @@ explicit buffer number.
 | Node / npm | Node `^24 \|\| ^26`, npm `>=11 <12` (required by the published server; health reports the detected versions) | Language server and runtime helper |
 | `tree-sitter-strudel` parser | `2.1.1` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
 | Chromium | Local, CDP-capable, headless-capable | Hidden runtime and capture |
-| Image backend | `vim.ui.img` (Neovim 0.13+), `image.nvim`, `ueberzugpp`, ANSI, or ASCII | Streamed draw/Hydra frames |
+| Image backend | `image.nvim` with a working terminal image backend | Inline draw canvas PNG frames |
 | `telescope.nvim` | Optional | `:Telescope strdl ...` pickers |
 
 Linux and macOS are the first-release targets. Windows is later and
-best-effort. The ANSI/ASCII and native visual fallbacks work even when no
-graphics protocol is available.
+best-effort. Audio and editing work even when no graphics protocol is
+available; visuals do not.
 
 Only two Tree-sitter query files ship with the plugin: `highlights.scm` and
 `locals.scm`. Upstream provides no `injections.scm`, `tags.scm`, `folds.scm`, or
@@ -171,7 +171,7 @@ Hydra assets are vendored locally as well.
 
 Health reports Neovim and ABI versions, parser/query status, Node/npm and
 server versions, LSP attach state, helper and Chromium candidates, runtime
-state, consent state, visual backends, Telescope availability, snippet
+state, consent state, image.nvim availability and setup guidance, Telescope availability, snippet
 directories, project config validity, and plugin conflicts. After a successful
 `:StrdlStart`, it also prints the entire negotiated `strdl/1` handshake:
 helper version, protocol version, bundled `@strudel` package versions,
@@ -223,13 +223,11 @@ strdl` and its sub-tags resolve.
    :StrdlPanic         " cancel pending/auto eval, then mute, stop, and hush
    ```
 
-7. Optionally add visuals:
-
-   ```vim
-   :StrdlVisual native     " works in any terminal, no image protocol needed
-   :StrdlVisual draw       " draw canvas frames, if an image backend is available
-   :StrdlVisual hydra      " Hydra/WebGL frames, if graphics support is available
-   ```
+7. Optionally see visuals by evaluating code with a graphics call, for example
+   `note("c4 e4")._pianoroll()`. With `image.nvim` configured, the real canvas
+   frame appears inline under the evaluated line. If it cannot render, one
+   notice is shown and no visual is drawn; audio is unaffected. The
+   `:StrdlVisual*` commands are retired no-ops that only print this guidance.
 
 8. When finished:
 
@@ -237,8 +235,9 @@ strdl` and its sub-tags resolve.
    :StrdlQuit
    ```
 
-   This stops playback, closes visual windows, and kills only processes the
-   plugin owns. `VimLeavePre` performs the same cleanup automatically.
+   This stops playback, clears inline image placements, and kills only
+   processes the plugin owns. `VimLeavePre` performs the same cleanup
+   automatically.
 
 Open `:StrdlTutorial` any time for the built-in quick-start lessons, or run
 bare `:Strdl` for a dashboard of the current session, consent, and visual
@@ -471,138 +470,69 @@ explicit.
 
 ## 8. Visuals inside Neovim
 
-Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and
-`strdl://visual/native`, all with filetype `strdl-visual`. They are non-listed,
-non-modifiable, wiped on close, and never mutate your composition buffer.
+Visuals are image-only and inline under [ADR-0041](adr/0041-image-only-inline-visuals.md).
+There are no `strdl://visual/*` windows, no `strdl-visual` buffers, no layouts,
+no draw/hydra/native source pickers, and no ASCII or native text renderer.
 
-### 8.1 Sources and views
+### 8.1 How an inline image appears
 
-| Source | What it shows | Views |
-| --- | --- | --- |
-| `draw` | `@strudel/draw` canvas frames | `pianoroll`, `punchcard`, `wordfall`, `spiral`, `pitchwheel`, `scope` |
-| `hydra` | Hydra/WebGL shader frames | single Hydra view |
-| `native` | Pattern events drawn with highlights/extmarks | `steps` (default), `pianoroll`, `spiral` |
-| `all` | Shorthand selecting the configured sources | — |
+1. Evaluate a `.strudel` buffer containing a graphics call such as
+   `note("c4 e4")._pianoroll()`.
+2. The plugin detects `_pianoroll`, `_punchcard`, `_spiral`, `_scope`,
+   `_pitchwheel`, `_spectrum`, and the plugin-specific `_animate` in the code
+   and records the source row from the latest `StrdlEvalPre` anchor.
+3. The hidden page calls the pinned `@strudel/draw` painters on a real
+   offscreen 2D canvas and emits `visual_image` with a bounded local PNG path,
+   `widget_type`, optional `seq`, `width`, `height`, and `source = 'canvas'`.
+   No pixel bytes or remote URLs cross the `strdl/1` protocol.
+4. `image.nvim` places the PNG below the evaluated source line. The composition
+   buffer is never modified and no window is opened.
+
+`editor.runtime_visual` is the image-only inline switch. `visual.image.fps`
+and `visual.image.max_frame_bytes` bound capture and transport cost.
 
 ```vim
-:StrdlVisual                 " all configured sources, default layout
-:StrdlVisual native          " source shorthand
-:StrdlVisual draw float      " source + layout
-:StrdlVisualStop             " stop all
-:StrdlVisualStop draw        " stop one source
+:StrdlEval                     " evaluate the whole buffer
+" or <leader>sE / <leader>se for a fragment
 ```
 
-Layouts are `float`, `split`, `buffer`, `focus`, and `inline`. The `focus`
-layout gives the visual window focus while keyboard return to the composition
-buffer stays a normal Neovim window command. `<leader>sv` toggles visual
-output. Capture pauses when a managed window is hidden and
-`visual.image.pause_when_hidden = true` (the default).
+### 8.2 Backend and failure behavior
 
-### 8.2.1 Inline visuals
+`visual.inline.image_backend` accepts only `'image.nvim'` (default) or `false`.
+There is no backend detection chain: no `vim.ui.img`, `ueberzugpp`, ANSI, or
+ASCII renderer is used. Install `3rd/image.nvim` with your plugin manager
+(strdl.nvim installs nothing), configure it in your own config, and use a
+terminal/backend it supports (`image.nvim` health output gives setup guidance).
 
-Inline is now the default: `:StrdlVisual` renders a text pattern widget as
-**virtual lines below the code line that was evaluated**, without opening a
-visual window, split, or new buffer. Evaluation also posts the inline widget
-by default (`visual.eval_inline = true`). Evaluation also starts the native
-event stream needed for playback-driven frames, with a bounded local clock as a
-fallback when no events arrive, so animation works without running
-`:StrdlVisual` first. Each detected widget call in the
-evaluated code produces one bounded, code-derived text widget anchored below
-the line that created it. Only Strudel's six REPL graphics methods are
-recognized: `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, and
-`_spectrum`, used as chained calls such as `note("c4 e4")._pianoroll()`.
-`.color()`, plain patterns, and other methods render no inline graphic. While a
-set plays, the inline widget animates: the playhead marker advances, sounding
-steps highlight, and the cycle readout updates. `_pitchwheel` shows an active
-pitch-class ring and `_spiral` a quantized rotating grid; `_scope` and
-`_spectrum` show coarse analyser text and fall back to a flat/empty display
-without analyser data. Both sweeps freeze under
-`visual.accessible.reduce_motion`. Pass
-`:StrdlVisual native float`
-(or set `visual.layout = 'float'`) for a window; an explicitly requested image
-source still gets one. This is **not** web-REPL parity: widget options,
-playhead, color mapping, and per-event active-step highlighting remain target
-behavior (ADR-0033) implemented incrementally by R-40–R-44. No pixel or
-canvas/WebGL fidelity is promised.
+If `image.nvim` is missing, disabled, unsupported, or a render fails, the
+plugin shows one non-modal notice per session and draws zero visuals. Audio
+evaluation is unaffected, and there is no text fallback.
 
-To check this interactively from a checkout, run `make visual-session`; it opens
-an isolated Neovim instance with an inline native visual already active. The
-procedure and expected observations are in
-[`LOCAL_DEVELOPMENT.md`](LOCAL_DEVELOPMENT.md#visual-session). This is a manual
-opt-in check, not part of `make verify`.
+Hydra may still run in the hidden engine when WebGL is available, but there is
+no Hydra visual surface in Neovim.
 
-The anchor is taken from the most recent `StrdlEvalPre` event, so evaluating a
-single line with `<leader>se` places the widget directly beneath that line. You
-can also pass an explicit `bufnr` and `source_range` through the Lua API:
+### 8.3 Retired commands and status
 
-```lua
-require('strdl').visual.show({
-  source = 'native',
-  layout = 'inline',
-  bufnr = vim.api.nvim_get_current_buf(),
-  source_range = { start_row = 3, end_row = 3 },
-})
-```
+- `:StrdlVisual`, `:StrdlVisualStop`, `:StrdlVisualSummary`, and
+  `:StrdlVisualSnapshot` are retired compatibility no-ops that print guidance;
+  they open nothing, write no PNG, and produce no text summary.
+- `strdl.visual.show/stop/summary/snapshot/visibility` are retired the same way.
+- `strdl.visual.status()` reports `{ enable, backend, session, image }`.
+- Inline images are cleared on stop, disconnect, `:StrdlQuit`, and `VimLeavePre`.
+- `:StrdlExportPng [path]` remains a separate explicit export under
+  `runtime.io.export.png`; it is not a visual snapshot.
 
-`visual.inline.max_lines` (default `18`, enough for the 16-row native grid plus
-its header) caps the widget height and
-`visual.inline.show_header` (default `true`) controls the one-line header.
-Only the `native` source can be rendered inline: PNG frames from `draw` and
-`hydra` cannot be painted inside Neovim virtual lines, so an inline request for
-those sources is rejected with `inline_source_unsupported`. Continue to use a
-window layout for PNG frames, or `:StrdlVisualSnapshot` to save one locally.
-The widget is anchored to the **last line of the evaluated range** (the line
-holding the generating expression for a whole-buffer eval), and is refreshed on
-`StrdlEvalPost` from the evaluated mini-notation string, so it appears
-immediately and does not depend on helper frame/event delivery. Live
-`pattern_events` then replace it with the running pattern grid and update its
-cycle header over time. The source buffer is never modified; only a dedicated
-extmark namespace is updated, and it is cleared on `:StrdlVisualStop`, quit,
-disconnect, and `VimLeavePre`.
+To check interactively from a checkout, run `make visual-session` (an opt-in
+image-only session, not part of `make verify`). The opt-in
+`make real-engine-inline` renders real canvas PNG frames including `_animate`.
 
-### 8.2 Image backends
+### 8.4 Accessibility
 
-Detection is feature-based, in this order:
-
-1. `vim.ui.img` (Neovim 0.13+, experimental PNG/Kitty support)
-2. `image.nvim`
-3. `ueberzugpp`
-4. ANSI half-block/Braille via `chafa` or `viu`
-5. Built-in ASCII fallback
-
-Set `visual.image.backend` explicitly to `'vim.ui.img'`, `'image.nvim'`,
-`'ueberzugpp'`, `'ansi'`, `'ascii'`, or `false` to override detection. An
-explicit override that fails reports a diagnostic instead of silently falling
-back. The native visualizer needs no image protocol at all, so it always works.
-
-Hydra requires WebGL. A capture failure is isolated: audio, evaluation, and the
-native visualizer keep working.
-
-### 8.3 Snapshot, summary, and accessibility
-
-- `:StrdlVisualSnapshot [path]` / `strdl.visual.snapshot({ path = ... })`
-  writes a local PNG from the helper's `visual.snapshot` or, failing that, the
-  most recent buffered `draw`/`hydra` frame. Native has no image snapshot.
-- `:StrdlVisualSummary` / `strdl.visual.summary()` prints a textual event
-  summary; it is the text equivalent for native visuals.
-- `strdl.visual.status({ source = 'all' })` reports source, layout, backend,
-  and visibility. `strdl.visual.visibility({ source, visible, window, session })`
-  sends the visibility state for a managed window.
-
-Accessibility options under `visual.accessible`:
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `palette` | `'default'` | `'colorblind'` selects the colorblind native highlight group |
-| `no_color` | `false` | Remove native highlight attributes |
-| `reduce_motion` | `false` | Freeze the spiral radius between cycles |
-| `ascii_only` | `false` | Map non-ASCII glyphs to ASCII |
-| `event_summary` | `false` | Emit structured `StrdlLog` event summaries |
-
-Frames are bounded and rate-limited. Malformed frames are discarded as
-`frame_invalid`, oversize frames (over `visual.image.max_frame_bytes`) as
-`frame_oversize`; frames are never truncated. When the renderer falls behind,
-older queued frames are dropped so the newest wins.
+Visuals rely on your terminal's image backend; there is no text equivalent,
+highlight palette, glyph option, or focus layout. Runtime, consent, and health
+state remain readable as text through the statusline, `:StrdlInfo`, logs, and
+`:checkhealth strdl`. An unusable image backend is reported once and never
+silently swapped for another renderer.
 
 ---
 
@@ -677,7 +607,7 @@ Omitting a path writes a default filename in the export directory.
 | Command | Lua API | Result |
 | --- | --- | --- |
 | `:StrdlExportWav [path]` | `strdl.export_wav({ path?, session? }, cb)` | Render the active pattern to WAV and reinitialize audio afterward |
-| `:StrdlExportPng [path]` | `strdl.export_png({ path?, source?, window? }, cb)` | Helper-side PNG snapshot for `draw`/`hydra` |
+| `:StrdlExportPng [path]` | `strdl.export_png({ path?, source?, window? }, cb)` | Helper-side local PNG export for `draw`/`hydra` (not a visual snapshot) |
 | `:StrdlExportEvents [path]` | `strdl.export_events({ path?, session? }, cb)` | Redacted structured events as JSONL |
 
 Event logs contain only redacted structured fields — never composition code or
@@ -750,16 +680,9 @@ require('strdl').setup({
   },
 
   visual = {
-    layout = 'float',
-    image = { backend = 'auto', fps = 15, pause_when_hidden = true },
-    native = { style = 'steps' },
-    accessible = {
-      palette = 'default',
-      no_color = false,
-      reduce_motion = false,
-      ascii_only = false,
-      event_summary = false,
-    },
+    enable = true,
+    inline = { image_backend = 'image.nvim' },
+    image = { fps = 15, max_frame_bytes = 1048576 },
   },
 
   snippets = { dirs = {}, trust_external = 'warn' },
@@ -780,8 +703,10 @@ Important rules:
 - `runtime.provider` accepts `headless`, `custom`, or `noop`.
   `runtime.enable = false` and `provider = 'noop'` are first-class editing-only
   modes.
-- `visual.layout` accepts `float`, `split`, `buffer`, or `focus`;
-  `visual.native.style` accepts `steps`, `pianoroll`, or `spiral`.
+- `visual.inline.image_backend` accepts only `'image.nvim'` or `false`;
+  `visual.image.fps` and `visual.image.max_frame_bytes` bound inline frames.
+  Sources, layouts, native views, and accessibility glyph options were removed
+  by ADR-0041 and are ignored with warnings.
 - `ui.logs` accepts `quickfix` or `scratch`; `debug.level` accepts `debug`,
   `info`, `warn`, or `error`.
 - Unknown keys produce a non-modal warning and are dropped — they are never
@@ -806,8 +731,8 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
 | `:StrdlEnableAudio` | Grant per-session audio consent |
-| `:StrdlVisual [source] [layout]` / `:StrdlVisualStop [source]` | Visual streams |
-| `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Text summary / PNG snapshot |
+| `:StrdlVisual [source] [layout]` / `:StrdlVisualStop [source]` | Retired no-ops (image-only guidance) |
+| `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (no summary or PNG) |
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Local exports |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | External I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers |
@@ -863,12 +788,13 @@ strdl.tempo(bpm); strdl.mute(state)
 strdl.start(); strdl.quit(); strdl.connect(); strdl.disconnect()
 strdl.grant_autoplay()
 
-strdl.visual.show({ source = 'native', layout = 'float' })
-strdl.visual.stop({ source = 'all' })
-strdl.visual.status({ source = 'all' })
-strdl.visual.summary({})
-strdl.visual.snapshot({ path = nil, source = 'draw' })
-strdl.visual.visibility({ source, visible, window, session })
+strdl.visual.status()                 -- { enable, backend, session, image }
+-- Retired compatibility no-ops (legacy args ignored; guidance only):
+strdl.visual.show(opts)
+strdl.visual.stop(opts)
+strdl.visual.summary(opts)
+strdl.visual.snapshot(opts)
+strdl.visual.visibility(opts)
 
 strdl.snippets.pick({ filter = nil })
 strdl.snippets.available()
@@ -923,8 +849,10 @@ with fields such as `state`, `session`, `provider`, `consent`, `attached`,
 `history_count`. `health_report()` returns a local JSON string with schema
 `strdl/health_report/1`.
 
-`visual_frame`, `pattern_events`, `visual_status`, and `visual_visibility` are
-delivered through provider callbacks, not extra user autocommands.
+`visual_image` is delivered through provider callbacks, not extra user
+autocommands. Helper-internal `pattern_events`/`visual_status`/
+`visual_visibility` events remain on the transport-only native stream and are
+not rendered.
 
 ---
 
@@ -943,9 +871,9 @@ start it prints the full negotiated handshake rather than guessing versions.
 | Evaluation refused for valid-looking code | Known grammar gaps; `runtime.safety.require_parse_ok` is `true` by default |
 | Auto-eval changed playback | `auto_eval_mode` defaults to `refresh_only`; it cannot start a set |
 | A fragment wiped named `$:` patterns | Fragments use `should_hush = false`; an unsafe fragment falls back to buffer eval |
-| Hydra is blank but audio works | Hydra needs WebGL; use the native source, check capabilities in health |
-| Images do not appear | Check the selected backend and terminal graphics support |
-| Visual window stays open after disconnect | `:StrdlDisconnect` detaches; use `:StrdlVisualStop` or `:StrdlQuit` |
+| No inline image but audio works | Check that the code has a graphics call, `image.nvim` is configured, and terminal graphics work; one notice is shown when rendering fails |
+| Hydra is blank but audio works | Hydra needs WebGL and has no Neovim visual surface; no image is rendered from it |
+| Image remains after disconnect | Inline images clear on disconnect/stop/quit; `:StrdlVisualStop` is a retired no-op |
 | Snippet path rejected | `snippets.trust_external` mode; accept via `strdl.workspace.accept_external(path)` in `warn` mode |
 | Helper reports a version mismatch | Confirm `config_version = 1` and `protocol_version = 'strdl/1'` |
 | Helper exited unexpectedly | Check `StrdlStatusChanged.reason` and the matching `StrdlLog` entry |
@@ -974,7 +902,7 @@ make docs-tags                  # generate doc/tags locally
 make dev-config                 # portable dev config using published npm packages
 make install-runtime            # opt-in helper deps + vendored Strudel/Hydra assets
 make dev-session                # isolated interactive Neovim feature check
-make visual-session             # isolated interactive visual check (inline + draw)
+make visual-session             # isolated interactive image-only visual check
 make bootstrap                  # opt-in LSP + parser install
 make parser-install             # explicit opt-in parser download/build
 make helper-refresh             # opt-in helper reinstall + re-vendor
@@ -988,8 +916,8 @@ config directory, the plugin loaded from this checkout, and a Hydra/draw demo
 pattern in `examples/hydra-demo.strudel`. The session exports `CHROMIUM_PATH`
 when a system browser is found and starts the hidden runtime automatically; it
 checks prerequisites but never installs or builds anything itself. Inside that
-session, run `:StrdlEnableAudio` for sound, then `:StrdlEval`, `:StrdlVisual
-hydra`, and `:StrdlVisual draw`. If the runtime failed to start, the session
+session, run `:StrdlEnableAudio` for sound, then `:StrdlEval` on a pattern with
+a graphics call to see the inline image. If the runtime failed to start, the session
 prints the error instead of silently leaving evaluation unavailable.
 
 `tests/run.sh` is the authoritative test gate. Named layers are `all`, `unit`,
@@ -1015,9 +943,10 @@ setup.
   no-argument `:StrdlEval` does.
 - **Fragment** — explicit node/line/selection evaluation composed with
   declarations and imports (`should_hush = false`).
-- **Source** — visual selector: `draw`, `hydra`, `native`, or `all`.
-- **Steps** — canonical name of the grid-style native view; older planning
-  documents used a different hyphenated name.
+- **Source** — helper-side transport label used to drive inline image emission;
+  not a Neovim visual selector.
+- **Visual image** — local PNG path plus `widget_type` and optional geometry,
+  rendered inline by `image.nvim`; the only visual event.
 - **Session** — named runtime ownership scope; `default` until multi-session
   support is defined.
 - **Gesture / grant** — browser autoplay gesture; the explicit per-session
@@ -1029,8 +958,8 @@ setup.
   `strdl/1`.
 - **Reconnect** — bounded internal exponential retry after an unexpected
   helper exit; it re-handshakes and reattaches the engine.
-- **Snapshot / summary** — local PNG from the helper or a buffered draw/hydra
-  frame / textual description of active visuals. Native uses the summary.
+- **Snapshot / summary** — retired visual commands and APIs that now only print
+  guidance; no PNG, window, or text summary is produced. PNG export is separate.
 - **Trust warning** — non-modal warning before a project supplies paths outside
   configured snippet/sample roots.
 

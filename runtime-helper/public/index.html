@@ -79,107 +79,9 @@
       }
     }
 
-    // Records the primitives used by @strudel/draw painters as compact
-    // geometry instead of pixels. Never touches a real canvas or the DOM.
-    function geometryContext(width, height, limit = 512) {
-      const shapes = [];
-      let path = [];
-      const push = (shape) => {
-        if (shapes.length < limit) {
-          shapes.push(shape);
-        }
-      };
-      const context = {
-        canvas: { width, height },
-        fillStyle: '#fff',
-        strokeStyle: '#fff',
-        globalAlpha: 1,
-        lineWidth: 1,
-        lineCap: 'butt',
-        font: '',
-        textBaseline: '',
-        clearRect() {},
-        fillRect(x, y, w, h) {
-          push({ kind: 'rect', x, y, w, h, color: this.fillStyle, alpha: this.globalAlpha, fill: true });
-        },
-        strokeRect(x, y, w, h) {
-          push({ kind: 'rect', x, y, w, h, color: this.strokeStyle, alpha: this.globalAlpha, stroke: true });
-        },
-        beginPath() {
-          path = [];
-        },
-        moveTo(x, y) {
-          path.push({ x, y });
-        },
-        lineTo(x, y) {
-          path.push({ x, y });
-        },
-        arc(x, y, r, from, to) {
-          push({ kind: 'arc', x, y, r, from, to, color: this.strokeStyle, alpha: this.globalAlpha });
-        },
-        stroke() {
-          if (path.length > 1) {
-            push({ kind: 'poly', points: path.slice(), color: this.strokeStyle, alpha: this.globalAlpha });
-          }
-          path = [];
-        },
-        fill() {
-          if (path.length > 1) {
-            push({ kind: 'poly', points: path.slice(), color: this.fillStyle, alpha: this.globalAlpha, fill: true });
-          }
-          path = [];
-        },
-        fillText(text, x, y) {
-          push({ kind: 'text', text: String(text), x, y, color: this.fillStyle, alpha: this.globalAlpha });
-        },
-      };
-      return { ctx: context, shapes };
-    }
-
-    // Replays recorded primitives onto an offscreen canvas for the opt-in
-    // image.nvim path. Only a local PNG path crosses the protocol.
-    function geometryToPng(shapes, width, height) {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          return null;
-        }
-        ctx.clearRect(0, 0, width, height);
-        for (const shape of shapes) {
-          ctx.globalAlpha = Number.isFinite(shape.alpha) ? shape.alpha : 1;
-          ctx.fillStyle = shape.color && shape.color !== 'transparent' ? shape.color : '#ffffff';
-          ctx.strokeStyle = ctx.fillStyle;
-          if (shape.kind === 'rect' && shape.fill) {
-            ctx.fillRect(shape.x || 0, shape.y || 0, shape.w || 0, shape.h || 0);
-          } else if (shape.kind === 'rect') {
-            ctx.strokeRect(shape.x || 0, shape.y || 0, shape.w || 0, shape.h || 0);
-          } else if (shape.kind === 'text' && shape.text) {
-            ctx.font = '10px monospace';
-            ctx.fillText(shape.text, shape.x || 0, shape.y || 0);
-          } else if (shape.kind === 'arc') {
-            ctx.beginPath();
-            ctx.arc(shape.x || 0, shape.y || 0, shape.r || 0, shape.from || 0, shape.to || 0);
-            ctx.stroke();
-          } else if (shape.kind === 'poly' && Array.isArray(shape.points)) {
-            ctx.beginPath();
-            shape.points.forEach((point, index) => {
-              if (index === 0) ctx.moveTo(point.x, point.y); else ctx.lineTo(point.x, point.y);
-            });
-            ctx.stroke();
-          }
-        }
-        return canvas.toDataURL('image/png');
-      } catch {
-        return null;
-      }
-    }
-
     // Renders the pinned painter on a real offscreen 2D canvas. No DOM widget
     // canvas is captured and no pixels enter strdl/1: only a local PNG path
-    // crosses the binding. geometryToPng remains the fallback.
+    // crosses the binding.
     function widgetCanvasFrame(width, height, paint) {
       try {
         const w = Math.floor(Number(width));
@@ -548,55 +450,37 @@
             if (events.length === 0) {
               return null;
             }
-            const emitGeometry = (widgetType, width, height, paint) => {
-              if (typeof window.__strdlEmitGeometry !== 'function') {
+            const emitCanvasFrame = (widgetType, width, height, paint) => {
+              if (typeof window.__strdlEmitInlineImage !== 'function') {
                 return;
               }
               try {
-                const geometry = geometryContext(width, height);
-                paint(geometry.ctx);
-                if (geometry.shapes.length > 0) {
-                  const seq = patternGeometrySeq++;
-                  window.__strdlEmitGeometry({
-                    stream_id: 'native-1', source: 'native', view: 'steps',
-                    seq, time, phase,
-                    widget_id: 'inline_' + widgetType + '_0', widget_type: widgetType,
-                    shapes: geometry.shapes,
-                  });
-                  if (typeof window.__strdlEmitInlineImage === 'function') {
-                    const frame = widgetCanvasFrame(width, height, paint);
-                    if (frame) {
-                      window.__strdlEmitInlineImage({
-                        widget_type: widgetType, seq, data_url: frame.data_url,
-                        width: frame.width, height: frame.height, source: 'canvas',
-                      });
-                    } else {
-                      const data_url = geometryToPng(geometry.shapes, width, height);
-                      if (data_url) {
-                        window.__strdlEmitInlineImage({
-                          widget_type: widgetType, seq, data_url,
-                        });
-                      }
-                    }
-                  }
+                const frame = widgetCanvasFrame(width, height, paint);
+                if (!frame) {
+                  return;
                 }
+                window.__strdlEmitInlineImage({
+                  widget_type: widgetType, seq: patternGeometrySeq++,
+                  data_url: frame.data_url,
+                  width: frame.width, height: frame.height, source: 'canvas',
+                });
               } catch {
-                // Geometry is additive; the local renderer remains the fallback.
+                // Additive visuals never affect audio or evaluation.
               }
             };
             if (drawModule && haps.length > 0) {
               if (typeof drawModule.__pianoroll === 'function') {
-                emitGeometry('_pianoroll', 500, 60, (ctx) => drawModule.__pianoroll({
+                emitCanvasFrame('_pianoroll', 500, 60, (ctx) => drawModule.__pianoroll({
                   time, haps, ctx, cycles: 4, playhead: 0.5, fold: 1,
                 }));
               }
               if (typeof drawModule.pitchwheel === 'function') {
-                emitGeometry('_pitchwheel', 200, 200, (ctx) => drawModule.pitchwheel({
+                emitCanvasFrame('_pitchwheel', 200, 200, (ctx) => drawModule.pitchwheel({
                   haps, ctx,
                 }));
               }
               if (typeof drawModule.getPunchcardPainter === 'function') {
-                emitGeometry('_punchcard', 500, 60, (ctx) => {
+                emitCanvasFrame('_punchcard', 500, 60, (ctx) => {
                   const painter = drawModule.getPunchcardPainter({ fold: 1 });
                   painter(ctx, time, haps, [-2, 2]);
                 });
@@ -605,19 +489,19 @@
                 const painters = [];
                 pattern.spiral().queryArc(0, 0, { painters });
                 for (const painter of painters) {
-                  emitGeometry('_spiral', 275, 275, (ctx) => painter(ctx, time, haps, [-2, 2]));
+                  emitCanvasFrame('_spiral', 275, 275, (ctx) => painter(ctx, time, haps, [-2, 2]));
                 }
               }
               const analyzer = typeof globalThis.__strdlAnalyzer === 'function'
                 ? globalThis.__strdlAnalyzer() : null;
               if (analyzer) {
                 if (analyzer.time && typeof web.drawTimeScope === 'function') {
-                  emitGeometry('_scope', 500, 60, (ctx) => web.drawTimeScope(analyzer.time, {
+                  emitCanvasFrame('_scope', 500, 60, (ctx) => web.drawTimeScope(analyzer.time, {
                     ctx, pos: 0.5, scale: 1, align: true,
                   }));
                 }
                 if (analyzer.frequency && typeof web.drawFrequencyScope === 'function') {
-                  emitGeometry('_spectrum', 200, 200, (ctx) => web.drawFrequencyScope(analyzer.frequency, {
+                  emitCanvasFrame('_spectrum', 200, 200, (ctx) => web.drawFrequencyScope(analyzer.frequency, {
                     ctx, min: -80, max: 0,
                   }));
                 }

@@ -2,10 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { event } from './protocol.mjs';
-import { normalizeGeometry } from './geometry.mjs';
 
 const LOG_BINDING = '__strdlEmitLog';
-const GEOMETRY_BINDING = '__strdlEmitGeometry';
 const IMAGE_BINDING = '__strdlEmitInlineImage';
 const LEVELS = new Set(['debug', 'info', 'warn', 'error']);
 
@@ -168,14 +166,6 @@ export async function attachPageEvents(page, emit, session = 'default', options 
         // Image output is additive; a failed local write never affects audio.
       }
     });
-    await page.exposeFunction(GEOMETRY_BINDING, (detail) => {
-      try {
-        const params = normalizeGeometry(detail);
-        emit(event('visual_geometry', { ...params, session }));
-      } catch {
-        // Malformed geometry is additive and ignored; never fail playback.
-      }
-    });
     bindingInstalled = true;
   }
 
@@ -190,7 +180,7 @@ export async function attachPageEvents(page, emit, session = 'default', options 
       detach();
     }
     if (bindingInstalled && typeof page?.removeExposedFunction === 'function') {
-      for (const binding of [LOG_BINDING, GEOMETRY_BINDING, IMAGE_BINDING]) {
+      for (const binding of [LOG_BINDING, IMAGE_BINDING]) {
         try {
           await page.removeExposedFunction(binding);
         } catch (error) {

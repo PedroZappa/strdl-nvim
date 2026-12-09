@@ -7,7 +7,7 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
 nvim_bin=${NVIM:-nvim}
-demo="$plugin_root/examples/hydra-demo.strudel"
+demo="$plugin_root/examples/visual-demo.strudel"
 
 usage() {
   printf '%s\n' \
