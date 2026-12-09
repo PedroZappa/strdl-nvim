@@ -42,15 +42,6 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 
 ## Outstanding work
 
-### R-67 — Spiral and pitchwheel visualizers
-
-- [ ] **Status:** Proposed; blocked by R-65.
-- **Priority:** P2.
-- **Outcome:** add backend-independent spiral and pitchwheel geometry, including
-  polar/pitch-wheel coordinates, active/inactive states, playhead, EDO/root
-  support, and documented terminal approximations.
-- **Depends on:** R-65; verified upstream `spiral.mjs` / `pitchwheel.mjs`.
-
 ### R-68 — Pattern-driven animation
 
 - [ ] **Status:** Proposed; blocked by R-65 and R-66.
@@ -90,7 +81,7 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 ## Deferred and completed work
 
 - Recorded non-goals (R-24–R-33), the v1.0.0 release gate, every completed item
-  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-65/R-66 records are preserved in
+  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-65/R-66/R-67 records are preserved in
   [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md). They
   are not reopened here. R-61's phased breakdown remains in
   [`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md), R-62's in

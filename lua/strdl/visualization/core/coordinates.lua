@@ -55,6 +55,14 @@ function M.freq_to_midi(freq)
   return 69 + 12 * math.log(freq / 440, 2)
 end
 
+function M.midi_to_freq(note)
+  note = finite(note, nil)
+  if not note then
+    return nil
+  end
+  return 440 * 2 ^ ((note - 69) / 12)
+end
+
 local NOTE_OFFSETS = { c = 0, d = 2, e = 4, f = 5, g = 7, a = 9, b = 11 }
 
 function M.note_to_midi(note)

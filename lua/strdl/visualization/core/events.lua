@@ -1,5 +1,7 @@
 local M = {}
 
+local coordinates = require('strdl.visualization.core.coordinates')
+
 local MAX_EVENTS = 256
 local MAX_TAGS = 8
 local MAX_ABS_TIME = 1e6
@@ -57,6 +59,41 @@ function M.normalize(raw)
     s = string_value(raw.s, 64),
     active = type(raw.active) == 'boolean' and raw.active or nil,
   }
+  if bounded(raw.edo, 1e4) then
+    event.edo = math.max(1, math.floor(bounded(raw.edo, 1e4)))
+  end
+  local root = bounded(raw.root, MAX_ABS_TIME)
+  if not root and type(raw.root) == 'string' then
+    local midi = coordinates.note_to_midi(raw.root)
+    root = midi and coordinates.midi_to_freq(midi) or nil
+  end
+  if root and root > 0 then
+    event.root = root
+  end
+  if type(raw.degreeIndexes) == 'table' then
+    event.degree_indexes = {}
+    for index, value in ipairs(raw.degreeIndexes) do
+      if index > 64 then
+        break
+      end
+      local degree = bounded(value, 1e4)
+      if degree then
+        event.degree_indexes[#event.degree_indexes + 1] = math.floor(degree)
+      end
+    end
+  end
+  if type(raw.intLabels) == 'table' then
+    event.int_labels = {}
+    for index, label in ipairs(raw.intLabels) do
+      if index > 64 then
+        break
+      end
+      local value = string_value(label, 32)
+      if value then
+        event.int_labels[#event.int_labels + 1] = value
+      end
+    end
+  end
   if type(raw.source_range) == 'table' then
     local start = bounded(raw.source_range.start, MAX_ABS_TIME)
     local stop = bounded(raw.source_range['end'], MAX_ABS_TIME)

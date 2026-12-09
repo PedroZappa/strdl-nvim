@@ -5,11 +5,10 @@
 [ADR-0042](adr/0042-layered-visualization-engine.md).
 
 **Status:** ADR-0042 accepted 2026-12-09. Phase 0 research, the full R-65
-renderer-free foundation (including shared history/painter infrastructure), and
-R-66 piano roll/punchcard calculations are implemented. No renderer or visual
-window is implemented. Evidence:
-`NO_COLOR=1 make test-layer LAYER=visualization` passed 22 checks across 5 specs,
-and `NO_COLOR=1 make check` passed 315 checks across 45 specs.
+renderer-free foundation, R-66 piano roll/punchcard, and R-67 spiral/pitchwheel
+geometry are implemented. No renderer or visual window is implemented. Evidence:
+`NO_COLOR=1 make test-layer LAYER=visualization` passed 27 checks across 6 specs,
+and `NO_COLOR=1 make check` passed 320 checks across 46 specs.
 
 ## 0. Reconciliation with the current plugin
 
