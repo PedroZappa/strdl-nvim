@@ -42,15 +42,6 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 
 ## Outstanding work
 
-### R-69 — Audio scope and spectrum
-
-- [ ] **Status:** Proposed; blocked by audio analyser integration.
-- **Priority:** P2.
-- **Outcome:** define an audio-sample interface and add time-domain and
-  frequency-domain visualizations from real analyser data, not pattern events.
-- **Depends on:** verified upstream locations for scope/spectrum; audio analyser
-  availability.
-
 ### R-70 — Editor visualization integration
 
 - [ ] **Status:** Proposed; blocked by R-65/R-66.
@@ -72,7 +63,7 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 ## Deferred and completed work
 
 - Recorded non-goals (R-24–R-33), the v1.0.0 release gate, every completed item
-  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-65/R-66/R-67/R-68 records are preserved in
+  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-65/R-66/R-67/R-68/R-69 records are preserved in
   [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md). They
   are not reopened here. R-61's phased breakdown remains in
   [`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md), R-62's in

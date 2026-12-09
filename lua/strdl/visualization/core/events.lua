@@ -5,6 +5,8 @@ local coordinates = require('strdl.visualization.core.coordinates')
 local MAX_EVENTS = 256
 local MAX_TAGS = 8
 local MAX_ABS_TIME = 1e6
+-- The helper downsamples analyser data to this many samples per domain.
+local MAX_ANALYZER_SAMPLES = 64
 
 local function finite(value)
   if type(value) ~= 'number' then
@@ -124,14 +126,48 @@ function M.normalize(raw)
   return event
 end
 
+local function sample_array(raw)
+  if type(raw) ~= 'table' then
+    return nil
+  end
+  local out = {}
+  for index, value in ipairs(raw) do
+    if index > MAX_ANALYZER_SAMPLES then
+      break
+    end
+    local sample = bounded(value, 1e4)
+    if sample then
+      out[#out + 1] = sample
+    end
+  end
+  return #out > 0 and out or nil
+end
+
+-- Real analyser samples from the helper, kept separate from pattern events.
+function M.normalize_analyzer(raw)
+  if type(raw) ~= 'table' then
+    return nil
+  end
+  local out = {
+    time = sample_array(raw.time),
+    frequency = sample_array(raw.frequency),
+  }
+  if not out.time and not out.frequency then
+    return nil
+  end
+  return out
+end
+
 function M.normalize_batch(raw)
-  local out = { events = {}, dropped = 0, cycle = nil, time = nil, phase = nil }
+  local out = { events = {}, dropped = 0, cycle = nil, time = nil, phase = nil,
+    analyzer = nil }
   if type(raw) ~= 'table' then
     return out
   end
   out.cycle = bounded(raw.cycle, MAX_ABS_TIME)
   out.time = bounded(raw.time, MAX_ABS_TIME)
   out.phase = bounded(raw.phase, MAX_ABS_TIME)
+  out.analyzer = M.normalize_analyzer(raw.analyzer)
   local events = type(raw.events) == 'table' and raw.events or {}
   for index, item in ipairs(events) do
     if #out.events >= MAX_EVENTS then

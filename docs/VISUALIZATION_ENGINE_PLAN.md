@@ -6,10 +6,16 @@
 
 **Status:** ADR-0042 accepted 2026-12-09. Phase 0 research, the full R-65
 renderer-free foundation, R-66 piano roll/punchcard, R-67 spiral/pitchwheel
-geometry, and R-68 pattern-driven animation are implemented. No renderer or
-visual window is implemented. Evidence:
-`NO_COLOR=1 make test-layer LAYER=visualization` passed 34 checks across 7 specs,
-and `NO_COLOR=1 make check` passed 333 checks across 47 specs.
+geometry, R-68 pattern-driven animation, and R-69 analyser-driven scope/spectrum
+are implemented. No renderer or visual window is implemented. Evidence:
+`NO_COLOR=1 make test-layer LAYER=visualization` passed 38 checks across 8 specs,
+and `NO_COLOR=1 make check` passed 337 checks across 48 specs.
+
+**Analyser availability:** the helper already attaches bounded time/frequency
+samples to `pattern_events` from `web.getAnalyzerData`, so R-69 needed no new
+protocol event or dependency. The spectrum visualizer implements the upstream
+`drawFrequencyScope` bar geometry; `drawSpectrum`'s scrolling frame buffer is a
+presentation concern and is deliberately not emulated.
 
 **Documented interpretation:** upstream `zoomIn(f)` composes `rescale(f)` with
 `.move(d, d)` where `d = (1 - f) / 2`. The published 1.3.0 packages do not expose
