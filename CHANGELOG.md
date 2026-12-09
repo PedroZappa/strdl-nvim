@@ -19,7 +19,8 @@ published on 2026-11-30 at release commit `e330338`.
 - `:StrdlBootstrap` / `make bootstrap` now detects a stale installed LSP by reading its package version and reinstalls the pinned build; previously any existing executable was reported ready even when it was 1.3.0 versus the 1.4.0 pin.
 - Hidden Chromium is no longer launched with Playwright's default `--mute-audio` flag. Audio still requires an explicit per-session grant via `:StrdlEnableAudio` / `strdl.grant_autoplay()`, but once granted the Web Audio output is no longer silenced at the browser level. Restart an already-running session so the helper relaunches Chromium with the corrected launch options.
 - Dev launchers (`make dev-nvim`, `make dev-session`, `make visual-session`) now validate browser candidates with `--version` before setting `CHROMIUM_PATH`, so a broken `chromium` wrapper or a missing inherited env var no longer leaves the runtime in `browser_unavailable` / `state: error`.
-- The hidden engine now reports Strudel evaluation failures back to the client instead of returning `ok: true` with a silent no-op. Sample-based patterns such as `s("bd")` still need a sample map, which the offline helper does not bundle; use synth sounds such as `s("sine")` or `note("c4 e4 g4").s("saw")` until local sample assets are added.
+- The hidden engine now reports Strudel evaluation failures back to the client instead of returning `ok: true` with a silent no-op; full sample support is provided by network sample maps while synth sounds still work offline.
+- Inline visual flicker was reduced: the default `visual.image.fps` is now 6, cursor-move re-renders were removed for native kitty placement, and the pianoroll canvas fills the active note (`fillActive: true`) so three notes show three rows.
 
 ### Added
 

@@ -471,7 +471,7 @@
             if (drawModule && haps.length > 0) {
               if (typeof drawModule.__pianoroll === 'function') {
                 emitCanvasFrame('_pianoroll', 500, 60, (ctx) => drawModule.__pianoroll({
-                  time, haps, ctx, cycles: 4, playhead: 0.5, fold: 1,
+                  time, haps, ctx, cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
                 }));
               }
               if (typeof drawModule.pitchwheel === 'function') {

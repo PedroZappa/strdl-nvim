@@ -46,12 +46,12 @@ function M.available()
     and type(state.api.from_file) == 'function'
 end
 
-local function image_key(bufnr, widget_type)
-  return tostring(bufnr) .. ':' .. tostring(widget_type or 'default')
+local function image_key(bufnr, widget_type, widget_key)
+  return tostring(bufnr) .. ':' .. tostring(widget_key or widget_type or 'default')
 end
 
 local function release(record)
-  state.images[image_key(record.bufnr, record.widget_type)] = nil
+  state.images[image_key(record.bufnr, record.widget_type, record.widget_key)] = nil
   if type(record.image.clear) == 'function' then
     pcall(function()
       record.image:clear()
@@ -61,7 +61,7 @@ end
 
 function M.clear(bufnr, widget_type)
   if widget_type then
-    local key = image_key(bufnr, widget_type)
+    local key = image_key(bufnr, nil, widget_type)
     local record = state.images[key]
     state.images[key] = nil
     if not record then
@@ -106,7 +106,8 @@ function M.render(bufnr, row, opts)
     return false
   end
   local widget_type = type(opts.widget_type) == 'string' and opts.widget_type or 'default'
-  local key = image_key(bufnr, widget_type)
+  local widget_key = type(opts.widget_key) == 'string' and opts.widget_key or widget_type
+  local key = image_key(bufnr, widget_type, widget_key)
   local y = math.max(0, math.floor(tonumber(row) or 0))
   local width, height = image_size(opts)
   local record = state.images[key]
@@ -131,11 +132,11 @@ function M.render(bufnr, row, opts)
   local window = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
   local ok, image = pcall(state.api.from_file, opts.path, {
     id = 'strdl-inline-' .. tostring(bufnr) .. '-'
-      .. (widget_type:gsub('[^%w_]', '_')),
+      .. (widget_key:gsub('[^%w_]', '_')),
     window = window,
     buffer = bufnr,
     inline = true,
-    with_virtual_padding = false,
+    with_virtual_padding = true,
     x = 0,
     y = y,
     width = width,
@@ -150,7 +151,7 @@ function M.render(bufnr, row, opts)
     end)
   end
   state.images[key] = {
-    image = image, bufnr = bufnr, widget_type = widget_type,
+    image = image, bufnr = bufnr, widget_type = widget_type, widget_key = widget_key,
     path = opts.path, y = y, width = width, height = height,
   }
   return true

@@ -120,6 +120,7 @@ export default [
       assert.ok(html.includes('tidal-drum-machines.json'), 'uses the upstream drum-machine map');
       assert.ok(html.includes('Dirt-Samples.json'), 'uses the upstream Dirt-Samples map');
       assert.ok(html.includes('sampleRegistration'), 'evaluation waits for sample registration');
+      assert.ok(html.includes('fillActive: true'), 'pianoroll fills the active note too');
       assert.ok(html.indexOf('repl.evaluate(evalCode, autostart, shouldHush)')
         < html.indexOf('editor.repl.evaluate(evalCode, autostart, shouldHush)'),
       'the web playback instance is preferred over the editor instance');

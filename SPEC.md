@@ -335,7 +335,7 @@ require('strdl').setup({
   visual = {
     enable = true,
     inline = { image_backend = 'image.nvim' },
-    image = { fps = 15, max_frame_bytes = 1048576 },
+    image = { fps = 6, max_frame_bytes = 1048576 },
   },
 
   workspace = {

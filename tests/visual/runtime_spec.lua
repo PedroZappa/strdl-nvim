@@ -91,6 +91,36 @@ test.run('source rows are recorded for image placement only', function()
   runtime_visual.shutdown()
 end)
 
+test.run('duplicate graphic methods render at every source row', function()
+  local session = fake_session()
+  local calls = {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'image.nvim', image_renderer = renderer(calls),
+  })
+  local bufnr = scratch()
+  test.eq(runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', row = 1 },
+    { name = '_punchcard', row = 2 },
+    { name = '_pianoroll', row = 4 },
+  }), true, 'widgets recorded')
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
+  } })
+  test.eq(#calls, 2, 'both pianoroll anchors rendered')
+  local rows = {}
+  for _, call in ipairs(calls) do
+    rows[#rows + 1] = call.row
+  end
+  table.sort(rows)
+  test.eq(rows[1], 1, 'first anchor row')
+  test.eq(rows[2], 4, 'second anchor row')
+  test.ok(calls[1].opts.widget_key ~= calls[2].opts.widget_key,
+    'each anchor has its own image key')
+  runtime_visual.shutdown()
+end)
+
 test.run('failed image render produces no visual and one notice', function()
   local session = fake_session()
   local calls = {}
@@ -264,6 +294,27 @@ test.run('eval post without code uses the eval pre anchor', function()
   })
   test.eq(runtime_visual.status().widgets, 2, 'widget rows registered from pre anchor')
   visual.shutdown()
+  runtime_visual.shutdown()
+end)
+
+test.run('cursor redraw is deferred after Neovim paints', function()
+  local session = fake_session()
+  local calls = {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'image.nvim', image_renderer = renderer(calls),
+  })
+  local bufnr = scratch()
+  runtime_visual.note_widgets(bufnr, { { name = '_pianoroll', row = 1 } })
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
+  } })
+  local before = #calls
+  runtime_visual.schedule_redraw()
+  test.eq(#calls, before, 'no synchronous render during the cursor autocmd')
+  vim.wait(100)
+  test.eq(#calls, before + 1, 'placeholders are re-asserted after the redraw')
   runtime_visual.shutdown()
 end)
 

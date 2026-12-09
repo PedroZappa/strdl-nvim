@@ -13,8 +13,10 @@ local state = {
   unsubscribe = nil,
   widgets = {},
   image_paths = {},
+  image_params = {},
   image_active = {},
   image_renderer = nil,
+  redraw_pending = false,
   notice_at = 0,
   notice_count = 0,
 }
@@ -35,6 +37,7 @@ end
 local function clear()
   state.widgets = {}
   state.image_paths = {}
+  state.image_params = {}
   state.image_active = {}
   if state.image_renderer and type(state.image_renderer.clear_all) == 'function' then
     state.image_renderer.clear_all()
@@ -59,9 +62,15 @@ function M.note_widgets(bufnr, sections)
     return false
   end
   local widgets = {}
-  for _, section in ipairs(sections or {}) do
+  for index, section in ipairs(sections or {}) do
     if type(section.name) == 'string' and section.name ~= '' then
-      widgets[#widgets + 1] = { name = section.name, row = section.row or 0 }
+      local row = section.row or 0
+      widgets[#widgets + 1] = {
+        name = section.name,
+        row = row,
+        -- Two calls to the same graphic method are two distinct anchors.
+        key = section.name .. ':' .. index .. ':' .. tostring(row),
+      }
     end
   end
   if #widgets == 0 then
@@ -72,50 +81,57 @@ function M.note_widgets(bufnr, sections)
   return true
 end
 
+local function active_key(bufnr, key)
+  return tostring(bufnr) .. ':' .. key
+end
+
+local function belongs_to(key, widget_type)
+  return key == widget_type or key:sub(1, #widget_type + 1) == widget_type .. ':'
+end
+
 local function render_image(widget_type, params)
   local path = type(params) == 'table' and params.path or nil
   if not state.image_renderer or type(path) ~= 'string' then
     return false
   end
-  local rendered = false
-  local rendered_bufnr = nil
+  local rendered = {}
   local attempted = false
   for bufnr, widgets in pairs(state.widgets) do
     if vim.api.nvim_buf_is_valid(bufnr) then
-      for _, widget in ipairs(widgets) do
+      for index, widget in ipairs(widgets) do
         if widget.name == widget_type then
           attempted = true
-          rendered = state.image_renderer.render(bufnr, widget.row, {
+          local key = widget.key or (widget_type .. ':' .. index .. ':' .. tostring(widget.row))
+          local ok = state.image_renderer.render(bufnr, widget.row, {
             path = path,
             pixel_width = params.width,
             pixel_height = params.height,
             source = params.source,
             widget_type = widget_type,
+            widget_key = key,
           })
-          if rendered then
-            rendered_bufnr = bufnr
+          if ok then
+            rendered[active_key(bufnr, key)] = { bufnr = bufnr, key = key }
           end
-          break
         end
       end
-    end
-    if rendered then
-      break
     end
   end
 
   for bufnr, active in pairs(state.image_active) do
-    if active[widget_type] then
-      if not (rendered and rendered_bufnr == bufnr)
-        and state.image_renderer and type(state.image_renderer.clear) == 'function' then
-        state.image_renderer.clear(bufnr, widget_type)
+    for key in pairs(active) do
+      if belongs_to(key, widget_type) then
+        if not rendered[active_key(bufnr, key)]
+          and state.image_renderer and type(state.image_renderer.clear) == 'function' then
+          state.image_renderer.clear(bufnr, key)
+        end
+        active[key] = nil
       end
-      active[widget_type] = nil
     end
   end
-  if rendered and rendered_bufnr then
-    state.image_active[rendered_bufnr] = state.image_active[rendered_bufnr] or {}
-    state.image_active[rendered_bufnr][widget_type] = true
+  for _, entry in pairs(rendered) do
+    state.image_active[entry.bufnr] = state.image_active[entry.bufnr] or {}
+    state.image_active[entry.bufnr][entry.key] = true
   end
   -- nil means no anchor was registered for this widget type, which is normal:
   -- the helper emits every graphics widget each frame. Only a failed render
@@ -123,7 +139,7 @@ local function render_image(widget_type, params)
   if not attempted then
     return nil
   end
-  return rendered
+  return next(rendered) ~= nil
 end
 
 function M.on_event(event)
@@ -147,6 +163,7 @@ function M.on_event(event)
     return false
   end
   state.image_paths[widget_type] = params.path
+  state.image_params[widget_type] = vim.deepcopy(params)
   local result = render_image(widget_type, params)
   if result then
     return true
@@ -155,6 +172,53 @@ function M.on_event(event)
     unavailable()
   end
   return false
+end
+
+-- Cursor autocmds run before Neovim paints the screen. Deferring the re-render
+-- lets us re-assert placeholders after the redraw instead of before it, and the
+-- pending flag coalesces bursts of cursor movement into one terminal update.
+function M.schedule_redraw()
+  if state.redraw_pending or not state.enabled then
+    return
+  end
+  state.redraw_pending = true
+  vim.schedule(function()
+    state.redraw_pending = false
+    M.redraw()
+  end)
+end
+
+-- Terminal redraws during cursor movement can overwrite unicode placeholder
+-- cells with the image's foreground colour. Re-assert cached frames so the
+-- placeholders are restored immediately.
+function M.redraw()
+  if not state.enabled or not state.image_renderer then
+    return
+  end
+  for bufnr, active in pairs(state.image_active) do
+    if not vim.api.nvim_buf_is_valid(bufnr) then
+      state.image_active[bufnr] = nil
+    else
+      for key in pairs(active) do
+        for _, widget in ipairs(state.widgets[bufnr] or {}) do
+          if (widget.key or widget.name) == key then
+            local params = state.image_params[widget.name]
+            if params and type(params.path) == 'string' then
+              pcall(state.image_renderer.render, bufnr, widget.row, {
+                path = params.path,
+                pixel_width = params.width,
+                pixel_height = params.height,
+                source = params.source,
+                widget_type = widget.name,
+                widget_key = key,
+              })
+            end
+            break
+          end
+        end
+      end
+    end
+  end
 end
 
 function M.setup(opts)

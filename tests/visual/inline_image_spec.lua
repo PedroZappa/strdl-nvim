@@ -35,6 +35,8 @@ test.run('render binds an image inline and clear releases it', function()
   test.eq(inline_image.render(bufnr, 3, { path = '/tmp/strdl.png', width = 40, height = 5 }), true,
     'image rendered')
   test.eq(records[1].opts.inline, true, 'image is inline')
+  test.eq(records[1].opts.with_virtual_padding, true,
+    'virtual padding reserves the placeholder rows so the cursor stays aligned')
   test.eq(records[1].opts.buffer, bufnr, 'image bound to the source buffer')
   test.eq(records[1].opts.y, 3, 'image anchored at the source row')
   test.eq(records[2].render, true, 'render called')
@@ -119,6 +121,31 @@ test.run('widget images coexist without clearing each other', function()
   test.eq(inline_image.status().images, 2, 'refreshing one widget keeps the other')
   inline_image.clear(bufnr, '_punchcard')
   test.eq(inline_image.status().images, 1, 'a single widget can be cleared')
+  inline_image.clear_all()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('same widget type with distinct keys coexist', function()
+  local records = {}
+  local api = {
+    from_file = function(path, opts)
+      records[#records + 1] = { path = path, opts = opts }
+      return { render = function() end, clear = function() end }
+    end,
+  }
+  inline_image.setup({ backend = 'image.nvim' }, api)
+  inline_image.clear_all()
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  inline_image.render(bufnr, 2, {
+    path = '/tmp/roll-1.png', widget_type = '_pianoroll', widget_key = '_pianoroll:1:2',
+  })
+  inline_image.render(bufnr, 5, {
+    path = '/tmp/roll-2.png', widget_type = '_pianoroll', widget_key = '_pianoroll:3:5',
+  })
+  test.eq(inline_image.status().images, 2, 'both pianoroll instances are tracked')
+  test.ok(records[1].opts.id ~= records[2].opts.id, 'each instance has its own backend id')
+  inline_image.clear(bufnr, '_pianoroll:3:5')
+  test.eq(inline_image.status().images, 1, 'one instance can be cleared by key')
   inline_image.clear_all()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)

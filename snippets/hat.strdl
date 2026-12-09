@@ -1,4 +1,4 @@
 // @strdl title: Offbeat hat
 // @strdl tags: drums, hat
 // @strdl description: A quiet offbeat closed hat
-s("hh").gain(0.35).late(0.25)
+s("hh").gain(0.35).late(0.25)._pianoroll()
