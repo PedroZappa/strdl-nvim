@@ -44,8 +44,9 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 
 ### R-65 — Visualization engine foundation
 
-- [ ] **Status:** Accepted for implementation (2026-12-09), Phase 1 in progress.
-  Research source: [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md);
+- [ ] **Status:** In progress (2026-12-09): Phase 1 foundation complete; shared
+  painter/history infrastructure remains. Research source:
+  [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md);
   phased plan: [`VISUALIZATION_ENGINE_PLAN.md`](VISUALIZATION_ENGINE_PLAN.md);
   design: [ADR-0042](adr/0042-layered-visualization-engine.md).
 - **Priority:** P1.
@@ -67,29 +68,6 @@ These come from `SPEC.md` and the ADRs and apply to every item:
   - Timeline, viewport, and coordinate tests pass without any renderer.
   - A minimal backend contract is exercised by the current image backend and a
     fake backend; no visualizer or graphical rendering is implemented in this item.
-
-### R-66 — Piano roll and punchcard visualizers
-
-- [ ] **Status:** Proposed; blocked by R-65.
-- **Priority:** P1.
-- **Problem:** the two critical `@strudel/draw` visualizers are not implemented
-  on a shared, backend-independent foundation.
-- **Outcome:** implement backend-independent piano roll and punchcard
-  calculations and rendering through the R-65 backend interface. Preserve the
-  upstream distinction: **piano roll visualizes the pattern directly, while
-  punchcard accounts for transformations applied after the painter is attached
-  and can reuse mini-notation highlighting data**. Avoid duplicate event queries
-  by sharing normalized event/source-range data.
-- **Depends on:** R-65; verified upstream `pianoroll.mjs` and visual feedback
-  documentation; source mapping from `source_map.lua`.
-- **Exit criteria:**
-  - Note/frequency conversion, pitch/time coordinates, duration, active/inactive
-    state, playhead, labels, fold and autorange tests pass independently of
-    rendering.
-  - Punchcard tests demonstrate post-painter transformation behavior and source
-    highlighting data reuse; a regression test distinguishes it from piano roll.
-  - Both visualizers render through the backend interface with no new global
-    animation state and deterministic cleanup.
 
 ### R-67 — Spiral and pitchwheel visualizers
 
@@ -139,7 +117,7 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 ## Deferred and completed work
 
 - Recorded non-goals (R-24–R-33), the v1.0.0 release gate, every completed item
-  R-01–R-60 and the completed R-61/R-62/R-63/R-64 records are preserved in
+  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-66 records are preserved in
   [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md). They
   are not reopened here. R-61's phased breakdown remains in
   [`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md), R-62's in

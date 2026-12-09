@@ -228,7 +228,10 @@ Notes on the proposed tree:
 | `lua/strdl/visual/inline_image.lua` | image.nvim inline PNG placement from local helper-generated paths, with per-widget/buffer-bound cleanup. |
 | `lua/strdl/visualization/core/` | Renderer-free visualization foundation (ADR-0042/R-65): normalized events, timeline, viewport, coordinates, colors, and update scheduling. No image backend or Neovim window dependency. |
 | `lua/strdl/visualization/backends/interface.lua` | Minimal backend contract (frame, rect, line, text, color, alpha, resize, cleanup) and validating wrapper/fake; no rendering implementation. |
-| `lua/strdl/visualization/init.lua` | Versioned facade over the renderer-free core; no side effects and no runtime wiring yet. |
+| `lua/strdl/visualization/init.lua` | Versioned facade over the renderer-free core and visualizers; no side effects and no runtime wiring yet. |
+| `lua/strdl/visualization/visualizers/roll.lua` | Shared backend-independent roll geometry used by piano roll and punchcard. |
+| `lua/strdl/visualization/visualizers/pianoroll.lua` | Direct, call-site piano-roll visualizer; emits backend-compatible drawing operations. |
+| `lua/strdl/visualization/visualizers/punchcard.lua` | Painter-based punchcard visualizer; transformation-aware and reuses mini-notation/source-range data. |
 | `lua/strdl/editor/advanced.lua` | Opt-in R-50 aggregator sharing the engine setup/shutdown lifecycle. |
 | `lua/strdl/editor/navigation.lua` | Fast jumps between mini strings, logical blocks, and top-level statements; no buffer mutation. |
 | `lua/strdl/editor/documentation.lua` | Adds live-set shortcut documentation to the R-46 hover float. |

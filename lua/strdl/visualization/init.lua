@@ -10,6 +10,7 @@ M.coordinates = require('strdl.visualization.core.coordinates')
 M.colors = require('strdl.visualization.core.colors')
 M.scheduler = require('strdl.visualization.core.scheduler')
 M.backends = require('strdl.visualization.backends.interface')
+M.visualizers = require('strdl.visualization.visualizers')
 
 function M.status()
   return {
