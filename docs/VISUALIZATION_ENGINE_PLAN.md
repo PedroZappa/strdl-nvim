@@ -5,10 +5,16 @@
 [ADR-0042](adr/0042-layered-visualization-engine.md).
 
 **Status:** ADR-0042 accepted 2026-12-09. Phase 0 research, the full R-65
-renderer-free foundation, R-66 piano roll/punchcard, and R-67 spiral/pitchwheel
-geometry are implemented. No renderer or visual window is implemented. Evidence:
-`NO_COLOR=1 make test-layer LAYER=visualization` passed 27 checks across 6 specs,
-and `NO_COLOR=1 make check` passed 320 checks across 46 specs.
+renderer-free foundation, R-66 piano roll/punchcard, R-67 spiral/pitchwheel
+geometry, and R-68 pattern-driven animation are implemented. No renderer or
+visual window is implemented. Evidence:
+`NO_COLOR=1 make test-layer LAYER=visualization` passed 34 checks across 7 specs,
+and `NO_COLOR=1 make check` passed 333 checks across 47 specs.
+
+**Documented interpretation:** upstream `zoomIn(f)` composes `rescale(f)` with
+`.move(d, d)` where `d = (1 - f) / 2`. The published 1.3.0 packages do not expose
+that `.move` helper, so the Lua `zoom_in` applies the equivalent normalized
+center offset to the `x`/`y` parameters.
 
 ## 0. Reconciliation with the current plugin
 

@@ -9,6 +9,7 @@ local NAMES = {
   orange = 0xffa500, purple = 0x800080, gray = 0x808080, grey = 0x808080,
   silver = 0xc0c0c0, maroon = 0x800000, olive = 0x808000,
   navy = 0x000080, teal = 0x008080,
+  darkseagreen = 0x8fbc8f,
 }
 
 local function component(value)

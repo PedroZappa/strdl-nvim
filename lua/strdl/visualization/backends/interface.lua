@@ -8,6 +8,7 @@ M.OPERATIONS = {
   draw_rect = true,
   draw_line = true,
   draw_circle = true,
+  draw_ellipse = true,
   draw_text = true,
   set_color = true,
   set_alpha = true,

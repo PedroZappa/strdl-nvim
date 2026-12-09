@@ -57,6 +57,13 @@ function M.normalize(raw)
     active_label = string_value(raw.activeLabel, 64),
     color = string_value(raw.color, 64),
     s = string_value(raw.s, 64),
+    fill = string_value(raw.fill, 64),
+    x = bounded(raw.x, MAX_ABS_TIME),
+    y = bounded(raw.y, MAX_ABS_TIME),
+    w = bounded(raw.w, MAX_ABS_TIME),
+    h = bounded(raw.h, MAX_ABS_TIME),
+    r = bounded(raw.r, MAX_ABS_TIME),
+    angle = bounded(raw.angle, MAX_ABS_TIME),
     active = type(raw.active) == 'boolean' and raw.active or nil,
   }
   if bounded(raw.edo, 1e4) then

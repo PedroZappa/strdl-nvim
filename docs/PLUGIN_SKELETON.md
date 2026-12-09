@@ -230,13 +230,14 @@ Notes on the proposed tree:
 | `lua/strdl/visualization/core/history.lua` | Bounded event history with deduplication, lookahead/lookbehind pruning, future-event invalidation, and cleanup. |
 | `lua/strdl/visualization/core/painters.lua` | Deterministic painter registry with priority/order, enable/disable, collect, and clear. |
 | `lua/strdl/visualization/core/collector.lua` | Shares one visible event view across painters, tracks dirty frames, reports painter errors, and cleans up state. |
-| `lua/strdl/visualization/backends/interface.lua` | Minimal backend contract (frame, rect, line, circle, text, color, alpha, resize, cleanup) and validating wrapper/fake; no rendering implementation. |
+| `lua/strdl/visualization/backends/interface.lua` | Minimal backend contract (frame, rect, line, circle, ellipse, text, color, alpha, resize, cleanup) and validating wrapper/fake; no rendering implementation. |
 | `lua/strdl/visualization/init.lua` | Versioned facade over the renderer-free core and visualizers; no side effects and no runtime wiring yet. |
 | `lua/strdl/visualization/visualizers/roll.lua` | Shared backend-independent roll geometry used by piano roll and punchcard. |
 | `lua/strdl/visualization/visualizers/pianoroll.lua` | Direct, call-site piano-roll visualizer; emits backend-compatible drawing operations. |
 | `lua/strdl/visualization/visualizers/punchcard.lua` | Painter-based punchcard visualizer; transformation-aware and reuses mini-notation/source-range data. |
 | `lua/strdl/visualization/visualizers/spiral.lua` | Backend-independent spiral geometry with rotation, fade, playhead, and bounded segment generation. |
 | `lua/strdl/visualization/visualizers/pitchwheel.lua` | Backend-independent pitchwheel geometry with EDO/root, flake and polygon modes, circles, and interval labels. |
+| `lua/strdl/visualization/visualizers/animate.lua` | Backend-independent pattern animation: smear encoding, rect/ellipse geometry, pure parameter transforms, and an explicit cancelling session lifecycle. |
 | `lua/strdl/editor/advanced.lua` | Opt-in R-50 aggregator sharing the engine setup/shutdown lifecycle. |
 | `lua/strdl/editor/navigation.lua` | Fast jumps between mini strings, logical blocks, and top-level statements; no buffer mutation. |
 | `lua/strdl/editor/documentation.lua` | Adds live-set shortcut documentation to the R-46 hover float. |
