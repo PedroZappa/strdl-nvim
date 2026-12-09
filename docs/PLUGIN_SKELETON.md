@@ -227,6 +227,9 @@ Notes on the proposed tree:
 | `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, plugin-specific `_animate`) for source rows. No text rendering. |
 | `lua/strdl/visual/inline_image.lua` | image.nvim inline PNG placement from local helper-generated paths, with per-widget/buffer-bound cleanup. |
 | `lua/strdl/visualization/core/` | Renderer-free visualization foundation (ADR-0042/R-65): normalized events, timeline, viewport, coordinates, colors, and update scheduling. No image backend or Neovim window dependency. |
+| `lua/strdl/visualization/core/history.lua` | Bounded event history with deduplication, lookahead/lookbehind pruning, future-event invalidation, and cleanup. |
+| `lua/strdl/visualization/core/painters.lua` | Deterministic painter registry with priority/order, enable/disable, collect, and clear. |
+| `lua/strdl/visualization/core/collector.lua` | Shares one visible event view across painters, tracks dirty frames, reports painter errors, and cleans up state. |
 | `lua/strdl/visualization/backends/interface.lua` | Minimal backend contract (frame, rect, line, text, color, alpha, resize, cleanup) and validating wrapper/fake; no rendering implementation. |
 | `lua/strdl/visualization/init.lua` | Versioned facade over the renderer-free core and visualizers; no side effects and no runtime wiring yet. |
 | `lua/strdl/visualization/visualizers/roll.lua` | Shared backend-independent roll geometry used by piano roll and punchcard. |

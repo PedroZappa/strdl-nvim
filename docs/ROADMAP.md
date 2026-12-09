@@ -42,33 +42,6 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 
 ## Outstanding work
 
-### R-65 — Visualization engine foundation
-
-- [ ] **Status:** In progress (2026-12-09): Phase 1 foundation complete; shared
-  painter/history infrastructure remains. Research source:
-  [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md);
-  phased plan: [`VISUALIZATION_ENGINE_PLAN.md`](VISUALIZATION_ENGINE_PLAN.md);
-  design: [ADR-0042](adr/0042-layered-visualization-engine.md).
-- **Priority:** P1.
-- **Problem:** inline draw rendering currently consumes helper images directly;
-  there is no backend-independent event model, timeline, coordinate layer, or
-  backend contract. `@strudel/draw` visualizers cannot be added reliably until
-  that foundation exists.
-- **Outcome:** establish the normalized event model, timeline/viewport and
-  coordinate calculations, painter/event collection, update scheduling, color
-  handling, and a minimal rendering-backend interface. Visual calculations must
-  not depend on Neovim windows, image.nvim, or browser APIs.
-- **Depends on:** ADR-0042 accepted; reconciliation with ADR-0041; no new
-  dependency or implicit install.
-- **Exit criteria:**
-  - Upstream `@strudel/draw@1.3.0` API, event semantics, browser dependencies,
-    and licensing are documented in a verified research deliverable.
-  - Normalized events expose begin/end/duration/value/note/freq/velocity/gain/
-    color/labels/source ranges/tags and analyser samples where available.
-  - Timeline, viewport, and coordinate tests pass without any renderer.
-  - A minimal backend contract is exercised by the current image backend and a
-    fake backend; no visualizer or graphical rendering is implemented in this item.
-
 ### R-67 — Spiral and pitchwheel visualizers
 
 - [ ] **Status:** Proposed; blocked by R-65.
@@ -117,7 +90,7 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 ## Deferred and completed work
 
 - Recorded non-goals (R-24–R-33), the v1.0.0 release gate, every completed item
-  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-66 records are preserved in
+  R-01–R-60 and the completed R-61/R-62/R-63/R-64/R-65/R-66 records are preserved in
   [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md). They
   are not reopened here. R-61's phased breakdown remains in
   [`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md), R-62's in

@@ -4,11 +4,12 @@
 [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md); pending design
 [ADR-0042](adr/0042-layered-visualization-engine.md).
 
-**Status:** ADR-0042 accepted 2026-12-09. Phase 0 research, R-65 Phase 1
-foundation, and R-66 piano roll/punchcard calculations are implemented. No
-renderer or visual window is implemented. Evidence:
-`NO_COLOR=1 make test-layer LAYER=visualization` passed 18 checks across 4 specs,
-and `NO_COLOR=1 make check` passed 311 checks across 44 specs.
+**Status:** ADR-0042 accepted 2026-12-09. Phase 0 research, the full R-65
+renderer-free foundation (including shared history/painter infrastructure), and
+R-66 piano roll/punchcard calculations are implemented. No renderer or visual
+window is implemented. Evidence:
+`NO_COLOR=1 make test-layer LAYER=visualization` passed 22 checks across 5 specs,
+and `NO_COLOR=1 make check` passed 315 checks across 45 specs.
 
 ## 0. Reconciliation with the current plugin
 
