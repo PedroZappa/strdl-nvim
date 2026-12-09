@@ -12,8 +12,9 @@ if [ -n "${STRDL_TEST_DIR:-}" ]; then
 else
   case "${1:-all}" in
     all)
-      set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/picker" \
-        "$repo/tests/workspace" "$repo/tests/io" "$repo/tests/ux" "$repo/tests/session"
+      set -- "$repo/tests/unit" "$repo/tests/visual" "$repo/tests/visualization" \
+        "$repo/tests/picker" "$repo/tests/workspace" "$repo/tests/io" \
+        "$repo/tests/ux" "$repo/tests/session"
       ;;
     unit)
       set -- "$repo/tests/unit"
@@ -29,6 +30,10 @@ else
       ;;
     visual)
       set -- "$repo/tests/visual"
+      run_helper=0
+      ;;
+    visualization)
+      set -- "$repo/tests/visualization"
       run_helper=0
       ;;
     picker)

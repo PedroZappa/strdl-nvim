@@ -44,10 +44,10 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 
 ### R-65 — Visualization engine foundation
 
-- [ ] **Status:** Proposed, pending architecture approval. Research source:
-  [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md); phased plan:
-  [`VISUALIZATION_ENGINE_PLAN.md`](VISUALIZATION_ENGINE_PLAN.md); design:
-  [ADR-0042](adr/0042-layered-visualization-engine.md).
+- [ ] **Status:** Accepted for implementation (2026-12-09), Phase 1 in progress.
+  Research source: [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md);
+  phased plan: [`VISUALIZATION_ENGINE_PLAN.md`](VISUALIZATION_ENGINE_PLAN.md);
+  design: [ADR-0042](adr/0042-layered-visualization-engine.md).
 - **Priority:** P1.
 - **Problem:** inline draw rendering currently consumes helper images directly;
   there is no backend-independent event model, timeline, coordinate layer, or

@@ -1,7 +1,8 @@
 # ADR-0042: Layered visualization engine
 
-- **Status:** Proposed (2026-12-09), pending explicit architecture approval.
-  No visualization engine code has been implemented.
+- **Status:** Accepted (2026-12-09). R-65 Phase 1 implementation is authorized;
+  renderer-free core work is tracked in
+  [`../VISUALIZATION_ENGINE_PLAN.md`](../VISUALIZATION_ENGINE_PLAN.md).
 - **Date:** 2026-12-09
 - **Decision needed:** whether to add a backend-independent visualization core
   for `@strudel/draw` visualizers, relaxing ADR-0041's image-only restriction.

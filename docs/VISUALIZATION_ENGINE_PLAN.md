@@ -4,8 +4,10 @@
 [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md); pending design
 [ADR-0042](adr/0042-layered-visualization-engine.md).
 
-**Status:** planning only. No visualization engine code is implemented by this
-document. ADR-0042 must be accepted before Phase 1 begins.
+**Status:** ADR-0042 accepted 2026-12-09. Phase 0 research and R-65 Phase 1
+foundation are implemented; no visualizer or renderer is implemented. Evidence:
+`NO_COLOR=1 make test-layer LAYER=visualization` passed 13 checks across 3 specs,
+and `NO_COLOR=1 make check` passed 306 checks across 43 specs.
 
 ## 0. Reconciliation with the current plugin
 

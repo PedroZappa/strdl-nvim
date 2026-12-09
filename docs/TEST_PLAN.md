@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Status:** Required gates are deterministic and local. All deterministic specs run through `tests/run.sh` with local fakes only: config/API/eval/health for WP1/WP5, runtime for WP3, LSP for WP2, image-only inline visuals for the current visual layer (ADR-0041), picker for WP6, observability for WP8, workspace for WP10, and I/O for WP11. Named layers, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI/engine scripts, and release notes in [`docs/RELEASE.md`](RELEASE.md) are in place. Required CI passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at the v0.1.0 release commit, and the v0.1.0 tag and GitHub release are published. WP12 onboarding (tutorial, dashboard, text objects, statusline) and WP13 named sessions/persistence now have dedicated `ux` and `session` layers: 10 checks across 2 UX specs and 7 checks in 1 session spec. At the WP11 increment `NO_COLOR=1 tests/run.sh io` passed 21 checks across 4 specs and `NO_COLOR=1 make verify` passed 211 checks and 0 failures across 30 specs. Before the image-only visual change, `NO_COLOR=1 sh tests/run.sh` passed 251 checks across 36 specs; that count is historical, not a claim about the current tree. No export or I/O test contacts a network service, device, or telemetry endpoint. Advisory timing and real-browser/real-server checks are opt-in and never gate CI.
+**Status:** Required gates are deterministic and local. All deterministic specs run through `tests/run.sh` with local fakes only: config/API/eval/health for WP1/WP5, runtime for WP3, LSP for WP2, image-only inline visuals for the current visual layer (ADR-0041), a renderer-free visualization core (ADR-0042), picker for WP6, observability for WP8, workspace for WP10, and I/O for WP11. Named layers, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI/engine scripts, and release notes in [`docs/RELEASE.md`](RELEASE.md) are in place. Required CI passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at the v0.1.0 release commit, and the v0.1.0 tag and GitHub release are published. WP12 onboarding (tutorial, dashboard, text objects, statusline) and WP13 named sessions/persistence now have dedicated `ux` and `session` layers: 10 checks across 2 UX specs and 7 checks in 1 session spec. At the WP11 increment `NO_COLOR=1 tests/run.sh io` passed 21 checks across 4 specs and `NO_COLOR=1 make verify` passed 211 checks and 0 failures across 30 specs. Before the image-only visual change, `NO_COLOR=1 sh tests/run.sh` passed 251 checks across 36 specs; that count is historical, not a claim about the current tree. No export or I/O test contacts a network service, device, or telemetry endpoint. Advisory timing and real-browser/real-server checks are opt-in and never gate CI.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake `visual_image` source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
@@ -24,6 +24,7 @@ tests/
   unit/                         config, API, eval, health, LSP, runtime, snippets,
                                 Tree-sitter, and first-release contract specs
   visual/                       widget, runtime, and inline-image specs
+  visualization/                renderer-free core, scheduler, and backend specs
   picker/                       Telescope-stub, fallback, and action-parity specs
   workspace/                    project config, snippet trust/state, and sample specs
   helper/                       Node protocol, engine, and visual tests
@@ -88,7 +89,7 @@ tests/
   helper/
     *.test.mjs                  Node helper protocol/engine/metrics/visual specs
     run.mjs                     Node helper suite entry; STRDL_HELPER_TESTS filters suites
-  unit/ visual/ picker/ workspace/ io/ ux/ session/  deterministic Lua specs
+  unit/ visual/ visualization/ picker/ workspace/ io/ ux/ session/  deterministic Lua specs
   integration/                  opt-in real LSP/Telescope/ABI/engine scripts
   advisory/                     local advisory timing script; excluded from gates
 ```
@@ -183,6 +184,7 @@ output.
 
 - `tests/helper/events.test.mjs` runs through the authoritative `tests/run.sh` entry point and covers bounded `visual_image` forwarding (`widget_type`, local path, optional `seq`/`width`/`height`/`source = 'canvas'`), byte/dimension/widget/fps caps, and failure-isolated local PNG writes.
 - `tests/visual/widgets_spec.lua`, `tests/visual/runtime_spec.lua`, and `tests/visual/inline_image_spec.lua` run by default through `tests/run.sh`. They cover graphics-call detection, `visual_image` fast-event scheduling, successful inline image placement, zero text extmarks, failed render or unavailable `image.nvim` producing one notice and no visual, and per-widget cleanup.
+- `tests/visualization/` is the renderer-free core layer for ADR-0042/R-65. `core_spec.lua` verifies normalized events, timeline windows/playhead, viewport math, coordinate conversions, and color parsing; `scheduler_spec.lua` verifies single-start, deterministic stop, error reporting, and fast-event deferral; `backend_spec.lua` verifies the minimal backend contract and a recording fake. No renderer, image backend, or Neovim window is involved. On 2026-12-09 this layer passed 13 checks across 3 specs, and the full gate passed 306 checks across 43 specs.
 - `STRDL_TEST_DIR` remains available for harness self-checks and focused alternate spec directories.
 
 Verify transport and rendering (image-only):
