@@ -104,7 +104,7 @@ local function image_backend_guidance(cfg)
   elseif not available then
     guidance = 'visual.inline.image_backend = "image.nvim" is enabled but image.nvim is missing. Add 3rd/image.nvim with your plugin manager; strdl.nvim never installs plugins.'
   else
-    guidance = 'visual.inline.image_backend = "image.nvim" is enabled and image.nvim is available; ensure ImageMagick and a Kitty, ueberzugpp, or Sixel backend are configured.'
+    guidance = 'visual.inline.image_backend = "image.nvim" is enabled and image.nvim is available; ensure ImageMagick and a Kitty, ueberzugpp, or Sixel backend are configured. In tmux with Ghostty, set kitty_method = "unicode-placeholders" in image.nvim.'
   end
   return { configured = configured, available = available, guidance = guidance }
 end

@@ -334,7 +334,8 @@ deferred until Neovim 0.13+ is stable. To enable pixels, install 3rd/image.nvim
 with your plugin manager (strdl.nvim installs nothing), install ImageMagick for
 the default magick_cli processor, use a Kitty >= 28, ueberzugpp, or Sixel
 terminal, and call require("image").setup({ ... }) in your own config; the backend is
-already the default. The Strudel sidebar's
+already the default. In tmux with Ghostty, use
+kitty_method = 'unicode-placeholders' for inline placements. The Strudel sidebar's
 "Image backend setup" entry and :checkhealth strdl repeat these steps.
 See |strdl-visual|. visual.eval_inline
 defaults to true, so evaluation posts one code-derived text widget per

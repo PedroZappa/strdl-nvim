@@ -77,7 +77,18 @@ vim.api.nvim_create_autocmd('VimEnter', {
     -- Run after other VimEnter handlers; some managers change runtimepath there.
     vim.schedule(function()
       vim.opt.runtimepath:prepend(root)
+      local image_ok, image = pcall(require, 'image')
+      local image_enabled = image_ok and type(image.is_enabled) == 'function'
+        and image.is_enabled() or false
       vim.notify('strdl.nvim dev checkout active: ' .. root, vim.log.levels.INFO, { title = 'strdl.nvim' })
+      if image_ok and image_enabled then
+        vim.notify('strdl.nvim dev: image.nvim loaded and enabled; inline draw frames are active',
+          vim.log.levels.INFO, { title = 'strdl.nvim' })
+      else
+        vim.notify('strdl.nvim dev: image.nvim not available; inline draw frames fall back to ASCII. '
+          .. 'Check :checkhealth strdl and the image backend setup guide.',
+          vim.log.levels.WARN, { title = 'strdl.nvim' })
+      end
     end)
   end,
 })
