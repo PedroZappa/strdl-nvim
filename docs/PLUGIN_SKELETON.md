@@ -223,7 +223,9 @@ Notes on the proposed tree:
 | `lua/strdl/editor/decorations.lua` | Namespace-owned extmark API: range highlights, virtual text/lines, priorities, batched apply, removal and cleanup. |
 | `lua/strdl/editor/interactions.lua` | Cursor-aware context aggregation from provider handlers and `textDocument/hover`; one managed float with explicit close/lifecycle rules. |
 | `lua/strdl/editor/editing.lua` | Opt-in mini-notation spans and step navigation, structural scope selection reusing `eval.node_range`, bracket matching, and single-line indent. No default mappings. |
-| `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, and Formatter adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
+| `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, Formatter, and Reference adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
+| `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context; opt-in and never replaces LSP hover. |
+| `lua/strdl/data/reference.json` | Generated, attributed subset of the vendored `@strudel/reference@1.2.2` dataset; rebuilt only by `make reference-refresh`. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
 | `lua/strdl/visual/runtime.lua` | Opt-in runtime visualization consumer: maps pattern events to the shared anchor, applies editor decorations, and clears them on stop/disconnect/shutdown. |
 | `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls and option literals, with a text fallback and shared six-method allowlist. |
@@ -440,7 +442,10 @@ local defaults = {
   session = { persist = false },
   editor = {
     enable = false,
-    providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+    providers = {
+      lsp = true, treesitter = true, inspector = false, formatter = false,
+      reference = false,
+    },
     runtime_visual = true,
     navigation = false,
     documentation = false,

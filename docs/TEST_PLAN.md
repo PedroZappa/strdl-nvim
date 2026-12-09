@@ -426,6 +426,25 @@ Verify:
 
 ---
 
+## Offline reference data (R-62)
+
+- `tests/unit/reference_spec.lua` covers lazy loading, name and synonym lookup,
+  cursor anchoring, bounded hover context, safe failure on missing data, and
+  opt-in provider registration through `editor.interactions.collect`.
+- `tests/helper/reference.test.mjs` covers the generated dataset's version,
+  source/license attribution, transformation note, bounded entry/field counts,
+  and exclusion of CodeMirror, draw, MIDI, motion, OSC, csound, and superdough
+  entries. Generation is opt-in via `make reference-refresh`; no install or
+  network access occurs in `make check` or `make verify`.
+- Default hover output is unchanged when `editor.providers.reference` is false;
+  the provider appends context and never replaces LSP hover.
+- On 2026-12-09 `NO_COLOR=1 make check` passed 376/376 across 52 specs,
+  `NO_COLOR=1 make verify` passed, the helper reference suite passed 1/1, and a
+  second `make reference-refresh` reproduced the same data checksum. A real-LSP
+  comparison remains opt-in and is not recorded here.
+
+---
+
 ## Opt-in real integration checks
 
 These are documented but **not required for CI**. Each requires an explicit

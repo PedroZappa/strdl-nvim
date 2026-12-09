@@ -24,6 +24,7 @@ The audited inventory is:
 | `@strudel/web` | 1.3.0 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
 | `@strudel/repl` | 1.3.0 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
 | `@strudel/draw` | 1.2.6 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
+| `@strudel/reference` | 1.2.2 | AGPL-3.0-or-later | Vendored ESM + `LICENSE`; filtered offline JSON data under `lua/strdl/data/reference.json` |
 | `@strudel/hydra` | 1.2.6 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
 | `hydra-synth` | 1.4.0 | AGPL-3.0 (`LICENSE` text) | Vendored dist + `LICENSE` |
 | `playwright-core` | 1.65.1 from lockfile | Apache-2.0 | Optional npm dependency, not vendored into `public/vendor` |
@@ -37,6 +38,12 @@ compatible when upstream copyright and license texts are preserved, which the
 vendoring script already does. Apache-2.0 `playwright-core` is an optional
 dependency used to drive a local browser and is not bundled as vendored source;
 its license remains in `node_modules`. No license conflict blocks `v1.0.0`.
+
+The `@strudel/reference` JSON under `lua/strdl/data/reference.json` is a
+filtered derivative of the vendored ESM dataset. It keeps the upstream license,
+records the source version and transformation in the file itself, and is
+regenerated only by the opt-in `make reference-refresh` (ADR-0039). No source is
+copied into Lua.
 
 `strudel-atlas` remains excluded from distribution until its license is resolved.
 No atlas data is copied into this repository, and hover/completion continue to

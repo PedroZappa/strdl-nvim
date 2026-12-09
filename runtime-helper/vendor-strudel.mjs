@@ -9,6 +9,7 @@ const STRUDEL_ROOT = path.join(VENDOR_ROOT, '@strudel');
 const PACKAGES = [
   { key: 'web', specifier: '@strudel/web', entry: 'dist/index.mjs', scoped: true },
   { key: 'repl', specifier: '@strudel/repl', entry: 'dist/index.mjs', scoped: true },
+  { key: 'reference', specifier: '@strudel/reference', entry: 'dist/index.mjs', scoped: true },
   { key: 'draw', specifier: '@strudel/draw', entry: 'dist/index.mjs', scoped: true },
   { key: 'hydra', specifier: '@strudel/hydra', entry: 'dist/index.mjs', scoped: true },
   { key: 'hydra-synth', specifier: 'hydra-synth', entry: 'dist/hydra-synth.js', scoped: false },

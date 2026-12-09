@@ -248,7 +248,8 @@ Call strdl.setup() once during startup. Defaults:
 
     editor = {
       enable = false, -- opt-in internal editor engine (ADR-0032)
-      providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+      providers = { lsp = true, treesitter = true, inspector = false,
+                    formatter = false, reference = false },
       runtime_visual = true,
       navigation = false,
       documentation = false,
@@ -286,8 +287,11 @@ register context handlers; strdl.editor.hover() shows one managed float that
 combines them with the standard LSP hover result. strdl.editor.editing adds
 opt-in mini-notation spans/step navigation, structural selection, bracket
 matching, and indent, with no default mappings. Built-in LSP, Tree-sitter,
-Inspector, and Formatter providers can be enabled independently; formatting is
-only a capability-gated LSP adapter. runtime_visual maps pattern events to the
+Inspector, Formatter, and Reference providers can be enabled independently;
+formatting is only a capability-gated LSP adapter. The Reference provider
+(appended via editor.providers.reference = true) adds bounded offline function
+context from the vendored @strudel/reference dataset; it never replaces LSP
+hover, contacts the network, or loads data by default. runtime_visual maps pattern events to the
 latest eval source range and animates the inline widget playhead; it is on by
 default and can be disabled. No source decoration is guessed without a mapping. Other opt-in editor flags add fast structural navigation,
 live-set shortcut documentation, advisory semantic highlight layers, and a

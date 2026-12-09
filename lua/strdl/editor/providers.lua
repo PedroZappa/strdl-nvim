@@ -3,9 +3,10 @@ local M = {}
 local eval = require('strdl.eval')
 local editing = require('strdl.editor.editing')
 local decorations = require('strdl.editor.decorations')
+local reference = require('strdl.reference')
 
 local HIGHLIGHT = 'StrdlEditorNode'
-local ORDER = { 'lsp', 'treesitter', 'inspector', 'formatter' }
+local ORDER = { 'lsp', 'treesitter', 'inspector', 'formatter', 'reference' }
 
 local api = nil
 local registered = {}
@@ -121,6 +122,7 @@ local HANDLERS = {
   treesitter = function(bufnr) return treesitter_context(bufnr) end,
   inspector = function(bufnr, row, col) return inspector_context(bufnr, row, col) end,
   formatter = function(bufnr) return formatter_context(bufnr) end,
+  reference = function(bufnr, row, col) return reference.context(bufnr, row, col) end,
 }
 
 -- Registers the enabled built-in providers against the editor facade.

@@ -36,7 +36,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel helper-refresh install-runtime dev-session visual-session dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra real-engine-inline docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel reference-refresh helper-refresh install-runtime dev-session visual-session dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra real-engine-inline docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -75,6 +75,11 @@ vendor-strudel: ## Copy installed Strudel ESM builds into public/vendor
 	@echo "$(YEL)Vendoring local Strudel packages...$(D)"
 	@node runtime-helper/vendor-strudel.mjs
 	@echo "$(YEL)* $(_SUCCESS) Strudel assets vendored$(D)"
+
+reference-refresh: vendor-strudel ## Opt-in: rebuild the offline editor reference dataset
+	@echo "$(YEL)Building offline reference data from the vendored package...$(D)"
+	@node scripts/build-reference.mjs
+	@echo "$(YEL)* $(_SUCCESS) Offline reference data rebuilt$(D)"
 
 syntax: ## Parse every Lua file with Neovim's Lua runtime
 	@echo "$(YEL)Parsing Lua files...$(D)"

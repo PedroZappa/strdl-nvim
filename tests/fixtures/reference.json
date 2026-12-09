@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "source": "fixture",
+  "license": "test-only",
+  "transformation": "fixture",
+  "entries": [
+    {
+      "name": "note",
+      "longname": "note",
+      "description": "Plays the given note name or midi number in the current pattern.",
+      "params": [{ "name": "pattern", "description": "note pattern" }],
+      "examples": ["note(\"c a f e\")"],
+      "synonyms": ["nt"],
+      "source": "core/fixture.mjs"
+    },
+    {
+      "name": "gain",
+      "longname": "gain",
+      "description": "Controls the gain by an exponential amount.",
+      "params": [],
+      "examples": [],
+      "synonyms": [],
+      "source": "core/fixture.mjs"
+    }
+  ]
+}

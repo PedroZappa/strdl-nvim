@@ -131,7 +131,10 @@ local defaults = {
 
   editor = {
     enable = false,
-    providers = { lsp = true, treesitter = true, inspector = false, formatter = false },
+    providers = {
+      lsp = true, treesitter = true, inspector = false, formatter = false,
+      reference = false,
+    },
     runtime_visual = true,
     navigation = false,
     documentation = false,
@@ -393,7 +396,7 @@ local function validate(cfg)
   if type(cfg.editor.enable) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'editor.enable must be a boolean'
   end
-  for _, name in ipairs({ 'lsp', 'treesitter', 'inspector', 'formatter' }) do
+  for _, name in ipairs({ 'lsp', 'treesitter', 'inspector', 'formatter', 'reference' }) do
     if type(cfg.editor.providers[name]) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'editor.providers.' .. name .. ' must be a boolean'
     end

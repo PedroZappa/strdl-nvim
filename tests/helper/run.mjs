@@ -6,6 +6,7 @@ import visualTests from './visual.test.mjs';
 import geometryTests from './geometry.test.mjs';
 import metricsTests from './metrics.test.mjs';
 import ioTests from './io.test.mjs';
+import referenceTests from './reference.test.mjs';
 
 const suites = {
   protocol: protocolTests,
@@ -15,6 +16,7 @@ const suites = {
   geometry: geometryTests,
   metrics: metricsTests,
   io: ioTests,
+  reference: referenceTests,
 };
 
 const selected = process.env.STRDL_HELPER_TESTS;
