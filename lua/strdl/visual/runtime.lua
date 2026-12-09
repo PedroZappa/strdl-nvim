@@ -2,6 +2,7 @@ local M = {}
 
 local inline_image = require('strdl.visual.inline_image')
 local notify = require('strdl.notify')
+local runtime = require('strdl.runtime')
 
 local AUGROUP = 'strdl_visual_runtime'
 local STOP_STATES = { stopped = true, disconnected = true, absent = true, error = true }
@@ -36,7 +37,7 @@ local function clear()
   state.image_paths = {}
   state.image_active = {}
   if state.image_renderer and type(state.image_renderer.clear_all) == 'function' then
-    state.image_renderer:clear_all()
+    state.image_renderer.clear_all()
   end
 end
 
@@ -78,11 +79,13 @@ local function render_image(widget_type, params)
   end
   local rendered = false
   local rendered_bufnr = nil
+  local attempted = false
   for bufnr, widgets in pairs(state.widgets) do
     if vim.api.nvim_buf_is_valid(bufnr) then
       for _, widget in ipairs(widgets) do
         if widget.name == widget_type then
-          rendered = state.image_renderer:render(bufnr, widget.row, {
+          attempted = true
+          rendered = state.image_renderer.render(bufnr, widget.row, {
             path = path,
             pixel_width = params.width,
             pixel_height = params.height,
@@ -104,7 +107,7 @@ local function render_image(widget_type, params)
     if active[widget_type] then
       if not (rendered and rendered_bufnr == bufnr)
         and state.image_renderer and type(state.image_renderer.clear) == 'function' then
-        state.image_renderer:clear(bufnr)
+        state.image_renderer.clear(bufnr)
       end
       active[widget_type] = nil
     end
@@ -112,6 +115,12 @@ local function render_image(widget_type, params)
   if rendered and rendered_bufnr then
     state.image_active[rendered_bufnr] = state.image_active[rendered_bufnr] or {}
     state.image_active[rendered_bufnr][widget_type] = true
+  end
+  -- nil means no anchor was registered for this widget type, which is normal:
+  -- the helper emits every graphics widget each frame. Only a failed render
+  -- attempt means the image backend is unavailable.
+  if not attempted then
+    return nil
   end
   return rendered
 end
@@ -137,10 +146,13 @@ function M.on_event(event)
     return false
   end
   state.image_paths[widget_type] = params.path
-  if render_image(widget_type, params) then
+  local result = render_image(widget_type, params)
+  if result then
     return true
   end
-  unavailable()
+  if result == false then
+    unavailable()
+  end
   return false
 end
 
@@ -165,13 +177,19 @@ function M.setup(opts)
     group = state.augroup,
     pattern = 'StrdlStatusChanged',
     callback = function(args)
-      if STOP_STATES[(args.data or {}).state] then
+      local data = args.data or {}
+      if STOP_STATES[data.state] then
         clear()
+      elseif data.state == 'ready' and not state.unsubscribe then
+        -- setup() runs before the runtime exists in normal startup; attach as
+        -- soon as the session reports ready so visual_image events are seen.
+        M.attach(runtime.instance())
       end
     end,
   })
-  if opts.session then
-    M.attach(opts.session)
+  local session = opts.session or runtime.instance()
+  if session then
+    M.attach(session)
   end
   return true
 end

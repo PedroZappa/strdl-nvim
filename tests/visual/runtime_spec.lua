@@ -5,6 +5,9 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 local test = require('tests.testutil')
 local config = require('strdl.config')
 local runtime_visual = require('strdl.visual.runtime')
+local inline_image = require('strdl.visual.inline_image')
+local runtime = require('strdl.runtime')
+local visual = require('strdl.visual')
 
 local buffers = {}
 
@@ -41,7 +44,7 @@ end
 local function renderer(calls, result)
   return {
     setup = function() end,
-    render = function(_, bufnr, row, opts)
+    render = function(bufnr, row, opts)
       calls[#calls + 1] = { bufnr = bufnr, row = row, opts = opts }
       return result == nil and true or result
     end,
@@ -109,6 +112,59 @@ test.run('failed image render produces no visual and one notice', function()
   runtime_visual.shutdown()
 end)
 
+test.run('event path drives the real inline image renderer', function()
+  local records = {}
+  local api = {
+    from_file = function(path, opts)
+      records[#records + 1] = { path = path, opts = opts }
+      return {
+        render = function() records[#records + 1] = { render = true } end,
+        clear = function() records[#records + 1] = { clear = true } end,
+      }
+    end,
+  }
+  inline_image.setup({ backend = 'image.nvim' }, api)
+  local session = fake_session()
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'image.nvim', image_renderer = inline_image,
+  })
+  local bufnr = scratch()
+  runtime_visual.note_widgets(bufnr, { { name = '_pianoroll', row = 2 } })
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
+  } })
+  test.eq(#records, 2, 'real inline renderer received the frame')
+  test.eq(records[1].opts.y, 2, 'anchored at the source row')
+  test.eq(records[1].opts.buffer, bufnr, 'bound to the source buffer')
+  test.eq(records[2].render, true, 'image rendered')
+  test.eq(runtime_visual.status().images, 1, 'image active')
+  runtime_visual.shutdown()
+  inline_image.shutdown()
+end)
+
+test.run('unanchored widget images do not emit an unavailable notice', function()
+  local session = fake_session()
+  local calls = {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'image.nvim', image_renderer = renderer(calls, false),
+  })
+  local bufnr = scratch()
+  runtime_visual.note_widgets(bufnr, { { name = '_pianoroll', row = 0 } })
+  local baseline = runtime_visual.status().notices
+  for index = 1, 3 do
+    session:emit({ type = 'visual_image', params = {
+      widget_type = '_pitchwheel', path = '/tmp/strdl.png', seq = index,
+      width = 500, height = 60, source = 'canvas',
+    } })
+  end
+  test.eq(#calls, 0, 'unanchored widget is not rendered')
+  test.eq(runtime_visual.status().notices, baseline, 'no false unavailable notice')
+  runtime_visual.shutdown()
+end)
+
 test.run('fast-event image events are deferred before touching buffers', function()
   local session = fake_session()
   local calls = {}
@@ -150,6 +206,64 @@ test.run('non-image events are ignored', function()
   session:emit({ type = 'visual_geometry', params = { shapes = {} } })
   session:emit({ type = 'pattern_events', params = { events = {} } })
   test.eq(#calls, 0, 'no rendering from other events')
+  runtime_visual.shutdown()
+end)
+
+test.run('visual consumers attach when the runtime reports ready', function()
+  local session = fake_session()
+  local calls = {}
+  local original_instance = runtime.instance
+  local ready = false
+  runtime.instance = function()
+    return ready and session or nil
+  end
+
+  runtime_visual.setup({
+    editor = {}, enable = true, image_backend = 'image.nvim',
+    image_renderer = renderer(calls),
+  })
+  visual.setup({ visual = { enable = true, inline = { image_backend = 'image.nvim' } } })
+  test.eq(visual.status().session, nil, 'no session before runtime is ready')
+  test.eq(#session.handlers, 0, 'no subscription before runtime is ready')
+
+  ready = true
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlStatusChanged', data = { state = 'ready' },
+  })
+  test.eq(visual.status().session, 'default', 'facade attaches to ready session')
+  test.eq(#session.handlers, 1, 'event consumer subscribes to ready session')
+
+  local bufnr = scratch()
+  runtime_visual.note_widgets(bufnr, { { name = '_pianoroll', row = 0 } })
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
+  } })
+  test.eq(#calls, 1, 'image event renders after delayed attach')
+
+  runtime.instance = original_instance
+  visual.shutdown()
+  runtime_visual.shutdown()
+end)
+
+test.run('eval post without code uses the eval pre anchor', function()
+  runtime_visual.setup({
+    editor = {}, enable = true, image_backend = 'image.nvim',
+    image_renderer = renderer({}),
+  })
+  visual.setup({ visual = { enable = true, inline = { image_backend = 'image.nvim' } } })
+  local bufnr = scratch({ 'note("c4")._pianoroll()', 's("bd")._punchcard()' })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPre',
+    data = { bufnr = bufnr, range = { start_row = 0, end_row = 1 },
+      code = 'note("c4")._pianoroll()\ns("bd")._punchcard()' },
+  })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPost',
+    data = { bufnr = bufnr, range = { start_row = 0, end_row = 1 }, ok = true },
+  })
+  test.eq(runtime_visual.status().widgets, 2, 'widget rows registered from pre anchor')
+  visual.shutdown()
   runtime_visual.shutdown()
 end)
 

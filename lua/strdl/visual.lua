@@ -80,11 +80,31 @@ local function install_autocmds()
   local group = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   vim.api.nvim_create_autocmd('User', {
     group = group,
+    pattern = 'StrdlStatusChanged',
+    callback = function(args)
+      if not current then
+        return
+      end
+      local data = args.data or {}
+      if data.state == 'ready' then
+        current.session = runtime.instance()
+      elseif data.state == 'absent' or data.state == 'stopped'
+        or data.state == 'disconnected' or data.state == 'error' then
+        current.session = nil
+      end
+    end,
+    desc = 'strdl.nvim visual session lifecycle',
+  })
+  vim.api.nvim_create_autocmd('User', {
+    group = group,
     pattern = 'StrdlEvalPre',
     callback = function(args)
       local data = args.data or {}
       if type(data.bufnr) == 'number' and vim.api.nvim_buf_is_valid(data.bufnr) then
         current.anchor_bufnr = data.bufnr
+      end
+      if type(data.code) == 'string' then
+        current.anchor_code = data.code
       end
     end,
     desc = 'strdl.nvim image-only visual anchor',
@@ -101,7 +121,7 @@ local function install_autocmds()
         return
       end
       local data = args.data or {}
-      local code = data.code
+      local code = data.code or current.anchor_code
       if type(code) ~= 'string' then
         return
       end
@@ -137,6 +157,7 @@ function M.setup(cfg, options)
     enabled = visual.enable ~= false,
     session = opts.session or runtime.instance(),
     anchor_bufnr = nil,
+    anchor_code = nil,
     notice_sent = false,
     augroup = AUGROUP,
   }
