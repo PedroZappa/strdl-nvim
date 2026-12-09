@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { attachPageEvents } from '../../runtime-helper/events.mjs';
+import { attachPageEvents, INLINE_IMAGE_LIMITS } from '../../runtime-helper/events.mjs';
+
+const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+
+function imagePage(exposed) {
+  return {
+    on() {},
+    off() {},
+    async exposeFunction(name, handler) {
+      exposed.set(name, handler);
+    },
+    async addInitScript() {},
+    async removeExposedFunction(name) {
+      exposed.delete(name);
+    },
+  };
+}
 
 export default [
   {
@@ -99,9 +115,128 @@ export default [
       const source = await readFile(pagePath, 'utf8');
       assert.match(
         source,
-        /editor\.setCode\(code\);[\s\S]{0,400}editor\.(?:repl\.evaluate\(code, autostart, shouldHush\)|evaluate\(autostart\))/,
+        /editor\.setCode\(evalCode\);[\s\S]{0,400}editor\.(?:repl\.evaluate\(evalCode, autostart, shouldHush\)|evaluate\(autostart\))/,
         'mirror code is set before Strudel evaluates it',
       );
+    },
+  },
+  {
+    name: 'inline image binding forwards bounded real-canvas frames',
+    async fn() {
+      const exposed = new Map();
+      const emitted = [];
+      let clock = 1000;
+      const detach = await attachPageEvents(
+        imagePage(exposed), (envelope) => emitted.push(envelope), 'unit', { now: () => clock },
+      );
+      const handler = exposed.get('__strdlEmitInlineImage');
+      assert.equal(typeof handler, 'function', 'image binding is exposed');
+      handler({
+        widget_type: '_pianoroll', seq: 7, data_url: TINY_PNG,
+        width: 500, height: 60, source: 'canvas',
+      });
+
+      const images = emitted.filter((entry) => entry.event === 'visual_image');
+      assert.equal(images.length, 1);
+      assert.equal(images[0].version, 'strdl/1');
+      const params = images[0].params;
+      assert.equal(params.widget_type, '_pianoroll');
+      assert.equal(params.seq, 7);
+      assert.equal(params.width, 500);
+      assert.equal(params.height, 60);
+      assert.equal(params.source, 'canvas');
+      assert.equal(params.session, 'unit');
+      assert.match(params.path, /strdl-inline-\d+-_pianoroll\.png$/);
+      const bytes = await readFile(params.path);
+      assert.equal(bytes.length, Buffer.from(TINY_PNG.slice('data:image/png;base64,'.length), 'base64').length);
+
+      await detach();
+      assert.equal(exposed.has('__strdlEmitInlineImage'), false, 'detach removes the image binding');
+    },
+  },
+  {
+    name: 'inline image binding rejects oversize and malformed frames',
+    async fn() {
+      const exposed = new Map();
+      const emitted = [];
+      let clock = 2000;
+      const detach = await attachPageEvents(
+        imagePage(exposed), (envelope) => emitted.push(envelope), 'unit', { now: () => clock },
+      );
+      const handler = exposed.get('__strdlEmitInlineImage');
+      const oversize = `data:image/png;base64,${'A'.repeat(INLINE_IMAGE_LIMITS.max_bytes * 2)}`;
+      handler({ widget_type: '_wide', data_url: TINY_PNG, width: INLINE_IMAGE_LIMITS.max_dimension + 1, source: 'canvas' });
+      handler({ widget_type: '_tall', data_url: TINY_PNG, height: INLINE_IMAGE_LIMITS.max_dimension + 1, source: 'canvas' });
+      handler({ widget_type: '_fraction', data_url: TINY_PNG, width: 1.5, source: 'canvas' });
+      handler({ widget_type: '_source', data_url: TINY_PNG, source: 'geometry' });
+      handler({ widget_type: '_data', data_url: 'not-a-png', source: 'canvas' });
+      handler({ widget_type: '_bytes', data_url: oversize, source: 'canvas' });
+      assert.equal(emitted.length, 0, 'invalid frames never leave the helper');
+      await detach();
+    },
+  },
+  {
+    name: 'inline image binding bounds frames per widget',
+    async fn() {
+      const exposed = new Map();
+      const emitted = [];
+      let clock = 3000;
+      const detach = await attachPageEvents(
+        imagePage(exposed), (envelope) => emitted.push(envelope), 'unit', { now: () => clock },
+      );
+      const handler = exposed.get('__strdlEmitInlineImage');
+      const frame = { widget_type: '_animate', data_url: TINY_PNG, width: 500, height: 60, source: 'canvas' };
+      handler({ ...frame, seq: 1 });
+      clock += 1;
+      handler({ ...frame, seq: 2 });
+      clock += 100;
+      handler({ ...frame, seq: 3 });
+      const seqs = emitted.filter((entry) => entry.event === 'visual_image').map((entry) => entry.params.seq);
+      assert.deepEqual(seqs, [1, 3], 'rapid frames for one widget are coalesced by the fps bound');
+      await detach();
+    },
+  },
+  {
+    name: 'hidden page renders pinned painters on a real offscreen canvas',
+    async fn() {
+      const pagePath = fileURLToPath(new URL('../../runtime-helper/public/index.html', import.meta.url));
+      const source = await readFile(pagePath, 'utf8');
+      assert.match(source, /function widgetCanvasFrame\(width, height, paint\)/, 'offscreen canvas helper exists');
+      assert.match(source, /canvas\.getContext\('2d'\)/, 'real 2D context is used');
+      assert.match(source, /source: 'canvas'/, 'canvas frames are marked additively');
+      assert.match(source, /window\.__strdlEmitGeometry\(\{/, 'ADR-0035 geometry feed is unchanged');
+      assert.match(source, /geometryToPng\(/, 'geometry replay remains the fallback');
+      assert.doesNotMatch(source, /function widgetCanvasFrame[\s\S]{0,600}document\.body\.appendChild/, 'no visible canvas');
+    },
+  },
+  {
+    name: 'hidden page drives upstream animate from the helper frame clock',
+    async fn() {
+      const pagePath = fileURLToPath(new URL('../../runtime-helper/public/index.html', import.meta.url));
+      const source = await readFile(pagePath, 'utf8');
+      assert.match(source, /function installAnimate\(pattern, code\)/, 'scoped shim helper exists');
+      assert.match(source, /pattern\.animate\(\{ smear \}\)/, 'upstream animate is invoked');
+      assert.match(source, /window\.requestAnimationFrame = \(callback\)/, 'rAF is captured, not scheduled');
+      assert.match(source, /animateHook\(Math\.round\(time \* 1000\)\)/, 'frames follow scheduler time');
+      assert.match(source, /widget_type: '_animate'/, 'canvas frames are tagged for the inline widget');
+      assert.match(source, /async stop\(\) \{\s*teardownAnimate\(\);/, 'stop tears down the hidden canvas');
+      assert.match(source, /async hush\(\) \{\s*teardownAnimate\(\);/, 'hush tears down the hidden canvas');
+      assert.ok(source.includes('/_animate\\s*\\(/'), 'evaluation opts in from source code');
+      assert.match(source, /function stripAnimateCalls\(code\)/, 'plugin-only call is stripped');
+      assert.match(source, /repl\.evaluate\(evalCode/, 'REPL receives the stripped code');
+      assert.ok(source.includes('editor.setCode(evalCode)'), 'editor receives the stripped code');
+    },
+  },
+  {
+    name: 'animate shim matches the pinned draw bundle',
+    async fn() {
+      const bundlePath = fileURLToPath(new URL(
+        '../../runtime-helper/public/vendor/@strudel/draw/dist/index.mjs', import.meta.url,
+      ));
+      const bundle = await readFile(bundlePath, 'utf8');
+      assert.match(bundle, /prototype\.animate\s*=\s*function/, 'pinned bundle exports Pattern.animate');
+      assert.match(bundle, /slow\(1e3\)\.queryArc/, 'frame time is millisecond-scaled');
+      assert.match(bundle, /requestAnimationFrame/, 'upstream loop is rAF driven');
     },
   },
 ];

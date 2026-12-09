@@ -34,6 +34,18 @@ test.run('option literals are parsed without a parser', function()
   test.eq(calls[1].options.labels, true, 'second boolean option')
 end)
 
+test.run('_animate is detected with options and no quoted pattern', function()
+  local calls = widgets.text_detect(table.concat({
+    'note("c4")._animate({ smear: 0.25 })',
+    '_animate()',
+  }, '\n'))
+  test.eq(#calls, 2, 'both chained and bare forms are detected')
+  test.eq(calls[1].name, '_animate', 'plugin-specific widget name')
+  test.eq(calls[1].text, 'c4', 'receiver mini string is the fallback label')
+  test.eq(calls[1].options.smear, 0.25, 'smear option is parsed')
+  test.eq(calls[2].text, 'animate', 'bare call gets a stable label')
+end)
+
 test.run('parser path uses call expressions and member properties', function()
   local function fake_node(kind, text, fields, range, children)
     return {

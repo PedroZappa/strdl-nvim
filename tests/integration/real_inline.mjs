@@ -99,6 +99,7 @@ function expectOk(response, method) {
 }
 
 const batches = [];
+const images = [];
 const evalErrors = [];
 let dispatcher = null;
 let nextId = 1;
@@ -111,6 +112,8 @@ function emit(envelope) {
     batches.push(envelope.params || {});
   } else if (envelope.event === 'eval_error') {
     evalErrors.push(String(envelope.params?.code || 'eval_error'));
+  } else if (envelope.event === 'visual_image') {
+    images.push(envelope.params || {});
   }
 }
 
@@ -169,6 +172,23 @@ async function main() {
 
   await waitFor(() => batches.some((batch) => Array.isArray(batch.events)
     && batch.events.length > 0), 'pattern_events from inline fixture', TIMEOUT_MS);
+
+  const animateCode = 'note("c4 e4 g4").s("sawtooth")._animate({ smear: 0.5 })';
+  const animateEval = expectOk(await dispatch('evaluate', {
+    code: animateCode,
+    meta: {
+      bufnr: 1, scope: 'buffer', autostart: false, should_hush: true,
+      fragment_context: 'buffer', session: 'default',
+    },
+  }), 'evaluate animate');
+  if (animateEval.ok !== true) {
+    throw new Error('plugin-only _animate call prevented evaluation');
+  }
+  await waitFor(() => images.some((image) => image.widget_type === '_animate'
+    && image.source === 'canvas'
+    && typeof image.path === 'string'
+    && image.width > 0 && image.height > 0), 'real-canvas _animate image', TIMEOUT_MS);
+
   if (evalErrors.length > 0) {
     throw new Error(`eval_error emitted: ${evalErrors.join(', ')}`);
   }
@@ -177,6 +197,7 @@ async function main() {
   }
   expectOk(await dispatch('quit', {}), 'quit');
   console.log(`PASS: ${batches.length} pattern batches from the real hidden engine`);
+  console.log(`PASS: ${images.length} inline images, including real-canvas _animate frames`);
 }
 
 main()

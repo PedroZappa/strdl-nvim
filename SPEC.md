@@ -225,10 +225,18 @@ tests/
 - Visual windows are named `strdl://visual/draw`, `strdl://visual/hydra`, and `strdl://visual/native`, all with filetype `strdl-visual`. Layouts are `float|split|buffer|focus|inline`; `inline` renders the native source as virtual lines under the evaluated code line without a managed window and is Neovim-only (the helper is told `buffer`). The `visual_visibility` event pauses capture when a source is not visible, and the helper method is `visual.visibility` with `visual_visibility` as an alias. The inline widget is code-derived text: evaluation posts one widget per
 recognized Strudel REPL graphics call (`_pianoroll`, `_punchcard`, `_spiral`,
 `_scope`, `_pitchwheel`, `_spectrum`), anchored below the source line that
-created it, with no window or buffer mutation. Other code renders no inline
-graphic. Playhead, colors,
-option parsing, and per-event source mapping remain target behavior under
-ADR-0033; R-41/R-42 still own those increments.
+created it, with no window or buffer mutation. `_animate` is also recognized as
+a plugin-specific inline widget; upstream `Pattern.animate` has no REPL block
+widget. Other code renders no inline graphic. Playhead, colors, option parsing,
+and per-event source mapping are implemented (R-40–R-42, R-54–R-58); pixel
+fidelity remains a documented boundary under ADR-0033/0035.
+- ADR-0038 adds an opt-in real-canvas inline path: the hidden page calls the
+  pinned painters on a real offscreen 2D canvas and emits the additive
+  `visual_image` event with a local PNG path plus `width`, `height`, and
+  `source = 'canvas'`. `image.nvim` is the only opt-in backend; native text
+  stays the default and the fallback, and `reduce_motion` / `no_color` suppress
+  pixels. No pixel bytes enter `strdl/1` and no visible window is created. See
+  [`docs/REAL_CANVAS_INLINE_PLAN.md`](docs/REAL_CANVAS_INLINE_PLAN.md).
 - Linux and macOS are the first-release targets; Windows is later/best-effort. Kitty graphics are the best path, with WezTerm/iTerm2/tmux passthrough best-effort and ANSI/ASCII as the fallback.
 
 ## 6. Configuration

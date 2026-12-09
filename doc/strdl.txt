@@ -310,9 +310,12 @@ defaults to 'inline'. The 'inline' layout renders native pattern text as
 virtual lines below the evaluated code line; visual.inline.max_lines and
 visual.inline.show_header control its height and header.
 visual.inline.image_backend is false by default; set it to 'image.nvim' to
-render the same geometry as an inline image when that plugin is available.
-The helper writes only a bounded local PNG path, never pixel bytes or a remote
-URL; vim.ui.img is deferred until Neovim 0.13+ is stable. visual.eval_inline
+render an inline image when that plugin is available. The hidden page calls the
+pinned draw painters on a real offscreen canvas for these frames and emits a
+bounded local PNG path with width, height and source='canvas'; no pixel bytes
+or remote URL cross the strdl/1 protocol. Native text remains the default and
+the fallback, and reduce_motion/no_color suppress inline pixels. vim.ui.img is
+deferred until Neovim 0.13+ is stable. See |strdl-visual|. visual.eval_inline
 defaults to true, so evaluation posts one code-derived text widget per
 detected widget call without opening a window. An explicitly requested image
 source still gets a window. Playhead, colors, and option parsing remain
@@ -650,11 +653,14 @@ VISUAL WINDOWS AND LIFECYCLE                            *strdl-visual-windows*
   composition buffer explicit. The 'inline' layout opens no visual window: a
   native pattern widget is drawn as virtual lines below the evaluated code
   line. It is text-only; PNG draw/hydra frames still require a window layout.
-  The widget is code-derived and bounded; only the six Strudel REPL graphics
+  The widget is code-derived and bounded; the six Strudel REPL graphics
   methods (_pianoroll, _punchcard, _spiral, _scope, _pitchwheel, _spectrum)
-  produce one text widget each, anchored below the source line that created
-  it. Other code renders no inline graphic. Option parsing, playhead, colors,
-  and per-event active-step highlighting remain target behavior (ADR-0033).
+  and the plugin-specific _animate({ smear = ... }) produce one widget each,
+  anchored below the source line that created it. Other code renders no inline
+  graphic. Option parsing, playhead, colors, and per-event active-step
+  highlighting are implemented; pixel fidelity remains a documented boundary
+  (ADR-0033, ADR-0035). With visual.inline.image_backend = 'image.nvim', the
+  same widgets may render as bounded real-canvas inline images (ADR-0038).
 - :StrdlVisualSummary gives a textual summary of active streams;
   :StrdlVisualSnapshot [path] saves a local PNG from the helper or a buffered
   draw/hydra frame. Native snapshot is unsupported; the summary is its text

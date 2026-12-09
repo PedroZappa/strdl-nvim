@@ -361,7 +361,10 @@ test.run('visual_image events render through the image backend', function()
   local renderer = {
     setup = function() end,
     render = function(_, target, row, opts)
-      calls[#calls + 1] = { bufnr = target, row = row, path = opts.path }
+      calls[#calls + 1] = {
+        bufnr = target, row = row, path = opts.path,
+        width = opts.pixel_width, height = opts.pixel_height, source = opts.source,
+      }
       return true
     end,
     clear_all = function() end,
@@ -375,11 +378,48 @@ test.run('visual_image events render through the image backend', function()
   })
   session:emit({ type = 'visual_image', params = {
     widget_type = '_pianoroll', path = '/tmp/strdl-inline.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
   } })
   test.eq(#calls, 1, 'image rendered once')
   test.eq(calls[1].bufnr, bufnr, 'image target buffer')
   test.eq(calls[1].row, 0, 'image target row')
   test.eq(calls[1].path, '/tmp/strdl-inline.png', 'local path routed')
+  test.eq(calls[1].width, 500, 'event pixel width is forwarded')
+  test.eq(calls[1].height, 60, 'event pixel height is forwarded')
+  test.eq(calls[1].source, 'canvas', 'canvas source marker is forwarded')
+end)
+
+test.run('accessible modes keep native text instead of pixels', function()
+  local bufnr = scratch({ 'note("c4")._pianoroll()' })
+  local session = fake_session()
+  local calls = {}
+  local clears = {}
+  local renderer = {
+    setup = function() end,
+    render = function()
+      calls[#calls + 1] = true
+      return true
+    end,
+    clear = function(_, target)
+      clears[#clears + 1] = target
+    end,
+    clear_all = function() end,
+  }
+  runtime_visual.setup({
+    editor = editor, session = session, enable = true,
+    reduce_motion = true, accessible = { no_color = true },
+    image_backend = 'image.nvim', image_renderer = renderer,
+  })
+  runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4', row = 0, options = {} },
+  })
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl-inline.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
+  } })
+  test.eq(#calls, 0, 'accessibility modes suppress animated pixels')
+  test.eq(#clears, 1, 'stale pixel image is cleared')
+  runtime_visual.shutdown()
 end)
 
 test.run('shutdown unsubscribes and removes the provider', function()

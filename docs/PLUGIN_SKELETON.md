@@ -672,6 +672,15 @@ new autocommands. `visual_frame`, `pattern_events`, `visual_status`, and
 primitives (`kind`, coordinates, colour, alpha, text, points) from the pinned
 Strudel painters; older helpers/clients may ignore it and the local renderer
 remains the fallback. No PNG or pixel data is transported.
+`visual_image` is an additive event that carries a local PNG `path` for an
+inline widget: `widget_type`, optional `seq`, and optional `width`, `height`,
+and `source = 'canvas'`. Those fields are ignored by older clients. When
+`source` is `canvas`, the hidden page called the pinned painter on an offscreen
+real 2D canvas; the legacy geometry-replay image omits `source`. Rendering is
+opt-in via `visual.inline.image_backend = 'image.nvim'`; native text remains the
+default and the fallback. `reduce_motion` and `no_color` suppress pixels. See
+[ADR-0038](adr/0038-real-canvas-inline-frames.md) for the contract and
+[`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md) for its phases.
 
 ---
 

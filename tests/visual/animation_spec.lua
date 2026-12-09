@@ -69,6 +69,26 @@ test.run('reduced motion freezes the playhead', function()
   test.eq(playhead_column(first[1]), 17, 'frozen midpoint marker')
 end)
 
+test.run('_animate falls back to a bounded native grid', function()
+  local widgets = {
+    { name = '_animate', text = 'c4 e4', row = 0, options = { smear = 0.25 } },
+  }
+  local batch = {
+    cycle = 2, time = 2.5,
+    events = { { onset = 0.5, begin = 2.5, ['end'] = 2.75, active = true, color = 'red' } },
+  }
+  local frames = animation.frames(widgets, batch, state_at(2.5, 2))
+  test.eq(#frames, 1, 'one frame for _animate')
+  local text = frame_text(frames[1])
+  test.ok(text:find('strdl inline _animate', 1, true) ~= nil, 'named header')
+  test.ok(text:find('smear=0.25', 1, true) ~= nil, 'smear option reaches the fallback')
+  test.eq(#frames[1].chunks, 3, 'bounded header, beat, and step rows')
+
+  local frozen_first = animation.frames(widgets, batch, state_at(2.1, 2, true))
+  local frozen_second = animation.frames(widgets, batch, state_at(2.9, 2, true))
+  test.eq(frame_text(frozen_first[1]), frame_text(frozen_second[1]), 'reduced motion freezes the sweep')
+end)
+
 test.run('render writes animated frames into the inline namespace', function()
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, { 'note("c4 e4")._pianoroll()' })

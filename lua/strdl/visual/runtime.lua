@@ -40,6 +40,8 @@ local state = {
   geometry_meta = {},
   image_paths = {},
   image_renderer = nil,
+  reduce_motion = false,
+  no_color = false,
 }
 
 local function clear()
@@ -310,8 +312,24 @@ animate = function(params)
   return rendered
 end
 
-local function render_image(widget_type, path)
+local function render_image(widget_type, params)
+  local path = type(params) == 'table' and params.path or nil
   if not state.image_renderer or type(path) ~= 'string' then
+    return false
+  end
+  -- Animated pixels are opt-in and must not override accessible text modes.
+  if state.reduce_motion or state.no_color then
+    if type(state.image_renderer.clear) == 'function' then
+      for bufnr, widgets in pairs(state.widgets) do
+        if vim.api.nvim_buf_is_valid(bufnr) then
+          for _, widget in ipairs(widgets) do
+            if widget.name == widget_type then
+              state.image_renderer:clear(bufnr)
+            end
+          end
+        end
+      end
+    end
     return false
   end
   for bufnr, widgets in pairs(state.widgets) do
@@ -319,7 +337,10 @@ local function render_image(widget_type, path)
       for _, widget in ipairs(widgets) do
         if widget.name == widget_type then
           return state.image_renderer:render(bufnr, widget.row, {
-            path = path, width = 50, height = 6,
+            path = path,
+            pixel_width = params.width,
+            pixel_height = params.height,
+            source = params.source,
           })
         end
       end
@@ -388,7 +409,7 @@ function M.on_event(event)
       return false
     end
     state.image_paths[widget_type] = params.path
-    return render_image(widget_type, params.path)
+    return render_image(widget_type, params)
   elseif event.type == 'status' and STOP_STATES[params.state] then
     if state.clock then
       clock.set_paused(state.clock, true)
@@ -421,7 +442,9 @@ function M.setup(opts)
   pcall(editor.decorations.highlight, SOURCE_HL, {
     link = 'Search', default = true, underline = true,
   })
-  state.clock = clock.new({ reduce_motion = opts.reduce_motion == true })
+  state.reduce_motion = opts.reduce_motion == true
+  state.no_color = type(opts.accessible) == 'table' and opts.accessible.no_color == true
+  state.clock = clock.new({ reduce_motion = state.reduce_motion })
   state.animator = animation.new({
     max_lines = opts.max_lines,
     accessible = opts.accessible,
@@ -503,6 +526,8 @@ function M.shutdown()
   state.clock = nil
   state.animator = nil
   state.widgets = {}
+  state.reduce_motion = false
+  state.no_color = false
   state.enabled = false
   editor = nil
 end

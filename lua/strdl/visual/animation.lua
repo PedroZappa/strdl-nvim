@@ -349,6 +349,43 @@ end
 
 -- Upstream geometry shapes are canvas coordinates; quantise them onto the
 -- same bounded virtual-line grid used by the local renderers.
+-- Native fallback for the canvas-only _animate widget: a bounded grid whose
+-- active cells follow the event payload. No pixel fidelity is claimed.
+local function animate_frame(widget, batch, clock_state, opts, phase)
+  local width = math.max(8, math.min(opts.width or 32, 64))
+  local options = type(widget.options) == 'table' and widget.options or {}
+  local smear = tonumber(options.smear) or 0.5
+  local steps = glyphs(widget.text, width)
+  if #steps == 0 then
+    steps = glyphs('animate', width)
+  end
+  local active = active_indexes(batch and batch.events, #steps, batch and batch.time)
+  local play_index = math.floor(phase * #steps) + 1
+  if play_index < 1 then
+    play_index = 1
+  elseif play_index > #steps then
+    play_index = #steps
+  end
+  local row = {}
+  local beats = {}
+  for index = 1, #steps do
+    local event = active[index]
+    row[#row + 1] = { steps[index], event and color_hl(event.color) or IDLE_HL }
+    if index == play_index then
+      beats[#beats + 1] = { '>', PLAYHEAD_HL }
+    elseif (index - 1) % 4 == 0 then
+      beats[#beats + 1] = { '|', IDLE_HL }
+    else
+      beats[#beats + 1] = { ' ', IDLE_HL }
+    end
+  end
+  local header = 'strdl inline _animate cycle=' .. tostring(batch and batch.cycle or 0)
+    .. ' t=' .. string.format('%.2f', phase)
+    .. ' smear=' .. string.format('%.2f', smear)
+    .. ' pattern=' .. tostring(widget.text)
+  return { row = widget.row or 0, chunks = { { { header, 'Comment' } }, beats, row } }
+end
+
 local function geometry_frame(geometry, opts, meta, widget_row)
   local width = math.max(8, math.min(opts.width or 32, 64))
   local height = math.max(3, math.min(opts.height or 12, 18))
@@ -454,6 +491,8 @@ function M.frames(widgets, batch, clock_state, opts)
       frames[#frames + 1] = scope_frame(widget, batch, opts)
     elseif widget.name == '_spectrum' then
       frames[#frames + 1] = spectrum_frame(widget, batch, opts)
+    elseif widget.name == '_animate' then
+      frames[#frames + 1] = animate_frame(widget, batch, clock_state, opts, phase)
     else
       local steps = glyphs(widget.text, width)
       if #steps > 0 then

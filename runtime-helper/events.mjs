@@ -9,6 +9,14 @@ const GEOMETRY_BINDING = '__strdlEmitGeometry';
 const IMAGE_BINDING = '__strdlEmitInlineImage';
 const LEVELS = new Set(['debug', 'info', 'warn', 'error']);
 
+// Bounds for the additive inline-image path. The page mirrors the dimension cap.
+export const INLINE_IMAGE_LIMITS = Object.freeze({
+  max_bytes: 1024 * 1024,
+  max_dimension: 1024,
+  max_widgets: 32,
+  max_fps: 60,
+});
+
 export function emitLog(emit, session, level, message, data = null) {
   emit(event('log', { level, message, data, session }));
 }
@@ -68,8 +76,13 @@ function installStrudelLogBridge() {
   }
 }
 
-export async function attachPageEvents(page, emit, session = 'default') {
+export async function attachPageEvents(page, emit, session = 'default', options = {}) {
   const detachments = [];
+  const imageState = {
+    last_at: new Map(),
+    widgets: new Set(),
+    now: typeof options.now === 'function' ? options.now : Date.now,
+  };
 
   if (typeof page?.on === 'function') {
     const onConsole = (message) => {
@@ -104,15 +117,53 @@ export async function attachPageEvents(page, emit, session = 'default') {
         if (!match) {
           return;
         }
-        const name = String(detail.widget_type || 'widget').replace(/[^a-zA-Z0-9_]/g, '_');
-        const file = path.join(os.tmpdir(), `strdl-inline-${process.pid}-${name}.png`);
-        fs.writeFileSync(file, Buffer.from(match[1], 'base64'));
-        emit(event('visual_image', {
-          path: file,
+        const bytes = Buffer.from(match[1], 'base64');
+        if (bytes.length === 0 || bytes.length > INLINE_IMAGE_LIMITS.max_bytes) {
+          return;
+        }
+        const rawName = String(detail.widget_type || 'widget');
+        if (rawName.length === 0 || rawName.length > 64) {
+          return;
+        }
+        const name = rawName.replace(/[^a-zA-Z0-9_]/g, '_');
+        if (!imageState.widgets.has(name)) {
+          if (imageState.widgets.size >= INLINE_IMAGE_LIMITS.max_widgets) {
+            return;
+          }
+          imageState.widgets.add(name);
+        }
+        const params = {
+          path: '',
           widget_type: detail.widget_type,
           seq: detail.seq,
           session,
-        }));
+        };
+        for (const key of ['width', 'height']) {
+          const value = detail?.[key];
+          if (value === undefined) {
+            continue;
+          }
+          if (!Number.isInteger(value) || value < 1 || value > INLINE_IMAGE_LIMITS.max_dimension) {
+            return;
+          }
+          params[key] = value;
+        }
+        if (detail?.source !== undefined) {
+          if (detail.source !== 'canvas') {
+            return;
+          }
+          params.source = detail.source;
+        }
+        const current = imageState.now();
+        const previous = imageState.last_at.get(name);
+        if (Number.isFinite(previous) && current - previous < 1000 / INLINE_IMAGE_LIMITS.max_fps) {
+          return;
+        }
+        imageState.last_at.set(name, current);
+        const file = path.join(os.tmpdir(), `strdl-inline-${process.pid}-${name}.png`);
+        fs.writeFileSync(file, bytes);
+        params.path = file;
+        emit(event('visual_image', params));
       } catch {
         // Image output is additive; a failed local write never affects audio.
       }
@@ -133,6 +184,8 @@ export async function attachPageEvents(page, emit, session = 'default') {
   }
 
   return async () => {
+    imageState.last_at.clear();
+    imageState.widgets.clear();
     for (const detach of detachments) {
       detach();
     }

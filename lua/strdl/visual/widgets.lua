@@ -10,6 +10,8 @@ M.GRAPHIC_METHODS = {
   _scope = true,
   _pitchwheel = true,
   _spectrum = true,
+  -- Plugin-specific extension: upstream Pattern.animate has no REPL block widget.
+  _animate = true,
 }
 
 local function quoted_value(text)
@@ -57,6 +59,9 @@ function M.text_detect(code)
     for position, name, body in line:gmatch('()(_%w+)%s*%(([^)]*)%)') do
       if M.GRAPHIC_METHODS[name] then
         local text = quoted_value(body) or quoted_value(line:sub(1, position - 1))
+        if name == '_animate' and (not text or text == '') then
+          text = 'animate'
+        end
         if text and text ~= '' then
           calls[#calls + 1] = {
             name = name,
@@ -119,6 +124,9 @@ function M.parser_detect(code)
         if M.GRAPHIC_METHODS[name] then
           local receiver = node_text(callee:field('object')[1], code)
           local text = quoted_value(receiver) or quoted_value(node_text(node, code))
+          if name == '_animate' and (not text or text == '') then
+            text = 'animate'
+          end
           if text and text ~= '' then
             local start_row, start_col, end_row, end_col = node:range()
             calls[#calls + 1] = {

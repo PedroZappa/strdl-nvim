@@ -51,4 +51,22 @@ test.run('invalid paths are rejected without touching the backend', function()
   test.eq(#records, 0, 'backend untouched')
 end)
 
+test.run('pixel dimensions map to bounded aspect-correct cells', function()
+  local records = {}
+  inline_image.setup({ backend = 'image.nvim' }, fake_api(records))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  test.eq(inline_image.render(bufnr, 2, {
+    path = '/tmp/strdl-canvas.png', pixel_width = 500, pixel_height = 60, source = 'canvas',
+  }), true, 'canvas frame rendered')
+  test.eq(records[1].opts.width, 50, '500px maps to 50 cells')
+  test.eq(records[1].opts.height, 3, '60px maps to 3 cells at the 2:1 cell ratio')
+
+  test.eq(inline_image.render(bufnr, 2, {
+    path = '/tmp/strdl-canvas.png', pixel_width = 10000, pixel_height = 10000,
+  }), true, 'oversize frame is clamped')
+  test.eq(records[4].opts.width, 48, 'width is scaled to fit the height cap')
+  test.eq(records[4].opts.height, 24, 'height is capped')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.finish()

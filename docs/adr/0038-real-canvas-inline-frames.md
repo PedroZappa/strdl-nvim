@@ -1,8 +1,9 @@
 # ADR-0038: Opt-in real-canvas inline frames and `_animate`
 
-- **Status:** Proposed (2026-12-09), pending user review. Supersedes only the
-  geometry-only / no-canvas-capture constraint of ADR-0036; the ADR-0036 backend
-  decision (`image.nvim`) is unchanged.
+- **Status:** Accepted (2026-12-09). Supersedes only the geometry-only /
+  no-canvas-capture constraint of ADR-0036; the ADR-0036 backend decision
+  (`image.nvim`) is unchanged. Implementation phases are tracked in
+  [`../REAL_CANVAS_INLINE_PLAN.md`](../REAL_CANVAS_INLINE_PLAN.md).
 - **Date:** 2026-12-09
 - **Decision needed:** whether inline draw-backed widgets may use pixel-accurate
   frames rendered by the pinned `@strudel/draw` painters on real offscreen

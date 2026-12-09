@@ -13,7 +13,9 @@ on your machine.
 published, and the `v1.0.0` release-readiness work is recorded in
 [`CHANGELOG.md`](CHANGELOG.md) and [`docs/RELEASE.md`](docs/RELEASE.md). See
 [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) for the completed
-work record and [`docs/ROADMAP.md`](docs/ROADMAP.md) for deferred work.
+work record and [`docs/ROADMAP.md`](docs/ROADMAP.md) for outstanding work;
+completed roadmap items are archived in
+[`docs/archive/`](docs/archive/).
 
 > This project is unofficial and is not endorsed by the Strudel maintainers.
 > The name `strdl.nvim` avoids the existing `gruvw/strudel.nvim` and Strudel's
@@ -224,7 +226,7 @@ See [`:help strdl-configuration`](doc/strdl.txt) and
 - [Product and technical specification](SPEC.md) — requirements and locked decisions
 - [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md) — canonical config, API, and protocol contracts
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md) — completed work packages
-- [Roadmap](docs/ROADMAP.md) — future improvements and deferred items
+- [Roadmap](docs/ROADMAP.md) — outstanding work; [archive](docs/archive/) — completed and deferred items
 - [Test and CI plan](docs/TEST_PLAN.md) — test architecture and gating policy
 - [Release notes and checklist](docs/RELEASE.md) — release gates and compatibility
 - [Local development](docs/LOCAL_DEVELOPMENT.md) — portable development setup
