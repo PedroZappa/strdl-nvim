@@ -224,7 +224,8 @@ Notes on the proposed tree:
 | `lua/strdl/editor/interactions.lua` | Cursor-aware context aggregation from provider handlers and `textDocument/hover`; one managed float with explicit close/lifecycle rules. |
 | `lua/strdl/editor/editing.lua` | Opt-in mini-notation spans and step navigation, structural scope selection reusing `eval.node_range`, bracket matching, and single-line indent. No default mappings. |
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, Formatter, and Reference adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
-| `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context; opt-in and never replaces LSP hover. |
+| `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context, read-only entries/categories, and full detail; opt-in and never replaces LSP hover. |
+| `lua/strdl/sidebar.lua` | Opt-in native right-hand Strudel resource sidebar `strdl://sidebar` with Current, Reference, Resources, and Live set sections; no third-party dependency and no auto-evaluation. |
 | `lua/strdl/data/reference.json` | Generated, attributed subset of the vendored `@strudel/reference@1.2.2` dataset; rebuilt only by `make reference-refresh`. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
 | `lua/strdl/visual/runtime.lua` | Opt-in runtime visualization consumer: maps pattern events to the shared anchor, applies editor decorations, and clears them on stop/disconnect/shutdown. |
@@ -440,6 +441,9 @@ local defaults = {
     store_state = true, -- false disables recents/favorites writes
   },
   session = { persist = false },
+  reference = {
+    sidebar = { enable = false, width = 40, follow_cursor = false },
+  },
   editor = {
     enable = false,
     providers = {

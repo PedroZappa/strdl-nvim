@@ -129,6 +129,10 @@ local defaults = {
 
   session = { persist = false },
 
+  reference = {
+    sidebar = { enable = false, width = 40, follow_cursor = false },
+  },
+
   editor = {
     enable = false,
     providers = {
@@ -404,6 +408,20 @@ local function validate(cfg)
   for _, name in ipairs({ 'runtime_visual', 'navigation', 'documentation', 'semantic_highlights', 'panels' }) do
     if type(cfg.editor[name]) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'editor.' .. name .. ' must be a boolean'
+    end
+  end
+  if type(cfg.reference) ~= 'table' or type(cfg.reference.sidebar) ~= 'table' then
+    last_errors[#last_errors + 1] = 'reference.sidebar must be a table'
+  else
+    if type(cfg.reference.sidebar.enable) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'reference.sidebar.enable must be a boolean'
+    end
+    if not positive_number(cfg.reference.sidebar.width)
+      or cfg.reference.sidebar.width < 20 or cfg.reference.sidebar.width > 100 then
+      last_errors[#last_errors + 1] = 'reference.sidebar.width must be between 20 and 100'
+    end
+    if type(cfg.reference.sidebar.follow_cursor) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'reference.sidebar.follow_cursor must be a boolean'
     end
   end
   if type(cfg.diagnostics.update_in_insert) ~= 'boolean' then

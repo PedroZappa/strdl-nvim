@@ -246,6 +246,10 @@ Call strdl.setup() once during startup. Defaults:
 
     session = { persist = false }, -- opt-in; explicit strdl.session.save() writes state
 
+    reference = {
+      sidebar = { enable = false, width = 40, follow_cursor = false },
+    },
+
     editor = {
       enable = false, -- opt-in internal editor engine (ADR-0032)
       providers = { lsp = true, treesitter = true, inspector = false,
@@ -295,7 +299,13 @@ hover, contacts the network, or loads data by default. runtime_visual maps patte
 latest eval source range and animates the inline widget playhead; it is on by
 default and can be disabled. No source decoration is guessed without a mapping. Other opt-in editor flags add fast structural navigation,
 live-set shortcut documentation, advisory semantic highlight layers, and a
-managed live-set panel.
+managed live-set panel. With reference.sidebar.enable = true, :StrdlReference
+opens a right-hand strdl://sidebar buffer with Current, Reference, Resources,
+and Live set sections. It does not take focus, needs no third-party plugin or
+image backend, and <CR> shows full documentation or opens a resource. 'i'
+copies an example into a scratch buffer; it never evaluates it. '/' filters
+the catalogue and 'q' closes the sidebar. Optional follow_cursor updates the
+Current section after a debounce.
 
 Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled
@@ -995,6 +1005,8 @@ see docs/COMMANDS.md.
                                    samples, and observed queue depths.
 :StrdlTutorial                     Open a local, offline quick-start buffer
                                    (offline lessons implemented in WP12).
+:StrdlReference [word]             Toggle the opt-in right-hand Strudel resource
+                                   sidebar, or pin a reference word (ADR-0040).
 :StrdlInfo                         Show session, LSP, parser, and runtime status (implemented).
 :StrdlHealth                       Alias of ":checkhealth strdl" (implemented).
 :StrdlBootstrap                    Confirm, then install the pinned LSP into

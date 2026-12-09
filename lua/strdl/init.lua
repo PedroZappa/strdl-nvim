@@ -92,6 +92,7 @@ function M.setup(opts)
   editor.setup(cfg.editor)
   editor.advanced.setup(cfg.editor)
   sync.setup()
+  require('strdl.sidebar').setup(cfg.reference and cfg.reference.sidebar or nil)
   require('strdl.visual').setup(cfg)
   require('strdl.visual.runtime').setup({
     editor = editor,

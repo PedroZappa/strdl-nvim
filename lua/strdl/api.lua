@@ -18,6 +18,7 @@ local status_module = require('strdl.status')
 local perf = require('strdl.perf')
 local tutorial_mod = require('strdl.tutorial')
 local dashboard_mod = require('strdl.dashboard')
+local sidebar_mod = require('strdl.sidebar')
 local lsp = require('strdl.lsp')
 local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
@@ -28,6 +29,7 @@ M.samples = samples.pick
 M.samples_available = samples.available
 M.workspace = workspace
 M.visual = visual
+M.sidebar = sidebar_mod
 M.export = export_module
 M.health = health
 

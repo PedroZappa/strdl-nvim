@@ -35,6 +35,13 @@ const ALLOWED_PACKAGES = new Set(['core', 'tonal', 'webaudio']);
 const MAX_EXAMPLES = 1;
 const MAX_PARAMS = 8;
 const MAX_TEXT = 600;
+const CATEGORIES = {
+  'controls.mjs': 'Controls',
+  'pattern.mjs': 'Pattern',
+  'signal.mjs': 'Signal',
+  'tonal.mjs': 'Tonal',
+  'webaudio.mjs': 'Web Audio',
+};
 
 function package_of(entry) {
   const parts = String(entry?.meta?.path ?? '').split('/');
@@ -86,6 +93,9 @@ for (const entry of entries) {
       .slice(0, 8)
       .map((value) => value.slice(0, 32)),
     source: `${package_of(entry)}/${String(entry.meta?.filename ?? '').slice(0, 64)}`,
+    category: CATEGORIES[String(entry.meta?.filename ?? '')]
+      || (package_of(entry) === 'tonal' ? 'Tonal'
+        : package_of(entry) === 'webaudio' ? 'Web Audio' : 'Pattern'),
   };
   filtered.push(item);
 }

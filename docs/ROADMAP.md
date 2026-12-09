@@ -42,17 +42,18 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 
 ## Outstanding work
 
-**None.** All roadmap items through R-62 are complete or intentionally
-deferred; see the archive below. The next item would be `R-63`.
+**None.** All roadmap items through R-63 are complete or intentionally
+deferred; see the archive below. The next item would be `R-64`.
 
 ## Deferred and completed work
 
 - Recorded non-goals (R-24–R-33), the v1.0.0 release gate, every completed item
-  R-01–R-60 and the completed R-61/R-62 records are preserved in
+  R-01–R-60 and the completed R-61/R-62/R-63 records are preserved in
   [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md). They
   are not reopened here. R-61's phased breakdown remains in
-  [`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md), and R-62's in
-  [`STRUDEL_REFERENCE_PLAN.md`](STRUDEL_REFERENCE_PLAN.md).
+  [`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md), R-62's in
+  [`STRUDEL_REFERENCE_PLAN.md`](STRUDEL_REFERENCE_PLAN.md), and R-63's in
+  [`STRDL_SIDEBAR_PLAN.md`](STRDL_SIDEBAR_PLAN.md).
 - Unscheduled known limitations — Windows best-effort support, the `vim.ui.img`
   deferral, and advisory-only real-terminal performance data — remain recorded
   in `docs/RELEASE.md`, `docs/TEST_PLAN.md`, and the ADRs. Reopen one only with
@@ -60,7 +61,7 @@ deferred; see the archive below. The next item would be `R-63`.
 
 ## How to add an item
 
-1. Give it an ID (`R-NN`, starting after R-62), priority, status, problem,
+1. Give it an ID (`R-NN`, starting after R-63), priority, status, problem,
    outcome, dependencies, and exit criteria, with `- [ ]` on the status line.
 2. Link the ADR or test evidence that justifies it; keep detail in the owning
    document instead of duplicating it here.

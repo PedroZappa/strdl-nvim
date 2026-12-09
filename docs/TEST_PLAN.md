@@ -443,6 +443,22 @@ Verify:
   second `make reference-refresh` reproduced the same data checksum. A real-LSP
   comparison remains opt-in and is not recorded here.
 
+## Native resource sidebar (R-63)
+
+- `tests/unit/sidebar_spec.lua` covers opt-in config validation, section
+  rendering from real reference entries, category/resource row mapping, pinning,
+  filtering, right-hand placement without stealing focus, cleanup, and the
+  disabled-mode refusal. No third-party plugin, browser, network, or image
+  backend is involved.
+- The Reference accessor and `category` field are covered by the existing
+  `reference_spec.lua` and `reference.test.mjs` suites.
+- `:StrdlReference [word]` is the only entry point; no default mapping is added,
+  and example-copy actions are asserted to target scratch buffers rather than
+  evaluating content.
+- On 2026-12-09 `NO_COLOR=1 make check` passed 382/382 across 53 specs and
+  `NO_COLOR=1 make verify` passed. No plugin, dependency, browser, network, or
+  image backend was installed or required.
+
 ---
 
 ## Opt-in real integration checks

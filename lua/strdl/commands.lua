@@ -68,6 +68,10 @@ function M.setup(api)
     api.show_info()
   end, { nargs = 0, desc = 'Show strdl.nvim buffer, parser, LSP, runtime, and visual state' })
 
+  define('StrdlReference', function(args)
+    api.sidebar.toggle(args.args)
+  end, { nargs = '?', desc = 'Toggle the Strudel resource sidebar or pin a reference word' })
+
   define('StrdlEval', function(args)
     local parts = vim.split(args.args, '%s+', { trim = true })
     local scope = parts[1] and parts[1] ~= '' and parts[1] or 'buffer'

@@ -24,6 +24,8 @@ export default [
           && entry.name.length <= 64, 'entry has a bounded name');
         assert.ok(typeof entry.source === 'string' && entry.source.includes('/'),
           'entry records its source');
+        assert.ok(['Controls', 'Pattern', 'Signal', 'Tonal', 'Web Audio'].includes(entry.category),
+          'entry has a known category');
         const packageName = entry.source.split('/')[0];
         assert.ok(!excluded.includes(packageName), `excluded package ${packageName}`);
         assert.ok(!/superdirtonly/i.test(entry.description), 'superdirt-only entries removed');

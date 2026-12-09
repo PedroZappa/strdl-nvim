@@ -11,7 +11,8 @@
       "params": [{ "name": "pattern", "description": "note pattern" }],
       "examples": ["note(\"c a f e\")"],
       "synonyms": ["nt"],
-      "source": "core/fixture.mjs"
+      "source": "core/fixture.mjs",
+      "category": "Controls"
     },
     {
       "name": "gain",
@@ -20,7 +21,8 @@
       "params": [],
       "examples": [],
       "synonyms": [],
-      "source": "core/fixture.mjs"
+      "source": "core/fixture.mjs",
+      "category": "Controls"
     }
   ]
 }

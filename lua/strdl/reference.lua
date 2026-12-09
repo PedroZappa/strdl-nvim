@@ -94,6 +94,31 @@ function M.lookup(word)
   return state.index[word:lower()]
 end
 
+function M.entries()
+  if not M.load() then
+    return {}
+  end
+  local out = {}
+  for index, entry in ipairs(state.data.entries) do
+    out[index] = entry
+  end
+  return out
+end
+
+function M.categories()
+  local counts = {}
+  for _, entry in ipairs(M.entries()) do
+    local name = type(entry.category) == 'string' and entry.category or 'Pattern'
+    counts[name] = (counts[name] or 0) + 1
+  end
+  local out = {}
+  for name, count in pairs(counts) do
+    out[#out + 1] = { name = name, count = count }
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
+end
+
 function M.word_at(bufnr, row, col)
   if not vim.api.nvim_buf_is_valid(bufnr) or type(row) ~= 'number' then
     return nil
@@ -173,6 +198,40 @@ function M.context(bufnr, row, col)
     push(lines, '  example: ' .. example:sub(1, MAX_LINE_WIDTH))
   end
   return #lines > 0 and lines or nil
+end
+
+function M.detail(word)
+  local entry = M.lookup(word)
+  if not entry then
+    return nil
+  end
+  local lines = {}
+  local function add(value)
+    if #lines < 24 then
+      lines[#lines + 1] = value
+    end
+  end
+  add('strdl reference: ' .. tostring(entry.longname or entry.name))
+  add('source: ' .. tostring(entry.source or 'core'))
+  for _, line in ipairs(wrap(entry.description, MAX_LINE_WIDTH)) do
+    add(line)
+  end
+  if entry.params and #entry.params > 0 then
+    add('params:')
+    for _, param in ipairs(entry.params) do
+      add('  ' .. tostring(param.name) .. (param.description and (': ' .. param.description) or ''))
+    end
+  end
+  if entry.synonyms and #entry.synonyms > 0 then
+    add('aliases: ' .. table.concat(entry.synonyms, ', '))
+  end
+  if entry.examples and #entry.examples > 0 then
+    add('examples:')
+    for _, example in ipairs(entry.examples) do
+      add('  ' .. tostring(example):gsub('\n', ' '))
+    end
+  end
+  return lines
 end
 
 function M.status()
