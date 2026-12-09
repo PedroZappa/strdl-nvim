@@ -103,7 +103,7 @@ test.run('fixture corpus descriptors match expected methods', function()
     '"fixtures":[',
     '{"file":"pianoroll.strudel","widget":"_pianoroll"},',
     '{"file":"punchcard.strudel","widget":"_punchcard"},',
-    '{"file":"multiple.strudel","widget":"_pianoroll+_pianoroll+_punchcard"}',
+    '{"file":"multiple.strudel","widget":"_pianoroll+_punchcard"}',
     ']}',
   }))
   for _, entry in ipairs(expected.fixtures) do

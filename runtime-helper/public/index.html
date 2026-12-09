@@ -174,6 +174,31 @@
         .replace(/(^|[\s;])_animate\s*\(([^()]*)\)\s*;?/g, '$1');
     }
 
+    // The Strudel REPL evaluates only the final expression of a multi-line
+    // buffer, so earlier pattern lines never reach the scheduler. Combine
+    // standalone expression lines with stack() while keeping declarations as a
+    // preamble. This makes every line audible, not just the last one.
+    function combinePatternLines(code) {
+      const lines = String(code || '').split('\n').map((line) => line.trim());
+      const statements = [];
+      const expressions = [];
+      for (const line of lines) {
+        if (line === '' || line.startsWith('//') || line.startsWith('--')) {
+          continue;
+        }
+        if (/^(const|let|var|function|class|import|export)\b/.test(line)) {
+          statements.push(line);
+        } else {
+          expressions.push(line.replace(/;\s*$/, ''));
+        }
+      }
+      if (expressions.length < 2) {
+        return String(code || '');
+      }
+      const preamble = statements.length > 0 ? statements.join('\n') + '\n' : '';
+      return preamble + 'stack(\n' + expressions.join(',\n') + '\n)';
+    }
+
     function patternEvents() {
       const hook = window.__strdlPatternEvents;
       let cycle = null;
@@ -334,6 +359,48 @@
       })();
       globalThis.__strdlSampleMaps = { urls: sampleMapUrls, ready: sampleRegistration };
 
+      // The whole-buffer REPL evaluation returns one combined pattern, so a
+      // buffer with several graphics calls would otherwise draw every widget
+      // from that same pattern. Capture each graphics line as its own pattern
+      // (without starting playback) and use it for that widget's frames.
+      const GRAPHIC_METHODS = [
+        '_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum', '_pitchwheel', '_animate',
+      ];
+      const captureWidgetPatterns = async (code) => {
+        const patterns = {};
+        if (!repl || typeof repl.evaluate !== 'function') {
+          return patterns;
+        }
+        const counts = {};
+        for (const line of String(code || '').split('\n')) {
+          const trimmed = line.trim();
+          if (trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('--')) {
+            continue;
+          }
+          const names = [];
+          for (const match of trimmed.matchAll(/(_\w+)\s*\(/g)) {
+            if (GRAPHIC_METHODS.includes(match[1]) && !names.includes(match[1])) {
+              names.push(match[1]);
+            }
+          }
+          const expression = trimmed.replace(/,\s*$/, '').replace(/;\s*$/, '');
+          for (const name of names) {
+            const index = counts[name] || 0;
+            counts[name] = index + 1;
+            try {
+              await repl.evaluate(expression, false, false);
+              const pattern = globalThis.__strdlPattern || repl.state?.pattern;
+              if (pattern && typeof pattern.queryArc === 'function') {
+                patterns[name + ':' + index] = pattern;
+              }
+            } catch {
+              // Visual capture is additive; never block evaluation or audio.
+            }
+          }
+        }
+        return patterns;
+      };
+
       let editor = null;
       try {
         await import('@strudel/repl');
@@ -450,7 +517,20 @@
             if (events.length === 0) {
               return null;
             }
-            const emitCanvasFrame = (widgetType, width, height, paint) => {
+            // Each terminal cell is ~20px tall. Fixed 60px canvases squeeze 5+
+            // notes into 3 rows, so scale the canvas to the note count.
+            const widgetFrameHeight = (widgetHaps) => {
+              const seen = new Set();
+              for (const hap of widgetHaps || []) {
+                const value = hap.value || {};
+                const key = value.note ?? value.s ?? value.label ?? null;
+                if (key !== null && key !== undefined) {
+                  seen.add(String(key));
+                }
+              }
+              return Math.max(60, Math.min(480, Math.max(1, seen.size) * 20));
+            };
+            const emitCanvasFrame = (widgetType, widgetKey, width, height, paint) => {
               if (typeof window.__strdlEmitInlineImage !== 'function') {
                 return;
               }
@@ -460,7 +540,8 @@
                   return;
                 }
                 window.__strdlEmitInlineImage({
-                  widget_type: widgetType, seq: patternGeometrySeq++,
+                  widget_type: widgetType,
+                  widget_key: widgetKey || widgetType, seq: patternGeometrySeq++,
                   data_url: frame.data_url,
                   width: frame.width, height: frame.height, source: 'canvas',
                 });
@@ -468,42 +549,59 @@
                 // Additive visuals never affect audio or evaluation.
               }
             };
-            if (drawModule && haps.length > 0) {
-              if (typeof drawModule.__pianoroll === 'function') {
-                emitCanvasFrame('_pianoroll', 500, 60, (ctx) => drawModule.__pianoroll({
-                  time, haps, ctx, cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
-                }));
-              }
-              if (typeof drawModule.pitchwheel === 'function') {
-                emitCanvasFrame('_pitchwheel', 200, 200, (ctx) => drawModule.pitchwheel({
-                  haps, ctx,
-                }));
-              }
-              if (typeof drawModule.getPunchcardPainter === 'function') {
-                emitCanvasFrame('_punchcard', 500, 60, (ctx) => {
-                  const painter = drawModule.getPunchcardPainter({ fold: 1 });
-                  painter(ctx, time, haps, [-2, 2]);
-                });
-              }
-              if (typeof pattern.spiral === 'function') {
-                const painters = [];
-                pattern.spiral().queryArc(0, 0, { painters });
-                for (const painter of painters) {
-                  emitCanvasFrame('_spiral', 275, 275, (ctx) => painter(ctx, time, haps, [-2, 2]));
+            const analyzer = typeof globalThis.__strdlAnalyzer === 'function'
+              ? globalThis.__strdlAnalyzer() : null;
+            const widgetPatterns = globalThis.__strdlWidgetPatterns || {};
+            const widgetEntries = Object.keys(widgetPatterns).length > 0
+              ? Object.entries(widgetPatterns)
+              : [[null, pattern]];
+            for (const [widgetKey, widgetPattern] of widgetEntries) {
+              const widgetType = widgetKey ? widgetKey.split(':')[0] : null;
+              const widgetHaps = widgetPattern && typeof widgetPattern.queryArc === 'function'
+                ? widgetPattern.queryArc(cycle - 2, cycle + 2) || [] : haps;
+              if (drawModule && widgetHaps.length > 0) {
+                if ((!widgetType || widgetType === '_pianoroll')
+                  && typeof drawModule.__pianoroll === 'function') {
+                  emitCanvasFrame('_pianoroll', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => drawModule.__pianoroll({
+                    time, haps: widgetHaps, ctx, cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
+                  }));
+                }
+                if ((!widgetType || widgetType === '_pitchwheel')
+                  && typeof drawModule.pitchwheel === 'function') {
+                  emitCanvasFrame('_pitchwheel', widgetKey, 200, 200, (ctx) => drawModule.pitchwheel({
+                    haps: widgetHaps, ctx,
+                  }));
+                }
+                if ((!widgetType || widgetType === '_punchcard')
+                  && typeof drawModule.getPunchcardPainter === 'function') {
+                  emitCanvasFrame('_punchcard', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => {
+                    const painter = drawModule.getPunchcardPainter({ fold: 1 });
+                    painter(ctx, time, widgetHaps, [-2, 2]);
+                  });
+                }
+                if ((!widgetType || widgetType === '_spiral')
+                  && typeof widgetPattern?.spiral === 'function') {
+                  const painters = [];
+                  widgetPattern.spiral().queryArc(0, 0, { painters });
+                  for (const painter of painters) {
+                    emitCanvasFrame('_spiral', widgetKey, 275, 275,
+                      (ctx) => painter(ctx, time, widgetHaps, [-2, 2]));
+                  }
                 }
               }
-              const analyzer = typeof globalThis.__strdlAnalyzer === 'function'
-                ? globalThis.__strdlAnalyzer() : null;
               if (analyzer) {
-                if (analyzer.time && typeof web.drawTimeScope === 'function') {
-                  emitCanvasFrame('_scope', 500, 60, (ctx) => web.drawTimeScope(analyzer.time, {
+                if ((!widgetType || widgetType === '_scope') && analyzer.time
+                  && typeof web.drawTimeScope === 'function') {
+                  emitCanvasFrame('_scope', widgetKey, 500, 60, (ctx) => web.drawTimeScope(analyzer.time, {
                     ctx, pos: 0.5, scale: 1, align: true,
                   }));
                 }
-                if (analyzer.frequency && typeof web.drawFrequencyScope === 'function') {
-                  emitCanvasFrame('_spectrum', 200, 200, (ctx) => web.drawFrequencyScope(analyzer.frequency, {
-                    ctx, min: -80, max: 0,
-                  }));
+                if ((!widgetType || widgetType === '_spectrum') && analyzer.frequency
+                  && typeof web.drawFrequencyScope === 'function') {
+                  emitCanvasFrame('_spectrum', widgetKey, 200, 200,
+                    (ctx) => web.drawFrequencyScope(analyzer.frequency, {
+                      ctx, min: -80, max: 0,
+                    }));
                 }
               }
             }
@@ -513,7 +611,7 @@
                 // rounded rAF timestamp, so scheduler cycles become milliseconds.
                 animateHook(Math.round(time * 1000));
                 window.__strdlEmitInlineImage({
-                  widget_type: '_animate', seq: patternGeometrySeq++,
+                  widget_type: '_animate', widget_key: '_animate:0', seq: patternGeometrySeq++,
                   data_url: animateCanvas.toDataURL('image/png'),
                   width: animateCanvas.width, height: animateCanvas.height,
                   source: 'canvas',
@@ -555,7 +653,7 @@
         unavailable: false,
         async evaluate(payload = {}) {
           const code = typeof payload.code === 'string' ? payload.code : '';
-          const evalCode = stripAnimateCalls(code);
+          const evalCode = combinePatternLines(stripAnimateCalls(code));
           const meta = payload.meta ?? {};
           const autostart = meta.autostart !== false;
           const shouldHush = meta.should_hush === true;
@@ -566,6 +664,15 @@
               sampleRegistration,
               new Promise((resolve) => setTimeout(resolve, 12000)),
             ]);
+            if (autostart) {
+              try {
+                globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(stripAnimateCalls(code));
+              } catch {
+                globalThis.__strdlWidgetPatterns = {};
+              }
+            } else {
+              globalThis.__strdlWidgetPatterns = {};
+            }
             if (repl && typeof repl.evaluate === 'function') {
               const evaluatedPattern = await repl.evaluate(evalCode, autostart, shouldHush);
               globalThis.__strdlPattern = evaluatedPattern || repl.state?.pattern || null;

@@ -204,7 +204,8 @@ export default [
       assert.match(source, /function widgetCanvasFrame\(width, height, paint\)/, 'offscreen canvas helper exists');
       assert.match(source, /canvas\.getContext\('2d'\)/, 'real 2D context is used');
       assert.match(source, /source: 'canvas'/, 'canvas frames are marked additively');
-      assert.match(source, /const emitCanvasFrame = \(widgetType, width, height, paint\)/, 'canvas-only emitter');
+      assert.match(source, /const emitCanvasFrame = \(widgetType, widgetKey, width, height, paint\)/,
+        'canvas-only emitter with per-widget key');
       assert.doesNotMatch(source, /__strdlEmitGeometry|geometryContext|geometryToPng/,
         'geometry rendering is removed');
       assert.doesNotMatch(source, /function widgetCanvasFrame[\s\S]{0,600}document\.body\.appendChild/, 'no visible canvas');

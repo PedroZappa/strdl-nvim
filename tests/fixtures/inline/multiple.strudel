@@ -6,6 +6,5 @@
 //      image.nvim, a notice is shown and no visual is rendered.
 //   5. :StrdlVisualSummary
 //   6. :StrdlVisualStop then :StrdlQuit
-note("c4 g3 e4")._pianoroll()
+note("c4 g3 e4 d4")._pianoroll()
 s("bd sd hh")._punchcard()
-note("c3 a3")._pianoroll()

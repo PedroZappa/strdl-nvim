@@ -62,14 +62,17 @@ function M.note_widgets(bufnr, sections)
     return false
   end
   local widgets = {}
-  for index, section in ipairs(sections or {}) do
+  local counts = {}
+  for _, section in ipairs(sections or {}) do
     if type(section.name) == 'string' and section.name ~= '' then
-      local row = section.row or 0
+      local index = counts[section.name] or 0
+      counts[section.name] = index + 1
       widgets[#widgets + 1] = {
         name = section.name,
-        row = row,
-        -- Two calls to the same graphic method are two distinct anchors.
-        key = section.name .. ':' .. index .. ':' .. tostring(row),
+        row = section.row or 0,
+        -- Matches the helper's per-method occurrence key, so two calls to the
+        -- same graphic method get their own pattern, frame path and image.
+        key = section.name .. ':' .. index,
       }
     end
   end
@@ -162,8 +165,9 @@ function M.on_event(event)
   if type(widget_type) ~= 'string' or type(params.path) ~= 'string' then
     return false
   end
-  state.image_paths[widget_type] = params.path
-  state.image_params[widget_type] = vim.deepcopy(params)
+  local widget_key = type(params.widget_key) == 'string' and params.widget_key or widget_type
+  state.image_paths[widget_key] = params.path
+  state.image_params[widget_key] = vim.deepcopy(params)
   local result = render_image(widget_type, params)
   if result then
     return true
@@ -202,7 +206,7 @@ function M.redraw()
       for key in pairs(active) do
         for _, widget in ipairs(state.widgets[bufnr] or {}) do
           if (widget.key or widget.name) == key then
-            local params = state.image_params[widget.name]
+            local params = state.image_params[key] or state.image_params[widget.name]
             if params and type(params.path) == 'string' then
               pcall(state.image_renderer.render, bufnr, widget.row, {
                 path = params.path,

@@ -30,7 +30,7 @@ test.run('spiral polar geometry matches upstream conversions', function()
   local sx, sy = viz.visualizers.spiral.xy_on_spiral(0, 10, 0, 0, 0)
   test.ok(math.abs(sx) < 1e-9 and math.abs(sy) < 1e-9, 'spiral starts at center')
   local ex, ey = viz.visualizers.spiral.xy_on_spiral(1, 10, 0, 0, 0)
-  test.ok(ex ~ 0 or ey ~ 0, 'spiral advances with angle')
+  test.ok(ex ~= 0 or ey ~= 0, 'spiral advances with angle')
 end)
 
 test.run('spiral emits segments playhead and bounded fades', function()

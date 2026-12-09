@@ -119,7 +119,7 @@ export async function attachPageEvents(page, emit, session = 'default', options 
         if (bytes.length === 0 || bytes.length > INLINE_IMAGE_LIMITS.max_bytes) {
           return;
         }
-        const rawName = String(detail.widget_type || 'widget');
+        const rawName = String(detail.widget_key || detail.widget_type || 'widget');
         if (rawName.length === 0 || rawName.length > 64) {
           return;
         }
@@ -133,6 +133,7 @@ export async function attachPageEvents(page, emit, session = 'default', options 
         const params = {
           path: '',
           widget_type: detail.widget_type,
+          widget_key: rawName,
           seq: detail.seq,
           session,
         };

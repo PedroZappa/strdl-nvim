@@ -127,6 +127,24 @@ export default [
     },
   },
   {
+    name: 'visual frames are keyed per widget occurrence',
+    async fn() {
+      const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
+      const events = readFileSync(new URL('../../runtime-helper/events.mjs', import.meta.url), 'utf8');
+      assert.ok(html.includes('captureWidgetPatterns'), 'captures a pattern for each graphics line');
+      assert.ok(html.includes('widget_key: widgetKey'), 'page emits the per-widget key');
+      assert.ok(events.includes('widget_key: rawName'), 'helper forwards the per-widget key');
+      assert.ok(html.includes('widgetFrameHeight(widgetHaps)'),
+        'canvas height scales with the widget note count');
+      assert.ok(html.includes('function combinePatternLines'),
+        'multi-line buffers are combined before evaluation');
+      assert.ok(html.includes("return preamble + 'stack("),
+        'standalone expression lines are stacked into one playing pattern');
+      assert.ok(html.includes('captureWidgetPatterns(stripAnimateCalls(code))'),
+        'visuals are captured from original lines, not the stacked code');
+    },
+  },
+  {
     name: 'handshake reports versions and capabilities without starting a browser',
     async fn() {
       const emitted = [];
