@@ -42,8 +42,99 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 
 ## Outstanding work
 
-**None.** All roadmap items through R-64 are complete or intentionally
-deferred; see the archive below. The next item would be `R-65`.
+### R-65 — Visualization engine foundation
+
+- [ ] **Status:** Proposed, pending architecture approval. Research source:
+  [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md); phased plan:
+  [`VISUALIZATION_ENGINE_PLAN.md`](VISUALIZATION_ENGINE_PLAN.md); design:
+  [ADR-0042](adr/0042-layered-visualization-engine.md).
+- **Priority:** P1.
+- **Problem:** inline draw rendering currently consumes helper images directly;
+  there is no backend-independent event model, timeline, coordinate layer, or
+  backend contract. `@strudel/draw` visualizers cannot be added reliably until
+  that foundation exists.
+- **Outcome:** establish the normalized event model, timeline/viewport and
+  coordinate calculations, painter/event collection, update scheduling, color
+  handling, and a minimal rendering-backend interface. Visual calculations must
+  not depend on Neovim windows, image.nvim, or browser APIs.
+- **Depends on:** ADR-0042 accepted; reconciliation with ADR-0041; no new
+  dependency or implicit install.
+- **Exit criteria:**
+  - Upstream `@strudel/draw@1.3.0` API, event semantics, browser dependencies,
+    and licensing are documented in a verified research deliverable.
+  - Normalized events expose begin/end/duration/value/note/freq/velocity/gain/
+    color/labels/source ranges/tags and analyser samples where available.
+  - Timeline, viewport, and coordinate tests pass without any renderer.
+  - A minimal backend contract is exercised by the current image backend and a
+    fake backend; no visualizer or graphical rendering is implemented in this item.
+
+### R-66 — Piano roll and punchcard visualizers
+
+- [ ] **Status:** Proposed; blocked by R-65.
+- **Priority:** P1.
+- **Problem:** the two critical `@strudel/draw` visualizers are not implemented
+  on a shared, backend-independent foundation.
+- **Outcome:** implement backend-independent piano roll and punchcard
+  calculations and rendering through the R-65 backend interface. Preserve the
+  upstream distinction: **piano roll visualizes the pattern directly, while
+  punchcard accounts for transformations applied after the painter is attached
+  and can reuse mini-notation highlighting data**. Avoid duplicate event queries
+  by sharing normalized event/source-range data.
+- **Depends on:** R-65; verified upstream `pianoroll.mjs` and visual feedback
+  documentation; source mapping from `source_map.lua`.
+- **Exit criteria:**
+  - Note/frequency conversion, pitch/time coordinates, duration, active/inactive
+    state, playhead, labels, fold and autorange tests pass independently of
+    rendering.
+  - Punchcard tests demonstrate post-painter transformation behavior and source
+    highlighting data reuse; a regression test distinguishes it from piano roll.
+  - Both visualizers render through the backend interface with no new global
+    animation state and deterministic cleanup.
+
+### R-67 — Spiral and pitchwheel visualizers
+
+- [ ] **Status:** Proposed; blocked by R-65.
+- **Priority:** P2.
+- **Outcome:** add backend-independent spiral and pitchwheel geometry, including
+  polar/pitch-wheel coordinates, active/inactive states, playhead, EDO/root
+  support, and documented terminal approximations.
+- **Depends on:** R-65; verified upstream `spiral.mjs` / `pitchwheel.mjs`.
+
+### R-68 — Pattern-driven animation
+
+- [ ] **Status:** Proposed; blocked by R-65 and R-66.
+- **Priority:** P2 / experimental.
+- **Outcome:** adapt documented `@strudel/draw` animation parameters
+  (`x`, `y`, `w`, `h`, `angle`, `r`, `fill`, `smear`) into geometric primitives
+  with explicit start/stop cleanup; investigate graphical backends separately.
+- **Depends on:** R-65; verified upstream `animate.mjs`.
+
+### R-69 — Audio scope and spectrum
+
+- [ ] **Status:** Proposed; blocked by audio analyser integration.
+- **Priority:** P2.
+- **Outcome:** define an audio-sample interface and add time-domain and
+  frequency-domain visualizations from real analyser data, not pattern events.
+- **Depends on:** verified upstream locations for scope/spectrum; audio analyser
+  availability.
+
+### R-70 — Editor visualization integration
+
+- [ ] **Status:** Proposed; blocked by R-65/R-66.
+- **Priority:** P1.
+- **Outcome:** integrate visualizers with the Editor Engine and mini-notation
+  source highlighting through `source_map.lua` and editor decorations; define
+  presentation surfaces only after ADR-0042 resolves ADR-0041's window ban.
+- **Depends on:** ADR-0032, ADR-0042, R-65, R-66.
+
+### R-71 — Advanced rendering backends
+
+- [ ] **Status:** Proposed; exploratory.
+- **Priority:** P2.
+- **Outcome:** investigate Kitty graphics protocol, Sixel, and optional canvas
+  backends behind the R-65 interface, with capability detection and graceful
+  fallback; no backend becomes mandatory.
+- **Depends on:** R-65; explicit approval for any new dependency or protocol work.
 
 ## Deferred and completed work
 
@@ -62,7 +153,7 @@ deferred; see the archive below. The next item would be `R-65`.
 
 ## How to add an item
 
-1. Give it an ID (`R-NN`, starting after R-64), priority, status, problem,
+1. Give it an ID (`R-NN`, starting after R-71), priority, status, problem,
    outcome, dependencies, and exit criteria, with `- [ ]` on the status line.
 2. Link the ADR or test evidence that justifies it; keep detail in the owning
    document instead of duplicating it here.

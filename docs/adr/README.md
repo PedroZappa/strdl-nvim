@@ -39,4 +39,8 @@
 | [0035](0035-upstream-geometry-feed.md) | Bounded upstream geometry feed for inline visuals | Accepted |
 | [0036](0036-image-backed-inline-widgets.md) | Image-backed inline widgets (image.nvim backend) | Accepted |
 | [0037](0037-shared-clock-and-sync-groups.md) | Opt-in shared clock and sync groups | Accepted |
+| [0038](0038-real-canvas-inline-frames.md) | Real offscreen canvas frames rendered inline via `visual_image` | Accepted (2026-12-09) |
+| [0039](0039-offline-strudel-reference-data.md) | Offline Strudel reference data for editor hover context | Accepted (2026-12-09) |
+| [0040](0040-strudel-resource-sidebar.md) | Native Strudel resource sidebar | Accepted (2026-12-09) |
 | [0041](0041-image-only-inline-visuals.md) | Image-only inline visuals; supersedes earlier visual/renderer decisions | Accepted (2026-12-09) |
+| [0042](0042-layered-visualization-engine.md) | Proposed layered visualization core and backend interface | Proposed (2026-12-09) |
