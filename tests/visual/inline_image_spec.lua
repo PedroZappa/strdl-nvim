@@ -69,4 +69,58 @@ test.run('pixel dimensions map to bounded aspect-correct cells', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('repeated frames reuse the image instead of recreating it', function()
+  local records = {}
+  local geometry = {}
+  local api = {
+    from_file = function(path, opts)
+      records[#records + 1] = { path = path, opts = opts }
+      return {
+        render = function(_, g) geometry[#geometry + 1] = g or {} end,
+        clear = function() records[#records + 1] = { clear = true } end,
+      }
+    end,
+  }
+  inline_image.setup({ backend = 'image.nvim' }, api)
+  inline_image.clear_all()
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local opts = { path = '/tmp/strdl-frame.png', pixel_width = 500, pixel_height = 60,
+    source = 'canvas', widget_type = '_pianoroll' }
+  test.eq(inline_image.render(bufnr, 8, opts), true, 'first frame rendered')
+  test.eq(inline_image.render(bufnr, 8, opts), true, 'second frame rendered')
+  test.eq(#records, 1, 'no second from_file for the same widget')
+  test.eq(#geometry, 2, 'existing image re-rendered on the second frame')
+  test.eq(geometry[2].y, 8, 'geometry stays anchored at the source row')
+  test.eq(geometry[2].width, 50, 'geometry keeps bounded width')
+  inline_image.clear_all()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('widget images coexist without clearing each other', function()
+  local records = {}
+  local api = {
+    from_file = function(path, opts)
+      records[#records + 1] = { path = path, opts = opts }
+      return {
+        render = function() end,
+        clear = function() records[#records + 1] = { clear = true, id = opts.id } end,
+      }
+    end,
+  }
+  inline_image.setup({ backend = 'image.nvim' }, api)
+  inline_image.clear_all()
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  inline_image.render(bufnr, 8, { path = '/tmp/roll.png', widget_type = '_pianoroll' })
+  inline_image.render(bufnr, 9, { path = '/tmp/card.png', widget_type = '_punchcard' })
+  test.eq(inline_image.status().images, 2, 'both widget images are tracked')
+  test.ok(records[1].opts.id ~= records[2].opts.id, 'each widget has its own backend id')
+  test.eq(records[1].opts.y, 8, 'first image stays at its row')
+  inline_image.render(bufnr, 8, { path = '/tmp/roll.png', widget_type = '_pianoroll' })
+  test.eq(inline_image.status().images, 2, 'refreshing one widget keeps the other')
+  inline_image.clear(bufnr, '_punchcard')
+  test.eq(inline_image.status().images, 1, 'a single widget can be cleared')
+  inline_image.clear_all()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.finish()

@@ -46,20 +46,52 @@ function M.available()
     and type(state.api.from_file) == 'function'
 end
 
-function M.clear(bufnr)
-  local image = state.images[bufnr]
-  state.images[bufnr] = nil
-  if image and type(image.clear) == 'function' then
+local function image_key(bufnr, widget_type)
+  return tostring(bufnr) .. ':' .. tostring(widget_type or 'default')
+end
+
+local function release(record)
+  state.images[image_key(record.bufnr, record.widget_type)] = nil
+  if type(record.image.clear) == 'function' then
     pcall(function()
-      image:clear()
+      record.image:clear()
     end)
   end
-  return image ~= nil
+end
+
+function M.clear(bufnr, widget_type)
+  if widget_type then
+    local key = image_key(bufnr, widget_type)
+    local record = state.images[key]
+    state.images[key] = nil
+    if not record then
+      return false
+    end
+    if type(record.image.clear) == 'function' then
+      pcall(function()
+        record.image:clear()
+      end)
+    end
+    return true
+  end
+  local cleared = false
+  for key, record in pairs(state.images) do
+    if record.bufnr == bufnr then
+      state.images[key] = nil
+      if type(record.image.clear) == 'function' then
+        pcall(function()
+          record.image:clear()
+        end)
+      end
+      cleared = true
+    end
+  end
+  return cleared
 end
 
 function M.clear_all()
-  for bufnr in pairs(state.images) do
-    M.clear(bufnr)
+  for _, record in pairs(state.images) do
+    release(record)
   end
 end
 
@@ -73,17 +105,39 @@ function M.render(bufnr, row, opts)
   if type(opts.path) ~= 'string' or opts.path == '' then
     return false
   end
-  M.clear(bufnr)
-  local window = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
+  local widget_type = type(opts.widget_type) == 'string' and opts.widget_type or 'default'
+  local key = image_key(bufnr, widget_type)
+  local y = math.max(0, math.floor(tonumber(row) or 0))
   local width, height = image_size(opts)
+  local record = state.images[key]
+
+  -- The helper rewrites one stable local path per widget. Reusing the image
+  -- lets image.nvim replace the placement in place; clearing and recreating it
+  -- every frame deletes the placement and visibly flickers.
+  if record then
+    if record.path == opts.path and record.y == y
+      and record.width == width and record.height == height
+      and type(record.image.render) == 'function' then
+      local ok = pcall(function()
+        record.image:render({ x = 0, y = y, width = width, height = height })
+      end)
+      if ok then
+        return true
+      end
+    end
+    release(record)
+  end
+
+  local window = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
   local ok, image = pcall(state.api.from_file, opts.path, {
-    id = 'strdl-inline-' .. tostring(bufnr),
+    id = 'strdl-inline-' .. tostring(bufnr) .. '-'
+      .. (widget_type:gsub('[^%w_]', '_')),
     window = window,
     buffer = bufnr,
     inline = true,
     with_virtual_padding = false,
     x = 0,
-    y = math.max(0, math.floor(tonumber(row) or 0)),
+    y = y,
     width = width,
     height = height,
   })
@@ -95,7 +149,10 @@ function M.render(bufnr, row, opts)
       image:render()
     end)
   end
-  state.images[bufnr] = image
+  state.images[key] = {
+    image = image, bufnr = bufnr, widget_type = widget_type,
+    path = opts.path, y = y, width = width, height = height,
+  }
   return true
 end
 

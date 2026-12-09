@@ -90,6 +90,7 @@ local function render_image(widget_type, params)
             pixel_width = params.width,
             pixel_height = params.height,
             source = params.source,
+            widget_type = widget_type,
           })
           if rendered then
             rendered_bufnr = bufnr
@@ -107,7 +108,7 @@ local function render_image(widget_type, params)
     if active[widget_type] then
       if not (rendered and rendered_bufnr == bufnr)
         and state.image_renderer and type(state.image_renderer.clear) == 'function' then
-        state.image_renderer.clear(bufnr)
+        state.image_renderer.clear(bufnr, widget_type)
       end
       active[widget_type] = nil
     end
