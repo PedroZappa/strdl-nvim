@@ -420,6 +420,22 @@ test.run('stop and runtime errors cancel pending evals', function()
   ui.clear_all()
 end)
 
+test.run('eval without audio consent downgrades autostart for visual feedback', function()
+  local adapter, requests = make_adapter()
+  local _, session = setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("c4 e4")._pianoroll()' })
+  session.consent = 'not granted'
+  vim.g.strdl_autoplay_granted = nil
+  eval.eval({ bufnr = bufnr, autostart = true })
+  test.eq(requests[#requests].meta.autostart, false,
+    'no consent means refresh-only evaluation so visuals still animate')
+
+  session.consent = 'granted'
+  eval.eval({ bufnr = bufnr, autostart = true })
+  test.eq(requests[#requests].meta.autostart, true,
+    'granted sessions still honour explicit autostart')
+end)
+
 test.run('manual eval honours the runtime autostart setting', function()
   local adapter, requests = make_adapter(false)
   setup_runtime(adapter, { eval = { autostart = false } })

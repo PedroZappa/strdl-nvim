@@ -374,7 +374,9 @@ AUTOPLAY CONSENT                                            *strdl-consent*
   session only. Grants are not persisted by default.
 - The helper enforces the gate independently; a client-side claim is not
   sufficient. Gesture-dependent operations fail with
-  autoplay_consent_required until the session is granted.
+  autoplay_consent_required until the session is granted. A manual eval that
+  would start audio is downgraded to refresh-only when no grant exists, so
+  inline visuals still animate; use :StrdlEnableAudio for audible playback.
 - Health output reports one of: "not granted", "prompt configured", or
   "granted".
 

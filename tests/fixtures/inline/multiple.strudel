@@ -1,7 +1,7 @@
 // Manual test sequence:
 //   1. Open this file in Neovim with this checkout on runtimepath.
 //   2. :StrdlStart
-//   3. :StrdlEval
+//   3. :StrdlEval (no audio grant needed; eval runs refresh-only)
 //   4. Expect two widgets, one below each source line. With image.nvim
 //      available, @strudel/draw canvas frames render inline; otherwise the
 //      native ASCII fallback appears. No float window is used.

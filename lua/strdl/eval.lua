@@ -603,6 +603,19 @@ function M.eval(opts, callback)
   if autostart == nil then
     autostart = current_cfg.runtime.eval.autostart == true and opts.auto_eval ~= true
   end
+  -- Visual feedback must not depend on an audio grant. Without consent,
+  -- evaluate in refresh-only mode so pattern events and draw frames still
+  -- animate; audio playback still requires explicit per-session consent.
+  local consent_granted = (node_session and node_session.consent == 'granted')
+    or vim.g.strdl_autoplay_granted == true
+  if autostart and not consent_granted then
+    autostart = false
+    notify('Audio consent not granted; evaluated without starting a set. Use :StrdlEnableAudio for playback.')
+    log(node_session, 'info', 'Evaluated in refresh-only mode without audio consent', {
+      kind = 'autostart_downgraded',
+      reason = 'autoplay_consent_required',
+    })
+  end
   if opts.auto_eval then
     autostart = false
     if current_cfg.runtime.eval.auto_eval_mode == 'refresh_only' then

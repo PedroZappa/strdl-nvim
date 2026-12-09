@@ -50,3 +50,13 @@ and [ADR-0008](0008-hidden-headless-engine.md) is made explicit.
 - [ADR-0008](0008-hidden-headless-engine.md) — hidden engine context.
 - [ADR-0013](0013-versioned-helper-protocol.md) — versioned consent failure code.
 - [ADR-0014](0014-session-lifecycle-and-cleanup.md) — session-scoped grant.
+
+## Amendment (2026-12-09): visuals do not require audio consent
+
+A manual `:StrdlEval` with `runtime.eval.autostart = true` previously failed
+outright when no consent had been granted, so pattern events, animated inline
+text, and `@strudel/draw` canvas frames never appeared. The Lua eval layer now
+downgrades such a request to `autostart = false` with a non-modal notice and a
+structured `autostart_downgraded` log when the session has no grant. Audio still
+requires an explicit per-session grant; the helper gate is unchanged. This keeps
+visual feedback available during a set without weakening audio consent.
