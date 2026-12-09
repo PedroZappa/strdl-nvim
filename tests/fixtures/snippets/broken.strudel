@@ -1,2 +1,7 @@
 // @strdl unknown: value
 note("cp")
+// Manual test sequence:
+//   1. Add this directory to `snippets.dirs`.
+//   2. :StrdlSnippets — expect this file to be skipped with a structured
+//      `parse_unsafe`/metadata diagnostic, not to appear as a valid snippet.
+//   3. :StrdlLogs to inspect the reason; playback must not start.

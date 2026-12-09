@@ -5,8 +5,9 @@
   stable release. The backend remains opt-in (`visual.inline.image_backend`).
   Partially superseded by [ADR-0038](0038-real-canvas-inline-frames.md)
   (accepted 2026-12-09): the geometry-only / no-canvas-capture constraint is
-  relaxed for an opt-in real-canvas inline path; the `image.nvim` backend
-  decision is unchanged.
+  relaxed for a real-canvas inline path. **Amended 2026-12-09:** the backend is
+  now enabled by default when `image.nvim` is available; native text remains the
+  fallback. The plugin still installs nothing.
 - **Date:** 2026-12-08
 - **Context:** ADR-0033 and ADR-0034 established native text as the inline
   baseline and accepted coarse analyser text for `_scope` / `_spectrum`.
@@ -35,5 +36,21 @@
 - **Consequences:** pixel parity becomes possible but only behind an opt-in
   gate; CI and required gates stay deterministic and backend-free; real
   validation remains opt-in with local hidden Chromium and vendored assets.
-- **Related:** ADR-0008, ADR-0009, ADR-0033, ADR-0034, ADR-0035, `ROADMAP.md`
-  R-59, `INLINE_LOOK_PARITY_PLAN.md`.
+- **Related:** ADR-0008, ADR-0009, ADR-0033, ADR-0034, ADR-0035, ADR-0038,
+  `ROADMAP.md` R-59, `INLINE_LOOK_PARITY_PLAN.md`.
+
+## Amendment (2026-12-09): draw pixels by default, ASCII only as fallback
+
+The user requested that `@strudel/draw` visuals be inline by default rather than
+in managed float windows, with native ASCII used only when pixels are
+unavailable. The earlier "default must remain dependency-free" concern is met by
+fallback rather than by disabling pixels: `visual.inline.image_backend` defaults
+to `'image.nvim'`; if the module is absent, or the user sets it to `false`, or
+`reduce_motion`/`no_color` is active, native text renders instead. No plugin or
+system dependency is installed by `setup()`.
+
+A rendered pixel frame now suppresses the quantized ASCII frame for that widget
+only, so the previous glitchy text/image overlay is eliminated. Other widgets
+continue to use native text until their own pixel frames arrive. Managed float
+or split windows remain explicitly opt-in via `:StrdlVisual draw <layout>` and
+are never used by evaluation-driven inline visuals.

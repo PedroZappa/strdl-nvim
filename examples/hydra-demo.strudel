@@ -1,6 +1,13 @@
 // @strdl title: Hydra and draw smoke pattern
-// Controlled dev-session demo. Run :StrdlStart, :StrdlEnableAudio,
-// :StrdlEval, then :StrdlVisual hydra or :StrdlVisual draw.
+// Controlled dev-session demo.
+// Manual test sequence:
+//   1. :StrdlStart
+//   2. :StrdlEnableAudio (Hydra audio reaction needs a per-session grant)
+//   3. :StrdlEval — draw canvas frames render inline by default when
+//      image.nvim is available; otherwise native ASCII is the fallback.
+//   4. :StrdlVisual hydra float — Hydra output needs a managed window.
+//      Use :StrdlVisual draw float only if you explicitly want a float.
+//   5. :StrdlVisualStop then :StrdlQuit
 // The gain is deliberately low so the pattern is safe to evaluate.
 // `gd` on `groove` below jumps to its local declaration; built-in names such
 // as `note` and the runtime-injected `initHydra` have no workspace declaration.

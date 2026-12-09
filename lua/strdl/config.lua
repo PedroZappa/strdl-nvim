@@ -94,7 +94,7 @@ local defaults = {
     default_source = 'all',
     layout = 'inline',
     eval_inline = true,
-    inline = { max_lines = 18, show_header = true, image_backend = false },
+    inline = { max_lines = 18, show_header = true, image_backend = 'image.nvim' },
     image = {
       backend = 'auto',
       fps = 15,

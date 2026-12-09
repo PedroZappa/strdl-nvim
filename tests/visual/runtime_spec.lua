@@ -18,6 +18,15 @@ local function scratch(lines)
   return bufnr
 end
 
+local function contains(list, value)
+  for _, item in ipairs(list or {}) do
+    if item == value then
+      return true
+    end
+  end
+  return false
+end
+
 local function fake_session(name)
   return {
     name = name or 'default',
@@ -389,26 +398,82 @@ test.run('visual_image events render through the image backend', function()
   test.eq(calls[1].source, 'canvas', 'canvas source marker is forwarded')
 end)
 
+test.run('canvas frames suppress ASCII only for their own widget', function()
+  local bufnr = scratch({ 'note("c4")._pianoroll()', 's("bd")._punchcard()' })
+  local session = fake_session()
+  local seen = {}
+  local can_render = true
+  local renderer = {
+    render = function() return can_render end,
+    clear = function() end,
+    clear_all = function() end,
+  }
+  local animator = {
+    renderer = { clear = function() end },
+    render = function(_, _, widgets)
+      local names = {}
+      for _, widget in ipairs(widgets or {}) do
+        names[#names + 1] = widget.name
+      end
+      seen[#seen + 1] = names
+    end,
+  }
+  runtime_visual.setup({
+    editor = editor, session = session, enable = true,
+    image_backend = 'image.nvim', image_renderer = renderer, animator = animator,
+  })
+  runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4', row = 0, options = {} },
+    { name = '_punchcard', text = 'bd', row = 1, options = {} },
+  })
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl-canvas.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
+  } })
+  session:emit({ type = 'pattern_events', params = { cycle = 1, time = 1, events = {} } })
+  test.eq(#seen, 1, 'animation ran')
+  test.eq(contains(seen[1], '_pianoroll'), false, 'image-backed widget has no ASCII frame')
+  test.eq(contains(seen[1], '_punchcard'), true, 'other widget keeps its ASCII frame')
+
+  can_render = false
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl-canvas.png', seq = 2,
+  } })
+  session:emit({ type = 'pattern_events', params = { cycle = 2, time = 2, events = {} } })
+  test.eq(#seen, 2, 'animation ran again')
+  test.eq(contains(seen[2], '_pianoroll'), true, 'failed image falls back to ASCII')
+  test.eq(contains(seen[2], '_punchcard'), true, 'failed image does not suppress the other widget')
+  runtime_visual.shutdown()
+end)
+
 test.run('accessible modes keep native text instead of pixels', function()
   local bufnr = scratch({ 'note("c4")._pianoroll()' })
   local session = fake_session()
-  local calls = {}
-  local clears = {}
+  local render_attempts = 0
+  local seen = {}
   local renderer = {
     setup = function() end,
     render = function()
-      calls[#calls + 1] = true
+      render_attempts = render_attempts + 1
       return true
     end,
-    clear = function(_, target)
-      clears[#clears + 1] = target
-    end,
+    clear = function() end,
     clear_all = function() end,
+  }
+  local animator = {
+    renderer = { clear = function() end },
+    render = function(_, _, widgets)
+      local names = {}
+      for _, widget in ipairs(widgets or {}) do
+        names[#names + 1] = widget.name
+      end
+      seen[#seen + 1] = names
+    end,
   }
   runtime_visual.setup({
     editor = editor, session = session, enable = true,
     reduce_motion = true, accessible = { no_color = true },
-    image_backend = 'image.nvim', image_renderer = renderer,
+    image_backend = 'image.nvim', image_renderer = renderer, animator = animator,
   })
   runtime_visual.note_widgets(bufnr, {
     { name = '_pianoroll', text = 'c4', row = 0, options = {} },
@@ -417,8 +482,10 @@ test.run('accessible modes keep native text instead of pixels', function()
     widget_type = '_pianoroll', path = '/tmp/strdl-inline.png', seq = 1,
     width = 500, height = 60, source = 'canvas',
   } })
-  test.eq(#calls, 0, 'accessibility modes suppress animated pixels')
-  test.eq(#clears, 1, 'stale pixel image is cleared')
+  session:emit({ type = 'pattern_events', params = { cycle = 1, time = 1, events = {} } })
+  test.eq(render_attempts, 0, 'accessibility modes do not attempt pixels')
+  test.eq(#seen, 1, 'animation still runs')
+  test.eq(contains(seen[1], '_pianoroll'), true, 'native text remains available')
   runtime_visual.shutdown()
 end)
 

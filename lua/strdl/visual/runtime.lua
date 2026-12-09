@@ -39,6 +39,7 @@ local state = {
   geometry = {},
   geometry_meta = {},
   image_paths = {},
+  image_active = {},
   image_renderer = nil,
   reduce_motion = false,
   no_color = false,
@@ -51,6 +52,7 @@ local function clear()
     state.image_renderer:clear_all()
   end
   state.image_paths = {}
+  state.image_active = {}
   state.geometry = {}
   state.geometry_meta = {}
   if state.enabled and editor then
@@ -303,7 +305,14 @@ animate = function(params)
   local rendered = false
   for bufnr, widgets in pairs(state.widgets) do
     if vim.api.nvim_buf_is_valid(bufnr) then
-      state.animator:render(bufnr, widgets, params, state.clock, state.geometry, state.geometry_meta)
+      local images = state.image_active[bufnr] or {}
+      local visible = {}
+      for _, widget in ipairs(widgets) do
+        if not images[widget.name] then
+          visible[#visible + 1] = widget
+        end
+      end
+      state.animator:render(bufnr, visible, params, state.clock, state.geometry, state.geometry_meta)
       rendered = true
     else
       state.widgets[bufnr] = nil
@@ -314,39 +323,50 @@ end
 
 local function render_image(widget_type, params)
   local path = type(params) == 'table' and params.path or nil
-  if not state.image_renderer or type(path) ~= 'string' then
-    return false
-  end
-  -- Animated pixels are opt-in and must not override accessible text modes.
-  if state.reduce_motion or state.no_color then
-    if type(state.image_renderer.clear) == 'function' then
-      for bufnr, widgets in pairs(state.widgets) do
-        if vim.api.nvim_buf_is_valid(bufnr) then
-          for _, widget in ipairs(widgets) do
-            if widget.name == widget_type then
-              state.image_renderer:clear(bufnr)
+  local rendered = false
+  local rendered_bufnr = nil
+
+  -- Pixels replace the quantized text for that widget. Accessible modes and a
+  -- missing backend fall back to native text instead of showing both.
+  if state.image_renderer and type(path) == 'string'
+    and not state.reduce_motion and not state.no_color then
+    for bufnr, widgets in pairs(state.widgets) do
+      if vim.api.nvim_buf_is_valid(bufnr) then
+        for _, widget in ipairs(widgets) do
+          if widget.name == widget_type then
+            rendered = state.image_renderer:render(bufnr, widget.row, {
+              path = path,
+              pixel_width = params.width,
+              pixel_height = params.height,
+              source = params.source,
+            })
+            if rendered then
+              rendered_bufnr = bufnr
             end
+            break
           end
         end
       end
-    end
-    return false
-  end
-  for bufnr, widgets in pairs(state.widgets) do
-    if vim.api.nvim_buf_is_valid(bufnr) then
-      for _, widget in ipairs(widgets) do
-        if widget.name == widget_type then
-          return state.image_renderer:render(bufnr, widget.row, {
-            path = path,
-            pixel_width = params.width,
-            pixel_height = params.height,
-            source = params.source,
-          })
-        end
+      if rendered then
+        break
       end
     end
   end
-  return false
+
+  for bufnr, active in pairs(state.image_active) do
+    if active[widget_type] then
+      if not (rendered and rendered_bufnr == bufnr)
+        and state.image_renderer and type(state.image_renderer.clear) == 'function' then
+        state.image_renderer:clear(bufnr)
+      end
+      active[widget_type] = nil
+    end
+  end
+  if rendered and rendered_bufnr then
+    state.image_active[rendered_bufnr] = state.image_active[rendered_bufnr] or {}
+    state.image_active[rendered_bufnr][widget_type] = true
+  end
+  return rendered
 end
 
 function M.on_event(event)
@@ -445,7 +465,7 @@ function M.setup(opts)
   state.reduce_motion = opts.reduce_motion == true
   state.no_color = type(opts.accessible) == 'table' and opts.accessible.no_color == true
   state.clock = clock.new({ reduce_motion = state.reduce_motion })
-  state.animator = animation.new({
+  state.animator = opts.animator or animation.new({
     max_lines = opts.max_lines,
     accessible = opts.accessible,
   })
@@ -526,6 +546,7 @@ function M.shutdown()
   state.clock = nil
   state.animator = nil
   state.widgets = {}
+  state.image_active = {}
   state.reduce_motion = false
   state.no_color = false
   state.enabled = false

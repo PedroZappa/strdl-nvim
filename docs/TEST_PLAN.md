@@ -436,6 +436,10 @@ Verify:
   and exclusion of CodeMirror, draw, MIDI, motion, OSC, csound, and superdough
   entries. Generation is opt-in via `make reference-refresh`; no install or
   network access occurs in `make check` or `make verify`.
+- The inline image backend defaults to `image.nvim` when available; tests assert
+  that a successful pixel render excludes that widget from the animated ASCII
+  frame list, while a failed render or `reduce_motion`/`no_color` keeps native
+  text. No float window is opened by evaluation-driven visuals.
 - Default hover output is unchanged when `editor.providers.reference` is false;
   the provider appends context and never replaces LSP hover.
 - On 2026-12-09 `NO_COLOR=1 make check` passed 376/376 across 52 specs,

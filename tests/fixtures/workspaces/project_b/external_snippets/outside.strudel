@@ -1,2 +1,9 @@
 // @strdl title: Outside snippet
 note("hh")
+// Manual test sequence (external trust gate):
+//   1. Open a buffer in tests/fixtures/workspaces/project_b.
+//   2. :StrdlSnippets — this file must NOT appear while outside paths are
+//      untrusted; a warning names the exact path.
+//   3. Only after explicit acceptance via
+//      require("strdl").workspace.accept_external(path), reopen the picker.
+//   4. Picking inserts text; it never evaluates.

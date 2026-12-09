@@ -408,7 +408,7 @@ local defaults = {
     default_source = 'all', -- 'draw' | 'hydra' | 'native' | 'all'
     layout = 'inline', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
     eval_inline = true, -- post inline widgets after evaluation
-    inline = { max_lines = 18, show_header = true, image_backend = false },
+    inline = { max_lines = 18, show_header = true, image_backend = 'image.nvim' },
     image = {
       backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
       fps = 15,
@@ -686,8 +686,11 @@ inline widget: `widget_type`, optional `seq`, and optional `width`, `height`,
 and `source = 'canvas'`. Those fields are ignored by older clients. When
 `source` is `canvas`, the hidden page called the pinned painter on an offscreen
 real 2D canvas; the legacy geometry-replay image omits `source`. Rendering is
-opt-in via `visual.inline.image_backend = 'image.nvim'`; native text remains the
-default and the fallback. `reduce_motion` and `no_color` suppress pixels. See
+enabled by default via `visual.inline.image_backend = 'image.nvim'` when the
+module is available; `false` or a missing backend falls back to native text.
+A rendered pixel frame suppresses the quantized ASCII frame for that widget,
+so images and text do not overlay. `reduce_motion` and `no_color` suppress
+pixels. See
 [ADR-0038](adr/0038-real-canvas-inline-frames.md) for the contract and
 [`REAL_CANVAS_INLINE_PLAN.md`](REAL_CANVAS_INLINE_PLAN.md) for its phases.
 

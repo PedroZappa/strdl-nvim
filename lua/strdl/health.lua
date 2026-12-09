@@ -102,9 +102,9 @@ local function image_backend_guidance(cfg)
   if configured ~= 'image.nvim' then
     guidance = 'Inline pixels are opt-in: set visual.inline.image_backend = "image.nvim". Native text stays the default.'
   elseif not available then
-    guidance = 'image.nvim is not installed. Add 3rd/image.nvim with your plugin manager; strdl.nvim never installs plugins.'
+    guidance = 'visual.inline.image_backend = "image.nvim" is enabled but image.nvim is missing. Add 3rd/image.nvim with your plugin manager; strdl.nvim never installs plugins.'
   else
-    guidance = 'image.nvim is available; install ImageMagick and a Kitty, ueberzugpp, or Sixel backend, then call require("image").setup() yourself.'
+    guidance = 'visual.inline.image_backend = "image.nvim" is enabled and image.nvim is available; ensure ImageMagick and a Kitty, ueberzugpp, or Sixel backend are configured.'
   end
   return { configured = configured, available = available, guidance = guidance }
 end

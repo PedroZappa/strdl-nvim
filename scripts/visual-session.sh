@@ -119,7 +119,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
       'strdl.nvim controlled visual session',
       ':StrdlEval                 re-evaluate the demo pattern',
       ':StrdlVisual native inline re-open the inline native widget',
-      ':StrdlVisual draw float    stream draw PNG frames in a window',
+      ':StrdlEval                 draw canvas frames appear inline during eval',
       ':StrdlVisualStop           stop active visual streams',
       ':StrdlEnableAudio          grant audio for this session',
       ':checkhealth strdl         inspect runtime, LSP, and parser',

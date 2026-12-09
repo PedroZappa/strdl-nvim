@@ -24,7 +24,7 @@ test.run('health report has stable fields', function()
   test.eq(report.visual.default_source, 'all', 'visual default source')
   test.eq(report.visual.layout, 'inline', 'visual layout')
   test.ok(test.contains(report.visual.backends, 'ansi'), 'ANSI fallback reported')
-  test.eq(report.visual.image.configured, false, 'inline pixels are opt-in')
+  test.eq(report.visual.image.configured, 'image.nvim', 'draw pixels are the default backend')
   test.ok(type(report.visual.image.guidance) == 'string'
     and report.visual.image.guidance:find('image_backend', 1, true) ~= nil,
   'health explains how to opt in')

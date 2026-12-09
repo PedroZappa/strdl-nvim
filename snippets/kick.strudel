@@ -2,3 +2,7 @@
 // @strdl tags: drums, kick
 // @strdl description: A simple steady kick pattern
 s("bd").gain(0.9)
+// Manual test sequence:
+//   1. :StrdlSnippets — this shipped entry is available without extra dirs.
+//   2. Pick "Four-on-floor kick" and verify it inserts `s("bd").gain(0.9)`.
+//   3. No evaluation happens on pick; run :StrdlEval yourself to play it.

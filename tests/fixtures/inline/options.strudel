@@ -1,1 +1,10 @@
+// Manual test sequence:
+//   1. Open this file in Neovim with this checkout on runtimepath.
+//   2. :StrdlStart
+//   3. :StrdlEval
+//   4. Expect the widget below this line with 2 cycles, a centred playhead,
+//      horizontal layout, and note labels. image.nvim shows real canvas
+//      frames inline when available; otherwise native ASCII is the fallback.
+//   5. :StrdlVisualSummary
+//   6. :StrdlVisualStop then :StrdlQuit
 note("c4 e4")._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })

@@ -1,6 +1,8 @@
 # ADR-0038: Opt-in real-canvas inline frames and `_animate`
 
-- **Status:** Accepted (2026-12-09). Supersedes only the geometry-only /
+- **Status:** Accepted (2026-12-09). Default changed later the same day by the
+  ADR-0036 amendment: `image.nvim` is enabled by default when available, and a
+  rendered pixel frame suppresses the ASCII frame for that widget. Supersedes only the geometry-only /
   no-canvas-capture constraint of ADR-0036; the ADR-0036 backend decision
   (`image.nvim`) is unchanged. Implementation phases are tracked in
   [`../REAL_CANVAS_INLINE_PLAN.md`](../REAL_CANVAS_INLINE_PLAN.md).

@@ -2,3 +2,9 @@
 // @strdl tags: drums, basic
 // @strdl description: A simple kick pattern
 note("bd")
+// Manual test sequence:
+//   1. Add this directory to `snippets.dirs` (or a trusted workspace root).
+//   2. :StrdlSnippets
+//   3. Confirm "Alpha kick" appears with its tag/description and that picking
+//      it inserts the pattern without evaluating it.
+//   4. :StrdlInfo to confirm no playback was started.

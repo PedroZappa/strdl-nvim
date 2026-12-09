@@ -1,4 +1,13 @@
 // Local fixture for the opt-in published-v1 LSP smoke check.
+// Manual test sequence:
+//   1. Open this file in Neovim with this checkout on runtimepath.
+//   2. :StrdlBootstrap (once) or put `strudel-lsp-server` on PATH.
+//   3. :checkhealth strdl — confirm the published v1 server is resolved.
+//   4. K on `note` for hover; <leader>sh / <leader>si for hover/signature;
+//      gd for definition; :StrdlDiagnostics for diagnostics.
+//   5. Opt-in real check from the repository root:
+//      STRDL_REAL_LSP=1 STRDL_LSP_BIN=<installed-server> \
+//        sh tests/integration/real_lsp.sh
 $: bass
 note("bd sd hh sd")
   .slow(2)

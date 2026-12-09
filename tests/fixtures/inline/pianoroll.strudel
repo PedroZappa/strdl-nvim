@@ -1,1 +1,9 @@
+// Manual test sequence:
+//   1. Open this file in Neovim with this checkout on runtimepath.
+//   2. :StrdlStart
+//   3. :StrdlEval
+//   4. Expect a piano-roll widget below this line. With image.nvim available,
+//      @strudel/draw canvas frames render inline; otherwise native ASCII.
+//   5. :StrdlVisualSummary
+//   6. :StrdlVisualStop then :StrdlQuit
 note("c4 e4 g4")._pianoroll()

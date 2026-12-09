@@ -234,11 +234,16 @@ a plugin-specific inline widget; upstream `Pattern.animate` has no REPL block
 widget. Other code renders no inline graphic. Playhead, colors, option parsing,
 and per-event source mapping are implemented (R-40–R-42, R-54–R-58); pixel
 fidelity remains a documented boundary under ADR-0033/0035.
-- ADR-0038 adds an opt-in real-canvas inline path: the hidden page calls the
+- ADR-0038 adds the real-canvas inline path (enabled by default when a backend
+  is available): the hidden page calls the
   pinned painters on a real offscreen 2D canvas and emits the additive
   `visual_image` event with a local PNG path plus `width`, `height`, and
-  `source = 'canvas'`. `image.nvim` is the only opt-in backend; native text
-  stays the default and the fallback, and `reduce_motion` / `no_color` suppress
+  `source = 'canvas'`. `image.nvim` is the default backend and is used whenever
+  available; setting `visual.inline.image_backend = false` or having no backend
+  falls back to native text. Native pixels suppress the quantized text for that
+  widget so ASCII and images never overlay. `image.nvim` is not installed by the
+  plugin; native text
+  remains the fallback, and `reduce_motion` / `no_color` suppress
   pixels. No pixel bytes enter `strdl/1` and no visible window is created. See
   [`docs/REAL_CANVAS_INLINE_PLAN.md`](docs/REAL_CANVAS_INLINE_PLAN.md).
 - Linux and macOS are the first-release targets; Windows is later/best-effort. Kitty graphics are the best path, with WezTerm/iTerm2/tmux passthrough best-effort and ANSI/ASCII as the fallback.
@@ -352,7 +357,7 @@ require('strdl').setup({
     default_source = 'all',
     layout = 'inline', -- 'float' | 'split' | 'buffer' | 'focus' | 'inline'
     eval_inline = true, -- post inline widgets after evaluation
-    inline = { max_lines = 18, show_header = true },
+    inline = { max_lines = 18, show_header = true, image_backend = 'image.nvim' },
     image = {
       backend = 'auto', -- 'auto' | 'vim.ui.img' | 'image.nvim' | 'ueberzugpp' | 'ansi' | 'ascii' | false
       fps = 15,

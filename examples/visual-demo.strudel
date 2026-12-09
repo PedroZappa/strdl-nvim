@@ -5,6 +5,15 @@
 //   - .euclid(...) / .color(...) for transformation and color feedback;
 //   - ._pianoroll(...) for the inline canvas widget / draw-frame capture.
 // Gain is tiny; audio still requires :StrdlEnableAudio in each session.
+//
+// Manual test sequence:
+//   1. `make visual-session` (opens this file and starts the hidden runtime).
+//   2. :StrdlEval — draw canvas frames render inline below the widget line
+//      when image.nvim is available; otherwise native ASCII is shown.
+//   3. :StrdlVisualSummary — inspect stream state.
+//   4. :StrdlVisual draw float — ONLY if you explicitly want a managed window.
+//   5. :StrdlVisualStop then :StrdlQuit
+//   6. Helper-only smoke: `make real-engine-inline`.
 const notes = note("<0 2 1 3 2>*2")
   .euclid(5, 8)
   .color("cyan magenta")

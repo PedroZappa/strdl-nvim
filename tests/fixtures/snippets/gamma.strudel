@@ -1,1 +1,5 @@
 note("sd")
+// Manual test sequence:
+//   1. Add this directory to `snippets.dirs`.
+//   2. :StrdlSnippets — confirm the untitled `note("sd")` entry is listed.
+//   3. Pick it and verify insertion only; no evaluation or autoplay.
