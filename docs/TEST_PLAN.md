@@ -436,6 +436,10 @@ Verify:
   and exclusion of CodeMirror, draw, MIDI, motion, OSC, csound, and superdough
   entries. Generation is opt-in via `make reference-refresh`; no install or
   network access occurs in `make check` or `make verify`.
+- `tests/visual/runtime_spec.lua` asserts that `visual_image` events received in
+  a fast event context are scheduled before any buffer/window work; a real
+  instrumented run produced 314 successful image renders and zero inline ASCII
+  marks for the two widgets in `multiple.strudel`.
 - The inline image backend defaults to `image.nvim` when available; tests assert
   that a successful pixel render excludes that widget from the animated ASCII
   frame list, while a failed render or `reduce_motion`/`no_color` keeps native

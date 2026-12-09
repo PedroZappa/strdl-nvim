@@ -373,6 +373,15 @@ function M.on_event(event)
   if type(event) ~= 'table' then
     return false
   end
+  -- Helper events arrive in a fast event context where buffer and window APIs
+  -- are forbidden. Defer the whole handler so image rendering and extmark work
+  -- happen on the main loop instead of being swallowed as E5560 errors.
+  if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+    vim.schedule(function()
+      M.on_event(event)
+    end)
+    return true
+  end
   local params = event.params or {}
   if event.type == 'pattern_events' then
     if type(params.events) ~= 'table' then
@@ -520,6 +529,26 @@ function M.status()
     anchor = source_map.status(),
     clock = state.clock and clock.status(state.clock) or nil,
     widgets = vim.tbl_count(state.widgets),
+    widget_names = (function()
+      local names = {}
+      for _, widgets in pairs(state.widgets) do
+        for _, widget in ipairs(widgets) do
+          names[#names + 1] = widget.name
+        end
+      end
+      table.sort(names)
+      return names
+    end)(),
+    image_paths = vim.tbl_count(state.image_paths),
+    image_active = (function()
+      local count = 0
+      for _, active in pairs(state.image_active) do
+        count = count + vim.tbl_count(active)
+      end
+      return count
+    end)(),
+    reduce_motion = state.reduce_motion,
+    no_color = state.no_color,
   }
 end
 

@@ -446,6 +446,48 @@ test.run('canvas frames suppress ASCII only for their own widget', function()
   runtime_visual.shutdown()
 end)
 
+test.run('fast-event image events are deferred before touching buffers', function()
+  local bufnr = scratch({ 'note("c4")._pianoroll()' })
+  local session = fake_session()
+  local calls = {}
+  local renderer = {
+    render = function()
+      calls[#calls + 1] = true
+      return true
+    end,
+    clear = function() end,
+    clear_all = function() end,
+  }
+  runtime_visual.setup({
+    editor = editor, session = session, enable = true,
+    image_backend = 'image.nvim', image_renderer = renderer,
+  })
+  runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', text = 'c4', row = 0, options = {} },
+  })
+
+  local original_in_fast_event = vim.in_fast_event
+  local original_schedule = vim.schedule
+  local scheduled = {}
+  vim.in_fast_event = function() return true end
+  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl-canvas.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
+  } })
+  test.eq(#calls, 0, 'no buffer work happens in the fast event')
+  test.eq(#scheduled >= 1, true, 'handler was scheduled')
+
+  vim.in_fast_event = original_in_fast_event
+  vim.schedule = original_schedule
+  for _, fn in ipairs(scheduled) do
+    fn()
+  end
+  test.eq(#calls, 1, 'scheduled handler renders the image')
+  runtime_visual.shutdown()
+end)
+
 test.run('accessible modes keep native text instead of pixels', function()
   local bufnr = scratch({ 'note("c4")._pianoroll()' })
   local session = fake_session()
