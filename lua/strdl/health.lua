@@ -95,6 +95,20 @@ local function image_backends()
   return backends
 end
 
+local function image_backend_guidance(cfg)
+  local configured = (cfg.visual.inline or {}).image_backend or false
+  local available = pcall(require, 'image') and true or false
+  local guidance
+  if configured ~= 'image.nvim' then
+    guidance = 'Inline pixels are opt-in: set visual.inline.image_backend = "image.nvim". Native text stays the default.'
+  elseif not available then
+    guidance = 'image.nvim is not installed. Add 3rd/image.nvim with your plugin manager; strdl.nvim never installs plugins.'
+  else
+    guidance = 'image.nvim is available; install ImageMagick and a Kitty, ueberzugpp, or Sixel backend, then call require("image").setup() yourself.'
+  end
+  return { configured = configured, available = available, guidance = guidance }
+end
+
 local function consent_state(cfg)
   local session = runtime.instance()
   if session and session.consent == 'granted' then
@@ -224,6 +238,7 @@ function M.report()
       sources = vim.deepcopy(cfg.visual.sources),
       default_source = cfg.visual.default_source,
       layout = cfg.visual.layout,
+      image = image_backend_guidance(cfg),
     },
     conflicts = plugin_conflicts(),
     io = {
@@ -425,6 +440,8 @@ function M.check()
   end
 
   vim_health.info('Image backends: ' .. table.concat(report.visual.backends, ', '))
+  vim_health.info('Inline image backend: ' .. tostring(report.visual.image.configured)
+    .. ' — ' .. report.visual.image.guidance)
   vim_health.info('Visual sources: ' .. table.concat(report.visual.sources, ', ') .. '; layout: ' .. report.visual.layout)
   local enabled_exports = {}
   for _, kind in ipairs({ 'wav', 'png', 'events' }) do

@@ -329,7 +329,13 @@ pinned draw painters on a real offscreen canvas for these frames and emits a
 bounded local PNG path with width, height and source='canvas'; no pixel bytes
 or remote URL cross the strdl/1 protocol. Native text remains the default and
 the fallback, and reduce_motion/no_color suppress inline pixels. vim.ui.img is
-deferred until Neovim 0.13+ is stable. See |strdl-visual|. visual.eval_inline
+deferred until Neovim 0.13+ is stable. To enable pixels, install 3rd/image.nvim
+with your plugin manager (strdl.nvim installs nothing), install ImageMagick for
+the default magick_cli processor, use a Kitty >= 28, ueberzugpp, or Sixel
+terminal, and call require("image").setup({ ... }) in your own config before
+setting visual.inline.image_backend = 'image.nvim'. The Strudel sidebar's
+"Image backend setup" entry and :checkhealth strdl repeat these steps.
+See |strdl-visual|. visual.eval_inline
 defaults to true, so evaluation posts one code-derived text widget per
 detected widget call without opening a window. An explicitly requested image
 source still gets a window. Playhead, colors, and option parsing remain

@@ -2,6 +2,7 @@ local M = {}
 
 local reference = require('strdl.reference')
 local dashboard = require('strdl.dashboard')
+local ui = require('strdl.ui')
 
 local NAME = 'strdl://sidebar'
 local FILETYPE = 'strdl-sidebar'
@@ -11,6 +12,23 @@ local STOP_STATES = { stopped = true, disconnected = true, absent = true, error 
 local MAX_PER_CATEGORY = 12
 local MAX_REFERENCE_LINES = 48
 
+local function show_image_help()
+  ui.open_buffer('strdl://image-backend', {
+    'strdl.nvim inline image backend',
+    '',
+    'Inline pixel visuals are opt-in. Native text remains the default.',
+    '',
+    '1. Add 3rd/image.nvim with your plugin manager; strdl.nvim installs nothing.',
+    '2. Install ImageMagick (magick_cli) or a LuaRocks magick setup.',
+    '3. Use a supported backend: Kitty >= 28, ueberzugpp, or a Sixel terminal.',
+    '4. Call require("image").setup({ ... }) yourself in your config.',
+    '5. In strdl.nvim set visual.inline.image_backend = "image.nvim".',
+    '',
+    'Then :StrdlEval a pattern with _pianoroll() or _animate({ smear: 0.5 }).',
+    'Run :checkhealth strdl to see the detected backends and current setting.',
+  }, nil)
+end
+
 local RESOURCES = {
   { label = 'Tutorial', command = 'StrdlTutorial' },
   { label = 'Dashboard', command = 'Strdl' },
@@ -18,6 +36,7 @@ local RESOURCES = {
   { label = 'Samples', command = 'StrdlSamples' },
   { label = 'Visuals', command = 'StrdlVisual' },
   { label = 'Info and health', command = 'StrdlInfo' },
+  { label = 'Image backend setup', action = show_image_help },
   { label = 'Help reference', command = 'help strdl.txt' },
 }
 
@@ -111,7 +130,7 @@ function M.build()
 
   section('Resources')
   for _, resource in ipairs(RESOURCES) do
-    add('  ' .. resource.label .. '  :' .. resource.command)
+    add('  ' .. resource.label .. '  ' .. (resource.command and (':' .. resource.command) or '(guide)'))
     resource_at[#lines] = resource
   end
 
@@ -232,7 +251,11 @@ local function actions()
     end
     local resource = line and state.resource_at[line] or nil
     if resource then
-      vim.cmd(resource.command)
+      if resource.action then
+        resource.action()
+      else
+        vim.cmd(resource.command)
+      end
     end
   end, vim.tbl_extend('force', opts, { desc = 'Open Strudel reference or resource' }))
   vim.keymap.set('n', 'i', function()

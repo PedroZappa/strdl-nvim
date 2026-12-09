@@ -44,6 +44,7 @@ test.run('sidebar build renders bounded sections from real data', function()
   test.eq(contains(lines, '## Resources'), true, 'resources section')
   test.eq(contains(lines, '## Live set'), true, 'live section')
   test.eq(contains(lines, ':StrdlTutorial'), true, 'resource links are present')
+  test.eq(contains(lines, 'Image backend setup'), true, 'image setup guidance is reachable')
   local found = false
   for _, entry in pairs(entry_at or {}) do
     if entry.name == 'note' then
