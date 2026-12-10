@@ -1,0 +1,17 @@
+// @strdl title: Stress repeated widgets
+// @strdl tags: visual, widget, stress
+// @strdl description: Repeated graphics calls that stress per-occurrence image keys
+// Manual test sequence:
+//   1. Open with this checkout on runtimepath and :StrdlVisual on.
+//   2. :StrdlStart then :StrdlEval.
+//   3. Expect one frame per source row, each with its own active note.
+//   4. Edit one row, save, and confirm only that frame changes.
+//   5. :StrdlVisual off then :StrdlQuit.
+
+note("c4 e4").gain(0.02)._pianoroll()
+note("g4 b4").gain(0.02)._pianoroll()
+note("d4 f4").gain(0.02)._pianoroll()
+s("bd sd").gain(0.02)._punchcard()
+s("hh cp").gain(0.02)._punchcard()
+note("<c4 e4 g4>*2").gain(0.02)._spiral()
+note("<g4 b4 d5>*2").gain(0.02)._spiral()

@@ -103,7 +103,19 @@ test.run('fixture corpus descriptors match expected methods', function()
     '"fixtures":[',
     '{"file":"pianoroll.strudel","widget":"_pianoroll"},',
     '{"file":"punchcard.strudel","widget":"_punchcard"},',
-    '{"file":"multiple.strudel","widget":"_pianoroll+_pianoroll+_pianoroll+_punchcard"}',
+    '{"file":"multiple.strudel","widget":"_pianoroll+_pianoroll+_pianoroll+_punchcard"},',
+    '{"file":"widgets/widget-pianoroll.strudel","widget":"_pianoroll"},',
+    '{"file":"widgets/widget-punchcard.strudel","widget":"_punchcard"},',
+    '{"file":"widgets/widget-spiral.strudel","widget":"_spiral"},',
+    '{"file":"widgets/widget-pitchwheel.strudel","widget":"_pitchwheel"},',
+    '{"file":"widgets/widget-scope.strudel","widget":"_scope"},',
+    '{"file":"widgets/widget-spectrum.strudel","widget":"_spectrum"},',
+    '{"file":"widgets/widget-animate.strudel","widget":"_animate"},',
+    '{"file":"widgets/combo-two.strudel","widget":"_pianoroll+_punchcard"},',
+    '{"file":"widgets/combo-three.strudel","widget":"_pianoroll+_punchcard+_spiral"},',
+    '{"file":"widgets/stress-five.strudel","widget":"_pianoroll+_pitchwheel+_punchcard+_spectrum+_spiral"},',
+    '{"file":"widgets/stress-seven.strudel","widget":"_animate+_pianoroll+_pitchwheel+_punchcard+_scope+_spectrum+_spiral"},',
+    '{"file":"widgets/stress-repeats.strudel","widget":"_pianoroll+_pianoroll+_pianoroll+_punchcard+_punchcard+_spiral+_spiral"}',
     ']}',
   }))
   for _, entry in ipairs(expected.fixtures) do
@@ -121,6 +133,60 @@ test.run('fixture corpus descriptors match expected methods', function()
     test.eq(table.concat(names, ','), table.concat(expected_names, ','),
       entry.file .. ' methods match the corpus')
   end
+end)
+
+test.run('single-widget fixtures cover every graphics method', function()
+  local directory = root .. '/tests/fixtures/inline/widgets/'
+  for name in pairs(widgets.GRAPHIC_METHODS) do
+    local path = directory .. 'widget-' .. name:gsub('^_', '') .. '.strudel'
+    local file = assert(io.open(path, 'r'), 'missing ' .. path)
+    local code = file:read('*a')
+    file:close()
+    local calls = widgets.text_detect(code)
+    test.eq(#calls, 1, name .. ' fixture has one graphics call')
+    test.eq(calls[1].name, name, name .. ' fixture detects the right method')
+  end
+end)
+
+test.run('stress fixtures layer several widgets on separate rows', function()
+  local directory = root .. '/tests/fixtures/inline/widgets/'
+  local function calls_of(name)
+    local file = assert(io.open(directory .. name, 'r'), 'missing ' .. name)
+    local code = file:read('*a')
+    file:close()
+    return widgets.text_detect(code)
+  end
+
+  local five = calls_of('stress-five.strudel')
+  test.eq(#five, 5, 'five stress case has five graphics calls')
+  local unique = {}
+  for _, call in ipairs(five) do
+    unique[call.name] = true
+  end
+  test.eq(vim.tbl_count(unique), 5, 'five stress case uses five distinct methods')
+
+  local seven = calls_of('stress-seven.strudel')
+  test.eq(#seven, 7, 'seven stress case has seven graphics calls')
+  local methods = {}
+  for _, call in ipairs(seven) do
+    methods[call.name] = true
+  end
+  for name in pairs(widgets.GRAPHIC_METHODS) do
+    test.eq(methods[name], true, name .. ' is present in the seven stress case')
+  end
+
+  local repeats = calls_of('stress-repeats.strudel')
+  test.eq(#repeats, 7, 'repeat stress case has seven graphics calls')
+  local counts = {}
+  local rows = {}
+  for _, call in ipairs(repeats) do
+    counts[call.name] = (counts[call.name] or 0) + 1
+    rows[call.row] = true
+  end
+  test.eq(counts._pianoroll, 3, 'three piano roll occurrences')
+  test.eq(counts._punchcard, 2, 'two punchcard occurrences')
+  test.eq(counts._spiral, 2, 'two spiral occurrences')
+  test.eq(vim.tbl_count(rows), 7, 'every occurrence has its own source row')
 end)
 
 test.finish()

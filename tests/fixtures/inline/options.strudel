@@ -9,4 +9,4 @@
 //   6. :StrdlVisual off then :StrdlQuit
 note("c4 e4")._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })
 
-note("c4 e4")._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })
+note("c4 e4")._pianoroll({ cycles: 2, playhead: true, vertical: true, labels: true })

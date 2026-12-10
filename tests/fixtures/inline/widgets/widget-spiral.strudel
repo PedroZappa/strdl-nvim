@@ -1,0 +1,10 @@
+// @strdl title: Widget spiral
+// @strdl tags: visual, widget, simple
+// @strdl description: Single spiral graphics call for manual inline inspection
+// Manual test sequence:
+//   1. Open with this checkout on runtimepath and :StrdlVisual on.
+//   2. :StrdlStart then :StrdlEval.
+//   3. Expect one inline frame below the graphics call.
+//   4. :StrdlVisual off then :StrdlQuit.
+
+note("<c4 e4 g4>*2").gain(0.02)._spiral()

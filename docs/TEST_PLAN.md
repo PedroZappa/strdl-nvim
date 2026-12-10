@@ -493,7 +493,7 @@ Verify:
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
   records reviews without opening Neovim. The checklist has not been executed;
   R-73 remains `In progress`.
-- On 2026-12-10 `NO_COLOR=1 make verify` passed 380 checks across 51 specs with
+- On 2026-12-10 `NO_COLOR=1 make verify` passed 382 checks across 51 specs with
   the new sidebar assertions; the new test was confirmed to fail against the
   pre-change sidebar in a temporary overlay. The manual checklist above has not
   been executed, so R-73 is not `Done`.
@@ -514,7 +514,11 @@ Verify:
   eval after `BufWritePost`, no eval after disabling, and no eval for non-Strudel
   buffers; the config-driven gate, command, and API delegation are covered in
   `eval_spec.lua` and `api_spec.lua`. The
-  final gate passed 380/380 checks across 51 specs.
+  The curated `tests/fixtures/inline/widgets/` set adds single-widget, simple
+  combination, and stress cases; `tests/visual/widgets_spec.lua` asserts that
+  the seven single cases cover every graphics method and that the stress cases
+  layer five, seven, and repeated widgets on distinct source rows. The final
+  gate passed 382/382 checks across 51 specs.
 - Tabbed sidebar (R-84, ADR-0043): `tests/unit/sidebar_spec.lua` covers
   `default_section` validation, the five-tab row, section dispatch, bounded
   patterns/sounds/console output, display-only network map names, validated

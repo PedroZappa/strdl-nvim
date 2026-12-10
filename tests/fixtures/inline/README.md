@@ -19,8 +19,21 @@ comments. They describe no textual/ASCII expected output.
 - `punchcard.strudel` — basic `_punchcard()`.
 - `options.strudel` — `_pianoroll` options.
 - `color.strudel` — `.color()` feedback.
-- `multiple.strudel` — two widgets anchored on separate source lines.
+- `multiple.strudel` — mixed piano-roll and punchcard calls on separate source lines.
 - `steps-basic.strudel` — negative case: no graphics call means no visual.
+
+### Widget cases
+
+The `widgets/` directory holds a curated set for manual widget checks:
+
+- `widget-*.strudel` — one case per graphics method, covering all seven widgets.
+- `combo-two.strudel`, `combo-three.strudel` — simple combinations on separate rows.
+- `stress-five.strudel`, `stress-seven.strudel` — several different widgets together.
+- `stress-repeats.strudel` — repeated widget calls that exercise per-occurrence keys.
+
+Open any of them with `make dev-nvim <path>` or `make visual-session` after setting
+`STRDL_VISUAL_FILE`. Scope and spectrum cases render a baseline frame without
+audio; grant `:StrdlEnableAudio` for live analyser data.
 
 The fixtures stay syntax-only: no new Tree-sitter query files are added, and no
 fixture requires network access or an image backend to be evaluated.
