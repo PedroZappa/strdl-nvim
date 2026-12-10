@@ -1,6 +1,7 @@
 local M = {}
 
 local config = require('strdl.config')
+local notify = require('strdl.notify')
 
 local function get_api()
   return require('strdl.api')
@@ -28,6 +29,41 @@ local function map(bufnr, created, mode, lhs, rhs, desc)
   vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, desc = desc })
   created[#created + 1] = { mode = mode, lhs = lhs, desc = desc }
   return true
+end
+
+-- Start the owned runtime, then grant audio. Consent needs a ready session, so
+-- it must follow `start` rather than being requested in parallel. The keypress
+-- itself is the explicit gesture; no autoplay is fabricated.
+local function live_start(with_visual)
+  local api = get_api()
+  api.start({}, function(start_err)
+    if start_err then
+      notify.safe('strdl.nvim: could not start the runtime: '
+        .. tostring(start_err.message or start_err), vim.log.levels.WARN,
+        { title = 'strdl.nvim' })
+      return
+    end
+    api.grant_autoplay(function(grant_err)
+      if grant_err then
+        notify.safe('strdl.nvim: audio consent failed: '
+          .. tostring(grant_err.message or grant_err), vim.log.levels.WARN,
+          { title = 'strdl.nvim' })
+        return
+      end
+      if with_visual then
+        -- Consent callbacks are fast events; run the toggle on the main loop
+        -- so the image bridges attach immediately, then confirm visibly.
+        vim.schedule(function()
+          api.set_visual(true)
+          notify.safe('strdl.nvim: runtime ready, audio enabled, inline visuals on',
+            vim.log.levels.INFO, { title = 'strdl.nvim' })
+        end)
+      else
+        notify.safe('strdl.nvim: runtime ready, audio enabled',
+          vim.log.levels.INFO, { title = 'strdl.nvim' })
+      end
+    end)
+  end)
 end
 
 function M.setup(bufnr, client)
@@ -79,8 +115,16 @@ function M.setup(bufnr, client)
   map(bufnr, created, 'n', '<leader>sa', function()
     get_api().toggle_auto_eval()
   end, 'Strudel: toggle auto-eval')
+  map(bufnr, created, 'n', '<leader>ss', function()
+    live_start(false)
+  end, 'Strudel: start runtime and grant audio')
+  map(bufnr, created, 'n', '<leader>sl', function()
+    live_start(true)
+  end, 'Strudel: start runtime with audio and visuals')
   map(bufnr, created, 'n', '<leader>sv', function()
-    get_api().toggle_visual()
+    local enabled = get_api().toggle_visual()
+    notify.safe('strdl.nvim inline visuals ' .. (enabled and 'on' or 'off'),
+      vim.log.levels.INFO, { title = 'strdl.nvim' })
   end, 'Strudel: toggle visual output')
   map(bufnr, created, 'n', '<leader>sn', function()
     get_api().snippets.pick({ bufnr = bufnr })

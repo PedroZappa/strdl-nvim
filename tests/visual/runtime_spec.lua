@@ -382,6 +382,37 @@ test.run('inline visuals are opt-in through the visual facade', function()
   runtime_visual.shutdown()
 end)
 
+test.run('visual toggle from a fast event is deferred to the main loop', function()
+  local session = fake_session()
+  local calls = {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = false,
+    image_backend = 'image.nvim', image_renderer = renderer(calls),
+  })
+  visual.setup({ visual = { enable = false, inline = { image_backend = 'image.nvim' } } })
+
+  local original_fast = vim.in_fast_event
+  local original_schedule = vim.schedule
+  local scheduled = {}
+  vim.in_fast_event = function() return true end
+  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  local ok, err = pcall(function()
+    test.eq(visual.set_enabled(true), true, 'toggle accepted inside a fast event')
+    test.eq(runtime_visual.status().enable, false, 'bridge untouched inside the fast event')
+    test.eq(#scheduled, 1, 'bridge work deferred to the main loop')
+    table.remove(scheduled, 1)()
+    test.eq(runtime_visual.status().enable, true, 'bridge enabled once on the main loop')
+    test.eq(visual.status().enable, true, 'visual state remains enabled')
+  end)
+  vim.in_fast_event = original_fast
+  vim.schedule = original_schedule
+  if not ok then
+    error(err, 0)
+  end
+  visual.shutdown()
+  runtime_visual.shutdown()
+end)
+
 for _, bufnr in ipairs(buffers) do
   if vim.api.nvim_buf_is_valid(bufnr) then
     vim.api.nvim_buf_delete(bufnr, { force = true })

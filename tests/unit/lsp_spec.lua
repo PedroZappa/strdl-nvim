@@ -307,11 +307,62 @@ test.run('mappings are gated by advertised capabilities', function()
   test.eq(find_map(bufnr, 'gd'), nil, 'definition mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sr')), nil, 'rename mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sF')), nil, 'format mapping is skipped when unsupported')
-  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'sv', 'sn' }) do
+  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'ss', 'sl', 'sv', 'sn' }) do
     test.ok(find_map(bufnr, leader_lhs(lhs)) ~= nil, 'core mapping ' .. lhs .. ' is available')
   end
   test.eq(find_map(bufnr, 'gr'), nil, 'bare gr is not shadowed')
-  test.eq(#created, 13, 'WP2 gated maps plus WP5/WP6 core maps are created')
+  test.eq(#created, 15, 'WP2 gated maps plus WP5/WP6 and live core maps are created')
+end)
+
+test.run('live start mappings chain runtime, audio consent, and visuals', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = { id = 100, supports_method = function() return false end }
+  local keymaps = require('strdl.keymaps')
+  keymaps.setup(bufnr, client)
+
+  local calls = {}
+  local fake_api = {
+    start = function(opts, callback)
+      calls[#calls + 1] = 'start'
+      callback(nil, {})
+    end,
+    grant_autoplay = function(callback)
+      calls[#calls + 1] = 'audio'
+      callback(nil, { granted = true })
+    end,
+    set_visual = function(enabled)
+      calls[#calls + 1] = 'visual:' .. tostring(enabled)
+    end,
+  }
+  local original_api = package.loaded['strdl.api']
+  local original_schedule = vim.schedule
+  local scheduled = {}
+  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  local function drain()
+    for _, fn in ipairs(scheduled) do
+      fn()
+    end
+    scheduled = {}
+  end
+  package.loaded['strdl.api'] = fake_api
+  local ok, err = pcall(function()
+    find_map(bufnr, leader_lhs('ss')).callback()
+    drain()
+    test.eq(table.concat(calls, ','), 'start,audio', 'start mapping grants audio after runtime start')
+
+    calls = {}
+    find_map(bufnr, leader_lhs('sl')).callback()
+    drain()
+    test.eq(table.concat(calls, ','), 'start,audio,visual:true',
+      'live mapping enables visuals after audio consent')
+  end)
+  package.loaded['strdl.api'] = original_api
+  vim.schedule = original_schedule
+  if not ok then
+    error(err, 0)
+  end
 end)
 
 test.run('fake v1 server attaches with gated UX', function()

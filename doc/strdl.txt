@@ -1013,6 +1013,8 @@ Normal        <leader>sH    Panic (stop, hush, and mute).
 Normal        <leader>st    Prefill :StrdlTempo from the buffer's BPM mapping.
 Normal        <leader>sm    Toggle mute.
 Normal        <leader>sa    Toggle auto-eval.
+Normal        <leader>ss    Start runtime and grant audio for this session.
+Normal        <leader>sl    Start runtime, grant audio, and enable inline visuals.
 Normal        <leader>sv    Compatibility toggle for inline visuals.
 Normal        <leader>sd    Toggle diagnostics display.
 Normal        <leader>sn    Browse snippets (Telescope or fallback).
@@ -1029,8 +1031,9 @@ Insert        <C-x><C-o>    Omnifunc completion (Neovim default).
 
 Neovim's gra, gri, grn, grr, grt, grx, and gO built-ins are not overridden. K
 is intentionally mapped to hover by default; use keymaps.enable = false to
-disable all default mappings. There is no default mapping for audio consent:
-:StrdlEnableAudio is deliberately explicit.
+disable all default mappings. The <leader>ss and <leader>sl mappings grant
+audio consent only as a direct keypress after the runtime reaches ready; no
+gesture is fabricated. :StrdlEnableAudio remains available for explicit use.
 
 ==============================================================================
 LUA API                                                          *strdl-api*

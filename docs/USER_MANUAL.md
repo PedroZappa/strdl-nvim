@@ -472,8 +472,9 @@ one silently.
   consent or performs a gesture.
 - Health reports `not granted`, `prompt configured`, or `granted`.
 
-There is deliberately no default keymap for consent — `:StrdlEnableAudio` is
-explicit.
+The `<leader>ss` and `<leader>sl` mappings request consent only as a direct
+keypress after `:StrdlStart` reaches ready; they do not fabricate a gesture.
+`:StrdlEnableAudio` remains available for explicit use.
 
 ---
 
@@ -817,6 +818,8 @@ The complete, authoritative default schema and migration notes are in
 | Normal | `<leader>sm` | Toggle mute |
 | Normal | `<leader>sd` | Toggle diagnostics |
 | Normal | `<leader>sa` | Toggle auto-eval |
+| Normal | `<leader>ss` | Start runtime and grant audio consent |
+| Normal | `<leader>sl` | Start runtime, grant audio, and enable visuals |
 | Normal | `<leader>sv` | Toggle visuals |
 | Normal | `<leader>sn` | Browse snippets |
 | Normal | `K` / `<leader>sh` | Hover (standard key / alias) |

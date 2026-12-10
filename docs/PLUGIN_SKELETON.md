@@ -732,6 +732,8 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sm` | `strdl.mute(nil)` |
 | Normal | `<leader>sd` | `strdl.diagnostics('toggle')` |
 | Normal | `<leader>sa` | `strdl.toggle_auto_eval()` |
+| Normal | `<leader>ss` | `strdl.start({}, callback)` then `strdl.grant_autoplay(callback)` |
+| Normal | `<leader>sl` | `strdl.start({}, callback)` then `strdl.grant_autoplay(callback)` then `strdl.set_visual(true)` |
 | Normal | `<leader>sv` | `strdl.toggle_visual()` (toggles inline image frames) |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |

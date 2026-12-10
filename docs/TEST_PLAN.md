@@ -493,7 +493,7 @@ Verify:
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
   records reviews without opening Neovim. The checklist has not been executed;
   R-73 remains `In progress`.
-- On 2026-12-10 `NO_COLOR=1 make verify` passed 382 checks across 51 specs with
+- On 2026-12-10 `NO_COLOR=1 make verify` passed 385 checks across 51 specs with
   the new sidebar assertions; the new test was confirmed to fail against the
   pre-change sidebar in a temporary overlay. The manual checklist above has not
   been executed, so R-73 is not `Done`.
@@ -518,7 +518,12 @@ Verify:
   combination, and stress cases; `tests/visual/widgets_spec.lua` asserts that
   the seven single cases cover every graphics method and that the stress cases
   layer five, seven, and repeated widgets on distinct source rows. The final
-  gate passed 382/382 checks across 51 specs.
+  `tests/unit/lsp_spec.lua` also asserts the two buffer-local quick-start
+  mappings and their start→audio→visual callback order. The final gate passed
+  385/385 checks across 51 specs. `tests/unit/filetype_spec.lua` also proves
+  the core Strudel mappings are installed on `FileType` without an LSP client,
+  and `tests/visual/runtime_spec.lua` proves a visual toggle from a fast event
+  is deferred to the main loop before touching the image bridges.
 - Tabbed sidebar (R-84, ADR-0043): `tests/unit/sidebar_spec.lua` covers
   `default_section` validation, the five-tab row, section dispatch, bounded
   patterns/sounds/console output, display-only network map names, validated

@@ -172,11 +172,10 @@ function M.setup(cfg, options)
   return current.enabled
 end
 
-function M.set_enabled(enabled)
+local function apply_enabled()
   if not current then
-    return false
+    return
   end
-  current.enabled = enabled == true
   if current.augroup then
     pcall(vim.api.nvim_del_augroup_by_id, current.augroup)
     current.augroup = nil
@@ -193,6 +192,25 @@ function M.set_enabled(enabled)
     runtime_visual.set_enabled(false)
     visualization_editor.set_enabled(false)
   end
+end
+
+function M.set_enabled(enabled)
+  if not current then
+    return false
+  end
+  current.enabled = enabled == true
+  -- Control callbacks run in Neovim's fast event context, where buffer and
+  -- autocmd APIs are forbidden. Defer the bridge/autocmd work to the main loop
+  -- so a keymap chained after :StrdlStart can enable images reliably.
+  if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+    vim.schedule(function()
+      if current then
+        apply_enabled()
+      end
+    end)
+    return current.enabled
+  end
+  apply_enabled()
   return current.enabled
 end
 

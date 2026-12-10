@@ -71,6 +71,14 @@ function M.on_attach(bufnr)
   if not ok and configured then
     vim.notify('strdl.nvim Tree-sitter not active: ' .. tostring(err), vim.log.levels.WARN, { title = 'strdl.nvim' })
   end
+
+  -- Install buffer-local mappings on FileType rather than LSP attach so they
+  -- exist even when the language server is unavailable. LSP on_attach later
+  -- adds only the capability-gated mappings that are still missing.
+  local keymaps_ok, keymaps = pcall(require, 'strdl.keymaps')
+  if keymaps_ok then
+    keymaps.setup(bufnr, nil)
+  end
 end
 
 return M

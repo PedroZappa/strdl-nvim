@@ -39,6 +39,30 @@ test.run('ftplugin sets editing options without mutating buffers', function()
   end
 end)
 
+test.run('filetype attach installs core keymaps without an LSP client', function()
+  local strdl = require('strdl')
+  test.ok(strdl.setup({
+    config_version = 1,
+    lsp = { enable = false },
+    runtime = { enable = false, provider = 'noop' },
+  }), 'setup should succeed')
+
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_name(bufnr, '/tmp/wp1-keymaps.strudel')
+  vim.bo[bufnr].filetype = 'strudel'
+  strdl.on_filetype(bufnr)
+
+  local leader = vim.g.mapleader ~= nil and vim.g.mapleader ~= '' and vim.g.mapleader or '\\'
+  local found = {}
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    found[mapping.lhs] = true
+  end
+  for _, suffix in ipairs({ 'sE', 'ss', 'sl', 'sv' }) do
+    test.eq(found[leader .. suffix], true, 'buffer mapping ' .. suffix .. ' exists without LSP')
+  end
+end)
+
 test.run('StrdlInfo command is registered', function()
   local commands = vim.api.nvim_get_commands({})
   test.ok(commands.StrdlInfo ~= nil, 'StrdlInfo exists')
