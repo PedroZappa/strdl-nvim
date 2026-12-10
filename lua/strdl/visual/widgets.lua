@@ -21,30 +21,87 @@ local function quoted_value(text)
   return text:match('"([^"]*)"') or text:match("'([^']*)'")
 end
 
+-- Scan past quoted strings so commas and brackets inside a value never split
+-- the object or truncate a call's arguments.
+local function balanced(text, first, open, close)
+  if type(text) ~= 'string' then
+    return nil
+  end
+  local start = text:find(open, first, true)
+  if not start then
+    return nil
+  end
+  local depth, quote = 0, nil
+  for i = start, #text do
+    local ch = text:sub(i, i)
+    if quote then
+      if ch == '\\' then
+        i = i + 1
+      elseif ch == quote then
+        quote = nil
+      end
+    elseif ch == '"' or ch == "'" then
+      quote = ch
+    elseif ch == open then
+      depth = depth + 1
+    elseif ch == close then
+      depth = depth - 1
+      if depth == 0 then
+        return text:sub(start + 1, i - 1), i + 1
+      end
+    end
+  end
+  return nil
+end
+
+local function split_top_level(body)
+  local parts, start, depth, quote = {}, 1, 0, nil
+  for i = 1, #body do
+    local ch = body:sub(i, i)
+    if quote then
+      if ch == '\\' then
+        i = i + 1
+      elseif ch == quote then
+        quote = nil
+      end
+    elseif ch == '"' or ch == "'" then
+      quote = ch
+    elseif ch == '{' or ch == '[' or ch == '(' then
+      depth = depth + 1
+    elseif ch == '}' or ch == ']' or ch == ')' then
+      depth = math.max(0, depth - 1)
+    elseif ch == ',' and depth == 0 then
+      parts[#parts + 1] = body:sub(start, i - 1)
+      start = i + 1
+    end
+  end
+  parts[#parts + 1] = body:sub(start)
+  return parts
+end
+
 local function parse_options(text)
   local options = {}
-  if type(text) ~= 'string' then
-    return options
-  end
-  local body = text:match('{([^}]*)}')
+  local body = balanced(text, 1, '{', '}')
   if not body then
     return options
   end
-  for key, raw in body:gmatch('([%w_]+)%s*:%s*([^,}]+)') do
-    if #options >= 16 or #key == 0 or #key > 64 then
+  for _, part in ipairs(split_top_level(body)) do
+    local key, raw = part:match('^%s*([%w_]+)%s*:%s*(.-)%s*$')
+    if #options >= 32 or not key or #key == 0 or #key > 64 then
       break
     end
-    local value = raw:gsub('^%s+', ''):gsub('%s+$', '')
-    if value == 'true' then
-      options[key] = true
-    elseif value == 'false' then
-      options[key] = false
-    elseif tonumber(value) then
-      options[key] = tonumber(value)
-    else
-      local quoted = quoted_value(value)
-      if quoted then
-        options[key] = quoted
+    if key and raw then
+      if raw == 'true' then
+        options[key] = true
+      elseif raw == 'false' then
+        options[key] = false
+      elseif tonumber(raw) then
+        options[key] = tonumber(raw)
+      else
+        local quoted = quoted_value(raw)
+        if quoted then
+          options[key] = quoted
+        end
       end
     end
   end
@@ -56,9 +113,23 @@ function M.text_detect(code)
   local calls = {}
   local row = 0
   for line in tostring(code or ''):gmatch('([^\n]*)\n?') do
-    for position, name, body in line:gmatch('()(_%w+)%s*%(([^)]*)%)') do
-      if M.GRAPHIC_METHODS[name] then
-        local text = quoted_value(body) or quoted_value(line:sub(1, position - 1))
+    local search = 1
+    while true do
+      local start, finish = line:find('(_%w+)', search)
+      if not start then
+        break
+      end
+      local name = line:sub(start, finish)
+      local open = finish + 1
+      while line:sub(open, open):match('%s') do
+        open = open + 1
+      end
+      local body, after = nil, finish + 1
+      if line:sub(open, open) == '(' then
+        body, after = balanced(line, open, '(', ')')
+      end
+      if M.GRAPHIC_METHODS[name] and body then
+        local text = quoted_value(body) or quoted_value(line:sub(1, start - 1))
         if name == '_animate' and (not text or text == '') then
           text = 'animate'
         end
@@ -67,12 +138,13 @@ function M.text_detect(code)
             name = name,
             text = text,
             row = row,
-            col = math.max(0, position - 1),
+            col = math.max(0, start - 1),
             options = parse_options(body),
             source = 'text',
           }
         end
       end
+      search = after
     end
     row = row + 1
   end

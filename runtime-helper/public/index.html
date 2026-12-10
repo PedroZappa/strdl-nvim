@@ -384,6 +384,107 @@
       const GRAPHIC_METHODS = [
         '_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum', '_pitchwheel', '_animate',
       ];
+      // Read the nth call's argument body without letting commas or brackets
+      // inside quoted strings split the settings object.
+      const callArguments = (line, name, occurrence) => {
+        let seen = 0;
+        let search = 0;
+        while (search < line.length) {
+          const at = line.indexOf(name + '(', search);
+          if (at < 0) {
+            return null;
+          }
+          const open = at + name.length;
+          let depth = 0;
+          let quote = null;
+          let end = -1;
+          for (let i = open; i < line.length; i++) {
+            const ch = line[i];
+            if (quote) {
+              if (ch === '\\') i++;
+              else if (ch === quote) quote = null;
+            } else if (ch === '"' || ch === "'") {
+              quote = ch;
+            } else if (ch === '(') {
+              depth++;
+            } else if (ch === ')') {
+              depth--;
+              if (depth === 0) {
+                end = i;
+                break;
+              }
+            }
+          }
+          if (end < 0) {
+            return null;
+          }
+          seen++;
+          if (seen === occurrence) {
+            return line.slice(open + 1, end);
+          }
+          search = end + 1;
+        }
+        return null;
+      };
+      const widgetOptions = (args) => {
+        const options = {};
+        const open = args.indexOf('{');
+        if (open < 0) {
+          return options;
+        }
+        let depth = 0;
+        let quote = null;
+        let close = -1;
+        for (let i = open; i < args.length; i++) {
+          const ch = args[i];
+          if (quote) {
+            if (ch === '\\') i++;
+            else if (ch === quote) quote = null;
+          } else if (ch === '"' || ch === "'") {
+            quote = ch;
+          } else if (ch === '{') depth++;
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) {
+              close = i;
+              break;
+            }
+          }
+        }
+        if (close < 0) {
+          return options;
+        }
+        const body = args.slice(open + 1, close);
+        let start = 0;
+        let level = 0;
+        quote = null;
+        const parts = [];
+        for (let i = 0; i <= body.length; i++) {
+          const ch = body[i];
+          if (quote) {
+            if (ch === '\\') i++;
+            else if (ch === quote) quote = null;
+            continue;
+          }
+          if (ch === '"' || ch === "'") quote = ch;
+          else if (ch === '{' || ch === '[' || ch === '(') level++;
+          else if (ch === '}' || ch === ']' || ch === ')') level = Math.max(0, level - 1);
+          else if ((ch === ',' || i === body.length) && level === 0) {
+            parts.push(body.slice(start, i));
+            start = i + 1;
+          }
+        }
+        for (const part of parts) {
+          const match = part.match(/^\s*([\w_]+)\s*:\s*(.+?)\s*$/);
+          if (!match) continue;
+          const raw = match[2];
+          if (raw === 'true') options[match[1]] = true;
+          else if (raw === 'false') options[match[1]] = false;
+          else if (Number.isFinite(Number(raw))) options[match[1]] = Number(raw);
+          else if (/^["'].*["']$/.test(raw)) options[match[1]] = raw.slice(1, -1);
+        }
+        return options;
+      };
       const captureWidgetPatterns = async (code) => {
         const patterns = {};
         if (!repl || typeof repl.evaluate !== 'function') {
@@ -405,11 +506,12 @@
           for (const name of names) {
             const index = counts[name] || 0;
             counts[name] = index + 1;
+            const options = widgetOptions(callArguments(expression, name, index + 1) || '');
             try {
               const evaluated = await repl.evaluate(expression, false, false);
               const pattern = evaluated || globalThis.__strdlPattern || repl.state?.pattern;
               if (pattern && typeof pattern.queryArc === 'function') {
-                patterns[name + ':' + index] = pattern;
+                patterns[name + ':' + index] = { pattern, options };
               }
             } catch {
               // Visual capture is additive; never block evaluation or audio.
@@ -572,8 +674,10 @@
             const widgetPatterns = globalThis.__strdlWidgetPatterns || {};
             const widgetEntries = Object.keys(widgetPatterns).length > 0
               ? Object.entries(widgetPatterns)
-              : [[null, pattern]];
-            for (const [widgetKey, widgetPattern] of widgetEntries) {
+              : [[null, { pattern, options: {} }]];
+            for (const [widgetKey, entry] of widgetEntries) {
+              const widgetPattern = entry.pattern;
+              const widgetOptionsForFrame = entry.options || {};
               const widgetType = widgetKey ? widgetKey.split(':')[0] : null;
               const widgetHaps = widgetPattern && typeof widgetPattern.queryArc === 'function'
                 ? widgetPattern.queryArc(cycle - 2, cycle + 2) || [] : haps;
@@ -589,8 +693,13 @@
                   const rollHaps = widgetHaps.map((hap) => hap.withSpan(
                     (span) => span.withTime((t) => t.sub(rollCycle)),
                   ));
+                  // The raw painter's `id` filters haps by tag. Our captured
+                  // haps come from the isolated per-widget pattern and carry no
+                  // such tag, so forwarding it would drop every note.
+                  const { id: _pianorollTag, ...pianorollOptions } = widgetOptionsForFrame;
                   emitCanvasFrame('_pianoroll', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => drawModule.__pianoroll({
-                    time: rollTime, haps: rollHaps, ctx, cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
+                    cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
+                    ...pianorollOptions, time: rollTime, haps: rollHaps, ctx,
                   }));
                 }
                 if ((!widgetType || widgetType === '_pitchwheel')
@@ -602,7 +711,7 @@
                 if ((!widgetType || widgetType === '_punchcard')
                   && typeof drawModule.getPunchcardPainter === 'function') {
                   emitCanvasFrame('_punchcard', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => {
-                    const painter = drawModule.getPunchcardPainter({ fold: 1 });
+                    const painter = drawModule.getPunchcardPainter({ fold: 1, ...widgetOptionsForFrame });
                     painter(ctx, time, widgetHaps, [-2, 2]);
                   });
                 }
@@ -662,7 +771,7 @@
                 const painters = [];
                 try {
                   if (typeof widgetPattern?.[method] === 'function') {
-                    widgetPattern[method]({ id }).queryArc(0, 0, { painters });
+                    widgetPattern[method]({ id, ...widgetOptionsForFrame }).queryArc(0, 0, { painters });
                   }
                 } catch {
                   return [];

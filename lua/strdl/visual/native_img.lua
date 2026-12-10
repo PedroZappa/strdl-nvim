@@ -168,8 +168,10 @@ local function apply(record)
   end
   local geometry = placement(record.bufnr, record.row, record.width, record.height)
   if not geometry then
-    release_rows(record)
-    return false
+    -- The source line is scrolled out of the window. Keep the frame tracked so
+    -- the scroll/resize refresh can place it later; do not emit a backend
+    -- notice for an expected off-screen line.
+    return true
   end
   -- vim.ui.img.set(id, opts) only repositions an existing image; it never
   -- sends new pixels. A new frame must be transmitted as a fresh image, then

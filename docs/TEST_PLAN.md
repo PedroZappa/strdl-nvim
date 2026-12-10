@@ -565,6 +565,16 @@ interactive image-only inline check for observation, not assertion.
   Lua-contract result; visible placement was confirmed separately by the manual
   matrix below. It is never part of `make check`, `make verify`, or CI.
 
+- `make real-pianoroll-matrix` (`STRDL_REAL_PIANOROLL=1 node
+  tests/integration/real_pianoroll_matrix.mjs`): opt-in systematic `_pianoroll()`
+  settings check. It evaluates 41 cases through the real hidden engine: every
+  documented painter option with a non-default value, numeric boundaries,
+  interactions, quoted-value parser edges and an all-25-options call. Each case
+  must emit a canvas `_pianoroll` frame; 27 settings that must visibly affect a
+  static frame also have to produce a different PNG hash from baseline. On
+  2026-12-10 it printed `PASS: 41 pianoroll settings cases rendered`. The
+  all-options fixture uses high-contrast colors so its notes are visible on a
+  dark terminal. It is never part of `make check`, `make verify`, or CI.
 - Manual native-image matrix (2026-12-10, recorded for R-85 Phase 3):
   - **Ghostty + tmux, Neovim 0.13, `allow-passthrough on`, `pane-border-status top`, `status-position top`:** user confirmed two `_pianoroll()` frames on separate lines both render below their own source lines, animate frame to frame, stay inside Neovim's pane when another pane is selected, and leave no ghosts after exit. Fixture: `tests/fixtures/inline/pianoroll-two.strudel`.
   - **Kitty direct:** not available in this environment; untested.

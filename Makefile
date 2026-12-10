@@ -44,7 +44,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
-	real-engine-inline real-native-img helper-refresh install-runtime vendor-strudel \
+	real-engine-inline real-native-img real-pianoroll-matrix helper-refresh install-runtime vendor-strudel \
 	reference-refresh bootstrap parser-install docs-tags clean
 
 ##@ Help 󰛵
@@ -154,6 +154,10 @@ real-engine-inline: ## Opt-in real inline visual verification; never part of che
 real-native-img: ## Opt-in Neovim 0.13 vim.ui.img contract check; never part of check or verify
 	@echo "$(YEL)Running opt-in native image check...$(D)"
 	@STRDL_REAL_NATIVE_IMG=1 sh tests/integration/real_native_img.sh
+
+real-pianoroll-matrix: ## Opt-in systematic _pianoroll settings render check; never part of check or verify
+	@echo "$(YEL)Running opt-in pianoroll settings matrix...$(D)"
+	@STRDL_REAL_PIANOROLL=1 node tests/integration/real_pianoroll_matrix.mjs
 
 ##@ Runtime & tooling 📦
 

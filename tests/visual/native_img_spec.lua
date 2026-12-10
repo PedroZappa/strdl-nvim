@@ -140,6 +140,27 @@ test.run('a changed frame transmits new pixels and removes the old image', funct
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('off-screen widgets stay tracked and place after scrolling', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  with_screenpos(0, function()
+    test.eq(native.render(bufnr, 0, { path = png(), widget_key = 'offscreen' }), true,
+      'off-screen render does not report a backend failure')
+  end)
+  test.eq(#calls, 0, 'no image send while the source line is off-screen')
+  test.eq(native.status().images, 1, 'off-screen frame remains tracked')
+  with_screenpos(5, function()
+    native.refresh()
+  end)
+  test.eq(#calls, 1, 'scroll refresh places the tracked frame')
+  test.eq(calls[1].kind, 'create', 'the frame is transmitted when it becomes visible')
+  native.clear_all()
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.run('native geometry clamps oversize frames', function()
   native.shutdown()
   local calls = {}

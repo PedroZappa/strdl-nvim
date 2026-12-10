@@ -1,0 +1,2 @@
+// Systematic _pianoroll() settings — all options in one call.
+note("c4 e4 g4").gain(0.02)._pianoroll({ cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, inactive: "#4444ff", active: "#ffdd00", background: "#001122", playheadColor: "white", smear: 0.25, minMidi: 30, maxMidi: 80, autorange: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: true, strokeActive: false, stroke: "white", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace", id: 1 })

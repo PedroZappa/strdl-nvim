@@ -24,6 +24,11 @@ comments. They describe no textual/ASCII expected output.
 - `same-line-two.strudel` — two calls on one line; per-occurrence keys keep them separate.
 - `mixed-heights.strudel` — animated and static widgets with different cell heights.
 - `spaced-lines.strudel` — widgets separated by blank lines and comments.
+- `pianoroll-options-geometry.strudel` — cycles, playhead, overscan, folds, flips.
+- `pianoroll-options-style.strudel` — colors, fill, stroke, labels, smear, font.
+- `pianoroll-options-range.strudel` — MIDI range, autorange, tag id, timeframe.
+- `pianoroll-options-interactions.strudel` — combined settings and quoted-value edges.
+- `pianoroll-options-many.strudel` — all 25 documented settings in one call.
 - `steps-basic.strudel` — negative case: no graphics call means no visual.
 
 ### Widget cases

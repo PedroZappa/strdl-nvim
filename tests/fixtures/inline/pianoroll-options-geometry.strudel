@@ -1,0 +1,13 @@
+// Systematic _pianoroll() settings — geometry and time window.
+note("c4 e4 g4").gain(0.02)._pianoroll()
+note("c4 e4 g4").gain(0.02)._pianoroll({ cycles: 1 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ cycles: 8 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ playhead: 0 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ playhead: 1 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ overscan: 2 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ hideNegative: true })
+note("c4 e4 g4").gain(0.02)._pianoroll({ flipTime: 1 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ flipValues: 1 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ fold: 0 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ fold: 2 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ vertical: true })

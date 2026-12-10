@@ -1,0 +1,10 @@
+// Systematic _pianoroll() settings — interacting options and parser edges.
+note("c4 e4 g4").gain(0.02)._pianoroll({ vertical: true, labels: true, fillActive: true })
+note("c4 e4 g4").gain(0.02)._pianoroll({ flipTime: 1, flipValues: 1, hideNegative: true })
+note("c4 e4 g4").gain(0.02)._pianoroll({ cycles: 1, playhead: 0, overscan: 1 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ fill: 0, strokeActive: false })
+note("c4 e4 g4").gain(0.02)._pianoroll({ hideInactive: 1, colorizeInactive: 0 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ fold: 0, labels: true })
+note("c4 e4 g4").gain(0.02)._pianoroll({ smear: 1, id: 1 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ background: "rgba(0,0,0,0.5)", labels: true, cycles: 2 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ background: "rgb(10,20,30)", playhead: 0.25 })

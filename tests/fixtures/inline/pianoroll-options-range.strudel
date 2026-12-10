@@ -1,0 +1,8 @@
+// Systematic _pianoroll() settings — note range, tags and deprecated keys.
+note("c4 e4 g4").gain(0.02)._pianoroll({ minMidi: 40 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ maxMidi: 70 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ minMidi: 100, maxMidi: 20 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ autorange: 1 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ autorange: 1, minMidi: 40, maxMidi: 70 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ id: 2 })
+note("c4 e4 g4").gain(0.02)._pianoroll({ timeframe: 2 })

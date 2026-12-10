@@ -162,8 +162,14 @@ export default [
         'analyser widgets prefer the upstream pattern painter');
       assert.ok(html.includes('function assignAnalyserIds(code) {'),
         'analyser ids are assigned in the playing and captured patterns');
-      assert.ok(html.includes('widgetPattern[method]({ id }).queryArc(0, 0, { painters })'),
-        'the upstream painter receives the occurrence id as an options object');
+      assert.ok(html.includes('widgetPattern[method]({ id, ...widgetOptionsForFrame }).queryArc(0, 0, { painters })'),
+        'the upstream painter receives the occurrence id and user settings');
+      assert.ok(html.includes('...pianorollOptions, time: rollTime, haps: rollHaps, ctx'),
+        'pianoroll forwards user settings to the raw draw painter');
+      assert.ok(html.includes('const { id: _pianorollTag, ...pianorollOptions } = widgetOptionsForFrame;'),
+        'pianoroll drops the tag filter that would remove captured haps');
+      assert.ok(html.includes('patterns[name + \':\' + index] = { pattern, options };'),
+        'per-widget capture keeps the settings object');
       assert.ok(html.includes('const analyserSilent = (id) => {'),
         'silent analyser data produces a baseline instead of a stale waveform');
     },
