@@ -3,8 +3,11 @@
 //   2. :StrdlStart
 //   3. :StrdlVisual on
 //   4. :StrdlEval (no audio grant needed; eval runs refresh-only)
-//   5. Expect two inline image widgets, one below each source line. Without
-//      image.nvim, a notice is shown and no visual is rendered.
+//   5. Expect four inline image widgets, one below each source line. The three
+//      pianoroll lines keep distinct frames. Without image.nvim, a notice is
+//      shown and no visual is rendered.
 //   6. :StrdlVisual off then :StrdlQuit
-note("c4 g3 e4 d4")._pianoroll()
-s("bd sd hh")._punchcard()
+note("c4 g3 e4 d2 d3")._pianoroll()
+s("bd sd hh hh")._punchcard()
+note("a4 a3 e4 d3 e3 f4")._pianoroll()
+note("d3 d1")._pianoroll()

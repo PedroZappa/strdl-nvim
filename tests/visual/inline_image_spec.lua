@@ -10,8 +10,8 @@ local function fake_api(records)
     from_file = function(path, opts)
       records[#records + 1] = { path = path, opts = opts }
       return {
-        render = function()
-          records[#records + 1] = { render = true }
+        render = function(_, geometry)
+          records[#records + 1] = { render = true, geometry = geometry or {} }
         end,
         clear = function()
           records[#records + 1] = { clear = true }
@@ -68,8 +68,8 @@ test.run('pixel dimensions map to bounded aspect-correct cells', function()
   test.eq(inline_image.render(bufnr, 2, {
     path = '/tmp/strdl-canvas.png', pixel_width = 10000, pixel_height = 10000,
   }), true, 'oversize frame is clamped')
-  test.eq(records[4].opts.width, 48, 'width is scaled to fit the height cap')
-  test.eq(records[4].opts.height, 24, 'height is capped')
+  test.eq(records[4].geometry.width, 48, 'width is scaled to fit the height cap')
+  test.eq(records[4].geometry.height, 24, 'height is capped')
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
@@ -96,6 +96,42 @@ test.run('repeated frames reuse the image instead of recreating it', function()
   test.eq(#geometry, 2, 'existing image re-rendered on the second frame')
   test.eq(geometry[2].y, 8, 'geometry stays anchored at the source row')
   test.eq(geometry[2].width, 50, 'geometry keeps bounded width')
+  inline_image.clear_all()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('edited frames refresh the existing image in place', function()
+  local records = {}
+  local clears = {}
+  local geometry = {}
+  local api = {
+    from_file = function(path, opts)
+      records[#records + 1] = { path = path, opts = opts }
+      return {
+        render = function(_, g) geometry[#geometry + 1] = g or {} end,
+        clear = function(_, shallow, keep_extmark)
+          clears[#clears + 1] = { shallow = shallow, keep_extmark = keep_extmark }
+        end,
+      }
+    end,
+  }
+  inline_image.setup({ backend = 'image.nvim' }, api)
+  inline_image.clear_all()
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local opts = { path = '/tmp/strdl-frame.png', pixel_width = 500, pixel_height = 60,
+    source = 'canvas', widget_type = '_pianoroll', seq = 1 }
+  test.eq(inline_image.render(bufnr, 8, opts), true, 'first frame rendered')
+  local edited = vim.deepcopy(opts)
+  edited.seq = 2
+  edited.pixel_height = 100
+  test.eq(inline_image.render(bufnr, 8, edited), true, 'edited frame rendered')
+  test.eq(#records, 1, 'no second from_file for the same widget id')
+  test.eq(#clears, 1, 'stale pixels are cleared once')
+  test.eq(clears[1].shallow, true, 'clear is shallow so the backend image stays')
+  test.eq(clears[1].keep_extmark, true, 'reserved inline rows are preserved')
+  test.eq(#geometry, 2, 'the same image is re-rendered')
+  test.eq(geometry[2].height, 5, 'new frame geometry is applied')
+  test.eq(inline_image.status().images, 1, 'only one image is tracked')
   inline_image.clear_all()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)

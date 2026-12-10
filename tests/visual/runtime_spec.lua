@@ -121,6 +121,38 @@ test.run('duplicate graphic methods render at every source row', function()
   runtime_visual.shutdown()
 end)
 
+test.run('repeated widget frames only update their own occurrence', function()
+  local session = fake_session()
+  local calls = {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'image.nvim', image_renderer = renderer(calls),
+  })
+  local bufnr = scratch()
+  test.eq(runtime_visual.note_widgets(bufnr, {
+    { name = '_pianoroll', row = 0 },
+    { name = '_pianoroll', row = 2 },
+    { name = '_pianoroll', row = 4 },
+  }), true, 'three occurrences recorded')
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', widget_key = '_pianoroll:1',
+    path = '/tmp/second.png', seq = 1,
+    width = 500, height = 80, source = 'canvas',
+  } })
+  test.eq(#calls, 1, 'only one anchor rendered')
+  test.eq(calls[1].row, 2, 'frame lands on its own source row')
+  test.eq(calls[1].opts.widget_key, '_pianoroll:1', 'occurrence key is preserved')
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', widget_key = '_pianoroll:2',
+    path = '/tmp/third.png', seq = 2,
+    width = 500, height = 100, source = 'canvas',
+  } })
+  test.eq(#calls, 2, 'second occurrence renders separately')
+  test.eq(calls[2].row, 4, 'second frame keeps its own row')
+  test.eq(runtime_visual.status().images, 2, 'both occurrences stay active')
+  runtime_visual.shutdown()
+end)
+
 test.run('failed image render produces no visual and one notice', function()
   local session = fake_session()
   local calls = {}

@@ -172,6 +172,37 @@ async function main() {
 
   await waitFor(() => batches.some((batch) => Array.isArray(batch.events)
     && batch.events.length > 0), 'pattern_events from inline fixture', TIMEOUT_MS);
+  await waitFor(() => ['_pianoroll', '_punchcard'].every((type) => images.some(
+    (image) => image.widget_type === type && image.source === 'canvas',
+  )), 'one canvas frame per graphics line', TIMEOUT_MS);
+
+  const multiFrames = images.filter((image) => image.source === 'canvas'
+    && ['_pianoroll', '_punchcard'].includes(image.widget_type));
+  if (multiFrames.some((image) => !/^_[\w]+:\d+$/.test(String(image.widget_key || '')))) {
+    throw new Error('refresh-only eval did not capture per-line widget keys');
+  }
+  console.log(`PASS: ${multiFrames.length} refresh-only frames keyed per widget line`);
+
+  const beforeRepeated = images.length;
+  const repeatedCode = [
+    'note("c4")._pianoroll()',
+    'note("e4")._pianoroll()',
+    'note("g4")._pianoroll()',
+  ].join('\n');
+  expectOk(await dispatch('evaluate', {
+    code: repeatedCode,
+    meta: {
+      bufnr: 1, scope: 'buffer', autostart: false, should_hush: true,
+      fragment_context: 'buffer', session: 'default',
+    },
+  }), 'evaluate repeated widget');
+  await waitFor(() => {
+    const keys = new Set(images.slice(beforeRepeated)
+      .filter((image) => image.widget_type === '_pianoroll' && image.source === 'canvas')
+      .map((image) => String(image.widget_key || '')));
+    return keys.size >= 3;
+  }, 'three distinct frames for repeated pianoroll lines', TIMEOUT_MS);
+  console.log('PASS: repeated widget lines keep distinct occurrence keys');
 
   const animateCode = 'note("c4 e4 g4").s("sawtooth")._animate({ smear: 0.5 })';
   const animateEval = expectOk(await dispatch('evaluate', {

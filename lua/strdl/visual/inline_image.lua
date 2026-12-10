@@ -112,19 +112,30 @@ function M.render(bufnr, row, opts)
   local width, height = image_size(opts)
   local record = state.images[key]
 
-  -- The helper rewrites one stable local path per widget. Reusing the image
-  -- lets image.nvim replace the placement in place; clearing and recreating it
-  -- every frame deletes the placement and visibly flickers.
-  if record then
-    if record.path == opts.path and record.y == y
-      and record.width == width and record.height == height
-      and type(record.image.render) == 'function' then
-      local ok = pcall(function()
-        record.image:render({ x = 0, y = y, width = width, height = height })
+  -- The helper rewrites one stable local path per widget. Keep the same
+  -- image.nvim object and replace its pixels in place: from_file() returns a
+  -- cached object for a reused id, so clearing and recreating after an edit
+  -- would redisplay the old frame. A shallow clear drops transmitted pixels
+  -- while keeping the reserved inline rows, which avoids flicker and keeps the
+  -- placement anchored while geometry changes.
+  if record and type(record.image.render) == 'function' then
+    local changed = record.path ~= opts.path or record.y ~= y
+      or record.width ~= width or record.height ~= height or record.seq ~= opts.seq
+    if changed and type(record.image.clear) == 'function' then
+      pcall(function()
+        record.image:clear(true, true)
       end)
-      if ok then
-        return true
-      end
+    end
+    local ok = pcall(function()
+      record.image:render({ x = 0, y = y, width = width, height = height })
+    end)
+    if ok then
+      record.path = opts.path
+      record.y = y
+      record.width = width
+      record.height = height
+      record.seq = opts.seq
+      return true
     end
     release(record)
   end

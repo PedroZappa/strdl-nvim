@@ -388,8 +388,8 @@
             const index = counts[name] || 0;
             counts[name] = index + 1;
             try {
-              await repl.evaluate(expression, false, false);
-              const pattern = globalThis.__strdlPattern || repl.state?.pattern;
+              const evaluated = await repl.evaluate(expression, false, false);
+              const pattern = evaluated || globalThis.__strdlPattern || repl.state?.pattern;
               if (pattern && typeof pattern.queryArc === 'function') {
                 patterns[name + ':' + index] = pattern;
               }
@@ -664,13 +664,13 @@
               sampleRegistration,
               new Promise((resolve) => setTimeout(resolve, 12000)),
             ]);
-            if (autostart) {
-              try {
-                globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(stripAnimateCalls(code));
-              } catch {
-                globalThis.__strdlWidgetPatterns = {};
-              }
-            } else {
+            // Visual frames must come from each graphics line's own pattern,
+            // even when evaluation is refresh-only and no set is started.
+            // Otherwise every painter draws the stacked buffer pattern and
+            // multi-widget files show the same mixed image under each line.
+            try {
+              globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(stripAnimateCalls(code));
+            } catch {
               globalThis.__strdlWidgetPatterns = {};
             }
             if (repl && typeof repl.evaluate === 'function') {

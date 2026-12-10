@@ -142,6 +142,12 @@ export default [
         'standalone expression lines are stacked into one playing pattern');
       assert.ok(html.includes('captureWidgetPatterns(stripAnimateCalls(code))'),
         'visuals are captured from original lines, not the stacked code');
+      assert.ok(html.includes('even when evaluation is refresh-only'),
+        'per-widget patterns are also captured without an audio grant');
+      assert.ok(!html.includes('} else {\n              globalThis.__strdlWidgetPatterns = {};'),
+        'the refresh-only branch no longer discards per-widget patterns');
+      assert.ok(html.includes('const evaluated = await repl.evaluate(expression, false, false);'),
+        'capture uses the pattern returned by the evaluate call');
     },
   },
   {

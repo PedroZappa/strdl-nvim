@@ -103,12 +103,16 @@ local function render_image(widget_type, params)
   if not state.image_renderer or type(path) ~= 'string' then
     return false
   end
+  -- A per-occurrence key from the helper identifies one graphics call. Without
+  -- it, a frame is applied to every anchor of the same method (legacy path).
+  local requested = type(params.widget_key) == 'string' and params.widget_key or nil
+  local specific = requested ~= nil and requested ~= widget_type
   local rendered = {}
   local attempted = false
   for bufnr, widgets in pairs(state.widgets) do
     if vim.api.nvim_buf_is_valid(bufnr) then
       for index, widget in ipairs(widgets) do
-        if widget.name == widget_type then
+        if widget.name == widget_type and (not specific or widget.key == requested) then
           attempted = true
           local key = widget.key or (widget_type .. ':' .. index .. ':' .. tostring(widget.row))
           local ok = state.image_renderer.render(bufnr, widget.row, {
@@ -116,6 +120,7 @@ local function render_image(widget_type, params)
             pixel_width = params.width,
             pixel_height = params.height,
             source = params.source,
+            seq = params.seq,
             widget_type = widget_type,
             widget_key = key,
           })
@@ -127,9 +132,10 @@ local function render_image(widget_type, params)
     end
   end
 
+  local cleanup_key = specific and requested or widget_type
   for bufnr, active in pairs(state.image_active) do
     for key in pairs(active) do
-      if belongs_to(key, widget_type) then
+      if belongs_to(key, cleanup_key) then
         if not rendered[active_key(bufnr, key)]
           and state.image_renderer and type(state.image_renderer.clear) == 'function' then
           state.image_renderer.clear(bufnr, key)
