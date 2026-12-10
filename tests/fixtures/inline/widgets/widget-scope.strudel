@@ -8,4 +8,5 @@
 //   4. Grant :StrdlEnableAudio for live analyser data, then re-evaluate.
 //   5. :StrdlVisual off then :StrdlQuit.
 
-note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._scope()
+note("<c4 e4 g4>*2")._scope()
+s("[bd <hh oh>]*2").bank("tr909").dec(.4)._scope()

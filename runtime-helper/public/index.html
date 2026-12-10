@@ -598,19 +598,72 @@
                   }
                 }
               }
-              if (analyzer) {
-                if ((!widgetType || widgetType === '_scope') && analyzer.time
-                  && typeof web.drawTimeScope === 'function') {
-                  emitCanvasFrame('_scope', widgetKey, 500, 60, (ctx) => web.drawTimeScope(analyzer.time, {
-                    ctx, pos: 0.5, scale: 1, align: true,
-                  }));
+              // The upstream scope painters expect the AnalyserNode itself,
+              // not the downsampled arrays used by native text widgets. When
+              // no analyser exists (no audio grant), draw a flat baseline so
+              // the widget still produces an inline frame.
+              let scopeAnalyser = null;
+              try {
+                if (typeof web.getAnalyserById === 'function') {
+                  scopeAnalyser = web.getAnalyserById(1);
                 }
-                if ((!widgetType || widgetType === '_spectrum') && analyzer.frequency
-                  && typeof web.drawFrequencyScope === 'function') {
-                  emitCanvasFrame('_spectrum', widgetKey, 200, 200,
-                    (ctx) => web.drawFrequencyScope(analyzer.frequency, {
-                      ctx, min: -80, max: 0,
-                    }));
+              } catch {
+                scopeAnalyser = null;
+              }
+              const hasAnalyser = scopeAnalyser
+                && typeof scopeAnalyser.getFloatTimeDomainData === 'function';
+              const drawBaseline = (ctx) => {
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 3;
+                const middle = ctx.canvas.height / 2;
+                ctx.beginPath();
+                ctx.moveTo(0, middle);
+                ctx.lineTo(ctx.canvas.width, middle);
+                ctx.stroke();
+              };
+              const widgetPainters = (method) => {
+                const painters = [];
+                try {
+                  if (typeof widgetPattern?.[method] === 'function') {
+                    widgetPattern[method]().queryArc(0, 0, { painters });
+                  }
+                } catch {
+                  return [];
+                }
+                return painters;
+              };
+              if (!widgetType || widgetType === '_scope') {
+                const painters = widgetPainters('scope');
+                if (painters.length > 0) {
+                  for (const painter of painters) {
+                    emitCanvasFrame('_scope', widgetKey, 500, 60,
+                      (ctx) => painter(ctx, time, widgetHaps, [-2, 2]));
+                  }
+                } else {
+                  emitCanvasFrame('_scope', widgetKey, 500, 60, (ctx) => {
+                    if (hasAnalyser && typeof web.drawTimeScope === 'function') {
+                      web.drawTimeScope(scopeAnalyser, { ctx, pos: 0.5, scale: 1, align: true });
+                    } else {
+                      drawBaseline(ctx);
+                    }
+                  });
+                }
+              }
+              if (!widgetType || widgetType === '_spectrum') {
+                const painters = widgetPainters('spectrum');
+                if (painters.length > 0) {
+                  for (const painter of painters) {
+                    emitCanvasFrame('_spectrum', widgetKey, 200, 200,
+                      (ctx) => painter(ctx, time, widgetHaps, [-2, 2]));
+                  }
+                } else {
+                  emitCanvasFrame('_spectrum', widgetKey, 200, 200, (ctx) => {
+                    if (hasAnalyser && typeof web.drawFrequencyScope === 'function') {
+                      web.drawFrequencyScope(scopeAnalyser, { ctx, min: -80, max: 0 });
+                    } else {
+                      drawBaseline(ctx);
+                    }
+                  });
                 }
               }
             }

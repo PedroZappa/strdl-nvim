@@ -108,7 +108,7 @@ test.run('fixture corpus descriptors match expected methods', function()
     '{"file":"widgets/widget-punchcard.strudel","widget":"_punchcard"},',
     '{"file":"widgets/widget-spiral.strudel","widget":"_spiral"},',
     '{"file":"widgets/widget-pitchwheel.strudel","widget":"_pitchwheel"},',
-    '{"file":"widgets/widget-scope.strudel","widget":"_scope"},',
+    '{"file":"widgets/widget-scope.strudel","widget":"_scope+_scope"},',
     '{"file":"widgets/widget-spectrum.strudel","widget":"_spectrum"},',
     '{"file":"widgets/widget-animate.strudel","widget":"_animate"},',
     '{"file":"widgets/combo-two.strudel","widget":"_pianoroll+_punchcard"},',
@@ -143,8 +143,10 @@ test.run('single-widget fixtures cover every graphics method', function()
     local code = file:read('*a')
     file:close()
     local calls = widgets.text_detect(code)
-    test.eq(#calls, 1, name .. ' fixture has one graphics call')
-    test.eq(calls[1].name, name, name .. ' fixture detects the right method')
+    test.ok(#calls >= 1, name .. ' fixture has a graphics call')
+    for _, call in ipairs(calls) do
+      test.eq(call.name, name, name .. ' fixture detects the right method')
+    end
   end
 end)
 

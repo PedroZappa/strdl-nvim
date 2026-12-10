@@ -17,6 +17,7 @@ import { request } from '../../runtime-helper/protocol.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
 const FIXTURE = path.resolve(HERE, '../fixtures/inline/multiple.strudel');
+const SCOPE_FIXTURE = path.resolve(HERE, '../fixtures/inline/widgets/widget-scope.strudel');
 const TIMEOUT_MS = 10000;
 
 function skip(reason) {
@@ -182,6 +183,18 @@ async function main() {
     throw new Error('refresh-only eval did not capture per-line widget keys');
   }
   console.log(`PASS: ${multiFrames.length} refresh-only frames keyed per widget line`);
+
+  const scopeCode = fs.readFileSync(SCOPE_FIXTURE, 'utf8');
+  expectOk(await dispatch('evaluate', {
+    code: scopeCode,
+    meta: {
+      bufnr: 1, scope: 'buffer', autostart: false, should_hush: true,
+      fragment_context: 'buffer', session: 'default',
+    },
+  }), 'evaluate scope fixture');
+  await waitFor(() => images.some((image) => image.widget_type === '_scope'
+    && image.source === 'canvas'), 'baseline scope frame without audio consent', TIMEOUT_MS);
+  console.log('PASS: baseline scope frame without audio consent');
 
   const beforeRepeated = images.length;
   const repeatedCode = [

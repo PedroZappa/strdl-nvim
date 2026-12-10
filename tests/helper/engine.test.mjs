@@ -154,6 +154,12 @@ export default [
         'pianoroll haps are shifted into the current cycle');
       assert.ok(html.includes('time: rollTime, haps: rollHaps'),
         'pianoroll painter receives the relative clock and haps');
+      assert.ok(html.includes('const drawBaseline = (ctx) => {'),
+        'analyser widgets draw a baseline frame without audio consent');
+      assert.ok(html.includes('web.drawTimeScope(scopeAnalyser,'),
+        'scope painter receives the AnalyserNode, not downsampled data');
+      assert.ok(html.includes("const widgetPainters = (method) => {"),
+        'analyser widgets prefer the upstream pattern painter');
     },
   },
   {
