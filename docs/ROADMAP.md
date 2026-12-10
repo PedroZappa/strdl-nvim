@@ -40,7 +40,271 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 - Linux and macOS first; Windows later/best-effort (ADR-0017).
 - AGPL-3.0 project; preserve upstream license provenance.
 
-## Outstanding work
+## Outstanding work — v1.0.0 readiness
+
+All R-01–R-71 are complete and archived; none is reopened here. The items below
+are the remaining work before the next release can be called `v1.0.0`. A status
+line is ticked only when validation commands and results are recorded in
+[`TEST_PLAN.md`](TEST_PLAN.md) or [`CHANGELOG.md`](../CHANGELOG.md).
+
+### P0 — release blockers
+
+#### R-72 — Required CI green on Neovim 0.11 and stable 0.13
+
+- [ ] **Status:** Proposed (P0).
+- **Problem:** the required matrix runs Linux/macOS × Neovim 0.11/stable, but
+  the stable job is now Neovim 0.13 and failed the two LSP diagnostics checks on
+  commit `2fd5548`. The cause was an incomplete fake client that poisoned
+  `vim.lsp.diagnostic` during module load; it is fixed locally in `867f376`, but
+  required CI has not been re-run.
+- **Outcome:** all four required jobs green at the v1.0.0 candidate commit, with
+  no opt-in real browser, server, install, or network step added to the gate.
+- **Depends on:** the LSP namespace guard and fake-client completion in
+  `867f376`.
+- **Exit criteria:**
+  - Required workflow green for ubuntu/macos × Neovim 0.11/stable, Node 24.
+  - `NO_COLOR=1 make verify` green locally; `git diff --check` clean.
+  - Run ID, commit SHA, and matrix recorded in
+    [`TEST_PLAN.md`](TEST_PLAN.md); `RELEASE.md` blocker list updated.
+- **Evidence/owner:** [`.github/workflows/test.yml`](../.github/workflows/test.yml),
+  [`tests/unit/lsp_spec.lua`](../tests/unit/lsp_spec.lua).
+
+#### R-73 — Finish the native Strudel resource sidebar
+
+- [ ] **Status:** Proposed (P0). This is the highest-priority feature gap for
+  v1.0.0.
+- **Problem:** R-63 / [ADR-0040](adr/0040-strudel-resource-sidebar.md) delivered
+  the opt-in sidebar, but its shipped content was not reconciled with
+  [ADR-0041](adr/0041-image-only-inline-visuals.md): `lua/strdl/sidebar.lua`
+  still lists the retired `:StrdlVisual` command and its image-backend guide
+  recommends native text, Kitty/Sixel/ueberzugpp, and tmux unicode
+  placeholders. The Live set section shows only state/provider/consent, not the
+  planned recent evals. [`STRDL_SIDEBAR_PLAN.md`](STRDL_SIDEBAR_PLAN.md) still
+  says "Proposed, not approved / no UI code written" although R-63 is archived
+  as done. No interactive UX checklist is recorded.
+- **Outcome:** the sidebar matches ADR-0040 and ADR-0041, keeps
+  `reference.sidebar.enable = false` with no default mapping, and all four
+  sections, filter, doc/example actions, and teardown paths are verified.
+- **Depends on:** ADR-0040, ADR-0041, archived R-62/R-63; R-80 for the wider doc
+  sweep.
+- **Exit criteria:**
+  - Remove retired visual links/text from `lua/strdl/sidebar.lua` and point to
+    the image-only workflow plus `:checkhealth strdl`.
+  - Add bounded recent-eval lines to Live set, or explicitly document why they
+    are omitted; keep section height and line caps bounded.
+  - Reconcile [`STRDL_SIDEBAR_PLAN.md`](STRDL_SIDEBAR_PLAN.md) status and
+    mapping with the archived R-63 evidence.
+  - Extend [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua) so
+    the new assertions fail on pre-change code; keep opt-in default, right-side
+    placement, no-focus, cleanup, and no-evaluation assertions.
+  - Record a manual interaction checklist (open/toggle, `<CR>`, `i`, `/`,
+    `follow_cursor`, close/`WinClosed`/stop-state/`VimLeavePre`) in
+    [`TEST_PLAN.md`](TEST_PLAN.md).
+  - `NO_COLOR=1 make verify` and `git diff --check` green.
+- **Evidence/owner:** [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua),
+  [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0040.
+
+#### R-74 — Verify the current tooling pins with real LSP and ABI checks
+
+- [ ] **Status:** Proposed (P0).
+- **Problem:** [`RELEASE.md`](RELEASE.md) records real LSP/ABI evidence only for
+  earlier installed versions (`1.3.0` / `2.1.1`). The current pins are
+  `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`; the opt-in real
+  checks have not been re-run against them.
+- **Outcome:** recorded opt-in evidence that the published-v1 contract still
+  holds at the pinned artifacts, without changing the pins.
+- **Depends on:** archived R-01/R-02; R-19 (parser forward compatibility).
+- **Exit criteria:**
+  - `STRDL_REAL_LSP=1 ... sh tests/integration/real_lsp.sh` attaches with the
+    exact three settings keys and answers `documentSymbol`.
+  - `STRDL_ABI_CHECK=1 ... sh tests/integration/abi_check.sh` passes ABI 15,
+    pin `2.1.1`, and the shipped official queries.
+  - Results and any exceptions recorded in
+    [`TEST_PLAN.md`](TEST_PLAN.md); the `RELEASE.md` known-limitation note
+    updated.
+- **Evidence/owner:** [`tests/integration/`](../tests/integration/),
+  [`RELEASE.md`](RELEASE.md).
+
+#### R-75 — Complete the v1.0.0 release artifacts
+
+- [ ] **Status:** Proposed (P0).
+- **Problem:** the release artifact checklist in
+  [`RELEASE.md`](RELEASE.md) is entirely unchecked, there is no `v1.0.0` section
+  in [`CHANGELOG.md`](../CHANGELOG.md), and `doc/tags` generation has not been
+  verified for the release artifact. A tag must not be created before these
+  exist.
+- **Outcome:** an auditable release commit with every artifact and the green
+  evidence required by the published contract.
+- **Depends on:** R-72, R-73, R-74.
+- **Exit criteria:**
+  - `NO_COLOR=1 make verify` green on the release commit.
+  - `make docs-tags` and `make clean` run; `doc/tags` is present in the release
+    artifact.
+  - Required CI matrix green at that commit (R-72).
+  - `CHANGELOG.md` has a `v1.0.0` section with pins and known limitations.
+  - The `RELEASE.md` checklist is ticked and v1.0.0 gate items here are `Done`
+    with evidence.
+  - Tag created only after the above; no tag or push is performed without
+    explicit approval.
+- **Evidence/owner:** [`RELEASE.md`](RELEASE.md), [`Makefile`](../Makefile),
+  [`CHANGELOG.md`](../CHANGELOG.md).
+
+### P1 — high value before the tag
+
+#### R-76 — Verify real audio playback with explicit consent
+
+- [ ] **Status:** Proposed (P1).
+- **Problem:** the opt-in engine checks verify startup, no-autostart eval, frame
+  capture, cancellation, panic, and Hydra capture, but not audible playback
+  after `:StrdlEnableAudio` / `strdl.grant_autoplay()`.
+- **Outcome:** an opt-in local recording that real Web Audio output works after
+  an explicit per-session grant, while the default stays `autoplay_gesture =
+  false`.
+- **Depends on:** R-72; ADR-0012, ADR-0031.
+- **Exit criteria:**
+  - A local, opt-in script or documented manual check grants consent and
+    confirms sound from the hidden Chromium engine.
+  - No consent is persisted and the deterministic gate is unchanged.
+  - Result recorded in [`TEST_PLAN.md`](TEST_PLAN.md) and the `RELEASE.md`
+    known-limitation note updated.
+- **Evidence/owner:** [`docs/TEST_PLAN.md`](TEST_PLAN.md), ADR-0012.
+
+#### R-77 — Re-run opt-in real-engine checks after the image-only and 0.13 changes
+
+- [ ] **Status:** Proposed (P1).
+- **Problem:** real inline/smoke/control/Hydra evidence is historical; the
+  image-only change, per-widget canvas capture, and Neovim 0.13 compatibility
+  fix have not been re-checked against the real hidden engine.
+- **Depends on:** R-72; ADR-0041.
+- **Outcome:** current real-engine evidence for the shipped visual and control
+  paths.
+- **Exit criteria:**
+  - `make real-engine-smoke`, `make real-engine-inline`,
+    `make real-engine-controls`, and `make real-engine-hydra` pass locally with
+    bundled assets and no network fetch or visible window.
+  - Results recorded in [`TEST_PLAN.md`](TEST_PLAN.md); failures reduced to
+    deterministic regressions before being accepted.
+- **Evidence/owner:** [`tests/integration/`](../tests/integration/).
+
+#### R-78 — Execute the manual visual widget matrix
+
+- [ ] **Status:** Proposed (P1).
+- **Problem:** [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md) and 123 generated
+  `.strudel` cases exist, but no human pass/fail responses have been recorded.
+  Deterministic fakes cannot prove that every real canvas frame appears for a
+  given combination of 1–5 graphics calls.
+- **Outcome:** recorded human evidence for all seven implemented widgets across
+  the 119 combinations plus four extras.
+- **Depends on:** R-77; working `image.nvim` backend and local Chromium.
+- **Exit criteria:**
+  - `make visual-matrix` run through the cases; JSONL result log summarised in
+    [`TEST_PLAN.md`](TEST_PLAN.md).
+  - Every failure either fixed with a deterministic regression test or
+    explicitly documented as an environment limitation.
+  - `--ordered` mode used only if an ordering-specific defect is suspected.
+- **Evidence/owner:** [`docs/VISUAL_MATRIX.md`](VISUAL_MATRIX.md),
+  [`scripts/visual-matrix.mjs`](../scripts/visual-matrix.mjs).
+
+#### R-79 — Verify real export and I/O paths
+
+- [ ] **Status:** Proposed (P1).
+- **Problem:** WAV/PNG/event export and OSC/WebMIDI are covered with fakes; real
+  WAV rendering and real external devices remain opt-in and unverified.
+- **Outcome:** local, opt-in evidence that explicit export and I/O gates work
+  end to end, with default-off behavior unchanged.
+- **Depends on:** archived R-12/WP11; ADR-0019.
+- **Exit criteria:**
+  - A local WAV export against bundled Strudel assets produces a valid file.
+  - Fake-peer or real-device smoke records OSC/WebMIDI attempts only when
+    explicitly enabled.
+  - No network service, telemetry, or real device is added to the required gate;
+    results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+- **Evidence/owner:** [`tests/io/`](../tests/io/),
+  [`tests/integration/`](../tests/integration/).
+
+#### R-80 — Final current-state documentation sweep
+
+- [ ] **Status:** Proposed (P1).
+- **Problem:** the four stale visual docs locations were reconciled in
+  `867f376`, but other current-state references remain: `RELEASE.md` still
+  points real-terminal measurement at completed R-21, the sidebar plan header
+  (R-73), and opt-in result counts are point-in-time. Cross-document claims must
+  agree at the release commit.
+- **Outcome:** no current-state document contradicts ADR-0041/ADR-0042, the
+  current pins, or the release gate.
+- **Depends on:** R-73; R-74; archived R-05.
+- **Exit criteria:**
+  - Sweep `README.md`, `doc/strdl.txt`, `docs/USER_MANUAL.md`,
+    `docs/PLUGIN_SKELETON.md`, `docs/RELEASE.md`, `docs/TEST_PLAN.md`,
+    `docs/IMPLEMENTATION_PLAN.md`, and all `docs/*PLAN.md` headers for current
+    vs historical wording.
+  - Add a deterministic guard in
+    [`tests/unit/release_spec.lua`](../tests/unit/release_spec.lua) for any
+    check that can be expressed as text.
+  - `NO_COLOR=1 make verify` and `git diff --check` green.
+- **Evidence/owner:** [`tests/unit/release_spec.lua`](../tests/unit/release_spec.lua).
+
+### P2 — advisory / exploratory
+
+#### R-81 — Refresh advisory performance evidence
+
+- [ ] **Status:** Proposed (P2).
+- **Problem:** `make perf-advisory` and real-engine frame-burst numbers are
+  historical and predate the image-only change and Neovim 0.13.
+- **Outcome:** current local p50/p95 baselines with no invented budgets.
+- **Depends on:** R-77; ADR-0028.
+- **Exit criteria:** `make perf-advisory` and `make real-engine-perf` run on the
+  release candidate; medians/p95s recorded in
+  [`TEST_PLAN.md`](TEST_PLAN.md); no budget or fps default changes without a
+  measurement rationale.
+- **Evidence/owner:** [`Makefile`](../Makefile),
+  [`docs/TEST_PLAN.md`](TEST_PLAN.md).
+
+#### R-82 — Windows best-effort validation
+
+- [ ] **Status:** Proposed (P2).
+- **Problem:** Windows is an advisory `continue-on-error` CI job; audio and
+  graphics behavior has not been validated enough to gate v1.0.0 (ADR-0017).
+- **Outcome:** documented advisory result on `windows-latest`, or a recorded
+  decision to keep it best-effort.
+- **Depends on:** R-72.
+- **Exit criteria:** advisory job run with `workflow_dispatch advisory=true`;
+  outcome and limitations recorded in
+  [`RELEASE.md`](RELEASE.md); required matrix unchanged.
+- **Evidence/owner:** ADR-0017,
+  [`.github/workflows/test.yml`](../.github/workflows/test.yml).
+
+#### R-83 — Evaluate the `vim.ui.img` backend on Neovim 0.13+
+
+- [ ] **Status:** Proposed (P2).
+- **Problem:** `vim.ui.img` requires Neovim 0.13+, is experimental, and has no
+  real terminal protocol measurement; ADR-0041 keeps `image.nvim` as the only
+  supported backend.
+- **Outcome:** an evidence-based decision to keep the deferral or open a new ADR
+  with explicit approval.
+- **Depends on:** ADR-0041; R-81 for terminal measurement.
+- **Exit criteria:** local experimental check recorded; no backend added to the
+  required gate or default config without an ADR; decision recorded in
+  [`ROADMAP.md`](ROADMAP.md) and ADR-0041 remains authoritative until then.
+- **Evidence/owner:** [`RELEASE.md`](RELEASE.md), ADR-0041.
+
+### Explicitly deferred for v1.0.0
+
+These remain out of scope and require an explicit decision to reopen:
+
+- Visible browser-attach/CDP provider — superseded by the hidden engine
+  ([ADR-0008](adr/0008-hidden-headless-engine.md), non-goal R-24).
+- Neo-tree sidebar source — deferred by ADR-0040; needs its own ADR.
+- Post-v1 LSP pull diagnostics and semantic-token delta negotiation —
+  [ADR-0007](adr/0007-published-lsp-v1-contract.md), ADR-0029.
+- Alternate terminal backends (Kitty/Sixel/canvas) and text fallbacks —
+  [ADR-0041](adr/0041-image-only-inline-visuals.md), archived R-71. The
+  renderer-free core from ADR-0042 has no presentation adapter.
+- Hydra visual surface in Neovim — hidden-engine-only
+  ([ADR-0021](adr/0021-hydra-local-assets.md), ADR-0041).
+- Vendoring Strudel samples — network sample maps are accepted under
+  [ADR-0031](adr/0031-network-sample-maps.md); `strudel-atlas` stays excluded
+  until its license is resolved ([ADR-0025](adr/0025-license-and-provenance-audit.md)).
 
 ## Deferred and completed work
 
@@ -52,10 +316,13 @@ These come from `SPEC.md` and the ADRs and apply to every item:
   [`STRUDEL_REFERENCE_PLAN.md`](STRUDEL_REFERENCE_PLAN.md), R-63's in
   [`STRDL_SIDEBAR_PLAN.md`](STRDL_SIDEBAR_PLAN.md), and R-64's in
   [`IMAGE_ONLY_VISUAL_PLAN.md`](IMAGE_ONLY_VISUAL_PLAN.md).
-- Unscheduled known limitations — Windows best-effort support, the `vim.ui.img`
-  deferral, and advisory-only real-terminal performance data — remain recorded
-  in `docs/RELEASE.md`, `docs/TEST_PLAN.md`, and the ADRs. Reopen one only with
-  an explicit decision and a new item here.
+- Windows best-effort support, the `vim.ui.img` deferral, and advisory-only
+  real-terminal performance data are now tracked as R-82, R-83, and R-81 in
+  [`Outstanding work`](#outstanding-work--v100-readiness) rather than left
+  unscheduled. They do not gate v1.0.0 without an explicit decision.
+- Recorded non-goals R-24–R-33 and the current deferrals above remain in
+  [`RELEASE.md`](RELEASE.md), [`TEST_PLAN.md`](TEST_PLAN.md), and the ADRs.
+  Reopen one only with an explicit decision and a new item here.
 
 ## How to add an item
 
