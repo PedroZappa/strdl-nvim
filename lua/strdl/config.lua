@@ -108,7 +108,7 @@ local defaults = {
   session = { persist = false },
 
   reference = {
-    sidebar = { enable = false, width = 40, follow_cursor = false },
+    sidebar = { enable = true, width = 40, follow_cursor = false, default_section = 'reference' },
   },
 
   editor = {
@@ -394,6 +394,11 @@ local function validate(cfg)
     end
     if type(cfg.reference.sidebar.follow_cursor) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'reference.sidebar.follow_cursor must be a boolean'
+    end
+    local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true }
+    if type(cfg.reference.sidebar.default_section) ~= 'string'
+      or not sections[cfg.reference.sidebar.default_section] then
+      last_errors[#last_errors + 1] = 'reference.sidebar.default_section must name a sidebar section'
     end
   end
   if type(cfg.diagnostics.update_in_insert) ~= 'boolean' then

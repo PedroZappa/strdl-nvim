@@ -51,12 +51,15 @@ line is ticked only when validation commands and results are recorded in
 
 #### R-72 — Required CI green on Neovim 0.11 and stable 0.13
 
-- [ ] **Status:** Proposed (P0).
-- **Problem:** the required matrix runs Linux/macOS × Neovim 0.11/stable, but
-  the stable job is now Neovim 0.13 and failed the two LSP diagnostics checks on
-  commit `2fd5548`. The cause was an incomplete fake client that poisoned
-  `vim.lsp.diagnostic` during module load; it is fixed locally in `867f376`, but
-  required CI has not been re-run.
+- [x] **Status:** Done (2026-12-10). Evidence: required CI run `48486240634`
+  passed all four jobs at commit `867f376`; local `NO_COLOR=1 make verify`
+  passed 363 checks across 50 specs. Recorded in
+  [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
+- **Problem (at proposal time):** the required matrix runs Linux/macOS × Neovim
+  0.11/stable, but the stable job is now Neovim 0.13 and failed the two LSP
+  diagnostics checks on commit `2fd5548`. The cause was an incomplete fake
+  client that poisoned `vim.lsp.diagnostic` during module load; it was fixed in
+  `867f376`, after which the required matrix was re-run (see evidence).
 - **Outcome:** all four required jobs green at the v1.0.0 candidate commit, with
   no opt-in real browser, server, install, or network step added to the gate.
 - **Depends on:** the LSP namespace guard and fake-client completion in
@@ -71,19 +74,23 @@ line is ticked only when validation commands and results are recorded in
 
 #### R-73 — Finish the native Strudel resource sidebar
 
-- [ ] **Status:** Proposed (P0). This is the highest-priority feature gap for
-  v1.0.0.
+- [ ] **Status:** In progress (P0). This is the highest-priority feature gap
+  for v1.0.0. Code, tests, and docs are updated, and the response wizard
+  `scripts/sidebar-manual.mjs` is prepared; the manual interaction checklist in
+  `TEST_PLAN.md` has not been executed, so the item is not Done.
 - **Problem:** R-63 / [ADR-0040](adr/0040-strudel-resource-sidebar.md) delivered
-  the opt-in sidebar, but its shipped content was not reconciled with
+  the sidebar (originally opt-in, now enabled by default per ADR-0043), but its
+  shipped content was not reconciled with
   [ADR-0041](adr/0041-image-only-inline-visuals.md): `lua/strdl/sidebar.lua`
   still lists the retired `:StrdlVisual` command and its image-backend guide
   recommends native text, Kitty/Sixel/ueberzugpp, and tmux unicode
   placeholders. The Live set section shows only state/provider/consent, not the
   planned recent evals. [`STRDL_SIDEBAR_PLAN.md`](STRDL_SIDEBAR_PLAN.md) still
   says "Proposed, not approved / no UI code written" although R-63 is archived
-  as done. No interactive UX checklist is recorded.
-- **Outcome:** the sidebar matches ADR-0040 and ADR-0041, keeps
-  `reference.sidebar.enable = false` with no default mapping, and all four
+  as done. A manual UX checklist is now recorded in `TEST_PLAN.md` but has not
+  been executed.
+- **Outcome:** the sidebar matches ADR-0040, ADR-0041, and ADR-0043, keeps
+  `reference.sidebar.enable = true` by default with no default mapping, and its
   sections, filter, doc/example actions, and teardown paths are verified.
 - **Depends on:** ADR-0040, ADR-0041, archived R-62/R-63; R-80 for the wider doc
   sweep.
@@ -106,11 +113,16 @@ line is ticked only when validation commands and results are recorded in
 
 #### R-74 — Verify the current tooling pins with real LSP and ABI checks
 
-- [ ] **Status:** Proposed (P0).
-- **Problem:** [`RELEASE.md`](RELEASE.md) records real LSP/ABI evidence only for
-  earlier installed versions (`1.3.0` / `2.1.1`). The current pins are
-  `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`; the opt-in real
-  checks have not been re-run against them.
+- [x] **Status:** Done (2026-12-10). On this date the installed
+  `strudel-lsp-server@1.4.0` passed the opt-in real LSP smoke (exact settings
+  and `documentSymbol`) and the installed `2.1.1` parser passed the ABI check
+  (ABI 15, both official queries, 14 active captures). Evidence recorded in
+  [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
+- **Problem (at proposal time):** [`RELEASE.md`](RELEASE.md) recorded real
+  LSP/ABI evidence only for earlier installed versions (`1.3.0` / `2.1.1`).
+  The current pins are `strudel-lsp-server@1.4.0` and
+  `tree-sitter-strudel@2.1.1`; the opt-in real checks had not been re-run
+  against them.
 - **Outcome:** recorded opt-in evidence that the published-v1 contract still
   holds at the pinned artifacts, without changing the pins.
 - **Depends on:** archived R-01/R-02; R-19 (parser forward compatibility).
@@ -243,6 +255,38 @@ line is ticked only when validation commands and results are recorded in
     check that can be expressed as text.
   - `NO_COLOR=1 make verify` and `git diff --check` green.
 - **Evidence/owner:** [`tests/unit/release_spec.lua`](../tests/unit/release_spec.lua).
+
+#### R-84 — Tabbed native sidebar with five sections
+
+- [ ] **Status:** In progress (P1). Design accepted in
+  [ADR-0043](adr/0043-tabbed-native-sidebar.md); phases in
+  [`SIDEBAR_TABS_PLAN.md`](SIDEBAR_TABS_PLAN.md). Phases 1–4 are implemented and
+  covered by the deterministic gate; the manual tab checklist is not executed,
+  so the item is not Done.
+- **Problem:** R-63 shipped a four-section sidebar (originally opt-in, now
+  enabled by default per ADR-0043), but it has no neo-tree-like tab row and
+  cannot reach local patterns, a sound bank, a runtime console, or a settings
+  view. The user needs those five sections in one right-hand surface without
+  new dependencies.
+- **Outcome:** `strdl://sidebar` gains clickable top tabs for `patterns`,
+  `sounds`, `reference`, `console`, and `settings`, with offline local data,
+  bounded output, no evaluation on selection, no config writer, and no new
+  dependency. The default-on gate and no-focus behavior from ADR-0043 stay
+  intact.
+- **Depends on:** ADR-0040, ADR-0043, R-73 (manual checklist to be extended),
+  R-74 for console data; archived R-62/R-63 for reference and data accessors.
+- **Exit criteria:**
+  - Tab row renders and switches with `1`–`5`, `<Tab>`, `<CR>`, and
+    `<LeftMouse>`; focus stays in the code buffer.
+  - Patterns lists trusted workspace/`.strudel` files recursively and opens
+    without evaluating; sounds stays offline; console is read-only; settings
+    performs no config mutation.
+  - `reference.sidebar.default_section` is validated; `strdl.sidebar.set_section`
+    is exported; failures-first tests cover each section.
+  - `NO_COLOR=1 make verify` and `git diff --check` green; manual tab checklist
+    recorded before the item is `Done`.
+- **Evidence/owner:** [`docs/SIDEBAR_TABS_PLAN.md`](SIDEBAR_TABS_PLAN.md),
+  [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0043.
 
 ### P2 — advisory / exploratory
 

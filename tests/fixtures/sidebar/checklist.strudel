@@ -1,0 +1,38 @@
+// @strdl title: Sidebar manual checklist
+// @strdl tags: test, sidebar, manual
+// @strdl description: Buffer opened by the R-73 sidebar response wizard
+// Manual test sequence:
+//   Terminal:
+//     1. make sidebar-manual          (node scripts/sidebar-manual.mjs --run)
+//     2. The wizard prints a case id and opens this file in an isolated Neovim.
+//     3. Run that case's Neovim commands below, return with :q / :qa!, then
+//        record pass / fail / skip / note in the terminal.
+//
+//   In Neovim (use the case id printed by the wizard):
+//     S001 open       :StrdlReference — right window, focus stays in code
+//     S002 pin        :StrdlReference note, then :StrdlReference to clear
+//     S003 detail     <CR> on a Reference row, then q or <Esc> to close
+//     S004 resources  check Inline visuals / Image backend setup, <CR> on each;
+//                     confirm no retired :StrdlVisual command is listed
+//     S005 example    i on a Reference row — scratch buffer, no evaluation
+//     S006 filter     / then gain <Enter>; clear with / then <Enter>
+//     S007 follow     cursor on note below, wait for debounce; Current updates
+//     S008 cleanup    q; reopen with :StrdlReference; close with :close
+//     S009 stop/leave :lua vim.api.nvim_exec_autocmds("User", { pattern="StrdlStatusChanged", data={ state="stopped" } })
+//                     then :qa! — both clean up silently
+//     S010 disabled   wizard opens with the sidebar off; expect one warning
+//     S011 tabs       1-5, <Tab>, or click the top row; active tab bracketed
+//     S012 patterns   :StrdlReference patterns, <CR> opens a file without eval
+//     S013 sounds     :StrdlReference sounds, <CR> opens s("name") scratch
+//     S014 console    :StrdlReference console, R refreshes in place
+//     S015 settings   :StrdlReference settings, <CR> on mute / unmute
+//     S016 hover      cursor move / K shows details left of the sidebar
+//     S017 resize     :vertical resize 60, <C-w>>/<C-w><, + / -, mouse drag
+//
+//   General checks: :checkhealth strdl, :StrdlInfo, :q closes the sidebar,
+//   :qa! leaves Neovim and returns to the wizard.
+// Without a working image backend no visual is drawn; the sidebar itself needs
+// no runtime, browser, network, or image backend.
+const notes = note("<c4 e4 g4>*2").gain(0.02)
+
+s("bd sd hh*2")._pianoroll()

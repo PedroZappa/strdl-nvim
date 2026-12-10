@@ -137,6 +137,10 @@ function M.render(bufnr, row, opts)
     buffer = bufnr,
     inline = true,
     with_virtual_padding = true,
+    -- image.nvim renders at the anchor row's screen position by default, so
+    -- tall frames can cover the source line. Shift one row down and let it
+    -- reserve the matching extra virtual row.
+    render_offset_top = 1,
     x = 0,
     y = y,
     width = width,

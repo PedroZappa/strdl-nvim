@@ -426,7 +426,12 @@ local defaults = {
   },
   session = { persist = false },
   reference = {
-    sidebar = { enable = false, width = 40, follow_cursor = false },
+    sidebar = {
+      enable = true,
+      width = 40,
+      follow_cursor = false,
+      default_section = 'reference', -- patterns|sounds|reference|console|settings
+    },
   },
   editor = {
     enable = false,
@@ -592,7 +597,7 @@ return M
 
 `M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
 
-Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
+Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the `M.sidebar` namespace (`toggle`, `set_section`, `open`, `close`, `status`); its section contract is in [ADR-0043](adr/0043-tabbed-native-sidebar.md). Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
 
 All five user autocommands are implemented in the deterministic core. Their
 schemas are registered in `lua/strdl/events.lua`; every payload includes

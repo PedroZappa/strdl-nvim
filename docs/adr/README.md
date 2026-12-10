@@ -44,3 +44,4 @@
 | [0040](0040-strudel-resource-sidebar.md) | Native Strudel resource sidebar | Accepted (2026-12-09) |
 | [0041](0041-image-only-inline-visuals.md) | Image-only inline visuals; supersedes earlier visual/renderer decisions | Accepted (2026-12-09) |
 | [0042](0042-layered-visualization-engine.md) | Proposed layered visualization core and backend interface | Proposed (2026-12-09) |
+| [0043](0043-tabbed-native-sidebar.md) | Tabbed native sidebar with patterns/sounds/reference/console/settings | Accepted (2026-12-10); amends 0040 |

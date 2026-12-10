@@ -596,6 +596,37 @@ before comparison. Every decision produces a structured log entry. Recents
 `stdpath('data')/strdl/workspace/`; set `workspace.store_state = false` to
 disable writing them.
 
+### 9.4 Sidebar
+
+The sidebar is enabled by default. Run `:StrdlReference` to open the right-hand
+`strdl://sidebar` as a normal vertical split; set
+`reference.sidebar.enable = false` in `setup()` if you want to disable it. It is resizable with `:vertical resize 60`, `<C-w>>`/`<C-w><`, mouse
+drags, or `+`/`-` while the cursor is in the sidebar. It never takes focus on
+open and needs no third-party plugin. A clickable tab row switches between five
+sections:
+
+- `patterns` — trusted `.strudel`/`.strdl` files under the workspace root and
+  configured snippet roots; `<CR>` opens a file without evaluating it.
+- `sounds` — local sample files from `workspace.sample_root` and a small
+  offline synth list; network sample maps are not shown.
+- `reference` — Current, Reference, Resources, and Live set; method rows show
+  names only, `<CR>` opens full docs or resources, `i` copies an example to a
+  scratch buffer, `/` filters.
+- `console` — status, recent logs, advisory counters, and event schemas; `R`
+  refreshes it.
+- `settings` — read-only config values plus existing safe toggles; it never
+  writes config.
+
+Switch tabs with `1`–`5`, `<Tab>`, `<CR>` on a tab, or a mouse click on the tab
+row. Move the cursor onto any row (or press `K`) for an immediate LSP-style
+markdown hover placed beside the left edge of the sidebar, not over it:
+reference methods show their full description, parameters, aliases, and
+examples; patterns, sounds, resources, and toggles show their own details. The
+hover never takes focus and closes when you leave the sidebar window. `q` or `<Esc>` closes the sidebar. `reference.sidebar.default_section`
+(default `reference`), `width`, and `follow_cursor` are validated config keys.
+`:StrdlReference <section>` switches tabs; any other word pins a reference
+entry. See ADR-0043 and `docs/SIDEBAR_TABS_PLAN.md`.
+
 ---
 
 ## 10. Capture, export, and external I/O

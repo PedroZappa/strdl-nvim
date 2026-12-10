@@ -69,8 +69,13 @@ function M.setup(api)
   end, { nargs = 0, desc = 'Show strdl.nvim buffer, parser, LSP, runtime, and visual state' })
 
   define('StrdlReference', function(args)
-    api.sidebar.toggle(args.args)
-  end, { nargs = '?', desc = 'Toggle the Strudel resource sidebar or pin a reference word' })
+    local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true }
+    if sections[args.args] then
+      api.sidebar.set_section(args.args)
+    else
+      api.sidebar.toggle(args.args)
+    end
+  end, { nargs = '?', desc = 'Toggle the sidebar, switch a section tab, or pin a reference word' })
 
   define('StrdlEval', function(args)
     local parts = vim.split(args.args, '%s+', { trim = true })

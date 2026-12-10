@@ -1,0 +1,86 @@
+# R-84 — tabbed native sidebar: implementation plan
+
+**Owner:** roadmap R-84; design authority
+[ADR-0043](adr/0043-tabbed-native-sidebar.md), which amends the section/navigation
+contract of [ADR-0040](adr/0040-strudel-resource-sidebar.md). No new dependency
+is authorized.
+
+**Status:** In progress (2026-12-10). Phases below state dependencies and exit
+criteria; a phase is not complete until its checks are recorded in
+[`TEST_PLAN.md`](TEST_PLAN.md).
+
+## Phase 0 — Governance (exit: ADR + roadmap item exist)
+
+- ADR-0043 accepted and indexed; R-84 added with problem, outcome, dependencies,
+  and exit criteria.
+- No install, network call, or protocol change.
+
+## Phase 1 — Tab row and section dispatch (depends on Phase 0)
+
+**Files:** `lua/strdl/sidebar.lua`, `lua/strdl/config.lua`,
+`lua/strdl/commands.lua`, `lua/strdl/api.lua`.
+
+1. Render a top tab line in `strdl://sidebar` with five sections:
+   `patterns`, `sounds`, `reference`, `console`, `settings`.
+2. Add `reference.sidebar.default_section` (default `reference`) with
+   validation; preserve `enable = false`, `width`, and `follow_cursor`.
+3. Add `sidebar.set_section(name)` and expose it as `strdl.sidebar.set_section`.
+   `:StrdlReference <arg>` switches tabs when the arg names a section, else pins
+   a word.
+4. Support keys `1`–`5`, `<Tab>`, `<CR>` on a tab, and `<LeftMouse>` on the tab
+   row. Switching must not move focus out of the code buffer. The sidebar is a
+   normal right-hand split, resizable with `:vertical resize`, `<C-w>>`, mouse
+   drags, and `+`/`-`; reference rows are name-only and descriptions appear in
+   `K` / `CursorHold` hover.
+
+**Exit:** deterministic tests fail on pre-change code for tab rendering,
+dispatch, config validation, and no-focus behavior.
+
+## Phase 2 — Patterns section (depends on Phase 1)
+
+**Files:** `lua/strdl/sidebar.lua`, possibly a small helper in
+`lua/strdl/workspace.lua`.
+
+1. Recursively list `.strudel`/`.strdl` under `workspace.root()` and configured
+   snippet roots, reusing `workspace.is_trusted()` / `ensure_readable()`.
+2. Bound the file list and render paths relative to the workspace root.
+3. `<CR>` on a file opens it in a new buffer with filetype detection; no eval.
+
+**Exit:** tests cover trusted/untrusted paths, bounded output, and no evaluation.
+
+## Phase 3 — Sounds section (depends on Phase 1)
+
+1. List local sample files from `workspace.sample_root` via `strdl.samples.available()`.
+2. Add a small curated offline synth-name list (`sine`, `saw`, `triangle`, `square`)
+   with a source note in code; no network sample maps.
+3. Render both groups with bounded counts; selecting a row inserts its name or
+   path into a scratch buffer only.
+
+**Exit:** tests cover offline rendering and absence of network/consent calls.
+
+## Phase 4 — Console and settings sections (depends on Phase 1)
+
+1. Console: aggregate `strdl.status()`, bounded `logs.entries()`, `perf.snapshot()`
+   counters, and event-schema names; `R` refreshes.
+2. Settings: read-only `config.get()` view plus existing toggles
+   (`mute`, `toggle_auto_eval`, audio consent, sidebar options). No config writer.
+
+**Exit:** tests cover bounded console lines and that settings performs no config
+mutation.
+
+## Phase 5 — Verification and documentation (depends on Phases 1–4)
+
+- `tests/unit/sidebar_spec.lua`, `tests/unit/api_spec.lua`,
+  `tests/unit/config_spec.lua` extended with failures-first assertions.
+- Update `tests/fixtures/sidebar/checklist.strudel`, `scripts/sidebar-manual.mjs`,
+  `docs/TEST_PLAN.md`, `docs/USER_MANUAL.md`, `doc/strdl.txt`, `CHANGELOG.md`,
+  and `docs/ROADMAP.md` (R-84).
+- `NO_COLOR=1 make verify`, `git diff --check`, and a headless session smoke.
+- Manual tab checklist executed and recorded before R-84 is marked Done.
+
+## Non-goals
+
+- neo-tree/plenary/nui dependency or custom source (ADR-0043 alternatives).
+- Network sample maps in the sounds section (ADR-0031 remains authoritative).
+- Editable settings, `config.set`, persistence, or project-config mutation.
+- New protocol fields, telemetry, visible browser, or default mapping.

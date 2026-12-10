@@ -132,6 +132,10 @@ service.
   run 46380252373 for Linux and macOS with Neovim 0.11 and current stable and
   Node 24. That release-commit run cleared tagging; tag `v0.1.0` and the GitHub
   release are published.
+- A later required run `48486240634` passed all four jobs at commit `867f376`
+  (Linux and macOS, Neovim 0.11 and stable/0.13, Node 24) after the LSP
+  diagnostics namespace fix; the advisory jobs were skipped. This closes
+  roadmap R-72; see [`TEST_PLAN.md`](TEST_PLAN.md).
 - Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets. WP9 adds verified opt-in real Hydra PNG capture
@@ -176,10 +180,12 @@ service.
   counters. All results are in `docs/TEST_PLAN.md`; no timing budget gates CI.
 - `strudel-lsp-server@1.1.0` passed the same opt-in smoke as an advisory
   compatibility check while the pin was still `1.0.0`. The current pin is
-  `1.4.0` (ADR-0029); post-v1 negotiated capabilities remain unconsumed. The
-  opt-in real LSP and ABI checks have not yet been re-run against `1.4.0` /
-  `2.1.1`; upstream records additive-only changes and the deterministic gate
-  asserts the new pins and official query.
+  `1.4.0` (ADR-0029); post-v1 negotiated capabilities remain unconsumed. On
+  2026-12-10 the opt-in real LSP smoke passed against the installed `1.4.0`
+  binary (exact settings keys and `documentSymbol`) and the ABI check passed
+  against the installed `2.1.1` parser with both official queries; evidence is
+  in [`TEST_PLAN.md`](TEST_PLAN.md). Upstream records additive-only changes and
+  the deterministic gate asserts the new pins and official query.
 - WP5 is DONE, and WP12 completed the offline tutorial lessons, dashboard,
   text objects, statusline helper, and docs entries. `:StrdlPerf` reports the
   implemented WP8 counters. Future onboarding polish is tracked in

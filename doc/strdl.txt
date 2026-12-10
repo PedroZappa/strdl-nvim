@@ -228,7 +228,8 @@ Call strdl.setup() once during startup. Defaults:
     session = { persist = false }, -- opt-in; explicit strdl.session.save() writes state
 
     reference = {
-      sidebar = { enable = false, width = 40, follow_cursor = false },
+      sidebar = { enable = true, width = 40, follow_cursor = false,
+                  default_section = 'reference' },
     },
 
     editor = {
@@ -280,13 +281,26 @@ hover, contacts the network, or loads data by default. runtime_visual maps patte
 latest eval source range and animates the inline widget playhead; it is on by
 default and can be disabled. No source decoration is guessed without a mapping. Other opt-in editor flags add fast structural navigation,
 live-set shortcut documentation, advisory semantic highlight layers, and a
-managed live-set panel. With reference.sidebar.enable = true, :StrdlReference
-opens a right-hand strdl://sidebar buffer with Current, Reference, Resources,
-and Live set sections. It does not take focus, needs no third-party plugin or
-image backend, and <CR> shows full documentation or opens a resource. 'i'
-copies an example into a scratch buffer; it never evaluates it. '/' filters
-the catalogue and 'q' closes the sidebar. Optional follow_cursor updates the
-Current section after a debounce.
+managed live-set panel. The sidebar is enabled by default; :StrdlReference
+opens a right-hand strdl://sidebar normal vertical split with a clickable top
+row of five tabs: patterns, sounds, reference, console, and settings. Switch
+with 1-5, <Tab>, <CR>, or a mouse click on a tab; the window never takes focus
+on open and needs no third-party plugin or image backend. Resize it with
+:vertical resize, <C-w>>/<C-w><, mouse drags, or '+'/'-' inside the sidebar. patterns lists trusted .strudel/.strdl
+files under the workspace root and configured snippet roots; selecting one
+opens it without evaluating. sounds lists local sample files and offline synth
+names; network sample maps are not listed. reference keeps Current, Reference,
+Resources, and Live set; method rows show names only, <CR> shows full
+documentation or opens a resource, 'i' copies an example into a scratch buffer,
+'/' filters the catalogue, and optional follow_cursor updates Current after a
+debounce. console aggregates
+status, recent logs, advisory counters, and event schemas; R refreshes it.
+settings is read-only (config values plus existing safe toggles) and never
+writes config. Moving the cursor (or pressing 'K') immediately shows an
+LSP-style markdown hover to the left of the split, not on top of it: reference
+methods use the offline reference description, params, aliases, and examples;
+other rows describe the pattern, sound, resource, or toggle. The hover closes
+on WinLeave. 'q' closes the sidebar.
 
 Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled
@@ -315,11 +329,9 @@ the evaluated source line. If image.nvim is missing, misconfigured, or a render
 fails, one non-modal notice is shown and zero visuals are drawn; audio is
 unaffected. There is no ASCII/text, window, or alternate-backend fallback.
 Install 3rd/image.nvim with your plugin manager (strdl.nvim installs nothing),
-install ImageMagick for the default magick_cli processor, use a Kitty >= 28,
-ueberzugpp, or Sixel terminal, and call require("image").setup({ ... }) in your
-own config. In tmux with Ghostty, use kitty_method = 'unicode-placeholders'
-for inline placements. The Strudel sidebar's "Image backend setup" entry and
-:checkhealth strdl repeat these steps. See |strdl-visual|.
+configure it in your own config, and use a terminal backend it supports;
+:checkhealth strdl and image.nvim health give setup guidance. The Strudel
+sidebar's "Image backend setup" entry repeats these steps. See |strdl-visual|.
 
 editor.runtime_visual remains the image-only inline switch.
 
@@ -1027,6 +1039,9 @@ statusline, history, and log view helpers:
   strdl.visual.summary(opts)
   strdl.visual.snapshot(opts)
   strdl.visual.visibility(opts)
+
+  strdl.sidebar.toggle(word)    -- opt-in Strudel resource sidebar
+  strdl.sidebar.set_section(name) -- patterns|sounds|reference|console|settings
 
   strdl.export_wav({ path = nil, session = nil })
   strdl.export_png({ path = nil, source = 'draw', window = nil })

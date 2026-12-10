@@ -36,7 +36,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel reference-refresh helper-refresh install-runtime dev-session visual-session visual-matrix visual-matrix-generate dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra real-engine-inline docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel reference-refresh helper-refresh install-runtime dev-session visual-session visual-matrix visual-matrix-generate sidebar-session sidebar-manual dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra real-engine-inline docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -110,6 +110,12 @@ visual-matrix: ## Opt-in interactive visual widget matrix wizard; never part of 
 
 visual-matrix-generate: ## Regenerate visual matrix .strudel fixtures and manifest
 	@node scripts/visual-matrix.mjs --generate
+
+sidebar-session: ## Launch an isolated Neovim session with the opt-in sidebar enabled
+	@sh scripts/sidebar-session.sh
+
+sidebar-manual: ## Opt-in interactive sidebar UX checklist wizard; never part of check or verify
+	@node scripts/sidebar-manual.mjs --run
 
 dev-config: ## Print a portable dev config using published npm packages; no install or build
 	@sh scripts/local-dev.sh

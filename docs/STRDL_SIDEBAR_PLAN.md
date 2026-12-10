@@ -1,8 +1,11 @@
 # R-63 — native Strudel resource sidebar: implementation plan
 
-**Owner:** R-63 in [`ROADMAP.md`](ROADMAP.md); design authority
-[ADR-0040](adr/0040-strudel-resource-sidebar.md). **Proposed, not approved.**
-No dependency has been installed and no UI code has been written.
+**Owner:** archived R-63 (Done 2026-12-09) in
+[`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md); design
+authority [ADR-0040](adr/0040-strudel-resource-sidebar.md) (Accepted
+2026-12-09). This is a historical implementation plan; all phases below were
+completed. Release-readiness follow-up is R-73 in
+[`ROADMAP.md`](ROADMAP.md).
 
 **Goal:** give live coders a web-REPL-like right sidebar for Strudel references
 and resources, optimised for fast recall of syntax and examples.
@@ -20,8 +23,9 @@ change to the editor engine boundaries from ADR-0032.
 
 | Item | Role | State |
 | --- | --- | --- |
-| R-63 | Owns this work; phases below refine it | Proposed |
-| ADR-0040 | Design authority and approval gate | Proposed |
+| R-63 | Owned this work; phases below refine it | Done (archived 2026-12-09) |
+| R-73 | Release-readiness follow-up for sidebar content and UX | In progress |
+| ADR-0040 | Design authority and approval gate | Accepted 2026-12-09 |
 | ADR-0032 | Editor engine boundaries remain unchanged | Accepted dependency |
 | ADR-0039 | Reference dataset source | Accepted dependency |
 | R-39–R-44, R-54–R-59 | Visual/inline parity baseline | Completed; not reopened |
@@ -64,11 +68,14 @@ new field and accessors.
    category, with counts), Resources (thin command wrappers), and Live set
    (status/recent evals). Cap section height and wrap description lines.
 4. Config `reference.sidebar = { enable = false, width = 40,
-   follow_cursor = false }`; validate through existing config conventions.
-   Add `:StrdlReference [word]` as the only user-facing entry point.
+   follow_cursor = false }` (original R-63 decision); ADR-0043 supersedes the
+   default to `enable = true` on 2026-12-10. Validate through existing config
+   conventions. Add `:StrdlReference [word]` as the only user-facing entry
+   point.
 
-**Exit:** disabled by default; opens right, never steals focus, and tears down
-cleanly with no new dependency.
+**Exit (historical R-63):** disabled by default; opens right, never steals
+focus, and tears down cleanly with no new dependency. Current default is
+governed by ADR-0043.
 
 ## Phase 3 — Interactions
 

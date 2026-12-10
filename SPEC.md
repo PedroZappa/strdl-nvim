@@ -347,7 +347,7 @@ require('strdl').setup({
   session = { persist = false }, -- opt-in local session state
 
   reference = {
-    sidebar = { enable = false, width = 40, follow_cursor = false },
+    sidebar = { enable = true, width = 40, follow_cursor = false },
   },
 
   editor = {

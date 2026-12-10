@@ -29,6 +29,7 @@ M.session = require('strdl.session')
 M.persistence = require('strdl.persistence')
 M.export = api.export
 M.ui = api.ui
+M.sidebar = api.sidebar
 M.health = health
 
 local api_names = {

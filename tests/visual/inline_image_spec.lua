@@ -37,6 +37,8 @@ test.run('render binds an image inline and clear releases it', function()
   test.eq(records[1].opts.inline, true, 'image is inline')
   test.eq(records[1].opts.with_virtual_padding, true,
     'virtual padding reserves the placeholder rows so the cursor stays aligned')
+  test.eq(records[1].opts.render_offset_top, 1,
+    'image renders one row below the source line instead of covering it')
   test.eq(records[1].opts.buffer, bufnr, 'image bound to the source buffer')
   test.eq(records[1].opts.y, 3, 'image anchored at the source row')
   test.eq(records[2].render, true, 'render called')

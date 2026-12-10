@@ -1,6 +1,8 @@
 # ADR-0040: Native Strudel resource sidebar
 
-- **Status:** Accepted (2026-12-09). Phases are tracked in
+- **Status:** Accepted (2026-12-09). The `enable = false` default below was
+  superseded by [ADR-0043](0043-tabbed-native-sidebar.md) on 2026-12-10; the
+  sidebar is now enabled by default. Phases are tracked in
   [`../STRDL_SIDEBAR_PLAN.md`](../STRDL_SIDEBAR_PLAN.md).
 - **Date:** 2026-12-09
 - **Decision needed:** whether to add a right-hand, Neovim-native sidebar that
@@ -30,7 +32,8 @@ Surveyed options:
 1. Build a native right-hand sidebar as a named scratch buffer
    `strdl://sidebar` with filetype `strdl-sidebar`, following the tutorial and
    dashboard buffer conventions. No third-party plugin is required.
-2. Keep it opt-in: `reference.sidebar.enable = false`, `width` (default 40),
+2. Originally keep it opt-in: `reference.sidebar.enable = false`, `width`
+   (default 40). Superseded by ADR-0043: the default is now `true`.
    and `follow_cursor` (default false). Command `:StrdlReference [word]` opens,
    toggles, or pins a word. No default mapping is added.
 3. Sections: **Current** (pinned word with signature and one example),
@@ -65,8 +68,9 @@ Surveyed options:
 ## Acceptance criteria
 
 - ADR accepted before implementation; no plugin install occurs.
-- Sidebar is off by default, opens on the right without taking focus, and
-  cleans up on all documented teardown paths.
+- Sidebar opens on the right without taking focus and cleans up on all
+  documented teardown paths. The original off-by-default decision was
+  superseded by ADR-0043 (2026-12-10).
 - Sections render from real data with bounded counts; filter, doc, and
   example-copy actions never mutate the composition buffer or auto-evaluate.
 - `NO_COLOR=1 make check` and `make verify` stay green; new tests cover

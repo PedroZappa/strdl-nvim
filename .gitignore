@@ -45,3 +45,6 @@ runtime-helper/node_modules/
 # Generated visual-matrix permutations and local response logs
 tests/fixtures/visual-matrix/ordered/
 tests/fixtures/visual-matrix/results/
+
+# Local manual sidebar checklist response logs
+tests/fixtures/sidebar-manual/results/
