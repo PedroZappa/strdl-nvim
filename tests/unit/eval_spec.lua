@@ -357,6 +357,37 @@ test.run('auto-eval never autostarts and is cancelled on BufLeave and FocusLost'
   ui.clear_all()
 end)
 
+test.run('save eval uses manual semantics and can be disabled', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("bd")' })
+
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(#requests, 1, 'save eval runs with the default config')
+  test.eq(requests[1].meta.bufnr, bufnr, 'save eval carries the explicit buffer')
+  test.eq(requests[1].meta.scope, 'buffer', 'save eval uses whole-buffer scope')
+  test.eq(requests[1].meta.autostart, true, 'save eval keeps consented autostart')
+
+  eval.set_save_eval(false)
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(#requests, 1, 'disabled save eval stops evaluating')
+  eval.set_save_eval(true)
+  vim.bo[bufnr].filetype = 'lua'
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(#requests, 1, 'non-Strudel buffers are ignored')
+  ui.clear_all()
+end)
+
+test.run('config on_save installs the save eval gate', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter, { eval = { on_save = true } })
+  local bufnr = new_buffer({ 'note("bd")' })
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(#requests, 1, 'config gate evaluates on save without a manual toggle')
+  test.eq(requests[1].meta.bufnr, bufnr, 'config gate uses the saved buffer')
+  ui.clear_all()
+end)
+
 test.run('explicit line and selection scopes keep the source buffer unchanged', function()
   local adapter, requests = make_adapter(false)
   setup_runtime(adapter)

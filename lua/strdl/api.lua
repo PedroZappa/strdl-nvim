@@ -200,6 +200,18 @@ function M.auto_eval_enabled()
   return eval_module.auto_eval_enabled()
 end
 
+function M.set_save_eval(enabled)
+  return eval_module.set_save_eval(enabled)
+end
+
+function M.toggle_save_eval()
+  return eval_module.toggle_save_eval()
+end
+
+function M.save_eval_enabled()
+  return eval_module.save_eval_enabled()
+end
+
 function M.history(opts)
   return eval_module.history(opts)
 end

@@ -62,6 +62,12 @@ local fake_api = {
     return true
   end,
   auto_eval_enabled = recorder('auto_eval_enabled'),
+  set_save_eval = recorder('set_save_eval'),
+  toggle_save_eval = function()
+    calls.toggle_save_eval = { true }
+    return true
+  end,
+  save_eval_enabled = recorder('save_eval_enabled'),
   history = function(opts)
     calls.history = { opts }
     return { { scope = 'buffer' } }
@@ -120,7 +126,8 @@ test.run('public strdl surface delegates to the canonical API', function()
     'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute',
     'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'logs',
     'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
-    'toggle_auto_eval', 'history', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report',
+    'toggle_auto_eval', 'set_save_eval', 'toggle_save_eval', 'save_eval_enabled',
+    'history', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report',
   }
   for _, name in ipairs(names) do
     test.eq(strdl[name], fake_api[name], 'strdl.' .. name .. ' uses the canonical API')
@@ -143,7 +150,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
     'StrdlHush', 'StrdlPanic', 'StrdlTempo', 'StrdlMute',
     'StrdlRestartLsp', 'StrdlDiagnostics', 'StrdlStart', 'StrdlQuit',
     'StrdlConnect', 'StrdlDisconnect', 'StrdlEnableAudio',
-    'StrdlToggleAutoEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
+    'StrdlToggleAutoEval', 'StrdlToggleSaveEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
     'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlSidebar', 'StrdlReference', 'StrdlVisual',
     'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot',
   }
@@ -176,6 +183,8 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('StrdlEnableAudio')
   test.eq(type(calls.grant_autoplay[1]), 'function', 'audio command supplies an error callback')
   vim.cmd('StrdlToggleAutoEval')
+  vim.cmd('StrdlToggleSaveEval')
+  test.ok(calls.toggle_save_eval ~= nil, 'toggle save eval reaches the API')
   vim.cmd('StrdlHistory')
   vim.cmd('StrdlLogs')
   vim.cmd('StrdlPerf')

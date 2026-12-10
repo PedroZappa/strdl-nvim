@@ -174,6 +174,13 @@ function M.setup(api)
     })
   end, { nargs = 0, desc = 'Toggle debounced auto-eval' })
 
+  define('StrdlToggleSaveEval', function()
+    local enabled = api.toggle_save_eval()
+    notify.safe('strdl.nvim save eval ' .. (enabled and 'enabled' or 'disabled'), vim.log.levels.INFO, {
+      title = 'strdl.nvim',
+    })
+  end, { nargs = 0, desc = 'Toggle evaluation after saving a Strudel buffer' })
+
   define('StrdlHistory', function()
     local entries = api.history({})
     api.ui.show_history(entries)

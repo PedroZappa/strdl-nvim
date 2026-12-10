@@ -58,6 +58,7 @@ local defaults = {
       autostart = true,
       should_hush = { buffer = true, fragment = false },
       auto_eval_mode = 'refresh_only',
+      on_save = true,
       in_flight = 'latest',
       debounce_ms = 250,
     },
@@ -502,6 +503,9 @@ local function validate(cfg)
   end
   if not one_of(runtime.eval.auto_eval_mode, { 'refresh_only', 'autostart' }) then
     last_errors[#last_errors + 1] = 'runtime.eval.auto_eval_mode must be refresh_only or autostart'
+  end
+  if type(runtime.eval.on_save) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.eval.on_save must be a boolean'
   end
   if runtime.eval.in_flight ~= 'latest' then
     last_errors[#last_errors + 1] = 'runtime.eval.in_flight must be latest'

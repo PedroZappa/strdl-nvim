@@ -68,8 +68,8 @@ test.run('pixel dimensions map to bounded aspect-correct cells', function()
   test.eq(inline_image.render(bufnr, 2, {
     path = '/tmp/strdl-canvas.png', pixel_width = 10000, pixel_height = 10000,
   }), true, 'oversize frame is clamped')
-  test.eq(records[4].geometry.width, 48, 'width is scaled to fit the height cap')
-  test.eq(records[4].geometry.height, 24, 'height is capped')
+  test.eq(records[3].geometry.width, 48, 'width is scaled to fit the height cap')
+  test.eq(records[3].geometry.height, 24, 'height is capped')
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
@@ -103,11 +103,16 @@ end)
 test.run('edited frames refresh the existing image in place', function()
   local records = {}
   local clears = {}
+  local invalidations = {}
   local geometry = {}
   local api = {
     from_file = function(path, opts)
       records[#records + 1] = { path = path, opts = opts }
       return {
+        id = 'strdl-inline-test',
+        global_state = { backend = {
+          invalidate = function(id) invalidations[#invalidations + 1] = id end,
+        } },
         render = function(_, g) geometry[#geometry + 1] = g or {} end,
         clear = function(_, shallow, keep_extmark)
           clears[#clears + 1] = { shallow = shallow, keep_extmark = keep_extmark }
@@ -126,9 +131,9 @@ test.run('edited frames refresh the existing image in place', function()
   edited.pixel_height = 100
   test.eq(inline_image.render(bufnr, 8, edited), true, 'edited frame rendered')
   test.eq(#records, 1, 'no second from_file for the same widget id')
-  test.eq(#clears, 1, 'stale pixels are cleared once')
-  test.eq(clears[1].shallow, true, 'clear is shallow so the backend image stays')
-  test.eq(clears[1].keep_extmark, true, 'reserved inline rows are preserved')
+  test.eq(#clears, 0, 'the placement is not deleted between frames')
+  test.eq(#invalidations, 1, 'the backend transmit cache is invalidated in place')
+  test.eq(invalidations[1], 'strdl-inline-test', 'the current image id is invalidated')
   test.eq(#geometry, 2, 'the same image is re-rendered')
   test.eq(geometry[2].height, 5, 'new frame geometry is applied')
   test.eq(inline_image.status().images, 1, 'only one image is tracked')

@@ -381,6 +381,7 @@ local defaults = {
       autostart = true,
       should_hush = { buffer = true, fragment = false },
       auto_eval_mode = 'refresh_only', -- 'refresh_only' | 'autostart'
+      on_save = true, -- eval after BufWritePost on Strudel files; toggleable
       in_flight = 'latest', -- v1: coalesced, newest wins, never concurrent
       debounce_ms = 250,
     },
@@ -549,6 +550,9 @@ function M.sessions() end
 
 function M.restart_lsp() end
 function M.toggle_auto_eval() end
+function M.set_save_eval(enabled) end
+function M.toggle_save_eval() end
+function M.save_eval_enabled() end
 
 ---@param opts? strdl.HistoryOpts
 function M.history(opts) end
@@ -595,7 +599,7 @@ function M.snippets.register_dirs(dirs) end
 return M
 ```
 
-`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
+`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.set_save_eval(bool)`, `M.toggle_save_eval()`, and `M.save_eval_enabled()` control the opt-in save-triggered eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
 
 Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the `M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `close`, `status`); its section contract is in [ADR-0043](adr/0043-tabbed-native-sidebar.md). `M.reference_pick(opts)` backs `:StrdlReference` with the shared Telescope/fallback picker. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
 
@@ -681,6 +685,7 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlRestartLsp                    Restart the language server.
 :StrdlDiagnostics mute|unmute|toggle  Control diagnostic display.
 :StrdlToggleAutoEval                Toggle opt-in auto-eval.
+:StrdlToggleSaveEval                Toggle opt-in eval after saving a Strudel buffer.
 :StrdlTutorial                      Open the offline local tutorial lessons (WP12).
 :StrdlHistory                       Open eval history (bounded to 200).
 :StrdlInfo                          Show session/LSP/parser/runtime/visual status.
@@ -710,7 +715,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlSamples [filter]` | `strdl.samples('local:', { filter = filter })` |
 | `:StrdlLogs` / `:StrdlRestartLsp` | `strdl.logs()` / `strdl.restart_lsp()` |
 | `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` |
-| `:StrdlToggleAutoEval` / `:StrdlHistory` | `strdl.toggle_auto_eval()` / `strdl.history({})` |
+| `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` | `strdl.toggle_auto_eval()` / `strdl.toggle_save_eval()` / `strdl.history({})` |
 | `:StrdlTutorial` / bare `:Strdl` | offline tutorial lessons / `strdl.info()` plus overview |
 | `:StrdlHealth` | `strdl.health()`; identical to `:checkhealth strdl` |
 | `:StrdlBootstrap` | `strdl.bootstrap()`; opt-in install, never automatic |
@@ -741,7 +746,7 @@ Implemented evaluation contract and policy (WP5 deterministic core):
 
 - No-arg `strdl.eval()` and `:StrdlEval` default to `scope = 'buffer'`, the current `bufnr`, the canonical whole-document path, and `should_hush = true`. `:StrdlEval [scope] [bufnr]` accepts explicit targets.
 - `<leader>se` is the opt-in `auto` scope: it resolves the visual selection, otherwise the smallest meaningful node, otherwise the line. It composes top-level declarations/imports and uses `should_hush = false`.
-- `auto_eval_mode = 'refresh_only'` (default) may refresh already-running output, but **cannot start a set** in either mode. A skipped start emits a non-modal notice plus a structured log entry, never a modal prompt. Manual eval honors `runtime.eval.autostart`.
+- `auto_eval_mode = 'refresh_only'` (default) may refresh already-running output, but **cannot start a set** in either mode. A skipped start emits a non-modal notice plus a structured log entry, never a modal prompt. Manual eval honors `runtime.eval.autostart`. Save-triggered eval is separate and on by default (`runtime.eval.on_save`): it runs whole-buffer eval with manual semantics after `BufWritePost` on Strudel files, so consented playback updates on save.
 - `in_flight = 'latest'` is the only v1 value: eval requests coalesce, newest wins, and evals are never concurrent. Control requests are serialized separately (section 7).
 - Auto-eval is cancelled on `BufLeave`, `FocusLost`, `stop`, `panic`, `quit`, `disconnect`, and eval error. No pending timer or request survives those events.
 - History is bounded at `runtime.history.max_entries = 200`; older entries are dropped rather than paged from disk. `debug.include_code` must be explicitly enabled to expose code in `strdl.history()`.

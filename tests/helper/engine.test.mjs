@@ -148,6 +148,12 @@ export default [
         'the refresh-only branch no longer discards per-widget patterns');
       assert.ok(html.includes('const evaluated = await repl.evaluate(expression, false, false);'),
         'capture uses the pattern returned by the evaluate call');
+      assert.ok(html.includes('const rollCycle = Math.floor(time);'),
+        'pianoroll uses a cycle-relative clock');
+      assert.ok(html.includes('span.withTime((t) => t.sub(rollCycle))'),
+        'pianoroll haps are shifted into the current cycle');
+      assert.ok(html.includes('time: rollTime, haps: rollHaps'),
+        'pianoroll painter receives the relative clock and haps');
     },
   },
   {

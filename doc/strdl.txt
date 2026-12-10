@@ -183,6 +183,7 @@ Call strdl.setup() once during startup. Defaults:
         autostart = true,
         should_hush = { buffer = true, fragment = false },
         auto_eval_mode = 'refresh_only',
+        on_save = true,
         in_flight = 'latest',
         debounce_ms = 250,
       },
@@ -972,6 +973,7 @@ see docs/COMMANDS.md.
 :StrdlRestartLsp                   Restart the language server (implemented).
 :StrdlDiagnostics mute/unmute/toggle  Control diagnostic display (implemented).
 :StrdlToggleAutoEval               Toggle debounced auto-eval (implemented).
+:StrdlToggleSaveEval               Toggle eval after saving a Strudel buffer (implemented).
 :StrdlHistory                      Open bounded eval history (implemented).
 :StrdlPerf                         Show local budgets, counters, duration
                                    samples, and observed queue depths.
@@ -1091,6 +1093,9 @@ statusline, history, and log view helpers:
   strdl.diagnostics(action)
   strdl.toggle_auto_eval()
   strdl.auto_eval_enabled()
+  strdl.set_save_eval(true|false)
+  strdl.toggle_save_eval()
+  strdl.save_eval_enabled()
   strdl.muted()
   strdl.toggle_visual()
   strdl.history()
@@ -1233,6 +1238,9 @@ Eval refused with a parse error on valid-looking code:
 Auto-eval changed playback unexpectedly:
   runtime.eval.auto_eval_mode defaults to 'refresh_only', not 'autostart'.
   Auto-eval is canceled on BufLeave, FocusLost, stop, panic, and error.
+  Save-triggered eval is separate and on by default (runtime.eval.on_save);
+  :StrdlToggleSaveEval disables or re-enables it. It uses manual eval semantics,
+  so playback updates on save only after :StrdlEnableAudio grants consent.
 
 A fragment wiped named "$:" patterns:
   Fragments use should_hush = false; if composition was

@@ -279,7 +279,7 @@ Verified:
 - A failed render or unavailable `image.nvim` yields one notice, zero visuals, and unchanged audio state; no window or alternate backend is opened.
 - Disconnect, stop, quit, and `VimLeavePre` clear images per widget/buffer.
 - `:StrdlVisual on|off|toggle` is checked for gating inline frames; the retired `:StrdlVisualStop`/`Summary`/`Snapshot` commands and `strdl.visual.show/stop/summary/snapshot/visibility` APIs are checked as guidance-only no-ops.
-- Opt-in real check: `make real-engine-inline` (`STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs`) evaluates a widget fixture against the hidden local engine and requires real `visual_image` paths, including a real-canvas `_animate` frame. It also asserts that a refresh-only multi-widget buffer emits one canvas frame per graphics line with per-line widget keys, so every painter uses its own pattern rather than the stacked buffer. It prints `SKIP` without the flag/Chromium/assets and is never part of `make check`, `make verify`, or CI. Historical runs recorded real canvas PNG frames; those counts are point-in-time, not a current gate result.
+- Opt-in real check: `make real-engine-inline` (`STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs`) evaluates a widget fixture against the hidden local engine and requires real `visual_image` paths, including a real-canvas `_animate` frame. It also asserts that a refresh-only multi-widget buffer emits one canvas frame per graphics line with per-line widget keys, so every painter uses its own pattern rather than the stacked buffer. The helper contract test separately asserts that pianoroll haps are shifted into the current cycle so the active note is visible in every widget; the real check cannot inspect pixel contents. It prints `SKIP` without the flag/Chromium/assets and is never part of `make check`, `make verify`, or CI. Historical runs recorded real canvas PNG frames; those counts are point-in-time, not a current gate result.
 
 Still gated/out of scope:
 - No text renderer, window layout, visual snapshot, geometry feed, or accessibility glyph option exists to test.
@@ -493,7 +493,7 @@ Verify:
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
   records reviews without opening Neovim. The checklist has not been executed;
   R-73 remains `In progress`.
-- On 2026-12-10 `NO_COLOR=1 make verify` passed 378 checks across 51 specs with
+- On 2026-12-10 `NO_COLOR=1 make verify` passed 380 checks across 51 specs with
   the new sidebar assertions; the new test was confirmed to fail against the
   pre-change sidebar in a temporary overlay. The manual checklist above has not
   been executed, so R-73 is not `Done`.
@@ -507,9 +507,14 @@ Verify:
   fix routed repeated-widget frames to their own occurrence anchor; both the
   facade test and the real inline check were extended. A third fix refreshed
   edited frames in place using the frame sequence instead of recreating a
-  cached image.nvim object; that regression test failed against the pre-fix
-  checkout with `no second from_file for the same widget id: expected 1, got
-  2`. The final gate passed 378/378 checks across 51 specs.
+  cached image.nvim object, then reduced per-frame flicker by invalidating the
+  backend transmit cache in place instead of deleting the placement; those
+  regression tests failed against the pre-fix checkout. `tests/unit/eval_spec.lua`
+  now covers save-triggered eval enabled by default: one whole-buffer manual-style
+  eval after `BufWritePost`, no eval after disabling, and no eval for non-Strudel
+  buffers; the config-driven gate, command, and API delegation are covered in
+  `eval_spec.lua` and `api_spec.lua`. The
+  final gate passed 380/380 checks across 51 specs.
 - Tabbed sidebar (R-84, ADR-0043): `tests/unit/sidebar_spec.lua` covers
   `default_section` validation, the five-tab row, section dispatch, bounded
   patterns/sounds/console output, display-only network map names, validated

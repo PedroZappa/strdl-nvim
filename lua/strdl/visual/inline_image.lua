@@ -113,18 +113,22 @@ function M.render(bufnr, row, opts)
   local record = state.images[key]
 
   -- The helper rewrites one stable local path per widget. Keep the same
-  -- image.nvim object and replace its pixels in place: from_file() returns a
-  -- cached object for a reused id, so clearing and recreating after an edit
-  -- would redisplay the old frame. A shallow clear drops transmitted pixels
-  -- while keeping the reserved inline rows, which avoids flicker and keeps the
-  -- placement anchored while geometry changes.
+  -- image.nvim object: from_file() returns a cached object for a reused id,
+  -- so recreating it after an edit redisplays the old frame. Invalidate the
+  -- backend's transmit cache for a new sequence instead of clearing the
+  -- placement; kitty then replaces the pixels in place without a
+  -- delete/display gap, which is what caused visible flicker.
   if record and type(record.image.render) == 'function' then
     local changed = record.path ~= opts.path or record.y ~= y
       or record.width ~= width or record.height ~= height or record.seq ~= opts.seq
-    if changed and type(record.image.clear) == 'function' then
-      pcall(function()
-        record.image:clear(true, true)
-      end)
+    if changed then
+      local image = record.image
+      local backend = type(image.global_state) == 'table' and image.global_state.backend or nil
+      if type(backend) == 'table' and type(backend.invalidate) == 'function' then
+        pcall(function()
+          backend.invalidate(image.id)
+        end)
+      end
     end
     local ok = pcall(function()
       record.image:render({ x = 0, y = y, width = width, height = height })

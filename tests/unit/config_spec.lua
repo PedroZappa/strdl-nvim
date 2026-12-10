@@ -19,6 +19,7 @@ test.run('config defaults are canonical', function()
   test.eq(cfg.runtime.engine.autoplay_gesture, false, 'autoplay default')
   test.eq(cfg.visual.inline.image_backend, 'image.nvim', 'draw pixels are the default when available')
   test.eq(cfg.runtime.eval.auto_eval_mode, 'refresh_only', 'auto eval mode')
+  test.eq(cfg.runtime.eval.on_save, true, 'save eval is on by default')
   test.eq(cfg.runtime.eval.in_flight, 'latest', 'in-flight policy')
   test.eq(cfg.runtime.eval.debounce_ms, 250, 'eval debounce')
   test.eq(cfg.runtime.eval.fragment_context, 'definitions', 'fragment context')
@@ -70,10 +71,10 @@ test.run('eval and ui config values are validated', function()
   notices = {}
   local ok, errs = config.setup({
     ui = { logs = 'invalid' },
-    runtime = { eval = { fragment_context = 'invalid' } },
+    runtime = { eval = { fragment_context = 'invalid', on_save = 'yes' } },
   })
   test.eq(ok, false, 'invalid eval/ui values are rejected')
-  test.ok(#errs >= 2, 'each invalid value is reported')
+  test.ok(#errs >= 3, 'each invalid value is reported')
   test.eq(config.get(), nil, 'invalid config is not published')
 end)
 

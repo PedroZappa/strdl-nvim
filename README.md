@@ -203,7 +203,7 @@ require('strdl').setup({
   parser = { auto_install = false },
   runtime = {
     engine = { autoplay_gesture = false },
-    eval = { auto_eval_mode = 'refresh_only' },
+    eval = { auto_eval_mode = 'refresh_only', on_save = true },
   },
   visual = { inline = { image_backend = 'image.nvim' } },
   snippets = { dirs = {} },

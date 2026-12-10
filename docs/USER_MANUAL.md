@@ -389,6 +389,12 @@ overridden.
   **not** start one; a skipped start produces a non-modal notice and a
   structured log. Auto-eval is cancelled on `BufLeave`, `FocusLost`, `stop`,
   `panic`, `quit`, `disconnect`, and eval error.
+- Save-triggered eval is separate and on by default (`runtime.eval.on_save =
+  true`); run `:StrdlToggleSaveEval` to disable or re-enable it. After saving a
+  Strudel file it evaluates the whole buffer with manual semantics, so an
+  already-granted `:StrdlEnableAudio` consent lets playback update on save.
+  Without consent it
+  refreshes visuals only; it never simulates an audio gesture.
 - `:StrdlTempo {bpm}` sets the tempo. `<leader>st` only prefills the command
   line from a `bpm = ...` or `setcpm(...)` value found in the buffer; it does
   not evaluate or run the command for you.
@@ -724,6 +730,7 @@ require('strdl').setup({
     eval = {
       fragment_context = 'definitions',
       auto_eval_mode = 'refresh_only',
+      on_save = true, -- eval after saving a Strudel file; toggleable
       in_flight = 'latest',
     },
     io = {
@@ -789,7 +796,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | External I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers |
 | `:Telescope strdl snippets` / `:Telescope strdl samples` | Telescope pickers (when installed) |
-| `:StrdlToggleAutoEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback and history |
+| `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback, save eval, and history |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance and health |
 | `:StrdlPerf` | Advisory budgets, counters, and queue depths |
@@ -865,7 +872,9 @@ strdl.configure_midi({ enable = false })
 strdl.logs(); strdl.history(); strdl.info(); strdl.status()
 strdl.perf(); strdl.health(); strdl.health_report()
 strdl.restart_lsp(); strdl.diagnostics('toggle')
-strdl.toggle_auto_eval(); strdl.auto_eval_enabled(); strdl.muted()
+strdl.toggle_auto_eval(); strdl.auto_eval_enabled()
+strdl.set_save_eval(true); strdl.toggle_save_eval(); strdl.save_eval_enabled()
+strdl.muted()
 strdl.tutorial(); strdl.dashboard(); strdl.bootstrap()
 strdl.sessions() -- experimental listing
 strdl.session.list(); strdl.session.get(name)

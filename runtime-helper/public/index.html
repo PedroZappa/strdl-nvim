@@ -562,8 +562,17 @@
               if (drawModule && widgetHaps.length > 0) {
                 if ((!widgetType || widgetType === '_pianoroll')
                   && typeof drawModule.__pianoroll === 'function') {
+                  // The raw draw painter uses a fixed cycles/playhead window,
+                  // so absolute cycle times put the active note off-canvas.
+                  // Shift haps into the current cycle and pass the cycle
+                  // position, matching the widget's own onPaint clock.
+                  const rollCycle = Math.floor(time);
+                  const rollTime = time - rollCycle;
+                  const rollHaps = widgetHaps.map((hap) => hap.withSpan(
+                    (span) => span.withTime((t) => t.sub(rollCycle)),
+                  ));
                   emitCanvasFrame('_pianoroll', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => drawModule.__pianoroll({
-                    time, haps: widgetHaps, ctx, cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
+                    time: rollTime, haps: rollHaps, ctx, cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
                   }));
                 }
                 if ((!widgetType || widgetType === '_pitchwheel')

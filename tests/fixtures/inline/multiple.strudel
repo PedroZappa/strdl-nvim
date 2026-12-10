@@ -7,7 +7,7 @@
 //      pianoroll lines keep distinct frames. Without image.nvim, a notice is
 //      shown and no visual is rendered.
 //   6. :StrdlVisual off then :StrdlQuit
-note("c4 g3 e4 d2 d3")._pianoroll()
+note("c4 f3 c3 d3")._pianoroll()
 s("bd sd hh hh")._punchcard()
-note("a4 a3 e4 d3 e3 f4")._pianoroll()
-note("d3 d1")._pianoroll()
+note("a4 a3 e4 d3 e3")._pianoroll()
+note("d3 d1 e2 f3")._pianoroll()

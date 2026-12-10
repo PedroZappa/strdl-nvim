@@ -29,6 +29,7 @@ local MEANINGFUL_NODES = {
 
 local history = {}
 local auto_eval_enabled = false
+local save_eval_enabled = false
 local auto_timer = nil
 local autocmds_ready = false
 
@@ -702,6 +703,23 @@ local function ensure_autocmds()
     desc = 'strdl.nvim debounced auto-eval',
   })
 
+  vim.api.nvim_create_autocmd('BufWritePost', {
+    group = AUTOGROUP,
+    callback = function(args)
+      if not save_eval_enabled then
+        return
+      end
+      local current_cfg = cfg()
+      if vim.bo[args.buf].filetype ~= current_cfg.filetype then
+        return
+      end
+      -- A save-triggered eval is a manual-style eval: it honours consent and
+      -- runtime.eval.autostart so playback can actually update on save.
+      M.eval({ scope = 'buffer', bufnr = args.buf })
+    end,
+    desc = 'strdl.nvim evaluate the buffer after a Strudel file is saved',
+  })
+
   vim.api.nvim_create_autocmd('BufLeave', {
     group = AUTOGROUP,
     callback = function(args)
@@ -752,13 +770,31 @@ function M.auto_eval_enabled()
   return auto_eval_enabled
 end
 
+function M.set_save_eval(enabled)
+  save_eval_enabled = enabled == true
+  if save_eval_enabled then
+    ensure_autocmds()
+  end
+  return save_eval_enabled
+end
+
+function M.toggle_save_eval()
+  return M.set_save_eval(not save_eval_enabled)
+end
+
+function M.save_eval_enabled()
+  return save_eval_enabled
+end
+
 function M.setup(current_cfg)
   history = {}
   auto_eval_enabled = current_cfg and current_cfg.runtime and current_cfg.runtime.auto_eval == true
+  save_eval_enabled = current_cfg and current_cfg.runtime and current_cfg.runtime.eval
+    and current_cfg.runtime.eval.on_save == true or false
   auto_timer = nil
   autocmds_ready = false
   vim.api.nvim_create_augroup(AUTOGROUP, { clear = true })
-  if auto_eval_enabled then
+  if auto_eval_enabled or save_eval_enabled then
     ensure_autocmds()
   end
 end
@@ -767,6 +803,7 @@ function M._reset()
   history = {}
   stop_auto_timer()
   auto_eval_enabled = false
+  save_eval_enabled = false
 end
 
 return M
