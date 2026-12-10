@@ -51,12 +51,17 @@ line is ticked only when validation commands and results are recorded in
 
 #### R-85 — Make `vim.ui.img` the first-class inline visual backend
 
-- [ ] **Status:** In progress (P0, highest priority; ahead of R-72–R-84).
-  Phases 1, 2 and 4 of
-  [`NATIVE_IMAGE_BACKEND_PLAN.md`](NATIVE_IMAGE_BACKEND_PLAN.md) are implemented:
-  the `vim.ui.img` renderer, config/health cutover, and image.nvim sunset are in
-  place. `make test` passed 380 checks across 51 specs and `make verify` was
-  green on 2026-12-10; Phase 3 real-terminal validation is still outstanding.
+- [x] **Status:** Done (P0, highest priority; ahead of R-72–R-84).
+  All four phases of
+  [`NATIVE_IMAGE_BACKEND_PLAN.md`](NATIVE_IMAGE_BACKEND_PLAN.md) are complete:
+  the `vim.ui.img` renderer, config/health cutover, tmux DCS passthrough with
+  pane/title offsets and reserved virtual rows, and the image.nvim sunset.
+  On 2026-12-10 `make test` passed 384 checks across 51 specs, `make verify` and
+  `NO_COLOR=1 make verify` were green, `make real-native-img` passed inside tmux,
+  and the user confirmed in Ghostty+tmux that two piano-roll images render below
+  their own lines with animation and no pane drift. Kitty, WezTerm, iTerm2 and
+  Neovim 0.11 were not available for the manual matrix; those rows remain
+  untested rather than assumed.
 - **Problem:** Neovim 0.13 ships `vim.ui.img`, a built-in PNG/Kitty image API
   (`set`/`get`/`del`). ADR-0041 rejected it when the floor was 0.12.6 and made
   `image.nvim` the only renderer. That external backend needs local patches on

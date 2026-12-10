@@ -56,7 +56,7 @@ completed roadmap items are archived in
 | Tree-sitter runtime | ABI 15 |
 | LSP server | `strudel-lsp-server@1.4.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
 | Parser | `tree-sitter-strudel@2.1.1` (language `strudel`, scope `source.strdl`) |
-| Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium; inline visuals need Neovim 0.13+ `vim.ui.img` and a Kitty-protocol terminal; no text fallback |
+| Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium; inline visuals need Neovim 0.13+ `vim.ui.img` and a Kitty-protocol terminal (in tmux, `allow-passthrough on` is required); no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
 | Platforms | Linux and macOS first; Windows later / best-effort |
 

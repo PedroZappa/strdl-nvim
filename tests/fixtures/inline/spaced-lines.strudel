@@ -1,0 +1,11 @@
+// Manual test sequence:
+//   1. Open with this checkout on runtimepath, :StrdlStart, :StrdlVisual on.
+//   2. :StrdlEval (refresh-only; no audio grant needed).
+//   3. Expect two frames, each below its own source row, with blank lines and
+//      comments between them. Source anchors must stay row-accurate.
+//   4. :StrdlVisual off then :StrdlQuit.
+
+note("c4 e4")._pianoroll()
+
+// a comment between graphics calls
+s("bd sd")._punchcard()

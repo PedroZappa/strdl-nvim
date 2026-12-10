@@ -1,0 +1,9 @@
+// Manual test sequence:
+//   1. Open with this checkout on runtimepath, :StrdlStart, :StrdlVisual on.
+//   2. :StrdlEval (refresh-only; no audio grant needed).
+//   3. Expect two independent frames from one source row: per-occurrence keys
+//      keep the two calls separate even though they share a line.
+//   4. Edit one call, save, and confirm only that frame changes.
+//   5. :StrdlVisual off then :StrdlQuit.
+
+note("c4 e4 g4")._pianoroll().add(note("g3 b3 d4")._pianoroll())

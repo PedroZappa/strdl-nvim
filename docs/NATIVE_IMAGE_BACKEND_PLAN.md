@@ -4,10 +4,16 @@
 and [ADR-0044](adr/0044-native-image-backend.md). This document owns the phases,
 dependencies and exit criteria; `ROADMAP.md` owns the priority and status.
 
-**Progress (2026-12-10):** Phases 1, 2 and 4 are implemented. Neovim 0.13.0 is
-installed locally; the opt-in `make real-native-img` check reports SKIP in the
-headless harness because no Kitty-protocol terminal responds there. Phase 3
-real-terminal validation remains outstanding.
+**Status (2026-12-10):** All four phases are complete. Neovim 0.13.0 is
+installed locally. `vim.ui.img` sends bare Kitty APC, which tmux consumes even
+with `allow-passthrough on`, so the renderer DCS-wraps its own sends when `$TMUX`
+is set, targets Neovim's own pane with `-t "$TMUX_PANE"`, adds the pane and
+top-title-row offsets, and reserves virtual rows so later source lines are not
+covered. Changed frames retransmit new pixels; unchanged frames only reposition.
+The opt-in `make real-native-img` check passes inside this tmux harness, and the
+user confirmed visible, animated, correctly placed images for two graphics
+calls in Ghostty+tmux. Kitty, WezTerm, iTerm2 and Neovim 0.11 rows of the manual
+matrix were not available and remain untested.
 
 ## Verified starting point (2026-12-10)
 

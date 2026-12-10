@@ -5,6 +5,7 @@ local MAX_HEIGHT = 24
 local PIXELS_PER_COLUMN = 10
 local PIXELS_PER_ROW = 20
 local AUGROUP = 'strdl_native_img'
+local NS = vim.api.nvim_create_namespace('strdl_native_img')
 
 local state = {
   enabled = false,
@@ -12,6 +13,7 @@ local state = {
   images = {},
   refresh_pending = false,
   augroup = nil,
+  send_wrapped = false,
 }
 
 local function image_size(opts)
@@ -35,6 +37,45 @@ end
 
 local function image_key(bufnr, widget_key)
   return tostring(bufnr) .. ':' .. tostring(widget_key or 'default')
+end
+
+local function in_tmux()
+  return type(vim.env.TMUX) == 'string' and vim.env.TMUX ~= ''
+end
+
+-- Kitty placements are cursor-anchored. tmux passthrough forwards the cursor
+-- move to the outer terminal, so pane-local screen coordinates must be shifted
+-- by the pane's absolute offset in the tmux window.
+local pane_offset = { left = 0, top = 0, at = 0 }
+local function tmux_offset()
+  if not in_tmux() then
+    return 0, 0
+  end
+  local now = os.time()
+  if now - pane_offset.at < 2 then
+    return pane_offset.left, pane_offset.top
+  end
+  -- Without -t, tmux reports the currently selected pane, not the pane that
+  -- owns Neovim; switching panes would otherwise snap the image to column one.
+  local target = vim.env.TMUX_PANE
+  local command = type(target) == 'string' and target ~= ''
+    and { 'tmux', 'display-message', '-p', '-t', target, '#{pane_left} #{pane_top}' }
+    or { 'tmux', 'display-message', '-p', '#{pane_left} #{pane_top}' }
+  local lines = vim.fn.systemlist(command)
+  local left, top = (lines[1] or ''):match('(%d+)%s+(%d+)')
+  if left and top then
+    -- A top pane-border-status adds a title row above the pane's content that
+    -- pane_top does not include; without this, images cover their source line.
+    local border = vim.fn.systemlist({ 'tmux', 'show-options', '-gv', 'pane-border-status' })
+    local shift = (border[1] == 'top' or border[1] == 'top-floating') and 1 or 0
+    pane_offset = { left = tonumber(left), top = tonumber(top) + shift, at = now }
+  end
+  -- A failed query must not turn a right-hand pane into column one.
+  return pane_offset.left, pane_offset.top
+end
+
+local function invalidate_pane_offset()
+  pane_offset.at = 0
 end
 
 local function read_png(path)
@@ -64,36 +105,103 @@ local function placement(bufnr, row, width, height)
   if screen_row <= 0 then
     return nil
   end
+  local pane_left, pane_top = tmux_offset()
   return {
-    row = screen_row + 1,
-    col = 1,
+    row = screen_row + 1 + pane_top,
+    col = 1 + pane_left,
     width = width,
     height = height,
     zindex = 10,
   }
 end
 
-local function apply(record)
-  local geometry = placement(record.bufnr, record.row, record.width, record.height)
-  if not geometry then
+-- Neovim's vim.ui.img sends bare Kitty APC sequences. tmux consumes bare APC
+-- even with allow-passthrough. Keep one wrapper installed for the session so
+-- every backend send is covered, including vim.ui.img's own VimLeavePre
+-- delete-all; otherwise images leak into the outer terminal across sessions.
+local function wrap_tmux_send()
+  if state.send_wrapped then
+    return
+  end
+  local original_send = vim.api.nvim_ui_send
+  vim.api.nvim_ui_send = function(data, ...)
+    if in_tmux() and type(data) == 'string'
+      and data:sub(1, 7) ~= '\27Ptmux;'
+      and data:find('\27_G', 1, true) then
+      data = '\27Ptmux;' .. data:gsub('\27', '\27\27') .. '\27\\'
+    end
+    return original_send(data, ...)
+  end
+  state.send_wrapped = true
+end
+
+-- Virtual rows give each frame its own vertical space, so a later source line
+-- is pushed below the image instead of being covered by it. This does not
+-- change buffer text.
+local function reserve_rows(record)
+  if not vim.api.nvim_buf_is_valid(record.bufnr) then
     return false
   end
-  local ok
-  if record.id then
-    ok = pcall(state.api.set, record.id, geometry)
-  else
-    local id
-    ok, id = pcall(state.api.set, record.bytes, geometry)
-    if ok and type(id) == 'number' then
-      record.id = id
-    end
+  local line = math.min(record.row, math.max(0, vim.api.nvim_buf_line_count(record.bufnr) - 1))
+  local lines = {}
+  for _ = 1, record.height do
+    lines[#lines + 1] = { { '', 'None' } }
   end
-  return ok == true and record.id ~= nil
+  record.extmark = vim.api.nvim_buf_set_extmark(record.bufnr, NS, line, 0, {
+    id = record.extmark,
+    virt_lines = lines,
+    virt_lines_above = false,
+  })
+  return true
+end
+
+local function release_rows(record)
+  if record.extmark and vim.api.nvim_buf_is_valid(record.bufnr) then
+    pcall(vim.api.nvim_buf_del_extmark, record.bufnr, NS, record.extmark)
+  end
+  record.extmark = nil
+end
+
+local function apply(record)
+  if not reserve_rows(record) then
+    return false
+  end
+  local geometry = placement(record.bufnr, record.row, record.width, record.height)
+  if not geometry then
+    release_rows(record)
+    return false
+  end
+  -- vim.ui.img.set(id, opts) only repositions an existing image; it never
+  -- sends new pixels. A new frame must be transmitted as a fresh image, then
+  -- the previous one deleted. Unchanged frames only need a reposition.
+  if record.id and record.sent_bytes == record.bytes then
+    if pcall(state.api.set, record.id, geometry) then
+      return true
+    end
+    release_rows(record)
+    return false
+  end
+  local ok, id = pcall(state.api.set, record.bytes, geometry)
+  if not ok or type(id) ~= 'number' then
+    release_rows(record)
+    return false
+  end
+  local previous = record.id
+  record.id = id
+  record.sent_bytes = record.bytes
+  if previous then
+    pcall(state.api.del, previous)
+  end
+  return true
 end
 
 function M.setup(opts, api_module)
   opts = type(opts) == 'table' and opts or {}
+  invalidate_pane_offset()
   state.enabled = opts.backend == 'vim.ui.img'
+  if state.enabled and in_tmux() then
+    wrap_tmux_send()
+  end
   if api_module ~= nil then
     state.api = api_module
   elseif state.enabled and not state.api then
@@ -144,14 +252,18 @@ function M.clear(bufnr, widget_key)
   local key = image_key(bufnr, widget_key)
   local record = state.images[key]
   state.images[key] = nil
-  if record and record.id and M.available() then
-    pcall(state.api.del, record.id)
+  if record then
+    release_rows(record)
+    if record.id and M.available() then
+      pcall(state.api.del, record.id)
+    end
   end
   return record ~= nil
 end
 
 function M.clear_all()
   for _, record in pairs(state.images) do
+    release_rows(record)
     if record.id and M.available() then
       pcall(state.api.del, record.id)
     end
@@ -163,6 +275,7 @@ function M.refresh()
   if not M.available() then
     return
   end
+  invalidate_pane_offset()
   for _, record in pairs(state.images) do
     if vim.api.nvim_buf_is_valid(record.bufnr) then
       apply(record)

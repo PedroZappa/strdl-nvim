@@ -102,6 +102,10 @@ test.run('fixture corpus descriptors match expected methods', function()
     '{',
     '"fixtures":[',
     '{"file":"pianoroll.strudel","widget":"_pianoroll"},',
+    '{"file":"pianoroll-two.strudel","widget":"_pianoroll+_pianoroll"},',
+    '{"file":"same-line-two.strudel","widget":"_pianoroll+_pianoroll"},',
+    '{"file":"mixed-heights.strudel","widget":"_animate+_pianoroll+_punchcard"},',
+    '{"file":"spaced-lines.strudel","widget":"_pianoroll+_punchcard"},',
     '{"file":"punchcard.strudel","widget":"_punchcard"},',
     '{"file":"multiple.strudel","widget":"_pianoroll+_pianoroll+_pianoroll+_punchcard"},',
     '{"file":"widgets/widget-pianoroll.strudel","widget":"_pianoroll"},',
@@ -133,6 +137,34 @@ test.run('fixture corpus descriptors match expected methods', function()
     test.eq(table.concat(names, ','), table.concat(expected_names, ','),
       entry.file .. ' methods match the corpus')
   end
+end)
+
+test.run('multi-widget corpus keeps source rows and occurrence keys distinct', function()
+  local directory = root .. '/tests/fixtures/inline/'
+  local function detect(name)
+    local file = assert(io.open(directory .. name, 'r'))
+    local code = file:read('*a')
+    file:close()
+    return widgets.text_detect(code)
+  end
+
+  local two = detect('pianoroll-two.strudel')
+  test.eq(#two, 2, 'two separate piano-roll calls are detected')
+  test.ok(two[1].row ~= two[2].row, 'separate lines keep different source rows')
+
+  local same = detect('same-line-two.strudel')
+  test.eq(#same, 2, 'two calls on one line are both detected')
+  test.eq(same[1].row, same[2].row, 'same-line calls share a source row')
+
+  local heights = detect('mixed-heights.strudel')
+  test.eq(#heights, 3, 'mixed widget types are detected')
+  test.eq(heights[1].name, '_animate', 'animated widget comes first')
+  test.ok(heights[1].row < heights[2].row and heights[2].row < heights[3].row,
+    'mixed widgets stay in source order')
+
+  local spaced = detect('spaced-lines.strudel')
+  test.eq(#spaced, 2, 'blank lines and comments do not hide calls')
+  test.ok(spaced[2].row - spaced[1].row >= 2, 'source rows include skipped lines')
 end)
 
 test.run('single-widget fixtures cover every graphics method', function()

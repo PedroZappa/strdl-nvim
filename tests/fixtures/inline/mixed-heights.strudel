@@ -1,0 +1,10 @@
+// Manual test sequence:
+//   1. Open with this checkout on runtimepath, :StrdlStart, :StrdlVisual on.
+//   2. :StrdlEval (refresh-only; no audio grant needed).
+//   3. Expect three frames with different cell heights. Each one reserves only
+//      its own rows, so the following source lines are not covered.
+//   4. :StrdlVisual off then :StrdlQuit.
+
+note("c4 e4 g4")._animate({ smear: 0.5 })
+note("c4 g3 e4")._pianoroll()
+s("bd sd hh hh")._punchcard()

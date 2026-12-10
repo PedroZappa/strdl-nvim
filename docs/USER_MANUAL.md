@@ -75,7 +75,7 @@ explicit buffer number.
 | Node / npm | Node `^24 \|\| ^26`, npm `>=11 <12` (required by the published server; health reports the detected versions) | Language server and runtime helper |
 | `tree-sitter-strudel` parser | `2.1.1` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
 | Chromium | Local, CDP-capable, headless-capable | Hidden runtime and capture |
-| Image backend | Neovim 0.13+ `vim.ui.img` with a Kitty-protocol terminal | Inline draw canvas PNG frames |
+| Image backend | Neovim 0.13+ `vim.ui.img` with a Kitty-protocol terminal; in tmux, `allow-passthrough on` | Inline draw canvas PNG frames |
 | `telescope.nvim` | Optional | `:Telescope strdl ...` pickers |
 
 Linux and macOS are the first-release targets. Windows is later and
@@ -495,8 +495,10 @@ no draw/hydra/native source pickers, and no ASCII or native text renderer.
    offscreen 2D canvas and emits `visual_image` with a bounded local PNG path,
    `widget_type`, optional `seq`, `width`, `height`, and `source = 'canvas'`.
    No pixel bytes or remote URLs cross the `strdl/1` protocol.
-4. `vim.ui.img` places the PNG below the evaluated source line. The composition
-   buffer is never modified and no window is opened.
+4. `vim.ui.img` places the PNG below the evaluated source line. Matching
+   virtual rows are reserved under that line, so another graphics call on a
+   later line gets its own space instead of being covered. The composition
+   buffer text is never modified and no window is opened.
 
 `editor.runtime_visual` is the image-only inline switch. `visual.image.fps`
 and `visual.image.max_frame_bytes` bound capture and transport cost.
@@ -512,11 +514,18 @@ and `visual.image.max_frame_bytes` bound capture and transport cost.
 There is no backend detection chain: no external image plugin, `ueberzugpp`,
 ANSI, or ASCII renderer is used. `vim.ui.img` is built into Neovim 0.13+ and
 requires a Kitty-protocol terminal; use `:checkhealth vim.health` to confirm
-terminal support.
+terminal support. Inside tmux, tmux consumes Neovim's bare Kitty APC sequences,
+so `set -g allow-passthrough on` must be configured; the renderer then wraps its
+own image sends in tmux DCS passthrough and adds the pane's `#{pane_left}` /
+`#{pane_top}` offset so placements land inside the Neovim pane. Neovim's own
+support probe cannot see through tmux, so `make real-native-img` validates the
+wrapped path there instead. If a stale image from an earlier session remains in
+the outer terminal, restart the tmux pane or run `:lua vim.ui.img.del(math.huge)`
+once; the latter also clears images belonging to other programs.
 
-If Neovim is older than 0.13, the terminal is unsupported, visuals are disabled, or a render fails, the
-plugin shows one non-modal notice per session and draws zero visuals. Audio
-evaluation is unaffected, and there is no text fallback.
+If Neovim is older than 0.13, the terminal is unsupported, visuals are disabled,
+or a render fails, the plugin shows one non-modal notice per session and draws
+zero visuals. Audio evaluation is unaffected, and there is no text fallback.
 
 Hydra may still run in the hidden engine when WebGL is available, but there is
 no Hydra visual surface in Neovim.

@@ -82,8 +82,9 @@ Required:
 Optional, for runtime and visuals:
 - A local Node helper process and a hidden, CDP-capable Chromium.
 - Neovim 0.13+ with vim.ui.img and a Kitty-protocol terminal for inline
-  visuals. No other backend is used and no text fallback exists. strdl.nvim
-  installs nothing; see |strdl-visual|.
+  visuals. In tmux, set -g allow-passthrough on; strdl wraps its own image
+  sends in tmux DCS passthrough. No other backend is used and no text fallback
+  exists. strdl.nvim installs nothing; see |strdl-visual|.
 - An explicit per-session autoplay grant; see |strdl-consent|.
 
 Optional, for snippets:
@@ -342,9 +343,11 @@ image support, or a render fails, one non-modal notice is shown and zero visuals
 are drawn; audio is
 unaffected. There is no ASCII/text, window, or alternate-backend fallback.
 Inline visuals require Neovim 0.13+; no plugin install is needed. Use
-":checkhealth vim.health" to confirm terminal image support. :checkhealth strdl
-reports whether the native backend is available. The Strudel sidebar's
-"Image backend setup" entry repeats these steps. See |strdl-visual|.
+":checkhealth vim.health" to confirm terminal image support. Inside tmux, set
+-g allow-passthrough on; Neovim's support probe cannot see through tmux, so
+"make real-native-img" validates the wrapped path. :checkhealth strdl reports
+whether the native backend is available. The Strudel sidebar's "Image backend
+setup" entry repeats these steps. See |strdl-visual|.
 
 editor.runtime_visual remains the image-only inline switch.
 
@@ -908,7 +911,8 @@ TERMINAL MATRIX                                           *strdl-terminal-matrix
   Terminal / Neovim            Inline visual path
   Kitty / Ghostty + 0.13+      vim.ui.img (Kitty graphics protocol)
   WezTerm + 0.13+              vim.ui.img (best-effort)
-  tmux + passthrough           best-effort; check terminal support
+  tmux + allow-passthrough     strdl DCS-wraps its own image sends
+  tmux without passthrough     one notice; no visual (audio unaffected)
   iTerm2 / Sixel / 0.11/0.12   one notice; no visual (audio unaffected)
   No graphics backend          one notice; no visual (audio unaffected)
 

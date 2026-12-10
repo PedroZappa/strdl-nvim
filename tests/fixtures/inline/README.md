@@ -20,6 +20,10 @@ comments. They describe no textual/ASCII expected output.
 - `options.strudel` — `_pianoroll` options.
 - `color.strudel` — `.color()` feedback.
 - `multiple.strudel` — mixed piano-roll and punchcard calls on separate source lines.
+- `pianoroll-two.strudel` — two piano-roll calls on separate lines; each reserves its own rows.
+- `same-line-two.strudel` — two calls on one line; per-occurrence keys keep them separate.
+- `mixed-heights.strudel` — animated and static widgets with different cell heights.
+- `spaced-lines.strudel` — widgets separated by blank lines and comments.
 - `steps-basic.strudel` — negative case: no graphics call means no visual.
 
 ### Widget cases

@@ -1,0 +1,11 @@
+// Manual test sequence:
+//   1. Open with this checkout on runtimepath, :StrdlStart, :StrdlVisual on.
+//   2. :StrdlEval (refresh-only; no audio grant needed).
+//   3. Expect two piano-roll frames on separate source rows. The first image
+//      reserves its own virtual rows, so the second source line stays visible
+//      and its frame sits below it.
+//   4. Edit one line, save, and confirm only that frame changes.
+//   5. :StrdlVisual off then :StrdlQuit.
+
+note("c4 e4 g4")._pianoroll()
+note("g3 b3 d4")._pianoroll()
