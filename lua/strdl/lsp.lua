@@ -217,15 +217,33 @@ function M.namespace_for(client)
   if diagnostic_namespaces[client.id] then
     return diagnostic_namespaces[client.id]
   end
-  if type(vim.lsp.diagnostic) ~= 'table' or type(vim.lsp.diagnostic.get_namespace) ~= 'function' then
-    return nil
+
+  -- The deferred vim.lsp.diagnostic module may fail to load (Neovim 0.13
+  -- iterates clients while loading it). Never let that break LSP attach.
+  local ok, ns = pcall(function()
+    if type(vim.lsp.diagnostic) ~= 'table' or type(vim.lsp.diagnostic.get_namespace) ~= 'function' then
+      return nil
+    end
+    return vim.lsp.diagnostic.get_namespace(client.id)
+  end)
+  if ok and type(ns) == 'number' then
+    diagnostic_namespaces[client.id] = ns
+    return ns
   end
-  local ok, ns = pcall(vim.lsp.diagnostic.get_namespace, client.id)
-  if not ok or ns == nil then
-    return nil
+
+  -- Fallback: Neovim registers LSP diagnostic namespaces under these names
+  -- (nvim.lsp.* from 0.12, vim.lsp.* in 0.11). nvim_get_namespaces returns the
+  -- existing id without creating a new namespace.
+  local client_name = type(client.name) == 'string' and client.name or 'unknown'
+  local registered = vim.api.nvim_get_namespaces()
+  for _, prefix in ipairs({ 'nvim.lsp.', 'vim.lsp.' }) do
+    local name = ('%s%s.%d'):format(prefix, client_name, client.id)
+    if type(registered[name]) == 'number' then
+      diagnostic_namespaces[client.id] = registered[name]
+      return registered[name]
+    end
   end
-  diagnostic_namespaces[client.id] = ns
-  return ns
+  return nil
 end
 
 local function configure_diagnostics(client)

@@ -144,6 +144,7 @@ Verify:
 - Diagnostics remain quiet on incomplete fixtures; disabling diagnostics or setting severity `off` suppresses diagnostics and derived quick fixes.
 - Completion, hover, signature help, symbols, rename, code actions, folding, selection ranges, document highlights, call hierarchy, and semantic tokens are routed through the fake server without post-v1 assumptions.
 - No request is issued for unadvertised methods.
+- Diagnostic namespace resolution is guarded: a failed `vim.lsp.diagnostic` load (Neovim 0.13 iterates stubbed clients during module load) falls back to the registered `nvim.lsp.*` / `vim.lsp.*` namespace, and the fake v1 client now includes the fields that load touches. `NO_COLOR=1 make verify` passed 355 checks across 50 specs on 2026-12-10.
 
 ### 4. Headless runtime helper and provider tests
 

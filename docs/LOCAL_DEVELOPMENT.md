@@ -204,45 +204,41 @@ the local Chromium and terminal; the deterministic gate does not cover it.
 ### Visual session
 
 `make visual-session` delegates to `scripts/visual-session.sh`. It uses the same
-isolated config and prerequisite checks as `dev-session`, but opens
-`examples/visual-demo.strudel` with `visual.layout = 'inline'` and the native
-`pianoroll` style. It starts the hidden runtime, evaluates the demo, and opens
-the inline visual automatically; it never installs, builds, or fetches anything.
+isolated config and prerequisite checks as `dev-session`, opens
+`examples/visual-demo.strudel`, starts the hidden runtime, and evaluates the
+demo at startup. Visuals are image-only inline: the hidden page renders a real
+`@strudel/draw` canvas frame and `image.nvim` places the PNG below its graphics
+call. There is no `visual.layout`, native text grid, or visual window, and this
+script never installs, builds, or fetches anything. Set `STRDL_VISUAL_FILE` to
+open another `.strudel` buffer; `make visual-matrix` runs the exhaustive
+widget-combination wizard described in [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
 
-The demo deliberately uses the visual-feedback forms from Strudel's
-[official guide](https://strudel.cc/learn/visual-feedback):
-
-- numeric `note("<0 2 1 3 2>*2")` and `s("bd sd hh*2 cp")` so helper
-  `pattern_events` carry note positions and sample labels;
-- `.euclid(5, 8)` and `.color("cyan magenta")` for transformation and color
-  feedback;
-- `._pianoroll({ labels: 1, ... })` for the inline canvas widget that the hidden
-  page exposes to the `draw` frame capture.
-
-Color and active mini-notation step highlighting are web-REPL features that the
-current `strdl/1` event payload does not forward, so they are parity targets in
-[`ROADMAP.md`](ROADMAP.md) R-40/R-42 rather than visible behavior here.
+The demo uses `note("<0 2 1 3 2>*2")`, `s("bd sd hh*2 cp")`, `.euclid(5, 8)`,
+`.color("cyan magenta")`, and a final
+`stack(...).gain(0.001)._pianoroll({ labels: 1, ... })` so mini-notation,
+transformation, color, and the inline canvas path are exercised together.
+Those feeds produce helper `pattern_events`; the six REPL graphics calls and
+the plugin-specific `_animate` are the only visual triggers
+([`USER_MANUAL.md`](USER_MANUAL.md) §8).
 
 What to check in the session:
 
-1. At startup, virtual lines appear immediately below the last evaluated code
-   line. No split or visual window opens and the source buffer is unchanged.
-2. Once helper `pattern_events` arrive, the native grid replaces the initial
-   text widget and its cycle header advances while the pattern runs.
-3. `:StrdlVisual native inline` re-opens the inline widget after stopping it;
-   `:StrdlVisual draw float` shows PNG frames from `@strudel/draw` in a managed
-   window. Draw and Hydra PNG frames are deliberately rejected by the inline
-   layout.
-4. `:StrdlVisualStop` clears the extmark and stops the streams;
-   `:StrdlEnableAudio` is still required for sound, and `:checkhealth strdl`
-   reports the runtime, LSP, and parser state.
+1. At startup an inline PNG appears below the `_pianoroll` line. No split,
+   visual window, or text fallback appears and the source buffer is unchanged.
+2. `:checkhealth strdl` reports the image backend. Without `image.nvim`, one
+   non-modal notice is shown, zero visuals are drawn, and audio is unaffected.
+3. `:StrdlEnableAudio` is required for sound; scope/spectrum frames need an
+   audio grant for real analyser data.
+4. `:StrdlQuit` clears inline images. The retired `:StrdlVisual*` commands only
+   print image-only guidance and cannot display a visual.
 
 As with `dev-session`, extra Neovim arguments can be passed after `--`, and a
 missing Chromium is reported without any install attempt. This is a manual,
 opt-in check: it is not called by `tests/run.sh`, `make check`, or `make verify`.
-The current inline visual is a native text approximation, not the web REPL's
-canvas widget; the parity gap and next-release plan are in
-[`ROADMAP.md`](ROADMAP.md) R-39–R-44.
+The earlier virtual-line/native-renderer workflow was retired by
+[ADR-0041](adr/0041-image-only-inline-visuals.md); its event/geometry
+calculations survive as the renderer-free core under
+[ADR-0042](adr/0042-layered-visualization-engine.md).
 
 ## Verification
 

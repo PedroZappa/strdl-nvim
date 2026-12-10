@@ -244,9 +244,13 @@ end)
 test.run('diagnostics mute hides only strdl diagnostics', function()
   test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
   protect(function(stub)
+    -- Neovim 0.13 loads vim.lsp.diagnostic by iterating clients; a fake
+    -- client must expose the fields that load touches.
     local client = {
       id = 11,
       name = 'strudel_lsp',
+      attached_buffers = {},
+      _enabled_capabilities = {},
       notify = function()
         return true
       end,
@@ -270,6 +274,18 @@ test.run('diagnostics mute hides only strdl diagnostics', function()
     for _, call in ipairs(calls) do
       test.eq(has_key(call.filter, 'ns_id'), true, 'scoped to a namespace')
     end
+  end)
+end)
+
+test.run('diagnostic namespace survives an unavailable LSP diagnostic module', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  protect(function(stub)
+    stub(vim.lsp.diagnostic, 'get_namespace', function()
+      error('vim.lsp.diagnostic is unavailable')
+    end)
+    local ns = vim.api.nvim_create_namespace('nvim.lsp.strudel_lsp.4242')
+    local client = { id = 4242, name = 'strudel_lsp' }
+    test.eq(lsp.namespace_for(client), ns, 'falls back to the registered LSP namespace')
   end)
 end)
 
@@ -372,7 +388,8 @@ test.run('fake v1 server attaches with gated UX', function()
 
     local client = vim.lsp.get_client_by_id(client_id)
     if client then
-      local ns = vim.lsp.diagnostic.get_namespace(client_id)
+      local ns = lsp.namespace_for(client)
+      test.ok(ns ~= nil, 'diagnostic namespace resolved')
       local diagnostic_config = vim.diagnostic.config(nil, ns)
       test.eq(diagnostic_config.update_in_insert, false, 'quiet in insert mode')
       test.eq(diagnostic_config.virtual_text.current_line, true, 'current-line virtual text')

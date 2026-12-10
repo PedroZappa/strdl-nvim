@@ -50,17 +50,21 @@ experimental surface tiers.
 This first release provides editing and runtime integration for Strudel:
 filetype and Tree-sitter support for `.strudel`/`.strdl`; published-v1 stdio LSP
 support with conservative, capability-gated UX; an optional hidden/headless Node
-and Chromium runtime with explicit per-session audio consent; deterministic
-visual frame and native pattern-event pipelines; whole-buffer-default
+and Chromium runtime with explicit per-session audio consent; bounded
+visual-frame and pattern-event pipelines; whole-buffer-default
 evaluation with bounded history and non-modal feedback; and an optional
 Telescope snippets picker with an action-identical fallback.
 
-The inline layout now animates with live patterns: the six Strudel REPL
-graphics methods render as bounded Neovim virtual lines driven by scheduler
-time, pattern events, and optional analyser samples. Upstream painter geometry
-is reused additively under `strdl/1` (ADR-0035) with the local renderer as a
-fallback; no image backend, visible browser, or new dependency is required.
-Fidelity is native-text approximation, not canvas pixels.
+Inline visuals are image-only: evaluating code with a graphics call
+(`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, or
+the plugin-specific `_animate`) makes the hidden page render a real
+`@strudel/draw` canvas frame and emit a bounded local PNG as `visual_image`,
+placed inline under its source line by `image.nvim`. A missing or failed image
+backend gives one non-modal notice and zero visuals; audio is unaffected. The
+renderer-free visualization core (ADR-0042) computes event, geometry, and
+analyser data without a renderer. There is no text fallback, visual window, or
+new dependency; see [`USER_MANUAL.md`](USER_MANUAL.md) §8 and
+[ADR-0041](adr/0041-image-only-inline-visuals.md).
 
 No telemetry is emitted. Composition text, frames, logs, and metrics stay
 local. Performance numbers are advisory and are never sent anywhere.

@@ -1,8 +1,15 @@
 # Inline visual animation parity plan
 
-**Status:** Proposed. This document is a detailed implementation plan for the
-next phase; [`ROADMAP.md`](ROADMAP.md) owns priority and status. It refines,
-rather than replaces, R-40–R-44 and inherits the boundaries in
+**Status:** Historical implementation record, not a proposed next phase. The
+R-39–R-44 and R-51–R-53 steps below were completed; their evidence is archived
+in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md), and none of those
+items is reopened. The native virtual-line renderer and virtual-text presentation
+were retired by [ADR-0041](adr/0041-image-only-inline-visuals.md); the event,
+clock, and detection work survives as the renderer-free core under
+[ADR-0042](adr/0042-layered-visualization-engine.md). Current visuals and
+priorities live in [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md),
+[`USER_MANUAL.md`](USER_MANUAL.md) §8, and [`ROADMAP.md`](ROADMAP.md). The
+original boundaries remain in
 [ADR-0033](adr/0033-inline-visual-parity-contract.md) and
 [ADR-0028](adr/0028-visual-performance-and-export-decisions.md).
 
@@ -116,7 +123,7 @@ additions, not replacements.
 - **Exit:** tests for chained calls, option objects, malformed input, multiple
   widgets; no new query files; buffer lines untouched.
 
-### Step 3 — Pianoroll + punchcard animation (R-42, in progress)
+### Step 3 — Pianoroll + punchcard animation (R-42, implemented 2026-12-08)
 
 - Four-cycle scrolling window, active/inactive highlights, playhead column,
   labels, `vertical`/`flip*`/`fold`/`smear` approximations, colour mapping.

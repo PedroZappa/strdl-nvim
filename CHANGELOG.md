@@ -16,6 +16,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- LSP diagnostics now resolve the client namespace safely on Neovim 0.13: namespace lookup is guarded and falls back to the registered `nvim.lsp.*` / `vim.lsp.*` name, so a failed `vim.lsp.diagnostic` load cannot break attach or leave later requires poisoned. The deterministic fake LSP client now includes the fields Neovim 0.13 touches while loading that module.
 - `:StrdlBootstrap` / `make bootstrap` now detects a stale installed LSP by reading its package version and reinstalls the pinned build; previously any existing executable was reported ready even when it was 1.3.0 versus the 1.4.0 pin.
 - Hidden Chromium is no longer launched with Playwright's default `--mute-audio` flag. Audio still requires an explicit per-session grant via `:StrdlEnableAudio` / `strdl.grant_autoplay()`, but once granted the Web Audio output is no longer silenced at the browser level. Restart an already-running session so the helper relaunches Chromium with the corrected launch options.
 - Dev launchers (`make dev-nvim`, `make dev-session`, `make visual-session`) now validate browser candidates with `--version` before setting `CHROMIUM_PATH`, so a broken `chromium` wrapper or a missing inherited env var no longer leaves the runtime in `browser_unavailable` / `state: error`.

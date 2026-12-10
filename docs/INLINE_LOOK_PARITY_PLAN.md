@@ -1,9 +1,15 @@
 # Inline look parity plan
 
-**Status:** Proposed. This is a detailed plan for the next phase; `ROADMAP.md`
-owns priority and status. It extends `INLINE_ANIMATION_PLAN.md` (motion parity)
-with **look parity**: matching what the pinned Strudel REPL actually draws.
-Nothing here is implemented yet, and no new dependency is authorised.
+**Status:** Historical implementation record, not a proposed next phase. It
+extends `INLINE_ANIMATION_PLAN.md` (motion parity) with **look parity**: matching
+what the pinned Strudel REPL actually draws. R-54–R-58 were completed and their
+evidence is archived in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+no new dependency was added. The `visual_geometry` feed and text/virtual-line
+presentation were retired by [ADR-0041](adr/0041-image-only-inline-visuals.md);
+the renderer-free geometry calculations remain under
+[ADR-0042](adr/0042-layered-visualization-engine.md). Current visuals and
+priorities live in [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md),
+[`USER_MANUAL.md`](USER_MANUAL.md) §8, and [`ROADMAP.md`](ROADMAP.md).
 
 ## 1. What the pinned REPL actually does (verified facts)
 
