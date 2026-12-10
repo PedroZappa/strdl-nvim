@@ -1,0 +1,2036 @@
+{
+  "version": "strdl/visual-matrix/1",
+  "mode": "combinations",
+  "widget_methods": [
+    "_pianoroll",
+    "_punchcard",
+    "_spiral",
+    "_pitchwheel",
+    "_scope",
+    "_spectrum",
+    "_animate"
+  ],
+  "case_count": 123,
+  "cases": [
+    {
+      "id": "C001-pianoroll",
+      "kind": "combination",
+      "size": 1,
+      "widgets": [
+        "pianoroll"
+      ],
+      "methods": [
+        "_pianoroll"
+      ],
+      "check": "one inline PNG below each of the 1 graphics call(s)"
+    },
+    {
+      "id": "C002-punchcard",
+      "kind": "combination",
+      "size": 1,
+      "widgets": [
+        "punchcard"
+      ],
+      "methods": [
+        "_punchcard"
+      ],
+      "check": "one inline PNG below each of the 1 graphics call(s)"
+    },
+    {
+      "id": "C003-spiral",
+      "kind": "combination",
+      "size": 1,
+      "widgets": [
+        "spiral"
+      ],
+      "methods": [
+        "_spiral"
+      ],
+      "check": "one inline PNG below each of the 1 graphics call(s)"
+    },
+    {
+      "id": "C004-pitchwheel",
+      "kind": "combination",
+      "size": 1,
+      "widgets": [
+        "pitchwheel"
+      ],
+      "methods": [
+        "_pitchwheel"
+      ],
+      "check": "one inline PNG below each of the 1 graphics call(s)"
+    },
+    {
+      "id": "C005-scope",
+      "kind": "combination",
+      "size": 1,
+      "widgets": [
+        "scope"
+      ],
+      "methods": [
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 1 graphics call(s)"
+    },
+    {
+      "id": "C006-spectrum",
+      "kind": "combination",
+      "size": 1,
+      "widgets": [
+        "spectrum"
+      ],
+      "methods": [
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 1 graphics call(s)"
+    },
+    {
+      "id": "C007-animate",
+      "kind": "combination",
+      "size": 1,
+      "widgets": [
+        "animate"
+      ],
+      "methods": [
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 1 graphics call(s)"
+    },
+    {
+      "id": "C008-pianoroll-punchcard",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pianoroll",
+        "punchcard"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C009-pianoroll-spiral",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pianoroll",
+        "spiral"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C010-pianoroll-pitchwheel",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pianoroll",
+        "pitchwheel"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_pitchwheel"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C011-pianoroll-scope",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pianoroll",
+        "scope"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C012-pianoroll-spectrum",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pianoroll",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C013-pianoroll-animate",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pianoroll",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C014-punchcard-spiral",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "punchcard",
+        "spiral"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C015-punchcard-pitchwheel",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "punchcard",
+        "pitchwheel"
+      ],
+      "methods": [
+        "_punchcard",
+        "_pitchwheel"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C016-punchcard-scope",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "punchcard",
+        "scope"
+      ],
+      "methods": [
+        "_punchcard",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C017-punchcard-spectrum",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "punchcard",
+        "spectrum"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C018-punchcard-animate",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "punchcard",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C019-spiral-pitchwheel",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "spiral",
+        "pitchwheel"
+      ],
+      "methods": [
+        "_spiral",
+        "_pitchwheel"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C020-spiral-scope",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "spiral",
+        "scope"
+      ],
+      "methods": [
+        "_spiral",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C021-spiral-spectrum",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "spiral",
+        "spectrum"
+      ],
+      "methods": [
+        "_spiral",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C022-spiral-animate",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "spiral",
+        "animate"
+      ],
+      "methods": [
+        "_spiral",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C023-pitchwheel-scope",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pitchwheel",
+        "scope"
+      ],
+      "methods": [
+        "_pitchwheel",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C024-pitchwheel-spectrum",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pitchwheel",
+        "spectrum"
+      ],
+      "methods": [
+        "_pitchwheel",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C025-pitchwheel-animate",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "pitchwheel",
+        "animate"
+      ],
+      "methods": [
+        "_pitchwheel",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C026-scope-spectrum",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C027-scope-animate",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C028-spectrum-animate",
+      "kind": "combination",
+      "size": 2,
+      "widgets": [
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 2 graphics call(s)"
+    },
+    {
+      "id": "C029-pianoroll-punchcard-spiral",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C030-pianoroll-punchcard-pitchwheel",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "pitchwheel"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_pitchwheel"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C031-pianoroll-punchcard-scope",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "scope"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C032-pianoroll-punchcard-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C033-pianoroll-punchcard-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C034-pianoroll-spiral-pitchwheel",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "pitchwheel"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_pitchwheel"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C035-pianoroll-spiral-scope",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "scope"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C036-pianoroll-spiral-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C037-pianoroll-spiral-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C038-pianoroll-pitchwheel-scope",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "pitchwheel",
+        "scope"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_pitchwheel",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C039-pianoroll-pitchwheel-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "pitchwheel",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_pitchwheel",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C040-pianoroll-pitchwheel-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "pitchwheel",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_pitchwheel",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C041-pianoroll-scope-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C042-pianoroll-scope-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C043-pianoroll-spectrum-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pianoroll",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C044-punchcard-spiral-pitchwheel",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "pitchwheel"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C045-punchcard-spiral-scope",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "scope"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C046-punchcard-spiral-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "spectrum"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C047-punchcard-spiral-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C048-punchcard-pitchwheel-scope",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "pitchwheel",
+        "scope"
+      ],
+      "methods": [
+        "_punchcard",
+        "_pitchwheel",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C049-punchcard-pitchwheel-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "pitchwheel",
+        "spectrum"
+      ],
+      "methods": [
+        "_punchcard",
+        "_pitchwheel",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C050-punchcard-pitchwheel-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "pitchwheel",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_pitchwheel",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C051-punchcard-scope-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_punchcard",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C052-punchcard-scope-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C053-punchcard-spectrum-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "punchcard",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C054-spiral-pitchwheel-scope",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "spiral",
+        "pitchwheel",
+        "scope"
+      ],
+      "methods": [
+        "_spiral",
+        "_pitchwheel",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C055-spiral-pitchwheel-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "spiral",
+        "pitchwheel",
+        "spectrum"
+      ],
+      "methods": [
+        "_spiral",
+        "_pitchwheel",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C056-spiral-pitchwheel-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "spiral",
+        "pitchwheel",
+        "animate"
+      ],
+      "methods": [
+        "_spiral",
+        "_pitchwheel",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C057-spiral-scope-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "spiral",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_spiral",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C058-spiral-scope-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "spiral",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_spiral",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C059-spiral-spectrum-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "spiral",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_spiral",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C060-pitchwheel-scope-spectrum",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pitchwheel",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_pitchwheel",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C061-pitchwheel-scope-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pitchwheel",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_pitchwheel",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C062-pitchwheel-spectrum-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "pitchwheel",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pitchwheel",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C063-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 3,
+      "widgets": [
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 3 graphics call(s)"
+    },
+    {
+      "id": "C064-pianoroll-punchcard-spiral-pitchwheel",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "pitchwheel"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C065-pianoroll-punchcard-spiral-scope",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "scope"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C066-pianoroll-punchcard-spiral-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C067-pianoroll-punchcard-spiral-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C068-pianoroll-punchcard-pitchwheel-scope",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "pitchwheel",
+        "scope"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_pitchwheel",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C069-pianoroll-punchcard-pitchwheel-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "pitchwheel",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_pitchwheel",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C070-pianoroll-punchcard-pitchwheel-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "pitchwheel",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_pitchwheel",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C071-pianoroll-punchcard-scope-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C072-pianoroll-punchcard-scope-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C073-pianoroll-punchcard-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C074-pianoroll-spiral-pitchwheel-scope",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "pitchwheel",
+        "scope"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_pitchwheel",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C075-pianoroll-spiral-pitchwheel-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "pitchwheel",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_pitchwheel",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C076-pianoroll-spiral-pitchwheel-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "pitchwheel",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_pitchwheel",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C077-pianoroll-spiral-scope-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C078-pianoroll-spiral-scope-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C079-pianoroll-spiral-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C080-pianoroll-pitchwheel-scope-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "pitchwheel",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C081-pianoroll-pitchwheel-scope-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "pitchwheel",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_pitchwheel",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C082-pianoroll-pitchwheel-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "pitchwheel",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_pitchwheel",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C083-pianoroll-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pianoroll",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C084-punchcard-spiral-pitchwheel-scope",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "scope"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C085-punchcard-spiral-pitchwheel-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "spectrum"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C086-punchcard-spiral-pitchwheel-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C087-punchcard-spiral-scope-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C088-punchcard-spiral-scope-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C089-punchcard-spiral-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C090-punchcard-pitchwheel-scope-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "pitchwheel",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_punchcard",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C091-punchcard-pitchwheel-scope-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "pitchwheel",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_pitchwheel",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C092-punchcard-pitchwheel-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "pitchwheel",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_pitchwheel",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C093-punchcard-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "punchcard",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C094-spiral-pitchwheel-scope-spectrum",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "spiral",
+        "pitchwheel",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_spiral",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C095-spiral-pitchwheel-scope-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "spiral",
+        "pitchwheel",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_spiral",
+        "_pitchwheel",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C096-spiral-pitchwheel-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "spiral",
+        "pitchwheel",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_spiral",
+        "_pitchwheel",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C097-spiral-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "spiral",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_spiral",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C098-pitchwheel-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 4,
+      "widgets": [
+        "pitchwheel",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pitchwheel",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 4 graphics call(s)"
+    },
+    {
+      "id": "C099-pianoroll-punchcard-spiral-pitchwheel-scope",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "scope"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_scope"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C100-pianoroll-punchcard-spiral-pitchwheel-spectrum",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C101-pianoroll-punchcard-spiral-pitchwheel-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C102-pianoroll-punchcard-spiral-scope-spectrum",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C103-pianoroll-punchcard-spiral-scope-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C104-pianoroll-punchcard-spiral-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "spiral",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_spiral",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C105-pianoroll-punchcard-pitchwheel-scope-spectrum",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "pitchwheel",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C106-pianoroll-punchcard-pitchwheel-scope-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "pitchwheel",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_pitchwheel",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C107-pianoroll-punchcard-pitchwheel-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "pitchwheel",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_pitchwheel",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C108-pianoroll-punchcard-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "punchcard",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_punchcard",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C109-pianoroll-spiral-pitchwheel-scope-spectrum",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "pitchwheel",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C110-pianoroll-spiral-pitchwheel-scope-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "pitchwheel",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_pitchwheel",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C111-pianoroll-spiral-pitchwheel-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "pitchwheel",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_pitchwheel",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C112-pianoroll-spiral-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "spiral",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_spiral",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C113-pianoroll-pitchwheel-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "pianoroll",
+        "pitchwheel",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_pianoroll",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C114-punchcard-spiral-pitchwheel-scope-spectrum",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "scope",
+        "spectrum"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C115-punchcard-spiral-pitchwheel-scope-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "scope",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_scope",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C116-punchcard-spiral-pitchwheel-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "pitchwheel",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_pitchwheel",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C117-punchcard-spiral-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "punchcard",
+        "spiral",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_spiral",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C118-punchcard-pitchwheel-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "punchcard",
+        "pitchwheel",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_punchcard",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "C119-spiral-pitchwheel-scope-spectrum-animate",
+      "kind": "combination",
+      "size": 5,
+      "widgets": [
+        "spiral",
+        "pitchwheel",
+        "scope",
+        "spectrum",
+        "animate"
+      ],
+      "methods": [
+        "_spiral",
+        "_pitchwheel",
+        "_scope",
+        "_spectrum",
+        "_animate"
+      ],
+      "check": "one inline PNG below each of the 5 graphics call(s)"
+    },
+    {
+      "id": "E001-repeat-widget",
+      "kind": "extra",
+      "size": 2,
+      "widgets": [],
+      "methods": [],
+      "check": "two distinct inline images, each anchored below its own source line"
+    },
+    {
+      "id": "E002-no-widget",
+      "kind": "extra",
+      "size": 1,
+      "widgets": [],
+      "methods": [],
+      "check": "zero inline images and no unavailable-backend notice"
+    },
+    {
+      "id": "E003-options",
+      "kind": "extra",
+      "size": 2,
+      "widgets": [],
+      "methods": [],
+      "check": "both widgets render; options are detected without changing the buffer"
+    },
+    {
+      "id": "E004-transform",
+      "kind": "extra",
+      "size": 2,
+      "widgets": [],
+      "methods": [],
+      "check": "punchcard reflects the later .color(); pianoroll uses the call-site color"
+    }
+  ]
+}

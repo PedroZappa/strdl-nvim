@@ -7,14 +7,15 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
 nvim_bin=${NVIM:-nvim}
-demo="$plugin_root/examples/visual-demo.strudel"
+demo=${STRDL_VISUAL_FILE:-"$plugin_root/examples/visual-demo.strudel"}
 
 usage() {
   printf '%s\n' \
     'Usage: scripts/visual-session.sh [--] [nvim args...]' \
     '' \
     'Open an isolated interactive Neovim session with strdl.nvim loaded, a' \
-    'local native/draw visual demo, and an inline visual already active.' \
+    'local draw visual demo, and an inline visual already active.' \
+    'Set STRDL_VISUAL_FILE to open a different .strudel buffer instead.' \
     'Extra arguments are passed to Neovim.' \
     'Run "make install-runtime" once before using this script.'
 }

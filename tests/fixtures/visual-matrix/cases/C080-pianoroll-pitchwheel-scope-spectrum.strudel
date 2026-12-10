@@ -1,0 +1,15 @@
+// @strdl title: Visual matrix C080-pianoroll-pitchwheel-scope-spectrum
+// @strdl tags: test, visual-matrix, size-4
+// @strdl description: layer 4 of 7 inline graphics calls
+// Manual test sequence:
+//   1. wizard opens this buffer in an isolated Neovim session (make visual-matrix).
+//   2. :StrdlEval — expect one inline PNG under each graphics call.
+//   3. :checkhealth strdl — confirm the image backend is ready.
+//   4. :q — return to the wizard and record pass / fail / skip.
+// Audio is not granted by default; use :StrdlEnableAudio for scope/spectrum signal.
+// Check: one inline PNG below each of the 4 graphics call(s)
+
+note("<c4 e4 g4 b4>*2").gain(0.02)._pianoroll()
+note("<c4 e4 g4>*2").gain(0.02)._pitchwheel()
+note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._scope()
+note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._spectrum()

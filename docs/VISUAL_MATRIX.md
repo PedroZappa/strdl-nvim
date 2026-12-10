@@ -1,0 +1,193 @@
+# Manual visual widget matrix
+
+**Status:** opt-in manual testing procedure. This document owns the matrix
+definition, response protocol, and coverage contract. It is **not** a required
+gate: `tests/run.sh`, `make check`, `make verify`, and CI never run it. The
+renderer contracts it exercises are owned by
+[`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §4/§6 and
+[`USER_MANUAL.md`](USER_MANUAL.md) §8; real-browser coverage remains the opt-in
+`make real-engine-inline` check in [`TEST_PLAN.md`](TEST_PLAN.md).
+
+## 1. Problem and scope
+
+Deterministic specs use fake `visual_image` events. They prove routing and
+placement, but they cannot prove that a real hidden-canvas frame appears for a
+given combination of graphics calls in a real buffer. This procedure covers
+that human-visible boundary: every combination of 1–5 inline visuals in a
+`.strudel` buffer, evaluated through the real headless runtime and checked by a
+person with a working terminal image backend.
+
+The "instruments" in this matrix are the **graphics calls**, not drum voices.
+The seven implemented calls are listed in `lua/strdl/visual/widgets.lua` and in
+the hidden page's `GRAPHIC_METHODS`. `draw`, `hydra`, `.color()`, and `note()`
+are not visual triggers and are deliberately absent.
+
+| Widget call | Case pattern | Frame data |
+| --- | --- | --- |
+| `_pianoroll` | `note("<c4 e4 g4 b4>*2").gain(0.02)._pianoroll()` | pattern haps, call-site painter |
+| `_punchcard` | `s("bd sd hh*2 cp").gain(0.02)._punchcard()` | pattern haps, transformation-aware painter |
+| `_spiral` | `note("<c4 e4 g4>*2").gain(0.02)._spiral()` | spiral painters |
+| `_pitchwheel` | `note("<c4 e4 g4>*2").gain(0.02)._pitchwheel()` | frequency/note haps |
+| `_scope` | `note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._scope()` | analyser time samples |
+| `_spectrum` | `note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._spectrum()` | analyser frequency samples |
+| `_animate` | `note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._animate({ smear: 0.5 })` | upstream `Pattern.animate` (plugin-specific) |
+
+Every call is on its own source line, so each widget gets an independent image
+anchored below that line. Gains are intentionally quiet: audio never starts
+without an explicit grant.
+
+## 2. Coverage contract
+
+`node scripts/visual-matrix.mjs --generate` writes deterministic `.strudel`
+files and a `manifest.json` into `tests/fixtures/visual-matrix/cases/`. These
+fixtures are committed. Regenerate with `make visual-matrix-generate` only when
+the catalog or rendering contract changes.
+
+| Layer | Cases | What it proves |
+| --- | --- | --- |
+| 1 widget | 7 | every implemented visual renders on its own |
+| 2 widgets | 21 | every pair coexists with distinct anchors |
+| 3 widgets | 35 | multi-image placement at three source rows |
+| 4 widgets | 35 | no cross-widget interference at four rows |
+| 5 widgets | 21 | maximum supported stack in one buffer |
+| Extra cases | 4 | repeated widget, no-widget negative, options, painter ordering |
+
+Default total: **123 cases** (119 combinations + 4 extras).
+
+Extra cases:
+
+- `E001-repeat-widget` — two `_pianoroll` calls; proves per-occurrence widget
+  keys and two images below different rows.
+- `E002-no-widget` — no graphics call; proves zero images and **no**
+  unavailable-backend notice.
+- `E003-options` — `_pianoroll({ cycles, playhead, vertical, labels })` and
+  `_animate({ smear: -0.5 })`; proves option detection is non-mutating. Today
+  only `_animate` reads a source option (`smear`); the other six paint with
+  fixed options.
+- `E004-transform` — `.color("red")` chained after `_punchcard` and after
+  `_pianoroll`; proves the punchcard/pianoroll transformation distinction.
+
+`--ordered` expands the seven widgets into **all ordered permutations** of sizes
+1–5 (7 + 42 + 210 + 840 + 2520 = 3619, plus the 4 extras = 3623) and writes
+them to the gitignored `tests/fixtures/visual-matrix/ordered/` directory. Use it
+only for exhaustive ordering checks: line order changes image rows, not which
+widgets render, so the default deduplicated combinations are the normal
+coverage set.
+
+`tests/helper/visual-matrix.test.mjs` gates the generator's catalog, counts,
+uniqueness, file rendering, and byte-for-byte determinism. It runs in the
+ordinary helper suite and needs no browser.
+
+## 3. Prerequisites (one-time, explicit)
+
+1. `nvim` 0.11+ and `node` on `PATH`.
+2. Helper assets: `make install-runtime` (installs npm dependencies and vendors
+   local Strudel assets). This modifies the checkout and may use the network;
+   run it only with explicit approval.
+3. A Chromium executable discoverable by `scripts/chromium-env.sh`, or
+   `CHROMIUM_PATH` set explicitly.
+4. `3rd/image.nvim` installed and configured by the user, with a terminal image
+   backend it supports. strdl.nvim installs nothing. Confirm with
+   `:checkhealth strdl`.
+
+Without 2–4 the launcher prints an error or the plugin shows one non-modal
+notice and renders zero visuals. Record that as `skip`, not `fail`: it is an
+environment limitation, not a visual regression.
+
+## 4. Procedure
+
+Start the wizard from the repository root:
+
+```sh
+make visual-matrix          # equivalent: node scripts/visual-matrix.mjs --run
+```
+
+The wizard prints each case id, its graphics calls, the `.strudel` path, and a
+one-line check criterion. It then opens that file in an isolated Neovim session
+by launching `scripts/visual-session.sh` with `STRDL_VISUAL_FILE` set. That
+session auto-starts the hidden runtime and evaluates the buffer once. In
+Neovim:
+
+1. Wait for the "hidden runtime ready" notice and confirm the inline frames
+   under each graphics line. Re-run `:StrdlEval` if a frame is missing.
+2. For `_scope` / `_spectrum` / `_animate`, grant audio with
+   `:StrdlEnableAudio` to see real analyser data; without a grant a baseline
+   frame is expected and is **not** a failure.
+3. Use `:checkhealth strdl` if the backend or runtime looks wrong.
+4. Use `:q` to leave Neovim. The wizard then asks for a response.
+
+Response keys:
+
+| Key | Meaning |
+| --- | --- |
+| `p` | pass — every expected image appeared at the expected source row |
+| `f` | fail — a visual was missing, misplaced, stale, or errored; a reason is recorded |
+| `s` | skip — environment blocked the check; a reason is recorded |
+| `n` | note — attach free text to this case without setting a status, then answer again |
+| `q` | quit — stop early; already-recorded responses are kept |
+
+Responses are appended as JSON lines to a timestamped file under
+`tests/fixtures/visual-matrix/results/` (gitignored). Each record has
+`version = 'strdl/visual-matrix/1'`, `at`, `case_id`, `status`, optional
+`widgets`, and optional `note`. The wizard prints a pass/fail/skip/note summary
+and the log path when it ends.
+
+Useful flags:
+
+```sh
+node scripts/visual-matrix.mjs --list                  # list case ids, no Neovim
+node scripts/visual-matrix.mjs --only C001-pianoroll --run
+node scripts/visual-matrix.mjs --no-launch --run       # record responses only
+node scripts/visual-matrix.mjs --resume --run          # skip cases already passed
+node scripts/visual-matrix.mjs --results /tmp/my.jsonl --run
+node scripts/visual-matrix.mjs --ordered --generate    # 3623 exhaustive cases
+```
+
+`--only` matches a case id substring (for example `C001` or `E004`). To resume,
+prefer `--resume` without a custom `--results` path so the latest local log is
+used.
+
+## 5. What to check, and known boundaries
+
+A case passes only when **all** of these hold:
+
+- one inline PNG per graphics call, placed below that call's source line;
+- no image from a different case remains after `:q` and re-opening a case;
+- `:StrdlEval` does not modify the composition buffer;
+- audio evaluation is unchanged when the image backend is unavailable.
+
+Known boundaries that are **not** failures:
+
+- `visual.inline.image_backend = false`, missing `image.nvim`, or an unsupported
+  terminal gives one notice and zero visuals. No text fallback exists.
+- Scope/spectrum show baselines without an audio grant.
+- `_pianoroll({ cycles: 2, ... })` and the other six widgets ignore their source
+  options today; only `_animate`'s `smear` is read from source.
+- There is no Hydra visual surface in Neovim; Hydra in the hidden engine is not
+  part of this matrix.
+- `:StrdlVisual*` commands are retired no-ops and cannot display a visual.
+
+Failure triage:
+
+| Symptom | likely boundary |
+| --- | --- |
+| one widget missing, others fine | widget detection (`widgets.lua`) or hidden-page `GRAPHIC_METHODS` mismatch |
+| two images on the same row | source-row anchoring from `StrdlEvalPre` / `source_map.lua` |
+| image survives case change | inline cleanup on stop/disconnect/quit |
+| `_punchcard` color equals `_pianoroll` color | post-painter transformation path (`E004-transform`) |
+| all cases show a notice | image backend setup, not the matrix |
+| frames arrive but are stale | latest-only eval coalescing / `visual_image` fast-event scheduling |
+
+## 6. Relationship to other checks
+
+- Deterministic layer: `tests/visual/` (fake `visual_image` placement) and
+  `tests/visualization/` (renderer-free geometry). Always run with `make test`.
+- Real helper smoke: `make real-engine-inline` verifies real canvas PNG paths,
+  including `_animate`, without a human.
+- This procedure: human-visible correctness across the full widget-combination
+  space. A failure here should be reduced to a deterministic regression test in
+  `tests/visual/` or `tests/helper/` before being fixed.
+
+No script in this procedure installs dependencies, contacts a network service,
+or sends telemetry. Only the explicitly invoked `make install-runtime` has
+network side effects.

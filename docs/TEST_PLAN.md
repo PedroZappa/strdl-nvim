@@ -283,6 +283,11 @@ Verified:
 Still gated/out of scope:
 - No text renderer, window layout, visual snapshot, geometry feed, or accessibility glyph option exists to test.
 
+Manual visual widget matrix (opt-in, owned by [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md)):
+- `node scripts/visual-matrix.mjs --generate` writes 119 committed `.strudel` fixtures for every combination of 1–5 of the seven graphics calls, plus 4 extras (repeated widget, no-widget negative, options, painter ordering). `--ordered --generate` writes the 3619 ordered permutations into a gitignored directory.
+- `make visual-matrix` runs a terminal wizard that opens each case with `scripts/visual-session.sh` (`STRDL_VISUAL_FILE`) and records human `pass`/`fail`/`skip`/`note` responses to a gitignored JSONL log. It is a human-visible boundary check, never a gate; it needs real Chromium and `image.nvim`, both opt-in and outside CI.
+- `tests/helper/visual-matrix.test.mjs` is part of the ordinary helper suite and gates only the generator's catalog, counts, uniqueness, rendered source lines, and byte-for-byte determinism.
+
 ### 11. Workspace, snippets, and samples (WP10)
 
 Implemented files: `tests/workspace/config_spec.lua`, `tests/workspace/snippets_spec.lua`, `tests/workspace/samples_spec.lua`; harness `tests/harness/workspace_env.lua`; fixtures `tests/fixtures/workspaces/`, `tests/fixtures/snippets/`.

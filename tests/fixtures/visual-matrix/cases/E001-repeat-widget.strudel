@@ -1,0 +1,13 @@
+// @strdl title: Visual matrix E001-repeat-widget
+// @strdl tags: test, visual-matrix, extra
+// @strdl description: two calls of the same widget on separate source rows
+// Manual test sequence:
+//   1. wizard opens this buffer in an isolated Neovim session (make visual-matrix).
+//   2. :StrdlEval — expect one inline PNG under each graphics call.
+//   3. :checkhealth strdl — confirm the image backend is ready.
+//   4. :q — return to the wizard and record pass / fail / skip.
+// Audio is not granted by default; use :StrdlEnableAudio for scope/spectrum signal.
+// Check: two distinct inline images, each anchored below its own source line
+
+note("c4 e4").gain(0.02)._pianoroll()
+note("g4 b4").gain(0.02)._pianoroll()

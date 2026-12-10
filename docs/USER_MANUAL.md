@@ -525,6 +525,8 @@ no Hydra visual surface in Neovim.
 To check interactively from a checkout, run `make visual-session` (an opt-in
 image-only session, not part of `make verify`). The opt-in
 `make real-engine-inline` renders real canvas PNG frames including `_animate`.
+For an exhaustive human check of every 1–5 widget combination, use
+`make visual-matrix`; see [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
 
 ### 8.4 Accessibility
 

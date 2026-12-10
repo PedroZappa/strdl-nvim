@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import {
+  EXTRAS,
+  MATRIX_VERSION,
+  WIDGETS,
+  buildCases,
+  casesDir,
+  generateMatrixFiles,
+} from '../../scripts/visual-matrix.mjs';
+
+const EXPECTED_METHODS = [
+  '_pianoroll', '_punchcard', '_spiral', '_pitchwheel', '_scope', '_spectrum', '_animate',
+];
+
+export default [
+  {
+    name: 'visual-matrix catalog covers all seven implemented inline graphics calls',
+    fn() {
+      assert.deepEqual(WIDGETS.map((widget) => widget.method), EXPECTED_METHODS);
+      assert.equal(new Set(WIDGETS.map((widget) => widget.id)).size, WIDGETS.length);
+      for (const widget of WIDGETS) {
+        assert.ok(widget.pattern.includes(`${widget.method}(`), widget.id);
+        assert.ok(widget.data.length > 0, widget.id);
+      }
+      assert.equal(EXTRAS.length, 4);
+    },
+  },
+  {
+    name: 'visual-matrix combinations cover every 1-5 widget layer exactly once',
+    fn() {
+      const cases = buildCases();
+      assert.equal(cases.length, 123);
+      const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      for (const testCase of cases.filter((item) => item.kind === 'combination')) {
+        counts[testCase.size] += 1;
+        assert.equal(testCase.lines.length, testCase.size, testCase.id);
+        assert.equal(testCase.methods.length, testCase.size, testCase.id);
+      }
+      assert.deepEqual(counts, { 1: 7, 2: 21, 3: 35, 4: 35, 5: 21 });
+      assert.equal(new Set(cases.map((item) => item.id)).size, cases.length);
+      for (const widget of WIDGETS) {
+        assert.ok(cases.some((item) => item.kind === 'combination' && item.size === 1 && item.widgets[0] === widget.id), widget.id);
+      }
+    },
+  },
+  {
+    name: 'visual-matrix ordered mode expands to literal permutations',
+    fn() {
+      const cases = buildCases({ ordered: true });
+      assert.equal(cases.length, 3623);
+      const pairs = cases.filter((item) => item.kind === 'combination' && item.size === 2);
+      assert.equal(pairs.length, 42);
+      assert.ok(pairs.some((item) => item.id === 'P008-pianoroll-punchcard'));
+      assert.ok(pairs.some((item) => item.id === 'P009-punchcard-pianoroll'));
+      assert.equal(new Set(cases.map((item) => item.id)).size, cases.length);
+    },
+  },
+  {
+    name: 'visual-matrix generates one .strudel file per case plus a versioned manifest',
+    async fn() {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-matrix-'));
+      try {
+        const { dir, cases, manifest } = generateMatrixFiles({ root });
+        assert.equal(dir, casesDir({ root }));
+        assert.equal(manifest.version, MATRIX_VERSION);
+        assert.equal(manifest.mode, 'combinations');
+        assert.equal(manifest.case_count, cases.length);
+        const files = await readdir(dir);
+        assert.equal(files.length, cases.length + 1); // cases + manifest.json
+        const source = await readFile(path.join(dir, 'C001-pianoroll.strudel'), 'utf8');
+        assert.match(source, /@strdl title: Visual matrix C001-pianoroll/);
+        assert.match(source, /Manual test sequence:/);
+        assert.match(source, /_pianoroll\(\)/);
+        const negative = await readFile(path.join(dir, 'E002-no-widget.strudel'), 'utf8');
+        assert.doesNotMatch(negative, /_\w+\(/);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'visual-matrix generation is byte-for-byte deterministic',
+    async fn() {
+      const first = await mkdtemp(path.join(os.tmpdir(), 'strdl-matrix-a-'));
+      const second = await mkdtemp(path.join(os.tmpdir(), 'strdl-matrix-b-'));
+      try {
+        const a = generateMatrixFiles({ root: first });
+        const b = generateMatrixFiles({ root: second });
+        const names = await readdir(a.dir);
+        assert.deepEqual(names, await readdir(b.dir));
+        for (const name of names) {
+          assert.equal(
+            await readFile(path.join(a.dir, name), 'utf8'),
+            await readFile(path.join(b.dir, name), 'utf8'),
+            name,
+          );
+        }
+      } finally {
+        await rm(first, { recursive: true, force: true });
+        await rm(second, { recursive: true, force: true });
+      }
+    },
+  },
+];

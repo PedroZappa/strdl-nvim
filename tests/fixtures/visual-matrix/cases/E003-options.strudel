@@ -1,0 +1,13 @@
+// @strdl title: Visual matrix E003-options
+// @strdl tags: test, visual-matrix, extra
+// @strdl description: widget option literals; only _animate smear is read today
+// Manual test sequence:
+//   1. wizard opens this buffer in an isolated Neovim session (make visual-matrix).
+//   2. :StrdlEval — expect one inline PNG under each graphics call.
+//   3. :checkhealth strdl — confirm the image backend is ready.
+//   4. :q — return to the wizard and record pass / fail / skip.
+// Audio is not granted by default; use :StrdlEnableAudio for scope/spectrum signal.
+// Check: both widgets render; options are detected without changing the buffer
+
+note("c4 e4").gain(0.02)._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })
+note("g4 b4").s("sawtooth").gain(0.02)._animate({ smear: -0.5 })

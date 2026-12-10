@@ -41,3 +41,7 @@ luac.out
 
 # Local Node dependencies for the runtime helper
 runtime-helper/node_modules/
+
+# Generated visual-matrix permutations and local response logs
+tests/fixtures/visual-matrix/ordered/
+tests/fixtures/visual-matrix/results/

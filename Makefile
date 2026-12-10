@@ -36,7 +36,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel reference-refresh helper-refresh install-runtime dev-session visual-session dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra real-engine-inline docs docs-tags parser-install clean
+.PHONY: help test test-layer perf-advisory vendor-strudel reference-refresh helper-refresh install-runtime dev-session visual-session visual-matrix visual-matrix-generate dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra real-engine-inline docs docs-tags parser-install clean
 
 #==============================================================================#
 #                                  RULES                                       #
@@ -104,6 +104,12 @@ dev-session: ## Launch an isolated interactive Neovim session for feature checks
 visual-session: ## Launch an isolated interactive Neovim image-only visual check
 	@echo "$(YEL)Starting controlled strdl.nvim visual session...$(D)"
 	@sh scripts/visual-session.sh
+
+visual-matrix: ## Opt-in interactive visual widget matrix wizard; never part of check or verify
+	@node scripts/visual-matrix.mjs --run
+
+visual-matrix-generate: ## Regenerate visual matrix .strudel fixtures and manifest
+	@node scripts/visual-matrix.mjs --generate
 
 dev-config: ## Print a portable dev config using published npm packages; no install or build
 	@sh scripts/local-dev.sh
