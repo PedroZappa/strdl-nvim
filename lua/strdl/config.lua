@@ -89,7 +89,8 @@ local defaults = {
   debug = { enable = false, level = 'info', include_code = false },
 
   visual = {
-    enable = true,
+    -- :StrdlVisual opts in to image-only frames; eval is audio-only by default.
+    enable = false,
     inline = { image_backend = 'image.nvim' },
     image = { fps = 6, max_frame_bytes = 1048576 },
   },
@@ -665,6 +666,46 @@ end
 
 function M.setup(opts)
   return M.setup_sources(opts, {})
+end
+
+-- In-memory, session-only edits exposed by the sidebar Settings section.
+-- Project config and explicit setup() still take precedence on reload.
+local SETTABLE = {
+  ['reference.sidebar.width'] = true,
+  ['reference.sidebar.follow_cursor'] = true,
+  ['reference.sidebar.default_section'] = true,
+  ['visual.enable'] = true,
+  ['visual.image.fps'] = true,
+  ['visual.image.max_frame_bytes'] = true,
+  ['runtime.eval.auto_eval_mode'] = true,
+  ['runtime.eval.debounce_ms'] = true,
+  ['runtime.history.max_entries'] = true,
+  ['diagnostics.update_in_insert'] = true,
+  ['lsp.completion.autotrigger'] = true,
+  ['ui.statusline'] = true,
+  ['ui.eval_marks'] = true,
+  ['ui.logs'] = true,
+}
+
+function M.set(path, value)
+  if not current then
+    return false, { code = 'not_setup', message = 'config is not initialized' }
+  end
+  if type(path) ~= 'string' or not SETTABLE[path] then
+    return false, { code = 'readonly_path', message = 'setting is read-only: ' .. tostring(path) }
+  end
+  local candidate = copy(current)
+  set_path(candidate, vim.split(path, '.', { plain = true }), value)
+  local saved_errors = last_errors
+  last_errors = {}
+  validate(candidate)
+  local errors = last_errors
+  last_errors = saved_errors
+  if #errors > 0 then
+    return false, errors
+  end
+  current = candidate
+  return true, nil
 end
 
 function M.get()

@@ -229,8 +229,10 @@ What to check in the session:
    non-modal notice is shown, zero visuals are drawn, and audio is unaffected.
 3. `:StrdlEnableAudio` is required for sound; scope/spectrum frames need an
    audio grant for real analyser data.
-4. `:StrdlQuit` clears inline images. The retired `:StrdlVisual*` commands only
-   print image-only guidance and cannot display a visual.
+4. `:StrdlQuit` clears inline images. `:StrdlVisual off` also clears them and
+   returns to audio-only evaluation; the retired `:StrdlVisualStop`,
+   `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` commands only print
+   image-only guidance.
 
 As with `dev-session`, extra Neovim arguments can be passed after `--`, and a
 missing Chromium is reported without any install attempt. This is a manual,

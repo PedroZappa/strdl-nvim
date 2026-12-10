@@ -131,12 +131,14 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    (`auto`: selection, otherwise node, otherwise line). Stop with
    `<leader>sS`; use `<leader>sH` or `:StrdlPanic` to cancel pending work, mute,
    stop, and hush. Auto-eval is `refresh_only` by default and cannot start a set.
-7. Evaluate code containing a graphics call such as
+7. Inline visuals are off by default, so `:StrdlEval` is audio-only. Run
+   `:StrdlVisual on` (bare `:StrdlVisual` toggles, `:StrdlVisual off` disables
+   and clears images), then evaluate code containing a graphics call such as
    `note("c4 e4")._pianoroll()`; the real canvas frame appears inline under the
-   evaluated line when `image.nvim` is configured. `<leader>sv` is a
-   compatibility toggle. The `:StrdlVisual*` commands (including `:StrdlVisual`,
-   `:StrdlVisualSummary`, and `:StrdlVisualSnapshot`) are retired no-ops that
-   only print guidance; there is no text fallback.
+   evaluated line when `image.nvim` is configured. `<leader>sv` toggles the
+   same state. `:StrdlVisualStop`, `:StrdlVisualSummary`, and
+   `:StrdlVisualSnapshot` remain retired no-ops that only print guidance; there
+   is no text fallback.
 8. Browse snippets with `<leader>sn`, `:StrdlSnippets`, or
    `:Telescope strdl snippets`; local samples with `:StrdlSamples [filter]` or
    `:Telescope strdl samples`. Picking never evaluates.
@@ -160,8 +162,8 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo / mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
 | `:StrdlEnableAudio` | Per-session audio consent |
-| `:StrdlVisual [source] [layout]` / `:StrdlVisualStop [source]` | Retired no-ops (image-only guidance) |
-| `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (no summary or PNG) |
+| `:StrdlVisual [on\|off\|toggle]` | Enable/disable/toggle inline image visuals; eval is audio-only while off |
+| `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Explicit local exports |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | Explicit external I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers (Telescope or fallback) |

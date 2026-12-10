@@ -53,7 +53,7 @@ line is ticked only when validation commands and results are recorded in
 
 - [x] **Status:** Done (2026-12-10). Evidence: required CI run `48486240634`
   passed all four jobs at commit `867f376`; local `NO_COLOR=1 make verify`
-  passed 363 checks across 50 specs. Recorded in
+  passed 371 checks across 51 specs. Recorded in
   [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
 - **Problem (at proposal time):** the required matrix runs Linux/macOS × Neovim
   0.11/stable, but the stable job is now Neovim 0.13 and failed the two LSP
@@ -75,7 +75,10 @@ line is ticked only when validation commands and results are recorded in
 #### R-73 — Finish the native Strudel resource sidebar
 
 - [ ] **Status:** In progress (P0). This is the highest-priority feature gap
-  for v1.0.0. Code, tests, and docs are updated, and the response wizard
+  for v1.0.0. Code, tests, and docs are updated, including the Case003
+  refinements (no redundant detail window on `<CR>`, hover cleanup on sidebar
+  close/pattern open, editable settings, display-only network sample maps, and
+  `:StrdlVisual` gating), and the response wizard
   `scripts/sidebar-manual.mjs` is prepared; the manual interaction checklist in
   `TEST_PLAN.md` has not been executed, so the item is not Done.
 - **Problem:** R-63 / [ADR-0040](adr/0040-strudel-resource-sidebar.md) delivered
@@ -102,8 +105,8 @@ line is ticked only when validation commands and results are recorded in
   - Reconcile [`STRDL_SIDEBAR_PLAN.md`](STRDL_SIDEBAR_PLAN.md) status and
     mapping with the archived R-63 evidence.
   - Extend [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua) so
-    the new assertions fail on pre-change code; keep opt-in default, right-side
-    placement, no-focus, cleanup, and no-evaluation assertions.
+    the new assertions fail on pre-change code; keep the default-on behavior,
+    right-side placement, no-focus, cleanup, and no-evaluation assertions.
   - Record a manual interaction checklist (open/toggle, `<CR>`, `i`, `/`,
     `follow_cursor`, close/`WinClosed`/stop-state/`VimLeavePre`) in
     [`TEST_PLAN.md`](TEST_PLAN.md).
@@ -269,9 +272,11 @@ line is ticked only when validation commands and results are recorded in
   view. The user needs those five sections in one right-hand surface without
   new dependencies.
 - **Outcome:** `strdl://sidebar` gains clickable top tabs for `patterns`,
-  `sounds`, `reference`, `console`, and `settings`, with offline local data,
-  bounded output, no evaluation on selection, no config writer, and no new
-  dependency. The default-on gate and no-focus behavior from ADR-0043 stay
+  `sounds`, `reference`, `console`, and `settings`, with bounded local data,
+  no evaluation on selection, no new dependency, and no config persistence.
+  Sounds lists the hidden page's network sample maps as display-only names;
+  settings edits an allowlisted set of values through a validated, session-only
+  `config.set`. The default-on gate and no-focus behavior from ADR-0043 stay
   intact.
 - **Depends on:** ADR-0040, ADR-0043, R-73 (manual checklist to be extended),
   R-74 for console data; archived R-62/R-63 for reference and data accessors.
@@ -279,10 +284,12 @@ line is ticked only when validation commands and results are recorded in
   - Tab row renders and switches with `1`–`5`, `<Tab>`, `<CR>`, and
     `<LeftMouse>`; focus stays in the code buffer.
   - Patterns lists trusted workspace/`.strudel` files recursively and opens
-    without evaluating; sounds stays offline; console is read-only; settings
-    performs no config mutation.
+    without evaluating; sounds stays fetch-free while showing registered network
+    map names; console is read-only; settings writes only allowlisted,
+    validated, session-only values.
   - `reference.sidebar.default_section` is validated; `strdl.sidebar.set_section`
-    is exported; failures-first tests cover each section.
+    and `strdl.config.set` are exported; failures-first tests cover each section
+    and settings edits.
   - `NO_COLOR=1 make verify` and `git diff --check` green; manual tab checklist
     recorded before the item is `Done`.
 - **Evidence/owner:** [`docs/SIDEBAR_TABS_PLAN.md`](SIDEBAR_TABS_PLAN.md),

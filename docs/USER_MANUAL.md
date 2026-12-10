@@ -223,11 +223,14 @@ strdl` and its sub-tags resolve.
    :StrdlPanic         " cancel pending/auto eval, then mute, stop, and hush
    ```
 
-7. Optionally see visuals by evaluating code with a graphics call, for example
-   `note("c4 e4")._pianoroll()`. With `image.nvim` configured, the real canvas
-   frame appears inline under the evaluated line. If it cannot render, one
-   notice is shown and no visual is drawn; audio is unaffected. The
-   `:StrdlVisual*` commands are retired no-ops that only print this guidance.
+7. Optionally see visuals: enable inline frames with `:StrdlVisual on`
+   (`:StrdlVisual` toggles, `:StrdlVisual off` disables) and evaluate code with
+   a graphics call, for example `note("c4 e4")._pianoroll()`. Evaluation is
+   audio-only while visuals are off. With `image.nvim` configured, the real
+   canvas frame appears inline under the evaluated line. If it cannot render,
+   one notice is shown and no visual is drawn; audio is unaffected.
+   `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` are
+   retired no-ops that only print guidance.
 
 8. When finished:
 
@@ -511,11 +514,15 @@ evaluation is unaffected, and there is no text fallback.
 Hydra may still run in the hidden engine when WebGL is available, but there is
 no Hydra visual surface in Neovim.
 
-### 8.3 Retired commands and status
+### 8.3 Visual commands and status
 
-- `:StrdlVisual`, `:StrdlVisualStop`, `:StrdlVisualSummary`, and
-  `:StrdlVisualSnapshot` are retired compatibility no-ops that print guidance;
-  they open nothing, write no PNG, and produce no text summary.
+- `:StrdlVisual on|off|toggle` enables, disables, or toggles inline image
+  frames. Evaluation is audio-only while visuals are off; disabling also clears
+  active images. `strdl.set_visual(bool)` and `strdl.toggle_visual()` drive the
+  same facade.
+- `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` are
+  retired compatibility no-ops that print guidance; they open nothing, write
+  no PNG, and produce no text summary.
 - `strdl.visual.show/stop/summary/snapshot/visibility` are retired the same way.
 - `strdl.visual.status()` reports `{ enable, backend, session, image }`.
 - Inline images are cleared on stop, disconnect, `:StrdlQuit`, and `VimLeavePre`.
@@ -598,7 +605,7 @@ disable writing them.
 
 ### 9.4 Sidebar
 
-The sidebar is enabled by default. Run `:StrdlReference` to open the right-hand
+The sidebar is enabled by default. Run `:StrdlSidebar` to open the right-hand
 `strdl://sidebar` as a normal vertical split; set
 `reference.sidebar.enable = false` in `setup()` if you want to disable it. It is resizable with `:vertical resize 60`, `<C-w>>`/`<C-w><`, mouse
 drags, or `+`/`-` while the cursor is in the sidebar. It never takes focus on
@@ -607,25 +614,37 @@ sections:
 
 - `patterns` — trusted `.strudel`/`.strdl` files under the workspace root and
   configured snippet roots; `<CR>` opens a file without evaluating it.
-- `sounds` — local sample files from `workspace.sample_root` and a small
-  offline synth list; network sample maps are not shown.
+- `sounds` — local sample files from `workspace.sample_root`, a small offline
+  synth list, and the network sample maps registered by the hidden page (the
+  sidebar displays them but never fetches them).
 - `reference` — Current, Reference, Resources, and Live set; method rows show
-  names only, `<CR>` opens full docs or resources, `i` copies an example to a
-  scratch buffer, `/` filters.
+  names only, `<CR>` is a no-op because the hover already shows the detail,
+  `i` copies an example to a scratch buffer, `/` filters.
 - `console` — status, recent logs, advisory counters, and event schemas; `R`
   refreshes it.
-- `settings` — read-only config values plus existing safe toggles; it never
-  writes config.
+- `settings` — read-only summary values plus validated editable settings:
+  boolean rows toggle on `<CR>`, other rows prompt for a value, width and inline
+  visuals apply immediately, and every edit is session-only (nothing writes
+  config). Existing safe actions (mute, auto-eval toggle, audio consent) are
+  listed separately.
 
 Switch tabs with `1`–`5`, `<Tab>`, `<CR>` on a tab, or a mouse click on the tab
 row. Move the cursor onto any row (or press `K`) for an immediate LSP-style
 markdown hover placed beside the left edge of the sidebar, not over it:
 reference methods show their full description, parameters, aliases, and
-examples; patterns, sounds, resources, and toggles show their own details. The
-hover never takes focus and closes when you leave the sidebar window. `q` or `<Esc>` closes the sidebar. `reference.sidebar.default_section`
+examples; patterns, sounds, resources, toggles, and settings show their own
+details. The hover never takes focus and closes when you leave the sidebar
+window or close the sidebar. `q` or `<Esc>` closes the sidebar. `reference.sidebar.default_section`
 (default `reference`), `width`, and `follow_cursor` are validated config keys.
-`:StrdlReference <section>` switches tabs; any other word pins a reference
-entry. See ADR-0043 and `docs/SIDEBAR_TABS_PLAN.md`.
+`:StrdlSidebar <section>` opens the sidebar and switches tabs.
+`:StrdlSidebar <word>` shows only a compact bottom-right popup with that
+word's reference detail; the full sidebar stays closed and the popup closes on
+cursor movement or `q` / `<Esc>` / `<CR>`. Use `strdl.sidebar.pin(word)` to pin
+the sidebar's Current section. `:StrdlReference [filter]` searches the
+reference catalogue with Telescope (or `vim.ui.select` when Telescope is not
+installed): the preview shows method detail, and `<C-i>` inserts the selected
+method's first example at the cursor. See ADR-0043 and
+`docs/SIDEBAR_TABS_PLAN.md`.
 
 ---
 
@@ -713,7 +732,7 @@ require('strdl').setup({
   },
 
   visual = {
-    enable = true,
+    enable = false, -- :StrdlVisual on enables inline frames
     inline = { image_backend = 'image.nvim' },
     image = { fps = 6, max_frame_bytes = 1048576 },
   },
@@ -764,8 +783,8 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
 | `:StrdlEnableAudio` | Grant per-session audio consent |
-| `:StrdlVisual [source] [layout]` / `:StrdlVisualStop [source]` | Retired no-ops (image-only guidance) |
-| `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (no summary or PNG) |
+| `:StrdlVisual [on\|off\|toggle]` | Enable/disable/toggle inline image visuals; eval is audio-only while off |
+| `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Local exports |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | External I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers |
@@ -904,7 +923,7 @@ start it prints the full negotiated handshake rather than guessing versions.
 | Evaluation refused for valid-looking code | Known grammar gaps; `runtime.safety.require_parse_ok` is `true` by default |
 | Auto-eval changed playback | `auto_eval_mode` defaults to `refresh_only`; it cannot start a set |
 | A fragment wiped named `$:` patterns | Fragments use `should_hush = false`; an unsafe fragment falls back to buffer eval |
-| No inline image but audio works | Check that the code has a graphics call, `image.nvim` is configured, and terminal graphics work; one notice is shown when rendering fails |
+| No inline image but audio works | Enable visuals with `:StrdlVisual on` (`:StrdlVisual` toggles), confirm the code has a graphics call, `image.nvim` is configured, and terminal graphics work; one notice is shown when rendering fails |
 | Hydra is blank but audio works | Hydra needs WebGL and has no Neovim visual surface; no image is rendered from it |
 | Image remains after disconnect | Inline images clear on disconnect/stop/quit; `:StrdlVisualStop` is a retired no-op |
 | Snippet path rejected | `snippets.trust_external` mode; accept via `strdl.workspace.accept_external(path)` in `warn` mode |

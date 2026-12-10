@@ -3,15 +3,15 @@
 // Opt-in only: never called by tests/run.sh, make check, make verify, or CI.
 // See docs/TEST_PLAN.md (Native resource sidebar) for the checklist contract.
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/sidebar-manual/results');
-export const CHECKLIST_FILE = join(REPO_ROOT, 'tests/fixtures/sidebar/checklist.strudel');
 export const CHECKLIST_VERSION = 'strdl/sidebar-manual/1';
 
 export const CASES = Object.freeze([
@@ -20,33 +20,34 @@ export const CASES = Object.freeze([
     title: 'open on the right without taking focus',
     env: {},
     steps: [
-      'Run :StrdlReference',
+      'Run :StrdlSidebar',
       'Confirm a right-hand strdl://sidebar window opens and focus stays in the code buffer',
       'Confirm the source buffer is unchanged and no default mapping was added',
     ],
     check: 'right-hand window, no focus change, source buffer untouched',
   },
   {
-    id: 'S002-pin',
-    title: 'pin a reference word',
-    env: { OPEN: '1' },
+    id: 'S002-word-popup',
+    title: 'show a reference word popup',
+    env: {},
     steps: [
-      'Run :StrdlReference note',
-      'Confirm the Current section shows the pinned word with signature and an example',
-      'Run :StrdlReference with no word and confirm Current clears',
+      'Run :StrdlSidebar note',
+      'Confirm the full sidebar does not open',
+      'Confirm a compact popup appears in the bottom right with note detail',
+      'Move the cursor or press q and confirm the popup closes',
     ],
-    check: 'pin and clear update Current without editing the source buffer',
+    check: 'word argument shows only a compact popup and never opens the full sidebar',
   },
   {
     id: 'S003-detail',
-    title: 'open bounded reference detail',
+    title: 'reference rows rely on hover, not a second window',
     env: { OPEN: '1' },
     steps: [
-      'Move the cursor onto a Reference row and press <CR>',
-      'Confirm a bounded detail window opens for that function',
-      'Press q or <Esc> and confirm it closes without evaluating anything',
+      'Move the cursor onto a Reference row and confirm the immediate hover shows the full detail',
+      'Press <CR> and confirm no second/detail window opens and nothing is evaluated',
+      'Confirm the hover remains the only detail surface',
     ],
-    check: 'detail opens and closes; no evaluation and no buffer mutation',
+    check: 'hover is the only detail surface; <CR> is inert and no buffer changes',
   },
   {
     id: 'S004-resources',
@@ -87,7 +88,7 @@ export const CASES = Object.freeze([
     title: 'follow the cursor only for known words',
     env: { FOLLOW: '1' },
     steps: [
-      'Run :StrdlReference to open the sidebar',
+      'Run :StrdlSidebar to open the sidebar',
       'Place the cursor on note in the code buffer and wait for the debounce',
       'Confirm Current updates to note',
       'Move to a word with no reference entry and confirm Current does not change',
@@ -100,7 +101,7 @@ export const CASES = Object.freeze([
     env: { OPEN: '1' },
     steps: [
       'Press q and confirm the sidebar window and buffer are gone',
-      'Reopen with :StrdlReference, then close with :close',
+      'Reopen with :StrdlSidebar, then close with :close',
       'Confirm WinClosed cleanup leaves no sidebar window, buffer, or autocmds',
     ],
     check: 'q and WinClosed both tear down cleanly',
@@ -152,15 +153,15 @@ export const CASES = Object.freeze([
   },
   {
     id: 'S013-sounds',
-    title: 'use the offline sound bank',
+    title: 'use the local sound bank and network map names',
     env: { OPEN: '1', SECTION: 'sounds' },
     steps: [
-      'Confirm local sample files and offline synth names are listed',
-      'Confirm network sample maps are explicitly not listed',
+      'Confirm local sample files, offline synth names, and network sample map names (for example uzu-drumkit) are listed',
+      'Confirm the network maps are display-only: no fetch, cache, or consent prompt occurs',
       'Press <CR> on a sound row and confirm a scratch buffer opens with s("name")',
-      'Confirm no evaluation, network call, or consent prompt occurred',
+      'Confirm no evaluation occurred',
     ],
-    check: 'sounds stays local and selects into scratch content only',
+    check: 'local bank plus display-only network map names; selection never fetches or evaluates',
   },
   {
     id: 'S014-console',
@@ -175,14 +176,16 @@ export const CASES = Object.freeze([
   },
   {
     id: 'S015-settings',
-    title: 'read settings and use a safe toggle',
+    title: 'edit settings and use a safe action',
     env: { OPEN: '1', SECTION: 'settings' },
     steps: [
-      'Confirm config values render as read-only text',
-      'Press <CR> on mute / unmute and confirm the toggle applies',
+      'Confirm config values and editable settings render',
+      'Press <CR> on a boolean setting (for example inline visuals) and confirm it flips',
+      'Press <CR> on sidebar width, enter 52, and confirm the sidebar resizes',
+      'Press <CR> on mute / unmute and confirm the action applies',
       'Confirm no project config file or setup options were written',
     ],
-    check: 'settings exposes only existing toggles and performs no config mutation',
+    check: 'settings toggle or prompt, validate, apply, and stay session-only',
   },
   {
     id: 'S016-hover',
@@ -209,7 +212,59 @@ export const CASES = Object.freeze([
     ],
     check: 'normal resize commands and mouse drags change the sidebar width',
   },
+  {
+    id: 'S018-reference-picker',
+    title: 'search reference entries with the picker',
+    env: {},
+    steps: [
+      'Run :StrdlReference',
+      'Confirm the reference picker opens (Telescope when installed, vim.ui.select otherwise)',
+      'Confirm the preview shows the method detail, not Strudel code',
+      'Type note to filter, then press <C-i> and confirm the first example is inserted at the cursor',
+    ],
+    check: 'picker previews reference info and inserts an example via <C-i>',
+  },
+  {
+    id: 'S019-visual-gate',
+    title: 'toggle inline visuals from the command',
+    env: {},
+    steps: [
+      'Run :StrdlInfo and confirm visual: enable=false (eval is audio-only by default)',
+      'Run :StrdlVisual on, then :StrdlInfo and confirm enable=true',
+      'Run :StrdlVisual off and confirm enable=false with no error',
+      'Run bare :StrdlVisual twice and confirm it toggles the same state',
+    ],
+    check: ':StrdlVisual on|off|toggle flips visual state; eval is audio-only while off',
+  },
 ]);
+
+export function render_case_buffer(testCase) {
+  const steps = (testCase.steps || []).map((step, index) => `//   ${index + 1}. ${step}`)
+  return [
+    `// @strdl title: Sidebar checklist ${testCase.id}`,
+    '// @strdl tags: test, sidebar, manual',
+    `// @strdl description: ${testCase.title}`,
+    `// CASE ${testCase.id} — ${testCase.title}`,
+    '// Commands to validate in this case:',
+    ...steps,
+    `// Check: ${testCase.check}`,
+    '// Full checklist: tests/fixtures/sidebar/checklist.strudel',
+    '// Return with :q (or :qa!) when done, then record the result in the wizard.',
+    '',
+    'const notes = note("<c4 e4 g4>*2").gain(0.02)',
+    '',
+    's("bd sd hh*2")',
+    '',
+  ].join('\n')
+}
+
+function print_case(testCase, index, total, label) {
+  process.stdout.write(`\n[${index + 1}/${total}] ${label}: ${testCase.id} — ${testCase.title}\n`)
+  for (const step of testCase.steps) {
+    process.stdout.write(`  ${step}\n`)
+  }
+  process.stdout.write(`  check: ${testCase.check}\n`)
+}
 
 function parseArgs(argv) {
   const options = {
@@ -255,12 +310,12 @@ function usage() {
   ].join('\n');
 }
 
-function launchNeovim(testCase) {
+function launchNeovim(testCase, file) {
   const script = join(REPO_ROOT, 'scripts/sidebar-session.sh');
   const env = {
     ...process.env,
     STRDL_SIDEBAR_CASE: testCase.id,
-    STRDL_SIDEBAR_FILE: CHECKLIST_FILE,
+    STRDL_SIDEBAR_FILE: file,
   };
   for (const [key, value] of Object.entries(testCase.env)) {
     env[`STRDL_SIDEBAR_${key}`] = value;
@@ -324,21 +379,23 @@ async function wizard(options) {
   const totals = { pass: 0, fail: 0, skip: 0, note: 0 };
   const failures = [];
 
+  const work_dir = mkdtempSync(join(tmpdir(), 'strdl-sidebar-manual-'));
   process.stdout.write(`Sidebar UX checklist: ${cases.length} case(s)\n`);
   process.stdout.write(`Results: ${resultsFile}\n`);
-  process.stdout.write('Run each case in Neovim; its exact commands are in the buffer comments.\n');
+  process.stdout.write('Next-case details print before Neovim opens, then repeat after it closes.\n');
+  process.stdout.write('The opened buffer carries the commands for the current case.\n');
   process.stdout.write('Then record the result. Checklist: docs/TEST_PLAN.md\n\n');
 
   try {
     for (const [index, testCase] of cases.entries()) {
-      process.stdout.write(`[${index + 1}/${cases.length}] ${testCase.id} — ${testCase.title}\n`);
-      for (const step of testCase.steps) {
-        process.stdout.write(`  ${step}\n`);
-      }
-      process.stdout.write(`  check: ${testCase.check}\n`);
+      const file = join(work_dir, `${testCase.id}.strudel`);
+      writeFileSync(file, render_case_buffer(testCase));
+      print_case(testCase, index, cases.length, 'NEXT CASE');
       if (!options.noLaunch) {
-        const problem = launchNeovim(testCase);
+        const problem = launchNeovim(testCase, file);
         if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the sidebar\n`);
+        // Neovim's alternate screen can erase the pre-launch print.
+        print_case(testCase, index, cases.length, 'TEST THIS CASE');
       }
 
       let status = null;
@@ -368,6 +425,7 @@ async function wizard(options) {
     }
   } finally {
     prompt.close();
+    rmSync(work_dir, { recursive: true, force: true });
   }
   return summarize(totals, failures, resultsFile);
 }

@@ -23,10 +23,12 @@ criteria; a phase is not complete until its checks are recorded in
 1. Render a top tab line in `strdl://sidebar` with five sections:
    `patterns`, `sounds`, `reference`, `console`, `settings`.
 2. Add `reference.sidebar.default_section` (default `reference`) with
-   validation; preserve `enable = false`, `width`, and `follow_cursor`.
+   validation; preserve `enable = true`, `width`, and `follow_cursor`.
+   `:StrdlSidebar` owns the sidebar and `:StrdlReference` is the separate
+   reference picker (see Phase 5).
 3. Add `sidebar.set_section(name)` and expose it as `strdl.sidebar.set_section`.
-   `:StrdlReference <arg>` switches tabs when the arg names a section, else pins
-   a word.
+   `:StrdlSidebar <arg>` switches tabs when the arg names a section, else shows
+   a compact word popup.
 4. Support keys `1`–`5`, `<Tab>`, `<CR>` on a tab, and `<LeftMouse>` on the tab
    row. Switching must not move focus out of the code buffer. The sidebar is a
    normal right-hand split, resizable with `:vertical resize`, `<C-w>>`, mouse
@@ -52,21 +54,26 @@ dispatch, config validation, and no-focus behavior.
 
 1. List local sample files from `workspace.sample_root` via `strdl.samples.available()`.
 2. Add a small curated offline synth-name list (`sine`, `saw`, `triangle`, `square`)
-   with a source note in code; no network sample maps.
-3. Render both groups with bounded counts; selecting a row inserts its name or
+   with a source note in code.
+3. List the seven network sample maps registered by the hidden page (ADR-0031)
+   as display-only names; the sidebar must not fetch, cache, or register them.
+4. Render all groups with bounded counts; selecting a row inserts its name or
    path into a scratch buffer only.
 
-**Exit:** tests cover offline rendering and absence of network/consent calls.
+**Exit:** tests cover local/offline rendering, display-only network map names,
+and absence of network/consent calls.
 
 ## Phase 4 — Console and settings sections (depends on Phase 1)
 
 1. Console: aggregate `strdl.status()`, bounded `logs.entries()`, `perf.snapshot()`
    counters, and event-schema names; `R` refreshes.
-2. Settings: read-only `config.get()` view plus existing toggles
-   (`mute`, `toggle_auto_eval`, audio consent, sidebar options). No config writer.
+2. Settings: `config.get()` values plus validated editable settings through a
+   session-only `config.set(path, value)` writer (allowlisted paths, boolean
+   toggle or prompted value, no persistence), plus existing actions
+   (`mute`, `toggle_auto_eval`, audio consent).
 
-**Exit:** tests cover bounded console lines and that settings performs no config
-mutation.
+**Exit:** tests cover bounded console lines and that settings edits are
+validated, allowlisted, and session-only (no config file write).
 
 ## Phase 5 — Verification and documentation (depends on Phases 1–4)
 
@@ -81,6 +88,7 @@ mutation.
 ## Non-goals
 
 - neo-tree/plenary/nui dependency or custom source (ADR-0043 alternatives).
-- Network sample maps in the sounds section (ADR-0031 remains authoritative).
-- Editable settings, `config.set`, persistence, or project-config mutation.
+- Fetching, caching, or registering network sample maps in the sounds section;
+  only display of names the hidden page already registered is allowed.
+- Config persistence or project-config mutation; settings edits are session-only.
 - New protocol fields, telemetry, visible browser, or default mapping.

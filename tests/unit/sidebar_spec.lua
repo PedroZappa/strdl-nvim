@@ -147,7 +147,8 @@ test.run('sidebar tab row switches between five sections', function()
   test.eq(contains(lines, '## Sounds'), true, 'local samples are listed')
   test.eq(contains(lines, 'Offline synths'), true, 'offline synth group is listed')
   test.eq(contains(lines, '    sine'), true, 'curated synth names are listed')
-  test.eq(contains(lines, 'network sample maps'), true, 'network maps are explicitly excluded')
+  test.eq(contains(lines, 'Network sample maps'), true, 'network maps are listed')
+  test.eq(contains(lines, 'uzu-drumkit'), true, 'registered sample maps are shown')
 
   test.eq(sidebar.set_section('console'), true, 'console section opens')
   lines = sidebar.build()
@@ -159,7 +160,9 @@ test.run('sidebar tab row switches between five sections', function()
   local before = config.get().reference.sidebar.follow_cursor
   lines = sidebar.build()
   test.eq(contains(lines, '## Settings'), true, 'settings section is rendered')
-  test.eq(contains(lines, '## Toggles'), true, 'safe toggles are rendered')
+  test.eq(contains(lines, '## Editable settings (Enter to change)'), true, 'editable settings are rendered')
+  test.eq(contains(lines, 'sidebar width: 40'), true, 'editable values show current config')
+  test.eq(contains(lines, '## Actions (Enter to apply)'), true, 'safe actions are rendered')
   test.eq(config.get().reference.sidebar.follow_cursor, before, 'rendering settings does not mutate config')
   sidebar.shutdown()
 end)
@@ -212,6 +215,7 @@ test.run('sidebar hover shows method details like K', function()
   test.eq(vim.api.nvim_get_hl(0, { name = 'StrdlHoverTitle' }).bold, true, 'title highlight is bold')
   vim.api.nvim_set_current_win(original)
   sidebar.close()
+  test.eq(vim.api.nvim_win_is_valid(hover_win), false, 'hover closes with the sidebar')
 end)
 
 test.run('sidebar hover follows the cursor immediately', function()
@@ -279,6 +283,36 @@ test.run('sidebar mouse mapping tolerates an empty mouse position', function()
   vim.fn.getmousepos = original
   test.eq(ok, true, 'empty mouse position does not raise an error')
   sidebar.close()
+end)
+
+test.run('StrdlReference word shows a compact bottom-right popup', function()
+  reference.setup({ path = fixture })
+  sidebar.shutdown()
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.show_word('note'), true, 'word popup opens')
+  test.eq(sidebar.is_open(), false, 'full sidebar is not opened')
+  local popup
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == candidate then
+        seen = true
+      end
+    end
+    if not seen then
+      popup = candidate
+    end
+  end
+  test.ok(popup ~= nil, 'popup window exists')
+  local config = vim.api.nvim_win_get_config(popup)
+  test.eq(config.relative, 'editor', 'popup is editor-relative')
+  test.ok(config.row >= vim.o.lines - 16, 'popup is near the bottom')
+  test.ok(config.col >= vim.o.columns - 55, 'popup is near the right edge')
+  local bufnr = vim.api.nvim_win_get_buf(popup)
+  local first = vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)[1] or ''
+  test.eq(first:find('strdl reference', 1, true), nil, 'popup title omits the prefix')
+  sidebar.close_word()
+  test.eq(vim.api.nvim_win_is_valid(popup), false, 'popup closes')
 end)
 
 sidebar.shutdown()

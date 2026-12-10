@@ -44,6 +44,11 @@ local function clear()
   end
 end
 
+function M.clear_images()
+  clear()
+  return true
+end
+
 function M.attach(session)
   if state.unsubscribe then
     pcall(state.unsubscribe)

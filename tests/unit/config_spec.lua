@@ -123,6 +123,17 @@ test.run('unknown keys are dropped and LSP settings are whitelisted', function()
   test.eq(settings.strudelLsp.extra, nil, 'unknown LSP namespace dropped')
 end)
 
+test.run('config.set applies validated session-only edits', function()
+  test.ok(config.setup({}), 'config setup succeeds')
+  test.eq(config.get().visual.enable, false, 'visuals are audio-only by default')
+  local ok, err = config.set('reference.sidebar.width', 52)
+  test.eq(ok, true, 'valid width is accepted')
+  test.eq(config.get().reference.sidebar.width, 52, 'width is updated')
+  test.eq(config.set('reference.sidebar.width', 4), false, 'invalid width is rejected')
+  test.eq(config.get().reference.sidebar.width, 52, 'invalid edit leaves config unchanged')
+  test.eq(config.set('config_version', 2), false, 'readonly paths are refused')
+end)
+
 vim.notify = original_notify
 
 test.finish()

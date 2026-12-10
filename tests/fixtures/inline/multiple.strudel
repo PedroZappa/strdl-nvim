@@ -1,10 +1,10 @@
 // Manual test sequence:
 //   1. Open this file in Neovim with this checkout on runtimepath.
 //   2. :StrdlStart
-//   3. :StrdlEval (no audio grant needed; eval runs refresh-only)
-//   4. Expect two inline image widgets, one below each source line. Without
+//   3. :StrdlVisual on
+//   4. :StrdlEval (no audio grant needed; eval runs refresh-only)
+//   5. Expect two inline image widgets, one below each source line. Without
 //      image.nvim, a notice is shown and no visual is rendered.
-//   5. :StrdlVisualSummary
-//   6. :StrdlVisualStop then :StrdlQuit
+//   6. :StrdlVisual off then :StrdlQuit
 note("c4 g3 e4 d4")._pianoroll()
 s("bd sd hh")._punchcard()

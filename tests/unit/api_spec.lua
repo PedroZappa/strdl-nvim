@@ -70,6 +70,7 @@ local fake_api = {
   show_info = recorder('show_info'),
   overview = recorder('overview'),
   tutorial = recorder('tutorial'),
+  set_visual = recorder('set_visual'),
   toggle_visual = recorder('toggle_visual'),
   health = recorder('health'),
   health_report = recorder('health_report'),
@@ -91,8 +92,11 @@ local fake_api = {
   ui = { show_history = recorder('ui.show_history') },
   sidebar = {
     toggle = recorder('sidebar.toggle'),
+    open = recorder('sidebar.open'),
     set_section = recorder('sidebar.set_section'),
+    show_word = recorder('sidebar.show_word'),
   },
+  reference_pick = recorder('reference_pick'),
   visual = {
     show = recorder('visual.show'),
     stop = recorder('visual.stop'),
@@ -116,7 +120,7 @@ test.run('public strdl surface delegates to the canonical API', function()
     'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute',
     'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'logs',
     'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
-    'toggle_auto_eval', 'history', 'health', 'health_report',
+    'toggle_auto_eval', 'history', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report',
   }
   for _, name in ipairs(names) do
     test.eq(strdl[name], fake_api[name], 'strdl.' .. name .. ' uses the canonical API')
@@ -140,7 +144,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
     'StrdlRestartLsp', 'StrdlDiagnostics', 'StrdlStart', 'StrdlQuit',
     'StrdlConnect', 'StrdlDisconnect', 'StrdlEnableAudio',
     'StrdlToggleAutoEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
-    'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlReference', 'StrdlVisual',
+    'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlSidebar', 'StrdlReference', 'StrdlVisual',
     'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot',
   }
   local registered = vim.api.nvim_get_commands({})
@@ -181,14 +185,22 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('Strdl')
   vim.cmd('StrdlSnippets drums')
   test.eq(calls['snippets.pick'][1].filter, 'drums', 'snippet filter reaches the API')
-  vim.cmd('StrdlReference note')
-  test.eq(calls['sidebar.toggle'][1], 'note', 'reference word reaches the sidebar API')
-  vim.cmd('StrdlReference console')
+  vim.cmd('StrdlSidebar')
+  test.eq(calls['sidebar.toggle'][1], nil, 'bare command toggles the sidebar')
+  vim.cmd('StrdlSidebar note')
+  test.eq(calls['sidebar.show_word'][1], 'note', 'reference word shows a compact popup')
+  vim.cmd('StrdlSidebar console')
+  test.ok(calls['sidebar.open'] ~= nil, 'section command opens the sidebar')
   test.eq(calls['sidebar.set_section'][1], 'console', 'section name switches through the sidebar API')
+  vim.cmd('StrdlReference note')
+  test.eq(calls.reference_pick[1].filter, 'note', 'reference command opens the picker with a filter')
 
-  vim.cmd('StrdlVisual draw split')
-  test.eq(calls['visual.show'][1].source, 'draw', 'visual source reaches the API')
-  test.eq(calls['visual.show'][1].layout, 'split', 'visual layout reaches the API')
+  vim.cmd('StrdlVisual')
+  test.ok(calls.toggle_visual ~= nil, 'bare visual command toggles inline visuals')
+  vim.cmd('StrdlVisual on')
+  test.eq(calls.set_visual[1], true, 'on enables inline visuals')
+  vim.cmd('StrdlVisual off')
+  test.eq(calls.set_visual[1], false, 'off disables inline visuals')
   vim.cmd('StrdlVisualStop hydra')
   test.eq(calls['visual.stop'][1].source, 'hydra', 'visual stop target reaches the API')
   vim.cmd('StrdlVisualSummary')
@@ -205,13 +217,13 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   end
 end)
 
-test.run('StrdlReference command delegates through the public strdl surface', function()
+test.run('StrdlSidebar command delegates through the public strdl surface', function()
   local commands = require('strdl.commands')
   local strdl = require('strdl')
-  pcall(vim.api.nvim_del_user_command, 'StrdlReference')
+  pcall(vim.api.nvim_del_user_command, 'StrdlSidebar')
   commands.setup(strdl)
-  vim.cmd('StrdlReference gain')
-  test.eq(calls['sidebar.toggle'][1], 'gain', 'word reaches the public sidebar namespace')
+  vim.cmd('StrdlSidebar gain')
+  test.eq(calls['sidebar.show_word'][1], 'gain', 'word reaches the public sidebar namespace')
 end)
 
 test.finish()

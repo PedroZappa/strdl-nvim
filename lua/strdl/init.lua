@@ -37,7 +37,7 @@ local api_names = {
   'start', 'quit', 'connect', 'disconnect', 'grant_autoplay',
   'logs', 'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
   'toggle_auto_eval', 'auto_eval_enabled', 'history', 'info', 'show_info',
-  'overview', 'dashboard', 'tutorial', 'toggle_visual', 'health', 'health_report', 'bootstrap',
+  'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report', 'bootstrap',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
   'checkhealth', 'on_filetype',

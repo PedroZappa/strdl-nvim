@@ -165,7 +165,9 @@ Known boundaries that are **not** failures:
   options today; only `_animate`'s `smear` is read from source.
 - There is no Hydra visual surface in Neovim; Hydra in the hidden engine is not
   part of this matrix.
-- `:StrdlVisual*` commands are retired no-ops and cannot display a visual.
+- `:StrdlVisual on|off|toggle` gates whether inline frames render (off by
+  default); the `:StrdlVisualStop`/`Summary`/`Snapshot` variants are retired
+  no-ops and cannot display a visual.
 
 Failure triage:
 

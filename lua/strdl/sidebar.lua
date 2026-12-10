@@ -31,6 +31,17 @@ local SECTION_INFO = {
   settings = 'Read-only configuration values and existing safe toggles. No config write or persistence occurs here.',
 }
 local SYNTH_NAMES = { 'sine', 'saw', 'triangle', 'square' }
+-- Registered by the hidden page (runtime-helper/public/index.html) under
+-- ADR-0031. Displayed here only; the plugin never fetches them itself.
+local SAMPLE_MAPS = {
+  { name = 'tidal-drum-machines', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json' },
+  { name = 'Dirt-Samples', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/Dirt-Samples.json' },
+  { name = 'piano', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/piano.json' },
+  { name = 'vcsl', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/vcsl.json' },
+  { name = 'mridangam', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/mridangam.json' },
+  { name = 'uzu-drumkit', url = 'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json' },
+  { name = 'tidal-drum-machines-alias', url = 'https://raw.githubusercontent.com/todepond/samples/main/tidal-drum-machines-alias.json' },
+}
 local MAX_PER_CATEGORY = 12
 local MAX_REFERENCE_LINES = 48
 local MAX_RECENT_EVALS = 3
@@ -110,12 +121,17 @@ local state = {
   file_at = {},
   sound_at = {},
   toggle_at = {},
+  setting_at = {},
   tab_spans = {},
   tab_line = nil,
   hover_win = nil,
   hover_timer = nil,
+  word_win = nil,
+  word_augroup = nil,
   debounce = nil,
 }
+
+local close_hover
 
 local function ensure_enabled()
   if not state.enabled then
@@ -285,7 +301,13 @@ local function render_sounds(lines, add, section, sound_at)
     add('    ' .. name)
     sound_at[#lines] = name
   end
-  add('  network sample maps are not listed (ADR-0031)')
+
+  section('Network sample maps')
+  for _, map in ipairs(SAMPLE_MAPS) do
+    add('    ' .. map.name .. '  ' .. first_line(map.url, 36))
+    sound_at[#lines] = map.name
+  end
+  add('  registered by the hidden page (ADR-0031); not fetched by the sidebar')
 end
 
 local function render_console(lines, add, section)
@@ -333,7 +355,36 @@ local function render_console(lines, add, section)
   add('  R refreshes this section')
 end
 
-local function render_settings(lines, add, section, toggle_at)
+local function config_value(path)
+  local node = config.get() or config.defaults()
+  for _, key in ipairs(vim.split(path, '.', { plain = true })) do
+    if type(node) ~= 'table' then
+      return nil
+    end
+    node = node[key]
+  end
+  return node
+end
+
+-- Session-only, validated edits (see config.set). Persistent changes still
+-- belong in setup() or .strdl/config.json; nothing here writes a file.
+local EDITABLE_SETTINGS = {
+  { path = 'reference.sidebar.width', label = 'sidebar width', kind = 'number' },
+  { path = 'reference.sidebar.follow_cursor', label = 'sidebar follow_cursor', kind = 'boolean' },
+  { path = 'reference.sidebar.default_section', label = 'sidebar default_section', kind = 'string' },
+  { path = 'visual.enable', label = 'inline visuals', kind = 'boolean' },
+  { path = 'visual.image.fps', label = 'visual image fps', kind = 'number' },
+  { path = 'runtime.eval.auto_eval_mode', label = 'auto-eval mode', kind = 'string' },
+  { path = 'runtime.eval.debounce_ms', label = 'eval debounce_ms', kind = 'number' },
+  { path = 'runtime.history.max_entries', label = 'history max_entries', kind = 'number' },
+  { path = 'diagnostics.update_in_insert', label = 'diagnostics in insert', kind = 'boolean' },
+  { path = 'lsp.completion.autotrigger', label = 'LSP autotrigger', kind = 'boolean' },
+  { path = 'ui.statusline', label = 'statusline', kind = 'boolean' },
+  { path = 'ui.eval_marks', label = 'eval marks', kind = 'boolean' },
+  { path = 'ui.logs', label = 'logs target', kind = 'string' },
+}
+
+local function render_settings(lines, add, section, toggle_at, setting_at)
   section('Settings')
   local cfg = config.get() or config.defaults()
   add('  enable: ' .. tostring(cfg.reference.sidebar.enable) .. '  width: ' .. tostring(cfg.reference.sidebar.width))
@@ -344,7 +395,15 @@ local function render_settings(lines, add, section, toggle_at)
   add('  visual: enable=' .. tostring(cfg.visual.enable) .. '  backend=' .. tostring(cfg.visual.inline.image_backend))
   add('  snippets.trust_external: ' .. tostring(cfg.snippets.trust_external))
 
-  section('Toggles (Enter to apply)')
+  section('Editable settings (Enter to change)')
+  for _, setting in ipairs(EDITABLE_SETTINGS) do
+    add('    ' .. setting.label .. ': ' .. tostring(config_value(setting.path)))
+    setting_at[#lines] = setting
+  end
+  add('  session-only; width and inline visuals apply immediately')
+  add('  persistent changes belong in setup() or .strdl/config.json')
+
+  section('Actions (Enter to apply)')
   local toggles = {
     {
       label = 'mute / unmute',
@@ -367,26 +426,11 @@ local function render_settings(lines, add, section, toggle_at)
         require('strdl.api').grant_autoplay()
       end,
     },
-    {
-      label = 'sidebar follow_cursor toggle',
-      detail = 'Toggles debounced Current-section updates for resolved Strudel words. Off by default.',
-      action = function()
-        local sidebar = require('strdl.sidebar')
-        local current = sidebar.status()
-        M.setup({
-          enable = current.enable,
-          width = current.width,
-          follow_cursor = not current.follow_cursor,
-          default_section = current.section,
-        })
-      end,
-    },
   }
   for _, toggle in ipairs(toggles) do
     add('    ' .. toggle.label)
     toggle_at[#lines] = toggle
   end
-  add('  persistent changes belong in setup() or .strdl/config.json')
 end
 
 function M.build()
@@ -396,6 +440,7 @@ function M.build()
   local file_at = {}
   local sound_at = {}
   local toggle_at = {}
+  local setting_at = {}
   local function add(value)
     lines[#lines + 1] = tostring(value)
   end
@@ -412,7 +457,7 @@ function M.build()
   elseif state.section == 'console' then
     render_console(lines, add, section)
   elseif state.section == 'settings' then
-    render_settings(lines, add, section, toggle_at)
+    render_settings(lines, add, section, toggle_at, setting_at)
   else
     render_reference(lines, add, section, entry_at, resource_at)
   end
@@ -422,6 +467,7 @@ function M.build()
   state.file_at = file_at
   state.sound_at = sound_at
   state.toggle_at = toggle_at
+  state.setting_at = setting_at
   return lines, entry_at, resource_at
 end
 
@@ -560,6 +606,7 @@ local function open_pattern(path)
   if type(path) ~= 'string' or path == '' then
     return false
   end
+  close_hover()
   vim.cmd('edit ' .. vim.fn.fnameescape(path))
   return true
 end
@@ -573,7 +620,7 @@ local function insert_sound(value)
   return true
 end
 
-local function close_hover()
+close_hover = function()
   if type(state.hover_timer) == 'number' then
     pcall(vim.fn.timer_stop, state.hover_timer)
     state.hover_timer = nil
@@ -582,6 +629,25 @@ local function close_hover()
     pcall(vim.api.nvim_win_close, state.hover_win, true)
   end
   state.hover_win = nil
+end
+
+local function reference_detail_lines(word)
+  if type(word) ~= 'string' or word == '' then
+    return nil
+  end
+  local entry = reference.lookup(word)
+  if not entry then
+    return nil
+  end
+  local detail = reference.detail(word)
+  local lines
+  if detail then
+    lines = vim.deepcopy(detail)
+    lines[1] = tostring(entry.longname or entry.name or word)
+  else
+    lines = { tostring(word), '', tostring(entry.description or '') }
+  end
+  return lines
 end
 
 local function hover_lines_for(line)
@@ -600,15 +666,8 @@ local function hover_lines_for(line)
   local entry = state.entry_at[line]
   if entry then
     local name = entry.name or ''
-    local detail = reference.detail(name)
-    local lines
-    if detail then
-      lines = vim.deepcopy(detail)
-      lines[1] = tostring(entry.longname or entry.name or name)
-    else
-      lines = { tostring(name), '', tostring(entry.description or '') }
-    end
-    return lines, name
+    return reference_detail_lines(name)
+      or { tostring(name), '', tostring(entry.description or '') }, name
   end
   local resource = state.resource_at[line]
   if resource then
@@ -647,7 +706,7 @@ local function hover_lines_for(line)
     return {
       '# ' .. sound,
       '',
-      'Offline sound name. Enter opens s("' .. sound .. '") in a scratch buffer.',
+      'Sound name from the offline bank or a display-only network map registered by the hidden page. Enter opens s("' .. sound .. '") in a scratch buffer.',
       '',
       'No evaluation, audio consent, or network access occurs.',
     }, 'Sound'
@@ -661,6 +720,17 @@ local function hover_lines_for(line)
       '',
       'Enter applies this toggle.',
     }, 'Toggle'
+  end
+  local setting = state.setting_at[line]
+  if setting then
+    return {
+      '# ' .. setting.label,
+      '',
+      'Config path: ' .. setting.path,
+      'Type: ' .. setting.kind,
+      '',
+      'Enter edits this session-only value; validation matches setup().',
+    }, 'Setting'
   end
   return {
     '# ' .. state.section,
@@ -689,7 +759,7 @@ local function hover_placement(lines)
   }
 end
 
-local function open_hover_float(lines)
+local function open_preview(lines, placement)
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
   vim.bo[bufnr].buftype = 'nofile'
@@ -703,12 +773,16 @@ local function open_hover_float(lines)
       end_col = #lines[1],
     })
   end
-  local winid = vim.api.nvim_open_win(bufnr, false, hover_placement(lines))
+  local winid = vim.api.nvim_open_win(bufnr, false, placement)
   vim.wo[winid].number = false
   vim.wo[winid].relativenumber = false
   vim.wo[winid].signcolumn = 'no'
   vim.wo[winid].wrap = true
   return winid
+end
+
+local function open_hover_float(lines)
+  return open_preview(lines, hover_placement(lines))
 end
 
 function M.hover()
@@ -720,6 +794,106 @@ function M.hover()
   close_hover()
   state.hover_win = open_hover_float(lines)
   return true
+end
+
+local function word_placement(lines)
+  local width = math.min(50, math.max(24, vim.o.columns - 4))
+  local height = math.min(#lines, 12, math.max(4, vim.o.lines - 4))
+  return {
+    relative = 'editor',
+    row = math.max(0, vim.o.lines - height - 2),
+    col = math.max(0, vim.o.columns - width - 2),
+    width = width,
+    height = height,
+    border = 'rounded',
+    focusable = false,
+  }
+end
+
+function M.close_word()
+  if state.word_augroup then
+    pcall(vim.api.nvim_del_augroup_by_id, state.word_augroup)
+    state.word_augroup = nil
+  end
+  if type(state.word_win) == 'number' and vim.api.nvim_win_is_valid(state.word_win) then
+    pcall(vim.api.nvim_win_close, state.word_win, true)
+  end
+  state.word_win = nil
+end
+
+-- :StrdlReference <word> shows only a compact reference popup in the bottom
+-- right. The full sidebar is not opened or focused.
+function M.show_word(word)
+  M.close_word()
+  local lines = reference_detail_lines(word)
+  if not lines then
+    vim.notify('strdl.nvim: no reference entry for ' .. tostring(word),
+      vim.log.levels.WARN, { title = 'strdl.nvim' })
+    return false
+  end
+  state.word_win = open_preview(lines, word_placement(lines))
+  local bufnr = vim.api.nvim_win_get_buf(state.word_win)
+  local opts = { buffer = bufnr, silent = true, nowait = true }
+  for _, key in ipairs({ 'q', '<Esc>', '<CR>' }) do
+    vim.keymap.set('n', key, M.close_word,
+      vim.tbl_extend('force', opts, { desc = 'Close Strudel reference popup' }))
+  end
+  state.word_augroup = vim.api.nvim_create_augroup('strdl_sidebar_word', { clear = true })
+  vim.api.nvim_create_autocmd('CursorMoved', {
+    group = state.word_augroup, once = true, callback = M.close_word,
+  })
+  vim.api.nvim_create_autocmd('WinLeave', {
+    group = state.word_augroup, once = true, callback = M.close_word,
+  })
+  return true
+end
+
+local function change_setting(setting)
+  local value = config_value(setting.path)
+  if setting.kind == 'boolean' then
+    local ok, err = config.set(setting.path, not value)
+    if not ok then
+      vim.notify('strdl.nvim: cannot set ' .. setting.path .. ': '
+        .. (type(err) == 'table' and table.concat(err, '; ') or tostring(err)),
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+      return
+    end
+    if setting.path == 'visual.enable' then
+      require('strdl.visual').set_enabled(not value)
+    elseif setting.path == 'reference.sidebar.follow_cursor' then
+      state.follow_cursor = not value
+    end
+    M.refresh()
+    return
+  end
+  vim.ui.input({
+    prompt = setting.label .. ' (' .. setting.kind .. '): ',
+    default = tostring(value),
+  }, function(input)
+    if input == nil or input == '' then
+      return
+    end
+    local parsed = input
+    if setting.kind == 'number' then
+      parsed = tonumber(input)
+      if parsed == nil then
+        vim.notify('strdl.nvim: ' .. setting.path .. ' expects a number',
+          vim.log.levels.WARN, { title = 'strdl.nvim' })
+        return
+      end
+    end
+    local ok, err = config.set(setting.path, parsed)
+    if not ok then
+      vim.notify('strdl.nvim: cannot set ' .. setting.path .. ': '
+        .. (type(err) == 'table' and table.concat(err, '; ') or tostring(err)),
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+      return
+    end
+    if setting.path == 'reference.sidebar.width' then
+      M.resize(parsed)
+    end
+    M.refresh()
+  end)
 end
 
 local function actions()
@@ -780,7 +954,8 @@ local function actions()
     end
     local entry = state.entry_at[line]
     if entry then
-      M.detail(entry.name)
+      -- The hover already shows full detail; Enter must not open a second
+      -- window over the same information.
       return
     end
     local resource = state.resource_at[line]
@@ -806,6 +981,12 @@ local function actions()
     if toggle then
       toggle.action()
       M.refresh()
+      return
+    end
+    local setting = state.setting_at[line]
+    if setting then
+      change_setting(setting)
+      return
     end
   end, vim.tbl_extend('force', opts, { desc = 'Open Strudel reference or resource' }))
   vim.keymap.set('n', 'i', function()
@@ -1008,6 +1189,7 @@ end
 
 function M.shutdown()
   M.close()
+  M.close_word()
   if state.augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil

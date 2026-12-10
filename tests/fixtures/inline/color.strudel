@@ -1,9 +1,9 @@
 // Manual test sequence:
 //   1. Open this file in Neovim with this checkout on runtimepath.
 //   2. :StrdlStart
-//   3. :StrdlEval
-//   4. Expect an inline image below this line; .color("red") should tint
+//   3. :StrdlVisual on
+//   4. :StrdlEval
+//   5. Expect an inline image below this line; .color("red") should tint
 //      active cells. Without image.nvim, no visual is rendered.
-//   5. :StrdlVisualSummary
-//   6. :StrdlVisualStop then :StrdlQuit
+//   6. :StrdlVisual off then :StrdlQuit
 note("c4 e4 g4").color("red")._pianoroll()

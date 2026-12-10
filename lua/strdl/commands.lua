@@ -68,14 +68,21 @@ function M.setup(api)
     api.show_info()
   end, { nargs = 0, desc = 'Show strdl.nvim buffer, parser, LSP, runtime, and visual state' })
 
-  define('StrdlReference', function(args)
+  define('StrdlSidebar', function(args)
     local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true }
     if sections[args.args] then
+      api.sidebar.open()
       api.sidebar.set_section(args.args)
+    elseif args.args ~= '' then
+      api.sidebar.show_word(args.args)
     else
-      api.sidebar.toggle(args.args)
+      api.sidebar.toggle()
     end
-  end, { nargs = '?', desc = 'Toggle the sidebar, switch a section tab, or pin a reference word' })
+  end, { nargs = '?', desc = 'Toggle the sidebar, switch a section tab, or show a reference word popup' })
+
+  define('StrdlReference', function(args)
+    api.reference_pick({ filter = args.args ~= '' and args.args or nil })
+  end, { nargs = '?', desc = 'Search Strudel reference entries with Telescope or the fallback picker' })
 
   define('StrdlEval', function(args)
     local parts = vim.split(args.args, '%s+', { trim = true })
@@ -203,26 +210,20 @@ function M.setup(api)
   end, { nargs = '?', desc = 'Browse local samples with Telescope or the vim.ui.select fallback' })
 
   define('StrdlVisual', function(args)
-    local parts = vim.split(args.args, '%s+', { trim = true })
-    local opts = {}
-    if parts[1] and parts[1] ~= '' then
-      opts.source = parts[1]
+    local action = vim.split(args.args, '%s+', { trim = true })[1] or 'toggle'
+    if action == 'on' then
+      api.set_visual(true)
+    elseif action == 'off' then
+      api.set_visual(false)
+    else
+      api.toggle_visual()
     end
-    if parts[2] and parts[2] ~= '' then
-      opts.layout = parts[2]
-    end
-    api.visual.show(opts)
   end, {
-    nargs = '*',
-    complete = function(arg_lead)
-      local sources = { 'draw', 'hydra', 'native', 'all' }
-      local layouts = { 'float', 'split', 'buffer', 'focus', 'inline' }
-      if arg_lead:find(' ', 1, true) then
-        return layouts
-      end
-      return vim.tbl_extend('force', sources, layouts)
+    nargs = '?',
+    complete = function()
+      return { 'on', 'off', 'toggle' }
     end,
-    desc = 'Start or join Strudel visual streams',
+    desc = 'Enable, disable, or toggle image-only inline visuals; eval stays audio-only',
   })
 
   define('StrdlVisualStop', function(args)

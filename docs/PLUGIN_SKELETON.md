@@ -220,7 +220,7 @@ Notes on the proposed tree:
 | `lua/strdl/editor/editing.lua` | Opt-in mini-notation spans and step navigation, structural scope selection reusing `eval.node_range`, bracket matching, and single-line indent. No default mappings. |
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, Formatter, and Reference adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
 | `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context, read-only entries/categories, and full detail; opt-in and never replaces LSP hover. |
-| `lua/strdl/sidebar.lua` | Opt-in native right-hand Strudel resource sidebar `strdl://sidebar` with Current, Reference, Resources, and Live set sections; no third-party dependency and no auto-evaluation. |
+| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with five tabbed sections (patterns, sounds, reference, console, settings), resizable split, immediate left-side hover, and session-only validated settings; no third-party dependency and no auto-evaluation. |
 | `lua/strdl/data/reference.json` | Generated, attributed subset of the vendored `@strudel/reference@1.2.2` dataset; rebuilt only by `make reference-refresh`. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
@@ -263,7 +263,7 @@ Notes on the proposed tree:
 | `lua/strdl/snippets.lua` | Snippet directory discovery, entry normalization, `vim.ui.select` fallback parity, load/insert/preview actions. |
 | `lua/telescope/_extensions/strdl.lua` | Thin Telescope entrypoint that registers the `strdl` extension and delegates to `lua/strdl/telescope.lua`. |
 | `lua/strdl/telescope.lua` | Shared picker implementation, syntax-highlighted preview, action mappings, and Telescope availability checks. |
-| `lua/strdl/visual.lua` | Image-only visual facade: installs eval autocmds, registers widget rows, ensures the transport pump, reports `strdl.visual.status()`, and keeps retired `:StrdlVisual*` APIs as compatibility no-ops. |
+| `lua/strdl/visual.lua` | Image-only visual facade: `:StrdlVisual on|off|toggle` controls inline frames, evaluation is audio-only while disabled, and the retired `:StrdlVisual*` APIs remain compatibility no-ops. |
 | `lua/strdl/runtime/init.lua` | Provider registry, session lifecycle, bounded reconnect/backoff after unexpected helper exit, re-handshake/reattach, reason-bearing status/log events, event fanout, no synced-buffer mirroring. |
 | `lua/strdl/runtime/protocol.lua` | `strdl/1` envelope, request IDs, hello/consent/visibility handling, strict control serialization, latest-only eval coalescing, error normalization. |
 | `lua/strdl/runtime/headless.lua` | Default provider client: spawn/own helper, hello handshake, connect to hidden engine, evaluate with explicit `bufnr`, control, subscribe to frames/events. |
@@ -409,9 +409,9 @@ local defaults = {
   debug = { enable = false, level = 'info', include_code = false },
 
   visual = {
-    enable = true,
+    enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'image.nvim' }, -- image.nvim only; false disables visuals
-    image = { fps = 15, max_frame_bytes = 1048576 },
+    image = { fps = 6, max_frame_bytes = 1048576 },
   },
 
   snippets = {
@@ -597,7 +597,7 @@ return M
 
 `M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
 
-Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the `M.sidebar` namespace (`toggle`, `set_section`, `open`, `close`, `status`); its section contract is in [ADR-0043](adr/0043-tabbed-native-sidebar.md). Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
+Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the `M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `close`, `status`); its section contract is in [ADR-0043](adr/0043-tabbed-native-sidebar.md). `M.reference_pick(opts)` backs `:StrdlReference` with the shared Telescope/fallback picker. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
 
 All five user autocommands are implemented in the deterministic core. Their
 schemas are registered in `lua/strdl/events.lua`; every payload includes
@@ -663,10 +663,12 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlDisconnect                    Detach transport without killing the helper.
 :StrdlStart                         Start helper + hidden Chromium to ready, without audio.
 :StrdlQuit                          Stop, clear inline images, and kill helper + Chromium.
-:StrdlVisual [source] [layout]      Retired no-op; prints image-only guidance (no UI).
+:StrdlVisual [on|off|toggle]       Enable/disable/toggle inline image visuals; eval is audio-only while off.
 :StrdlVisualStop [source]           Retired no-op; prints image-only guidance.
 :StrdlVisualSummary                 Retired no-op; returns/prints guidance, not an event summary.
 :StrdlVisualSnapshot [path]         Retired no-op; writes no PNG.
+:StrdlSidebar [section|word]        Toggle the sidebar, switch a section tab, or show a word popup.
+:StrdlReference [filter]            Search reference entries with Telescope/fallback; <C-i> inserts an example.
 :StrdlExportWav [path]              Export the active pattern to a local WAV.
 :StrdlExportPng [path]              Export a draw/hydra PNG locally.
 :StrdlExportEvents [path]           Export redacted structured events as JSONL.
@@ -697,7 +699,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlTempo {bpm}` / `:StrdlMute` | `strdl.tempo(bpm)` / `strdl.mute(nil)` (nil toggles) |
 | `:StrdlStart` / `:StrdlQuit` | `strdl.start()` / `strdl.quit()` |
 | `:StrdlConnect` / `:StrdlDisconnect` | `strdl.connect()` / `strdl.disconnect()` |
-| `:StrdlVisual [source] [layout]` | `strdl.visual.show(opts)` (retired no-op; legacy args ignored) |
+| `:StrdlVisual [on\|off\|toggle]` | `strdl.set_visual(true)` / `strdl.set_visual(false)` / `strdl.toggle_visual()` |
 | `:StrdlVisualStop [source]` | `strdl.visual.stop(opts)` (retired no-op) |
 | `:StrdlVisualSummary` | `strdl.visual.summary({})` (retired no-op; guidance text) |
 | `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot(opts)` (retired no-op; no file written) |
@@ -725,7 +727,7 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sm` | `strdl.mute(nil)` |
 | Normal | `<leader>sd` | `strdl.diagnostics('toggle')` |
 | Normal | `<leader>sa` | `strdl.toggle_auto_eval()` |
-| Normal | `<leader>sv` | `strdl.toggle_visual()` (compatibility path through retired visual no-ops) |
+| Normal | `<leader>sv` | `strdl.toggle_visual()` (toggles inline image frames) |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |
 | Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases) |
@@ -1123,12 +1125,15 @@ Configuration (part of the section 3 defaults):
 
 ```lua
 visual = {
-  enable = true,
+  enable = false, -- :StrdlVisual on|off|toggle controls the session
   inline = { image_backend = 'image.nvim' },
-  image = { fps = 15, max_frame_bytes = 1048576 },
+  image = { fps = 6, max_frame_bytes = 1048576 },
 }
 ```
 
+- Visuals are off by default so `:StrdlEval` is audio-only until
+  `:StrdlVisual on` (or `:StrdlVisual` to toggle) enables frames;
+  `:StrdlVisual off` disables them and clears images.
 - `image.nvim` is the only backend. It is not installed by the plugin; health
   reports its availability and terminal setup guidance.
 - A successful render places the PNG inline under the source row without
@@ -1140,11 +1145,14 @@ visual = {
 - Placements are cleared on stop, disconnect, `:StrdlQuit`, and `VimLeavePre`;
   there are no windows or buffers to clean up.
 
-### 9.3 Retired user surface
+### 9.3 Visual user surface and retired aliases
 
-`:StrdlVisual`, `:StrdlVisualStop`, `:StrdlVisualSummary`, and
-`:StrdlVisualSnapshot` remain as compatibility no-ops that print guidance.
+`:StrdlVisual on|off|toggle` enables, disables, or toggles inline image frames;
+evaluation is audio-only while visuals are off, and disabling clears images.
+`:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` remain as
+compatibility no-ops that print guidance.
 `strdl.visual.show/stop/summary/snapshot/visibility` are retired the same way;
+`strdl.set_visual(bool)` and `strdl.toggle_visual()` drive the facade, and
 `strdl.visual.status()` reports `{ enable, backend, session, image }`. PNG
 export remains a separate explicit path (`:StrdlExportPng` under
 `runtime.io.export.png`), not a visual snapshot.
@@ -1295,7 +1303,8 @@ plugin/strdl.lua
         ├── 7. Install ftplugin buffer options, keymaps (<leader>se; built-in grr, no bare gr),
         │      and Tree-sitter start hooks.
         ├── 8. Define commands/public API wrappers, including :StrdlEnableAudio, :StrdlPerf,
-        │      :StrdlTutorial, bare :Strdl, retired :StrdlVisual* no-ops, and
+        │      :StrdlTutorial, bare :Strdl, :StrdlVisual on|off|toggle,
+        │      retired :StrdlVisual* no-ops, and
         │      :StrdlHealth as an alias of :checkhealth strdl.
         ├── 9. Initialize logs, eval history (cap 200), status state, Strdl* autocommands, and
         │      VimLeavePre cleanup (reap helper/Chromium, clear inline images, drop consent).

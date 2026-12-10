@@ -19,6 +19,7 @@ local perf = require('strdl.perf')
 local tutorial_mod = require('strdl.tutorial')
 local dashboard_mod = require('strdl.dashboard')
 local sidebar_mod = require('strdl.sidebar')
+local reference_picker = require('strdl.reference_picker')
 local lsp = require('strdl.lsp')
 local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
@@ -30,6 +31,7 @@ M.samples_available = samples.available
 M.workspace = workspace
 M.visual = visual
 M.sidebar = sidebar_mod
+M.reference_pick = reference_picker.pick
 M.export = export_module
 M.health = health
 
@@ -230,7 +232,7 @@ function M.perf()
 end
 
 local function visual_source(info)
-  return tostring(info.default_source or cfg().visual.default_source)
+  return tostring(info.backend or false)
 end
 
 function M.info()
@@ -298,19 +300,12 @@ function M.tutorial()
   return tutorial_mod.open({})
 end
 
+function M.set_visual(enabled)
+  return visual.set_enabled(enabled)
+end
+
 function M.toggle_visual()
-  local status = visual.status({})
-  local active = false
-  for _, source in pairs(status.sources or {}) do
-    if type(source) == 'table' and source.active then
-      active = true
-      break
-    end
-  end
-  if active then
-    return visual.stop({ source = 'all' })
-  end
-  return visual.show({})
+  return visual.set_enabled(not visual.status().enable)
 end
 
 function M.restart_lsp()

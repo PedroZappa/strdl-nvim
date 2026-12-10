@@ -98,7 +98,7 @@ function M.statusline(opts)
   if state.muted then
     parts[#parts + 1] = 'muted'
   end
-  if opts.visual and current_cfg.visual.enable then
+  if opts.visual then
     parts[#parts + 1] = 'visual:image'
   end
   return table.concat(parts, ' ')

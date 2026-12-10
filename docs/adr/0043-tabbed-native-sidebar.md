@@ -50,37 +50,55 @@ Available local data was audited:
    workspace root plus configured snippet roots, reusing `workspace` trust
    gates and bounded output. Selecting a row opens that file in a new buffer
    and never evaluates it.
-4. `sounds` is an **offline local bank**: local sample files from
-   `workspace.sample_root` plus a small curated set of offline synth names
-   (`sine`, `saw`, `triangle`, `square`). Network sample maps from ADR-0031 are
-   deliberately not listed; no new consent or network path is introduced.
+4. `sounds` lists local sample files from `workspace.sample_root`, a small
+   curated set of offline synth names (`sine`, `saw`, `triangle`, `square`),
+   and the seven network sample maps from ADR-0031 as **display-only names**
+   registered by the hidden page. The sidebar never fetches, caches, or
+   registers them itself; no new consent or network path is introduced.
 5. `console` is a read-only aggregate of status, bounded recent logs, advisory
    perf counters, and event-schema names, refreshed with `R`.
-6. `settings` is a read-only view of `config.get()` plus the existing safe
-   toggles only (`mute`, `toggle_auto_eval`, audio consent, sidebar options).
-   No `config.set` API, no persistence, and no project-config mutation.
-7. `:StrdlReference <arg>` switches tabs when `<arg>` names a section;
-   otherwise it pins a reference word as before. `strdl.sidebar.set_section()`
-   is added to the public API namespace.
+6. `settings` shows `config.get()` plus validated editable settings through a
+   session-only `config.set(path, value)` writer. Boolean rows toggle on
+   `<CR>`; other rows prompt for a value; width and `visual.enable` apply
+   immediately; every edit is validated like `setup()` and none writes a
+   config file or mutates project config. Existing safe actions (`mute`,
+   `toggle_auto_eval`, audio consent) remain listed separately.
+7. `:StrdlSidebar` toggles the full sidebar; `<section>` opens it and switches
+   tabs, and `<word>` shows only a compact bottom-right `reference.detail()`
+   popup. `strdl.sidebar.pin(word)` is the explicit way to pin Current.
+   `:StrdlReference [filter]` is a separate command that searches the offline
+   reference catalogue with the shared Telescope/fallback picker: the preview
+   shows method detail and `<C-i>` inserts the first example. The public API
+   gains `strdl.sidebar.set_section()`, `strdl.sidebar.show_word()`, and
+   `strdl.reference_pick()`.
 
 ## Alternatives considered
 
 - **neo-tree.nvim custom source:** richer tree UI and mouse behavior, but three
   new dependencies, a license audit, and an ADR superseding ADR-0040's
   no-dependency decision. Rejected without explicit approval.
-- **Editable settings:** would need a new `config.set` contract and persistence
-  policy. Rejected for this increment; settings stays read-only with existing
-  toggles.
-- **Network sample maps in sounds:** would add fetch/caching and consent
-  questions. Rejected; ADR-0031 remains the owner of that behavior.
+- **Editable settings (accepted same day):** a session-only validated
+  `config.set` writer was added after the initial read-only increment, with a
+  fixed allowlist of safe paths and no persistence. Persistence still belongs
+  to `setup()` and `.strdl/config.json`.
+- **Network sample maps in sounds (accepted same day):** display-only names are
+  listed because the hidden page already registers them under ADR-0031; the
+  sidebar still performs no fetch or cache.
+- **Retired visual commands:** `:StrdlVisual` was repurposed after this ADR to
+  enable/disable/toggle inline frames so `:StrdlEval` is audio-only while
+  visuals are off; ADR-0041 owns that visual contract.
 
 ## Consequences
 
 - New config key `reference.sidebar.default_section`, validated like the other
   sidebar keys; `enable`, `width`, and `follow_cursor` are unchanged.
-- New API `strdl.sidebar.set_section(name)` and `status().section`.
-- `tests/unit/sidebar_spec.lua` and `tests/unit/api_spec.lua` gain failures-first
-  coverage for tab switching and each section's bounded output.
+- New API `strdl.sidebar.set_section(name)`, `status().section`, and
+  `strdl.config.set(path, value)` (allowlisted, validated, session-only).
+  `:StrdlVisual on|off|toggle` now gates inline frames; `:StrdlEval` is
+  audio-only while they are off.
+- `tests/unit/sidebar_spec.lua`, `tests/unit/config_spec.lua`, and
+  `tests/unit/api_spec.lua` gain failures-first coverage for tab switching,
+  each section's bounded output, settings edits, and visual gating.
 - `docs/USER_MANUAL.md`, `doc/strdl.txt`, `docs/TEST_PLAN.md`, `CHANGELOG.md`,
   and roadmap R-84 record the new surface; the R-73 manual checklist gains tab
   cases.
@@ -92,9 +110,10 @@ Available local data was audited:
 - ADR accepted before implementation; no plugin install occurs.
 - All five tabs render from local data with bounded output; switching keeps the
   window on the right and never steals focus from the code buffer.
-- Patterns selections open buffers without evaluating; sounds stays offline;
-  settings exposes no writes.
-- `NO_COLOR=1 make verify` stays green and the opt-in default remains off.
+- Patterns selections open buffers without evaluating; sounds stays fetch-free;
+  settings edits are allowlisted, validated, and session-only.
+- `NO_COLOR=1 make verify` stays green and inline visuals remain off until
+  `:StrdlVisual on`.
 - Manual checklist results are recorded before R-84 is marked Done.
 
 ## Related decisions

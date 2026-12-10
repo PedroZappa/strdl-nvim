@@ -34,8 +34,8 @@ M.lessons = {
   {
     title = 'Visuals',
     lines = {
-      '5. :StrdlVisual starts bounded visual streams.',
-      '   :StrdlVisualStop stops them; no image backend is required for native.',
+      '5. :StrdlVisual on enables inline image frames (bare toggles).',
+      '   Eval is audio-only while visuals are off; :StrdlVisual off clears them.',
     },
   },
 }

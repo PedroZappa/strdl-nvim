@@ -333,7 +333,7 @@ require('strdl').setup({
   },
 
   visual = {
-    enable = true,
+    enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'image.nvim' },
     image = { fps = 6, max_frame_bytes = 1048576 },
   },
@@ -414,7 +414,7 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlConnect` | `strdl.connect()` | Attach the Lua transport to an already-running helper/custom provider. |
 | `:StrdlDisconnect` | `strdl.disconnect()` | Detach the transport without killing the process. |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` | Grant audio-gesture consent for this session only. |
-| `:StrdlVisual [source] [layout]` | `strdl.visual.show(opts)` | Retired compatibility no-op; prints image-only guidance, opens nothing. |
+| `:StrdlVisual [on\|off\|toggle]` | `strdl.set_visual(bool)` / `strdl.toggle_visual()` | Enable, disable, or toggle inline image frames; eval is audio-only while off and disabling clears images. |
 | `:StrdlVisualStop [source]` | `strdl.visual.stop(opts)` | Retired compatibility no-op; prints image-only guidance. |
 | — | `strdl.visual.status()` | Report `{ enable, backend, session, image }` for the inline image path. |
 | `:StrdlVisualSummary` | `strdl.visual.summary(opts)` | Retired compatibility no-op; returns guidance text, no event summary. |
@@ -438,7 +438,7 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlInfo` | `strdl.show_info()` | Show session, LSP, parser, visual, and runtime status. |
 | — | `strdl.info()` | Return the combined status snapshot. |
 | — | `strdl.muted()` / `strdl.auto_eval_enabled()` | Query mute and auto-eval state. |
-| — | `strdl.toggle_visual()` | Compatibility toggle (used by `<leader>sv`); routed through retired visual no-ops. |
+| — | `strdl.toggle_visual()` | Toggle inline image frames (used by `<leader>sv`); eval is audio-only while off. |
 | — | `strdl.checkhealth()` | Run `:checkhealth strdl` programmatically. |
 | — | `strdl.on_filetype(bufnr)` | Run the filetype setup hook for a buffer. |
 | — | `strdl.status()` | Machine-readable current status snapshot. |
@@ -717,7 +717,13 @@ Visuals are image-only inline placements under [ADR-0041](docs/adr/0041-image-on
 
 **Retired surfaces:**
 
-- `:StrdlVisual`, `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` remain as compatibility no-ops that print guidance; `strdl.visual.show/stop/summary/snapshot/visibility` are retired the same way. `strdl.visual.status()` reports `{ enable, backend, session, image }`.
+- `:StrdlVisual on|off|toggle` controls inline image frames; evaluation is
+  audio-only while visuals are off and disabling clears images.
+  `strdl.set_visual(bool)` and `strdl.toggle_visual()` are the API equivalents.
+  `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` remain
+  as compatibility no-ops that print guidance;
+  `strdl.visual.show/stop/summary/snapshot/visibility` are retired the same way.
+  `strdl.visual.status()` reports `{ enable, backend, session, image }`.
 - Inline image placements are cleared on stop, disconnect, `:StrdlQuit`, and `VimLeavePre`. No windows or buffers need cleanup.
 - Event arrival is delivered through provider callbacks with bounded metadata; payload bytes are not echoed into messages or logs. Historical visual decisions are preserved in ADR-0009/0010/0016/0033/0034/0035/0036/0038 and superseded by ADR-0041.
 

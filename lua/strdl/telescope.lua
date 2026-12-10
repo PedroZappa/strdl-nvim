@@ -30,6 +30,9 @@ function M.extension()
       samples = function(opts)
         return require('strdl.samples').pick('local:', opts)
       end,
+      reference = function(opts)
+        return M.reference_pick(opts)
+      end,
     },
   }
 end
@@ -101,12 +104,12 @@ function M.pick(opts)
   local source_bufnr = opts.bufnr or vim.api.nvim_get_current_buf()
   local function pick_action(entry, action)
     local result = load(entry, { action = action, bufnr = source_bufnr })
-    if result ~= false then
+    if result ~= false and opts.record_recent ~= false then
       workspace.record_recent(entry)
     end
   end
   local values = modules.conf.values or {}
-  local filetype_name = (config.get() or config.defaults()).filetype or 'strudel'
+  local filetype_name = opts.preview_filetype or (config.get() or config.defaults()).filetype or 'strudel'
 
   local picker = modules.pickers.new(opts.telescope or {}, {
     prompt_title = prompt,
@@ -161,6 +164,17 @@ function M.pick(opts)
   })
 
   return picker:find()
+end
+
+function M.reference_pick(opts)
+  opts = type(opts) == 'table' and opts or {}
+  return M.pick(vim.tbl_extend('force', {
+    source = require('strdl.reference_picker'),
+    prompt = 'Strdl reference',
+    preview_filetype = 'markdown',
+    record_recent = false,
+    empty_message = 'strdl.nvim: no reference entries found',
+  }, opts))
 end
 
 return M

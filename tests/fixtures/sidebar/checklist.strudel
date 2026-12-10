@@ -4,30 +4,33 @@
 // Manual test sequence:
 //   Terminal:
 //     1. make sidebar-manual          (node scripts/sidebar-manual.mjs --run)
-//     2. The wizard prints a case id and opens this file in an isolated Neovim.
-//     3. Run that case's Neovim commands below, return with :q / :qa!, then
-//        record pass / fail / skip / note in the terminal.
+//     2. The wizard prints the next case, then opens a generated buffer with
+//        that case's commands in comments in an isolated Neovim.
+//     3. Run that case's commands below, return with :q / :qa!, then record
+//        pass / fail / skip / note in the terminal.
 //
 //   In Neovim (use the case id printed by the wizard):
-//     S001 open       :StrdlReference — right window, focus stays in code
-//     S002 pin        :StrdlReference note, then :StrdlReference to clear
-//     S003 detail     <CR> on a Reference row, then q or <Esc> to close
+//     S001 open       :StrdlSidebar — right window, focus stays in code
+//     S002 word popup :StrdlSidebar note — bottom-right popup, no sidebar
+//     S003 detail     hover a Reference row; <CR> opens no second window
 //     S004 resources  check Inline visuals / Image backend setup, <CR> on each;
 //                     confirm no retired :StrdlVisual command is listed
 //     S005 example    i on a Reference row — scratch buffer, no evaluation
 //     S006 filter     / then gain <Enter>; clear with / then <Enter>
 //     S007 follow     cursor on note below, wait for debounce; Current updates
-//     S008 cleanup    q; reopen with :StrdlReference; close with :close
+//     S008 cleanup    q; reopen with :StrdlSidebar; close with :close
 //     S009 stop/leave :lua vim.api.nvim_exec_autocmds("User", { pattern="StrdlStatusChanged", data={ state="stopped" } })
 //                     then :qa! — both clean up silently
 //     S010 disabled   wizard opens with the sidebar off; expect one warning
 //     S011 tabs       1-5, <Tab>, or click the top row; active tab bracketed
-//     S012 patterns   :StrdlReference patterns, <CR> opens a file without eval
-//     S013 sounds     :StrdlReference sounds, <CR> opens s("name") scratch
-//     S014 console    :StrdlReference console, R refreshes in place
-//     S015 settings   :StrdlReference settings, <CR> on mute / unmute
+//     S012 patterns   :StrdlSidebar patterns, <CR> opens a file without eval
+//     S013 sounds     :StrdlSidebar sounds, local/synth/map names; <CR> scratch
+//     S014 console    :StrdlSidebar console, R refreshes in place
+//     S015 settings   :StrdlSidebar settings, <CR> edits a setting / action
 //     S016 hover      cursor move / K shows details left of the sidebar
 //     S017 resize     :vertical resize 60, <C-w>>/<C-w><, + / -, mouse drag
+//     S018 reference  :StrdlReference picker, <C-i> inserts the example
+//     S019 visuals    :StrdlVisual on/off toggles visual state in :StrdlInfo
 //
 //   General checks: :checkhealth strdl, :StrdlInfo, :q closes the sidebar,
 //   :qa! leaves Neovim and returns to the wizard.

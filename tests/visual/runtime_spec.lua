@@ -318,6 +318,16 @@ test.run('cursor redraw is deferred after Neovim paints', function()
   runtime_visual.shutdown()
 end)
 
+test.run('inline visuals are opt-in through the visual facade', function()
+  visual.setup({ visual = { enable = false, inline = { image_backend = 'image.nvim' } } })
+  test.eq(visual.status().enable, false, 'eval-only by default')
+  test.eq(visual.set_enabled(true), true, 'enabling visuals succeeds')
+  test.eq(visual.status().enable, true, 'status reflects the toggle')
+  test.eq(visual.set_enabled(false), false, 'disabling visuals succeeds')
+  test.eq(visual.status().enable, false, 'status reflects the disable')
+  visual.shutdown()
+end)
+
 for _, bufnr in ipairs(buffers) do
   if vim.api.nvim_buf_is_valid(bufnr) then
     vim.api.nvim_buf_delete(bufnr, { force = true })

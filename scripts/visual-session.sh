@@ -100,6 +100,7 @@ require('strdl').setup({
   config_version = 1,
   parser = { auto_install = false },
   visual = {
+    enable = true,
     inline = { image_backend = 'image.nvim' },
   },
   runtime = { engine = { autoplay_gesture = false } },

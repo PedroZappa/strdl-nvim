@@ -445,7 +445,7 @@ function M.fallback_pick(opts)
   local source_bufnr = opts.bufnr or vim.api.nvim_get_current_buf()
   local function load_entry(entry, action)
     local result = source.load(entry, { action = action, bufnr = source_bufnr })
-    if result ~= false then
+    if result ~= false and opts.record_recent ~= false then
       workspace.record_recent(entry)
     end
   end

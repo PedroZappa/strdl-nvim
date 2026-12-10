@@ -77,7 +77,10 @@ local function no_visual_notice()
 end
 
 local function install_autocmds()
-  local group = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
+  if not current or not current.augroup then
+    return false
+  end
+  local group = current.augroup
   vim.api.nvim_create_autocmd('User', {
     group = group,
     pattern = 'StrdlStatusChanged',
@@ -159,10 +162,29 @@ function M.setup(cfg, options)
     anchor_bufnr = nil,
     anchor_code = nil,
     notice_sent = false,
-    augroup = AUGROUP,
+    augroup = nil,
   }
   if current.enabled then
+    current.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
     install_autocmds()
+  end
+  return current.enabled
+end
+
+function M.set_enabled(enabled)
+  if not current then
+    return false
+  end
+  current.enabled = enabled == true
+  if current.augroup then
+    pcall(vim.api.nvim_del_augroup_by_id, current.augroup)
+    current.augroup = nil
+  end
+  if current.enabled then
+    current.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
+    install_autocmds()
+  else
+    pcall(runtime_visual.clear_images)
   end
   return current.enabled
 end

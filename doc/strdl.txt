@@ -214,9 +214,9 @@ Call strdl.setup() once during startup. Defaults:
     debug = { enable = false, level = 'info', include_code = false },
 
     visual = {
-      enable = true,
+      enable = false, -- :StrdlVisual on enables inline frames
       inline = { image_backend = 'image.nvim' },
-      image = { fps = 15, max_frame_bytes = 1048576 },
+      image = { fps = 6, max_frame_bytes = 1048576 },
     },
 
     workspace = {
@@ -281,26 +281,33 @@ hover, contacts the network, or loads data by default. runtime_visual maps patte
 latest eval source range and animates the inline widget playhead; it is on by
 default and can be disabled. No source decoration is guessed without a mapping. Other opt-in editor flags add fast structural navigation,
 live-set shortcut documentation, advisory semantic highlight layers, and a
-managed live-set panel. The sidebar is enabled by default; :StrdlReference
+managed live-set panel. The sidebar is enabled by default; :StrdlSidebar
 opens a right-hand strdl://sidebar normal vertical split with a clickable top
 row of five tabs: patterns, sounds, reference, console, and settings. Switch
 with 1-5, <Tab>, <CR>, or a mouse click on a tab; the window never takes focus
 on open and needs no third-party plugin or image backend. Resize it with
 :vertical resize, <C-w>>/<C-w><, mouse drags, or '+'/'-' inside the sidebar. patterns lists trusted .strudel/.strdl
 files under the workspace root and configured snippet roots; selecting one
-opens it without evaluating. sounds lists local sample files and offline synth
-names; network sample maps are not listed. reference keeps Current, Reference,
-Resources, and Live set; method rows show names only, <CR> shows full
-documentation or opens a resource, 'i' copies an example into a scratch buffer,
+opens it without evaluating. sounds lists local sample files, offline synth
+names, and the network sample maps registered by the hidden page (the sidebar
+never fetches them). reference keeps Current, Reference,
+Resources, and Live set; method rows show names only, <CR> is a no-op because
+the hover already holds the detail, 'i' copies an example into a scratch buffer,
 '/' filters the catalogue, and optional follow_cursor updates Current after a
 debounce. console aggregates
 status, recent logs, advisory counters, and event schemas; R refreshes it.
-settings is read-only (config values plus existing safe toggles) and never
-writes config. Moving the cursor (or pressing 'K') immediately shows an
-LSP-style markdown hover to the left of the split, not on top of it: reference
+settings shows config values and validated editable settings: boolean rows
+toggle on <CR>, other rows prompt for a value, width and inline visuals apply
+immediately, and every edit is session-only (nothing writes config). Moving the
+cursor (or pressing 'K') immediately shows an LSP-style markdown hover to the
+left of the split, not on top of it: reference
 methods use the offline reference description, params, aliases, and examples;
-other rows describe the pattern, sound, resource, or toggle. The hover closes
-on WinLeave. 'q' closes the sidebar.
+other rows describe the pattern, sound, resource, toggle, or setting. The hover
+closes on WinLeave and with the sidebar. ':StrdlSidebar <word>' instead shows a
+compact bottom-right
+popup with that word's detail and does not open the full sidebar; it closes on
+cursor movement or 'q' / <Esc> / <CR>. Use strdl.sidebar.pin(word) to pin the
+sidebar's Current section. 'q' closes the sidebar.
 
 Only these LSP settings keys are forwarded to the server:
 - strudelLsp.diagnostics.enabled
@@ -314,9 +321,13 @@ runtime.engine.autoplay_gesture replaces the old ambiguous boolean default:
 false means "never simulate a gesture" and 'prompt' means "ask on first
 audio start". See |strdl-consent|.
 
-Visuals are image-only inline per ADR-0041. visual.inline.image_backend
+Visuals are image-only inline per ADR-0041 and are off by default:
+:StrdlEval evaluates audio only until :StrdlVisual on (or
+:StrdlVisual to toggle) enables inline frames; :StrdlVisual off disables them
+and clears images. visual.inline.image_backend
 accepts only 'image.nvim' (default) or false; the remaining visual keys are
-visual.enable, visual.image.fps, and visual.image.max_frame_bytes. Legacy keys
+visual.enable, visual.image.fps, and visual.image.max_frame_bytes. Config still
+accepts visual.enable = true to start with visuals enabled. Legacy keys
 (visual.sources, visual.default_source, visual.layout, visual.eval_inline,
 visual.native.*, visual.accessible.*, visual.image.backend,
 visual.inline.max_lines, show_header) are ignored with warnings; none is
@@ -627,14 +638,18 @@ INLINE IMAGE PATH                                       *strdl-visual-inline*
   visual_sources/layouts capabilities are retained for protocol
   compatibility; they describe no renderer. No pattern text is rendered.
 
-RETIRED COMMANDS AND LIFECYCLE                          *strdl-visual-windows*
+VISUAL COMMANDS AND LIFECYCLE                              *strdl-visual-windows*
 
-- :StrdlVisual, :StrdlVisualStop, :StrdlVisualSummary, and
-  :StrdlVisualSnapshot are retired compatibility no-ops that print guidance;
-  they open no UI and write no file. strdl.visual.show/stop/summary/
-  snapshot/visibility are retired the same way.
+- :StrdlVisual [on|off|toggle] enables, disables, or toggles inline image
+  frames. Bare :StrdlVisual toggles. Evaluation is audio-only while visuals
+  are off; disable also clears active images. The command never opens a
+  managed window, split, or buffer.
+- :StrdlVisualStop, :StrdlVisualSummary, and :StrdlVisualSnapshot are retired
+  compatibility no-ops that print guidance; they open no UI and write no
+  file. strdl.visual.show/stop/summary/snapshot/visibility are retired the
+  same way.
 - strdl.visual.status() reports { enable, backend, session, image } for the
-  inline image path.
+  inline image path; strdl.set_visual(bool) sets the facade directly.
 - Inline images are cleared on stop, disconnect, :StrdlQuit, and VimLeavePre;
   there are no managed windows or buffers to clean up.
 - visual_image is delivered via provider callbacks, not user autocommands.
@@ -901,9 +916,10 @@ guessing from a version string alone.
 COMMANDS                                                      *strdl-commands*
 
 Commands marked "implemented" are live thin wrappers over the Lua API; all
-others are planned contracts. The :StrdlVisual* entries are retired
-compatibility no-ops that print image-only guidance; they open no UI and
-write no file (ADR-0041). WP5 registers the
+others are planned contracts. :StrdlVisual enables, disables, or toggles
+inline image visuals; :StrdlVisualStop, :StrdlVisualSummary, and
+:StrdlVisualSnapshot remain retired compatibility no-ops that print
+image-only guidance and open no UI (ADR-0041). WP5 registers the
 eval/control/feedback commands, :StrdlPerf, :StrdlTutorial, and bare :Strdl as
 thin wrappers; :StrdlPerf now reports WP8 advisory metrics, while the full
 tutorial, dashboard, glossary, troubleshooting, and text objects are WP12 work (implemented). WP11 adds the
@@ -928,7 +944,8 @@ see docs/COMMANDS.md.
 :StrdlQuit                         Stop/close/kill owned processes (implemented).
 :StrdlConnect                      Attach the active provider transport (implemented).
 :StrdlDisconnect                   Detach transport without killing processes (implemented).
-:StrdlVisual [source] [layout]     Retired no-op; prints image-only guidance.
+:StrdlVisual [on|off|toggle]       Enable/disable/toggle inline image visuals;
+                                   eval is audio-only while visuals are off.
 :StrdlVisualStop [source]          Retired no-op; prints image-only guidance.
 :StrdlVisualSummary                Retired no-op; prints image-only guidance.
 :StrdlVisualSnapshot [path]        Retired no-op; writes no PNG.
@@ -960,8 +977,14 @@ see docs/COMMANDS.md.
                                    samples, and observed queue depths.
 :StrdlTutorial                     Open a local, offline quick-start buffer
                                    (offline lessons implemented in WP12).
-:StrdlReference [word]             Toggle the opt-in right-hand Strudel resource
-                                   sidebar, or pin a reference word (ADR-0040).
+:StrdlSidebar                      Toggle the right-hand Strudel resource sidebar.
+:StrdlSidebar <section>            Open the sidebar and switch to patterns,
+                                   sounds, reference, console, or settings.
+:StrdlSidebar <word>               Show a compact bottom-right popup with the
+                                   reference detail; the full sidebar stays closed.
+:StrdlReference [filter]           Search reference entries with Telescope (or
+                                   vim.ui.select); preview shows method detail,
+                                   <C-i> inserts the first example.
 :StrdlInfo                         Show session, LSP, parser, and runtime status (implemented).
 :StrdlHealth                       Alias of ":checkhealth strdl" (implemented).
 :StrdlBootstrap                    Confirm, then install the pinned LSP into
@@ -1033,6 +1056,8 @@ statusline, history, and log view helpers:
   strdl.grant_autoplay()
 
   strdl.visual.status()         -- { enable, backend, session, image }
+  strdl.set_visual(true)        -- enable inline visuals
+  strdl.toggle_visual()         -- toggle inline visuals (audio-only while off)
   -- Retired compatibility no-ops (legacy args ignored; guidance only):
   strdl.visual.show(opts)
   strdl.visual.stop(opts)
@@ -1088,10 +1113,12 @@ prompts, installs the pinned LSP under stdpath("data")/strdl/npm, and builds
 the pinned parser; pass { assume_yes = true } to skip the prompt. It never runs
 during setup and emits no plugin telemetry.
 
-strdl.visual.status() reports { enable, backend, session, image } for the
-inline image path. show(), stop(), summary(), snapshot(), and visibility()
-are retired no-ops: they ignore legacy options and only print or return
-guidance. No window, text summary, or PNG is created. See |strdl-visual|.
+strdl.set_visual(bool) and strdl.toggle_visual() enable, disable, or toggle
+inline image frames; evaluation is audio-only while they are off and disabling
+clears images. strdl.visual.status() reports { enable, backend, session,
+image } for the inline image path. show(), stop(), summary(), snapshot(), and
+visibility() are retired no-ops: they ignore legacy options and only print or
+return guidance. No window, text summary, or PNG is created. See |strdl-visual|.
 
 ==============================================================================
 AUTOCOMMANDS                                              *strdl-autocommands*
@@ -1218,9 +1245,11 @@ Inline image remains after disconnect:
   :StrdlVisualStop command opens nothing and changes nothing.
 
 No inline image appears but audio works:
-  Confirm image.nvim and terminal graphics support in :checkhealth strdl and
-  that the code contains a graphics call. One notice is shown and no visual
-  is drawn when rendering is unavailable; audio is unaffected.
+  Run :StrdlVisual on (bare :StrdlVisual toggles) to enable inline visuals;
+  evaluation is audio-only by default. Then confirm image.nvim and terminal
+  graphics support in :checkhealth strdl and that the code contains a graphics
+  call. One notice is shown and no visual is drawn when rendering is
+  unavailable; audio is unaffected.
 
 Snippet insert cannot be undone in one step:
   Insertion is one undoable change with no auto-eval. If undo stops

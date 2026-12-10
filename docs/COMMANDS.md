@@ -32,7 +32,7 @@ For most sessions only a handful matter:
 | When | Commands |
 | --- | --- |
 | First set, minimum | `:StrdlStart` → `:StrdlEnableAudio` → `:StrdlEval` → `:StrdlStop` / `:StrdlPanic` → `:StrdlQuit` |
-| Normal live editing | `:StrdlEval [scope]`, `:StrdlTempo`, `:StrdlMute`, `:StrdlToggleAutoEval` (`:StrdlVisual*` are retired no-ops) |
+| Normal live editing | `:StrdlEval [scope]`, `:StrdlTempo`, `:StrdlMute`, `:StrdlToggleAutoEval`, `:StrdlVisual on\|off\|toggle` |
 | Looking at state | `:StrdlInfo`, `:StrdlPerf`, `:StrdlHistory`, `:StrdlLogs`, `:StrdlHealth` |
 | Opt-in / advanced (never implicit) | `:StrdlEnableAudio`, `:StrdlExport*`, `:StrdlConfigure*`, `:StrdlBootstrap`, `:StrdlRestartLsp`, `:StrdlDiagnostics` |
 
@@ -81,17 +81,18 @@ surface exactly.
 | `:StrdlMute` | Toggle session mute. | `mute(nil)` | Core |
 | `:StrdlEnableAudio` | Grant per-session autoplay consent. Deliberately has **no default keymap**; without it no gesture is simulated. | `grant_autoplay()` | Core |
 
-### 3.5 Visual output (retired commands)
+### 3.5 Visual output
 
 Visuals are image-only inline per ADR-0041: `image.nvim` renders real
 `@strudel/draw` canvas PNG frames emitted during evaluation of code with
 graphics calls. There are no windows, layouts, source pickers, text renderers,
-or fallbacks. These four commands remain defined solely for compatibility; each
-prints image-only guidance and performs no visual action.
+or fallbacks. Inline visuals are off by default, so evaluation is audio-only
+until `:StrdlVisual on`; the remaining commands are compatibility no-ops that
+print image-only guidance.
 
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
-| `:StrdlVisual [source] [layout]` | Retired no-op; ignores legacy args and prints image-only guidance. | `visual.show(opts)` | Compatibility |
+| `:StrdlVisual [on\|off\|toggle]` | Enable, disable, or toggle inline image frames; disabling clears images. | `set_visual(bool)` / `toggle_visual()` | Core |
 | `:StrdlVisualStop [source]` | Retired no-op; no streams or windows to stop. | `visual.stop(opts)` | Compatibility |
 | `:StrdlVisualSummary` | Retired no-op; returns/prints guidance, not an event summary. | `visual.summary({})` | Compatibility |
 | `:StrdlVisualSnapshot [path]` | Retired no-op; writes no PNG. Use `:StrdlExportPng` under an explicit export gate. | `visual.snapshot(opts)` | Compatibility |
@@ -131,12 +132,13 @@ prints image-only guidance and performs no visual action.
 
 ## 4. Are they all necessary?
 
-**Verdict: 34 commands are still defined.** By the scale above, 12 are Core,
-15 are Contract, 2 are Convenience, 1 is an Alias, and the four `:StrdlVisual*`
-entries are Compatibility no-ops kept so existing muscle memory prints
-image-only guidance instead of failing. The visual commands no longer implement
-a feature; visuals happen automatically during evaluation of code with graphics
-calls.
+**Verdict: 34 commands are still defined.** By the scale above, 13 are Core,
+15 are Contract, 2 are Convenience, 1 is an Alias, and the three remaining
+`:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` entries
+are Compatibility no-ops kept so existing muscle memory prints image-only
+guidance instead of failing. `:StrdlVisual on|off|toggle` is live and gates
+inline frames; visuals otherwise happen automatically during evaluation of
+code with graphics calls.
 
 The apparent overlaps, and why they are not redundant:
 
@@ -152,10 +154,10 @@ The apparent overlaps, and why they are not redundant:
   spellings of "stop": they differ in phase preservation, pattern cleanup, and
   whether mute and pending-work cancellation are part of the operation. Panic
   is the documented safety barrier.
-- **`:StrdlVisual*` commands** no longer overlap with any live feature: all
-  four are retired no-ops. `:StrdlExportPng` remains the only PNG-producing
-  command, gated by `runtime.io.export.png` and writing into the project export
-  directory.
+- **`:StrdlVisual`** gates inline frames while the three stop/summary/snapshot
+  variants remain retired no-ops. `:StrdlExportPng` remains the only explicit
+  PNG-producing command, gated by `runtime.io.export.png` and writing into the
+  project export directory.
 - **`:StrdlHealth`** is an exact alias of `:checkhealth strdl`. It is the only
   command that could be removed with zero loss of capability.
 

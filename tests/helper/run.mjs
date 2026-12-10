@@ -7,6 +7,7 @@ import metricsTests from './metrics.test.mjs';
 import ioTests from './io.test.mjs';
 import referenceTests from './reference.test.mjs';
 import visualMatrixTests from './visual-matrix.test.mjs';
+import sidebarManualTests from './sidebar-manual.test.mjs';
 
 const suites = {
   protocol: protocolTests,
@@ -17,6 +18,7 @@ const suites = {
   io: ioTests,
   reference: referenceTests,
   'visual-matrix': visualMatrixTests,
+  'sidebar-manual': sidebarManualTests,
 };
 
 const selected = process.env.STRDL_HELPER_TESTS;

@@ -144,7 +144,7 @@ Verify:
 - Diagnostics remain quiet on incomplete fixtures; disabling diagnostics or setting severity `off` suppresses diagnostics and derived quick fixes.
 - Completion, hover, signature help, symbols, rename, code actions, folding, selection ranges, document highlights, call hierarchy, and semantic tokens are routed through the fake server without post-v1 assumptions.
 - No request is issued for unadvertised methods.
-- Diagnostic namespace resolution is guarded: a failed `vim.lsp.diagnostic` load (Neovim 0.13 iterates stubbed clients during module load) falls back to the registered `nvim.lsp.*` / `vim.lsp.*` namespace, and the fake v1 client now includes the fields that load touches. `NO_COLOR=1 make verify` passed 363 checks across 50 specs on 2026-12-10.
+- Diagnostic namespace resolution is guarded: a failed `vim.lsp.diagnostic` load (Neovim 0.13 iterates stubbed clients during module load) falls back to the registered `nvim.lsp.*` / `vim.lsp.*` namespace, and the fake v1 client now includes the fields that load touches. `NO_COLOR=1 make verify` passed 371 checks across 51 specs on 2026-12-10.
 
 ### 4. Headless runtime helper and provider tests
 
@@ -278,7 +278,7 @@ Verified:
 - `visual_image` events are scheduled out of fast event contexts before buffer work; successful renders place a matching inline PNG and write zero text extmarks.
 - A failed render or unavailable `image.nvim` yields one notice, zero visuals, and unchanged audio state; no window or alternate backend is opened.
 - Disconnect, stop, quit, and `VimLeavePre` clear images per widget/buffer.
-- The retired `:StrdlVisual*` commands and APIs are checked as guidance-only no-ops.
+- `:StrdlVisual on|off|toggle` is checked for gating inline frames; the retired `:StrdlVisualStop`/`Summary`/`Snapshot` commands and `strdl.visual.show/stop/summary/snapshot/visibility` APIs are checked as guidance-only no-ops.
 - Opt-in real check: `make real-engine-inline` (`STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs`) evaluates a widget fixture against the hidden local engine and requires real `visual_image` paths, including a real-canvas `_animate` frame. It prints `SKIP` without the flag/Chromium/assets and is never part of `make check`, `make verify`, or CI. Historical runs recorded real canvas PNG frames; those counts are point-in-time, not a current gate result.
 
 Still gated/out of scope:
@@ -466,40 +466,53 @@ Verify:
   `NO_COLOR=1 make verify` passed. No plugin, dependency, browser, network, or
   image backend was installed or required.
 - Manual UX checklist (R-73, opt-in, not a gate):
-  `node scripts/sidebar-manual.mjs --run` (`make sidebar-manual`) walks seventeen
+  `node scripts/sidebar-manual.mjs --run` (`make sidebar-manual`) walks nineteen
   cases. Each case opens an isolated Neovim through
   [`scripts/sidebar-session.sh`](../scripts/sidebar-session.sh) (sidebar
   enabled, runtime disabled; no install, browser, or network) and then asks for
-  `pass`/`fail`/`skip`/`note`; responses go to a gitignored JSONL log. Each
-  session opens
-  [`tests/fixtures/sidebar/checklist.strudel`](../tests/fixtures/sidebar/checklist.strudel),
-  whose comments list the terminal and in-Neovim commands for S001–S010.
-  S001–S010 cover: right-hand open without focus change; pin and clear;
-  `<CR>` detail; current resource guides with no retired command; `i` example
+  `pass`/`fail`/`skip`/`note`; responses go to a gitignored JSONL log. The
+  next case and its commands print before Neovim opens and again after it
+  closes (Neovim's alternate screen can erase the first print). Each step
+  opens a generated `.strudel` buffer containing only that case's commands in
+  comments; the full command list stays in
+  [`tests/fixtures/sidebar/checklist.strudel`](../tests/fixtures/sidebar/checklist.strudel).
+  S001–S010 cover: right-hand open without focus change; a word-argument popup
+  that does not open the full sidebar;
+  hover-only reference detail with an inert `<CR>`; current resource guides with
+  no retired command; `i` example
   without evaluation; `/` filter; `follow_cursor`; `q`/`WinClosed`;
   stop-status/`VimLeavePre`; and the disabled-mode refusal. S011–S015 cover tab
-  switching by key/`Tab`/click, opening a pattern without evaluating, the
-  offline sounds bank, the read-only console, and read-only settings with safe
-  toggles. S016 checks the LSP-style `K` / `CursorHold` hover on reference rows
-  and tabs; S017 checks resizing the right-hand split with normal window
-  commands and mouse drags. `--list` prints
+  switching by key/`Tab`/click, opening a pattern without evaluating, the local
+  sound bank plus display-only network map names, the read-only console, and
+  validated session-only settings edits with safe actions. S016 checks the
+  LSP-style `K` / `CursorMoved` hover on reference rows and tabs; S017 checks
+  resizing the right-hand split with normal window commands and mouse drags;
+  S018 checks the `:StrdlReference` picker preview and the `<C-i>`
+  insert-example mapping; S019 checks that `:StrdlVisual on|off|toggle` flips
+  the reported visual state while eval stays audio-only. `--list` prints
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
   records reviews without opening Neovim. The checklist has not been executed;
   R-73 remains `In progress`.
-- On 2026-12-10 `NO_COLOR=1 make verify` passed 363 checks across 50 specs with
+- On 2026-12-10 `NO_COLOR=1 make verify` passed 373 checks across 51 specs with
   the new sidebar assertions; the new test was confirmed to fail against the
   pre-change sidebar in a temporary overlay. The manual checklist above has not
   been executed, so R-73 is not `Done`.
 - Tabbed sidebar (R-84, ADR-0043): `tests/unit/sidebar_spec.lua` covers
   `default_section` validation, the five-tab row, section dispatch, bounded
-  patterns/sounds/console output, offline-only sounds, read-only settings, and
+  patterns/sounds/console output, display-only network map names, validated
+  session-only settings edits, and
   row-specific LSP-style hover. The hover test asserts editor-relative placement
   left of the split and that a `CursorMoved` autocmd opens it immediately; the
   mouse mapping is asserted to tolerate an empty `getmousepos()` result;
   `tests/unit/api_spec.lua` covers `strdl.sidebar.set_section` and the
-  `:StrdlReference <section>` command path. No dependency, install, network, or
+  `:StrdlSidebar <section>` command path. No dependency, install, network, or
   protocol change is involved. The interactive tab checklist is recorded in
   `tests/fixtures/sidebar/checklist.strudel` and `scripts/sidebar-manual.mjs`.
+- Reference picker: `tests/unit/reference_picker_spec.lua` covers filtering,
+  formatted rows, plain-title preview, action validation, the `<C-i>`
+  insert-example path, and the Telescope extension export. `:StrdlReference`
+  uses the shared picker with a `vim.ui.select` fallback and never records a
+  workspace recent for reference entries.
 
 ---
 
@@ -675,7 +688,7 @@ documented but outside the deterministic harness.
 - [x] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
 - [x] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, unavailable-engine failure, `strudel.log` bridging, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
 - [x] Image-only visuals are covered by default-run fake-based Lua and helper specs: widget detection, fast-event `visual_image` handling, successful inline placement, zero text extmarks, one notice and zero visuals on failure, and cleanup. The helper's native stream is a transport-only pump.
-- [x] The opt-in `make real-engine-inline` check verifies real canvas PNG paths including `_animate`; the retired `:StrdlVisual*` commands are checked as guidance-only no-ops. No window, layout, backend fallback, text summary, or snapshot path exists to test.
+- [x] The opt-in `make real-engine-inline` check verifies real canvas PNG paths including `_animate`; `:StrdlVisual on|off|toggle` is checked for visual gating, and the retired `:StrdlVisualStop`/`Summary`/`Snapshot` commands are checked as guidance-only no-ops. No window, layout, backend fallback, text summary, or snapshot path exists to test.
 - On 2026-12-09, after the image-only removal, `NO_COLOR=1 make check` passed
   293/293 across 40 specs, `NO_COLOR=1 make verify` passed, helper tests passed
   56 checks, and `make real-engine-inline` recorded `PASS: 1 pattern batches
