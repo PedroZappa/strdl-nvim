@@ -493,10 +493,17 @@ Verify:
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
   records reviews without opening Neovim. The checklist has not been executed;
   R-73 remains `In progress`.
-- On 2026-12-10 `NO_COLOR=1 make verify` passed 373 checks across 51 specs with
+- On 2026-12-10 `NO_COLOR=1 make verify` passed 376 checks across 51 specs with
   the new sidebar assertions; the new test was confirmed to fail against the
   pre-change sidebar in a temporary overlay. The manual checklist above has not
   been executed, so R-73 is not `Done`.
+- A later 2026-12-10 fix made `:StrdlVisual on` start the runtime image bridge
+  that `visual.enable = false` leaves disabled at setup. The regression tests in
+  `tests/visual/runtime_spec.lua` and `tests/visualization/editor_spec.lua` were
+  confirmed to fail against the pre-fix checkout in a temporary overlay: the
+  facade test reported `image bridge starts with the facade: expected true,
+  got false`, and the editor test reported a missing `set_enabled`. After the
+  fix `NO_COLOR=1 make test` passed 376/376 checks across 51 specs.
 - Tabbed sidebar (R-84, ADR-0043): `tests/unit/sidebar_spec.lua` covers
   `default_section` validation, the five-tab row, section dispatch, bounded
   patterns/sounds/console output, display-only network map names, validated

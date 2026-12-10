@@ -102,11 +102,14 @@ Start the wizard from the repository root:
 make visual-matrix          # equivalent: node scripts/visual-matrix.mjs --run
 ```
 
-The wizard prints each case id, its graphics calls, the `.strudel` path, and a
-one-line check criterion. It then opens that file in an isolated Neovim session
-by launching `scripts/visual-session.sh` with `STRDL_VISUAL_FILE` set. That
-session auto-starts the hidden runtime and evaluates the buffer once. In
-Neovim:
+The wizard prints each case id, its graphics calls, the temporary `.strudel`
+path, the numbered steps, and the one-line check criterion before Neovim opens.
+After Neovim exits it repeats that block, because the alternate screen can erase
+the first print. Each case is written to a fresh temporary buffer, like
+`make sidebar-manual`, so the opened buffer always carries the current case id
+and command checklist without modifying tracked fixtures. The wizard then
+launches `scripts/visual-session.sh` with `STRDL_VISUAL_FILE` set. That session
+auto-starts the hidden runtime and evaluates the buffer once. In Neovim:
 
 1. Wait for the "hidden runtime ready" notice and confirm the inline frames
    under each graphics line. Re-run `:StrdlEval` if a frame is missing.

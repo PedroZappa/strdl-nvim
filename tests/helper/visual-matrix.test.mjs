@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -8,8 +8,11 @@ import {
   MATRIX_VERSION,
   WIDGETS,
   buildCases,
+  caseSteps,
   casesDir,
   generateMatrixFiles,
+  main,
+  renderCase,
 } from '../../scripts/visual-matrix.mjs';
 
 const EXPECTED_METHODS = [
@@ -60,6 +63,27 @@ export default [
     },
   },
   {
+    name: 'visual-matrix case buffers carry the case id, steps, and check',
+    fn() {
+      const cases = buildCases();
+      const testCase = cases.find((item) => item.id === 'C001-pianoroll');
+      const text = renderCase(testCase);
+      assert.ok(text.includes(`CASE ${testCase.id}`), 'case id is shown');
+      assert.ok(text.includes('_pianoroll'), 'graphics method is shown');
+      for (const step of caseSteps(testCase)) {
+        assert.ok(text.includes(step), `step is shown: ${step}`);
+      }
+      assert.ok(text.includes(testCase.check), 'check criterion is shown');
+      assert.ok(text.includes('docs/VISUAL_MATRIX.md'), 'full matrix is referenced');
+
+      const negative = cases.find((item) => item.id === 'E002-no-widget');
+      assert.ok(
+        caseSteps(negative).some((step) => step.includes('zero inline images')),
+        'negative case gets a zero-image step',
+      );
+    },
+  },
+  {
     name: 'visual-matrix generates one .strudel file per case plus a versioned manifest',
     async fn() {
       const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-matrix-'));
@@ -77,6 +101,23 @@ export default [
         assert.match(source, /_pianoroll\(\)/);
         const negative = await readFile(path.join(dir, 'E002-no-widget.strudel'), 'utf8');
         assert.doesNotMatch(negative, /_\w+\(/);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'visual-matrix --generate rewrites existing case files',
+    async fn() {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-matrix-cli-'));
+      try {
+        generateMatrixFiles({ root });
+        const file = path.join(casesDir({ root }), 'C001-pianoroll.strudel');
+        await writeFile(file, 'stale case content\n');
+        await main(['--generate'], { root });
+        const source = await readFile(file, 'utf8');
+        assert.match(source, /CASE C001-pianoroll/, 'existing case is regenerated');
+        assert.match(source, /_pianoroll\(\)/, 'case pattern is restored');
       } finally {
         await rm(root, { recursive: true, force: true });
       }

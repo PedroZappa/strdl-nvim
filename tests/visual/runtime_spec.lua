@@ -319,13 +319,35 @@ test.run('cursor redraw is deferred after Neovim paints', function()
 end)
 
 test.run('inline visuals are opt-in through the visual facade', function()
+  local session = fake_session()
+  local calls = {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = false,
+    image_backend = 'image.nvim', image_renderer = renderer(calls),
+  })
   visual.setup({ visual = { enable = false, inline = { image_backend = 'image.nvim' } } })
   test.eq(visual.status().enable, false, 'eval-only by default')
+  test.eq(runtime_visual.status().enable, false, 'image bridge starts disabled')
+
   test.eq(visual.set_enabled(true), true, 'enabling visuals succeeds')
   test.eq(visual.status().enable, true, 'status reflects the toggle')
+  test.eq(runtime_visual.status().enable, true, 'image bridge starts with the facade')
+
+  local bufnr = scratch()
+  test.eq(runtime_visual.note_widgets(bufnr, { { name = '_pianoroll', row = 0 } }), true,
+    'widgets recorded after runtime enable')
+  session:emit({ type = 'visual_image', params = {
+    widget_type = '_pianoroll', path = '/tmp/strdl.png', seq = 1,
+    width = 500, height = 60, source = 'canvas',
+  } })
+  test.eq(#calls, 1, 'a frame renders after :StrdlVisual on')
+
   test.eq(visual.set_enabled(false), false, 'disabling visuals succeeds')
   test.eq(visual.status().enable, false, 'status reflects the disable')
+  test.eq(runtime_visual.status().enable, false, 'image bridge stops with the facade')
+  test.eq(runtime_visual.status().images, 0, 'images cleared on disable')
   visual.shutdown()
+  runtime_visual.shutdown()
 end)
 
 for _, bufnr in ipairs(buffers) do

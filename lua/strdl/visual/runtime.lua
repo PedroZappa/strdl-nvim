@@ -19,6 +19,7 @@ local state = {
   redraw_pending = false,
   notice_at = 0,
   notice_count = 0,
+  setup_opts = nil,
 }
 
 local function unavailable()
@@ -232,6 +233,9 @@ end
 
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
+  -- Keep the original options so a later :StrdlVisual on can re-enable the
+  -- bridge without losing the configured renderer, backend, or session.
+  state.setup_opts = opts
   M.shutdown()
   if opts.enable ~= true or type(opts.editor) ~= 'table' then
     return false
@@ -266,6 +270,22 @@ function M.setup(opts)
     M.attach(session)
   end
   return true
+end
+
+function M.set_enabled(enabled)
+  if enabled ~= true then
+    return M.shutdown()
+  end
+  local opts = state.setup_opts or {}
+  opts.enable = true
+  if type(opts.editor) ~= 'table' then
+    opts.editor = {}
+  end
+  local session = runtime.instance()
+  if session then
+    opts.session = session
+  end
+  return M.setup(opts)
 end
 
 function M.status()

@@ -3,6 +3,7 @@ local M = {}
 local runtime = require('strdl.runtime')
 local widgets = require('strdl.visual.widgets')
 local runtime_visual = require('strdl.visual.runtime')
+local visualization_editor = require('strdl.visualization.editor')
 
 local AUGROUP = 'strdl_visual'
 local WINDOW = 'strdl://visual/native'
@@ -181,10 +182,16 @@ function M.set_enabled(enabled)
     current.augroup = nil
   end
   if current.enabled then
+    -- The runtime bridges are set up from visual.enable at startup, so a
+    -- later :StrdlVisual on must start them too, not just these autocmds.
+    current.session = runtime.instance() or current.session
+    runtime_visual.set_enabled(true)
+    visualization_editor.set_enabled(true)
     current.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
     install_autocmds()
   else
-    pcall(runtime_visual.clear_images)
+    runtime_visual.set_enabled(false)
+    visualization_editor.set_enabled(false)
   end
   return current.enabled
 end

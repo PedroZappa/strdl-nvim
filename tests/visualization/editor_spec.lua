@@ -162,6 +162,21 @@ test.run('pattern events subscribe through the runtime session', function()
   viz.editor.shutdown()
 end)
 
+test.run('source bridge can be toggled after startup', function()
+  local bufnr = scratch()
+  local anchor = { bufnr = bufnr, range = { start_row = 0 }, session = 'default' }
+  local calls = {}
+  local editor, map = harness(calls, {}, anchor)
+  test.eq(viz.editor.setup({ enable = false, editor = editor, source_map = map }), false,
+    'bridge stays inert at startup')
+  test.eq(viz.editor.set_enabled(true), true, 'runtime enable succeeds')
+  test.eq(viz.editor.status().enable, true, 'bridge is enabled after the toggle')
+  test.eq(viz.editor.set_enabled(false), true, 'runtime disable succeeds')
+  test.eq(viz.editor.status().enable, false, 'bridge is disabled again')
+  test.eq(viz.editor.status().attached, false, 'session is detached on disable')
+  viz.editor.shutdown()
+end)
+
 for _, bufnr in ipairs(buffers) do
   if vim.api.nvim_buf_is_valid(bufnr) then
     vim.api.nvim_buf_delete(bufnr, { force = true })

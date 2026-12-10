@@ -36,11 +36,16 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test test-layer perf-advisory vendor-strudel reference-refresh helper-refresh install-runtime dev-session visual-session visual-matrix visual-matrix-generate sidebar-session sidebar-manual dev-nvim dev-config bootstrap syntax check verify health real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra real-engine-inline docs docs-tags parser-install clean
-
 #==============================================================================#
 #                                  RULES                                       #
 #==============================================================================#
+
+.PHONY: help test test-layer syntax check verify health perf-advisory \
+	dev-session dev-nvim dev-config visual-session visual-matrix \
+	visual-matrix-generate sidebar-session sidebar-manual \
+	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
+	real-engine-inline helper-refresh install-runtime vendor-strudel \
+	reference-refresh bootstrap parser-install docs-tags clean
 
 ##@ Help 󰛵
 
@@ -52,34 +57,20 @@ help: ## Display this help page
 		/^##@/ { \
 			printf "\n=> %s\n", substr($$0, 5) } ' Makefile
 
-##@ Development 🛠
+##@ Testing 🧪
 
 test: ## Run all deterministic Lua and Node helper specs via tests/run.sh
 	@echo "$(YEL)Running headless tests...$(D)"
 	@$(TEST_RUNNER)
 	@echo "$(YEL)* $(_SUCCESS) Tests completed$(D)"
 
-test-layer: ## Run one named layer; LAYER must be one of $(LAYER_NAMES)
+test-layer: ## Run one named layer via tests/run.sh; set LAYER=<name>
 	@if [ -z "$(LAYER)" ]; then echo "Set LAYER to one of: $(LAYER_NAMES)"; exit 1; fi
 	@echo "$(YEL)Running test layer $(LAYER)...$(D)"
 	@$(TEST_RUNNER) "$(LAYER)"
 	@echo "$(YEL)* $(_SUCCESS) Layer completed$(D)"
 
-perf-advisory: ## Run local advisory timing measurement; never gates check or verify
-	@echo "$(YEL)Running advisory performance measurement (not a CI gate)...$(D)"
-	@$(NVIM) --headless --noplugin -u tests/minimal_init.lua \
-		-c 'luafile tests/advisory/perf.lua' -c 'qa!'
-	@echo "$(YEL)* $(_SUCCESS) Advisory measurement completed$(D)"
-
-vendor-strudel: ## Copy installed Strudel ESM builds into public/vendor
-	@echo "$(YEL)Vendoring local Strudel packages...$(D)"
-	@node runtime-helper/vendor-strudel.mjs
-	@echo "$(YEL)* $(_SUCCESS) Strudel assets vendored$(D)"
-
-reference-refresh: vendor-strudel ## Opt-in: rebuild the offline editor reference dataset
-	@echo "$(YEL)Building offline reference data from the vendored package...$(D)"
-	@node scripts/build-reference.mjs
-	@echo "$(YEL)* $(_SUCCESS) Offline reference data rebuilt$(D)"
+##@ Verification ✅
 
 syntax: ## Parse every Lua file with Neovim's Lua runtime
 	@echo "$(YEL)Parsing Lua files...$(D)"
@@ -88,18 +79,39 @@ syntax: ## Parse every Lua file with Neovim's Lua runtime
 		-c 'qa!'
 	@echo "$(YEL)* $(_SUCCESS) Lua syntax clean$(D)"
 
-helper-refresh: ## Opt-in: reinstall helper dependencies from the lockfile and re-vendor assets
-	@echo "$(YEL)Refreshing helper dependencies from runtime-helper/package-lock.json...$(D)"
-	@npm ci --prefix runtime-helper
-	@$(MAKE) vendor-strudel
-	@echo "$(YEL)* $(_SUCCESS) Helper dependencies and vendored assets refreshed$(D)"
+check: syntax test ## Run Lua syntax parsing and all headless tests
+	@echo "$(YEL)Checking tracked-file whitespace...$(D)"
+	@git diff --check
+	@echo "$(YEL)* $(_SUCCESS) Correctness checks passed$(D)"
 
-install-runtime: helper-refresh ## Opt-in: install the helper deps and vendored Strudel/Hydra assets
-	@echo "$(YEL)* $(_INFO) Runtime assets are ready; no install happens in setup()$(D)"
+health: ## Run a structured :checkhealth strdl report in headless Neovim
+	@echo "$(YEL)Running health report...$(D)"
+	@$(NVIM) --headless --noplugin -u NONE --cmd 'set rtp+=.' \
+		-c 'lua require("strdl").setup({ config_version = 1 })' \
+		-c 'lua local function emit(prefix) return function(message) print(prefix .. tostring(message)) end end; local original = vim.health; vim.health = { start = emit("[strdl] "), ok = emit("  OK    "), warn = emit("  WARN  "), error = emit("  ERROR "), info = emit("  INFO  ") }; require("strdl").checkhealth(); vim.health = original' \
+		-c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Health report completed$(D)"
+
+verify: check health ## Run check plus the structured health report
+	@echo "$(YEL)* $(_INFO) Verification gate completed$(D)"
+
+perf-advisory: ## Run local advisory timing measurement; never gates check or verify
+	@echo "$(YEL)Running advisory performance measurement (not a CI gate)...$(D)"
+	@$(NVIM) --headless --noplugin -u tests/minimal_init.lua \
+		-c 'luafile tests/advisory/perf.lua' -c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Advisory measurement completed$(D)"
+
+##@ Sessions 🖥
 
 dev-session: ## Launch an isolated interactive Neovim session for feature checks
 	@echo "$(YEL)Starting controlled strdl.nvim dev session...$(D)"
 	@sh scripts/dev-session.sh
+
+dev-nvim: ## Launch Neovim with your config but this checkout's strdl.nvim; NVIM_ARGS for extra args
+	@NVIM_BIN="$(NVIM)" sh scripts/nvim-dev.sh $(NVIM_ARGS)
+
+dev-config: ## Print a portable dev config using published npm packages; no install or build
+	@sh scripts/local-dev.sh
 
 visual-session: ## Launch an isolated interactive Neovim image-only visual check
 	@echo "$(YEL)Starting controlled strdl.nvim visual session...$(D)"
@@ -117,37 +129,7 @@ sidebar-session: ## Launch an isolated Neovim session with the opt-in sidebar en
 sidebar-manual: ## Opt-in interactive sidebar UX checklist wizard; never part of check or verify
 	@node scripts/sidebar-manual.mjs --run
 
-dev-config: ## Print a portable dev config using published npm packages; no install or build
-	@sh scripts/local-dev.sh
-
-dev-nvim: ## Launch Neovim with your config but this checkout's strdl.nvim; NVIM_ARGS for extra args
-	@NVIM_BIN="$(NVIM)" sh scripts/nvim-dev.sh $(NVIM_ARGS)
-
-bootstrap: ## Opt-in install of pinned LSP + parser into the Neovim data directory
-	@echo "$(YEL)Bootstrapping pinned Strudel tooling (network access required)...$(D)"
-	@$(NVIM) --headless --noplugin -u NONE --cmd 'set rtp+=.' \
-		-c 'lua require("strdl").setup({ config_version = 1 })' \
-		-c 'lua local r = require("strdl.bootstrap").run({ assume_yes = true }); assert(r.ok, tostring(r.message)); print("[bootstrap] " .. tostring(r.message))' \
-		-c 'qa!'
-	@echo "$(YEL)* $(_SUCCESS) Bootstrap completed$(D)"
-
-##@ Verification ✅
-
-check: syntax test ## Run Lua syntax parsing and all headless tests
-	@echo "$(YEL)Checking tracked-file whitespace...$(D)"
-	@git diff --check
-	@echo "$(YEL)* $(_SUCCESS) Correctness checks passed$(D)"
-
-health: ## Run a structured :checkhealth strdl report in headless Neovim
-	@echo "$(YEL)Running health report...$(D)"
-	@$(NVIM) --headless --noplugin -u NONE --cmd 'set rtp+=.' \
-		-c 'lua require("strdl").setup({ config_version = 1 })' \
-		-c 'lua local function emit(prefix) return function(message) print(prefix .. tostring(message)) end end; local original = vim.health; vim.health = { start = emit("[strdl] "), ok = emit("  OK    "), warn = emit("  WARN  "), error = emit("  ERROR "), info = emit("  INFO  ") }; require("strdl").checkhealth(); vim.health = original' \
-		-c 'qa!'
-	@echo "$(YEL)* $(_SUCCESS) Health report completed$(D)"
-
-verify: check health ## Alias for check plus the structured health report
-	@echo "$(YEL)* $(_INFO) Verification gate completed$(D)"
+##@ Opt-in real-engine checks 🔬
 
 real-engine-smoke: ## Opt-in real hidden-engine smoke; never part of check or verify
 	@echo "$(YEL)Running opt-in real headless engine smoke...$(D)"
@@ -169,18 +151,34 @@ real-engine-inline: ## Opt-in real inline visual verification; never part of che
 	@echo "$(YEL)Running opt-in real inline visual verification...$(D)"
 	@STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs
 
-##@ Documentation 📚
+##@ Runtime & tooling 📦
 
-docs: ## List project documentation files
-	@echo "$(YEL)Documentation in this repository:$(D)"
-	@find . -path ./.git -prune -o -type f -name '*.md' -print | sort
+helper-refresh: ## Opt-in: reinstall helper dependencies from the lockfile and re-vendor assets
+	@echo "$(YEL)Refreshing helper dependencies from runtime-helper/package-lock.json...$(D)"
+	@npm ci --prefix runtime-helper
+	@$(MAKE) vendor-strudel
+	@echo "$(YEL)* $(_SUCCESS) Helper dependencies and vendored assets refreshed$(D)"
 
-docs-tags: ## Generate Vim help tags in doc/tags
-	@echo "$(YEL)Generating Vim help tags...$(D)"
-	@$(NVIM) --headless --noplugin -u NONE -c 'helptags $(DOC_DIR)' -c 'qa!'
-	@echo "$(YEL)* $(_SUCCESS) Help tags generated$(D)"
+install-runtime: helper-refresh ## Opt-in: install the helper deps and vendored Strudel/Hydra assets
+	@echo "$(YEL)* $(_INFO) Runtime assets are ready; no install happens in setup()$(D)"
 
-##@ Utility Rules 🛠
+vendor-strudel: ## Copy installed Strudel ESM builds into public/vendor
+	@echo "$(YEL)Vendoring local Strudel packages...$(D)"
+	@node runtime-helper/vendor-strudel.mjs
+	@echo "$(YEL)* $(_SUCCESS) Strudel assets vendored$(D)"
+
+reference-refresh: vendor-strudel ## Opt-in: rebuild the offline editor reference dataset
+	@echo "$(YEL)Building offline reference data from the vendored package...$(D)"
+	@node scripts/build-reference.mjs
+	@echo "$(YEL)* $(_SUCCESS) Offline reference data rebuilt$(D)"
+
+bootstrap: ## Opt-in install of pinned LSP + parser into the Neovim data directory
+	@echo "$(YEL)Bootstrapping pinned Strudel tooling (network access required)...$(D)"
+	@$(NVIM) --headless --noplugin -u NONE --cmd 'set rtp+=.' \
+		-c 'lua require("strdl").setup({ config_version = 1 })' \
+		-c 'lua local r = require("strdl.bootstrap").run({ assume_yes = true }); assert(r.ok, tostring(r.message)); print("[bootstrap] " .. tostring(r.message))' \
+		-c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Bootstrap completed$(D)"
 
 parser-install: ## Build the pinned parser; opt-in network and compiler side effects
 	@echo "$(YEL)Building pinned Tree-sitter parser...$(D)"
@@ -189,6 +187,15 @@ parser-install: ## Build the pinned parser; opt-in network and compiler side eff
 		-c 'lua local ok, result = require("strdl.ts").install(); assert(ok, tostring(result)); print("[parser] ready at " .. tostring(type(result) == "table" and result.parser_path or result))' \
 		-c 'qa!'
 	@echo "$(YEL)* $(_SUCCESS) Parser installed$(D)"
+
+##@ Documentation 📚
+
+docs-tags: ## Generate Vim help tags in doc/tags
+	@echo "$(YEL)Generating Vim help tags...$(D)"
+	@$(NVIM) --headless --noplugin -u NONE -c 'helptags $(DOC_DIR)' -c 'qa!'
+	@echo "$(YEL)* $(_SUCCESS) Help tags generated$(D)"
+
+##@ Cleanup 🧹
 
 clean: ## Remove generated helptags
 	@echo "$(YEL)Removing generated output...$(D)"

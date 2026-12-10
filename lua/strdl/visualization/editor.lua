@@ -28,6 +28,7 @@ local state = {
   entries = {},
   dropped = 0,
   augroup = nil,
+  setup_opts = nil,
 }
 
 local function entry_key(entry)
@@ -183,6 +184,9 @@ end
 
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
+  -- Preserve the configured editor provider and decorations across a runtime
+  -- toggle so :StrdlVisual on can restore this bridge as well.
+  state.setup_opts = opts
   M.shutdown()
   if opts.enable ~= true then
     return false
@@ -214,6 +218,19 @@ function M.setup(opts)
   install_autocmds()
   M.attach(opts.session or runtime.instance())
   return true
+end
+
+function M.set_enabled(enabled)
+  if enabled ~= true then
+    return M.shutdown()
+  end
+  local opts = state.setup_opts or {}
+  opts.enable = true
+  local session = runtime.instance()
+  if session then
+    opts.session = session
+  end
+  return M.setup(opts)
 end
 
 function M.status()

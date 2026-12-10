@@ -85,7 +85,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
         vim.notify('strdl.nvim dev: image.nvim loaded and enabled; inline draw frames are active',
           vim.log.levels.INFO, { title = 'strdl.nvim' })
       else
-        vim.notify('strdl.nvim dev: image.nvim not available; inline draw frames fall back to ASCII. '
+        vim.notify('strdl.nvim dev: image.nvim not available; no inline draw frames are shown. '
           .. 'Check :checkhealth strdl and the image backend setup guide.',
           vim.log.levels.WARN, { title = 'strdl.nvim' })
       end

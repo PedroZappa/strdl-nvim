@@ -1,13 +1,15 @@
 // @strdl title: Visual matrix C049-punchcard-pitchwheel-spectrum
 // @strdl tags: test, visual-matrix, size-3
 // @strdl description: layer 3 of 7 inline graphics calls
+// CASE C049-punchcard-pitchwheel-spectrum — layer 3 of 7 inline graphics calls
 // Manual test sequence:
-//   1. wizard opens this buffer in an isolated Neovim session (make visual-matrix).
-//   2. :StrdlEval — expect one inline PNG under each graphics call.
-//   3. :checkhealth strdl — confirm the image backend is ready.
-//   4. :q — return to the wizard and record pass / fail / skip.
-// Audio is not granted by default; use :StrdlEnableAudio for scope/spectrum signal.
+//   1. Confirm one inline PNG below each graphics call: _punchcard, _pitchwheel, _spectrum
+//   2. Run :StrdlEval if a frame is missing; the source buffer must not change
+//   3. Run :StrdlEnableAudio for real analyser data (a baseline frame without audio is not a failure)
+//   4. Run :checkhealth strdl if the backend or runtime looks wrong
+//   5. Return with :q, then record the result in the wizard
 // Check: one inline PNG below each of the 3 graphics call(s)
+// Full matrix: docs/VISUAL_MATRIX.md
 
 s("bd sd hh*2 cp").gain(0.02)._punchcard()
 note("<c4 e4 g4>*2").gain(0.02)._pitchwheel()

@@ -8,6 +8,7 @@ script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
 nvim_bin=${NVIM:-nvim}
 demo=${STRDL_VISUAL_FILE:-"$plugin_root/examples/visual-demo.strudel"}
+case_id=${STRDL_VISUAL_CASE:-}
 
 usage() {
   printf '%s\n' \
@@ -16,6 +17,7 @@ usage() {
     'Open an isolated interactive Neovim session with strdl.nvim loaded, a' \
     'local draw visual demo, and an inline visual already active.' \
     'Set STRDL_VISUAL_FILE to open a different .strudel buffer instead.' \
+    'Set STRDL_VISUAL_CASE to label the session with a matrix case id.' \
     'Extra arguments are passed to Neovim.' \
     'Run "make install-runtime" once before using this script.'
 }
@@ -144,6 +146,9 @@ EOF
 
 printf 'Starting controlled strdl.nvim visual session\n'
 printf '  plugin: %s\n' "$plugin_root"
+if [ -n "$case_id" ]; then
+  printf '  case:   %s\n' "$case_id"
+fi
 printf '  demo:   %s\n' "$demo"
 printf '  config: %s (isolated)\n' "$XDG_CONFIG_HOME"
 

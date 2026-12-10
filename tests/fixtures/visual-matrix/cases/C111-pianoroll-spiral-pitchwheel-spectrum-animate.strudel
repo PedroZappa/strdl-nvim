@@ -1,13 +1,15 @@
 // @strdl title: Visual matrix C111-pianoroll-spiral-pitchwheel-spectrum-animate
 // @strdl tags: test, visual-matrix, size-5
 // @strdl description: layer 5 of 7 inline graphics calls
+// CASE C111-pianoroll-spiral-pitchwheel-spectrum-animate — layer 5 of 7 inline graphics calls
 // Manual test sequence:
-//   1. wizard opens this buffer in an isolated Neovim session (make visual-matrix).
-//   2. :StrdlEval — expect one inline PNG under each graphics call.
-//   3. :checkhealth strdl — confirm the image backend is ready.
-//   4. :q — return to the wizard and record pass / fail / skip.
-// Audio is not granted by default; use :StrdlEnableAudio for scope/spectrum signal.
+//   1. Confirm one inline PNG below each graphics call: _pianoroll, _spiral, _pitchwheel, _spectrum, _animate
+//   2. Run :StrdlEval if a frame is missing; the source buffer must not change
+//   3. Run :StrdlEnableAudio for real analyser data (a baseline frame without audio is not a failure)
+//   4. Run :checkhealth strdl if the backend or runtime looks wrong
+//   5. Return with :q, then record the result in the wizard
 // Check: one inline PNG below each of the 5 graphics call(s)
+// Full matrix: docs/VISUAL_MATRIX.md
 
 note("<c4 e4 g4 b4>*2").gain(0.02)._pianoroll()
 note("<c4 e4 g4>*2").gain(0.02)._spiral()

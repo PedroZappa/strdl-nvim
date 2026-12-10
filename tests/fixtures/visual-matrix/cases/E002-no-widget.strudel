@@ -1,12 +1,13 @@
 // @strdl title: Visual matrix E002-no-widget
 // @strdl tags: test, visual-matrix, extra
 // @strdl description: no graphics call (negative case)
+// CASE E002-no-widget — no graphics call (negative case)
 // Manual test sequence:
-//   1. wizard opens this buffer in an isolated Neovim session (make visual-matrix).
-//   2. :StrdlEval — expect one inline PNG under each graphics call.
-//   3. :checkhealth strdl — confirm the image backend is ready.
-//   4. :q — return to the wizard and record pass / fail / skip.
-// Audio is not granted by default; use :StrdlEnableAudio for scope/spectrum signal.
+//   1. Confirm zero inline images appear and no unavailable-backend notice is shown
+//   2. Run :StrdlEval if a frame is missing; the source buffer must not change
+//   3. Run :checkhealth strdl if the backend or runtime looks wrong
+//   4. Return with :q, then record the result in the wizard
 // Check: zero inline images and no unavailable-backend notice
+// Full matrix: docs/VISUAL_MATRIX.md
 
 note("c4 e4 g4").gain(0.02)

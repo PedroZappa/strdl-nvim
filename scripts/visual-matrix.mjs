@@ -4,8 +4,9 @@
 // terminal wizard. This is opt-in and never called by tests/run.sh, make
 // check/verify, or CI. See docs/VISUAL_MATRIX.md for the procedure.
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
@@ -168,6 +169,28 @@ export function buildCases({ ordered = false, minSize = MIN_SIZE, maxSize = MAX_
   return cases;
 }
 
+/** Case-specific commands shown in the buffer and in the wizard output. */
+export function caseSteps(testCase) {
+  const hasGraphics = testCase.lines.some((line) => /\._[a-z]+\(/.test(line));
+  const methods = testCase.methods.length
+    ? testCase.methods.join(', ')
+    : (testCase.lines.join(' ').match(/\._[a-z]+\(/g) || []).map((call) => call.slice(1, -1)).join(', ');
+  const steps = [];
+  if (!hasGraphics) {
+    steps.push('Confirm zero inline images appear and no unavailable-backend notice is shown');
+  } else {
+    steps.push(`Confirm one inline PNG below each graphics call${methods ? `: ${methods}` : ''}`);
+  }
+  steps.push('Run :StrdlEval if a frame is missing; the source buffer must not change');
+  if (testCase.methods.some((method) => ['_scope', '_spectrum', '_animate'].includes(method))
+    || /\._(scope|spectrum|animate)\(/.test(testCase.lines.join(' '))) {
+    steps.push('Run :StrdlEnableAudio for real analyser data (a baseline frame without audio is not a failure)');
+  }
+  steps.push('Run :checkhealth strdl if the backend or runtime looks wrong');
+  steps.push('Return with :q, then record the result in the wizard');
+  return steps;
+}
+
 /** Render one .strudel case with @strdl metadata and an inline test sequence. */
 export function renderCase(testCase) {
   const suffix = testCase.kind === 'extra' ? testCase.description : `layer ${testCase.size} of ${WIDGETS.length} inline graphics calls`;
@@ -175,13 +198,11 @@ export function renderCase(testCase) {
     `// @strdl title: Visual matrix ${testCase.id}`,
     `// @strdl tags: test, visual-matrix, ${testCase.kind === 'extra' ? 'extra' : `size-${testCase.size}`}`,
     `// @strdl description: ${suffix}`,
+    `// CASE ${testCase.id} — ${suffix}`,
     '// Manual test sequence:',
-    '//   1. wizard opens this buffer in an isolated Neovim session (make visual-matrix).',
-    '//   2. :StrdlEval — expect one inline PNG under each graphics call.',
-    '//   3. :checkhealth strdl — confirm the image backend is ready.',
-    '//   4. :q — return to the wizard and record pass / fail / skip.',
-    '// Audio is not granted by default; use :StrdlEnableAudio for scope/spectrum signal.',
-    '// Check: ' + testCase.check,
+    ...caseSteps(testCase).map((step, index) => `//   ${index + 1}. ${step}`),
+    `// Check: ${testCase.check}`,
+    '// Full matrix: docs/VISUAL_MATRIX.md',
     '',
     ...testCase.lines,
     '',
@@ -294,15 +315,25 @@ function usage() {
   ].join('\n');
 }
 
-function launchNeovim(file) {
+function launchNeovim(testCase, file) {
   const script = join(REPO_ROOT, 'scripts/visual-session.sh');
   const result = spawnSync('sh', [script], {
-    env: { ...process.env, STRDL_VISUAL_FILE: file },
+    env: { ...process.env, STRDL_VISUAL_FILE: file, STRDL_VISUAL_CASE: testCase.id },
     stdio: 'inherit',
   });
   if (result.error) return `launch failed: ${result.error.message}`;
   if (result.status !== 0) return `Neovim exited with status ${result.status}`;
   return null;
+}
+
+function printCase(testCase, index, total, label, file) {
+  const detail = testCase.methods.length ? testCase.methods.join(', ') : (testCase.description || 'no graphics call');
+  process.stdout.write(`\n[${index + 1}/${total}] ${label}: ${testCase.id} — ${detail}\n`);
+  process.stdout.write(`  file:  ${file}\n`);
+  for (const step of caseSteps(testCase)) {
+    process.stdout.write(`  ${step}\n`);
+  }
+  process.stdout.write(`  check: ${testCase.check}\n`);
 }
 
 async function wizard(options, loaded) {
@@ -339,19 +370,26 @@ async function wizard(options, loaded) {
   const totals = { pass: 0, fail: 0, skip: 0, note: 0 };
   const failures = [];
 
+  // Write each case to a fresh temporary buffer, like sidebar-manual, so the
+  // wizard always shows the current steps without mutating tracked fixtures.
+  const workDir = mkdtempSync(join(tmpdir(), 'strdl-visual-matrix-'));
+
   process.stdout.write(`Visual widget matrix: ${cases.length} case(s), ${loaded.manifest.mode}\n`);
   process.stdout.write(`Results: ${resultsFile}\n`);
+  process.stdout.write('Next-case details print before Neovim opens, then repeat after it closes.\n');
+  process.stdout.write('The opened buffer carries the commands for the current case.\n');
   process.stdout.write('Check criteria: docs/VISUAL_MATRIX.md\n\n');
 
   try {
     for (const [index, testCase] of cases.entries()) {
-      const file = join(loaded.dir, `${testCase.id}.strudel`);
-      process.stdout.write(`[${index + 1}/${cases.length}] ${testCase.id} — ${testCase.methods.join(', ') || testCase.description}\n`);
-      process.stdout.write(`  file:  ${file}\n`);
-      process.stdout.write(`  check: ${testCase.check}\n`);
+      const file = join(workDir, `${testCase.id}.strudel`);
+      writeFileSync(file, renderCase(testCase));
+      printCase(testCase, index, cases.length, 'NEXT CASE', file);
       if (!options.noLaunch) {
-        const problem = launchNeovim(file);
+        const problem = launchNeovim(testCase, file);
         if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the visual\n`);
+        // Neovim's alternate screen can erase the pre-launch print.
+        printCase(testCase, index, cases.length, 'TEST THIS CASE', file);
       }
 
       let status = null;
@@ -387,6 +425,7 @@ async function wizard(options, loaded) {
     }
   } finally {
     prompt.close();
+    rmSync(workDir, { recursive: true, force: true });
   }
   return summarize(totals, failures, resultsFile);
 }
@@ -397,7 +436,7 @@ function summarize(totals, failures, resultsFile) {
   process.stdout.write(`Saved: ${resultsFile}\n`);
 }
 
-export async function main(argv) {
+export async function main(argv, { root = REPO_ROOT } = {}) {
   const options = parseArgs(argv);
   if (options.help) {
     process.stdout.write(`${usage()}\n`);
@@ -407,15 +446,16 @@ export async function main(argv) {
     process.stdout.write(`${usage()}\n`);
     return;
   }
-  const loaded = loadCases({ ordered: options.ordered });
-  if (options.list) {
-    for (const testCase of loaded.cases) {
-      process.stdout.write(`${testCase.id}  ${testCase.methods.join(' ') || '(no widget)'}\n`);
-    }
+  if (options.generate) {
+    const generated = generateMatrixFiles({ ordered: options.ordered, root });
+    process.stdout.write(`Generated ${generated.manifest.case_count} case(s) in ${generated.dir}\n`);
     return;
   }
-  if (options.generate) {
-    process.stdout.write(`Generated ${loaded.manifest.case_count} case(s) in ${loaded.dir}\n`);
+  const loaded = loadCases({ ordered: options.ordered, root });
+  if (options.list) {
+    for (const testCase of loaded.cases) {
+      process.stdout.write(`${testCase.id}  ${testCase.methods.join(' ') || testCase.description || '(no widget)'}\n`);
+    }
     return;
   }
   await wizard(options, loaded);
