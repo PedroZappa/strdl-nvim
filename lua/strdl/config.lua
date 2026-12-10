@@ -93,7 +93,7 @@ local defaults = {
     -- :StrdlVisual opts in to image-only frames; eval is audio-only by default.
     enable = false,
     inline = { image_backend = 'image.nvim' },
-    image = { fps = 6, max_frame_bytes = 1048576 },
+    image = { fps = 12, max_frame_bytes = 1048576 },
   },
 
   snippets = {

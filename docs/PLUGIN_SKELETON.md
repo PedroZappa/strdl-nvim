@@ -412,7 +412,7 @@ local defaults = {
   visual = {
     enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'image.nvim' }, -- image.nvim only; false disables visuals
-    image = { fps = 6, max_frame_bytes = 1048576 },
+    image = { fps = 12, max_frame_bytes = 1048576 },
   },
 
   snippets = {
@@ -1134,7 +1134,7 @@ Configuration (part of the section 3 defaults):
 visual = {
   enable = false, -- :StrdlVisual on|off|toggle controls the session
   inline = { image_backend = 'image.nvim' },
-  image = { fps = 6, max_frame_bytes = 1048576 },
+  image = { fps = 12, max_frame_bytes = 1048576 },
 }
 ```
 

@@ -140,8 +140,8 @@ export default [
         'multi-line buffers are combined before evaluation');
       assert.ok(html.includes("return preamble + 'stack("),
         'standalone expression lines are stacked into one playing pattern');
-      assert.ok(html.includes('captureWidgetPatterns(stripAnimateCalls(code))'),
-        'visuals are captured from original lines, not the stacked code');
+      assert.ok(html.includes('captureWidgetPatterns(visualCode)'),
+        'visuals are captured from original lines with analyser ids, not the stacked code');
       assert.ok(html.includes('even when evaluation is refresh-only'),
         'per-widget patterns are also captured without an audio grant');
       assert.ok(!html.includes('} else {\n              globalThis.__strdlWidgetPatterns = {};'),
@@ -158,8 +158,14 @@ export default [
         'analyser widgets draw a baseline frame without audio consent');
       assert.ok(html.includes('web.drawTimeScope(scopeAnalyser,'),
         'scope painter receives the AnalyserNode, not downsampled data');
-      assert.ok(html.includes("const widgetPainters = (method) => {"),
+      assert.ok(html.includes("const widgetPainters = (method, id) => {"),
         'analyser widgets prefer the upstream pattern painter');
+      assert.ok(html.includes('function assignAnalyserIds(code) {'),
+        'analyser ids are assigned in the playing and captured patterns');
+      assert.ok(html.includes('widgetPattern[method]({ id }).queryArc(0, 0, { painters })'),
+        'the upstream painter receives the occurrence id as an options object');
+      assert.ok(html.includes('const analyserSilent = (id) => {'),
+        'silent analyser data produces a baseline instead of a stale waveform');
     },
   },
   {

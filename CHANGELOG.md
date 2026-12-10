@@ -11,6 +11,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Changed
 
+- `visual.image.fps` now defaults to `12` instead of `6`, doubling the inline frame rate for analyser widgets such as scope and spectrum while keeping the value configurable and session-editable.
 - The Strudel sidebar is now enabled by default (`reference.sidebar.enable = true`, authorized in ADR-0043); `:StrdlReference` still opens it explicitly, and `setup()` can disable it. The original off-by-default decision in ADR-0040 is superseded.
 - `:StrdlVisual` now enables (`on`), disables (`off`), or toggles (`toggle`/bare) inline image frames instead of being a retired no-op; `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` remain compatibility no-ops. `visual.enable` defaults to `false`, so `:StrdlEval` is audio-only until inline visuals are enabled; disabling clears active images.
 - Opt-in verification was refreshed on 2026-12-10: the real LSP smoke passed against the installed `strudel-lsp-server@1.4.0` (exact three settings keys and `documentSymbol`) and the ABI check passed against the installed `tree-sitter-strudel@2.1.1` parser (ABI 15, both official queries, 14 active captures). No pin or config changed; evidence is in `docs/TEST_PLAN.md`.
@@ -19,7 +20,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
-- Scope and spectrum widgets now emit a flat baseline frame without audio consent. They prefer the pattern's own upstream painter, so the waveform matches the web REPL; the fallback passes the `AnalyserNode` rather than downsampled arrays when audio is granted.
+- Scope and spectrum widgets now emit a flat baseline frame without audio consent or when their analyser is silent, so a stale buffer cannot keep drawing a waveform after the set stops. Each occurrence gets a stable analyser id in both the playing and captured patterns, and the upstream painter receives it as an options object, so each widget reads its own line rather than sharing analyser 1.
 - Every pianoroll visual now highlights the note playing at the current cycle. Captured haps are shifted into the current cycle and the painter receives the cycle position, replacing the fixed four-cycle window that left the active note off-canvas except by coincidence.
 - Editing a pattern and re-evaluating now refreshes the same inline image in place. Reusing a stable image.nvim id keeps the backend object and its reserved rows, and a new frame sequence invalidates only the backend transmit cache instead of clearing the placement, so pixels update without the delete/display gap that caused flicker; the previous recreate path could leave an old pianoroll frame after notes were removed.
 - Multi-widget `.strudel` buffers no longer show the same mixed frame under every graphics line when evaluation is refresh-only: the hidden page now captures each graphics line's own pattern regardless of `autostart`, and uses the pattern returned by `repl.evaluate`. This also keeps each frame's canvas height tied to its own notes instead of the stacked buffer. Repeated calls to the same widget now route each frame only to its matching occurrence anchor instead of repainting every anchor of that type. The opt-in real inline check asserts per-line and per-occurrence widget keys.

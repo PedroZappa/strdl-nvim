@@ -174,6 +174,24 @@
         .replace(/(^|[\s;])_animate\s*\(([^()]*)\)\s*;?/g, '$1');
     }
 
+    // Give each analyser widget occurrence a stable id in both the playing
+    // pattern and the captured visual pattern. Without this, every scope and
+    // spectrum widget reads analyser 1 rather than its own line's signal.
+    function assignAnalyserIds(code) {
+      const counts = {};
+      return String(code || '').split('\n').map((line) => {
+        const trimmed = line.trim();
+        if (trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('--')) {
+          return line;
+        }
+        return line.replace(/\.(_scope|_spectrum)\s*\(\s*\)/g, (_, method) => {
+          const index = counts[method] || 0;
+          counts[method] = index + 1;
+          return '.' + method + '(' + (index + 1) + ')';
+        });
+      }).join('\n');
+    }
+
     // The Strudel REPL evaluates only the final expression of a multi-line
     // buffer, so earlier pattern lines never reach the scheduler. Combine
     // standalone expression lines with stack() while keeping declarations as a
@@ -601,17 +619,36 @@
               // The upstream scope painters expect the AnalyserNode itself,
               // not the downsampled arrays used by native text widgets. When
               // no analyser exists (no audio grant), draw a flat baseline so
-              // the widget still produces an inline frame.
+              // the widget still produces an inline frame. Each occurrence
+              // uses its own analyser id so it reads its own source line.
+              const occurrence = Number(String(widgetKey || '').match(/:(\d+)$/)?.[1] ?? 0) + 1;
               let scopeAnalyser = null;
               try {
                 if (typeof web.getAnalyserById === 'function') {
-                  scopeAnalyser = web.getAnalyserById(1);
+                  scopeAnalyser = web.getAnalyserById(occurrence);
                 }
               } catch {
                 scopeAnalyser = null;
               }
               const hasAnalyser = scopeAnalyser
                 && typeof scopeAnalyser.getFloatTimeDomainData === 'function';
+              const analyserSilent = (id) => {
+                try {
+                  const data = web.getAnalyzerData('time', id);
+                  if (!data || typeof data.length !== 'number' || data.length === 0) {
+                    return true;
+                  }
+                  const step = Math.max(1, Math.floor(data.length / 64));
+                  for (let index = 0; index < data.length; index += step) {
+                    if (Math.abs(Number(data[index])) > 0.002) {
+                      return false;
+                    }
+                  }
+                  return true;
+                } catch {
+                  return true;
+                }
+              };
               const drawBaseline = (ctx) => {
                 ctx.strokeStyle = 'white';
                 ctx.lineWidth = 3;
@@ -621,11 +658,11 @@
                 ctx.lineTo(ctx.canvas.width, middle);
                 ctx.stroke();
               };
-              const widgetPainters = (method) => {
+              const widgetPainters = (method, id) => {
                 const painters = [];
                 try {
                   if (typeof widgetPattern?.[method] === 'function') {
-                    widgetPattern[method]().queryArc(0, 0, { painters });
+                    widgetPattern[method]({ id }).queryArc(0, 0, { painters });
                   }
                 } catch {
                   return [];
@@ -633,7 +670,8 @@
                 return painters;
               };
               if (!widgetType || widgetType === '_scope') {
-                const painters = widgetPainters('scope');
+                const silent = analyserSilent(occurrence);
+                const painters = silent ? [] : widgetPainters('scope', occurrence);
                 if (painters.length > 0) {
                   for (const painter of painters) {
                     emitCanvasFrame('_scope', widgetKey, 500, 60,
@@ -650,7 +688,8 @@
                 }
               }
               if (!widgetType || widgetType === '_spectrum') {
-                const painters = widgetPainters('spectrum');
+                const silent = analyserSilent(occurrence);
+                const painters = silent ? [] : widgetPainters('spectrum', occurrence);
                 if (painters.length > 0) {
                   for (const painter of painters) {
                     emitCanvasFrame('_spectrum', widgetKey, 200, 200,
@@ -715,7 +754,8 @@
         unavailable: false,
         async evaluate(payload = {}) {
           const code = typeof payload.code === 'string' ? payload.code : '';
-          const evalCode = combinePatternLines(stripAnimateCalls(code));
+          const visualCode = assignAnalyserIds(stripAnimateCalls(code));
+          const evalCode = combinePatternLines(visualCode);
           const meta = payload.meta ?? {};
           const autostart = meta.autostart !== false;
           const shouldHush = meta.should_hush === true;
@@ -731,7 +771,7 @@
             // Otherwise every painter draws the stacked buffer pattern and
             // multi-widget files show the same mixed image under each line.
             try {
-              globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(stripAnimateCalls(code));
+              globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(visualCode);
             } catch {
               globalThis.__strdlWidgetPatterns = {};
             }

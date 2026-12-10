@@ -742,7 +742,7 @@ require('strdl').setup({
   visual = {
     enable = false, -- :StrdlVisual on enables inline frames
     inline = { image_backend = 'image.nvim' },
-    image = { fps = 6, max_frame_bytes = 1048576 },
+    image = { fps = 12, max_frame_bytes = 1048576 },
   },
 
   snippets = { dirs = {}, trust_external = 'warn' },
