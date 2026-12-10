@@ -9,7 +9,7 @@ comments. They describe no textual/ASCII expected output.
 1. Open the file in Neovim with this checkout on runtimepath (for example
    `make visual-session` for the bundled demo, or `make dev-nvim <file>`).
 2. Run `:StrdlStart`, then `:StrdlVisual on`, then `:StrdlEval`.
-3. With image.nvim available, `@strudel/draw` canvas frames render inline below
+3. With Neovim 0.13+ and terminal image support, `@strudel/draw` canvas frames render inline below
    graphics calls. Without it, a notice is shown and no visual is rendered;
    audio still works. `:StrdlVisual off` clears the frames.
 

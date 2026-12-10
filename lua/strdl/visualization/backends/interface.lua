@@ -30,7 +30,7 @@ function M.assert_backend(backend)
 end
 
 -- A validating wrapper used by tests and by adapters. It performs no rendering
--- itself and keeps the core independent of image.nvim or Neovim windows.
+-- itself and keeps the core independent of any image backend or Neovim windows.
 function M.new(opts)
   opts = type(opts) == 'table' and opts or {}
   local impl = opts.impl

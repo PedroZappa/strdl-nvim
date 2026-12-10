@@ -4,7 +4,7 @@
 //   3. :StrdlVisual on
 //   4. :StrdlEval
 //   5. Expect an inline image below this line with 2 cycles, a centred
-//      playhead, horizontal layout, and note labels. Without image.nvim,
+//      playhead, horizontal layout, and note labels. Without Neovim 0.13+ vim.ui.img,
 //      no visual is rendered.
 //   6. :StrdlVisual off then :StrdlQuit
 note("c4 e4")._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })

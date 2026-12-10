@@ -42,19 +42,19 @@ end)
 test.run('backend selection falls back without switching protocols', function()
   local caps = capabilities.detect({ env = { TERM = 'xterm-kitty' },
     kitty_method = 'unicode-placeholders' })
-  local selected = capabilities.select({ backend = 'image.nvim' }, caps)
-  test.eq(selected.backend, 'image.nvim', 'configured backend preserved')
+  local selected = capabilities.select({ backend = 'vim.ui.img' }, caps)
+  test.eq(selected.backend, 'vim.ui.img', 'configured backend preserved')
   test.eq(selected.kitty_method, 'unicode-placeholders', 'configured method preserved')
   test.eq(selected.reason, 'terminal hint available', 'hint reported')
 
   local plain_caps = capabilities.detect({ env = { TERM = 'xterm-256color' } })
   local plain = capabilities.select({}, plain_caps)
-  test.eq(plain.backend, 'image.nvim', 'no hint does not force a switch')
+  test.eq(plain.backend, 'vim.ui.img', 'no hint does not force a switch')
   test.eq(plain.reason, 'no terminal hint; configured backend preserved', 'fallback reason')
 
   test.eq(capabilities.select({ enable = false }, caps).backend, 'noop', 'disabled mode')
   test.eq(capabilities.select({ api_available = false }, caps).reason,
-    'image.nvim unavailable', 'unavailable backend reported')
+    'vim.ui.img unavailable', 'unavailable backend reported')
   test.eq(capabilities.select({ backend = false }, caps).backend, 'noop', 'explicit noop')
 end)
 

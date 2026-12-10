@@ -35,10 +35,10 @@ completed roadmap items are archived in
   to be opened, focused, or managed. Audio starts only after explicit,
   per-session consent.
 - **Visuals in Neovim (image-only)** — real `@strudel/draw` canvas PNG frames
-  are rendered inline under the evaluated code line by `image.nvim`, one per
+  are rendered inline under the evaluated code line by `vim.ui.img`, one per
   graphics call (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`,
   `_spectrum`, `_animate`). No text/ASCII renderer, managed window, layout, or
-  backend fallback exists. If `image.nvim` cannot render, one notice is shown,
+  backend fallback exists. If `vim.ui.img` cannot render, one notice is shown,
   no visual is drawn, and audio is unaffected ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md)).
 - **Safe evaluation** — whole-buffer default with explicit fragments, bounded
   history, latest-only coalescing, parse/size safety, and non-modal feedback.
@@ -56,11 +56,11 @@ completed roadmap items are archived in
 | Tree-sitter runtime | ABI 15 |
 | LSP server | `strudel-lsp-server@1.4.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
 | Parser | `tree-sitter-strudel@2.1.1` (language `strudel`, scope `source.strdl`) |
-| Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium, `image.nvim` with a working terminal image backend; no text fallback |
+| Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium; inline visuals need Neovim 0.13+ `vim.ui.img` and a Kitty-protocol terminal; no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
 | Platforms | Linux and macOS first; Windows later / best-effort |
 
-Editing, Tree-sitter, and LSP all work without the runtime helper, `image.nvim`,
+Editing, Tree-sitter, and LSP all work without the runtime helper, `vim.ui.img`,
 or Telescope. Audio does not require visuals. CI targets Node 24; Node 26 and
 nightly Neovim are opt-in advisory jobs.
 
@@ -135,7 +135,7 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    `:StrdlVisual on` (bare `:StrdlVisual` toggles, `:StrdlVisual off` disables
    and clears images), then evaluate code containing a graphics call such as
    `note("c4 e4")._pianoroll()`; the real canvas frame appears inline under the
-   evaluated line when `image.nvim` is configured. `<leader>sv` toggles the
+   evaluated line when `vim.ui.img` is configured. `<leader>sv` toggles the
    same state. `:StrdlVisualStop`, `:StrdlVisualSummary`, and
    `:StrdlVisualSnapshot` remain retired no-ops that only print guidance; there
    is no text fallback.
@@ -205,7 +205,7 @@ require('strdl').setup({
     engine = { autoplay_gesture = false },
     eval = { auto_eval_mode = 'refresh_only', on_save = true },
   },
-  visual = { inline = { image_backend = 'image.nvim' } },
+  visual = { inline = { image_backend = 'vim.ui.img' } },
   snippets = { dirs = {} },
   ui = { logs = 'quickfix' },
 })

@@ -10,7 +10,7 @@ M.MAX_ENTRIES = 64
 
 local STOP_STATES = { absent = true, stopped = true, disconnected = true, error = true }
 
--- Presentation surface: image.nvim inline frames only. This bridge never
+-- Presentation surface: native inline images only. This bridge never
 -- opens a visual window, writes text, or installs an ASCII/native renderer.
 local state = {
   enabled = false,

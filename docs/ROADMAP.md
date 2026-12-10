@@ -49,6 +49,40 @@ line is ticked only when validation commands and results are recorded in
 
 ### P0 — release blockers
 
+#### R-85 — Make `vim.ui.img` the first-class inline visual backend
+
+- [ ] **Status:** In progress (P0, highest priority; ahead of R-72–R-84).
+  Phases 1, 2 and 4 of
+  [`NATIVE_IMAGE_BACKEND_PLAN.md`](NATIVE_IMAGE_BACKEND_PLAN.md) are implemented:
+  the `vim.ui.img` renderer, config/health cutover, and image.nvim sunset are in
+  place. `make test` passed 380 checks across 51 specs and `make verify` was
+  green on 2026-12-10; Phase 3 real-terminal validation is still outstanding.
+- **Problem:** Neovim 0.13 ships `vim.ui.img`, a built-in PNG/Kitty image API
+  (`set`/`get`/`del`). ADR-0041 rejected it when the floor was 0.12.6 and made
+  `image.nvim` the only renderer. That external backend needs local patches on
+  this machine and still has fragile inline extmark/cursor behavior. The premise
+  of ADR-0041 has changed.
+- **Outcome:** `vim.ui.img` is the sole inline renderer for real `@strudel/draw`
+  canvas frames on Neovim 0.13+. `image.nvim` is removed from implementation,
+  config, docs, tests and dotfiles. Neovim 0.11/0.12 keep full audio/editing
+  support with one non-modal notice and no visuals.
+- **Depends on:** Neovim 0.13 `vim.ui.img` (verified present at 0.13.0),
+  [ADR-0044](adr/0044-native-image-backend.md); supersedes
+  [ADR-0041](adr/0041-image-only-inline-visuals.md) and R-83.
+- **Exit criteria:**
+  - Native renderer implements the existing renderer contract with fakes in the
+    required gate; no real terminal or network is needed for gating tests.
+  - Config accepts only `false` or `'vim.ui.img'`; health reports native support
+    and terminal capability without blocking startup.
+  - Opt-in real 0.13 check records terminal support and image placement; manual
+    matrix (Ghostty+tmux, Kitty, WezTerm, iTerm2) recorded in `TEST_PLAN.md`.
+  - `image.nvim` code paths, pins, patches and local fork are removed; ADR-0041
+    marked superseded; `SPEC.md`, `README.md`, help, and release notes updated.
+  - `NO_COLOR=1 make verify` and `git diff --check` green.
+- **Evidence/owner:** [`NATIVE_IMAGE_BACKEND_PLAN.md`](NATIVE_IMAGE_BACKEND_PLAN.md),
+  [ADR-0044](adr/0044-native-image-backend.md),
+  [`tests/visual/`](../tests/visual/).
+
 #### R-72 — Required CI green on Neovim 0.11 and stable 0.13
 
 - [x] **Status:** Done (2026-12-10). Evidence: required CI run `48486240634`
@@ -327,10 +361,12 @@ line is ticked only when validation commands and results are recorded in
 
 #### R-83 — Evaluate the `vim.ui.img` backend on Neovim 0.13+
 
-- [ ] **Status:** Proposed (P2).
-- **Problem:** `vim.ui.img` requires Neovim 0.13+, is experimental, and has no
-  real terminal protocol measurement; ADR-0041 keeps `image.nvim` as the only
-  supported backend.
+- [x] **Status:** Superseded by R-85 (2026-12-10). The user authorized making
+  `vim.ui.img` first-class and sunset `image.nvim`; this evaluation item is no
+  longer a separate deferral.
+- **Problem (at proposal time):** `vim.ui.img` requires Neovim 0.13+, is
+  experimental, and had no real terminal protocol measurement; ADR-0041 kept
+  `image.nvim` as the only supported backend.
 - **Outcome:** an evidence-based decision to keep the deferral or open a new ADR
   with explicit approval.
 - **Depends on:** ADR-0041; R-81 for terminal measurement.
@@ -367,8 +403,9 @@ These remain out of scope and require an explicit decision to reopen:
   [`STRUDEL_REFERENCE_PLAN.md`](STRUDEL_REFERENCE_PLAN.md), R-63's in
   [`STRDL_SIDEBAR_PLAN.md`](STRDL_SIDEBAR_PLAN.md), and R-64's in
   [`IMAGE_ONLY_VISUAL_PLAN.md`](IMAGE_ONLY_VISUAL_PLAN.md).
-- Windows best-effort support, the `vim.ui.img` deferral, and advisory-only
-  real-terminal performance data are now tracked as R-82, R-83, and R-81 in
+- Windows best-effort support, the `vim.ui.img` migration (superseding the old
+  deferral), and advisory-only real-terminal performance data are tracked as
+  R-82, R-85, and R-81 in
   [`Outstanding work`](#outstanding-work--v100-readiness) rather than left
   unscheduled. They do not gate v1.0.0 without an explicit decision.
 - Recorded non-goals R-24–R-33 and the current deferrals above remain in

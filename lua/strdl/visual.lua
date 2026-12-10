@@ -73,7 +73,7 @@ local function no_visual_notice()
     return
   end
   current.notice_sent = true
-  notify('strdl.nvim: inline visuals require image.nvim; no visual is shown without it. '
+  notify('strdl.nvim: inline visuals require Neovim 0.13+ vim.ui.img; no visual is shown otherwise. '
     .. 'Audio is unaffected.', vim.log.levels.WARN)
 end
 
@@ -120,7 +120,7 @@ local function install_autocmds()
       if not current or not current.enabled then
         return
       end
-      if current.cfg.visual.inline.image_backend ~= 'image.nvim' then
+      if current.cfg.visual.inline.image_backend ~= 'vim.ui.img' then
         no_visual_notice()
         return
       end

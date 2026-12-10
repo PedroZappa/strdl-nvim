@@ -1,6 +1,6 @@
 local M = {}
 
-local inline_image = require('strdl.visual.inline_image')
+local native_img = require('strdl.visual.native_img')
 local notify = require('strdl.notify')
 local runtime = require('strdl.runtime')
 
@@ -30,7 +30,7 @@ local function unavailable()
   end
   state.notice_at = now
   state.notice_count = state.notice_count + 1
-  notify.safe('strdl.nvim: image.nvim could not render inline visuals; no visual is shown. '
+  notify.safe('strdl.nvim: vim.ui.img could not render inline visuals; no visual is shown. '
     .. 'Audio is unaffected. Check :checkhealth strdl.', vim.log.levels.WARN,
     { title = 'strdl.nvim' })
 end
@@ -247,9 +247,12 @@ function M.setup(opts)
     return false
   end
   state.enabled = true
-  state.image_renderer = opts.image_renderer or inline_image
-  if state.image_renderer == inline_image then
+  state.image_renderer = opts.image_renderer or native_img
+  if state.image_renderer == native_img then
     state.image_renderer.setup({ backend = opts.image_backend })
+    if type(state.image_renderer.install_autocmds) == 'function' then
+      state.image_renderer.install_autocmds()
+    end
   end
   state.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   vim.api.nvim_create_autocmd('VimLeavePre', {
@@ -324,6 +327,9 @@ function M.shutdown()
     state.augroup = nil
   end
   clear()
+  if state.image_renderer and type(state.image_renderer.shutdown) == 'function' then
+    pcall(state.image_renderer.shutdown)
+  end
   state.image_renderer = nil
   state.session = nil
   state.enabled = false

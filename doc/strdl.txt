@@ -5,7 +5,7 @@ Status: all work packages WP0-WP13 are implemented. Filetype detection,
 config validation/migration, Tree-sitter queries, health, published-v1 stdio
 LSP with capability-gated editing UX, the strdl/1 helper protocol with consent
 gating and bounded reconnect, image-only inline visuals (real @strudel/draw
-canvas PNG frames rendered by image.nvim), whole-buffer-default evaluation with
+canvas PNG frames rendered by vim.ui.img), whole-buffer-default evaluation with
 bounded history and canonical API/commands, snippets and samples with a
 Telescope extension and an action-identical fallback, export/OSC/MIDI behind
 explicit opt-in gates, onboarding (tutorial, dashboard, text objects,
@@ -54,12 +54,12 @@ independent layers:
 3. A hidden headless Strudel engine driven by a local Node helper. No browser
    window needs to be opened, focused, or managed.
 4. Visual output inside Neovim: real @strudel/draw canvas PNG frames placed
-   inline by image.nvim, with no text renderer or managed window.
+   inline by vim.ui.img, with no text renderer or managed window.
 5. An optional Telescope extension for browsing saved snippets, with a
    vim.ui.select fallback.
 
 The layers degrade independently. If the runtime is unavailable, editing,
-Tree-sitter, and LSP still work. If image.nvim cannot render, one notice is
+Tree-sitter, and LSP still work. If vim.ui.img cannot render, one notice is
 shown, no visual is drawn, and audio still works. If Telescope is absent, the
 fallback picker is used. The plugin is unofficial and is not endorsed by
 Strudel maintainers.
@@ -81,9 +81,9 @@ Required:
 
 Optional, for runtime and visuals:
 - A local Node helper process and a hidden, CDP-capable Chromium.
-- image.nvim (plus a working terminal image backend) for inline visuals. No
-  other backend is used and no text fallback exists. strdl.nvim installs
-  nothing; see |strdl-visual|.
+- Neovim 0.13+ with vim.ui.img and a Kitty-protocol terminal for inline
+  visuals. No other backend is used and no text fallback exists. strdl.nvim
+  installs nothing; see |strdl-visual|.
 - An explicit per-session autoplay grant; see |strdl-consent|.
 
 Optional, for snippets:
@@ -216,7 +216,7 @@ Call strdl.setup() once during startup. Defaults:
 
     visual = {
       enable = false, -- :StrdlVisual on enables inline frames
-      inline = { image_backend = 'image.nvim' },
+      inline = { image_backend = 'vim.ui.img' },
       image = { fps = 12, max_frame_bytes = 1048576 },
     },
 
@@ -326,7 +326,7 @@ Visuals are image-only inline per ADR-0041 and are off by default:
 :StrdlEval evaluates audio only until :StrdlVisual on (or
 :StrdlVisual to toggle) enables inline frames; :StrdlVisual off disables them
 and clears images. visual.inline.image_backend
-accepts only 'image.nvim' (default) or false; the remaining visual keys are
+accepts only 'vim.ui.img' (default) or false; the remaining visual keys are
 visual.enable, visual.image.fps, and visual.image.max_frame_bytes. Config still
 accepts visual.enable = true to start with visuals enabled. Legacy keys
 (visual.sources, visual.default_source, visual.layout, visual.eval_inline,
@@ -336,14 +336,15 @@ migrated into a removed renderer or layout.
 
 The hidden page calls the pinned draw painters on a real offscreen canvas and
 emits a bounded local PNG path with width, height and source='canvas'; no pixel
-bytes or remote URL cross the strdl/1 protocol. image.nvim places the PNG below
-the evaluated source line. If image.nvim is missing, misconfigured, or a render
-fails, one non-modal notice is shown and zero visuals are drawn; audio is
+bytes or remote URL cross the strdl/1 protocol. vim.ui.img places the PNG below
+the evaluated source line. If Neovim is older than 0.13, the terminal lacks
+image support, or a render fails, one non-modal notice is shown and zero visuals
+are drawn; audio is
 unaffected. There is no ASCII/text, window, or alternate-backend fallback.
-Install 3rd/image.nvim with your plugin manager (strdl.nvim installs nothing),
-configure it in your own config, and use a terminal backend it supports;
-:checkhealth strdl and image.nvim health give setup guidance. The Strudel
-sidebar's "Image backend setup" entry repeats these steps. See |strdl-visual|.
+Inline visuals require Neovim 0.13+; no plugin install is needed. Use
+":checkhealth vim.health" to confirm terminal image support. :checkhealth strdl
+reports whether the native backend is available. The Strudel sidebar's
+"Image backend setup" entry repeats these steps. See |strdl-visual|.
 
 editor.runtime_visual remains the image-only inline switch.
 
@@ -627,11 +628,11 @@ INLINE IMAGE PATH                                       *strdl-visual-inline*
   widget_type, optional seq, width, height, and source='canvas'. No pixel
   bytes or remote URL cross the strdl/1 protocol; see
   docs/PLUGIN_SKELETON.md for the field contract.
-- image.nvim places the PNG inline without opening a window, split, or buffer
+- vim.ui.img places the PNG inline without opening a window, split, or buffer
   and without mutating the composition buffer. editor.runtime_visual is the
   image-only inline switch. visual.image.fps and visual.image.max_frame_bytes
   bound capture and transport cost.
-- If image.nvim is unavailable, not configured, or a render fails, one
+- If vim.ui.img is unavailable, not configured, or a render fails, one
   non-modal notice is shown per session and zero visuals are drawn. No text
   fallback exists; audio evaluation is unaffected.
 - The helper keeps its "native" source and visual control methods only as a
@@ -890,7 +891,7 @@ accessibility glyph/palette option, and no visual window or focus layout:
   composition buffer.
 - Inline image emission is rate-limited and byte/dimension bounded; it is
   never required for audio or evaluation.
-- Health reports image.nvim availability and setup guidance so a capability
+- Health reports vim.ui.img availability and setup guidance so a capability
   gap is explicit rather than guessed from a version string.
 
 PLATFORMS                                                     *strdl-platforms*
@@ -905,12 +906,13 @@ PLATFORMS                                                     *strdl-platforms*
 TERMINAL MATRIX                                           *strdl-terminal-matrix*
 
   Terminal / Neovim            Inline visual path
-  Kitty + 0.11+                image.nvim with the Kitty backend
-  WezTerm / iTerm2 / tmux       image.nvim passthrough (best-effort)
-  ueberzugpp / Sixel           image.nvim backend (best-effort)
+  Kitty / Ghostty + 0.13+      vim.ui.img (Kitty graphics protocol)
+  WezTerm + 0.13+              vim.ui.img (best-effort)
+  tmux + passthrough           best-effort; check terminal support
+  iTerm2 / Sixel / 0.11/0.12   one notice; no visual (audio unaffected)
   No graphics backend          one notice; no visual (audio unaffected)
 
-Health output names image.nvim availability and any capability gap rather than
+Health output names vim.ui.img availability and any capability gap rather than
 guessing from a version string alone.
 
 ==============================================================================
@@ -1183,7 +1185,7 @@ Checks include Neovim version, Tree-sitter ABI, parser path/version, query
 availability, Node/npm versions, server executable/version, LSP attach state,
 local helper presence and hidden-Chromium executable candidates, runtime state
 and the full negotiated handshake when available, autoplay consent state,
-image.nvim availability and setup guidance (no text fallback or visual
+vim.ui.img availability and setup guidance (no text fallback or visual
 windows), Telescope availability, snippet directories,
 project config validity, and plugin conflicts.
 
@@ -1216,8 +1218,8 @@ legend and inspect the semantic-token section above if colors look wrong.
 If completion does not work, check that 'omnifunc' is set to
 "v:lua.vim.lsp.omnifunc". If highlighting looks wrong, use :Inspect and
 :InspectTree. If no audio plays, check the runtime connection and consent
-state first. If no inline image appears, check that image.nvim is installed and
-configured, that visual.inline.image_backend = 'image.nvim', and that the
+state first. If no inline image appears, check that Neovim is 0.13+, that
+visual.inline.image_backend = 'vim.ui.img', and that the
 evaluated code contains a graphics call. Hydra has no Neovim visual surface;
 a WebGL failure does not affect audio.
 
@@ -1257,7 +1259,7 @@ Inline image remains after disconnect:
 
 No inline image appears but audio works:
   Run :StrdlVisual on (bare :StrdlVisual toggles) to enable inline visuals;
-  evaluation is audio-only by default. Then confirm image.nvim and terminal
+  evaluation is audio-only by default. Then confirm vim.ui.img and terminal
   graphics support in :checkhealth strdl and that the code contains a graphics
   call. One notice is shown and no visual is drawn when rendering is
   unavailable; audio is unaffected.
@@ -1310,7 +1312,7 @@ source
 
 visual_image
   The only visual event: a bounded local PNG path plus widget_type and
-  optional seq/width/height/source='canvas', rendered inline by image.nvim.
+  optional seq/width/height/source='canvas', rendered inline by vim.ui.img.
 
 gesture / grant
   User gesture required by browser autoplay policy; the per-session grant

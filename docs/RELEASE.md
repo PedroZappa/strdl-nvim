@@ -59,7 +59,7 @@ Inline visuals are image-only: evaluating code with a graphics call
 (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, or
 the plugin-specific `_animate`) makes the hidden page render a real
 `@strudel/draw` canvas frame and emit a bounded local PNG as `visual_image`,
-placed inline under its source line by `image.nvim`. A missing or failed image
+placed inline under its source line by `vim.ui.img`. A missing or failed image
 backend gives one non-modal notice and zero visuals; audio is unaffected. The
 renderer-free visualization core (ADR-0042) computes event, geometry, and
 analyser data without a renderer. There is no text fallback, visual window, or

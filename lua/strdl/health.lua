@@ -79,23 +79,29 @@ local function find_chromium()
   return nil
 end
 
+local function native_img_available()
+  local ok, img = pcall(require, 'vim.ui.img')
+  return ok and type(img) == 'table' and type(img.set) == 'function'
+    and type(img.del) == 'function'
+end
+
 local function image_backends()
-  if pcall(require, 'image') then
-    return { 'image.nvim' }
+  if native_img_available() then
+    return { 'vim.ui.img' }
   end
   return {}
 end
 
 local function image_backend_guidance(cfg)
   local configured = (cfg.visual.inline or {}).image_backend or false
-  local available = pcall(require, 'image') and true or false
+  local available = native_img_available()
   local guidance
-  if configured ~= 'image.nvim' then
-    guidance = 'Inline visuals are disabled; set visual.inline.image_backend = "image.nvim". No text fallback is rendered.'
+  if configured ~= 'vim.ui.img' then
+    guidance = 'Inline visuals are disabled; set visual.inline.image_backend = "vim.ui.img". No text fallback is rendered.'
   elseif not available then
-    guidance = 'image.nvim is missing. Add 3rd/image.nvim with your plugin manager; strdl.nvim installs no plugins and renders no text fallback.'
+    guidance = 'vim.ui.img requires Neovim 0.13+. Audio and editing still work on older versions; inline visuals are unavailable.'
   else
-    guidance = 'image.nvim is available; ensure ImageMagick and a Kitty, ueberzugpp, or Sixel backend are configured. In tmux with Ghostty, set kitty_method = "unicode-placeholders". No text fallback is rendered.'
+    guidance = 'vim.ui.img is available; use :checkhealth vim.health to confirm terminal image support (Kitty protocol, tmux passthrough). No text fallback is rendered.'
   end
   return { configured = configured, available = available, guidance = guidance }
 end

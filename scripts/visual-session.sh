@@ -103,7 +103,7 @@ require('strdl').setup({
   parser = { auto_install = false },
   visual = {
     enable = true,
-    inline = { image_backend = 'image.nvim' },
+    inline = { image_backend = 'vim.ui.img' },
   },
   runtime = { engine = { autoplay_gesture = false } },
 })
@@ -120,7 +120,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
     message(table.concat({
       'strdl.nvim controlled image-only visual session',
       ':StrdlEval                 re-evaluate the demo pattern; draw frames render inline',
-      'No ASCII fallback and no visual windows: without image.nvim, audio only',
+      'No ASCII fallback and no visual windows: without vim.ui.img, audio only',
       ':StrdlEnableAudio          grant audio for this session',
       ':checkhealth strdl         inspect runtime, LSP, and image backend',
     }, '\\n'))
@@ -137,7 +137,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
           message('evaluation failed: ' .. tostring(eval_err.message or eval_err), vim.log.levels.ERROR)
           return
         end
-        message('evaluated; image.nvim places draw frames inline below graphics calls', vim.log.levels.INFO)
+        message('evaluated; vim.ui.img places draw frames inline below graphics calls', vim.log.levels.INFO)
       end)
     end)
   end,

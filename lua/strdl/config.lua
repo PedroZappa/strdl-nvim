@@ -92,7 +92,7 @@ local defaults = {
   visual = {
     -- :StrdlVisual opts in to image-only frames; eval is audio-only by default.
     enable = false,
-    inline = { image_backend = 'image.nvim' },
+    inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
   },
 
@@ -575,8 +575,8 @@ local function validate(cfg)
   end
   if type(cfg.visual.inline) ~= 'table' then
     last_errors[#last_errors + 1] = 'visual.inline must be a table'
-  elseif not one_of(cfg.visual.inline.image_backend, { false, 'image.nvim' }) then
-    last_errors[#last_errors + 1] = 'visual.inline.image_backend must be false or "image.nvim"'
+  elseif not one_of(cfg.visual.inline.image_backend, { false, 'vim.ui.img' }) then
+    last_errors[#last_errors + 1] = 'visual.inline.image_backend must be false or "vim.ui.img"'
   end
   if type(cfg.visual.image) ~= 'table' then
     last_errors[#last_errors + 1] = 'visual.image must be a table'

@@ -1,9 +1,8 @@
 local M = {}
 
--- Advisory detection only. image.nvim selects its backend and kitty_method
--- from user configuration; it does not auto-detect the terminal. These hints
--- exist for diagnostics and graceful fallback, never to install, switch, or
--- implement a graphics protocol implicitly.
+-- Advisory detection only. vim.ui.img uses the Kitty graphics protocol and
+-- does not auto-detect the terminal. These hints exist for diagnostics and
+-- graceful fallback, never to switch or implement a protocol implicitly.
 M.HINTS = { kitty = true, sixel = true, iterm2 = true, tmux = true }
 M.KITTY_TERMINALS = { Ghostty = true, WezTerm = true }
 M.SIXEL_TERMINALS = { foot = true, mlterm = true }
@@ -36,7 +35,7 @@ function M.detect(opts)
 end
 
 -- Graceful fallback: terminal hints never replace the configured backend.
--- image.nvim remains the only presentation backend; 'noop' is reported only
+-- vim.ui.img remains the only presentation backend; 'noop' is reported only
 -- when it is explicitly disabled or the injected API is unavailable.
 function M.select(opts, capabilities)
   opts = type(opts) == 'table' and opts or {}
@@ -45,10 +44,10 @@ function M.select(opts, capabilities)
     return { backend = 'noop', reason = 'disabled' }
   end
   if opts.api_available == false then
-    return { backend = 'noop', reason = 'image.nvim unavailable' }
+    return { backend = 'noop', reason = 'vim.ui.img unavailable' }
   end
   return {
-    backend = 'image.nvim',
+    backend = 'vim.ui.img',
     kitty_method = caps.kitty_method,
     reason = (caps.kitty or caps.sixel or caps.iterm2)
       and 'terminal hint available' or 'no terminal hint; configured backend preserved',

@@ -4,7 +4,7 @@
 //   3. :StrdlVisual on
 //   4. :StrdlEval (no audio grant needed; eval runs refresh-only)
 //   5. Expect four inline image widgets, one below each source line. The three
-//      pianoroll lines keep distinct frames. Without image.nvim, a notice is
+//      pianoroll lines keep distinct frames. Without Neovim 0.13+ vim.ui.img, a notice is
 //      shown and no visual is rendered.
 //   6. :StrdlVisual off then :StrdlQuit
 note("c4 f3 c3 d3")._pianoroll()

@@ -3,7 +3,7 @@
 //   2. :StrdlStart
 //   3. :StrdlVisual on
 //   4. :StrdlEval
-//   5. Expect an inline punchcard image below this line. Without image.nvim,
+//   5. Expect an inline punchcard image below this line. Without Neovim 0.13+ vim.ui.img,
 //      no visual is rendered.
 //   6. :StrdlVisual off then :StrdlQuit
 s("bd sd hh hh")._punchcard()

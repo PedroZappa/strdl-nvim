@@ -10,7 +10,7 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 - LSP target: published **`strudel-lsp-server@1.4.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
 - Tree-sitter: **ABI 15**, parser pin **`2.1.1`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
 - Runtime default: **`headless`** provider. A local Node helper owns a hidden/headless Chromium instance; no visible browser window is required. `custom` and `noop` remain first-class extension/degraded modes. The old browser-attach provider is deferred/advanced only.
-- Visuals are first-class but image-only: real `@strudel/draw` canvas PNG frames arrive as `visual_image` events and are placed inline by `image.nvim`. There is no native/ASCII renderer, no Hydra visual stream, no managed window/layout, and no backend fallback (ADR-0041).
+- Visuals are first-class but image-only: real `@strudel/draw` canvas PNG frames arrive as `visual_image` events and are placed inline by `vim.ui.img`. There is no native/ASCII renderer, no Hydra visual stream, no managed window/layout, and no backend fallback (ADR-0041).
 - Evaluation default: whole-buffer canonical eval. Fragments are explicit and composed with top-level declarations/imports; `should_hush = false` for fragments, `true` for whole-buffer replacement.
 - Autoplay is never implicit: `runtime.engine.autoplay_gesture` defaults to `false`; consent is per session and is never persisted.
 - **No telemetry** is emitted by the plugin or helper. First release targets **Linux and macOS** only.
@@ -225,7 +225,7 @@ Notes on the proposed tree:
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
 | `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, plugin-specific `_animate`) for source rows. No text rendering. |
-| `lua/strdl/visual/inline_image.lua` | image.nvim inline PNG placement from local helper-generated paths, with per-widget/buffer-bound cleanup. |
+| `lua/strdl/visual/native_img.lua` | `vim.ui.img` inline PNG placement from local helper-generated paths, with per-widget cleanup and placement refresh. |
 | `lua/strdl/visualization/core/` | Renderer-free visualization foundation (ADR-0042/R-65): normalized events, timeline, viewport, coordinates, colors, and update scheduling. No image backend or Neovim window dependency. |
 | `lua/strdl/visualization/core/history.lua` | Bounded event history with deduplication, lookahead/lookbehind pruning, future-event invalidation, and cleanup. |
 | `lua/strdl/visualization/core/painters.lua` | Deterministic painter registry with priority/order, enable/disable, collect, and clear. |
@@ -269,7 +269,7 @@ Notes on the proposed tree:
 | `lua/strdl/runtime/headless.lua` | Default provider client: spawn/own helper, hello handshake, connect to hidden engine, evaluate with explicit `bufnr`, control, subscribe to frames/events. |
 | `lua/strdl/runtime/custom.lua` | Adapter for user-supplied provider tables implementing the planned provider interface. |
 | `lua/strdl/runtime/noop.lua` | Editing-only provider; used when runtime is disabled or explicitly set to `noop`. |
-| `lua/strdl/health.lua` | `:checkhealth strdl`: Neovim/ABI/parser/query/LSP/Node/helper/hidden-engine/image.nvim/config-version/consent checks plus the full negotiated handshake after start. |
+| `lua/strdl/health.lua` | `:checkhealth strdl`: Neovim/ABI/parser/query/LSP/Node/helper/hidden-engine/vim.ui.img/config-version/consent checks plus the full negotiated handshake after start. |
 | `runtime-helper/index.mjs` | Helper process entry: stdin/stdout JSON-lines loop, request dispatch, event emission. |
 | `runtime-helper/protocol.mjs` | Shared `strdl/1` envelope helpers and validation. |
 | `runtime-helper/metrics.mjs` | Advisory helper-side eval/frame/event/control counters with bounded samples; emitted frame envelopes increment event-dispatch counters. |
@@ -411,7 +411,7 @@ local defaults = {
 
   visual = {
     enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
-    inline = { image_backend = 'image.nvim' }, -- image.nvim only; false disables visuals
+    inline = { image_backend = 'vim.ui.img' }, -- vim.ui.img only; false disables visuals
     image = { fps = 12, max_frame_bytes = 1048576 },
   },
 
@@ -643,7 +643,7 @@ describe a renderer. No pattern text is rendered in Neovim.
 inline widget: `widget_type`, optional `seq`, and optional `width`, `height`,
 and `source = 'canvas'`. The hidden page calls the pinned painter on an
 offscreen real 2D canvas before emission; no pixel bytes enter `strdl/1`.
-Rendering requires `visual.inline.image_backend = 'image.nvim'` and a working
+Rendering requires `visual.inline.image_backend = 'vim.ui.img'` and a working
 renderer. `false`, a missing module, or a failed render gives one non-modal
 notice and zero visuals — never text and never a window. See
 [ADR-0041](adr/0041-image-only-inline-visuals.md).
@@ -1133,7 +1133,7 @@ Configuration (part of the section 3 defaults):
 ```lua
 visual = {
   enable = false, -- :StrdlVisual on|off|toggle controls the session
-  inline = { image_backend = 'image.nvim' },
+  inline = { image_backend = 'vim.ui.img' },
   image = { fps = 12, max_frame_bytes = 1048576 },
 }
 ```
@@ -1141,13 +1141,13 @@ visual = {
 - Visuals are off by default so `:StrdlEval` is audio-only until
   `:StrdlVisual on` (or `:StrdlVisual` to toggle) enables frames;
   `:StrdlVisual off` disables them and clears images.
-- `image.nvim` is the only backend. It is not installed by the plugin; health
+- `vim.ui.img` is the only backend. It is not installed by the plugin; health
   reports its availability and terminal setup guidance.
 - A successful render places the PNG inline under the source row without
   mutating the composition buffer and without opening a window.
 - If the backend is disabled, missing, unsupported, or a render fails, the
   plugin emits one non-modal notice per session and renders zero visuals.
-  There is no ASCII/text, `vim.ui.img`, ueberzugpp, or window fallback, and
+  There is no ASCII/text, external-plugin, ueberzugpp, or window fallback, and
   audio evaluation is unaffected.
 - Placements are cleared on stop, disconnect, `:StrdlQuit`, and `VimLeavePre`;
   there are no windows or buffers to clean up.
@@ -1315,7 +1315,7 @@ plugin/strdl.lua
         │      :StrdlHealth as an alias of :checkhealth strdl.
         ├── 9. Initialize logs, eval history (cap 200), status state, Strdl* autocommands, and
         │      VimLeavePre cleanup (reap helper/Chromium, clear inline images, drop consent).
-        ├── 10. Prepare image-only inline visuals (image.nvim backend, widget rows);
+        ├── 10. Prepare image-only inline visuals (vim.ui.img backend, widget rows);
         │       no windows, layouts, or text renderer are initialized.
         ├── 11. If Telescope is available, register the optional strdl.snippets extension;
         │       otherwise keep the parity vim.ui.select fallback ready. Never auto-eval.

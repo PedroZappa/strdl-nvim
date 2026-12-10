@@ -9,11 +9,11 @@
 // Manual test sequence:
 //   1. `make visual-session` (opens this file and starts the hidden runtime).
 //   2. :StrdlEval — @strudel/draw canvas frames render inline below the
-//      widget line via image.nvim.
+//      widget line via vim.ui.img.
 //   3. :checkhealth strdl — inspect the image backend.
 //   4. :StrdlQuit
 //   5. Helper-only smoke: `make real-engine-inline`.
-// Without image.nvim, a notice is shown and no visual is rendered; audio works.
+// Without vim.ui.img, a notice is shown and no visual is rendered; audio works.
 const notes = note("<0 2 1 3 2>*2")
   .euclid(5, 8)
   .color("cyan magenta")

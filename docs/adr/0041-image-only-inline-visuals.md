@@ -1,6 +1,7 @@
 # ADR-0041: Image-only inline visuals
 
-- **Status:** Accepted (2026-12-09). Phases are tracked in
+- **Status:** Accepted (2026-12-09); renderer choice superseded by
+  [ADR-0044](0044-native-image-backend.md). Phases are tracked in
   [`../IMAGE_ONLY_VISUAL_PLAN.md`](../IMAGE_ONLY_VISUAL_PLAN.md).
 - **Date:** 2026-12-09
 - **Decision needed:** whether to remove all text/ASCII pattern rendering and
