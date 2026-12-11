@@ -14,6 +14,7 @@ local state = {
   refresh_pending = false,
   augroup = nil,
   send_wrapped = false,
+  suspended = false,
 }
 
 local function image_size(opts)
@@ -166,6 +167,9 @@ local function release_rows(record)
 end
 
 local function apply(record)
+  if state.suspended then
+    return true
+  end
   if not reserve_rows(record) then
     return false
   end
@@ -203,6 +207,7 @@ end
 function M.setup(opts, api_module)
   opts = type(opts) == 'table' and opts or {}
   invalidate_pane_offset()
+  state.suspended = false
   state.enabled = opts.backend == 'vim.ui.img'
   if state.enabled and in_tmux() then
     wrap_tmux_send()
@@ -299,6 +304,37 @@ function M.schedule_refresh()
   end)
 end
 
+-- Kitty placements belong to the outer terminal, not tmux. Without this,
+-- switching tmux windows leaves our images visible in the new window. Focus
+-- events are delivered when tmux `focus-events` is on.
+function M.suspend()
+  if not in_tmux() or state.suspended then
+    return false
+  end
+  state.suspended = true
+  for _, record in pairs(state.images) do
+    if record.id and M.available() then
+      pcall(state.api.del, record.id)
+    end
+    record.id = nil
+    record.sent_bytes = nil
+  end
+  return true
+end
+
+function M.resume()
+  if not state.suspended then
+    return false
+  end
+  state.suspended = false
+  for _, record in pairs(state.images) do
+    if vim.api.nvim_buf_is_valid(record.bufnr) then
+      apply(record)
+    end
+  end
+  return true
+end
+
 function M.install_autocmds()
   if state.augroup then
     return
@@ -311,9 +347,20 @@ function M.install_autocmds()
     callback = function() M.schedule_refresh() end,
     desc = 'strdl.nvim native inline image placement refresh',
   })
+  vim.api.nvim_create_autocmd('FocusLost', {
+    group = state.augroup,
+    callback = function() M.suspend() end,
+    desc = 'strdl.nvim clear native images when leaving the tmux window',
+  })
+  vim.api.nvim_create_autocmd('FocusGained', {
+    group = state.augroup,
+    callback = function() M.resume() end,
+    desc = 'strdl.nvim restore native images when returning to the tmux window',
+  })
 end
 
 function M.shutdown()
+  state.suspended = false
   M.clear_all()
   if state.augroup then
     pcall(vim.api.nvim_clear_autocmds, { group = state.augroup })

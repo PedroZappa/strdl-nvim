@@ -22,7 +22,8 @@ forwarding it would filter out every note. `cycles` and `playhead` remain in the
 options but are overridden by the pinned painter's fixed `[-2, 2]` timeframe,
 so they are documented no-ops rather than silently rewritten. All other
 settings are passed to `getPunchcardPainter` unchanged. No audio consent is
-needed; notes are silent (`gain(0.02)`) and the refresh-only path is used.
+needed; cases are refresh-only and carry no `gain()` modifier, which would
+otherwise lower the painter's alpha and hide the notes.
 
 ## 2. Tiers
 
@@ -53,7 +54,7 @@ Each case's printed steps are also embedded as comments in the temporary
    network, so run it only with explicit approval.
 3. A local Chromium executable discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
-4. No audio grant is required. All cases use `gain(0.02)` and the refresh-only
+4. No audio grant is required. All cases use the refresh-only
    visual path; audio consent stays per-session and off.
 
 Confirm the setup with `:checkhealth strdl`. A missing backend gives one

@@ -64,6 +64,10 @@ export default [
     fn() {
       for (const testCase of CASES) {
         assert.ok(testCase.lines.length > 0, `${testCase.id} has pattern lines`);
+        for (const line of testCase.lines) {
+          assert.doesNotMatch(line, /gain\s*\(/,
+            `${testCase.id} keeps notes fully opaque without a gain modifier`);
+        }
         assert.ok(testCase.steps.length >= 2, `${testCase.id} has manual steps`);
         assert.ok(testCase.check.length > 0, `${testCase.id} has a check criterion`);
         assert.ok(TIERS.some((tier) => tier.id === testCase.tier), `${testCase.id} tier is declared`);

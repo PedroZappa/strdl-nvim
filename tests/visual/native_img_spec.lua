@@ -175,6 +175,32 @@ test.run('placement uses the screen column, not column one', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('focus loss clears tmux images and focus gain restores them', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local original_tmux = vim.env.TMUX
+  vim.env.TMUX = '/tmp/fake,1,0'
+  with_screenpos(4, function()
+    test.eq(native.render(bufnr, 0, { path = png(), widget_key = 'focus' }), true, 'frame renders')
+  end)
+  test.eq(#calls, 1, 'first frame is transmitted')
+  test.eq(native.suspend(), true, 'focus loss suspends in tmux')
+  test.eq(calls[2].kind, 'delete', 'suspend deletes the live image')
+  test.eq(native.status().images, 1, 'suspended frames stay tracked')
+  with_screenpos(4, function()
+    native.render(bufnr, 0, { path = png('b'), widget_key = 'focus' })
+  end)
+  test.eq(#calls, 2, 'renders while suspended do not emit UI sends')
+  test.eq(native.resume(), true, 'focus gain resumes')
+  test.eq(calls[3].kind, 'create', 'resume retransmits the frame')
+  native.clear_all()
+  vim.env.TMUX = original_tmux
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.run('off-screen widgets stay tracked and place after scrolling', function()
   native.shutdown()
   local calls = {}

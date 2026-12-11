@@ -24,7 +24,10 @@ export const TIERS = Object.freeze([
   { id: 'STRESS', title: 'stress', focus: 'many widgets, rapid eval, option overload' },
 ]);
 
-const quiet = (pattern) => `note("${pattern}").gain(0.02)`;
+// No gain here: the painter applies gain to globalAlpha, so a quiet gain
+// makes notes 2% opaque and invisible. Parity cases are refresh-only, so no
+// audio is started and no gain suppression is needed.
+const quiet = (pattern) => `note("${pattern}")`;
 const scope = (options) => (options ? `._scope(${options})` : '._scope()');
 const spectrum = (options) => (options ? `._spectrum(${options})` : '._spectrum()');
 

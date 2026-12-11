@@ -64,6 +64,10 @@ export default [
     fn() {
       for (const testCase of CASES) {
         assert.ok(testCase.lines.length > 0, `${testCase.id} has pattern lines`);
+        for (const line of testCase.lines) {
+          assert.doesNotMatch(line, /gain\s*\(/,
+            `${testCase.id} keeps notes fully opaque without a gain modifier`);
+        }
         assert.ok(testCase.steps.length >= 2, `${testCase.id} has manual steps`);
         assert.ok(testCase.check.length > 0, `${testCase.id} has a check criterion`);
         assert.ok(TIERS.some((tier) => tier.id === testCase.tier), `${testCase.id} tier is declared`);
@@ -77,6 +81,14 @@ export default [
       const negative = CASES.find((item) => item.id === 'P001-empty');
       assert.ok(negative.steps.some((step) => step.includes('zero inline images')),
         'negative case asks for a zero-image check');
+      for (const testCase of CASES) {
+        for (const line of testCase.lines.filter((item) => item.includes('_pianoroll('))) {
+          assert.match(line, /fill:\s*[01]/, `${testCase.id} sets an explicit fill value`);
+          assert.match(line, /strokeActive:\s*1/, `${testCase.id} strokes notes`);
+          assert.match(line, /fillActive:\s*false/, `${testCase.id} leaves the active note outlined`);
+          assert.match(line, /active:\s*"#ffdd00"/, `${testCase.id} uses the bright active colour`);
+        }
+      }
     },
   },
   {

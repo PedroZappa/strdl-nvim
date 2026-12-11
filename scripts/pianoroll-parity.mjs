@@ -24,12 +24,72 @@ export const TIERS = Object.freeze([
   { id: 'STRESS', title: 'stress', focus: 'many notes, many widgets, rapid eval, option overload' },
 ]);
 
-const quiet = (pattern) => `note("${pattern}").gain(0.02)`;
+// No gain here: the painter applies gain to globalAlpha, so a quiet gain
+// makes notes 2% opaque and invisible. Parity cases are refresh-only, so no
+// audio is started and no gain suppression is needed.
+const quiet = (pattern) => `note("${pattern}")`;
+
+// Shared test config: fill notes in high-contrast colours and stroke every
+// note. The active note stays unfilled (fillActive: false), so its bright
+// outline is visible against the filled inactive notes even after the frame
+// is scaled down to terminal cells. Cases that explicitly test these keys
+// keep their own values.
+const OUTLINE_OPTIONS = 'fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", '
+  + 'active: "#ffdd00", inactive: "#4444ff", background: "#001122"';
+const OUTLINE_KEYS = ['fill', 'fillActive', 'strokeActive', 'stroke', 'active', 'inactive', 'background'];
+
+function addOutline(line) {
+  let result = '';
+  let search = 0;
+  while (search < line.length) {
+    const at = line.indexOf('_pianoroll(', search);
+    if (at < 0) {
+      result += line.slice(search);
+      break;
+    }
+    result += line.slice(search, at + '_pianoroll('.length);
+    const open = at + '_pianoroll('.length;
+    let depth = 1;
+    let quote = null;
+    let end = -1;
+    for (let i = open; i < line.length; i++) {
+      const ch = line[i];
+      if (quote) {
+        if (ch === '\\') i++;
+        else if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '(') depth++;
+      else if (ch === ')') {
+        depth--;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    if (end < 0) {
+      result += line.slice(open);
+      break;
+    }
+    const inner = line.slice(open, end).trim();
+    const body = inner.startsWith('{') && inner.endsWith('}')
+      ? inner.slice(1, -1).trim() : inner;
+    const additions = OUTLINE_OPTIONS.split(', ').filter((option) => {
+      const key = option.split(':')[0];
+      return !OUTLINE_KEYS.includes(key)
+        || !new RegExp(`\\b${key}\\s*:`).test(body);
+    });
+    result += `{ ${[body, ...additions].filter(Boolean).join(', ')} })`;
+    search = end + 1;
+  }
+  return result;
+}
 
 // complexity is a design annotation for ordering the walk: it must increase
 // strictly from the first case to the last. The deterministic catalog test
 // checks this so the human run really does escalate.
-export const CASES = Object.freeze([
+const RAW_CASES = [
   {
     id: 'P001-empty', tier: 'T1', step: 1, complexity: 1,
     title: 'no graphics call renders nothing',
@@ -180,7 +240,7 @@ export const CASES = Object.freeze([
   {
     id: 'P023-all-options', tier: 'T3', step: 4, complexity: 15,
     title: 'every documented option on one call',
-    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, inactive: "#4444ff", active: "#ffdd00", background: "#001122", playheadColor: "white", smear: 0.25, minMidi: 30, maxMidi: 80, autorange: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: true, strokeActive: false, stroke: "white", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace" })')],
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, inactive: "#4444ff", active: "#ffdd00", background: "#001122", playheadColor: "white", smear: 0.25, minMidi: 30, maxMidi: 80, autorange: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace" })')],
     steps: [
       'Confirm a frame renders with visible notes and no evaluation error',
       'Confirm the many-option call does not change the buffer text',
@@ -208,7 +268,7 @@ export const CASES = Object.freeze([
     title: 'piano-roll beside other widgets',
     lines: [
       quiet('c4 e4 g4').concat('._pianoroll()'),
-      's("bd sd hh*2 cp").gain(0.02)._punchcard()',
+      's("bd sd hh*2 cp")._punchcard()',
       quiet('c4 e4 g4').concat('._spiral()'),
     ],
     steps: [
@@ -236,8 +296,8 @@ export const CASES = Object.freeze([
     id: 'P033-declarations', tier: 'T4', step: 4, complexity: 19,
     title: 'declarations plus several widget expressions',
     lines: [
-      'const a = note("c4 e4").gain(0.02)',
-      'const b = note("g4 b4").gain(0.02)',
+      'const a = note("c4 e4")',
+      'const b = note("g4 b4")',
       quiet('c4 e4').concat('._pianoroll({ labels: 1 })'),
       quiet('g4 b4').concat('._pianoroll({ vertical: 1 })'),
       quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 8 })'),
@@ -321,7 +381,7 @@ export const CASES = Object.freeze([
       quiet('g4 b4').concat('._pianoroll({ cycles: 8 })'),
       quiet('c5 e5').concat('._pianoroll({ vertical: 1 })'),
       quiet('g5 b5').concat('._pianoroll({ hideNegative: 1 })'),
-      's("bd sd hh*2 cp").gain(0.02)._punchcard()',
+      's("bd sd hh*2 cp")._punchcard()',
       quiet('c4 g4').concat('._spiral()'),
       quiet('e4 b4').concat('._pitchwheel()'),
     ],
@@ -347,7 +407,7 @@ export const CASES = Object.freeze([
     id: 'P053-option-stress', tier: 'STRESS', step: 4, complexity: 27,
     title: 'quoted values, many keys, and repeated edits',
     lines: [
-      quiet('c4 e4 g4 b4').concat('._pianoroll({ background: "rgba(0,0,0,0.5)", inactive: "#4444ff", active: "#ffdd00", cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: true, strokeActive: false, stroke: "white", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace", minMidi: 30, maxMidi: 80, autorange: 1, smear: 0.25, id: 1 })'),
+      quiet('c4 e4 g4 b4').concat('._pianoroll({ background: "rgba(0,0,0,0.5)", inactive: "#4444ff", active: "#ffdd00", cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace", minMidi: 30, maxMidi: 80, autorange: 1, smear: 0.25, id: 1 })'),
       quiet('c5 e5 g5').concat('._pianoroll({ cycles: 1, playhead: 1 })'),
     ],
     steps: [
@@ -357,7 +417,12 @@ export const CASES = Object.freeze([
     ],
     check: 'quoted commas and parentheses, 25 keys, and repeated edits stay stable',
   },
-]);
+];
+
+export const CASES = Object.freeze(RAW_CASES.map((testCase) => ({
+  ...testCase,
+  lines: testCase.lines.map(addOutline),
+})));
 
 export function render_case_buffer(testCase) {
   const tier = TIERS.find((item) => item.id === testCase.tier);
@@ -380,6 +445,7 @@ export function render_case_buffer(testCase) {
     '//   :StrdlStart           restart the hidden runtime only if it stopped',
     '//   :StrdlVisual off      clear inline frames',
     '//   :StrdlVisual on       restore inline frames',
+    '//   :StrdlEnableAudio     optional per-session audio grant',
     '//   :StrdlEval            re-evaluate after toggling',
     '//   :checkhealth strdl    confirm Neovim 0.13+, vim.ui.img and terminal support',
     '//   :q                    return to the wizard; record pass/fail/skip/note',
