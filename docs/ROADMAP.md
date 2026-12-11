@@ -47,6 +47,36 @@ are the remaining work before the next release can be called `v1.0.0`. A status
 line is ticked only when validation commands and results are recorded in
 [`TEST_PLAN.md`](TEST_PLAN.md) or [`CHANGELOG.md`](../CHANGELOG.md).
 
+### Operator checks and widget parity at a glance
+
+The required gate (`make check` / `make verify` / CI) never opens a browser, a
+terminal image backend, or an interactive wizard. Opt-in checks are the
+operator's responsibility; their results are evidence, not gates. Detail and
+run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
+
+| Operator check | Recorded state | Owner |
+| --- | --- | --- |
+| `make real-pianoroll-matrix` | Passed 2026-12-11 (41 settings) | [`TEST_PLAN.md`](TEST_PLAN.md) |
+| `make real-scope-matrix` | Passed 2026-12-11 (13 settings) | [`TEST_PLAN.md`](TEST_PLAN.md) |
+| `make real-scope-waveform` | Passed 2026-12-11 (two live scopes) | [`TEST_PLAN.md`](TEST_PLAN.md) |
+| `make real-engine-inline` | Passed 2026-12-10; point-in-time | R-77 |
+| `make real-native-img` | Passed 2026-12-10 in Ghostty+tmux | R-85 |
+| `make real-engine-smoke` / `controls` / `hydra` / `perf` | Historical; not re-run after the image-only/0.13 changes | R-77, R-81 |
+| `make pianoroll-parity` | Wizard ready; no human verdicts recorded | [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md), R-86 |
+| `make scope-parity` | Wizard ready; no human verdicts recorded | [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md), R-86 |
+| `make visual-matrix` | 123 cases generated; no human verdicts recorded | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
+| `make sidebar-manual` | Wizard ready; no human verdicts recorded | R-73, R-84, R-86 |
+
+| Widget | Deterministic coverage | Operator walk | Real settings check | Item |
+| --- | --- | --- | --- | --- |
+| `_pianoroll` | Pure window helper, contract, options spec | `pianoroll-parity` | `real-pianoroll-matrix` | Complete (2026-12-11) |
+| `_scope` | Pure frame helper, contract, catalog spec | `scope-parity` | `real-scope-matrix`, `real-scope-waveform` | Complete (2026-12-11) |
+| `_punchcard` | Detection + generic frame tests only | None | None | R-87 |
+| `_spectrum` | Detection + generic frame tests only | None | None | R-88 |
+| `_spiral` | Detection + generic frame tests only | None | None | R-89 |
+| `_pitchwheel` | Detection + generic frame tests only | None | None | R-90 |
+| `_animate` | Detection + one real-inline frame | None dedicated | None dedicated | R-91 |
+
 ### P0 — release blockers
 
 #### R-85 — Make `vim.ui.img` the first-class inline visual backend
@@ -249,7 +279,7 @@ line is ticked only when validation commands and results are recorded in
   given combination of 1–5 graphics calls.
 - **Outcome:** recorded human evidence for all seven implemented widgets across
   the 119 combinations plus four extras.
-- **Depends on:** R-77; working `image.nvim` backend and local Chromium.
+- **Depends on:** R-77, R-85; working native `vim.ui.img` backend and local Chromium.
 - **Exit criteria:**
   - `make visual-matrix` run through the cases; JSONL result log summarised in
     [`TEST_PLAN.md`](TEST_PLAN.md).
@@ -334,6 +364,100 @@ line is ticked only when validation commands and results are recorded in
 - **Evidence/owner:** [`docs/SIDEBAR_TABS_PLAN.md`](SIDEBAR_TABS_PLAN.md),
   [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0043.
 
+#### R-86 — Run and record the operator opt-in checks
+
+- [ ] **Status:** Proposed (P1).
+- **Problem:** the required gate cannot prove terminal image placement, live
+  audio, or multi-widget visual behavior. Four interactive wizards
+  (`pianoroll-parity`, `scope-parity`, `visual-matrix`, `sidebar-manual`) are
+  prepared but have no recorded human verdicts. Several real-engine checks are
+  historical, and the newest scope checks were run only on the day they were
+  added, not at a release candidate.
+- **Outcome:** one auditable record of every opt-in check the operator is
+  expected to run, with the command, date, commit, and result (or an explicit
+  environment skip). No opt-in check becomes part of `make check`, `make verify`,
+  or CI.
+- **Depends on:** R-77, R-78, R-84, R-85; ADR-0044.
+- **Exit criteria:**
+  - Run `make pianoroll-parity`, `make scope-parity`, `make visual-matrix`, and
+    `make sidebar-manual` and record `pass`/`fail`/`skip`/`note` JSONL summaries
+    in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - Re-run `make real-pianoroll-matrix`, `make real-scope-matrix`,
+    `make real-scope-waveform`, `make real-engine-inline`, and
+    `make real-native-img` at the release candidate; record outputs and any
+    environment limitations.
+  - Re-run `make real-engine-smoke`, `real-engine-controls`,
+    `real-engine-hydra`, and `real-engine-perf` if R-77/R-81 are not otherwise
+    closed; record the results there and link them here.
+  - Every failure is either fixed with a deterministic regression test or
+    recorded as an environment limitation; no opt-in command is added to the
+    required gate.
+- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md),
+  [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md),
+  [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md),
+  [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
+
+#### R-87 — Punchcard option parity and operator walk
+
+- [ ] **Status:** Proposed (P1).
+- **Problem:** `_punchcard` is detected and gets a real canvas through
+  `getPunchcardPainter({ fold: 1, ...options })`, but unlike `_pianoroll` there
+  is no pure helper for wrapper-only behavior, no systematic proof that each
+  documented option reaches the frame, and no operator walk or settings matrix.
+  It is covered only by generic detection and multi-widget checks.
+- **Outcome:** the same three-layer treatment as piano-roll: a bounded pure
+  helper where the raw painter diverges from the wrapper, a deterministic spec
+  for it, a progressive operator wizard, and an opt-in hidden-engine settings
+  matrix with hash-based option checks.
+- **Depends on:** R-85, R-86; ADR-0041, ADR-0044; pinned
+  `@strudel/draw@1.2.6` behavior in
+  [`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md).
+- **Exit criteria:**
+  - Documented `_punchcard()` options are forwarded or explicitly declared
+    no-ops with a code comment and a deterministic test.
+  - `scripts/punchcard-parity.mjs` provides tiered cases (baseline, single
+    options, combinations, multiple widgets, edit/lifecycle, stress) with
+    `--list/--run/--only/--tier/--resume`, gated structurally by a helper spec.
+  - An opt-in `real-punchcard-matrix` evaluates every documented setting and
+    requires visible option changes to differ from a baseline PNG.
+  - Operator verdicts and real-matrix output are recorded in
+    [`TEST_PLAN.md`](TEST_PLAN.md); `NO_COLOR=1 make verify` and
+    `git diff --check` stay green.
+- **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
+  [`tests/helper/pianoroll-window.test.mjs`](../tests/helper/pianoroll-window.test.mjs)
+  as the pattern to follow, [`TEST_PLAN.md`](TEST_PLAN.md).
+
+#### R-88 — Spectrum analyser parity and operator walk
+
+- [ ] **Status:** Proposed (P1).
+- **Problem:** `_spectrum` draws upstream frequency bars with
+  `drawFrequencyScope` and now reads the correct per-occurrence analyser id,
+  but it has no pure helper, no deterministic proof of option forwarding, no
+  operator walk, and no live real check. Upstream shifts bars left by `speed`
+  pixels across frames; our fresh per-frame canvas cannot accumulate that
+  trace, so the boundary needs to be measured and documented rather than
+  assumed.
+- **Outcome:** the same treatment as scope: bounded pure geometry/options
+  helper, deterministic specs, a progressive operator wizard, an opt-in
+  settings matrix, and a live two-widget check showing each spectrum follows
+  its own analyser and returns to no bars in silence.
+- **Depends on:** R-85, R-86; ADR-0041, ADR-0044; verified `scope-frame.mjs`
+  pattern in [`runtime-helper/public/`](../runtime-helper/public/).
+- **Exit criteria:**
+  - A pure helper mirrors the pinned frequency-bar geometry and validates/bounds
+    `min`, `max`, `thickness`, `speed`, `color`, and `smear`; non-finite values
+    fall back safely.
+  - `scripts/spectrum-parity.mjs` provides tiered operator cases including
+    no-audio silence and two spectra on separate lines; its catalog is gated
+    deterministically.
+  - An opt-in `real-spectrum-matrix` plus a live consent check require distinct
+    widget keys, option-driven PNG differences, and silence producing no bars.
+  - The `speed`/smear accumulation boundary is documented in
+    [`USER_MANUAL.md`](USER_MANUAL.md) with measured evidence, not a guess.
+- **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
+  [`tests/helper/scope-frame.test.mjs`](../tests/helper/scope-frame.test.mjs)
+  as the pattern to follow, [`TEST_PLAN.md`](TEST_PLAN.md).
+
 ### P2 — advisory / exploratory
 
 #### R-81 — Refresh advisory performance evidence
@@ -379,6 +503,74 @@ line is ticked only when validation commands and results are recorded in
   required gate or default config without an ADR; decision recorded in
   [`ROADMAP.md`](ROADMAP.md) and ADR-0041 remains authoritative until then.
 - **Evidence/owner:** [`RELEASE.md`](RELEASE.md), ADR-0041.
+
+#### R-89 — Spiral painter options and operator walk
+
+- [ ] **Status:** Proposed (P2).
+- **Problem:** `_spiral` reaches the upstream painter through
+  `widgetPattern.spiral().queryArc(0, 0, { painters })`, but the parsed
+  `widgetOptionsForFrame` are not passed to `.spiral()` or the painter, so
+  documented settings such as `size`, `inset`, `steady`, `fade`, and colours may
+  be ignored. There is no operator walk or settings matrix; the widget appears
+  only in generic multi-widget checks.
+- **Outcome:** source options reach the spiral painter, a bounded pure helper
+  documents any wrapper-only behavior, and the widget gains the same
+  deterministic/operator/real coverage as piano-roll and scope.
+- **Depends on:** R-86, R-87 (reuse the parity harness pattern); ADR-0041,
+  ADR-0044.
+- **Exit criteria:**
+  - Each documented option is forwarded or explicitly marked a no-op with a
+    failing-then-passing deterministic test.
+  - An operator wizard covers baseline, single options, combinations, repeated
+    calls, edit/lifecycle, and stress; its catalog passes structural checks.
+  - An opt-in real matrix asserts a real 275×275 canvas frame per call and
+    option-driven PNG differences from baseline.
+  - Results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+- **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
+  [`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md).
+
+#### R-90 — Pitchwheel painter options and operator walk
+
+- [ ] **Status:** Proposed (P2).
+- **Problem:** `_pitchwheel` calls `drawModule.pitchwheel({ haps, ctx })`, so
+  none of the parsed source options reach the painter. Canvas size is fixed at
+  200×200, and the widget has only detection and generic frame coverage — no
+  option spec, no operator walk, and no real settings matrix.
+- **Outcome:** allowlisted options (`mode`, `root`, `size`, `color` where the
+  pinned painter supports them) are validated and forwarded; the widget gets a
+  dedicated deterministic spec, operator wizard, and real matrix.
+- **Depends on:** R-86, R-87; ADR-0041, ADR-0044.
+- **Exit criteria:**
+  - Options are bounded by a pure helper and forwarded to the raw painter with
+    explicit tests for invalid/finite fallbacks.
+  - An operator wizard covers baseline, each option, combinations, multiple
+    widgets, edit/lifecycle, and stress with deterministic catalog checks.
+  - An opt-in real matrix requires one real frame per call and visible changes
+    for each supported option; unsupported options are documented as no-ops.
+  - Results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+- **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
+  [`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md).
+
+#### R-91 — Animate lifecycle parity and operator walk
+
+- [ ] **Status:** Proposed (P2).
+- **Problem:** `_animate` is plugin-specific and currently verified by a single
+  real-inline frame plus generic detection. There is no operator walk for
+  animation over time, edits, stop/disconnect cleanup, or several animated
+  widgets in one buffer, and no systematic option checks.
+- **Outcome:** documented animation contract and operator-grade evidence that
+  frames change over time, stay anchored, and are cleaned up without ghosts.
+- **Depends on:** R-86; ADR-0041, ADR-0044; archived animate shim evidence.
+- **Exit criteria:**
+  - A deterministic spec covers helper parsing and lifecycle guards; a
+    progressive operator wizard covers baseline, options, multiple widgets,
+    edit/lifecycle, and stress.
+  - An opt-in real check records frame changes over a bounded window, one frame
+    per call, and cleanup on stop/disconnect/quit.
+  - Results and any terminal or upstream limitations recorded in
+    [`TEST_PLAN.md`](TEST_PLAN.md).
+- **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
+  [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
 
 ### Explicitly deferred for v1.0.0
 
