@@ -147,7 +147,7 @@ export default [
         'piano-roll capture excludes later transformations');
       assert.ok(html.includes('widget_key: widgetKey'), 'page emits the per-widget key');
       assert.ok(events.includes('widget_key: rawName'), 'helper forwards the per-widget key');
-      assert.ok(html.includes('widgetFrameHeight(widgetHaps)'),
+      assert.ok(html.includes('widgetFrameHeight('),
         'canvas height scales with the widget note count');
       assert.ok(html.includes('function combinePatternLines'),
         'multi-line buffers are combined before evaluation');
@@ -187,7 +187,15 @@ export default [
         'punchcard imports the pure option helper');
       assert.ok(html.includes('drawModule.getPunchcardPainter(punchcardOptions(widgetOptionsForFrame))'),
         'punchcard drops the tag filter before creating the painter');
-      assert.ok(html.includes('painter(ctx, time, widgetHaps, PUNCHCARD_TIMEFRAME)'),
+      assert.ok(html.includes('hideNegativeHaps(widgetHaps, widgetOptionsForFrame)'),
+        'punchcard applies the wrapper-level hideNegative filter to captured haps');
+      assert.ok(html.includes('const smearCanvases = new Map()'),
+        'smear keeps a persistent canvas per widget');
+      assert.ok(html.includes('smear: Number(options.smear) || 0'),
+        'frame capture receives the smear setting');
+      assert.ok(html.includes('smearCanvases.clear()'),
+        'smear history resets on each evaluation');
+      assert.ok(html.includes('painter(ctx, time, punchHaps, PUNCHCARD_TIMEFRAME)'),
         'punchcard uses the pinned four-cycle timeframe');
       assert.ok(html.includes('const drawBaseline = (ctx) => {'),
         'spectrum draws a baseline frame without audio consent');

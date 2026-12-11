@@ -88,7 +88,10 @@
     // Renders the pinned painter on a real offscreen 2D canvas. No DOM widget
     // canvas is captured and no pixels enter strdl/1: only a local PNG path
     // crosses the binding.
-    function widgetCanvasFrame(width, height, paint) {
+    // `smear` makes the painter skip its per-frame clear, so the canvas has to
+    // survive across frames for that widget or the effect is invisible.
+    const smearCanvases = new Map();
+    function widgetCanvasFrame(width, height, paint, options = {}) {
       try {
         const w = Math.floor(Number(width));
         const h = Math.floor(Number(height));
@@ -96,9 +99,20 @@
           || w > INLINE_CANVAS_MAX_DIMENSION || h > INLINE_CANVAS_MAX_DIMENSION) {
           return null;
         }
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
+        const smear = Number(options.smear) || 0;
+        const key = typeof options.key === 'string' && options.key ? options.key : null;
+        let canvas = smear > 0 && key ? smearCanvases.get(key) : null;
+        if (canvas && (canvas.width !== w || canvas.height !== h)) {
+          canvas = null;
+        }
+        if (!canvas) {
+          canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          if (smear > 0 && key) {
+            smearCanvases.set(key, canvas);
+          }
+        }
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           return null;
@@ -603,12 +617,15 @@
               }
               return Math.max(60, Math.min(480, Math.max(1, seen.size) * 20));
             };
-            const emitCanvasFrame = (widgetType, widgetKey, width, height, paint) => {
+            const emitCanvasFrame = (widgetType, widgetKey, width, height, paint, options = {}) => {
               if (typeof window.__strdlEmitInlineImage !== 'function') {
                 return;
               }
               try {
-                const frame = widgetCanvasFrame(width, height, paint);
+                const frame = widgetCanvasFrame(width, height, paint, {
+                  smear: Number(options.smear) || 0,
+                  key: widgetKey || widgetType,
+                });
                 if (!frame) {
                   return;
                 }
@@ -671,24 +688,28 @@
                     // the sounding note is stroked, matching the web REPL.
                     cycles: 4, playhead: 0.5, fold: 1,
                     ...pianorollOptions, time: rollTime, haps: rollHaps, ctx,
-                  }));
+                  }), widgetOptionsForFrame);
                 }
                 if ((!widgetType || widgetType === '_pitchwheel')
                   && typeof drawModule.pitchwheel === 'function'
                   && widgetHaps.length > 0) {
                   emitCanvasFrame('_pitchwheel', widgetKey, 200, 200, (ctx) => drawModule.pitchwheel({
                     haps: widgetHaps, ctx,
-                  }));
+                  }), widgetOptionsForFrame);
                 }
                 if ((!widgetType || widgetType === '_punchcard')
-                  && typeof drawModule.getPunchcardPainter === 'function'
-                  && widgetHaps.length > 0) {
-                  emitCanvasFrame('_punchcard', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => {
-                    // Drop the REPL tag: captured haps carry no tag, so a user
-                    // `id` here would filter out every note.
-                    const painter = drawModule.getPunchcardPainter(punchcardOptions(widgetOptionsForFrame));
-                    painter(ctx, time, widgetHaps, PUNCHCARD_TIMEFRAME);
-                  });
+                  && typeof drawModule.getPunchcardPainter === 'function') {
+                  // The raw painter ignores hideNegative too; apply the same
+                  // wrapper-level onset filter as the piano-roll path.
+                  const punchHaps = hideNegativeHaps(widgetHaps, widgetOptionsForFrame);
+                  if (punchHaps.length > 0) {
+                    emitCanvasFrame('_punchcard', widgetKey, 500, widgetFrameHeight(punchHaps), (ctx) => {
+                      // Drop the REPL tag: captured haps carry no tag, so a user
+                      // `id` here would filter out every note.
+                      const painter = drawModule.getPunchcardPainter(punchcardOptions(widgetOptionsForFrame));
+                      painter(ctx, time, punchHaps, PUNCHCARD_TIMEFRAME);
+                    }, widgetOptionsForFrame);
+                  }
                 }
                 if ((!widgetType || widgetType === '_spiral')
                   && typeof widgetPattern?.spiral === 'function'
@@ -697,7 +718,7 @@
                   widgetPattern.spiral().queryArc(0, 0, { painters });
                   for (const painter of painters) {
                     emitCanvasFrame('_spiral', widgetKey, 275, 275,
-                      (ctx) => painter(ctx, time, widgetHaps, [-2, 2]));
+                      (ctx) => painter(ctx, time, widgetHaps, [-2, 2]), widgetOptionsForFrame);
                   }
                 }
               }
@@ -749,7 +770,7 @@
                   ...widgetOptionsForFrame, width: 500, height: 60,
                 });
                 emitCanvasFrame('_scope', widgetKey, 500, 60,
-                  (ctx) => paintScope(ctx, geometry, widgetOptionsForFrame));
+                  (ctx) => paintScope(ctx, geometry, widgetOptionsForFrame), widgetOptionsForFrame);
               }
               if (!widgetType || widgetType === '_spectrum') {
                 let scopeAnalyser = null;
@@ -771,7 +792,7 @@
                   } else {
                     drawBaseline(ctx);
                   }
-                });
+                }, widgetOptionsForFrame);
               }
             }
             if (animateHook && animateCanvas && typeof window.__strdlEmitInlineImage === 'function') {
@@ -840,6 +861,9 @@
             // Otherwise every painter draws the stacked buffer pattern and
             // multi-widget files show the same mixed image under each line.
             try {
+              // Each evaluation starts a fresh smear history; accumulation is
+              // only meaningful across frames of the same evaluation.
+              smearCanvases.clear();
               globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(visualCode);
             } catch {
               globalThis.__strdlWidgetPatterns = {};

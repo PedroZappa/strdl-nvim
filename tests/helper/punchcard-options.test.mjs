@@ -6,6 +6,8 @@ import {
   punchcardOptions,
 } from '../../runtime-helper/public/punchcard-options.mjs';
 
+import { hideNegativeHaps } from '../../runtime-helper/public/pianoroll-window.mjs';
+
 export default [
   {
     name: 'punchcard-options defaults fold and keeps the fixed timeframe',
@@ -32,6 +34,18 @@ export default [
       assert.equal(forwarded.playhead, 0.25, 'playhead stays present for the same reason');
       assert.equal(forwarded.hideNegative, true);
       assert.equal(options.id, 3, 'input is not mutated');
+    },
+  },
+  {
+    name: 'punchcard hideNegative drops pre-cycle-zero haps',
+    fn() {
+      const haps = [
+        { whole: { begin: { valueOf: () => -1 } } },
+        { whole: { begin: { valueOf: () => 0.25 } } },
+      ];
+      const kept = hideNegativeHaps(haps, punchcardOptions({ hideNegative: true }));
+      assert.equal(kept.length, 1, 'negative-onset hap is removed');
+      assert.equal(kept[0], haps[1], 'positive-onset hap survives');
     },
   },
   {

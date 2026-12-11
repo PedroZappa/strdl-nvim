@@ -80,7 +80,7 @@ const CASES = [
   { id: 'stroke-inactive', code: card('{ strokeActive: false }') },
   { id: 'hide-inactive', code: card('{ hideInactive: 1 }') },
   { id: 'colorize-inactive', code: card('{ colorizeInactive: 0 }'), sameAsBaseline: true },
-  { id: 'hide-negative', code: card('{ hideNegative: true }'), sameAsBaseline: true },
+  { id: 'hide-negative', code: card('{ hideNegative: true }') },
   { id: 'smear-half', code: card('{ smear: 0.5 }'), sameAsBaseline: true },
   { id: 'font-family', code: card('{ fontFamily: "monospace" }'), sameAsBaseline: true },
 
@@ -110,14 +110,15 @@ const CASES = [
 
 // Settings that must visibly change a static frame. Cases marked sameAsBaseline
 // are either wrapper no-ops (cycles/playhead/id) or settings that cannot change
-// a silent, label-free frame (hideNegative, colorizeInactive, smear, fontFamily);
-// they must still match baseline exactly, which proves no notes were filtered.
+// a silent, label-free frame (colorizeInactive, smear, fontFamily); they must
+// still match baseline exactly. hideNegative now filters negative onsets and
+// is expected to change the frame.
 const CHANGED = new Set([
   'fold-0', 'vertical', 'labels', 'flip-time', 'flip-values',
   'active-color', 'inactive-color', 'background-color', 'playhead-color',
   'fill-0', 'fill-active', 'stroke-inactive', 'hide-inactive',
   'min-midi', 'max-midi', 'timeframe-deprecated', 'labels-vertical',
-  'flip-hide-negative', 'many-options',
+  'hide-negative', 'flip-hide-negative', 'many-options',
 ]);
 
 function waitFor(predicate, label, timeoutMs) {

@@ -201,10 +201,10 @@ export default [
     async fn() {
       const pagePath = fileURLToPath(new URL('../../runtime-helper/public/index.html', import.meta.url));
       const source = await readFile(pagePath, 'utf8');
-      assert.match(source, /function widgetCanvasFrame\(width, height, paint\)/, 'offscreen canvas helper exists');
+      assert.match(source, /function widgetCanvasFrame\(width, height, paint, options = \{\}\)/, 'offscreen canvas helper exists');
       assert.match(source, /canvas\.getContext\('2d'\)/, 'real 2D context is used');
       assert.match(source, /source: 'canvas'/, 'canvas frames are marked additively');
-      assert.match(source, /const emitCanvasFrame = \(widgetType, widgetKey, width, height, paint\)/,
+      assert.match(source, /const emitCanvasFrame = \(widgetType, widgetKey, width, height, paint, options = \{\}\)/,
         'canvas-only emitter with per-widget key');
       assert.doesNotMatch(source, /__strdlEmitGeometry|geometryContext|geometryToPng/,
         'geometry rendering is removed');

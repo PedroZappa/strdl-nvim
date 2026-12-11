@@ -110,22 +110,23 @@ export const CASES = Object.freeze([
   {
     id: 'C015-fill', tier: 'T2', step: 6, complexity: 8,
     title: 'fill 0 leaves notes outlined',
-    lines: [quiet('c4 e4 g4 b4') + card('{ fill: 0, stroke: "white" }')],
+    lines: [quiet('c4 e4 g4 b4') + card('{ fill: 0, stroke: "white", inactive: "#4444ff", active: "#ffdd00", background: "#001122" }')],
     steps: [
       'Compare with C002 and confirm the note cells are outlines rather than filled',
-      'Confirm the stroke colour is white',
+      'Confirm the outlines use the bright inactive/active colours',
+      'Note: the painter uses active/inactive for stroke colour; `stroke` only enables stroking',
     ],
-    check: 'fill 0 and stroke change the note rendering',
+    check: 'fill 0 and stroke produce bright outlines instead of fills',
   },
   {
     id: 'C016-fill-active', tier: 'T2', step: 7, complexity: 9,
     title: 'fillActive and strokeActive target the sounding note',
-    lines: [quiet('c4 e4 g4 b4') + card('{ fillActive: 1, strokeActive: 0 }')],
+    lines: [quiet('c4 e4 g4 b4') + card('{ fill: 0, fillActive: 1, stroke: "white", inactive: "#4444ff", active: "#ffdd00", background: "#001122" }')],
     steps: [
-      'Confirm the active note is filled while inactive notes stay outlined',
+      'Confirm the sounding note is filled while inactive notes stay outlined',
       'Confirm the frame keeps animating without errors',
     ],
-    check: 'active and inactive notes use independent fill/stroke styles',
+    check: 'fill 0 with fillActive 1 fills only the sounding note',
   },
   {
     id: 'C017-hide-inactive', tier: 'T2', step: 8, complexity: 10,
@@ -153,10 +154,11 @@ export const CASES = Object.freeze([
     title: 'smear is accepted without failing evaluation',
     lines: [quiet('c4 e4 g4 b4') + card('{ smear: 0.5 }')],
     steps: [
+      'This walk is refresh-only: the clock does not advance, so no smear trail can appear. Pass on a clean, bounded frame',
       'Confirm the frame renders with no parse or evaluation error',
       'Confirm no notice about oversize frames appears',
     ],
-    check: 'smear parses and keeps the frame bounded',
+    check: 'smear parses and keeps the frame bounded; trails require a running set and are not expected here',
   },
   {
     id: 'C020-id-noop', tier: 'T2', step: 11, complexity: 13,
