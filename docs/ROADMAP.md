@@ -64,7 +64,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make real-native-img` | Passed 2026-12-10 in Ghostty+tmux | R-85 |
 | `make real-engine-smoke` / `controls` / `hydra` / `perf` | Historical; not re-run after the image-only/0.13 changes | R-77, R-81 |
 | `make pianoroll-parity` | Wizard ready; no human verdicts recorded | [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md), R-86 |
-| `make punchcard-parity` | Wizard ready; no human verdicts recorded | [`PUNCHCARD_PARITY_MANUAL.md`](PUNCHCARD_PARITY_MANUAL.md), R-86 |
+| `make punchcard-parity` | Passed 2026-12-11 (27/27 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make scope-parity` | Wizard ready; no human verdicts recorded | [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md), R-86 |
 | `make visual-matrix` | 123 cases generated; no human verdicts recorded | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
 | `make sidebar-manual` | Wizard ready; no human verdicts recorded | R-73, R-84, R-86 |
@@ -73,7 +73,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | --- | --- | --- | --- | --- |
 | `_pianoroll` | Pure window helper, contract, options spec | `pianoroll-parity` | `real-pianoroll-matrix` | Complete (2026-12-11) |
 | `_scope` | Pure frame helper, contract, catalog spec | `scope-parity` | `real-scope-matrix`, `real-scope-waveform` | Complete (2026-12-11) |
-| `_punchcard` | Pure option helper, contract, catalog spec | `punchcard-parity` | `real-punchcard-matrix` | R-87 (operator verdicts pending) |
+| `_punchcard` | Pure option helper, contract, catalog spec | `punchcard-parity` | `real-punchcard-matrix` | Complete (2026-12-11) |
 | `_spectrum` | Detection + generic frame tests only | None | None | R-88 |
 | `_spiral` | Detection + generic frame tests only | None | None | R-89 |
 | `_pitchwheel` | Detection + generic frame tests only | None | None | R-90 |
@@ -401,12 +401,13 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-87 — Punchcard option parity and operator walk
 
-- [ ] **Status:** In progress (P1). The runtime fix, pure option helper,
+- [x] **Status:** Done (P1, 2026-12-11). The runtime fix, pure option helper,
   deterministic specs, operator wizard, and 28-case real matrix are implemented;
   on 2026-12-11 `make real-punchcard-matrix` printed
-  `PASS: 28 punchcard settings cases rendered` and `make verify` was green.
-  Evidence is in [`TEST_PLAN.md`](TEST_PLAN.md). The item stays open until an
-  operator records human verdicts from `make punchcard-parity`.
+  `PASS: 28 punchcard settings cases rendered`, and a full `make punchcard-parity`
+  walk recorded 27 pass, 0 fail, 0 skip, 0 note in the gitignored log
+  `tests/fixtures/punchcard-parity/results/2026-12-11T18-33-58-481Z.jsonl`.
+  Evidence is in [`TEST_PLAN.md`](TEST_PLAN.md).
 - **Problem:** `_punchcard` is detected and gets a real canvas through
   `getPunchcardPainter({ fold: 1, ...options })`, but unlike `_pianoroll` there
   is no pure helper for wrapper-only behavior, no systematic proof that each
