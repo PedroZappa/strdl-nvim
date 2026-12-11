@@ -577,7 +577,32 @@ buffer do not share a signal. An explicit `id` in the call is respected instead.
 `make real-scope-matrix` renders 13 systematic settings cases and
 `make real-scope-waveform` checks two live scopes with audio consent;
 `make scope-parity` is a progressive human walk from baseline to stress; see
-[`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md). For a progressive human walk
+[`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md).
+`_spectrum()` draws frequency bars from the analyser signal, not the scrolling
+waterfall used by Strudel's own `_spectrum()` widget. Without an audio grant it
+draws a flat baseline; with `:StrdlEnableAudio` it follows the sound. `color`,
+`min`, `max`, `scale`, `pos` and `lean` reach the frame; invalid or out-of-range
+values fall back to the documented defaults instead of hiding the bars. Lower
+windows such as `min: -120, max: -60` reveal more bins and taller bars than the
+default `-80..0`; a window entirely above the signal produces no bars. Each
+call gets its own analyser id, so two spectra in one buffer do not share a
+signal. An explicit
+`id` in the call is respected. `thickness`, `speed` and `smear` are accepted but
+are no-ops: the widget renders a fresh 200×200 snapshot on each frame, so it
+cannot shift old bars left by `speed` pixels or fade them with `smear` the way
+upstream's waterfall and fscope trail do. The silent baseline uses the configured
+colour and `pos` (white at 0.75 by default). On 2026-12-11 `make real-spectrum-matrix`
+printed `PASS: 15 spectrum settings cases rendered`: the default baseline hash
+`a9568a21ec58` was identical for `min`/`max`, `scale`, `lean`, `thickness`,
+`speed`, `smear` and invalid-value cases, while `pos` (`4f544d080dec`) and the
+colour cases differed (`6cf05917ca13` red, `daecac43e75b` green,
+`b8e4e4ba57a7` combined yellow); that is measured evidence that the baseline
+forwards `pos` and colour, bar geometry is forwarded into the helper, and the
+three no-op keys are not. `make real-spectrum-bars` printed
+`PASS: two spectra animate independently ({"_spectrum:0":26,"_spectrum:1":23} unique frames)`,
+with both returning to the shared empty baseline during rests. `make
+spectrum-parity` is a progressive human walk from baseline to stress; see
+[`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md). For a progressive human walk
 that escalates from one frame to stress, use `make pianoroll-parity`; see
 [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md). For an exhaustive
 human check of every 1–5 widget combination, use `make visual-matrix`; see

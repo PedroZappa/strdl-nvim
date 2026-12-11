@@ -34,10 +34,15 @@ export default [
       ].join('\n');
       const rewritten = assignAnalyserIds(code).split('\n');
       assert.equal(rewritten[0], 'note("c4")._scope(1)');
-      assert.equal(rewritten[1], 'note("e4")._scope({ id: 2, color: "red" })');
+      assert.equal(rewritten[1], 'note("e4")._scope(2, { color: "red" })',
+        'options-only calls pass a numeric id in the wrapper argument');
       assert.equal(rewritten[2], 'note("g4")._spectrum(1)', 'scope and spectrum count separately');
       assert.equal(rewritten[3], 'note("b4")._scope(7)', 'explicit numeric id is untouched');
-      assert.equal(rewritten[4], 'note("d4")._scope({ id: 9, pos: 0.2 })', 'explicit object id is untouched');
+      assert.equal(rewritten[4], 'note("d4")._scope(9, { id: 9, pos: 0.2 })',
+        'explicit object id becomes the wrapper id');
+      assert.equal(assignAnalyserIds('note("c4")._spectrum({ color: "red" })'),
+        'note("c4")._spectrum(1, { color: "red" })',
+        'spectrum options get the same wrapper id fix');
       assert.equal(assignAnalyserIds('// note("c4")._scope()\n\n-- ._scope()'),
         '// note("c4")._scope()\n\n-- ._scope()', 'comments stay inert');
       assert.equal(assignAnalyserIds('note("_scope()")._scope()'),
@@ -50,8 +55,11 @@ export default [
         '    },',
         '  )',
       ].join('\n');
-      assert.match(assignAnalyserIds(formatted), /id: 1,/,
-        'formatter-style multi-line calls get an id too');
+      const rewrittenFormatted = assignAnalyserIds(formatted);
+      assert.match(rewrittenFormatted, /^note\("c4"\)\s*\._scope\(\s*1,\s*\{/,
+        'formatter-style multi-line options calls get a numeric id argument');
+      assert.ok(!/\{\s*id\s*:/.test(rewrittenFormatted),
+        'the object is no longer used as the wrapper id');
     },
   },
   {

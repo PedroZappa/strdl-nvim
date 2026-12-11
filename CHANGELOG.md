@@ -16,6 +16,17 @@ published on 2026-11-30 at release commit `e330338`.
   Strudel buffers also get a `<leader>sg` mapping (falling back to `<leader>sG`
   when `<leader>sg` is already mapped globally or in the buffer); it calls the
   same API and does not replace an existing mapping.
+- `_spectrum()` now has the same three-layer parity treatment as scope and
+  punchcard: a pure `runtime-helper/public/spectrum-frame.mjs` helper mirroring
+  the pinned fscope frequency bars, deterministic specs for geometry, option
+  bounds and no-ops, a 23-case `make spectrum-parity` wizard, and opt-in
+  `make real-spectrum-matrix` / `make real-spectrum-bars` checks. The helper
+  respects user `min`/`max` instead of hardcoding `-80..0`, and the silent
+  baseline uses the configured colour (white by default). `thickness`, `speed`
+  and `smear` are explicitly proven no-ops: the widget renders a fresh
+  200×200 snapshot, so it cannot reproduce upstream's scrolling waterfall or
+  fscope fade. Measured matrix hashes and the live two-spectrum result are in
+  `docs/TEST_PLAN.md`; see `docs/SPECTRUM_PARITY_MANUAL.md`.
 
 ### Removed
 
@@ -36,6 +47,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- Fixes from the fourth `make spectrum-parity` human run (5 pass, 1 fail): the silent spectrum baseline now uses the configured `pos` instead of mid-canvas, so it agrees with the bar reference line when audio starts. The default baseline sits at 0.75, matching the pinned fscope geometry; `pos` now changes the silent PNG hash in the opt-in matrix.
+- Fixes from the third `make spectrum-parity` human run (3 pass, 1 fail): the `min`/`max` operator case now uses a `-120..-60` dB window inside the signal range, so it visibly raises bar heights and reveals more bins instead of producing no bars. A deterministic regression test asserts the height change; a live probe measured 22 active bars at 50px versus 3 at 19px for the default window.
+- Fixes from the second `make spectrum-parity` human run (21 pass, 2 fail): invalid `scale`, `pos`, `lean`, `min` or `max` now fall back to documented defaults instead of producing zero-height invisible bars, and the dense-signal case uses two explicit chords with rests so its check matches the frequency-snapshot contract instead of a note-event waterfall. Deterministic regression tests cover the fallback geometry; live probes and both opt-in real checks are green.
+- Analyser widgets with options now attach their analyser. The pinned REPL widget wrapper takes `(id, options, pattern)`, but the source rewrite injected `id` into an options object left in argument one, so upstream used the object as the analyser id and rendered only a baseline. Options-only `_scope()` and `_spectrum()` calls are now rewritten to `(numericId, options)`; explicit numeric and object ids are honoured. A deterministic regression test asserts the exact rewrites, and both spectrum opt-in real checks were re-run green.
 - Fixes from the first `make punchcard-parity` human run (23 pass, 3 fail, 1 skip): `hideNegative` is now applied to punchcard haps by the hidden page, matching the piano-roll wrapper; the fill/stroke parity cases now set explicit bright colours because the pinned painter uses `active`/`inactive` for stroke colour and `stroke` only enables stroking; and the smear case now states that its trails require a running set, which this refresh-only walk does not start. The hidden page also keeps a persistent canvas per widget when `smear` is set (reset on each evaluation), so trails accumulate in live sessions rather than being discarded with each frame. Real captures confirm outlined notes and a filled active note.
 - Fixes from the first full `make pianoroll-parity` human run. Images now disappear when their source line scrolls out of view and reappear when it returns, instead of piling up at the top of the buffer. Widget capture truncates the expression at the graphics call for the piano-roll only, so a trailing `.color()` no longer recolours its frame while painter-based widgets such as punchcard still honour it. Reserved-row extmarks now track line insertions above the pattern, so frames follow their source line after edits without a re-evaluation. The option-stress case uses a Strudel-valid quoted colour (upstream rejects commas/parentheses inside quoted object values), the parity session disables soft wrap so long option calls do not put a frame on top of their own continuation, and `:StrdlStart` after `:StrdlQuit` now builds a fresh session instead of reusing a permanently closed provider. The command comment explains the quit/start ordering.
 - Native images no longer leak into another tmux window. Kitty placements belong to the outer terminal, so switching tmux windows left frames visible there; on `FocusLost` the renderer now deletes only its own image ids and keeps the frame records, and on `FocusGained` it retransmits them. Renders while suspended are held until focus returns. Requires tmux `focus-events on` (the default here).

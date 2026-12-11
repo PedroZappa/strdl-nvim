@@ -197,8 +197,22 @@ export default [
         'smear history resets on each evaluation');
       assert.ok(html.includes('painter(ctx, time, punchHaps, PUNCHCARD_TIMEFRAME)'),
         'punchcard uses the pinned four-cycle timeframe');
-      assert.ok(html.includes('const drawBaseline = (ctx) => {'),
+      assert.ok(html.includes('const drawBaseline = (ctx, options = {}) => {'),
         'spectrum draws a baseline frame without audio consent');
+      assert.ok(html.includes('drawBaseline(ctx, widgetOptionsForFrame)'),
+        'spectrum forwards colour to the silent baseline');
+      assert.ok(html.includes("import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';"),
+        'spectrum imports the pure frame helpers');
+      assert.ok(html.includes('const y = settings.pos * ctx.canvas.height;'),
+        'the silent baseline uses the configured pos, not mid-canvas');
+      assert.ok(html.includes("web.getAnalyzerData('frequency', analyserId)"),
+        'spectrum paints frequency data for its own key');
+      assert.ok(html.includes('spectrumGeometry(samples, {'),
+        'spectrum derives bar geometry from those samples');
+      assert.ok(html.includes('paintSpectrum(ctx, geometry, widgetOptionsForFrame)'),
+        'spectrum forwards user settings to the canvas painter');
+      assert.ok(!html.includes('min: -80, max: 0'),
+        'spectrum no longer overwrites user min/max with hardcoded values');
       assert.ok(html.includes("import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';"),
         'scope imports the pure frame helpers');
       assert.ok(html.includes("web.getAnalyzerData('time', analyserId)"),

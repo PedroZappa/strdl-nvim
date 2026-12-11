@@ -8,6 +8,8 @@ import punchcardOptionsTests from './punchcard-options.test.mjs';
 import punchcardParityTests from './punchcard-parity.test.mjs';
 import scopeFrameTests from './scope-frame.test.mjs';
 import scopeParityTests from './scope-parity.test.mjs';
+import spectrumFrameTests from './spectrum-frame.test.mjs';
+import spectrumParityTests from './spectrum-parity.test.mjs';
 import sourceOffsetMapTests from './source-offset-map.test.mjs';
 import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
@@ -27,6 +29,8 @@ const suites = {
   'punchcard-parity': punchcardParityTests,
   'scope-frame': scopeFrameTests,
   'scope-parity': scopeParityTests,
+  'spectrum-frame': spectrumFrameTests,
+  'spectrum-parity': spectrumParityTests,
   'source-offset-map': sourceOffsetMapTests,
   events: eventsTests,
   visual: visualTests,

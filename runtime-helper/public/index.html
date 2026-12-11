@@ -29,6 +29,7 @@
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
     import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
+import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
 
     const status = document.getElementById('status');
@@ -722,11 +723,11 @@
                   }
                 }
               }
-              // Upstream scope() installs a requestAnimationFrame draw loop,
-              // not a painter that queryArc can retrieve. Draw the waveform
-              // from the bounded analyser samples instead. web.initStrudel()
-              // does not inject widget tags, so assignAnalyserIds gives each
-              // occurrence a numeric id that scope()/spectrum() actually use.
+              // Upstream scope()/spectrum() install their own draw loops, not
+              // painters that queryArc can retrieve. Draw our own frames from
+              // bounded analyser samples instead. web.initStrudel() does not
+              // inject widget tags, so assignAnalyserIds gives each occurrence
+              // a numeric id that scope()/spectrum() actually use.
               const occurrence = Number(String(widgetKey || '').match(/:(\d+)$/)?.[1] ?? 0) + 1;
               const explicitId = Number(widgetOptionsForFrame.id);
               const analyserId = Number.isInteger(explicitId) && explicitId > 0 ? explicitId : occurrence;
@@ -748,13 +749,14 @@
                   return true;
                 }
               };
-              const drawBaseline = (ctx) => {
-                ctx.strokeStyle = 'white';
+              const drawBaseline = (ctx, options = {}) => {
+                const settings = spectrumOptions(options);
+                ctx.strokeStyle = settings.color;
                 ctx.lineWidth = 3;
-                const middle = ctx.canvas.height / 2;
+                const y = settings.pos * ctx.canvas.height;
                 ctx.beginPath();
-                ctx.moveTo(0, middle);
-                ctx.lineTo(ctx.canvas.width, middle);
+                ctx.moveTo(0, y);
+                ctx.lineTo(ctx.canvas.width, y);
                 ctx.stroke();
               };
               if (!widgetType || widgetType === '_scope') {
@@ -773,25 +775,21 @@
                   (ctx) => paintScope(ctx, geometry, widgetOptionsForFrame), widgetOptionsForFrame);
               }
               if (!widgetType || widgetType === '_spectrum') {
-                let scopeAnalyser = null;
-                try {
-                  if (typeof web.getAnalyserById === 'function') {
-                    scopeAnalyser = web.getAnalyserById(analyserId);
+                let samples = [];
+                if (!analyserSilent(analyserId)) {
+                  try {
+                    samples = typeof web.getAnalyzerData === 'function'
+                      ? web.getAnalyzerData('frequency', analyserId) || [] : [];
+                  } catch {
+                    samples = [];
                   }
-                } catch {
-                  scopeAnalyser = null;
                 }
-                const hasAnalyser = scopeAnalyser
-                  && typeof scopeAnalyser.getFloatTimeDomainData === 'function';
-                const silent = analyserSilent(analyserId);
+                const geometry = spectrumGeometry(samples, {
+                  ...widgetOptionsForFrame, width: 200, height: 200,
+                });
                 emitCanvasFrame('_spectrum', widgetKey, 200, 200, (ctx) => {
-                  if (!silent && hasAnalyser && typeof web.drawFrequencyScope === 'function') {
-                    web.drawFrequencyScope(scopeAnalyser, {
-                      ...widgetOptionsForFrame, ctx, min: -80, max: 0, id: analyserId,
-                    });
-                  } else {
-                    drawBaseline(ctx);
-                  }
+                  if (geometry.bars.length === 0) drawBaseline(ctx, widgetOptionsForFrame);
+                  else paintSpectrum(ctx, geometry, widgetOptionsForFrame);
                 }, widgetOptionsForFrame);
               }
             }

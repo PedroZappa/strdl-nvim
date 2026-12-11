@@ -57,3 +57,6 @@ tests/fixtures/scope-parity/results/
 
 # Local progressive punchcard parity response logs
 tests/fixtures/punchcard-parity/results/
+
+# Local progressive spectrum parity response logs
+tests/fixtures/spectrum-parity/results/

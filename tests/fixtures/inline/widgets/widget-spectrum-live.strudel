@@ -1,0 +1,18 @@
+// @strdl title: Widget spectrum live
+// @strdl tags: visual, widget, simple, analyser
+// @strdl description: Two spectrum calls with chords and rests for live checks
+// Manual test sequence:
+//   1. Open with this checkout on runtimepath and :StrdlVisual on.
+//   2. :StrdlStart then :StrdlEval; expect one flat baseline frame per call.
+//   3. Grant :StrdlEnableAudio, restart the session if Chromium was already
+//      launched so audio is no longer muted, then re-evaluate.
+//   4. Confirm each bar group moves only while its chord sounds and returns to
+//      the shared empty baseline during the ~ rests. The two calls use distinct
+//      chords and synths, so their sounding frames must differ.
+//   5. :StrdlVisual off then :StrdlQuit.
+//
+// Chords are self-contained synth voices, so this needs no sample maps or
+// network. The explicit rests make silence visible as an empty frame.
+
+note("<[c3,e3,g3] ~ b3 ~>").s("sawtooth").gain(0.5)._spectrum()
+note("<[d4,f4,a4] ~ c4 ~>").s("square").gain(0.4)._spectrum()

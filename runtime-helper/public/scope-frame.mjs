@@ -24,8 +24,10 @@ const ANALYSER_METHODS = ['_scope', '_spectrum'];
 // generate widget tags: upstream scope()/spectrum() simply use `options.id ?? 1`.
 // Without this rewrite every analyser widget in a buffer reads analyser 1.
 // Assign a numeric id per method occurrence in both the playing and captured
-// patterns; an explicit `id` is the user's choice and is left alone. Quote-aware
-// scanning avoids rewriting text inside strings.
+// patterns. The REPL wrapper takes (id, options), so an options-only call is
+// rewritten to that two-argument form; a numeric first argument or an explicit
+// object id is the user's choice and is honoured. Quote-aware scanning avoids
+// rewriting text inside strings.
 export function assignAnalyserIds(code) {
   const counts = {};
   const edits = findCalls(code, ANALYSER_METHODS).map((call) => {
@@ -36,14 +38,28 @@ export function assignAnalyserIds(code) {
   let result = String(code || '');
   // Apply from the end so earlier offsets stay valid after each rewrite.
   for (const { call, id } of edits.reverse()) {
+    const args = call.args.trim();
     let replacement = null;
-    if (call.args.trim() === '') {
+    if (args === '') {
       replacement = String(id);
     } else {
       const objectOpen = call.args.indexOf('{');
-      if (objectOpen >= 0 && !/\bid\s*:/.test(call.args.slice(objectOpen))) {
-        replacement = call.args.slice(0, objectOpen + 1)
-          + ` id: ${id},` + call.args.slice(objectOpen + 1);
+      if (objectOpen >= 0) {
+        const prefix = call.args.slice(0, objectOpen).trim();
+        const objectText = call.args.slice(objectOpen);
+        const explicit = objectText.match(/\bid\s*:\s*(\d+)/);
+        if (prefix === '') {
+          // The REPL widget wrapper reads argument one as the analyser id and
+          // argument two as options. Injecting id into an options-only call
+          // leaves the object in slot one, which upstream uses as the id and
+          // attaches no analyser. Pass a numeric id explicitly instead.
+          replacement = `${explicit ? Number(explicit[1]) : id}, ${args}`;
+        } else if (!/^-?\d+$/.test(prefix) && !explicit) {
+          // A non-object first argument is not an id; keep the object usable.
+          replacement = call.args.slice(0, objectOpen + 1)
+            + ` id: ${id},` + call.args.slice(objectOpen + 1);
+        }
+        // A numeric first argument already supplies the id; leave it alone.
       }
     }
     if (replacement === null) continue;

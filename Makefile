@@ -43,9 +43,10 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual pianoroll-parity \
-	punchcard-parity scope-parity real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
-	real-engine-inline real-native-img real-pianoroll-matrix real-punchcard-matrix \
-	real-scope-matrix real-scope-waveform helper-refresh install-runtime vendor-strudel \
+	punchcard-parity scope-parity spectrum-parity real-engine-smoke real-engine-perf \
+	real-engine-controls real-engine-hydra real-engine-inline real-native-img \
+	real-pianoroll-matrix real-punchcard-matrix real-scope-matrix real-scope-waveform \
+	real-spectrum-matrix real-spectrum-bars helper-refresh install-runtime vendor-strudel \
 	reference-refresh bootstrap parser-install docs-tags clean
 
 ##@ Help 󰛵
@@ -139,6 +140,9 @@ punchcard-parity: ## Opt-in progressive punchcard parity walk, ending in stress;
 scope-parity: ## Opt-in progressive inline scope parity walk, ending in stress; never part of check or verify
 	@node scripts/scope-parity.mjs --run
 
+spectrum-parity: ## Opt-in progressive inline spectrum parity walk, ending in stress; never part of check or verify
+	@node scripts/spectrum-parity.mjs --run
+
 ##@ Opt-in real-engine checks 🔬
 
 real-engine-smoke: ## Opt-in real hidden-engine smoke; never part of check or verify
@@ -180,6 +184,14 @@ real-scope-matrix: ## Opt-in systematic _scope settings render check; never part
 real-scope-waveform: ## Opt-in live two-scope waveform check with session audio consent; never part of check or verify
 	@echo "$(YEL)Running opt-in scope waveform check...$(D)"
 	@STRDL_REAL_SCOPE_WAVEFORM=1 node tests/integration/real_scope_waveform.mjs
+
+real-spectrum-matrix: ## Opt-in systematic _spectrum settings render check; never part of check or verify
+	@echo "$(YEL)Running opt-in spectrum settings matrix...$(D)"
+	@STRDL_REAL_SPECTRUM=1 node tests/integration/real_spectrum_matrix.mjs
+
+real-spectrum-bars: ## Opt-in live two-spectrum bar check with session audio consent; never part of check or verify
+	@echo "$(YEL)Running opt-in spectrum bars check...$(D)"
+	@STRDL_REAL_SPECTRUM_BARS=1 node tests/integration/real_spectrum_bars.mjs
 
 ##@ Runtime & tooling 📦
 
