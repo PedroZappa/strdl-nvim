@@ -442,7 +442,13 @@
         for (const call of findCalls(code, GRAPHIC_METHODS)) {
           const index = counts[call.name] || 0;
           counts[call.name] = index + 1;
-          const expression = call.statement.trim().replace(/[,;\s]+$/, '');
+          // The piano-roll reads call-site options, so a later `.color()` would
+          // wrongly recolour its haps; truncate before it. Punchcard is a
+          // painter-based widget whose haps must keep later transformations.
+          const upToCall = call.name === '_pianoroll'
+            ? call.statement.slice(0, call.end - call.statementStart)
+            : call.statement;
+          const expression = upToCall.trim().replace(/[,;\s]+$/, '');
           const options = widgetOptions(call.args);
           try {
             const evaluated = await repl.evaluate(expression, false, false);

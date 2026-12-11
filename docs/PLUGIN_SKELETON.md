@@ -368,7 +368,7 @@ local defaults = {
     protocol = 'strdl/1',
     auto_connect = true,
     reconnect = true, -- bounded internal retry on unexpected helper exit; no extra keys
-    timeout_ms = 2000,
+    timeout_ms = 10000,
     helper = false, -- false | { path = string }
     adapter = false, -- false | custom provider table
     auto_eval = false,
@@ -663,6 +663,7 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 ```text
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection in bufnr (default current).
 :StrdlEnableAudio                   Grant per-session autoplay consent.
+:StrdlGo                            Enable visuals, start runtime, grant audio, evaluate the buffer.
 :StrdlStop                          Stop the scheduler.
 :StrdlPause                         Pause while preserving phase where supported.
 :StrdlHush                          Clear named patterns and transforms.
@@ -706,6 +707,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | --- | --- |
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
+| `:StrdlGo` | `strdl.go()` (visuals on, then `start()` → `grant_autoplay()` → `eval({ scope = 'buffer', bufnr = current })`) |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | `strdl.stop()` / `strdl.pause()` / `strdl.hush()` / `strdl.panic()` |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | `strdl.tempo(bpm)` / `strdl.mute(nil)` (nil toggles) |
 | `:StrdlStart` / `:StrdlQuit` | `strdl.start()` / `strdl.quit()` |
@@ -740,6 +742,7 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sa` | `strdl.toggle_auto_eval()` |
 | Normal | `<leader>ss` | `strdl.start({}, callback)` then `strdl.grant_autoplay(callback)` |
 | Normal | `<leader>sl` | `strdl.start({}, callback)` then `strdl.grant_autoplay(callback)` then `strdl.set_visual(true)` |
+| Normal | `<leader>sg` (or `<leader>sG` if `sg` is taken) | `strdl.go()` — visuals on, start, audio consent, buffer eval; never overwrites an existing mapping |
 | Normal | `<leader>sv` | `strdl.toggle_visual()` (toggles inline image frames) |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |

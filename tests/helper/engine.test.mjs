@@ -141,6 +141,10 @@ export default [
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
       const events = readFileSync(new URL('../../runtime-helper/events.mjs', import.meta.url), 'utf8');
       assert.ok(html.includes('captureWidgetPatterns'), 'captures a pattern for each graphics line');
+      assert.ok(html.includes("call.name === '_pianoroll'"),
+        'only piano-roll capture stops at the graphics call');
+      assert.ok(html.includes('call.end - call.statementStart'),
+        'piano-roll capture excludes later transformations');
       assert.ok(html.includes('widget_key: widgetKey'), 'page emits the per-widget key');
       assert.ok(events.includes('widget_key: rawName'), 'helper forwards the per-widget key');
       assert.ok(html.includes('widgetFrameHeight(widgetHaps)'),

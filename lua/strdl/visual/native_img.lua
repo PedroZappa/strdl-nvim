@@ -144,9 +144,18 @@ end
 -- change buffer text.
 local function reserve_rows(record)
   if not vim.api.nvim_buf_is_valid(record.bufnr) then
-    return false
+    return nil
   end
-  local line = math.min(record.row, math.max(0, vim.api.nvim_buf_line_count(record.bufnr) - 1))
+  -- Extmarks follow line insertions and deletions. Reuse the current position
+  -- so editing lines above a pattern moves its reserved rows with it.
+  local line = record.row
+  if record.extmark then
+    local position = vim.api.nvim_buf_get_extmark_by_id(record.bufnr, NS, record.extmark, {})
+    if position then
+      line = position[1]
+    end
+  end
+  line = math.min(math.max(0, line), math.max(0, vim.api.nvim_buf_line_count(record.bufnr) - 1))
   local lines = {}
   for _ = 1, record.height do
     lines[#lines + 1] = { { '', 'None' } }
@@ -156,7 +165,8 @@ local function reserve_rows(record)
     virt_lines = lines,
     virt_lines_above = false,
   })
-  return true
+  record.row = line
+  return line
 end
 
 local function release_rows(record)
@@ -170,14 +180,19 @@ local function apply(record)
   if state.suspended then
     return true
   end
-  if not reserve_rows(record) then
+  local source_row = reserve_rows(record)
+  if not source_row then
     return false
   end
-  local geometry = placement(record.bufnr, record.row, record.width, record.height)
+  local geometry = placement(record.bufnr, source_row, record.width, record.height)
   if not geometry then
-    -- The source line is scrolled out of the window. Keep the frame tracked so
-    -- the scroll/resize refresh can place it later; do not emit a backend
-    -- notice for an expected off-screen line.
+    -- The source line is scrolled out of the window. Remove any placement that
+    -- is still on screen, but keep the frame so a later scroll can restore it.
+    if record.id and M.available() then
+      pcall(state.api.del, record.id)
+    end
+    record.id = nil
+    record.sent_bytes = nil
     return true
   end
   -- vim.ui.img.set(id, opts) only repositions an existing image; it never

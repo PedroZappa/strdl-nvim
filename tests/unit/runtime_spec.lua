@@ -575,6 +575,24 @@ test.run('disconnect preserves helper and quit reaps it', function()
   test.ok(helper:is_closed(), 'quit closes the helper transport')
 end)
 
+test.run('ensure_session replaces a closed session so it can start again', function()
+  local cfg = setup_config()
+  local name = 'restart-after-quit'
+  local function provider()
+    return {
+      subscribe_events = function() return function() end end,
+      quit = function(_, callback) callback(nil, {}) end,
+    }
+  end
+  local first = runtime.ensure_session(name, { config = cfg, provider = provider() })
+  first:quit()
+  test.eq(first.closed, true, 'quit closes the first session')
+  local second = runtime.ensure_session(name, { config = cfg, provider = provider() })
+  test.ok(second ~= first, 'a closed session is not reused')
+  test.eq(second.closed, false, 'the replacement session is usable')
+  test.eq(runtime.instance(name), second, 'the replacement is registered under the same name')
+end)
+
 test.run('VimLeavePre quits an owned runtime', function()
   local cfg = setup_config()
   local helper = fake_runtime.new({ auto_responder = standard_responder({ granted = false }) })

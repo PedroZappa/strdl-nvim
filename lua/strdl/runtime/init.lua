@@ -1015,9 +1015,12 @@ end
 
 function M.ensure_session(name, options)
   name = name or (config.get() or config.defaults()).runtime.default_session
-  if sessions[name] then
+  if sessions[name] and not sessions[name].closed then
     return sessions[name]
   end
+  -- A quit closes the provider permanently. A later :StrdlStart must build a
+  -- fresh session/provider instead of reusing the closed one.
+  sessions[name] = nil
   options = type(options) == 'table' and options or {}
   local cfg = options.config or config.get() or config.defaults()
   local provider = options.provider
@@ -1038,7 +1041,7 @@ function M.ensure_session(name, options)
     reconnect_delays = options.reconnect_delays,
     reconnect_scheduler = options.reconnect_scheduler,
   })
-  if current == nil then
+  if current == nil or current.name == name then
     current = session
   end
   return session

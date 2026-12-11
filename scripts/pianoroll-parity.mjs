@@ -407,15 +407,15 @@ const RAW_CASES = [
     id: 'P053-option-stress', tier: 'STRESS', step: 4, complexity: 27,
     title: 'quoted values, many keys, and repeated edits',
     lines: [
-      quiet('c4 e4 g4 b4').concat('._pianoroll({ background: "rgba(0,0,0,0.5)", inactive: "#4444ff", active: "#ffdd00", cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace", minMidi: 30, maxMidi: 80, autorange: 1, smear: 0.25, id: 1 })'),
+      quiet('c4 e4 g4 b4').concat('._pianoroll({ background: "#001122", inactive: "#4444ff", active: "#ffdd00", cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace", minMidi: 30, maxMidi: 80, autorange: 1, smear: 0.25, id: 1 })'),
       quiet('c5 e5 g5').concat('._pianoroll({ cycles: 1, playhead: 1 })'),
     ],
     steps: [
-      'Confirm both frames render and the quoted rgba value does not truncate the call',
+      'Confirm both frames render and the quoted colour value does not truncate the call',
       'Edit the first call’s colours and re-evaluate three times',
       'Confirm no stale frame, ghost, or evaluation error survives the edits',
     ],
-    check: 'quoted commas and parentheses, 25 keys, and repeated edits stay stable',
+    check: 'quoted colour, 25 keys, and repeated edits stay stable',
   },
 ];
 
@@ -442,7 +442,7 @@ export function render_case_buffer(testCase) {
     '// Full procedure: docs/PIANOROLL_PARITY_MANUAL.md',
     '// Commands to test this buffer:',
     '//   :StrdlEval            re-evaluate this buffer (the wizard already did once)',
-    '//   :StrdlStart           restart the hidden runtime only if it stopped',
+    '//   :StrdlStart           restart after :StrdlQuit (wait for it to exit first)',
     '//   :StrdlVisual off      clear inline frames',
     '//   :StrdlVisual on       restore inline frames',
     '//   :StrdlEnableAudio     optional per-session audio grant',

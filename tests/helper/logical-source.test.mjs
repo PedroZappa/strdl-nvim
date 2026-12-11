@@ -71,6 +71,20 @@ export default [
     },
   },
   {
+    name: 'logical-source lets capture truncate after the graphics call',
+    fn() {
+      const code = 'note("c4 e4")._pianoroll({ fill: 1 }).color("red")';
+      const calls = findCalls(code, METHODS);
+      assert.equal(calls.length, 1);
+      const call = calls[0];
+      const upToCall = call.statement.slice(0, call.end - call.statementStart);
+      assert.equal(upToCall, 'note("c4 e4")._pianoroll({ fill: 1 })',
+        'trailing transformations are excluded from the captured pattern');
+      assert.ok(code.slice(call.end).includes('.color("red")'),
+        'the full statement still carries the transformation for playback');
+    },
+  },
+  {
     name: 'logical-source handles a call with no closing parenthesis',
     fn() {
       const calls = findCalls('note("c4")._pianoroll({', METHODS);

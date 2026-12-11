@@ -97,6 +97,9 @@ vim.opt.runtimepath:prepend($(lua_string "$plugin_root"))
 -- and ftplugin loading explicitly; LSP attach and Tree-sitter depend on the
 -- FileType event.
 vim.cmd.filetype('plugin indent on')
+-- Keep long option objects on one display row; a soft-wrapped source line
+-- would be covered by the inline frame placed below its first display row.
+vim.opt.wrap = false
 vim.g.loaded_strdl = 1
 require('strdl').setup({
   config_version = 1,

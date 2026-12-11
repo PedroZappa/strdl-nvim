@@ -140,6 +140,9 @@ export function findCalls(code, methods) {
       start: index,
       end: close + 1,
       statement: statement ? statement.text : source.slice(index, close + 1),
+      // Absolute source offset where the statement starts, so callers can
+      // evaluate only up to the graphics call and drop later transformations.
+      statementStart: statement ? statement.start : index,
     });
     index = close;
   }

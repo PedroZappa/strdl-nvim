@@ -40,7 +40,8 @@ local defaults = {
     protocol = 'strdl/1',
     auto_connect = true,
     reconnect = true,
-    timeout_ms = 2000,
+    -- Real evaluations with several widget captures can exceed two seconds.
+    timeout_ms = 10000,
     auto_eval = false,
     helper = false,
     adapter = false,
