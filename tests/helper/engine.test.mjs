@@ -147,8 +147,14 @@ export default [
         'canvas height scales with the widget note count');
       assert.ok(html.includes('function combinePatternLines'),
         'multi-line buffers are combined before evaluation');
-      assert.ok(html.includes("return preamble + 'stack("),
-        'standalone expression lines are stacked into one playing pattern');
+      assert.ok(html.includes("return prefix + 'stack("),
+        'standalone expressions are stacked into one playing pattern');
+      assert.ok(html.includes("import { logicalStatements, findCalls } from './logical-source.mjs';"),
+        'the hidden page uses logical statement and call scanning');
+      assert.ok(html.includes('const statements = logicalStatements(code);'),
+        'combining uses logical statements, not physical lines');
+      assert.ok(html.includes('for (const call of findCalls(code, GRAPHIC_METHODS))'),
+        'widget capture scans whole-code call spans');
       assert.ok(html.includes('captureWidgetPatterns(visualCode)'),
         'visuals are captured from original lines with analyser ids, not the stacked code');
       assert.ok(html.includes('even when evaluation is refresh-only'),
@@ -199,7 +205,7 @@ export default [
         'pianoroll forwards user settings to the raw draw painter');
       assert.ok(html.includes('const { id: _pianorollTag, ...pianorollOptions } = widgetOptionsForFrame;'),
         'pianoroll drops the tag filter that would remove captured haps');
-      assert.ok(html.includes('patterns[name + \':\' + index] = { pattern, options };'),
+      assert.ok(html.includes('patterns[call.name + \':\' + index] = { pattern, options };'),
         'per-widget capture keeps the settings object');
       assert.ok(html.includes('const analyserSilent = (id) => {'),
         'silent analyser data produces a baseline instead of a stale waveform');

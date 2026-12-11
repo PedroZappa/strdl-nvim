@@ -25,6 +25,7 @@
   <div id="status">strdl hidden engine: loading</div>
   <div id="host"></div>
   <script type="module">
+    import { logicalStatements, findCalls } from './logical-source.mjs';
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
     import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
@@ -181,27 +182,27 @@
 
     // The Strudel REPL evaluates only the final expression of a multi-line
     // buffer, so earlier pattern lines never reach the scheduler. Combine
-    // standalone expression lines with stack() while keeping declarations as a
-    // preamble. This makes every line audible, not just the last one.
+    // standalone expressions with stack() while keeping declarations as a
+    // preamble. A chained call formatted over several physical lines is one
+    // logical statement and must stay intact, or the generated stack() is
+    // invalid JavaScript.
     function combinePatternLines(code) {
-      const lines = String(code || '').split('\n').map((line) => line.trim());
-      const statements = [];
+      const statements = logicalStatements(code);
+      const preamble = [];
       const expressions = [];
-      for (const line of lines) {
-        if (line === '' || line.startsWith('//') || line.startsWith('--')) {
-          continue;
-        }
-        if (/^(const|let|var|function|class|import|export)\b/.test(line)) {
-          statements.push(line);
+      for (const statement of statements) {
+        const text = statement.text.trim().replace(/[,;\s]+$/, '');
+        if (/^(const|let|var|function|class|import|export)\b/.test(text)) {
+          preamble.push(statement.text.trim());
         } else {
-          expressions.push(line.replace(/;\s*$/, ''));
+          expressions.push(statement.text.trim().replace(/;\s*$/, ''));
         }
       }
       if (expressions.length < 2) {
         return String(code || '');
       }
-      const preamble = statements.length > 0 ? statements.join('\n') + '\n' : '';
-      return preamble + 'stack(\n' + expressions.join(',\n') + '\n)';
+      const prefix = preamble.length > 0 ? preamble.join('\n') + '\n' : '';
+      return prefix + 'stack(\n' + expressions.join(',\n') + '\n)';
     }
 
     function patternEvents() {
@@ -371,48 +372,6 @@
       const GRAPHIC_METHODS = [
         '_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum', '_pitchwheel', '_animate',
       ];
-      // Read the nth call's argument body without letting commas or brackets
-      // inside quoted strings split the settings object.
-      const callArguments = (line, name, occurrence) => {
-        let seen = 0;
-        let search = 0;
-        while (search < line.length) {
-          const at = line.indexOf(name + '(', search);
-          if (at < 0) {
-            return null;
-          }
-          const open = at + name.length;
-          let depth = 0;
-          let quote = null;
-          let end = -1;
-          for (let i = open; i < line.length; i++) {
-            const ch = line[i];
-            if (quote) {
-              if (ch === '\\') i++;
-              else if (ch === quote) quote = null;
-            } else if (ch === '"' || ch === "'") {
-              quote = ch;
-            } else if (ch === '(') {
-              depth++;
-            } else if (ch === ')') {
-              depth--;
-              if (depth === 0) {
-                end = i;
-                break;
-              }
-            }
-          }
-          if (end < 0) {
-            return null;
-          }
-          seen++;
-          if (seen === occurrence) {
-            return line.slice(open + 1, end);
-          }
-          search = end + 1;
-        }
-        return null;
-      };
       const widgetOptions = (args) => {
         const options = {};
         const open = args.indexOf('{');
@@ -478,31 +437,21 @@
           return patterns;
         }
         const counts = {};
-        for (const line of String(code || '').split('\n')) {
-          const trimmed = line.trim();
-          if (trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('--')) {
-            continue;
-          }
-          const names = [];
-          for (const match of trimmed.matchAll(/(_\w+)\s*\(/g)) {
-            if (GRAPHIC_METHODS.includes(match[1]) && !names.includes(match[1])) {
-              names.push(match[1]);
+        // Calls can span several physical lines after LSP formatting, so scan
+        // logical statements over the whole code instead of line by line.
+        for (const call of findCalls(code, GRAPHIC_METHODS)) {
+          const index = counts[call.name] || 0;
+          counts[call.name] = index + 1;
+          const expression = call.statement.trim().replace(/[,;\s]+$/, '');
+          const options = widgetOptions(call.args);
+          try {
+            const evaluated = await repl.evaluate(expression, false, false);
+            const pattern = evaluated || globalThis.__strdlPattern || repl.state?.pattern;
+            if (pattern && typeof pattern.queryArc === 'function') {
+              patterns[call.name + ':' + index] = { pattern, options };
             }
-          }
-          const expression = trimmed.replace(/,\s*$/, '').replace(/;\s*$/, '');
-          for (const name of names) {
-            const index = counts[name] || 0;
-            counts[name] = index + 1;
-            const options = widgetOptions(callArguments(expression, name, index + 1) || '');
-            try {
-              const evaluated = await repl.evaluate(expression, false, false);
-              const pattern = evaluated || globalThis.__strdlPattern || repl.state?.pattern;
-              if (pattern && typeof pattern.queryArc === 'function') {
-                patterns[name + ':' + index] = { pattern, options };
-              }
-            } catch {
-              // Visual capture is additive; never block evaluation or audio.
-            }
+          } catch {
+            // Visual capture is additive; never block evaluation or audio.
           }
         }
         return patterns;

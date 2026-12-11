@@ -279,6 +279,7 @@ Notes on the proposed tree:
 | `runtime-helper/visuals.mjs` | Real-canvas PNG capture, fps/byte caps, and the native event pump used to drive `visual_image`; no text rendering. |
 | `runtime-helper/events.mjs` | Planned log/error/status/event bridge from page to JSON-lines stdout. |
 | `runtime-helper/public/index.html` | Bundled local Strudel page loaded by the hidden engine; no public website is required by default. |
+| `runtime-helper/public/logical-source.mjs` | Pure logical-statement and graphics-call scanner; keeps formatter-produced multi-line chained calls intact for evaluation, capture, and option parsing. |
 | `runtime-helper/public/pianoroll-window.mjs` | Pure wrapper-parity helpers for `_pianoroll` query windows and negative-onset filtering. |
 | `runtime-helper/public/punchcard-options.mjs` | Pure `_punchcard` option helper: drops the REPL tag filter that would remove every captured note, keeps the pinned fixed timeframe, and preserves all other painter settings. |
 | `runtime-helper/public/scope-frame.mjs` | Pure `_scope` helpers: per-occurrence numeric analyser id assignment, bounded option normalization, trigger alignment, canvas waveform geometry, baseline fallback, and a minimal canvas painter. No DOM or analyser dependency. |

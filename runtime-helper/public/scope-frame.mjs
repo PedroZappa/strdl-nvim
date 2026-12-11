@@ -6,6 +6,8 @@
 // mirrors its time-scope painter (vendor/@strudel/web/dist/index.mjs:9793-9823).
 // Dependency-free so the deterministic gate can check it without a browser.
 
+import { findCalls } from './logical-source.mjs';
+
 export const SCOPE_DEFAULTS = Object.freeze({
   align: true,
   color: 'white',
@@ -26,70 +28,30 @@ const ANALYSER_METHODS = ['_scope', '_spectrum'];
 // scanning avoids rewriting text inside strings.
 export function assignAnalyserIds(code) {
   const counts = {};
-  return String(code || '').split('\n').map((line) => {
-    const trimmed = line.trim();
-    if (trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('--')) {
-      return line;
+  const edits = findCalls(code, ANALYSER_METHODS).map((call) => {
+    const index = counts[call.name] || 0;
+    counts[call.name] = index + 1;
+    return { call, id: index + 1 };
+  });
+  let result = String(code || '');
+  // Apply from the end so earlier offsets stay valid after each rewrite.
+  for (const { call, id } of edits.reverse()) {
+    let replacement = null;
+    if (call.args.trim() === '') {
+      replacement = String(id);
+    } else {
+      const objectOpen = call.args.indexOf('{');
+      if (objectOpen >= 0 && !/\bid\s*:/.test(call.args.slice(objectOpen))) {
+        replacement = call.args.slice(0, objectOpen + 1)
+          + ` id: ${id},` + call.args.slice(objectOpen + 1);
+      }
     }
-    let output = '';
-    let cursor = 0;
-    while (cursor < line.length) {
-      const found = ANALYSER_METHODS
-        .map((method) => ({ method, at: line.indexOf('.' + method, cursor) }))
-        .filter((item) => item.at >= 0)
-        .sort((a, b) => a.at - b.at)[0];
-      if (!found) {
-        output += line.slice(cursor);
-        break;
-      }
-      const open = line.indexOf('(', found.at + found.method.length + 1);
-      if (open < 0) {
-        output += line.slice(cursor);
-        break;
-      }
-      let depth = 0;
-      let quote = null;
-      let close = -1;
-      for (let index = open; index < line.length; index++) {
-        const ch = line[index];
-        if (quote) {
-          if (ch === '\\') index++;
-          else if (ch === quote) quote = null;
-        } else if (ch === '"' || ch === "'") {
-          quote = ch;
-        } else if (ch === '(') {
-          depth++;
-        } else if (ch === ')') {
-          depth--;
-          if (depth === 0) {
-            close = index;
-            break;
-          }
-        }
-      }
-      if (close < 0) {
-        output += line.slice(cursor);
-        break;
-      }
-      const args = line.slice(open + 1, close);
-      const index = counts[found.method] || 0;
-      counts[found.method] = index + 1;
-      let replacement = null;
-      if (args.trim() === '') {
-        replacement = String(index + 1);
-      } else {
-        const objectOpen = args.indexOf('{');
-        if (objectOpen >= 0 && !/\bid\s*:/.test(args.slice(objectOpen))) {
-          replacement = args.slice(0, objectOpen + 1) + ` id: ${index + 1},` + args.slice(objectOpen + 1);
-        }
-      }
-      output += line.slice(cursor, open + 1);
-      output += replacement === null ? args : replacement;
-      output += ')';
-      cursor = close + 1;
-    }
-    return output;
-  }).join('\n');
+    if (replacement === null) continue;
+    const argEnd = call.end - 1;
+    const argStart = argEnd - call.args.length;
+    result = result.slice(0, argStart) + replacement + result.slice(argEnd);
+  }
+  return result;
 }
 
 function finiteOr(value, fallback) {

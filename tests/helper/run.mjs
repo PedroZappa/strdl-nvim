@@ -1,6 +1,7 @@
 import { run } from './harness.mjs';
 import protocolTests from './protocol.test.mjs';
 import engineTests from './engine.test.mjs';
+import logicalSourceTests from './logical-source.test.mjs';
 import pianorollWindowTests from './pianoroll-window.test.mjs';
 import pianorollParityTests from './pianoroll-parity.test.mjs';
 import punchcardOptionsTests from './punchcard-options.test.mjs';
@@ -19,6 +20,7 @@ import sidebarManualTests from './sidebar-manual.test.mjs';
 const suites = {
   protocol: protocolTests,
   engine: engineTests,
+  'logical-source': logicalSourceTests,
   'pianoroll-window': pianorollWindowTests,
   'pianoroll-parity': pianorollParityTests,
   'punchcard-options': punchcardOptionsTests,

@@ -108,45 +108,75 @@ local function parse_options(text)
   return options
 end
 
--- Text fallback: works without a parser and with older/partial code.
-function M.text_detect(code)
-  local calls = {}
-  local row = 0
-  for line in tostring(code or ''):gmatch('([^\n]*)\n?') do
-    local search = 1
-    while true do
-      local start, finish = line:find('(_%w+)', search)
-      if not start then
-        break
-      end
-      local name = line:sub(start, finish)
-      local open = finish + 1
-      while line:sub(open, open):match('%s') do
-        open = open + 1
-      end
-      local body, after = nil, finish + 1
-      if line:sub(open, open) == '(' then
-        body, after = balanced(line, open, '(', ')')
-      end
-      if M.GRAPHIC_METHODS[name] and body then
-        local text = quoted_value(body) or quoted_value(line:sub(1, start - 1))
-        if name == '_animate' and (not text or text == '') then
-          text = 'animate'
-        end
-        if text and text ~= '' then
-          calls[#calls + 1] = {
-            name = name,
-            text = text,
-            row = row,
-            col = math.max(0, start - 1),
-            options = parse_options(body),
-            source = 'text',
-          }
-        end
-      end
-      search = after
+local function line_start_at(code, position)
+  for index = position - 1, 1, -1 do
+    if code:sub(index, index) == '\n' then
+      return index + 1
     end
-    row = row + 1
+  end
+  return 1
+end
+
+-- A formatter can split one chained call across lines. Walk back over chained
+-- method lines so the quoted pattern earlier in the statement is still found.
+local function statement_prefix(code, position)
+  local start = line_start_at(code, position)
+  while start > 1 do
+    local segment = code:sub(start, position - 1):match('^%s*(.-)%s*$')
+    if not segment:match('^%.') then
+      break
+    end
+    local previous = line_start_at(code, start - 1)
+    local line = code:sub(previous, start - 2):match('^%s*(.-)%s*$')
+    if line == '' or line:sub(1, 2) == '//' or line:sub(1, 2) == '--' then
+      break
+    end
+    start = previous
+  end
+  return code:sub(start, position - 1)
+end
+
+-- Text fallback: works without a parser and with older/partial code. Scanning
+-- the whole buffer (not each physical line) keeps formatter-produced multi-line
+-- graphics calls detectable with their original options and source row.
+function M.text_detect(code)
+  local source = tostring(code or '')
+  local calls = {}
+  local search = 1
+  while true do
+    local start, finish = source:find('(_%w+)', search)
+    if not start then
+      break
+    end
+    local name = source:sub(start, finish)
+    local open = finish + 1
+    while source:sub(open, open):match('%s') do
+      open = open + 1
+    end
+    local body, after = nil, finish + 1
+    if source:sub(open, open) == '(' then
+      body, after = balanced(source, open, '(', ')')
+    end
+    local before = source:sub(line_start_at(source, start), start - 1)
+    local commented = before:find('//', 1, true) or before:find('--', 1, true)
+    if M.GRAPHIC_METHODS[name] and body and not commented then
+      local text = quoted_value(body) or quoted_value(statement_prefix(source, start))
+      if name == '_animate' and (not text or text == '') then
+        text = 'animate'
+      end
+      if text and text ~= '' then
+        local _, rows = source:sub(1, start - 1):gsub('\n', '\n')
+        calls[#calls + 1] = {
+          name = name,
+          text = text,
+          row = rows,
+          col = math.max(0, start - line_start_at(source, start)),
+          options = parse_options(body),
+          source = 'text',
+        }
+      end
+    end
+    search = after or finish + 1
   end
   return calls
 end

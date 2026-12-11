@@ -126,6 +126,42 @@ const CASES = [
       + `strokeActive: false, stroke: "white", hideInactive: 0, `
       + `colorizeInactive: 1, fontFamily: "monospace" })`,
   },
+  {
+    // The LSP formatter turns the same call into a chained multi-line block.
+    // Logical statement/call scanning must preserve every option and produce
+    // the identical frame rather than an eval error or a default frame.
+    id: 'formatted-many',
+    sameAs: 'many-options',
+    code: `${PATTERN}
+  ._pianoroll(
+    {
+      cycles: 2,
+      playhead: 0.25,
+      overscan: 1,
+      hideNegative: true,
+      flipTime: 1,
+      flipValues: 1,
+      inactive: "#4444ff",
+      active: "#ffdd00",
+      background: "#001122",
+      playheadColor: "white",
+      smear: 0.25,
+      minMidi: 30,
+      maxMidi: 80,
+      autorange: 1,
+      fold: 2,
+      vertical: true,
+      labels: true,
+      fill: 1,
+      fillActive: true,
+      strokeActive: false,
+      stroke: "white",
+      hideInactive: 0,
+      colorizeInactive: 1,
+      fontFamily: "monospace",
+    },
+  )`,
+  },
 ];
 
 // Settings that must visibly change the frame under this no-audio, fixed-time
@@ -222,6 +258,7 @@ async function main() {
   }), 'start_visual');
 
   let baselineHash = null;
+  const hashesById = new Map();
   for (const testCase of CASES) {
     const before = images.length;
     const evaluated = expectOk(await dispatch('evaluate', {
@@ -241,6 +278,10 @@ async function main() {
     const bytes = png.length;
     const hash = crypto.createHash('sha256').update(png).digest('hex').slice(0, 12);
     if (bytes < 64) throw new Error(`${testCase.id}: empty PNG frame`);
+    hashesById.set(testCase.id, hash);
+    if (testCase.sameAs && hashesById.get(testCase.sameAs) !== hash) {
+      throw new Error(`${testCase.id}: expected the same frame as ${testCase.sameAs}`);
+    }
     if (testCase.id === 'baseline') {
       baselineHash = hash;
     } else if (CHANGED.has(testCase.id) && hash === baselineHash) {

@@ -34,6 +34,27 @@ test.run('option literals are parsed without a parser', function()
   test.eq(calls[1].options.labels, true, 'second boolean option')
 end)
 
+test.run('text detection handles formatter-produced multi-line calls', function()
+  local calls = widgets.text_detect(table.concat({
+    'note("c4 e4 g4")',
+    '  .gain(0.02)',
+    '  ._pianoroll(',
+    '    {',
+    '      cycles: 2,',
+    '      vertical: true,',
+    '      id: 1,',
+    '    },',
+    '  )',
+  }, '\n'))
+  test.eq(#calls, 1, 'the chained call is one widget')
+  test.eq(calls[1].name, '_pianoroll', 'method is found on its own line')
+  test.eq(calls[1].text, 'c4 e4 g4', 'receiver from an earlier line is kept')
+  test.eq(calls[1].row, 2, 'source row points at the graphics call')
+  test.eq(calls[1].col, 3, 'source column points at the method name')
+  test.eq(calls[1].options.vertical, true, 'multi-line options are parsed')
+  test.eq(calls[1].options.id, 1, 'every option survives formatting')
+end)
+
 test.run('_animate is detected with options and no quoted pattern', function()
   local calls = widgets.text_detect(table.concat({
     'note("c4")._animate({ smear: 0.25 })',

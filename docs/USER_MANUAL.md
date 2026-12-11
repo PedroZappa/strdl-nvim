@@ -556,6 +556,9 @@ page also applies the upstream wrapper's query window and negative-onset filter
 that the raw painter skips. The `id` option remains a no-op because each widget
 already uses its own captured pattern. `smear` is accepted but does not
 accumulate traces across frames, since each frame uses a fresh offscreen canvas.
+Running the LSP formatter is safe: a graphics call split across several lines is
+still treated as one statement, so options such as `vertical` and `labels` reach
+the captured frame and evaluation no longer fails with `Unexpected token`.
 `_punchcard()` now drops the REPL tag option before creating its painter, so an
 `id` in the call no longer filters out every note; `cycles` and `playhead` are
 documented no-ops because the pinned painter derives its window from a fixed

@@ -42,6 +42,16 @@ export default [
         '// note("c4")._scope()\n\n-- ._scope()', 'comments stay inert');
       assert.equal(assignAnalyserIds('note("_scope()")._scope()'),
         'note("_scope()")._scope(1)', 'quotes do not become method calls');
+      const formatted = [
+        'note("c4")',
+        '  ._scope(',
+        '    {',
+        '      color: "red",',
+        '    },',
+        '  )',
+      ].join('\n');
+      assert.match(assignAnalyserIds(formatted), /id: 1,/,
+        'formatter-style multi-line calls get an id too');
     },
   },
   {

@@ -274,7 +274,7 @@ Verify:
 Implemented files: `tests/visual/widgets_spec.lua`, `tests/visual/pianoroll_options_spec.lua`, `tests/visual/runtime_spec.lua`, `tests/visual/native_img_spec.lua`, `tests/visual/source_highlight_spec.lua`, plus `tests/helper/events.test.mjs`, `tests/helper/pianoroll-window.test.mjs`, `tests/helper/punchcard-options.test.mjs`, `tests/helper/punchcard-parity.test.mjs`, `tests/helper/scope-frame.test.mjs`, `tests/helper/scope-parity.test.mjs`, and the hidden-page contract assertions in `tests/helper/engine.test.mjs`. Fixtures use local temporary PNG paths, not inline base64 payloads. The old view/focus/accessibility/snapshot/animation/native files were removed with ADR-0041.
 
 Verified:
-- Graphics-call detection covers `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and `_animate` for source rows; other code produces no widget.
+- Graphics-call detection covers `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and `_animate` for source rows; other code produces no widget. `tests/helper/logical-source.test.mjs` and `tests/visual/widgets_spec.lua` check that LSP-formatted chained calls spanning several physical lines stay one logical statement, keep all options, and report the graphics-call row; `tests/helper/engine.test.mjs` checks the hidden page uses logical statement/call scanning.
 - `visual_image` events are scheduled out of fast event contexts before buffer work; successful renders place a matching inline PNG and write zero text extmarks.
 - A failed render or unavailable `vim.ui.img` yields one notice, zero visuals, and unchanged audio state; no window or alternate backend is opened.
 - Disconnect, stop, quit, and `VimLeavePre` clear images per widget/buffer.
@@ -574,17 +574,20 @@ interactive image-only inline check for observation, not assertion.
 
 - `make real-pianoroll-matrix` (`STRDL_REAL_PIANOROLL=1 node
   tests/integration/real_pianoroll_matrix.mjs`): opt-in systematic `_pianoroll()`
-  settings check. It evaluates 41 cases through the real hidden engine: every
+  settings check. It evaluates 42 cases through the real hidden engine: every
   documented painter option with a non-default value, numeric boundaries,
-  interactions, quoted-value parser edges and an all-25-options call. Each case
+  interactions, quoted-value parser edges, an all-25-options call, and a
+  formatter-style multi-line version of that call (`formatted-many`). Each case
   must emit a canvas `_pianoroll` frame; 27 settings that must visibly affect a
-  static frame also have to produce a different PNG hash from baseline. On
-  2026-12-10 it printed `PASS: 41 pianoroll settings cases rendered`; on
+  static frame also have to produce a different PNG hash from baseline, and
+  `formatted-many` must hash exactly like the single-line `many-options` case.
+  On 2026-12-10 it printed `PASS: 41 pianoroll settings cases rendered`; on
   2026-12-11 it passed again after the wrapper-option parity fix, with
   `hide-negative` added to the changed set because the hidden page now applies
-  the wrapper filter the raw painter lacks. The all-options fixture uses
-  high-contrast colors so its notes are visible on a dark terminal. It is never
-  part of `make check`, `make verify`, or CI.
+  the wrapper filter the raw painter lacks, and again at 42 cases after adding
+  the formatter regression. The all-options fixture uses high-contrast colors so
+  its notes are visible on a dark terminal. It is never part of `make check`,
+  `make verify`, or CI.
 - `make real-punchcard-matrix` (`STRDL_REAL_PUNCHCARD=1 node
   tests/integration/real_punchcard_matrix.mjs`): opt-in systematic `_punchcard()`
   check over 28 settings cases. Every case emits a real canvas frame with a
