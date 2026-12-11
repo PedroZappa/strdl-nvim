@@ -226,7 +226,7 @@ Notes on the proposed tree:
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
 | `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, plugin-specific `_animate`) for source rows. No text rendering. |
 | `lua/strdl/visual/native_img.lua` | `vim.ui.img` inline PNG placement from local helper-generated paths, with per-widget cleanup and placement refresh. |
-| `lua/strdl/visual/source_highlight.lua` | Standalone editor decoration (ADR-0045) for the currently sounding mini-notation token: filters active helper events, maps exact `source_range` offsets, colours an underline+bold mark, and clears on stop/disconnect. No image backend or Editor Engine dependency. |
+| `lua/strdl/visual/source_highlight.lua` | Standalone editor decoration (ADR-0045) for the currently sounding mini-notation token: filters active helper events, maps exact `source_range` offsets, fills the token background in the hap's colour with readable text, and clears on stop/disconnect. No image backend or Editor Engine dependency. |
 | `lua/strdl/visualization/core/` | Renderer-free visualization foundation (ADR-0042/R-65): normalized events, timeline, viewport, coordinates, colors, and update scheduling. No image backend or Neovim window dependency. |
 | `lua/strdl/visualization/core/history.lua` | Bounded event history with deduplication, lookahead/lookbehind pruning, future-event invalidation, and cleanup. |
 | `lua/strdl/visualization/core/painters.lua` | Deterministic painter registry with priority/order, enable/disable, collect, and clear. |
@@ -279,6 +279,8 @@ Notes on the proposed tree:
 | `runtime-helper/visuals.mjs` | Real-canvas PNG capture, fps/byte caps, and the native event pump used to drive `visual_image`; no text rendering. |
 | `runtime-helper/events.mjs` | Planned log/error/status/event bridge from page to JSON-lines stdout. |
 | `runtime-helper/public/index.html` | Bundled local Strudel page loaded by the hidden engine; no public website is required by default. |
+| `runtime-helper/public/pianoroll-window.mjs` | Pure wrapper-parity helpers for `_pianoroll` query windows and negative-onset filtering. |
+| `runtime-helper/public/scope-frame.mjs` | Pure `_scope` helpers: per-occurrence numeric analyser id assignment, bounded option normalization, trigger alignment, canvas waveform geometry, baseline fallback, and a minimal canvas painter. No DOM or analyser dependency. |
 | `tests/*` | Headless Neovim unit/visual/picker specs, Node helper tests, local fakes/fixtures, and opt-in real integration scripts. |
 
 Implemented `lsp/strudel_lsp.lua` shape:
@@ -642,8 +644,9 @@ advertised capabilities are retained for protocol compatibility and do not
 describe a renderer. No pattern text is rendered in Neovim.
 `visual_image` is an additive event that carries a local PNG `path` for an
 inline widget: `widget_type`, optional `seq`, and optional `width`, `height`,
-and `source = 'canvas'`. The hidden page calls the pinned painter on an
-offscreen real 2D canvas before emission; no pixel bytes enter `strdl/1`.
+and `source = 'canvas'`. The hidden page uses an offscreen real 2D canvas
+before emission; `_scope` draws its waveform there from analyser samples rather
+than from a retrievable painter. No pixel bytes enter `strdl/1`.
 Rendering requires `visual.inline.image_backend = 'vim.ui.img'` and a working
 renderer. `false`, a missing module, or a failed render gives one non-modal
 notice and zero visuals — never text and never a window. See
@@ -1113,7 +1116,8 @@ There are no source selectors, view registries, managed windows, layouts, or
 `strdl-visual` buffers. The only visual event is `visual_image`, carrying a local
 PNG path, `widget_type`, optional `seq`, `width`, `height`, and `source =
 'canvas'`. The hidden page calls the pinned `@strudel/draw` painters on real
-offscreen canvases; no pixel bytes cross `strdl/1`.
+offscreen canvases and draws `_scope` waveforms from bounded analyser samples
+with the pure geometry helper; no pixel bytes cross `strdl/1`.
 
 `StrdlEvalPost` detects these graphics calls in the evaluated code and anchors
 one image per detected call below its source row: `_pianoroll`, `_punchcard`,

@@ -46,3 +46,5 @@
 | [0042](0042-layered-visualization-engine.md) | Proposed layered visualization core and backend interface | Proposed (2026-12-09) |
 | [0043](0043-tabbed-native-sidebar.md) | Tabbed native sidebar with patterns/sounds/reference/console/settings | Accepted (2026-12-10); amends 0040 |
 | [0044](0044-native-image-backend.md) | Native `vim.ui.img` inline image backend | Accepted (2026-12-10); supersedes 0041 renderer choice |
+| [0045](0045-current-note-source-highlight.md) | Current-note source highlight as an editor decoration | Accepted (2026-12-11); presentation amended by 0046 |
+| [0046](0046-filled-source-highlight.md) | Filled background for the current-note source highlight | Accepted (2026-12-11); amends 0045 presentation |

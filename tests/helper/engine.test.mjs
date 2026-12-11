@@ -174,15 +174,21 @@ export default [
       assert.ok(html.includes('time: rollTime, haps: rollHaps'),
         'pianoroll painter receives the relative clock and haps');
       assert.ok(html.includes('const drawBaseline = (ctx) => {'),
-        'analyser widgets draw a baseline frame without audio consent');
-      assert.ok(html.includes('web.drawTimeScope(scopeAnalyser,'),
-        'scope painter receives the AnalyserNode, not downsampled data');
-      assert.ok(html.includes("const widgetPainters = (method, id) => {"),
-        'analyser widgets prefer the upstream pattern painter');
-      assert.ok(html.includes('function assignAnalyserIds(code) {'),
-        'analyser ids are assigned in the playing and captured patterns');
-      assert.ok(html.includes('widgetPattern[method]({ id, ...widgetOptionsForFrame }).queryArc(0, 0, { painters })'),
-        'the upstream painter receives the occurrence id and user settings');
+        'spectrum draws a baseline frame without audio consent');
+      assert.ok(html.includes("import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';"),
+        'scope imports the pure frame helpers');
+      assert.ok(html.includes("web.getAnalyzerData('time', analyserId)"),
+        'scope paints real analyser samples for its own key');
+      assert.ok(html.includes('scopeGeometry(samples, {'),
+        'scope derives canvas geometry from those samples');
+      assert.ok(html.includes('paintScope(ctx, geometry, widgetOptionsForFrame)'),
+        'scope forwards user settings to the canvas painter');
+      assert.ok(!html.includes('widgetPainters('),
+        'scope no longer relies on a rAF draw loop that queryArc cannot retrieve');
+      assert.ok(html.includes('const analyserId = Number.isInteger(explicitId) && explicitId > 0 ? explicitId : occurrence;'),
+        'scope and spectrum read the numeric id assigned to their occurrence');
+      assert.ok(html.includes('const visualCode = assignAnalyserIds(stripAnimateCalls(code));'),
+        'user code is rewritten with numeric analyser ids in playing and captured patterns');
       assert.ok(html.includes('...pianorollOptions, time: rollTime, haps: rollHaps, ctx'),
         'pianoroll forwards user settings to the raw draw painter');
       assert.ok(html.includes('const { id: _pianorollTag, ...pianorollOptions } = widgetOptionsForFrame;'),

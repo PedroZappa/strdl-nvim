@@ -51,3 +51,6 @@ tests/fixtures/sidebar-manual/results/
 
 # Local progressive piano-roll parity response logs
 tests/fixtures/pianoroll-parity/results/
+
+# Local progressive scope parity response logs
+tests/fixtures/scope-parity/results/

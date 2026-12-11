@@ -1,12 +1,19 @@
 // @strdl title: Widget scope
 // @strdl tags: visual, widget, simple, analyser
-// @strdl description: Single scope graphics call for manual inline inspection
+// @strdl description: Two scope calls with chords and rests for inline inspection
 // Manual test sequence:
 //   1. Open with this checkout on runtimepath and :StrdlVisual on.
 //   2. :StrdlStart then :StrdlEval.
-//   3. Expect one inline baseline frame below the graphics call.
-//   4. Grant :StrdlEnableAudio for live analyser data, then re-evaluate.
-//   5. :StrdlVisual off then :StrdlQuit.
+//   3. Expect one inline baseline frame below each graphics call.
+//   4. Grant :StrdlEnableAudio for live analyser data. Restart the session if
+//      Chromium was already launched so audio is no longer muted, then re-evaluate.
+//   5. Confirm each trace leaves the flat line only while its chord sounds and
+//      returns to a flat line during the ~ rests. Both traces are complex waves
+//      with several joined peaks, not a single repeating triangle.
+//   6. :StrdlVisual off then :StrdlQuit.
+//
+// Chords are self-contained synth voices, so this needs no sample maps or
+// network. The explicit rests make silence visible as a flat baseline.
 
-note("<c4 e4 g4>*2")._scope()
-s("[bd <hh oh>]*2").bank("tr909").dec(.4)._scope()
+note("<[c4,e4,g4] ~ b4 ~>").gain(0.5)._scope()
+note("<[d5,f5,a5] ~ c5 ~>").gain(0.4)._scope()

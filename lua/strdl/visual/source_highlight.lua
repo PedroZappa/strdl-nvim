@@ -1,7 +1,7 @@
 local M = {}
 
--- Editor-side counterpart of the Strudel REPL's source highlight: outline the
--- mini-notation token that is actually sounding, in the hap's colour. This is
+-- Editor-side counterpart of the Strudel REPL's source highlight: fill the
+-- mini-notation token that is actually sounding in the hap's colour. This is
 -- an editor decoration, not a visual widget: it never writes buffer text, opens
 -- a window, or depends on the Editor Engine being enabled (see ADR-0045).
 
@@ -16,6 +16,7 @@ M.MAX_ENTRIES = 64
 
 local MAX_COLOR_GROUPS = 32
 local MAX_COLOR_LENGTH = 32
+local DEFAULT_BG = '#555555'
 local STOP_STATES = { absent = true, stopped = true, disconnected = true, error = true }
 
 local state = {
@@ -52,9 +53,44 @@ local function valid_color(value)
   return nil
 end
 
--- Neovim has no CSS outline. The closest faithful decoration is a bold token
--- with an underline in the hap's colour; a configured default covers haps with
--- no colour. Groups are bounded and created once per distinct colour.
+-- A solid background in the hap's colour fills the sounding token like the
+-- REPL's highlighted element. Invert the text from the background brightness so
+-- the token stays readable; a configured default covers colourless haps.
+-- Groups are bounded and created once per distinct colour.
+local function foreground_for(color)
+  local rgb
+  local hex = color:match('^#(%x+)$')
+  if hex then
+    if #hex == 3 then
+      hex = hex:gsub('%x', function(c) return c .. c end)
+    end
+    if #hex == 6 then
+      rgb = tonumber(hex, 16)
+    end
+  elseif type(vim.api.nvim_get_color_by_name) == 'function' then
+    rgb = vim.api.nvim_get_color_by_name(color)
+  end
+  if not rgb or rgb < 0 then
+    return '#ffffff'
+  end
+  local function channel(value)
+    local srgb = value / 255
+    if srgb <= 0.03928 then
+      return srgb / 12.92
+    end
+    return ((srgb + 0.055) / 1.055) ^ 2.4
+  end
+  local r = channel(math.floor(rgb / 0x10000))
+  local g = channel(math.floor(rgb / 0x100) % 0x100)
+  local b = channel(rgb % 0x100)
+  -- 0.179 is where white and black text have equal contrast; above it the
+  -- background is light enough for dark text.
+  if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 then
+    return '#000000'
+  end
+  return '#ffffff'
+end
+
 local function group_for(color)
   local name = state.highlight
   local chosen = valid_color(color)
@@ -66,7 +102,7 @@ local function group_for(color)
     local suffix = chosen:gsub('[^%w]', '')
     local candidate = state.highlight .. '_' .. suffix:sub(1, 24)
     local ok = pcall(vim.api.nvim_set_hl, 0, candidate, {
-      underline = true, bold = true, sp = chosen,
+      bg = chosen, fg = foreground_for(chosen), bold = true,
     })
     if not ok then
       return name
@@ -79,7 +115,7 @@ end
 
 local function ensure_default_group()
   pcall(vim.api.nvim_set_hl, 0, state.highlight, {
-    underline = true, bold = true, default = true,
+    bg = DEFAULT_BG, fg = foreground_for(DEFAULT_BG), bold = true, default = true,
   })
 end
 

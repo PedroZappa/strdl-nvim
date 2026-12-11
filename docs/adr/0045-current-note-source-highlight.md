@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-11
 - **Relates to:** [ADR-0041](0041-image-only-inline-visuals.md), [ADR-0042](0042-layered-visualization-engine.md)
+- **Amended by:** [ADR-0046](0046-filled-source-highlight.md) replaces the underline+bold presentation with a filled background; filtering, ranges, and lifecycle are unchanged.
 
 ## Context
 
@@ -87,6 +88,6 @@ decoration layered on the source, so it does not contradict that decision.
 - **Render the outline into the inline image:** rejected because that would
   couple source text to screen coordinates and image placement; extmarks are
   the correct surface for source decorations.
-- **Fill highlight (`bg`) instead of underline:** rejected as the default
+- **Fill highlight (`bg`) instead of underline:** rejected in this decision
   because the REPL deliberately uses an outline to keep the token readable;
-  underline + bold is the closest Neovim equivalent.
+  revisited in [ADR-0046](0046-filled-source-highlight.md) at the user's request.
