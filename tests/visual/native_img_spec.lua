@@ -37,10 +37,14 @@ local function png(seed)
   return path
 end
 
-local function with_screenpos(spec, fn)
+local function with_screenpos(spec, fn, col)
   local original = vim.fn.screenpos
   vim.fn.screenpos = function(_, line)
-    return { row = type(spec) == 'function' and spec(line) or spec, col = 1, curscol = 1 }
+    return {
+      row = type(spec) == 'function' and spec(line) or spec,
+      col = col or 1,
+      curscol = col or 1,
+    }
   end
   local ok, err = pcall(fn)
   vim.fn.screenpos = original
@@ -135,6 +139,37 @@ test.run('a changed frame transmits new pixels and removes the old image', funct
   test.eq(calls[3].id, 100, 'the first image is the one deleted')
   test.eq(calls[4].kind, 'update', 'unchanged frame only repositions')
   test.eq(native.status().images, 1, 'one image remains tracked')
+  native.clear_all()
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('placement uses the screen column, not column one', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local original_systemlist = vim.fn.systemlist
+  local original_tmux = vim.env.TMUX
+  local original_pane = vim.env.TMUX_PANE
+  vim.fn.systemlist = function(command)
+    if command[2] == 'show-options' then
+      return { 'off' }
+    end
+    return { '7 2' }
+  end
+  vim.env.TMUX = '/tmp/fake,1,0'
+  vim.env.TMUX_PANE = '%42'
+  with_screenpos(3, function()
+    test.eq(native.render(bufnr, 0, {
+      path = png(), widget_key = 'numbered',
+    }), true, 'numbered buffer renders')
+  end, 7)
+  vim.fn.systemlist = original_systemlist
+  vim.env.TMUX = original_tmux
+  vim.env.TMUX_PANE = original_pane
+  test.eq(calls[1].opts.col, 14, 'screen column and pane left are combined')
+  test.eq(calls[1].opts.row, 6, 'screen row and pane top are combined')
   native.clear_all()
   native.shutdown()
   vim.api.nvim_buf_delete(bufnr, { force = true })

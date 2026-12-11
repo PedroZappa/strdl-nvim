@@ -102,13 +102,16 @@ local function placement(bufnr, row, width, height)
   end
   local position = vim.fn.screenpos(window, line, 1)
   local screen_row = tonumber(position.row) or 0
+  local screen_col = tonumber(position.col) or 1
   if screen_row <= 0 then
     return nil
   end
   local pane_left, pane_top = tmux_offset()
   return {
     row = screen_row + 1 + pane_top,
-    col = 1 + pane_left,
+    -- screenpos includes the sign/number columns; column one would put the
+    -- image several cells left of the pattern in a numbered buffer.
+    col = screen_col + pane_left,
     width = width,
     height = height,
     zindex = 10,

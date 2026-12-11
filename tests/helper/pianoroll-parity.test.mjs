@@ -12,6 +12,19 @@ import {
   select_cases,
 } from '../../scripts/pianoroll-parity.mjs';
 
+// How to test the buffers these cases render:
+//   shell: make pianoroll-parity
+//          node scripts/pianoroll-parity.mjs --only P002 --run       (one case)
+//          node scripts/pianoroll-parity.mjs --tier T2 --run          (one tier)
+//          node scripts/pianoroll-parity.mjs --list                   (case ids)
+//   nvim:  the wizard's session starts the runtime and evaluates the buffer once.
+//          :StrdlEval            re-evaluate this buffer
+//          :StrdlVisual off      clear inline frames
+//          :StrdlVisual on       restore inline frames
+//          :StrdlEval            re-evaluate after toggling
+//          :checkhealth strdl    confirm Neovim 0.13+, vim.ui.img and terminal support
+//          :q                    return to the wizard and record the verdict
+//   Full procedure: docs/PIANOROLL_PARITY_MANUAL.md (opt-in; never part of make check/verify).
 export default [
   {
     name: 'pianoroll-parity catalog escalates through tiers and ends in stress',
@@ -71,10 +84,20 @@ export default [
     fn() {
       for (const testCase of CASES) {
         const text = render_case_buffer(testCase);
+        const firstCodeLine = text.split('\n').find((line) => line.trim() !== '');
+        assert.equal(firstCodeLine, testCase.lines[0],
+          `${testCase.id} keeps its pattern on the first visible line`);
         assert.ok(text.includes(`CASE ${testCase.id}`), `${testCase.id} is shown`);
         assert.ok(text.includes(`Tier ${testCase.tier}`), `${testCase.id} tier is shown`);
         assert.ok(text.includes(testCase.check), `${testCase.id} check is shown`);
         assert.ok(text.includes('docs/PIANOROLL_PARITY_MANUAL.md'), `${testCase.id} links the procedure`);
+        assert.ok(text.includes('// Commands to test this buffer:'), `${testCase.id} documents the test commands`);
+        assert.ok(text.includes(':StrdlEval'), `${testCase.id} lists :StrdlEval`);
+        assert.ok(text.includes(':StrdlVisual off') && text.includes(':StrdlVisual on'),
+          `${testCase.id} lists both visual toggle commands`);
+        assert.ok(text.includes(':checkhealth strdl'), `${testCase.id} lists the health check`);
+        assert.ok(text.includes(`node scripts/pianoroll-parity.mjs --only ${testCase.id} --run`),
+          `${testCase.id} lists its focused shell command`);
         for (const step of testCase.steps) {
           assert.ok(text.includes(step), `${testCase.id} shows step: ${step}`);
         }

@@ -363,6 +363,9 @@ export function render_case_buffer(testCase) {
   const tier = TIERS.find((item) => item.id === testCase.tier);
   const steps = testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`);
   return [
+    ...testCase.lines,
+    '',
+
     `// @strdl title: Piano-roll parity ${testCase.id}`,
     '// @strdl tags: test, pianoroll, manual',
     `// @strdl description: ${testCase.title}`,
@@ -372,13 +375,21 @@ export function render_case_buffer(testCase) {
     ...steps,
     `// Check: ${testCase.check}`,
     '// Full procedure: docs/PIANOROLL_PARITY_MANUAL.md',
+    '// Commands to test this buffer:',
+    '//   :StrdlEval            re-evaluate this buffer (the wizard already did once)',
+    '//   :StrdlStart           restart the hidden runtime only if it stopped',
+    '//   :StrdlVisual off      clear inline frames',
+    '//   :StrdlVisual on       restore inline frames',
+    '//   :StrdlEval            re-evaluate after toggling',
+    '//   :checkhealth strdl    confirm Neovim 0.13+, vim.ui.img and terminal support',
+    '//   :q                    return to the wizard; record pass/fail/skip/note',
+    `//   shell: node scripts/pianoroll-parity.mjs --only ${testCase.id} --run`,
+    '//          (focused rerun of this exact buffer)',
     '// Return with :q when done, then record the result in the wizard.',
     '',
-    ...testCase.lines,
-    '',
+
   ].join('\n');
 }
-
 function print_case(testCase, index, total) {
   const tier = TIERS.find((item) => item.id === testCase.tier);
   process.stdout.write(`\n[${index + 1}/${total}] Tier ${testCase.tier} — ${tier.title}: ${testCase.id} — ${testCase.title}\n`);
