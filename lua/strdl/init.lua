@@ -90,6 +90,9 @@ function M.setup(opts)
     return false
   end
 
+  -- Eval anchors are the shared source of truth for every runtime consumer
+  -- (image widgets and source highlight). Install the listener before eval.
+  require('strdl.source_map').setup()
   api.setup(cfg)
   editor.setup(cfg.editor)
   editor.advanced.setup(cfg.editor)
@@ -108,6 +111,14 @@ function M.setup(opts)
     enable = cfg.editor.enable == true and cfg.editor.runtime_visual == true
       and cfg.visual.enable ~= false,
     session = runtime.instance(),
+  })
+  -- The current-note highlight is a standalone editor decoration: it works
+  -- without the Editor Engine and follows :StrdlVisual and visual.enable.
+  require('strdl.visual.source_highlight').setup({
+    enable = cfg.visual.enable ~= false and cfg.visual.source_highlight.enable == true,
+    session = runtime.instance(),
+    highlight = cfg.visual.source_highlight.highlight,
+    max_entries = cfg.visual.source_highlight.max_entries,
   })
   commands.setup(M)
   setup_complete = true

@@ -226,6 +226,7 @@ Notes on the proposed tree:
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
 | `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, plugin-specific `_animate`) for source rows. No text rendering. |
 | `lua/strdl/visual/native_img.lua` | `vim.ui.img` inline PNG placement from local helper-generated paths, with per-widget cleanup and placement refresh. |
+| `lua/strdl/visual/source_highlight.lua` | Standalone editor decoration (ADR-0045) for the currently sounding mini-notation token: filters active helper events, maps exact `source_range` offsets, colours an underline+bold mark, and clears on stop/disconnect. No image backend or Editor Engine dependency. |
 | `lua/strdl/visualization/core/` | Renderer-free visualization foundation (ADR-0042/R-65): normalized events, timeline, viewport, coordinates, colors, and update scheduling. No image backend or Neovim window dependency. |
 | `lua/strdl/visualization/core/history.lua` | Bounded event history with deduplication, lookahead/lookbehind pruning, future-event invalidation, and cleanup. |
 | `lua/strdl/visualization/core/painters.lua` | Deterministic painter registry with priority/order, enable/disable, collect, and clear. |

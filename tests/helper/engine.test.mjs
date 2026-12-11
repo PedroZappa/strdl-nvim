@@ -120,7 +120,16 @@ export default [
       assert.ok(html.includes('tidal-drum-machines.json'), 'uses the upstream drum-machine map');
       assert.ok(html.includes('Dirt-Samples.json'), 'uses the upstream Dirt-Samples map');
       assert.ok(html.includes('sampleRegistration'), 'evaluation waits for sample registration');
-      assert.ok(html.includes('fillActive: true'), 'pianoroll fills the active note too');
+      assert.ok(!html.includes('fillActive: true'),
+        'pianoroll keeps the pinned painter default so the active note is outlined');
+      assert.ok(html.includes('!hap.hasOnset() && !active'),
+        'active sustained haps are emitted for the source highlight');
+      assert.ok(html.includes("import { buildSourceOffsetMap } from './source-offset-map.mjs';"),
+        'offset translator is loaded by the hidden page');
+      assert.ok(html.includes('globalThis.__strdlSourceOffsetMap = buildSourceOffsetMap(code, evalCode);'),
+        'multi-line stack offsets are translated back to buffer offsets');
+      assert.ok(html.includes('const toSource = globalThis.__strdlSourceOffsetMap'),
+        'pattern events use the translated offsets');
       assert.ok(html.indexOf('repl.evaluate(evalCode, autostart, shouldHush)')
         < html.indexOf('editor.repl.evaluate(evalCode, autostart, shouldHush)'),
       'the web playback instance is preferred over the editor instance');

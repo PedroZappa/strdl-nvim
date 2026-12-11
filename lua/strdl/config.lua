@@ -94,6 +94,12 @@ local defaults = {
     enable = false,
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
+    -- Editor decoration for the currently sounding mini-notation token.
+    source_highlight = {
+      enable = true,
+      highlight = 'StrdlVisualSource',
+      max_entries = 64,
+    },
   },
 
   snippets = {
@@ -588,6 +594,20 @@ local function validate(cfg)
       last_errors[#last_errors + 1] = 'visual.image.max_frame_bytes must be positive'
     end
   end
+  if type(cfg.visual.source_highlight) ~= 'table' then
+    last_errors[#last_errors + 1] = 'visual.source_highlight must be a table'
+  else
+    if type(cfg.visual.source_highlight.enable) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'visual.source_highlight.enable must be a boolean'
+    end
+    if type(cfg.visual.source_highlight.highlight) ~= 'string'
+      or cfg.visual.source_highlight.highlight == '' then
+      last_errors[#last_errors + 1] = 'visual.source_highlight.highlight must be a non-empty string'
+    end
+    if not positive_number(cfg.visual.source_highlight.max_entries) then
+      last_errors[#last_errors + 1] = 'visual.source_highlight.max_entries must be positive'
+    end
+  end
 
   if not one_of(cfg.snippets.trust_external, { 'warn', 'allow', 'deny' }) then
     last_errors[#last_errors + 1] = 'snippets.trust_external must be warn, allow, or deny'
@@ -681,6 +701,7 @@ local SETTABLE = {
   ['visual.enable'] = true,
   ['visual.image.fps'] = true,
   ['visual.image.max_frame_bytes'] = true,
+  ['visual.source_highlight.enable'] = true,
   ['runtime.eval.auto_eval_mode'] = true,
   ['runtime.eval.debounce_ms'] = true,
   ['runtime.history.max_entries'] = true,

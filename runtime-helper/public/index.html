@@ -26,6 +26,7 @@
   <div id="host"></div>
   <script type="module">
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
+    import { buildSourceOffsetMap } from './source-offset-map.mjs';
 
     const status = document.getElementById('status');
     const patternQueue = [];
@@ -580,7 +581,12 @@
               if (events.length >= 64) {
                 break;
               }
-              if (typeof hap.hasOnset === 'function' && !hap.hasOnset()) {
+              const active = Number.isFinite(time) && typeof hap.isActive === 'function'
+                ? hap.isActive(time) : false;
+              // Onsets feed the widgets; active sustained haps must also be
+              // emitted so the source highlight follows a note that is still
+              // sounding after its onset left the query window.
+              if (typeof hap.hasOnset === 'function' && !hap.hasOnset() && !active) {
                 continue;
               }
               const value = hap.value || {};
@@ -618,13 +624,19 @@
               if (typeof value.activeLabel === 'string' && value.activeLabel !== '') {
                 event.activeLabel = value.activeLabel;
               }
-              if (Number.isFinite(time) && typeof hap.isActive === 'function') {
-                event.active = hap.isActive(time);
+              if (active) {
+                event.active = true;
               }
               const locations = Array.isArray(hap.context?.locations) ? hap.context.locations : null;
               if (locations && locations.length > 0 && Number.isFinite(locations[0].start)
                 && Number.isFinite(locations[0].end)) {
-                event.source_range = { start: locations[0].start, end: locations[0].end };
+                // Locations are relative to the generated stack() program for
+                // multi-line buffers; translate them back to buffer offsets.
+                const toSource = globalThis.__strdlSourceOffsetMap || ((value) => value);
+                event.source_range = {
+                  start: toSource(locations[0].start),
+                  end: toSource(locations[0].end),
+                };
               }
               if (Array.isArray(hap.context?.tags)) {
                 const tags = hap.context.tags
@@ -716,7 +728,9 @@
                   // tag, so forwarding it would drop every note.
                   const { id: _pianorollTag, ...pianorollOptions } = widgetOptionsForFrame;
                   emitCanvasFrame('_pianoroll', widgetKey, 500, widgetFrameHeight(rollVisibleHaps), (ctx) => drawModule.__pianoroll({
-                    cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
+                    // Leave fillActive at the pinned painter default (false):
+                    // the sounding note is stroked, matching the web REPL.
+                    cycles: 4, playhead: 0.5, fold: 1,
                     ...pianorollOptions, time: rollTime, haps: rollHaps, ctx,
                   }));
                 }
@@ -886,6 +900,7 @@
           const code = typeof payload.code === 'string' ? payload.code : '';
           const visualCode = assignAnalyserIds(stripAnimateCalls(code));
           const evalCode = combinePatternLines(visualCode);
+          globalThis.__strdlSourceOffsetMap = buildSourceOffsetMap(code, evalCode);
           const meta = payload.meta ?? {};
           const autostart = meta.autostart !== false;
           const shouldHush = meta.should_hush === true;

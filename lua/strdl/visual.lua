@@ -4,6 +4,7 @@ local runtime = require('strdl.runtime')
 local widgets = require('strdl.visual.widgets')
 local runtime_visual = require('strdl.visual.runtime')
 local visualization_editor = require('strdl.visualization.editor')
+local source_highlight = require('strdl.visual.source_highlight')
 
 local AUGROUP = 'strdl_visual'
 local WINDOW = 'strdl://visual/native'
@@ -186,11 +187,14 @@ local function apply_enabled()
     current.session = runtime.instance() or current.session
     runtime_visual.set_enabled(true)
     visualization_editor.set_enabled(true)
+    local sh_cfg = current.cfg.visual.source_highlight or {}
+    source_highlight.set_enabled(sh_cfg.enable ~= false)
     current.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
     install_autocmds()
   else
     runtime_visual.set_enabled(false)
     visualization_editor.set_enabled(false)
+    source_highlight.set_enabled(false)
   end
 end
 

@@ -562,13 +562,34 @@ For a progressive human walk that escalates from one frame to stress, use
 human check of every 1–5 widget combination, use `make visual-matrix`; see
 [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
 
-### 8.4 Accessibility
+### 8.4 Current-note highlight
 
-Visuals rely on your terminal's image backend; there is no text equivalent,
-highlight palette, glyph option, or focus layout. Runtime, consent, and health
-state remain readable as text through the statusline, `:StrdlInfo`, logs, and
-`:checkhealth strdl`. An unusable image backend is reported once and never
-silently swapped for another renderer.
+With visuals enabled, the mini-notation token that is sounding is underlined in
+bold in the source buffer. The underline uses the note's `color` when the
+pattern supplies one; otherwise it uses the default `StrdlVisualSource` group.
+This is an editor decoration, not a visual widget: it never changes buffer text
+or opens a window, and it works without the Editor Engine. Only active haps are
+highlighted, using the helper's exact per-token source ranges, so a whole
+`note("...")` string is not lit at once. Sustained notes stay highlighted after
+their onset. The piano-roll canvas also leaves the sounding note outlined,
+matching the REPL painter defaults.
+
+`visual.source_highlight.enable` defaults to `true` but only applies while
+visuals are on; `visual.source_highlight.highlight` and `max_entries` tune the
+group name and the decoration cap. `:StrdlVisual off` clears the highlight, and
+stop, disconnect, and `:q` clean it up. Underline + bold is the closest Neovim
+equivalent of the REPL's 2px outline; extmarks have no CSS border. See
+[ADR-0045](adr/0045-current-note-source-highlight.md).
+
+### 8.5 Accessibility
+
+Canvas visuals rely on your terminal's image backend; there is no text
+equivalent, highlight palette, glyph option, or focus layout for the canvas.
+The current-note source decoration from §8.4 is a separate editor mark, not a
+canvas fallback. Runtime, consent, and health state remain readable as text
+through the statusline, `:StrdlInfo`, logs, and `:checkhealth strdl`. An
+unusable image backend is reported once and never silently swapped for another
+renderer.
 
 ---
 

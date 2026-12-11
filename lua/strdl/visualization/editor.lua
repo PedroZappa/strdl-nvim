@@ -88,8 +88,15 @@ function M.attach(session)
   end
   state.session = session
   state.unsubscribe = session:subscribe_events(function(event)
-    if type(event) == 'table' and event.type == 'pattern_events' then
-      M.ingest(event.params)
+    if type(event) ~= 'table' or event.type ~= 'pattern_events' then
+      return
+    end
+    local params = event.params
+    -- Helper callbacks are fast events; source-map lookups need the main loop.
+    if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+      vim.schedule(function() M.ingest(params) end)
+    else
+      M.ingest(params)
     end
   end)
   return true

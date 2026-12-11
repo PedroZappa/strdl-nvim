@@ -1,0 +1,234 @@
+local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
+vim.opt.rtp:prepend(root)
+package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
+
+local test = require('tests.testutil')
+local highlight = require('strdl.visual.source_highlight')
+
+local buffers = {}
+local function scratch(lines)
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  buffers[#buffers + 1] = bufnr
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, lines or { 'note("c4 e4 g4 b4")' })
+  return bufnr
+end
+
+local function harness(bufnr, calls, spans)
+  local decorations = {
+    PRIORITY = { overlay = 200 },
+    apply = function(_, target, entries)
+      calls[#calls + 1] = { kind = 'apply', bufnr = target, entries = entries }
+      return #entries
+    end,
+    clear = function(_, target)
+      calls[#calls + 1] = { kind = 'clear', bufnr = target }
+    end,
+  }
+  local map = {
+    resolve = function() return { bufnr = bufnr, range = { start_row = 0 }, session = 'default' } end,
+    event_range = function(_, range)
+      local span = spans[range.start]
+      if not span then return nil end
+      return { start_row = 0, start_col = span[1], end_row = 0, end_col = span[2] }
+    end,
+  }
+  return decorations, map
+end
+
+local function event(onset, start_offset, active, color)
+  return {
+    begin = onset, duration = 1, onset = onset,
+    active = active, color = color,
+    source_range = { start = start_offset, ['end'] = start_offset + 2 },
+  }
+end
+
+test.run('source highlight stays inert when disabled', function()
+  local calls = {}
+  local decorations, map = harness(scratch(), calls, {})
+  test.eq(highlight.setup({ enable = false, decorations = decorations, source_map = map }), false,
+    'disabled setup is rejected')
+  test.eq(highlight.status().enable, false, 'module stays disabled')
+  test.eq(#calls, 0, 'no decoration work')
+  highlight.shutdown()
+end)
+
+test.run('only active events light their exact mini-notation token', function()
+  local bufnr = scratch()
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 }, [9] = { 9, 11 } })
+  test.eq(highlight.setup({ enable = true, decorations = decorations, source_map = map }), true,
+    'bridge enabled without an Editor Engine')
+  test.eq(highlight.ingest({ events = {
+    event(0, 6, false), event(1, 9, true),
+  } }), 1, 'only the active event is highlighted')
+  local last = calls[#calls]
+  test.eq(last.kind, 'apply', 'decoration applied')
+  test.eq(last.entries[1].col, 9, 'exact token start column from the source range')
+  test.eq(last.entries[1].end_col, 11, 'exact token end column from the source range')
+  test.eq(last.entries[1].priority, 200, 'overlay priority')
+  test.eq(highlight.status().dropped, 0, 'inactive events are filtered, not counted as dropped')
+  highlight.shutdown()
+end)
+
+test.run('earliest onset wins per token and entries stay bounded', function()
+  local bufnr = scratch()
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 } })
+  highlight.setup({ enable = true, decorations = decorations, source_map = map, max_entries = 1 })
+  test.eq(highlight.ingest({ events = {
+    event(2, 6, true, '#ff0000'), event(0, 6, true, '#00ff00'),
+  } }), 1, 'one decoration for one token')
+  local spec = calls[#calls].entries[1]
+  test.eq(spec.hl_group, 'StrdlVisualSource_00ff00', 'earliest onset chooses the colour')
+  test.eq(highlight.status().entries, 1, 'status tracks the entry')
+  highlight.shutdown()
+end)
+
+test.run('hap colour becomes a bounded underline group, invalid colours fall back', function()
+  local bufnr = scratch()
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 }, [9] = { 9, 11 } })
+  highlight.setup({ enable = true, decorations = decorations, source_map = map })
+  test.eq(highlight.ingest({ events = {
+    event(0, 6, true, '#ff0000'), event(1, 9, true, 'not a colour!!'),
+  } }), 2, 'both active tokens highlighted')
+  local groups = {}
+  for _, spec in ipairs(calls[#calls].entries) do
+    groups[spec.hl_group] = true
+  end
+  test.eq(groups['StrdlVisualSource_ff0000'], true, 'valid colour gets its own group')
+  test.eq(groups[highlight.HIGHLIGHT], true, 'invalid colour falls back to the default group')
+  local data = vim.api.nvim_get_hl(0, { name = 'StrdlVisualSource_ff0000' })
+  test.eq(data.underline, true, 'underline approximates the REPL outline')
+  test.eq(data.bold, true, 'bold keeps the token readable')
+  highlight.shutdown()
+end)
+
+test.run('unmapped and out-of-buffer ranges clear rather than guess', function()
+  local bufnr = scratch()
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, {})
+  highlight.setup({ enable = true, decorations = decorations, source_map = map })
+  test.eq(highlight.ingest({ events = { event(0, 6, true) } }), 0,
+    'unmapped range is dropped')
+  test.eq(calls[#calls].kind, 'clear', 'stale decorations are removed')
+  test.eq(highlight.status().dropped, 1, 'drop is reported')
+  highlight.shutdown()
+end)
+
+test.run('pattern events subscribe and stop state tears down', function()
+  local bufnr = scratch()
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 } })
+  local handlers = {}
+  local session = {
+    name = 'default',
+    subscribe_events = function(_, handler)
+      handlers[#handlers + 1] = handler
+      return function() handlers = {} end
+    end,
+  }
+  highlight.setup({ enable = true, decorations = decorations, source_map = map, session = session })
+  test.eq(highlight.status().attached, true, 'session subscribed')
+  handlers[1]({ type = 'visual_image', params = {} })
+  test.eq(#calls, 0, 'image events are ignored')
+  handlers[1]({ type = 'pattern_events', params = { events = { event(0, 6, true) } } })
+  test.eq(calls[#calls].kind, 'apply', 'pattern events drive the highlight')
+  vim.api.nvim_exec_autocmds('User', { pattern = 'StrdlStatusChanged', data = { state = 'stopped' } })
+  test.eq(calls[#calls].kind, 'clear', 'stop clears decorations')
+  test.eq(highlight.status().attached, false, 'stop detaches')
+  highlight.shutdown()
+end)
+
+test.run('real source map places a helper token range as an extmark', function()
+  local bufnr = scratch({ 'note("c4 e4 g4 b4")' })
+  local map = require('strdl.source_map')
+  local decorations = require('strdl.editor.decorations')
+  map.setup()
+  map.note_eval({
+    bufnr = bufnr, range = { start_row = 0 }, session = 'default',
+    code = 'note("c4 e4 g4 b4")',
+  })
+  local session = { subscribe_events = function() return function() end end }
+  test.eq(highlight.setup({ enable = true, session = session }), true, 'real bridge setup')
+  test.eq(highlight.ingest({ events = { event(0, 6, true, '#ff0000') } }), 1,
+    'helper offsets resolve to one active token')
+  local ns = decorations.namespace(highlight.PROVIDER)
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  test.eq(#marks, 1, 'one real extmark placed')
+  test.eq(marks[1][3], 6, 'start column matches the helper offset')
+  test.eq(marks[1][4].end_col, 8, 'end column matches the helper offset')
+  test.eq(marks[1][4].hl_group, 'StrdlVisualSource_ff0000', 'token keeps the hap colour group')
+  highlight.shutdown()
+  map.shutdown()
+end)
+
+test.run('pattern events from fast events are deferred to the main loop', function()
+  local bufnr = scratch()
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 } })
+  local handlers = {}
+  local session = {
+    subscribe_events = function(_, handler)
+      handlers[#handlers + 1] = handler
+      return function() handlers = {} end
+    end,
+  }
+  highlight.setup({ enable = true, decorations = decorations, source_map = map, session = session })
+
+  local original_in_fast_event = vim.in_fast_event
+  local original_schedule = vim.schedule
+  local scheduled = {}
+  vim.in_fast_event = function() return true end
+  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  local ok = pcall(function()
+    handlers[1]({ type = 'pattern_events', params = { events = { event(0, 6, true) } } })
+  end)
+  vim.in_fast_event = original_in_fast_event
+  vim.schedule = original_schedule
+  test.eq(ok, true, 'fast-event handler does not error')
+  test.eq(#scheduled, 1, 'ingest is deferred out of the fast event')
+  test.eq(highlight.status().entries, 0, 'nothing applied during the fast event')
+  scheduled[1]()
+  test.eq(highlight.status().entries, 1, 'deferred ingest applies on the main loop')
+  highlight.shutdown()
+end)
+
+test.run('plugin setup installs the shared source-map listener', function()
+  local map = require('strdl.source_map')
+  map.shutdown()
+  local ok = require('strdl').setup({
+    config_version = 1,
+    visual = { enable = false },
+    parser = { auto_install = false },
+  })
+  test.eq(ok ~= false, true, 'setup succeeded')
+  local autocmds = vim.api.nvim_get_autocmds({
+    group = 'strdl_source_map', event = 'User', pattern = 'StrdlEvalPre',
+  })
+  test.ok(#autocmds > 0, 'StrdlEvalPre listener is installed by plugin setup')
+  map.shutdown()
+end)
+
+test.run('source highlight can be toggled after startup', function()
+  local bufnr = scratch()
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, {})
+  test.eq(highlight.setup({ enable = false, decorations = decorations, source_map = map }), false,
+    'startup can leave it off')
+  test.eq(highlight.set_enabled(true), true, 'runtime enable succeeds')
+  test.eq(highlight.status().enable, true, 'enabled after toggle')
+  test.eq(highlight.set_enabled(false), true, 'runtime disable succeeds')
+  test.eq(highlight.status().enable, false, 'disabled again')
+  test.eq(highlight.status().attached, false, 'detached on disable')
+  highlight.shutdown()
+end)
+
+for _, bufnr in ipairs(buffers) do
+  if vim.api.nvim_buf_is_valid(bufnr) then
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+  end
+end
+
+test.finish()

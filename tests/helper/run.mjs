@@ -3,6 +3,7 @@ import protocolTests from './protocol.test.mjs';
 import engineTests from './engine.test.mjs';
 import pianorollWindowTests from './pianoroll-window.test.mjs';
 import pianorollParityTests from './pianoroll-parity.test.mjs';
+import sourceOffsetMapTests from './source-offset-map.test.mjs';
 import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
 import metricsTests from './metrics.test.mjs';
@@ -16,6 +17,7 @@ const suites = {
   engine: engineTests,
   'pianoroll-window': pianorollWindowTests,
   'pianoroll-parity': pianorollParityTests,
+  'source-offset-map': sourceOffsetMapTests,
   events: eventsTests,
   visual: visualTests,
   metrics: metricsTests,

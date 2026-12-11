@@ -375,6 +375,7 @@ local EDITABLE_SETTINGS = {
   { path = 'reference.sidebar.default_section', label = 'sidebar default_section', kind = 'string' },
   { path = 'visual.enable', label = 'inline visuals', kind = 'boolean' },
   { path = 'visual.image.fps', label = 'visual image fps', kind = 'number' },
+  { path = 'visual.source_highlight.enable', label = 'current-note highlight', kind = 'boolean' },
   { path = 'runtime.eval.auto_eval_mode', label = 'auto-eval mode', kind = 'string' },
   { path = 'runtime.eval.debounce_ms', label = 'eval debounce_ms', kind = 'number' },
   { path = 'runtime.history.max_entries', label = 'history max_entries', kind = 'number' },
@@ -861,6 +862,8 @@ local function change_setting(setting)
     end
     if setting.path == 'visual.enable' then
       require('strdl.visual').set_enabled(not value)
+    elseif setting.path == 'visual.source_highlight.enable' then
+      require('strdl.visual.source_highlight').set_enabled(not value)
     elseif setting.path == 'reference.sidebar.follow_cursor' then
       state.follow_cursor = not value
     end
