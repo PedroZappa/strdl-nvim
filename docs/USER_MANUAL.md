@@ -216,6 +216,10 @@ strdl` and its sub-tags resolve.
    ```
 
    With no arguments, evaluation means the whole buffer (`scope = 'buffer'`).
+
+   Shortcut: `:StrdlGo` does steps 3–5 and 7 in order — it enables inline
+   visuals, starts the runtime, grants audio for this session, and evaluates
+   the whole buffer. A failed stage stops the chain and is reported once.
 6. Stop safely:
 
    ```vim
@@ -853,6 +857,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
 | `:StrdlEnableAudio` | Grant per-session audio consent |
+| `:StrdlGo` | One-command first set: visuals on, start, audio consent, buffer eval |
 | `:StrdlVisual [on\|off\|toggle]` | Enable/disable/toggle inline image visuals; eval is audio-only while off |
 | `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Local exports |
@@ -882,6 +887,7 @@ The complete, authoritative default schema and migration notes are in
 | Normal | `<leader>sa` | Toggle auto-eval |
 | Normal | `<leader>ss` | Start runtime and grant audio consent |
 | Normal | `<leader>sl` | Start runtime, grant audio, and enable visuals |
+| Normal | `<leader>sg` / `<leader>sG` | `:StrdlGo`: visuals, start, audio, buffer eval (`sG` when `sg` is taken) |
 | Normal | `<leader>sv` | Toggle visuals |
 | Normal | `<leader>sn` | Browse snippets |
 | Normal | `K` / `<leader>sh` | Hover (standard key / alias) |

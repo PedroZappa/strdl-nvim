@@ -48,6 +48,13 @@ end
 -- move to the outer terminal, so pane-local screen coordinates must be shifted
 -- by the pane's absolute offset in the tmux window.
 local pane_offset = { left = 0, top = 0, at = 0 }
+-- systemlist raises E475 when the tmux binary is missing or unexecutable.
+-- Treat that like any other failed pane query so placement can keep the last
+-- known offset instead of propagating an error into every render.
+local function tmux_systemlist(command)
+  local ok, lines = pcall(vim.fn.systemlist, command)
+  return ok and type(lines) == 'table' and lines or {}
+end
 local function tmux_offset()
   if not in_tmux() then
     return 0, 0
@@ -62,12 +69,12 @@ local function tmux_offset()
   local command = type(target) == 'string' and target ~= ''
     and { 'tmux', 'display-message', '-p', '-t', target, '#{pane_left} #{pane_top}' }
     or { 'tmux', 'display-message', '-p', '#{pane_left} #{pane_top}' }
-  local lines = vim.fn.systemlist(command)
+  local lines = tmux_systemlist(command)
   local left, top = (lines[1] or ''):match('(%d+)%s+(%d+)')
   if left and top then
     -- A top pane-border-status adds a title row above the pane's content that
     -- pane_top does not include; without this, images cover their source line.
-    local border = vim.fn.systemlist({ 'tmux', 'show-options', '-gv', 'pane-border-status' })
+    local border = tmux_systemlist({ 'tmux', 'show-options', '-gv', 'pane-border-status' })
     local shift = (border[1] == 'top' or border[1] == 'top-floating') and 1 or 0
     pane_offset = { left = tonumber(left), top = tonumber(top) + shift, at = now }
   end

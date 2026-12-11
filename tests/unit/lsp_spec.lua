@@ -307,11 +307,11 @@ test.run('mappings are gated by advertised capabilities', function()
   test.eq(find_map(bufnr, 'gd'), nil, 'definition mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sr')), nil, 'rename mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sF')), nil, 'format mapping is skipped when unsupported')
-  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'ss', 'sl', 'sv', 'sn' }) do
+  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'ss', 'sl', 'sg', 'sv', 'sn' }) do
     test.ok(find_map(bufnr, leader_lhs(lhs)) ~= nil, 'core mapping ' .. lhs .. ' is available')
   end
   test.eq(find_map(bufnr, 'gr'), nil, 'bare gr is not shadowed')
-  test.eq(#created, 15, 'WP2 gated maps plus WP5/WP6 and live core maps are created')
+  test.eq(#created, 16, 'WP2 gated maps plus WP5/WP6 and live core maps are created')
 end)
 
 test.run('live start mappings chain runtime, audio consent, and visuals', function()
@@ -335,6 +335,10 @@ test.run('live start mappings chain runtime, audio consent, and visuals', functi
     set_visual = function(enabled)
       calls[#calls + 1] = 'visual:' .. tostring(enabled)
     end,
+    go = function(callback)
+      calls[#calls + 1] = 'go'
+      callback(nil, { ok = true })
+    end,
   }
   local original_api = package.loaded['strdl.api']
   local original_schedule = vim.schedule
@@ -357,9 +361,55 @@ test.run('live start mappings chain runtime, audio consent, and visuals', functi
     drain()
     test.eq(table.concat(calls, ','), 'start,audio,visual:true',
       'live mapping enables visuals after audio consent')
+
+    calls = {}
+    find_map(bufnr, leader_lhs('sg')).callback()
+    test.eq(table.concat(calls, ','), 'go', 'go mapping calls the canonical go API')
   end)
   package.loaded['strdl.api'] = original_api
   vim.schedule = original_schedule
+  if not ok then
+    error(err, 0)
+  end
+end)
+
+test.run('go mapping uses <leader>sg or falls back to <leader>sG', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  local keymaps = require('strdl.keymaps')
+  local client = { id = 101, supports_method = function() return false end }
+  local function find_exact(buf, wanted)
+    for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(buf, 'n')) do
+      if mapping.lhs == wanted then
+        return mapping
+      end
+    end
+    return nil
+  end
+
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  keymaps.setup(bufnr, client)
+  test.ok(find_exact(bufnr, leader_lhs('sg')) ~= nil, 'sg is the default go mapping')
+  keymaps.setup(bufnr, client) -- FileType attach followed by LSP attach
+  test.eq(find_exact(bufnr, leader_lhs('sG')), nil, 'our own earlier mapping is not a conflict')
+
+  vim.cmd('enew!')
+  local buffer_conflict = vim.api.nvim_get_current_buf()
+  local lhs = leader_lhs('sg')
+  vim.keymap.set('n', lhs, function() end, { buffer = buffer_conflict, desc = 'Preexisting buffer go mapping' })
+  keymaps.setup(buffer_conflict, client)
+  test.ok(find_exact(buffer_conflict, leader_lhs('sG')) ~= nil, 'sG is used when sg is taken in the buffer')
+  test.eq(find_exact(buffer_conflict, lhs).desc, 'Preexisting buffer go mapping',
+    'the existing sg mapping is preserved')
+
+  vim.cmd('enew!')
+  local global_conflict = vim.api.nvim_get_current_buf()
+  vim.keymap.set('n', lhs, function() end, { desc = 'Preexisting global go mapping' })
+  local ok, err = pcall(function()
+    keymaps.setup(global_conflict, client)
+    test.ok(find_exact(global_conflict, leader_lhs('sG')) ~= nil, 'sG is used when sg is taken globally')
+  end)
+  vim.keymap.del('n', lhs)
   if not ok then
     error(err, 0)
   end

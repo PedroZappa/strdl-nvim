@@ -138,7 +138,9 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    evaluated line when `vim.ui.img` is configured. `<leader>sv` toggles the
    same state. `:StrdlVisualStop`, `:StrdlVisualSummary`, and
    `:StrdlVisualSnapshot` remain retired no-ops that only print guidance; there
-   is no text fallback.
+   is no text fallback. For a one-command first set, `:StrdlGo` enables visuals,
+   starts the runtime, grants audio, and evaluates the whole buffer in that
+   order; a failed stage stops the chain.
 8. Browse snippets with `<leader>sn`, `:StrdlSnippets`, or
    `:Telescope strdl snippets`; local samples with `:StrdlSamples [filter]` or
    `:Telescope strdl samples`. Picking never evaluates.
@@ -162,6 +164,7 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo / mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
 | `:StrdlEnableAudio` | Per-session audio consent |
+| `:StrdlGo` | One-command first set: visuals on, start, audio consent, buffer eval |
 | `:StrdlVisual [on\|off\|toggle]` | Enable/disable/toggle inline image visuals; eval is audio-only while off |
 | `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Explicit local exports |
@@ -175,8 +178,9 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 Default keymaps are leader-scoped (`<leader>s`). The core mappings are
 `<leader>se` (auto eval), `<leader>sE` (buffer eval), `<leader>sS` (stop),
 `<leader>sH` (panic), `<leader>st` (prefill tempo), `<leader>sm` (mute),
-`<leader>sd` (diagnostics), `<leader>sa` (auto-eval), `<leader>sv`
-(compatibility toggle for inline visuals), and `<leader>sn` (snippets). Neovim's built-in `gd`, `grr`, `K`, and other
+`<leader>sd` (diagnostics), `<leader>sa` (auto-eval), `<leader>sg` (`:StrdlGo`;
+`<leader>sG` if `sg` is already mapped), `<leader>sv` (compatibility toggle for
+inline visuals), and `<leader>sn` (snippets). Neovim's built-in `gd`, `grr`, `K`, and other
 `gr*` mappings are not overridden. Set `keymaps.enable = false` to disable all
 default mappings.
 

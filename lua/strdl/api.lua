@@ -172,6 +172,46 @@ function M.grant_autoplay(callback)
   return with_runtime('grant_autoplay', callback)
 end
 
+-- Full first-set flow: inline visuals on, start the hidden runtime, grant this
+-- session's audio consent, then evaluate the current buffer. Each stage waits
+-- for the previous one because a grant needs a ready session and eval needs a
+-- ready, consented runtime. A failure stops the chain and is reported once.
+function M.go(opts, callback)
+  if type(opts) == 'function' then
+    callback = opts
+    opts = nil
+  end
+  opts = type(opts) == 'table' and opts or {}
+  callback = callback or function() end
+
+  local bufnr = opts.bufnr or vim.api.nvim_get_current_buf()
+  M.set_visual(true)
+
+  M.start(function(start_err)
+    if start_err then
+      callback(start_err, nil)
+      return
+    end
+    M.grant_autoplay(function(audio_err)
+      if audio_err then
+        callback(audio_err, nil)
+        return
+      end
+      local eval_opts = { scope = opts.scope or 'buffer', bufnr = bufnr }
+      -- Control callbacks can arrive from Neovim's fast event context, where
+      -- buffer APIs are forbidden. Defer the eval's buffer read to the main loop.
+      local function run_eval()
+        M.eval(eval_opts, callback)
+      end
+      if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+        vim.schedule(run_eval)
+      else
+        run_eval()
+      end
+    end)
+  end)
+end
+
 function M.export_wav(opts, callback)
   return export_module.wav(opts, callback)
 end

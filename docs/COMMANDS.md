@@ -6,9 +6,9 @@
 
 ## 1. Scope and sources of truth
 
-- **Implemented surface:** 34 `:Strdl*` user commands, all defined in
-  [`lua/strdl/commands.lua`](../lua/strdl/commands.lua). The runtime enumeration
-  on Neovim 0.12.6 matched the 34 definitions exactly.
+- **Implemented surface:** 38 `:Strdl*` user commands, all defined in
+  [`lua/strdl/commands.lua`](../lua/strdl/commands.lua). A local headless
+  enumeration on Neovim 0.13.0 matched the 38 definitions exactly.
 - **Canonical command contract:**
   [`docs/PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5 (command registry and eval
   policy) and the API mapping table in that section.
@@ -31,7 +31,7 @@ For most sessions only a handful matter:
 
 | When | Commands |
 | --- | --- |
-| First set, minimum | `:StrdlStart` → `:StrdlEnableAudio` → `:StrdlEval` → `:StrdlStop` / `:StrdlPanic` → `:StrdlQuit` |
+| First set, minimum | `:StrdlStart` → `:StrdlEnableAudio` → `:StrdlEval` → `:StrdlStop` / `:StrdlPanic` → `:StrdlQuit`; `:StrdlGo` bundles the first three with visuals on |
 | Normal live editing | `:StrdlEval [scope]`, `:StrdlTempo`, `:StrdlMute`, `:StrdlToggleAutoEval`, `:StrdlVisual on\|off\|toggle` |
 | Looking at state | `:StrdlInfo`, `:StrdlPerf`, `:StrdlHistory`, `:StrdlLogs`, `:StrdlHealth` |
 | Opt-in / advanced (never implicit) | `:StrdlEnableAudio`, `:StrdlExport*`, `:StrdlConfigure*`, `:StrdlBootstrap`, `:StrdlRestartLsp`, `:StrdlDiagnostics` |
@@ -50,6 +50,7 @@ surface exactly.
 | --- | --- | --- | --- |
 | `:Strdl` | Open the dashboard buffer with session state and a list of common actions. | `overview()` → `dashboard()` | Convenience |
 | `:StrdlInfo` | One-shot notification of buffer, parser, LSP, runtime, visual, auto-eval, and mute state. | `show_info()` → `info()` | Convenience |
+| `:StrdlGo` | One-command first set: enable visuals, start the runtime, grant per-session audio, then evaluate the buffer; stages are chained and a failure stops the chain. Mapped to `<leader>sg`, or `<leader>sG` when `sg` is taken. | `go()` | Convenience |
 | `:StrdlTutorial` | Open the offline five-lesson quick-start buffer (start, consent, eval, stop/panic, inline visuals). | `tutorial()` | Contract |
 
 ### 3.2 Evaluation
@@ -132,8 +133,9 @@ print image-only guidance.
 
 ## 4. Are they all necessary?
 
-**Verdict: 34 commands are still defined.** By the scale above, 13 are Core,
-15 are Contract, 2 are Convenience, 1 is an Alias, and the three remaining
+**Verdict: 38 commands are still defined.** The scale above still applies;
+`:StrdlGo` is one more Convenience shortcut that composes three existing stages
+rather than adding new capability. The three remaining
 `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` entries
 are Compatibility no-ops kept so existing muscle memory prints image-only
 guidance instead of failing. `:StrdlVisual on|off|toggle` is live and gates
@@ -174,11 +176,10 @@ documented muscle memory, not runtime capability.
 
 ## 5. Verification
 
-- Source: all 34 `define('Strdl…')` entries and their `opts.desc` values read from
+- Source: all 38 `define('Strdl…')` entries and their `opts.desc` values read from
   `lua/strdl/commands.lua`; API targets checked in `lua/strdl/api.lua`.
-- Runtime: `nvim --headless --clean -u tests/minimal_init.lua` enumerated exactly
-  34 `Strdl*` commands on Neovim 0.12.6, matching the source definitions.
+- Runtime: a headless Neovim 0.13.0 session with `tests/minimal_init.lua`
+  enumerated exactly 38 `Strdl*` commands, matching the source definitions.
 - Keymap/API separation checked in `lua/strdl/keymaps.lua` and `lua/strdl/init.lua`.
-- `make check` was run after the documentation change: 102 Lua files parsed
-  cleanly, 257/257 checks passed across 38 specs, and the tracked-file
-  whitespace check passed. No code or configuration was modified.
+- `make check` passed: 148 Lua files parsed cleanly, 451/451 checks passed
+  across 53 specs, and the tracked-file whitespace check passed.

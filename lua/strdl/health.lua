@@ -99,7 +99,7 @@ local function image_backend_guidance(cfg)
   if configured ~= 'vim.ui.img' then
     guidance = 'Inline visuals are disabled; set visual.inline.image_backend = "vim.ui.img". No text fallback is rendered.'
   elseif not available then
-    guidance = 'vim.ui.img requires Neovim 0.13+. Audio and editing still work on older versions; inline visuals are unavailable.'
+    guidance = 'vim.ui.img requires Neovim 0.13+. Audio and editing still work on older versions; inline visuals are unavailable. No text fallback is rendered.'
   else
     guidance = 'vim.ui.img is available; use :checkhealth vim.health to confirm terminal image support (Kitty protocol, tmux passthrough). No text fallback is rendered.'
   end

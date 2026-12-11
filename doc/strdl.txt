@@ -549,6 +549,9 @@ SESSION LIFECYCLE                                    *strdl-session-lifecycle*
 - The default session name is "default".
 - :StrdlStart / strdl.start() owns the helper and hidden Chromium and brings
   them to ready without starting audio.
+- :StrdlGo / strdl.go() chains :StrdlStart, :StrdlEnableAudio, and :StrdlEval
+  for the whole buffer, enabling inline visuals first. Each stage waits for
+  the previous one; a failed stage stops the chain and is reported once.
 - :StrdlQuit / strdl.quit() stops, closes, and kills processes owned by the
   session.
 - :StrdlConnect / strdl.connect() attaches the transport to a session,
@@ -947,6 +950,7 @@ see docs/COMMANDS.md.
                                    (implemented).
 :StrdlMute                         Toggle mute (implemented).
 :StrdlEnableAudio                  Grant autoplay gesture for this session (implemented).
+:StrdlGo                           Start runtime, grant audio, enable visuals, evaluate buffer (implemented).
 :StrdlStart                        Start owned helper/Chromium to ready, no audio (implemented).
 :StrdlQuit                         Stop/close/kill owned processes (implemented).
 :StrdlConnect                      Attach the active provider transport (implemented).
@@ -1021,6 +1025,8 @@ Normal        <leader>sm    Toggle mute.
 Normal        <leader>sa    Toggle auto-eval.
 Normal        <leader>ss    Start runtime and grant audio for this session.
 Normal        <leader>sl    Start runtime, grant audio, and enable inline visuals.
+Normal        <leader>sg    Run :StrdlGo (visuals, start, audio, buffer eval).
+                            Falls back to <leader>sG if <leader>sg is taken.
 Normal        <leader>sv    Compatibility toggle for inline visuals.
 Normal        <leader>sd    Toggle diagnostics display.
 Normal        <leader>sn    Browse snippets (Telescope or fallback).
@@ -1065,6 +1071,7 @@ statusline, history, and log view helpers:
   strdl.connect()
   strdl.disconnect()
   strdl.grant_autoplay()
+  strdl.go()                    -- start + audio + visuals on + eval buffer, in order
 
   strdl.visual.status()         -- { enable, backend, session, image }
   strdl.set_visual(true)        -- enable inline visuals

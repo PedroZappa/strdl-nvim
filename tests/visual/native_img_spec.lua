@@ -201,6 +201,43 @@ test.run('focus loss clears tmux images and focus gain restores them', function(
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('an unexecutable tmux binary does not break placement', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local original_tmux = vim.env.TMUX
+  local original_systemlist = vim.fn.systemlist
+  vim.env.TMUX = '/tmp/fake,1,0'
+  vim.fn.systemlist = function(command)
+    if command[2] == 'show-options' then
+      return { 'off' }
+    end
+    return { '3 5' }
+  end
+  with_screenpos(4, function()
+    test.eq(native.render(bufnr, 0, { path = png(), widget_key = 'cached' }), true, 'initial render')
+  end)
+  test.eq(calls[1].opts.row, 10, 'known pane offset is applied')
+  test.eq(calls[1].opts.col, 4, 'known pane column is applied')
+  -- Simulate tmux disappearing: pane queries now raise E475 instead of
+  -- returning output. A refresh invalidates the cache and forces a re-query.
+  vim.fn.systemlist = function()
+    error("Vim:E475: Invalid value for argument cmd: 'tmux' is not executable")
+  end
+  with_screenpos(4, function()
+    native.refresh()
+  end)
+  vim.fn.systemlist = original_systemlist
+  vim.env.TMUX = original_tmux
+  test.eq(calls[2].kind, 'update', 'refresh repositions without a tmux query')
+  test.eq(calls[2].opts.row, 10, 'a failed query keeps the last known pane row offset')
+  test.eq(calls[2].opts.col, 4, 'a failed query keeps the last known pane column offset')
+  native.clear_all()
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.run('reserved rows and placement follow lines inserted above the pattern', function()
   native.shutdown()
   local calls = {}
@@ -294,7 +331,8 @@ test.run('tmux wraps kitty APC sends and offsets pane placement', function()
   local queries = {}
   vim.api.nvim_ui_send = function(data, ...)
     sends[#sends + 1] = data
-    return original_send(data, ...)
+    -- Headless CI has no attached UI; never call the real nvim_ui_send.
+    return true
   end
   vim.fn.systemlist = function(command)
     queries[#queries + 1] = command

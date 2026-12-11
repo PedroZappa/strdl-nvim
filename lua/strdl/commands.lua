@@ -167,6 +167,18 @@ function M.setup(api)
     end)
   end, { nargs = 0, desc = 'Grant autoplay consent for this session' })
 
+  define('StrdlGo', function()
+    api.go(function(err)
+      if err then
+        notify_error(err)
+        return
+      end
+      notify.safe('strdl.nvim: runtime ready, audio enabled, buffer evaluated', vim.log.levels.INFO, {
+        title = 'strdl.nvim',
+      })
+    end)
+  end, { nargs = 0, desc = 'Start runtime, grant audio, enable visuals, and evaluate the buffer' })
+
   define('StrdlToggleAutoEval', function()
     local enabled = api.toggle_auto_eval()
     notify.safe('strdl.nvim auto-eval ' .. (enabled and 'enabled' or 'disabled'), vim.log.levels.INFO, {

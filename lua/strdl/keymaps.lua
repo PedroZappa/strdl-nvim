@@ -22,6 +22,37 @@ local function has_buffer_map(bufnr, mode, lhs)
   return false
 end
 
+local GO_DESC = 'Strudel: go (start, audio, visuals, eval)'
+
+-- maparg expands <leader>, so this catches user mappings written either as
+-- '<leader>sg' or as the expanded leader string. Our own mapping (installed by
+-- an earlier FileType or LSP attach) is not a conflict. With a buffer argument
+-- maparg returns a dict with a desc; without one it returns an rhs string that
+-- also includes the current buffer's local maps.
+local function go_lhs_taken(bufnr, lhs)
+  local buffer_map = vim.fn.maparg(lhs, 'n', false, bufnr)
+  if type(buffer_map) == 'table' then
+    if next(buffer_map) ~= nil then
+      return buffer_map.desc ~= GO_DESC
+    end
+  elseif buffer_map ~= nil and buffer_map ~= '' then
+    return true
+  end
+  local other_map = vim.fn.maparg(lhs, 'n', false, false)
+  return other_map ~= nil and other_map ~= ''
+end
+
+-- One-keystroke first set: the API reports failures through a callback, so the
+-- keymap must supply one just like the :StrdlGo command wrapper does.
+local function live_go()
+  get_api().go(function(err)
+    if err then
+      notify.safe('strdl.nvim: could not start set: '
+        .. tostring(err.message or err), vim.log.levels.WARN, { title = 'strdl.nvim' })
+    end
+  end)
+end
+
 local function map(bufnr, created, mode, lhs, rhs, desc)
   if has_buffer_map(bufnr, mode, lhs) then
     return false
@@ -121,6 +152,11 @@ function M.setup(bufnr, client)
   map(bufnr, created, 'n', '<leader>sl', function()
     live_start(true)
   end, 'Strudel: start runtime with audio and visuals')
+  local go_lhs = '<leader>sg'
+  if go_lhs_taken(bufnr, go_lhs) then
+    go_lhs = '<leader>sG'
+  end
+  map(bufnr, created, 'n', go_lhs, live_go, GO_DESC)
   map(bufnr, created, 'n', '<leader>sv', function()
     local enabled = get_api().toggle_visual()
     notify.safe('strdl.nvim inline visuals ' .. (enabled and 'on' or 'off'),

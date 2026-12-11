@@ -3,6 +3,7 @@ vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 
 local test = require('tests.testutil')
+local real_api = require('strdl.api')
 
 local calls = {}
 
@@ -45,6 +46,7 @@ local fake_api = {
   connect = recorder('connect'),
   disconnect = recorder('disconnect'),
   grant_autoplay = recorder('grant_autoplay'),
+  go = recorder('go'),
   logs = recorder('logs'),
   status = recorder('status'),
   sessions = recorder('sessions'),
@@ -124,7 +126,7 @@ test.run('public strdl surface delegates to the canonical API', function()
 
   local names = {
     'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute',
-    'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'logs',
+    'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'go', 'logs',
     'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
     'toggle_auto_eval', 'set_save_eval', 'toggle_save_eval', 'save_eval_enabled',
     'history', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report',
@@ -149,7 +151,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
     'Strdl', 'StrdlInfo', 'StrdlEval', 'StrdlStop', 'StrdlPause',
     'StrdlHush', 'StrdlPanic', 'StrdlTempo', 'StrdlMute',
     'StrdlRestartLsp', 'StrdlDiagnostics', 'StrdlStart', 'StrdlQuit',
-    'StrdlConnect', 'StrdlDisconnect', 'StrdlEnableAudio',
+    'StrdlConnect', 'StrdlDisconnect', 'StrdlEnableAudio', 'StrdlGo',
     'StrdlToggleAutoEval', 'StrdlToggleSaveEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
     'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlSidebar', 'StrdlReference', 'StrdlVisual',
     'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot',
@@ -182,6 +184,8 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('StrdlDisconnect')
   vim.cmd('StrdlEnableAudio')
   test.eq(type(calls.grant_autoplay[1]), 'function', 'audio command supplies an error callback')
+  vim.cmd('StrdlGo')
+  test.eq(type(calls.go[1]), 'function', 'go command supplies a completion callback')
   vim.cmd('StrdlToggleAutoEval')
   vim.cmd('StrdlToggleSaveEval')
   test.ok(calls.toggle_save_eval ~= nil, 'toggle save eval reaches the API')
@@ -218,7 +222,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
 
   for _, name in ipairs({
     'stop', 'pause', 'hush', 'panic', 'restart_lsp', 'start', 'quit',
-    'connect', 'disconnect', 'grant_autoplay', 'toggle_auto_eval',
+    'connect', 'disconnect', 'grant_autoplay', 'go', 'toggle_auto_eval',
     'ui.show_history', 'logs', 'perf', 'tutorial', 'show_info', 'health',
     'overview', 'visual.summary',
   }) do
@@ -233,6 +237,93 @@ test.run('StrdlSidebar command delegates through the public strdl surface', func
   commands.setup(strdl)
   vim.cmd('StrdlSidebar gain')
   test.eq(calls['sidebar.show_word'][1], 'gain', 'word reaches the public sidebar namespace')
+end)
+
+test.run('strdl.go chains start, audio consent, and buffer eval with visuals on', function()
+  local api = real_api
+  local real = {
+    set_visual = api.set_visual,
+    start = api.start,
+    grant_autoplay = api.grant_autoplay,
+    eval = api.eval,
+  }
+  local order = {}
+  local bufnr = vim.api.nvim_get_current_buf()
+  local done_err, done_result
+
+  api.set_visual = function(enabled)
+    order[#order + 1] = 'visual:' .. tostring(enabled)
+    return enabled
+  end
+  api.start = function(callback)
+    order[#order + 1] = 'start'
+    callback(nil, { state = 'ready' })
+  end
+  api.grant_autoplay = function(callback)
+    order[#order + 1] = 'audio'
+    callback(nil, { granted = true })
+  end
+  api.eval = function(opts, callback)
+    order[#order + 1] = 'eval'
+    test.eq(opts.scope, 'buffer', 'go evaluates the whole buffer')
+    test.eq(opts.bufnr, bufnr, 'go passes an explicit buffer number')
+    callback(nil, { ok = true })
+  end
+
+  api.go(nil, function(err, result)
+    done_err, done_result = err, result
+  end)
+
+  api.set_visual, api.start = real.set_visual, real.start
+  api.grant_autoplay, api.eval = real.grant_autoplay, real.eval
+
+  test.eq(table.concat(order, ','), 'visual:true,start,audio,eval', 'go stages run in order with visuals enabled')
+  test.eq(done_err, nil, 'go completes without an error')
+  test.eq(done_result.ok, true, 'go forwards the eval result')
+end)
+
+test.run('strdl.go stops the chain when a stage fails', function()
+  local api = real_api
+  local real = {
+    set_visual = api.set_visual,
+    start = api.start,
+    grant_autoplay = api.grant_autoplay,
+    eval = api.eval,
+  }
+  local start_err = { code = 'handshake_failed', message = 'start failed' }
+  local audio_err = { code = 'consent_denied', message = 'audio denied' }
+  local order, received = {}, nil
+
+  api.set_visual = function(enabled) return enabled end
+  api.eval = function(_, callback)
+    order[#order + 1] = 'eval'
+    callback(nil, { ok = true })
+  end
+  api.start = function(callback)
+    order[#order + 1] = 'start'
+    callback(start_err, nil)
+  end
+  api.grant_autoplay = function(callback)
+    order[#order + 1] = 'audio'
+    callback(audio_err, nil)
+  end
+
+  api.go(function(err) received = err end)
+  test.eq(received, start_err, 'go reports the start failure')
+  test.eq(table.concat(order, ','), 'start', 'go skips audio and eval after a start failure')
+
+  order, received = {}, nil
+  api.start = function(callback)
+    order[#order + 1] = 'start'
+    callback(nil, { state = 'ready' })
+  end
+  api.go(function(err) received = err end)
+
+  api.set_visual, api.start = real.set_visual, real.start
+  api.grant_autoplay, api.eval = real.grant_autoplay, real.eval
+
+  test.eq(received, audio_err, 'go reports the audio failure')
+  test.eq(table.concat(order, ','), 'start,audio', 'go skips eval after an audio failure')
 end)
 
 test.finish()

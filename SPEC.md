@@ -414,6 +414,7 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlConnect` | `strdl.connect()` | Attach the Lua transport to an already-running helper/custom provider. |
 | `:StrdlDisconnect` | `strdl.disconnect()` | Detach the transport without killing the process. |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` | Grant audio-gesture consent for this session only. |
+| `:StrdlGo` | `strdl.go()` | Enable inline visuals, start the runtime, grant audio, then evaluate the whole buffer; stages are chained and a failure stops the chain. |
 | `:StrdlVisual [on\|off\|toggle]` | `strdl.set_visual(bool)` / `strdl.toggle_visual()` | Enable, disable, or toggle inline image frames; eval is audio-only while off and disabling clears images. |
 | `:StrdlVisualStop [source]` | `strdl.visual.stop(opts)` | Retired compatibility no-op; prints image-only guidance. |
 | — | `strdl.visual.status()` | Report `{ enable, backend, session, image }` for the inline image path. |
