@@ -148,6 +148,16 @@ export default [
         'the refresh-only branch no longer discards per-widget patterns');
       assert.ok(html.includes('const evaluated = await repl.evaluate(expression, false, false);'),
         'capture uses the pattern returned by the evaluate call');
+      assert.ok(html.includes("import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';"),
+        'pianoroll imports the wrapper-parity helpers');
+      assert.ok(html.includes('pianorollWindow(widgetOptionsForFrame)'),
+        'pianoroll derives its query window from the user options');
+      assert.ok(html.includes('time + rollWindow.lookbehind, time + rollWindow.lookahead'),
+        'pianoroll queries the option-derived window, not a fixed four cycles');
+      assert.ok(html.includes('hideNegativeHaps(rollSourceHaps, widgetOptionsForFrame)'),
+        'pianoroll applies the wrapper hideNegative filter');
+      assert.ok(html.includes('widgetFrameHeight(rollVisibleHaps)'),
+        'pianoroll canvas height uses the filtered window haps');
       assert.ok(html.includes('const rollCycle = Math.floor(time);'),
         'pianoroll uses a cycle-relative clock');
       assert.ok(html.includes('span.withTime((t) => t.sub(rollCycle))'),

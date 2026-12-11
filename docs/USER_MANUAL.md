@@ -549,9 +549,18 @@ To check interactively from a checkout, run `make visual-session` (an opt-in
 image-only session, not part of `make verify`). The opt-in
 `make real-engine-inline` renders real canvas PNG frames including `_animate`.
 `make real-pianoroll-matrix` renders 41 systematic `_pianoroll()` settings cases
-and asserts that visible settings change the PNG. For an exhaustive human check
-of every 1–5 widget combination, use
-`make visual-matrix`; see [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
+and asserts that visible settings change the PNG. Source options such as
+`cycles`, `playhead`, `overscan`, `fold`, `labels`, `vertical`, `flipTime`,
+`flipValues`, colours and `hideNegative` reach the captured frame; the hidden
+page also applies the upstream wrapper's query window and negative-onset filter
+that the raw painter skips. The `id` option remains a no-op because each widget
+already uses its own captured pattern. `smear` is accepted but does not
+accumulate traces across frames, since each frame uses a fresh offscreen canvas.
+For a progressive human walk that escalates from one frame to stress, use
+`make pianoroll-parity`; see
+[`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md). For an exhaustive
+human check of every 1–5 widget combination, use `make visual-matrix`; see
+[`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
 
 ### 8.4 Accessibility
 

@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+
+import {
+  CASES,
+  CHECKLIST_VERSION,
+  REPO_ROOT,
+  TIERS,
+  render_case_buffer,
+  result_files,
+  select_cases,
+} from '../../scripts/pianoroll-parity.mjs';
+
+export default [
+  {
+    name: 'pianoroll-parity catalog escalates through tiers and ends in stress',
+    fn() {
+      const order = TIERS.map((tier) => tier.id);
+      assert.deepEqual(order, ['T1', 'T2', 'T3', 'T4', 'T5', 'STRESS']);
+      assert.equal(new Set(CASES.map((item) => item.id)).size, CASES.length);
+
+      let previousTier = -1;
+      let previousStep = 0;
+      let previousComplexity = 0;
+      for (const testCase of CASES) {
+        const tier = order.indexOf(testCase.tier);
+        assert.ok(tier >= 0, `${testCase.id} has a known tier`);
+        if (tier > previousTier) {
+          previousStep = 0;
+        } else {
+          assert.equal(tier, previousTier, `${testCase.id} keeps tier order`);
+          assert.ok(testCase.step > previousStep, `${testCase.id} step increases inside its tier`);
+        }
+        assert.ok(testCase.complexity > previousComplexity, `${testCase.id} complexity increases`);
+        previousTier = tier;
+        previousStep = testCase.step;
+        previousComplexity = testCase.complexity;
+      }
+
+      const stress = CASES.filter((item) => item.tier === 'STRESS');
+      assert.ok(stress.length >= 3, 'stress tier has multiple cases');
+      assert.equal(CASES[CASES.length - 1].tier, 'STRESS', 'stress runs last');
+      assert.ok(stress.every((item) => item.complexity > Math.max(
+        ...CASES.filter((other) => other.tier !== 'STRESS').map((other) => other.complexity),
+      )), 'every stress case is more complex than every earlier case');
+    },
+  },
+  {
+    name: 'pianoroll-parity cases carry a pattern, steps, and a check',
+    fn() {
+      for (const testCase of CASES) {
+        assert.ok(testCase.lines.length > 0, `${testCase.id} has pattern lines`);
+        assert.ok(testCase.steps.length >= 2, `${testCase.id} has manual steps`);
+        assert.ok(testCase.check.length > 0, `${testCase.id} has a check criterion`);
+        assert.ok(TIERS.some((tier) => tier.id === testCase.tier), `${testCase.id} tier is declared`);
+        const code = testCase.lines.join('\n');
+        if (testCase.id === 'P001-empty') {
+          assert.doesNotMatch(code, /_\w+\s*\(/, 'negative case has no graphics call');
+        } else {
+          assert.match(code, /_pianoroll\s*\(/, `${testCase.id} exercises the piano roll`);
+        }
+      }
+      const negative = CASES.find((item) => item.id === 'P001-empty');
+      assert.ok(negative.steps.some((step) => step.includes('zero inline images')),
+        'negative case asks for a zero-image check');
+    },
+  },
+  {
+    name: 'pianoroll-parity buffers show the case, steps, check and exact pattern',
+    fn() {
+      for (const testCase of CASES) {
+        const text = render_case_buffer(testCase);
+        assert.ok(text.includes(`CASE ${testCase.id}`), `${testCase.id} is shown`);
+        assert.ok(text.includes(`Tier ${testCase.tier}`), `${testCase.id} tier is shown`);
+        assert.ok(text.includes(testCase.check), `${testCase.id} check is shown`);
+        assert.ok(text.includes('docs/PIANOROLL_PARITY_MANUAL.md'), `${testCase.id} links the procedure`);
+        for (const step of testCase.steps) {
+          assert.ok(text.includes(step), `${testCase.id} shows step: ${step}`);
+        }
+        for (const line of testCase.lines) {
+          assert.ok(text.includes(line), `${testCase.id} keeps pattern line: ${line}`);
+        }
+        assert.ok(text.endsWith('\n'), `${testCase.id} buffer ends with a newline`);
+      }
+    },
+  },
+  {
+    name: 'pianoroll-parity patterns are syntactically balanced',
+    fn() {
+      for (const testCase of CASES) {
+        for (const line of testCase.lines) {
+          const count = (text, character) => text.split(character).length - 1;
+          assert.equal(count(line, '('), count(line, ')'), `${testCase.id}: parentheses balance`);
+          assert.equal(count(line, '{'), count(line, '}'), `${testCase.id}: braces balance`);
+          assert.equal(count(line, '"') % 2, 0, `${testCase.id}: double quotes pair`);
+          assert.equal(count(line, "'") % 2, 0, `${testCase.id}: single quotes pair`);
+        }
+      }
+    },
+  },
+  {
+    name: 'pianoroll-parity filters select tiers, stress and resumed cases',
+    fn() {
+      assert.equal(select_cases({}).length, CASES.length);
+      assert.deepEqual(
+        select_cases({ tier: 'T1' }).map((item) => item.id),
+        ['P001-empty', 'P002-baseline'],
+      );
+      assert.deepEqual(
+        select_cases({ stress: true }).map((item) => item.id),
+        CASES.filter((item) => item.tier === 'STRESS').map((item) => item.id),
+      );
+      assert.deepEqual(
+        select_cases({ only: 'hidenegative' }).map((item) => item.id),
+        ['P013-hidenegative', 'P022-hidenegative-sparse'],
+      );
+      const passed = new Set(['P001-empty', 'P050-many-notes']);
+      const resumed = select_cases({ resume: true }, passed);
+      assert.equal(resumed.length, CASES.length - passed.size);
+      assert.ok(!resumed.some((item) => passed.has(item.id)));
+      assert.throws(() => select_cases({ tier: 'UNKNOWN' }), /no case matches/);
+    },
+  },
+  {
+    name: 'pianoroll-parity --list is deterministic and needs no terminal',
+    fn() {
+      const run = (args) => spawnSync(process.execPath,
+        [join(REPO_ROOT, 'scripts/pianoroll-parity.mjs'), ...args], { encoding: 'utf8' });
+      const first = run(['--list']);
+      assert.equal(first.status, 0, first.stderr);
+      const second = run(['--list']);
+      assert.equal(first.stdout, second.stdout, 'listing is byte-for-byte stable');
+      for (const testCase of CASES) {
+        assert.ok(first.stdout.includes(testCase.id), `${testCase.id} is listed`);
+      }
+      for (const tier of TIERS) {
+        assert.ok(first.stdout.includes(`${tier.id} — ${tier.title}`), `${tier.id} heading is listed`);
+      }
+      const help = run(['--help']);
+      assert.equal(help.status, 0, help.stderr);
+      assert.ok(help.stdout.includes('--stress'), 'help documents the stress shortcut');
+      assert.equal(CHECKLIST_VERSION, 'strdl/pianoroll-parity/1');
+      assert.ok(typeof result_files === 'function', 'result log reader is exported');
+    },
+  },
+];

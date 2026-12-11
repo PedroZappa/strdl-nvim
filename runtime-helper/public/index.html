@@ -25,6 +25,8 @@
   <div id="status">strdl hidden engine: loading</div>
   <div id="host"></div>
   <script type="module">
+    import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
+
     const status = document.getElementById('status');
     const patternQueue = [];
     const PATTERN_QUEUE_LIMIT = 512;
@@ -679,44 +681,63 @@
               const widgetPattern = entry.pattern;
               const widgetOptionsForFrame = entry.options || {};
               const widgetType = widgetKey ? widgetKey.split(':')[0] : null;
-              const widgetHaps = widgetPattern && typeof widgetPattern.queryArc === 'function'
+              const hasWidgetPattern = widgetPattern && typeof widgetPattern.queryArc === 'function';
+              const widgetHaps = hasWidgetPattern
                 ? widgetPattern.queryArc(cycle - 2, cycle + 2) || [] : haps;
-              if (drawModule && widgetHaps.length > 0) {
-                if ((!widgetType || widgetType === '_pianoroll')
-                  && typeof drawModule.__pianoroll === 'function') {
-                  // The raw draw painter uses a fixed cycles/playhead window,
-                  // so absolute cycle times put the active note off-canvas.
-                  // Shift haps into the current cycle and pass the cycle
-                  // position, matching the widget's own onPaint clock.
+              const wantsPianoroll = !widgetType || widgetType === '_pianoroll';
+              // Pattern.prototype.pianoroll derives its query window from
+              // cycles/playhead/overscan and drops negative onsets for
+              // hideNegative before calling the raw painter. The raw painter
+              // ignores those wrapper options, so apply them here.
+              const rollWindow = wantsPianoroll ? pianorollWindow(widgetOptionsForFrame) : null;
+              const rollSourceHaps = wantsPianoroll
+                ? (hasWidgetPattern
+                  ? widgetPattern.queryArc(
+                    time + rollWindow.lookbehind, time + rollWindow.lookahead,
+                  ) || []
+                  : widgetHaps)
+                : [];
+              const rollVisibleHaps = wantsPianoroll
+                ? hideNegativeHaps(rollSourceHaps, widgetOptionsForFrame) : [];
+              if (drawModule && (widgetHaps.length > 0 || rollVisibleHaps.length > 0)) {
+                if (wantsPianoroll
+                  && typeof drawModule.__pianoroll === 'function'
+                  && rollVisibleHaps.length > 0) {
+                  // Absolute cycle times put the active note off-canvas in the
+                  // raw painter, so shift haps into the current cycle and pass
+                  // the cycle position, matching the widget's own onPaint clock.
                   const rollCycle = Math.floor(time);
                   const rollTime = time - rollCycle;
-                  const rollHaps = widgetHaps.map((hap) => hap.withSpan(
+                  const rollHaps = rollVisibleHaps.map((hap) => hap.withSpan(
                     (span) => span.withTime((t) => t.sub(rollCycle)),
                   ));
-                  // The raw painter's `id` filters haps by tag. Our captured
-                  // haps come from the isolated per-widget pattern and carry no
-                  // such tag, so forwarding it would drop every note.
+                  // The painter's `id` filters haps by tag. Our captured haps
+                  // come from the isolated per-widget pattern and carry no such
+                  // tag, so forwarding it would drop every note.
                   const { id: _pianorollTag, ...pianorollOptions } = widgetOptionsForFrame;
-                  emitCanvasFrame('_pianoroll', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => drawModule.__pianoroll({
+                  emitCanvasFrame('_pianoroll', widgetKey, 500, widgetFrameHeight(rollVisibleHaps), (ctx) => drawModule.__pianoroll({
                     cycles: 4, playhead: 0.5, fold: 1, fillActive: true,
                     ...pianorollOptions, time: rollTime, haps: rollHaps, ctx,
                   }));
                 }
                 if ((!widgetType || widgetType === '_pitchwheel')
-                  && typeof drawModule.pitchwheel === 'function') {
+                  && typeof drawModule.pitchwheel === 'function'
+                  && widgetHaps.length > 0) {
                   emitCanvasFrame('_pitchwheel', widgetKey, 200, 200, (ctx) => drawModule.pitchwheel({
                     haps: widgetHaps, ctx,
                   }));
                 }
                 if ((!widgetType || widgetType === '_punchcard')
-                  && typeof drawModule.getPunchcardPainter === 'function') {
+                  && typeof drawModule.getPunchcardPainter === 'function'
+                  && widgetHaps.length > 0) {
                   emitCanvasFrame('_punchcard', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => {
                     const painter = drawModule.getPunchcardPainter({ fold: 1, ...widgetOptionsForFrame });
                     painter(ctx, time, widgetHaps, [-2, 2]);
                   });
                 }
                 if ((!widgetType || widgetType === '_spiral')
-                  && typeof widgetPattern?.spiral === 'function') {
+                  && typeof widgetPattern?.spiral === 'function'
+                  && widgetHaps.length > 0) {
                   const painters = [];
                   widgetPattern.spiral().queryArc(0, 0, { painters });
                   for (const painter of painters) {

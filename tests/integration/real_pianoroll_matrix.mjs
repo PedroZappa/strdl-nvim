@@ -131,10 +131,12 @@ const CASES = [
 // Settings that must visibly change the frame under this no-audio, fixed-time
 // capture. The rest are intentionally no-ops in a single static frame (smear,
 // overscan, ranges already containing the notes, labels-dependent font, etc.).
+// hideNegative is applied by the hidden page: the raw painter ignores it, so
+// dropping negative-onset haps must change the captured frame.
 const CHANGED = new Set([
   // `id` is intentionally not forwarded to the raw painter: captured haps
   // carry no matching tag, so it would filter out every note.
-  'cycles-1', 'playhead-0', 'flip-time', 'flip-values',
+  'cycles-1', 'playhead-0', 'hide-negative', 'flip-time', 'flip-values',
   'inactive-color', 'active-color', 'background-color', 'playhead-color',
   'timeframe-deprecated', 'vertical', 'labels', 'fill-0', 'stroke-inactive',
   'stroke-color', 'hide-inactive', 'cycles-0', 'cycles-8', 'playhead-1',

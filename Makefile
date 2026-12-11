@@ -42,7 +42,7 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .PHONY: help test test-layer syntax check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
-	visual-matrix-generate sidebar-session sidebar-manual \
+	visual-matrix-generate sidebar-session sidebar-manual pianoroll-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
 	real-engine-inline real-native-img real-pianoroll-matrix helper-refresh install-runtime vendor-strudel \
 	reference-refresh bootstrap parser-install docs-tags clean
@@ -128,6 +128,9 @@ sidebar-session: ## Launch an isolated Neovim session with the opt-in sidebar en
 
 sidebar-manual: ## Opt-in interactive sidebar UX checklist wizard; never part of check or verify
 	@node scripts/sidebar-manual.mjs --run
+
+pianoroll-parity: ## Opt-in progressive piano-roll parity walk, ending in stress; never part of check or verify
+	@node scripts/pianoroll-parity.mjs --run
 
 ##@ Opt-in real-engine checks 🔬
 

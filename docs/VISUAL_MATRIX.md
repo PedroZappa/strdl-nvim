@@ -61,9 +61,10 @@ Extra cases:
 - `E002-no-widget` — no graphics call; proves zero images and **no**
   unavailable-backend notice.
 - `E003-options` — `_pianoroll({ cycles, playhead, vertical, labels })` and
-  `_animate({ smear: -0.5 })`; proves option detection is non-mutating. Today
-  only `_animate` reads a source option (`smear`); the other six paint with
-  fixed options.
+  `_animate({ smear: -0.5 })`; proves source options are detected without
+  mutating the pattern. `_pianoroll` forwards its painter options and applies
+  the wrapper-level query window and `hideNegative` filter; the opt-in
+  `make real-pianoroll-matrix` covers the full option set.
 - `E004-transform` — `.color("red")` chained after `_punchcard` and after
   `_pianoroll`; proves the punchcard/pianoroll transformation distinction.
 
@@ -86,8 +87,8 @@ ordinary helper suite and needs no browser.
    run it only with explicit approval.
 3. A Chromium executable discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
-4. `3rd/image.nvim` installed and configured by the user, with a terminal image
-   backend it supports. strdl.nvim installs nothing. Confirm with
+4. Neovim 0.13+ with `vim.ui.img` and a Kitty-protocol terminal (inside tmux,
+   `allow-passthrough on`). strdl.nvim installs nothing. Confirm with
    `:checkhealth strdl`.
 
 Without 2–4 the launcher prints an error or the plugin shows one non-modal
@@ -161,11 +162,13 @@ A case passes only when **all** of these hold:
 
 Known boundaries that are **not** failures:
 
-- `visual.inline.image_backend = false`, missing `image.nvim`, or an unsupported
-  terminal gives one notice and zero visuals. No text fallback exists.
+- `visual.inline.image_backend = false`, Neovim older than 0.13, or an
+  unsupported terminal gives one notice and zero visuals. No text fallback exists.
 - Scope/spectrum show baselines without an audio grant.
-- `_pianoroll({ cycles: 2, ... })` and the other six widgets ignore their source
-  options today; only `_animate`'s `smear` is read from source.
+- `_pianoroll` reads its source options, but `id` is a no-op (each widget uses its
+  own captured pattern) and `smear` does not accumulate traces across frames
+  because each frame uses a fresh offscreen canvas. The painter options for the
+  other widgets are forwarded where their upstream painters accept them.
 - There is no Hydra visual surface in Neovim; Hydra in the hidden engine is not
   part of this matrix.
 - `:StrdlVisual on|off|toggle` gates whether inline frames render (off by

@@ -1,0 +1,593 @@
+#!/usr/bin/env node
+// Progressive, human-executed piano-roll parity checks. Each tier adds
+// complexity; the last tier is stress. Opt-in only: never called by
+// tests/run.sh, make check, make verify, or CI.
+// See docs/PIANOROLL_PARITY_MANUAL.md for the procedure and result contract.
+
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import readline from 'node:readline/promises';
+
+export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/pianoroll-parity/results');
+export const CHECKLIST_VERSION = 'strdl/pianoroll-parity/1';
+
+export const TIERS = Object.freeze([
+  { id: 'T1', title: 'baseline rendering', focus: 'one frame, correct anchor, negative case' },
+  { id: 'T2', title: 'single options', focus: 'one wrapper or painter option at a time' },
+  { id: 'T3', title: 'option combinations', focus: 'interacting settings on one call' },
+  { id: 'T4', title: 'multiple widgets', focus: 'per-line capture, anchors, and transformations' },
+  { id: 'T5', title: 'edit and lifecycle', focus: 're-evaluation, toggling, and scrolling' },
+  { id: 'STRESS', title: 'stress', focus: 'many notes, many widgets, rapid eval, option overload' },
+]);
+
+const quiet = (pattern) => `note("${pattern}").gain(0.02)`;
+
+// complexity is a design annotation for ordering the walk: it must increase
+// strictly from the first case to the last. The deterministic catalog test
+// checks this so the human run really does escalate.
+export const CASES = Object.freeze([
+  {
+    id: 'P001-empty', tier: 'T1', step: 1, complexity: 1,
+    title: 'no graphics call renders nothing',
+    lines: [quiet('c4 e4 g4')],
+    steps: [
+      'Run :StrdlEval and confirm zero inline images appear',
+      'Confirm no unavailable-backend notice is shown',
+      'Confirm the composition buffer text is unchanged',
+    ],
+    check: 'zero frames and no backend notice without a graphics call',
+  },
+  {
+    id: 'P002-baseline', tier: 'T1', step: 2, complexity: 2,
+    title: 'one piano-roll below its source line',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll()')],
+    steps: [
+      'Confirm one inline PNG appears directly below the _pianoroll line',
+      'Confirm four distinct note rows and a centered playhead',
+      'Confirm no audio started and no error notice appeared',
+    ],
+    check: 'one frame, four rows, centered playhead, no audio consent needed',
+  },
+
+  {
+    id: 'P010-cycles', tier: 'T2', step: 1, complexity: 3,
+    title: 'cycles derives the query window',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 8 })')],
+    steps: [
+      'Compare with P002 and confirm the same notes are compressed across a wider time span',
+      'Confirm notes near both window edges are still present',
+    ],
+    check: 'an eight-cycle window changes the horizontal scale without dropping edge notes',
+  },
+  {
+    id: 'P011-playhead', tier: 'T2', step: 2, complexity: 4,
+    title: 'playhead moves the window center',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ playhead: 0 })')],
+    steps: [
+      'Confirm the playhead line sits at the left edge, not the center',
+      'Confirm the active note is highlighted at the start of the window',
+    ],
+    check: 'playhead 0 places the playhead at the left and keeps the active note visible',
+  },
+  {
+    id: 'P012-overscan', tier: 'T2', step: 3, complexity: 5,
+    title: 'overscan widens the query',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ overscan: 2 })')],
+    steps: [
+      'Confirm the frame renders with the playhead still centered',
+      'Confirm no note is clipped at the left or right edge',
+      'Confirm no evaluation error is reported',
+    ],
+    check: 'overscan keeps edge haps available and never breaks the frame',
+  },
+  {
+    id: 'P013-hidenegative', tier: 'T2', step: 4, complexity: 6,
+    title: 'hideNegative drops pre-cycle-zero haps',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ hideNegative: 1 })')],
+    steps: [
+      'Evaluate in a fresh session so the clock is still in its first cycle',
+      'Compare with P002: haps before cycle 0 must be absent from the left side',
+      'Let several cycles pass and confirm the frame keeps updating',
+    ],
+    check: 'negative-onset haps are filtered in the first cycle; later cycles still animate',
+  },
+  {
+    id: 'P014-fold', tier: 'T2', step: 5, complexity: 7,
+    title: 'fold 0 uses the MIDI range',
+    lines: [quiet('c2 e2 g2 b2 c4 e4 g4 b4').concat('._pianoroll({ fold: 0, minMidi: 36, maxMidi: 72 })')],
+    steps: [
+      'Confirm note rows spread over the wider MIDI 36..72 range',
+      'Confirm the same notes remain visible and labelled-free',
+    ],
+    check: 'fold 0 maps rows to MIDI values instead of distinct-note ranks',
+  },
+  {
+    id: 'P015-vertical', tier: 'T2', step: 6, complexity: 8,
+    title: 'vertical swaps the axes',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ vertical: 1 })')],
+    steps: [
+      'Confirm time now runs down the canvas and note rows run across it',
+      'Confirm the playhead line is horizontal',
+    ],
+    check: 'vertical mode rotates the grid and the playhead',
+  },
+  {
+    id: 'P016-labels', tier: 'T2', step: 7, complexity: 9,
+    title: 'labels print note names',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ labels: 1 })')],
+    steps: [
+      'Confirm note names are drawn inside the note cells',
+      'Confirm the label colour contrasts with the note fill',
+    ],
+    check: 'labels are visible and legible inside the notes',
+  },
+  {
+    id: 'P017-flip', tier: 'T2', step: 8, complexity: 10,
+    title: 'flipTime and flipValues mirror the grid',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ flipTime: 1, flipValues: 1 })')],
+    steps: [
+      'Compare with P002 and confirm notes mirror horizontally and vertically',
+      'Confirm the playhead stays visible after both flips',
+    ],
+    check: 'both flips visibly mirror the pattern without losing the playhead',
+  },
+  {
+    id: 'P018-colors', tier: 'T2', step: 9, complexity: 11,
+    title: 'all colour roles are forwarded',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ active: "#ffdd00", inactive: "#4444ff", background: "#001122", playheadColor: "white" })')],
+    steps: [
+      'Confirm active notes are yellow and inactive notes blue',
+      'Confirm the canvas background is dark blue and the playhead is white',
+    ],
+    check: 'active, inactive, background, and playhead colours all change',
+  },
+
+  {
+    id: 'P020-window-combo', tier: 'T3', step: 1, complexity: 12,
+    title: 'cycles, playhead and overscan together',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 8, playhead: 0.25, overscan: 1 })')],
+    steps: [
+      'Confirm the eight-cycle compression and a playhead one quarter from the left',
+      'Confirm notes remain visible on both sides of the playhead',
+    ],
+    check: 'combined window options produce one coherent, fully populated frame',
+  },
+  {
+    id: 'P021-style-combo', tier: 'T3', step: 2, complexity: 13,
+    title: 'outline-only vertical labelled pattern',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ vertical: 1, labels: 1, flipTime: 1, fill: 0, strokeActive: 1 })')],
+    steps: [
+      'Confirm the vertical axis, mirrored notes, outlines instead of fills, and labels',
+      'Confirm no note is drawn as a solid block',
+    ],
+    check: 'vertical + labels + flip + outline-only compose correctly',
+  },
+  {
+    id: 'P022-hidenegative-sparse', tier: 'T3', step: 3, complexity: 14,
+    title: 'hideNegative on a sparse long-window pattern',
+    lines: [quiet('c4 ~ ~ ~ ~ ~ ~ ~').concat('._pianoroll({ hideNegative: 1, cycles: 8, playhead: 0.5, overscan: 2, labels: 1 })')],
+    steps: [
+      'Evaluate in a fresh session and confirm only the sparse onset is drawn',
+      'Confirm no trailing haps appear before cycle 0',
+      'Wait for a second cycle and confirm the single note moves with the playhead',
+    ],
+    check: 'sparse pattern, wide window, overscan and hideNegative coexist',
+  },
+  {
+    id: 'P023-all-options', tier: 'T3', step: 4, complexity: 15,
+    title: 'every documented option on one call',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, inactive: "#4444ff", active: "#ffdd00", background: "#001122", playheadColor: "white", smear: 0.25, minMidi: 30, maxMidi: 80, autorange: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: true, strokeActive: false, stroke: "white", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace" })')],
+    steps: [
+      'Confirm a frame renders with visible notes and no evaluation error',
+      'Confirm the many-option call does not change the buffer text',
+      'Confirm the opt-in matrix equivalent passes with make real-pianoroll-matrix',
+    ],
+    check: 'all 25 painter options parse and render together',
+  },
+
+  {
+    id: 'P030-two-rolls', tier: 'T4', step: 1, complexity: 16,
+    title: 'two piano-rolls on separate lines',
+    lines: [
+      quiet('c4 e4').concat('._pianoroll({ labels: 1 })'),
+      quiet('g4 b4').concat('._pianoroll({ vertical: 1 })'),
+    ],
+    steps: [
+      'Confirm two frames, each below its own source line',
+      'Confirm the upper frame is labelled and the lower frame is vertical',
+      'Confirm neither frame shows the other line’s notes',
+    ],
+    check: 'per-line patterns and anchors keep two piano-rolls independent',
+  },
+  {
+    id: 'P031-mixed-widgets', tier: 'T4', step: 2, complexity: 17,
+    title: 'piano-roll beside other widgets',
+    lines: [
+      quiet('c4 e4 g4').concat('._pianoroll()'),
+      's("bd sd hh*2 cp").gain(0.02)._punchcard()',
+      quiet('c4 e4 g4').concat('._spiral()'),
+    ],
+    steps: [
+      'Confirm three frames on three separate rows',
+      'Confirm the piano-roll shows notes, the punchcard shows drum haps, and the spiral is round',
+      'Confirm no frame is repeated under a different widget',
+    ],
+    check: 'mixed widget types keep their own painters and anchors',
+  },
+  {
+    id: 'P032-repeated', tier: 'T4', step: 3, complexity: 18,
+    title: 'three repeated calls with different options',
+    lines: [
+      quiet('c4 e4').concat('._pianoroll()'),
+      quiet('c4 e4').concat('._pianoroll({ cycles: 8 })'),
+      quiet('c4 e4').concat('._pianoroll({ hideNegative: 1, labels: 1 })'),
+    ],
+    steps: [
+      'Confirm three frames with visibly different scales and labels',
+      'Confirm each occurrence has its own anchor and none repaints the others',
+    ],
+    check: 'repeated widget types route frames per occurrence',
+  },
+  {
+    id: 'P033-declarations', tier: 'T4', step: 4, complexity: 19,
+    title: 'declarations plus several widget expressions',
+    lines: [
+      'const a = note("c4 e4").gain(0.02)',
+      'const b = note("g4 b4").gain(0.02)',
+      quiet('c4 e4').concat('._pianoroll({ labels: 1 })'),
+      quiet('g4 b4').concat('._pianoroll({ vertical: 1 })'),
+      quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 8 })'),
+    ],
+    steps: [
+      'Confirm three frames on the three expression lines and none under the declarations',
+      'Confirm each frame reflects its own source line, not the stacked buffer',
+    ],
+    check: 'multi-line buffers combine declarations while capturing each widget line',
+  },
+  {
+    id: 'P034-transform', tier: 'T4', step: 5, complexity: 20,
+    title: 'transformation after the painter',
+    lines: [
+      quiet('c4 e4').concat('._pianoroll().color("red")'),
+      quiet('g4 b4').concat('._punchcard().color("red")'),
+    ],
+    steps: [
+      'Confirm the piano-roll keeps its call-site colour and ignores the later .color()',
+      'Confirm the punchcard does reflect the later .color()',
+    ],
+    check: 'call-site piano-roll vs painter-based punchcard transformation distinction',
+  },
+
+  {
+    id: 'P040-reeval', tier: 'T5', step: 1, complexity: 21,
+    title: 'editing and re-evaluating refreshes in place',
+    lines: [quiet('c4 e4 g4').concat('._pianoroll({ labels: 1 })')],
+    steps: [
+      'Confirm the initial frame has three labelled notes',
+      'Edit the pattern to note("c4 e4") and run :StrdlEval',
+      'Confirm the same image updates to two notes with no ghost of the old frame',
+    ],
+    check: 'edited patterns replace the existing inline image in place',
+  },
+  {
+    id: 'P041-toggle', tier: 'T5', step: 2, complexity: 22,
+    title: 'visual off and on across evaluations',
+    lines: [quiet('c4 e4 g4').concat('._pianoroll()')],
+    steps: [
+      'Run :StrdlVisual off, then :StrdlEval, and confirm no frame appears',
+      'Run :StrdlVisual on, then :StrdlEval, and confirm exactly one frame appears',
+      'Confirm disabling cleared the old image instead of stacking a duplicate',
+    ],
+    check: 'the visual gate clears and restores frames without duplication',
+  },
+  {
+    id: 'P042-scroll', tier: 'T5', step: 3, complexity: 23,
+    title: 'placement survives scrolling',
+    lines: [
+      '// padding above',
+      '// padding above',
+      quiet('c4 e4 g4 b4').concat('._pianoroll({ labels: 1 })'),
+      '// padding below',
+      '// padding below',
+    ],
+    steps: [
+      'Confirm the frame sits below the graphics line, not on top of it',
+      'Scroll up and down several times and confirm the frame follows its source line',
+      'Confirm no image is left behind at the old screen row',
+    ],
+    check: 'reserved virtual rows keep the frame anchored while scrolling',
+  },
+
+  {
+    id: 'P050-many-notes', tier: 'STRESS', step: 1, complexity: 24,
+    title: 'many distinct notes in one frame',
+    lines: [quiet('c2 d2 e2 f2 g2 a2 b2 c3 d3 e3 f3 g3 a3 b3 c4 e4 g4 b4').concat('._pianoroll({ labels: 1 })')],
+    steps: [
+      'Confirm all 18 note rows are visible and labelled without clipping',
+      'Confirm the canvas grows tall enough and does not cover the next line',
+      'Confirm the frame keeps animating without errors',
+    ],
+    check: 'tall canvas, every note visible, no clipping or overlap',
+  },
+  {
+    id: 'P051-many-widgets', tier: 'STRESS', step: 2, complexity: 25,
+    title: 'seven graphics calls in one buffer',
+    lines: [
+      quiet('c4 e4').concat('._pianoroll({ labels: 1 })'),
+      quiet('g4 b4').concat('._pianoroll({ cycles: 8 })'),
+      quiet('c5 e5').concat('._pianoroll({ vertical: 1 })'),
+      quiet('g5 b5').concat('._pianoroll({ hideNegative: 1 })'),
+      's("bd sd hh*2 cp").gain(0.02)._punchcard()',
+      quiet('c4 g4').concat('._spiral()'),
+      quiet('e4 b4').concat('._pitchwheel()'),
+    ],
+    steps: [
+      'Confirm one frame per graphics line and no duplicate frames',
+      'Confirm each frame shows its own notes and options',
+      'Confirm no frame drifts into the neighbouring line after scrolling',
+    ],
+    check: 'maximum widget stack keeps independent painters, keys, and anchors',
+  },
+  {
+    id: 'P052-rapid-eval', tier: 'STRESS', step: 3, complexity: 26,
+    title: 'rapid repeated evaluation',
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 2, labels: 1 })')],
+    steps: [
+      'Run :StrdlEval ten times in quick succession',
+      'Confirm only one frame remains under the line when evaluation settles',
+      'Confirm no stale notes, duplicate images, or error notices remain',
+    ],
+    check: 'latest-wins evaluation leaves exactly one correct frame',
+  },
+  {
+    id: 'P053-option-stress', tier: 'STRESS', step: 4, complexity: 27,
+    title: 'quoted values, many keys, and repeated edits',
+    lines: [
+      quiet('c4 e4 g4 b4').concat('._pianoroll({ background: "rgba(0,0,0,0.5)", inactive: "#4444ff", active: "#ffdd00", cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: true, strokeActive: false, stroke: "white", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace", minMidi: 30, maxMidi: 80, autorange: 1, smear: 0.25, id: 1 })'),
+      quiet('c5 e5 g5').concat('._pianoroll({ cycles: 1, playhead: 1 })'),
+    ],
+    steps: [
+      'Confirm both frames render and the quoted rgba value does not truncate the call',
+      'Edit the first call’s colours and re-evaluate three times',
+      'Confirm no stale frame, ghost, or evaluation error survives the edits',
+    ],
+    check: 'quoted commas and parentheses, 25 keys, and repeated edits stay stable',
+  },
+]);
+
+export function render_case_buffer(testCase) {
+  const tier = TIERS.find((item) => item.id === testCase.tier);
+  const steps = testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`);
+  return [
+    `// @strdl title: Piano-roll parity ${testCase.id}`,
+    '// @strdl tags: test, pianoroll, manual',
+    `// @strdl description: ${testCase.title}`,
+    `// CASE ${testCase.id} — ${testCase.title}`,
+    `// Tier ${testCase.tier} (${tier.title}, complexity ${testCase.complexity})`,
+    '// Manual test sequence:',
+    ...steps,
+    `// Check: ${testCase.check}`,
+    '// Full procedure: docs/PIANOROLL_PARITY_MANUAL.md',
+    '// Return with :q when done, then record the result in the wizard.',
+    '',
+    ...testCase.lines,
+    '',
+  ].join('\n');
+}
+
+function print_case(testCase, index, total) {
+  const tier = TIERS.find((item) => item.id === testCase.tier);
+  process.stdout.write(`\n[${index + 1}/${total}] Tier ${testCase.tier} — ${tier.title}: ${testCase.id} — ${testCase.title}\n`);
+  for (const step of testCase.steps) {
+    process.stdout.write(`  ${step}\n`);
+  }
+  process.stdout.write(`  CHECK: ${testCase.check}\n`);
+}
+
+function parse_args(argv) {
+  const options = {
+    help: false, list: false, run: false, noLaunch: false, resume: false,
+    only: null, tier: null, stress: false, results: null,
+  };
+  for (let index = 0; index < argv.length; index += 1) {
+    switch (argv[index]) {
+      case '-h': case '--help': options.help = true; break;
+      case '--list': options.list = true; break;
+      case '--run': options.run = true; break;
+      case '--no-launch': options.noLaunch = true; break;
+      case '--resume': options.resume = true; break;
+      case '--stress': options.stress = true; break;
+      case '--only': options.only = argv[++index]; break;
+      case '--tier': options.tier = argv[++index]; break;
+      case '--results': options.results = argv[++index]; break;
+      default: throw new Error(`unknown option: ${argv[index]}`);
+    }
+  }
+  if (options.only === undefined || options.tier === undefined || options.results === undefined) {
+    throw new Error('--only, --tier and --results each require a value');
+  }
+  return options;
+}
+
+function usage() {
+  return [
+    'Usage: node scripts/pianoroll-parity.mjs [options]',
+    '',
+    'Progressive, human-executed piano-roll parity checks. Tiers T1..T5 add',
+    'complexity one step at a time; STRESS runs last. Opt-in only: never part of',
+    'tests/run.sh, make check, make verify, or CI.',
+    '',
+    '  --run               interactive wizard (default action with no flags)',
+    '  --list              list cases grouped by tier',
+    '  --no-launch         record responses without opening Neovim',
+    '  --resume            skip cases already passed in the latest result log',
+    '  --only <id>         restrict to one case id (or id substring)',
+    '  --tier <id>         restrict to one tier (T1..T5 or STRESS)',
+    '  --stress            shorthand for --tier STRESS',
+    '  --results <path>    result JSONL path (default: timestamped local file)',
+    '  -h, --help          show this help',
+    '',
+    'Responses: [p]ass, [f]ail, [s]kip, [n]ote, [q]uit.',
+    'See docs/PIANOROLL_PARITY_MANUAL.md for the full procedure.',
+  ].join('\n');
+}
+
+function launch_neovim(testCase, file) {
+  const script = join(REPO_ROOT, 'scripts/visual-session.sh');
+  const env = {
+    ...process.env,
+    STRDL_VISUAL_CASE: testCase.id,
+    STRDL_VISUAL_FILE: file,
+  };
+  const result = spawnSync('sh', [script], { env, stdio: 'inherit' });
+  if (result.error) return `launch failed: ${result.error.message}`;
+  if (result.status !== 0) return `Neovim exited with status ${result.status}`;
+  return null;
+}
+
+export function result_files() {
+  if (!existsSync(RESULTS_DIR)) return [];
+  return readdirSync(RESULTS_DIR)
+    .filter((name) => name.endsWith('.jsonl'))
+    .sort()
+    .map((name) => join(RESULTS_DIR, name));
+}
+
+export function append_result(file, record) {
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${JSON.stringify({ version: CHECKLIST_VERSION, at: new Date().toISOString(), ...record })}\n`);
+}
+
+export function select_cases(options, passed = new Set()) {
+  let cases = CASES;
+  if (options.only) {
+    cases = cases.filter((testCase) => testCase.id.includes(options.only));
+    if (cases.length === 0) throw new Error(`no case matches --only ${options.only}`);
+  } else if (options.tier || options.stress) {
+    const tier = options.stress ? 'STRESS' : options.tier;
+    cases = cases.filter((testCase) => testCase.tier === tier);
+    if (cases.length === 0) throw new Error(`no case matches --tier ${tier}`);
+  } else if (options.resume) {
+    cases = cases.filter((testCase) => !passed.has(testCase.id));
+  }
+  return cases;
+}
+
+function summarize(totals, failures, resultsFile) {
+  process.stdout.write(`\nResult: ${totals.pass} pass, ${totals.fail} fail, ${totals.skip} skip, ${totals.note} note\n`);
+  if (failures.length > 0) process.stdout.write(`Failures: ${failures.join(', ')}\n`);
+  process.stdout.write(`Saved: ${resultsFile}\n`);
+}
+
+async function wizard(options) {
+  if (!process.stdin.isTTY) {
+    throw new Error('--run needs an interactive terminal; use --list or --help instead');
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const resultsFile = options.results || join(RESULTS_DIR, `${stamp}.jsonl`);
+  mkdirSync(dirname(resultsFile), { recursive: true });
+
+  const passed = new Set();
+  if (options.resume) {
+    const files = options.results ? [options.results] : result_files().slice(-1);
+    for (const file of files) {
+      if (!existsSync(file)) continue;
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        const record = JSON.parse(line);
+        if (record.status === 'pass') passed.add(record.case_id);
+      }
+    }
+  }
+
+  const cases = select_cases(options, passed);
+
+  const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const responses = { p: 'pass', pass: 'pass', f: 'fail', fail: 'fail', s: 'skip', skip: 'skip' };
+  const totals = { pass: 0, fail: 0, skip: 0, note: 0 };
+  const failures = [];
+  const work_dir = mkdtempSync(join(tmpdir(), 'strdl-pianoroll-parity-'));
+
+  process.stdout.write(`Piano-roll parity walk: ${cases.length} case(s)\n`);
+  process.stdout.write(`Results: ${resultsFile}\n`);
+  process.stdout.write('Tiers escalate from a single frame to stress. Do not skip ahead.\n');
+  process.stdout.write('Case details print before Neovim opens, then repeat after it closes.\n');
+  process.stdout.write('Then record the result. Procedure: docs/PIANOROLL_PARITY_MANUAL.md\n\n');
+
+  try {
+    for (const [index, testCase] of cases.entries()) {
+      const file = join(work_dir, `${testCase.id}.strudel`);
+      writeFileSync(file, render_case_buffer(testCase));
+      print_case(testCase, index, cases.length);
+      if (!options.noLaunch) {
+        const problem = launch_neovim(testCase, file);
+        if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the visual\n`);
+        // Neovim's alternate screen can erase the pre-launch print.
+        print_case(testCase, index, cases.length);
+      }
+
+      let status = null;
+      while (status === null) {
+        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[q]uit: ')).trim().toLowerCase();
+        if (answer === 'q' || answer === 'quit') {
+          process.stdout.write('Stopping early; results so far are saved.\n');
+          return summarize(totals, failures, resultsFile);
+        }
+        if (answer === 'n' || answer === 'note') {
+          const note = await prompt.question('  note: ');
+          append_result(resultsFile, { case_id: testCase.id, status: 'note', note });
+          totals.note += 1;
+          continue;
+        }
+        if (Object.hasOwn(responses, answer)) {
+          status = responses[answer];
+          continue;
+        }
+        process.stdout.write('  Enter p, f, s, n, or q.\n');
+      }
+
+      const note = status === 'pass' ? '' : (await prompt.question('  reason (optional): ')).trim();
+      append_result(resultsFile, {
+        case_id: testCase.id, title: testCase.title, tier: testCase.tier, status,
+        ...(note ? { note } : {}),
+      });
+      totals[status] += 1;
+      if (status === 'fail') failures.push(testCase.id);
+    }
+  } finally {
+    prompt.close();
+    rmSync(work_dir, { recursive: true, force: true });
+  }
+  return summarize(totals, failures, resultsFile);
+}
+
+export async function main(argv) {
+  const options = parse_args(argv);
+  if (options.help || (!options.list && !options.run)) {
+    process.stdout.write(`${usage()}\n`);
+    return;
+  }
+  if (options.list) {
+    for (const tier of TIERS) {
+      process.stdout.write(`\n${tier.id} — ${tier.title} (${tier.focus})\n`);
+      for (const testCase of CASES.filter((item) => item.tier === tier.id)) {
+        process.stdout.write(`  ${testCase.id}  ${testCase.title}\n`);
+      }
+    }
+    return;
+  }
+  await wizard(options);
+}
+
+const invokedDirectly = process.argv[1]
+  && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+if (invokedDirectly) {
+  main(process.argv.slice(2)).catch((error) => {
+    process.stderr.write(`ERROR: ${error.message}\n`);
+    process.exitCode = 1;
+  });
+}

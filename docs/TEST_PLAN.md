@@ -271,7 +271,7 @@ Verify:
 
 ### 10. Image-only inline visual coverage
 
-Implemented files: `tests/visual/widgets_spec.lua`, `tests/visual/runtime_spec.lua`, `tests/visual/inline_image_spec.lua`, plus `tests/helper/events.test.mjs`. Fixtures use local temporary PNG paths, not inline base64 payloads. The old view/focus/accessibility/snapshot/animation/native files were removed with ADR-0041.
+Implemented files: `tests/visual/widgets_spec.lua`, `tests/visual/pianoroll_options_spec.lua`, `tests/visual/runtime_spec.lua`, `tests/visual/inline_image_spec.lua`, plus `tests/helper/events.test.mjs`, `tests/helper/pianoroll-window.test.mjs`, and the hidden-page contract assertions in `tests/helper/engine.test.mjs`. Fixtures use local temporary PNG paths, not inline base64 payloads. The old view/focus/accessibility/snapshot/animation/native files were removed with ADR-0041.
 
 Verified:
 - Graphics-call detection covers `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and `_animate` for source rows; other code produces no widget.
@@ -279,6 +279,7 @@ Verified:
 - A failed render or unavailable `vim.ui.img` yields one notice, zero visuals, and unchanged audio state; no window or alternate backend is opened.
 - Disconnect, stop, quit, and `VimLeavePre` clear images per widget/buffer.
 - `:StrdlVisual on|off|toggle` is checked for gating inline frames; the retired `:StrdlVisualStop`/`Summary`/`Snapshot` commands and `strdl.visual.show/stop/summary/snapshot/visibility` APIs are checked as guidance-only no-ops.
+- `_pianoroll` wrapper parity: `runtime-helper/public/pianoroll-window.mjs` mirrors the pinned wrapper's `cycles`/`playhead`/`overscan` query window and `hideNegative` onset filter, which the raw painter does not apply. `tests/helper/pianoroll-window.test.mjs` checks defaults, each option, interactions, non-finite fallbacks, bounded spans, and onset filtering with Fraction-like `valueOf`; `tests/helper/engine.test.mjs` checks that the hidden page uses the module. The `id` tag filter stays deliberately unapplied because captured per-widget haps carry no matching tag.
 - Opt-in real check: `make real-engine-inline` (`STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs`) evaluates a widget fixture against the hidden local engine and requires real `visual_image` paths, including a real-canvas `_animate` frame. It also asserts that a refresh-only multi-widget buffer emits one canvas frame per graphics line with per-line widget keys, so every painter uses its own pattern rather than the stacked buffer. The helper contract test separately asserts that pianoroll haps are shifted into the current cycle so the active note is visible in every widget; the real check cannot inspect pixel contents. It prints `SKIP` without the flag/Chromium/assets and is never part of `make check`, `make verify`, or CI. Historical runs recorded real canvas PNG frames; those counts are point-in-time, not a current gate result.
 
 Still gated/out of scope:
@@ -288,6 +289,7 @@ Manual visual widget matrix (opt-in, owned by [`VISUAL_MATRIX.md`](VISUAL_MATRIX
 - `node scripts/visual-matrix.mjs --generate` writes 119 committed `.strudel` fixtures for every combination of 1–5 of the seven graphics calls, plus 4 extras (repeated widget, no-widget negative, options, painter ordering). `--ordered --generate` writes the 3619 ordered permutations into a gitignored directory.
 - `make visual-matrix` runs a terminal wizard that opens each case with `scripts/visual-session.sh` (`STRDL_VISUAL_FILE`) and records human `pass`/`fail`/`skip`/`note` responses to a gitignored JSONL log. It is a human-visible boundary check, never a gate; it needs real Chromium and `vim.ui.img`, both opt-in and outside CI.
 - `tests/helper/visual-matrix.test.mjs` is part of the ordinary helper suite and gates only the generator's catalog, counts, uniqueness, rendered source lines, and byte-for-byte determinism.
+- Progressive piano-roll parity walk (opt-in, owned by [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md)): `make pianoroll-parity` runs `scripts/pianoroll-parity.mjs --run`, a 27-case wizard whose tiers escalate from a single frame through single options, combinations, multiple widgets, and edit/lifecycle checks to a final stress tier. The human records `p`/`f`/`s`/`n` verdicts in a gitignored JSONL log under `tests/fixtures/pianoroll-parity/results/`. `tests/helper/pianoroll-parity.test.mjs` gates the deterministic half: tier order, strict complexity increase, unique ids, per-case steps/check/pattern, filtering, and deterministic `--list` output. No visual verdict is claimed by the required gate; a human must execute the wizard.
 
 ### 11. Workspace, snippets, and samples (WP10)
 
@@ -572,9 +574,12 @@ interactive image-only inline check for observation, not assertion.
   interactions, quoted-value parser edges and an all-25-options call. Each case
   must emit a canvas `_pianoroll` frame; 27 settings that must visibly affect a
   static frame also have to produce a different PNG hash from baseline. On
-  2026-12-10 it printed `PASS: 41 pianoroll settings cases rendered`. The
-  all-options fixture uses high-contrast colors so its notes are visible on a
-  dark terminal. It is never part of `make check`, `make verify`, or CI.
+  2026-12-10 it printed `PASS: 41 pianoroll settings cases rendered`; on
+  2026-12-11 it passed again after the wrapper-option parity fix, with
+  `hide-negative` added to the changed set because the hidden page now applies
+  the wrapper filter the raw painter lacks. The all-options fixture uses
+  high-contrast colors so its notes are visible on a dark terminal. It is never
+  part of `make check`, `make verify`, or CI.
 - Manual native-image matrix (2026-12-10, recorded for R-85 Phase 3):
   - **Ghostty + tmux, Neovim 0.13, `allow-passthrough on`, `pane-border-status top`, `status-position top`:** user confirmed two `_pianoroll()` frames on separate lines both render below their own source lines, animate frame to frame, stay inside Neovim's pane when another pane is selected, and leave no ghosts after exit. Fixture: `tests/fixtures/inline/pianoroll-two.strudel`.
   - **Kitty direct:** not available in this environment; untested.

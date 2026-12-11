@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { pianorollWindow, hideNegativeHaps } from '../../runtime-helper/public/pianoroll-window.mjs';
+
+const near = (actual, expected, label) => {
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${label}: expected ${expected}, got ${actual}`);
+};
+
+export default [
+  {
+    name: 'pianoroll window matches the pinned wrapper defaults',
+    fn() {
+      const window = pianorollWindow();
+      near(window.lookbehind, -2, 'default lookbehind');
+      near(window.lookahead, 2, 'default lookahead');
+    },
+  },
+  {
+    name: 'pianoroll window follows cycles and playhead',
+    fn() {
+      let window = pianorollWindow({ cycles: 1 });
+      near(window.lookbehind, -0.5, 'one-cycle lookbehind');
+      near(window.lookahead, 0.5, 'one-cycle lookahead');
+
+      window = pianorollWindow({ cycles: 8, playhead: 0 });
+      near(window.lookbehind, 0, 'early playhead has no lookbehind');
+      near(window.lookahead, 8, 'early playhead spans forward');
+
+      window = pianorollWindow({ cycles: 8, playhead: 1 });
+      near(window.lookbehind, -8, 'late playhead spans backwards');
+      near(window.lookahead, 0, 'late playhead has no lookahead');
+
+      window = pianorollWindow({ cycles: 0 });
+      near(window.lookbehind, 0, 'zero cycles has no lookbehind');
+      near(window.lookahead, 0, 'zero cycles has no lookahead');
+    },
+  },
+  {
+    name: 'pianoroll window applies overscan to both ends',
+    fn() {
+      let window = pianorollWindow({ overscan: 2 });
+      near(window.lookbehind, -4, 'overscanned lookbehind');
+      near(window.lookahead, 4, 'overscanned lookahead');
+
+      window = pianorollWindow({ cycles: 8, playhead: 0.25, overscan: 1 });
+      near(window.lookbehind, -3, 'combined lookbehind');
+      near(window.lookahead, 7, 'combined lookahead');
+    },
+  },
+  {
+    name: 'pianoroll window falls back per non-finite option and bounds spans',
+    fn() {
+      const window = pianorollWindow({ cycles: 'nope', playhead: NaN, overscan: '1' });
+      near(window.lookbehind, -2 - 1, 'invalid cycles/playhead fall back, valid overscan applies');
+      near(window.lookahead, 2 + 1, 'invalid playhead falls back, valid overscan applies');
+
+      const huge = pianorollWindow({ cycles: 1e6, playhead: 1, overscan: 1e6 });
+      assert.equal(huge.lookbehind, -512, 'lookbehind is bounded');
+      assert.equal(huge.lookahead, 512, 'lookahead is bounded');
+    },
+  },
+  {
+    name: 'hideNegativeHaps is inert unless enabled',
+    fn() {
+      const haps = [{ whole: { begin: -1 } }, { whole: { begin: 2 } }];
+      assert.equal(hideNegativeHaps(haps), haps, 'disabled returns the original array');
+      assert.equal(hideNegativeHaps(haps, { hideNegative: false }), haps, 'false is inert');
+      assert.equal(hideNegativeHaps(null, { hideNegative: true }), null, 'non-array input is inert');
+    },
+  },
+  {
+    name: 'hideNegativeHaps drops only negative absolute onsets',
+    fn() {
+      const visible = { whole: { begin: 0 } };
+      const later = { whole: { begin: 2.5 } };
+      const missing = {};
+      const fraction = { whole: { begin: { valueOf: () => -0.25 } } };
+      const haps = [fraction, visible, later, missing];
+      assert.deepEqual(hideNegativeHaps(haps, { hideNegative: true }), [visible, later, missing],
+        'negative onsets are removed, zero/future/missing onsets stay');
+    },
+  },
+];
