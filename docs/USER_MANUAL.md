@@ -556,6 +556,12 @@ page also applies the upstream wrapper's query window and negative-onset filter
 that the raw painter skips. The `id` option remains a no-op because each widget
 already uses its own captured pattern. `smear` is accepted but does not
 accumulate traces across frames, since each frame uses a fresh offscreen canvas.
+`_punchcard()` now drops the REPL tag option before creating its painter, so an
+`id` in the call no longer filters out every note; `cycles` and `playhead` are
+documented no-ops because the pinned painter derives its window from a fixed
+timeframe. `make real-punchcard-matrix` renders 28 systematic settings cases and
+`make punchcard-parity` is a progressive human walk; see
+[`PUNCHCARD_PARITY_MANUAL.md`](PUNCHCARD_PARITY_MANUAL.md).
 `_scope()` now draws a real waveform from the analyser signal. Without an audio
 grant it draws a flat baseline; with `:StrdlEnableAudio` it follows the sound.
 `color`, `thickness`, `scale`, `pos`, `trigger` and `align` reach the frame, and

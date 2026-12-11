@@ -173,6 +173,12 @@ export default [
         'pianoroll haps are shifted into the current cycle');
       assert.ok(html.includes('time: rollTime, haps: rollHaps'),
         'pianoroll painter receives the relative clock and haps');
+      assert.ok(html.includes("import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';"),
+        'punchcard imports the pure option helper');
+      assert.ok(html.includes('drawModule.getPunchcardPainter(punchcardOptions(widgetOptionsForFrame))'),
+        'punchcard drops the tag filter before creating the painter');
+      assert.ok(html.includes('painter(ctx, time, widgetHaps, PUNCHCARD_TIMEFRAME)'),
+        'punchcard uses the pinned four-cycle timeframe');
       assert.ok(html.includes('const drawBaseline = (ctx) => {'),
         'spectrum draws a baseline frame without audio consent');
       assert.ok(html.includes("import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';"),

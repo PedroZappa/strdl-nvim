@@ -280,6 +280,7 @@ Notes on the proposed tree:
 | `runtime-helper/events.mjs` | Planned log/error/status/event bridge from page to JSON-lines stdout. |
 | `runtime-helper/public/index.html` | Bundled local Strudel page loaded by the hidden engine; no public website is required by default. |
 | `runtime-helper/public/pianoroll-window.mjs` | Pure wrapper-parity helpers for `_pianoroll` query windows and negative-onset filtering. |
+| `runtime-helper/public/punchcard-options.mjs` | Pure `_punchcard` option helper: drops the REPL tag filter that would remove every captured note, keeps the pinned fixed timeframe, and preserves all other painter settings. |
 | `runtime-helper/public/scope-frame.mjs` | Pure `_scope` helpers: per-occurrence numeric analyser id assignment, bounded option normalization, trigger alignment, canvas waveform geometry, baseline fallback, and a minimal canvas painter. No DOM or analyser dependency. |
 | `tests/*` | Headless Neovim unit/visual/picker specs, Node helper tests, local fakes/fixtures, and opt-in real integration scripts. |
 

@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+
+import {
+  PUNCHCARD_DEFAULTS,
+  PUNCHCARD_TIMEFRAME,
+  punchcardOptions,
+} from '../../runtime-helper/public/punchcard-options.mjs';
+
+export default [
+  {
+    name: 'punchcard-options defaults fold and keeps the fixed timeframe',
+    fn() {
+      assert.deepEqual(PUNCHCARD_DEFAULTS, { fold: 1 });
+      assert.deepEqual(PUNCHCARD_TIMEFRAME, [-2, 2]);
+      assert.deepEqual(punchcardOptions(), { fold: 1 });
+      assert.deepEqual(punchcardOptions(null), { fold: 1 }, 'non-object options are safe');
+    },
+  },
+  {
+    name: 'punchcard-options drops the tag filter that would remove every note',
+    fn() {
+      const options = {
+        id: 3, color: '#ff0000', fold: 0, labels: 1,
+        cycles: 8, playhead: 0.25, hideNegative: true,
+      };
+      const forwarded = punchcardOptions(options);
+      assert.equal('id' in forwarded, false, 'the REPL tag is not forwarded');
+      assert.equal(forwarded.fold, 0, 'user fold overrides the default');
+      assert.equal(forwarded.color, '#ff0000', 'other settings survive');
+      assert.equal(forwarded.labels, 1);
+      assert.equal(forwarded.cycles, 8, 'cycles stays present but is overridden by the painter timeframe');
+      assert.equal(forwarded.playhead, 0.25, 'playhead stays present for the same reason');
+      assert.equal(forwarded.hideNegative, true);
+      assert.equal(options.id, 3, 'input is not mutated');
+    },
+  },
+  {
+    name: 'punchcard-options never invents keys from invalid input',
+    fn() {
+      assert.deepEqual(punchcardOptions('not-object'), { fold: 1 });
+      const forwarded = punchcardOptions([1, 2]);
+      assert.deepEqual(forwarded, { fold: 1 }, 'arrays are not treated as settings objects');
+    },
+  },
+];

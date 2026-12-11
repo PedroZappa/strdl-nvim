@@ -26,6 +26,7 @@
   <div id="host"></div>
   <script type="module">
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
+    import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
 
@@ -728,8 +729,10 @@
                   && typeof drawModule.getPunchcardPainter === 'function'
                   && widgetHaps.length > 0) {
                   emitCanvasFrame('_punchcard', widgetKey, 500, widgetFrameHeight(widgetHaps), (ctx) => {
-                    const painter = drawModule.getPunchcardPainter({ fold: 1, ...widgetOptionsForFrame });
-                    painter(ctx, time, widgetHaps, [-2, 2]);
+                    // Drop the REPL tag: captured haps carry no tag, so a user
+                    // `id` here would filter out every note.
+                    const painter = drawModule.getPunchcardPainter(punchcardOptions(widgetOptionsForFrame));
+                    painter(ctx, time, widgetHaps, PUNCHCARD_TIMEFRAME);
                   });
                 }
                 if ((!widgetType || widgetType === '_spiral')

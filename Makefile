@@ -43,9 +43,9 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual pianoroll-parity \
-	scope-parity real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
-	real-engine-inline real-native-img real-pianoroll-matrix real-scope-matrix \
-	real-scope-waveform helper-refresh install-runtime vendor-strudel \
+	punchcard-parity scope-parity real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
+	real-engine-inline real-native-img real-pianoroll-matrix real-punchcard-matrix \
+	real-scope-matrix real-scope-waveform helper-refresh install-runtime vendor-strudel \
 	reference-refresh bootstrap parser-install docs-tags clean
 
 ##@ Help 󰛵
@@ -133,6 +133,9 @@ sidebar-manual: ## Opt-in interactive sidebar UX checklist wizard; never part of
 pianoroll-parity: ## Opt-in progressive piano-roll parity walk, ending in stress; never part of check or verify
 	@node scripts/pianoroll-parity.mjs --run
 
+punchcard-parity: ## Opt-in progressive punchcard parity walk, ending in stress; never part of check or verify
+	@node scripts/punchcard-parity.mjs --run
+
 scope-parity: ## Opt-in progressive inline scope parity walk, ending in stress; never part of check or verify
 	@node scripts/scope-parity.mjs --run
 
@@ -165,6 +168,10 @@ real-native-img: ## Opt-in Neovim 0.13 vim.ui.img contract check; never part of 
 real-pianoroll-matrix: ## Opt-in systematic _pianoroll settings render check; never part of check or verify
 	@echo "$(YEL)Running opt-in pianoroll settings matrix...$(D)"
 	@STRDL_REAL_PIANOROLL=1 node tests/integration/real_pianoroll_matrix.mjs
+
+real-punchcard-matrix: ## Opt-in systematic _punchcard settings render check; never part of check or verify
+	@echo "$(YEL)Running opt-in punchcard settings matrix...$(D)"
+	@STRDL_REAL_PUNCHCARD=1 node tests/integration/real_punchcard_matrix.mjs
 
 real-scope-matrix: ## Opt-in systematic _scope settings render check; never part of check or verify
 	@echo "$(YEL)Running opt-in scope settings matrix...$(D)"

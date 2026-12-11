@@ -54,3 +54,6 @@ tests/fixtures/pianoroll-parity/results/
 
 # Local progressive scope parity response logs
 tests/fixtures/scope-parity/results/
+
+# Local progressive punchcard parity response logs
+tests/fixtures/punchcard-parity/results/
