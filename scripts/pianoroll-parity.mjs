@@ -508,7 +508,7 @@ function usage() {
     '  --results <path>    result JSONL path (default: timestamped local file)',
     '  -h, --help          show this help',
     '',
-    'Responses: [p]ass, [f]ail, [s]kip, [n]ote, [q]uit.',
+    'Responses: [p]ass, [f]ail, [s]kip, [n]ote, [r]elaunch, [q]uit.',
     'See docs/PIANOROLL_PARITY_MANUAL.md for the full procedure.',
   ].join('\n');
 }
@@ -599,17 +599,29 @@ async function wizard(options) {
     for (const [index, testCase] of cases.entries()) {
       const file = join(work_dir, `${testCase.id}.strudel`);
       writeFileSync(file, render_case_buffer(testCase));
-      print_case(testCase, index, cases.length);
-      if (!options.noLaunch) {
+      const relaunch_case = (initial = false) => {
+        if (options.noLaunch) {
+          if (!initial) {
+            process.stdout.write('  --no-launch: case details repeated instead of opening Neovim.\n');
+            print_case(testCase, index, cases.length);
+          }
+          return;
+        }
         const problem = launch_neovim(testCase, file);
         if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the visual\n`);
         // Neovim's alternate screen can erase the pre-launch print.
         print_case(testCase, index, cases.length);
-      }
+      };
+      print_case(testCase, index, cases.length);
+      relaunch_case(true);
 
       let status = null;
       while (status === null) {
-        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[q]uit: ')).trim().toLowerCase();
+        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: ')).trim().toLowerCase();
+        if (answer === 'r' || answer === 'relaunch') {
+          relaunch_case();
+          continue;
+        }
         if (answer === 'q' || answer === 'quit') {
           process.stdout.write('Stopping early; results so far are saved.\n');
           return summarize(totals, failures, resultsFile);
@@ -624,7 +636,7 @@ async function wizard(options) {
           status = responses[answer];
           continue;
         }
-        process.stdout.write('  Enter p, f, s, n, or q.\n');
+        process.stdout.write('  Enter p, f, s, n, r, or q.\n');
       }
 
       const note = status === 'pass' ? '' : (await prompt.question('  reason (optional): ')).trim();

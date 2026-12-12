@@ -128,6 +128,7 @@ Response keys:
 | `f` | fail — a visual was missing, misplaced, stale, or errored; a reason is recorded |
 | `s` | skip — environment blocked the check; a reason is recorded |
 | `n` | note — attach free text to this case without setting a status, then answer again |
+| `r` | relaunch — reopen the current case without recording a verdict or moving on |
 | `q` | quit — stop early; already-recorded responses are kept |
 
 Responses are appended as JSON lines to a timestamped file under

@@ -117,7 +117,10 @@ local defaults = {
   session = { persist = false },
 
   reference = {
-    sidebar = { enable = true, width = 40, follow_cursor = false, default_section = 'reference' },
+    sidebar = {
+      enable = true, width = 56, follow_cursor = false, default_section = 'reference',
+      icons = true,
+    },
   },
 
   editor = {
@@ -403,6 +406,9 @@ local function validate(cfg)
     end
     if type(cfg.reference.sidebar.follow_cursor) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'reference.sidebar.follow_cursor must be a boolean'
+    end
+    if type(cfg.reference.sidebar.icons) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'reference.sidebar.icons must be a boolean'
     end
     local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true }
     if type(cfg.reference.sidebar.default_section) ~= 'string'
@@ -699,6 +705,7 @@ local SETTABLE = {
   ['reference.sidebar.width'] = true,
   ['reference.sidebar.follow_cursor'] = true,
   ['reference.sidebar.default_section'] = true,
+  ['reference.sidebar.icons'] = true,
   ['visual.enable'] = true,
   ['visual.image.fps'] = true,
   ['visual.image.max_frame_bytes'] = true,

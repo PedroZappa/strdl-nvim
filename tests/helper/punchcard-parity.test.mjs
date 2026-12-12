@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -173,6 +174,15 @@ export default [
       assert.ok(help.stdout.includes('--stress'), 'help documents the stress shortcut');
       assert.equal(CHECKLIST_VERSION, 'strdl/punchcard-parity/1');
       assert.ok(typeof result_files === 'function', 'result log reader is exported');
+    },
+  },
+  {
+    name: 'punchcard-parity prompt can relaunch the current case',
+    fn() {
+      const source = readFileSync(join(REPO_ROOT, 'scripts/punchcard-parity.mjs'), 'utf8');
+      assert.ok(source.includes('[r]elaunch'), 'prompt and help offer relaunch');
+      assert.ok(source.includes("answer === 'r'"), 'r is handled');
+      assert.ok(source.includes('relaunch_case();'), 'the current case is relaunched');
     },
   },
 ];

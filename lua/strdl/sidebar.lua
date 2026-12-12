@@ -30,6 +30,28 @@ local SECTION_INFO = {
   console = 'Runtime status, bounded recent logs, advisory counters, and event schemas. R refreshes this section.',
   settings = 'Read-only configuration values and existing safe toggles. No config write or persistence occurs here.',
 }
+local KEY_HELP = {
+  { '1-5', 'open patterns, sounds, reference, console, or settings' },
+  { '<Tab>', 'next section' },
+  { '<S-Tab>', 'previous section' },
+  { '<', 'previous section' },
+  { '>', 'next section' },
+  { '<CR>', 'open the full doc on a reference row' },
+  { 'K', 'show details for the current row' },
+  { '?', 'show this key list' },
+  { '/', 'filter the reference catalogue' },
+  { 'i', 'insert an example at the code cursor' },
+  { 'o', 'toggle a patterns directory' },
+  { 'h', 'collapse a patterns directory' },
+  { 'l', 'expand a patterns directory' },
+  { 'S', 'open a pattern in a vertical split' },
+  { 'R', 'refresh the current section' },
+  { '+', 'widen the sidebar' },
+  { '-', 'narrow the sidebar' },
+  { 'q', 'close the sidebar' },
+  { '<Esc>', 'close the sidebar' },
+  { '<LeftMouse>', 'click a section tab' },
+}
 local SYNTH_NAMES = { 'sine', 'saw', 'triangle', 'square' }
 -- Registered by the hidden page (runtime-helper/public/index.html) under
 -- ADR-0031. Displayed here only; the plugin never fetches them itself.
@@ -45,10 +67,28 @@ local SAMPLE_MAPS = {
 local MAX_PER_CATEGORY = 12
 local MAX_REFERENCE_LINES = 48
 local MAX_RECENT_EVALS = 3
-local MAX_FILES = 60
 local MAX_SOUNDS = 32
 local MAX_LOG_LINES = 6
+local MAX_TREE_LINES = 80
+local GLYPHS = { dir_open = '▾', dir_closed = '▸', file = '◆', separator = '─' }
+local ASCII_GLYPHS = { dir_open = '-', dir_closed = '+', file = '*', separator = '-' }
 local HOVER_NS = vim.api.nvim_create_namespace('strdl_sidebar_hover')
+local ICON_NS = vim.api.nvim_create_namespace('strdl_sidebar_icons')
+local GIT_HL = { M = 'StrdlGitModified', A = 'StrdlGitAdded', ['?'] = 'StrdlGitUntracked' }
+local function ensure_git_highlight()
+  for name, color in pairs({
+    StrdlGitModified = '#e5c07b', StrdlGitAdded = '#98c379', StrdlGitUntracked = '#61afef',
+  }) do
+    if vim.fn.hlexists(name) == 0 then
+      vim.api.nvim_set_hl(0, name, { fg = color, bold = true, default = true })
+    end
+  end
+end
+
+local function glyph(name)
+  local set = vim.o.encoding == 'utf-8' and GLYPHS or ASCII_GLYPHS
+  return set[name] or name
+end
 
 local function ensure_hover_highlight()
   if vim.fn.hlexists('StrdlHoverTitle') == 0 then
@@ -75,6 +115,8 @@ local function show_image_help()
     '',
     'Then :StrdlEval a pattern with _pianoroll() or _animate({ smear: 0.5 }).',
     'Without a working backend, one notice is shown and zero visuals are drawn.',
+    '',
+    'Press q or <Esc> to return to the Strudel sidebar.',
   }, nil)
 end
 
@@ -91,6 +133,8 @@ local function show_visual_help()
     '_spectrum, and the plugin-specific _animate.',
     'There is no text fallback or visual window; :checkhealth strdl reports the',
     'image backend. See docs/VISUAL_MATRIX.md for the manual coverage matrix.',
+    '',
+    'Press q or <Esc> to return to the Strudel sidebar.',
   }, nil)
 end
 
@@ -107,7 +151,7 @@ local RESOURCES = {
 
 local state = {
   enabled = false,
-  width = 40,
+  width = 56,
   follow_cursor = false,
   section = DEFAULT_SECTION,
   pinned = nil,
@@ -123,6 +167,12 @@ local state = {
   sound_at = {},
   toggle_at = {},
   setting_at = {},
+  node_at = {},
+  icon_at = {},
+  marker_at = {},
+  expanded = {},
+  icons = true,
+  origin_win = nil,
   tab_spans = {},
   tab_line = nil,
   hover_win = nil,
@@ -134,6 +184,26 @@ local state = {
 
 local close_hover
 
+-- Optional nvim-web-devicons integration: never installed or required by the
+-- plugin. Any lookup failure keeps the built-in glyph so rendering stays local.
+local function file_icon(name, extension)
+  if state.icons == false then
+    return glyph('file'), nil
+  end
+  local ok, devicons = pcall(require, 'nvim-web-devicons')
+  if not ok or type(devicons) ~= 'table' or type(devicons.get_icon) ~= 'function' then
+    return glyph('file'), nil
+  end
+  local found, icon, hl = pcall(devicons.get_icon, name, extension, { default = true })
+  if not found or type(icon) ~= 'string' or icon == '' then
+    return glyph('file'), nil
+  end
+  if type(hl) ~= 'string' or hl == '' then
+    hl = nil
+  end
+  return icon, hl
+end
+
 local function ensure_enabled()
   if not state.enabled then
     vim.notify('strdl.nvim: enable reference.sidebar.enable to use the sidebar',
@@ -141,6 +211,19 @@ local function ensure_enabled()
     return false
   end
   return true
+end
+
+-- vim.defer_fn can return a uv timer handle rather than a numeric timer id.
+local function stop_timer(handle)
+  if type(handle) == 'number' then
+    pcall(vim.fn.timer_stop, handle)
+  elseif type(handle) == 'userdata' and type(handle.stop) == 'function' then
+    pcall(handle.stop, handle)
+    if type(handle.close) == 'function' then
+      pcall(handle.close, handle)
+    end
+  end
+  return nil
 end
 
 local function first_line(value, width)
@@ -163,6 +246,7 @@ local function add_tab_row(lines)
   lines[#lines + 1] = text
   state.tab_spans = spans
   state.tab_line = #lines
+  lines[#lines + 1] = string.rep(glyph('separator'), math.max(state.width, #text))
 end
 
 local function render_reference(lines, add, section, entry_at, resource_at)
@@ -240,7 +324,122 @@ local function render_reference(lines, add, section, entry_at, resource_at)
   end
 end
 
-local function render_patterns(lines, add, section, file_at)
+-- One local subprocess per refresh; any git failure yields no markers.
+local function git_status_map(root)
+  local result = {}
+  local ok, lines = pcall(vim.fn.systemlist, {
+    'git', '-C', root, 'status', '--porcelain', '-uall',
+  })
+  if not ok or type(lines) ~= 'table' then
+    return result
+  end
+  for _, line in ipairs(lines) do
+    if type(line) == 'string' and #line >= 4 then
+      local code = line:sub(1, 2)
+      local path = line:sub(4)
+      if path:sub(1, 1) == '"' and path:sub(-1) == '"' then
+        path = path:sub(2, -2)
+      end
+      if code:find('?', 1, true) then
+        result[path] = '?'
+      else
+        local marker = code:sub(1, 1) ~= ' ' and code:sub(1, 1) or code:sub(2, 2)
+        if marker ~= ' ' and marker ~= '' then
+          result[path] = marker
+        end
+      end
+    end
+  end
+  return result
+end
+
+-- Diagnostics exist only for buffers that are open; unopened files have none.
+local function diagnostic_marker(path)
+  local normalized = vim.fs.normalize(path)
+  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(bufnr) then
+      local name = vim.api.nvim_buf_get_name(bufnr)
+      if name ~= '' and vim.fs.normalize(name) == normalized then
+        local ok, diagnostics = pcall(vim.diagnostic.get, bufnr)
+        if ok and type(diagnostics) == 'table' then
+          local worst
+          for _, diagnostic in ipairs(diagnostics) do
+            local severity = diagnostic.severity or vim.diagnostic.severity.ERROR
+            if worst == nil or severity < worst then
+              worst = severity
+            end
+          end
+          if worst then
+            if worst <= vim.diagnostic.severity.ERROR then return 'E' end
+            if worst <= vim.diagnostic.severity.WARN then return 'W' end
+            if worst <= vim.diagnostic.severity.INFO then return 'I' end
+            return 'H'
+          end
+        end
+      end
+    end
+  end
+  return nil
+end
+
+local function build_tree(root, paths)
+  local children = {}
+  local root_lookup = {}
+  for _, path in ipairs(paths) do
+    local relative = vim.fs.relpath(root, path) or path
+    local parts = vim.split(relative, '/', { plain = true })
+    local level, lookup, prefix = children, root_lookup, ''
+    for index = 1, #parts do
+      local part = parts[index]
+      local is_file = index == #parts
+      local id = prefix == '' and part or (prefix .. '/' .. part)
+      local node = lookup[part]
+      if not node then
+        node = { id = id, name = part, type = is_file and 'file' or 'directory', children = {} }
+        level[#level + 1] = node
+        lookup[part] = node
+      end
+      if is_file then
+        node.path = path
+      else
+        prefix = id
+        level, lookup = node.children, node.by_name or {}
+        node.by_name = lookup
+      end
+    end
+  end
+  local function sort_nodes(nodes)
+    table.sort(nodes, function(a, b)
+      if a.type ~= b.type then
+        return a.type == 'directory'
+      end
+      return a.name < b.name
+    end)
+    for _, node in ipairs(nodes) do
+      if node.type == 'directory' then
+        sort_nodes(node.children)
+      end
+    end
+  end
+  sort_nodes(children)
+  return children
+end
+
+local function count_visible(nodes)
+  local total = 0
+  local function walk(list)
+    for _, node in ipairs(list) do
+      total = total + 1
+      if node.type == 'directory' and state.expanded[node.id] then
+        walk(node.children)
+      end
+    end
+  end
+  walk(nodes)
+  return total
+end
+
+local function render_patterns(lines, add, section, file_at, node_at, icon_at, marker_at)
   section('Patterns')
   local root = workspace.root() or vim.fn.getcwd()
   local paths = {}
@@ -257,21 +456,78 @@ local function render_patterns(lines, add, section, file_at)
     end
   end
   table.sort(paths)
-  local shown = 0
-  local seen = {}
+  local trusted, seen = {}, {}
   for _, path in ipairs(paths) do
-    if shown >= MAX_FILES then
-      break
-    end
     if not seen[path] and workspace.is_trusted(path) and vim.fn.filereadable(path) == 1 then
       seen[path] = true
-      add('  ' .. (vim.fs.relpath(root, path) or path))
-      file_at[#lines] = path
-      shown = shown + 1
+      trusted[#trusted + 1] = path
     end
   end
-  if shown == 0 then
+
+  local git = git_status_map(root)
+  local nodes = build_tree(root, trusted)
+  local total = count_visible(nodes)
+  local visible = 0
+  local function render_nodes(list, depth)
+    for _, node in ipairs(list) do
+      if visible >= MAX_TREE_LINES then
+        return
+      end
+      local indent = string.rep('  ', depth)
+      local relative = node.type == 'file'
+        and (vim.fs.relpath(root, node.path) or node.name) or node.id
+      local line, file_path, diagnostic, icon_meta, marker_meta
+      if node.type == 'directory' then
+        local expanded = state.expanded[node.id] == true
+        line = indent .. glyph(expanded and 'dir_open' or 'dir_closed') .. ' ' .. node.name .. '/'
+      else
+        local markers = {}
+        local git_code = git[relative]
+        if git_code then
+          markers[#markers + 1] = '[' .. git_code .. ']'
+        end
+        file_path = node.path
+        diagnostic = diagnostic_marker(file_path)
+        if diagnostic then
+          markers[#markers + 1] = '[' .. diagnostic .. ']'
+        end
+        local extension = node.name:match('%.([^.]+)$')
+        local icon, hl = file_icon(node.name, extension)
+        icon_meta = { col = #indent + 2, icon = icon, hl = hl }
+        line = indent .. '  ' .. icon .. ' ' .. node.name
+        if #markers > 0 then
+          line = line .. '  ' .. table.concat(markers, ' ')
+        end
+        if git_code and GIT_HL[git_code] then
+          local text = '[' .. git_code .. ']'
+          local start = line:find(text, 1, true)
+          if start then
+            marker_meta = { col = start - 1, text = text, hl = GIT_HL[git_code] }
+          end
+        end
+      end
+      add(line)
+      node_at[#lines] = node
+      if icon_meta then
+        icon_at[#lines] = icon_meta
+      end
+      if marker_meta then
+        marker_at[#lines] = marker_meta
+      end
+      if file_path then
+        file_at[#lines] = file_path
+      end
+      visible = visible + 1
+      if node.type == 'directory' and state.expanded[node.id] then
+        render_nodes(node.children, depth + 1)
+      end
+    end
+  end
+  render_nodes(nodes, 0)
+  if visible == 0 then
     add('  none — add .strudel files under the workspace root')
+  elseif visible < total then
+    add('  ... ' .. (total - visible) .. ' more')
   end
 end
 
@@ -315,10 +571,13 @@ local function render_console(lines, add, section)
   section('Console')
   local ok_status, live = pcall(status_module.build, {})
   if ok_status then
-    add('  state: ' .. tostring(live.state) .. '  provider: ' .. tostring(live.provider))
-    add('  consent: ' .. tostring(live.consent) .. '  session: ' .. tostring(live.session))
-    add('  eval=' .. tostring(live.evaluating) .. ' pending=' .. tostring(live.pending_eval)
-      .. ' logs=' .. tostring(live.log_count))
+    add('  state: ' .. tostring(live.state))
+    add('  provider: ' .. tostring(live.provider))
+    add('  consent: ' .. tostring(live.consent))
+    add('  session: ' .. tostring(live.session))
+    add('  evaluating: ' .. tostring(live.evaluating))
+    add('  pending: ' .. tostring(live.pending_eval))
+    add('  logs: ' .. tostring(live.log_count))
   else
     add('  status unavailable')
   end
@@ -340,8 +599,9 @@ local function render_console(lines, add, section)
   local ok_perf, snapshot = pcall(perf.snapshot, {})
   if ok_perf then
     local counters = snapshot.counters or {}
-    add('  eval=' .. tostring(counters.eval) .. ' frame=' .. tostring(counters.frame)
-      .. ' event=' .. tostring(counters.events))
+    add('  eval: ' .. tostring(counters.eval))
+    add('  frame: ' .. tostring(counters.frame))
+    add('  event: ' .. tostring(counters.events))
   else
     add('  unavailable')
   end
@@ -372,6 +632,7 @@ end
 local EDITABLE_SETTINGS = {
   { path = 'reference.sidebar.width', label = 'sidebar width', kind = 'number' },
   { path = 'reference.sidebar.follow_cursor', label = 'sidebar follow_cursor', kind = 'boolean' },
+  { path = 'reference.sidebar.icons', label = 'sidebar file icons', kind = 'boolean' },
   { path = 'reference.sidebar.default_section', label = 'sidebar default_section', kind = 'string' },
   { path = 'visual.enable', label = 'inline visuals', kind = 'boolean' },
   { path = 'visual.image.fps', label = 'visual image fps', kind = 'number' },
@@ -392,6 +653,7 @@ local function render_settings(lines, add, section, toggle_at, setting_at)
   add('  enable: ' .. tostring(cfg.reference.sidebar.enable) .. '  width: ' .. tostring(cfg.reference.sidebar.width))
   add('  section: ' .. tostring(cfg.reference.sidebar.default_section))
   add('  follow_cursor: ' .. tostring(cfg.reference.sidebar.follow_cursor))
+  add('  icons: ' .. tostring(cfg.reference.sidebar.icons))
   add('  runtime: enable=' .. tostring(cfg.runtime.enable) .. '  provider=' .. tostring(cfg.runtime.provider))
   add('  autoplay_gesture: ' .. tostring(cfg.runtime.engine.autoplay_gesture))
   add('  visual: enable=' .. tostring(cfg.visual.enable) .. '  backend=' .. tostring(cfg.visual.inline.image_backend))
@@ -443,6 +705,9 @@ function M.build()
   local sound_at = {}
   local toggle_at = {}
   local setting_at = {}
+  local node_at = {}
+  local icon_at = {}
+  local marker_at = {}
   local function add(value)
     lines[#lines + 1] = tostring(value)
   end
@@ -453,7 +718,7 @@ function M.build()
 
   add_tab_row(lines)
   if state.section == 'patterns' then
-    render_patterns(lines, add, section, file_at)
+    render_patterns(lines, add, section, file_at, node_at, icon_at, marker_at)
   elseif state.section == 'sounds' then
     render_sounds(lines, add, section, sound_at)
   elseif state.section == 'console' then
@@ -470,6 +735,9 @@ function M.build()
   state.sound_at = sound_at
   state.toggle_at = toggle_at
   state.setting_at = setting_at
+  state.node_at = node_at
+  state.icon_at = icon_at
+  state.marker_at = marker_at
   return lines, entry_at, resource_at
 end
 
@@ -479,9 +747,27 @@ local function apply_lines()
   end
   local lines = M.build()
   state.lines = lines
+  vim.api.nvim_buf_clear_namespace(state.bufnr, ICON_NS, 0, -1)
   vim.bo[state.bufnr].modifiable = true
   vim.api.nvim_buf_set_lines(state.bufnr, 0, -1, true, lines)
   vim.bo[state.bufnr].modifiable = false
+  for row, meta in pairs(state.icon_at or {}) do
+    if meta and meta.hl then
+      vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, row - 1, meta.col, {
+        end_col = meta.col + #meta.icon, hl_group = meta.hl,
+      })
+    end
+  end
+  if next(state.marker_at or {}) ~= nil then
+    ensure_git_highlight()
+    for row, meta in pairs(state.marker_at) do
+      if meta and meta.hl then
+        vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, row - 1, meta.col, {
+          end_col = meta.col + #meta.text, hl_group = meta.hl,
+        })
+      end
+    end
+  end
 end
 
 function M.refresh()
@@ -493,15 +779,39 @@ function M.set_section(name)
   if not SECTION_SET[name] then
     return false
   end
-  if type(state.hover_timer) == 'number' then
-    pcall(vim.fn.timer_stop, state.hover_timer)
-    state.hover_timer = nil
-  end
+  state.hover_timer = stop_timer(state.hover_timer)
   if type(state.hover_win) == 'number' and vim.api.nvim_win_is_valid(state.hover_win) then
     pcall(vim.api.nvim_win_close, state.hover_win, true)
   end
   state.hover_win = nil
   state.section = name
+  M.refresh()
+  return true
+end
+
+function M.toggle_node(id)
+  if type(id) ~= 'string' or id == '' then
+    return false
+  end
+  state.expanded[id] = not state.expanded[id]
+  M.refresh()
+  return state.expanded[id]
+end
+
+function M.expand_node(id)
+  if type(id) ~= 'string' or id == '' then
+    return false
+  end
+  state.expanded[id] = true
+  M.refresh()
+  return true
+end
+
+function M.collapse_node(id)
+  if type(id) ~= 'string' or id == '' then
+    return false
+  end
+  state.expanded[id] = nil
   M.refresh()
   return true
 end
@@ -516,10 +826,56 @@ function M.pin(word)
   return state.pinned
 end
 
+local function wrap_float_line(line, width)
+  if #line <= width then
+    return { line }
+  end
+  local prefix = line:match('^(%s*)') or ''
+  local room = math.max(8, width - #prefix)
+  local out, current = {}, prefix
+  local function push()
+    if current ~= prefix then
+      out[#out + 1] = current
+      current = prefix
+    end
+  end
+  for word in line:gmatch('%S+') do
+    if #word > room then
+      push()
+      local position = 1
+      while position <= #word do
+        out[#out + 1] = prefix .. word:sub(position, position + room - 1)
+        position = position + room
+      end
+    elseif current == prefix then
+      current = current .. word
+    elseif #current + 1 + #word <= width then
+      current = current .. ' ' .. word
+    else
+      push()
+      current = current .. word
+    end
+  end
+  push()
+  return #out > 0 and out or { line:sub(1, width) }
+end
+
 local function open_float(lines, filetype, name)
   local bufnr = vim.api.nvim_create_buf(false, true)
   pcall(vim.api.nvim_buf_set_name, bufnr, name)
-  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, lines)
+  local longest = 16
+  for _, line in ipairs(lines) do
+    longest = math.max(longest, #line)
+  end
+  local maximum = math.max(20, math.min(vim.o.columns - 4, 80))
+  local target = math.min(longest + 2, maximum) - 2
+  local wrapped = {}
+  for _, line in ipairs(lines) do
+    for _, piece in ipairs(wrap_float_line(line, target)) do
+      wrapped[#wrapped + 1] = piece
+    end
+  end
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, wrapped)
   vim.bo[bufnr].buftype = 'nofile'
   vim.bo[bufnr].bufhidden = 'wipe'
   vim.bo[bufnr].modifiable = false
@@ -527,15 +883,17 @@ local function open_float(lines, filetype, name)
     vim.bo[bufnr].filetype = filetype
   end
   local width = 16
-  for _, line in ipairs(lines) do
+  for _, line in ipairs(wrapped) do
     width = math.max(width, #line)
   end
-  width = math.min(width + 2, math.max(20, vim.o.columns - 4))
+  width = math.min(width + 2, maximum)
   local winid = vim.api.nvim_open_win(bufnr, true, {
     relative = 'cursor', row = 1, col = 0,
-    width = width, height = math.min(#lines, math.max(4, vim.o.lines - 4)),
+    width = width, height = math.min(#wrapped, math.max(4, vim.o.lines - 4)),
     border = 'rounded', focusable = true, style = 'minimal',
   })
+  vim.wo[winid].wrap = true
+  vim.wo[winid].linebreak = true
   for _, key in ipairs({ 'q', '<Esc>' }) do
     vim.keymap.set('n', key, function()
       if vim.api.nvim_win_is_valid(winid) then
@@ -544,6 +902,45 @@ local function open_float(lines, filetype, name)
     end, { buffer = bufnr, silent = true, nowait = true, desc = 'Close strdl reference' })
   end
   return winid
+end
+
+local function key_help_lines()
+  local width = 0
+  for _, binding in ipairs(KEY_HELP) do
+    width = math.max(width, #binding[1])
+  end
+  local lines = { '# StrdlSidebar keys', '' }
+  for _, binding in ipairs(KEY_HELP) do
+    lines[#lines + 1] = '  ' .. binding[1]
+      .. string.rep(' ', width - #binding[1] + 2) .. binding[2]
+  end
+  lines[#lines + 1] = ''
+  lines[#lines + 1] = 'q or <Esc> closes this help.'
+  return lines
+end
+
+function M.show_keys()
+  local winid = open_float(key_help_lines(), nil, 'strdl://sidebar/keys')
+  if type(winid) ~= 'number' or not vim.api.nvim_win_is_valid(winid) then
+    return false
+  end
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local group = vim.api.nvim_create_augroup('strdl_sidebar_keys', { clear = true })
+  local function close()
+    pcall(vim.api.nvim_del_augroup_by_id, group)
+    if vim.api.nvim_win_is_valid(winid) then
+      vim.api.nvim_win_close(winid, true)
+    end
+  end
+  local opts = { buffer = bufnr, silent = true, nowait = true }
+  vim.keymap.set('n', 'q', close,
+    vim.tbl_extend('force', opts, { desc = 'Close Strudel sidebar keys' }))
+  vim.keymap.set('n', '<Esc>', close,
+    vim.tbl_extend('force', opts, { desc = 'Close Strudel sidebar keys' }))
+  vim.api.nvim_create_autocmd('CursorMoved', {
+    group = group, buffer = bufnr, once = true, callback = close,
+  })
+  return true
 end
 
 function M.detail(word)
@@ -577,14 +974,17 @@ local function current_line()
   return vim.api.nvim_win_get_cursor(state.winid)[1]
 end
 
-local function clicked_tab()
-  if not M.is_open() or type(state.tab_line) ~= 'number' then
-    return nil
-  end
-  -- getmousepos() uses lnum/col; some contexts (headless, synthetic clicks)
-  -- return no position fields at all.
+local function mouse_position()
+  -- Some contexts (headless, synthetic clicks) return no position fields.
   local ok, pos = pcall(vim.fn.getmousepos)
   if not ok or type(pos) ~= 'table' then
+    return nil
+  end
+  return pos
+end
+
+local function section_at(pos)
+  if not M.is_open() or type(state.tab_line) ~= 'number' or type(pos) ~= 'table' then
     return nil
   end
   if type(pos.winid) ~= 'number' or pos.winid ~= state.winid then
@@ -604,12 +1004,88 @@ local function clicked_tab()
   return nil
 end
 
-local function open_pattern(path)
+local function clicked_tab()
+  return section_at(mouse_position())
+end
+
+local function focus_code_window()
+  if state.origin_win and vim.api.nvim_win_is_valid(state.origin_win)
+    and state.origin_win ~= state.winid then
+    vim.api.nvim_set_current_win(state.origin_win)
+    return state.origin_win
+  end
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if win ~= state.winid and vim.api.nvim_win_is_valid(win) then
+      vim.api.nvim_set_current_win(win)
+      return win
+    end
+  end
+  return nil
+end
+
+local function attach_sidebar_return(bufnr)
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs == 'q' then
+      return
+    end
+  end
+  local function back_to_sidebar()
+    if vim.api.nvim_buf_is_valid(bufnr) and vim.bo[bufnr].buftype == 'nofile' then
+      vim.api.nvim_buf_delete(bufnr, { force = true })
+    end
+    if M.is_open() and vim.api.nvim_win_is_valid(state.winid) then
+      vim.api.nvim_set_current_win(state.winid)
+    end
+  end
+  local opts = { buffer = bufnr, silent = true, nowait = true }
+  vim.keymap.set('n', 'q', back_to_sidebar,
+    vim.tbl_extend('force', opts, { desc = 'Return to Strudel sidebar' }))
+  vim.keymap.set('n', '<Esc>', back_to_sidebar,
+    vim.tbl_extend('force', opts, { desc = 'Return to Strudel sidebar' }))
+end
+
+local function open_pattern(path, command)
   if type(path) ~= 'string' or path == '' then
     return false
   end
   close_hover()
-  vim.cmd('edit ' .. vim.fn.fnameescape(path))
+  if not focus_code_window() then
+    return false
+  end
+  vim.cmd((command or 'edit') .. ' ' .. vim.fn.fnameescape(path))
+  return true
+end
+
+local function open_reference_doc(word)
+  local detail = reference.detail(word)
+  if not detail then
+    return false
+  end
+  close_hover()
+  if not focus_code_window() then
+    return false
+  end
+  local bufnr = ui.open_buffer('strdl://reference/detail', detail, nil)
+  if type(bufnr) == 'number' then
+    attach_sidebar_return(bufnr)
+  end
+  return true
+end
+
+local function insert_example(word)
+  local entry = reference.lookup(word)
+  if not entry or type(entry.examples) ~= 'table' or #entry.examples == 0 then
+    return false
+  end
+  close_hover()
+  if not focus_code_window() or not vim.bo.modifiable then
+    return false
+  end
+  local lines = vim.split(tostring(entry.examples[1]), '\n')
+  vim.api.nvim_put(lines, 'l', true, true)
   return true
 end
 
@@ -623,10 +1099,7 @@ local function insert_sound(value)
 end
 
 close_hover = function()
-  if type(state.hover_timer) == 'number' then
-    pcall(vim.fn.timer_stop, state.hover_timer)
-    state.hover_timer = nil
-  end
+  state.hover_timer = stop_timer(state.hover_timer)
   if type(state.hover_win) == 'number' and vim.api.nvim_win_is_valid(state.hover_win) then
     pcall(vim.api.nvim_win_close, state.hover_win, true)
   end
@@ -649,7 +1122,38 @@ local function reference_detail_lines(word)
   else
     lines = { tostring(word), '', tostring(entry.description or '') }
   end
-  return lines
+  local formatted = {}
+  local function push(value)
+    formatted[#formatted + 1] = value
+  end
+  local function separate()
+    if #formatted > 0 and formatted[#formatted] ~= '' then
+      push('')
+    end
+  end
+  for index, line in ipairs(lines) do
+    if index == 1 then
+      push('# ' .. line)
+    elseif line:find('^source:', 1) then
+      separate()
+      push(line)
+    else
+      local heading = line == 'params:' and '## Params'
+        or line == 'examples:' and '## Examples'
+        or nil
+      if heading then
+        separate()
+        push(heading)
+      elseif line:find('^aliases:', 1) then
+        separate()
+        push('## Aliases')
+        push((line:gsub('^aliases: ', '  ')))
+      else
+        push(line)
+      end
+    end
+  end
+  return formatted
 end
 
 local function hover_lines_for(line)
@@ -692,7 +1196,7 @@ local function hover_lines_for(line)
     }
     local handle = io.open(path)
     if handle then
-      for index = 1, 8 do
+      for index = 1, 12 do
         local text = handle:lines()()
         if not text then
           break
@@ -787,8 +1291,7 @@ local function open_hover_float(lines)
   return open_preview(lines, hover_placement(lines))
 end
 
-function M.hover()
-  local lines, _ = hover_lines_for(current_line())
+local function open_hover(lines)
   if not lines then
     close_hover()
     return false
@@ -796,6 +1299,25 @@ function M.hover()
   close_hover()
   state.hover_win = open_hover_float(lines)
   return true
+end
+
+function M.hover()
+  local lines, _ = hover_lines_for(current_line())
+  return open_hover(lines)
+end
+
+-- Cursor-driven hover stays quiet except on reference function rows; K still
+-- shows the fuller row details through M.hover().
+local function hover_reference_only()
+  local line = current_line()
+  local entry = line and state.entry_at[line] or nil
+  if not entry then
+    close_hover()
+    return false
+  end
+  local name = entry.name or ''
+  return open_hover(reference_detail_lines(name)
+    or { tostring(name), '', tostring(entry.description or '') })
 end
 
 local function word_placement(lines)
@@ -866,6 +1388,8 @@ local function change_setting(setting)
       require('strdl.visual.source_highlight').set_enabled(not value)
     elseif setting.path == 'reference.sidebar.follow_cursor' then
       state.follow_cursor = not value
+    elseif setting.path == 'reference.sidebar.icons' then
+      state.icons = not value
     end
     M.refresh()
     return
@@ -911,27 +1435,73 @@ local function actions()
     M.hover()
   end, vim.tbl_extend('force', opts, { desc = 'Show Strudel hover details' }))
   vim.keymap.set('n', '<LeftMouse>', function()
-    local section = clicked_tab()
+    local pos = mouse_position()
+    local section = section_at(pos)
     if section then
       M.set_section(section)
       return
     end
-    local keys = vim.api.nvim_replace_termcodes('<LeftMouse>', true, false, true)
-    vim.api.nvim_feedkeys(keys, 'n', false)
+    -- A click outside the tab row just places the cursor; re-feeding the same
+    -- key would re-enter this mapping and recurse.
+    if type(pos) ~= 'table' or pos.winid ~= state.winid
+      or type(pos.lnum) ~= 'number' or type(pos.col) ~= 'number'
+      or not vim.api.nvim_buf_is_valid(state.bufnr) then
+      return
+    end
+    local line = math.max(1, pos.lnum)
+    local text = vim.api.nvim_buf_get_lines(state.bufnr, line - 1, line, false)[1] or ''
+    local column = math.min(math.max(0, pos.col - 1), math.max(0, #text - 1))
+    vim.api.nvim_win_set_cursor(state.winid, { line, column })
   end, vim.tbl_extend('force', opts, { desc = 'Click a Strudel sidebar tab' }))
-  vim.keymap.set('n', '<Tab>', function()
+  local function cycle_section(delta)
     for index, section in ipairs(SECTIONS) do
       if section == state.section then
-        M.set_section(SECTIONS[(index % #SECTIONS) + 1])
+        local target = ((index - 1 + delta) % #SECTIONS) + 1
+        M.set_section(SECTIONS[target])
         return
       end
     end
+  end
+  vim.keymap.set('n', '<Tab>', function()
+    cycle_section(1)
   end, vim.tbl_extend('force', opts, { desc = 'Next Strudel sidebar tab' }))
+  vim.keymap.set('n', '<S-Tab>', function()
+    cycle_section(-1)
+  end, vim.tbl_extend('force', opts, { desc = 'Previous Strudel sidebar tab' }))
+  vim.keymap.set('n', '>', function()
+    cycle_section(1)
+  end, vim.tbl_extend('force', opts, { desc = 'Next Strudel sidebar section' }))
+  vim.keymap.set('n', '<', function()
+    cycle_section(-1)
+  end, vim.tbl_extend('force', opts, { desc = 'Previous Strudel sidebar section' }))
   for index, section in ipairs(SECTIONS) do
     vim.keymap.set('n', tostring(index), function()
       M.set_section(section)
     end, vim.tbl_extend('force', opts, { desc = 'Open Strudel sidebar ' .. section }))
   end
+  local function tree_node_at_cursor()
+    local line = current_line()
+    local node = line and state.node_at[line] or nil
+    return node and node.type == 'directory' and node or nil
+  end
+  vim.keymap.set('n', 'o', function()
+    local node = tree_node_at_cursor()
+    if node then
+      M.toggle_node(node.id)
+    end
+  end, vim.tbl_extend('force', opts, { desc = 'Toggle Strudel sidebar directory' }))
+  vim.keymap.set('n', 'h', function()
+    local node = tree_node_at_cursor()
+    if node then
+      M.collapse_node(node.id)
+    end
+  end, vim.tbl_extend('force', opts, { desc = 'Collapse Strudel sidebar directory' }))
+  vim.keymap.set('n', 'l', function()
+    local node = tree_node_at_cursor()
+    if node then
+      M.expand_node(node.id)
+    end
+  end, vim.tbl_extend('force', opts, { desc = 'Expand Strudel sidebar directory' }))
   vim.keymap.set('n', 'R', function()
     M.refresh()
   end, vim.tbl_extend('force', opts, { desc = 'Refresh Strudel sidebar' }))
@@ -956,18 +1526,31 @@ local function actions()
       end
       return
     end
+    local node = state.node_at[line]
+    if node and node.type == 'directory' then
+      M.toggle_node(node.id)
+      return
+    end
     local entry = state.entry_at[line]
     if entry then
-      -- The hover already shows full detail; Enter must not open a second
-      -- window over the same information.
+      open_reference_doc(entry.name)
       return
     end
     local resource = state.resource_at[line]
     if resource then
+      local target = focus_code_window()
+      local before = target and vim.api.nvim_win_is_valid(target)
+        and vim.api.nvim_win_get_buf(target) or nil
       if resource.action then
         resource.action()
       else
         vim.cmd(resource.command)
+      end
+      if target and vim.api.nvim_win_is_valid(target) then
+        local after = vim.api.nvim_win_get_buf(target)
+        if after ~= before then
+          attach_sidebar_return(after)
+        end
       end
       return
     end
@@ -997,14 +1580,24 @@ local function actions()
     local line = current_line()
     local entry = line and state.entry_at[line] or nil
     if entry then
-      M.example(entry.name)
+      insert_example(entry.name)
     end
-  end, vim.tbl_extend('force', opts, { desc = 'Copy Strudel example to a scratch buffer' }))
+  end, vim.tbl_extend('force', opts, { desc = 'Insert Strudel example into the code buffer' }))
   vim.keymap.set('n', '/', function()
     vim.ui.input({ prompt = 'Filter reference: ' }, function(value)
       M.filter(value)
     end)
   end, vim.tbl_extend('force', opts, { desc = 'Filter Strudel reference' }))
+  vim.keymap.set('n', '?', function()
+    M.show_keys()
+  end, vim.tbl_extend('force', opts, { desc = 'Show StrdlSidebar keybinds' }))
+  vim.keymap.set('n', 'S', function()
+    local line = current_line()
+    local path = line and state.file_at[line] or nil
+    if path then
+      open_pattern(path, 'vsplit')
+    end
+  end, vim.tbl_extend('force', opts, { desc = 'Open pattern in a vertical split' }))
 end
 
 local function clamp_width(width)
@@ -1057,13 +1650,14 @@ function M.open(opts)
 
   -- A normal right-hand split is resizable with :vertical resize, <C-w>>/<C-w><,
   -- and mouse drags, while still opening without taking focus.
-  local original_win = vim.api.nvim_get_current_win()
+  state.origin_win = vim.api.nvim_get_current_win()
   vim.cmd('noautocmd botright vsplit')
   state.winid = vim.api.nvim_get_current_win()
   vim.api.nvim_win_set_buf(state.winid, state.bufnr)
   vim.api.nvim_win_set_width(state.winid, state.width)
-  vim.api.nvim_set_current_win(original_win)
+  vim.api.nvim_set_current_win(state.origin_win)
   vim.wo[state.winid].number = false
+  vim.wo[state.winid].winfixwidth = true
   vim.wo[state.winid].relativenumber = false
   vim.wo[state.winid].signcolumn = 'no'
   actions()
@@ -1085,12 +1679,10 @@ function M.open(opts)
   })
   vim.api.nvim_create_autocmd('CursorMoved', {
     group = state.win_augroup, buffer = state.bufnr, callback = function()
-      if type(state.hover_timer) == 'number' then
-        pcall(vim.fn.timer_stop, state.hover_timer)
-      end
+      state.hover_timer = stop_timer(state.hover_timer)
       state.hover_timer = vim.defer_fn(function()
         state.hover_timer = nil
-        M.hover()
+        hover_reference_only()
       end, 90)
     end,
   })
@@ -1107,10 +1699,9 @@ function M.open(opts)
         if vim.bo.filetype ~= 'strudel' then
           return
         end
-        if state.debounce then
-          pcall(vim.fn.timer_stop, state.debounce)
-        end
+        state.debounce = stop_timer(state.debounce)
         state.debounce = vim.defer_fn(function()
+          state.debounce = nil
           local bufnr = vim.api.nvim_get_current_buf()
           local row, col = unpack(vim.api.nvim_win_get_cursor(0))
           local word = reference.word_at(bufnr, row - 1, col)
@@ -1126,21 +1717,24 @@ end
 
 function M.close()
   close_hover()
-  if state.debounce then
-    pcall(vim.fn.timer_stop, state.debounce)
-    state.debounce = nil
-  end
+  state.debounce = stop_timer(state.debounce)
   if state.win_augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.win_augroup)
     state.win_augroup = nil
   end
-  if state.winid and vim.api.nvim_win_is_valid(state.winid) then
-    pcall(vim.api.nvim_win_close, state.winid, true)
+  local closing_win = state.winid
+  if closing_win and vim.api.nvim_win_is_valid(closing_win) then
+    pcall(vim.api.nvim_win_close, closing_win, true)
   end
   if state.bufnr and vim.api.nvim_buf_is_valid(state.bufnr) then
     vim.api.nvim_buf_delete(state.bufnr, { force = true })
   end
   state.winid, state.bufnr = nil, nil
+  if state.origin_win and vim.api.nvim_win_is_valid(state.origin_win)
+    and state.origin_win ~= closing_win then
+    vim.api.nvim_set_current_win(state.origin_win)
+  end
+  state.origin_win = nil
   return true
 end
 
@@ -1157,8 +1751,9 @@ function M.setup(opts)
   M.shutdown()
   opts = type(opts) == 'table' and opts or {}
   state.enabled = opts.enable == true
-  state.width = type(opts.width) == 'number' and math.max(20, math.min(100, math.floor(opts.width))) or 40
+  state.width = type(opts.width) == 'number' and math.max(20, math.min(100, math.floor(opts.width))) or 56
   state.follow_cursor = opts.follow_cursor == true
+  state.icons = opts.icons ~= false
   state.section = SECTION_SET[opts.default_section] and opts.default_section or DEFAULT_SECTION
   state.pinned = nil
   state.filter = ''
@@ -1187,6 +1782,7 @@ function M.status()
     pinned = state.pinned,
     filter = state.filter,
     follow_cursor = state.follow_cursor,
+    icons = state.icons,
     width = state.width,
   }
 end
@@ -1208,6 +1804,11 @@ function M.shutdown()
   state.file_at = {}
   state.sound_at = {}
   state.toggle_at = {}
+  state.node_at = {}
+  state.icon_at = {}
+  state.marker_at = {}
+  state.expanded = {}
+  state.origin_win = nil
   state.tab_spans = {}
   state.tab_line = nil
 end

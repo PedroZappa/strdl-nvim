@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,6 +7,7 @@ import path from 'node:path';
 import {
   EXTRAS,
   MATRIX_VERSION,
+  REPO_ROOT,
   WIDGETS,
   buildCases,
   caseSteps,
@@ -144,6 +146,15 @@ export default [
         await rm(first, { recursive: true, force: true });
         await rm(second, { recursive: true, force: true });
       }
+    },
+  },
+  {
+    name: 'visual matrix prompt can relaunch the current case',
+    fn() {
+      const source = readFileSync(path.join(REPO_ROOT, 'scripts/visual-matrix.mjs'), 'utf8');
+      assert.ok(source.includes('[r]elaunch'), 'prompt and help offer relaunch');
+      assert.ok(source.includes("answer === 'r'"), 'r is handled');
+      assert.ok(source.includes('relaunchCase();'), 'the current case is relaunched');
     },
   },
 ];

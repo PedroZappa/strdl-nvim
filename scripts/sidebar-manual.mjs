@@ -22,6 +22,7 @@ export const CASES = Object.freeze([
     steps: [
       'Run :StrdlSidebar',
       'Confirm a right-hand strdl://sidebar window opens and focus stays in the code buffer',
+      'Move into the sidebar, press ? and confirm a keybind float opens; q closes it',
       'Confirm the source buffer is unchanged and no default mapping was added',
     ],
     check: 'right-hand window, no focus change, source buffer untouched',
@@ -40,14 +41,14 @@ export const CASES = Object.freeze([
   },
   {
     id: 'S003-detail',
-    title: 'reference rows rely on hover, not a second window',
+    title: 'hover previews the doc; <CR> opens it in the code window',
     env: { OPEN: '1' },
     steps: [
-      'Move the cursor onto a Reference row and confirm the immediate hover shows the full detail',
-      'Press <CR> and confirm no second/detail window opens and nothing is evaluated',
-      'Confirm the hover remains the only detail surface',
+      'Move the cursor onto a Reference row and confirm the immediate hover previews the full doc',
+      'Confirm long example lines wrap inside the float instead of being cropped',
+      'Press <CR> and confirm the full doc opens in the code window and q returns to the sidebar',
     ],
-    check: 'hover is the only detail surface; <CR> is inert and no buffer changes',
+    check: 'hover previews the full doc, floats wrap, and <CR> opens the doc in the code window',
   },
   {
     id: 'S004-resources',
@@ -63,14 +64,14 @@ export const CASES = Object.freeze([
   },
   {
     id: 'S005-example',
-    title: 'copy an example without evaluating',
+    title: 'insert an example at the code cursor without evaluating',
     env: { OPEN: '1', PIN: 'note' },
     steps: [
       'Move the cursor onto a Reference row and press i',
-      'Confirm the example opens in a scratch buffer with filetype strudel',
-      'Confirm no evaluation, no audio, and no change to the composition buffer',
+      'Confirm the example is inserted at the code cursor as one undo block',
+      'Confirm no evaluation, no audio, and no autoplay consent is granted',
     ],
-    check: 'example opens as scratch content and never auto-evaluates',
+    check: 'example inserts into the code buffer as one undo block and never auto-evaluates',
   },
   {
     id: 'S006-filter',
@@ -135,10 +136,12 @@ export const CASES = Object.freeze([
     steps: [
       'Confirm the top row shows patterns, sounds, reference, console, settings',
       'Press 1-5 and <Tab> to switch; confirm the active tab is bracketed',
+      'Press > and < to step forward and backward through sections, wrapping at the ends',
+      'Press <Tab> then <S-Tab> and confirm forward then backward section movement',
       'Click a tab with the mouse and confirm the section changes',
       'Confirm focus stays in the code buffer throughout',
     ],
-    check: 'all tabs reachable by key, Tab, and click without stealing focus',
+    check: 'all tabs reachable by key, Tab, <, >, and click without stealing focus',
   },
   {
     id: 'S012-patterns',
@@ -147,6 +150,7 @@ export const CASES = Object.freeze([
     steps: [
       'Confirm trusted .strudel/.strdl files appear under the Patterns section',
       'Press <CR> on a file row and confirm the file opens in a buffer',
+      'Return to the sidebar, press S on a file row and confirm it opens in a vertical split',
       'Confirm nothing was evaluated and no audio started',
     ],
     check: 'file list is bounded and selection never evaluates',
@@ -236,6 +240,55 @@ export const CASES = Object.freeze([
     ],
     check: ':StrdlVisual on|off|toggle flips visual state; eval is audio-only while off',
   },
+  {
+    id: 'S020-tree',
+    title: 'expand and collapse the patterns tree',
+    env: { OPEN: '1', SECTION: 'patterns' },
+    steps: [
+      'Confirm directories show a disclosure glyph and files show an icon',
+      'Press <CR> or o on a directory and confirm its children appear',
+      'Press h to collapse and l to expand the same directory',
+      'Press <Tab> and confirm it still switches tabs, not the tree',
+      'Select a file and confirm it opens in the code buffer without evaluation',
+    ],
+    check: 'expand/collapse works, <Tab> still switches tabs, and files never evaluate',
+  },
+  {
+    id: 'S021-extras',
+    title: 'read local markers and preview a pattern',
+    env: { OPEN: '1', SECTION: 'patterns' },
+    steps: [
+      'Confirm file rows show a text icon and any local git marker (M/A/?)',
+      'Confirm no network fetch or audio consent happens in this section',
+      'Hover a file and confirm the first lines preview in the existing hover',
+      'Confirm diagnostics markers appear only for buffers that actually have diagnostics',
+    ],
+    check: 'markers are local and bounded; diagnostics cover open buffers only',
+  },
+  {
+    id: 'S022-focus',
+    title: 'restore focus and keep the sidebar width',
+    env: { OPEN: '1' },
+    steps: [
+      'Move the cursor into the sidebar and press q',
+      'Confirm focus returns to the code window that was current before opening',
+      'Reopen, then open another split and confirm the sidebar width does not shrink',
+      'Press <CR> on a pattern and confirm it opens in the code window, not the sidebar',
+    ],
+    check: 'focus is restored on close, width is stable, and files open in the code window',
+  },
+  {
+    id: 'S023-devicons',
+    title: 'show optional file icons in the patterns tree',
+    env: { OPEN: '1', SECTION: 'patterns', ICONS: '1' },
+    steps: [
+      'Confirm .strudel/.strdl file rows show filetype icons with their highlight colours when nvim-web-devicons is installed',
+      'Confirm directory rows keep their disclosure glyph and git/diagnostic markers remain visible',
+      'Switch to settings, toggle "sidebar file icons", return to patterns, and confirm the built-in text glyph returns',
+      'Select an icon row and confirm it opens in the code window without evaluation',
+    ],
+    check: 'file icons are optional and coloured and never evaluate; the fallback glyph still works',
+  },
 ]);
 
 export function render_case_buffer(testCase) {
@@ -305,7 +358,7 @@ function usage() {
     '  --results <path>    result JSONL path (default: timestamped local file)',
     '  -h, --help          show this help',
     '',
-    'Responses: [p]ass, [f]ail, [s]kip, [n]ote, [q]uit.',
+    'Responses: [p]ass, [f]ail, [s]kip, [n]ote, [r]elaunch, [q]uit.',
     'See docs/TEST_PLAN.md for the checklist contract.',
   ].join('\n');
 }
@@ -390,17 +443,29 @@ async function wizard(options) {
     for (const [index, testCase] of cases.entries()) {
       const file = join(work_dir, `${testCase.id}.strudel`);
       writeFileSync(file, render_case_buffer(testCase));
-      print_case(testCase, index, cases.length, 'NEXT CASE');
-      if (!options.noLaunch) {
+      const relaunchCase = (initial = false) => {
+        if (options.noLaunch) {
+          if (!initial) {
+            process.stdout.write('  --no-launch: case details repeated instead of opening Neovim.\n');
+            print_case(testCase, index, cases.length, 'TEST THIS CASE');
+          }
+          return;
+        }
         const problem = launchNeovim(testCase, file);
         if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the sidebar\n`);
         // Neovim's alternate screen can erase the pre-launch print.
         print_case(testCase, index, cases.length, 'TEST THIS CASE');
-      }
+      };
+      print_case(testCase, index, cases.length, 'NEXT CASE');
+      relaunchCase(true);
 
       let status = null;
       while (status === null) {
-        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[q]uit: ')).trim().toLowerCase();
+        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: ')).trim().toLowerCase();
+        if (answer === 'r' || answer === 'relaunch') {
+          relaunchCase();
+          continue;
+        }
         if (answer === 'q' || answer === 'quit') {
           process.stdout.write('Stopping early; results so far are saved.\n');
           return summarize(totals, failures, resultsFile);
@@ -415,7 +480,7 @@ async function wizard(options) {
           status = responses[answer];
           continue;
         }
-        process.stdout.write('  Enter p, f, s, n, or q.\n');
+        process.stdout.write('  Enter p, f, s, n, r, or q.\n');
       }
 
       const note = status === 'pass' ? '' : (await prompt.question('  reason (optional): ')).trim();

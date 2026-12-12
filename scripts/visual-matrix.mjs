@@ -310,7 +310,7 @@ function usage() {
     '  --results <path>    result JSONL path (default: timestamped local file)',
     '  -h, --help          show this help',
     '',
-    'Responses: [p]ass, [f]ail, [s]kip, [n]ote, [q]uit.',
+    'Responses: [p]ass, [f]ail, [s]kip, [n]ote, [r]elaunch, [q]uit.',
     'See docs/VISUAL_MATRIX.md for what to check in each case.',
   ].join('\n');
 }
@@ -384,17 +384,29 @@ async function wizard(options, loaded) {
     for (const [index, testCase] of cases.entries()) {
       const file = join(workDir, `${testCase.id}.strudel`);
       writeFileSync(file, renderCase(testCase));
-      printCase(testCase, index, cases.length, 'NEXT CASE', file);
-      if (!options.noLaunch) {
+      const relaunchCase = (initial = false) => {
+        if (options.noLaunch) {
+          if (!initial) {
+            process.stdout.write('  --no-launch: case details repeated instead of opening Neovim.\n');
+            printCase(testCase, index, cases.length, 'TEST THIS CASE', file);
+          }
+          return;
+        }
         const problem = launchNeovim(testCase, file);
         if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the visual\n`);
         // Neovim's alternate screen can erase the pre-launch print.
         printCase(testCase, index, cases.length, 'TEST THIS CASE', file);
-      }
+      };
+      printCase(testCase, index, cases.length, 'NEXT CASE', file);
+      relaunchCase(true);
 
       let status = null;
       while (status === null) {
-        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[q]uit: ')).trim().toLowerCase();
+        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: ')).trim().toLowerCase();
+        if (answer === 'r' || answer === 'relaunch') {
+          relaunchCase();
+          continue;
+        }
         if (answer === 'q' || answer === 'quit') {
           process.stdout.write('Stopping early; results so far are saved.\n');
           return summarize(totals, failures, resultsFile);
@@ -409,7 +421,7 @@ async function wizard(options, loaded) {
           status = responses[answer];
           continue;
         }
-        process.stdout.write('  Enter p, f, s, n, or q.\n');
+        process.stdout.write('  Enter p, f, s, n, r, or q.\n');
       }
 
       const note = status === 'pass' ? '' : (await prompt.question('  reason (optional): ')).trim();

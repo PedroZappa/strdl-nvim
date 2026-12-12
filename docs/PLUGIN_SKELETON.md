@@ -220,7 +220,7 @@ Notes on the proposed tree:
 | `lua/strdl/editor/editing.lua` | Opt-in mini-notation spans and step navigation, structural scope selection reusing `eval.node_range`, bracket matching, and single-line indent. No default mappings. |
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, Formatter, and Reference adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
 | `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context, read-only entries/categories, and full detail; opt-in and never replaces LSP hover. |
-| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with five tabbed sections (patterns, sounds, reference, console, settings), resizable split, immediate left-side hover, and session-only validated settings; no third-party dependency and no auto-evaluation. |
+| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with five tabbed sections (patterns, sounds, reference, console, settings), resizable split, immediate left-side hover, and session-only validated settings; patterns file rows optionally use already-installed nvim-web-devicons icons with a built-in glyph fallback (ADR-0048); no required dependency and no auto-evaluation. |
 | `lua/strdl/data/reference.json` | Generated, attributed subset of the vendored `@strudel/reference@1.2.2` dataset; rebuilt only by `make reference-refresh`. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
@@ -435,9 +435,10 @@ local defaults = {
   reference = {
     sidebar = {
       enable = true,
-      width = 40,
+      width = 56,
       follow_cursor = false,
       default_section = 'reference', -- patterns|sounds|reference|console|settings
+      icons = true, -- optional nvim-web-devicons file icons; falls back to text glyphs
     },
   },
   editor = {

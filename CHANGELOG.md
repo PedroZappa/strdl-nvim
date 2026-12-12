@@ -7,6 +7,55 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Reference-row actions changed from the manual checklist: hovering previews
+  the full method doc in a float whose long lines wrap to fit; `<CR>` now opens
+  that doc in the code window (superseding ADR-0043's inert `<CR>`) and `i`
+  inserts the first example at the code cursor as one undo block without
+  evaluating. `q` returns from the opened doc to the sidebar.
+- Console status and advisory counters now render one `key: value` per line for
+  narrow sidebars, and pattern git markers use distinct highlight groups
+  (`StrdlGitModified`, `StrdlGitAdded`, `StrdlGitUntracked`) like Neo-tree.
+- The sidebar's Patterns file rows now use nvim-web-devicons icons and their
+  highlight colours when that plugin is already installed. Nothing is installed
+  or required: a missing, incompatible, or failing devicons module falls back to
+  the existing text glyph. The new validated `reference.sidebar.icons` key
+  (default `true`) is also a session-only setting and takes effect on the next
+  refresh. Directory arrows, other sections, focus handling, and bounded output
+  are unchanged (ADR-0048). The opt-in dev sessions and the sidebar manual
+  wizard now expose an already-installed nvim-web-devicons to their isolated
+  Neovim via `scripts/devicons-path.sh` (or `STRDL_DEVICONS_PATH`), and the
+  checklist gained S023 for icons, fallback, and icon-row activation.
+- The sidebar's default width is now 56 columns so the full
+  `[patterns]| sounds | reference | console | settings ` tab row fits without
+  truncation, and a separator line divides that header from the section
+  content. Width remains user-configurable and validated between 20 and 100.
+- Pressing `?` in the sidebar opens a floating list of every implemented
+  keybind; `q`, `<Esc>`, or moving the cursor closes it. Pressing `S` on a
+  pattern row opens that file in a vertical split, while `<CR>` keeps opening
+  it in the code window.
+  Both paths have regression tests.
+- `<` and `>` now step backward and forward through the sidebar sections
+  (patterns, sounds, reference, console, settings), wrapping at both ends.
+  `<Tab>` still moves forward and `<S-Tab>` now moves backward. All four share
+  the same cycle helper; regression tests cover both directions and wraparound.
+- All six interactive testing wizards (pianoroll, punchcard, scope, spectrum,
+  visual matrix, and sidebar checklist) now accept `r` / `relaunch` at the
+  verdict prompt. It reopens the current case's Neovim session without
+  recording a verdict or advancing to the next case; under `--no-launch` it
+  repeats the case details instead. Help text, prompts, manuals, and
+  deterministic tests were updated.
+- The native sidebar's `patterns` section is now a bounded directory tree:
+  `<CR>` or `o` toggles a folder, `h` collapses, `l` expands, and `<Tab>` still
+  switches tabs. File rows show a text icon plus a local git marker (`M`, `A`,
+  `?`) and an open-buffer diagnostic marker (`E`, `W`, `I`, `H`). Git status is
+  one fakeable local `git status` call per refresh that fails soft outside a
+  repository; diagnostics cover only files already open in a buffer, since
+  unopened files have no LSP diagnostics. Hovering a file previews its first
+  lines in the existing hover window. Closing the sidebar now returns focus to
+  the opening window, the split sets `winfixwidth` so other windows cannot
+  shrink it, and `<CR>` on a file opens it in the code buffer. No dependency,
+  network path, config change, or default mapping was added
+  (ADR-0047, R-92).
 - `:StrdlGo` / `strdl.go()` is a one-command first set: it enables inline
   visuals, starts the hidden runtime, grants per-session audio consent, then
   evaluates the whole buffer. The stages are chained through callbacks so each
@@ -47,6 +96,21 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- Two failures from the second sidebar manual walk are fixed. `follow_cursor`
+  no longer raises `E5101` on `CursorMoved` or at close: all timer handles are
+  stopped through a helper that accepts both numeric ids and `vim.defer_fn`'s
+  uv timer handle. A click outside the sidebar tab row no longer re-feeds
+  `<LeftMouse>` into the buffer-local mapping and recurses; it places the cursor
+  directly, and the isolated wizard session enables mouse explicitly. Both
+  fixes have failures-first regressions.
+- The sidebar console now puts each advisory counter (`eval`, `frame`, `event`)
+  on its own line, so the section stays readable at narrow sidebar widths. A
+  regression test asserts the separate lines.
+- Scrolling the sidebar no longer opens a floating hover on section titles or
+  other non-reference rows. The cursor-driven hover now fires only on reference
+  method rows; pressing `K` still shows details for tabs, resources, patterns,
+  sounds, settings, and toggles. A regression test covers both paths.
+- Two notes from the first sidebar manual run are addressed. The word popup now uses a markdown heading and blank-line-separated Params, Aliases, and Examples sections instead of a flat list. Selecting a Resources entry now opens its guide in the code window instead of replacing the sidebar buffer, and guide buffers have `q` / `<Esc>` mappings that close them and return focus to the sidebar. Failures-first regressions cover both: the focused sidebar spec moved from 15 passed / 2 failed to 17 passed / 0 failed. Human re-review of S002 and S004 is still pending.
 - Fixes from the fourth `make spectrum-parity` human run (5 pass, 1 fail): the silent spectrum baseline now uses the configured `pos` instead of mid-canvas, so it agrees with the bar reference line when audio starts. The default baseline sits at 0.75, matching the pinned fscope geometry; `pos` now changes the silent PNG hash in the opt-in matrix.
 - Fixes from the third `make spectrum-parity` human run (3 pass, 1 fail): the `min`/`max` operator case now uses a `-120..-60` dB window inside the signal range, so it visibly raises bar heights and reveals more bins instead of producing no bars. A deterministic regression test asserts the height change; a live probe measured 22 active bars at 50px versus 3 at 19px for the default window.
 - Fixes from the second `make spectrum-parity` human run (21 pass, 2 fail): invalid `scale`, `pos`, `lean`, `min` or `max` now fall back to documented defaults instead of producing zero-height invisible bars, and the dense-signal case uses two explicit chords with rests so its check matches the frequency-snapshot contract instead of a note-event waterfall. Deterministic regression tests cover the fallback geometry; live probes and both opt-in real checks are green.

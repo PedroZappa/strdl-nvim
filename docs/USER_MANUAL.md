@@ -707,8 +707,9 @@ The sidebar is enabled by default. Run `:StrdlSidebar` to open the right-hand
 `strdl://sidebar` as a normal vertical split; set
 `reference.sidebar.enable = false` in `setup()` if you want to disable it. It is resizable with `:vertical resize 60`, `<C-w>>`/`<C-w><`, mouse
 drags, or `+`/`-` while the cursor is in the sidebar. It never takes focus on
-open and needs no third-party plugin. A clickable tab row switches between five
-sections:
+open and needs no third-party plugin. When nvim-web-devicons is already installed, Patterns file rows use its icons and highlight colours; otherwise the built-in text icons are shown. The default width is 56 columns so the
+whole tab row fits; a separator line divides it from the section content. A
+clickable tab row switches between five sections:
 
 - `patterns` — trusted `.strudel`/`.strdl` files under the workspace root and
   configured snippet roots; `<CR>` opens a file without evaluating it.
@@ -716,8 +717,9 @@ sections:
   synth list, and the network sample maps registered by the hidden page (the
   sidebar displays them but never fetches them).
 - `reference` — Current, Reference, Resources, and Live set; method rows show
-  names only, `<CR>` is a no-op because the hover already shows the detail,
-  `i` copies an example to a scratch buffer, `/` filters.
+  names only. Hovering previews the full method doc in a float; `<CR>` opens
+  that doc in the code window, `i` inserts its first example at the code cursor
+  as one undo block (no evaluation), and `/` filters. Float text wraps to fit.
 - `console` — status, recent logs, advisory counters, and event schemas; `R`
   refreshes it.
 - `settings` — read-only summary values plus validated editable settings:
@@ -726,15 +728,32 @@ sections:
   config). Existing safe actions (mute, auto-eval toggle, audio consent) are
   listed separately.
 
-Switch tabs with `1`–`5`, `<Tab>`, `<CR>` on a tab, or a mouse click on the tab
-row. Move the cursor onto any row (or press `K`) for an immediate LSP-style
-markdown hover placed beside the left edge of the sidebar, not over it:
+   The `patterns` section is now a directory tree: `<CR>` or `o` toggles a
+   folder, `h` collapses it, and `l` expands it; `<Tab>` still switches tabs.
+   File rows show a devicon (or the built-in text icon) and, when available, a local git marker (`M`,
+   `A`, `?`) and an open-buffer diagnostic marker (`E`, `W`, `I`, `H`). Git
+   status is one local `git status` call per refresh and fails soft outside a
+   repository; diagnostics only cover files already open in a buffer, since
+   unopened files have no LSP diagnostics. Hovering a file previews its first
+   lines in the existing hover window. Closing the sidebar returns focus to
+   the window that was current when it opened, and the split resists being
+   shrunk by other windows. Resource guides open in the code window; `q` or
+   `<Esc>` in a guide closes it and returns focus to the sidebar.
+
+Switch tabs with `1`–`5`, `<Tab>` / `<S-Tab>` or `<` / `>` for next / previous section,
+`<CR>` on a tab, or a mouse click on the tab
+row. Moving the cursor onto a reference method row opens an immediate LSP-style
+markdown hover placed beside the left edge of the sidebar, not over it. For
+other rows press `K` to show their details:
 reference methods show their full description, parameters, aliases, and
 examples; patterns, sounds, resources, toggles, and settings show their own
 details. The hover never takes focus and closes when you leave the sidebar
 window or close the sidebar. `q` or `<Esc>` closes the sidebar. `reference.sidebar.default_section`
-(default `reference`), `width`, and `follow_cursor` are validated config keys.
-`:StrdlSidebar <section>` opens the sidebar and switches tabs.
+(default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. Set `reference.sidebar.icons = false` to keep the built-in text icons even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh.
+`:StrdlSidebar <section>` opens the sidebar and switches tabs. Press `?` in the
+sidebar for a floating list of every implemented keybind; `q`, `<Esc>`, or a
+cursor move closes it. On a pattern row, `S` opens that file in a vertical split, while `<CR>`
+opens it in the code window.
 `:StrdlSidebar <word>` shows only a compact bottom-right popup with that
 word's reference detail; the full sidebar stays closed and the popup closes on
 cursor movement or `q` / `<Esc>` / `<CR>`. Use `strdl.sidebar.pin(word)` to pin

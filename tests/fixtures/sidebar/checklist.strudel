@@ -31,6 +31,10 @@
 //     S017 resize     :vertical resize 60, <C-w>>/<C-w><, + / -, mouse drag
 //     S018 reference  :StrdlReference picker, <C-i> inserts the example
 //     S019 visuals    :StrdlVisual on/off toggles visual state in :StrdlInfo
+//     S020 tree       o/h/l expand and collapse; <Tab> still switches tabs
+//     S021 extras     local git/diagnostic markers and file hover preview
+//     S022 focus      close restores focus; width stable; files open in code
+//     S023 devicons   file icons (when installed), fallback glyph, no eval
 //
 //   General checks: :checkhealth strdl, :StrdlInfo, :q closes the sidebar,
 //   :qa! leaves Neovim and returns to the wizard.

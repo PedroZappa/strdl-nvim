@@ -99,6 +99,7 @@ file given by `--results`.
 | `f` | fail — a frame was missing, stale, misplaced, duplicated, or errored |
 | `s` | skip — environment blocked the check; a reason is recorded |
 | `n` | note — attach free text without setting a status, then answer again |
+| `r` | relaunch — reopen the current case without recording a verdict or moving on |
 | `q` | quit — stop early; already-recorded verdicts are kept |
 
 Responses are appended as JSON lines to a timestamped file under

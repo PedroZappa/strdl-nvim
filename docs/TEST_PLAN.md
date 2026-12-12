@@ -484,11 +484,18 @@ Verify:
   `NO_COLOR=1 make verify` passed. No plugin, dependency, browser, network, or
   image backend was installed or required.
 - Manual UX checklist (R-73, opt-in, not a gate):
-  `node scripts/sidebar-manual.mjs --run` (`make sidebar-manual`) walks nineteen
-  cases. Each case opens an isolated Neovim through
+  `node scripts/sidebar-manual.mjs --run` (`make sidebar-manual`) walks
+  twenty-three cases. Each case opens an isolated Neovim through
   [`scripts/sidebar-session.sh`](../scripts/sidebar-session.sh) (sidebar
-  enabled, runtime disabled; no install, browser, or network) and then asks for
-  `pass`/`fail`/`skip`/`note`; responses go to a gitignored JSONL log. The
+  enabled, runtime disabled; no install, browser, or network). The isolated
+  config hides user plugins, so
+  [`scripts/devicons-path.sh`](../scripts/devicons-path.sh) optionally exposes
+  an already-installed nvim-web-devicons from the data directory (or
+  `STRDL_DEVICONS_PATH`); a missing plugin leaves the built-in text icons.
+  `STRDL_SIDEBAR_ICONS=0` keeps icons off. Then the wizard asks for
+  `pass`/`fail`/`skip`/`note`; responses go to a gitignored JSONL log. All interactive wizards also accept
+   `r` / `relaunch` to reopen the current case without recording a verdict or
+   advancing; `--no-launch` repeats the case details instead. The
   next case and its commands print before Neovim opens and again after it
   closes (Neovim's alternate screen can erase the first print). Each step
   opens a generated `.strudel` buffer containing only that case's commands in
@@ -507,10 +514,19 @@ Verify:
   resizing the right-hand split with normal window commands and mouse drags;
   S018 checks the `:StrdlReference` picker preview and the `<C-i>`
   insert-example mapping; S019 checks that `:StrdlVisual on|off|toggle` flips
-  the reported visual state while eval stays audio-only. `--list` prints
+  the reported visual state while eval stays audio-only. S020–S022 cover tree
+  expand/collapse with `<Tab>` still switching tabs, local marker and preview
+  behaviour, and focus restoration with a stable width and code-window file
+  opening; S023 exercises optional devicons file rows, the built-in glyph
+  fallback, and icon-row activation without evaluation. `--list` prints
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
-  records reviews without opening Neovim. The checklist has not been executed;
-  R-73 remains `In progress`.
+  records reviews without opening Neovim. On 2026-12-12 a partial opt-in run
+  recorded S001–S004 (3 pass, 0 fail, 0 skip, 2 note) in
+  [`2026-12-12T10-44-40-086Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-12T10-44-40-086Z.jsonl);
+  a second run covered all 22 cases (18 pass, 2 fail, 2 skip, 7 note) in
+  [`2026-12-12T11-09-52-467Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-12T11-09-52-467Z.jsonl).
+  The two failures were fixed with regressions; open notes and skips keep R-73
+  and R-92 `In progress`.
 - On 2026-12-10 `NO_COLOR=1 make verify` passed 385 checks across 51 specs with
   the new sidebar assertions; the new test was confirmed to fail against the
   pre-change sidebar in a temporary overlay. The manual checklist above has not
@@ -553,6 +569,42 @@ Verify:
   `:StrdlSidebar <section>` command path. No dependency, install, network, or
   protocol change is involved. The interactive tab checklist is recorded in
   `tests/fixtures/sidebar/checklist.strudel` and `scripts/sidebar-manual.mjs`.
+- Neo-tree-like native sidebar (R-92, ADR-0047): `tests/unit/sidebar_spec.lua`
+  adds three failures-first cases for the directory tree (expansion survives a
+  section switch, nested folders stay collapsed, bounded output), local extras
+  (exactly one fakeable `git status` call, `M`/`?` markers, open-buffer
+  diagnostic markers that clear with the buffer, text icons, and a soft failure
+  when git is unavailable), and window QoL (`winfixwidth`, focus restoration on
+  close, and `<CR>` opening a file in the code window rather than the sidebar).
+  Before implementation the same spec reported 13 passed / 3 failed (16
+  checks); afterwards it reported 16 passed / 0 failed. The two manual notes
+  added two more failures-first regressions (15 passed / 2 failed), and the
+  final spec is 17 passed / 0 failed via
+  `NO_COLOR=1 sh tests/run.sh tests/unit/sidebar_spec.lua`. No dependency,
+  install, network, protocol, or config change is involved. On 2026-12-12
+  `NO_COLOR=1 make verify` passed 497/497 checks across 53 specs, `git diff
+  --check` was clean, and the health report was green. The opt-in manual
+  checklist was executed twice on 2026-12-12. The first run recorded S001–S004
+  (3 pass, 0 fail, 0 skip, 2 note) in
+  `tests/fixtures/sidebar-manual/results/2026-12-12T10-44-40-086Z.jsonl`; the
+  second recorded all 22 cases (18 pass, 2 fail, 2 skip, 7 note) in
+  `tests/fixtures/sidebar-manual/results/2026-12-12T11-09-52-467Z.jsonl`.
+  S007-follow failed because `vim.defer_fn` returns a uv timer handle that was
+  stopped with `vim.fn.timer_stop` (`E5101`); all sidebar timer stops now use a
+  handle-aware helper, with a regression that reproduces the CursorMoved error.
+  S011-tabs failed because a non-tab `<LeftMouse>` re-fed the same mapping and
+  recursed; clicks now place the cursor directly, and the isolated sidebar
+  session enables mouse explicitly. The first run's notes (word-popup
+  formatting, return keybinding from Resources guides) were fixed earlier. Of
+  the second run's notes, S003/S005/S014/S016/S021 were addressed: floats wrap
+  long lines, `<CR>` opens the full doc in the code window, `i` inserts an
+  example at the code cursor without evaluating, console values use one
+  `key: value` per line, and git markers get distinct highlight groups. S013
+  (scratch buffers hiding the sidebar) and S015 (mute explanation) remain open,
+  so R-92 is not Done. Regressions also cover cursor hover only on reference
+  rows, `<` / `>` / `<S-Tab>` section cycling, `?` keybind help closing on q and
+  cursor movement, `S` split opening, the default width fitting the tab row
+  with a separator, and optional devicons with a local fallback.
 - Reference picker: `tests/unit/reference_picker_spec.lua` covers filtering,
   formatted rows, plain-title preview, action validation, the `<C-i>`
   insert-example path, and the Telescope extension export. `:StrdlReference`

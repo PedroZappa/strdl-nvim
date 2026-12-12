@@ -48,3 +48,5 @@
 | [0044](0044-native-image-backend.md) | Native `vim.ui.img` inline image backend | Accepted (2026-12-10); supersedes 0041 renderer choice |
 | [0045](0045-current-note-source-highlight.md) | Current-note source highlight as an editor decoration | Accepted (2026-12-11); presentation amended by 0046 |
 | [0046](0046-filled-source-highlight.md) | Filled background for the current-note source highlight | Accepted (2026-12-11); amends 0045 presentation |
+| [0047](0047-neotree-like-native-sidebar.md) | Neo-tree-like native sidebar: tree, explorer extras, window QoL | Accepted (2026-12-12) |
+| [0048](0048-optional-devicons-sidebar-icons.md) | Optional nvim-web-devicons file icons in the native sidebar | Accepted (2026-12-12); amends 0047 icons |

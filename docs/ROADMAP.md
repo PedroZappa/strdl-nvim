@@ -594,6 +594,32 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 - **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
   [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
 
+#### R-92 — Neo-tree-like native sidebar: tree, extras, window QoL
+
+- [ ] **Status:** In progress (P1). Implementation and deterministic tests are
+  complete (2026-12-12); the manual sidebar checklist has not been executed, so
+  the item is not Done.
+- **Problem:** the native sidebar (ADR-0040/0043) is a flat, bounded text surface.
+  It lacks expand/collapse, explorer-style extras, and the window polish users
+  expect from neo-tree. A neo-tree custom source was rejected twice because it
+  needs three dependencies and an adapter.
+- **Outcome:** a neo-tree-like native sidebar with hierarchical patterns,
+  bounded icons/git/diagnostics/preview extras, reliable focus and resize
+  behaviour, and no new dependency.
+- **Depends on:** ADR-0047, ADR-0040, ADR-0043; R-73/R-84 sidebar work.
+- **Exit criteria:**
+  - Tree expansion persists across refresh; file rows open without evaluation;
+    all output remains bounded.
+  - Git status is one local fakeable call that fails soft; diagnostics cover
+    open buffers only and that limit is documented; no network path is added.
+  - Focus returns to the origin window on close; `winfixwidth` is set; `<CR>`
+    on a file opens in the code window; toggle preserves UI state.
+  - Failures-first unit tests, `NO_COLOR=1 make verify`, and `git diff --check`
+    are green; manual checklist evidence recorded in `TEST_PLAN.md`.
+- **Evidence/owner:** [`SIDEBAR_TREE_PLAN.md`](SIDEBAR_TREE_PLAN.md),
+  [`ADR-0047`](adr/0047-neotree-like-native-sidebar.md),
+  [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua).
+
 ### Explicitly deferred for v1.0.0
 
 These remain out of scope and require an explicit decision to reopen:

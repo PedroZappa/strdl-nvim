@@ -93,9 +93,11 @@ node scripts/scope-parity.mjs --resume --run          # skip previously passed c
 node scripts/scope-parity.mjs --no-launch --run       # record verdicts without Neovim
 ```
 
-Responses are `[p]ass`, `[f]ail`, `[s]kip`, `[n]ote`, and `[q]uit`. A note can
-be attached to any case; a failed case asks for a short reason. Quitting early
-keeps the results already recorded.
+Responses are `[p]ass`, `[f]ail`, `[s]kip`, `[n]ote`, `[r]elaunch`, and
+`[q]uit`. A note can be attached to any case; a failed case asks for a short
+reason. Relaunching reopens the current case without recording a verdict or
+moving on; with `--no-launch` it repeats the case details. Quitting early keeps
+the results already recorded.
 
 ## 5. Result contract
 
