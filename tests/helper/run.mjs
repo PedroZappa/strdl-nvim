@@ -10,6 +10,8 @@ import scopeFrameTests from './scope-frame.test.mjs';
 import scopeParityTests from './scope-parity.test.mjs';
 import spectrumFrameTests from './spectrum-frame.test.mjs';
 import spectrumParityTests from './spectrum-parity.test.mjs';
+import spiralOptionsTests from './spiral-options.test.mjs';
+import spiralParityTests from './spiral-parity.test.mjs';
 import sourceOffsetMapTests from './source-offset-map.test.mjs';
 import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
@@ -31,6 +33,8 @@ const suites = {
   'scope-parity': scopeParityTests,
   'spectrum-frame': spectrumFrameTests,
   'spectrum-parity': spectrumParityTests,
+  'spiral-options': spiralOptionsTests,
+  'spiral-parity': spiralParityTests,
   'source-offset-map': sourceOffsetMapTests,
   events: eventsTests,
   visual: visualTests,

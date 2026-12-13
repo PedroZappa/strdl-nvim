@@ -197,6 +197,18 @@ export default [
         'smear history resets on each evaluation');
       assert.ok(html.includes('painter(ctx, time, punchHaps, PUNCHCARD_TIMEFRAME)'),
         'punchcard uses the pinned four-cycle timeframe');
+      assert.ok(html.includes("call.statement.slice(0, call.start - call.statementStart)"),
+        'spiral captures the plain pattern before the REPL painter and tag');
+      assert.ok(html.includes("import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';"),
+        'spiral imports the pure option helper');
+      assert.ok(html.includes('widgetPattern.spiral(spiralOptions(widgetOptionsForFrame))'),
+        'spiral forwards bounded user options to the pinned painter');
+      assert.ok(html.includes('const painter = painters[painters.length - 1];'),
+        'spiral paints with the appended painter, not the REPL-ctx one');
+      assert.ok(html.includes('const size = spiralCanvasSize(widgetOptionsForFrame);'),
+        'spiral canvas size follows the wrapper size option');
+      assert.ok(html.includes("emitCanvasFrame('_spiral', widgetKey, size, size,"),
+        'spiral frames use the option-derived canvas size');
       assert.ok(html.includes('const drawBaseline = (ctx, options = {}) => {'),
         'spectrum draws a baseline frame without audio consent');
       assert.ok(html.includes('drawBaseline(ctx, widgetOptionsForFrame)'),

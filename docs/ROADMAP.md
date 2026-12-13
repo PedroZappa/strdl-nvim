@@ -62,6 +62,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make real-scope-waveform` | Passed 2026-12-11 (two live scopes) | [`TEST_PLAN.md`](TEST_PLAN.md) |
 | `make real-spectrum-matrix` | Passed 2026-12-11 (15 settings) | [`TEST_PLAN.md`](TEST_PLAN.md) |
 | `make real-spectrum-bars` | Passed 2026-12-11 (two live spectra) | [`TEST_PLAN.md`](TEST_PLAN.md) |
+| `make real-spiral-matrix` | Passed 2026-12-12 (18 settings) | [`TEST_PLAN.md`](TEST_PLAN.md) |
 | `make real-engine-inline` | Passed 2026-12-10; point-in-time | R-77 |
 | `make real-native-img` | Passed 2026-12-10 in Ghostty+tmux | R-85 |
 | `make real-engine-smoke` / `controls` / `hydra` / `perf` | Historical; not re-run after the image-only/0.13 changes | R-77, R-81 |
@@ -69,6 +70,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make punchcard-parity` | Passed 2026-12-11 (27/27 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make scope-parity` | Wizard ready; no human verdicts recorded | [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md), R-86 |
 | `make spectrum-parity` | Wizard ready; no human verdicts recorded | [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md), R-88 |
+| `make spiral-parity` | Wizard ready; no human verdicts recorded | [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md), R-89 |
 | `make visual-matrix` | 123 cases generated; no human verdicts recorded | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
 | `make sidebar-manual` | Wizard ready; no human verdicts recorded | R-73, R-84, R-86 |
 
@@ -78,7 +80,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `_scope` | Pure frame helper, contract, catalog spec | `scope-parity` | `real-scope-matrix`, `real-scope-waveform` | Complete (2026-12-11) |
 | `_punchcard` | Pure option helper, contract, catalog spec | `punchcard-parity` | `real-punchcard-matrix` | Complete (2026-12-11) |
 | `_spectrum` | Pure frame helper, no-op contract, catalog spec | `spectrum-parity` | `real-spectrum-matrix`, `real-spectrum-bars` | R-88 (operator verdicts pending) |
-| `_spiral` | Detection + generic frame tests only | None | None | R-89 |
+| `_spiral` | Pure options helper, geometry and catalog specs | `spiral-parity` | `real-spiral-matrix` | R-89 (operator verdicts pending) |
 | `_pitchwheel` | Detection + generic frame tests only | None | None | R-90 |
 | `_animate` | Detection + one real-inline frame | None dedicated | None dedicated | R-91 |
 
@@ -528,28 +530,42 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-89 — Spiral painter options and operator walk
 
-- [ ] **Status:** Proposed (P2).
+- [ ] **Status:** In progress (P2). The pure helper, deterministic specs,
+  hidden-page wiring, operator wizard and opt-in matrix are implemented. On
+  2026-12-12 `make real-spiral-matrix` printed
+  `PASS: 18 spiral settings cases rendered` and `make test` passed 508 checks
+  across 53 specs. The item stays open until an operator records human verdicts
+  from `make spiral-parity`; see [`TEST_PLAN.md`](TEST_PLAN.md).
 - **Problem:** `_spiral` reaches the upstream painter through
   `widgetPattern.spiral().queryArc(0, 0, { painters })`, but the parsed
-  `widgetOptionsForFrame` are not passed to `.spiral()` or the painter, so
-  documented settings such as `size`, `inset`, `steady`, `fade`, and colours may
-  be ignored. There is no operator walk or settings matrix; the widget appears
-  only in generic multi-widget checks.
+  `widgetOptionsForFrame` were not passed to `.spiral()`, so documented settings
+  such as `size`, `inset`, `steady`, `fade` and colours were ignored. Evaluating
+  the full widget expression also left the REPL's own painter attached, with a
+  baked canvas context and tag, so a frame was emitted that could not reflect
+  user options. There was no operator walk or settings matrix; the widget
+  appeared only in generic multi-widget checks.
 - **Outcome:** source options reach the spiral painter, a bounded pure helper
-  documents any wrapper-only behavior, and the widget gains the same
-  deterministic/operator/real coverage as piano-roll and scope.
+  documents the wrapper's `size`/`size / 5` and tag behavior, and the widget
+  gains the same deterministic/operator/real coverage as piano-roll and scope.
 - **Depends on:** R-86, R-87 (reuse the parity harness pattern); ADR-0041,
   ADR-0044.
 - **Exit criteria:**
   - Each documented option is forwarded or explicitly marked a no-op with a
-    failing-then-passing deterministic test.
+    failing-then-passing deterministic test. *(Implemented: option bounds,
+    polar geometry and segment setup in `spiral-options.test.mjs`.)*
   - An operator wizard covers baseline, single options, combinations, repeated
     calls, edit/lifecycle, and stress; its catalog passes structural checks.
-  - An opt-in real matrix asserts a real 275×275 canvas frame per call and
-    option-driven PNG differences from baseline.
-  - Results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
-- **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
-  [`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md).
+    *(Implemented: 23-case `spiral-parity`.)*
+  - An opt-in real matrix asserts a real canvas frame per call and option-driven
+    PNG differences from a reference. *(Implemented; `size` changes the canvas
+    dimension, and `steady` is documented as clock-only so a refresh snapshot
+    is hash-identical.)*
+  - Results recorded in [`TEST_PLAN.md`](TEST_PLAN.md). *(Implemented.)*
+  - An operator records human verdicts from `make spiral-parity`. *(Pending.)*
+- **Evidence/owner:** [`runtime-helper/public/spiral-options.mjs`](../runtime-helper/public/spiral-options.mjs),
+  [`tests/helper/spiral-options.test.mjs`](../tests/helper/spiral-options.test.mjs),
+  [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md),
+  [`TEST_PLAN.md`](TEST_PLAN.md).
 
 #### R-90 — Pitchwheel painter options and operator walk
 

@@ -43,10 +43,11 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual pianoroll-parity \
-	punchcard-parity scope-parity spectrum-parity real-engine-smoke real-engine-perf \
-	real-engine-controls real-engine-hydra real-engine-inline real-native-img \
-	real-pianoroll-matrix real-punchcard-matrix real-scope-matrix real-scope-waveform \
-	real-spectrum-matrix real-spectrum-bars helper-refresh install-runtime vendor-strudel \
+	punchcard-parity scope-parity spectrum-parity spiral-parity \
+	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
+	real-engine-inline real-native-img real-pianoroll-matrix real-punchcard-matrix \
+	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
+	real-spiral-matrix helper-refresh install-runtime vendor-strudel \
 	reference-refresh bootstrap parser-install docs-tags clean
 
 ##@ Help 󰛵
@@ -143,6 +144,9 @@ scope-parity: ## Opt-in progressive inline scope parity walk, ending in stress; 
 spectrum-parity: ## Opt-in progressive inline spectrum parity walk, ending in stress; never part of check or verify
 	@node scripts/spectrum-parity.mjs --run
 
+spiral-parity: ## Opt-in progressive inline spiral parity walk, ending in stress; never part of check or verify
+	@node scripts/spiral-parity.mjs --run
+
 ##@ Opt-in real-engine checks 🔬
 
 real-engine-smoke: ## Opt-in real hidden-engine smoke; never part of check or verify
@@ -192,6 +196,10 @@ real-spectrum-matrix: ## Opt-in systematic _spectrum settings render check; neve
 real-spectrum-bars: ## Opt-in live two-spectrum bar check with session audio consent; never part of check or verify
 	@echo "$(YEL)Running opt-in spectrum bars check...$(D)"
 	@STRDL_REAL_SPECTRUM_BARS=1 node tests/integration/real_spectrum_bars.mjs
+
+real-spiral-matrix: ## Opt-in systematic _spiral settings render check; never part of check or verify
+	@echo "$(YEL)Running opt-in spiral settings matrix...$(D)"
+	@STRDL_REAL_SPIRAL=1 node tests/integration/real_spiral_matrix.mjs
 
 ##@ Runtime & tooling 📦
 

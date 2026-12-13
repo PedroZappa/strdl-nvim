@@ -60,3 +60,6 @@ tests/fixtures/punchcard-parity/results/
 
 # Local progressive spectrum parity response logs
 tests/fixtures/spectrum-parity/results/
+
+# Local progressive spiral parity response logs
+tests/fixtures/spiral-parity/results/

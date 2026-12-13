@@ -284,6 +284,7 @@ Notes on the proposed tree:
 | `runtime-helper/public/punchcard-options.mjs` | Pure `_punchcard` option helper: drops the REPL tag filter that would remove every captured note, keeps the pinned fixed timeframe, and preserves all other painter settings. |
 | `runtime-helper/public/scope-frame.mjs` | Pure `_scope` helpers: per-occurrence numeric analyser id assignment, bounded option normalization, trigger alignment, canvas waveform geometry, baseline fallback, and a minimal canvas painter. No DOM or analyser dependency. |
 | `runtime-helper/public/spectrum-frame.mjs` | Pure `_spectrum` helpers: bounded option normalization, dB-to-bar geometry for the pinned fscope painter, no-bar baseline fallback, and a minimal canvas painter. `thickness`, `speed` and `smear` are explicit no-ops on a fresh frame. No DOM or analyser dependency. |
+| `runtime-helper/public/spiral-options.mjs` | Pure `_spiral` helpers: bounded option forwarding for the pinned painter, the REPL wrapper's `size`/`size / 5` canvas geometry, and deterministic spiral point/segment geometry. The `id` tag filter is dropped for isolated captured haps. No DOM dependency. |
 | `tests/*` | Headless Neovim unit/visual/picker specs, Node helper tests, local fakes/fixtures, and opt-in real integration scripts. |
 
 Implemented `lsp/strudel_lsp.lua` shape:

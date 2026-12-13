@@ -30,6 +30,7 @@
     import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
 import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
+    import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
 
     const status = document.getElementById('status');
@@ -458,11 +459,18 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           const index = counts[call.name] || 0;
           counts[call.name] = index + 1;
           // The piano-roll reads call-site options, so a later `.color()` would
-          // wrongly recolour its haps; truncate before it. Punchcard is a
-          // painter-based widget whose haps must keep later transformations.
-          const upToCall = call.name === '_pianoroll'
-            ? call.statement.slice(0, call.end - call.statementStart)
-            : call.statement;
+          // wrongly recolour its haps; truncate after the call. The spiral
+          // wrapper attaches a painter with a baked DOM canvas context and its
+          // own tag, so evaluate only the pattern before the call and attach
+          // our own painter below. Punchcard keeps later transformations
+          // because its haps need them.
+          const upToCall = call.name === '_spiral'
+            ? (call.start > call.statementStart
+              ? call.statement.slice(0, call.start - call.statementStart)
+              : call.statement.slice(0, call.end - call.statementStart))
+            : call.name === '_pianoroll'
+              ? call.statement.slice(0, call.end - call.statementStart)
+              : call.statement;
           const expression = upToCall.trim().replace(/[,;\s]+$/, '');
           const options = widgetOptions(call.args);
           try {
@@ -715,10 +723,20 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                 if ((!widgetType || widgetType === '_spiral')
                   && typeof widgetPattern?.spiral === 'function'
                   && widgetHaps.length > 0) {
+                  // The captured pattern has no REPL painter (capture stopped
+                  // before the call), so this is the only painter and it uses
+                  // the ctx passed below. Its options are the bounded user
+                  // settings; the id tag filter is dropped because captured
+                  // haps are already isolated per widget.
                   const painters = [];
-                  widgetPattern.spiral().queryArc(0, 0, { painters });
-                  for (const painter of painters) {
-                    emitCanvasFrame('_spiral', widgetKey, 275, 275,
+                  widgetPattern.spiral(spiralOptions(widgetOptionsForFrame))
+                    .queryArc(0, 0, { painters });
+                  const painter = painters[painters.length - 1];
+                  if (painter) {
+                    // The REPL wrapper derives canvas dimensions from `size`
+                    // and passes size/5 to the painter; mirror both.
+                    const size = spiralCanvasSize(widgetOptionsForFrame);
+                    emitCanvasFrame('_spiral', widgetKey, size, size,
                       (ctx) => painter(ctx, time, widgetHaps, [-2, 2]), widgetOptionsForFrame);
                   }
                 }

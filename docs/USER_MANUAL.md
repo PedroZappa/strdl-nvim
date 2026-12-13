@@ -602,7 +602,22 @@ three no-op keys are not. `make real-spectrum-bars` printed
 `PASS: two spectra animate independently ({"_spectrum:0":26,"_spectrum:1":23} unique frames)`,
 with both returning to the shared empty baseline during rests. `make
 spectrum-parity` is a progressive human walk from baseline to stress; see
-[`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md). For a progressive human walk
+[`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md).
+`_spiral()` now forwards its documented options to the pinned painter. `size`
+sets the canvas dimension (275 by default) and the painter receives `size / 5`;
+`stretch`, `inset`, `thickness`, `cap`, `padding`, `steady`, `fade`,
+`activeColor`, `inactiveColor`, `colorizeInactive`, `playheadLength`,
+`playheadThickness` and `playheadColor` are bounded and forwarded. Invalid or
+out-of-range numeric values fall back to the pinned defaults rather than
+producing degenerate geometry. `steady` changes the rotation from the live
+clock, so it has no visible effect on a refresh-only snapshot; the playhead
+sits outside the canvas at the default `inset: 3`, so a smaller inset is needed
+to see playhead colour and thickness. The REPL's `id` tag filter is dropped
+because each call already has its own captured pattern. On 2026-12-12
+`make real-spiral-matrix` printed `PASS: 18 spiral settings cases rendered`,
+with option-driven PNG differences for geometry, colours and combined settings
+and an identical frame for `steady`; `make spiral-parity` is a progressive
+human walk; see [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md). For a progressive human walk
 that escalates from one frame to stress, use `make pianoroll-parity`; see
 [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md). For an exhaustive
 human check of every 1–5 widget combination, use `make visual-matrix`; see

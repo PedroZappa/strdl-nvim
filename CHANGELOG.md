@@ -7,6 +7,17 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- `_spiral()` now has the same three-layer parity treatment as scope, punchcard
+  and spectrum: a pure `runtime-helper/public/spiral-options.mjs` helper that
+  bounds and forwards the pinned painter settings and mirrors the REPL wrapper's
+  `size`/`size / 5` geometry, deterministic option/geometry and catalog specs, a
+  23-case `make spiral-parity` wizard, and an opt-in `make real-spiral-matrix`
+  check. On 2026-12-12 the real matrix printed `PASS: 18 spiral settings cases
+  rendered`; hashes changed for size, inset, stretch, fade, cap, thickness,
+  colours, padding and combined settings, while `steady` stayed identical
+  because a refresh-only frame has no moving clock. Evidence and the option
+  contract are in `docs/TEST_PLAN.md`, `docs/USER_MANUAL.md`, and
+  `docs/SPIRAL_PARITY_MANUAL.md`.
 - Reference-row actions changed from the manual checklist: hovering previews
   the full method doc in a float whose long lines wrap to fit; `<CR>` now opens
   that doc in the code window (superseding ADR-0043's inert `<CR>`) and `i`
@@ -96,6 +107,14 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- `_spiral()` options now reach the painted frame. Capturing the full widget
+  expression left the REPL's own painter attached, with a baked DOM canvas
+  context and `id` tag, so the hidden page emitted a frame that ignored `size`,
+  `inset`, colours and the other settings. The hidden page evaluates the plain
+  pattern before the `_spiral()` call, attaches its own bounded painter, and
+  derives the canvas size from `size`; the REPL tag filter is dropped because
+  captured haps are already isolated per widget. A real-matrix probe failed on
+  `inset` and `playheadColor` before the fix and all 18 cases pass after it.
 - Two failures from the second sidebar manual walk are fixed. `follow_cursor`
   no longer raises `E5101` on `CursorMoved` or at close: all timer handles are
   stopped through a helper that accepts both numeric ids and `vim.defer_fn`'s
