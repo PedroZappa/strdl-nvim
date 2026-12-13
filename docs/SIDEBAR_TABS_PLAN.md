@@ -30,13 +30,14 @@ criteria; a phase is not complete until its checks are recorded in
    `:StrdlSidebar <arg>` switches tabs when the arg names a section, else shows
    a compact word popup.
 4. Support keys `1`–`5`, `<Tab>`, `<CR>` on a tab, and `<LeftMouse>` on the tab
-   row. Switching must not move focus out of the code buffer. The sidebar is a
-   normal right-hand split, resizable with `:vertical resize`, `<C-w>>`, mouse
-   drags, and `+`/`-`; reference rows are name-only and descriptions appear in
-   `K` / `CursorHold` hover.
+   row. `:StrdlSidebar` leaves the cursor in the sidebar on open (ADR-0043
+   amendment), while `sidebar.open()` still keeps focus in the calling window.
+   The sidebar is a normal right-hand split, resizable with `:vertical resize`,
+   `<C-w>>`, mouse drags, and `+`/`-`; reference rows are name-only and
+   descriptions appear in `K` / `CursorHold` hover.
 
 **Exit:** deterministic tests fail on pre-change code for tab rendering,
-dispatch, config validation, and no-focus behavior.
+dispatch, config validation, and command focus behavior.
 
 ## Phase 2 — Patterns section (depends on Phase 1)
 
@@ -57,8 +58,7 @@ dispatch, config validation, and no-focus behavior.
    with a source note in code.
 3. List the seven network sample maps registered by the hidden page (ADR-0031)
    as display-only names; the sidebar must not fetch, cache, or register them.
-4. Render all groups with bounded counts; selecting a row inserts its name or
-   path into a scratch buffer only.
+4. Render all groups with bounded counts and `StrdlConsoleKey` highlights on names. Local/synth rows insert a ready-to-evaluate snippet in the code window with `q` back; network map rows open only a non-focusing float with the `samples('<url>')` call. A bounded session-only custom-map list is addable from a row below the built-ins; nothing is fetched, registered, evaluated, or written to config.
 
 **Exit:** tests cover local/offline rendering, display-only network map names,
 and absence of network/consent calls.

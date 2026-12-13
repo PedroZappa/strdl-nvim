@@ -31,6 +31,56 @@ export default [
     },
   },
   {
+    name: 'sidebar checklist covers every implemented sidebar feature',
+    fn() {
+      const byId = new Map(CASES.map((testCase) => [testCase.id, testCase]));
+      assert.equal(byId.size, CASES.length, 'case ids are unique');
+      const expected = {
+        'S001-open': ['right-hand', 'cursor inside', 'Press ?'],
+        'S002-word-popup': ['word popup', 'compact popup'],
+        'S003-detail': ['hover', 'K', '<CR>', 'Fold a Reference category'],
+        'S004-resources': ['Inline visuals', 'Image backend setup'],
+        'S005-example': ['undo block', 'wtattack', 'no autoplay'],
+        'S006-filter': ['synonym', 'gain()', 'tag', 'superdough', 'clear'],
+        'S007-follow': ['pinned', 'debounce', 'no static Current section'],
+        'S008-close': ['WinClosed'],
+        'S009-stop-leave': ['stopped', 'VimLeavePre'],
+        'S010-disabled': ['warning', 'unchanged'],
+        'S011-tabs': ['1-5', '<S-Tab>', '<Left>/<Right>', '<CR>'],
+        'S012-patterns': ['without evaluating', 'vertical split'],
+        'S013-sounds': ['synth', 'display-only', 'custom sample map', 'y'],
+        'S014-console': ['Live set', 'advisory counters', 'event schemas', 'R'],
+        'S015-settings': ['Audio', 'Appearance', 'Editor', 'Behaviour', 'read-only', 'More Settings', 'Zen Mode', 'Reset Settings'],
+        'S016-hover': ['left of the sidebar', 'return types', 'key labels', 'wrap'],
+        'S017-resize': ['<C-w>>', '+', 'mouse drag'],
+        'S018-reference-picker': ['fuzzy float picker', '<C-i>'],
+        'S019-visual-gate': ['on|off|toggle'],
+        'S020-tree': ['o', 'h', 'l', '<Tab>'],
+        'S021-extras': ['git marker', 'diagnostics', 'p or P'],
+        'S022-focus': ['focus returns', 'width is stable'],
+        'S023-devicons': ['nvim-web-devicons', 'fallback'],
+        'S024-pinned-overlays': ['tab row', 'footer', 'Press ? for help', 'scrolling'],
+        'S025-row-navigation': ['press j', 'Press k', 'Press G', 'group labels'],
+        'S026-float-dismissal': ['dismiss', 'reopens', 'second q'],
+        'S027-method-columns': ['four method columns', '<Left>/<Right>', 'third or fourth column', 'reflow'],
+        'S028-settings-groups': ['fold', 'hover', 'invalid number', 'Reset Settings'],
+        'S029-audio-device': ['Default', 'PageUp', 'filter', 'unmatched name', 'cancellation'],
+        'S030-file-preview': ['p or P', 'follows the cursor', 'never opened or evaluated'],
+      };
+      for (const [id, needles] of Object.entries(expected)) {
+        const testCase = byId.get(id);
+        assert.ok(testCase, `checklist includes ${id}`);
+        const text = [testCase.title, ...testCase.steps, testCase.check].join(' ');
+        for (const needle of needles) {
+          assert.ok(text.includes(needle), `${id} covers ${needle}`);
+        }
+      }
+      const columnsCase = byId.get('S027-method-columns');
+      assert.equal(columnsCase.env.WIDTH, '98', 'wide sidebar width is configured');
+      assert.equal(columnsCase.env.COLUMNS, '120', 'wide screen is configured');
+    },
+  },
+  {
     name: 'sidebar wizard prompt can relaunch the current case',
     fn() {
       const source = readFileSync(join(REPO_ROOT, 'scripts/sidebar-manual.mjs'), 'utf8');
@@ -88,6 +138,15 @@ export default [
       assert.ok(session.includes('STRDL_SIDEBAR_ICONS'), 'session accepts the icons switch');
       assert.ok(session.includes('devicons-path.sh'), 'session exposes an installed devicons plugin');
       assert.ok(session.includes('icons = $(lua_string "$icons")'), 'session forwards icons to setup');
+    },
+  },
+  {
+    name: 'sidebar session can widen the screen for the column case',
+    fn() {
+      const session = readFileSync(join(REPO_ROOT, 'scripts', 'sidebar-session.sh'), 'utf8');
+      assert.ok(session.includes('STRDL_SIDEBAR_COLUMNS'), 'session accepts a column override');
+      assert.ok(session.includes('vim.opt.columns = checklist_columns'), 'session applies the column override');
+      assert.ok(session.includes('STRDL_SIDEBAR_WIDTH'), 'session forwards the sidebar width');
     },
   },
 ];

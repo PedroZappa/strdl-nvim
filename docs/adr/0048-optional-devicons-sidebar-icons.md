@@ -39,14 +39,46 @@ the established pattern for this repository.
    test gate. No network path, protocol field, consent change, or telemetry is
    introduced.
 
+## Amendment (2026-12-13)
+
+The user later asked for icons in the Reference catalogue and folder icons in
+both Patterns and Reference, so decision 2's "non-file rows are unchanged"
+clause is narrowed to directory arrows, tabs, sounds, console and settings:
+
+- Reference method rows use the same optional `get_icon(name, extension,
+  { default = true })` path with the `.mjs` module extension, and the same
+  built-in `◆`/`*` fallback.
+- Folder rows in Patterns and Reference use a built-in folder glyph (`󰉋`/`[+]`;
+  the UTF-8 glyph is a Nerd Font icon and needs a patched font to render)
+  with a strict `get_icon('folder', nil, { default = false })` lookup, so a user
+  override is honoured but devicons' generic default file icon is never shown
+  as a folder.
+- Reference categories are foldable with the existing directory keys and start
+  expanded; no catalogue entry is truncated. This does not add a dependency, a
+  new config key, or a network path.
+- The built-in file/method fallback glyph changed from `◆` to `🌀` (U+1F300
+  CYCLONE) to match Strudel's own branding; the non-UTF-8 ASCII fallback stays
+  `*`. This is cosmetic: no config key, dependency, protocol field, consent
+  change, or devicons behavior changed.
+- The installed nvim-web-devicons has no `strudel`/`strdl` entry, so a
+  `default = true` lookup returned its generic file icon and masked the swirl.
+  File and method rows now use a strict `get_icon(name, extension,
+  { default = false })` lookup, like folder rows: a real user override is
+  honoured, while the built-in `🌀`/`*` fallback is used when devicons has no
+  specific icon. This supersedes the `default = true` wording for file and
+  method rows above; `.mjs` methods keep their real devicons icon. No config,
+  dependency, protocol field, or consent change.
+
 ## Alternatives considered
 
 - **Hard dependency:** rejected; it breaks the `--noplugin` gate and reverses
   ADR-0040/0043/0047.
 - **Vendoring icons or highlight colours:** rejected; no benefit, and it would
   add MIT attribution and a Nerd Font assumption to the repository.
-- **Icons on every row:** rejected; filetype icons are meaningful for pattern
-  files only, and it would broaden the visual change without user value.
+- **Icons on every row:** rejected at the time; filetype icons were considered
+  meaningful for pattern files only. Superseded by the 2026-12-13 amendment,
+  which adds method and folder rows on explicit user request. Sounds, console,
+  settings and section tabs remain unchanged.
 - **neo-tree custom source:** rejected again under ADR-0043 and ADR-0047.
 
 ## Consequences

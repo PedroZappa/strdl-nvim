@@ -73,10 +73,11 @@ function M.setup(api)
     if sections[args.args] then
       api.sidebar.open()
       api.sidebar.set_section(args.args)
+      api.sidebar.focus()
     elseif args.args ~= '' then
       api.sidebar.show_word(args.args)
-    else
-      api.sidebar.toggle()
+    elseif api.sidebar.toggle() then
+      api.sidebar.focus()
     end
   end, { nargs = '?', desc = 'Toggle the sidebar, switch a section tab, or show a reference word popup' })
 

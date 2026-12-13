@@ -7,7 +7,7 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 ## Locked baseline for this skeleton
 
 - Neovim **0.11+** with built-in `vim.lsp`; no required `nvim-lspconfig`.
-- LSP target: published **`strudel-lsp-server@1.4.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
+- LSP target: published **`strudel-lsp-server@1.5.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
 - Tree-sitter: **ABI 15**, parser pin **`2.1.1`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
 - Runtime default: **`headless`** provider. A local Node helper owns a hidden/headless Chromium instance; no visible browser window is required. `custom` and `noop` remain first-class extension/degraded modes. The old browser-attach provider is deferred/advanced only.
 - Visuals are first-class but image-only: real `@strudel/draw` canvas PNG frames arrive as `visual_image` events and are placed inline by `vim.ui.img`. There is no native/ASCII renderer, no Hydra visual stream, no managed window/layout, and no backend fallback (ADR-0041).
@@ -209,7 +209,7 @@ Notes on the proposed tree:
 | `ftdetect/strudel.lua` | Runtimepath file-detection hook calling into `lua/strdl/filetype.lua`. |
 | `ftplugin/strudel.lua` | Per-buffer options, comments, folds, Tree-sitter start, keymaps, LSP attach hooks. |
 | `lua/strdl/ts.lua` | ABI 15 guard, parser `2.1.1` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
-| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.4.0` over stdio. |
+| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.5.0` over stdio. |
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
 | `lua/strdl/mini.lua` | Detect mini-notation string contexts and delegate completion/hover to the LSP; never reparse mini strings with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval) plus standard LSP `K` (hover) and `gd` (definition); rely on Neovim 0.11 built-in `grr` for references and never map bare `gr`. |
@@ -220,7 +220,7 @@ Notes on the proposed tree:
 | `lua/strdl/editor/editing.lua` | Opt-in mini-notation spans and step navigation, structural scope selection reusing `eval.node_range`, bracket matching, and single-line indent. No default mappings. |
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, Formatter, and Reference adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
 | `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context, read-only entries/categories, and full detail; opt-in and never replaces LSP hover. |
-| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with five tabbed sections (patterns, sounds, reference, console, settings), resizable split, immediate left-side hover, and session-only validated settings; patterns file rows optionally use already-installed nvim-web-devicons icons with a built-in glyph fallback (ADR-0048); no required dependency and no auto-evaluation. |
+| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with five tabbed sections (patterns, sounds, reference, console, settings), resizable split, immediate left-side hover, and session-only validated settings; pattern folders are foldable with a folder icon, and the Reference catalogue lists every method in foldable, folder-icon-prefixed categories (no entry is omitted); the Reference catalogue fits as many method columns as the sidebar width allows (one up to four), all navigable with `<Left>`/`<Right>`, with long names shortened only when more than one column fits; file and method rows optionally use already-installed nvim-web-devicons icons with a built-in glyph fallback (ADR-0048); no required dependency and no auto-evaluation. |
 | `lua/strdl/data/reference.json` | Generated, attributed subset of the vendored `@strudel/reference@1.2.2` dataset; rebuilt only by `make reference-refresh`. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers. |
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
@@ -264,6 +264,7 @@ Notes on the proposed tree:
 | `lua/strdl/snippets.lua` | Snippet directory discovery, entry normalization, `vim.ui.select` fallback parity, load/insert/preview actions. |
 | `lua/telescope/_extensions/strdl.lua` | Thin Telescope entrypoint that registers the `strdl` extension and delegates to `lua/strdl/telescope.lua`. |
 | `lua/strdl/telescope.lua` | Shared picker implementation, syntax-highlighted preview, action mappings, and Telescope availability checks. |
+| `lua/strdl/audio_devices.lua` | Local, read-only system output discovery (`pactl`/`aplay`/`system_profiler`) and the sidebar's filterable audio-device float picker; no browser, network or telemetry. |
 | `lua/strdl/visual.lua` | Image-only visual facade: `:StrdlVisual on|off|toggle` controls inline frames, evaluation is audio-only while disabled, and the retired `:StrdlVisual*` APIs remain compatibility no-ops. |
 | `lua/strdl/runtime/init.lua` | Provider registry, session lifecycle, bounded reconnect/backoff after unexpected helper exit, re-handshake/reattach, reason-bearing status/log events, event fanout, no synced-buffer mirroring. |
 | `lua/strdl/runtime/protocol.lua` | `strdl/1` envelope, request IDs, hello/consent/visibility handling, strict control serialization, latest-only eval coalescing, error normalization. |
@@ -350,7 +351,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.4.0',
+    pin = '1.5.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -609,7 +610,7 @@ return M
 
 `M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.set_save_eval(bool)`, `M.toggle_save_eval()`, and `M.save_eval_enabled()` control the opt-in save-triggered eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('local:', opts)` and `M.samples_available(opts)` share that picker/fallback contract with stable `sample:` ids. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
 
-Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the `M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `close`, `status`); its section contract is in [ADR-0043](adr/0043-tabbed-native-sidebar.md). `M.reference_pick(opts)` backs `:StrdlReference` with the shared Telescope/fallback picker. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
+Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the `M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `focus`, `close`, `status`); its section contract is in [ADR-0043](adr/0043-tabbed-native-sidebar.md). `M.reference_pick(opts)` backs `:StrdlReference` with the shared Telescope/fallback picker. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
 
 All five user autocommands are implemented in the deterministic core. Their
 schemas are registered in `lua/strdl/events.lua`; every payload includes
@@ -681,7 +682,7 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlVisualStop [source]           Retired no-op; prints image-only guidance.
 :StrdlVisualSummary                 Retired no-op; returns/prints guidance, not an event summary.
 :StrdlVisualSnapshot [path]         Retired no-op; writes no PNG.
-:StrdlSidebar [section|word]        Toggle the sidebar, switch a section tab, or show a word popup.
+:StrdlSidebar [section|word]        Toggle the sidebar, switch a section tab (both focus it), or show a word popup.
 :StrdlReference [filter]            Search reference entries with Telescope/fallback; <C-i> inserts an example.
 :StrdlExportWav [path]              Export the active pattern to a local WAV.
 :StrdlExportPng [path]              Export a draw/hydra PNG locally.
@@ -748,6 +749,7 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sg` (or `<leader>sG` if `sg` is taken) | `strdl.go()` — visuals on, start, audio consent, buffer eval; never overwrites an existing mapping |
 | Normal | `<leader>sv` | `strdl.toggle_visual()` (toggles inline image frames) |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
+| Normal | `<leader>sb` | `strdl.sidebar.open()` then `strdl.sidebar.focus()` — open the sidebar, or refresh it when already open, and move the cursor into it |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |
 | Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases) |
 | Normal (capability-gated) | `<leader>sy`, `<leader>sY`, `<leader>sx`, `<leader>sF` | Document/workspace symbols, document highlight, format |
@@ -760,7 +762,7 @@ Implemented evaluation contract and policy (WP5 deterministic core):
 
 - No-arg `strdl.eval()` and `:StrdlEval` default to `scope = 'buffer'`, the current `bufnr`, the canonical whole-document path, and `should_hush = true`. `:StrdlEval [scope] [bufnr]` accepts explicit targets.
 - `<leader>se` is the opt-in `auto` scope: it resolves the visual selection, otherwise the smallest meaningful node, otherwise the line. It composes top-level declarations/imports and uses `should_hush = false`.
-- `auto_eval_mode = 'refresh_only'` (default) may refresh already-running output, but **cannot start a set** in either mode. A skipped start emits a non-modal notice plus a structured log entry, never a modal prompt. Manual eval honors `runtime.eval.autostart`. Save-triggered eval is separate and on by default (`runtime.eval.on_save`): it runs whole-buffer eval with manual semantics after `BufWritePost` on Strudel files, so consented playback updates on save.
+- `auto_eval_mode = 'refresh_only'` (default) may refresh already-running output, but **cannot start a set** in either mode. A skipped start emits a non-modal notice plus a structured log entry, never a modal prompt. Manual eval honors `runtime.eval.autostart`. Save-triggered eval is separate and on by default (`runtime.eval.on_save`): it runs whole-buffer eval with manual semantics after `BufWritePost` on Strudel files, so consented playback updates on save. Once that eval settles, the sidebar is refreshed the same way pressing `R` inside it is.
 - `in_flight = 'latest'` is the only v1 value: eval requests coalesce, newest wins, and evals are never concurrent. Control requests are serialized separately (section 7).
 - Auto-eval is cancelled on `BufLeave`, `FocusLost`, `stop`, `panic`, `quit`, `disconnect`, and eval error. No pending timer or request survives those events.
 - History is bounded at `runtime.history.max_entries = 200`; older entries are dropped rather than paged from disk. `debug.include_code` must be explicitly enabled to expose code in `strdl.history()`.
@@ -1301,7 +1303,7 @@ The public facade exposes the same operations as `strdl.export_wav`, `strdl.expo
 - All export methods default to disabled (`runtime.io.export.wav/png/events = false`) and write only under `runtime.io.export.dir` (default `.strdl/export`). Client and helper both enforce the boundary.
 - WAV export renders the active pattern with offline `renderPatternAudio()`, writes validated RIFF/WAVE bytes, and calls `initAudio()` afterward; the result reports `audio_reinitialized`. PNG export uses the helper's local PNG capture path and is unrelated to the retired visual snapshot command. Event export writes bounded JSONL containing only redacted structured fields.
 - OSC defaults to `enable = false`, `host = '127.0.0.1'`, `port = 8080`; MIDI defaults to `enable = false`. No socket or MIDI access is requested unless explicitly enabled through `configure_osc`/`configure_midi`.
-- `runtime.audio` defaults are `max_polyphony = 16`, `multi_channel_orbits = false`, `audio_device_name = false`, and `disable_worklets = false`. They are validated at setup, sent as `{ engine, io }` in `hello`/`connect`, and mapped to Strudel camelCase knobs by the helper. The helper gates them on the handshake-reported `@strudel/web` version (minimum 1.3.0), reports `audio.applied` / `audio.ignored`, and leaves the engine config unchanged with an `audio_knobs_ignored` warning on an unresolvable or unsupported version. `custom`/`noop` providers ignore unsupported audio safely.
+- `runtime.audio` defaults are `max_polyphony = 16`, `multi_channel_orbits = false`, `audio_device_name = false`, and `disable_worklets = false`. They are validated at setup, sent as `{ engine, io }` in `hello`/`connect`, and mapped to Strudel camelCase knobs by the helper. `max_polyphony`, `multi_channel_orbits` and `audio_device_name` are also session-only `config.set` paths used by the sidebar's web REPL Audio rows; a change reaches the engine on the next `hello`/`connect`, never an already connected session. `disable_worklets`, `gain`, `output_latency_ms` and web REPL editor/UI settings are not settable. Web REPL rows without a live target are labelled read-only in the sidebar and document the Neovim equivalent instead. The helper gates the four audio knobs on the handshake-reported `@strudel/web` version (minimum 1.3.0), reports `audio.applied` / `audio.ignored`, and leaves the engine config unchanged with an `audio_knobs_ignored` warning on an unresolvable or unsupported version. `custom`/`noop` providers ignore unsupported audio safely.
 - No export or I/O action starts during evaluation. Audio still requires the existing per-session `:StrdlEnableAudio` grant before a pattern starts.
 
 ---

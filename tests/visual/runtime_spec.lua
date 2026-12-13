@@ -335,6 +335,45 @@ test.run('eval post without code uses the eval pre anchor', function()
   runtime_visual.shutdown()
 end)
 
+test.run('a plain mini-notation eval still starts the source-event stream', function()
+  local session = fake_session()
+  local controls = {}
+  session.control = function(_, method, params, callback)
+    controls[#controls + 1] = { method = method, params = params }
+    if callback then callback(nil, { ok = true }) end
+    return true
+  end
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'vim.ui.img', image_renderer = renderer({}),
+  })
+  visual.setup(
+    { visual = { enable = true, inline = { image_backend = 'vim.ui.img' } } },
+    { session = session }
+  )
+  local bufnr = scratch({ 'note("c4 e4 g4 b4")' })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPre',
+    data = { bufnr = bufnr, range = { start_row = 0 }, code = 'note("c4 e4 g4 b4")' },
+  })
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlEvalPost',
+    data = { bufnr = bufnr, range = { start_row = 0 }, ok = true },
+  })
+  local started
+  for _, control in ipairs(controls) do
+    if control.method == 'start_visual' then
+      started = control.params
+    end
+  end
+  test.ok(started ~= nil, 'native stream starts even without a graphics widget')
+  test.eq(started and started[1] and started[1].source, 'native',
+    'the transport is the native stream')
+  test.eq(runtime_visual.status().widgets, 0, 'no image widgets were registered')
+  visual.shutdown()
+  runtime_visual.shutdown()
+end)
+
 test.run('cursor redraw is deferred after Neovim paints', function()
   local session = fake_session()
   local calls = {}

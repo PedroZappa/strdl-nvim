@@ -4,7 +4,7 @@
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake `visual_image` source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
 
-**Current pins (ADR-0029):** `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`. The deterministic gate asserts these pins and the official 2.1.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI checks were re-run against the installed artifacts and both passed; see the opt-in integration section below. Earlier installed-artifact results remain point-in-time evidence for the versions current when they ran.
+**Current pins (ADR-0049):** `strudel-lsp-server@1.5.0` and `tree-sitter-strudel@2.1.1`. The deterministic gate asserts these pins and the official 2.1.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI checks were re-run against the installed artifacts and both passed; see the opt-in integration section below. On 2026-12-13, after an approved opt-in bootstrap, both checks passed again against installed `1.5.0` and rebuilt `2.1.1`. Earlier installed-artifact results remain point-in-time evidence for the versions current when they ran.
 
 ## Test principles
 
@@ -249,7 +249,7 @@ WP5 coverage is complete: deterministic specs cover eval/command/feedback behavi
 Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
-- Missing parser, missing queries, ABI mismatch, missing Node/npm, missing `strudel-lsp-server@1.4.0`, missing helper, and missing hidden Chromium are reported distinctly.
+- Missing parser, missing queries, ABI mismatch, missing Node/npm, missing `strudel-lsp-server@1.5.0`, missing helper, and missing hidden Chromium are reported distinctly.
 - Image backend status is reported as vim.ui.img availability/configured backend with guidance; a missing/unusable backend produces one notice and no text fallback claim.
 - Health explicitly states that **no visible browser window is expected** for the default headless provider.
 - Health reports `config_version`, `protocol_version`, handshake versions/capabilities, and current autoplay consent state; a mismatched version or denied consent is surfaced distinctly rather than shown as ready.
@@ -448,9 +448,15 @@ Verify:
   opt-in provider registration through `editor.interactions.collect`.
 - `tests/helper/reference.test.mjs` covers the generated dataset's version,
   source/license attribution, transformation note, bounded entry/field counts,
-  and exclusion of CodeMirror, draw, MIDI, motion, OSC, csound, and superdough
-  entries. Generation is opt-in via `make reference-refresh`; no install or
-  network access occurs in `make check` or `make verify`.
+  and exclusion of CodeMirror, draw, MIDI, motion, OSC and csound entries.
+  Dataset v2 is generated from the vendored live REPL docs: it keeps tags,
+  argument types, return types and both `s` examples, and includes the related
+  `soundAlias` entry. It also asserts that HTML prose becomes structured text
+  (the `note` description keeps its paragraph and list lines with no stray
+  spaces before commas), that HTML entities such as `&lt;` are decoded, and
+  that the `n` example keeps Strudel's `<0 1>` alternation syntax. Generation is
+  opt-in via `make reference-refresh`; no install or network access occurs in
+  `make check` or `make verify`.
 - `tests/visual/runtime_spec.lua` asserts that `visual_image` events received in
   a fast event context are scheduled before any buffer/window work, and that a
   successful render writes no text extmarks. A historical instrumented run
@@ -465,6 +471,25 @@ Verify:
   `NO_COLOR=1 make verify` passed, the helper reference suite passed 1/1, and a
   second `make reference-refresh` reproduced the same data checksum. A real-LSP
   comparison remains opt-in and is not recorded here.
+- On 2026-12-13 the dataset was refreshed to v2 from the public Strudel REPL
+  docs (Strudel 1.2.5) with the user's approval; provenance is recorded in
+  `runtime-helper/public/vendor/@strudel/reference/PROVENANCE.md` and ADR-0039.
+  `tests/unit/reference_spec.lua` asserts that `s` detail carries tags,
+  `Synonyms`, argument types, `Returns Pattern` and both examples;
+  `tests/unit/sidebar_spec.lua` asserts the same fields in the hover float and
+  that its height matches the rendered line count. Both tests were confirmed
+  to fail against the v1 dataset. `NO_COLOR=1 make verify` passed 513 checks
+  across 53 specs, `make verify` passed, and `git diff --check` was clean.
+- On 2026-12-13 malformed v2 descriptions and examples were fixed. The old
+  generator collapsed every whitespace run, inserted spaces where `<code>` tags
+  were removed (`c , bb`), stripped Strudel's `<...>` pattern syntax from code
+  examples (`.n("<0 1>")` became `.n(" ")`), and left entities such as `&lt;`
+  undecoded. The prose converter now preserves paragraph and list breaks and
+  decodes entities, examples are passed through verbatim, and `reference.wrap`
+  wraps each source line separately. New assertions in `reference.test.mjs` and
+  `reference_spec.lua` reproduce all three symptoms on the old data. The helper
+  runner passed the new case, the standalone `reference_spec.lua` passed 8/8,
+  and `NO_COLOR=1 make check` passed 518 checks across 53 specs.
 
 ## Native resource sidebar (R-63)
 
@@ -474,7 +499,46 @@ Verify:
   disabled-mode refusal. No third-party plugin, browser, network, or image
   backend is involved.
 - The Reference accessor and `category` field are covered by the existing
-  `reference_spec.lua` and `reference.test.mjs` suites.
+  `reference_spec.lua` and `reference.test.mjs` suites. On 2026-12-13 the
+  sidebar stopped truncating the catalogue: a regression builds the real v2
+  data and asserts one icon-prefixed row per entry (531/531), a folder-icon
+  category row for every category, that collapsing a category hides only its
+  rows, and that the `o` mapping folds it once. Pattern folders carry the same
+  folder icon, and reference method rows use the optional devicons path with
+  the built-in fallback. `NO_COLOR=1 make check` passed 525 checks across 53
+  specs after the change. On the same date the top row gained `<Left>`/`<Right>`
+  tab selection with `<CR>` confirmation, and `##` headers gained a bold accent
+  highlight. `sidebar_spec.lua` asserts the header and tab extmarks, that arrows
+  move the selection without changing the section and wrap, that `<CR>` confirms
+  it, and that arrows off the tab row still move one character. Float titles
+  and `##` sub headings use extmarks in the hover namespace, and example floats
+  call `strdl.ts.start` on their buffer; the deterministic gate stubs that call
+  because its isolated `XDG_DATA_HOME` has no parser, while a local run with the
+  pinned parser confirmed `ts_highlight` is active. The default width is 52,
+  asserted to equal the rendered tab row length. `p`/`P` file previews are
+  covered with stubbed workspace files: a non-focusable float opens on the file
+  row, follows the cursor to the next file, leaves focus in the sidebar so arrow
+  keys still move, and toggles closed on a second press. A manual wizard run on
+  2026-12-13 recorded 17 pass / 6 fail; the six failures were traced and fixed:
+  real `getmousepos()` keys for tab clicks, `/ <CR>` clearing the filter plus
+  immediate hover refresh and insert-mode cleanup, resources as floats, left-edge
+  mouse-drag resize, a generated chain call for methods without examples, and a
+  built-in fuzzy picker when Telescope is absent. The final gate passed 538
+  checks across 53 specs. The pinned header is covered by a regression that
+  finds the two-line overlay showing the sidebar buffer, asserts it displays the
+  exact tab row and ─ separator plus the selected-tab extmark, clicks a pinned
+  tab to switch sections, and confirms the overlay survives scrolling and closes
+  with the sidebar.
+- On 2026-12-13 float documentation gained generic key-label highlighting.
+  `tests/unit/sidebar_spec.lua` asserts that `source:` and `Synonyms:` in detail
+  floats, `Waveform:`/`Alias:` in sound floats and `Config path:`/`Current:` in
+  settings hover floats carry `StrdlConsoleKey` extmarks on the label only, that
+  values stay plain, and that typed `## Arguments` keys keep their own float
+  groups. A narrow-float regression covers a label wrapped alone on its line;
+  `tests/unit/reference_picker_spec.lua` asserts the same label highlight in the
+  built-in picker preview. These regressions were confirmed to fail with the
+  highlight calls disabled. `NO_COLOR=1 make verify` passed 598 checks across 54
+  specs and `git diff --check` was clean.
 - `tests/unit/api_spec.lua` asserts that `strdl.sidebar` is the canonical
   namespace and that `:StrdlReference <word>` delegates through it. The
   regression was confirmed to reproduce the pre-fix `attempt to index field
@@ -487,14 +551,16 @@ Verify:
   image backend was installed or required.
 - Manual UX checklist (R-73, opt-in, not a gate):
   `node scripts/sidebar-manual.mjs --run` (`make sidebar-manual`) walks
-  twenty-three cases. Each case opens an isolated Neovim through
+  thirty cases. Each case opens an isolated Neovim through
   [`scripts/sidebar-session.sh`](../scripts/sidebar-session.sh) (sidebar
   enabled, runtime disabled; no install, browser, or network). The isolated
   config hides user plugins, so
   [`scripts/devicons-path.sh`](../scripts/devicons-path.sh) optionally exposes
   an already-installed nvim-web-devicons from the data directory (or
   `STRDL_DEVICONS_PATH`); a missing plugin leaves the built-in text icons.
-  `STRDL_SIDEBAR_ICONS=0` keeps icons off. Then the wizard asks for
+  `STRDL_SIDEBAR_ICONS=0` keeps icons off. `STRDL_SIDEBAR_WIDTH` and
+  `STRDL_SIDEBAR_COLUMNS` let a case set the sidebar and screen width; the
+  four-column case uses 98 and 120. Then the wizard asks for
   `pass`/`fail`/`skip`/`note`; responses go to a gitignored JSONL log. All interactive wizards also accept
    `r` / `relaunch` to reopen the current case without recording a verdict or
    advancing; `--no-launch` repeats the case details instead. The
@@ -505,8 +571,8 @@ Verify:
   [`tests/fixtures/sidebar/checklist.strudel`](../tests/fixtures/sidebar/checklist.strudel).
   S001–S010 cover: right-hand open without focus change; a word-argument popup
   that does not open the full sidebar;
-  hover-only reference detail with an inert `<CR>`; current resource guides with
-  no retired command; `i` example
+  hover detail with `<CR>` opening the doc in the code window; current resource guides with
+  no retired command; `i` example inserted at the code cursor
   without evaluation; `/` filter; `follow_cursor`; `q`/`WinClosed`;
   stop-status/`VimLeavePre`; and the disabled-mode refusal. S011–S015 cover tab
   switching by key/`Tab`/click, opening a pattern without evaluating, the local
@@ -520,9 +586,24 @@ Verify:
   expand/collapse with `<Tab>` still switching tabs, local marker and preview
   behaviour, and focus restoration with a stable width and code-window file
   opening; S023 exercises optional devicons file rows, the built-in glyph
-  fallback, and icon-row activation without evaluation. `--list` prints
+  fallback, and icon-row activation without evaluation. S024 checks the
+  pinned tab row and footer while content scrolls; S025 checks `j`/`k`/`G`
+  useful-row navigation and skipped group labels; S026 checks two-step float
+  dismissal with `q` and arrow-driven reopen; S027 checks the width-driven
+  one-to-four method-column layout, column-aware `<Left>`/`<Right>`, `<CR>`,
+  `K`, `i` and resize reflow; S028 checks grouped settings, `More Settings`
+  folding, hover, validation, `Zen Mode` and `Reset Settings`; S029 checks the
+  local audio-device picker; S030 checks `p`/`P` file preview. S001–S023
+  were also refreshed to match implemented behaviour (detail opens in the
+  code window, `i` inserts at the cursor, filtering by tag and method call,
+  full hover documentation, Live set rows, tree arrows and tab-row arrows).
+  `tests/helper/sidebar-manual.test.mjs` asserts that every case id and its
+  coverage keywords are present, that the wide case sets width 98 and 120
+  columns, and that the session forwards those switches. `--list` prints
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
-  records reviews without opening Neovim. On 2026-12-12 a partial opt-in run
+  records reviews without opening Neovim. The expanded checklist has not
+  been executed by an operator; no pass/fail result is claimed for
+  S024–S030. On 2026-12-12 a partial opt-in run
   recorded S001–S004 (3 pass, 0 fail, 0 skip, 2 note) in
   [`2026-12-12T10-44-40-086Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-12T10-44-40-086Z.jsonl);
   a second run covered all 22 cases (18 pass, 2 fail, 2 skip, 7 note) in
@@ -571,6 +652,7 @@ Verify:
   `:StrdlSidebar <section>` command path. No dependency, install, network, or
   protocol change is involved. The interactive tab checklist is recorded in
   `tests/fixtures/sidebar/checklist.strudel` and `scripts/sidebar-manual.mjs`.
+- Web REPL settings parity (R-84, ADR-0043 amendment): `tests/unit/sidebar_spec.lua` adds three failures-first cases for grouped row rendering with advanced rows folded, `More Settings`/`Hide action buttons`/`Zen Mode` toggles, validated audio edits (boolean toggle, number prompt with rejection of `0`, device name set and empty-input clear), `Reset Settings`, and `(read-only)` markers on browser-only rows. `tests/unit/config_spec.lua` asserts the three audio paths are session-settable, validation rejects `0` polyphony without mutating config, and unmapped audio keys stay read-only. Before implementation the same specs reported 3 failed (audio group not rendered, orbits row missing, `config.set` refusing the audio path); afterwards they reported 234 passed / 0 failed via `NO_COLOR=1 sh tests/run.sh tests/unit/sidebar_spec.lua tests/unit/config_spec.lua`. No dependency, install, network, helper protocol or hidden-page setting is involved.
 - Neo-tree-like native sidebar (R-92, ADR-0047): `tests/unit/sidebar_spec.lua`
   adds three failures-first cases for the directory tree (expansion survives a
   section switch, nested folders stay collapsed, bounded output), local extras
@@ -602,11 +684,61 @@ Verify:
   long lines, `<CR>` opens the full doc in the code window, `i` inserts an
   example at the code cursor without evaluating, console values use one
   `key: value` per line, and git markers get distinct highlight groups. S013
-  (scratch buffers hiding the sidebar) and S015 (mute explanation) remain open,
-  so R-92 is not Done. Regressions also cover cursor hover only on reference
+  (scratch buffers hiding the sidebar) is now fixed: local/synth snippets open
+  in the code window with a `q` mapping back, network maps open only a float,
+  sound names are highlighted as keys, and custom maps can be added for the
+  session. Regressions check the sidebar keeps its buffer, no scratch buffer is
+  opened for maps, and custom maps clear on shutdown. S015 (mute explanation)
+  remains open, so R-92 is not Done. Regressions also cover cursor hover only on reference
   rows, `<` / `>` / `<S-Tab>` section cycling, `?` keybind help closing on q and
   cursor movement, `S` split opening, the default width fitting the tab row
   with a separator, and optional devicons with a local fallback.
+- On 2026-12-13 a fresh opt-in run recorded S001-open `fail` ("the `?` does
+  nothing") in
+  [`2026-12-13T10-35-28-261Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-13T10-35-28-261Z.jsonl).
+  Entering the keybind help float emitted a `CursorMoved` at the initial cursor
+  position, and the `once` autocmd closed the float before it could be read.
+  `M.show_keys()` now ignores that initial event and closes only after a real
+  cursor move; a failures-first regression in `tests/unit/sidebar_spec.lua`
+  was confirmed to fail against the pre-fix code. `NO_COLOR=1 make verify`
+  passed 509/509 checks across 53 specs and `git diff --check` was clean. The
+  checklist needs a fresh operator run (`--resume` skips only passes, so
+  S001-open will be retried).
+- On 2026-12-13 a second opt-in run recorded 4 pass, 2 fail, 0 skip, 1 note,
+  with S003-detail and S006-filter `fail` in
+  [`2026-12-13T10-41-13-050Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-13T10-41-13-050Z.jsonl).
+  The S003 note reported long example lines breaking mid-word or ending in
+  `@` padding: `hover` used `open_preview`, which enabled `wrap` but neither
+  wrapped the lines nor set `linebreak`, unlike `M.detail` / `M.example`. The
+  preview now uses the same bounded word wrapping, grows its height with the
+  wrapped lines, and breaks any residual long word on whitespace. The S007
+  note clarified that S006 was searched as `gain()`, which the plain substring
+  filter could not match. `/` now normalizes a method-call form (`gain()`,
+  `.gain()`) to the bare name before filtering and shows the effective query.
+  Failures-first regressions in `tests/unit/sidebar_spec.lua` were confirmed to
+  fail against the pre-fix code. `NO_COLOR=1 make verify` passed 513/513 Lua
+  checks across 53 specs, 143/143 helper checks, the health report, and
+  `git diff --check`. The checklist needs a fresh operator run for S003 and
+  S006.
+- On 2026-12-13 the sidebar filter was extended so a function's synonyms are
+  search keys and matching is case-insensitive fuzzy (in-order characters).
+  `/` now opens a one-line `strdl://sidebar/filter` float whose
+  `TextChanged`/`TextChangedI` autocmd refreshes the catalogue on every change;
+  Enter applies and Esc or `<C-c>` restores the pre-prompt filter.
+  `tests/unit/reference_spec.lua` covers name, synonym, case, fuzzy and empty
+  queries; `tests/unit/sidebar_spec.lua` covers live narrowing, apply and
+  cancel. These regressions were confirmed to fail against the pre-change code
+  (the old `vim.ui.input` path also blocked the headless spec until stubbed).
+- Example text in sidebar floats is wrapped at complete Strudel calls. A
+  formatter-style pass splits a line with several chained methods into one
+  method per line, and the wrapper keeps each call (parentheses and quoted
+  strings) whole instead of hard-splitting it. `tests/unit/sidebar_spec.lua`
+  covers chain formatting in the example float, a call wider than the float
+  that must stay intact, and hover-preview chain boundaries; all three were
+  confirmed to fail against the pre-change code. `NO_COLOR=1 make verify`
+  passed 521/521 checks across 53 specs, the health report, and
+  `git diff --check`. A real-data spot check rendered `wt`, `warp`,
+  `compressor`, `s` and `note` examples with no call split.
 - Reference picker: `tests/unit/reference_picker_spec.lua` covers filtering,
   formatted rows, plain-title preview, action validation, the `<C-i>`
   insert-example path, and the Telescope extension export. `:StrdlReference`
@@ -623,8 +755,8 @@ or contacts a network service. Interactive manual sessions (`make dev-session`
 and `make visual-session`) are also outside the gate: `visual-session` is an
 interactive image-only inline check for observation, not assertion.
 
-- `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned `strudel-lsp-server` (currently `@1.4.0`); open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake. Historically this check passed against pinned `1.0.0` and, advisory only, `1.1.0`. An advisory run against the local `1.2.0` checkout (the same contract as `1.2.1`) attached with the exact three settings keys and answered `documentSymbol`. On 2026-12-03 the opt-in check also passed against the **installed `strudel-lsp-server@1.2.1`** binary under `stdpath('data')/strdl/npm/node_modules/.bin/`: PASS, exact settings and `documentSymbol`. On 2026-12-04 it passed against the **installed `strudel-lsp-server@1.3.0`** binary at the same path after the opt-in bootstrap refresh: `PASS: published-v1 server attached with exact settings and answered documentSymbol`. On 2026-12-10 it passed against the **installed `strudel-lsp-server@1.4.0`** binary at `stdpath('data')/strdl/npm/node_modules/.bin/strudel-lsp-server`: `PASS: published-v1 server attached with exact settings and answered documentSymbol`. This closes roadmap R-74.
-- `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into `stdpath('data')/strdl/parser`. On 2026-12-03 a real run completed with no global npm mutation; health then reported the resolved LSP command, version `1.2.1`, and parser pin `2.1.0` verified. Required gates never invoke it. On 2026-12-04, with explicit approval, the stale `stdpath('data')/strdl/npm` and `.../parser` directories were removed and `make bootstrap` installed `1.3.0` / built `2.1.1` without global npm mutation; health then reported LSP version `1.3.0` and parser pin `2.1.1` verified.
+- `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned `strudel-lsp-server` (currently `@1.5.0`); open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake. Historically this check passed against pinned `1.0.0` and, advisory only, `1.1.0`. An advisory run against the local `1.2.0` checkout (the same contract as `1.2.1`) attached with the exact three settings keys and answered `documentSymbol`. On 2026-12-03 the opt-in check also passed against the **installed `strudel-lsp-server@1.2.1`** binary under `stdpath('data')/strdl/npm/node_modules/.bin/`: PASS, exact settings and `documentSymbol`. On 2026-12-04 it passed against the **installed `strudel-lsp-server@1.3.0`** binary at the same path after the opt-in bootstrap refresh: `PASS: published-v1 server attached with exact settings and answered documentSymbol`. On 2026-12-10 it passed against the **installed `strudel-lsp-server@1.4.0`** binary at `stdpath('data')/strdl/npm/node_modules/.bin/strudel-lsp-server`: `PASS: published-v1 server attached with exact settings and answered documentSymbol`. On 2026-12-13 it passed against the **installed `strudel-lsp-server@1.5.0`** binary at the same path after an approved opt-in bootstrap: `PASS: published-v1 server attached with exact settings and answered documentSymbol`. This closes roadmap R-74.
+- `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into `stdpath('data')/strdl/parser`. On 2026-12-03 a real run completed with no global npm mutation; health then reported the resolved LSP command, version `1.2.1`, and parser pin `2.1.0` verified. Required gates never invoke it. On 2026-12-04, with explicit approval, the stale `stdpath('data')/strdl/npm` and `.../parser` directories were removed and `make bootstrap` installed `1.3.0` / built `2.1.1` without global npm mutation; health then reported LSP version `1.3.0` and parser pin `2.1.1` verified. On 2026-12-13, with explicit approval, `make bootstrap` installed `1.5.0` and rebuilt `2.1.1` without global npm mutation; health then reported LSP version `1.5.0` matching the pin.
 - `tests/integration/real_native_img.sh` (`make real-native-img`,
   `STRDL_REAL_NATIVE_IMG=1`): opt-in Neovim 0.13 `vim.ui.img` check. It runs in a
   real TUI (not `--headless`) because `_supported()` needs `stdout_tty`. Outside
@@ -747,7 +879,7 @@ interactive image-only inline check for observation, not assertion.
 - `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-perf`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It captures a real draw PNG frame burst as transport/export evidence (not a Neovim visual surface), runs heavier no-autostart evaluations while frames continue, checks frame ordering/payload metadata, and reads advisory helper counters directly without adding a protocol method. It prints counters and durations only, never composition text or base64 frames, and is excluded from required gates.
 - `tests/integration/real_engine_controls.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-controls`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It verifies a real no-autostart evaluation, client-visible cancellation of a delayed in-flight evaluation by `stop`, and the Lua panic control sequence (`mute`, `stop`, `hush`) against the real mirror. It adds a short local delay only to `evaluate` so cancellation is deterministic; engine work that already started may still finish in the page but its result is suppressed as `skipped`/`control_cancelled`. It prints counters and outcomes only, never composition text or base64 payloads, and is excluded from required gates.
 - `tests/integration/real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`): run with an actual `telescope.nvim` install; assert `:Telescope`, extension registration, snippet entries, preview lines, and all three shared action names. Interactive preview highlighting and key mappings are printed as a manual check.
-- `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim across the 0.11 function API and 0.12 numeric field, confirm the pinned parser version, parse both official query files, and assert an active highlighter with real `highlights.scm` captures. On 2026-12-10 under Neovim 0.12.6 it passed: `PASS: ABI 15, pinned parser 2.1.1, both official queries parse, and 14 highlight captures are active`. This closes roadmap R-74.
+- `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim across the 0.11 function API and 0.12 numeric field, confirm the pinned parser version, parse both official query files, and assert an active highlighter with real `highlights.scm` captures. On 2026-12-10 under Neovim 0.12.6 it passed: `PASS: ABI 15, pinned parser 2.1.1, both official queries parse, and 14 highlight captures are active`. On 2026-12-13 it passed again against the parser rebuilt by the approved bootstrap: the same `PASS: ABI 15, pinned parser 2.1.1, both official queries parse, and 14 highlight captures are active`. This closes roadmap R-74.
 - `tests/integration/real_export.sh` (planned): with real `@strudel` packages, verify WAV/PNG/event-log exports to a temporary local directory and confirm audio reinitialization; no network.
 - `tests/integration/opt_in_io.sh` (planned): opt-in OSC/WebMIDI smoke checks against locally started fake peers only.
 - `tests/integration/node26.sh` (planned): repeat the helper/protocol layers on Node 26 as an opt-in compatibility check.

@@ -11,6 +11,7 @@
       "params": [{ "name": "pattern", "description": "note pattern" }],
       "examples": ["note(\"c a f e\")"],
       "synonyms": ["nt"],
+      "tags": ["melodic", "pitch"],
       "source": "core/fixture.mjs",
       "category": "Controls"
     },
@@ -21,6 +22,7 @@
       "params": [],
       "examples": [],
       "synonyms": [],
+      "tags": ["dynamics", "volume"],
       "source": "core/fixture.mjs",
       "category": "Controls"
     }

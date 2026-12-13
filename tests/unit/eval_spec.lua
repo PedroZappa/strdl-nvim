@@ -388,6 +388,34 @@ test.run('config on_save installs the save eval gate', function()
   ui.clear_all()
 end)
 
+test.run('save eval refreshes the sidebar like pressing R', function()
+  local original_sidebar = package.loaded['strdl.sidebar']
+  local refreshed = 0
+  package.loaded['strdl.sidebar'] = {
+    refresh = function()
+      refreshed = refreshed + 1
+    end,
+  }
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("bd")' })
+
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(#requests, 1, 'save eval still runs')
+  test.eq(refreshed, 1, 'the sidebar is refreshed after the save eval')
+
+  eval.set_save_eval(false)
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(refreshed, 1, 'disabled save eval does not refresh the sidebar')
+  eval.set_save_eval(true)
+  vim.bo[bufnr].filetype = 'lua'
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(refreshed, 1, 'non-Strudel saves do not refresh the sidebar')
+
+  package.loaded['strdl.sidebar'] = original_sidebar
+  ui.clear_all()
+end)
+
 test.run('explicit line and selection scopes keep the source buffer unchanged', function()
   local adapter, requests = make_adapter(false)
   setup_runtime(adapter)

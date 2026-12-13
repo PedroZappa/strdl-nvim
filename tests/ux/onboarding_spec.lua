@@ -40,6 +40,42 @@ test.run('dashboard reports session state and common actions', function()
   test.eq(dashboard.open({}), bufnr, 'reopening reuses the dashboard buffer')
 end)
 
+test.run('dashboard colors structure and status values for scanning', function()
+  local bufnr = dashboard.open({})
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, dashboard.NS, 0, -1, { details = true })
+  test.ok(#marks > 0, 'dashboard applies highlight extmarks')
+
+  local groups = {}
+  for _, mark in ipairs(marks) do
+    groups[mark[4].hl_group] = true
+  end
+  for _, group in ipairs({
+    'StrdlDashboardTitle', 'StrdlDashboardSection', 'StrdlDashboardKey',
+    'StrdlDashboardValue', 'StrdlDashboardCommand', 'StrdlDashboardNote',
+  }) do
+    test.ok(groups[group], 'dashboard uses ' .. group)
+  end
+  for _, name in ipairs({
+    'StrdlDashboardTitle', 'StrdlDashboardSection', 'StrdlDashboardKey',
+    'StrdlDashboardValue', 'StrdlDashboardGood', 'StrdlDashboardWarn',
+    'StrdlDashboardBad', 'StrdlDashboardOff', 'StrdlDashboardCommand',
+    'StrdlDashboardNote',
+  }) do
+    test.eq(vim.fn.hlexists(name), 1, name .. ' is an overridable highlight group')
+  end
+
+  test.eq(dashboard.value_group('consent', 'granted'), 'StrdlDashboardGood',
+    'granted consent reads as good')
+  test.eq(dashboard.value_group('consent', 'not granted'), 'StrdlDashboardWarn',
+    'missing consent reads as needing attention')
+  test.eq(dashboard.value_group('state', 'error'), 'StrdlDashboardBad',
+    'an error state reads as bad')
+  test.eq(dashboard.value_group('state', 'absent'), 'StrdlDashboardOff',
+    'an absent state reads as inactive')
+  test.eq(dashboard.value_group('auto_eval', 'false'), 'StrdlDashboardOff',
+    'a disabled toggle reads as inactive')
+end)
+
 test.run('api onboarding entry points delegate to tutorial and dashboard', function()
   local tutorial_open = tutorial.open
   local dashboard_open = dashboard.open

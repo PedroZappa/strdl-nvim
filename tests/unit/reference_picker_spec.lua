@@ -50,4 +50,117 @@ test.run('reference picker is exported through the telescope extension', functio
   test.eq(type(extension.exports.reference), 'function', 'reference picker export exists')
 end)
 
+test.run('built-in fuzzy picker filters as you type and inserts with <C-i>', function()
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, { 'note("c4")' })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(picker.fuzzy_pick({ bufnr = code_buf }), true, 'fuzzy picker opens')
+  local windows = {}
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == win then seen = true end
+    end
+    if not seen then windows[#windows + 1] = win end
+  end
+  test.eq(#windows, 2, 'picker and preview floats open')
+  local picker_buf
+  for _, win in ipairs(windows) do
+    local buf = vim.api.nvim_win_get_buf(win)
+    if vim.api.nvim_buf_get_name(buf) == 'strdl://reference/picker' then
+      picker_buf = buf
+    end
+  end
+  test.ok(picker_buf ~= nil, 'picker buffer is named')
+
+  vim.api.nvim_buf_set_lines(picker_buf, 0, 1, false, { '> nt' })
+  vim.api.nvim_exec_autocmds('TextChangedI', { buffer = picker_buf })
+  local lines = vim.api.nvim_buf_get_lines(picker_buf, 0, -1, false)
+  local has_gain, has_note = false, false
+  for _, line in ipairs(lines) do
+    if line:find('gain', 1, true) then has_gain = true end
+    if line:find('note', 1, true) then has_note = true end
+  end
+  test.eq(has_note, true, 'fuzzy query matches the note synonym')
+  test.eq(has_gain, false, 'non-matching gain is hidden')
+
+  local insert
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
+    if mapping.lhs == '<C-I>' and type(mapping.callback) == 'function' then
+      insert = mapping.callback
+    end
+  end
+  test.ok(insert ~= nil, '<C-i> is mapped')
+  insert()
+  local inserted = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
+  local found = false
+  for _, line in ipairs(inserted) do
+    if line:find('note("c a f e")', 1, true) then found = true end
+  end
+  test.eq(found, true, '<C-i> inserts the selected example at the code buffer')
+  for _, win in ipairs(windows) do
+    test.eq(vim.api.nvim_win_is_valid(win), false, 'picker floats close after the action')
+  end
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
+test.run('reference picker preview colours key labels like float docs', function()
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(picker.fuzzy_pick({ bufnr = code_buf, filter = 'note' }), true, 'picker opens')
+  local preview_buf, picker_buf
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == win then
+        seen = true
+      end
+    end
+    if not seen then
+      local buf = vim.api.nvim_win_get_buf(win)
+      local name = vim.api.nvim_buf_get_name(buf)
+      if name == 'strdl://reference/picker-preview' then
+        preview_buf = buf
+      elseif name == 'strdl://reference/picker' then
+        picker_buf = buf
+      end
+    end
+  end
+  test.ok(preview_buf ~= nil, 'preview float exists')
+  if preview_buf then
+    local lines = vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false)
+    local row
+    for index, line in ipairs(lines) do
+      if line:find('source:', 1, true) then
+        row = index
+        break
+      end
+    end
+    test.ok(row ~= nil, 'preview shows the source field')
+    if row then
+      local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_fields']
+      test.ok(ns ~= nil, 'field namespace exists')
+      local marked = false
+      for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(preview_buf, ns,
+        { row - 1, 0 }, { row, 0 }, { details = true })) do
+        if mark[4].hl_group == 'StrdlConsoleKey' then
+          test.eq(lines[row]:sub(mark[3] + 1, mark[4].end_col), 'source',
+            'preview key mark covers only the label')
+          marked = true
+        end
+      end
+      test.eq(marked, true, 'preview key label is highlighted')
+    end
+  end
+  if picker_buf then
+    for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
+      if mapping.lhs == '<Esc>' and type(mapping.callback) == 'function' then
+        mapping.callback()
+        break
+      end
+    end
+  end
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
 test.finish()

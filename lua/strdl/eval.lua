@@ -675,6 +675,20 @@ function M.history(opts)
   return out
 end
 
+-- A save-triggered eval refreshes the sidebar the same way pressing R does,
+-- after the run has been recorded. Defer out of fast helper-event contexts.
+local function refresh_sidebar_after_eval()
+  local ok, sidebar = pcall(require, 'strdl.sidebar')
+  if not ok or type(sidebar.refresh) ~= 'function' then
+    return
+  end
+  if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+    vim.schedule(function() pcall(sidebar.refresh) end)
+  else
+    pcall(sidebar.refresh)
+  end
+end
+
 local function ensure_autocmds()
   if autocmds_ready then
     return
@@ -715,7 +729,7 @@ local function ensure_autocmds()
       end
       -- A save-triggered eval is a manual-style eval: it honours consent and
       -- runtime.eval.autostart so playback can actually update on save.
-      M.eval({ scope = 'buffer', bufnr = args.buf })
+      M.eval({ scope = 'buffer', bufnr = args.buf }, refresh_sidebar_after_eval)
     end,
     desc = 'strdl.nvim evaluate the buffer after a Strudel file is saved',
   })

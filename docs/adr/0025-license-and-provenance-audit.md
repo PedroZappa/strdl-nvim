@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-03
 - **Relates to:** [ADR-0020](0020-local-strudel-assets.md), [ADR-0021](0021-hydra-local-assets.md), [ADR-0022](0022-upgrade-package-pins.md)
-- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (pins now `1.4.0` / `2.1.1`; both keep AGPL-3.0-only per npm metadata, so license provenance is unchanged)
+- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (pins advanced to `1.4.0` / `2.1.1`), [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser `2.1.1`; both keep AGPL-3.0-only per npm metadata, so license provenance is unchanged)
 
 ## Context
 
@@ -24,7 +24,8 @@ The audited inventory is:
 | `@strudel/web` | 1.3.0 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
 | `@strudel/repl` | 1.3.0 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
 | `@strudel/draw` | 1.2.6 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
-| `@strudel/reference` | 1.2.2 | AGPL-3.0-or-later | Vendored ESM + `LICENSE`; filtered offline JSON data under `lua/strdl/data/reference.json` |
+| `@strudel/reference` | 1.2.2 | AGPL-3.0-or-later | Vendored ESM + `LICENSE`, retained as the pinned published artifact |
+| Strudel live REPL docs | 1.2.5 (fetched 2026-12-13) | AGPL-3.0-or-later | `dist/live-docs.json` extracted from the public `strudel.cc` REPL bundle; `PROVENANCE.md` records the source; filtered offline JSON under `lua/strdl/data/reference.json` |
 | `@strudel/hydra` | 1.2.6 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
 | `hydra-synth` | 1.4.0 | AGPL-3.0 (`LICENSE` text) | Vendored dist + `LICENSE` |
 | `playwright-core` | 1.65.1 from lockfile | Apache-2.0 | Optional npm dependency, not vendored into `public/vendor` |
@@ -39,11 +40,13 @@ vendoring script already does. Apache-2.0 `playwright-core` is an optional
 dependency used to drive a local browser and is not bundled as vendored source;
 its license remains in `node_modules`. No license conflict blocks `v1.0.0`.
 
-The `@strudel/reference` JSON under `lua/strdl/data/reference.json` is a
-filtered derivative of the vendored ESM dataset. It keeps the upstream license,
-records the source version and transformation in the file itself, and is
-regenerated only by the opt-in `make reference-refresh` (ADR-0039). No source is
-copied into Lua.
+The reference JSON under `lua/strdl/data/reference.json` is version 2: a
+filtered derivative of the newer Strudel REPL docs dataset. It keeps the
+upstream AGPL-3.0-or-later license, records the source and transformation in the
+file itself, and is regenerated only by the opt-in `node
+scripts/build-reference.mjs` (ADR-0039). The original published
+`@strudel/reference@1.2.2` ESM artifact and its `LICENSE` remain vendored. No
+source is copied into Lua.
 
 `strudel-atlas` remains excluded from distribution until its license is resolved.
 No atlas data is copied into this repository, and hover/completion continue to

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Superseded in part by:** [ADR-0022](0022-upgrade-package-pins.md) (published pin advanced to `1.2.1`), [ADR-0029](0029-upgrade-language-tooling-pins.md) (published pin now `1.4.0`; conservative capability matrix unchanged)
+- **Superseded in part by:** [ADR-0022](0022-upgrade-package-pins.md) (published pin advanced to `1.2.1`), [ADR-0029](0029-upgrade-language-tooling-pins.md) (published pin advanced to `1.4.0`), [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (published pin now `1.5.0`; conservative capability matrix unchanged)
 
 ## Context
 

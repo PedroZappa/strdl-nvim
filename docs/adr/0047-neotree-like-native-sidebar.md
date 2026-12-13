@@ -35,7 +35,10 @@ preview), and better window quality of life. Research on 2026-12-12 confirmed:
    (`id`, `name`, `type`, `children`, `expanded`). Expansion state survives a
    refresh. `<CR>`/`o` toggle directories; `h`/`l` collapse/expand; `<Tab>`
    remains the section-switch key; selecting a file still opens it in the code
-   buffer without evaluating it.
+   buffer without evaluating it. On 2026-12-13 the top row also gained
+`<Left>`/`<Right>` tab selection on that row with `<CR>` confirmation, and
+`##` section headers gained an accent highlight (both implemented locally with
+no new dependency); `<Tab>` remains the direct section-switch key.
 3. Add explorer extras with no new dependency:
    - text icons from a small built-in type/extension table with an ASCII
      fallback, so no icon plugin or font assumption is introduced;

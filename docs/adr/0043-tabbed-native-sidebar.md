@@ -40,7 +40,10 @@ Available local data was audited:
    `:vertical resize`, `<C-w>>`/`<C-w><`, and mouse drags work; `+`/`-` also
    resize it. Method rows show only names; descriptions appear in an LSP-style
    hover that opens immediately on cursor movement or `K` and is placed to the
-   left of the split, not on top of it. No third-party plugin is added.
+   left of the split, not on top of it. No third-party plugin is added. On
+   2026-12-13 `p`/`P` were added for a non-focusing file preview on pattern rows
+   that follows arrow-key cursor movement; it opens no file and evaluates
+   nothing.
 2. Add a top tab row with five sections: **patterns**, **sounds**,
    **reference**, **console**, **settings**. Selection works with keys `1`–`5`,
    `<Tab>`, `<CR>` on a tab line, and a native `<LeftMouse>` mapping on the tab
@@ -55,6 +58,33 @@ Available local data was audited:
    and the seven network sample maps from ADR-0031 as **display-only names**
    registered by the hidden page. The sidebar never fetches, caches, or
    registers them itself; no new consent or network path is introduced.
+   `<CR>` on a local sample or synth opens a `strdl://sidebar/sound` snippet in
+   the code window (not over the sidebar) with a `q` mapping back and a playable
+   pattern. Hovering, `K` or `<CR>` on a network map opens a focusable float
+   beside the sidebar showing the map's `samples('<url>')` call. It does not
+   take focus when opened, but the mouse can click into it to select and copy
+   its text; `y` copies the call to the clipboard, `q`/`<Esc>` closes it, and
+   moving off the row closes the cursor-driven instance. Nothing is fetched or
+   evaluated automatically. Offline synth rows use the same focusable, copyable
+   float on hover or `K`, showing the oscillator waveform, alias, a playable
+   example and references to the bundled `s`, `note`, `partials` and `phases`
+   docs. The content is curated from the pinned `@strudel/web`
+   `registerSynthSounds` list, not the bundled reference entries for `sine`,
+   `saw` and `square`, which document signal functions of the same names.
+   `<CR>` still inserts a playable synth snippet in the code window, and `i`
+   on any sound row inserts the map `samples('<url>')` call or the synth/local
+   snippet at the cursor of the code window the sidebar was opened from. Both
+   floats use an `## Example` heading so their code lines receive the same
+   pinned Strudel Tree-sitter highlighting as reference example floats.
+   A `Custom sample maps (session-only)` group and an
+   `Add custom sample map` row prompt for a URL and optional display name.
+   Custom maps are display-only, bounded by `MAX_CUSTOM_MAPS`, and cleared by
+   `shutdown()`: no config file is written and no protocol/runtime path changes.
+   The settings value prompt and both custom-map prompts use a sidebar-owned
+   `strdl://sidebar/input` one-line float with `<CR>` to confirm and `<Esc>` or
+   `<C-c>` to cancel, so dismissal does not depend on the user's
+   `vim.ui.input` provider.
+   Sound-row key names use the existing `StrdlConsoleKey` highlight.
 5. `console` is a read-only aggregate of status, bounded recent logs, advisory
    perf counters, and event-schema names, refreshed with `R`.
 6. `settings` shows `config.get()` plus validated editable settings through a
@@ -115,6 +145,47 @@ Available local data was audited:
 - `NO_COLOR=1 make verify` stays green and inline visuals remain off until
   `:StrdlVisual on`.
 - Manual checklist results are recorded before R-84 is marked Done.
+
+## Amendment: command focus
+
+A later user request changes the command UX: `:StrdlSidebar` and
+`:StrdlSidebar <section>` now move the cursor into the sidebar after opening.
+With the Reference section active, focus lands on the first category folder so
+the tab row and headings are skipped; in the other sections it lands on the
+active tab. This supersedes the "never steals focus" criterion above for the
+command only. `strdl.sidebar.open()` still leaves focus in the
+calling window, and `strdl.sidebar.focus()` is the explicit API for the same
+behavior. Hover, detail, and preview floats remain non-focusing, `:StrdlSidebar
+<word>` still shows only the bottom-right popup, and closing the sidebar still
+restores focus to the window that was current when it opened.
+
+## Amendment: Current section removed
+
+The static `## Current` panel is removed; the Reference tab now starts at
+`## Reference`. It rendered a four-line preview of a pinned word but registered
+no row in `entry_at`/`node_at`/`resource_at`, so `<CR>`, `K` and `p` did nothing
+on it, and with `follow_cursor` off by default it only displayed a stale hint.
+`strdl.sidebar.pin(word)` and `reference.sidebar.follow_cursor` remain as the
+default word for `strdl.sidebar.detail()` and `strdl.sidebar.example()` when
+called without a word; no config key or public API is removed.
+
+## Amendment: web REPL settings mapping (2026-12-13)
+
+The settings tab also mirrors the Strudel web REPL settings. Where a web
+setting has a real client equivalent it becomes a live, validated, session-only
+edit: audio output device, maximum polyphony and multi-channel orbits map to
+`runtime.audio.*` (allowlisted in `config.set`, applied by the hidden engine on
+the next `hello`/`connect`); highlight events, auto-completion, flashing and
+auto-eval mode map to existing sidebar-editable paths. Auto-eval stays
+refresh-only: it can never start a set. Browser-only settings (engine target,
+theme, fonts, keybinding scheme, panel position, CodeMirror editor toggles,
+tab sync, CSS animations) are informational rows labelled read-only whose hover
+names the Neovim facility that replaces them; no new config key, localStorage
+write, helper protocol change or hidden-page setting is introduced. `More
+Settings`, `Hide action buttons` and `Zen Mode` are local display choices, and
+`Reset Settings` restores session-only edits to `setup()` defaults. ADR-0032's
+rejection of a browser editor in Neovim remains the reason these are not real
+toggles here.
 
 ## Related decisions
 

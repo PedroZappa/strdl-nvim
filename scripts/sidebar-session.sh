@@ -18,7 +18,8 @@ usage() {
     'The default buffer is tests/fixtures/sidebar/checklist.strudel, which' \
     'contains the commands for every checklist case.' \
     'Environment: STRDL_SIDEBAR_FILE, STRDL_SIDEBAR_ENABLE (1|0),' \
-    'STRDL_SIDEBAR_WIDTH, STRDL_SIDEBAR_FOLLOW (1|0), STRDL_SIDEBAR_PIN,' \
+    'STRDL_SIDEBAR_WIDTH, STRDL_SIDEBAR_COLUMNS (screen columns for wide layouts),' \
+    'STRDL_SIDEBAR_FOLLOW (1|0), STRDL_SIDEBAR_PIN,' \
     'STRDL_SIDEBAR_FILTER, STRDL_SIDEBAR_SECTION, STRDL_SIDEBAR_OPEN (1|0),' \
     'STRDL_SIDEBAR_ICONS (1|0), STRDL_SIDEBAR_CASE, and STRDL_DEVICONS_PATH.' \
     'An installed nvim-web-devicons is auto-detected from the data directory;' \
@@ -77,6 +78,10 @@ vim.opt.runtimepath:prepend($(lua_string "$plugin_root"))
 $devicons_runtime
 vim.cmd.filetype('plugin indent on')
 vim.opt.mouse = 'a'
+local checklist_columns = tonumber($(lua_string "${STRDL_SIDEBAR_COLUMNS:-}"))
+if checklist_columns then
+  vim.opt.columns = checklist_columns
+end
 vim.g.loaded_strdl = 1
 require('strdl').setup({
   config_version = 1,
@@ -84,7 +89,7 @@ require('strdl').setup({
   reference = {
     sidebar = {
       enable = $(lua_string "${STRDL_SIDEBAR_ENABLE:-1}") == '1',
-      width = tonumber($(lua_string "${STRDL_SIDEBAR_WIDTH:-40}")) or 40,
+      width = tonumber($(lua_string "${STRDL_SIDEBAR_WIDTH:-52}")) or 52,
       follow_cursor = $(lua_string "${STRDL_SIDEBAR_FOLLOW:-0}") == '1',
       icons = $(lua_string "$icons") == '1',
     },

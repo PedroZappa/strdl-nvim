@@ -218,7 +218,7 @@ vendor-strudel: ## Copy installed Strudel ESM builds into public/vendor
 	@echo "$(YEL)* $(_SUCCESS) Strudel assets vendored$(D)"
 
 reference-refresh: vendor-strudel ## Opt-in: rebuild the offline editor reference dataset
-	@echo "$(YEL)Building offline reference data from the vendored package...$(D)"
+	@echo "$(YEL)Building offline reference data from the vendored Strudel docs...$(D)"
 	@node scripts/build-reference.mjs
 	@echo "$(YEL)* $(_SUCCESS) Offline reference data rebuilt$(D)"
 

@@ -6,4 +6,5 @@
 //   5. Expect an inline image below this line; .color("red") should tint
 //      active cells. Without Neovim 0.13+ vim.ui.img, no visual is rendered.
 //   6. :StrdlVisual off then :StrdlQuit
+note("c4 e4 g4").color("purple")._pianoroll()
 note("c4 e4 g4").color("red")._pianoroll()

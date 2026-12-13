@@ -16,7 +16,7 @@ This specification defines a Neovim plugin for Strudel live coding. It is ground
 - [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md)
 - [ADR index](docs/adr/README.md): decisions 0001–0041, including [0012](docs/adr/0012-explicit-autoplay-consent.md) (audio consent), [0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability), [0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions), [0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API), [0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals), [0017](docs/adr/0017-linux-macos-first-release-platforms.md) (platforms), [0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace trust), [0019](docs/adr/0019-capture-export-and-external-io.md) (I/O), [0020](docs/adr/0020-local-strudel-assets.md) and [0021](docs/adr/0021-hydra-local-assets.md) (local assets), [0022](docs/adr/0022-upgrade-package-pins.md) (pins), [0023](docs/adr/0023-opt-in-tooling-bootstrap.md) (bootstrap), [0024](docs/adr/0024-v1-api-stability.md) (API tiers), [0025](docs/adr/0025-license-and-provenance-audit.md) (licensing), [0026](docs/adr/0026-privacy-and-security-boundaries.md) (privacy), [0027](docs/adr/0027-language-tooling-evolution-decisions.md) (language tooling), and [0028](docs/adr/0028-visual-performance-and-export-decisions.md) (visual/export performance), and [0041](docs/adr/0041-image-only-inline-visuals.md) (image-only inline visuals, superseding earlier visual decisions).
 
-Locked decisions: `strdl.nvim`; Lua module `strdl`; commands `:Strdl*` with health at `:checkhealth strdl` (`:StrdlHealth` is an alias); filetype `strudel` for `.strudel`/`.strdl`; Neovim 0.11+ built-in `vim.lsp` with no mandatory `nvim-lspconfig`; published `strudel-lsp-server@1.4.0` over stdio with only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`; Tree-sitter ABI 15 with parser pin `tree-sitter-strudel@2.1.1`, language `strudel`, scope `source.strdl`, and only `highlights.scm` + `locals.scm`; a **hidden headless Strudel engine with no visible browser window** owned by a local Node helper; **image-only inline visuals** (real `@strudel/draw` canvas PNG frames rendered by `image.nvim`), with no text/ASCII rendering, no managed visual windows or layouts, and no backend fallback ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md)); an **optional Telescope snippets extension** with `vim.ui.select` fallback; no auto-eval-on-pick; whole-buffer eval as the canonical default with explicit fragments; no telemetry; Linux/macOS as first-release supported platforms, with Windows later/best-effort.
+Locked decisions: `strdl.nvim`; Lua module `strdl`; commands `:Strdl*` with health at `:checkhealth strdl` (`:StrdlHealth` is an alias); filetype `strudel` for `.strudel`/`.strdl`; Neovim 0.11+ built-in `vim.lsp` with no mandatory `nvim-lspconfig`; published `strudel-lsp-server@1.5.0` over stdio with only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`; Tree-sitter ABI 15 with parser pin `tree-sitter-strudel@2.1.1`, language `strudel`, scope `source.strdl`, and only `highlights.scm` + `locals.scm`; a **hidden headless Strudel engine with no visible browser window** owned by a local Node helper; **image-only inline visuals** (real `@strudel/draw` canvas PNG frames rendered by `image.nvim`), with no text/ASCII rendering, no managed visual windows or layouts, and no backend fallback ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md)); an **optional Telescope snippets extension** with `vim.ui.select` fallback; no auto-eval-on-pick; whole-buffer eval as the canonical default with explicit fragments; no telemetry; Linux/macOS as first-release supported platforms, with Windows later/best-effort.
 
 ## 1. Purpose
 
@@ -82,7 +82,7 @@ Priority: **P0** = first release, **P1** = important follow-up, **P2** = later/o
 | --- | --- | --- | --- |
 | F-01 | Filetype and buffer setup | P0 | Detect `.strudel` / `.strdl`, set options, start Tree-sitter and LSP. |
 | F-02 | Tree-sitter highlighting and structure | P0 | Register the ABI 15 parser, load official queries, folds, incremental selection. |
-| F-03 | LSP lifecycle | P0 | Launch `strudel-lsp-server@1.4.0` over stdio, attach per root, sync settings. |
+| F-03 | LSP lifecycle | P0 | Launch `strudel-lsp-server@1.5.0` over stdio, attach per root, sync settings. |
 | F-04 | Completion, hover, signature help | P0 | Surface LSP features with live-coding-friendly mappings. |
 | F-05 | Diagnostics UX | P0 | Conservative, non-blocking diagnostics with mute/toggle controls. |
 | F-06 | Headless runtime engine | P0 | Start a hidden Chromium-backed Strudel engine through a local Node helper. |
@@ -123,7 +123,7 @@ Priority: **P0** = first release, **P1** = important follow-up, **P2** = later/o
 Neovim buffer (filetype=strudel)
   ├── ftplugin / autocmds ───── buffer options, keymaps, statusline
   ├── Tree-sitter ───────────── highlighting, folds, eval node range
-  ├── vim.lsp ───────────────── strudel-lsp-server@1.4.0 over stdio
+  ├── vim.lsp ───────────────── strudel-lsp-server@1.5.0 over stdio
   │     └── completion, hover, diagnostics, symbols, semantic tokens, mini notation
   ├── snippets ──────────────── Telescope extension (optional)
   │     └── vim.ui.select fallback
@@ -206,7 +206,7 @@ tests/
 - Keep Tree-sitter syntax-only. All semantic knowledge comes from the LSP.
 - Ship official `highlights.scm` and `locals.scm` under `queries/strudel/`. Do not invent upstream queries that do not exist (`injections.scm`, `tags.scm`, `folds.scm`, `indents.scm`).
 - Detect an existing ABI 15 `strudel` parser automatically. Building the pinned `tree-sitter-strudel@2.1.1` parser requires `npm`, `tar`, and `tree-sitter` CLI >= 0.25 and is opt-in via `parser.auto_install = true` or `require('strdl.ts').install()`; no network or compiler side effect occurs by default.
-- The LSP contract targets the **published `1.4.0`** server. Its additive negotiated features (pull diagnostics, semantic-token range/delta, signature-help range) are deliberately not depended on; client gating stays conservative. Formatter-backed formatting is used only through capability-gated standard LSP formatting methods.
+- The LSP contract targets the **published `1.5.0`** server. Its additive negotiated features (pull diagnostics, semantic-token range/delta, signature-help range) are deliberately not depended on; client gating stays conservative. Formatter-backed formatting is used only through capability-gated standard LSP formatting methods.
 - The Node helper is optional: Tree-sitter and LSP work without it, and `provider = 'noop'` / `runtime.enable = false` are first-class modes.
 - Strudel has **no documented HTTP/WebSocket remote-evaluation endpoint**. The headless provider therefore runs the engine itself and controls it through the local Node helper, rather than requiring a visible page.
 - The engine is hidden by default. A visible debug mode may be added for troubleshooting, but it is not the normal workflow.
@@ -254,7 +254,7 @@ require('strdl').setup({
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.4.0',
+    pin = '1.5.0',
     -- Plugin convention only; the server does not define root markers.
     root_markers = { 'package.json', '.git' },
     settings = {
@@ -474,6 +474,7 @@ kept as aliases.
 | Normal | `<leader>sa` | Toggle auto-eval. |
 | Normal | `<leader>sv` | Toggle visual output. |
 | Normal | `<leader>sn` | Browse snippets (Telescope or fallback). |
+| Normal | `<leader>sb` | Open and focus the sidebar (refresh it when already open). |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin. |
 | Normal | `grr`, `grn`, `gra`, `gO` | References, rename, code action, document symbols (Neovim built-ins). |
 | Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases). |
@@ -504,7 +505,7 @@ Do not map `gr` alone; use Neovim's default `grr` for references. The plugin doe
 
 ### 9.2 LSP integration
 
-- Launch `strudel-lsp-server@1.4.0` over **stdio only**; there is no packaged TCP mode.
+- Launch `strudel-lsp-server@1.5.0` over **stdio only**; there is no packaged TCP mode.
 - Health check requires Node `^24 || ^26` and npm `>=11 <12`.
 - Resolve one client per plugin-chosen root; the server does not define root markers.
 - Published v1 advertises: incremental sync, completion (`.` trigger, resolve), hover, signature help (`(` and `,` triggers), definition, references, document highlight, call hierarchy, document/workspace symbols (with resolve), rename (prepare), formatting + range formatting, folding, selection ranges, inlay hints (off by default), semantic tokens, and code actions (`quickfix`, `refactor.inline`, `refactor.extract`).
@@ -577,7 +578,7 @@ Requirements:
 - Use a bundled local page based on `@strudel/web` (or `@strudel/repl`) so no public site is required. `runtime.engine.url` may override this for advanced users.
 - Launch Chromium with `--headless` and a remote-debugging port. No visible window is created in normal use. `connect` must fail with `engine_unavailable` if the bundled page does not produce a usable mirror; a placeholder "unavailable" mirror must not be treated as ready.
 - Evaluate through the page's Strudel transpiler path: the helper calls `window.strudelMirror.evaluate({ code, meta })` for every scope, and the bundled page applies the transpiler and `repl.evaluate(code, autostart, shouldHush)` internally. Never call raw `Function()` from the plugin.
-- Web Audio via `superdough` runs inside the hidden page. Audio output must be routed to the configured system output device; the validated knobs `maxPolyphony`, `multiChannelOrbits`, `audioDeviceName`, and `disableWorklets` (Lua `max_polyphony`, `multi_channel_orbits`, `audio_device_name`, `disable_worklets`) are forwarded by the headless provider, applied only when the handshake reports `@strudel/web` 1.3.0 or newer, and ignored safely by providers without audio support.
+- Web Audio via `superdough` runs inside the hidden page. Audio output must be routed to the configured system output device; the validated knobs `maxPolyphony`, `multiChannelOrbits`, `audioDeviceName`, and `disableWorklets` (Lua `max_polyphony`, `multi_channel_orbits`, `audio_device_name`, `disable_worklets`) are forwarded by the headless provider, applied only when the handshake reports `@strudel/web` 1.3.0 or newer, and ignored safely by providers without audio support. `max_polyphony`, `multi_channel_orbits` and `audio_device_name` are also session-only sidebar-editable paths; a change reaches the engine on the next `hello`/`connect`, never an already connected session. The `audio_device_name` row opens a local float picker: the plugin enumerates system outputs asynchronously with read-only OS commands (`pactl list sinks`, then `aplay -l` on Linux; `system_profiler SPAudioDataType` on macOS) and never starts the browser or contacts a network to build the list. The picker is a normal-mode list navigated with `j`/`k`, arrows and the mouse (long lists scroll with the cursor); `i` opens a filter row for incremental typing. It offers `Default` to clear the override and accepts a typed name for sinks the probe misses. The web REPL's other settings stay outside the protocol: browser editor/UI settings map to Neovim equivalents or read-only sidebar rows; see the ADR-0043 amendment.
 - **Consent:** `autoplay_gesture = false` means never simulate a gesture; `'prompt'` asks on first audio start. `:StrdlEnableAudio` / `strdl.grant_autoplay()` grant consent for the current session only, and the helper enforces consent independently. Health reports `not granted`, `prompt configured`, or `granted`. No persistent grant and no browser-profile persistence by default. See [ADR 0012](docs/adr/0012-explicit-autoplay-consent.md) (consent).
 - **Versioning:** every envelope is `strdl/1`. The handshake reports helper version, protocol version, bundled `@strudel` package versions, Chromium version, and capabilities; a protocol mismatch fails with an actionable health message. Local package metadata and the configured/discovered Chromium executable are resolved at handshake time; when a value cannot be resolved it stays `unavailable`/`unknown` and `:checkhealth strdl` warns explicitly. After a successful start, `:checkhealth strdl` prints the entire negotiated handshake (all five fields) with capability values, and `strdl.health_report()` includes it alongside perf counters and versioned status/event schemas; before handshake, values are reported as unavailable rather than guessed. Release docs pin the helper and bundled packages from `runtime-helper/package-lock.json`, and must not invent exact numbers. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
 - Read errors from `window.strudelMirror.repl.state.evalError`; promote this bridge to the first eval milestone. The hidden page dispatches structured `strudel.log` DOM custom events from its bounded log buffer, and the helper bridges them to versioned `StrdlLog` events.
@@ -751,7 +752,7 @@ Visuals are image-only inline placements under [ADR-0041](docs/adr/0041-image-on
 - Parser availability for `strudel`, including path and version where discoverable.
 - Query availability and load status for `highlights.scm` and `locals.scm`.
 - Node/npm versions as reported locally; the published server requires Node `^24 || ^26` and npm `>=11 <12`, Node 24 is the CI baseline, and Node 26 is accepted/opt-in. Health reports detected versions rather than enforcing the range itself.
-- `strudel-lsp-server@1.4.0` executable path and version, and LSP attach status for the current buffer.
+- `strudel-lsp-server@1.5.0` executable path and version, and LSP attach status for the current buffer.
 - Config schema version (`config_version = 1`), protocol version (`strdl/1`), helper release, bundled `@strudel` package versions from the lockfile, Chromium version, and handshake capabilities.
 - Headless engine status: helper file presence, hidden Chromium executable candidates, runtime state, and last error. It does not probe CDP reachability or page load directly.
 - Autoplay consent state as `not granted`, `prompt configured`, or `granted`; consent is per session.
@@ -773,7 +774,7 @@ Visuals are image-only inline placements under [ADR-0041](docs/adr/0041-image-on
 - Text-renderer, window, layout, backend-fallback, snapshot, summary, and geometry test files were removed with ADR-0041; no required gate expects text pattern output.
 - Picker parity tests asserting Telescope and `vim.ui.select` expose the same `<CR>`/`load`, `<C-i>`/`insert`, `<C-p>`/`preview` actions, with no auto-eval on pick.
 - Fragment-composition tests proving declarations are included, `$:` labels are preserved, and no duplicate declarations are emitted.
-- A first-release contract spec pins `config_version = 1`, protocol `strdl/1`, Tree-sitter ABI 15 / parser `2.1.1`, LSP `1.4.0`, Node 24 release notes, and the required gate's exclusion of opt-in integrations.
+- A first-release contract spec pins `config_version = 1`, protocol `strdl/1`, Tree-sitter ABI 15 / parser `2.1.1`, LSP `1.5.0`, Node 24 release notes, and the required gate's exclusion of opt-in integrations.
 - Opt-in real LSP, Telescope, ABI, and hidden-engine scripts are documented in `docs/TEST_PLAN.md` and never called by `tests/run.sh`.
 - Performance guard: eval trigger path should stay near ~16 ms of synchronous work on a typical buffer; frame handling should stay near the 4 ms budget and not block typing. Overruns are recorded as advisory measurements and never fail a required gate.
 - Required CI runs on Linux/macOS with Neovim 0.11 and current stable, Node 24 baseline; nightly Neovim and Node 26 are advisory/opt-in; Windows is best-effort later.
@@ -807,7 +808,7 @@ opt-in external I/O, and no grammar or parser vendoring.
 - **Image backend drift:** `image.nvim` APIs and terminal graphics support can change. Missing support yields one notice and zero visuals rather than a different backend. (ADR-0041)
 - **Telescope optionality:** extension APIs can change; pin a compatible Telescope version range and keep the `vim.ui.select` fallback.
 - **Fragment semantics:** partial eval is not native to Strudel; declarations and `$:` labels must be composed carefully. Prefer whole-buffer fallback when uncertain.
-- **LSP version drift:** the published `1.4.0` server includes additive negotiated features; the plugin keeps conservative capability gating so editor behavior does not depend on them (ADR-0022).
+- **LSP version drift:** the published `1.5.0` server includes additive negotiated features; the plugin keeps conservative capability gating so editor behavior does not depend on them (ADR-0022).
 - **Parser ABI:** ABI 15 requires a modern Neovim/Tree-sitter runtime; do not silently fall back to an incompatible parser.
 - **Parser pin:** published server and grammar manifest now agree on `tree-sitter-strudel@2.1.1`; its mini-notation CST change requires the matching official queries (ADR-0022).
 - **Grammar gaps:** object shorthand, object destructuring, rest/spread args, `&&`/`||`, `??`, default imports, and mini-notation have no official grammar support.

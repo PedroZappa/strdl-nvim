@@ -33,10 +33,10 @@ These come from `SPEC.md` and the ADRs and apply to every item:
   gate; tooling provisioning is opt-in via `:StrdlBootstrap` (ADR-0023).
 - Hidden/headless runtime by default; audio consent is `false` or `'prompt'`
   plus an explicit per-session grant (ADR-0008, ADR-0012).
-- Published artifacts only: `strudel-lsp-server@1.4.0` and
-  `tree-sitter-strudel@2.1.1` (ADR-0029); no vendored grammar or parser binary.
+- Published artifacts only: `strudel-lsp-server@1.5.0` and
+  `tree-sitter-strudel@2.1.1` (ADR-0049); no vendored grammar or parser binary.
 - Conservative LSP capability gating; no dependence on post-v1 negotiated
-  features (ADR-0007, ADR-0022, ADR-0029).
+  features (ADR-0007, ADR-0022, ADR-0049).
 - Linux and macOS first; Windows later/best-effort (ADR-0017).
 - AGPL-3.0 project; preserve upstream license provenance.
 
@@ -352,13 +352,18 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   no evaluation on selection, no new dependency, and no config persistence.
   Sounds lists the hidden page's network sample maps as display-only names;
   settings edits an allowlisted set of values through a validated, session-only
-  `config.set`. The default-on gate and no-focus behavior from ADR-0043 stay
-  intact.
+  `config.set`. The default-on gate from ADR-0043 stays intact; the ADR amendment
+  makes `:StrdlSidebar` focus the sidebar on open while `open()` and the floats
+  remain non-focusing. A 2026-12-13 amendment adds the web REPL settings rows:
+  live edits for the four reachable/plugin-equivalent knobs, read-only rows with
+  Neovim equivalents for browser-only settings, and local `More Settings`,
+  `Hide action buttons`, `Zen Mode` and `Reset Settings` controls (see the
+  ADR-0043 amendment).
 - **Depends on:** ADR-0040, ADR-0043, R-73 (manual checklist to be extended),
   R-74 for console data; archived R-62/R-63 for reference and data accessors.
 - **Exit criteria:**
   - Tab row renders and switches with `1`–`5`, `<Tab>`, `<CR>`, and
-    `<LeftMouse>`; focus stays in the code buffer.
+    `<LeftMouse>`; `:StrdlSidebar` leaves the cursor in the sidebar on open.
   - Patterns lists trusted workspace/`.strudel` files recursively and opens
     without evaluating; sounds stays fetch-free while showing registered network
     map names; console is read-only; settings writes only allowlisted,

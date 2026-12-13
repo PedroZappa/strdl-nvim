@@ -26,7 +26,7 @@ completed roadmap items are archived in
 - **Editing** — filetype `strudel` for `.strudel` / `.strdl`, ABI 15 Tree-sitter
   highlighting with the official queries, folds, and incremental selection.
 - **Language server** — the published
-  [`strudel-lsp-server@1.4.0`](https://github.com/PedroZappa/strudel-lsp-server)
+  [`strudel-lsp-server@1.5.0`](https://github.com/PedroZappa/strudel-lsp-server)
   over stdio through built-in `vim.lsp` (no mandatory `nvim-lspconfig`):
   completion, hover, signature help, conservative diagnostics, navigation,
   refactors, semantic tokens, and mini-notation assistance.
@@ -54,7 +54,7 @@ completed roadmap items are archived in
 | --- | --- |
 | Neovim | 0.11+ with built-in `vim.lsp` |
 | Tree-sitter runtime | ABI 15 |
-| LSP server | `strudel-lsp-server@1.4.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
+| LSP server | `strudel-lsp-server@1.5.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
 | Parser | `tree-sitter-strudel@2.1.1` (language `strudel`, scope `source.strdl`) |
 | Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium; inline visuals need Neovim 0.13+ `vim.ui.img` and a Kitty-protocol terminal (in tmux, `allow-passthrough on` is required); no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
@@ -92,7 +92,7 @@ Manually: clone this repository into a directory on `runtimepath` and call
 `require('strdl').setup({ config_version = 1 })`.
 
 Install the language server separately with
-`npm install --global strudel-lsp-server@1.4.0`, or run the opt-in
+`npm install --global strudel-lsp-server@1.5.0`, or run the opt-in
 `:StrdlBootstrap` command. It asks for confirmation, then installs the pinned
 server under `stdpath('data')/strdl/npm` plus the pinned parser, without
 touching global npm. The shell equivalent `make bootstrap` is non-interactive.
@@ -180,9 +180,9 @@ Default keymaps are leader-scoped (`<leader>s`). The core mappings are
 `<leader>sH` (panic), `<leader>st` (prefill tempo), `<leader>sm` (mute),
 `<leader>sd` (diagnostics), `<leader>sa` (auto-eval), `<leader>sg` (`:StrdlGo`;
 `<leader>sG` if `sg` is already mapped), `<leader>sv` (compatibility toggle for
-inline visuals), and `<leader>sn` (snippets). Neovim's built-in `gd`, `grr`, `K`, and other
-`gr*` mappings are not overridden. Set `keymaps.enable = false` to disable all
-default mappings.
+inline visuals), `<leader>sn` (snippets), and `<leader>sb` (open and focus the sidebar).
+Neovim's built-in `gd`, `grr`, `K`, and other `gr*` mappings are not overridden.
+Set `keymaps.enable = false` to disable all default mappings.
 
 The plugin also maps standard LSP keys where the server supports them: `K`
 (hover), `gd` (definition), `grr` (references, Neovim built-in), `grn` (rename),

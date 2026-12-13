@@ -29,6 +29,43 @@ test.run('reference data loads lazily and resolves names and synonyms', function
   test.eq(reference.status().indexed >= 3, true, 'names and synonyms are indexed')
 end)
 
+test.run('reference matches names, synonyms and fuzzy subsequences', function()
+  reference.setup({ path = fixture })
+  test.eq(reference.matches({ name = 'gain', synonyms = {} }, 'gain'), true,
+    'exact name matches')
+  test.eq(reference.matches({ name = 'gain', synonyms = {} }, 'GN'), true,
+    'matching ignores case')
+  test.eq(reference.matches({ name = 'gain', synonyms = {} }, 'gn'), true,
+    'fuzzy subsequence matches the name')
+  test.eq(reference.matches({ name = 'gain', synonyms = {} }, 'gx'), false,
+    'a missing query character does not match')
+  test.eq(reference.matches({ name = 'gain', synonyms = { 'volume' } }, 'vol'), true,
+    'a synonym is a search key even when the name has no matching letters')
+  test.eq(reference.matches({ name = 'note', synonyms = { 'nt' } }, 'note'), true,
+    'the name still matches when synonyms exist')
+  test.eq(reference.matches({ name = 'note', synonyms = { 'nt' } }, 'gain'), false,
+    'an unrelated query does not match')
+  test.eq(reference.matches({ name = 'note', synonyms = {} }, ''), true,
+    'an empty query matches every entry')
+end)
+
+test.run('reference matches tags as first-class fuzzy keys', function()
+  reference.setup({ path = fixture })
+  local tagged = { name = 's', synonyms = { 'sound' }, tags = { 'superdough', 'samples' } }
+  test.eq(reference.matches(tagged, 'samples'), true,
+    'an exact tag matches even when the name and synonyms do not')
+  test.eq(reference.matches(tagged, 'SUPERDOUGH'), true,
+    'tag matching ignores case')
+  test.eq(reference.matches(tagged, 'sdo'), true,
+    'a fuzzy subsequence matches a tag')
+  test.eq(reference.matches(tagged, 'zzz'), false,
+    'an unrelated query does not match a tag')
+  test.eq(reference.matches({ name = 'note', synonyms = {}, tags = {} }, 'samples'), false,
+    'an empty tag list does not match')
+  test.eq(reference.matches({ name = 'note', synonyms = {} }, 'samples'), false,
+    'an entry without tags does not match a tag query')
+end)
+
 test.run('reference exposes read-only entries and category counts', function()
   reference.setup({ path = fixture })
   local entries = reference.entries()
@@ -41,6 +78,43 @@ test.run('reference exposes read-only entries and category counts', function()
   local detail = reference.detail('note')
   test.ok(detail ~= nil and #detail >= 5, 'full detail is produced')
   test.eq(reference.detail('missing'), nil, 'unknown function has no detail')
+end)
+
+test.run('v2 reference detail includes web REPL tags, types, returns and examples', function()
+  reference.setup({})
+  local detail = reference.detail('s')
+  test.ok(detail ~= nil, 'v2 detail is produced')
+  test.eq(detail[1], 's', 'title is the entry name')
+  local joined = table.concat(detail, '\n')
+  test.ok(joined:find('superdough, samples', 1, true) ~= nil, 'tags are shown')
+  test.ok(joined:find('Synonyms: sound', 1, true) ~= nil, 'synonyms are shown')
+  test.ok(joined:find('sound : string | Pattern', 1, true) ~= nil, 'argument types are shown')
+  test.ok(joined:find('Returns Pattern', 1, true) ~= nil, 'return type is shown')
+  test.ok(joined:find('s("bd hh")', 1, true) ~= nil, 'first example is shown')
+  test.ok(joined:find('s("bd:0 bd:1 bd:0:0.3 bd:1:1.4")', 1, true) ~= nil,
+    'second example is shown')
+  test.eq(#detail <= 60, true, 'detail stays bounded')
+  reference.setup({ path = fixture })
+end)
+
+test.run('reference rendering keeps structured descriptions and code examples', function()
+  reference.setup({})
+  local detail = reference.detail('note')
+  test.ok(detail ~= nil, 'v2 detail is produced')
+  local joined = table.concat(detail, '\n')
+  test.ok(joined:find('A note name consists of\n\na letter', 1, true) ~= nil,
+    'paragraph break is preserved')
+  test.ok(joined:find('(a-g or A-G)\noptional accidentals', 1, true) ~= nil,
+    'list items stay on separate lines')
+  test.ok(joined:find('Examples of valid note names: c, bb, Bb', 1, true) ~= nil,
+    'inline code and commas render cleanly')
+  test.eq(joined:find('c , bb', 1, true), nil, 'no stray spaces before commas')
+
+  local n_detail = reference.detail('n')
+  test.ok(n_detail ~= nil
+    and table.concat(n_detail, '\n'):find('.n("<0 1>")', 1, true) ~= nil,
+  'Strudel alternation syntax survives in examples')
+  reference.setup({ path = fixture })
 end)
 
 test.run('reference context is bounded and anchored to the word under cursor', function()

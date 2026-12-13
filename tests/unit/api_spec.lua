@@ -32,6 +32,35 @@ test.run('strdl.eval delegates to the canonical eval module', function()
   test.eq(captured.bufnr, 9, 'explicit bufnr reaches the eval module')
 end)
 
+test.run('show_info writes a persistent report instead of a notification', function()
+  local api = require('strdl.api')
+  local config = require('strdl.config')
+  config.setup({ config_version = 1 })
+  vim.fn.setqflist({}, ' ')
+  local notices = {}
+  local original_notify = vim.notify
+  vim.notify = function(message, level, opts)
+    notices[#notices + 1] = { message = message, level = level, opts = opts }
+  end
+  local info = api.show_info()
+  vim.notify = original_notify
+
+  test.eq(type(info), 'table', 'show_info still returns the info table')
+  test.eq(#notices, 0, 'info is not a disappearing notification')
+  local found_title, found_runtime = false, false
+  for _, item in ipairs(vim.fn.getqflist()) do
+    if tostring(item.text):find('strdl.nvim info', 1, true) then
+      found_title = true
+    end
+    if tostring(item.text):find('runtime:', 1, true) then
+      found_runtime = true
+    end
+  end
+  test.ok(found_title, 'info report is stored in the quickfix list')
+  test.ok(found_runtime, 'runtime state is part of the persistent report')
+  vim.cmd('cclose')
+end)
+
 local fake_api = {
   setup = recorder('setup'),
   eval = recorder('eval'),
@@ -101,6 +130,7 @@ local fake_api = {
   sidebar = {
     toggle = recorder('sidebar.toggle'),
     open = recorder('sidebar.open'),
+    focus = recorder('sidebar.focus'),
     set_section = recorder('sidebar.set_section'),
     show_word = recorder('sidebar.show_word'),
   },
@@ -200,11 +230,15 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   test.eq(calls['snippets.pick'][1].filter, 'drums', 'snippet filter reaches the API')
   vim.cmd('StrdlSidebar')
   test.eq(calls['sidebar.toggle'][1], nil, 'bare command toggles the sidebar')
+  test.ok(calls['sidebar.focus'] ~= nil, 'bare command focuses the opened sidebar')
+  calls['sidebar.focus'] = nil
   vim.cmd('StrdlSidebar note')
   test.eq(calls['sidebar.show_word'][1], 'note', 'reference word shows a compact popup')
+  test.eq(calls['sidebar.focus'], nil, 'word popup does not focus a sidebar')
   vim.cmd('StrdlSidebar console')
   test.ok(calls['sidebar.open'] ~= nil, 'section command opens the sidebar')
   test.eq(calls['sidebar.set_section'][1], 'console', 'section name switches through the sidebar API')
+  test.ok(calls['sidebar.focus'] ~= nil, 'section command focuses the opened sidebar')
   vim.cmd('StrdlReference note')
   test.eq(calls.reference_pick[1].filter, 'note', 'reference command opens the picker with a filter')
 

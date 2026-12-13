@@ -32,7 +32,7 @@ installed during `setup()`. If you prefer to install manually, the commands
 below are what the script prints:
 
 ```sh
-npm install --global strudel-lsp-server@1.4.0   # version read from config.lua
+npm install --global strudel-lsp-server@1.5.0   # version read from config.lua
 ```
 
 - Node `^24 || ^26` and npm `>=11 <12`, matching the server's declared engines.
@@ -49,9 +49,10 @@ The generated config uses the default `lsp.cmd = { 'strudel-lsp-server' }` from
 reads its version from package metadata rather than running `--version`, which
 the server does not implement.
 
-The pinned server is `1.4.0`. Upstream `1.3.0` and `1.4.0` are additive MINOR
-releases: they fix false positives on valid chains and add Hydra/Strudel facts,
-without changing capabilities, configuration keys or diagnostic codes. Earlier,
+The pinned server is `1.5.0`. Upstream `1.3.0`, `1.4.0` and `1.5.0` are additive
+MINOR releases: they fix false positives on valid chains, add Hydra/Strudel
+facts and expand the Pattern method inventory, without changing capabilities,
+configuration keys or diagnostic codes. Earlier,
 `1.2.1` was a documentation-only patch over `1.2.0`, which added formatter-backed
 formatting and parser `2.1.0`. The plugin keeps its conservative capability
 gating and three-key settings payload.

@@ -307,11 +307,11 @@ test.run('mappings are gated by advertised capabilities', function()
   test.eq(find_map(bufnr, 'gd'), nil, 'definition mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sr')), nil, 'rename mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sF')), nil, 'format mapping is skipped when unsupported')
-  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'ss', 'sl', 'sg', 'sv', 'sn' }) do
+  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'ss', 'sl', 'sg', 'sv', 'sn', 'sb' }) do
     test.ok(find_map(bufnr, leader_lhs(lhs)) ~= nil, 'core mapping ' .. lhs .. ' is available')
   end
   test.eq(find_map(bufnr, 'gr'), nil, 'bare gr is not shadowed')
-  test.eq(#created, 16, 'WP2 gated maps plus WP5/WP6 and live core maps are created')
+  test.eq(#created, 17, 'WP2 gated maps plus WP5/WP6 and live core maps are created')
 end)
 
 test.run('live start mappings chain runtime, audio consent, and visuals', function()
@@ -368,6 +368,36 @@ test.run('live start mappings chain runtime, audio consent, and visuals', functi
   end)
   package.loaded['strdl.api'] = original_api
   vim.schedule = original_schedule
+  if not ok then
+    error(err, 0)
+  end
+end)
+
+test.run('sidebar mapping opens and focuses the sidebar through the canonical API', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = { id = 102, supports_method = function() return false end }
+  require('strdl.keymaps').setup(bufnr, client)
+
+  local calls = {}
+  local original_api = package.loaded['strdl.api']
+  package.loaded['strdl.api'] = {
+    sidebar = {
+      open = function()
+        calls[#calls + 1] = 'open'
+      end,
+      focus = function()
+        calls[#calls + 1] = 'focus'
+      end,
+    },
+  }
+  local ok, err = pcall(function()
+    find_map(bufnr, leader_lhs('sb')).callback()
+    test.eq(table.concat(calls, ','), 'open,focus',
+      'sb mapping opens then focuses the sidebar')
+  end)
+  package.loaded['strdl.api'] = original_api
   if not ok then
     error(err, 0)
   end

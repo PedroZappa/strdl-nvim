@@ -20,7 +20,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.4.0',
+    pin = '1.5.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -118,7 +118,7 @@ local defaults = {
 
   reference = {
     sidebar = {
-      enable = true, width = 56, follow_cursor = false, default_section = 'reference',
+      enable = true, width = 52, follow_cursor = false, default_section = 'reference',
       icons = true,
     },
   },
@@ -366,8 +366,8 @@ local function validate(cfg)
   if not string_list(cfg.lsp.cmd) then
     last_errors[#last_errors + 1] = 'lsp.cmd must be a non-empty string list'
   end
-  if cfg.lsp.pin ~= '1.4.0' then
-    last_errors[#last_errors + 1] = 'lsp.pin must be 1.4.0'
+  if cfg.lsp.pin ~= '1.5.0' then
+    last_errors[#last_errors + 1] = 'lsp.pin must be 1.5.0'
   end
   if not string_list(cfg.lsp.root_markers) then
     last_errors[#last_errors + 1] = 'lsp.root_markers must be a non-empty string list'
@@ -713,12 +713,27 @@ local SETTABLE = {
   ['runtime.eval.auto_eval_mode'] = true,
   ['runtime.eval.debounce_ms'] = true,
   ['runtime.history.max_entries'] = true,
+  -- Web REPL audio parity: sent to the hidden engine on the next hello/connect.
+  ['runtime.audio.max_polyphony'] = true,
+  ['runtime.audio.multi_channel_orbits'] = true,
+  ['runtime.audio.audio_device_name'] = true,
   ['diagnostics.update_in_insert'] = true,
   ['lsp.completion.autotrigger'] = true,
   ['ui.statusline'] = true,
   ['ui.eval_marks'] = true,
   ['ui.logs'] = true,
 }
+
+-- Read-only view of the session-only allowlist, used by the sidebar's Reset
+-- Settings row to restore setup() defaults without touching config files.
+function M.settable()
+  local paths = {}
+  for path in pairs(SETTABLE) do
+    paths[#paths + 1] = path
+  end
+  table.sort(paths)
+  return paths
+end
 
 function M.set(path, value)
   if not current then

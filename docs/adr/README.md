@@ -50,3 +50,4 @@
 | [0046](0046-filled-source-highlight.md) | Filled background for the current-note source highlight | Accepted (2026-12-11); amends 0045 presentation |
 | [0047](0047-neotree-like-native-sidebar.md) | Neo-tree-like native sidebar: tree, explorer extras, window QoL | Accepted (2026-12-12) |
 | [0048](0048-optional-devicons-sidebar-icons.md) | Optional nvim-web-devicons file icons in the native sidebar | Accepted (2026-12-12); amends 0047 icons |
+| [0049](0049-upgrade-lsp-pin-to-1.5.0.md) | Upgrade LSP compatibility pin to `1.5.0` | Accepted (2026-12-13) |

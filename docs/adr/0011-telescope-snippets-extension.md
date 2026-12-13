@@ -40,6 +40,15 @@ The user wants Telescope available as a utility file viewer for saved Strudel sn
 - **No Telescope integration:** rejected because the user explicitly requested it.
 - **Evaluate on pick:** rejected as musically unsafe and not requested.
 
+## Amendment (2026-12-13)
+
+`:StrdlReference` now uses a built-in incremental fuzzy float picker when
+Telescope is absent, instead of `vim.ui.select`'s numbered list. It keeps the
+same source (`reference.available`/`reference.matches`), preview (method
+detail, not Strudel code), and `<CR>` / `<C-i>` actions; typing a query narrows
+results as they change. Snippet and sample pickers keep the `vim.ui.select`
+fallback. No dependency is added and Telescope remains preferred when present.
+
 ## Related decisions
 
 - [ADR-0015](0015-evaluation-policy-and-api-parity.md) — canonical API/command

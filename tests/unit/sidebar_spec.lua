@@ -18,10 +18,61 @@ local function contains(lines, needle)
   return false
 end
 
+-- A method sits in the left column ("    <icon> <name>") or, when the sidebar
+-- is wide enough, in the right column ("<padding><icon> <name>").
+local function is_row(line, name)
+  if type(line) ~= 'string' then
+    return false
+  end
+  local escaped = vim.pesc(name)
+  if line:find('^    %S+ ' .. escaped .. '$') ~= nil
+    or line:find('^    %S+ ' .. escaped .. '%s') ~= nil then
+    return true
+  end
+  return line:find('%s%s+%S+ ' .. escaped .. '%s*$') ~= nil
+end
+
+local function has_row(lines, name)
+  for _, line in ipairs(lines or {}) do
+    if is_row(line, name) then
+      return true
+    end
+  end
+  return false
+end
+
+local function method_icon_count(line)
+  local glyph = '🌀'
+  local count, from = 0, 1
+  while true do
+    local at = line:find(glyph, from, true)
+    if not at then
+      return count
+    end
+    count = count + 1
+    from = at + #glyph
+  end
+end
+
+-- Restore the lookup stub even when an assertion fails so later specs stay
+-- independent of this one.
+local function with_example(example, fn)
+  local original = reference.lookup
+  reference.lookup = function(word)
+    return { name = word, examples = { example } }
+  end
+  local ok, err = pcall(fn)
+  reference.lookup = original
+  sidebar.close()
+  if not ok then
+    error(err, 0)
+  end
+end
+
 test.run('sidebar config is enabled by default and validated', function()
   test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
   test.eq(config.get().reference.sidebar.enable, true, 'sidebar on by default')
-  test.eq(config.get().reference.sidebar.width, 56, 'default width')
+  test.eq(config.get().reference.sidebar.width, 52, 'default width')
   test.eq(config.get().reference.sidebar.follow_cursor, false, 'cursor follow off by default')
   test.eq(config.setup({ config_version = 1, reference = {
     sidebar = { enable = true, width = 24, follow_cursor = true },
@@ -51,12 +102,14 @@ test.run('sidebar build renders bounded sections from real data', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
   local lines, entry_at, resource_at = sidebar.build()
-  test.eq(contains(lines, '## Current'), true, 'current section')
+  test.eq(contains(lines, '## Current'), false, 'no static Current section')
   test.eq(contains(lines, '## Reference'), true, 'reference section')
   test.eq(contains(lines, '## Resources'), true, 'resources section')
-  test.eq(contains(lines, '## Live set'), true, 'live section')
+  test.eq(contains(lines, '## Live Set'), false, 'live set is not in the reference tab')
   test.eq(contains(lines, ':StrdlTutorial'), true, 'resource links are present')
   test.eq(contains(lines, 'Image backend setup'), true, 'image setup guidance is reachable')
+  test.eq(sidebar.set_section('console'), true, 'console tab opens')
+  test.eq(contains(sidebar.build(), '## Live Set'), true, 'live set is in the console tab')
   local found = false
   for _, entry in pairs(entry_at or {}) do
     if entry.name == 'note' then
@@ -68,18 +121,178 @@ test.run('sidebar build renders bounded sections from real data', function()
   test.eq(#lines < 120, true, 'output is bounded')
 end)
 
-test.run('sidebar pin and filter change the rendered data', function()
+test.run('sidebar filter changes the rendered data', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true })
-  sidebar.pin('note')
   local lines = sidebar.build()
-  test.eq(contains(lines, 'note'), true, 'pinned word appears in Current')
   sidebar.filter('gain')
   lines = sidebar.build()
   test.eq(contains(lines, 'filter: gain'), true, 'filter is shown')
-  test.eq(contains(lines, '    note'), false, 'non-matching entry is hidden')
+  test.eq(has_row(lines, 'note'), false, 'non-matching entry is hidden')
   sidebar.filter('')
+end)
+
+test.run('sidebar pin updates status without rendering a section', function()
+  reference.setup({ path = fixture })
+  sidebar.setup({ enable = true })
+  test.eq(sidebar.pin('note'), 'note', 'pin stores a word')
+  test.eq(sidebar.status().pinned, 'note', 'pin is reported in status')
+  test.eq(contains(sidebar.build(), '## Current'), false, 'pin adds no section')
   sidebar.pin(nil)
+  test.eq(sidebar.status().pinned, nil, 'pin clears')
+end)
+
+test.run('sidebar filter accepts a Strudel method call form', function()
+  reference.setup({ path = fixture })
+  sidebar.setup({ enable = true })
+  for _, query in ipairs({ 'gain()', ' .gain() ', 'gain(', 'gain(0.2)' }) do
+    sidebar.filter(query)
+    local lines = sidebar.build()
+    test.eq(contains(lines, 'filter: gain'), true, 'normalized filter is shown for ' .. query)
+    test.eq(has_row(lines, 'gain'), true, 'gain matches ' .. query)
+    test.eq(has_row(lines, 'note'), false, 'non-matching entry is hidden for ' .. query)
+  end
+  sidebar.filter('')
+  test.eq(contains(sidebar.build(), 'filter:'), false, 'empty input clears the filter')
+end)
+
+test.run('sidebar filter matches synonyms and fuzzy subsequences', function()
+  reference.setup({ path = fixture })
+  sidebar.setup({ enable = true })
+  sidebar.filter('nt')
+  local lines = sidebar.build()
+  test.eq(has_row(lines, 'note'), true, 'synonym nt finds note')
+  test.eq(has_row(lines, 'gain'), false, 'gain does not match nt')
+  sidebar.filter('gn')
+  lines = sidebar.build()
+  test.eq(has_row(lines, 'gain'), true, 'fuzzy query gn finds gain')
+  test.eq(has_row(lines, 'note'), false, 'note does not match gn')
+  sidebar.filter('')
+end)
+
+test.run('sidebar filter matches tags and fuzzy tag subsequences', function()
+  reference.setup({ path = fixture })
+  sidebar.setup({ enable = true })
+  sidebar.filter('melodic')
+  local lines = sidebar.build()
+  test.eq(has_row(lines, 'note'), true, 'tag melodic finds note by tag, not name')
+  test.eq(has_row(lines, 'gain'), false, 'gain has no melodic tag')
+  sidebar.filter('dyn')
+  lines = sidebar.build()
+  test.eq(has_row(lines, 'gain'), true, 'fuzzy tag subsequence dyn finds gain')
+  test.eq(has_row(lines, 'note'), false, 'note has no matching tag')
+  sidebar.filter('')
+end)
+
+test.run('/ opens a live filter prompt that updates the sidebar as text changes', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  -- The old vim.ui.input path blocks a headless spec; stub it so the missing
+  -- live prompt fails an assertion instead of hanging the runner.
+  local original_input = vim.ui.input
+  vim.ui.input = function(_, callback)
+    if callback then callback(nil) end
+  end
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40 })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local before_prompt = vim.api.nvim_tabpage_list_wins(0)
+  local filter_callback
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+    if mapping.lhs == '/' and type(mapping.callback) == 'function' then
+      filter_callback = mapping.callback
+    end
+  end
+  test.ok(filter_callback ~= nil, '/ is mapped')
+
+  local function open_prompt(existing)
+    local windows = vim.api.nvim_tabpage_list_wins(0)
+    local prompt
+    for _, candidate in ipairs(windows) do
+      local seen = false
+      for _, win in ipairs(existing) do
+        if win == candidate then seen = true end
+      end
+      if not seen then prompt = candidate end
+    end
+    test.ok(prompt ~= nil, 'filter prompt opens')
+    return prompt
+  end
+
+  local function type_query(bufnr, query)
+    vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { query })
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+  end
+
+  sidebar.filter('gain')
+  vim.ui.input = function(_, callback)
+    if callback then callback(nil) end
+  end
+  filter_callback()
+  vim.ui.input = original_input
+  local prompt = open_prompt(before_prompt)
+  local prompt_buf = vim.api.nvim_win_get_buf(prompt)
+  test.eq(vim.api.nvim_buf_get_name(prompt_buf), 'strdl://sidebar/filter',
+    'prompt uses the filter buffer')
+  test.eq(vim.api.nvim_buf_get_lines(prompt_buf, 0, 1, false)[1], 'gain',
+    'prompt starts with the active filter')
+
+  type_query(prompt_buf, 'nt')
+  test.eq(contains(sidebar.build(), 'filter: nt'), true, 'filter updates while typing')
+  test.eq(has_row(sidebar.build(), 'note'), true, 'note appears as soon as it matches')
+  test.eq(has_row(sidebar.build(), 'gain'), false, 'gain disappears as soon as it stops matching')
+
+  type_query(prompt_buf, 'gn')
+  test.eq(has_row(sidebar.build(), 'gain'), true, 'retyping narrows to gain live')
+  test.eq(has_row(sidebar.build(), 'note'), false, 'retyping hides note live')
+
+  local enter_callback
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(prompt_buf, 'i')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      enter_callback = mapping.callback
+    end
+  end
+  test.ok(enter_callback ~= nil, 'Enter applies and closes the prompt')
+  enter_callback()
+  test.eq(vim.api.nvim_win_is_valid(prompt), false, 'Enter closes the prompt')
+  test.eq(sidebar.status().filter, 'gn', 'Enter keeps the last live filter')
+
+  local before_second = vim.api.nvim_tabpage_list_wins(0)
+  filter_callback()
+  local prompt2 = open_prompt(before_second)
+  local prompt2_buf = vim.api.nvim_win_get_buf(prompt2)
+  type_query(prompt2_buf, 'nt')
+  test.eq(sidebar.status().filter, 'nt', 'second prompt changes the filter live')
+  local esc_callback
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(prompt2_buf, 'i')) do
+    if mapping.lhs == '<Esc>' and type(mapping.callback) == 'function' then
+      esc_callback = mapping.callback
+    end
+  end
+  test.ok(esc_callback ~= nil, 'Esc cancels the prompt')
+  esc_callback()
+  test.eq(vim.api.nvim_win_is_valid(prompt2), false, 'Esc closes the prompt')
+  test.eq(sidebar.status().filter, 'gn', 'Esc restores the filter active before the prompt')
+
+  local before_third = vim.api.nvim_tabpage_list_wins(0)
+  filter_callback()
+  local prompt3 = open_prompt(before_third)
+  test.ok(vim.api.nvim_win_is_valid(prompt3), 'a third prompt can be opened after cancel')
+  -- Enter without editing is the quick clear path: '/' then <CR>.
+  local third_buf = vim.api.nvim_win_get_buf(prompt3)
+  local third_enter
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(third_buf, 'i')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      third_enter = mapping.callback
+    end
+  end
+  third_enter()
+  test.eq(sidebar.status().filter, '', 'Enter without edits clears the filter')
+  test.eq(contains(sidebar.build(), 'filter:'), false, 'cleared filter is no longer shown')
+  sidebar.close_filter(false)
+  sidebar.filter('')
+  sidebar.close()
 end)
 
 test.run('sidebar opens right without taking focus and cleans up', function()
@@ -99,15 +312,82 @@ test.run('sidebar opens right without taking focus and cleans up', function()
   test.eq(sidebar.is_open(), false, 'window is gone')
 end)
 
+test.run('sidebar.focus moves the cursor to the active tab in the sidebar', function()
+  reference.setup({ path = fixture })
+  sidebar.setup({ enable = true, width = 40, default_section = 'console' })
+  local code = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  test.eq(vim.api.nvim_get_current_win(), code, 'open() keeps the cursor in code')
+  test.eq(sidebar.focus(), true, 'focus succeeds')
+  test.eq(vim.api.nvim_get_current_win(), winid, 'cursor moves into the sidebar')
+  local cursor = vim.api.nvim_win_get_cursor(winid)
+  test.eq(cursor[1], 1, 'cursor lands on the tab row')
+  test.ok(cursor[2] > 0, 'cursor lands on the active tab')
+  sidebar.close()
+  test.eq(sidebar.focus(), false, 'focus fails when the sidebar is closed')
+end)
+
+test.run('sidebar.focus skips headings to the first reference folder', function()
+  reference.setup({ path = fixture })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40 })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local lines = sidebar.build()
+  local first_category = reference.categories()[1].name
+  local header, folder = nil, nil
+  for row, line in ipairs(lines) do
+    if line == '## Reference' then
+      header = row
+    end
+    if not folder and line:sub(1, 2) == '  '
+      and line:find(first_category .. ' (', 1, true) then
+      folder = row
+    end
+  end
+  test.ok(header ~= nil and folder ~= nil and folder > header,
+    'first folder sits below the Reference heading')
+  test.eq(sidebar.focus(), true, 'focus succeeds')
+  local cursor = vim.api.nvim_win_get_cursor(winid)
+  test.eq(cursor[1], folder, 'cursor lands on the first folder, not the tab row or a heading')
+  local text = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(winid), folder - 1, folder, false)[1]
+  test.eq(text:find(first_category .. ' (', 1, true) ~= nil, true,
+    'cursor line is the first category folder')
+  sidebar.close()
+end)
+
+test.run(':StrdlSidebar leaves the cursor in the sidebar', function()
+  local commands = require('strdl.commands')
+  pcall(vim.api.nvim_del_user_command, 'StrdlSidebar')
+  commands.setup({ sidebar = sidebar })
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+  sidebar.setup({ enable = true, width = 40 })
+  local code = vim.api.nvim_get_current_win()
+  vim.cmd('StrdlSidebar')
+  test.eq(vim.bo[vim.api.nvim_get_current_buf()].filetype, 'strdl-sidebar', 'bare command focuses the sidebar')
+  vim.cmd('StrdlSidebar')
+  test.eq(vim.api.nvim_get_current_win(), code, 'closing returns the cursor to code')
+  vim.cmd('StrdlSidebar sounds')
+  test.eq(vim.bo[vim.api.nvim_get_current_buf()].filetype, 'strdl-sidebar', 'section command focuses the sidebar')
+  test.eq(sidebar.status().section, 'sounds', 'section command still switches tabs')
+  sidebar.close()
+  pcall(vim.api.nvim_del_user_command, 'StrdlSidebar')
+end)
+
 test.run('sidebar uses current image-only guidance and bounded recent evals', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
   local lines = sidebar.build()
   test.eq(contains(lines, ':StrdlVisual'), false, 'no retired visual command in resources')
   test.eq(contains(lines, 'Inline visuals'), true, 'current visuals entry is present')
-  test.eq(contains(lines, 'recent evaluations:'), true, 'live set shows recent evals')
-  test.eq(contains(lines, '    none'), true, 'empty history stays bounded')
-  test.ok(#lines < 130, 'output stays bounded')
+  test.eq(contains(lines, '## Live Set'), false, 'live set is not in the reference tab')
+  sidebar.set_section('console')
+  local console_lines = sidebar.build()
+  test.eq(contains(console_lines, 'recent evaluations:'), true, 'live set shows recent evals')
+  test.eq(contains(console_lines, '    none'), true, 'empty history stays bounded')
+  test.ok(#lines < 130, 'reference output stays bounded')
 
   local handle = io.open(root .. '/lua/strdl/sidebar.lua')
   local source = handle and handle:read('*a') or ''
@@ -116,6 +396,77 @@ test.run('sidebar uses current image-only guidance and bounded recent evals', fu
   end
   test.eq(source:find('Native text remains the default', 1, true), nil, 'no native fallback claim')
   test.eq(source:find('Kitty >= 28', 1, true), nil, 'no stale backend guidance')
+end)
+
+test.run('live set reports saved eval success from the history contract', function()
+  local eval_module = require('strdl.eval')
+  local original_history = eval_module.history
+  eval_module.history = function()
+    return { { scope = 'buffer', bufnr = 7, success = true } }
+  end
+  sidebar.set_section('console')
+  local lines = sidebar.build()
+  test.eq(contains(lines, '    buffer buf=7 ok'), true,
+    'a successful eval is shown as ok, not error')
+  eval_module.history = original_history
+end)
+
+test.run('live set shows engine, consent, visuals and evaluation values', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'console' })
+  local lines = sidebar.build()
+  for _, key in ipairs({
+    'state:', 'provider:', 'consent:', 'session:', 'attached:', 'evaluating:',
+    'auto-eval:', 'visuals:', 'muted:', 'recent evaluations:',
+  }) do
+    test.eq(contains(lines, '  ' .. key), true, key .. ' is shown in the live set')
+  end
+  sidebar.shutdown()
+end)
+
+test.run('runtime status changes refresh the live set without changing section', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'console' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local eval_module = require('strdl.eval')
+  local original_history = eval_module.history
+  eval_module.history = function()
+    return { { scope = 'buffer', bufnr = 9, success = true } }
+  end
+  vim.api.nvim_exec_autocmds('User', {
+    pattern = 'StrdlStatusChanged', data = { state = 'ready' },
+  })
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(contains(lines, '    buffer buf=9 ok'), true, 'status change refreshes the panel')
+  test.eq(sidebar.status().section, 'console', 'refresh keeps the active section')
+  eval_module.history = original_history
+  sidebar.close()
+end)
+
+test.run('toggling auto-eval refreshes the live set value', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'console' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local api = require('strdl.api')
+  local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(contains(before, '  auto-eval: false'), true, 'auto-eval starts off')
+  local enabled = api.toggle_auto_eval()
+  local after = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(enabled, true, 'toggle enables auto-eval')
+  test.eq(contains(after, '  auto-eval: true'), true, 'the panel shows the new value')
+  api.toggle_auto_eval()
+  sidebar.close()
+  require('strdl.eval')._reset()
 end)
 
 test.run('sidebar refuses to open when disabled and actions reject unknown words', function()
@@ -140,11 +491,11 @@ test.run('sidebar tab row switches between five sections', function()
   config.setup({ config_version = 1 })
   sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
   local lines = sidebar.build()
-  test.eq(contains(lines, '[reference]'), true, 'active tab is marked')
-  test.eq(contains(lines, 'patterns'), true, 'patterns tab is rendered')
-  test.eq(contains(lines, 'sounds'), true, 'sounds tab is rendered')
-  test.eq(contains(lines, 'console'), true, 'console tab is rendered')
-  test.eq(contains(lines, 'settings'), true, 'settings tab is rendered')
+  test.eq(contains(lines, '[Reference]'), true, 'active tab is marked')
+  test.eq(contains(lines, 'Patterns'), true, 'Patterns tab is rendered')
+  test.eq(contains(lines, 'Sounds'), true, 'Sounds tab is rendered')
+  test.eq(contains(lines, 'Console'), true, 'Console tab is rendered')
+  test.eq(contains(lines, 'Settings'), true, 'Settings tab is rendered')
   test.eq(sidebar.set_section('unknown'), false, 'unknown section is refused')
   test.eq(sidebar.status().section, 'reference', 'invalid switch leaves the section unchanged')
 
@@ -157,26 +508,715 @@ test.run('sidebar tab row switches between five sections', function()
   test.eq(sidebar.set_section('sounds'), true, 'sounds section opens')
   lines = sidebar.build()
   test.eq(contains(lines, '## Sounds'), true, 'local samples are listed')
-  test.eq(contains(lines, 'Offline synths'), true, 'offline synth group is listed')
+  test.eq(contains(lines, 'Offline Synths'), true, 'offline synth group is listed')
   test.eq(contains(lines, '    sine'), true, 'curated synth names are listed')
-  test.eq(contains(lines, 'Network sample maps'), true, 'network maps are listed')
+  test.eq(contains(lines, 'Network Sample Maps'), true, 'network maps are listed')
   test.eq(contains(lines, 'uzu-drumkit'), true, 'registered sample maps are shown')
 
   test.eq(sidebar.set_section('console'), true, 'console section opens')
   lines = sidebar.build()
   test.eq(contains(lines, '## Console'), true, 'console status is rendered')
-  test.eq(contains(lines, '## Recent logs'), true, 'bounded logs are rendered')
-  test.eq(contains(lines, '## Event schemas'), true, 'event schemas are rendered')
+  test.eq(contains(lines, '## Live Set'), true, 'live set is rendered in the console tab')
+  test.eq(contains(lines, '## Recent Logs'), true, 'bounded logs are rendered')
+  test.eq(contains(lines, '## Event Schemas'), true, 'event schemas are rendered')
 
   test.eq(sidebar.set_section('settings'), true, 'settings section opens')
   local before = config.get().reference.sidebar.follow_cursor
   lines = sidebar.build()
   test.eq(contains(lines, '## Settings'), true, 'settings section is rendered')
-  test.eq(contains(lines, '## Editable settings (Enter to change)'), true, 'editable settings are rendered')
-  test.eq(contains(lines, 'sidebar width: 56'), true, 'editable values show current config')
-  test.eq(contains(lines, '## Actions (Enter to apply)'), true, 'safe actions are rendered')
+  test.eq(contains(lines, '## Editable Settings (Enter to Change)'), true, 'editable settings are rendered')
+  test.eq(contains(lines, 'sidebar width: 52'), true, 'editable values show current config')
+  test.eq(contains(lines, '## Actions (Enter to Apply)'), true, 'safe actions are rendered')
   test.eq(config.get().reference.sidebar.follow_cursor, before, 'rendering settings does not mutate config')
   sidebar.shutdown()
+end)
+
+local function sidebar_keymap(bufnr)
+  local result = {}
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if type(mapping.callback) == 'function' then
+      result[mapping.lhs] = mapping.callback
+    end
+  end
+  return result
+end
+
+test.run('sidebar ## headers and the selected tab are highlighted', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  test.ok(ns ~= nil, 'icon namespace exists')
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  local headers, tabs = 0, 0
+  for _, mark in ipairs(marks) do
+    local row = mark[2]
+    local text = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+    if mark[4].hl_group == 'StrdlSidebarHeader' then
+      headers = headers + 1
+      test.eq(text:find('^## ', 1, false) ~= nil, true, 'header mark sits on a ## row')
+    elseif mark[4].hl_group == 'StrdlSidebarTab' then
+      tabs = tabs + 1
+    end
+  end
+  test.eq(headers, 2, 'both reference section headers are highlighted')
+  test.eq(tabs, 1, 'the selected tab is highlighted')
+  local header = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarHeader' })
+  test.eq(header.bold, true, 'header highlight is bold')
+  test.ok(header.fg ~= nil, 'header highlight has a foreground colour')
+  sidebar.close()
+end)
+
+local function new_float(before)
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == candidate then
+        seen = true
+      end
+    end
+    if not seen then
+      return candidate
+    end
+  end
+  return nil
+end
+
+local function float_header_marks(bufnr)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_hover']
+  test.ok(ns ~= nil, 'hover namespace exists')
+  local found = { title = 0, sub = 0 }
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[4].hl_group == 'StrdlHoverTitle' then
+      found.title = found.title + 1
+    elseif mark[4].hl_group == 'StrdlFloatHeader' then
+      found.sub = found.sub + 1
+    end
+  end
+  return found
+end
+
+test.run('sidebar floats colour both titles and sub headings', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  sidebar.open()
+
+  local header = vim.api.nvim_get_hl(0, { name = 'StrdlFloatHeader' })
+  test.eq(header.bold, true, 'float sub heading highlight is bold')
+  test.ok(header.fg ~= nil, 'float sub heading highlight has a colour')
+
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.detail('s'), true, 'detail float opens')
+  local winid = new_float(before)
+  test.ok(winid ~= nil, 'detail float exists')
+  local detail_buf = vim.api.nvim_win_get_buf(winid)
+  local marks = float_header_marks(detail_buf)
+  test.ok(marks.title >= 1, '# title is coloured in a detail float')
+  test.ok(marks.sub >= 2, '## Arguments and ## Examples are coloured in a detail float')
+  vim.api.nvim_win_close(winid, true)
+  if vim.api.nvim_buf_is_valid(detail_buf) then
+    vim.api.nvim_buf_delete(detail_buf, { force = true })
+  end
+
+  -- The deterministic gate has no parser in its isolated data dir, so stub
+  -- the canonical starter to assert the example float requests highlighting.
+  local ts = require('strdl.ts')
+  local original_start = ts.start
+  local started
+  ts.start = function(bufnr)
+    started = bufnr
+    return true, nil
+  end
+  before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.example('note'), true, 'example float opens')
+  winid = new_float(before)
+  test.ok(winid ~= nil, 'example float exists')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  test.eq(vim.bo[bufnr].filetype, 'strudel', 'example float uses the strudel filetype')
+  test.eq(started, bufnr, 'Tree-sitter starts on the example float buffer')
+  ts.start = original_start
+  vim.api.nvim_win_close(winid, true)
+  if vim.api.nvim_buf_is_valid(bufnr) then
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+  end
+
+  if vim.api.nvim_win_is_valid(code) then
+    vim.api.nvim_set_current_win(code)
+  end
+  sidebar.close()
+  reference.setup({ path = fixture })
+end)
+
+-- The deterministic gate has no parser, so inject one query capture to assert
+-- that examples inside a prose float are highlighted as Strudel code.
+local function with_code_capture(fn)
+  local ts = require('strdl.ts')
+  local original_start = ts.start
+  local original_get_parser = vim.treesitter.get_parser
+  local original_query_get = vim.treesitter.query.get
+  ts.start = function() return true end
+  vim.treesitter.get_parser = function()
+    return {
+      parse = function()
+        return { { root = function() return {} end } }
+      end,
+    }
+  end
+  vim.treesitter.query.get = function()
+    return {
+      captures = { [1] = 'string' },
+      iter_captures = function()
+        local emitted = false
+        return function()
+          if emitted then
+            return nil
+          end
+          emitted = true
+          return 1, { range = function() return 0, 2, 0, 7 end }, { priority = 100 }
+        end
+      end,
+    }
+  end
+  local ok, err = pcall(fn)
+  ts.start = original_start
+  vim.treesitter.get_parser = original_get_parser
+  vim.treesitter.query.get = original_query_get
+  if not ok then
+    error(err, 0)
+  end
+end
+
+local function code_marks_at(bufnr, row)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_code']
+  test.ok(ns ~= nil, 'code namespace exists')
+  local found = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[2] == row then
+      found[#found + 1] = mark
+    end
+  end
+  return found
+end
+
+test.run('examples in prose floats are highlighted with Strudel captures', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  sidebar.open()
+
+  with_code_capture(function()
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.detail('s'), true, 'detail float opens')
+    local winid = new_float(before)
+    test.ok(winid ~= nil, 'detail float exists')
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    local example_row
+    for index, line in ipairs(lines) do
+      if line == '## Examples' then
+        example_row = index
+        break
+      end
+    end
+    test.ok(example_row ~= nil, 'detail float has an Examples section')
+    local marks = code_marks_at(bufnr, example_row)
+    test.ok(#marks >= 1, 'example line receives a Strudel capture')
+    test.eq(marks[1][4].hl_group, '@string', 'capture uses the Strudel query group')
+    vim.api.nvim_win_close(winid, true)
+    if vim.api.nvim_buf_is_valid(bufnr) then
+      vim.api.nvim_buf_delete(bufnr, { force = true })
+    end
+
+    before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.show_word('s'), true, 'reference popup opens')
+    local popup = new_float(before)
+    test.ok(popup ~= nil, 'reference popup exists')
+    local popup_buf = vim.api.nvim_win_get_buf(popup)
+    local popup_lines = vim.api.nvim_buf_get_lines(popup_buf, 0, -1, false)
+    local popup_row
+    for index, line in ipairs(popup_lines) do
+      if line == '## Examples' then
+        popup_row = index
+        break
+      end
+    end
+    test.ok(popup_row ~= nil, 'reference popup has an Examples section')
+    test.ok(#code_marks_at(popup_buf, popup_row) >= 1,
+      'example line in the markdown popup receives a Strudel capture')
+    sidebar.close_word()
+  end)
+
+  if vim.api.nvim_win_is_valid(code) then
+    vim.api.nvim_set_current_win(code)
+  end
+  sidebar.close()
+  reference.setup({ path = fixture })
+end)
+
+local function field_marks_at(bufnr, row)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_fields']
+  test.ok(ns ~= nil, 'field namespace exists')
+  local found = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[2] == row then
+      found[#found + 1] = mark
+    end
+  end
+  return found
+end
+
+local function assert_argument_colours(bufnr, lines)
+  local row
+  for index, line in ipairs(lines) do
+    if line:find('^  sound : ', 1) then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'argument line is visible')
+  for index, line in ipairs(lines) do
+    if line:find('^Returns ', 1) then
+      test.eq(lines[index - 1], '', 'blank line separates arguments from Returns')
+      test.ok(row ~= nil and row < index - 1, 'the argument line stays above that blank line')
+      local label_mark, value_mark
+      for _, mark in ipairs(field_marks_at(bufnr, index - 1)) do
+        if mark[4].hl_group == 'StrdlFloatArgKey' then
+          label_mark = mark
+        elseif mark[4].hl_group == 'StrdlFloatArgType' then
+          value_mark = mark
+        end
+      end
+      test.ok(label_mark ~= nil, 'Returns label is coloured')
+      test.ok(value_mark ~= nil, 'Returns type is coloured')
+      if label_mark and value_mark then
+        test.eq(line:sub(label_mark[3] + 1, label_mark[4].end_col), 'Returns',
+          'label mark covers only the word Returns')
+        test.eq(line:sub(value_mark[3] + 1, value_mark[4].end_col), 'Pattern',
+          'type mark covers only the return type')
+      end
+      break
+    end
+  end
+  local key_mark, type_mark, others = nil, nil, 0
+  for _, mark in ipairs(field_marks_at(bufnr, row - 1)) do
+    if mark[4].hl_group == 'StrdlFloatArgKey' then
+      key_mark = mark
+    elseif mark[4].hl_group == 'StrdlFloatArgType' then
+      type_mark = mark
+    else
+      others = others + 1
+    end
+  end
+  test.ok(key_mark ~= nil, 'argument key is coloured')
+  test.ok(type_mark ~= nil, 'argument type is coloured')
+  test.eq(others, 0, 'no other field mark covers the argument line')
+  if key_mark and type_mark then
+    local text = lines[row]
+    test.eq(text:sub(key_mark[3] + 1, key_mark[4].end_col), 'sound',
+      'key mark covers only the key')
+    test.eq(text:sub(type_mark[3] + 1, type_mark[4].end_col), 'string | Pattern',
+      'type mark covers only the type')
+    test.ok(type_mark[3] > key_mark[4].end_col, 'type is coloured after the key')
+  end
+end
+
+test.run('argument keys and types are coloured in reference floats', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  sidebar.open()
+
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.detail('s'), true, 'detail float opens')
+  local winid = new_float(before)
+  test.ok(winid ~= nil, 'detail float exists')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  assert_argument_colours(bufnr, vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+  vim.api.nvim_win_close(winid, true)
+  if vim.api.nvim_buf_is_valid(bufnr) then
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+  end
+
+  before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.show_word('s'), true, 'reference popup opens')
+  local popup = new_float(before)
+  test.ok(popup ~= nil, 'reference popup exists')
+  local popup_buf = vim.api.nvim_win_get_buf(popup)
+  assert_argument_colours(popup_buf, vim.api.nvim_buf_get_lines(popup_buf, 0, -1, false))
+  sidebar.close_word()
+
+  if vim.api.nvim_win_is_valid(code) then
+    vim.api.nvim_set_current_win(code)
+  end
+  sidebar.close()
+  reference.setup({ path = fixture })
+end)
+
+test.run('dotted argument keys are coloured in every reference detail float', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  sidebar.open()
+
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_fields']
+  local covered = 0
+  for _, entry in ipairs(reference.entries()) do
+    local has_dotted = false
+    for _, param in ipairs(entry.params or {}) do
+      if type(param.name) == 'string' and param.name:find('.', 1, true) then
+        has_dotted = true
+      end
+    end
+    if has_dotted then
+      covered = covered + 1
+      local before = vim.api.nvim_tabpage_list_wins(0)
+      test.eq(sidebar.detail(entry.name), true, 'detail float opens for ' .. entry.name)
+      local winid = new_float(before)
+      test.ok(winid ~= nil, 'detail float exists for ' .. entry.name)
+      if winid then
+        local bufnr = vim.api.nvim_win_get_buf(winid)
+        local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+        local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+        local dotted, coloured = 0, 0
+        for row, line in ipairs(lines) do
+          local key = line:match('^%s+([%w_.]+%.[%w_.]+)%s+:%s+')
+          if key then
+            dotted = dotted + 1
+            for _, mark in ipairs(marks) do
+              if mark[2] == row - 1 and mark[4].hl_group == 'StrdlFloatArgKey'
+                and line:sub(mark[3] + 1, mark[4].end_col) == key then
+                coloured = coloured + 1
+              end
+            end
+          end
+        end
+        test.ok(dotted > 0, entry.name .. ' shows dotted argument keys')
+        test.eq(coloured, dotted, 'every dotted argument key is coloured in ' .. entry.name)
+        vim.api.nvim_win_close(winid, true)
+        if vim.api.nvim_buf_is_valid(bufnr) then
+          vim.api.nvim_buf_delete(bufnr, { force = true })
+        end
+      end
+    end
+  end
+  test.ok(covered > 0, 'entries with dotted argument keys are covered')
+  if vim.api.nvim_win_is_valid(code) then
+    vim.api.nvim_set_current_win(code)
+  end
+  sidebar.close()
+  reference.setup({ path = fixture })
+end)
+
+test.run('reference float labels use the sidebar key highlight', function()
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_fields']
+  test.ok(ns ~= nil, 'field namespace exists')
+
+  local function labelled_line(lines, needle)
+    for index, line in ipairs(lines) do
+      if line:find(needle, 1, true) then
+        return index, line
+      end
+    end
+    return nil
+  end
+
+  local function marks_on(bufnr, row)
+    return vim.api.nvim_buf_get_extmarks(bufnr, ns, { row - 1, 0 }, { row, 0 },
+      { details = true })
+  end
+
+  local function assert_label(bufnr, row, key, line)
+    local found
+    for _, mark in ipairs(marks_on(bufnr, row)) do
+      if mark[4].hl_group == 'StrdlConsoleKey' then
+        found = mark
+        break
+      end
+    end
+    test.ok(found ~= nil, key .. ' label is highlighted')
+    if found then
+      test.eq(line:sub(found[3] + 1, found[4].end_col), key,
+        key .. ' mark covers only the label')
+      if line:find(':%s+.+') then
+        test.ok(found[4].end_col < #line, key .. ' value stays plain')
+      end
+    end
+  end
+
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  sidebar.open()
+
+  -- Legacy v1 detail: the source field is a label/value pair.
+  reference.setup({ path = fixture })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.detail('note'), true, 'detail float opens for a v1 entry')
+  local winid = new_float(before)
+  test.ok(winid ~= nil, 'v1 detail float exists')
+  if winid then
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    local row, line = labelled_line(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), 'source:')
+    test.ok(row ~= nil, 'v1 detail float shows the source field')
+    if row then
+      assert_label(bufnr, row, 'source', line)
+    end
+    vim.api.nvim_win_close(winid, true)
+    if vim.api.nvim_buf_is_valid(bufnr) then
+      vim.api.nvim_buf_delete(bufnr, { force = true })
+    end
+  end
+
+  -- v2 detail: Synonyms is a label, while typed arguments and returns keep
+  -- their own highlight groups instead of being marked twice.
+  reference.setup({})
+  before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.detail('s'), true, 'detail float opens for a v2 entry')
+  winid = new_float(before)
+  test.ok(winid ~= nil, 'v2 detail float exists')
+  if winid then
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    local row, line = labelled_line(lines, 'Synonyms:')
+    test.ok(row ~= nil, 'v2 detail float shows synonyms')
+    if row then
+      assert_label(bufnr, row, 'Synonyms', line)
+    end
+    local arg_row = labelled_line(lines, '  sound : ')
+    test.ok(arg_row ~= nil, 'typed argument is visible')
+    if arg_row then
+      local generic = 0
+      for _, mark in ipairs(marks_on(bufnr, arg_row)) do
+        if mark[4].hl_group == 'StrdlConsoleKey' then
+          generic = generic + 1
+        end
+      end
+      test.eq(generic, 0, 'typed arguments keep their own key highlight')
+    end
+    vim.api.nvim_win_close(winid, true)
+    if vim.api.nvim_buf_is_valid(bufnr) then
+      vim.api.nvim_buf_delete(bufnr, { force = true })
+    end
+  end
+
+  if vim.api.nvim_win_is_valid(code) then
+    vim.api.nvim_set_current_win(code)
+  end
+  sidebar.close()
+  reference.setup({ path = fixture })
+end)
+
+test.run('reference floats put tags on the title line and space synonyms', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  sidebar.open()
+
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.detail('wt'), true, 'detail float opens')
+  local winid = new_float(before)
+  test.ok(winid ~= nil, 'detail float exists')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local tags = 'wavetable, superdough'
+  test.ok(lines[1]:match('^# wt%s+' .. vim.pesc(tags) .. '$') ~= nil,
+    'tags share the title line, right-aligned')
+  local tag_start = lines[1]:find(tags, 1, true)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_fields']
+  local marked = false
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[2] == 0 and mark[4].hl_group == 'StrdlFloatTag' then
+      marked = true
+      test.eq(mark[3], tag_start - 1, 'tag mark starts at the tags')
+      test.eq(mark[4].end_col, #lines[1], 'tag mark ends with the title line')
+    end
+  end
+  test.eq(marked, true, 'tags are coloured')
+  for index, line in ipairs(lines) do
+    if line:find('^Synonyms: ', 1) then
+      test.eq(lines[index + 1], '', 'a blank line follows synonyms')
+      break
+    end
+  end
+  vim.api.nvim_win_close(winid, true)
+  if vim.api.nvim_buf_is_valid(bufnr) then
+    vim.api.nvim_buf_delete(bufnr, { force = true })
+  end
+
+  before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.show_word('wt'), true, 'reference popup opens')
+  local popup = new_float(before)
+  test.ok(popup ~= nil, 'reference popup exists')
+  local popup_lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(popup), 0, -1, false)
+  test.ok(popup_lines[1]:match('^# wt%s+' .. vim.pesc(tags) .. '$') ~= nil,
+    'popup also right-aligns tags on the title line')
+  sidebar.close_word()
+
+  if vim.api.nvim_win_is_valid(code) then
+    vim.api.nvim_set_current_win(code)
+  end
+  sidebar.close()
+  reference.setup({ path = fixture })
+end)
+
+test.run('top row arrows select tabs and <CR> confirms the selection', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local keymaps = sidebar_keymap(bufnr)
+  test.ok(type(keymaps['<Right>']) == 'function' and type(keymaps['<Left>']) == 'function',
+    'left and right arrows are mapped')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { 1, 0 })
+  test.eq(sidebar.status().tab_index, 3, 'selection starts on the active section')
+
+  keymaps['<Right>']()
+  test.eq(sidebar.status().section, 'reference', 'an arrow does not switch the section')
+  test.eq(sidebar.status().tab_index, 4, 'right selects the next tab')
+  test.ok(vim.api.nvim_win_get_cursor(winid)[2] > 0, 'cursor jumps into the selected tab')
+  keymaps['<Right>']()
+  test.eq(sidebar.status().tab_index, 5, 'a second right selects the following tab')
+  keymaps['<Left>']()
+  test.eq(sidebar.status().tab_index, 4, 'left steps back one tab')
+  keymaps['<CR>']()
+  test.eq(sidebar.status().section, 'console', '<CR> confirms the selected tab')
+  test.eq(sidebar.status().tab_index, 4, 'selection matches the active section')
+
+  keymaps['<Right>']()
+  keymaps['<Right>']()
+  test.eq(sidebar.status().tab_index, 1, 'selection wraps to the first tab')
+  test.eq(sidebar.status().section, 'console', 'wrapping does not switch the section')
+  sidebar.close()
+end)
+
+test.run('sidebar arrows keep normal motion outside the tab row', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'patterns' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local keymaps = sidebar_keymap(bufnr)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { 4, 2 })
+  local before = vim.api.nvim_win_get_cursor(winid)[2]
+  keymaps['<Right>']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[2], before + 1, 'right moves one character on content')
+  keymaps['<Left>']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[2], before, 'left moves back on content')
+  test.eq(sidebar.status().tab_index, 1, 'tab selection is unchanged')
+  sidebar.close()
+end)
+
+test.run('vertical motion skips layout rows to reach useful items', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local keymaps = sidebar_keymap(bufnr)
+  for _, key in ipairs({ '<Down>', 'j', '<Up>', 'k' }) do
+    test.eq(type(keymaps[key]), 'function', key .. ' is mapped')
+  end
+  local category = reference.categories()[1].name
+  local folder
+  for row, line in ipairs(sidebar.build()) do
+    if not folder and line:find(category .. ' (', 1, true) then
+      folder = row
+    end
+  end
+  test.ok(folder ~= nil and folder > 2, 'first category sits below the header')
+  vim.api.nvim_set_current_win(winid)
+
+  for _, key in ipairs({ '<Down>', 'j' }) do
+    vim.api.nvim_win_set_cursor(winid, { 1, 0 })
+    keymaps[key]()
+    local cursor = vim.api.nvim_win_get_cursor(winid)
+    test.eq(cursor[1], folder, key .. ' jumps from the header to the folder')
+    test.ok(cursor[2] > 0, key .. ' lands on the folder name')
+  end
+  for _, key in ipairs({ '<Up>', 'k' }) do
+    vim.api.nvim_win_set_cursor(winid, { folder, 0 })
+    keymaps[key]()
+    local cursor = vim.api.nvim_win_get_cursor(winid)
+    test.eq(cursor[1], 1, key .. ' jumps from the folder back to the header')
+    test.ok(cursor[2] > 0, key .. ' lands on the active tab')
+  end
+
+  local lines = sidebar.build()
+  local next_row = folder + 1
+  repeat
+    next_row = next_row + 1
+  until next_row > #lines
+    or (lines[next_row] ~= '' and not lines[next_row]:match('^## '))
+  vim.api.nvim_win_set_cursor(winid, { folder + 1, 0 })
+  keymaps['j']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], next_row,
+    'j skips blank lines and ## titles to the next useful row')
+  keymaps['k']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], folder + 1,
+    'k skips back to the previous useful row')
+  sidebar.close()
+end)
+
+test.run('vertical motion skips layout rows in every sidebar section', function()
+  for _, section_name in ipairs({ 'patterns', 'sounds', 'reference', 'console', 'settings' }) do
+    reference.setup({ path = fixture })
+    config.setup({ config_version = 1 })
+    sidebar.shutdown()
+    sidebar.setup({ enable = true, default_section = section_name })
+    local winid = sidebar.open()
+    test.ok(winid ~= nil, section_name .. ': sidebar opened')
+    local bufnr = vim.api.nvim_win_get_buf(winid)
+    local keymaps = sidebar_keymap(bufnr)
+    local lines = sidebar.build()
+    local function layout_row(row)
+      local text = lines[row] or ''
+      return text == '' or text:match('^## ') ~= nil
+    end
+    vim.api.nvim_set_current_win(winid)
+    vim.api.nvim_win_set_cursor(winid, { 1, 0 })
+    keymaps['j']()
+    test.eq(layout_row(vim.api.nvim_win_get_cursor(winid)[1]), false,
+      section_name .. ': j from the header skips layout rows')
+    local row = vim.api.nvim_win_get_cursor(winid)[1]
+    for _ = 1, 10 do
+      keymaps['j']()
+      local next = vim.api.nvim_win_get_cursor(winid)[1]
+      test.eq(layout_row(next), false, section_name .. ': j never stops on a layout row')
+      if next == row then break end
+      row = next
+    end
+    for _ = 1, 3 do
+      keymaps['k']()
+      local previous = vim.api.nvim_win_get_cursor(winid)[1]
+      test.eq(layout_row(previous), false, section_name .. ': k never stops on a layout row')
+      if previous == 1 then break end
+    end
+    sidebar.close()
+  end
 end)
 
 test.run('sidebar hover shows method details like K', function()
@@ -188,7 +1228,7 @@ test.run('sidebar hover shows method details like K', function()
   local lines = sidebar.build()
   local row
   for index, line in ipairs(lines) do
-    if line:find('    note', 1, true) then
+    if is_row(line, 'note') then
       row = index
       break
     end
@@ -230,6 +1270,53 @@ test.run('sidebar hover shows method details like K', function()
   test.eq(vim.api.nvim_win_is_valid(hover_win), false, 'hover closes with the sidebar')
 end)
 
+test.run('sidebar hover on s shows the full web REPL documentation', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40 })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local lines = sidebar.build()
+  local row
+  for index, line in ipairs(lines) do
+    if line:match('^%s+%S+ s$') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 's reference row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.hover(), true, 'hover opens on the s row')
+  local hover_win
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == candidate then seen = true end
+    end
+    if not seen then hover_win = candidate end
+  end
+  test.ok(hover_win ~= nil, 'hover window exists')
+  local hover_buf = vim.api.nvim_win_get_buf(hover_win)
+  local hover_lines = vim.api.nvim_buf_get_lines(hover_buf, 0, -1, false)
+  test.eq(vim.api.nvim_win_get_config(hover_win).height, #hover_lines,
+    'hover height fits the full doc without truncation')
+  test.ok(#hover_lines >= 13, 'full documentation is rendered')
+  local content = table.concat(hover_lines, '\n')
+  test.ok(content:find('# s', 1, true) ~= nil, 'title is the entry name')
+  test.ok(content:find('superdough, samples', 1, true) ~= nil, 'tags are visible')
+  test.ok(content:find('Synonyms: sound', 1, true) ~= nil, 'synonyms are visible')
+  test.ok(content:find('## Arguments', 1, true) ~= nil, 'arguments section is visible')
+  test.ok(content:find('sound : string | Pattern', 1, true) ~= nil, 'argument types are visible')
+  test.ok(content:find('Returns Pattern', 1, true) ~= nil, 'return type is visible')
+  test.ok(content:find('## Examples', 1, true) ~= nil, 'examples section is visible')
+  test.ok(content:find('s("bd:0 bd:1 bd:0:0.3 bd:1:1.4")', 1, true) ~= nil,
+    'both examples are visible')
+  sidebar.close()
+end)
+
 test.run('sidebar hover follows the cursor immediately', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
@@ -238,7 +1325,7 @@ test.run('sidebar hover follows the cursor immediately', function()
   local lines = sidebar.build()
   local row
   for index, line in ipairs(lines) do
-    if line:find('    note', 1, true) then
+    if is_row(line, 'note') then
       row = index
       break
     end
@@ -266,6 +1353,87 @@ test.run('sidebar hover follows the cursor immediately', function()
   sidebar.close()
 end)
 
+-- Shared setup for the q-dismissal specs: open the sidebar, land on a reference
+-- method row and open its hover float. Returns the sidebar buffer, the float
+-- window and the window list taken before the float appeared.
+local function open_hovered_sidebar()
+  reference.setup({ path = fixture })
+  sidebar.setup({ enable = true, width = 40 })
+  local original = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = sidebar.build()
+  local row
+  for index, line in ipairs(lines) do
+    if is_row(line, 'note') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'reference row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.hover(), true, 'hover opens for the reference row')
+  local hover_win = new_float(before)
+  test.ok(hover_win ~= nil, 'hover window exists')
+  return original, winid, bufnr, row, before, hover_win
+end
+
+local function sidebar_key(bufnr, lhs)
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs == lhs and type(mapping.callback) == 'function' then
+      mapping.callback()
+      return
+    end
+  end
+end
+
+test.run('q dismisses an open sidebar float before closing the sidebar', function()
+  local original, _, bufnr = open_hovered_sidebar()
+
+  -- First q with a float open dismisses the float and keeps the sidebar.
+  sidebar_key(bufnr, 'q')
+  test.eq(sidebar.is_open(), true, 'sidebar stays open after the first q')
+  test.eq(sidebar.status().float_dismissed, true, 'dismissal is recorded')
+
+  -- With no float left, a second q closes the sidebar.
+  sidebar_key(bufnr, 'q')
+  test.eq(sidebar.is_open(), false, 'second q closes the sidebar')
+  vim.api.nvim_set_current_win(original)
+end)
+
+test.run('a dismissed sidebar float reopens only on vertical arrows', function()
+  local original, winid, bufnr, row, before, hover_win = open_hovered_sidebar()
+
+  sidebar_key(bufnr, 'q')
+  test.eq(vim.api.nvim_win_is_valid(hover_win), false, 'q closes the open hover')
+  test.eq(sidebar.status().float_dismissed, true, 'dismissal is recorded')
+
+  -- Ordinary cursor movement must not bring the float back.
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = bufnr })
+  local reopened = vim.wait(250, function()
+    return new_float(before) ~= nil
+  end, 20)
+  test.eq(reopened, false, 'cursor movement alone keeps the float dismissed')
+  test.eq(sidebar.status().float_dismissed, true, 'dismissal survives cursor movement')
+
+  -- A vertical arrow clears the dismissal; the next cursor event reopens it.
+  sidebar_key(bufnr, '<Down>')
+  test.eq(sidebar.status().float_dismissed, false, 'down arrow clears the dismissal')
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = bufnr })
+  local came_back = vim.wait(250, function()
+    return new_float(before) ~= nil
+  end, 20)
+  test.eq(came_back, true, 'a vertical arrow brings the float back')
+
+  -- Esc closes the sidebar even while a float is open.
+  sidebar_key(bufnr, '<Esc>')
+  test.eq(sidebar.is_open(), false, 'Esc closes the sidebar')
+  vim.api.nvim_set_current_win(original)
+end)
+
 test.run('sidebar is resizable like a normal split', function()
   sidebar.setup({ enable = true, width = 40 })
   local winid = sidebar.open()
@@ -274,6 +1442,100 @@ test.run('sidebar is resizable like a normal split', function()
   test.eq(sidebar.resize(60), true, 'resize is accepted')
   test.eq(vim.api.nvim_win_get_width(winid), 60, 'window width changed')
   test.eq(sidebar.status().width, 60, 'status tracks the resized width')
+  sidebar.close()
+end)
+
+test.run('settings notes wrap to the sidebar width and reflow on resize', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 24, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on settings')
+
+  local function note_parts()
+    local lines = sidebar.build()
+    local start
+    for i, line in ipairs(lines) do
+      if line:find('session-only', 1, true) then
+        start = i
+        break
+      end
+    end
+    test.ok(start ~= nil, 'session-only note is rendered')
+    local parts = {}
+    if start then
+      local i = start
+      while i <= #lines do
+        local line = lines[i]
+        if line:match('^  %S') and not line:match('^   ') then
+          parts[#parts + 1] = line
+          i = i + 1
+        else
+          break
+        end
+      end
+    end
+    return parts
+  end
+
+  local narrow = note_parts()
+  test.ok(#narrow > 2, 'notes wrap into multiple rows when narrow')
+  for _, line in ipairs(narrow) do
+    test.ok(vim.fn.strdisplaywidth(line) <= 24, 'note row fits the narrow sidebar: ' .. line)
+    test.eq(line:sub(1, 2), '  ', 'wrapped rows keep the indentation')
+  end
+  test.eq(contains(narrow, 'session-only; width and inline visuals apply immediately'), false,
+    'the narrow note is split across rows')
+
+  sidebar.resize(70)
+  test.eq(sidebar.status().width, 70, 'resize updates the tracked width')
+  local wide = note_parts()
+  test.eq(#wide, 2, 'each note fits on one row when the sidebar is wide')
+  test.eq(contains(wide, '  session-only; width and inline visuals apply immediately'), true,
+    'wide note is a single row')
+  test.eq(contains(wide, '  persistent changes belong in setup() or .strdl/config.json'), true,
+    'second wide note is a single row')
+
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local buffer_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(contains(buffer_lines, '  session-only; width and inline visuals apply immediately'), true,
+    'buffer rows are rebuilt on resize')
+
+  sidebar.close()
+  sidebar.shutdown()
+  config.setup({ config_version = 1 })
+end)
+
+test.run('dragging the sidebar left edge resizes it', function()
+  sidebar.setup({ enable = true, width = 40 })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local original_mouse = vim.fn.getmousepos
+  local original_screenpos = vim.fn.win_screenpos
+  vim.fn.win_screenpos = function() return { 1, 100 } end
+  -- Right edge is 139; dragging the left edge to screen column 90 gives 50.
+  vim.fn.getmousepos = function()
+    return { winid = winid, wincol = 1, screencol = 90, line = 1, column = 1 }
+  end
+  local drag
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs == '<LeftDrag>' and type(mapping.callback) == 'function' then
+      drag = mapping.callback
+    end
+  end
+  test.ok(type(drag) == 'function', 'left drag is mapped')
+  drag()
+  test.eq(vim.api.nvim_win_get_width(winid), 50, 'drag from the left edge widens the sidebar')
+  test.eq(sidebar.status().width, 50, 'status follows the dragged width')
+
+  vim.fn.getmousepos = function()
+    return { winid = winid, wincol = 10, screencol = 90, line = 1, column = 1 }
+  end
+  drag()
+  test.eq(vim.api.nvim_win_get_width(winid), 50, 'a drag inside the body does not resize')
+  vim.fn.getmousepos = original_mouse
+  vim.fn.win_screenpos = original_screenpos
   sidebar.close()
 end)
 
@@ -377,6 +1639,896 @@ test.run('patterns tree expands and collapses without losing state', function()
   workspace.root = original_root
 end)
 
+test.run('patterns folders are prefixed by the folder icon', function()
+  local workspace = require('strdl.workspace')
+  local original_glob = vim.fn.glob
+  local original_trusted = workspace.is_trusted
+  local original_readable = vim.fn.filereadable
+  local original_root = workspace.root
+  local base = '/tmp/strdl-folder-icons'
+  workspace.root = function() return base end
+  workspace.is_trusted = function() return true end
+  vim.fn.filereadable = function() return 1 end
+  vim.fn.glob = function() return { base .. '/a/nested.strudel' } end
+
+  sidebar.setup({ enable = true, default_section = 'patterns' })
+  local lines = sidebar.build()
+  test.eq(contains(lines, '▸ 󰉋 a/'), true, 'collapsed folder has a closed fold and folder icon')
+  sidebar.expand_node('a')
+  lines = sidebar.build()
+  test.eq(contains(lines, '▾ 󰉋 a/'), true, 'expanded folder has an open fold and folder icon')
+  test.eq(contains(lines, 'nested.strudel'), true, 'folder icon does not hide children')
+
+  sidebar.shutdown()
+  vim.fn.glob = original_glob
+  vim.fn.filereadable = original_readable
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+end)
+
+test.run('p/P previews the file under the cursor while arrows keep moving the sidebar', function()
+  local workspace = require('strdl.workspace')
+  local original_glob = vim.fn.glob
+  local original_trusted = workspace.is_trusted
+  local original_readable = vim.fn.filereadable
+  local original_root = workspace.root
+  local base = '/tmp/strdl-preview'
+  workspace.root = function() return base end
+  workspace.is_trusted = function() return true end
+  vim.fn.filereadable = function() return 1 end
+  vim.fn.glob = function() return { base .. '/a.strudel', base .. '/b.strdl' } end
+
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'patterns' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local keymaps = sidebar_keymap(bufnr)
+  test.ok(type(keymaps['p']) == 'function' and type(keymaps['P']) == 'function',
+    'p and P are mapped')
+  local lines = sidebar.build()
+  local row_a, row_b
+  for index, line in ipairs(lines) do
+    if line:find('a.strudel', 1, true) then row_a = index end
+    if line:find('b.strdl', 1, true) then row_b = index end
+  end
+  test.ok(row_a ~= nil and row_b ~= nil, 'two pattern rows are visible')
+
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row_a, 2 })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  keymaps['p']()
+  test.eq(sidebar.status().preview_open, true, 'p opens the file preview')
+  test.eq(vim.api.nvim_get_current_win(), winid, 'preview does not take focus')
+  local preview = new_float(before)
+  test.ok(preview ~= nil, 'preview float exists')
+  test.eq(vim.api.nvim_win_get_config(preview).focusable, false, 'preview cannot take focus')
+  local preview_buf = vim.api.nvim_win_get_buf(preview)
+  test.eq(contains(vim.api.nvim_buf_get_lines(preview_buf, 0, 1, false), 'a.strudel'), true,
+    'preview shows the file under the cursor')
+
+  vim.api.nvim_win_set_cursor(winid, { row_b, 2 })
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = bufnr })
+  local next_preview = new_float(before)
+  test.ok(next_preview ~= nil, 'preview stays open on the next file')
+  test.eq(contains(vim.api.nvim_buf_get_lines(
+    vim.api.nvim_win_get_buf(next_preview), 0, 1, false), 'b.strdl'), true,
+  'preview follows the cursor to the next file')
+  test.eq(vim.api.nvim_get_current_win(), winid, 'focus stays in the sidebar')
+
+  local column = vim.api.nvim_win_get_cursor(winid)[2]
+  keymaps['<Right>']()
+  test.ok(vim.api.nvim_win_get_cursor(winid)[2] > column,
+    'arrow keys still move inside the sidebar')
+  test.eq(sidebar.status().preview_open, true, 'preview survives sidebar motion')
+
+  keymaps['P']()
+  test.eq(sidebar.status().preview_open, false, 'P toggles the preview closed')
+  test.eq(vim.api.nvim_win_is_valid(next_preview), false, 'preview window is closed')
+  sidebar.close()
+
+  sidebar.shutdown()
+  vim.fn.glob = original_glob
+  vim.fn.filereadable = original_readable
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+end)
+
+test.run('reference catalogue shows every method in foldable, icon-prefixed categories', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  -- Single column keeps every full name visible for this completeness check;
+  -- the two-column layout is covered separately with short fixture names.
+  sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
+
+  local expected = reference.entries()
+  local expected_names = {}
+  for _, entry in ipairs(expected) do
+    expected_names[entry.name] = true
+  end
+  local lines = sidebar.build()
+  local seen, rows = {}, 0
+  for _, line in ipairs(lines) do
+    local name = line:match('^    %S+ (%S+)$')
+    if name then
+      rows = rows + 1
+      seen[name] = true
+    end
+  end
+  test.eq(rows, #expected, 'every catalogue entry has a row')
+  local missing = 0
+  for name in pairs(expected_names) do
+    if not seen[name] then
+      missing = missing + 1
+    end
+  end
+  test.eq(missing, 0, 'no Controls/Pattern/Samples/Signal method is omitted')
+
+  local categories = reference.categories()
+  for _, category in ipairs(categories) do
+    test.eq(contains(lines, '󰉋 ' .. category.name .. ' (' .. category.count .. ')'), true,
+      'category has a folder icon and count: ' .. category.name)
+  end
+
+  local first = categories[1].name
+  test.eq(sidebar.collapse_node('reference/' .. first), true, 'a category collapses')
+  lines = sidebar.build()
+  local folded = 0
+  for _, line in ipairs(lines) do
+    if line:match('^    %S+ %S+') then
+      folded = folded + 1
+    end
+  end
+  test.ok(folded < rows, 'collapsing hides only that category rows')
+  test.eq(contains(lines, '▸ 󰉋 ' .. first), true, 'collapsed category uses the closed fold glyph')
+  test.eq(sidebar.expand_node('reference/' .. first), true, 'a category expands')
+  test.eq(#sidebar.build(), #lines + (rows - folded), 'expanding restores every hidden row')
+
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('reference methods use two columns at default width and one column when narrow', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  test.eq(sidebar.status().method_columns, true, 'default width allows two columns')
+  local lines = sidebar.build()
+  local paired
+  for _, line in ipairs(lines) do
+    if is_row(line, 'note') and is_row(line, 'gain') then
+      paired = line
+      break
+    end
+  end
+  test.ok(paired ~= nil, 'note and gain share a two-column row')
+  test.ok(vim.fn.strdisplaywidth(paired) <= 52, 'the paired row fits the sidebar width')
+  local right_col = paired:find('gain', 1, true)
+  test.ok(type(right_col) == 'number' and right_col > 4, 'gain renders in the right column')
+  local header = 0
+  for index, line in ipairs(lines) do
+    if line == '## Reference' then
+      header = index
+      break
+    end
+  end
+  test.ok(header >= 2 and lines[header - 1] == '', '## sections still take two lines')
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
+  test.eq(sidebar.status().method_columns, false, 'narrow width falls back to one column')
+  lines = sidebar.build()
+  for _, line in ipairs(lines) do
+    test.eq(is_row(line, 'note') and is_row(line, 'gain'), false,
+      'narrow layout gives each method its own row')
+  end
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('reference methods use up to four columns as the sidebar widens', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  for _, case in ipairs({
+    { width = 40, columns = 1 },
+    { width = 52, columns = 2 },
+    { width = 74, columns = 3 },
+    { width = 98, columns = 4 },
+  }) do
+    sidebar.shutdown()
+    sidebar.setup({ enable = true, width = case.width, default_section = 'reference' })
+    test.eq(sidebar.status().method_column_count, case.columns,
+      'width ' .. case.width .. ' fits ' .. case.columns .. ' column(s)')
+    test.eq(sidebar.status().method_columns, case.columns > 1,
+      'the multi-column flag follows the count')
+    local lines = sidebar.build()
+    local most = 0
+    for _, line in ipairs(lines) do
+      most = math.max(most, method_icon_count(line))
+    end
+    test.eq(most, case.columns, 'a row renders ' .. case.columns .. ' method(s)')
+    if case.columns > 1 then
+      for _, line in ipairs(lines) do
+        if method_icon_count(line) == case.columns then
+          test.ok(vim.fn.strdisplaywidth(line) <= case.width,
+            'a full row fits width ' .. case.width)
+        end
+      end
+    end
+  end
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('arrows move through every reference method column', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  local columns = vim.o.columns
+  vim.o.columns = 120
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local row
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if method_icon_count(line) == 4 then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'a four-column method row is visible')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  local keymaps = sidebar_keymap(bufnr)
+  local cols = { 4 }
+  for _ = 1, 3 do
+    keymaps['<Right>']()
+    test.eq(vim.api.nvim_win_get_cursor(winid)[1], row, 'right stays on the same row')
+    cols[#cols + 1] = vim.api.nvim_win_get_cursor(winid)[2]
+  end
+  for index = 2, 4 do
+    test.ok(cols[index] > cols[index - 1], 'column ' .. index .. ' is further right')
+  end
+  keymaps['<Left>']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[2], cols[3], 'left steps back one column')
+  sidebar.close()
+  sidebar.shutdown()
+  vim.o.columns = columns
+  reference.setup({ path = fixture })
+end)
+
+test.run('truncated long names keep the right method column aligned', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local lines = sidebar.build()
+  local checked = 0
+  for _, line in ipairs(lines) do
+    if line:find('…', 1, true) then
+      local first = line:find('🌀', 1, true)
+      local second = line:find('🌀', first + 1, true)
+      test.ok(second ~= nil, 'a truncated row still has two columns')
+      if second then
+        test.eq(vim.fn.strdisplaywidth(line:sub(1, second - 1)), 28,
+          'the right column starts at the same display column')
+      end
+      test.ok(vim.fn.strdisplaywidth(line) <= 52, 'the row fits the sidebar width')
+      checked = checked + 1
+      if checked >= 3 then break end
+    end
+  end
+  test.ok(checked > 0, 'long catalogue names are shortened in two-column mode')
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('arrows jump between reference method columns', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local keymaps = sidebar_keymap(bufnr)
+  local row
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if is_row(line, 'note') and is_row(line, 'gain') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'two-column method row is visible')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  keymaps['<Right>']()
+  local cursor = vim.api.nvim_win_get_cursor(winid)
+  test.eq(cursor[1], row, 'right stays on the same method row')
+  test.ok(cursor[2] > 4, 'right jumps into the second column')
+  keymaps['<Left>']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[2], 4, 'left returns to the first column')
+  sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('<CR> opens the method in the column under the cursor', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local row
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if is_row(line, 'note') and is_row(line, 'gain') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'two-column method row is visible')
+  local right_col = vim.api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1]:find('gain', 1, true)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, right_col - 1 })
+  sidebar_keymap(bufnr)['<CR>']()
+  test.eq(vim.api.nvim_get_current_win(), code, 'doc opens in the code window')
+  local detail = vim.api.nvim_buf_get_lines(vim.api.nvim_get_current_buf(), 0, 1, false)[1] or ''
+  test.ok(detail:find('gain', 1, true) ~= nil, 'right column opens the gain detail')
+  sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('<CR> opens the method in the fourth column under the cursor', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  local columns = vim.o.columns
+  vim.o.columns = 120
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 98, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local row, line
+  for index, text in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if method_icon_count(text) == 4 then
+      row, line = index, text
+      break
+    end
+  end
+  test.ok(row ~= nil, 'four-column method row is visible')
+  local glyph, from = '🌀', 1
+  for _ = 1, 4 do
+    local at = line:find(glyph, from, true)
+    from = at + #glyph
+  end
+  local method = (line:sub(from + 1):match('^%S+') or ''):gsub('…$', '')
+  test.ok(#method > 0, 'fourth method name is readable')
+  local cell_col = from - #glyph - 1
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, cell_col })
+  sidebar_keymap(bufnr)['<CR>']()
+  test.eq(vim.api.nvim_get_current_win(), code, 'doc opens in the code window')
+  local detail = vim.api.nvim_buf_get_lines(vim.api.nvim_get_current_buf(), 0, 1, false)[1] or ''
+  test.ok(detail:find(method, 1, true) ~= nil, 'fourth column opens its own detail')
+  sidebar.close()
+  sidebar.shutdown()
+  vim.o.columns = columns
+  reference.setup({ path = fixture })
+end)
+
+local function sound_row(bufnr, name)
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if line:find(name, 1, true) then
+      return index
+    end
+  end
+  return nil
+end
+
+local function press_sound(winid, bufnr, name)
+  local row = sound_row(bufnr, name)
+  test.ok(row ~= nil, 'found sound row ' .. name)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  sidebar_keymap(bufnr)['<CR>']()
+end
+
+local function buffer_by_name(name)
+  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_get_name(bufnr) == name then
+      return bufnr
+    end
+  end
+  return nil
+end
+
+local function press_input(key)
+  local buf = buffer_by_name('strdl://sidebar/input')
+  test.ok(buf ~= nil, 'input float is open')
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(buf, 'i')) do
+    if mapping.lhs == key and type(mapping.callback) == 'function' then
+      mapping.callback()
+    end
+  end
+end
+
+local function submit_input(value)
+  local buf = buffer_by_name('strdl://sidebar/input')
+  test.ok(buf ~= nil, 'input float is open')
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { value })
+  press_input('<CR>')
+end
+
+test.run('<CR> on a network sample map opens only a float beside the sidebar', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  local code_buf = vim.api.nvim_win_get_buf(code)
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  vim.api.nvim_set_current_win(winid)
+  sidebar.set_section('sounds')
+
+  press_sound(winid, bufnr, 'uzu-drumkit')
+  test.eq(vim.api.nvim_win_get_buf(winid), bufnr, 'the sidebar window still shows the sidebar')
+  test.eq(vim.api.nvim_get_current_win(), winid, 'the float does not take focus')
+  test.eq(vim.api.nvim_win_get_buf(code), code_buf, 'the code window is untouched')
+  test.eq(buffer_by_name('strdl://sidebar/sound'), nil, 'no sound scratch buffer is created')
+  local float_buf = buffer_by_name('strdl://sidebar/sound/map')
+  test.ok(float_buf ~= nil, 'the sample map float has a named buffer')
+  local lines = vim.api.nvim_buf_get_lines(float_buf, 0, -1, false)
+  test.eq(contains(lines, "samples('https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json')"), true,
+    'the float shows the map URL in a copyable samples() call')
+  local has_close = false
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(float_buf, 'n')) do
+    if mapping.lhs == 'q' then
+      has_close = true
+    end
+  end
+  test.eq(has_close, true, 'q closes the float')
+  local float_win = vim.fn.win_findbuf(float_buf)[1]
+  test.ok(type(float_win) == 'number', 'the float has a window')
+  test.eq(vim.api.nvim_win_get_config(float_win).focusable, true,
+    'the float accepts mouse clicks so its text can be selected')
+  local has_yank = false
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(float_buf, 'n')) do
+    if mapping.lhs == 'y' then
+      has_yank = true
+      test.ok(type(mapping.callback) == 'function', 'y has a callback')
+      mapping.callback()
+    end
+  end
+  test.eq(has_yank, true, 'y copies the samples() call')
+  local copied = vim.fn.getreg('+') .. vim.fn.getreg('*')
+  test.eq(contains({ copied }, "samples('https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json')"), true,
+    'the clipboard holds the samples() call')
+
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  local row = sound_row(bufnr, 'uzu-drumkit')
+  local highlighted = false
+  for _, mark in ipairs(marks) do
+    if mark[2] == row - 1 and mark[4].hl_group == 'StrdlConsoleKey'
+      and mark[4].end_col - mark[3] == #'uzu-drumkit' then
+      highlighted = true
+    end
+  end
+  test.eq(highlighted, true, 'the map name is highlighted as a key')
+  test.eq(code ~= winid, true, 'sidebar is a separate window')
+
+  -- q in the float closes it; the synth path still uses a code-window snippet.
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(float_buf, 'n')) do
+    if mapping.lhs == 'q' then
+      mapping.callback()
+    end
+  end
+  test.eq(buffer_by_name('strdl://sidebar/sound/map'), nil, 'q wipes the map float')
+
+  -- Cursor hover and K both show the map float; leaving the row closes it.
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  sidebar.hover_cursor()
+  test.ok(buffer_by_name('strdl://sidebar/sound/map') ~= nil, 'cursor hover opens the map float')
+  local synth_row = sound_row(bufnr, 'sine')
+  vim.api.nvim_win_set_cursor(winid, { synth_row, 0 })
+  sidebar.hover_cursor()
+  test.eq(buffer_by_name('strdl://sidebar/sound/map'), nil, 'moving off a map row closes the float')
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  test.eq(sidebar.hover(), true, 'K on a map row opens the float')
+  test.ok(buffer_by_name('strdl://sidebar/sound/map') ~= nil, 'K shows the map float')
+  local hover_buf = buffer_by_name('strdl://sidebar/sound/map')
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(hover_buf, 'n')) do
+    if mapping.lhs == 'q' then
+      mapping.callback()
+    end
+  end
+
+  -- Synth rows get the same focusable, copyable float with offline details.
+  vim.api.nvim_win_set_cursor(winid, { synth_row, 0 })
+  sidebar.hover_cursor()
+  local synth_buf = buffer_by_name('strdl://sidebar/sound/synth')
+  test.ok(synth_buf ~= nil, 'cursor hover opens the synth float')
+  local synth_float_lines = vim.api.nvim_buf_get_lines(synth_buf, 0, -1, false)
+  test.eq(contains(synth_float_lines, 'Offline synth voice'), true, 'synth float labels the voice')
+  test.eq(contains(synth_float_lines, 'Waveform: sine oscillator'), true, 'synth float shows the waveform')
+  test.eq(contains(synth_float_lines, 'Alias: sin'), true, 'synth float shows the alias')
+  -- Narrow floats wrap long chains between calls, so check the wrapped parts.
+  test.eq(contains(synth_float_lines, 'note("<c4 e4 g4 e4>").'), true,
+    'synth float shows a playable example')
+  test.eq(contains(synth_float_lines, 's("sine")'), true, 'synth float shows the voice call')
+  test.eq(contains(synth_float_lines, 'Related reference: s,'), true,
+    'synth float points to the offline reference')
+  local synth_win = vim.fn.win_findbuf(synth_buf)[1]
+  test.eq(vim.api.nvim_win_get_config(synth_win).focusable, true, 'synth float is mouse-selectable')
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(synth_buf, 'n')) do
+    if mapping.lhs == 'y' then
+      mapping.callback()
+    end
+  end
+  local synth_copied = vim.fn.getreg('+') .. vim.fn.getreg('*')
+  test.eq(contains({ synth_copied }, 'note("<c4 e4 g4 e4>").s("sine")'), true,
+    'y copies the synth example')
+  test.eq(sidebar.hover(), true, 'K on a synth row opens the synth float')
+  test.ok(buffer_by_name('strdl://sidebar/sound/synth') ~= nil, 'K shows the synth float')
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  sidebar.hover_cursor()
+  test.eq(buffer_by_name('strdl://sidebar/sound/synth'), nil, 'moving to a map row swaps the float')
+  test.ok(buffer_by_name('strdl://sidebar/sound/map') ~= nil, 'map float replaces the synth float')
+
+  press_sound(winid, bufnr, 'sine')
+  test.eq(vim.api.nvim_get_current_win(), code, 'synth snippets still open in the code window')
+  local scratch = buffer_by_name('strdl://sidebar/sound')
+  test.ok(scratch ~= nil, 'synth snippet buffer exists')
+  local synth_lines = vim.api.nvim_buf_get_lines(scratch, 0, -1, false)
+  test.eq(contains(synth_lines, 'note("<c4 e4 g4 e4>").s("sine")'), true,
+    'a synth row inserts a playable pattern')
+  test.eq(vim.api.nvim_win_get_buf(winid), bufnr, 'the sidebar survives a sound selection')
+
+  vim.api.nvim_buf_delete(scratch, { force = true })
+  sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('sound and settings floats colour their key/value labels', function()
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_fields']
+  test.ok(ns ~= nil, 'field namespace exists')
+
+  local function marks_on(bufnr, row)
+    return vim.api.nvim_buf_get_extmarks(bufnr, ns, { row - 1, 0 }, { row, 0 },
+      { details = true })
+  end
+
+  local function assert_label(bufnr, needle, key)
+    local row
+    for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+      if line:find(needle, 1, true) then
+        row = index
+        break
+      end
+    end
+    test.ok(row ~= nil, needle .. ' is visible in the float')
+    if not row then
+      return
+    end
+    local line = vim.api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1] or ''
+    local found
+    for _, mark in ipairs(marks_on(bufnr, row)) do
+      if mark[4].hl_group == 'StrdlConsoleKey' then
+        found = mark
+        break
+      end
+    end
+    test.ok(found ~= nil, key .. ' label is highlighted')
+    if found then
+      test.eq(line:sub(found[3] + 1, found[4].end_col), key,
+        key .. ' mark covers only the label')
+      if line:find(':%s+.+') then
+        test.ok(found[4].end_col < #line, key .. ' value stays plain')
+      end
+    end
+  end
+
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 60, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  vim.api.nvim_set_current_win(winid)
+
+  local synth_row = sound_row(bufnr, 'sine')
+  test.ok(synth_row ~= nil, 'synth row exists')
+  vim.api.nvim_win_set_cursor(winid, { synth_row, 0 })
+  test.eq(sidebar.hover(), true, 'synth float opens')
+  local synth_buf = buffer_by_name('strdl://sidebar/sound/synth')
+  test.ok(synth_buf ~= nil, 'synth float exists')
+  if synth_buf then
+    assert_label(synth_buf, 'Waveform:', 'Waveform')
+    assert_label(synth_buf, 'Alias:', 'Alias')
+  end
+
+  sidebar.set_section('settings')
+  local target
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('Audio Output Device:', 1, true) then
+      target = index
+      break
+    end
+  end
+  test.ok(target ~= nil, 'settings row exists')
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  vim.api.nvim_win_set_cursor(winid, { target, 4 })
+  test.eq(sidebar.hover_cursor(), true, 'settings hover opens')
+  local hover_buf
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == candidate then
+        seen = true
+      end
+    end
+    if not seen then
+      hover_buf = vim.api.nvim_win_get_buf(candidate)
+    end
+  end
+  test.ok(hover_buf ~= nil, 'settings hover float exists')
+  if hover_buf then
+    assert_label(hover_buf, 'Config path:', 'Config path')
+    assert_label(hover_buf, 'Current:', 'Current')
+  end
+
+  sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('custom sample maps are session-only and open the same float', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  vim.api.nvim_set_current_win(winid)
+  sidebar.set_section('sounds')
+
+  sidebar.add_custom_map()
+  submit_input('https://example.com/my-samples.json')
+  submit_input('my kit')
+
+  local lines = sidebar.build()
+  test.eq(contains(lines, '## Custom Sample Maps (Session-Only)'), true, 'custom group is rendered')
+  test.eq(contains(lines, '    my kit  https://example.com/my-samples.json'), true,
+    'custom map is listed with its URL')
+  test.eq(contains(lines, 'Add custom sample map (Enter to add)'), true, 'the add action is listed')
+
+  sidebar.refresh()
+  press_sound(winid, bufnr, 'my kit')
+  local float_buf = buffer_by_name('strdl://sidebar/sound/map')
+  test.ok(float_buf ~= nil, 'custom map opens the float')
+  local float_lines = vim.api.nvim_buf_get_lines(float_buf, 0, -1, false)
+  test.eq(contains(float_lines, 'Custom map (session-only)'), true, 'float marks it as custom')
+  test.eq(contains(float_lines, "samples('https://example.com/my-samples.json')"), true,
+    'float shows the custom URL in a samples() call')
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'sounds' })
+  lines = sidebar.build()
+  test.eq(contains(lines, 'my kit'), false, 'shutdown clears session-only custom maps')
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('Esc dismisses setting and custom-map input floats without applying', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  vim.api.nvim_set_current_win(winid)
+
+  -- Esc on the URL prompt cancels the whole add flow.
+  sidebar.add_custom_map()
+  press_input('<Esc>')
+  test.eq(buffer_by_name('strdl://sidebar/input'), nil, 'Esc closes the URL prompt')
+  test.eq(contains(sidebar.build(), 'example.com'), false, 'no custom map was added')
+
+  -- Esc on the name prompt also cancels instead of accepting the default.
+  sidebar.add_custom_map()
+  submit_input('https://example.com/cancelled.json')
+  press_input('<Esc>')
+  test.eq(buffer_by_name('strdl://sidebar/input'), nil, 'Esc closes the name prompt')
+  test.eq(contains(sidebar.build(), 'cancelled'), false, 'no map was added on Esc')
+
+  -- Esc on a settings value prompt leaves config unchanged.
+  sidebar.set_section('settings')
+  local line = vim.api.nvim_win_get_buf(winid)
+  local row
+  for index, text in ipairs(vim.api.nvim_buf_get_lines(line, 0, -1, false)) do
+    if text:find('sidebar width:', 1, true) then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'number setting row is visible')
+  local before = config.get().reference.sidebar.width
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  sidebar_keymap(bufnr)['<CR>']()
+  local input = buffer_by_name('strdl://sidebar/input')
+  test.ok(input ~= nil, 'setting input float opens')
+  vim.api.nvim_buf_set_lines(input, 0, -1, false, { '77' })
+  press_input('<Esc>')
+  test.eq(config.get().reference.sidebar.width, before, 'Esc leaves the setting unchanged')
+  test.eq(buffer_by_name('strdl://sidebar/input'), nil, 'Esc closes the setting prompt')
+
+  sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('sound float examples are highlighted as Strudel code', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'sounds' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  vim.api.nvim_set_current_win(winid)
+
+  with_code_capture(function()
+    vim.api.nvim_win_set_cursor(winid, { sound_row(bufnr, 'sine'), 0 })
+    sidebar.hover_cursor()
+    local float_buf = buffer_by_name('strdl://sidebar/sound/synth')
+    test.ok(float_buf ~= nil, 'synth float opens')
+    local lines = vim.api.nvim_buf_get_lines(float_buf, 0, -1, false)
+    local header
+    for index, line in ipairs(lines) do
+      if line == '## Example' then
+        header = index
+        break
+      end
+    end
+    test.ok(header ~= nil, 'synth float has an Example header')
+    test.ok(#code_marks_at(float_buf, header) >= 1, 'synth example has a Strudel capture')
+    for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(float_buf, 'n')) do
+      if mapping.lhs == 'q' then
+        mapping.callback()
+      end
+    end
+
+    vim.api.nvim_win_set_cursor(winid, { sound_row(bufnr, 'uzu-drumkit'), 0 })
+    sidebar.hover_cursor()
+    local map_buf = buffer_by_name('strdl://sidebar/sound/map')
+    test.ok(map_buf ~= nil, 'map float opens')
+    local map_lines = vim.api.nvim_buf_get_lines(map_buf, 0, -1, false)
+    local map_header
+    for index, line in ipairs(map_lines) do
+      if line == '## Example' then
+        map_header = index
+        break
+      end
+    end
+    test.ok(map_header ~= nil, 'map float has an Example header')
+    test.ok(#code_marks_at(map_buf, map_header) >= 1, 'map example has a Strudel capture')
+  end)
+
+  sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('i on a sound row inserts the snippet at the code cursor', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'sounds' })
+  local code = vim.api.nvim_get_current_win()
+  vim.cmd('enew')
+  local code_buf = vim.api.nvim_get_current_buf()
+  vim.bo[code_buf].filetype = 'strudel'
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, { 'const x = 1', 's("bd")' })
+  vim.api.nvim_win_set_cursor(code, { 1, 0 })
+
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  vim.api.nvim_set_current_win(winid)
+  sidebar.set_section('sounds')
+  local insert = sidebar_keymap(bufnr)['i']
+  test.ok(type(insert) == 'function', 'sidebar i mapping exists')
+
+  vim.api.nvim_win_set_cursor(winid, { sound_row(bufnr, 'sine'), 0 })
+  insert()
+  test.eq(vim.api.nvim_get_current_win(), code, 'i returns focus to the code window')
+  local lines = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
+  test.eq(contains(lines, 'note("<c4 e4 g4 e4>").s("sine")'), true,
+    'i inserts the synth example at the previous code cursor')
+
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { sound_row(bufnr, 'uzu-drumkit'), 0 })
+  insert()
+  lines = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
+  test.eq(contains(lines, "samples('https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json')"), true,
+    'i inserts the map samples() call into the code buffer')
+
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+  sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('reference categories fold from the sidebar o mapping', function()
+  reference.setup({ path = fixture })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local category_row
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if line:find('󰉋 Controls', 1, true) then
+      category_row = index
+      break
+    end
+  end
+  test.ok(category_row ~= nil, 'category row is visible')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { category_row, 0 })
+  local toggle
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs == 'o' then
+      toggle = mapping.callback
+    end
+  end
+  test.ok(type(toggle) == 'function', 'o is mapped')
+  toggle()
+  test.eq(contains(sidebar.build(), '▸ 󰉋 Controls'), true, 'o collapses the category')
+  toggle()
+  test.eq(contains(sidebar.build(), '▾ 󰉋 Controls'), true, 'o expands the category')
+  sidebar.close()
+  sidebar.shutdown()
+end)
+
+test.run('reference method rows use optional devicons like pattern files', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  local original_devicons = package.loaded['nvim-web-devicons']
+  local requested = {}
+  package.loaded['nvim-web-devicons'] = {
+    get_icon = function(name, extension, opts)
+      requested[#requested + 1] = { name = name, extension = extension, opts = opts }
+      return 'IC', 'DevIconRef'
+    end,
+  }
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference', icons = true })
+  local lines = sidebar.build()
+  test.eq(contains(lines, 'IC note'), true, 'method row uses the devicon')
+  local method_request
+  for _, request in ipairs(requested) do
+    if request.extension == 'mjs' then
+      method_request = request
+    end
+  end
+  test.ok(method_request ~= nil, 'method icon lookup passes the module extension')
+  sidebar.shutdown()
+  package.loaded['nvim-web-devicons'] = original_devicons
+end)
+
 test.run('patterns extras use one local git call and open-buffer diagnostics', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
@@ -412,7 +2564,7 @@ test.run('patterns extras use one local git call and open-buffer diagnostics', f
   test.eq(contains(lines, '[M]'), true, 'modified marker is rendered')
   test.eq(contains(lines, '[?]'), true, 'untracked marker is rendered')
   test.eq(contains(lines, '[E]'), true, 'open-buffer diagnostic marker is rendered')
-  local has_icon = contains(lines, '◆') or contains(lines, '*')
+  local has_icon = contains(lines, '🌀') or contains(lines, '*')
   test.eq(has_icon, true, 'file icon is rendered')
 
   vim.api.nvim_buf_delete(buf, { force = true })
@@ -457,10 +2609,22 @@ test.run('patterns file rows use optional nvim-web-devicons and fall back cleanl
   sidebar.setup({ enable = true, width = 40, default_section = 'patterns', icons = true })
   local lines = sidebar.build()
   test.eq(contains(lines, 'IC top.strudel'), true, 'devicon replaces the built-in file glyph')
-  test.eq(contains(lines, '◆'), false, 'built-in glyph is not rendered when devicons are active')
-  test.ok(#requested > 0 and requested[1].opts and requested[1].opts.default == true,
-    'default icon lookup is requested')
-  test.eq(requested[1].extension, 'strudel', 'file extension is passed to devicons')
+  test.eq(contains(lines, 'IC a/'), true, 'folder icon prefixes a directory row')
+  test.eq(contains(lines, '🌀'), false, 'built-in glyph is not rendered when devicons are active')
+  local file_request, folder_request
+  for _, request in ipairs(requested) do
+    if request.extension == 'strudel' then
+      file_request = request
+    elseif request.name == 'folder' then
+      folder_request = request
+    end
+  end
+  test.ok(file_request ~= nil, 'a file icon lookup is requested')
+  test.eq(file_request.opts and file_request.opts.default == false, true,
+    'strict icon lookup is requested')
+  test.eq(folder_request ~= nil, true, 'a folder icon lookup is requested')
+  test.eq(folder_request.opts and folder_request.opts.default == false, true,
+    'folder icon uses a strict devicons lookup')
 
   local winid = sidebar.open()
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -468,12 +2632,19 @@ test.run('patterns file rows use optional nvim-web-devicons and fall back cleanl
   test.ok(ns ~= nil, 'icon namespace exists')
   local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
   test.ok(#marks > 0, 'icon highlight extmarks are applied')
-  test.eq(marks[1][4].hl_group, 'DevIconStrudel', 'devicon highlight group is used')
+  local devicon_mark
+  for _, mark in ipairs(marks) do
+    if mark[4].hl_group == 'DevIconStrudel' then
+      devicon_mark = mark
+      break
+    end
+  end
+  test.ok(devicon_mark ~= nil, 'devicon highlight group is used')
   sidebar.close()
 
   package.loaded['nvim-web-devicons'] = nil
   lines = sidebar.build()
-  test.eq(contains(lines, '◆ top.strudel') or contains(lines, '* top.strudel'), true,
+  test.eq(contains(lines, '🌀 top.strudel') or contains(lines, '* top.strudel'), true,
     'built-in glyph returns when devicons are absent')
 
   package.loaded['nvim-web-devicons'] = {
@@ -484,8 +2655,64 @@ test.run('patterns file rows use optional nvim-web-devicons and fall back cleanl
 
   sidebar.setup({ enable = true, width = 40, default_section = 'patterns', icons = false })
   lines = sidebar.build()
-  test.eq(contains(lines, '◆ top.strudel') or contains(lines, '* top.strudel'), true,
+  test.eq(contains(lines, '🌀 top.strudel') or contains(lines, '* top.strudel'), true,
     'icons=false keeps the built-in glyph')
+
+  sidebar.shutdown()
+  package.loaded['nvim-web-devicons'] = original_devicons
+  vim.fn.glob = original_glob
+  vim.fn.filereadable = original_readable
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+end)
+
+test.run('devicons without a strudel entry does not hide the cyclone fallback', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  local workspace = require('strdl.workspace')
+  local original_glob = vim.fn.glob
+  local original_trusted = workspace.is_trusted
+  local original_readable = vim.fn.filereadable
+  local original_root = workspace.root
+  local original_devicons = package.loaded['nvim-web-devicons']
+  local base = '/tmp/strdl-generic-devicons'
+  workspace.root = function() return base end
+  workspace.is_trusted = function() return true end
+  vim.fn.filereadable = function() return 1 end
+  vim.fn.glob = function() return { base .. '/top.strudel', base .. '/other.strdl' } end
+  -- Mirror installed nvim-web-devicons: no strudel entry, a generic default
+  -- icon, but a real icon for .mjs methods.
+  package.loaded['nvim-web-devicons'] = {
+    get_icon = function(_, extension, opts)
+      if extension == 'strudel' or extension == 'strdl' then
+        if opts and opts.default == false then
+          return nil, nil
+        end
+        return 'GEN', 'DevIconDefault'
+      end
+      if extension == 'mjs' then
+        return 'MJS', 'DevIconMjs'
+      end
+      return nil, nil
+    end,
+  }
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40, default_section = 'patterns', icons = true })
+  local lines = sidebar.build()
+  test.eq(contains(lines, '🌀 top.strudel'), true, 'strudel file uses the cyclone fallback')
+  test.eq(contains(lines, '🌀 other.strdl'), true, 'strdl file uses the cyclone fallback')
+  test.eq(contains(lines, 'GEN'), false, 'devicons generic default icon does not mask it')
+
+  sidebar.set_section('reference')
+  lines = sidebar.build()
+  local has_method_icon = false
+  for _, line in ipairs(lines) do
+    if line:find('    MJS ', 1, true) then
+      has_method_icon = true
+    end
+  end
+  test.eq(has_method_icon, true, 'reference methods keep their real devicons icon')
 
   sidebar.shutdown()
   package.loaded['nvim-web-devicons'] = original_devicons
@@ -529,6 +2756,555 @@ test.run('sidebar settings toggle file icons without writing config', function()
   sidebar.close()
   sidebar.shutdown()
   package.loaded['nvim-web-devicons'] = original_devicons
+  config.setup({ config_version = 1 })
+end)
+
+local function cr_on_row(winid, needle)
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find(needle, 1, true) then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'row found: ' .. needle)
+  if not row then
+    return
+  end
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      return
+    end
+  end
+  test.ok(false, '<CR> mapping exists')
+end
+
+test.run('choice settings open a float picker with validated options', function()
+  local audio_devices = require('strdl.audio_devices')
+  local original_pick = audio_devices.pick
+  local cases = {
+    {
+      label = 'logs target', path = 'ui.logs',
+      choices = { 'quickfix', 'scratch' },
+      get = function(cfg) return cfg.ui.logs end,
+    },
+    {
+      label = 'sidebar default_section', path = 'reference.sidebar.default_section',
+      choices = { 'patterns', 'sounds', 'reference', 'console', 'settings' },
+      get = function(cfg) return cfg.reference.sidebar.default_section end,
+    },
+    {
+      label = 'auto-eval mode', path = 'runtime.eval.auto_eval_mode',
+      choices = { 'refresh_only', 'autostart' },
+      get = function(cfg) return cfg.runtime.eval.auto_eval_mode end,
+    },
+  }
+  for _, case in ipairs(cases) do
+    reference.setup({ path = fixture })
+    config.setup({ config_version = 1 })
+    sidebar.shutdown()
+    sidebar.setup({ enable = true, default_section = 'settings' })
+    local winid = sidebar.open()
+    vim.api.nvim_set_current_win(winid)
+    local captured, callback
+    audio_devices.pick = function(opts, cb)
+      captured, callback = opts, cb
+      return true
+    end
+    cr_on_row(winid, case.label)
+    test.ok(captured ~= nil, case.label .. ': picker opened')
+    test.eq(captured.include_default, false, case.label .. ': no Default row')
+    test.eq(captured.allow_typed, false, case.label .. ': typed values are rejected')
+    test.eq(captured.title, case.label, case.label .. ': title names the setting')
+    test.eq(#captured.items, #case.choices, case.label .. ': choices are passed to the picker')
+    test.eq(captured.current, case.get(config.get()), case.label .. ': current value is highlighted')
+
+    local before = case.get(config.get())
+    local target = case.choices[1] == before and case.choices[2] or case.choices[1]
+    callback(target)
+    test.eq(case.get(config.get()), target, case.label .. ': selection updates config')
+    callback(nil)
+    test.eq(case.get(config.get()), target, case.label .. ': cancel leaves the value alone')
+    sidebar.close()
+  end
+  audio_devices.pick = original_pick
+  config.setup({ config_version = 1 })
+end)
+
+test.run('audio engine target opens a display-only choice picker', function()
+  local audio_devices = require('strdl.audio_devices')
+  local original_pick = audio_devices.pick
+  local captured, callback
+  audio_devices.pick = function(opts, cb)
+    captured, callback = opts, cb
+    return true
+  end
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'settings' })
+  local winid = sidebar.open()
+  vim.api.nvim_set_current_win(winid)
+  cr_on_row(winid, 'Audio Engine Target')
+  test.ok(captured ~= nil, 'picker opened')
+  test.eq(#captured.items, 1, 'only one engine target is offered')
+  test.eq(captured.items[1], 'webaudio', 'the target is webaudio')
+  test.eq(captured.current, 'webaudio', 'current target is highlighted')
+  test.ok(captured.note ~= nil, 'picker explains the row is display-only')
+  test.eq(captured.allow_typed, false, 'no typed target is accepted')
+  callback('webaudio')
+  test.eq(contains(sidebar.build(), 'Audio Engine Target: webaudio (read-only)'), true,
+    'row stays read-only')
+  sidebar.close()
+  audio_devices.pick = original_pick
+end)
+
+test.run('sidebar settings mirror the web REPL settings with advanced rows folded', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 60, default_section = 'settings' })
+  local lines = sidebar.build()
+  test.eq(contains(lines, '## Web REPL — Audio'), true, 'audio group is rendered')
+  test.eq(contains(lines, 'Audio Output Device: default'), true, 'audio device row shows the default')
+  test.eq(contains(lines, 'Audio Engine Target: webaudio'), true, 'engine target is reported')
+  test.eq(contains(lines, 'Maximum Polyphony: 16'), true, 'polyphony row shows the current value')
+  test.eq(contains(lines, 'Multi Channel Orbits: false'), true, 'orbits row shows the current value')
+  test.eq(contains(lines, '## Web REPL — Appearance'), false, 'appearance group is removed')
+  test.eq(contains(lines, 'Theme: strudelTheme (read-only)'), false, 'theme row is removed')
+  test.eq(contains(lines, 'Font Family: monospace (read-only)'), false, 'font rows are removed')
+  test.eq(contains(lines, 'Keybindings: vim (read-only)'), false, 'keybinding row is removed')
+  test.eq(contains(lines, 'Panel Position: right (read-only)'), false, 'panel position row is removed')
+  test.eq(contains(lines, 'More Settings ('), true, 'advanced rows are folded behind More Settings')
+  test.eq(contains(lines, 'hidden — Enter to show advanced'), true, 'the fold reports how many rows are hidden')
+  test.eq(contains(lines, 'Enable bracket matching'), false, 'advanced rows stay hidden by default')
+
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on settings')
+  vim.api.nvim_set_current_win(winid)
+  cr_on_row(winid, 'More Settings')
+  lines = sidebar.build()
+  test.eq(contains(lines, '## Web REPL — Editor'), true, 'advanced editor group is revealed')
+  test.eq(contains(lines, '## Web REPL — Behaviour'), true, 'advanced behaviour group is revealed')
+  test.eq(contains(lines, 'Enable bracket matching'), true, 'bracket matching row is listed')
+  test.eq(contains(lines, 'Auto close brackets'), true, 'auto close brackets row is listed')
+  test.eq(contains(lines, 'Display line numbers'), true, 'line numbers row is listed')
+  test.eq(contains(lines, 'Highlight active line'), true, 'active line row is listed')
+  test.eq(contains(lines, 'Highlight events in code: true'), true, 'event highlight maps to a live setting')
+  test.eq(contains(lines, 'Enable auto-completion: true'), true, 'auto-completion maps to a live setting')
+  test.eq(contains(lines, 'Enable tooltips on Ctrl and hover'), true, 'tooltips row is listed')
+  test.eq(contains(lines, 'Enable line wrapping'), true, 'line wrapping row is listed')
+  test.eq(contains(lines, 'Enable Tab indentation'), true, 'tab indentation row is listed')
+  test.eq(contains(lines, 'Enable Multi-Cursor'), true, 'multi-cursor row is listed')
+  test.eq(contains(lines, 'Enable flashing on evaluation: true'), true, 'eval flash maps to a live setting')
+  test.eq(contains(lines, 'Sync across Browser Tabs / Windows'), true, 'tab sync row is listed')
+  test.eq(contains(lines, 'Disable CSS Animations'), true, 'CSS animation row is listed')
+  test.eq(contains(lines, 'Auto-start pattern on pattern change: refresh_only'), true, 'auto-start maps to a live setting')
+  test.eq(contains(lines, 'Hide action buttons: off'), true, 'hide action buttons is a real toggle')
+  test.eq(contains(lines, 'Zen Mode: off'), true, 'zen mode is a real toggle')
+  test.eq(contains(lines, 'Reset Settings'), true, 'reset action is listed')
+
+  cr_on_row(winid, 'Hide action buttons: off')
+  test.eq(contains(sidebar.build(), '## Actions (Enter to Apply)'), false,
+    'hide action buttons removes the actions subsection')
+  cr_on_row(winid, 'Zen Mode: off')
+  lines = sidebar.build()
+  test.eq(contains(lines, '## Settings'), false, 'zen mode hides the config overview')
+  test.eq(contains(lines, '## Editable Settings'), false, 'zen mode hides plugin-only settings')
+  test.eq(contains(lines, 'Maximum Polyphony: 16'), true, 'zen mode keeps the web REPL settings')
+
+  sidebar.close()
+  sidebar.shutdown()
+  config.setup({ config_version = 1 })
+end)
+
+test.run('More Settings is a highlighted fold control', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on settings')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+
+  local function fold_row()
+    for index, line in ipairs(sidebar.build()) do
+      if line:find('More Settings', 1, true) then
+        return index, line
+      end
+    end
+  end
+
+  local row, collapsed = fold_row()
+  test.ok(row ~= nil, 'fold row exists when collapsed')
+  test.eq(collapsed:find('▸', 1, true) ~= nil, true, 'collapsed fold uses the closed glyph')
+
+  -- The whole fold control is highlighted, not just its label.
+  local found = false
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[4].hl_group == 'StrdlSidebarFold' then
+      local text = vim.api.nvim_buf_get_lines(bufnr, mark[2], mark[2] + 1, false)[1]
+      found = text:find('More Settings', 1, true) ~= nil
+        and mark[4].end_col == #text
+      break
+    end
+  end
+  test.eq(found, true, 'the fold row carries the StrdlSidebarFold highlight')
+
+  local fold_hl = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFold' })
+  test.eq(fold_hl.bold, true, 'fold control is bold')
+  test.ok(fold_hl.fg ~= nil, 'fold control has its own colour')
+
+  vim.api.nvim_set_current_win(winid)
+  cr_on_row(winid, 'More Settings')
+  local _, expanded = fold_row()
+  test.eq(expanded:find('▾', 1, true) ~= nil, true, 'expanded fold uses the open glyph')
+  test.eq(expanded:find('Enter to hide advanced', 1, true) ~= nil, true,
+    'expanded fold offers to hide advanced rows')
+
+  sidebar.close()
+  sidebar.shutdown()
+  config.setup({ config_version = 1 })
+end)
+
+test.run('settings group labels are skipped and Reset Settings is red at the bottom', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on settings')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local keymaps = sidebar_keymap(bufnr)
+  vim.api.nvim_set_current_win(winid)
+
+  local lines = sidebar.build()
+  local runtime_row, visual_row, icons_row
+  for index, line in ipairs(lines) do
+    if line == '  runtime:' then runtime_row = index end
+    if line == '  visual:' then visual_row = index end
+    if line:find('  icons: ', 1, true) == 1 then icons_row = index end
+  end
+  test.ok(runtime_row and visual_row and icons_row, 'group labels and config rows are rendered')
+
+  vim.api.nvim_win_set_cursor(winid, { icons_row, 2 })
+  keymaps['j']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], runtime_row + 1,
+    'j skips the runtime: label and lands on its first real row')
+  for _ = 1, 40 do
+    keymaps['j']()
+    local row = vim.api.nvim_win_get_cursor(winid)[1]
+    test.eq(lines[row] == '  runtime:' or lines[row] == '  visual:', false,
+      'j never stops on a group label')
+    if row == #lines then break end
+  end
+
+  local reset = string.rep(' ', sidebar.status().width - #'Reset Settings') .. 'Reset Settings'
+  test.eq(lines[#lines], reset, 'reset is right-aligned on the last row')
+  test.eq(lines[#lines - 1], '', 'a blank line separates reset from the settings above')
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local red = false
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[4].hl_group == 'StrdlSidebarReset' then
+      local text = vim.api.nvim_buf_get_lines(bufnr, mark[2], mark[2] + 1, false)[1]
+      red = text == reset and mark[4].end_col == #text
+      break
+    end
+  end
+  test.eq(red, true, 'the reset row carries the StrdlSidebarReset highlight')
+  local hl = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarReset' })
+  test.eq(hl.bold, true, 'reset is bold')
+  test.ok(hl.fg ~= nil, 'reset has its own colour')
+
+  cr_on_row(winid, 'More Settings')
+  cr_on_row(winid, 'Zen Mode: off')
+  lines = sidebar.build()
+  test.eq(lines[#lines], reset, 'right-aligned reset stays last in Zen Mode')
+  test.eq(lines[#lines - 1], '', 'the separator stays above reset in Zen Mode')
+
+  sidebar.close()
+  sidebar.shutdown()
+  config.setup({ config_version = 1 })
+end)
+
+test.run('G lands on Reset above the pinned footer', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'settings' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local keymaps = sidebar_keymap(bufnr)
+  test.eq(type(keymaps['G']), 'function', 'G is mapped in the sidebar')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_height(winid, 12)
+  vim.api.nvim_win_set_cursor(winid, { 1, 0 })
+  keymaps['G']()
+  local row = vim.api.nvim_win_get_cursor(winid)[1]
+  local expected = string.rep(' ', sidebar.status().width - #'Reset Settings') .. 'Reset Settings'
+  test.eq(vim.api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1], expected,
+    'G lands on the Reset row')
+  test.ok(vim.fn.winline() <= vim.api.nvim_win_get_height(winid) - 2,
+    'Reset stays above the two-line footer')
+
+  vim.api.nvim_win_set_cursor(winid, { row - 2, 0 })
+  keymaps['j']()
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], row, 'j reaches Reset')
+  test.ok(vim.fn.winline() <= vim.api.nvim_win_get_height(winid) - 2,
+    'j-revealed Reset stays above the footer')
+  sidebar.close()
+end)
+
+test.run('switching tabs after G returns the cursor to the top', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'settings' })
+  local winid = sidebar.open()
+  local keymaps = sidebar_keymap(vim.api.nvim_win_get_buf(winid))
+  vim.api.nvim_set_current_win(winid)
+  keymaps['G']()
+  test.ok(vim.api.nvim_win_get_cursor(winid)[1] > 10, 'G moved to the bottom of Settings')
+
+  keymaps['<Tab>']()
+  test.eq(sidebar.status().section, 'patterns', 'Tab opens the next section')
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 1, 'cursor returns to the top of the new tab')
+
+  keymaps['<S-Tab>']()
+  test.eq(sidebar.status().section, 'settings', 'S-Tab returns to the previous section')
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], 1, 'cursor returns to the top again')
+  sidebar.close()
+end)
+
+test.run('settings keys use the console key highlight', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on settings')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local coloured, sub_coloured = {}, {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    local text = lines[mark[2] + 1]:sub(mark[3] + 1, mark[4].end_col)
+    if mark[4].hl_group == 'StrdlConsoleKey' then
+      coloured[text] = true
+    elseif mark[4].hl_group == 'StrdlConsoleSubKey' then
+      sub_coloured[text] = true
+    end
+  end
+  for _, key in ipairs({
+    'enable', 'width', 'section', 'follow_cursor', 'icons', 'runtime',
+    'autoplay_gesture', 'visual', 'snippets.trust_external',
+    'Audio Output Device', 'Maximum Polyphony', 'sidebar width',
+    'sidebar follow_cursor', 'inline visuals',
+  }) do
+    test.eq(coloured[key], true, key .. ' is coloured')
+  end
+  for _, key in ipairs({ 'provider', 'backend' }) do
+    test.eq(sub_coloured[key], true, key .. ' is coloured as a nested key')
+    test.eq(coloured[key], nil, key .. ' is not coloured as a top-level key')
+  end
+  test.eq(coloured['true'], nil, 'values are not coloured as keys')
+  test.eq(sub_coloured['true'], nil, 'nested values are not coloured as keys')
+  local sub_key = vim.api.nvim_get_hl(0, { name = 'StrdlConsoleSubKey' })
+  test.ok(sub_key.fg ~= nil, 'nested keys get their own colour')
+  sidebar.close()
+end)
+
+test.run('general settings put each key/value pair on its own row', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'settings' })
+  local lines = sidebar.build()
+  test.eq(contains(lines, '  enable: true'), true, 'enable is on its own row')
+  test.eq(contains(lines, '  width: 52'), true, 'width is on its own row')
+  test.eq(contains(lines, '  runtime:'), true, 'runtime is a group row')
+  test.eq(contains(lines, '    enable: true'), true, 'runtime enable is nested')
+  test.ok(contains(lines, '    provider: headless')
+    or contains(lines, '    provider: strdl-lsp-server'), true, 'runtime provider is nested')
+  test.eq(contains(lines, '  visual:'), true, 'visual is a group row')
+  test.eq(contains(lines, '    enable: false'), true, 'visual enable is nested')
+  test.eq(contains(lines, '    backend: vim.ui.img'), true, 'visual backend is nested')
+  test.eq(contains(lines, '  enable: true  width: 52'), false, 'packed key/value rows are gone')
+  test.eq(contains(lines, '  visual: enable=false  backend=vim.ui.img'), false,
+    'packed nested rows are gone')
+
+  -- Hover metadata on overview rows must not make them editable.
+  local winid = sidebar.open()
+  vim.api.nvim_set_current_win(winid)
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local target
+  for index, line in ipairs(sidebar.build()) do
+    if line == '  enable: true' then
+      target = index
+      break
+    end
+  end
+  test.ok(target ~= nil, 'overview row is available')
+  local prompted = false
+  local original_input = vim.ui.input
+  vim.ui.input = function()
+    prompted = true
+  end
+  vim.api.nvim_win_set_cursor(winid, { target, 4 })
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  vim.ui.input = original_input
+  test.eq(prompted, false, 'Enter on an overview row does not prompt for a value')
+  test.eq(config.get().reference.sidebar.enable, true, 'overview value is unchanged')
+  sidebar.close()
+end)
+
+test.run('settings rows show docs details in the cursor hover float', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 60, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on settings')
+  vim.api.nvim_set_current_win(winid)
+
+  -- Hover floats wrap to the room left of the split, so match ignoring
+  -- whitespace rather than depending on where a line break lands.
+  local function has(content, needle)
+    local flat = tostring(content):gsub('%s+', '')
+    return flat:find(tostring(needle):gsub('%s+', ''), 1, true) ~= nil
+  end
+
+  local function hover_on_row(needle, exact)
+    local target
+    for index, line in ipairs(sidebar.build()) do
+      if (exact and line == needle) or (not exact and line:find(needle, 1, true)) then
+        target = index
+        break
+      end
+    end
+    test.ok(target ~= nil, 'row found: ' .. needle)
+    if not target then
+      return nil
+    end
+    vim.api.nvim_win_set_cursor(winid, { target, 4 })
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.hover_cursor(), true, 'cursor hover opens on ' .. needle)
+    for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local seen = false
+      for _, existing in ipairs(before) do
+        if existing == candidate then
+          seen = true
+        end
+      end
+      if not seen then
+        return vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(candidate), 0, -1, false)
+      end
+    end
+    test.ok(false, 'hover float exists')
+    return nil
+  end
+
+  local lines = hover_on_row('Audio Output Device: default')
+  if lines then
+    local content = table.concat(lines, '\n')
+    test.ok(has(content, '# Audio Output Device'), 'hover titles the setting')
+    test.ok(has(content, 'float picker of detected system audio outputs'),
+      'hover explains the option')
+    test.ok(has(content, 'Config path: runtime.audio.audio_device_name'),
+      'hover names the config path')
+    test.ok(has(content, 'Current: default'), 'hover shows the current value')
+  end
+
+  lines = hover_on_row('  enable: true', true)
+  if lines then
+    local content = table.concat(lines, '\n')
+    test.ok(has(content, '# reference.sidebar.enable'),
+      'overview hover uses the full config path as its title')
+    test.ok(has(content, 'Master switch for the native tabbed sidebar'),
+      'overview hover explains the option')
+    test.ok(has(content, 'Display-only here'),
+      'overview row is marked display-only')
+  end
+
+  lines = hover_on_row('sidebar follow_cursor')
+  if lines then
+    local content = table.concat(lines, '\n')
+    test.ok(has(content, 'moving the code cursor updates the Current reference row'),
+      'editable plugin settings get docs details too')
+    test.ok(has(content, 'Type: boolean'), 'editable hover shows the value type')
+  end
+
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('Maximum Polyphony: 16', 1, true) then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'polyphony row is available')
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  test.eq(sidebar.hover(), true, 'K shows the same setting detail')
+  sidebar.close()
+end)
+
+test.run('sidebar web REPL audio rows edit validated session-only config', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 60, default_section = 'settings' })
+  local winid = sidebar.open()
+  vim.api.nvim_set_current_win(winid)
+
+  cr_on_row(winid, 'Multi Channel Orbits: false')
+  test.eq(config.get().runtime.audio.multi_channel_orbits, true, 'boolean row toggles the audio knob')
+  test.eq(contains(sidebar.build(), 'Multi Channel Orbits: true'), true, 'row shows the new value')
+
+  cr_on_row(winid, 'Maximum Polyphony: 16')
+  submit_input('128')
+  test.eq(config.get().runtime.audio.max_polyphony, 128, 'number row updates the audio knob')
+  cr_on_row(winid, 'Maximum Polyphony: 128')
+  submit_input('0')
+  test.eq(config.get().runtime.audio.max_polyphony, 128, 'invalid polyphony is rejected')
+
+  local audio_devices = require('strdl.audio_devices')
+  local original_available = audio_devices.available
+  local original_pick = audio_devices.pick
+  audio_devices.available = function(_, callback)
+    callback({ 'Built-in Output' })
+  end
+  audio_devices.pick = function(opts, callback)
+    test.eq(opts.items[1], 'Built-in Output', 'device picker receives detected outputs')
+    callback('Built-in Output')
+  end
+  cr_on_row(winid, 'Audio Output Device: default')
+  test.eq(config.get().runtime.audio.audio_device_name, 'Built-in Output',
+    'device row sets the audio device name')
+  test.eq(contains(sidebar.build(), 'Audio Output Device: Built-in Output'), true,
+    'device row shows the selected device')
+  audio_devices.pick = function(_, callback)
+    callback(false)
+  end
+  cr_on_row(winid, 'Audio Output Device: Built-in Output')
+  test.eq(config.get().runtime.audio.audio_device_name, false, 'Default clears the override')
+  audio_devices.available = original_available
+  audio_devices.pick = original_pick
+
+  cr_on_row(winid, 'Reset Settings')
+  test.eq(config.get().runtime.audio.max_polyphony, 16, 'reset restores the default polyphony')
+  test.eq(config.get().runtime.audio.multi_channel_orbits, false, 'reset restores default orbits')
+  test.eq(config.get().reference.sidebar.width, 52, 'reset restores the configured sidebar width')
+
+  sidebar.close()
+  sidebar.shutdown()
   config.setup({ config_version = 1 })
 end)
 
@@ -597,7 +3373,7 @@ test.run('sidebar restores focus and opens files in the code window', function()
   os.remove(pattern_path)
 end)
 
-test.run('resources open in the code window and q returns to the sidebar', function()
+test.run('resources open in a float and q returns to the sidebar', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
@@ -616,28 +3392,135 @@ test.run('resources open in the code window and q returns to the sidebar', funct
   test.ok(row ~= nil, 'image backend resource row is available')
   vim.api.nvim_set_current_win(winid)
   vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  local before = vim.api.nvim_tabpage_list_wins(0)
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
     if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
       mapping.callback()
       break
     end
   end
-  test.eq(vim.api.nvim_get_current_win(), origin, 'guide opens in the code window')
+  local guide = new_float(before)
+  test.ok(guide ~= nil, 'guide opens in a float')
   test.eq(sidebar.is_open(), true, 'sidebar survives resource activation')
-  local guide = vim.api.nvim_win_get_buf(origin)
-  test.eq(vim.api.nvim_buf_get_name(guide), 'strdl://image-backend',
-    'image backend guide is shown in the code window')
+  test.eq(vim.api.nvim_get_current_win(), guide, 'guide float takes focus')
+  local guide_buf = vim.api.nvim_win_get_buf(guide)
+  test.eq(vim.api.nvim_buf_get_name(guide_buf), 'strdl://image-backend',
+    'image backend guide is shown in the float')
+  test.eq(vim.api.nvim_get_current_win(), guide, 'code window keeps its buffer')
   local returned = false
-  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(guide, 'n')) do
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(guide_buf, 'n')) do
     if mapping.lhs == 'q' and type(mapping.callback) == 'function' then
       mapping.callback()
       returned = true
       break
     end
   end
-  test.eq(returned, true, 'guide has a q return mapping')
+  test.eq(returned, true, 'guide has a q close mapping')
+  test.eq(vim.api.nvim_win_is_valid(guide), false, 'q closes the guide float')
   test.eq(vim.api.nvim_get_current_win(), winid, 'q returns focus to the sidebar')
+  test.eq(vim.api.nvim_get_current_win() ~= origin, true, 'code window was not repurposed')
   test.eq(sidebar.is_open(), true, 'sidebar remains open after returning')
+  sidebar.close()
+end)
+
+test.run('guide floats stay left of the sidebar', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local screen = vim.fn.win_screenpos(winid)
+  local sidebar_col = type(screen) == 'table' and screen[2] or 0
+  test.ok(sidebar_col > 20, 'sidebar occupies the right of the screen')
+
+  for _, label in ipairs({ 'Inline visuals', 'Image backend setup' }) do
+    local lines = sidebar.build()
+    local row
+    for index, line in ipairs(lines) do
+      if line:find(label, 1, true) then
+        row = index
+        break
+      end
+    end
+    test.ok(row ~= nil, label .. ' row is available')
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    vim.api.nvim_set_current_win(winid)
+    vim.api.nvim_win_set_cursor(winid, { row, 4 })
+    for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+      if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+        mapping.callback()
+        break
+      end
+    end
+    local guide = new_float(before)
+    test.ok(guide ~= nil, label .. ' opens a guide float')
+    if guide then
+      local cfg = vim.api.nvim_win_get_config(guide)
+      test.eq(cfg.relative, 'editor', label .. ' is placed in editor coordinates')
+      test.ok(cfg.col + cfg.width <= sidebar_col, label .. ' does not cover the sidebar')
+      test.eq(vim.api.nvim_get_current_win(), guide, label .. ' takes focus')
+      vim.api.nvim_win_close(guide, true)
+    end
+  end
+  sidebar.close()
+end)
+
+test.run('Help reference opens the in-editor help without E149', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local lines = sidebar.build()
+  local row
+  for index, line in ipairs(lines) do
+    if line:find('Help reference', 1, true) then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'help reference row is available')
+
+  -- Use an isolated doc copy so on-demand helptags never touch the checkout.
+  local temp_dir = vim.fn.tempname()
+  vim.fn.mkdir(temp_dir .. '/doc', 'p')
+  local doc_path = temp_dir .. '/doc/strdl.txt'
+  vim.fn.writefile(vim.fn.readfile(root .. '/doc/strdl.txt'), doc_path)
+  local original_rtp = vim.o.runtimepath
+  vim.o.runtimepath = temp_dir .. ',' .. original_rtp
+  local original_runtime_file = vim.api.nvim_get_runtime_file
+  vim.api.nvim_get_runtime_file = function(name, all)
+    if name == 'doc/strdl.txt' then
+      return { doc_path }
+    end
+    return original_runtime_file(name, all)
+  end
+
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  local failure
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      local ok, err = pcall(mapping.callback)
+      if not ok then failure = err end
+      break
+    end
+  end
+  vim.api.nvim_get_runtime_file = original_runtime_file
+  vim.o.runtimepath = original_rtp
+  test.eq(failure, nil, 'help reference opens without an error')
+  local help_win = new_float(before)
+  test.ok(help_win ~= nil, 'help reference opens a help window')
+  if help_win then
+    local buf = vim.api.nvim_win_get_buf(help_win)
+    test.eq(vim.api.nvim_buf_get_name(buf), doc_path, 'the in-editor reference is shown')
+    test.eq(vim.bo[buf].buftype, 'help', 'the reference opens as a help buffer')
+    vim.api.nvim_win_close(help_win, true)
+  end
+  vim.fn.delete(temp_dir, 'rf')
   sidebar.close()
 end)
 
@@ -651,7 +3534,7 @@ test.run('cursor hover opens only for reference rows', function()
   local lines = sidebar.build()
   local header_row, resource_row
   for index, line in ipairs(lines) do
-    if line == '## Current' and not header_row then
+    if line == '## Reference' and not header_row then
       header_row = index
     end
     if line:find('Tutorial', 1, true) and not resource_row then
@@ -835,6 +3718,38 @@ test.run('S opens the pattern under the cursor in a vertical split', function()
   os.remove(pattern_path)
 end)
 
+test.run('keybind help stays open on the cursor event from entering the float', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  vim.api.nvim_set_current_win(winid)
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+    if mapping.lhs == '?' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  local float
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == candidate then seen = true end
+    end
+    if not seen then float = candidate end
+  end
+  test.ok(float ~= nil, 'help float opens')
+  local float_buf = vim.api.nvim_win_get_buf(float)
+  -- Entering the float fires CursorMoved at the initial position; it must not
+  -- dismiss the help before the operator can read it (S001-open).
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = float_buf })
+  test.eq(vim.api.nvim_win_is_valid(float), true, 'initial cursor event keeps the help float open')
+  sidebar.close()
+end)
+
 test.run('keybind help closes on cursor movement', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
@@ -860,6 +3775,7 @@ test.run('keybind help closes on cursor movement', function()
   end
   test.ok(float ~= nil, 'help float opens')
   local float_buf = vim.api.nvim_win_get_buf(float)
+  vim.api.nvim_win_set_cursor(float, { 2, 0 })
   vim.api.nvim_exec_autocmds('CursorMoved', { buffer = float_buf })
   test.eq(vim.api.nvim_win_is_valid(float), false, 'cursor movement closes the help float')
   test.eq(sidebar.is_open(), true, 'sidebar remains open')
@@ -912,16 +3828,220 @@ end)
 test.run('default width fits the tab row and a separator divides the header', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
-  test.eq(config.get().reference.sidebar.width, 56, 'default width fits the tab row')
+  test.eq(config.get().reference.sidebar.width, 52, 'default width fits the tab row')
   sidebar.shutdown()
   sidebar.setup({ enable = true })
   local lines = sidebar.build()
-  test.eq(sidebar.status().width, 56, 'sidebar uses the config default width')
+  test.eq(sidebar.status().width, 52, 'sidebar uses the config default width')
+  test.eq(#lines[1], 52, 'all five section titles fit on one line')
   test.ok(#lines[1] <= sidebar.status().width, 'tab row fits the default width')
   local separator = lines[2] or ''
   test.ok(separator:match('^[─-]+$') ~= nil, 'second line is a separator')
   test.ok(#separator >= #lines[1], 'separator spans the header')
   sidebar.shutdown()
+end)
+
+test.run('header tab row stays centered as the sidebar widens', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'settings' })
+  local narrow_row = sidebar.build()[1]
+  test.eq(#narrow_row, 52, 'tab row fills the narrow header with no padding')
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 72, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened at the wider width')
+  local lines = sidebar.build()
+  local pad = #lines[1] - #narrow_row
+  local right = 72 - #lines[1]
+  test.ok(math.abs(pad - right) <= 1, 'tab row is centered in the wider header')
+  test.eq(pad, 10, 'the wider header adds ten columns of left padding')
+  test.eq(lines[1]:sub(-#narrow_row), narrow_row, 'centered row keeps the same tabs and spacing')
+  test.eq(vim.fn.strdisplaywidth(lines[2]), 72, 'separator spans the wider header')
+
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local selected
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, 1, { details = true })) do
+    if mark[4].hl_group == 'StrdlSidebarTab' then
+      selected = mark
+      break
+    end
+  end
+  test.ok(selected ~= nil, 'active tab highlight is present')
+  if selected then
+    test.eq(lines[1]:sub(selected[3] + 1, selected[4].end_col), '[Settings]',
+      'active tab highlight follows the centered tab')
+  end
+  sidebar.close()
+  sidebar.shutdown()
+  config.setup({ config_version = 1 })
+end)
+
+test.run('sidebar footer stays pinned at the bottom, is yellow, and appears only once', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52 })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local expected = string.rep(' ', 35) .. ' Press ? for help'
+  local buffer_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.ok(buffer_lines[#buffer_lines] ~= expected, 'content does not end with a footer text row')
+  test.ok(buffer_lines[#buffer_lines - 1] ~= string.rep('─', 52), 'content does not end with a footer separator')
+
+  local footer_win, footer_buf
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local candidate_buf = vim.api.nvim_win_get_buf(candidate)
+    if candidate ~= winid and candidate_buf ~= bufnr then
+      local lines = vim.api.nvim_buf_get_lines(candidate_buf, 0, -1, false)
+      if lines[2] == expected then
+        footer_win, footer_buf = candidate, candidate_buf
+      end
+    end
+  end
+  test.ok(footer_win ~= nil, 'pinned footer overlay opens')
+  local cfg = vim.api.nvim_win_get_config(footer_win)
+  test.eq(cfg.relative, 'editor', 'footer is an editor overlay')
+  test.eq(cfg.height, 2, 'footer holds the separator and the text')
+  local screen = vim.fn.win_screenpos(winid)
+  test.eq(cfg.row, screen[1] - 1 + vim.api.nvim_win_get_height(winid) - 2,
+    'footer is pinned to the bottom of the sidebar')
+  local lines = vim.api.nvim_buf_get_lines(footer_buf, 0, -1, false)
+  test.ok(lines[1]:match('^[─-]+$') ~= nil, 'footer overlay shows the separator')
+  test.eq(lines[2], expected, 'footer overlay shows the right-aligned help hint')
+  test.eq(#lines[2], 52, 'footer text ends at the sidebar width')
+  test.ok(lines[2]:sub(1, 35):match('^ +$') ~= nil, 'padding is on the left')
+  test.ok(#lines[1] >= 52, 'footer separator spans the sidebar width')
+  local highlight = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFooter' })
+  test.eq(highlight.fg, tonumber('e5c07b', 16), 'footer text is yellow')
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local marks = vim.api.nvim_buf_get_extmarks(footer_buf, ns, 0, -1, { details = true })
+  test.eq(#marks, 1, 'footer text has one extmark')
+  test.eq(marks[1][3], 35, 'highlight starts at the first visible character')
+  test.eq(marks[1][4].end_col, 52, 'highlight ends at the right edge')
+  test.eq(marks[1][4].hl_group, 'StrdlSidebarFooter', 'footer extmark uses the yellow group')
+
+  -- Scrolling the catalogue must not scroll the footer away.
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { vim.api.nvim_buf_line_count(bufnr), 0 })
+  vim.api.nvim_exec_autocmds('WinScrolled', { pattern = tostring(winid) })
+  test.eq(vim.api.nvim_win_is_valid(footer_win), true, 'footer stays open while scrolling')
+  test.eq(vim.api.nvim_win_get_config(footer_win).row, cfg.row, 'footer stays at the bottom')
+  sidebar.close()
+  test.eq(vim.api.nvim_win_is_valid(footer_win), false, 'footer closes with the sidebar')
+  test.eq(vim.api.nvim_buf_is_valid(footer_buf), false, 'footer scratch buffer is cleaned up')
+end)
+
+test.run('pinned header keeps the tab row, selector and separator while scrolling', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local header
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if candidate ~= winid and vim.api.nvim_win_get_buf(candidate) == bufnr then
+      header = candidate
+    end
+  end
+  test.ok(header ~= nil, 'pinned header overlay opens')
+  test.eq(vim.api.nvim_win_get_config(header).relative, 'editor', 'header is an editor overlay')
+  test.eq(vim.api.nvim_win_get_height(header), 2, 'header holds the tab row and separator')
+  local top = vim.api.nvim_buf_get_lines(bufnr, 0, 2, false)
+  test.eq(top[1], sidebar.build()[1], 'overlay displays the exact tab row')
+  test.ok(top[2]:match('^[─-]+$') ~= nil, 'overlay displays the ─ separator')
+  test.eq(vim.api.nvim_win_get_cursor(header)[1], 1, 'overlay is pinned to the first line')
+
+  -- The selector is the same buffer extmark, not a re-rendered copy.
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local selected_tab = false
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, 1, { details = true })) do
+    if mark[4].hl_group == 'StrdlSidebarTab' then
+      selected_tab = true
+    end
+  end
+  test.eq(selected_tab, true, 'selected tab keeps its original highlight')
+
+  -- A click inside the overlay uses the normal sidebar mouse mapping.
+  local col = top[1]:find('Console', 1, true)
+  local callback
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs == '<LeftMouse>' and type(mapping.callback) == 'function' then
+      callback = mapping.callback
+    end
+  end
+  local original_mouse = vim.fn.getmousepos
+  vim.fn.getmousepos = function()
+    return { winid = header, line = 1, column = col }
+  end
+  local ok = pcall(callback)
+  vim.fn.getmousepos = original_mouse
+  test.eq(ok, true, 'click in the overlay runs the sidebar mouse mapping')
+  test.eq(sidebar.status().section, 'console', 'clicking a pinned tab switches section')
+  test.ok(vim.api.nvim_win_is_valid(header), 'overlay survives a tab switch')
+
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_height(winid, 8)
+  vim.api.nvim_win_set_cursor(winid, { vim.api.nvim_buf_line_count(bufnr), 0 })
+  test.ok(vim.fn.line('w0', winid) > 1, 'sidebar scrolled past the buffer header')
+  test.ok(vim.api.nvim_win_is_valid(header), 'overlay stays while content scrolls')
+  sidebar.close()
+  test.eq(vim.api.nvim_win_is_valid(header), false, 'overlay closes with the sidebar')
+  test.eq(vim.api.nvim_get_current_win(), code, 'focus returns to the code window')
+end)
+
+test.run('clicking the pinned overlay never focuses its two-line window', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local code = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local header
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if candidate ~= winid and vim.api.nvim_win_get_buf(candidate) == bufnr then
+      header = candidate
+    end
+  end
+  test.ok(header ~= nil, 'header overlay exists')
+  local overlay = vim.api.nvim_win_get_config(header)
+  test.eq(overlay.focusable, false, 'overlay cannot take focus')
+  test.eq(overlay.mouse, false, 'mouse events pass through the overlay')
+
+  local callback
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    if mapping.lhs == '<LeftMouse>' and type(mapping.callback) == 'function' then
+      callback = mapping.callback
+    end
+  end
+  vim.api.nvim_set_current_win(winid)
+  local original_mouse = vim.fn.getmousepos
+  -- A click on the separator has no tab to switch to; it must still stay in
+  -- the real split instead of entering the two-line overlay.
+  vim.fn.getmousepos = function()
+    return { winid = header, line = 2, column = 1 }
+  end
+  local ok = pcall(callback)
+  vim.fn.getmousepos = original_mouse
+  test.eq(ok, true, 'separator click runs without error')
+  test.eq(vim.api.nvim_get_current_win(), winid, 'focus stays in the sidebar split')
+  test.eq(vim.api.nvim_win_get_cursor(header)[1], 1, 'overlay stays on the tab row')
+  test.eq(vim.api.nvim_win_is_valid(header), true, 'overlay stays open')
+
+  vim.api.nvim_win_set_cursor(winid, { vim.api.nvim_buf_line_count(bufnr), 0 })
+  test.ok(vim.fn.line('w0', winid) > 1, 'content scrolled past the header')
+  test.eq(vim.api.nvim_win_get_cursor(header)[1], 1, 'overlay still shows the tab row')
+  sidebar.close()
+  test.eq(vim.api.nvim_get_current_win(), code, 'focus returns to the code window')
 end)
 
 test.run('follow cursor stops its timer without errors', function()
@@ -959,7 +4079,7 @@ test.run('mouse clicks switch tabs without re-feeding the click', function()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local lines = sidebar.build()
-  local col = lines[1]:find('sounds', 1, true)
+  local col = lines[1]:find('Sounds', 1, true)
   test.ok(col ~= nil, 'sounds tab is on the header row')
 
   local original_mouse = vim.fn.getmousepos
@@ -974,19 +4094,104 @@ test.run('mouse clicks switch tabs without re-feeding the click', function()
   end
   test.ok(click ~= nil, 'left mouse is mapped')
 
-  vim.fn.getmousepos = function() return { winid = winid, lnum = 1, col = col } end
+  -- Real getmousepos() uses line/column, not lnum/col.
+  vim.fn.getmousepos = function() return { winid = winid, line = 1, column = col } end
   click()
   test.eq(sidebar.status().section, 'sounds', 'clicking a tab switches the section')
   test.eq(fed, false, 'handled click does not re-feed the mouse key')
 
   fed = false
-  vim.fn.getmousepos = function() return { winid = winid, lnum = 3, col = 1 } end
+  vim.fn.getmousepos = function() return { winid = winid, line = 3, column = 1 } end
   click()
   test.eq(fed, false, 'a non-tab click does not recurse through feedkeys')
   test.eq(vim.api.nvim_win_get_cursor(winid)[1], 3, 'a non-tab click moves the cursor')
 
   vim.fn.getmousepos = original_mouse
   vim.api.nvim_feedkeys = original_feed
+  sidebar.close()
+end)
+
+test.run('a click in another window moves its cursor while the sidebar is focused', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 56 })
+
+  vim.cmd('enew')
+  local code = vim.api.nvim_get_current_win()
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, {
+    'one', 'two', 'three', 'four', 'five', 'six',
+  })
+  vim.api.nvim_win_set_cursor(code, { 1, 0 })
+
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  test.eq(sidebar.focus(), true, 'sidebar takes the cursor')
+  test.eq(vim.api.nvim_get_current_win(), winid, 'cursor is in the sidebar')
+
+  local click
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+    if mapping.lhs == '<LeftMouse>' and type(mapping.callback) == 'function' then
+      click = mapping.callback
+    end
+  end
+  test.ok(click ~= nil, 'left mouse is mapped')
+
+  local original_mouse = vim.fn.getmousepos
+  vim.fn.getmousepos = function()
+    return { winid = code, line = 4, column = 3 }
+  end
+  click()
+  vim.fn.getmousepos = original_mouse
+
+  test.eq(vim.api.nvim_get_current_win(), code, 'the clicked window becomes current')
+  test.eq(vim.api.nvim_win_get_cursor(code)[1], 4, 'cursor moves to the clicked line')
+  test.eq(vim.api.nvim_win_get_cursor(code)[2], 2, 'cursor moves to the clicked column')
+  sidebar.close()
+end)
+
+test.run('clicking a reference category toggles it like <CR>', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 56 })
+  sidebar.set_section('reference')
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local lines = sidebar.build()
+  local category_line
+  for index, line in ipairs(lines) do
+    if line:find('Controls (', 1, true) then
+      category_line = index
+      break
+    end
+  end
+  test.ok(category_line ~= nil, 'Controls category row is visible')
+  test.eq(has_row(lines, 'note'), true, 'category starts expanded')
+
+  local click
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+    if mapping.lhs == '<LeftMouse>' and type(mapping.callback) == 'function' then
+      click = mapping.callback
+    end
+  end
+  test.ok(click ~= nil, 'left mouse is mapped')
+
+  local original_mouse = vim.fn.getmousepos
+  vim.fn.getmousepos = function()
+    return { winid = winid, line = category_line, column = 1 }
+  end
+  click()
+  lines = sidebar.build()
+  test.eq(has_row(lines, 'note'), false, 'clicking the category collapses it')
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], category_line,
+    'click leaves the cursor on the category')
+
+  click()
+  lines = sidebar.build()
+  test.eq(has_row(lines, 'note'), true, 'clicking the category again expands it')
+
+  vim.fn.getmousepos = original_mouse
   sidebar.close()
 end)
 
@@ -1049,6 +4254,146 @@ test.run('console renders one labeled value per line', function()
   sidebar.shutdown()
 end)
 
+test.run('console keys are coloured and event schemas use one line each', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 56, default_section = 'console' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  test.ok(ns ~= nil, 'sidebar namespace exists')
+  local coloured = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[4].hl_group == 'StrdlConsoleKey' then
+      coloured[#coloured + 1] = lines[mark[2] + 1]:sub(mark[3] + 1, mark[4].end_col)
+    end
+  end
+  for _, key in ipairs({ 'state', 'provider', 'eval', 'frame', 'event' }) do
+    test.eq(vim.tbl_contains(coloured, key), true, key .. ' is coloured')
+  end
+
+  local names = {}
+  for name in pairs(require('strdl.events').schemas() or {}) do
+    names[#names + 1] = name
+  end
+  table.sort(names)
+  test.ok(#names > 1, 'several event schemas exist')
+  for _, name in ipairs(names) do
+    test.eq(contains(lines, '  ' .. name), true, name .. ' has its own line')
+    test.eq(vim.tbl_contains(coloured, name), true, name .. ' is coloured')
+  end
+  test.eq(contains(lines, table.concat(names, ', ')), false,
+    'schemas are no longer comma-separated')
+  sidebar.close()
+end)
+
+test.run('resource and live set keys are coloured', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local function coloured_keys()
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    local coloured = {}
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+      if mark[4].hl_group == 'StrdlConsoleKey' then
+        coloured[#coloured + 1] = lines[mark[2] + 1]:sub(mark[3] + 1, mark[4].end_col)
+      end
+    end
+    return coloured
+  end
+  local reference_keys = coloured_keys()
+  for _, key in ipairs({
+    'Tutorial', 'Dashboard', 'Image backend setup', 'Help reference',
+  }) do
+    test.eq(vim.tbl_contains(reference_keys, key), true, key .. ' is coloured')
+  end
+  test.eq(vim.tbl_contains(reference_keys, 'recent evaluations'), false,
+    'live set keys are not coloured in the reference tab')
+  sidebar.set_section('console')
+  local console_keys = coloured_keys()
+  for _, key in ipairs({ 'state', 'provider', 'consent', 'recent evaluations' }) do
+    test.eq(vim.tbl_contains(console_keys, key), true, key .. ' is coloured')
+  end
+  sidebar.close()
+end)
+
+test.run('reference category folder icons are green', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  sidebar.filter('')
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  test.eq(vim.fn.hlexists('StrdlSidebarFolder'), 1, 'folder highlight is defined')
+  test.eq(vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFolder' }).fg,
+    tonumber('98c379', 16), 'folder highlight is green')
+  local categories = reference.categories()
+  test.ok(#categories > 0, 'fixture has categories')
+  local found = 0
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[4].hl_group == 'StrdlSidebarFolder' then
+      found = found + 1
+      local line = lines[mark[2] + 1] or ''
+      local labelled = false
+      for _, category in ipairs(categories) do
+        if line:find(category.name, 1, true) then
+          labelled = true
+        end
+      end
+      test.eq(labelled, true, 'green mark sits on a category row')
+    end
+  end
+  test.eq(found, #categories, 'every category folder icon is green')
+  sidebar.close()
+end)
+
+test.run('active filter row is yellow', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  sidebar.filter('lfo')
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  test.eq(contains(lines, '  filter: lfo'), true, 'filter row is rendered')
+  test.eq(vim.fn.hlexists('StrdlSidebarFilter'), 1, 'filter highlight is defined')
+  test.eq(vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFilter' }).fg,
+    tonumber('e5c07b', 16), 'filter highlight is yellow')
+  local row
+  for index, line in ipairs(lines) do
+    if line == '  filter: lfo' then
+      row = index
+    end
+  end
+  test.ok(row ~= nil, 'filter row exists')
+  local marked = false
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[2] == row - 1 and mark[4].hl_group == 'StrdlSidebarFilter' then
+      marked = true
+      test.eq(mark[3], 2, 'yellow starts at the filter label')
+      test.eq(mark[4].end_col, 2 + #('filter: lfo'), 'yellow covers the label and query')
+    end
+  end
+  test.eq(marked, true, 'the filter row carries the yellow extmark')
+  sidebar.filter('')
+  sidebar.close()
+end)
+
 test.run('long example content wraps inside the float', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
@@ -1084,6 +4429,156 @@ test.run('long example content wraps inside the float', function()
   sidebar.close()
 end)
 
+test.run('hover preview wraps long detail lines inside the float', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40 })
+  local original_lookup = reference.lookup
+  local long_example = string.rep('note("c4") ', 12) .. string.rep('x', 80)
+  reference.lookup = function(word)
+    return { name = word, examples = { long_example } }
+  end
+
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened for hover')
+  local lines = sidebar.build()
+  local row
+  for index, line in ipairs(lines) do
+    if is_row(line, 'note') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'reference row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.hover(), true, 'hover opens for the long example')
+  local hover_win
+  for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == candidate then seen = true end
+    end
+    if not seen then hover_win = candidate end
+  end
+  test.ok(hover_win ~= nil, 'hover window exists')
+  local cfg = vim.api.nvim_win_get_config(hover_win)
+  local hover_lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(hover_win), 0, -1, false)
+  test.ok(#hover_lines > 2, 'long example wraps into multiple lines')
+  test.eq(cfg.height, #hover_lines, 'hover height fits all wrapped lines')
+  for _, line in ipairs(hover_lines) do
+    test.ok(#line <= cfg.width - 2, 'each line fits inside the float border')
+  end
+  test.eq(vim.wo[hover_win].linebreak, true, 'residual long words break on whitespace')
+  test.ok(table.concat(hover_lines, ' '):find('note("c4")', 1, true) ~= nil,
+    'example content is preserved')
+
+  reference.lookup = original_lookup
+  sidebar.close()
+end)
+
+test.run('example float formats a long chain without breaking inside a call', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true })
+  local chained = 's("wt_digital").seg(8).note("F1").wt("0 0.25 0.5 0.75 1")'
+  with_example(chained, function()
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.example('wt'), true, 'example float opens')
+    local float
+    for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local seen = false
+      for _, existing in ipairs(before) do
+        if existing == candidate then seen = true end
+      end
+      if not seen then float = candidate end
+    end
+    test.ok(float ~= nil, 'example float exists')
+    local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(float), 0, -1, false)
+    test.eq(#lines, 4, 'one chained method per line')
+    test.eq(lines[1], 's("wt_digital")', 'head call is intact')
+    test.eq(lines[2], '  .seg(8)', 'first chained method is intact')
+    test.eq(lines[3], '  .note("F1")', 'second chained method is intact')
+    test.eq(lines[4], '  .wt("0 0.25 0.5 0.75 1")', 'spaces inside the string stay on one line')
+    for _, line in ipairs(lines) do
+      local opens = select(2, line:gsub('%(', '%('))
+      local closes = select(2, line:gsub('%)', '%)'))
+      test.eq(opens, closes, 'no line breaks inside a call: ' .. line)
+    end
+  end)
+end)
+
+test.run('example float never hard-splits a call wider than the float', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true })
+  local call = 'note("' .. string.rep('c4 ', 40) .. '")'
+  with_example(call, function()
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.example('note'), true, 'example float opens')
+    local float
+    for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local seen = false
+      for _, existing in ipairs(before) do
+        if existing == candidate then seen = true end
+      end
+      if not seen then float = candidate end
+    end
+    test.ok(float ~= nil, 'example float exists')
+    local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(float), 0, -1, false)
+    test.eq(#lines, 1, 'a call wider than the float stays on one line')
+    test.eq(lines[1], call, 'call text is neither truncated nor broken')
+  end)
+end)
+
+test.run('hover preview formats a chained example at method boundaries', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40 })
+  local chained = 's("bd sd").gain(0.9).delay(0.25).room(0.4)'
+  with_example(chained, function()
+    local winid = sidebar.open()
+    test.ok(winid ~= nil, 'sidebar opened for hover')
+    local lines = sidebar.build()
+    local row
+    for index, line in ipairs(lines) do
+      if is_row(line, 'note') then
+        row = index
+        break
+      end
+    end
+    test.ok(row ~= nil, 'reference row is available')
+    vim.api.nvim_set_current_win(winid)
+    vim.api.nvim_win_set_cursor(winid, { row, 4 })
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.hover(), true, 'hover opens for the chained example')
+    local hover_win
+    for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local seen = false
+      for _, existing in ipairs(before) do
+        if existing == candidate then seen = true end
+      end
+      if not seen then hover_win = candidate end
+    end
+    test.ok(hover_win ~= nil, 'hover window exists')
+    local hover_lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(hover_win), 0, -1, false)
+    test.ok(contains(hover_lines, 's("bd sd")'), 'head call is a complete line')
+    test.ok(contains(hover_lines, '  .gain(0.9)'), 'first chained method is a complete line')
+    test.ok(contains(hover_lines, '  .delay(0.25)'), 'second chained method is a complete line')
+    test.ok(contains(hover_lines, '  .room(0.4)'), 'last chained method is a complete line')
+    for _, line in ipairs(hover_lines) do
+      local opens = select(2, line:gsub('%(', '%('))
+      local closes = select(2, line:gsub('%)', '%)'))
+      test.eq(opens, closes, 'hover line never ends inside a call: ' .. line)
+    end
+  end)
+end)
+
 test.run('<CR> opens the full reference doc in the code window', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
@@ -1095,7 +4590,7 @@ test.run('<CR> opens the full reference doc in the code window', function()
   local lines = sidebar.build()
   local row
   for index, line in ipairs(lines) do
-    if line:find('    note', 1, true) then
+    if is_row(line, 'note') then
       row = index
       break
     end
@@ -1138,7 +4633,7 @@ test.run('i inserts an example into the code buffer without evaluating', functio
   local lines = sidebar.build()
   local row
   for index, line in ipairs(lines) do
-    if line:find('    note', 1, true) then
+    if is_row(line, 'note') then
       row = index
       break
     end
@@ -1162,6 +4657,42 @@ test.run('i inserts an example into the code buffer without evaluating', functio
   test.eq(vim.api.nvim_buf_get_name(0):find('insert.strudel', 1, true) ~= nil, true,
     'the code buffer is unchanged')
   sidebar.close()
+end)
+
+test.run('i appends a chain call when a method has no example', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(code_buf, 'fallback.strudel')
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, { 's("bd sd")' })
+  vim.bo[code_buf].filetype = 'strudel'
+  vim.api.nvim_set_current_buf(code_buf)
+  local code = vim.api.nvim_get_current_win()
+  sidebar.shutdown()
+  sidebar.setup({ enable = true })
+  local winid = sidebar.open()
+  local lines = sidebar.build()
+  local row
+  for index, line in ipairs(lines) do
+    if is_row(line, 'wtattack') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'a method without examples is listed')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+    if mapping.lhs == 'i' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  local inserted = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
+  test.eq(inserted[1], 's("bd sd").wtattack(1)', 'a minimal chain call is appended')
+  test.eq(vim.api.nvim_get_current_win(), code, 'focus returns to the code window')
+  sidebar.close()
+  reference.setup({ path = fixture })
 end)
 
 sidebar.shutdown()

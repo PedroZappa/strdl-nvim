@@ -3,6 +3,8 @@
 - **Status:** Accepted (2026-12-09). Vendoring of
   `@strudel/reference@1.2.2` was explicitly approved; phases are tracked in
   [`../STRUDEL_REFERENCE_PLAN.md`](../STRUDEL_REFERENCE_PLAN.md).
+  Amended 2026-12-13: the user approved refreshing the generated dataset from
+  the newer Strudel REPL docs; the published 1.2.2 artifact stays vendored.
 - **Date:** 2026-12-09
 - **Decision needed:** whether to use the published `@strudel/reference`
   function catalogue as opt-in, offline editor context, and how to distribute
@@ -41,6 +43,27 @@ functions and `superdirtOnly` controls. It is 551,695 bytes in the published
    gates. Existing hover behavior with the provider disabled is unchanged.
 5. Update the license/provenance ADR, user docs, and tests before marking the
    owning roadmap item complete.
+
+## Amendment — richer docs dataset (2026-12-13)
+
+The v1 generated dataset came from `@strudel/reference@1.2.2` and dropped tags,
+argument types, return types and all but one example. The live web REPL shows
+those fields, so the user approved a data refresh. The newer 616-entry docs
+array embedded in the public `strudel.cc` REPL bundle (Strudel 1.2.5) was
+extracted verbatim into
+`runtime-helper/public/vendor/@strudel/reference/dist/live-docs.json`, with the
+source URL, fetch date and license recorded in `PROVENANCE.md` beside it.
+
+`scripts/build-reference.mjs` now generates dataset **version 2** from that
+file. It keeps `core`, `pattern`, `tonal`, `webaudio` and `superdough` entries,
+still removes CodeMirror-only and superdirt-only entries, and bounds tags,
+types, returns and examples. `strdl.reference` accepts versions 1 and 2 and
+rejects unknown versions; its v1 layout is unchanged so older fixtures and
+consumers still work. Hover now renders tags, `Synonyms`, argument types,
+returns and all examples, with a taller editor-relative float.
+
+No runtime fetch, install, new protocol method or mandatory dependency is
+introduced. Regeneration remains opt-in and deterministic.
 
 ## Alternatives considered
 

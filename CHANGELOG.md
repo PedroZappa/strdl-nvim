@@ -7,6 +7,121 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- The opt-in `make sidebar-manual` wizard now walks thirty cases. Seven new
+  cases cover pinned overlays, useful-row navigation, two-step float dismissal,
+  the one-to-four method-column layout, grouped settings and their fold/hover/
+  reset actions, the local audio-device picker and `p`/`P` file preview; the
+  older cases were refreshed to match implemented behaviour. The isolated
+  session can set screen columns for the wide case, and a helper regression
+  asserts the checklist names every case and the coverage keywords it must
+  contain. No operator run is claimed for the new cases.
+
+- The sidebar Reference catalogue now uses up to four method columns as the
+  sidebar widens (two at the default 52 columns, three at 74 and four at 98),
+  falling back to one column when narrow. `<Left>` / `<Right>` step through every
+  column, and `<CR>`, `K` and `i` act on the entry under the cursor. Long names
+  are shortened only when more than one column fits, and resize reflows the
+  layout. Regressions cover the width thresholds, a four-column row, navigation
+  through all four columns and column-aware `<CR>`.
+
+- Pressing `q` in the sidebar now dismisses an open hover, preview or sound float first instead of closing the sidebar; only a second `q` with no float open (or `<Esc>`) closes it. A dismissed float stays hidden through ordinary cursor movement and returns when the cursor moves with `<Up>`/`<Down>` (or `j`/`k`). The `?` help and `doc/strdl.txt` describe the two-step behaviour, and `sidebar.status()` reports `float_dismissed`. A regression covers the dismissal, the suppressed reopen, the arrow-triggered reopen and the second `q`.
+
+- Key/value labels in floating docs now use the existing `StrdlConsoleKey` highlight, matching the sidebar's own key rows: detail, hover, popup, sound and file-preview floats plus the built-in reference picker preview colour only the label while values, typed arguments and example code stay plain. Labels wrapped alone on a line by a narrow float are coloured too. Regressions cover `source:`, `Synonyms:`, `Config path:`, `Current:`, `Waveform:` and `Alias:` labels, that values stay plain, and that typed argument keys keep their float-specific groups.
+- The Settings section's `runtime:` and `visual:` group labels are no longer stops for `<Down>`/`j` and `<Up>`/`k`, so arrow navigation no longer needs an extra press to step over them. `Reset Settings` now sits at the bottom of the section (including in Zen Mode and with actions hidden), is separated by a blank row and right-aligned, and is highlighted in red by the overridable `StrdlSidebarReset` group. Regressions cover the skipped labels, the reset row's separator, alignment, position and highlight.
+- The Settings section's `More Settings` row is now an obvious fold control: it uses the same ▸/▾ glyph as the reference tree, reports how many advanced rows it hides while collapsed, and is highlighted by the overridable `StrdlSidebarFold` group (bold, underlined, yellow). A regression covers the glyph states, hidden count, highlight range and colour.
+- Every Settings row now opens the same LSP-style hover float that Reference rows use when the cursor rests on it (or on `K`). Hover text comes from local, docs-derived descriptions: the full config path, value type, current value and an explanation of the option, with read-only overview rows labelled display-only. Web REPL rows keep their existing explanations. A regression covers cursor and `K` hover for an audio row, a config overview row and an editable plugin setting.
+- The sidebar's `Audio Output Device` row now opens a focusable float picker of system audio outputs instead of a typed prompt. Outputs are discovered locally with `pactl list sinks` (falling back to `aplay -l`) on Linux and `system_profiler SPAudioDataType` on macOS. The float is a normal-mode list: `j`/`k`, arrows, `PageUp`/`PageDown` and mouse selection scroll through every device, `i` opens a filter row for incremental typing, `<CR>` selects, and `Esc`/`q` cancel. It lists `Default` to clear the override and accepts an unmatched typed name for sinks the probe cannot see. Discovery is asynchronous, bounded and never uses the browser or network, so it works with `runtime.enable = false` and `provider = 'noop'`. Regressions cover both probes, macOS parsing, filtering, real-key navigation/scrolling, selection, custom names, cancellation and the sidebar setting path.
+- Sidebar `<Down>`/`j` and `<Up>`/`k` now jump to the next or previous useful row in every section, skipping blank lines, the header separator and `## ` titles. From the pinned header this lands directly on the first category folder in Reference, and `k` from that folder returns to the header; a row carrying a file, folder, method, sound, setting, resource or key is a stop. The in-sidebar `?` help lists the keys. Regressions cover both key pairs and all five sections.
+- Settings keys in the sidebar now use the existing `StrdlConsoleKey` highlight, covering the config overview, web REPL rows and editable settings; values stay plain. A regression checks the coloured keys and that values are not highlighted.
+- The sidebar's Reference category folder icons are now green via the overridable `StrdlSidebarFolder` highlight, and the active `filter: <query>` row is yellow via `StrdlSidebarFilter`. Pattern folder icons and the other key highlights are unchanged. Regressions cover both groups and the extmark range.
+- The sidebar's `/` live filter now fuzzy-matches reference entry tags in addition to names and synonyms. Searching a tag such as `superdough` or a fuzzy subsequence such as `sdo` finds every method carrying it, and the offline reference picker uses the same search keys. Help text and the in-sidebar hints now say so. Regressions cover tag-only matches, case-insensitive fuzzy tag subsequences and the sidebar filter rendering.
+- The sidebar Settings section now mirrors the web REPL settings in four groups (Audio, Appearance, Editor, Behaviour). Live rows map to existing validated session-only config: audio output device, maximum polyphony and multi-channel orbits, event highlight, auto-completion, eval flash and auto-eval mode. Those three audio paths are now allowlisted for `config.set` and reach the hidden engine on the next `hello`/`connect`; the device row clears on empty input. Browser-only rows (engine target, theme, font, keybinding scheme, panel position, CodeMirror editor toggles, tab sync, CSS animations) are labelled read-only and explain the Neovim equivalent. `More Settings`, `Hide action buttons` and `Zen Mode` are working local display toggles, and `Reset Settings` restores session-only edits to setup() defaults without writing a config file. Failures-first regressions cover rendering, folding, all three toggles, validated audio edits, device clearing, reset and read-only markers.
+- The sidebar now has a small footer pinned to the bottom of its window: a separator like the header followed by `Press ? for help` right-aligned in yellow. It stays visible while the catalogue scrolls and does not depend on the user's statusline settings. `StrdlSidebarFooter` is overridable. A regression covers the overlay position, text, colour and cleanup.
+- The sidebar's tab row, selected-tab marker and ─ separator now stay visible while its content scrolls. A two-line overlay shows the buffer's own first two lines, so the pinned header is visually identical to the header at the top of the buffer; tab clicks work in the overlay and it closes with the sidebar. A regression covers the exact lines, the selector extmark, scroll persistence and pinned-tab click.
+- The `:Strdl` dashboard now color-codes its heading, section titles, field labels, status values, commands, and footer for faster scanning. Status values use green/yellow/red/gray by meaning, and every `StrdlDashboard*` group is overridable. A regression covers the applied extmarks and value classification.
+- The sidebar console now colours the key in every subsection (status, recent log level, advisory counter, event schema) and lists event schemas one per line instead of a comma-separated row. A regression covers both.
+- Clicking a reference category (or a pattern folder) with the mouse in the
+  sidebar now toggles it, matching `<CR>` and `o`. Non-directory rows still just
+  place the cursor, and clicking a tab still switches sections. A regression
+  covers collapsing and re-expanding the Controls category with mouse clicks.
+- In the sidebar Patterns section, `p` or `P` previews the file under the cursor
+  in a non-focusing float. The preview follows the cursor as arrow keys keep
+  moving through the sidebar, and a second `p`/`P` (or leaving the sidebar)
+  closes it. No file is opened or evaluated. A regression covers opening,
+  following the cursor, retained focus and arrow motion, and toggling closed.
+- Sidebar floats now colour both `#` titles and `##` sub headings (Arguments,
+  Examples, Params, Aliases), including the full detail doc and hover previews.
+  Example floats request the pinned Strudel Tree-sitter parser so snippets are
+  syntax-highlighted when the parser is available; a missing parser leaves the
+  plain text intact and the deterministic gate unchanged. The sidebar's default
+  width is now 52 columns, which fits all five section titles on one line.
+- Sidebar UI polish: `##` section headings now use a bold accent highlight, and
+  the top tab row can be navigated with `<Left>` / `<Right>`. Each arrow press
+  selects the next/previous tab (wrapping) without switching sections and jumps
+  the cursor to it; `<CR>` confirms the selection. Outside the tab row the
+  arrows keep their normal character motion. `1`–`5`, `<Tab>` / `<S-Tab>`,
+  `<` / `>` and mouse clicks are unchanged. Regressions cover the header and
+  tab highlights, arrow selection and confirmation, and normal motion off the
+  tab row.
+- The sidebar Reference catalogue now pairs methods into two columns when the
+  sidebar is at least 50 columns wide (including the default 52); narrower
+  sidebars fall back to the original single column with full names. In the
+  two-column layout one `<Left>` / `<Right>` press jumps between the method
+  columns, and `<CR>`, `K` and `i` act on the entry under the cursor. Long names
+  are shortened to fit a column, while the full name stays available through
+  hover; no entry is omitted. Truncation and padding count displayed cells, not
+  bytes, so a shortened name (or a double-width devicon) never pushes the right
+  column out of alignment. `##` section headings keep their two-line form.
+  Regressions cover both layouts, column navigation, long-name alignment and
+  column-aware `<CR>`.
+- Reference `## Resources` labels and `## Live set` keys now use the existing
+  console key highlight, so the key stands out from its value. A regression
+  covers both subsections.
+- The built-in folder glyph for Patterns folders and Reference categories is
+  now the Nerd Font icon `󰉋` (U+F024B) instead of `▣`; a patched font is needed
+  to render it. The non-UTF-8 ASCII fallback `[+]` and optional devicons
+  override are unchanged. Tests and ADR-0048 follow the new glyph.
+- After a save-triggered evaluation settles, the sidebar is refreshed exactly
+  as if `R` had been pressed there, so its Live set and recent evaluations
+  reflect the run. Disabled or non-Strudel saves do not refresh it. A regression
+  covers the enabled, disabled and non-Strudel paths.
+- The Reference Live set now shows session, attached, evaluating, auto-eval,
+  visuals and muted alongside state, provider and consent, and refreshes on
+  runtime status changes and on the auto-eval, visuals and mute toggles. A
+  successful recent eval is now labelled `ok` (the old code read a nonexistent
+  `ok` field and always showed `error`). Regressions cover the new rows, status
+  refresh, toggle refresh and the success label.
+- The sidebar Reference catalogue now lists every Controls, Pattern, Samples,
+  Signal, Tonal and Web Audio method instead of truncating categories at 12
+  entries. Categories are foldable with the existing `<CR>`/`o`, `h` and `l`
+  keys, start expanded, and are prefixed by a folder icon; Pattern folders get
+  the same folder icon. Method rows use the optional nvim-web-devicons icon
+  (or the built-in text icon) just like Pattern file rows. No dependency is
+  added and devicons remains optional. Regressions cover all 531 entries,
+  folding, and both icon fallbacks.
+- Example text in sidebar floats now wraps at complete Strudel calls instead of
+  arbitrary whitespace or mid-call character splits. A line with several chained
+  methods is formatted one method per line (preview-only, no evaluation and no
+  change to the code buffer), and a call wider than the float stays intact.
+  Regressions cover chain formatting, mid-call safety, and hover previews.
+- The sidebar reference filter now treats every synonym as a search key and
+  uses case-insensitive fuzzy (in-order character) matching against names and
+  synonyms. `/` opens a one-line floating prompt that refreshes the catalogue
+  on every keystroke, so displayed entries narrow as the user types; Enter
+  keeps the query and Esc or `<C-c>` restores the previous filter. Regression
+  tests cover synonym and fuzzy matching, live updates, apply, and cancel.
+- Reference hover now shows the full web-REPL documentation for a function:
+  tags (for example `superdough, samples` for `s`), `Synonyms`, argument types,
+  return types and every documented example. The generated offline dataset is
+  now version 2, built with the user's approval from the newer Strudel REPL docs
+  (Strudel 1.2.5) vendored as `live-docs.json` with recorded provenance; the
+  pinned `@strudel/reference@1.2.2` artifact stays vendored. The hover float can
+  now grow to 30 lines. Dataset v1 remains readable. See ADR-0039 and
+  `docs/TEST_PLAN.md`.
+- Fixed the sidebar's `?` keybind help: entering the float emitted an initial
+  `CursorMoved` that closed it immediately. The help now ignores that event and
+  closes only on a real cursor move; a regression covers the bug.
+
 - `_spiral()` now has the same three-layer parity treatment as scope, punchcard
   and spectrum: a pure `runtime-helper/public/spiral-options.mjs` helper that
   bounds and forwards the pinned painter settings and mirrors the REPL wrapper's
@@ -90,10 +205,22 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Removed
 
+- The sidebar's static `## Current` section is gone; the Reference tab now starts at `## Reference`. It showed a short preview of a pinned word but had no actionable rows and, with `follow_cursor` off by default, mostly displayed a stale hint. `strdl.sidebar.pin(word)` and `reference.sidebar.follow_cursor` remain as the default word for `strdl.sidebar.detail()` / `strdl.sidebar.example()` when called without a word; no config key or public API was removed. A regression asserts the section is absent.
 - [ADR-0041](docs/adr/0041-image-only-inline-visuals.md): removed all ASCII/native text pattern rendering, managed draw/hydra/native visual windows and layouts, `visual_frame`/`visual_geometry` frames, visual snapshots/summaries, and backend fallbacks. Visuals are now only `image.nvim` inline renders of real `@strudel/draw` canvas PNG frames emitted during evaluation of graphics calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, `_animate`). If `image.nvim` is unavailable or a render fails, one non-modal notice is shown, zero visuals are drawn, and audio is unaffected. Config is reduced to `visual.enable`, `visual.inline.image_backend`, `visual.image.fps`, and `visual.image.max_frame_bytes`; removed keys are ignored with warnings. `:StrdlVisual` was later repurposed to enable/disable/toggle inline frames, while `:StrdlVisualStop`, `:StrdlVisualSummary`, `:StrdlVisualSnapshot` and `strdl.visual.show/stop/summary/snapshot/visibility` remain retired no-ops that print guidance; `strdl.visual.status()` reports inline image state. The helper keeps its `native` source only as a transport-only event pump. Audio consent, LSP, parser, snippets, export, and session behavior are unchanged.
 
 ### Changed
 
+- Sidebar tab labels are now capitalized (`Patterns | Sounds | Reference | Console | Settings`); the lowercase section identifiers used by `1`-`5`, `<Tab>`/`<S-Tab>`, mouse clicks and the API are unchanged. Regressions were updated for the new tab text.
+- Sidebar `## ` section headings now use title case (`Live Set`, `Recent Logs`, `Advisory Counters`, `Event Schemas`, `Offline Synths`, `Network Sample Maps`, `Custom Sample Maps (Session-Only)`, `Editable Settings (Enter to Change)`, `Actions (Enter to Apply)`). The tab labels and the `Web REPL — ...` headings are unchanged. Existing regressions were updated for the new heading text.
+- Switching sidebar sections now resets the cursor to the top of the newly opened tab (the active tab on the header row), so changing tabs after `G` no longer leaves the cursor where the previous section was scrolled. Switching back also starts at the top. A regression covers both directions after a bottom jump.
+- `G` in the sidebar now jumps to the last useful row instead of the buffer's final line, and a cursor landing on one of the last two rows is centred so it stays visible above the pinned footer. This keeps the right-aligned `Reset Settings` row readable when jumping to the bottom; `j`/`k` and `<Up>`/`<Down>` use the same reveal. A regression checks the landing row and on-screen position for both `G` and `j`.
+- The sidebar's `logs target`, `sidebar default_section` and `auto-eval mode` rows now open the same normal-mode float picker as `Audio Output Device`, with the current value highlighted and only the validated choices selectable; the read-only `Audio Engine Target` opens a picker listing the single `webaudio` target and changes nothing. The shared picker now accepts fixed choice lists (`include_default = false`, `allow_typed = false`), an optional note line and a current value. Regressions cover all four rows, the picker options, current-value selection and typed-input rejection.
+- The sidebar's general settings overview now puts each key/value pair on its own row instead of packing pairs such as `enable: true  width: 52` or `runtime: enable=...  provider=...` together. `runtime` and `visual` become group rows with indented nested keys, highlighted by the new overridable `StrdlConsoleSubKey` group while top-level keys keep `StrdlConsoleKey` and values stay plain. Regressions cover the row layout, both highlight groups, and unchanged editable/web REPL key highlighting.
+- The sidebar's `## Live set` moved from the Reference tab to the Console tab. It keeps the same rows (state, provider, consent, session, attached, evaluating, auto-eval, visuals, muted and bounded recent evaluations), key highlighting, and status/toggle refresh behavior; only its location changed. Reference now ends at `## Resources` and Console starts with status followed by the Live set. Regressions assert the section is absent from Reference, present in Console, and still refreshes there.
+- [ADR-0049](docs/adr/0049-upgrade-lsp-pin-to-1.5.0.md): upgraded the LSP compatibility pin from `strudel-lsp-server@1.4.0` to `1.5.0` in config defaults and validation, the LSP/health modules, tests, user-facing help, and current-state documentation. Upstream `1.5.0` is an additive MINOR: capabilities, settings keys, diagnostic codes, stdio transport and platform floor are unchanged, and the parser pin stays `tree-sitter-strudel@2.1.1`. Conservative capability gating, opt-in bootstrap and no-telemetry behavior are unchanged. The deterministic gate asserts the new pin. With explicit approval, the opt-in bootstrap installed `1.5.0` and rebuilt parser `2.1.1`; the real LSP smoke and ABI check both passed on 2026-12-13.
+- Focusing the sidebar now starts on the first Reference category folder instead of the tab row, so `:StrdlSidebar` and `<leader>sb` skip the section headings. Other sections still start on the active tab. `strdl.sidebar.open()` remains non-focusing; a regression covers the landing row.
+- `<leader>sb` now moves the cursor into the sidebar after opening it, matching `:StrdlSidebar`. The `strdl.sidebar.open()` API still leaves focus in the calling window, so callers that want to stay in code can keep using it directly. No config, protocol, or consent change; a regression covers the open-then-focus order.
+- The sidebar's built-in fallback icon for `.strudel`/`.strdl` files and Reference method rows is now the `🌀` (U+1F300 CYCLONE) swirl used by Strudel itself, replacing `◆`. The non-UTF-8 ASCII fallback remains `*`, and nvim-web-devicons still takes precedence when installed. This is cosmetic: no config, protocol, or consent change. 🌀 renders double-width in most terminals, so those rows' names shift one cell without devicons.
 - `runtime.timeout_ms` now defaults to 10000 instead of 2000. Real evaluations with several widget captures exceeded two seconds and produced "request timed out: evaluate" even though the helper completed and rendered; the longer timeout removes the false failure while remaining configurable.
 - `_punchcard()` no longer blanks its frame when the source supplies an `id`: the hidden page drops the REPL tag before calling `getPunchcardPainter`, matching the pianoroll path, because captured per-line haps carry no tag. Added the pure `runtime-helper/public/punchcard-options.mjs`, deterministic option and hidden-page contract specs, an operator-run `make punchcard-parity` wizard with a 27-case escalating catalog (`docs/PUNCHCARD_PARITY_MANUAL.md`), and the opt-in `make real-punchcard-matrix` 28-case check. `cycles`/`playhead` are documented no-ops because the pinned painter derives its window from a fixed `[-2, 2]` timeframe. None of these enter `make check`, `make verify`, or CI.
 - `_scope()` now draws a live waveform instead of only a flat baseline. The hidden page reads bounded analyser samples by a numeric id assigned per graphics-call occurrence, uses the pinned wrapper defaults (`pos: 0.5`, `scale: 1`) and upstream time-scope geometry, and falls back to a styled baseline when audio is not granted or samples are silent. `web.initStrudel()` does not inject the REPL's widget tags, so without the per-occurrence id every scope reads analyser 1 and stays flat; an explicit `id` in the call is respected. Added the pure `runtime-helper/public/scope-frame.mjs`, deterministic geometry/contract/catalog specs, an operator-run `make scope-parity` wizard with a 23-case escalating catalog (`docs/SCOPE_PARITY_MANUAL.md`), the opt-in `make real-scope-matrix` 13-case hidden-engine check, and `make real-scope-waveform`, which grants session audio consent and verifies that two scopes animate independently. The manual fixture now uses two self-contained chord-based synth scopes with explicit rests, so a flat line is not caused by a sample bank that needs network maps, silence is visible between notes, and the waveform is a complex joined-peak trace rather than a single oscillator shape. None of these enter `make check`, `make verify`, or CI.
@@ -105,8 +232,64 @@ published on 2026-11-30 at release commit `e330338`.
 - [ADR-0029](docs/adr/0029-upgrade-language-tooling-pins.md): upgraded the compatibility pins to published `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`. The LSP releases are additive, the parser keeps ABI 15 and the same CST, and the shipped `highlights.scm` now matches the official 2.1.1 query (which includes the method-call priority fix). Conservative LSP capability gating, the three-key settings payload, stdio transport, opt-in bootstrap, and no-telemetry behavior are unchanged. On 2026-12-04 an approved opt-in bootstrap refreshed the artifacts to `1.3.0` / `2.1.1` and the real LSP and ABI checks passed; that evidence is point-in-time for those versions. This change installs or vendors nothing, and the opt-in checks have not been re-run against `1.4.0`.
 - LSP keymaps now follow conventional Neovim bindings: `K` for hover and `gd` for definition are added as buffer-local, capability-gated mappings. Existing leader mappings remain as aliases; Neovim built-ins (`grr`, `grn`, `gra`, `gO`, `<C-s>`) are unchanged. This is an editor-side change in `strdl.nvim`, not in the language server.
 
+### Added
+
+- Hovering a network sample map row (or pressing `K`/`<CR>`) now opens the map float, which is focusable so its text can be selected and copied with the mouse; `y` also copies the `samples('<url>')` call, and moving off the row closes the hover instance. Regressions cover cursor hover, `K`, the focusable window config, the `y` mapping and clipboard contents.
+- Offline synth rows (`sine`, `saw`, `triangle`, `square`) now show the same kind of focusable, mouse-copyable float on hover or `K`, with the oscillator waveform, alias, a playable example and pointers to the bundled `s`, `note`, `partials` and `phases` docs. The details come from a curated table based on the pinned engine's `registerSynthSounds` list, avoiding the misleading same-named signal-function entries; `<CR>` still inserts a snippet in the code window. Regressions cover the float content, focusability, `y` copy and float swapping.
+- The `## Example` heading in map and synth hover floats now routes their code lines through the pinned Strudel Tree-sitter query, so the snippets are syntax-highlighted like reference examples instead of plain prose. The range stops at the next blank line so surrounding text stays plain. A regression injects a query capture and checks both floats receive it.
+- `i` on a sound row now inserts the map's `samples('<url>')` call or the synth/local snippet at the cursor of the code window the sidebar was opened from, matching the reference example behavior. A regression checks focus returns to that window and both snippet forms are inserted.
+- The sidebar Sounds section now highlights every sound name (local samples, synths, built-in and custom maps, and the add row) with the existing `StrdlConsoleKey` group. A regression checks the extmark range on a map row.
+- A `Custom sample maps (session-only)` group and an `Add custom sample map` row now sit below the built-in network maps in the Sounds section. Enter prompts for a URL and optional display name, lists the result for the current Neovim session, and shows the same map float when selected. Nothing is fetched, registered, or written to config; `strdl.sidebar.add_custom_map()` exposes the prompt. Regressions cover adding, listing, floating, and session cleanup.
+
 ### Fixed
 
+- Setting-value and custom-map input prompts now use a sidebar-owned one-line float with `<Esc>`/`<C-c>` cancel and `<CR>` confirm, instead of relying on the user's `vim.ui.input` provider. Cancelling at either custom-map prompt now adds nothing (previously Esc on the display-name prompt accepted the default). Regressions cover both cancel paths and an unchanged setting.
+- Clicking the sidebar's pinned header overlay no longer focuses its two-line window. The overlay is now non-focusable with mouse events passing through to the real split, and a click still reported against it is routed to that split, so scrolling cannot move the tab row out of a two-line float while the sidebar sits frozen behind it. Pinned tab clicks and content scrolling still work. A regression covers the overlay config, a separator click, and scrolling.
+- Selecting a network sample map in the sidebar now opens only a non-focusing float beside the sidebar instead of a code-window scratch buffer. The float shows the map's `samples('<url>')` call and closes with `q` or `<Esc>`; local samples and synths keep the code-window snippet behavior. A regression checks no scratch buffer is created, focus stays in the sidebar, and the float carries the copyable call.
+- Selecting a sound in the sidebar's Sounds section no longer replaces the sidebar window with a dead scratch buffer. The snippet now opens in the code window with a `q` mapping back to the sidebar, and each row inserts something usable: local samples and offline synths get a playable pattern, and network sample maps get `samples('<url>')` plus a note that the map is already registered by the hidden runtime (ADR-0031). Nothing is evaluated or fetched by the sidebar. A regression checks the sidebar window keeps its buffer, the snippet lands in the code window, map names are not pasted as sound names, and `q` returns to the sidebar.
+- The sidebar Settings section no longer mirrors the Web REPL `Appearance` group (theme, font family, font size, keybindings and panel position). Only the Audio, Editor and Behaviour groups remain; `More Settings`, `Reset Settings` and the other controls are unchanged. A regression checks the group and its rows are gone.
+- The sidebar no longer draws a second `Press ? for help` footer at the end of its content. Only the overlay pinned to the bottom of the window remains, so the help hint does not follow the last line as the catalogue changes. A regression checks the content buffer has no footer rows while the pinned overlay is unchanged.
+- Clicking another window while the cursor is in the sidebar now moves focus and the cursor to the clicked line, as Neovim does normally. Neovim resolves mouse mappings from the buffer holding the cursor, so the sidebar's buffer-local `<LeftMouse>` mapping intercepted clicks aimed at other windows and suppressed the default mouse action; it now forwards those clicks to the window under the pointer. A regression covers clicking a code buffer while the sidebar is focused.
+- `:StrdlInfo` (the sidebar's "Info and health" row) no longer shows a notification that vanishes before it can be read. The report now goes to the quickfix list by default — opened automatically, like `:StrdlLogs` — or to a named scratch buffer when `ui.logs = 'scratch'`. A regression checks the report is persistent and that the info table is still returned.
+- The "Inline visuals" and "Image backend setup" sidebar guides now open in the code area to the left of the sidebar instead of covering it. They are editor-relative, capped at the space beside the sidebar, and wrap at that width; focus and `q` behaviour are unchanged. A regression checks both floats stay clear of the sidebar.
+- The sidebar's "Help reference" row no longer fails with `E149: No help for strdl.txt`. `doc/strdl.txt` now declares the `*strdl.txt*` tag, and the action regenerates the plugin's helptags on demand (dev checkouts have none) before opening `:help`, with a direct-file fallback for read-only installs. A regression covers opening the reference as a help buffer without an error.
+- Reference floats now colour dotted argument names such as `options.onSchedule`
+  (the REPL `repl` entry) and `config.*` keys, instead of only the first argument
+  line. The argument-key pattern accepts dots; a regression covers every entry
+  with dotted parameters.
+- The current-note mini-notation extmarks work again for plain patterns. The
+  native helper stream that carries `pattern_events` source ranges was started
+  only when the evaluated code contained a graphics widget, so a buffer with just
+  `note("c4 e4")` never produced the events the highlight consumes. The stream
+  now starts on every evaluation while visuals are enabled, before the image
+  backend check, since the decoration needs neither a widget nor an image
+  backend. A regression checks that a widget-free evaluation still starts the
+  native stream; a real helper run confirms two token extmarks on
+  `note("c4 e4 g4 b4")` (previously zero).
+- Four sidebar manual-checklist failures are addressed. Resources guides open
+  in non-focusing floats (q returns to the sidebar) instead of repurposing the
+  code window; dragging the sidebar's left edge now resizes it; methods with no
+  documented example get a minimal generated chain call from their argument
+  types when `i` is pressed; and `:StrdlReference` uses a built-in incremental
+  fuzzy float picker with a method-detail preview when Telescope is absent,
+  keeping `<CR>` and `<C-i>` actions. Regressions cover all four paths.
+- Sidebar tab clicks now work in a real Neovim session. `getmousepos()` returns
+  `line`/`column`, not `lnum`/`col`; the handler accepts both and a regression
+  uses the real keys. Opening `/` and pressing Enter without editing now clears
+  the filter instead of reapplying the last query; filter changes refresh the
+  method hover immediately, and leaving the prompt leaves insert mode so the
+  sidebar no longer stays editable after a search.
+- Reference float fields are easier to scan: entry tags now sit right-aligned and coloured on the same line as the `# title` (falling back to their own line when they do not fit), a blank line follows `Synonyms:`, `## Arguments` keys and value types use distinct highlight groups while descriptions stay plain, and a blank line separates the arguments from `Returns`, whose label and type are coloured like an argument key and value. Regressions cover the tag placement and colour, both separators, and the coloured argument and return ranges.
+- Examples shown under `## Examples` in sidebar detail, hover, and reference popup floats now receive Strudel Tree-sitter highlighting, not just the dedicated example float. The prose around them is still parsed as documentation; when the pinned parser is unavailable the snippets stay plain text. A regression covers the captured highlight group on the example line.
+- Strudel files in the sidebar now show the `🌀` swirl even when nvim-web-devicons is installed. devicons has no `strudel`/`strdl` entry, so the previous `default = true` lookup returned its generic file icon and masked the built-in glyph. File and method rows now use a strict lookup, so a real user icon override still wins, `.mjs` reference methods keep their devicons icon, and the built-in swirl is used only when devicons has no specific entry.
+- Offline reference entries no longer render as malformed run-on text. The
+  v2 generator now converts the REPL's HTML prose into structured plain text:
+  paragraphs and list items keep their line breaks, inline `<code>` tags no
+  longer leave spaces before commas (for example `c, bb` instead of `c , bb`),
+  and HTML entities are decoded. Code examples are kept verbatim so Strudel
+  alternation such as `.n("<0 1>")` survives, and the renderer wraps each source
+  line separately instead of reflowing the whole description. Regressions cover
+  the generated data and the Neovim detail view.
 - `_spiral()` options now reach the painted frame. Capturing the full widget
   expression left the REPL's own painter attached, with a baked DOM canvas
   context and `id` tag, so the hidden page emitted a frame that ignored `size`,

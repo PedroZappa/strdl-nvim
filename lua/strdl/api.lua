@@ -37,6 +37,12 @@ M.health = health
 
 local muted = false
 
+-- Keep the sidebar's Live set in step with editor-side state changes that do
+-- not emit a runtime status event (visuals, auto-eval, mute).
+local function refresh_sidebar()
+  pcall(sidebar_mod.refresh)
+end
+
 local function cfg()
   return config.get() or config.defaults()
 end
@@ -134,6 +140,7 @@ function M.mute(state, callback)
   else
     muted = state == true
   end
+  refresh_sidebar()
   return with_runtime('mute', muted, callback)
 end
 
@@ -233,7 +240,9 @@ function M.configure_midi(opts, callback)
 end
 
 function M.toggle_auto_eval()
-  return eval_module.toggle_auto_eval()
+  local enabled = eval_module.toggle_auto_eval()
+  refresh_sidebar()
+  return enabled
 end
 
 function M.auto_eval_enabled()
@@ -328,7 +337,14 @@ function M.show_info()
     '  auto-eval: ' .. tostring(info.auto_eval) .. ' muted: ' .. tostring(info.muted),
     '  visual: enable=' .. tostring(info.visual.enable) .. ' source=' .. visual_source(info.visual),
   }
-  vim.notify(table.concat(lines, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+  -- Keep the report visible like :StrdlLogs: quickfix by default, scratch
+  -- buffer when the user prefers it. A one-shot notification disappears too
+  -- fast to read the session, parser, LSP, runtime and visual state.
+  local current_cfg = config.get() or config.defaults()
+  ui.show_lines('strdl://info', lines, 'strdl-info')
+  if current_cfg.ui.logs == 'quickfix' then
+    vim.cmd('copen')
+  end
   return info
 end
 
@@ -353,11 +369,15 @@ function M.tutorial()
 end
 
 function M.set_visual(enabled)
-  return visual.set_enabled(enabled)
+  local result = visual.set_enabled(enabled)
+  refresh_sidebar()
+  return result
 end
 
 function M.toggle_visual()
-  return visual.set_enabled(not visual.status().enable)
+  local result = visual.set_enabled(not visual.status().enable)
+  refresh_sidebar()
+  return result
 end
 
 function M.restart_lsp()

@@ -121,16 +121,24 @@ local function install_autocmds()
       if not current or not current.enabled then
         return
       end
-      if current.cfg.visual.inline.image_backend ~= 'vim.ui.img' then
-        no_visual_notice()
-        return
-      end
       local data = args.data or {}
       local code = data.code or current.anchor_code
       if type(code) ~= 'string' then
         return
       end
       local bufnr, base_row = anchor(data.bufnr, data.range)
+
+      -- The native stream is the transport for pattern_events, whose per-token
+      -- source ranges drive the current-note extmarks. Start it for every
+      -- evaluation: a plain mini-notation pattern has no graphics widget, but
+      -- its sounding token still needs those events. It is also independent of
+      -- the image backend, so it must run before the backend check below.
+      M.ensure_inline_stream(bufnr)
+
+      if current.cfg.visual.inline.image_backend ~= 'vim.ui.img' then
+        no_visual_notice()
+        return
+      end
       local sections = widgets.detect(code) or {}
       local descriptors = {}
       for _, section in ipairs(sections) do
@@ -141,10 +149,9 @@ local function install_autocmds()
       end
       if #descriptors > 0 then
         pcall(runtime_visual.note_widgets, bufnr, descriptors)
-        M.ensure_inline_stream(bufnr)
       end
     end,
-    desc = 'strdl.nvim image-only visual refresh',
+    desc = 'strdl.nvim visual refresh and source-event transport',
   })
   vim.api.nvim_create_autocmd('VimLeavePre', {
     group = group,

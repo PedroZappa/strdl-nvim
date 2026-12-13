@@ -165,6 +165,10 @@ function M.setup(bufnr, client)
   map(bufnr, created, 'n', '<leader>sn', function()
     get_api().snippets.pick({ bufnr = bufnr })
   end, 'Strudel: browse snippets')
+  map(bufnr, created, 'n', '<leader>sb', function()
+    get_api().sidebar.open()
+    get_api().sidebar.focus()
+  end, 'Strudel: open and focus sidebar')
 
   map(bufnr, created, 'n', '<leader>st', function()
     local bpm
