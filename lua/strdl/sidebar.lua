@@ -3110,7 +3110,13 @@ local function open_copy_float(lines, copy_value, kind, desc)
   vim.keymap.set('n', 'y', function()
     local function to_register(register)
       local ok, result = pcall(vim.fn.setreg, register, copy_value)
-      return ok and result ~= -1
+      if not ok or result == -1 then
+        return false
+      end
+      -- Some headless builds return success but drop the value when no
+      -- clipboard provider is available; verify before claiming a copy.
+      local read_ok, current = pcall(vim.fn.getreg, register)
+      return read_ok and current == copy_value
     end
     -- A headless Neovim without a clipboard provider cannot write + or *;
     -- keep the copy useful by falling back to the unnamed register.

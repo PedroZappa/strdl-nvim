@@ -2227,10 +2227,18 @@ test.run('y falls back to the unnamed register without a clipboard provider', fu
   test.ok(float_buf ~= nil, 'map float exists')
 
   local original_setreg = vim.fn.setreg
+  local original_getreg = vim.fn.getreg
   local copied = {}
+  vim.fn.getreg = function(register)
+    if register == '+' or register == '*' then
+      return ''
+    end
+    return original_getreg(register)
+  end
   vim.fn.setreg = function(register, value)
     if register == '+' or register == '*' then
-      error('no clipboard provider', 0)
+      -- A provider-less headless build can silently discard the write.
+      return 0
     end
     copied[register] = value
     return 0
@@ -2245,6 +2253,7 @@ test.run('y falls back to the unnamed register without a clipboard provider', fu
     error('y mapping is missing', 0)
   end)
   vim.fn.setreg = original_setreg
+  vim.fn.getreg = original_getreg
   test.ok(ok, err)
   test.eq(copied['"'],
     "samples('https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json')",
