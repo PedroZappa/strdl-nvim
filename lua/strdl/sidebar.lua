@@ -3108,8 +3108,15 @@ local function open_copy_float(lines, copy_value, kind, desc)
       { buffer = bufnr, silent = true, nowait = true, desc = 'Close ' .. kind .. ' float' })
   end
   vim.keymap.set('n', 'y', function()
-    pcall(vim.fn.setreg, '+', copy_value)
-    pcall(vim.fn.setreg, '*', copy_value)
+    local function to_register(register)
+      local ok, result = pcall(vim.fn.setreg, register, copy_value)
+      return ok and result ~= -1
+    end
+    -- A headless Neovim without a clipboard provider cannot write + or *;
+    -- keep the copy useful by falling back to the unnamed register.
+    if not to_register('+') and not to_register('*') then
+      pcall(vim.fn.setreg, '"', copy_value)
+    end
     vim.notify('strdl.nvim: copied ' .. copy_value, vim.log.levels.INFO,
       { title = 'strdl.nvim' })
   end, { buffer = bufnr, silent = true, nowait = true, desc = 'Copy ' .. desc })

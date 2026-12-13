@@ -2111,9 +2111,14 @@ test.run('<CR> on a network sample map opens only a float beside the sidebar', f
     end
   end
   test.eq(has_yank, true, 'y copies the samples() call')
-  local copied = vim.fn.getreg('+') .. vim.fn.getreg('*')
-  test.eq(contains({ copied }, "samples('https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json')"), true,
-    'the clipboard holds the samples() call')
+  -- Headless CI may have no clipboard provider; the unnamed register is the
+  -- documented fallback for y in that case.
+  local copied = {
+    vim.fn.getreg('+'), vim.fn.getreg('*'), vim.fn.getreg('"'),
+  }
+  test.eq(vim.tbl_contains(copied,
+    "samples('https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json')"), true,
+    'the clipboard or unnamed register holds the samples() call')
 
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
   local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
@@ -2177,8 +2182,10 @@ test.run('<CR> on a network sample map opens only a float beside the sidebar', f
       mapping.callback()
     end
   end
-  local synth_copied = vim.fn.getreg('+') .. vim.fn.getreg('*')
-  test.eq(contains({ synth_copied }, 'note("<c4 e4 g4 e4>").s("sine")'), true,
+  local synth_copied = {
+    vim.fn.getreg('+'), vim.fn.getreg('*'), vim.fn.getreg('"'),
+  }
+  test.eq(vim.tbl_contains(synth_copied, 'note("<c4 e4 g4 e4>").s("sine")'), true,
     'y copies the synth example')
   test.eq(sidebar.hover(), true, 'K on a synth row opens the synth float')
   test.ok(buffer_by_name('strdl://sidebar/sound/synth') ~= nil, 'K shows the synth float')
@@ -2197,6 +2204,51 @@ test.run('<CR> on a network sample map opens only a float beside the sidebar', f
   test.eq(vim.api.nvim_win_get_buf(winid), bufnr, 'the sidebar survives a sound selection')
 
   vim.api.nvim_buf_delete(scratch, { force = true })
+  sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('y falls back to the unnamed register without a clipboard provider', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  vim.api.nvim_set_current_win(winid)
+  sidebar.set_section('sounds')
+  local row = sound_row(bufnr, 'uzu-drumkit')
+  test.ok(row ~= nil, 'map row is visible')
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  test.eq(sidebar.hover(), true, 'map float opens')
+  local float_buf = buffer_by_name('strdl://sidebar/sound/map')
+  test.ok(float_buf ~= nil, 'map float exists')
+
+  local original_setreg = vim.fn.setreg
+  local copied = {}
+  vim.fn.setreg = function(register, value)
+    if register == '+' or register == '*' then
+      error('no clipboard provider', 0)
+    end
+    copied[register] = value
+    return 0
+  end
+  local ok, err = pcall(function()
+    for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(float_buf, 'n')) do
+      if mapping.lhs == 'y' and type(mapping.callback) == 'function' then
+        mapping.callback()
+        return
+      end
+    end
+    error('y mapping is missing', 0)
+  end)
+  vim.fn.setreg = original_setreg
+  test.ok(ok, err)
+  test.eq(copied['"'],
+    "samples('https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json')",
+    'y keeps the call in the unnamed register when no clipboard is available')
   sidebar.close()
   sidebar.shutdown()
   reference.setup({ path = fixture })
@@ -3516,7 +3568,10 @@ test.run('Help reference opens the in-editor help without E149', function()
   test.ok(help_win ~= nil, 'help reference opens a help window')
   if help_win then
     local buf = vim.api.nvim_win_get_buf(help_win)
-    test.eq(vim.api.nvim_buf_get_name(buf), doc_path, 'the in-editor reference is shown')
+    -- macOS reports /var/... paths while Neovim resolves them to
+    -- /private/var/... in buffer names.
+    test.eq(vim.fn.resolve(vim.api.nvim_buf_get_name(buf)), vim.fn.resolve(doc_path),
+      'the in-editor reference is shown')
     test.eq(vim.bo[buf].buftype, 'help', 'the reference opens as a help buffer')
     vim.api.nvim_win_close(help_win, true)
   end

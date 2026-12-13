@@ -107,7 +107,8 @@ test.run('device discovery schedules results off the command callback', function
   end
   local items
   local ok, err = pcall(function()
-    audio_devices.available({}, function(result) items = result end)
+    -- The stub emits pactl output, so pin the platform on macOS too.
+    audio_devices.available({ platform = 'linux' }, function(result) items = result end)
   end)
   vim.system = original_system
   vim.schedule = original_schedule
