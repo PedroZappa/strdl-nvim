@@ -1,3 +1,12 @@
+--- Native inline image backend built on `vim.ui.img` (Neovim 0.13+).
+--
+-- Renders PNG frames from visual events as terminal images anchored to buffer
+-- rows via virtual-line extmarks. Uses Kitty image placements; under tmux it
+-- wraps `nvim_ui_send` so APC sequences pass through and compensates for pane
+-- offsets. Nothing is drawn unless the backend is 'vim.ui.img', the API is
+-- available and the terminal state permits it.
+-- @module strdl.visual.native_img
+
 local M = {}
 
 local MAX_WIDTH = 100
@@ -17,6 +26,16 @@ local state = {
   suspended = false,
 }
 
+--- Resolve a bounded cell width and height for an image frame.
+--
+-- Prefers pixel dimensions, scaled down to fit at most 100 columns and 24
+-- rows; otherwise uses `opts.width`/`opts.height` (defaults 50x6). Results are
+-- always clamped to at least 1x1.
+-- @param opts table Frame options with `pixel_width`/`pixel_height` or
+--   `width`/`height`.
+-- @return number Cell width (1-100).
+-- @return number Cell height (1-24).
+-- @private
 local function image_size(opts)
   local pixel_width = tonumber(opts.pixel_width)
   local pixel_height = tonumber(opts.pixel_height)
@@ -36,10 +55,18 @@ local function image_size(opts)
     math.max(1, math.min(MAX_HEIGHT, math.floor(height)))
 end
 
+--- Build the cache key for one image placement.
+-- @param bufnr bufnr Target buffer.
+-- @param widget_key string|nil Widget key; defaults to 'default'.
+-- @return string `bufnr:widget_key` cache key.
+-- @private
 local function image_key(bufnr, widget_key)
   return tostring(bufnr) .. ':' .. tostring(widget_key or 'default')
 end
 
+--- Report whether Neovim is running inside a tmux pane.
+-- @return boolean True when `$TMUX` is a non-empty string.
+-- @private
 local function in_tmux()
   return type(vim.env.TMUX) == 'string' and vim.env.TMUX ~= ''
 end
@@ -51,10 +78,27 @@ local pane_offset = { left = 0, top = 0, at = 0 }
 -- systemlist raises E475 when the tmux binary is missing or unexecutable.
 -- Treat that like any other failed pane query so placement can keep the last
 -- known offset instead of propagating an error into every render.
+--- Run a tmux query without propagating shell errors.
+--
+-- Wraps `vim.fn.systemlist` in `pcall` and returns an empty table on failure,
+-- so a missing or unexecutable tmux binary never breaks rendering.
+-- @param command string[] Command and arguments to execute.
+-- @return string[] Output lines, or an empty table on failure.
+-- @private
 local function tmux_systemlist(command)
   local ok, lines = pcall(vim.fn.systemlist, command)
   return ok and type(lines) == 'table' and lines or {}
 end
+--- Compute the pane's absolute offset for Kitty cursor coordinates.
+--
+-- Queries tmux at most once every two seconds for the pane's left/top position,
+-- adding a shift for a top pane-border-status, and caches the result. A failed
+-- query keeps the last known offset so images do not jump to column one;
+-- outside tmux the offset is 0,0.
+-- @return number Pane left offset in columns.
+-- @return number Pane top offset in rows.
+-- @note Side effect: refreshes the cached `pane_offset` table.
+-- @private
 local function tmux_offset()
   if not in_tmux() then
     return 0, 0
@@ -82,10 +126,22 @@ local function tmux_offset()
   return pane_offset.left, pane_offset.top
 end
 
+--- Expire the cached tmux pane offset.
+--
+-- Forces the next `tmux_offset` call to re-query tmux; used at setup and after
+-- a resize or scroll.
+-- @note Side effect: resets the cache timestamp to zero.
+-- @private
 local function invalidate_pane_offset()
   pane_offset.at = 0
 end
 
+--- Read a PNG frame from disk as binary bytes.
+--
+-- Returns nil for an empty, missing or unreadable path; no error is raised.
+-- @param path string|nil Filesystem path to the PNG file.
+-- @return string|nil File contents, or nil when unreadable.
+-- @private
 local function read_png(path)
   if type(path) ~= 'string' or path == '' then
     return nil
@@ -99,6 +155,19 @@ local function read_png(path)
   return content
 end
 
+--- Resolve the on-screen geometry for a buffer-anchored image.
+--
+-- Uses the first window displaying the buffer (or the current window), maps the
+-- zero-based source row to a screen position and adds the tmux pane offset.
+-- Returns nil when there is no valid window or the row is off screen; the
+-- column includes the sign/number width.
+-- @param bufnr bufnr Buffer that owns the image.
+-- @param row number Zero-based source row.
+-- @param width number Image width in cells.
+-- @param height number Image height in cells.
+-- @return table|nil Placement with `row`, `col`, `width`, `height` and
+--   `zindex`, or nil when it cannot be computed.
+-- @private
 local function placement(bufnr, row, width, height)
   local window = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
   if not window or vim.api.nvim_win_is_valid(window) ~= true then
@@ -130,6 +199,13 @@ end
 -- even with allow-passthrough. Keep one wrapper installed for the session so
 -- every backend send is covered, including vim.ui.img's own VimLeavePre
 -- delete-all; otherwise images leak into the outer terminal across sessions.
+--- Install a one-time tmux passthrough wrapper around `nvim_ui_send`.
+--
+-- Rewrites bare Kitty APC sequences into tmux passthrough so they reach the
+-- outer terminal, including `vim.ui.img`'s own delete-all on VimLeavePre.
+-- Guarded so only one wrapper exists per session.
+-- @note Side effect: replaces `vim.api.nvim_ui_send` for the session.
+-- @private
 local function wrap_tmux_send()
   if state.send_wrapped then
     return
@@ -149,6 +225,19 @@ end
 -- Virtual rows give each frame its own vertical space, so a later source line
 -- is pushed below the image instead of being covered by it. This does not
 -- change buffer text.
+--- Reserve virtual rows so a frame does not cover following source lines.
+--
+-- Sets or updates an extmark in the module namespace with `record.height`
+-- blank virtual lines below the source row, reusing the extmark's current
+-- position so edits above the pattern move the reservation with it. Buffer
+-- text is never changed.
+-- @param record table Mutable image record with `bufnr`, `row`, `height` and
+--   an optional `extmark` id.
+-- @return number|nil The zero-based source row used, or nil for an invalid
+--   buffer.
+-- @note Side effect: creates/updates an extmark; mutates `record.row` and
+--   `record.extmark`.
+-- @private
 local function reserve_rows(record)
   if not vim.api.nvim_buf_is_valid(record.bufnr) then
     return nil
@@ -176,6 +265,11 @@ local function reserve_rows(record)
   return line
 end
 
+--- Remove the virtual-row extmark for an image record.
+-- @param record table Image record whose `extmark` is cleared.
+-- @note Side effect: deletes the extmark when the buffer is still valid and
+--   sets `record.extmark` to nil.
+-- @private
 local function release_rows(record)
   if record.extmark and vim.api.nvim_buf_is_valid(record.bufnr) then
     pcall(vim.api.nvim_buf_del_extmark, record.bufnr, NS, record.extmark)
@@ -183,6 +277,18 @@ local function release_rows(record)
   record.extmark = nil
 end
 
+--- Place or refresh one image frame.
+--
+-- No-ops while suspended. Reserves rows, computes placement and either
+-- repositions an unchanged frame or transmits new bytes as a fresh image,
+-- deleting the previous placement. When the source row is off screen the
+-- placement is removed but the frame is kept for later restoration.
+-- @param record table Mutable image record.
+-- @return boolean True when the frame is current or intentionally withheld,
+--   false when the backend rejected it.
+-- @note Side effects: extmarks, image placements and `record.id`/
+--   `record.sent_bytes`.
+-- @private
 local function apply(record)
   if state.suspended then
     return true
@@ -226,6 +332,16 @@ local function apply(record)
   return true
 end
 
+--- Configure the native image backend.
+--
+-- Enables the backend only when `opts.backend == 'vim.ui.img'`; when enabled it
+-- wraps tmux sends inside tmux and resolves the `vim.ui.img` API unless one is
+-- injected (useful for tests).
+-- @param opts table|nil Options; `backend` selects the implementation.
+-- @param api_module table|nil Optional `vim.ui.img`-shaped module exposing
+--   `set` and `del`; overrides the required API.
+-- @return boolean True when enabled and the API is usable.
+-- @note Side effect: may install the tmux `nvim_ui_send` wrapper.
 function M.setup(opts, api_module)
   opts = type(opts) == 'table' and opts or {}
   invalidate_pane_offset()
@@ -243,12 +359,28 @@ function M.setup(opts, api_module)
   return state.enabled and M.available()
 end
 
+--- Report whether native image rendering is usable.
+--
+-- True only when the backend is enabled and the API exposes both `set` and
+-- `del`. Read-only.
+-- @return boolean Whether frames can be rendered.
 function M.available()
   return state.enabled and type(state.api) == 'table'
     and type(state.api.set) == 'function'
     and type(state.api.del) == 'function'
 end
 
+--- Render one PNG frame at a buffer row.
+--
+-- Caches the record by buffer and widget key, reads the PNG, bounds its size
+-- and applies it. Invalid buffers, unreadable files and backend failures return
+-- false; a failed render drops the cache entry so a later frame can retry.
+-- @param bufnr bufnr Target buffer.
+-- @param row number Zero-based source row.
+-- @param opts table Render options: `path`, `width`, `height`, `pixel_width`,
+--   `pixel_height`, `widget_key`, `widget_type`.
+-- @return boolean True when the frame was applied.
+-- @note Side effect: creates/updates extmarks and terminal image placements.
 function M.render(bufnr, row, opts)
   if not M.available() or type(bufnr) ~= 'number'
     or vim.api.nvim_buf_is_valid(bufnr) ~= true then
@@ -280,6 +412,14 @@ function M.render(bufnr, row, opts)
   return true
 end
 
+--- Clear one cached image placement.
+--
+-- Releases its virtual rows, deletes the terminal image and drops the record.
+-- Safe to call when nothing is cached.
+-- @param bufnr bufnr Buffer that owns the image.
+-- @param widget_key string|nil Widget key; defaults to 'default'.
+-- @return boolean True when a record existed and was removed.
+-- @note Side effect: extmark and image deletion.
 function M.clear(bufnr, widget_key)
   local key = image_key(bufnr, widget_key)
   local record = state.images[key]
@@ -293,6 +433,11 @@ function M.clear(bufnr, widget_key)
   return record ~= nil
 end
 
+--- Clear every cached image placement.
+--
+-- Releases all virtual rows and deletes all terminal placements, then empties
+-- the cache.
+-- @note Side effect: extmark and image deletion for every cached frame.
 function M.clear_all()
   for _, record in pairs(state.images) do
     release_rows(record)
@@ -303,6 +448,12 @@ function M.clear_all()
   state.images = {}
 end
 
+--- Re-apply every valid cached frame.
+--
+-- Invalidates the tmux pane offset first so placements follow a resize, then
+-- reapplies each frame whose buffer is still valid. No-op when the backend is
+-- unavailable.
+-- @note Side effect: repositions images and may update extmarks.
 function M.refresh()
   if not M.available() then
     return
@@ -315,6 +466,10 @@ function M.refresh()
   end
 end
 
+--- Coalesce refresh requests onto the main loop.
+--
+-- Schedules at most one `refresh` per event burst while the backend is enabled.
+-- @note Side effect: a `vim.schedule` callback.
 function M.schedule_refresh()
   if state.refresh_pending or not state.enabled then
     return
@@ -329,6 +484,13 @@ end
 -- Kitty placements belong to the outer terminal, not tmux. Without this,
 -- switching tmux windows leaves our images visible in the new window. Focus
 -- events are delivered when tmux `focus-events` is on.
+--- Hide native images while the tmux window loses focus.
+--
+-- Deletes every placement but keeps the cached frames so `resume` can restore
+-- them. No-op outside tmux or when already suspended; needed because Kitty
+-- placements belong to the outer terminal, not the tmux pane.
+-- @return boolean True when the backend was suspended.
+-- @note Side effect: deletes terminal placements; relies on tmux focus events.
 function M.suspend()
   if not in_tmux() or state.suspended then
     return false
@@ -344,6 +506,9 @@ function M.suspend()
   return true
 end
 
+--- Restore native images after the tmux window regains focus.
+-- @return boolean True when a suspended backend was resumed.
+-- @note Side effect: re-applies all cached frames.
 function M.resume()
   if not state.suspended then
     return false
@@ -357,6 +522,12 @@ function M.resume()
   return true
 end
 
+--- Install placement-refresh and tmux focus autocmds.
+--
+-- Idempotent: does nothing when a group already exists. Watches scroll, resize,
+-- window close, buffer enter, text change and cursor movement for coalesced
+-- refreshes, plus FocusLost/FocusGained for suspend/resume.
+-- @note Side effect: creates the `strdl_native_img` augroup and its autocmds.
 function M.install_autocmds()
   if state.augroup then
     return
@@ -381,6 +552,11 @@ function M.install_autocmds()
   })
 end
 
+--- Tear down the native image backend.
+--
+-- Clears all placements and extmarks, clears its autocmds, resets the API and
+-- disables the backend. The one-time tmux send wrapper stays installed.
+-- @note Side effect: global autocmd and terminal state cleanup.
 function M.shutdown()
   state.suspended = false
   M.clear_all()
@@ -392,6 +568,8 @@ function M.shutdown()
   state.api = nil
 end
 
+--- Report native image backend state.
+-- @return table Status with `enable`, `available` and `images` (cached count).
 function M.status()
   return {
     enable = state.enabled,

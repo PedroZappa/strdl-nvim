@@ -1,3 +1,11 @@
+--- Deterministic spec for workspace sample discovery and picking.
+--
+-- Uses temporary workspace fixtures, a fake `vim.ui.select` and a Telescope
+-- stub to assert stable relative sample ids, external-root trust, picker
+-- delegation and previews. Sample roots are temporary paths, picks never
+-- evaluate and local browsing makes no process or network calls.
+-- @module tests.workspace.samples_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -18,12 +26,20 @@ local fixtures = vim.fs.joinpath(root, 'tests/fixtures/workspaces')
 local project_root = vim.fs.joinpath(fixtures, 'project_a')
 local external_root = vim.fs.joinpath(fixtures, 'project_b/external_samples')
 
+--- Reset workspace, snippet and sample modules between cases.
+-- @private
 local function reset()
   workspace._reset()
   snippets._reset()
   samples._reset()
 end
 
+--- Replace a table field and register a closure that restores it.
+-- @param tbl table Table whose field is replaced.
+-- @param key string Field name to stub.
+-- @param value any Replacement value.
+-- @param restores table[] Accumulator for restore closures.
+-- @private
 local function stub(tbl, key, value, restores)
   local original = tbl[key]
   restores[#restores + 1] = function()
@@ -32,6 +48,7 @@ local function stub(tbl, key, value, restores)
   tbl[key] = value
 end
 
+--- Local samples resolve from the temporary workspace sample root.
 test.run('local samples resolve from the workspace sample root', function()
   reset()
   local env = env_harness.install(project_root)
@@ -46,6 +63,7 @@ test.run('local samples resolve from the workspace sample root', function()
   reset()
 end)
 
+--- An accepted external sample root authorizes file previews.
 test.run('accepted external sample root authorizes file previews', function()
   reset()
   local env = env_harness.install(project_root)
@@ -62,6 +80,7 @@ test.run('accepted external sample root authorizes file previews', function()
   reset()
 end)
 
+--- `samples(local:)` browses locally with no process calls or evaluation.
 test.run('samples(local:) uses the shared fallback without network or evaluation', function()
   reset()
   local env = env_harness.install(project_root)
@@ -107,6 +126,7 @@ test.run('samples(local:) uses the shared fallback without network or evaluation
   reset()
 end)
 
+--- Telescope sample export follows the shared picker contract.
 test.run('Telescope sample export uses the shared picker contract', function()
   reset()
   local env = env_harness.install(project_root)
@@ -134,6 +154,7 @@ test.run('Telescope sample export uses the shared picker contract', function()
   reset()
 end)
 
+--- `:StrdlSamples` delegates to the canonical sample API.
 test.run('sample command delegates to the canonical API', function()
   reset()
   local env = env_harness.install(project_root)

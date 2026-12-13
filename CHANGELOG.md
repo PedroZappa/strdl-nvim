@@ -7,6 +7,24 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Visual widget coverage now reaches the two calls without dedicated parity
+  wizards deterministically: `runtime-helper/public/animate-options.mjs` parses
+  and bounds `_animate` smear and strips the plugin marker, with helper specs
+  for defaults, clamping, formatted options and evaluable code. Hidden-page
+  contract assertions cover `_pitchwheel` (type gate, upstream painter, 200x200
+  frame, captured haps) and `_animate` (imports, bounded smear, marker stripping).
+  The opt-in real inline check now requires real-canvas frames for both widgets.
+  `runtime-helper/public/analyser-silence.mjs` makes the baseline-vs-live
+  threshold testable without a browser, and the piano-roll parity all-options
+  cases now include the deprecated `timeframe` key.
+
+- Non-manual v1 checks were refreshed: opt-in `real-engine-smoke`, `controls`,
+  `hydra`, `inline` and `perf` all passed again on Node 26 / Chromium 159;
+  new `real-pitchwheel-matrix` (15 cases) and `real-animate-lifecycle` checks
+  cover the last two widgets; `make perf-advisory` was repaired for the
+  image-only runtime and re-run. Roadmap R-77 is closed, R-81/R-90/R-91 record
+  current evidence while human verdicts remain outstanding.
+
 - The opt-in `make sidebar-manual` wizard now walks thirty cases. Seven new
   cases cover pinned overlays, useful-row navigation, two-step float dismissal,
   the one-to-four method-column layout, grouped settings and their fold/hover/

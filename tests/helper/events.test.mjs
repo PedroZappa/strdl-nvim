@@ -1,10 +1,36 @@
+/**
+ * Gating specs for page-event bridging and inline visual frames.
+ *
+ * Covers `strudel.log` custom-event bridging into structured envelopes,
+ * hidden-page source assertions for mirror ordering and pinned painters, and
+ * the inline-image binding's size/format validation, bounded payloads and
+ * per-widget frame coalescing. Page objects and the clock are faked; source
+ * checks read local files and image checks use a local temporary path. No real
+ * browser, visible window, LSP server or network access is used.
+ *
+ * @module tests.helper.events
+ */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { attachPageEvents, INLINE_IMAGE_LIMITS } from '../../runtime-helper/events.mjs';
 
+/**
+ * Minimal valid PNG data URL used as a fake real-canvas frame payload.
+ */
 const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
 
+/**
+ * Build a minimal fake page for inline-image binding tests.
+ *
+ * Records exposed binding handlers in `exposed` and implements only the
+ * `on`/`off`, `exposeFunction`, `addInitScript` and `removeExposedFunction`
+ * members that `attachPageEvents()` uses. Specs invoke the captured handlers
+ * directly, so no Chromium instance is launched.
+ *
+ * @param {Map<string, function>} exposed - Map that receives exposed handlers.
+ * @returns {object} Fake page whose bindings can be driven synchronously.
+ */
 function imagePage(exposed) {
   return {
     on() {},
@@ -224,7 +250,10 @@ export default [
       assert.match(source, /async stop\(\) \{\s*teardownAnimate\(\);/, 'stop tears down the hidden canvas');
       assert.match(source, /async hush\(\) \{\s*teardownAnimate\(\);/, 'hush tears down the hidden canvas');
       assert.ok(source.includes('/_animate\\s*\\(/'), 'evaluation opts in from source code');
-      assert.match(source, /function stripAnimateCalls\(code\)/, 'plugin-only call is stripped');
+      assert.ok(source.includes("stripAnimateCalls } from './animate-options.mjs'"),
+        'plugin-only call stripping uses the pure helper');
+      assert.ok(source.includes('assignAnalyserIds(stripAnimateCalls(code))'),
+        'stripped code is what Strudel evaluates');
       assert.match(source, /repl\.evaluate\(evalCode/, 'REPL receives the stripped code');
       assert.ok(source.includes('editor.setCode(evalCode)'), 'editor receives the stripped code');
     },

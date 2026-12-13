@@ -1,3 +1,11 @@
+--- Fallback snippet picker parity with the Telescope picker.
+--
+-- Exercises `strdl.snippets.fallback_pick` through a `vim.ui.select` harness and
+-- compares its action list, snippet order and preview with the Telescope path.
+-- Telescope is optional: this spec installs a local stub and a local select
+-- harness, opens no real Telescope window and never uses the network.
+-- @module tests.picker.fallback_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -11,6 +19,14 @@ local ui_select = require('tests.harness.ui_select')
 
 local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 
+--- Join formatted items into one pipe-delimited label string.
+--
+-- Applies `format` to every item in display order and concatenates the results
+-- with `|`, so action and snippet lists can be compared as a single string.
+-- @param items table[] Items to format, in display order.
+-- @param format function Called per item to produce its string label.
+-- @return string Pipe-delimited labels in the original order.
+-- @private
 local function labels(items, format)
   local out = {}
   for _, item in ipairs(items) do
@@ -19,6 +35,7 @@ local function labels(items, format)
   return table.concat(out, '|')
 end
 
+--- Fallback picker mirrors the Telescope actions, snippet order and preview.
 test.run('the fallback picker offers the same snippets and action matrix', function()
   snippets._reset()
   test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
@@ -57,6 +74,7 @@ test.run('the fallback picker offers the same snippets and action matrix', funct
     'fallback preview content matches discovery')
 end)
 
+--- An explicit action bypasses the fallback action prompt.
 test.run('an explicit fallback action skips the action prompt', function()
   snippets._reset()
   test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')

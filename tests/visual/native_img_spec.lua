@@ -1,3 +1,11 @@
+--- Deterministic spec for the opt-in `vim.ui.img` native image backend.
+--
+-- Exercises the `strdl.visual.native_img` renderer with a fake `vim.ui.img`
+-- API: create/update/delete calls, pixel-to-cell geometry, tmux pane offsets,
+-- focus suspend/resume, scrolling and off-screen tracking. Native images are
+-- placed only when the backend is available; no real browser or window opens.
+-- @module tests.visual.native_img_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -9,6 +17,14 @@ local native = require('strdl.visual.native_img')
 local original_tmux = vim.env.TMUX
 vim.env.TMUX = nil
 
+--- Build a fake `vim.ui.img` API that records set/update/delete calls.
+--
+-- `set` with a string allocates a fresh id for a created image; with a number
+-- it records an in-place update. `del` records a delete. This mirrors the
+-- contract the native renderer relies on without touching a real UI.
+-- @param calls table Accumulator for recorded call tables.
+-- @return table Fake API exposing `set` and `del`.
+-- @private
 local function fake_api(calls)
   local next_id = 100
   return {
@@ -29,6 +45,10 @@ local function fake_api(calls)
   }
 end
 
+--- Write a tiny PNG file to a temporary path for renderer fixtures.
+-- @param [seed] string|nil Byte repeated as the fake payload; defaults to `x`.
+-- @return string Path to the created temporary `.png` file.
+-- @private
 local function png(seed)
   local path = vim.fn.tempname() .. '.png'
   local file = assert(io.open(path, 'wb'))
@@ -37,6 +57,16 @@ local function png(seed)
   return path
 end
 
+--- Run a body with a stubbed `vim.fn.screenpos`, restoring it afterwards.
+--
+-- `spec` may be a fixed row or a function mapping a source line to a row;
+-- `col` sets the reported screen column. The original function is restored
+-- even when `fn` raises, after which the error is rethrown to the caller.
+-- @param spec number|function Screen row or a line-to-row function.
+-- @param fn function Body to execute while `screenpos` is stubbed.
+-- @param [col] number|nil Reported screen column; defaults to 1.
+-- @throws Re-raises any error from `fn` after restoring `screenpos`.
+-- @private
 local function with_screenpos(spec, fn, col)
   local original = vim.fn.screenpos
   vim.fn.screenpos = function(_, line)
@@ -53,6 +83,7 @@ local function with_screenpos(spec, fn, col)
   end
 end
 
+--- Backend is opt-in and feature-detected from the `vim.ui.img` API.
 test.run('native backend is opt-in and feature detected', function()
   native.shutdown()
   local calls = {}
@@ -62,6 +93,7 @@ test.run('native backend is opt-in and feature detected', function()
   native.shutdown()
 end)
 
+--- Rendering creates, updates and clears an inline image on its source line.
 test.run('native render places, updates and clears an inline image', function()
   native.shutdown()
   local calls = {}
@@ -92,6 +124,7 @@ test.run('native render places, updates and clears an inline image', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Several widgets in one buffer keep independent placements and reserved rows.
 test.run('one buffer keeps several widgets on their own source lines', function()
   native.shutdown()
   local calls = {}
@@ -120,6 +153,7 @@ test.run('one buffer keeps several widgets on their own source lines', function(
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- A changed frame transmits new pixels and deletes the previous image.
 test.run('a changed frame transmits new pixels and removes the old image', function()
   native.shutdown()
   local calls = {}
@@ -144,6 +178,7 @@ test.run('a changed frame transmits new pixels and removes the old image', funct
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Placement combines the screen column with the tmux pane offset.
 test.run('placement uses the screen column, not column one', function()
   native.shutdown()
   local calls = {}
@@ -175,6 +210,7 @@ test.run('placement uses the screen column, not column one', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Focus loss suspends tmux images and focus gain retransmits them.
 test.run('focus loss clears tmux images and focus gain restores them', function()
   native.shutdown()
   local calls = {}
@@ -201,6 +237,7 @@ test.run('focus loss clears tmux images and focus gain restores them', function(
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- A failed tmux query keeps the last known pane offset without breaking placement.
 test.run('an unexecutable tmux binary does not break placement', function()
   native.shutdown()
   local calls = {}
@@ -238,6 +275,7 @@ test.run('an unexecutable tmux binary does not break placement', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Inserted lines move both placement and reserved-row extmarks.
 test.run('reserved rows and placement follow lines inserted above the pattern', function()
   native.shutdown()
   local calls = {}
@@ -262,6 +300,7 @@ test.run('reserved rows and placement follow lines inserted above the pattern', 
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Off-screen frames stay tracked and are placed when scrolled into view.
 test.run('off-screen widgets stay tracked and place after scrolling', function()
   native.shutdown()
   local calls = {}
@@ -291,6 +330,7 @@ test.run('off-screen widgets stay tracked and place after scrolling', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Oversize frames are clamped to bounded cell geometry.
 test.run('native geometry clamps oversize frames', function()
   native.shutdown()
   local calls = {}
@@ -308,6 +348,7 @@ test.run('native geometry clamps oversize frames', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- tmux wraps kitty APC sends in DCS and offsets pane placement.
 test.run('tmux wraps kitty APC sends and offsets pane placement', function()
   native.shutdown()
   local sends = {}

@@ -1,12 +1,41 @@
+/**
+ * Deterministic gating specs for source-offset translation of rewritten code.
+ *
+ * Exercises `buildSourceOffsetMap()` so offsets produced by Strudel's
+ * multi-line `stack(...)` rewriting land back on the original buffer text,
+ * including clamped, non-finite and commented-fixture inputs. All inputs are
+ * local strings and checked-in fixtures: no real browser, LSP server, network
+ * or live evaluation is involved.
+ *
+ * @module tests.helper.source-offset-map
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { buildSourceOffsetMap } from '../../runtime-helper/public/source-offset-map.mjs';
 
+/**
+ * Checked-in commented Strudel fixture used as the original buffer text.
+ *
+ * Loaded from disk so offset translation is checked against a realistic,
+ * multi-line source rather than a hand-written approximation.
+ */
 const fixture = readFileSync(
   new URL('../../tests/fixtures/inline/multiple.strudel', import.meta.url), 'utf8',
 );
+/**
+ * Minimal rewritten program used to exercise two-line stack translation.
+ *
+ * Mirrors the shape produced by the helper's inline-stack rewrite so token
+ * offsets can be compared directly with the unrewritten source.
+ */
 const stackedProgram = 'stack(\nnote("c4 e4"),\nnote("g4 b4")\n)';
+/**
+ * Rewritten form of `fixture` with graphics methods inserted per line.
+ *
+ * Provides synthetic characters around the original tokens so mapping must
+ * skip comments and rewritten decoration while preserving token boundaries.
+ */
 const stackedFixture = [
   'stack(',
   'note("c4 f3 c3 d3")._pianoroll(),',

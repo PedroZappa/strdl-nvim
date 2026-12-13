@@ -1,11 +1,43 @@
+/**
+ * Advisory, local-only latency metrics for evaluations, frames and events.
+ *
+ * Counters and bounded duration samples are kept in memory and exposed through
+ * createMetrics(). No data leaves the helper: snapshots are explicitly
+ * non-telemetry and budgets only mark exceedances. Timing prefers
+ * `performance.now()` and falls back to wall-clock `Date.now()`.
+ *
+ * @module strdl-helper/metrics
+ */
+
+/**
+ * Schema tag included in every metrics snapshot.
+ */
 export const METRICS_VERSION = 'strdl/metrics/1';
 
+/**
+ * Maximum number of individual durations retained per sample buffer.
+ */
 const MAX_SAMPLES = 128;
 
+/**
+ * Test whether a value is a finite numeric primitive.
+ *
+ * @param {*} value - Value to inspect.
+ * @returns {boolean} True only for finite numbers; NaN and Infinity are false.
+ * @private
+ */
 function isFiniteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/**
+ * Create a fresh counter with shared timing fields and named outcome fields.
+ *
+ * @param {string[]} fields - Additional integer outcome keys to initialise.
+ * @returns {object} Counter with count/total_ms/max_ms/budget_exceeded and each
+ *   named field set to zero.
+ * @private
+ */
 function newCounter(fields) {
   const counter = { count: 0, total_ms: 0, max_ms: 0, budget_exceeded: 0 };
   for (const field of fields) {
@@ -14,6 +46,20 @@ function newCounter(fields) {
   return counter;
 }
 
+/**
+ * Accumulate one finite duration into a counter and its sample buffer.
+ *
+ * Invalid or negative durations are ignored. The sample buffer is capped at
+ * MAX_SAMPLES with oldest values discarded. A duration strictly above a finite
+ * budget increments `budget_exceeded`.
+ *
+ * @param {object} counter - Counter to update.
+ * @param {number[]} samples - Bounded duration sample buffer for this counter.
+ * @param {number} duration - Milliseconds to record.
+ * @param {number} [budget] - Optional advisory budget in milliseconds.
+ * @returns {void} No value; both arguments are mutated.
+ * @private
+ */
 function recordDuration(counter, samples, duration, budget) {
   if (!isFiniteNumber(duration) || duration < 0) {
     return;
@@ -30,18 +76,51 @@ function recordDuration(counter, samples, duration, budget) {
   }
 }
 
+/**
+ * Copy a counter and add a derived average duration.
+ *
+ * The average is zero when no durations were recorded. The original counter is
+ * not modified.
+ *
+ * @param {object} counter - Counter to copy.
+ * @returns {object} Snapshot with all fields plus `avg_ms`.
+ * @private
+ */
 function copyCounter(counter) {
   const copy = { ...counter };
   copy.avg_ms = counter.count > 0 ? counter.total_ms / counter.count : 0;
   return copy;
 }
 
+/**
+ * Return a monotonic-where-available high-resolution timestamp.
+ *
+ * Prefers `performance.now()` in both Node and page contexts and falls back to
+ * `Date.now()` when the Performance API is absent.
+ *
+ * @returns {number} Current timestamp in milliseconds.
+ */
 export function now() {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
     ? performance.now()
     : Date.now();
 }
 
+/**
+ * Create an isolated metrics collector.
+ *
+ * Budgets can be overridden; `trackMetrics: false` disables budget-exceedance
+ * counting while still recording durations. Four counters (eval, frame, events,
+ * controls) and three bounded sample buffers are maintained independently.
+ *
+ * @param {object} [options={}] - Collector options.
+ * @param {number} [options.evalBudgetMs=16] - Advisory evaluation budget (ms).
+ * @param {number} [options.frameBudgetMs=4] - Advisory frame budget (ms).
+ * @param {boolean} [options.trackMetrics=true] - Set false to skip budget
+ *   exceedance tracking.
+ * @returns {object} Collector exposing recorders, `now()`, `snapshot()` and
+ *   `reset()`.
+ */
 export function createMetrics(options = {}) {
   const budgets = {
     eval_ms: isFiniteNumber(options.evalBudgetMs) ? options.evalBudgetMs : 16,
@@ -57,10 +136,28 @@ export function createMetrics(options = {}) {
   };
   const samples = { eval: [], frame: [], events: [] };
 
+  /**
+   * Increment the evaluation trigger counter.
+   *
+   * @returns {void} No value; the counter is mutated.
+   * @private
+   */
   function recordEvalTrigger() {
     counters.eval.triggered += 1;
   }
 
+  /**
+   * Record an evaluation outcome and its duration.
+   *
+   * Unknown outcomes fall back to `failed`. Duration samples are always kept
+   * against the evaluation budget.
+   *
+   * @param {number} duration - Milliseconds spent evaluating.
+   * @param {string} [outcome='completed'] - One of triggered/completed/failed/
+   *   superseded/cancelled.
+   * @returns {void} No value; counters are mutated.
+   * @private
+   */
   function recordEval(duration, outcome = 'completed') {
     const key = Object.hasOwn(counters.eval, outcome) ? outcome : 'failed';
     counters.eval[key] += 1;
@@ -72,6 +169,17 @@ export function createMetrics(options = {}) {
     );
   }
 
+  /**
+   * Record a frame outcome, sampling duration only for queued frames.
+   *
+   * Unknown outcomes fall back to `invalid`; only `queued` frames contribute
+   * duration samples against the frame budget.
+   *
+   * @param {string} outcome - One of received/queued/dropped/invalid/oversize.
+   * @param {number} duration - Milliseconds associated with the frame.
+   * @returns {void} No value; counters are mutated.
+   * @private
+   */
   function recordFrame(outcome, duration) {
     const key = Object.hasOwn(counters.frame, outcome) ? outcome : 'invalid';
     counters.frame[key] += 1;
@@ -85,6 +193,18 @@ export function createMetrics(options = {}) {
     }
   }
 
+  /**
+   * Record an event action, sampling duration for dispatched visual frames.
+   *
+   * Unknown actions fall back to `dropped`. Only `dispatched` events of type
+   * `frame` or `visual_frame` contribute duration samples.
+   *
+   * @param {string} action - One of received/dispatched/dropped.
+   * @param {string} eventType - Event name, used to detect frame events.
+   * @param {number} duration - Milliseconds spent dispatching the event.
+   * @returns {void} No value; counters are mutated.
+   * @private
+   */
   function recordEvent(action, eventType, duration) {
     const key = Object.hasOwn(counters.events, action) ? action : 'dropped';
     counters.events[key] += 1;
@@ -98,6 +218,17 @@ export function createMetrics(options = {}) {
     }
   }
 
+  /**
+   * Record a control request action and count priority transport methods.
+   *
+   * Any action other than `executed` counts as `queued`. Queued `stop`, `pause`
+   * and `hush` methods additionally increment the priority counter.
+   *
+   * @param {string} action - `executed` or any value treated as queued.
+   * @param {string} method - Requested method name.
+   * @returns {void} No value; counters are mutated.
+   * @private
+   */
   function recordControl(action, method) {
     const key = action === 'executed' ? 'executed' : 'queued';
     counters.controls[key] += 1;
@@ -106,6 +237,15 @@ export function createMetrics(options = {}) {
     }
   }
 
+  /**
+   * Produce an advisory, serialisable snapshot of all metrics.
+   *
+   * Reports METRICS_VERSION, explicit `telemetry: false`, current budgets,
+   * per-counter copies with derived averages, and the retained sample counts.
+   * No resource is mutated.
+   *
+   * @returns {object} Metrics snapshot safe to expose to callers.
+   */
   function snapshot() {
     return {
       schema: METRICS_VERSION,
@@ -126,6 +266,14 @@ export function createMetrics(options = {}) {
     };
   }
 
+  /**
+   * Reset all counters and sample buffers to their initial state.
+   *
+   * Budgets are not changed. Existing snapshot objects remain valid because
+   * reset installs fresh counters and arrays rather than clearing in place.
+   *
+   * @returns {void} No value; collector state is replaced.
+   */
   function reset() {
     counters.eval = newCounter(['triggered', 'completed', 'failed', 'superseded', 'cancelled']);
     counters.frame = newCounter(['received', 'queued', 'dropped', 'invalid', 'oversize']);

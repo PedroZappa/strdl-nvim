@@ -1,3 +1,10 @@
+--- Unit specs for coordinated group clocks in `strdl.sync`.
+--
+-- Covers group creation, bounded follower joins, coordinator-only clock
+-- advancement, bounded drift correction and explicit leave/VimLeavePre
+-- cleanup. Sessions are plain in-memory tables carrying only a name, so the
+-- spec is deterministic and local with no runtime helper, browser or network.
+-- @module tests.unit.sync_spec
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -5,6 +12,13 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 local test = require('tests.testutil')
 local sync = require('strdl.sync')
 
+--- Build a minimal in-memory session stub for sync groups.
+--
+-- Only the `name` field is needed because `strdl.sync` identifies sessions by
+-- name; no runtime or helper is involved.
+-- @param name string Session name used as the identity key.
+-- @return table A session stub with a `name` field.
+-- @private
 local function session(name)
   return { name = name }
 end

@@ -1,3 +1,15 @@
+/**
+ * Gating specs for helper I/O: exports, OSC/MIDI gates and audio knobs.
+ *
+ * Drives `createDispatcher()` and `handleLine()` with a fake engine, fake OSC
+ * and MIDI peers and temporary directories. Covers capability advertisement,
+ * opt-in export paths, RIFF/WAV byte output and path containment, event-log
+ * redaction, and version-dependent audio settings. All I/O is local and
+ * deterministic: no real browser, visible window, LSP server, network socket
+ * or MIDI device is involved, and temporary files are removed after use.
+ *
+ * @module tests.helper.io
+ */
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -6,6 +18,14 @@ import { createDispatcher, handleLine } from '../../runtime-helper/index.mjs';
 import { request, serialize } from '../../runtime-helper/protocol.mjs';
 import { createOscPeer } from '../harness/osc_peer.mjs';
 
+/**
+ * Build a minimal PCM WAV payload with a valid 44-byte header.
+ *
+ * Stands in for the hidden engine's rendered audio so export specs can assert
+ * RIFF/WAVE bytes and byte counts without an audio device.
+ *
+ * @returns {Buffer} An 8 kHz mono 16-bit WAV buffer with four sample bytes.
+ */
 function wavBytes() {
   const data = Buffer.from([0x00, 0x01, 0x00, 0xff]);
   const header = Buffer.alloc(44);
@@ -25,6 +45,17 @@ function wavBytes() {
   return Buffer.concat([header, data]);
 }
 
+/**
+ * Build a recording fake engine for dispatcher I/O specs.
+ *
+ * `configureAudio()` records each options object, `renderPatternAudio()`
+ * returns `wavBytes()` and records the call, and `initAudio()` counts audio
+ * reinitialisations. The remaining transport methods are no-ops that satisfy
+ * the engine surface; no browser or audio work is performed.
+ *
+ * @returns {object} Fake engine exposing `calls`, `audioApplied`,
+ *   `reinitCount` and the engine method surface.
+ */
 function makeEngine() {
   return {
     calls: [],
@@ -53,6 +84,14 @@ function makeEngine() {
   };
 }
 
+/**
+ * Build a fake MIDI peer that records configuration requests.
+ *
+ * `configure()` reports `applied: true` only for a literal `enable: true`, so
+ * specs can verify the helper's enable gate without a real MIDI device.
+ *
+ * @returns {object} Fake peer with a `requests` array and a `configure` method.
+ */
 function makeMidiPeer() {
   return {
     requests: [],
@@ -63,6 +102,18 @@ function makeMidiPeer() {
   };
 }
 
+/**
+ * Create a dispatcher wired to recording fakes and an emitted-message sink.
+ *
+ * Supplies a fake Chromium version resolver and an engine factory that uses
+ * `options.engine` when present. Caller options are spread before `emit`, so
+ * the collector always captures the dispatcher's real output envelopes.
+ *
+ * @param {object} [options={}] - `createDispatcher()` overrides such as
+ *   `engine`, `io`, `oscPeer`, `midiPeer` and `strudelPackages`.
+ * @returns {{dispatcher: object, emitted: object[], close: function}} Handle
+ *   with the dispatcher, collected envelopes and a close callback.
+ */
 function dispatcherFor(options = {}) {
   const emitted = [];
   const dispatcher = createDispatcher({
@@ -78,6 +129,19 @@ function dispatcherFor(options = {}) {
   };
 }
 
+/**
+ * Send one protocol request through `handleLine()` and find its response.
+ *
+ * Clears `handle.emitted` first, serialises a `request()` envelope, dispatches
+ * it and returns the envelope with the matching `id` and a boolean `ok`. A
+ * missing response fails the current spec instead of returning `undefined`.
+ *
+ * @param {object} handle - Handle returned by `dispatcherFor()`.
+ * @param {number} id - Request identifier to match.
+ * @param {string} method - Dispatcher method name.
+ * @param {object} [params={}] - JSON-serialisable request parameters.
+ * @returns {Promise<object>} The matching response envelope.
+ */
 async function call(handle, id, method, params = {}) {
   handle.emitted.length = 0;
   await handleLine(serialize(request(id, method, params)), handle.dispatcher, (message) => handle.emitted.push(message));
@@ -86,6 +150,16 @@ async function call(handle, id, method, params = {}) {
   return response;
 }
 
+/**
+ * Bring a fake dispatcher to a ready session with hello and connect.
+ *
+ * Sends `hello` for a hidden engine and `connect` for the headless provider,
+ * asserting both replies succeed so each spec starts from a connected
+ * dispatcher with no browser launch.
+ *
+ * @param {object} handle - Handle returned by `dispatcherFor()`.
+ * @returns {Promise<void>} Resolves once the dispatcher is connected.
+ */
 async function ready(handle) {
   const hello = await call(handle, 1, 'hello', { engine: { mode: 'hidden' } });
   assert.equal(hello.ok, true);

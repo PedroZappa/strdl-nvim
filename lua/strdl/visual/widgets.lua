@@ -1,3 +1,13 @@
+--- Detection of Strudel inline graphics widgets in source code.
+--
+-- Recognises the exact graphics methods registered by the vendored Strudel
+-- REPL (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`,
+-- `_spectrum`) plus the plugin-specific `_animate`. Detection prefers the ABI
+-- 15 `strudel` Tree-sitter parser and falls back to a whole-buffer text scan;
+-- both paths share the allowlist and descriptor shape. No query files are
+-- shipped and no buffer text is mutated.
+-- @module strdl.visual.widgets
+
 local M = {}
 
 -- Exact inline graphics methods registered by the vendored Strudel REPL
@@ -14,6 +24,10 @@ M.GRAPHIC_METHODS = {
   _animate = true,
 }
 
+--- Extract the first single- or double-quoted value from a string.
+-- @param text any Candidate text.
+-- @return string|nil Unquoted contents, or nil when none is present.
+-- @private
 local function quoted_value(text)
   if type(text) ~= 'string' then
     return nil
@@ -23,6 +37,18 @@ end
 
 -- Scan past quoted strings so commas and brackets inside a value never split
 -- the object or truncate a call's arguments.
+--- Find a balanced delimiter pair, ignoring quoted content.
+--
+-- Scans from `first` for `open`, tracks nesting and skips escaped/quoted
+-- characters, then returns the text between the matched delimiters and the
+-- index just after the closing one.
+-- @param text string Source text.
+-- @param first number Index to start scanning from.
+-- @param open string Opening delimiter.
+-- @param close string Closing delimiter.
+-- @return string|nil Captured inner text, or nil when unbalanced.
+-- @return number|nil Index after the closing delimiter.
+-- @private
 local function balanced(text, first, open, close)
   if type(text) ~= 'string' then
     return nil
@@ -54,6 +80,13 @@ local function balanced(text, first, open, close)
   return nil
 end
 
+--- Split an options body on top-level commas.
+--
+-- Tracks bracket, brace and parenthesis depth plus quoted strings so
+-- separators inside nested values never split an entry.
+-- @param body string Text inside an options object.
+-- @return string[] Parts ready for key/value parsing.
+-- @private
 local function split_top_level(body)
   local parts, start, depth, quote = {}, 1, 0, nil
   for i = 1, #body do
@@ -79,6 +112,14 @@ local function split_top_level(body)
   return parts
 end
 
+--- Parse a JavaScript-style options object into a Lua table.
+--
+-- Supports booleans, numbers and quoted strings; capped at 32 keys with keys
+-- up to 64 characters. Malformed entries are ignored and a missing balanced
+-- object yields an empty table.
+-- @param text string Source text containing a `{ ... }` object.
+-- @return table<string,boolean|number|string> Parsed options.
+-- @private
 local function parse_options(text)
   local options = {}
   local body = balanced(text, 1, '{', '}')
@@ -108,6 +149,11 @@ local function parse_options(text)
   return options
 end
 
+--- Find the start of the line containing a position.
+-- @param code string Source text.
+-- @param position number One-based byte position in `code`.
+-- @return number One-based byte index of the line start.
+-- @private
 local function line_start_at(code, position)
   for index = position - 1, 1, -1 do
     if code:sub(index, index) == '\n' then
@@ -119,6 +165,15 @@ end
 
 -- A formatter can split one chained call across lines. Walk back over chained
 -- method lines so the quoted pattern earlier in the statement is still found.
+--- Recover the start of a chained graphics call across formatter line breaks.
+--
+-- Walks back over chained method lines (leading '.') until a non-chain, blank
+-- or comment line is reached, so a quoted pattern earlier in the statement can
+-- still be found.
+-- @param code string Source text.
+-- @param position number Byte position of the graphics method.
+-- @return string Text from the recovered statement start to `position`.
+-- @private
 local function statement_prefix(code, position)
   local start = line_start_at(code, position)
   while start > 1 do
@@ -139,6 +194,14 @@ end
 -- Text fallback: works without a parser and with older/partial code. Scanning
 -- the whole buffer (not each physical line) keeps formatter-produced multi-line
 -- graphics calls detectable with their original options and source row.
+--- Detect graphics calls by scanning the whole source text.
+--
+-- Parser-independent fallback: finds allowlisted `_`-prefixed methods with a
+-- balanced call body and a quoted pattern, skipping commented lines. Reports
+-- zero-based rows and columns; `_animate` with no text defaults to 'animate'.
+-- @param code string|nil Source text to scan.
+-- @return table[] Call descriptors with `name`, `text`, `row`, `col`,
+--   `options` and `source = 'text'`.
 function M.text_detect(code)
   local source = tostring(code or '')
   local calls = {}
@@ -181,6 +244,11 @@ function M.text_detect(code)
   return calls
 end
 
+--- Safely read the text of a Tree-sitter node.
+-- @param node userdata|nil Tree-sitter node.
+-- @param code string Source text backing the node.
+-- @return string Node text, or '' when unavailable.
+-- @private
 local function node_text(node, code)
   if not node then
     return ''
@@ -189,6 +257,11 @@ local function node_text(node, code)
   return ok and text or ''
 end
 
+--- Parse the options object of a Tree-sitter call node.
+-- @param node userdata|nil Arguments node.
+-- @param code string Source text backing the node.
+-- @return table<string,boolean|number|string> Parsed options.
+-- @private
 local function options_from_node(node, code)
   if not node then
     return {}
@@ -198,6 +271,16 @@ end
 
 -- ABI 15 parser path: call_expression nodes with a member_expression callee.
 -- No new query files are shipped; this uses node types only.
+--- Detect graphics calls with the pinned `strudel` Tree-sitter parser.
+--
+-- Uses node types only (a `call_expression` with a `member_expression` callee),
+-- so no query files are required. Returns a reason string for invalid code or
+-- an unavailable/failing parser, and 'no_widgets' when nothing matched.
+-- @param code string Source text.
+-- @return table[]|nil Call descriptors, or nil on failure/no match.
+-- @return string|nil Reason: 'invalid_code', 'parser_unavailable',
+--   'parse_failed' or 'no_widgets'.
+-- @note Side effect: creates an in-memory string parser; buffers are untouched.
 function M.parser_detect(code)
   if type(code) ~= 'string' or code == '' then
     return nil, 'invalid_code'
@@ -217,6 +300,14 @@ function M.parser_detect(code)
   end
 
   local calls = {}
+  --- Recursively collect graphics call descriptors from parse tree nodes.
+  --
+  -- Visits every child of `node` and emits a descriptor for allowlisted
+  -- graphics methods whose callee has a quoted receiver or argument, anchored
+  -- at the call's end row where REPL block widgets sit.
+  -- @param node userdata Tree-sitter node to walk.
+  -- @note Side effect: appends descriptors to the enclosing `calls` table.
+  -- @private
   local function walk(node)
     if node:type() == 'call_expression' then
       local callee = node:field('function')[1]
@@ -263,6 +354,15 @@ end
 
 -- Parser first, text fallback second. Both paths use the same allowlist and
 -- produce the same descriptor shape.
+--- Detect graphics widgets, preferring the parser over the text fallback.
+--
+-- Returns parser results with source 'parser' when available; otherwise falls
+-- back to `text_detect`. Both paths share the allowlist and descriptor shape.
+-- @param code string|nil Source text.
+-- @return table[] Call descriptors, possibly empty.
+-- @return string Detection source or failure reason.
+-- @see strdl.visual.widgets.parser_detect
+-- @see strdl.visual.widgets.text_detect
 function M.detect(code)
   local calls, err = M.parser_detect(code)
   if calls and #calls > 0 then

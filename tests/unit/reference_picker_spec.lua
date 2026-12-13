@@ -1,3 +1,11 @@
+--- Deterministic unit spec for the Strudel reference picker.
+--
+-- Exercises catalogue listing and filtering, row formatting and previews,
+-- action validation, example insertion without evaluation, the Telescope
+-- extension export, and the built-in fuzzy picker with its floats and
+-- `<C-i>` insert action. Uses a local reference fixture only.
+-- @module tests.unit.reference_picker_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

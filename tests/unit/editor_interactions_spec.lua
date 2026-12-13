@@ -1,3 +1,12 @@
+--- Editor context interaction specs for strdl.nvim.
+--
+-- Covers `strdl.editor.interactions` provider registration, context
+-- collection, non-fatal provider failures, reuse of `textDocument/hover`,
+-- managed float rendering, close triggers and the engine gate on
+-- `editor.hover`. Deterministic and local: LSP clients and requests are
+-- injected and no real LSP, browser, network, or visible window is involved.
+-- @module tests.unit.editor_interactions_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -12,6 +21,13 @@ local original_get_clients = vim.lsp.get_clients
 local original_buf_request = vim.lsp.buf_request
 local original_notify = vim.notify
 
+--- Create a scratch buffer filled with the given lines.
+--
+-- Creates an unlisted, unsaved buffer, sets its contents and tracks it for
+-- cleanup. Defaults to three simple lines when `lines` is nil.
+-- @param [lines] string[]|nil Lines to place in the buffer.
+-- @return bufnr The new buffer number.
+-- @private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -19,6 +35,15 @@ local function scratch(lines)
   return bufnr
 end
 
+--- Collect provider context sections at a position through a callback.
+--
+-- Calls `interactions.collect` and returns the sections delivered to its
+-- callback. Row and column default to zero.
+-- @param bufnr bufnr Buffer to query.
+-- @param [row] number|nil Zero-based row; defaults to 0.
+-- @param [col] number|nil Zero-based column; defaults to 0.
+-- @return table[]|nil Collected sections, or nil when none were delivered.
+-- @private
 local function collect(bufnr, row, col)
   local result
   interactions.collect(bufnr, row or 0, col or 0, function(sections)

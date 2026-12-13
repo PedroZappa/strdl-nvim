@@ -1,4 +1,16 @@
 #!/usr/bin/env node
+/**
+ * Systematic real-engine matrix for `_punchcard()` painter settings.
+ *
+ * OPT-IN real-engine check, gated by `STRDL_REAL_PUNCHCARD=1`. It evaluates
+ * each case in a real hidden/headless Chromium engine and is NEVER part of
+ * `make check` or `make verify`. Cases use refresh-only, no-autostart haps, so
+ * audio consent is intentionally not granted and a silent baseline still
+ * proves option forwarding. No visible window, network fetch, telemetry or
+ * composition data leaves the machine.
+ *
+ * @module tests/integration.real_punchcard_matrix
+ */
 // Opt-in systematic _punchcard() settings matrix. Never called by tests/run.sh.
 // Each case is evaluated in the real hidden engine and must emit a canvas
 // _punchcard frame. No audio consent, visible window, network or telemetry.
@@ -16,8 +28,22 @@ import { request } from '../../runtime-helper/protocol.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
+/**
+ * Upper bound in milliseconds for each case's canvas frames to appear.
+ */
 const TIMEOUT_MS = 8000;
 
+/**
+ * Print a SKIP notice and terminate with success when a gate is unavailable.
+ *
+ * Opt-in checks must never fail a normal test run: when a required environment
+ * variable, dependency, asset or browser is missing, the script exits with
+ * status 0 after reporting why. Called during module setup, before any engine
+ * is launched.
+ *
+ * @param {string} reason - Human-readable reason printed to stdout.
+ * @returns {never} Does not return; exits the process with status 0.
+ */
 function skip(reason) {
   console.log(`SKIP: ${reason}`);
   process.exit(0);
@@ -39,6 +65,16 @@ const missingAssets = [
 if (missingAssets.length > 0) {
   skip(`bundled local Strudel assets are missing: ${missingAssets.join(', ')}`);
 }
+/**
+ * Locate an executable on PATH.
+ *
+ * Splits PATH on the platform delimiter, skips empty entries and returns the
+ * first candidate for which accessSync reports X_OK. Nothing is installed; a
+ * missing binary yields null so the caller can skip the opt-in check.
+ *
+ * @param {string} name - Executable file name to look for.
+ * @returns {string|null} Absolute path to the first executable, or null.
+ */
 function executableOnPath(name) {
   for (const directory of (process.env.PATH || '').split(path.delimiter)) {
     if (!directory) continue;
@@ -60,8 +96,24 @@ if (!chromium) {
   skip('no headless Chromium executable found; set CHROMIUM_PATH to a local browser');
 }
 
+/**
+ * Base pattern every punchcard case wraps with a widget call.
+ */
 const PATTERN = 'note("c4 e4 g4 b4").gain(0.02)';
+/**
+ * Build a punchcard call from a settings literal for the base pattern.
+ *
+ * @param {string} settings - Argument text inserted into the `_punchcard()` call.
+ * @returns {string} Strudel source for one matrix case.
+ */
 const card = (settings) => `${PATTERN}._punchcard(${settings})`;
+/**
+ * Ordered punchcard settings cases exercised by the matrix loop.
+ *
+ * Each entry supplies an id, Strudel source and optional expectations such as
+ * `frames` or `sameAsBaseline`. The baseline case must come first because later
+ * hashes compare against it.
+ */
 const CASES = [
   { id: 'baseline', code: card('') },
 
@@ -108,6 +160,12 @@ const CASES = [
   },
 ];
 
+/**
+ * Case ids whose settings must visibly change the captured frame.
+ *
+ * Cases marked `sameAsBaseline` are wrapper no-ops or cannot change a silent
+ * frame and must stay hash-identical to the baseline.
+ */
 // Settings that must visibly change a static frame. Cases marked sameAsBaseline
 // are either wrapper no-ops (cycles/playhead/id) or settings that cannot change
 // a silent, label-free frame (colorizeInactive, smear, fontFamily); they must
@@ -121,9 +179,28 @@ const CHANGED = new Set([
   'hide-negative', 'flip-hide-negative', 'many-options',
 ]);
 
+/**
+ * Poll a predicate until it succeeds or the timeout expires.
+ *
+ * The predicate is evaluated immediately and then on a short timer. On success
+ * the promise resolves with no value; if the deadline passes it rejects with an
+ * Error naming `label`. This waits for asynchronous helper events without
+ * adding a protocol method.
+ *
+ * @param {function(): boolean} predicate - Condition checked on each poll.
+ * @param {string} label - Description used in the timeout error message.
+ * @param {number} timeoutMs - Deadline in milliseconds from the first check.
+ * @returns {Promise<void>} Resolves when the predicate becomes true.
+ * @throws {Error} If the predicate is still false at the deadline.
+ */
 function waitFor(predicate, label, timeoutMs) {
   return new Promise((resolve, reject) => {
     const deadline = Date.now() + timeoutMs;
+    /**
+     * Poll once and reschedule until success or the deadline expires.
+     *
+     * @returns {void} No return value; settles the outer promise instead.
+     */
     const check = () => {
       if (predicate()) {
         resolve();
@@ -139,6 +216,18 @@ function waitFor(predicate, label, timeoutMs) {
   });
 }
 
+/**
+ * Validate a helper response envelope and unwrap its result.
+ *
+ * Rejects envelopes that are missing or carry a version other than
+ * `strdl/1`, then rejects any `ok: false` response by formatting its error code
+ * and message. On success returns `result`, or an empty object when absent.
+ *
+ * @param {object} response - Decoded response envelope from the helper.
+ * @param {string} method - Method name used to prefix error messages.
+ * @returns {object} The response `result`, or an empty object when absent.
+ * @throws {Error} On an unexpected version or an unsuccessful response.
+ */
 function expectOk(response, method) {
   if (!response || response.version !== 'strdl/1') {
     throw new Error(`${method}: unexpected envelope version`);
@@ -150,17 +239,42 @@ function expectOk(response, method) {
   return response.result || {};
 }
 
+/**
+ * Visual-image params and eval-error codes collected from the helper.
+ */
 const images = [];
 const evalErrors = [];
 let dispatcher = null;
 let nextId = 1;
 
+/**
+ * Collect visual-image params and eval-error codes from helper events.
+ *
+ * Appends `visual_image` params to `images` and `eval_error` codes to
+ * `evalErrors`; other event types are ignored. Later steps read the PNG paths,
+ * widget keys and dimensions recorded here.
+ *
+ * @param {object} envelope - Decoded event envelope from the helper.
+ * @returns {void} No return value; collectors are mutated in place.
+ */
 function emit(envelope) {
   if (!envelope || typeof envelope.event !== 'string') return;
   if (envelope.event === 'visual_image') images.push(envelope.params || {});
   if (envelope.event === 'eval_error') evalErrors.push(String(envelope.params?.code || 'eval_error'));
 }
 
+/**
+ * Build an engine whose close() also detaches page event listeners.
+ *
+ * Launches the hidden browser with the resolved helper options, attaches the
+ * module's `emit` callback to each page and creates a real Strudel engine for
+ * the session. Returned `close()` detaches events before closing the engine and
+ * browser so no callbacks outlive the run.
+ *
+ * @param {object} resolved - Resolved helper options forwarded to createBrowser().
+ * @param {{session: string}} context - Session context holding the session id.
+ * @returns {Promise<object>} Engine whose close() tears down all resources.
+ */
 const engineFactory = async (resolved, { session }) => {
   let detach = null;
   const hidden = await createBrowser({
@@ -181,10 +295,31 @@ const engineFactory = async (resolved, { session }) => {
   };
 };
 
+/**
+ * Send a protocol request with a monotonically increasing id.
+ *
+ * Wraps `request()` and the dispatcher so each verification step uses a unique
+ * identifier and a `strdl/1` envelope. Requires `dispatcher` to have been
+ * created by main() before the first call.
+ *
+ * @param {string} method - Non-empty protocol method name.
+ * @param {object} [params={}] - JSON-serialisable request parameters.
+ * @returns {Promise<object>} Response envelope from the helper.
+ */
 function dispatch(method, params = {}) {
   return dispatcher.dispatch(request(nextId++, method, params));
 }
 
+/**
+ * Run every punchcard settings case through the real hidden engine.
+ *
+ * Evaluates each case, waits for the expected number of distinct canvas frames,
+ * hashes their PNGs and compares them with the baseline according to the case
+ * descriptor. Also checks widget-key uniqueness and frame dimensions.
+ *
+ * @returns {Promise<void>} Resolves once all cases have been rendered.
+ * @throws {Error} When a case fails or its frames do not match expectations.
+ */
 async function main() {
   dispatcher = createDispatcher({ emit, chromium, engineFactory });
   console.log(`INFO: systematic punchcard settings matrix (Node ${process.versions.node})`);
@@ -209,6 +344,11 @@ async function main() {
       },
     }), `evaluate ${testCase.id}`);
     if (evaluated.ok !== true) throw new Error(`${testCase.id}: evaluation failed`);
+    /**
+     * Select punchcard canvas frames emitted since this case started.
+     *
+     * @returns {object[]} Visual-image params captured after `before`.
+     */
     const fresh = () => images.slice(before).filter((image) => image.widget_type === '_punchcard'
       && image.source === 'canvas');
     await waitFor(() => new Set(fresh().map((image) => image.widget_key)).size >= expected,

@@ -1,3 +1,11 @@
+--- Runtime session synchronisation groups for strdl.nvim.
+--
+-- Tracks one coordinator session and up to eight follower sessions per group,
+-- advances a shared clock only from coordinator runtime events, and checks
+-- reported drift. Groups are cleaned up on `VimLeavePre` and can be torn down
+-- explicitly with `shutdown`.
+-- @module strdl.sync
+
 local M = {}
 
 local log = require('strdl.log')
@@ -10,14 +18,28 @@ local groups = {}
 local membership = {}
 local setup_done = false
 
+--- Read a session's name when it is a string.
+-- @param any session Candidate session object.
+-- @return string|nil The session name, or nil when unavailable.
+-- @private
 local function session_name(session)
   return type(session) == 'table' and type(session.name) == 'string' and session.name or nil
 end
 
+--- Emit a synchronisation warning to the log ring.
+-- @param string message Warning text.
+-- @param string|nil name Group name used as log context.
+-- @return nil
+-- @private
 local function report(message, name)
   log.emit('warn', message, { kind = 'sync_error', group = name }, { session = name })
 end
 
+--- Initialise synchronisation state once.
+--
+-- Creates the `strdl_sync` augroup and a `VimLeavePre` autocmd that shuts all
+-- groups down. Repeated calls return true without re-registering autocmds.
+-- @return boolean `true` when setup is complete.
 function M.setup()
   if setup_done then
     return true
@@ -34,6 +56,14 @@ function M.setup()
   return true
 end
 
+--- Create a named sync group owned by a coordinator session.
+--
+-- Rejects empty names, sessions without a string name and duplicate group
+-- names. The coordinator becomes a member of the new group.
+-- @param string name Unique group name.
+-- @param any session Coordinator session.
+-- @return boolean True when the group was created.
+-- @note A session may belong to only one group at a time.
 function M.create(name, session)
   local owner = session_name(session)
   if type(name) ~= 'string' or name == '' or not owner or groups[name] then
@@ -50,6 +80,15 @@ function M.create(name, session)
   return true
 end
 
+--- Add a follower session to an existing enabled group.
+--
+-- Rejects sessions without a name, unknown or disabled groups, sessions already
+-- in any group, the coordinator itself and duplicate followers. Groups are
+-- capped at `MAX_FOLLOWERS`.
+-- @param any session Follower session.
+-- @param string name Target group name.
+-- @return boolean True when the follower joined.
+-- @note An over-capacity join is logged and rejected without changing state.
 function M.join(session, name)
   local follower = session_name(session)
   local group = type(name) == 'string' and groups[name] or nil
@@ -68,6 +107,12 @@ function M.join(session, name)
   return true
 end
 
+--- Remove a session from its sync group.
+--
+-- Removing the coordinator dissolves the whole group and clears every
+-- follower's membership. Removing a follower only drops that member.
+-- @param any session Session to remove.
+-- @return boolean True when a membership was removed.
 function M.leave(session)
   local name = session_name(session)
   if not name or not membership[name] then
@@ -92,6 +137,15 @@ function M.leave(session)
 end
 
 -- Only the coordinator's runtime clock advances a group.
+--- Advance a group's shared clock from a coordinator runtime event.
+--
+-- Only the coordinator may advance the clock. Requires a numeric
+-- `event.params.time`; `phase` falls back to the fractional part of `time`.
+-- Each accepted update increments the clock sequence and records the owner.
+-- @param any session Coordinator session.
+-- @param table|nil event Runtime event carrying `params.time`/`params.phase`.
+-- @return boolean True when the clock was updated.
+-- @note Followers cannot advance the clock.
 function M.update(session, event)
   local name = session_name(session)
   if not name or not membership[name] then
@@ -120,6 +174,9 @@ function M.update(session, event)
   return true
 end
 
+--- Read the shared clock time for a member's group.
+-- @param any session Member session.
+-- @return number|nil The current clock time, or nil when no enabled clock exists.
 function M.time(session)
   local name = session_name(session)
   local group = name and groups[membership[name]] or nil
@@ -129,6 +186,9 @@ function M.time(session)
   return group.clock.time
 end
 
+--- Read the shared clock phase for a member's group.
+-- @param any session Member session.
+-- @return number|nil The current phase, or nil when no enabled clock exists.
 function M.phase(session)
   local name = session_name(session)
   local group = name and groups[membership[name]] or nil
@@ -140,6 +200,14 @@ end
 
 -- Followers report local drift; excessive drift disables the group instead of
 -- forcing a visible phase jump.
+--- Validate a reported drift against the allowed bound.
+--
+-- Drift that is not a number or exceeds `MAX_DRIFT` logs a sync error and
+-- dissolves the group via `leave`, avoiding a visible phase jump.
+-- @param any session Reporting session.
+-- @param number drift Reported drift magnitude.
+-- @return boolean False when drift is invalid or out of bounds.
+-- @see strdl.sync.leave
 function M.correct(session, drift)
   if type(drift) ~= 'number' or math.abs(drift) > MAX_DRIFT then
     local name = session_name(session)
@@ -153,6 +221,11 @@ function M.correct(session, drift)
   return true
 end
 
+--- Return a snapshot of all sync groups.
+--
+-- Each entry contains the coordinator name, sorted follower names, enabled flag
+-- and a deep copy of the clock when present. Read-only.
+-- @return table<string,table> Group snapshots keyed by group name.
 function M.status()
   local result = {}
   for name, group in pairs(groups) do
@@ -167,6 +240,11 @@ function M.status()
   return result
 end
 
+--- Tear down all synchronisation state.
+--
+-- Clears groups and memberships, deletes the augroup when it was installed and
+-- resets the setup guard. Called from `VimLeavePre` and safe to repeat.
+-- @return nil
 function M.shutdown()
   groups = {}
   membership = {}

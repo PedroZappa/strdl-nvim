@@ -1,3 +1,11 @@
+--- Picker front end for the offline Strudel method reference.
+--
+-- Presents the generated, vendored documentation through Telescope when
+-- available and through a built-in fuzzy float picker otherwise. Preview and
+-- detail views are plain documentation; the insert action only places example
+-- text at the cursor and never evaluates it. Reference data is offline.
+-- @module strdl.reference_picker
+
 local M = {}
 
 local reference = require('strdl.reference')
@@ -13,6 +21,13 @@ M.ACTIONS = {
 
 local ACTION_SET = { show = true, insert_example = true }
 
+--- Normalize a reference pick action name.
+--
+-- Defaults to `'show'`; accepts only the actions declared in `M.ACTIONS`.
+-- Unknown values produce an `invalid_action` error table instead of raising.
+-- @param string|nil action Action name, or nil for `'show'`.
+-- @return string|nil Canonical action name, or nil when invalid.
+-- @return table|nil Error with `code` and `message` on invalid input.
 function M.normalize_action(action)
   local name = action or 'show'
   if ACTION_SET[name] then
@@ -21,6 +36,12 @@ function M.normalize_action(action)
   return nil, { code = 'invalid_action', message = 'Unknown reference action: ' .. tostring(action) }
 end
 
+--- Format a reference action for display in a picker.
+--
+-- Accepts either an action table carrying an `action` field or a bare name,
+-- and renders its key and label. Unknown actions yield an empty string.
+-- @param string|table|nil action Action name or action row.
+-- @return string Picker label such as `'<CR>  Show reference detail'`.
 function M.format_action(action)
   local value = type(action) == 'table' and action.action or action
   local name = M.normalize_action(value)
@@ -32,6 +53,14 @@ function M.format_action(action)
   return ''
 end
 
+--- Build picker rows from the offline reference dataset.
+--
+-- Filters entries by a literal, case-insensitive substring across name,
+-- synonyms and description. Each row carries a stable id, display fields,
+-- examples and a synthetic `reference/...` path.
+-- @param table|nil opts Options: `filter` string.
+-- @return table[] Picker items, one per matching reference entry.
+-- @see strdl.reference.entries
 function M.available(opts)
   opts = type(opts) == 'table' and opts or {}
   local filter = type(opts.filter) == 'string' and opts.filter:lower() or ''
@@ -55,6 +84,12 @@ function M.available(opts)
   return out
 end
 
+--- Format a reference picker row as a single line.
+--
+-- Pads the name to a fixed width followed by the category. A nil entry
+-- renders as an empty string.
+-- @param table|nil entry Picker row from `available` or `fuzzy_entries`.
+-- @return string Formatted picker line.
 function M.format_item(entry)
   if not entry then
     return ''
@@ -63,6 +98,14 @@ function M.format_item(entry)
 end
 
 -- The Telescope preview is plain reference documentation, not Strudel code.
+--- Produce preview lines for a reference picker row.
+--
+-- Uses the full offline reference detail, replacing its first line with the
+-- entry's long name. Falls back to the name, a blank line and the description
+-- when no detail exists. The preview is documentation, not Strudel code.
+-- @param table|nil entry Picker row to preview.
+-- @return string[]|nil Preview lines, or nil for a nil entry.
+-- @see strdl.reference.detail
 function M.preview_lines(entry)
   if not entry then
     return nil
@@ -76,6 +119,17 @@ function M.preview_lines(entry)
   return copy
 end
 
+--- Insert an entry's first example into a buffer.
+--
+-- Splits the example on newlines and inserts it at the target buffer's cursor,
+-- moving the cursor to the end of the inserted text. Missing examples emit an
+-- INFO notice and fail; invalid buffers fail silently. This only edits text:
+-- nothing is evaluated and no audio is started.
+-- @param table|nil entry Picker row carrying an `examples` list.
+-- @param bufnr|nil bufnr Target buffer; defaults to the current buffer.
+-- @return boolean True when text was inserted.
+-- @note Snippet pick actions never evaluate automatically.
+-- @private
 local function insert_example(entry, bufnr)
   local example = entry and type(entry.examples) == 'table' and entry.examples[1] or nil
   if type(example) ~= 'string' or example == '' then
@@ -99,6 +153,15 @@ local function insert_example(entry, bufnr)
   return true
 end
 
+--- Apply a reference pick action to the selected entry.
+--
+-- `'insert_example'` places example text in the target buffer; any other
+-- canonical action opens the entry in the sidebar detail view. Invalid actions
+-- emit a WARN notice and return false. No action evaluates Strudel code.
+-- @param table|nil entry Selected picker row.
+-- @param table|nil opts Options: `action` string, `bufnr` target buffer.
+-- @return boolean True when the action was applied.
+-- @note Snippet pick actions never evaluate automatically.
 function M.load(entry, opts)
   opts = type(opts) == 'table' and opts or {}
   local action, err = M.normalize_action(opts.action or 'show')
@@ -116,6 +179,13 @@ end
 -- Built-in fallback: an incremental fuzzy float picker. Telescope stays the
 -- preferred UI when installed, but the fallback must also let the user type a
 -- query instead of choosing a numbered result.
+--- Test a reference entry against a fallback picker query.
+--
+-- Shares the sidebar's filter contract: a subsequence match against names,
+-- synonyms and tags. An empty query matches every entry.
+-- @param table entry Reference or picker row to test.
+-- @param string|nil query Case-insensitive query.
+-- @return boolean True when the entry matches.
 function M.matches_query(entry, query)
   local needle = type(query) == 'string' and query:lower() or ''
   if needle == '' then
@@ -125,6 +195,12 @@ function M.matches_query(entry, query)
   return reference.matches(entry, needle)
 end
 
+--- Build fallback picker rows for a typed fuzzy query.
+--
+-- Maps matching offline reference entries to the same row shape used by
+-- `available`, so both pickers can share formatting and load actions.
+-- @param string|nil query Case-insensitive fuzzy query.
+-- @return table[] Matching picker rows, in dataset order.
 function M.fuzzy_entries(query)
   local out = {}
   for _, entry in ipairs(reference.entries() or {}) do
@@ -143,6 +219,15 @@ function M.fuzzy_entries(query)
   return out
 end
 
+--- Tear down the fallback picker's floats, buffers and augroup.
+--
+-- All closes and deletions are protected with `pcall` and guarded by validity
+-- checks so repeated or partial teardown is safe. Mutates no plugin state
+-- beyond the supplied Neovim handles.
+-- @param number[]|nil windows Window ids to close.
+-- @param bufnr[]|nil buffers Buffer numbers to delete.
+-- @param any|nil group Augroup id to remove.
+-- @private
 local function close_floats(windows, buffers, group)
   if group then
     pcall(vim.api.nvim_del_augroup_by_id, group)
@@ -159,6 +244,18 @@ local function close_floats(windows, buffers, group)
   end
 end
 
+--- Open the built-in incremental fuzzy reference picker.
+--
+-- Creates a focusable query float and a non-focusable preview beside it,
+-- installs buffer-local insert-mode mappings and a TextChanged autocmd, and
+-- enters insert mode. The preview shows offline reference documentation.
+-- Selecting an entry applies `M.load`; `<Esc>` closes everything. With no
+-- matches an INFO notice is emitted and nothing is opened.
+-- @param table|nil opts Options: `filter` initial query, `bufnr` source buffer,
+--   `action` pick action (defaults to `'show'`).
+-- @return boolean True when the picker opened.
+-- @note Pick actions never evaluate Strudel code.
+-- @see strdl.reference_picker.pick
 function M.fuzzy_pick(opts)
   opts = type(opts) == 'table' and opts or {}
   local query = type(opts.filter) == 'string' and opts.filter or ''
@@ -195,6 +292,11 @@ function M.fuzzy_pick(opts)
   local buffers = { picker_buf, preview_buf }
   local state_group
 
+  --- Dismiss the fallback picker and leave insert mode.
+  --
+  -- Protected teardown of the two floats, their buffers and the augroup.
+  -- @note Takes no parameters and returns nothing.
+  -- @private
   local function close()
     if vim.fn.mode():find('i') then
       vim.cmd('stopinsert')
@@ -202,6 +304,12 @@ function M.fuzzy_pick(opts)
     close_floats(windows, buffers, state_group)
   end
 
+  --- Redraw the query and preview floats for the current selection.
+  --
+  -- Rewrites both buffers, marks the selected row, reapplies preview labels
+  -- and highlights, and restores the cursor to the editable query line.
+  -- @note Takes no parameters and returns nothing.
+  -- @private
   local function render()
     local lines = { '> ' .. query }
     for _, entry in ipairs(entries) do
@@ -237,6 +345,13 @@ function M.fuzzy_pick(opts)
   end
 
   local opts_map = { buffer = picker_buf, silent = true, nowait = true }
+  --- Close the picker and apply an action to the selected entry.
+  --
+  -- Always closes the floats first; an absent selection is a no-op returning
+  -- false. Otherwise delegates to `M.load` with the source buffer.
+  -- @param string|nil action Action to apply, defaults to the configured one.
+  -- @return boolean True when the action succeeded.
+  -- @private
   local function finish(action)
     local entry = entries[selected]
     close()
@@ -250,6 +365,12 @@ function M.fuzzy_pick(opts)
     vim.tbl_extend('force', opts_map, { desc = 'Show the selected reference entry' }))
   vim.keymap.set('i', '<C-i>', function() finish('insert_example') end,
     vim.tbl_extend('force', opts_map, { desc = 'Insert the selected example' }))
+  --- Move the selection by a wrapped offset and redraw.
+  --
+  -- With no entries this is a no-op; otherwise selection wraps around the
+  -- result list before `render` is called.
+  -- @param number delta Number of entries to move, positive or negative.
+  -- @private
   local function move(delta)
     if #entries == 0 then
       return
@@ -286,6 +407,14 @@ function M.fuzzy_pick(opts)
   return true
 end
 
+--- Open the reference picker, preferring Telescope.
+--
+-- Delegates to the Telescope integration when it is available, otherwise to
+-- the built-in fuzzy float picker. Options pass through unchanged; results
+-- follow the chosen picker's contract.
+-- @param table|nil opts Options: `filter`, `bufnr`, `action`.
+-- @return any The chosen picker's result.
+-- @see strdl.reference_picker.fuzzy_pick
 function M.pick(opts)
   opts = type(opts) == 'table' and opts or {}
   local telescope = require('strdl.telescope')

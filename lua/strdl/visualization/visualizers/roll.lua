@@ -1,7 +1,25 @@
+--- Shared roll geometry for native piano-roll and punchcard views.
+--
+-- Consumes normalized haps from the hidden engine's `_pianoroll` or
+-- `_punchcard` payload (`begin`, `duration`, `note`/`freq`/`s`/`value`,
+-- `velocity`, `gain`, `tags`, `source_start`/`source_end`) and maps them to
+-- Strudel's native roll steps: duration bars on a time axis and values on a
+-- pitch or sample axis. Returns backend-independent `clear`, `rect`, `text`
+-- and `line` operations. Wrapper visualizers choose the event set and window.
+-- @module strdl.visualization.visualizers.roll
+
 local M = {}
 
 local coordinates = require('strdl.visualization.core.coordinates')
 
+--- Return a finite number or a fallback.
+--
+-- Rejects non-numbers, NaN and both infinities so malformed helper values
+-- never reach roll geometry.
+-- @param any value Candidate value.
+-- @param any fallback Value returned when `value` is not finite.
+-- @return any The finite value or `fallback`.
+-- @private
 local function number(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -10,10 +28,23 @@ local function number(value, fallback)
   return value
 end
 
+--- Clamp a number to an inclusive range.
+-- @param number value Value to clamp.
+-- @param number min Lower bound.
+-- @param number max Upper bound.
+-- @return number The clamped value.
+-- @private
 local function clamp(value, min, max)
   return math.max(min, math.min(max, value))
 end
 
+--- Sort roll values with numbers before strings.
+--
+-- Numeric values sort ascending; mixed tables put all numbers first and
+-- compare remaining values as strings. Sorts the input list in place.
+-- @param any[] values Values to sort.
+-- @return any[] The sorted list.
+-- @private
 local function sorted_values(values)
   table.sort(values, function(a, b)
     local a_num, b_num = type(a) == 'number', type(b) == 'number'
@@ -28,6 +59,13 @@ local function sorted_values(values)
   return values
 end
 
+--- Collect the distinct visible values from a set of haps.
+--
+-- Uses `coordinates.event_value` and `sorted_values`, so note, frequency,
+-- sample and literal values mix deterministically.
+-- @param table[] events Visible roll events.
+-- @return any[] Sorted, deduplicated values.
+-- @private
 local function unique_values(events)
   local seen = {}
   local values = {}
@@ -41,6 +79,11 @@ local function unique_values(events)
   return sorted_values(values)
 end
 
+--- Find the 1-based position of a value in a list.
+-- @param any[] values List to search.
+-- @param any value Value to locate.
+-- @return number|nil Position, or nil when absent.
+-- @private
 local function index_of(values, value)
   for index, item in ipairs(values) do
     if item == value then
@@ -50,6 +93,14 @@ local function index_of(values, value)
   return nil
 end
 
+--- Choose the text label for a roll bar.
+--
+-- Prefers a custom `active_label`/`label` for active haps, then a note
+-- qualified by its sample `s`, the sample name or the raw value.
+-- @param table event Roll event.
+-- @param boolean is_active Whether the event is under the playhead.
+-- @return string Label text.
+-- @private
 local function default_label(event, is_active)
   local custom = is_active and (event.active_label or event.label) or event.label
   if custom then
@@ -67,6 +118,18 @@ end
 
 -- Shared backend-independent roll geometry. Both piano roll and punchcard use
 -- this function; their wrappers choose the event set and time window.
+--- Render a shared roll frame for a `_pianoroll` or `_punchcard` payload.
+--
+-- Computes a time window from `cycles` and `playhead`, filters events by tag,
+-- `id` and visibility options, then emits a bar per visible hap, optional
+-- labels and a playhead line. Honours orientation and flip flags, `fold`,
+-- `hideNegative`, `hideInactive`, `colorizeInactive`, `fill`/`fillActive`,
+-- `stroke`/`strokeActive`, `active`/`inactive` colors, `minMidi`/`maxMidi`
+-- with `autorange`, `smear`, `background`, `playheadColor` and `labels`.
+-- No canvas or window is touched; a presentation layer maps the operations
+-- to a backend.
+-- @param table|nil opts Frame options with the event list in `events`.
+-- @return table Frame with `operations` and a `meta` summary.
 function M.render(opts)
   opts = type(opts) == 'table' and opts or {}
   local events = type(opts.events) == 'table' and opts.events or {}

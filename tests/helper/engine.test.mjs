@@ -1,3 +1,17 @@
+/**
+ * Gating specs for the hidden engine, dispatcher and browser factory.
+ *
+ * Static assertions check that the hidden page reports Strudel evaluation
+ * errors, registers upstream sample maps and implements per-widget visual
+ * capture with option-derived windows and analyser ids. Runtime specs inject
+ * fake engines, pages and Chromium factories into `createDispatcher()` and
+ * `createBrowser()` so consent, session state, request coalescing, control
+ * validation, I/O gating and headless launch options are verified without a
+ * visible window, real LSP server or external network. The sole HTTP request
+ * here targets the loopback server the browser helper starts and stops itself.
+ *
+ * @module tests.helper.engine
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createBrowser } from '../../runtime-helper/browser.mjs';
@@ -5,6 +19,20 @@ import { createEngine } from '../../runtime-helper/engine.mjs';
 import { createDispatcher } from '../../runtime-helper/index.mjs';
 import { ProtocolError, request } from '../../runtime-helper/protocol.mjs';
 
+/**
+ * Build a recording fake engine with explicit attach/detach state.
+ *
+ * Every mutating method increments a counter on the shared `calls` object and
+ * refuses work while detached by throwing a retryable `engine_not_connected`
+ * ProtocolError. `evaluate()` records `{ code, meta }` and delegates the result
+ * to `evaluateImpl`, letting a spec inject success, failure or a pending
+ * promise without starting a browser.
+ *
+ * @param {function} [evaluateImpl] - Async implementation of `evaluate`;
+ *   defaults to a successful result with `latency_ms: 5`.
+ * @returns {object} Fake engine exposing `calls`, an `attached` getter and the
+ *   engine method surface.
+ */
 function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, latency_ms: 5 })) {
   const calls = {
     evaluate: [],
@@ -20,6 +48,14 @@ function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, la
   };
   let attached = true;
 
+  /**
+   * Refuse engine work while the fake transport is detached.
+   *
+   * @returns {void} Nothing on success.
+   * @throws {ProtocolError} With code `engine_not_connected` and
+   *   `retryable: true` when `attached` is false.
+   * @private
+   */
   function requireAttached() {
     if (!attached) {
       throw new ProtocolError('engine_not_connected', 'The engine transport is detached.', true);
@@ -83,6 +119,17 @@ function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, la
   };
 }
 
+/**
+ * Build a fake engine whose evaluations stay pending until a spec resolves them.
+ *
+ * Each `evaluate()` call creates a promise, records its `code`, `meta` and
+ * resolver on `calls`, and returns the promise. This gives specs explicit
+ * control over ordering when checking the dispatcher's `latest` in-flight
+ * policy and supersession responses.
+ *
+ * @returns {object} Fake engine with a `calls` array of
+ *   `{ code, meta, resolve }` records and an `evaluate` method.
+ */
 function makeDeferredEngine() {
   const calls = [];
   return {
@@ -98,6 +145,14 @@ function makeDeferredEngine() {
   };
 }
 
+/**
+ * Yield once to the event loop so queued dispatcher work settles.
+ *
+ * Used after dispatching or resolving coalesced evaluations, before assertions
+ * inspect recorded calls or emitted envelopes.
+ *
+ * @returns {Promise<void>} Resolves after one `setImmediate` turn.
+ */
 async function flush() {
   await new Promise((resolve) => setImmediate(resolve));
 }
@@ -209,6 +264,28 @@ export default [
         'spiral canvas size follows the wrapper size option');
       assert.ok(html.includes("emitCanvasFrame('_spiral', widgetKey, size, size,"),
         'spiral frames use the option-derived canvas size');
+      assert.ok(html.includes("widgetType === '_pitchwheel'"),
+        'pitchwheel frames are gated by the widget type');
+      assert.ok(html.includes('drawModule.pitchwheel === \'function\''),
+        'pitchwheel uses the pinned upstream painter');
+      assert.ok(html.includes("import { pitchwheelOptions } from './pitchwheel-options.mjs';"),
+        'pitchwheel imports the pure option helper');
+      assert.ok(html.includes('...pitchwheelOptions(widgetOptionsForFrame),'),
+        'pitchwheel forwards bounded user options to the painter');
+      assert.ok(html.includes("emitCanvasFrame('_pitchwheel', widgetKey, 200, 200,"),
+        'pitchwheel emits a bounded 200x200 canvas frame');
+      assert.ok(html.includes('haps: widgetHaps, ctx,'),
+        'pitchwheel passes its own captured haps to the painter');
+      assert.ok(html.includes("import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';"),
+        'animate imports the pure option helpers');
+      assert.ok(html.includes('const smear = parseSmear(code);'),
+        'animate parses and clamps the smear option');
+      assert.ok(html.includes('pattern.animate({ smear });'),
+        'animate forwards the bounded smear to the upstream painter');
+      assert.ok(html.includes("assignAnalyserIds(stripAnimateCalls(code))"),
+        'animate markers are removed before Strudel evaluation');
+      assert.ok(html.includes("if (/_animate\\s*\\(/.test(code))"),
+        'animate installation is gated by the marker');
       assert.ok(html.includes('const drawBaseline = (ctx, options = {}) => {'),
         'spectrum draws a baseline frame without audio consent');
       assert.ok(html.includes('drawBaseline(ctx, widgetOptionsForFrame)'),
@@ -245,7 +322,9 @@ export default [
         'pianoroll drops the tag filter that would remove captured haps');
       assert.ok(html.includes('patterns[call.name + \':\' + index] = { pattern, options };'),
         'per-widget capture keeps the settings object');
-      assert.ok(html.includes('const analyserSilent = (id) => {'),
+      assert.ok(html.includes("import { analyserSilent } from './analyser-silence.mjs';"),
+        'silent analyser detection uses the pure helper');
+      assert.ok(html.includes('return analyserSilent(data);'),
         'silent analyser data produces a baseline instead of a stale waveform');
     },
   },

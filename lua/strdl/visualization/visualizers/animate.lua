@@ -1,3 +1,14 @@
+--- Native `_animate` visualizer: parameter-space animation frames.
+--
+-- Consumes the hidden engine's `_animate` payload: haps whose values carry
+-- `x`, `y`, `w`, `h`, `angle`, `r`, `fill` and `s` animation parameters. Maps
+-- them to Strudel's native `Pattern.animate` steps (rectangles and ellipses)
+-- as backend-independent `clear`/`rect`/`draw_ellipse` operations, with
+-- smear-based trail coloring and an explicit single-active session lifecycle.
+-- No canvas or window is touched here; a presentation layer maps the
+-- operations to a backend.
+-- @module strdl.visualization.visualizers.animate
+
 local M = {}
 
 local scheduler = require('strdl.visualization.core.scheduler')
@@ -5,11 +16,22 @@ local scheduler = require('strdl.visualization.core.scheduler')
 M.TIME_SCALE = 1000
 M.DEFAULT_FILL = 'darkseagreen'
 M.DEFAULT_SMEAR = 0.5
+--- Animation payload keys and native shape steps accepted by this visualizer.
+-- @field table PARAMS Keys carried by an `_animate` hap value.
+-- @field table SHAPES Supported native shape steps; `s` falls back to `rect`.
 M.PARAMS = { x = true, y = true, w = true, h = true, angle = true, r = true, fill = true, smear = true }
 M.SHAPES = { rect = true, ellipse = true }
 
 local current = nil
 
+--- Return a finite number or a fallback.
+--
+-- Rejects non-numbers, NaN and both infinities so malformed helper values
+-- never reach geometry calculations.
+-- @param any value Candidate value.
+-- @param any fallback Value returned when `value` is not finite.
+-- @return any The finite value or `fallback`.
+-- @private
 local function number(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -18,12 +40,27 @@ local function number(value, fallback)
   return value
 end
 
+--- Clamp a number to an inclusive range.
+-- @param number value Value to clamp.
+-- @param number min Lower bound.
+-- @param number max Upper bound.
+-- @return number The clamped value.
+-- @private
 local function clamp(value, min, max)
   return math.max(min, math.min(max, value))
 end
 
 -- Upstream uses #200010 followed by (1 - smear) * 100 as two hex digits.
 -- smear 0 is special-cased to 99 so trails persist instead of clearing.
+--- Build the upstream smear clear color for a trail frame.
+--
+-- Uses `#200010` with a smear-derived alpha byte. An explicit `smear` of 0
+-- is special-cased to `99` so trails persist instead of clearing; other values
+-- follow the upstream `(1 - smear) * 100` formula, rounded and bounded to two
+-- hex digits.
+-- @param number|nil smear Trail amount in 0..1; invalid values use the default.
+-- @return string Hex color with a two-digit alpha suffix.
+-- @see strdl.visualization.visualizers.animate.frame
 function M.smear_color(smear)
   if smear == 0 then
     return '#20001099'
@@ -38,6 +75,13 @@ function M.smear_color(smear)
 end
 
 -- Reads the animation parameters carried by a hap value or normalized event.
+--- Read the animation parameters carried by a hap value or normalized event.
+--
+-- Accepts a table with `x`, `y`, `w`, `h`, `r`, `angle`, `fill` and `s`; every
+-- field is validated. Missing geometry defaults to zero, `s` defaults to the
+-- native `rect` step and `fill` to `DEFAULT_FILL`.
+-- @param any value Hap value or normalized event table.
+-- @return table Normalized parameters with `s` restricted to `SHAPES`.
 function M.params(value)
   value = type(value) == 'table' and value or {}
   local shape = type(value.s) == 'string' and value.s or 'rect'
@@ -53,6 +97,14 @@ function M.params(value)
   }
 end
 
+--- Copy events and apply a transform to each table entry.
+--
+-- Produces a new list; non-table entries are skipped and the original events
+-- are never mutated, so transformation helpers stay side-effect free.
+-- @param table[] events Source event list.
+-- @param function transform Called with each copied event table.
+-- @return table[] Transformed event copies.
+-- @private
 local function map_events(events, transform)
   local out = {}
   for index, event in ipairs(events or {}) do
@@ -69,6 +121,15 @@ local function map_events(events, transform)
 end
 
 -- Pure parameter-space equivalents of upstream rescale / moveXY / zoomIn.
+--- Scale the geometry parameters of a set of animation events.
+--
+-- Pure parameter-space equivalent of upstream `rescale`: multiplies `x`,
+-- `y`, `w` and `h` by `factor` on copied events. An invalid factor is a no-op
+-- and returns the original list unchanged.
+-- @param table[] events Animation events to transform.
+-- @param number|nil factor Scale factor.
+-- @return table[] Rescaled event copies, or the input list for invalid factors.
+-- @see strdl.visualization.visualizers.animate.map_events
 function M.rescale(events, factor)
   local scale = number(factor, nil)
   if not scale then
@@ -83,6 +144,15 @@ function M.rescale(events, factor)
   end)
 end
 
+--- Translate the position of a set of animation events.
+--
+-- Pure parameter-space equivalent of upstream `moveXY`: adds `dx` and `dy`
+-- to each event's `x` and `y`, treating missing values as zero. Returns
+-- copies; the input events are not mutated.
+-- @param table[] events Animation events to transform.
+-- @param number|nil dx Horizontal offset.
+-- @param number|nil dy Vertical offset.
+-- @return table[] Translated event copies.
 function M.move_xy(events, dx, dy)
   local x = number(dx, 0)
   local y = number(dy, 0)
@@ -92,6 +162,14 @@ function M.move_xy(events, dx, dy)
   end)
 end
 
+--- Zoom animation events towards the canvas center.
+--
+-- Pure parameter-space equivalent of upstream `zoomIn`: rescales geometry by
+-- `factor` then moves everything by `(1 - factor) / 2` on both axes. An
+-- invalid factor is a no-op.
+-- @param table[] events Animation events to transform.
+-- @param number|nil factor Zoom factor.
+-- @return table[] Zoomed event copies, or the input list for invalid factors.
 function M.zoom_in(events, factor)
   local scale = number(factor, nil)
   if not scale then
@@ -103,6 +181,15 @@ end
 
 -- Upstream coordinate mapping: w/h are normalized to the canvas, then either
 -- placed with radial r/angle or mapped into the remaining space by x/y.
+--- Map one animation event into canvas coordinates.
+--
+-- Normalizes `w`/`h` against the canvas, then places the shape radially from
+-- `r`/`angle` (upstream's polar placement) or via `x`/`y` in the remaining
+-- space. Returns both the top-left corner and the center used by the native
+-- rectangle and ellipse steps.
+-- @param table event Animation event carrying animation parameters.
+-- @param table|nil opts Canvas options: `width`, `height` (default 200 each).
+-- @return table Geometry with `x`, `y`, `w`, `h`, `cx` and `cy`.
 function M.geometry(event, opts)
   opts = type(opts) == 'table' and opts or {}
   local width = math.max(1, number(opts.width, 200))
@@ -126,6 +213,14 @@ end
 
 -- Builds one frame of backend-compatible operations. No canvas or window is
 -- touched; a presentation layer may later map these operations to a backend.
+--- Build one frame of backend-compatible animation operations.
+--
+-- Emits a leading smear `clear` operation followed by one `rect` or
+-- `draw_ellipse` per table event, using `params` and `geometry`. Returns
+-- metadata for health and parity checks; no canvas or window is touched.
+-- @param table[] events Animation events for this frame.
+-- @param table|nil opts Frame options: `width`, `height`, `smear`, `time`.
+-- @return table Frame with `operations` and a `meta` summary.
 function M.frame(events, opts)
   opts = type(opts) == 'table' and opts or {}
   local smear = number(opts.smear, M.DEFAULT_SMEAR)
@@ -174,6 +269,17 @@ end
 
 -- Explicit lifecycle. One animation is active at a time; starting another
 -- cancels it, matching upstream's cancelAnimationFrame on .animate.
+--- Create an explicit animation session over a scheduler.
+--
+-- Holds one active animation's events, dimensions, smear and frame callback.
+-- Each tick pulls events from `get_events` when supplied (otherwise from the
+-- static `events`), builds a frame and forwards it to `on_frame`. Timer and
+-- error hooks are injected through `opts` for testability.
+-- @param table|nil opts Session options: `events`, `get_events`, `width`,
+--   `height`, `smear`, `on_frame`, `interval`, `now`, `set_timer`,
+--   `clear_timer`, `in_fast_event`, `on_error`.
+-- @return table Session state carrying `scheduler` and the last built frame.
+-- @see strdl.visualization.core.scheduler.new
 function M.session(opts)
   opts = type(opts) == 'table' and opts or {}
   local state = {}
@@ -208,6 +314,13 @@ function M.session(opts)
   return state
 end
 
+--- Stop the currently active animation without naming its session.
+--
+-- Clears the module-level active slot and stops its scheduler. Returns false
+-- when no animation is active.
+-- @return boolean `true` when an active animation was stopped.
+-- @note Only one animation is active at a time, matching upstream's
+--   `cancelAnimationFrame` behaviour.
 function M.stop_current()
   if not current then
     return false
@@ -217,6 +330,12 @@ function M.stop_current()
   return scheduler.stop(state.scheduler)
 end
 
+--- Start an animation session, cancelling any active one first.
+--
+-- Validates the session table, stops the current animation and starts the
+-- session's scheduler. On success the session becomes the active one.
+-- @param table state Session state created by `session`.
+-- @return boolean `true` when the scheduler started.
 function M.start(state)
   if type(state) ~= 'table' then
     return false
@@ -229,6 +348,12 @@ function M.start(state)
   return true
 end
 
+--- Stop a specific animation session.
+--
+-- Clears the module-level active slot when `state` is the active session and
+-- stops its scheduler. Returns false for a non-table state.
+-- @param table state Session state to stop.
+-- @return boolean The scheduler stop result.
 function M.stop(state)
   if type(state) ~= 'table' then
     return false
@@ -239,6 +364,14 @@ function M.stop(state)
   return scheduler.stop(state.scheduler)
 end
 
+--- Report the state of an animation session.
+--
+-- Without a state returns an inactive snapshot. Otherwise merges the
+-- scheduler status with the active flag and the last frame's shape count and
+-- smear clear color.
+-- @param table|nil state Session state to inspect.
+-- @return table Status with `running`, `active`, `frames` and `errors`, plus
+--   `shapes` and `clear_color` when a frame has been built.
 function M.status(state)
   if type(state) ~= 'table' then
     return { running = false, active = current ~= nil, frames = 0, errors = 0 }

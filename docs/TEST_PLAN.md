@@ -198,7 +198,7 @@ Verify transport and rendering (image-only):
 Historical opt-in evidence (superseded visual decisions recorded for context):
 - `STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh` remains the real engine hello/connect/evaluate/quit smoke; it no longer asserts a visual window frame.
 - Hydra assets remain vendored locally for the hidden engine; there is no Hydra visual surface in Neovim. See [ADR-0021](adr/0021-hydra-local-assets.md).
-- The opt-in `make real-engine-inline` now checks real canvas PNG emission including `_animate`; see the layer-10 note and the opt-in integration list below.
+- The opt-in `make real-engine-inline` now checks real canvas PNG emission including `_animate` and `_pitchwheel`; see the layer-10 note and the opt-in integration list below.
 
 ### 6. Telescope extension, fallback picker, and snippet action tests
 
@@ -274,6 +274,34 @@ Verify:
 Implemented files: `tests/visual/widgets_spec.lua`, `tests/visual/pianoroll_options_spec.lua`, `tests/visual/runtime_spec.lua`, `tests/visual/native_img_spec.lua`, `tests/visual/source_highlight_spec.lua`, plus `tests/helper/events.test.mjs`, `tests/helper/pianoroll-window.test.mjs`, `tests/helper/punchcard-options.test.mjs`, `tests/helper/punchcard-parity.test.mjs`, `tests/helper/scope-frame.test.mjs`, `tests/helper/scope-parity.test.mjs`, `tests/helper/spectrum-frame.test.mjs`, `tests/helper/spectrum-parity.test.mjs`, `runtime-helper/public/spectrum-frame.mjs`, `tests/integration/real_spectrum_matrix.mjs`, `tests/integration/real_spectrum_bars.mjs`, `tests/helper/spiral-options.test.mjs`, `tests/helper/spiral-parity.test.mjs`, `runtime-helper/public/spiral-options.mjs`, `tests/integration/real_spiral_matrix.mjs`, and the hidden-page contract assertions in `tests/helper/engine.test.mjs`. Fixtures use local temporary PNG paths, not inline base64 payloads. The old view/focus/accessibility/snapshot/animation/native files were removed with ADR-0041.
 
 Verified:
+- On 2026-12-13 the two widgets without dedicated parity walks gained
+  deterministic coverage: `tests/helper/animate-options.test.mjs` checks smear
+  defaults, clamping, formatted options and marker stripping for the new
+  `runtime-helper/public/animate-options.mjs`; `tests/helper/engine.test.mjs`
+  asserts the hidden-page `_pitchwheel` painter, 200x200 frame and captured haps
+  plus the `_animate` helper wiring; `tests/helper/analyser-silence.test.mjs`
+  checks the new pure silence detector used for scope/spectrum baselines; and
+  the opt-in `real-engine-inline` check requires a real `_pitchwheel` canvas
+  frame. The piano-roll parity all-options cases now include the deprecated
+  `timeframe` key. `_pitchwheel` options other than the captured haps are still
+  not forwarded by the inline page, so no parity catalog claims them.
+- On 2026-12-13 the opt-in real checks were re-run on the current checkout with
+  Node 26.14.0 and Chromium 159: `make real-engine-smoke` passed
+  hello/connect/evaluate/draw-capture/quit; `make real-engine-controls` passed
+  evaluation cancellation and the mute/stop/hush panic sequence;
+  `make real-engine-hydra` captured a local 160x90 frame without network access;
+  `make real-engine-inline` passed 16 inline images including real canvas
+  `_animate` and `_pitchwheel` frames; `make real-engine-perf` passed after a
+  post-burst frame wait (140 frames, median observed eval 6 ms, no eval errors).
+  `make real-pitchwheel-matrix` passed 15 settings cases with 11 visibly changed
+  frames; `hapcircles` is a documented no-op in a refresh-only frame and invalid
+  values match the baseline. `make real-animate-lifecycle` passed frame emission,
+  one shared `_animate:0` key for multiple markers, and cleanup on
+  `stop_visual`/`quit`; all captured PNGs were byte-identical, which is the pinned
+  shim limitation recorded in ADR-0038, so visible animation is not claimed.
+  `make perf-advisory` was repaired for the image-only runtime and re-run:
+  eval p50 0.031 ms / p95 0.060 ms, frame-handle p50 0.001 ms / p95 0.002 ms,
+  zero overruns, peak RSS 18268 KiB. No budgets or defaults were changed.
 - Graphics-call detection covers `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and `_animate` for source rows; other code produces no widget. `tests/helper/logical-source.test.mjs` and `tests/visual/widgets_spec.lua` check that LSP-formatted chained calls spanning several physical lines stay one logical statement, keep all options, and report the graphics-call row; `tests/helper/engine.test.mjs` checks the hidden page uses logical statement/call scanning.
 - `visual_image` events are scheduled out of fast event contexts before buffer work; successful renders place a matching inline PNG and write zero text extmarks.
 - A failed render or unavailable `vim.ui.img` yields one notice, zero visuals, and unchanged audio state; no window or alternate backend is opened.

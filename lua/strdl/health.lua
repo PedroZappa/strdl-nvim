@@ -1,3 +1,11 @@
+--- Environment and configuration diagnostics for strdl.nvim.
+--
+-- Builds a structured, read-only report of Neovim, parser ABI, configuration,
+-- protocol, LSP, Node, runtime, visuals, conflicts and I/O settings, and
+-- renders it through `vim.health`. No installs are performed and no telemetry
+-- is emitted; the report only observes current state.
+-- @module strdl.health
+
 local M = {}
 
 local config = require('strdl.config')
@@ -6,10 +14,22 @@ local lsp = require('strdl.lsp')
 local runtime = require('strdl.runtime')
 local bootstrap = require('strdl.bootstrap')
 
+--- Strip leading and trailing whitespace from a value.
+-- @param value any Value converted to a string before trimming.
+-- @return string The trimmed text.
+-- @private
 local function trim(value)
   return (tostring(value or ''):gsub('^%s+', ''):gsub('%s+$', ''))
 end
 
+--- Run a version command and return its trimmed output.
+--
+-- Returns nil when the command is not executable or exits non-zero, so a
+-- missing tool is reported without raising.
+-- @param cmd string Executable name.
+-- @param args string[]|nil Arguments to pass to the command.
+-- @return string|nil Trimmed standard output, or nil on failure.
+-- @private
 local function command_version(cmd, args)
   if vim.fn.executable(cmd) ~= 1 then
     return nil
@@ -22,6 +42,10 @@ local function command_version(cmd, args)
   return trim(result.stdout)
 end
 
+--- Resolve a command name to an absolute executable path.
+-- @param cmd string Executable name to look up.
+-- @return string|nil The resolved path, or nil when not found.
+-- @private
 local function executable_info(cmd)
   local path = vim.fn.exepath(cmd)
   return path ~= '' and path or nil
@@ -30,6 +54,14 @@ end
 -- The published server has no --version flag; probing it would start a stdio
 -- session that never exits. Read package metadata from the configured command
 -- instead, so a local checkout is reported without invoking the server.
+--- Find the installed LSP version by reading `package.json`.
+--
+-- Walks up to eight parent directories from the given path. This avoids
+-- probing the server binary, which would start a stdio session that never
+-- exits.
+-- @param path string|nil Starting executable or script path.
+-- @return string|nil The `version` field of `strudel-lsp-server`, or nil.
+-- @private
 local function package_version_from_path(path)
   if not path or path == '' then
     return nil
@@ -55,6 +87,14 @@ local function package_version_from_path(path)
   return nil
 end
 
+--- Resolve the configured LSP command and its package version.
+--
+-- Handles both a bare executable and a command whose second element is a
+-- readable script path. Returns two nils for an invalid command table.
+-- @param cmd table Configured LSP command.
+-- @return string|nil Absolute executable path.
+-- @return string|nil Installed package version, or nil.
+-- @private
 local function lsp_command_info(cmd)
   local first = type(cmd) == 'table' and cmd[1] or nil
   if type(first) ~= 'string' or first == '' then
@@ -69,6 +109,11 @@ local function lsp_command_info(cmd)
   return path, package_version_from_path(path and vim.fn.resolve(path) or nil)
 end
 
+--- Find the first available hidden-Chromium executable.
+--
+-- Probes common Chromium command names in order without launching a browser.
+-- @return string|nil Path to the first executable found, or nil.
+-- @private
 local function find_chromium()
   for _, name in ipairs({ 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable' }) do
     local path = executable_info(name)
@@ -79,12 +124,19 @@ local function find_chromium()
   return nil
 end
 
+--- Check whether Neovim's native image API is usable.
+-- @return boolean True when `vim.ui.img` exposes both `set` and `del`.
+-- @private
 local function native_img_available()
   local ok, img = pcall(require, 'vim.ui.img')
   return ok and type(img) == 'table' and type(img.set) == 'function'
     and type(img.del) == 'function'
 end
 
+--- List available inline image backends.
+-- @return string[] Backend names, empty when none is available.
+-- @see strdl.health.image_backend_guidance
+-- @private
 local function image_backends()
   if native_img_available() then
     return { 'vim.ui.img' }
@@ -92,6 +144,14 @@ local function image_backends()
   return {}
 end
 
+--- Explain the configured inline image backend and any gaps.
+--
+-- Reports what is configured, what is available and a short guidance string.
+-- Neovim versions without `vim.ui.img` get a notice that audio and editing
+-- still work; no text fallback is rendered for inline visuals.
+-- @param cfg table Active plugin configuration.
+-- @return table With `configured`, `available` and `guidance` fields.
+-- @private
 local function image_backend_guidance(cfg)
   local configured = (cfg.visual.inline or {}).image_backend or false
   local available = native_img_available()
@@ -106,6 +166,13 @@ local function image_backend_guidance(cfg)
   return { configured = configured, available = available, guidance = guidance }
 end
 
+--- Determine the current audio autoplay consent state.
+--
+-- Considers an active granted session, a global autoplay grant and the
+-- configured `autoplay_gesture` prompt before defaulting to not granted.
+-- @param cfg table Active plugin configuration.
+-- @return string One of `granted`, `prompt configured` or `not granted`.
+-- @private
 local function consent_state(cfg)
   local session = runtime.instance()
   if session and session.consent == 'granted' then
@@ -120,6 +187,12 @@ local function consent_state(cfg)
   return 'not granted'
 end
 
+--- Detect loaded plugins and mappings that may conflict with strdl.nvim.
+--
+-- Inspects `package.loaded` and current keymaps only; nothing is changed or
+-- auto-fixed.
+-- @return table With `completion`, `diagnostics`, `image`, `telescope`, `mappings` lists and an `omnifunc` string.
+-- @private
 local function plugin_conflicts()
   local found = {
     completion = {},
@@ -168,6 +241,15 @@ local function plugin_conflicts()
   return found
 end
 
+--- Collect a structured, read-only health report.
+--
+-- Gathers Neovim version, ABI and parser state, configuration validity,
+-- protocol version, LSP command and version, Node/npm executables, runtime
+-- status and consent, visual backends, editor conflicts and I/O settings. A
+-- bootstrapped server path replaces the default command for inspection only;
+-- configuration and PATH are not modified. No telemetry is emitted.
+-- @return table A report consumed by `check()` and the health-report module.
+-- @see strdl.health.check
 function M.report()
   local cfg = config.get() or config.defaults()
   local parser = ts.status()
@@ -244,6 +326,10 @@ function M.report()
   }
 end
 
+--- Normalise a health value for display.
+-- @param value any Value to render; nil and false become `missing`.
+-- @return string A display-safe representation.
+-- @private
 local function health_value(value)
   if value == nil or value == false then
     return 'missing'
@@ -251,11 +337,22 @@ local function health_value(value)
   return tostring(value)
 end
 
+--- Check whether a reported version is unresolved.
+-- @param value any Version value to inspect.
+-- @return boolean True when the value is missing, empty, unknown or unavailable.
+-- @private
 local function unresolved_version(value)
   local text = health_value(value)
   return text == 'missing' or text == '' or text == 'unknown' or text == 'unavailable'
 end
 
+--- Format a handshake capability value for display.
+--
+-- Arrays render as a bracketed list of health values; other tables render as
+-- a sorted list of `key=value` pairs.
+-- @param value any Capability value from the runtime handshake.
+-- @return string A compact human-readable representation.
+-- @private
 local function format_capability(value)
   if type(value) ~= 'table' then
     return health_value(value)
@@ -274,6 +371,14 @@ local function format_capability(value)
   return '[' .. table.concat(entries, ', ') .. ']'
 end
 
+--- Run the `:checkhealth` integration and emit diagnostics.
+--
+-- Renders the report from `report()` through `vim.health`, covering Neovim
+-- support, config validity, ABI and parser queries, Node/npm, LSP and pin,
+-- editor conflicts, runtime helper and Chromium, handshake versions and
+-- capabilities, visual backends and enabled I/O. Purely observational: no
+-- installation, state mutation or telemetry occurs.
+-- @see strdl.health.report
 function M.check()
   local report = M.report()
   local vim_health = vim.health

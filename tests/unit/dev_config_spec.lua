@@ -1,3 +1,12 @@
+--- Development configuration and launcher script specs.
+--
+-- Verifies that `scripts/local-dev.sh` emits published npm package pins rather
+-- than sibling checkout paths, and that the dev launchers select a validated
+-- Chromium/Chrome through `scripts/chromium-env.sh`. Deterministic and local:
+-- only local scripts are read and run; no real LSP, browser, network, or
+-- visible window is involved.
+-- @module tests.unit.dev_config_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

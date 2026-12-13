@@ -1,3 +1,13 @@
+/**
+ * Deterministic gating specs for generated spiral option and segment payloads.
+ *
+ * Checks the pinned wrapper's defaults, key filtering, polar geometry and
+ * per-hap segment fields against the hidden-engine visual contract using
+ * hand-built hap fakes. All values are computed locally with no canvas, real
+ * browser capture, LSP server, network or audio runtime involved.
+ *
+ * @module tests.helper.spiral-options
+ */
 import assert from 'node:assert/strict';
 
 import {
@@ -9,6 +19,17 @@ import {
   spiralSegments,
 } from '../../runtime-helper/public/spiral-options.mjs';
 
+/**
+ * Build a minimal hap fake with a clipped end and an optional value payload.
+ *
+ * Exposes only the `whole.begin.valueOf()` and `endClipped` fields the spiral
+ * segment builder reads, avoiding a dependency on the real Strudel runtime.
+ *
+ * @param {number} begin - Inclusive cycle begin exposed through `valueOf()`.
+ * @param {number} end - Clipped cycle end of the hap.
+ * @param {object} [value={}] - Optional payload used for colour lookups.
+ * @returns {{whole: object, endClipped: number, value: object}} Hap-shaped fake.
+ */
 const hap = (begin, end, value = {}) => ({
   whole: { begin: { valueOf: () => begin } },
   endClipped: end,

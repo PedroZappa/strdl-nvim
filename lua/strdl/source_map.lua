@@ -1,3 +1,11 @@
+--- Shared mapping of evaluated source anchors to runtime event ranges.
+--
+-- Records the buffer and range of each evaluation, keyed by session, and
+-- converts Strudel source offsets into buffer positions for visual consumers.
+-- Owned by no single visual module. Anchors are cleared on `VimLeavePre` and
+-- can be dropped per session or globally.
+-- @module strdl.source_map
+
 local M = {}
 
 -- Shared Strudel intelligence: bridges eval source anchors to runtime events.
@@ -6,6 +14,13 @@ local AUGROUP = 'strdl_source_map'
 local anchors = {}
 local latest = nil
 
+--- Record an evaluation's source anchor.
+--
+-- Accepts data with a valid `bufnr`, a `range` table and an optional session
+-- name, code string and range. The anchor is stored under its session and as
+-- the global latest; invalid input changes nothing.
+-- @param table data Eval payload with `bufnr`, `range`, optional `session` and `code`.
+-- @return boolean True when the anchor was recorded.
 function M.note_eval(data)
   if type(data) ~= 'table' or type(data.bufnr) ~= 'number'
     or type(data.range) ~= 'table' or not vim.api.nvim_buf_is_valid(data.bufnr) then
@@ -22,6 +37,13 @@ function M.note_eval(data)
   return true
 end
 
+--- Resolve the current source anchor.
+--
+-- Selects the anchor for `opts.session` when given, otherwise the latest one.
+-- An anchor whose buffer is no longer valid, or one that does not match an
+-- explicit `opts.bufnr`, is treated as unavailable.
+-- @param table|nil opts Options: `session` string and `bufnr` buffer filter.
+-- @return table|nil The resolved anchor, or nil when none is valid.
 function M.resolve(opts)
   opts = type(opts) == 'table' and opts or {}
   local anchor = opts.session and anchors[opts.session] or latest
@@ -36,6 +58,16 @@ end
 
 -- Converts a Strudel source offset (relative to the evaluated code) into a
 -- buffer range. Offsets that do not resolve are rejected rather than guessed.
+--- Convert a source offset into a buffer row and column.
+--
+-- Walks lines from `base_row`, charging one character per line break. Offsets
+-- that fall outside the supplied lines are rejected instead of guessed.
+-- @param string[] lines Buffer lines starting at `base_row`.
+-- @param number base_row Zero-based row of the first line.
+-- @param number offset Source offset relative to the evaluated code.
+-- @return number|nil Zero-based buffer row, or nil when unresolved.
+-- @return number|nil Byte column in that row, or nil when unresolved.
+-- @private
 local function offset_to_position(lines, base_row, offset)
   local consumed = 0
   for index, line in ipairs(lines) do
@@ -47,6 +79,16 @@ local function offset_to_position(lines, base_row, offset)
   return nil
 end
 
+--- Map a source offset range onto a buffer range.
+--
+-- Validates the anchor's buffer, non-negative ordered offsets and bounds
+-- against the buffer's line content. Returned columns are clamped to line
+-- length; unresolved or invalid input yields nil.
+-- @param table anchor Source anchor from `resolve` or `note_eval`.
+-- @param number start_offset Inclusive source start offset.
+-- @param number stop_offset Source stop offset; must be >= start.
+-- @return table|nil Range with `start_row`, `start_col`, `end_row`, `end_col`.
+-- @see strdl.source_map.offset_to_position
 function M.locate(anchor, start_offset, stop_offset)
   if type(anchor) ~= 'table' or not vim.api.nvim_buf_is_valid(anchor.bufnr) then
     return nil
@@ -80,6 +122,13 @@ function M.locate(anchor, start_offset, stop_offset)
   }
 end
 
+--- Map a runtime event's source range onto the buffer.
+--
+-- Convenience wrapper over `locate` that reads `start` and `end` from a
+-- Strudel source range table.
+-- @param table anchor Source anchor to locate against.
+-- @param table|nil source_range Event range with `start` and `end` offsets.
+-- @return table|nil Buffer range, or nil for invalid input.
 function M.event_range(anchor, source_range)
   if type(source_range) ~= 'table' then
     return nil
@@ -87,6 +136,13 @@ function M.event_range(anchor, source_range)
   return M.locate(anchor, source_range.start, source_range['end'])
 end
 
+--- Drop stored source anchors.
+--
+-- With no argument clears all anchors and the latest pointer. With a session
+-- name removes only that session's anchor, clearing `latest` when it pointed
+-- at the removed one.
+-- @param string|nil session Session whose anchor should be removed.
+-- @return boolean Always true.
 function M.clear(session)
   if session == nil then
     anchors = {}
@@ -100,6 +156,11 @@ function M.clear(session)
   return true
 end
 
+--- Register autocmds that maintain source anchors.
+--
+-- Creates a dedicated augroup, records anchors from `StrdlEvalPre` user events
+-- and clears all anchors on `VimLeavePre`. Re-running replaces the augroup.
+-- @return table The module table `M`.
 function M.setup()
   vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   vim.api.nvim_create_autocmd('User', {
@@ -120,11 +181,20 @@ function M.setup()
   return M
 end
 
+--- Remove autocmds and clear all source anchors.
+--
+-- Deletes the module augroup with `pcall` and clears stored state. Safe to
+-- call even when `setup` never ran.
+-- @note Takes no parameters and returns nothing.
 function M.shutdown()
   pcall(vim.api.nvim_del_augroup_by_name, AUGROUP)
   M.clear()
 end
 
+--- Report the number of stored anchors and the latest one.
+--
+-- Read-only snapshot: no buffers or autocmds are touched.
+-- @return table Fields `anchors` (count) and `latest` (buffer and session, or nil).
 function M.status()
   local count = 0
   for _ in pairs(anchors) do

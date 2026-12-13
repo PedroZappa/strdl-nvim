@@ -1,4 +1,17 @@
 #!/usr/bin/env node
+/**
+ * Real-engine frame-burst and heavy-evaluation performance verification.
+ *
+ * OPT-IN real-engine check, gated by `STRDL_REAL_ENGINE=1`. It drives the
+ * helper in-process against a real hidden/headless Chromium engine and is
+ * NEVER part of `make check` or `make verify`. Evaluations use
+ * `autostart: false`, so no audio consent is granted; metrics are read
+ * directly from the dispatcher because no protocol method exposes them.
+ * No visible window, network fetch, telemetry or composition data leaves the
+ * machine.
+ *
+ * @module tests/integration.real_engine_perf
+ */
 // Opt-in real hidden-engine performance verification. This script is never
 // called by tests/run.sh or make check/verify. It drives the helper in-process
 // so advisory metrics can be read without adding a protocol method.
@@ -12,9 +25,27 @@ import { request } from '../../runtime-helper/protocol.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
+/**
+ * Number of real draw frames collected before the burst is considered complete.
+ */
 const FRAME_TARGET = 140;
+
+/**
+ * Pattern term counts used to escalate evaluation cost during the perf run.
+ */
 const EVAL_TERM_COUNTS = [32, 64, 96];
 
+/**
+ * Print a SKIP notice and terminate with success when a gate is unavailable.
+ *
+ * Opt-in checks must never fail a normal test run: when a required environment
+ * variable, dependency, asset or browser is missing, the script exits with
+ * status 0 after reporting why. Called during module setup, before any engine
+ * is launched.
+ *
+ * @param {string} reason - Human-readable reason printed to stdout.
+ * @returns {never} Does not return; exits the process with status 0.
+ */
 function skip(reason) {
   console.log(`SKIP: ${reason}`);
   process.exit(0);
@@ -40,6 +71,16 @@ if (missingAssets.length > 0) {
   skip(`bundled local Strudel assets are missing: ${missingAssets.join(', ')}`);
 }
 
+/**
+ * Locate an executable on PATH.
+ *
+ * Splits PATH on the platform delimiter, skips empty entries and returns the
+ * first candidate for which accessSync reports X_OK. Nothing is installed; a
+ * missing binary yields null so the caller can skip the opt-in check.
+ *
+ * @param {string} name - Executable file name to look for.
+ * @returns {string|null} Absolute path to the first executable, or null.
+ */
 function executableOnPath(name) {
   for (const directory of (process.env.PATH || '').split(path.delimiter)) {
     if (!directory) continue;
@@ -62,6 +103,17 @@ if (!chromium) {
   skip('no headless Chromium executable found; set CHROMIUM_PATH to a local browser');
 }
 
+/**
+ * Compute a nearest-rank percentile of a sample set.
+ *
+ * Sorts a copy of the values ascending and picks the element at
+ * `ceil(fraction * length) - 1`, clamped to the array bounds. An empty sample
+ * yields 0. The caller's array is not mutated.
+ *
+ * @param {number[]} values - Sample values to rank.
+ * @param {number} fraction - Rank fraction in the interval 0..1.
+ * @returns {number} Selected sample value, or 0 for an empty sample.
+ */
 function percentile(values, fraction) {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((left, right) => left - right);
@@ -69,9 +121,28 @@ function percentile(values, fraction) {
   return sorted[index];
 }
 
+/**
+ * Poll a predicate until it succeeds or the timeout expires.
+ *
+ * The predicate is evaluated immediately and then on a short timer. On success
+ * the promise resolves with no value; if the deadline passes it rejects with an
+ * Error naming `label`. This waits for asynchronous helper events without
+ * adding a protocol method.
+ *
+ * @param {function(): boolean} predicate - Condition checked on each poll.
+ * @param {string} label - Description used in the timeout error message.
+ * @param {number} timeoutMs - Deadline in milliseconds from the first check.
+ * @returns {Promise<void>} Resolves when the predicate becomes true.
+ * @throws {Error} If the predicate is still false at the deadline.
+ */
 function waitFor(predicate, label, timeoutMs) {
   return new Promise((resolve, reject) => {
     const deadline = Date.now() + timeoutMs;
+    /**
+     * Poll once and reschedule until success or the deadline expires.
+     *
+     * @returns {void} No return value; settles the outer promise instead.
+     */
     const check = () => {
       if (predicate()) {
         resolve();
@@ -87,6 +158,15 @@ function waitFor(predicate, label, timeoutMs) {
   });
 }
 
+/**
+ * Build a stack pattern with a requested number of low-gain voices.
+ *
+ * Voice names cycle through bd/sd/hh/cp and each note is attenuated, so the
+ * pattern grows evaluation cost without starting audible output.
+ *
+ * @param {number} terms - Number of voices to place in the stack.
+ * @returns {string} Strudel source for the heavy pattern.
+ */
 function heavyCode(terms) {
   const names = ['bd', 'sd', 'hh', 'cp'];
   const voices = Array.from({ length: terms }, (_, index) => (
@@ -95,6 +175,18 @@ function heavyCode(terms) {
   return `stack(${voices.join(',')})`;
 }
 
+/**
+ * Validate a helper response envelope and unwrap its result.
+ *
+ * Rejects envelopes that are missing or carry a version other than
+ * `strdl/1`, then rejects any `ok: false` response by formatting its error code
+ * and message. On success returns `result`, or an empty object when absent.
+ *
+ * @param {object} response - Decoded response envelope from the helper.
+ * @param {string} method - Method name used to prefix error messages.
+ * @returns {object} The response `result`, or an empty object when absent.
+ * @throws {Error} On an unexpected version or an unsuccessful response.
+ */
 function expectOk(response, method) {
   if (!response || response.version !== 'strdl/1') {
     throw new Error(`${method}: unexpected envelope version`);
@@ -106,6 +198,20 @@ function expectOk(response, method) {
   return response.result || {};
 }
 
+/**
+ * Assert that advisory helper metrics keep their bounded, local contract.
+ *
+ * Checks the metrics schema, advisory/telemetry flags, the presence and finite
+ * non-negative values of all counter groups and the 128-sample caps. Also
+ * requires that enough frames and evaluations were counted and that event
+ * samples reached the cap.
+ *
+ * @param {object} metrics - Dispatcher metrics snapshot to validate.
+ * @param {number} frameCount - Number of visual frames observed by this run.
+ * @param {number} evalCount - Number of evaluations sent by this run.
+ * @returns {void} No return value; throws on the first violation.
+ * @throws {Error} When any schema, bound or counter expectation fails.
+ */
 function assertBoundedMetrics(metrics, frameCount, evalCount) {
   if (metrics.schema !== 'strdl/metrics/1') {
     throw new Error(`metrics schema mismatch: ${metrics.schema}`);
@@ -141,12 +247,25 @@ function assertBoundedMetrics(metrics, frameCount, evalCount) {
   }
 }
 
+/**
+ * Generic events, draw-frame metadata and eval-error messages from the helper.
+ */
 const events = [];
 const frames = [];
 const evalErrors = [];
 let dispatcher = null;
 let nextId = 1;
 
+/**
+ * Collect draw-frame metadata, eval errors and other helper events.
+ *
+ * Decodes base64 `visual_frame` payloads to capture byte counts and PNG
+ * signature plus stream metadata. `eval_error` messages go to a dedicated
+ * array; all remaining events are reduced to `{ event, state }` entries.
+ *
+ * @param {object} envelope - Decoded event envelope from the helper.
+ * @returns {void} No return value; module collectors are mutated in place.
+ */
 function emit(envelope) {
   if (!envelope || typeof envelope.event !== 'string') return;
   if (envelope.event === 'visual_frame') {
@@ -171,10 +290,31 @@ function emit(envelope) {
   events.push({ event: envelope.event, state: envelope.params?.state });
 }
 
+/**
+ * Send a protocol request with a monotonically increasing id.
+ *
+ * Wraps `request()` and the dispatcher so each verification step uses a unique
+ * identifier and a `strdl/1` envelope. Requires `dispatcher` to have been
+ * created by main() before the first call.
+ *
+ * @param {string} method - Non-empty protocol method name.
+ * @param {object} [params={}] - JSON-serialisable request parameters.
+ * @returns {Promise<object>} Response envelope from the helper.
+ */
 function dispatch(method, params = {}) {
   return dispatcher.dispatch(request(nextId++, method, params));
 }
 
+/**
+ * Run the real frame-burst and heavy-evaluation performance sequence.
+ *
+ * Starts a draw visual, escalates evaluation cost across EVAL_TERM_COUNTS,
+ * collects FRAME_TARGET frames, checks strict sequence and PNG validity, stops
+ * the visual and asserts bounded advisory metrics before quitting.
+ *
+ * @returns {Promise<void>} Resolves after the helper has been closed.
+ * @throws {Error} When frame, latency or metric assertions fail.
+ */
 async function main() {
   dispatcher = createDispatcher({ emit, chromium });
   console.log(`INFO: real engine performance verification (Node ${process.versions.node})`);
@@ -223,9 +363,10 @@ async function main() {
   if (evalErrors.length > 0) {
     throw new Error(`helper emitted eval_error: ${evalErrors.join(', ')}`);
   }
-  if (frames.length <= framesBeforeEval) {
-    throw new Error('no draw frames arrived while heavier evaluations ran');
-  }
+  // Draw frames are produced by the polling stream, not synchronously by the
+  // evaluation burst, so wait briefly for at least one fresh frame.
+  await waitFor(() => frames.length > framesBeforeEval,
+    'a draw frame after the evaluation burst', 30000);
 
   await waitFor(() => frames.length >= FRAME_TARGET, `${FRAME_TARGET} real draw frames`, 90000);
   const streamId = started.stream_id;

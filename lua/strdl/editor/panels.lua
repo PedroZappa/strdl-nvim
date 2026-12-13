@@ -1,3 +1,12 @@
+--- Managed live-set panel window.
+--
+-- Opens one bounded, read-only scratch float for a live set: session state,
+-- recent evaluations and diagnostics. Opt-in via
+-- `config.editor.advanced.panels`; the panel closes on q/Escape, WinClosed and
+-- VimLeavePre. No editor buffer contents are mutated and the panel stays
+-- separate from the `strudel-lsp-server` contract.
+-- @module strdl.editor.panels
+
 local M = {}
 
 local runtime = require('strdl.runtime')
@@ -9,21 +18,34 @@ local enabled = false
 
 local state = { winid = nil, bufnr = nil, augroup = nil }
 
+--- Enable or disable the live-set panel.
+-- @param opts table|nil Options; `enable == true` activates panels.
+-- @return boolean The resulting enabled state.
 function M.setup(opts)
   enabled = type(opts) == 'table' and opts.enable == true
   return enabled
 end
 
+--- Report whether the panel feature is enabled.
+-- @return boolean True while panels are enabled.
 function M.is_enabled()
   return enabled
 end
 
+--- Guard that panels have been enabled before opening one.
+-- @throws Error when called before `setup` enabled panels.
+-- @private
 local function ensure_enabled()
   if not enabled then
     error('strdl.editor: enable panels before using them', 2)
   end
 end
 
+--- Close the panel and clear its state, keymaps and autocmds.
+--
+-- Safe to call when nothing is open.
+-- @note Side effect: deletes the augroup, closes the window and wipes the
+--   scratch buffer.
 function M.close()
   local augroup, winid, bufnr = state.augroup, state.winid, state.bufnr
   state.augroup, state.winid, state.bufnr = nil, nil, nil
@@ -38,6 +60,14 @@ function M.close()
   end
 end
 
+--- Open the panel float with the given lines.
+--
+-- Creates a read-only `strdl://editor/panel` scratch buffer and an
+-- editor-relative rounded window, plus local q/Escape close keymaps and
+-- WinClosed/VimLeavePre autocmds. Returns `false` when there are no lines.
+-- @param opts table|nil Options: `lines` string list.
+-- @return number|boolean The window id, or `false` when `lines` is empty.
+-- @throws Error when the panel feature is disabled.
 function M.open(opts)
   ensure_enabled()
   opts = type(opts) == 'table' and opts or {}
@@ -94,7 +124,13 @@ function M.open(opts)
   return winid
 end
 
--- One bounded panel for a live set: state, recent evals, and diagnostics.
+--- Open a bounded panel showing current live-set state.
+--
+-- Displays the active session state, provider and consent, plus up to five
+-- recent evaluations from `eval_module.history`.
+-- @return number|boolean The window id, or `false` when the panel could not
+--   open.
+-- @see strdl.editor.panels.open
 function M.live()
   ensure_enabled()
   local session = runtime.instance()
@@ -118,18 +154,26 @@ function M.live()
   return M.open({ lines = lines })
 end
 
+--- Report whether the panel is open and its window is valid.
+-- @return boolean True while the tracked window is valid.
 function M.is_open()
   return state.winid ~= nil and vim.api.nvim_win_is_valid(state.winid)
 end
 
+--- Return the tracked panel window id.
+-- @return number|nil The window id.
 function M.window()
   return state.winid
 end
 
+--- Return the tracked panel scratch buffer number.
+-- @return bufnr|nil The buffer number.
 function M.buffer()
   return state.bufnr
 end
 
+--- Close the panel and disable the feature.
+-- @note Side effect: clears the window and the local enabled flag.
 function M.shutdown()
   M.close()
   enabled = false

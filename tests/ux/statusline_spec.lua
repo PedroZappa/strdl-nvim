@@ -1,3 +1,11 @@
+--- Statusline rendering and local history presentation.
+--
+-- Checks the tokens rendered from session, performance and visual state,
+-- consent prompts, configuration disablement and history output. All notices
+-- are local and non-modal, and no telemetry or network access is performed, so
+-- the spec stays deterministic and independent of the user's environment.
+-- @module tests.ux.statusline_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -9,6 +17,7 @@ local statusline = require('strdl.statusline')
 
 test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
 
+--- Statusline renders live-set tokens from plugin state.
 test.run('statusline renders live-set tokens from plugin state', function()
   local text = ui.statusline({
     state = {
@@ -34,6 +43,7 @@ test.run('statusline renders live-set tokens from plugin state', function()
   end
 end)
 
+--- Statusline accepts a state string and shows consent prompts.
 test.run('statusline accepts a state string and consent prompt', function()
   local disconnected = ui.statusline({
     state = 'disconnected',
@@ -49,6 +59,7 @@ test.run('statusline accepts a state string and consent prompt', function()
   test.eq(prompting:find(' audio ', 1, true), nil, 'prompt is not shown as a grant')
 end)
 
+--- Statusline can be disabled in configuration.
 test.run('statusline can be disabled in configuration', function()
   test.eq(config.setup({ config_version = 1, ui = { statusline = false } }), true, 'disabled config succeeds')
   local text = ui.statusline({ state = 'ready', perf_snapshot = { counters = {} } })
@@ -56,6 +67,7 @@ test.run('statusline can be disabled in configuration', function()
   test.eq(config.setup({ config_version = 1 }), true, 'config is restored')
 end)
 
+--- statusline.render delegates to the ui component.
 test.run('statusline.render delegates to the ui component', function()
   local original = ui.statusline
   local captured
@@ -70,6 +82,7 @@ test.run('statusline.render delegates to the ui component', function()
   test.eq(captured.state, 'ready', 'render forwards options')
 end)
 
+--- History uses quickfix by default and a scratch buffer when opted in.
 test.run('history view uses quickfix by default and a scratch buffer when opted in', function()
   local entries = {
     { scope = 'buffer', resolved_scope = 'buffer', success = true, bufnr = 7, latency_ms = 4 },

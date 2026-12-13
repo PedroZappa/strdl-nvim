@@ -1,18 +1,40 @@
+--- Advisory semantic-style highlights from local information only.
+--
+-- Derives diagnostic, mini-notation and active-source extmarks from editor
+-- state. This is not a second semantic engine and never blocks evaluation or
+-- playback. Opt-in via `config.editor.advanced.semantic_highlights`; buffer
+-- contents are never mutated for highlighting, and these highlights stay
+-- separate from the `strudel-lsp-server` contract.
+-- @module strdl.editor.semantic
+
 local M = {}
 
 local editing = require('strdl.editor.editing')
 local source_map = require('strdl.source_map')
 
+--- Decoration namespace owned by semantic highlights.
 local PROVIDER = 'semantic'
+--- Maximum number of highlight extmarks applied in one refresh.
 local MAX_ENTRIES = 64
 local enabled = false
 
+--- Highlight groups defined for the semantic layers.
+-- @field table StrdlEditorMini Linked to `Comment` for mini spans.
+-- @field table StrdlEditorActive Linked to `Search` for the active source.
+-- @field table StrdlEditorDiagnostic Linked to `DiagnosticWarn`.
 local HIGHLIGHTS = {
   StrdlEditorMini = { link = 'Comment', default = true },
   StrdlEditorActive = { link = 'Search', default = true },
   StrdlEditorDiagnostic = { link = 'DiagnosticWarn', default = true },
 }
 
+--- Enable or disable semantic highlights and bind a decoration facade.
+--
+-- Stores `decoration_api` as `M._decorations`; when omitted,
+-- `strdl.editor.decorations` is resolved lazily when highlights are applied.
+-- @param opts table|nil Options; `enable == true` activates highlights.
+-- @param decoration_api table|nil Decoration facade used for highlights.
+-- @return boolean The resulting enabled state.
 function M.setup(opts, decoration_api)
   enabled = type(opts) == 'table' and opts.enable == true
   if decoration_api then
@@ -21,28 +43,49 @@ function M.setup(opts, decoration_api)
   return enabled
 end
 
+--- Report whether semantic highlights are enabled.
+-- @return boolean True while semantic highlights are enabled.
 function M.is_enabled()
   return enabled
 end
 
+--- Guard that semantic highlights have been enabled before use.
+-- @throws Error when called before `setup` enabled highlights.
+-- @private
 local function ensure_enabled()
   if not enabled then
     error('strdl.editor: enable semantic highlights before using them', 2)
   end
 end
 
+--- Resolve the decoration facade to use.
+-- @return table The injected facade, or `strdl.editor.decorations`.
+-- @private
 local function decorations()
   return M._decorations or require('strdl.editor.decorations')
 end
 
+--- Define all plugin-owned semantic highlight groups.
+-- @note Side effect: creates highlight groups through the decoration facade.
+-- @private
 local function define_highlights()
   for name, opts in pairs(HIGHLIGHTS) do
     decorations().highlight(name, opts)
   end
 end
 
--- Advisory, colorscheme-friendly layers from local information only. This is
--- not a second semantic engine and never blocks evaluation or playback.
+--- Recompute and apply semantic extmarks for a buffer.
+--
+-- Advisory, colorscheme-friendly layers from local information only: diagnostic
+-- ranges, mini-notation spans and the active source range from
+-- `source_map.resolve`, capped at `MAX_ENTRIES`. Not a second semantic engine;
+-- it never blocks evaluation or playback.
+-- @param bufnr bufnr Buffer to decorate.
+-- @return boolean `true` when decorations were applied, `false` for an invalid
+--   buffer.
+-- @note Side effect: replaces the `semantic` namespace via
+--   `decorations.apply`; buffer lines are unchanged.
+-- @see strdl.editor.decorations.apply
 function M.refresh(bufnr)
   ensure_enabled()
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
@@ -102,16 +145,22 @@ function M.refresh(bufnr)
   return true
 end
 
+--- Clear semantic decorations on one buffer.
+-- @param bufnr bufnr Buffer to clear; ignored when not a number.
 function M.clear(bufnr)
   if type(bufnr) == 'number' then
     decorations().clear(bufnr, PROVIDER)
   end
 end
 
+--- Clear semantic decorations across all buffers.
+-- @note Side effect: clears the `semantic` provider namespace everywhere.
 function M.clear_all()
   decorations().clear_provider(PROVIDER)
 end
 
+--- Disable highlights and clear their decorations and highlight groups.
+-- @note Side effect: clears all semantic state.
 function M.shutdown()
   M.clear_all()
   decorations().clear_highlights()

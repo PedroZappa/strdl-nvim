@@ -1,3 +1,15 @@
+/**
+ * Deterministic gating specs for the spectrum parity checklist catalogue.
+ *
+ * Validates that `scripts/spectrum-parity.mjs` builds a tiered catalogue of
+ * rendered buffers whose patterns, steps and checks match the hidden-engine
+ * visual contract, and that its CLI listing and filters are stable. These are
+ * local, deterministic fakes: buffers and stdout come from the script itself,
+ * never a real browser capture, LSP server, network or live evaluation. The
+ * visual comparison in Neovim is opt-in and outside the gate.
+ *
+ * @module tests.helper.spectrum-parity
+ */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -124,6 +136,15 @@ export default [
     fn() {
       for (const testCase of CASES) {
         for (const line of testCase.lines) {
+          /**
+           * Count how often a character appears in a pattern line.
+           *
+           * Inline helper for the balanced-delimiter assertions above.
+           *
+           * @param {string} text - Pattern line to inspect.
+           * @param {string} character - Single character to count.
+           * @returns {number} Number of occurrences of `character` in `text`.
+           */
           const count = (text, character) => text.split(character).length - 1;
           assert.equal(count(line, '('), count(line, ')'), `${testCase.id}: parentheses balance`);
           assert.equal(count(line, '{'), count(line, '}'), `${testCase.id}: braces balance`);

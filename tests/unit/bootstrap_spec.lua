@@ -1,3 +1,13 @@
+--- Opt-in tooling bootstrap specs for strdl.nvim.
+--
+-- Covers `strdl.bootstrap` plan construction, pinned install commands,
+-- prerequisite gating, failure reporting, confirmation cancellation and use
+-- of a bootstrapped LSP binary. Install actions are confined to explicit
+-- `bootstrap.run` calls with injected commands; `config.setup` only publishes
+-- configuration and never provisions tools. Deterministic and local: no real
+-- LSP, browser, network, or visible window is involved.
+-- @module tests.unit.bootstrap_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -8,8 +18,20 @@ local config = require('strdl.config')
 local lsp = require('strdl.lsp')
 
 local original_notify = vim.notify
+--- Silence notifications while bootstrap scenarios run.
+--
+-- Global stub replaced for the spec and restored at the end; arguments are
+-- discarded and no value is produced.
+-- @note Anonymous stub with no declared parameters or return values.
+-- @private
 vim.notify = function() end
 
+--- Build a deterministic bootstrap plan with fake paths and pins.
+--
+-- Mirrors `bootstrap.plan()` using config pins under a fake user data prefix so
+-- install commands can be asserted without touching the filesystem.
+-- @return table Plan with `lsp`, `parser` and `prerequisites` fields.
+-- @private
 local function fake_plan()
   return {
     lsp = {

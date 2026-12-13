@@ -1,8 +1,32 @@
+/**
+ * Authoritative helper test entry point invoked by `tests/run.sh`.
+ *
+ * Eagerly imports every helper spec module from this directory; each module
+ * default-exports an array of `{ name, fn }` cases discovered through the
+ * `suites` registry below. Layer selection is driven by the comma-separated
+ * `STRDL_HELPER_TESTS` environment variable: when set, only those named suites
+ * run, otherwise all registered suites run, and an unknown name fails loudly
+ * before any case executes. `tests/run.sh` sets this variable for the
+ * `observability` (`metrics`) and `io` layers and calls this file with `node`.
+ *
+ * Specs and the `harness.mjs` runner own the local environment and fakes: cases
+ * use plain objects, fake peers/contexts and, where needed, local Node child
+ * processes. No real browser, visible window, LSP server, Telescope picker,
+ * network access or telemetry is involved. Results are printed as PASS/FAIL
+ * lines plus a `STRDL_TEST_RESULT` summary that `tests/run.sh` parses.
+ *
+ * @module tests.helper.run
+ */
 import { run } from './harness.mjs';
+import analyserSilenceTests from './analyser-silence.test.mjs';
+import animateOptionsTests from './animate-options.test.mjs';
 import protocolTests from './protocol.test.mjs';
 import engineTests from './engine.test.mjs';
 import logicalSourceTests from './logical-source.test.mjs';
 import pianorollWindowTests from './pianoroll-window.test.mjs';
+import animateParityTests from './animate-parity.test.mjs';
+import pitchwheelOptionsTests from './pitchwheel-options.test.mjs';
+import pitchwheelParityTests from './pitchwheel-parity.test.mjs';
 import pianorollParityTests from './pianoroll-parity.test.mjs';
 import punchcardOptionsTests from './punchcard-options.test.mjs';
 import punchcardParityTests from './punchcard-parity.test.mjs';
@@ -21,11 +45,17 @@ import referenceTests from './reference.test.mjs';
 import visualMatrixTests from './visual-matrix.test.mjs';
 import sidebarManualTests from './sidebar-manual.test.mjs';
 
+/** Registry of discovered spec modules keyed by suite name. */
 const suites = {
+  'analyser-silence': analyserSilenceTests,
+  'animate-options': animateOptionsTests,
   protocol: protocolTests,
   engine: engineTests,
   'logical-source': logicalSourceTests,
   'pianoroll-window': pianorollWindowTests,
+  'animate-parity': animateParityTests,
+  'pitchwheel-options': pitchwheelOptionsTests,
+  'pitchwheel-parity': pitchwheelParityTests,
   'pianoroll-parity': pianorollParityTests,
   'punchcard-options': punchcardOptionsTests,
   'punchcard-parity': punchcardParityTests,
@@ -45,15 +75,19 @@ const suites = {
   'sidebar-manual': sidebarManualTests,
 };
 
+/** Comma-separated suite names requested by the environment, or unset. */
 const selected = process.env.STRDL_HELPER_TESTS;
+/** Suite names to execute, defaulting to every registered suite. */
 const names = selected
   ? selected.split(',').map((name) => name.trim()).filter((name) => name.length > 0)
   : Object.keys(suites);
 
+/** Fail fast on any requested suite that is not registered. */
 for (const name of names) {
   if (!Object.hasOwn(suites, name)) {
     throw new Error(`unknown helper test suite: ${name}`);
   }
 }
 
+/** Flatten the selected suites and execute every case through the harness. */
 await run(names.flatMap((name) => suites[name]));

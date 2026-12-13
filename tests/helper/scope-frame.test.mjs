@@ -1,3 +1,15 @@
+/**
+ * Deterministic unit gate for scope analyser id rewriting and frame rendering.
+ *
+ * Covers analyser id assignment in patterns and comments, option normalisation
+ * with clamping and NaN fallback, trigger alignment on the first falling
+ * crossing, baseline geometry for unusable samples, bounded canvas mapping for
+ * arrays and Float32Array data, the sample cap, and painting through a minimal
+ * fake context. No real canvas, browser, LSP server, Telescope picker, network
+ * access or telemetry is involved in this gating spec.
+ *
+ * @module tests.helper.scope-frame
+ */
 import assert from 'node:assert/strict';
 
 import {
@@ -9,6 +21,17 @@ import {
   triggerIndex,
 } from '../../runtime-helper/public/scope-frame.mjs';
 
+/**
+ * Build a minimal canvas context that records drawing calls.
+ *
+ * Implements only `beginPath`, `moveTo`, `lineTo` and `stroke`, each appending
+ * a compact tuple to the shared `calls` array, so painting can be asserted
+ * without a real canvas or browser. No drawing side effects escape the fake.
+ *
+ * @returns {{calls: Array<Array<string|number>>, beginPath: function,
+ *   moveTo: function, lineTo: function, stroke: function}} Fake context with
+ *   its call log.
+ */
 function fakeContext() {
   const calls = [];
   return {
@@ -20,6 +43,7 @@ function fakeContext() {
   };
 }
 
+/** Scope id rewriting, option, geometry and painting cases. */
 export default [
   {
     name: 'scope-frame assigns a numeric analyser id per method occurrence',

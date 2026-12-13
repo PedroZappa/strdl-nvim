@@ -1,8 +1,33 @@
+--- Configuration schema, validation and migration for strdl.nvim.
+--
+-- Owns the canonical defaults and the `config_version = 1` contract. The
+-- schema is grouped into `filetype`/`extensions`, `parser`, `lsp`, `runtime`
+-- (with `engine`, `eval`, `history`, `safety`, `performance`, `audio` and `io`
+-- subgroups), `debug`, `visual`, `snippets`, `workspace`, `session`,
+-- `reference`, `editor`, `diagnostics`, `keymaps` and `ui`.
+--
+-- Resolution order is project config file, then explicit `setup` options, with
+-- legacy keys migrated and unknown keys ignored with a notice. The result is
+-- merged over a fresh copy of `defaults` and validated; failures are returned
+-- as error strings and emitted as error notifications rather than raised. A
+-- session-only allowlist (`SETTABLE`) permits selected live edits via `M.set`.
+-- Helper envelopes must carry `PROTOCOL_VERSION = 'strdl/1'`.
+-- @module strdl.config
+
 local M = {}
 
+--- Only accepted version for runtime helper envelopes; others are rejected.
 M.PROTOCOL_VERSION = 'strdl/1'
+
+--- Only accepted root `config_version`; other values fail validation.
 M.CONFIG_VERSION = 1
 
+--- Canonical default configuration tree.
+--
+-- Every schema group and subgroup has a value here, so partial user configs
+-- remain valid after being merged over a fresh copy. Encoded decisions include
+-- a hidden/headless runtime with opt-in audio consent, pinned LSP and parser
+-- versions, refresh-only auto-evaluation and bounded evaluation history.
 local defaults = {
   config_version = 1,
 
@@ -150,10 +175,22 @@ local defaults = {
   },
 }
 
+--- Module-local state shared by the setup and accessors.
+--
+-- `current` is nil until a successful setup; `last_errors` and `notices` are
+-- reset at the start of every `setup_sources` call and read through
+-- `M.errors()` and `publish_notices()` respectively.
 local current = nil
 local last_errors = {}
 local notices = {}
 
+--- Recursively copy a value.
+--
+-- Tables are deep-copied into a new table; all other values are returned as-is.
+-- Used to keep caller inputs and the module defaults immutable across setup.
+-- @param value any The value to copy.
+-- @return any A deep copy for tables, otherwise the value itself.
+-- @private
 local function copy(value)
   if type(value) ~= 'table' then
     return value
@@ -165,6 +202,14 @@ local function copy(value)
   return out
 end
 
+--- Report whether a table is a sequence (array-like).
+--
+-- True for an empty table or a table whose keys are all numeric and contiguous
+-- from 1 to `#value`; any non-numeric key makes it false. Used to distinguish
+-- lists from configuration sub-tables during merge and validation.
+-- @param value any Candidate value.
+-- @return boolean True when `value` is a sequence.
+-- @private
 local function is_array(value)
   if type(value) ~= 'table' then
     return false
@@ -179,10 +224,22 @@ local function is_array(value)
   return count == 0 or count == #value
 end
 
+--- Render a dotted-path key list as a string.
+-- @param path string[] Ordered path components.
+-- @return string Dot-joined path, used in migration and warning messages.
+-- @private
 local function path_to_string(path)
   return table.concat(path, '.')
 end
 
+--- Read a value at a dotted path from a nested table.
+--
+-- Returns nil as soon as an intermediate node is not a table or a key is
+-- absent, so callers can treat missing and invalid paths identically.
+-- @param root table The table to read from.
+-- @param path string[] Ordered path components.
+-- @return any The value at `path`, or nil when absent.
+-- @private
 local function get_path(root, path)
   local node = root
   for _, key in ipairs(path) do
@@ -194,6 +251,15 @@ local function get_path(root, path)
   return node
 end
 
+--- Write a value at a dotted path, creating intermediate tables.
+--
+-- Missing intermediate nodes are created as empty tables before the final
+-- component is assigned.
+-- @param root table The table to mutate.
+-- @param path string[] Ordered path components.
+-- @param value any Value to assign at the final component.
+-- @note Mutates `root` in place.
+-- @private
 local function set_path(root, path, value)
   local node = root
   for i = 1, #path - 1 do
@@ -206,6 +272,14 @@ local function set_path(root, path, value)
   node[path[#path]] = value
 end
 
+--- Remove a value at a dotted path.
+--
+-- Stops silently when an intermediate node is absent or not a table. Used by
+-- `migrate` to drop legacy keys after copying their values to new paths.
+-- @param root table The table to mutate.
+-- @param path string[] Ordered path components.
+-- @note Mutates `root` in place on success; returns nothing.
+-- @private
 local function del_path(root, path)
   local node = root
   for i = 1, #path - 1 do
@@ -219,10 +293,30 @@ local function del_path(root, path)
   end
 end
 
+--- Queue a non-modal migration or warning notice.
+--
+-- Appends to module-local `notices` for later delivery by `publish_notices`.
+-- Defaults to `vim.log.levels.WARN` when no level is supplied.
+-- @param message string Notice text.
+-- @param level number|nil Vim log level; defaults to WARN.
+-- @note Mutates module-local `notices`; does not call `vim.notify` directly.
+-- @private
 local function note(message, level)
   notices[#notices + 1] = { message = message, level = level or vim.log.levels.WARN }
 end
 
+--- Rewrite legacy configuration keys in place.
+--
+-- Rejects `runtime.engine.autoplay_gesture = true` as a validation error and
+-- removes it; maps renamed keys such as `native_view` to visual native style,
+-- `visual.image.target` to `visual.layout` and `parser.name` to
+-- `parser.language`; converts legacy `parser.install` and `parser.filetypes`;
+-- and drops the bare `gr` reference mapping in favour of `grr`. Each change is
+-- recorded as a queued notice.
+-- @param user table Mutable user config tree, already overlaid with options.
+-- @note Mutates `user`, module-local `last_errors` and `notices`.
+-- @see strdl.config.setup_sources
+-- @private
 local function migrate(user)
   if get_path(user, { 'runtime', 'engine', 'autoplay_gesture' }) == true then
     del_path(user, { 'runtime', 'engine', 'autoplay_gesture' })
@@ -274,6 +368,18 @@ local function migrate(user)
   end
 end
 
+--- Recursively merge user values into a template, recording unknown keys.
+--
+-- For non-array table values that also have a table default, recurses so
+-- partial sub-tables are preserved; other values are copied wholesale into the
+-- template. Keys absent from the template are ignored and appended to
+-- `warnings` as dotted paths.
+-- @param user table Source user config subtree.
+-- @param template table Destination subtree, mutated in place.
+-- @param path string[] Path components of the current subtree, for messages.
+-- @param warnings string[] Accumulator for unknown-key warnings.
+-- @note Mutates `template` and `warnings`.
+-- @private
 local function merge(user, template, path, warnings)
   for key, value in pairs(user) do
     local child_path = {}
@@ -293,6 +399,15 @@ local function merge(user, template, path, warnings)
   end
 end
 
+--- Overlay source values onto a target recursively.
+--
+-- Merges nested non-array tables so explicit options override project config
+-- key by key; arrays and scalar values replace the target value wholesale.
+-- Used to apply `opts` on top of the project config before migration.
+-- @param target table Destination tree, mutated in place.
+-- @param source table Overlay tree, left unchanged.
+-- @note Mutates `target`.
+-- @private
 local function deep_override(target, source)
   for key, value in pairs(source) do
     local existing = target[key]
@@ -305,6 +420,13 @@ local function deep_override(target, source)
   end
 end
 
+--- Report whether a value belongs to an allowed set.
+--
+-- A nil value passes, so optional keys can share the same validator.
+-- @param value any Candidate value.
+-- @param allowed any[] List of accepted values.
+-- @return boolean True when `value` is nil or matches an allowed entry.
+-- @private
 local function one_of(value, allowed)
   if value == nil then
     return true
@@ -317,10 +439,18 @@ local function one_of(value, allowed)
   return false
 end
 
+--- Report whether a value is a strictly positive number.
+-- @param value any Candidate value.
+-- @return boolean True for numbers greater than zero.
+-- @private
 local function positive_number(value)
   return type(value) == 'number' and value > 0
 end
 
+--- Report whether a value is a non-empty list of strings.
+-- @param value any Candidate value.
+-- @return boolean True for a non-empty array whose entries are all strings.
+-- @private
 local function string_list(value)
   if type(value) ~= 'table' or #value == 0 then
     return false
@@ -333,6 +463,10 @@ local function string_list(value)
   return true
 end
 
+--- Report whether a value is a list of strings, possibly empty.
+-- @param value any Candidate value.
+-- @return boolean True for an array whose entries are all strings.
+-- @private
 local function string_array(value)
   if type(value) ~= 'table' then
     return false
@@ -345,18 +479,41 @@ local function string_array(value)
   return true
 end
 
+--- Report whether a value is a table or the literal `false`.
+-- @param value any Candidate value.
+-- @return boolean True for tables and `false`.
+-- @private
 local function optional_table_or_false(value)
   return value == false or type(value) == 'table'
 end
 
+--- Report whether a value is a string or the literal `false`.
+-- @param value any Candidate value.
+-- @return boolean True for strings and `false`.
+-- @private
 local function optional_string_or_false(value)
   return value == false or type(value) == 'string'
 end
 
+--- Report whether a value is a number greater than or equal to zero.
+-- @param value any Candidate value.
+-- @return boolean True for non-negative numbers.
+-- @private
 local function nonnegative_number(value)
   return type(value) == 'number' and value >= 0
 end
 
+--- Validate a fully merged configuration tree.
+--
+-- Appends one error string per violated rule to module-local `last_errors`
+-- instead of raising. Covers the pinned LSP and parser values, enable flags,
+-- enum choices and numeric bounds, hidden/headless engine mode, autoplay
+-- consent, bounded history, sidebar limits, evaluation safety and I/O settings,
+-- and the debug level. Callers inspect `M.errors()` after the call.
+-- @param cfg table Fully merged configuration to validate.
+-- @note Mutates `last_errors`; returns nothing.
+-- @see strdl.config.errors
+-- @private
 local function validate(cfg)
   local runtime = cfg.runtime
 
@@ -643,6 +800,9 @@ local function validate(cfg)
   end
 end
 
+--- Emit all queued notices as non-modal notifications and clear the queue.
+-- @note Calls `vim.notify` with title `'strdl.nvim'`; resets module-local `notices`.
+-- @private
 local function publish_notices()
   for _, entry in ipairs(notices) do
     vim.notify(entry.message, entry.level, { title = 'strdl.nvim' })
@@ -650,6 +810,22 @@ local function publish_notices()
   notices = {}
 end
 
+--- Resolve the effective configuration from explicit and project sources.
+--
+-- Copies both inputs, resets module state, selects `config_version` (opts wins
+-- over project; omission defaults to 1 with a notice, any other value is an
+-- error), overlays `opts` on `project`, migrates legacy keys, merges the result
+-- over fresh defaults while warning about unknown keys, and validates. On
+-- validation failure it publishes notices, emits each error as an error
+-- notification and returns `false` with the error list; no config is installed.
+-- On success it publishes notices, installs the config and returns it. Neither
+-- input table is mutated.
+-- @param opts table|nil Explicit `setup()` options; highest precedence.
+-- @param project table|nil Project-file config; migrated before merging.
+-- @return boolean Whether validation succeeded.
+-- @return table Config table on success, or a list of error strings on failure.
+-- @see strdl.config.defaults
+-- @see strdl.config.validate
 function M.setup_sources(opts, project)
   opts = type(opts) == 'table' and copy(opts) or {}
   project = type(project) == 'table' and copy(project) or {}
@@ -695,10 +871,21 @@ function M.setup_sources(opts, project)
   return true, cfg
 end
 
+--- Set up the configuration from explicit options with no project config.
+-- @param opts table|nil Explicit setup options.
+-- @return boolean Whether validation succeeded.
+-- @return table Config table on success, or error strings on failure.
+-- @see strdl.config.setup_sources
 function M.setup(opts)
   return M.setup_sources(opts, {})
 end
 
+--- Session-only settings editable from the sidebar at runtime.
+--
+-- Paths in this allowlist can be changed with `M.set` without touching project
+-- config files; explicit setup and project config still take precedence on
+-- reload. Audio entries are forwarded to the hidden engine on the next
+-- hello/connect.
 -- In-memory, session-only edits exposed by the sidebar Settings section.
 -- Project config and explicit setup() still take precedence on reload.
 local SETTABLE = {
@@ -726,6 +913,11 @@ local SETTABLE = {
 
 -- Read-only view of the session-only allowlist, used by the sidebar's Reset
 -- Settings row to restore setup() defaults without touching config files.
+--- List the session-only config paths that may be changed at runtime.
+--
+-- Returns a sorted list of the `SETTABLE` allowlist keys, used by the sidebar
+-- Settings section and its Reset Settings row to restore setup defaults.
+-- @return string[] Sorted dotted paths.
 function M.settable()
   local paths = {}
   for path in pairs(SETTABLE) do
@@ -735,6 +927,18 @@ function M.settable()
   return paths
 end
 
+--- Apply a validated session-only config edit.
+--
+-- Requires a successful prior setup. Rejects non-string or non-allowlisted
+-- paths, and validates a copied config before committing. Module-local
+-- `last_errors` is saved and restored around validation so a rejected edit does
+-- not clobber setup errors. No notification is emitted on failure.
+-- @param path string Dotted config path from `M.settable()`.
+-- @param value any New value for the path.
+-- @return boolean True when the edit was applied.
+-- @return table|nil Error table on failure: `not_setup`, `readonly_path`, or
+--   the validation error list.
+-- @see strdl.config.settable
 function M.set(path, value)
   if not current then
     return false, { code = 'not_setup', message = 'config is not initialized' }
@@ -756,18 +960,31 @@ function M.set(path, value)
   return true, nil
 end
 
+--- Return the active configuration.
+-- @return table|nil The installed config, or nil before a successful setup.
 function M.get()
   return current
 end
 
+--- Return a fresh copy of the canonical defaults.
+-- @return table Deep copy of the default configuration tree.
 function M.defaults()
   return copy(defaults)
 end
 
+--- Return a copy of the last validation error list.
+-- @return string[] Error strings from the most recent validation, possibly empty.
 function M.errors()
   return copy(last_errors)
 end
 
+--- Extract the forwarded LSP settings subset.
+--
+-- Reads from the active config or defaults and returns only
+-- `strudelLsp.diagnostics.enabled`, a copy of `strudelLsp.diagnostics.severity`
+-- and `strudelLsp.inlayHints.enabled`. Other server settings are deliberately
+-- not forwarded to strudel-lsp-server.
+-- @return table The exact settings table sent to the server.
 function M.lsp_settings()
   local src = (current or defaults).lsp.settings
   local strudelLsp = src.strudelLsp or {}

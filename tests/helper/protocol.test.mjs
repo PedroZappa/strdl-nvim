@@ -1,3 +1,14 @@
+/**
+ * Deterministic unit gate for the `strdl/1` wire protocol and dispatcher.
+ *
+ * Pins envelope builders, strict version and JSON validation, the dispatcher's
+ * error responses, and a dependency-free stdio handshake with the local helper.
+ * The only process spawned is `runtime-helper/index.mjs` via Node; no real
+ * browser, visible window, LSP server, Telescope picker, network listener or
+ * telemetry is involved, so this suite is local and reproducible in the gate.
+ *
+ * @module tests.helper.protocol
+ */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -19,6 +30,7 @@ import { createDispatcher, handleLine } from '../../runtime-helper/index.mjs';
 
 const helperPath = fileURLToPath(new URL('../../runtime-helper/index.mjs', import.meta.url));
 
+/** Envelope, validation, dispatcher and stdio handshake cases. */
 export default [
   {
     name: 'protocol helpers build strict strdl/1 envelopes',

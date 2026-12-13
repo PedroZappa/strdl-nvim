@@ -1,13 +1,48 @@
+/**
+ * Bridges page-side logs and inline visual images into protocol events.
+ *
+ * attachPageEvents() wires Playwright console/pageerror listeners, exposes two
+ * functions into the page for structured log and PNG delivery, and installs an
+ * init script that forwards Strudel's own `strudel.log` DOM events. Inline
+ * images are written to a bounded temporary PNG path and emitted additively;
+ * a failed write never affects audio. The returned function detaches every
+ * listener and removes the exposed bindings.
+ *
+ * @module strdl-helper/events
+ */
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { event } from './protocol.mjs';
 
+/**
+ * Name of the page-exposed function used for structured log delivery.
+ */
 const LOG_BINDING = '__strdlEmitLog';
+
+/**
+ * Name of the page-exposed function used for additive inline PNG delivery.
+ */
 const IMAGE_BINDING = '__strdlEmitInlineImage';
+
+/**
+ * Log severities accepted verbatim before fuzzy keyword fallback.
+ */
 const LEVELS = new Set(['debug', 'info', 'warn', 'error']);
 
 // Bounds for the additive inline-image path. The page mirrors the dimension cap.
+/**
+ * Hard limits applied to inline PNG events and mirrored by the page.
+ *
+ * Oversized payloads, too many distinct widgets, invalid dimensions and
+ * frames arriving faster than max_fps are silently dropped.
+ *
+ * @property {number} max_bytes - Maximum decoded PNG size in bytes.
+ * @property {number} max_dimension - Maximum allowed width or height in pixels.
+ * @property {number} max_widgets - Maximum distinct widget names retained.
+ * @property {number} max_fps - Maximum emissions per widget per second.
+ */
 export const INLINE_IMAGE_LIMITS = Object.freeze({
   max_bytes: 1024 * 1024,
   max_dimension: 1024,
@@ -15,10 +50,33 @@ export const INLINE_IMAGE_LIMITS = Object.freeze({
   max_fps: 60,
 });
 
+/**
+ * Emit a `log` event with a normalised payload.
+ *
+ * Pure with respect to the page: it only builds and forwards an envelope. The
+ * `data` field is passed through unchanged and may be `null`.
+ *
+ * @param {Function} emit - Sink receiving the constructed event envelope.
+ * @param {string} session - Session identifier included in the payload.
+ * @param {string} level - Severity label (`debug`, `info`, `warn` or `error`).
+ * @param {string} message - Human-readable log text.
+ * @param {*} [data=null] - Optional structured detail.
+ * @returns {void} No value; the event is delivered through `emit`.
+ */
 export function emitLog(emit, session, level, message, data = null) {
   emit(event('log', { level, message, data, session }));
 }
 
+/**
+ * Coerce an arbitrary log-level value to a supported severity.
+ *
+ * Exact members of LEVELS pass through; otherwise the lower-cased string is
+ * searched for `error` or `warn`, falling back to `info`. Never throws.
+ *
+ * @param {*} value - Candidate severity from a page log object.
+ * @returns {string} One of `debug`, `info`, `warn` or `error`.
+ * @private
+ */
 function logLevel(value) {
   if (LEVELS.has(value)) {
     return value;
@@ -33,6 +91,18 @@ function logLevel(value) {
   return 'info';
 }
 
+/**
+ * Normalise a page log detail into level, message and data fields.
+ *
+ * Strings and non-objects become `info` entries with no data. For objects,
+ * severity comes from `level` or `type`, the message from `message` or `text`,
+ * and `data` is retained only when primitive-safe; a present `type` is folded
+ * into data so the information is not lost. Never throws.
+ *
+ * @param {*} detail - Raw detail delivered by the page bridge.
+ * @returns {{level: string, message: string, data: *}} Normalised log fields.
+ * @private
+ */
 function normalizeLogDetail(detail) {
   if (typeof detail === 'string') {
     return { level: 'info', message: detail, data: null };
@@ -53,9 +123,27 @@ function normalizeLogDetail(detail) {
   return { level, message, data };
 }
 
+/**
+ * Install a page-side listener that forwards Strudel log events.
+ *
+ * Intended to run via `page.addInitScript()` inside the browser, not in Node.
+ * Uses a WeakSet to deliver each log event only once, even when it is observed
+ * on both `window` and `document`. Forwarding is a no-op until the exposed
+ * LOG_BINDING function exists.
+ *
+ * @returns {void} No value; listeners are registered as a side effect.
+ * @private
+ */
 function installStrudelLogBridge() {
   const bindingName = '__strdlEmitLog';
   const handled = new WeakSet();
+  /**
+   * Forward one DOM log event to the exposed bridge, exactly once.
+   *
+   * @param {Event} logEvent - `strudel.log` event carrying a `detail` payload.
+   * @returns {void} No value; delivery happens through the page binding.
+   * @private
+   */
   const forward = (logEvent) => {
     if (!logEvent || handled.has(logEvent)) {
       return;
@@ -74,6 +162,28 @@ function installStrudelLogBridge() {
   }
 }
 
+/**
+ * Attach all page-side event and image bridges for one session.
+ *
+ * Registers Playwright `console` and `pageerror` listeners, exposes LOG_BINDING
+ * and IMAGE_BINDING into the page, and installs the Strudel log init script.
+ * Console lines containing data URLs are ignored to avoid duplicating inline
+ * images. Images are written synchronously to the OS temp directory with a
+ * PID-qualified name and emitted as `visual_image` events; all validation
+ * failures are additive no-ops. The caller must invoke the returned function
+ * during teardown to remove listeners and bindings.
+ *
+ * @param {object} page - Playwright page, or a test double exposing `on`,
+ *   `exposeFunction` and `addInitScript`.
+ * @param {Function} emit - Sink receiving protocol event envelopes.
+ * @param {string} [session='default'] - Session identifier for emitted events.
+ * @param {object} [options={}] - Test seams.
+ * @param {Function} [options.now] - Clock used for image rate limiting;
+ *   defaults to Date.now.
+ * @returns {Promise<Function>} Async detach function that clears state,
+ *   removes listeners and unregisters exposed bindings.
+ * @see emitLog
+ */
 export async function attachPageEvents(page, emit, session = 'default', options = {}) {
   const detachments = [];
   const imageState = {
@@ -83,6 +193,14 @@ export async function attachPageEvents(page, emit, session = 'default', options 
   };
 
   if (typeof page?.on === 'function') {
+    /**
+     * Emit an `info` log for a page console line, skipping empty and data-URL
+     * lines.
+     *
+     * @param {object} message - Playwright console message with a `text()` method.
+     * @returns {void} No value.
+     * @private
+     */
     const onConsole = (message) => {
       if (typeof message?.text !== 'function') {
         return;
@@ -93,6 +211,13 @@ export async function attachPageEvents(page, emit, session = 'default', options 
       }
       emitLog(emit, session, 'info', text);
     };
+    /**
+     * Emit an `error` log for an uncaught page exception.
+     *
+     * @param {Error|*} error - Page error object; its `message` is preferred.
+     * @returns {void} No value.
+     * @private
+     */
     const onPageError = (error) => {
       emitLog(emit, session, 'error', error?.message ?? String(error));
     };

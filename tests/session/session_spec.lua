@@ -1,3 +1,13 @@
+--- Session persistence, lifecycle and cleanup behaviour.
+--
+-- Covers the `start`, `quit`, `connect` and `disconnect` session states and the
+-- invariant that `disconnect` detaches the transport without killing the
+-- helper, so a later `connect` can reattach. Persistence writes are confined to
+-- a temporary data directory and sessions use the noop provider, so no helper,
+-- Chromium or network resource is started and every case is local and
+-- deterministic.
+-- @module tests.session.session_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -11,6 +21,16 @@ local noop = require('strdl.runtime.noop')
 
 -- Session state is written under stdpath('data'); isolate it from the machine
 -- and from other specs without changing the real user data directory.
+--- Redirect session data to a temporary directory for one case.
+--
+-- Overrides `vim.fn.stdpath` so only `'data'` resolves to a fresh temp dir;
+-- other kinds still delegate to the original function. The returned handle
+-- restores the original `stdpath`, keeping the real user data directory and
+-- other specs untouched. No filesystem cleanup is performed here.
+-- @return table Handle carrying the temp directory and a restore function.
+-- @field string dir Temporary data directory used for session files.
+-- @field function restore Reinstate the original `vim.fn.stdpath`.
+-- @private
 local function isolate_data()
   local original = vim.fn.stdpath
   local dir = vim.fn.tempname() .. '-strdl-session-data'
@@ -28,6 +48,7 @@ local function isolate_data()
   }
 end
 
+--- Persistence is opt-in and refused while disabled.
 test.run('session persistence is opt-in and disabled by default', function()
   test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
   test.eq(config.get().session.persist, false, 'persistence is off by default')
@@ -40,6 +61,7 @@ test.run('session persistence is opt-in and disabled by default', function()
   test.eq(err, 'persistence disabled', 'refusal gives an explicit reason')
 end)
 
+--- Opt-in persistence writes versioned, session-scoped state.
 test.run('opt-in persistence writes versioned, session-scoped state', function()
   test.eq(config.setup({ config_version = 1, session = { persist = true } }), true, 'opt-in config succeeds')
   test.eq(persistence.enabled(), true, 'persistence helper sees the opt-in')
@@ -62,6 +84,7 @@ test.run('opt-in persistence writes versioned, session-scoped state', function()
   test.eq(missing, nil, 'unsaved sessions return no state')
 end)
 
+--- Persistence deletes only the named session file.
 test.run('persistence deletes only the named session file', function()
   local env = isolate_data()
   persistence.save('to-delete', { tempo = 90 })
@@ -75,6 +98,7 @@ test.run('persistence deletes only the named session file', function()
   test.eq(after, 0, 'state file is removed')
 end)
 
+--- The session facade forwards save and load to persistence.
 test.run('session facade delegates save and load to persistence', function()
   local original_save = persistence.save
   local original_load = persistence.load
@@ -99,6 +123,7 @@ test.run('session facade delegates save and load to persistence', function()
   test.eq(loaded.session, 'named', 'session.load forwards the read result')
 end)
 
+--- Named sessions isolate lifecycle state and transport on start and quit.
 test.run('named sessions isolate lifecycle state and transport', function()
   local cfg = config.get()
   local alpha = runtime.new({ name = 'spec_alpha', provider = noop.new(), config = cfg })
@@ -125,6 +150,7 @@ test.run('named sessions isolate lifecycle state and transport', function()
   beta:quit()
 end)
 
+--- api.start reuses an existing named session instead of creating another.
 test.run('api.start reuses an existing named session', function()
   local cfg = config.get()
   local existing = runtime.new({ name = 'spec_existing', provider = noop.new(), config = cfg })
@@ -141,6 +167,7 @@ test.run('api.start reuses an existing named session', function()
   test.eq(state.state, 'ready', 'the reused session is ready')
 end)
 
+--- VimLeavePre quits every owned session and drops consent.
 test.run('VimLeavePre quits every owned session', function()
   -- runtime.setup registers the cleanup autocmd; use the noop provider so the
   -- gate never launches a helper or Chromium.

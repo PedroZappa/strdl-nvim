@@ -1,3 +1,11 @@
+--- Deterministic spec for visual widget detection in source text.
+--
+-- Exercises `strdl.visual.widgets` text detection and parser paths against the
+-- fixture corpus: chained and bare graphics methods, option literals,
+-- multi-line calls, per-occurrence rows and keys. Detection is syntax-only and
+-- local; no real browser, LSP server or evaluation is involved.
+-- @module tests.visual.widgets_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -8,6 +16,7 @@ local widgets = require('strdl.visual.widgets')
 local original_parser = vim.treesitter.get_string_parser
 local original_node_text = vim.treesitter.get_node_text
 
+--- Text detection finds chained and bare graphics methods.
 test.run('text detection finds chained and bare graphics methods', function()
   local calls = widgets.text_detect(table.concat({
     'note("c4 e4")._pianoroll()',
@@ -24,6 +33,7 @@ test.run('text detection finds chained and bare graphics methods', function()
   test.eq(calls[1].source, 'text', 'text detection is labeled')
 end)
 
+--- Option literals are parsed without a Tree-sitter parser.
 test.run('option literals are parsed without a parser', function()
   local calls = widgets.text_detect(
     'note("c4")._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })')
@@ -34,6 +44,7 @@ test.run('option literals are parsed without a parser', function()
   test.eq(calls[1].options.labels, true, 'second boolean option')
 end)
 
+--- Text detection handles formatter-produced multi-line calls.
 test.run('text detection handles formatter-produced multi-line calls', function()
   local calls = widgets.text_detect(table.concat({
     'note("c4 e4 g4")',
@@ -55,6 +66,7 @@ test.run('text detection handles formatter-produced multi-line calls', function(
   test.eq(calls[1].options.id, 1, 'every option survives formatting')
 end)
 
+--- `_animate` is detected with options and a stable fallback label.
 test.run('_animate is detected with options and no quoted pattern', function()
   local calls = widgets.text_detect(table.concat({
     'note("c4")._animate({ smear: 0.25 })',
@@ -67,7 +79,16 @@ test.run('_animate is detected with options and no quoted pattern', function()
   test.eq(calls[2].text, 'animate', 'bare call gets a stable label')
 end)
 
+--- The parser path uses call expressions and member properties.
 test.run('parser path uses call expressions and member properties', function()
+  --- Build a fake Tree-sitter node for the parser-path test.
+  -- @param kind string Node type name.
+  -- @param text string Node text returned by `get_node_text`.
+  -- @param [fields] table<string,any>|nil Named child fields.
+  -- @param [range] number[]|nil Four-element node range.
+  -- @param [children] table[]|nil Child nodes used by `iter_children`.
+  -- @return table Fake node with `type`, `field`, `range` and `iter_children`.
+  -- @private
   local function fake_node(kind, text, fields, range, children)
     return {
       _kind = kind, _text = text, _fields = fields or {}, _range = range or { 0, 0, 0, 1 },
@@ -117,6 +138,7 @@ test.run('parser path uses call expressions and member properties', function()
   vim.treesitter.get_node_text = original_node_text
 end)
 
+--- Fixture descriptors match the expected graphics-method corpus.
 test.run('fixture corpus descriptors match expected methods', function()
   local directory = root .. '/tests/fixtures/inline/'
   local expected = vim.json.decode(table.concat({
@@ -165,8 +187,13 @@ test.run('fixture corpus descriptors match expected methods', function()
   end
 end)
 
+--- Multi-widget fixtures keep source rows and occurrence keys distinct.
 test.run('multi-widget corpus keeps source rows and occurrence keys distinct', function()
   local directory = root .. '/tests/fixtures/inline/'
+  --- Detect widgets in a named inline fixture file.
+  -- @param name string Fixture file name under the inline directory.
+  -- @return table[] Detected widget call descriptors.
+  -- @private
   local function detect(name)
     local file = assert(io.open(directory .. name, 'r'))
     local code = file:read('*a')
@@ -193,6 +220,7 @@ test.run('multi-widget corpus keeps source rows and occurrence keys distinct', f
   test.ok(spaced[2].row - spaced[1].row >= 2, 'source rows include skipped lines')
 end)
 
+--- Single-widget fixtures cover every graphics method.
 test.run('single-widget fixtures cover every graphics method', function()
   local directory = root .. '/tests/fixtures/inline/widgets/'
   for name in pairs(widgets.GRAPHIC_METHODS) do
@@ -208,8 +236,13 @@ test.run('single-widget fixtures cover every graphics method', function()
   end
 end)
 
+--- Stress fixtures layer several widgets on separate rows.
 test.run('stress fixtures layer several widgets on separate rows', function()
   local directory = root .. '/tests/fixtures/inline/widgets/'
+  --- Detect widgets in a named widget fixture file.
+  -- @param name string Fixture file name under the widgets directory.
+  -- @return table[] Detected widget call descriptors.
+  -- @private
   local function calls_of(name)
     local file = assert(io.open(directory .. name, 'r'), 'missing ' .. name)
     local code = file:read('*a')

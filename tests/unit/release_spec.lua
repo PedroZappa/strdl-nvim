@@ -1,9 +1,22 @@
+--- Deterministic unit spec for release metadata and CI/workflow contracts.
+--
+-- Reads repository files to assert compatibility pins, release notes,
+-- roadmap links, CI job matrices, opt-in integration gates, developer targets
+-- and ABI-check coverage. Purely local file inspection; no network or real
+-- tooling is invoked.
+-- @module tests.unit.release_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 
 local test = require('tests.testutil')
 
+--- Read a local repository file into a string, failing loudly when missing.
+-- @param path string Absolute path of the file to read.
+-- @return string Full file contents.
+-- @throws Raises an assertion error when the file cannot be opened.
+-- @private
 local function read(path)
   local file = assert(io.open(path, 'r'), 'missing release artifact: ' .. path)
   local content = file:read('*a')
@@ -88,6 +101,15 @@ end)
 test.run('CI workflow pins the required matrix and stays deterministic', function()
   local workflow = read(root .. '/.github/workflows/test.yml')
 
+  --- Extract one named job block from the CI workflow text.
+  --
+  -- Finds the job's `  <name>:\n` heading and returns the slice up to the next
+  -- job heading, or to end of file for the last job.
+  -- @param name string Job heading to start from.
+  -- @param next_name string|nil Following job heading that ends the block.
+  -- @return string The workflow text for that job.
+  -- @throws Raises an assertion error when either heading is missing.
+  -- @private
   local function job_block(name, next_name)
     local start = assert(workflow:find('  ' .. name .. ':\n', 1, true), 'missing job ' .. name)
     local finish = next_name

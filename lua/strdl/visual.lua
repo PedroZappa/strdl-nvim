@@ -1,3 +1,14 @@
+--- Image-only inline visual orchestration for strdl.nvim.
+--
+-- Coordinates the hidden runtime polling stream, native image rendering and
+-- the source-decoration bridges. Visuals are opt-in (`visual.enable`) and
+-- audio-only by default: nothing is drawn unless the `vim.ui.img` backend is
+-- available and a pattern with a graphics call is evaluated. The helper's
+-- `pattern_events` stream still drives source highlighting independently of
+-- the image backend. The retained `show`/`stop`/`snapshot`/`visibility`
+-- entry points are retired shims that emit compatibility notices.
+-- @module strdl.visual
+
 local M = {}
 
 local runtime = require('strdl.runtime')
@@ -12,11 +23,35 @@ local VIEW = 'steps'
 
 local current = nil
 
+--- Build a visual error table.
+--
+-- Returns the `(err, result)` error shape used by visual callbacks: a table
+-- carrying `code` and `message`. No notification is emitted here.
+-- @param code string Stable error code.
+-- @param message string Human-readable detail.
+-- @return table Error table with `code` and `message` fields.
+-- @private
 local function visual_error(code, message)
   return { code = code, message = message }
 end
 
+--- Emit a visual notification from any event context.
+--
+-- Defers the `vim.notify` call to the main loop when invoked from a fast event
+-- context, where API calls are forbidden. Notifications carry the
+-- 'strdl.nvim visual' title and default to WARN.
+-- @param message string Notification body.
+-- @param level number|nil vim.log.levels value; defaults to WARN.
+-- @note Side effect: a non-modal `vim.notify`, deferred when needed.
+-- @private
 local function notify(message, level)
+  --- Perform the deferred `vim.notify` call.
+  --
+  -- Closure invoked directly or via `vim.schedule` by `notify`, using the
+  -- captured message, level and 'strdl.nvim visual' title.
+  -- @note Takes no parameters and returns nothing; the side effect is a
+  --   notification.
+  -- @private
   local function fire()
     vim.notify(message, level or vim.log.levels.WARN, { title = 'strdl.nvim visual' })
   end
@@ -27,6 +62,17 @@ local function notify(message, level)
   end
 end
 
+--- Dispatch a control request to the current runtime session.
+--
+-- Resolves the session captured at setup and calls `session.control` with a
+-- single-element params array. Reports `session_unavailable` or `control_failed`
+-- through the callback and returns false when no session or method exists.
+-- @param method string Control method name.
+-- @param params table Payload forwarded as `{ params }`.
+-- @param callback function|nil Called as `(err, result)`; defaults to a no-op.
+-- @return boolean True when the call was dispatched without a Lua error.
+-- @note Side effect: sends one control request to the runtime session.
+-- @private
 local function control(method, params, callback)
   local session = current and current.session
   if type(session) ~= 'table' or type(session.control) ~= 'function' then
@@ -44,6 +90,17 @@ end
 
 -- The helper still needs a polling stream to produce visual_image events. It is
 -- a transport pump only; no native/text visual is rendered from it.
+--- Start the hidden helper's visual polling stream for a buffer.
+--
+-- Sends a `start_visual` control request with source 'native', view 'steps',
+-- window 'strdl://visual/native' and the 'buffer' layout. This is a transport
+-- pump only: it produces `visual_image` and `pattern_events` events but renders
+-- no native or text visual itself. FPS comes from `visual.image.fps` (15 by
+-- default).
+-- @param bufnr bufnr|nil Buffer to anchor the stream to.
+-- @return boolean Whether the control request was dispatched.
+-- @note Side effect: one `start_visual` control request to the session.
+-- @see strdl.visual.runtime.on_event
 function M.ensure_inline_stream(bufnr)
   if not current or not current.enabled then
     return false
@@ -58,6 +115,16 @@ function M.ensure_inline_stream(bufnr)
   })
 end
 
+--- Resolve a valid buffer and zero-based row for an image anchor.
+--
+-- Falls back to the configured anchor buffer, then the current buffer, when
+-- `bufnr` is absent or invalid. The row comes from `range.start_row` and is
+-- clamped into the buffer's line range.
+-- @param bufnr bufnr|nil Preferred buffer.
+-- @param range table|nil Event range with an optional numeric `start_row`.
+-- @return bufnr The resolved, valid buffer number.
+-- @return number Clamped zero-based row.
+-- @private
 local function anchor(bufnr, range)
   local target = type(bufnr) == 'number' and bufnr or current.anchor_bufnr
   if not target or not vim.api.nvim_buf_is_valid(target) then
@@ -69,6 +136,12 @@ local function anchor(bufnr, range)
   return target, math.max(0, math.min(math.floor(row), math.max(0, line_count - 1)))
 end
 
+--- Emit a one-time notice that no visual can be shown.
+--
+-- Sets the sticky `notice_sent` flag so the warning is raised at most once per
+-- setup, and explicitly states that audio is unaffected.
+-- @note Side effect: a deferred WARN notification.
+-- @private
 local function no_visual_notice()
   if not current or current.notice_sent then
     return
@@ -78,6 +151,15 @@ local function no_visual_notice()
     .. 'Audio is unaffected.', vim.log.levels.WARN)
 end
 
+--- Install the autocmd group that drives image-only visuals.
+--
+-- Registers `StrdlStatusChanged` (session lifecycle), `StrdlEvalPre` (anchor
+-- capture), `StrdlEvalPost` (start the event stream and note widget
+-- descriptors for the `vim.ui.img` backend) and `VimLeavePre` (shutdown).
+-- Returns false when no augroup is configured.
+-- @return boolean Whether the autocmds were installed.
+-- @note Side effect: creates User and VimLeavePre autocmds in the group.
+-- @private
 local function install_autocmds()
   if not current or not current.augroup then
     return false
@@ -160,6 +242,15 @@ local function install_autocmds()
   })
 end
 
+--- Initialise the visual module and its autocmds.
+--
+-- Shuts down previous state, resolves `cfg.visual` and creates the augroup when
+-- visuals are enabled (the default, disabled only by `visual.enable == false`).
+-- Disabled mode skips all autocmd setup.
+-- @param cfg table|nil Plugin config; `cfg.visual` is the visual subsystem config.
+-- @param options table|nil Options; `session` selects a runtime session.
+-- @return boolean Whether visuals are enabled.
+-- @see strdl.visual.set_enabled
 function M.setup(cfg, options)
   M.shutdown()
   local opts = type(options) == 'table' and options or {}
@@ -180,6 +271,14 @@ function M.setup(cfg, options)
   return current.enabled
 end
 
+--- Apply the current enabled state to bridges and autocmds.
+--
+-- Tears down the existing augroup, then either re-enables the runtime,
+-- visualization-editor and source-highlight bridges and reinstalls autocmds,
+-- or disables those bridges. Enabling re-resolves the runtime instance so a
+-- later `:StrdlVisual on` works after `:StrdlStart`.
+-- @note Side effect: creates/deletes augroups and toggles bridge subsystems.
+-- @private
 local function apply_enabled()
   if not current then
     return
@@ -205,6 +304,13 @@ local function apply_enabled()
   end
 end
 
+--- Enable or disable inline visuals at runtime.
+--
+-- Updates the flag and applies the bridge/autocmd changes. When called from a
+-- fast event context the work is deferred to the main loop so buffer and
+-- autocmd APIs stay legal; the new state is returned immediately.
+-- @param enabled boolean `true` enables visuals; any other value disables them.
+-- @return boolean The resulting enabled state.
 function M.set_enabled(enabled)
   if not current then
     return false
@@ -225,21 +331,69 @@ function M.set_enabled(enabled)
   return current.enabled
 end
 
+--- Report a retired visual command and build its error result.
+--
+-- Emits an INFO notice explaining that visuals are image-only, then returns a
+-- `(nil, error)` pair with code 'retired'.
+-- @param name string Retired command name.
+-- @return nil Always nil as the first result.
+-- @return table Error table with `code = 'retired'` and `name` as message.
+-- @private
 local function compat_notice(name)
   notify(':' .. name .. ' is retired: strdl.nvim renders inline images only. '
     .. 'Evaluate a pattern with a graphics call to see visuals.', vim.log.levels.INFO)
   return nil, visual_error('retired', name .. ' is retired')
 end
 
+--- Retired: `:StrdlVisual` no longer opens a separate visual window.
+--
+-- Compatibility shim delegating to `compat_notice`; inline visuals are
+-- image-only and driven by evaluation.
+-- @param _ any Unused argument kept for compatibility.
+-- @return nil Always nil.
+-- @return table 'retired' error table.
 function M.show(_) return compat_notice('StrdlVisual') end
+--- Retired: `:StrdlVisualStop` is a no-op.
+--
+-- Compatibility shim delegating to `compat_notice`.
+-- @param _ any Unused argument kept for compatibility.
+-- @return nil Always nil.
+-- @return table 'retired' error table.
 function M.stop(_) return compat_notice('StrdlVisualStop') end
+--- Return the legacy visual summary text.
+--
+-- Unlike the other retired entry points this emits no notice; it returns a
+-- single line explaining that visuals are image-only.
+-- @param _ any Unused argument kept for compatibility.
+-- @return table Table with a `text` list of summary lines.
 function M.summary(_)
   return { text = { 'strdl.nvim uses image-only inline visuals; no textual summary.' } }
 end
+--- Retired: `:StrdlVisualSnapshot` is a no-op.
+--
+-- Compatibility shim delegating to `compat_notice`.
+-- @param _ any Unused argument kept for compatibility.
+-- @return nil Always nil.
+-- @return table 'retired' error table.
 function M.snapshot(_) return compat_notice('StrdlVisualSnapshot') end
+--- Retired: visual visibility control is a no-op.
+--
+-- Compatibility shim delegating to `compat_notice`.
+-- @param _ any Unused argument kept for compatibility.
+-- @return nil Always nil.
+-- @return table 'retired' error table.
 function M.visibility(_) return compat_notice('StrdlVisual visibility') end
+--- Retired: manual visual ticks are unnecessary.
+--
+-- Visual refreshes are event-driven; this always returns false.
+-- @return boolean Always false.
 function M.tick() return false end
 
+--- Report the current visual status.
+--
+-- Returns the enabled flag, the configured inline image backend (or false),
+-- the attached session name and the native renderer status. Read-only.
+-- @return table Fields `enable`, `backend`, `session` and `image`.
 function M.status()
   return {
     enable = current and current.enabled or false,
@@ -249,10 +403,23 @@ function M.status()
   }
 end
 
+--- Report whether visuals are enabled (cleanup compatibility shim).
+--
+-- Does not tear down state; use `shutdown` for that. Kept for callers that
+-- invoke cleanup on transport state changes.
+-- @param _ any Unused argument kept for compatibility.
+-- @return boolean Whether visuals are enabled.
+-- @see strdl.visual.shutdown
 function M.cleanup(_)
   return current and current.enabled or false
 end
 
+--- Tear down all visual state.
+--
+-- Deletes the augroup, clears the module state and returns true. Called from
+-- setup, on VimLeavePre and on explicit shutdown.
+-- @return boolean Always true.
+-- @note Side effect: deletes the augroup and drops session references.
 function M.shutdown()
   if current then
     pcall(vim.api.nvim_del_augroup_by_id, current.augroup)

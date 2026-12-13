@@ -1,3 +1,14 @@
+/**
+ * Hidden Chromium lifecycle and local asset serving for the runtime helper.
+ *
+ * Resolves a browser executable, launches it headless and, when no external URL
+ * is supplied, serves the bundled `public/` page over loopback HTTP. A page is
+ * only usable once it exposes `window.strudelMirror`. Audio is never muted at
+ * the launch level; per-session consent is still enforced by the dispatcher.
+ *
+ * @module strdl-helper/browser
+ */
+
 import { execFile } from 'node:child_process';
 import { access, constants, readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -6,10 +17,33 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { ProtocolError } from './protocol.mjs';
 
+/**
+ * Promise-returning form of execFile, used only for `--version` probes.
+ * @private
+ */
 const execFileAsync = promisify(execFile);
+
+/**
+ * Absolute directory of this helper module, used to locate bundled assets.
+ */
 const HELPER_ROOT = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Absolute path of the bundled static site served to the hidden page.
+ */
 const PUBLIC_ROOT = path.join(HELPER_ROOT, 'public');
+
+/**
+ * Candidate executable names in search order when no browser path is supplied.
+ */
 const CHROMIUM_NAMES = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable'];
+
+/**
+ * Content types applied by the local asset server.
+ *
+ * Unknown extensions fall back to `application/octet-stream`; text types carry
+ * an explicit UTF-8 charset so the bundled engine loads consistently.
+ */
 const MIME_TYPES = Object.freeze({
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -19,6 +53,18 @@ const MIME_TYPES = Object.freeze({
   '.png': 'image/png',
 });
 
+/**
+ * Locate the first executable Chromium-like binary on the process PATH.
+ *
+ * Scans each PATH directory in order and tries every name in CHROMIUM_NAMES,
+ * requiring the execute bit. No filesystem writes occur. A failed access is
+ * silently skipped so an absent candidate never aborts the search.
+ *
+ * @returns {Promise<string|null>} Absolute path to an executable candidate, or
+ *   `null` when none is available.
+ * @private
+ * @see resolveChromiumVersion
+ */
 async function findChromiumExecutable() {
   for (const directory of (process.env.PATH || '').split(path.delimiter)) {
     if (!directory) {
@@ -37,6 +83,20 @@ async function findChromiumExecutable() {
   return null;
 }
 
+/**
+ * Report a human-readable Chromium version string for diagnostics.
+ *
+ * Resolution order is an explicit `options.chromium`, then `CHROMIUM_PATH`,
+ * then a PATH search. The binary is invoked with `--version` under a two-second
+ * timeout; any failure (no binary, timeout, non-zero exit) yields `'unknown'`
+ * rather than propagating an error. This function never starts a browser.
+ *
+ * @param {object} [options={}] - Resolution options.
+ * @param {string} [options.chromium] - Explicit executable path; wins over the
+ *   environment and PATH search.
+ * @returns {Promise<string>} First line of `--version` output, or `'unknown'`.
+ * @see createBrowser
+ */
 export async function resolveChromiumVersion(options = {}) {
   const executable = options.chromium || process.env.CHROMIUM_PATH || await findChromiumExecutable();
   if (!executable) {
@@ -54,6 +114,20 @@ export async function resolveChromiumVersion(options = {}) {
   }
 }
 
+/**
+ * Start an ephemeral loopback HTTP server for the bundled static site.
+ *
+ * Binds port 0 on `127.0.0.1`, so the OS chooses a free port. Requests are
+ * confined to PUBLIC_ROOT via a resolved-path prefix check; a path that
+ * escapes the root receives 403 and any read/stat failure receives 404.
+ * Responses disable caching. The returned server is listening and must be
+ * closed by the caller.
+ *
+ * @returns {Promise<import('node:http').Server>} A listening HTTP server; its
+ *   assigned port is available through `server.address().port`.
+ * @throws {Error} If the server cannot bind or emits an `error` before listening.
+ * @private
+ */
 async function serveLocalPage() {
   const root = path.resolve(PUBLIC_ROOT);
   const server = http.createServer(async (request, response) => {
@@ -83,6 +157,17 @@ async function serveLocalPage() {
   return server;
 }
 
+/**
+ * Close a local asset server if it is still listening.
+ *
+ * Safe to call with `null` or an already-closed server; in either case it
+ * resolves without side effects. Waits for the `close` callback so callers can
+ * await complete teardown before returning.
+ *
+ * @param {import('node:http').Server|null} server - Server to close.
+ * @returns {Promise<void>} Resolves once the server is closed or was not open.
+ * @private
+ */
 async function closeServer(server) {
   if (!server || !server.listening) {
     return;
@@ -90,6 +175,31 @@ async function closeServer(server) {
   await new Promise((resolve) => server.close(() => resolve()));
 }
 
+/**
+ * Launch a hidden Chromium browser and open the Strudel engine page.
+ *
+ * The browser is always headless; `--mute-audio` is explicitly removed from
+ * Playwright defaults so audio can be enabled later with consent. If no URL is
+ * provided, serveLocalPage() supplies one. After navigation the page must
+ * expose a ready `window.strudelMirror`; a failure is wrapped in a retryable
+ * `engine_unavailable` ProtocolError together with any reason the page reports.
+ * On any error the browser and local server are closed before rethrowing.
+ *
+ * @param {object} [options={}] - Launch options.
+ * @param {string} [options.chromium] - Explicit browser executable path.
+ * @param {string} [options.url] - External URL to load instead of the bundled
+ *   page; no local server is started when this is set.
+ * @param {string[]} [options.launch_args] - Extra Chromium launch arguments.
+ * @param {number} [options.timeout_ms=10000] - Mirror readiness timeout.
+ * @param {Function} [options.onPage] - Optional hook receiving the new page
+ *   before navigation, used to attach console and event listeners.
+ * @param {Function} [options.chromiumFactory] - Test seam returning a launcher;
+ *   defaults to defaultChromiumFactory().
+ * @returns {Promise<object>} Handle with `page`, `version()` and `close()`.
+ * @throws {ProtocolError} With `browser_unavailable` if launch fails, or
+ *   `engine_unavailable` if the mirror never becomes ready.
+ * @see resolveChromiumVersion
+ */
 export async function createBrowser(options = {}) {
   const launch = options.chromiumFactory ?? defaultChromiumFactory();
   let browser;
@@ -137,7 +247,20 @@ export async function createBrowser(options = {}) {
 
     return {
       page,
+      /**
+       * Return the browser's own version string, or `'unknown'` if unsupported.
+       *
+       * @returns {Promise<string>} Version reported by the browser handle.
+       */
       version: async () => (typeof browser.version === 'function' ? browser.version() : 'unknown'),
+      /**
+       * Close the browser and then the local asset server.
+       *
+       * The server is closed in a `finally` block so a browser close failure
+       * cannot leak the listening socket.
+       *
+       * @returns {Promise<void>} Resolves after both resources are released.
+       */
       close: async () => {
         try {
           await browser.close();
@@ -156,6 +279,18 @@ export async function createBrowser(options = {}) {
   }
 }
 
+/**
+ * Build the default Playwright-based browser launcher.
+ *
+ * Defers importing `playwright-core` until launch time so the helper can run in
+ * modes that never create a browser. A missing installation produces a clear
+ * error instead of an opaque import failure.
+ *
+ * @returns {Promise<Function>} An async launcher accepting Playwright launch
+ *   options and resolving to a browser handle.
+ * @throws {Error} If `playwright-core` cannot be imported.
+ * @private
+ */
 function defaultChromiumFactory() {
   return async (launchOptions) => {
     let playwright;

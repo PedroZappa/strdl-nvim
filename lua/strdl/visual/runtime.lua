@@ -1,3 +1,12 @@
+--- Runtime event bridge for image-only inline visuals.
+--
+-- Subscribes to a runtime session, translates `visual_image` events into
+-- rendered frames and tracks widget anchors for redraws. The bridge is opt-in:
+-- it activates only when `opts.enable == true` and an editor bridge table is
+-- supplied. Helper callbacks arrive in a fast event context, so event handling
+-- is deferred to Neovim's main loop.
+-- @module strdl.visual.runtime
+
 local M = {}
 
 local native_img = require('strdl.visual.native_img')
@@ -22,6 +31,12 @@ local state = {
   setup_opts = nil,
 }
 
+--- Emit a throttled image-backend unavailable notice.
+--
+-- Rate-limits to one warning per five seconds and increments the notice count
+-- reported by `status`. Points the user to `:checkhealth strdl`.
+-- @note Side effect: a safe WARN notification via `strdl.notify`.
+-- @private
 local function unavailable()
   local uv = vim.uv or vim.loop
   local now = uv and type(uv.now) == 'function' and uv.now() or os.time()
@@ -35,6 +50,12 @@ local function unavailable()
     { title = 'strdl.nvim' })
 end
 
+--- Reset all tracked widget and image state.
+--
+-- Drops widget descriptors, image paths/params and active placements, then
+-- clears the renderer's cached images when it exposes `clear_all`.
+-- @note Side effect: clears renderer images; mutates the module state tables.
+-- @private
 local function clear()
   state.widgets = {}
   state.image_paths = {}
@@ -45,11 +66,22 @@ local function clear()
   end
 end
 
+--- Clear rendered images and reset tracked visual state.
+-- @return boolean Always true.
+-- @note Side effect: clears renderer placements and widget state.
+-- @see strdl.visual.runtime.clear
 function M.clear_images()
   clear()
   return true
 end
 
+--- Subscribe to a runtime session's event stream.
+--
+-- Unsubscribes from any previous session first, then subscribes to its events
+-- and routes them through `on_event`. A non-table session detaches only.
+-- @param session table|nil Session exposing `subscribe_events`.
+-- @note Side effect: replaces the stored unsubscribe callback.
+-- @see strdl.visual.runtime.on_event
 function M.attach(session)
   if state.unsubscribe then
     pcall(state.unsubscribe)
@@ -63,6 +95,15 @@ function M.attach(session)
   end
 end
 
+--- Register graphics widget descriptors found in a buffer's pattern.
+--
+-- Converts graphic sections into per-occurrence descriptors keyed as
+-- `name:index`, matching the helper's per-method occurrence key. No-op when the
+-- bridge is disabled or the buffer is invalid.
+-- @param bufnr bufnr Buffer that owns the widgets.
+-- @param sections table[] Graphic sections with `name` and optional `row`.
+-- @return boolean True when at least one descriptor was registered.
+-- @note Side effect: replaces `state.widgets[bufnr]`.
 function M.note_widgets(bufnr, sections)
   if not state.enabled or type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     return false
@@ -90,14 +131,38 @@ function M.note_widgets(bufnr, sections)
   return true
 end
 
+--- Build the per-buffer active-image lookup key.
+-- @param bufnr bufnr Buffer number.
+-- @param key string Widget key.
+-- @return string `bufnr:key` lookup key.
+-- @private
 local function active_key(bufnr, key)
   return tostring(bufnr) .. ':' .. key
 end
 
+--- Test whether an active-image key belongs to a widget type.
+--
+-- Matches both the bare type key and keys with a `:occurrence` suffix.
+-- @param key string Active-image key.
+-- @param widget_type string Graphics method name.
+-- @return boolean True when the key is for that widget type.
+-- @private
 local function belongs_to(key, widget_type)
   return key == widget_type or key:sub(1, #widget_type + 1) == widget_type .. ':'
 end
 
+--- Render a `visual_image` frame at every registered anchor of its widget.
+--
+-- Uses `params.widget_key` to target a single graphics call when present;
+-- otherwise applies the frame to all anchors of the widget type (legacy path).
+-- Clears anchors of the same widget that were not rendered in this frame.
+-- @param widget_type string Graphics method name from the event.
+-- @param params table Event params: `path`, optional `width`, `height`,
+--   `widget_key`, `source` and `seq`.
+-- @return boolean|nil True when a render was attempted and succeeded, false
+--   when an attempt failed, nil when no anchor was registered (normal).
+-- @note Side effects: renderer calls and `state.image_active` updates.
+-- @private
 local function render_image(widget_type, params)
   local path = type(params) == 'table' and params.path or nil
   if not state.image_renderer or type(path) ~= 'string' then
@@ -157,6 +222,15 @@ local function render_image(widget_type, params)
   return next(rendered) ~= nil
 end
 
+--- Handle one runtime event.
+--
+-- Defers the whole handler to the main loop when called from a fast event
+-- context. Only `visual_image` events with string `widget_type` and `path` are
+-- rendered; the latest path and params are cached for later redraws.
+-- @param event table|nil Runtime event payload.
+-- @return boolean True for a deferred event or a rendered frame; false for
+--   non-visual or invalid events.
+-- @see strdl.visual.runtime.render_image
 function M.on_event(event)
   if type(event) ~= 'table' then
     return false
@@ -193,6 +267,11 @@ end
 -- Cursor autocmds run before Neovim paints the screen. Deferring the re-render
 -- lets us re-assert placeholders after the redraw instead of before it, and the
 -- pending flag coalesces bursts of cursor movement into one terminal update.
+--- Coalesce redraw requests onto the main loop.
+--
+-- Schedules at most one `redraw` per burst so cursor autocmds can re-assert
+-- placeholders after Neovim paints. No-op when disabled.
+-- @note Side effect: a `vim.schedule` callback.
 function M.schedule_redraw()
   if state.redraw_pending or not state.enabled then
     return
@@ -207,6 +286,12 @@ end
 -- Terminal redraws during cursor movement can overwrite unicode placeholder
 -- cells with the image's foreground colour. Re-assert cached frames so the
 -- placeholders are restored immediately.
+--- Re-assert cached image frames after a terminal redraw.
+--
+-- Re-renders every active frame so unicode placeholder cells are restored, and
+-- drops active entries for invalid buffers. No-op when disabled or without a
+-- renderer.
+-- @note Side effect: renderer calls; mutates `state.image_active`.
 function M.redraw()
   if not state.enabled or not state.image_renderer then
     return
@@ -237,6 +322,18 @@ function M.redraw()
   end
 end
 
+--- Initialise the visual runtime bridge.
+--
+-- Retains options for later re-enabling, then shuts down existing state.
+-- Enables only when `opts.enable == true` and `opts.editor` is a table. Resolves
+-- the renderer (`opts.image_renderer` or the native module), installs its
+-- autocmds when it is the native module, and watches `VimLeavePre` and
+-- `StrdlStatusChanged` for lifecycle. Attaches to the given or current session.
+-- @param opts table|nil Options: `enable`, `editor`, `image_renderer`,
+--   `image_backend`, `session`.
+-- @return boolean Whether the bridge is enabled.
+-- @note Side effect: creates augroups and renderer autocmds, subscribes to
+--   session events.
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   -- Keep the original options so a later :StrdlVisual on can re-enable the
@@ -281,6 +378,13 @@ function M.setup(opts)
   return true
 end
 
+--- Enable or disable the visual runtime bridge.
+--
+-- Disabling shuts the bridge down; enabling reuses the saved setup options and
+-- the current runtime instance so `:StrdlVisual on` works after `:StrdlStart`.
+-- @param enabled boolean `true` enables the bridge.
+-- @return boolean The resulting enabled state.
+-- @see strdl.visual.runtime.setup
 function M.set_enabled(enabled)
   if enabled ~= true then
     return M.shutdown()
@@ -297,6 +401,12 @@ function M.set_enabled(enabled)
   return M.setup(opts)
 end
 
+--- Report the visual runtime bridge status.
+--
+-- Counts active images and registered widgets and reports the attached session
+-- and throttled notice count. Read-only.
+-- @return table Status with `enable`, `session`, `images`, `widgets` and
+--   `notices`.
 function M.status()
   local active = 0
   for _, entries in pairs(state.image_active) do
@@ -317,6 +427,12 @@ function M.status()
   }
 end
 
+--- Tear down the visual runtime bridge.
+--
+-- Unsubscribes from events, deletes the augroup, clears images and shuts the
+-- renderer down. Idempotent.
+-- @return boolean Always true.
+-- @note Side effect: removes autocmds and renderer state.
 function M.shutdown()
   if state.unsubscribe then
     pcall(state.unsubscribe)

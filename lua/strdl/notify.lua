@@ -1,9 +1,29 @@
+--- Context-aware user notifications for strdl.nvim.
+--
+-- Runtime helpers deliver responses and events from Neovim's fast event
+-- context, where `vim.notify` (`nvim_echo`) is not permitted. This module
+-- defers such notifications to the main loop and isolates the caller from
+-- notification failures. It emits no telemetry.
+-- @module strdl.notify
+
 local M = {}
 
 -- Runtime helpers deliver responses and events from Neovim's fast event
 -- context, where vim.notify (nvim_echo) is not permitted. Defer to the main
 -- loop in that case and never let a notification break a control callback.
+--- Emit a user notification safely from any event context.
+--
+-- Defers `vim.notify` to the main loop when called from Neovim's fast event
+-- context, where `nvim_echo` is forbidden, and wraps the call in `pcall` so a
+-- notification failure never propagates into a runtime control callback.
+-- @param message string|any Text to display.
+-- @param level number|nil Vim log level; defaults to `vim.log.levels.WARN`.
+-- @param opts table|nil Options forwarded verbatim to `vim.notify`.
 function M.safe(message, level, opts)
+  --- Perform the guarded notification call.
+  --
+  -- Wraps `vim.notify` in `pcall` so notification errors never escape.
+  -- @private
   local function fire()
     pcall(vim.notify, message, level or vim.log.levels.WARN, opts or {})
   end

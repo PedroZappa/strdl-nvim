@@ -1,7 +1,21 @@
+--- Fake `strudel-lsp-server@1.5.0` for deterministic LSP client tests.
+--
+-- Mirrors the stdio LSP contract from `docs/PLUGIN_SKELETON.md`: a fixed v1
+-- capability set, request/notification recording, `initialize` and `shutdown`
+-- responses, a `workspace/configuration` server request triggered by
+-- `initialized`, exit dispatch and closing/termination state. No real server
+-- or network is used; all traffic is captured in the caller-supplied `record`.
+-- @module tests.harness.fake_lsp
+
 local M = {}
 
 local lsp = require('strdl.lsp')
 
+--- Advertised v1 LSP capabilities returned by the fake `initialize` response.
+--
+-- Mirrors the published `strudel-lsp-server@1.5.0` surface, including the
+-- semantic-token legend cloned from the `strdl.lsp` v1 constants. Tests may
+-- mutate this table to simulate a server with different capabilities.
 M.capabilities = {
   textDocumentSync = 1,
   completionProvider = { triggerCharacters = { '.' }, resolveProvider = true },
@@ -33,6 +47,18 @@ M.capabilities = {
   renameProvider = { prepareProvider = true },
 }
 
+--- Create a server factory that records LSP traffic into `record`.
+--
+-- The returned function matches the in-process server shape used by the test
+-- transport: it stores the client config, handles `request` and `notify`,
+-- answers `initialize` with `M.capabilities`, answers `shutdown`, routes
+-- `initialized` to a `workspace/configuration` server request and dispatches
+-- `on_exit` for `exit`.
+-- @param record table|nil Recording table; a fresh one is made when omitted.
+-- @field requests table[] Captured `{ method, params }` requests.
+-- @field notifications table[] Captured `{ method, params }` notifications.
+-- @field configuration table|nil Result and error of the configuration request.
+-- @return function Server factory accepting `(dispatchers, client_config)`.
 function M.server(record)
   record = record or {}
   record.requests = {}
@@ -48,6 +74,13 @@ function M.server(record)
 
     local srv = {}
 
+    --- Record an inbound LSP request and answer handled methods.
+    -- @param method string LSP method name.
+    -- @param params table Request parameters.
+    -- @param callback function Called as `(err, result)` for `initialize` and
+    --   `shutdown`; other methods are recorded without a callback.
+    -- @return boolean Always `true` to signal acceptance.
+    -- @return number Monotonic request identifier assigned to this request.
     function srv.request(method, params, callback)
       record.requests[#record.requests + 1] = { method = method, params = params }
       if method == 'initialize' then
@@ -62,6 +95,12 @@ function M.server(record)
       return true, next_id
     end
 
+    --- Record an inbound LSP notification and drive lifecycle side effects.
+    -- @param method string LSP method name.
+    -- @param params table Notification parameters.
+    -- @note `initialized` sends a `workspace/configuration` server request;
+    --   `exit` calls `dispatchers.on_exit(0, 15)`.
+    -- @return boolean Always `true`.
     function srv.notify(method, params)
       record.notifications[#record.notifications + 1] = { method = method, params = params }
       if method == 'initialized' then
@@ -75,10 +114,14 @@ function M.server(record)
       return true
     end
 
+    --- Report whether the fake server has been told to close.
+    -- @return boolean True after `terminate()` was called.
     function srv.is_closing()
       return closing
     end
 
+    --- Mark the fake server as closing.
+    -- @note Mutates the `closing` flag observed by `is_closing()`.
     function srv.terminate()
       closing = true
     end

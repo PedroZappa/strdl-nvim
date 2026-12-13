@@ -1,5 +1,17 @@
+--- In-memory Telescope stub for deterministic picker tests.
+--
+-- Replaces the `telescope*` modules listed in `MODULES` inside `package.loaded`,
+-- faking the picker/finder/previewer/actions contracts used by
+-- `lua/strdl/telescope.lua` and the `strdl` Telescope extension from
+-- `docs/PLUGIN_SKELETON.md`. `install` returns a state table recording the
+-- finder, picker and previewer specs, mapped actions, selection and extension
+-- registration; `restore` reinstates the prior `package.loaded` entries so the
+-- gating suite never needs real Telescope.
+-- @module tests.harness.telescope_stub
+
 local M = {}
 
+--- Telescope module names replaced and restored by `install` / `restore`.
 local MODULES = {
   'telescope',
   'telescope.pickers',
@@ -10,6 +22,18 @@ local MODULES = {
   'telescope.actions.state',
 }
 
+--- Install the Telescope fakes and return an observation state table.
+--
+-- Saves each existing `package.loaded` entry for later restoration, then
+-- supplies fakes for the extension registry, picker, finder, config sorter,
+-- previewer, actions and selection state. The fake picker's `find` invokes
+-- `attach_mappings`, records each mapping and returns the state table.
+-- @param entries any[] Candidate entries used by `get_selected_entry`;
+--   defaults to an empty list.
+-- @return table State with `entries`, `selected`, `maps`, `extension`,
+--   `loaded`, `finder`, `picker`, `previewer`, `found`, `default`, `closed`
+--   and `previous` fields.
+-- @note Mutates `package.loaded`; pair with `M.restore`.
 function M.install(entries)
   local state = {
     entries = entries or {},
@@ -101,6 +125,9 @@ function M.install(entries)
   return state
 end
 
+--- Reinstate the `package.loaded` entries captured by `install`.
+-- @param table|nil state State returned by `install`; nil is a no-op.
+-- @note Mutates `package.loaded` for every module in `MODULES`.
 function M.restore(state)
   if not state then
     return

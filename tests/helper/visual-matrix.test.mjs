@@ -1,3 +1,14 @@
+/**
+ * Deterministic gating specs for the generated visual-matrix checklist.
+ *
+ * Validates that `scripts/visual-matrix.mjs` enumerates every inline graphics
+ * call across the 1-5 layer combinations, renders complete case buffers and
+ * writes stable, versioned files that describe the hidden-engine visual
+ * contract. Generation uses temporary directories and local fakes only —
+ * never a real browser capture, LSP server, network or visible window.
+ *
+ * @module tests.helper.visual-matrix
+ */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -17,6 +28,12 @@ import {
   renderCase,
 } from '../../scripts/visual-matrix.mjs';
 
+/**
+ * Canonical set of inline graphics methods the matrix catalogue must cover.
+ *
+ * An explicit list keeps the gate honest: adding a widget without extending
+ * the generated combinations and case buffers fails the coverage assertion.
+ */
 const EXPECTED_METHODS = [
   '_pianoroll', '_punchcard', '_spiral', '_pitchwheel', '_scope', '_spectrum', '_animate',
 ];

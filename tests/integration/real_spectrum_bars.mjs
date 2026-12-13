@@ -1,4 +1,15 @@
 #!/usr/bin/env node
+/**
+ * Real-engine animated-bar check for two inline `_spectrum()` widgets.
+ *
+ * OPT-IN real-engine check, gated by `STRDL_REAL_SPECTRUM_BARS=1`. It drives
+ * a real hidden/headless Chromium engine and is NEVER part of `make check` or
+ * `make verify`. Audio starts here, so explicit session consent is granted
+ * locally via `consent { autoplay: true }` for this run only. No visible
+ * window, network fetch, telemetry or composition data leaves the machine.
+ *
+ * @module tests/integration.real_spectrum_bars
+ */
 // Opt-in real bar check for two inline _spectrum() widgets. Never called by
 // tests/run.sh. It grants session audio consent locally, starts the two
 // self-contained synth lines in tests/fixtures/inline/widgets/widget-spectrum-live.strudel,
@@ -18,10 +29,32 @@ import { request } from '../../runtime-helper/protocol.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
+/**
+ * Absolute path to the two-spectrum fixture driven with audio during this check.
+ */
 const FIXTURE = path.resolve(HERE, '../fixtures/inline/widgets/widget-spectrum-live.strudel');
+
+/**
+ * Upper bound in milliseconds for the first keyed frames to appear.
+ */
 const WAIT_MS = 8000;
+
+/**
+ * Duration in milliseconds of the animation sampling window.
+ */
 const SAMPLE_MS = 3000;
 
+/**
+ * Print a SKIP notice and terminate with success when a gate is unavailable.
+ *
+ * Opt-in checks must never fail a normal test run: when a required environment
+ * variable, dependency, asset or browser is missing, the script exits with
+ * status 0 after reporting why. Called during module setup, before any engine
+ * is launched.
+ *
+ * @param {string} reason - Human-readable reason printed to stdout.
+ * @returns {never} Does not return; exits the process with status 0.
+ */
 function skip(reason) {
   console.log(`SKIP: ${reason}`);
   process.exit(0);
@@ -40,6 +73,16 @@ for (const relative of ['public/vendor/@strudel/web.js', 'public/vendor/@strudel
     skip(`bundled local Strudel asset is missing: ${relative}`);
   }
 }
+/**
+ * Locate an executable on PATH.
+ *
+ * Splits PATH on the platform delimiter, skips empty entries and returns the
+ * first candidate for which accessSync reports X_OK. Nothing is installed; a
+ * missing binary yields null so the caller can skip the opt-in check.
+ *
+ * @param {string} name - Executable file name to look for.
+ * @returns {string|null} Absolute path to the first executable, or null.
+ */
 function executableOnPath(name) {
   for (const directory of (process.env.PATH || '').split(path.delimiter)) {
     if (!directory) continue;
@@ -61,6 +104,18 @@ if (!chromium) {
   skip('no headless Chromium executable found; set CHROMIUM_PATH to a local browser');
 }
 
+/**
+ * Validate a helper response envelope and unwrap its result.
+ *
+ * Rejects envelopes that are missing or carry a version other than
+ * `strdl/1`, then rejects any `ok: false` response by formatting its error code
+ * and message. On success returns `result`, or an empty object when absent.
+ *
+ * @param {object} response - Decoded response envelope from the helper.
+ * @param {string} method - Method name used to prefix error messages.
+ * @returns {object} The response `result`, or an empty object when absent.
+ * @throws {Error} On an unexpected version or an unsuccessful response.
+ */
 function expectOk(response, method) {
   if (!response || response.version !== 'strdl/1') {
     throw new Error(`${method}: unexpected envelope version`);
@@ -72,11 +127,25 @@ function expectOk(response, method) {
   return response.result || {};
 }
 
+/**
+ * Hash-snapshotted visual frames and eval-error codes collected from the helper.
+ */
 const frames = [];
 const evalErrors = [];
 let dispatcher = null;
 let nextId = 1;
 
+/**
+ * Snapshot each inline visual image together with a short content hash.
+ *
+ * The helper rewrites one local PNG path per widget, so the bytes are hashed as
+ * the event arrives rather than after the run. A failed read yields an empty
+ * hash that later assertions treat as a missing frame. `eval_error` codes are
+ * collected separately; other events are ignored.
+ *
+ * @param {object} envelope - Decoded event envelope from the helper.
+ * @returns {void} No return value; `frames` and `evalErrors` are mutated.
+ */
 function emit(envelope) {
   if (!envelope || typeof envelope.event !== 'string') return;
   if (envelope.event === 'visual_image') {
@@ -93,6 +162,18 @@ function emit(envelope) {
   if (envelope.event === 'eval_error') evalErrors.push(String(envelope.params?.code || 'eval_error'));
 }
 
+/**
+ * Build an engine whose close() also detaches page event listeners.
+ *
+ * Launches the hidden browser with the resolved helper options, attaches the
+ * module's `emit` callback to each page and creates a real Strudel engine for
+ * the session. Returned `close()` detaches events before closing the engine and
+ * browser so no callbacks outlive the run.
+ *
+ * @param {object} resolved - Resolved helper options forwarded to createBrowser().
+ * @param {{session: string}} context - Session context holding the session id.
+ * @returns {Promise<object>} Engine whose close() tears down all resources.
+ */
 const engineFactory = async (resolved, { session }) => {
   let detach = null;
   const hidden = await createBrowser({
@@ -113,13 +194,43 @@ const engineFactory = async (resolved, { session }) => {
   };
 };
 
+/**
+ * Send a protocol request with a monotonically increasing id.
+ *
+ * Wraps `request()` and the dispatcher so each verification step uses a unique
+ * identifier and a `strdl/1` envelope. Requires `dispatcher` to have been
+ * created by main() before the first call.
+ *
+ * @param {string} method - Non-empty protocol method name.
+ * @param {object} [params={}] - JSON-serialisable request parameters.
+ * @returns {Promise<object>} Response envelope from the helper.
+ */
 function dispatch(method, params = {}) {
   return dispatcher.dispatch(request(nextId++, method, params));
 }
 
+/**
+ * Poll a predicate until it succeeds or the timeout expires.
+ *
+ * The predicate is evaluated immediately and then on a short timer. On success
+ * the promise resolves with no value; if the deadline passes it rejects with an
+ * Error naming `label`. This waits for asynchronous helper events without
+ * adding a protocol method.
+ *
+ * @param {function(): boolean} predicate - Condition checked on each poll.
+ * @param {string} label - Description used in the timeout error message.
+ * @param {number} timeoutMs - Deadline in milliseconds from the first check.
+ * @returns {Promise<void>} Resolves when the predicate becomes true.
+ * @throws {Error} If the predicate is still false at the deadline.
+ */
 function waitFor(predicate, label, timeoutMs) {
   return new Promise((resolve, reject) => {
     const deadline = Date.now() + timeoutMs;
+    /**
+     * Poll once and reschedule until success or the deadline expires.
+     *
+     * @returns {void} No return value; settles the outer promise instead.
+     */
     const check = () => {
       if (predicate()) {
         resolve();
@@ -135,6 +246,15 @@ function waitFor(predicate, label, timeoutMs) {
   });
 }
 
+/**
+ * Group captured spectrum-frame hashes by widget key.
+ *
+ * Only canvas `_spectrum` frames are considered. Each key maps to a Set of
+ * short content hashes, so repeated frames with identical pixels collapse while
+ * real animation produces several hashes per widget.
+ *
+ * @returns {Map<string, Set<string>>} Hash sets keyed by widget identifier.
+ */
 function hashesByKey() {
   const byKey = new Map();
   for (const frame of frames) {
@@ -145,6 +265,17 @@ function hashesByKey() {
   return byKey;
 }
 
+/**
+ * Run the animated-bar sequence for the two inline spectrum widgets.
+ *
+ * Grants session audio consent, evaluates the fixture with autostart, samples
+ * keyed spectrum frames over time and requires each widget to animate, return
+ * to a shared empty baseline during rests and produce a signal-unique frame.
+ *
+ * @returns {Promise<void>} Resolves after the sampling assertions pass.
+ * @throws {Error} When consent is refused, fewer than two keys appear or a
+ *   widget's frames never change.
+ */
 async function main() {
   dispatcher = createDispatcher({ emit, chromium, engineFactory });
   console.log('INFO: local hidden engine; session audio consent granted for this run only');

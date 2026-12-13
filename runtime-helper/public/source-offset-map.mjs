@@ -1,9 +1,39 @@
+/**
+ * Offset translation for generated `stack(...)` evaluation programs.
+ *
+ * combinePatternLines in public/index.html rewrites multi-line evaluations into
+ * a `stack(...)` program. Strudel reports source locations relative to that
+ * generated program, but the editor maps them against the user's buffer, so
+ * this module builds a bounded translator that converts generated offsets back
+ * into original source offsets for `pattern_events`. It is pure and
+ * dependency-free so the deterministic gate can check it without a browser.
+ *
+ * @module strdl-helper/public/source-offset-map
+ */
 // Multi-line evaluations are rewritten into a `stack(...)` program by
 // combinePatternLines in public/index.html. Strudel reports source locations
 // relative to that generated program, but the editor maps them against the
 // user's buffer. Build a bounded offset translator so pattern_events carry
 // offsets in the original code. Pure and dependency-free for the gate.
 
+/**
+ * Build a translator from generated-program offsets to original source offsets.
+ *
+ * Each evaluated line is matched to the original source line with the longest
+ * common trimmed prefix (trailing commas and a trailing semicolon are ignored),
+ * and that prefix's characters are mapped one-to-one to absolute offsets in the
+ * user's text, starting after leading whitespace. Synthetic characters such as
+ * `stack(`, commas and newlines inherit the last matched source offset so an
+ * offset inside a generated line cannot point past its source line. The returned
+ * function clamps non-finite input to 0, clamps indices to the evaluated text
+ * length, and clamps output to the source length.
+ *
+ * @param {any} code - Original user source text, coerced with String().
+ * @param {any} evaluatedCode - Generated `stack(...)` program, coerced with
+ *   String().
+ * @returns {function(number):number} Function mapping an offset in
+ *   `evaluatedCode` to an offset in `code`; never throws for bad offsets.
+ */
 export function buildSourceOffsetMap(code, evaluatedCode) {
   const source = String(code || '');
   const evaluated = String(evaluatedCode || '');

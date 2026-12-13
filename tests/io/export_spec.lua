@@ -1,3 +1,12 @@
+--- Unit specs for export defaults, consent gates and audio knobs.
+--
+-- Covers explicit I/O and audio configuration defaults and validation,
+-- disabled exports that never reach the helper, WAV/PNG/event exports through
+-- the shared gate, local path boundaries via `tests.harness.export_sink`, and
+-- forwarding of audio knobs in the handshake and connect envelopes. The spec
+-- is deterministic and local: it uses a fake helper and temp-path sinks, with
+-- no real export, browser, network or file side effects outside those paths.
+-- @module tests.io.export_spec
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -16,6 +25,14 @@ local HELLO = {
   capabilities = { osc = true, midi = true, export = { 'wav', 'png', 'events' } },
 }
 
+--- Build a validated configuration from test overrides.
+--
+-- Fills a default `runtime.timeout_ms` so the fake transport never blocks, and
+-- merges all non-`runtime` keys unchanged.
+-- @param overrides table|nil Partial config overrides.
+-- @return boolean Whether validation succeeded.
+-- @return table The validated config on success, or a list of errors.
+-- @private
 local function setup_config(overrides)
   overrides = overrides or {}
   local runtime_overrides = overrides.runtime or {}
@@ -29,6 +46,14 @@ local function setup_config(overrides)
   return config.setup(opts)
 end
 
+--- Build a stateful auto-responder emulating an export-capable helper.
+--
+-- Handles handshake, consent and export/IO methods; WAV bytes are written only
+-- into the configured in-memory sink, so no file outside a temp path is
+-- touched. Evaluation autostart is refused until consent is granted.
+-- @param state table Mutable state tracking consent, export counts and the sink.
+-- @return function Responder invoked as `(envelope, helper)`.
+-- @private
 local function standard_responder(state)
   return function(envelope, helper)
     local method = envelope.method
@@ -72,6 +97,11 @@ local function standard_responder(state)
   end
 end
 
+--- Create a runtime session bound to the fake helper's transport.
+-- @param helper table Fake helper exposing a `transport`.
+-- @param cfg table Validated configuration.
+-- @return table The session returned by `runtime.setup`.
+-- @private
 local function new_session(helper, cfg)
   return runtime.setup({
     config = cfg,
@@ -81,6 +111,10 @@ local function new_session(helper, cfg)
   })
 end
 
+--- Load `strdl.export` or fail the current case.
+-- @return table The `strdl.export` module.
+-- @throws Error at the caller's level when the module cannot be required.
+-- @private
 local function export_module()
   local ok, module = pcall(require, 'strdl.export')
   if not ok then

@@ -1,3 +1,11 @@
+--- Telescope snippet picker integration under a local stub.
+--
+-- Exercises the `strdl` Telescope extension's registration, snippet listing,
+-- preview and secondary mappings. Telescope is optional: every call goes
+-- through a local stub, so no real Telescope, browser or network resource is
+-- used and the results stay deterministic.
+-- @module tests.picker.telescope_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -10,6 +18,15 @@ local stub = require('tests.harness.telescope_stub')
 
 local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 
+--- Run a case with the Telescope stub installed, then restore state.
+--
+-- Installs the stub, calls `fn` under `pcall` and always restores the stub
+-- before rethrowing an error, so a failed assertion cannot leak editor state
+-- into the next case. Assertions belong inside `fn`.
+-- @param fn function Callback receiving the stub state table.
+-- @return nil No value; results are asserted inside `fn`.
+-- @throws any Rethrows the callback's error after the stub is restored.
+-- @private
 local function with_stub(fn)
   local state = stub.install()
   local ok, err = pcall(fn, state)
@@ -19,6 +36,7 @@ local function with_stub(fn)
   end
 end
 
+--- The Telescope extension registers, loads and lists snippets in order.
 test.run('the strdl Telescope extension registers and lists snippets', function()
   snippets._reset()
   test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
@@ -49,6 +67,7 @@ test.run('the strdl Telescope extension registers and lists snippets', function(
   end)
 end)
 
+--- Telescope preview and mappings reuse the shared snippet actions.
 test.run('the Telescope preview and mappings use shared snippet actions', function()
   snippets._reset()
   test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')

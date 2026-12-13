@@ -1,3 +1,11 @@
+--- Registry of native pattern visualizers.
+--
+-- Re-exports the roll-based views (`roll`, `pianoroll`, `punchcard`,
+-- `spiral`), the analyser views (`scope`, `spectrum`), the pitch wheel and the
+-- animation adapter. Each visualizer consumes a hidden-engine graphics-call
+-- payload and returns backend-independent operations plus a `meta` summary.
+-- @module strdl.visualization.visualizers
+
 local M = {}
 
 M.roll = require('strdl.visualization.visualizers.roll')

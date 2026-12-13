@@ -1,3 +1,15 @@
+--- Editor source bridge: mapping pattern `source` ranges to editor decorations.
+--
+-- Validates that mini notation spans become source decorations, that duplicate
+-- or unresolvable ranges are dropped rather than guessed, that a missing source
+-- anchor clears stale decorations, and that pattern events subscribe through
+-- the runtime session while image events are ignored. Decorations are separate
+-- from the `strdl://visual/draw|hydra|native` windows and their
+-- `float|split|buffer|focus` layouts.
+-- Specs use deterministic local fakes only: no real browser, visible window,
+-- network or telemetry.
+-- @module tests.visualization.editor
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -7,6 +19,13 @@ local viz = require('strdl.visualization')
 
 local buffers = {}
 
+--- Create a temporary source buffer for source-range decoration specs.
+--
+-- Registers the buffer in the module-level `buffers` list for cleanup after the
+-- spec run. Default lines mimic a short Strudel pattern.
+-- @param lines string[]|nil Buffer lines; defaults to a two-line pattern.
+-- @return bufnr The newly created temporary buffer number.
+-- @private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -14,6 +33,17 @@ local function scratch(lines)
   return bufnr
 end
 
+--- Build fake editor, provider and source-map dependencies for the bridge.
+--
+-- Records every provider `apply`, `clear` and `unregister` call in `calls`,
+-- returns `spans` as mini notation spans and resolves the source anchor from
+-- `anchor` so source-range mapping stays deterministic.
+-- @param calls table Accumulator for recorded provider calls.
+-- @param spans table Mini notation spans returned by the fake editor.
+-- @param anchor table Source anchor returned by the fake source map.
+-- @return table Fake editor subsystem.
+-- @return table Fake source map used to translate source ranges.
+-- @private
 local function harness(calls, spans, anchor)
   local provider = {
     apply = function(_, bufnr, entries)
@@ -45,6 +75,12 @@ local function harness(calls, spans, anchor)
   return editor, map
 end
 
+--- Build a raw pattern event carrying an explicit mini notation source range.
+--
+-- @param source_start number Start offset of the source range.
+-- @param source_end number End offset of the source range.
+-- @return table Raw event with `source_range` for decoration mapping.
+-- @private
 local function event(source_start, source_end)
   return { begin = 0, duration = 1,
     source_range = { start = source_start, ['end'] = source_end } }

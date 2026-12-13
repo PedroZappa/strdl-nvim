@@ -1,3 +1,11 @@
+--- Offline Strudel method reference generated from vendored Strudel documentation.
+--
+-- Loads a JSON catalogue from the runtime path, indexes names and synonyms for
+-- lookup, and renders short hover context or full detail panels. The LSP stays
+-- authoritative; this provider only appends documentation when opted in. Data
+-- loads are lazy, bounded and failures are reported once via a WARN notice.
+-- @module strdl.reference
+
 local M = {}
 
 local DEFAULT_PATH = 'lua/strdl/data/reference.json'
@@ -18,11 +26,24 @@ local state = {
   notified = false,
 }
 
+--- Locate the bundled reference data file on the runtime path.
+--
+-- Uses `nvim_get_runtime_file` for the canonical data path so plugin managers
+-- and custom runtime paths resolve identically. No file is opened here.
+-- @return string|nil First matching path, or nil when not on the runtime path.
+-- @private
 local function default_path()
   local found = vim.api.nvim_get_runtime_file(DEFAULT_PATH, false)
   return found[1]
 end
 
+--- Emit a single non-modal warning about unavailable reference data.
+--
+-- Sets the module's notified flag so repeated load failures do not spam the
+-- user. The message is prefixed with the plugin name.
+-- @param string message Reason the data could not be loaded.
+-- @note Side effect: one `vim.notify` WARN and a module state mutation.
+-- @private
 local function notify_once(message)
   if state.notified then
     return
@@ -32,6 +53,13 @@ local function notify_once(message)
     vim.log.levels.WARN, { title = 'strdl.nvim' })
 end
 
+--- Register a lowercase reference key in the lookup index.
+--
+-- Empty or non-string keys are ignored. The first entry registered for a key
+-- wins, so canonical names and synonyms cannot overwrite earlier entries.
+-- @param string key Name or synonym to index.
+-- @param table entry Reference entry stored under the key.
+-- @private
 local function add_index(key, entry)
   if type(key) ~= 'string' or key == '' then
     return
@@ -42,6 +70,14 @@ local function add_index(key, entry)
   end
 end
 
+--- Configure the reference module and clear any loaded data.
+--
+-- Accepts an optional explicit data path; passing nil reverts to the bundled
+-- file on the runtime path. All cached data, index, error and notice state is
+-- reset so a later `load()` re-reads from the new source.
+-- @param table|nil opts Options: `path` string overrides the data file.
+-- @return boolean Always true.
+-- @see strdl.reference.load
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   state.path = type(opts.path) == 'string' and opts.path or nil
@@ -52,6 +88,13 @@ function M.setup(opts)
   return true
 end
 
+--- Lazily load and validate the reference dataset.
+--
+-- Reads the configured or bundled JSON file once, accepts versions 1 and 2
+-- with an `entries` array, and builds a lowercase index of names and synonyms.
+-- Missing, unopenable or invalid data sets a sticky error and emits one WARN.
+-- @return boolean True when data is available, false after a failure.
+-- @note Side effect: populates module state and may notify once.
 function M.load()
   if state.data then
     return true
@@ -93,6 +136,13 @@ function M.load()
   return true
 end
 
+--- Look up a single reference entry by name or synonym.
+--
+-- Matching is case-insensitive after trimming to a non-empty string. Loading
+-- is implicit; an unavailable dataset yields nil without further notices.
+-- @param string word Word to look up.
+-- @return table|nil Matching reference entry, or nil when absent.
+-- @see strdl.reference.load
 function M.lookup(word)
   if type(word) ~= 'string' or word == '' or not M.load() then
     return nil
@@ -100,6 +150,11 @@ function M.lookup(word)
   return state.index[word:lower()]
 end
 
+--- Return all loaded reference entries.
+--
+-- Produces a shallow list copy of the dataset entries in their source order.
+-- Triggers a lazy load; returns an empty list when data is unavailable.
+-- @return table[] Reference entries, possibly empty.
 function M.entries()
   if not M.load() then
     return {}
@@ -111,6 +166,11 @@ function M.entries()
   return out
 end
 
+--- Count reference entries per category.
+--
+-- Entries without a string category are grouped under `'Pattern'`. The result
+-- is sorted by category name and derived entirely from the offline dataset.
+-- @return table[] Rows shaped `{ name = string, count = number }`.
 function M.categories()
   local counts = {}
   for _, entry in ipairs(M.entries()) do
@@ -128,6 +188,14 @@ end
 -- A query matches when its characters appear in order in the name, in any
 -- synonym or in any tag. Case is ignored; synonyms and tags are first-class
 -- search keys.
+--- Match a query as an ordered subsequence of a reference string.
+--
+-- Case is ignored; every query character must appear in order in the text.
+-- An empty query matches everything. Used against names, synonyms and tags.
+-- @param any text Value to search, converted with `tostring`.
+-- @param string query Lowercased query characters.
+-- @return boolean True when the query is a subsequence of `text`.
+-- @private
 local function fuzzy_match(text, query)
   if query == '' then
     return true
@@ -144,6 +212,13 @@ local function fuzzy_match(text, query)
   return true
 end
 
+--- Test whether a reference entry matches a filter query.
+--
+-- Applies the same subsequence match to the entry name, each synonym and each
+-- tag. A non-table entry never matches; an empty query matches all entries.
+-- @param table entry Reference entry to test.
+-- @param string|nil query Case-insensitive filter, empty means no filter.
+-- @return boolean True when any searchable field matches.
 function M.matches(entry, query)
   if type(entry) ~= 'table' then
     return false
@@ -172,6 +247,15 @@ function M.matches(entry, query)
   return false
 end
 
+--- Extract the identifier under a buffer position.
+--
+-- Reads one line without modifying the buffer. Word characters are letters,
+-- digits and underscore; the column is clamped to the line bounds. Invalid
+-- buffers or non-numeric rows yield nil.
+-- @param bufnr bufnr Buffer to read.
+-- @param number row Zero-based line index.
+-- @param number col Byte column within the line.
+-- @return string|nil The identifier at the position, or nil when empty.
 function M.word_at(bufnr, row, col)
   if not vim.api.nvim_buf_is_valid(bufnr) or type(row) ~= 'number' then
     return nil
@@ -197,6 +281,15 @@ end
 -- Wrap each source line on its own. The generated dataset keeps paragraph and
 -- list breaks as newlines, so reflowing the whole description as one paragraph
 -- would turn structured docs back into a run-on line.
+--- Wrap prose into display lines while preserving source line breaks.
+--
+-- Each input line is wrapped independently so paragraph and list breaks in the
+-- generated dataset remain visible; blank input lines become blank output
+-- lines. Width is measured in bytes for these ASCII-oriented documents.
+-- @param any text Text to wrap; nil becomes an empty string.
+-- @param number width Maximum characters per output line.
+-- @return string[] Wrapped lines, empty when the text is empty.
+-- @private
 local function wrap(text, width)
   local lines = {}
   local value = tostring(text or '')
@@ -230,6 +323,13 @@ local function wrap(text, width)
   return lines
 end
 
+--- Append a line to a bounded hover-context list.
+--
+-- Silently drops lines once the list reaches `MAX_LINES` so hover output stays
+-- short. Mutates the supplied list in place.
+-- @param string[] lines Accumulator of hover lines.
+-- @param string value Line to append when room remains.
+-- @private
 local function push(lines, value)
   if #lines < MAX_LINES then
     lines[#lines + 1] = value
@@ -238,6 +338,17 @@ end
 
 -- Appended to editor hover by the opt-in reference provider. LSP remains
 -- authoritative; this never replaces or overrides its result.
+--- Build a short reference hover for the word under a buffer position.
+--
+-- Appended to editor hover by the opt-in reference provider; LSP results stay
+-- authoritative and are never replaced. Output is capped at `MAX_LINES` and
+-- includes a title, wrapped description, bounded parameters, tags, aliases
+-- and the first example.
+-- @param bufnr bufnr Buffer containing the word.
+-- @param number row Zero-based line index.
+-- @param number col Byte column within the line.
+-- @return string[]|nil Formatted hover lines, or nil for an unknown word.
+-- @see strdl.reference.word_at
 function M.context(bufnr, row, col)
   local word = M.word_at(bufnr, row, col)
   local entry = M.lookup(word)
@@ -272,17 +383,36 @@ function M.context(bufnr, row, col)
   return #lines > 0 and lines or nil
 end
 
+--- Build a full reference detail panel for a word.
+--
+-- Renders the legacy v1 layout for version-1 datasets and a web-REPL-style
+-- panel for v2. Output is bounded by `MAX_DETAIL_LINES` and caps parameters,
+-- returns and examples. No editor state is changed.
+-- @param string word Name or synonym to describe.
+-- @return string[]|nil Detail lines, or nil for an unknown word.
+-- @see strdl.reference.lookup
 function M.detail(word)
   local entry = M.lookup(word)
   if not entry then
     return nil
   end
   local lines = {}
+  --- Append a line to the bounded detail accumulator.
+  --
+  -- Stops adding once `MAX_DETAIL_LINES` is reached. Mutates the local `lines`
+  -- table; no other state is touched.
+  -- @param string value Line to append when room remains.
+  -- @private
   local function add(value)
     if #lines < MAX_DETAIL_LINES then
       lines[#lines + 1] = value
     end
   end
+  --- Append a blank separator after non-empty detail content.
+  --
+  -- Avoids leading and duplicate blank lines between detail sections.
+  -- @note Takes no parameters; mutates the local detail line list.
+  -- @private
   local function separate()
     if #lines > 0 and lines[#lines] ~= '' then
       add('')
@@ -363,6 +493,11 @@ function M.detail(word)
   return lines
 end
 
+--- Report the lazy-load state of the offline reference dataset.
+--
+-- Describes whether data is loaded, its entry count, the number of indexed
+-- keys and the last load error, without triggering a load or mutating state.
+-- @return table<string,any> Fields `loaded`, `entries`, `indexed` and `error`.
 function M.status()
   return {
     loaded = state.data ~= nil,
@@ -372,6 +507,11 @@ function M.status()
   }
 end
 
+--- Reset all reference module state.
+--
+-- Re-runs `setup` with empty options, clearing cached data, index, custom path
+-- and the one-shot notice flag. Used on plugin teardown and reload.
+-- @see strdl.reference.setup
 function M.shutdown()
   M.setup({})
 end

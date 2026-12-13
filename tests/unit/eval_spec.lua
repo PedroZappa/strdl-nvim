@@ -1,3 +1,12 @@
+--- Deterministic unit spec for the evaluation subsystem of strdl.nvim.
+--
+-- Exercises explicit-`bufnr` evaluation, scope resolution, safety refusals,
+-- the `latest` in-flight policy, bounded history and auto-eval semantics
+-- through a fake runtime adapter. No-argument eval means whole `buffer`, and
+-- auto-eval is `refresh_only` and never autostarts a set. Runs locally with no
+-- real browser, LSP server, network access or telemetry.
+-- @module tests.unit.eval_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -9,6 +18,17 @@ local eval = require('strdl.eval')
 local ts = require('strdl.ts')
 local ui = require('strdl.ui')
 
+--- Build a fake runtime adapter that records evaluation requests.
+--
+-- Returns an adapter implementing the runtime provider contract with no real
+-- helper process. When `deferred` is true, evaluate callbacks are parked in the
+-- returned `pending` list instead of completing immediately, so tests can drive
+-- in-flight and supersession behaviour deterministically.
+-- @param deferred boolean|nil Whether to defer evaluate callbacks.
+-- @return table The fake adapter.
+-- @return table Request records holding `code` and a deep-copied `meta`.
+-- @return table Pending deferred callbacks in arrival order.
+-- @private
 local function make_adapter(deferred)
   local requests = {}
   local pending = {}
@@ -51,6 +71,16 @@ local function make_adapter(deferred)
   return adapter, requests, pending
 end
 
+--- Configure config, Tree-sitter, evaluation and a ready fake session.
+--
+-- Applies `config_version = 1` with a custom provider, optionally applies
+-- runtime overrides, resets evaluation state, then starts the fake session and
+-- grants explicit autoplay consent before each scenario.
+-- @param adapter table Fake runtime adapter from `make_adapter`.
+-- @param runtime_overrides table|nil Extra keys merged into `runtime` config.
+-- @return table The resolved configuration.
+-- @return table The ready, consented fake session.
+-- @private
 local function setup_runtime(adapter, runtime_overrides)
   local opts = {
     config_version = 1,
@@ -81,6 +111,14 @@ local function setup_runtime(adapter, runtime_overrides)
   return cfg, session
 end
 
+--- Create a visible scratch buffer containing Strudel source lines.
+--
+-- Opens a new buffer, sets its filetype to `strudel` and fills it with the
+-- supplied lines. The buffer is deliberately visible so line and selection
+-- scopes can be resolved against a window.
+-- @param lines string[] Buffer lines to install.
+-- @return bufnr The new buffer number.
+-- @private
 local function new_buffer(lines)
   vim.cmd('enew!')
   local bufnr = vim.api.nvim_get_current_buf()
@@ -89,6 +127,14 @@ local function new_buffer(lines)
   return bufnr
 end
 
+--- Record `User` autocmd payloads for the named Strdl events.
+--
+-- Registers one autocmd per name and deep-copies each event's `data` table so
+-- later mutations cannot affect the captured snapshot.
+-- @param names string[] Event names to observe, e.g. `StrdlEvalPre`.
+-- @return table Map of event name to captured payload arrays.
+-- @return function Cleanup closure that deletes all registered autocmds.
+-- @private
 local function capture_events(names)
   local captured = {}
   local ids = {}
@@ -108,6 +154,14 @@ local function capture_events(names)
   end
 end
 
+--- Complete the oldest deferred provider callback.
+--
+-- Pops the first callback from `pending` and invokes it with the supplied
+-- `(err, result)` pair. Does nothing when the list is empty.
+-- @param pending table Array of deferred callbacks.
+-- @param err table|nil Error forwarded to the callback.
+-- @param result table|nil Result forwarded to the callback.
+-- @private
 local function resolve_pending(pending, err, result)
   local callback = table.remove(pending, 1)
   if callback then
@@ -115,6 +169,15 @@ local function resolve_pending(pending, err, result)
   end
 end
 
+--- Run a function with `vim.notify` stubbed and collect its messages.
+--
+-- Replaces `vim.notify` for the duration of `fn`, restores the original even on
+-- error and re-raises any error after restoring, so tests can assert non-modal
+-- notices without printing them.
+-- @param fn function Body to execute with notifications captured.
+-- @return string[] Messages passed to `vim.notify`, in order.
+-- @throws Re-raises any error from `fn` after restoring `vim.notify`.
+-- @private
 local function silence(fn)
   local original = vim.notify
   local messages = {}
@@ -129,6 +192,17 @@ local function silence(fn)
   return messages
 end
 
+--- Run a function with Tree-sitter node lookups replaced by fakes.
+--
+-- Stubs `ts.node_at_cursor` and the two `vim.treesitter` text/range helpers to
+-- describe a synthetic identifier and parent, then restores them after `fn`
+-- finishes or raises. This tests node-scope evaluation without a real parser or
+-- buffer cursor.
+-- @param text string Text returned for the parent node.
+-- @param fn function Body to execute with the fake nodes in place.
+-- @param opts table|nil Node text, parent type and start/end row/column overrides.
+-- @throws Re-raises any error from `fn` after restoring every stub.
+-- @private
 local function with_fake_node(text, fn, opts)
   opts = opts or {}
   local original_node = ts.node_at_cursor

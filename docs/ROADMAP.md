@@ -65,7 +65,9 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make real-spiral-matrix` | Passed 2026-12-12 (18 settings) | [`TEST_PLAN.md`](TEST_PLAN.md) |
 | `make real-engine-inline` | Passed 2026-12-10; point-in-time | R-77 |
 | `make real-native-img` | Passed 2026-12-10 in Ghostty+tmux | R-85 |
-| `make real-engine-smoke` / `controls` / `hydra` / `perf` | Historical; not re-run after the image-only/0.13 changes | R-77, R-81 |
+| `make real-engine-smoke` / `controls` / `hydra` / `perf` | Re-run 2026-12-13 on Node 26 / Chromium 159; all passed | [`TEST_PLAN.md`](TEST_PLAN.md), R-77, R-81 |
+| `make real-pitchwheel-matrix` | Passed 2026-12-13 (15 settings cases, 11 visible changes) | [`TEST_PLAN.md`](TEST_PLAN.md), R-90 |
+| `make real-animate-lifecycle` | Passed 2026-12-13 (frames, shared key, cleanup; pixels identical) | [`TEST_PLAN.md`](TEST_PLAN.md), R-91 |
 | `make pianoroll-parity` | Wizard ready; no human verdicts recorded | [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md), R-86 |
 | `make punchcard-parity` | Passed 2026-12-11 (27/27 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make scope-parity` | Wizard ready; no human verdicts recorded | [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md), R-86 |
@@ -81,8 +83,8 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `_punchcard` | Pure option helper, contract, catalog spec | `punchcard-parity` | `real-punchcard-matrix` | Complete (2026-12-11) |
 | `_spectrum` | Pure frame helper, no-op contract, catalog spec | `spectrum-parity` | `real-spectrum-matrix`, `real-spectrum-bars` | R-88 (operator verdicts pending) |
 | `_spiral` | Pure options helper, geometry and catalog specs | `spiral-parity` | `real-spiral-matrix` | R-89 (operator verdicts pending) |
-| `_pitchwheel` | Detection + generic frame tests only | None | None | R-90 |
-| `_animate` | Detection + one real-inline frame | None dedicated | None dedicated | R-91 |
+| `_pitchwheel` | Pure option helper, contract and catalog specs | `pitchwheel-parity` | `real-pitchwheel-matrix` | R-90 (operator verdicts pending) |
+| `_animate` | Pure option helper, contract and catalog specs | `animate-parity` | `real-animate-lifecycle`, `real-engine-inline` | R-91 (operator verdicts pending) |
 
 ### P0 — release blockers
 
@@ -262,7 +264,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-77 — Re-run opt-in real-engine checks after the image-only and 0.13 changes
 
-- [ ] **Status:** Proposed (P1).
+- [x] **Status:** Done (2026-12-13). `make real-engine-smoke`, `real-engine-inline`,
+  `real-engine-controls`, `real-engine-hydra` and `real-engine-perf` were re-run
+  against the local hidden engine on Node 26 / Chromium 159 with bundled assets
+  and all passed. Evidence is in [`TEST_PLAN.md`](TEST_PLAN.md).
 - **Problem:** real inline/smoke/control/Hydra evidence is historical; the
   image-only change, per-widget canvas capture, and Neovim 0.13 compatibility
   fix have not been re-checked against the real hidden engine.
@@ -491,7 +496,11 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-81 — Refresh advisory performance evidence
 
-- [ ] **Status:** Proposed (P2).
+- [ ] **Status:** In progress (P2). On 2026-12-13 `make perf-advisory` was repaired
+  for the image-only runtime and re-run (eval p50 0.031 ms / p95 0.060 ms; frame
+  handle p50 0.001 ms / p95 0.002 ms; no overruns), and `real-engine-perf` passed
+  after its post-burst frame wait. A release-candidate re-run is still required
+  before this can be ticked.
 - **Problem:** `make perf-advisory` and real-engine frame-burst numbers are
   historical and predate the image-only change and Neovim 0.13.
 - **Outcome:** current local p50/p95 baselines with no invented budgets.
@@ -574,7 +583,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-90 — Pitchwheel painter options and operator walk
 
-- [ ] **Status:** Proposed (P2).
+- [ ] **Status:** In progress (P2). The pure option helper, deterministic specs,
+  hidden-page contract, operator wizard and real settings matrix are complete and
+  passed on 2026-12-13; `hapcircles` is a documented no-op in a refresh-only
+  frame. Human verdicts for `make pitchwheel-parity` are still outstanding.
 - **Problem:** `_pitchwheel` calls `drawModule.pitchwheel({ haps, ctx })`, so
   none of the parsed source options reach the painter. Canvas size is fixed at
   200×200, and the widget has only detection and generic frame coverage — no
@@ -596,7 +608,11 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-91 — Animate lifecycle parity and operator walk
 
-- [ ] **Status:** Proposed (P2).
+- [ ] **Status:** In progress (P2). The pure option helper, deterministic specs,
+  operator wizard and real lifecycle check are complete and passed on
+  2026-12-13; frames are emitted and cleaned up with one shared `_animate:0` key.
+  The pinned shim still emits byte-identical refresh-only frames (ADR-0038), so
+  the visible-change criterion and human parity verdicts remain outstanding.
 - **Problem:** `_animate` is plugin-specific and currently verified by a single
   real-inline frame plus generic detection. There is no operator walk for
   animation over time, edits, stop/disconnect cleanup, or several animated

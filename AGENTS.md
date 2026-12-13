@@ -34,6 +34,7 @@ future Strudel compatibility in mind.
 | `docs/TEST_PLAN.md` | Test architecture, gating policy, CI plan |
 | `docs/PLUGIN_SKELETON.md` | Canonical config schema, API/command surface, protocol and visual/session contracts |
 | `doc/strdl.txt` | User-facing Vim help and command/API reference |
+| `docs/DOCUMENTATION_STYLE.md` | In-code doc-comment dialect, tags and coverage rules |
 | `docs/adr/` | Accepted architectural decisions |
 | `README.md` | Installation and quick start |
 | `tests/run.sh` | Authoritative test entry point |
@@ -132,6 +133,23 @@ mark a work package complete until its exit criteria are verified.
   task easier.
 - Do not suppress tests, linters, type-like checks, or known failures merely to
   make validation pass.
+
+### 4.1 In-code documentation (mandatory)
+
+- Every non-vendored `.lua`, `.js` and `.mjs` file must have a module-level doc
+  block and a doc block immediately above every named function definition.
+  Anonymous inline callbacks are exempt; named helpers are not.
+- Use LDoc-style `---` blocks for Lua and JSDoc `/** ... */` blocks for
+  JavaScript. Document the contract — parameters, returns, side effects and
+  errors — not the implementation line by line.
+- `docs/DOCUMENTATION_STYLE.md` is the source of truth for dialect, tags and
+  examples. Follow it exactly.
+- Add or update doc blocks **in the same change as the code**. An undocumented
+  new function means the change is incomplete, even if tests pass.
+- `make docs-check` is a required gate (part of `make check` / `make verify`).
+  Never weaken or bypass it to land a change. Vendored code under
+  `runtime-helper/node_modules/**` and `runtime-helper/public/vendor/**` is
+  third-party and is never edited for documentation.
 
 ## 5. Testing and continuous validation
 

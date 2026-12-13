@@ -1,3 +1,16 @@
+--- Animation visualizer: smear colours, geometry, frame payloads and session scheduling.
+--
+-- Validates the colour contract (upstream `#RRGGBBAA` smear alpha), geometry
+-- (normalized position and radial placement) and payload shapes (`operations`
+-- and `meta`) derived from normalized `source` events, together with
+-- deterministic frame scheduling through injected timers and explicit
+-- start/stop/cancellation. Frames are rendered into the `strdl://visual/draw`
+-- window using `float|split|buffer|focus` layouts; native style `steps` are
+-- outside this animation contract.
+-- Specs use deterministic local fakes only: no real browser, visible window,
+-- network or telemetry.
+-- @module tests.visualization.animate
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -6,6 +19,16 @@ local test = require('tests.testutil')
 local viz = require('strdl.visualization')
 local animate = viz.visualizers.animate
 
+--- Build scheduler dependencies backed by in-memory timers for a visual session.
+--
+-- Returns options suitable for `animate.session`; injected `now`, `set_timer`,
+-- `clear_timer`, `in_fast_event` and `on_frame` callbacks keep frame scheduling
+-- deterministic. `overrides` may replace any injected callback.
+-- @param timers table Map of timer id to callback, populated by `set_timer`.
+-- @param on_frame function Callback receiving `(frame, now)` for each frame.
+-- @param overrides table|nil Optional callbacks applied after the defaults.
+-- @return table Scheduler options for `animate.session`.
+-- @private
 local function harness(timers, on_frame, overrides)
   local next_id = 0
   local opts = {
@@ -26,6 +49,13 @@ local function harness(timers, on_frame, overrides)
   return opts
 end
 
+--- Fire one queued timer and remove it from the schedule.
+--
+-- Drives exactly one frame step without a real clock. Returns false when no
+-- timer is queued.
+-- @param timers table Map of timer id to callback.
+-- @return boolean True when a callback was invoked, false when empty.
+-- @private
 local function tick(timers)
   local called = false
   for id, callback in pairs(timers) do

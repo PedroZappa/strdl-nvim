@@ -1,6 +1,24 @@
+--- Smoke-check the published `strudel-lsp-server` v1 over a real LSP session.
+--
+-- This is an OPT-IN check that requires a real dependency: the published
+-- `strudel-lsp-server` command on PATH (or via `STRDL_LSP_BIN`) and the smoke
+-- fixture at `tests/fixtures/lsp/smoke.strudel`. It attaches the client, checks
+-- the exact forwarded settings and stdio command, then issues a real
+-- `textDocument/documentSymbol` request. It is NEVER part of `make check` or
+-- `make verify`; run it only through the dedicated integration target with the
+-- server installed.
+-- @module tests.integration.real_lsp
+
 local root = vim.env.STRDL_ROOT or vim.fn.getcwd()
 local fixture = root .. '/tests/fixtures/lsp/smoke.strudel'
 
+--- Print a labelled result and exit Neovim with a matching status.
+--
+-- Prints `KIND: MESSAGE`, then exits cleanly with `qa!` on `PASS` or with an
+-- error via `cq` on any other kind.
+-- @param kind string Result label: `'PASS'` or a failure kind.
+-- @param message string Human-readable detail printed after the label.
+-- @return nil This function only prints and issues a Neovim quit command.
 local function finish(kind, message)
   print(kind .. ': ' .. message)
   vim.cmd(kind == 'PASS' and 'qa!' or 'cq')
@@ -27,6 +45,14 @@ end
 vim.cmd.edit(fixture)
 vim.bo.filetype = 'strudel'
 
+--- Report whether a table contains only keys from an allow-list.
+--
+-- Returns false for non-tables and for any key absent from `allowed`; missing
+-- allowed keys are fine. Used to assert the exact forwardable LSP settings
+-- surface with no extra keys leaking from newer server versions.
+-- @param value any Candidate value; must be a table with only allowed keys.
+-- @param allowed table<string,boolean> Set of permitted keys.
+-- @return boolean True when `value` is a table restricted to `allowed` keys.
 local function has_only_keys(value, allowed)
   if type(value) ~= 'table' then
     return false
@@ -41,6 +67,12 @@ end
 
 local bufnr = vim.api.nvim_get_current_buf()
 
+--- Find the strdl LSP client attached to the smoke buffer.
+--
+-- Scans the clients attached to `bufnr` and returns the first whose name equals
+-- `lsp.NAME`. Returns nil while no matching client has attached yet, allowing
+-- the caller to poll until its deadline.
+-- @return client|nil The attached strdl client, or nil when not yet present.
 local function find_client()
   for _, candidate in ipairs(vim.lsp.get_clients({ bufnr = bufnr })) do
     if candidate.name == lsp.NAME then

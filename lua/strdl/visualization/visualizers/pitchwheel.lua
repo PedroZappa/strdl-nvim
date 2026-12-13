@@ -1,9 +1,28 @@
+--- Native `_pitchwheel` visualizer.
+--
+-- Consumes the hidden engine's `_pitchwheel` payload: active haps carrying
+-- `freq` or `note`, plus optional `velocity`/`gain`, `tags`, `color` and
+-- `active` fields. Maps pitch classes around a circle using EDO divisions and
+-- a root frequency, reproducing Strudel's native flake and polygon steps with
+-- `draw_circle`, `line` and `text` operations.
+-- @module strdl.visualization.visualizers.pitchwheel
+
 local M = {}
 
 local coordinates = require('strdl.visualization.core.coordinates')
 
+--- Default pitch-wheel root: frequency of MIDI note 36 (C2).
+-- @note Matches the upstream wheel's low C reference.
 local DEFAULT_ROOT = coordinates.midi_to_freq(36)
 
+--- Return a finite number or a fallback.
+--
+-- Rejects non-numbers, NaN and both infinities so malformed helper values
+-- never reach wheel geometry.
+-- @param any value Candidate value.
+-- @param any fallback Value returned when `value` is not finite.
+-- @return any The finite value or `fallback`.
+-- @private
 local function number(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -12,10 +31,23 @@ local function number(value, fallback)
   return value
 end
 
+--- Clamp a number to an inclusive range.
+-- @param number value Value to clamp.
+-- @param number min Lower bound.
+-- @param number max Upper bound.
+-- @return number The clamped value.
+-- @private
 local function clamp(value, min, max)
   return math.max(min, math.min(max, value))
 end
 
+--- Map a frequency to a normalized angle relative to a root.
+--
+-- Converts the octave-wrapped base-2 ratio into 0..1 with the root at the top
+-- (0.5). Invalid or non-positive inputs return nil so callers skip the hap.
+-- @param number|nil freq Hap frequency in Hz.
+-- @param number|nil root Root frequency; defaults to MIDI note 36.
+-- @return number|nil Angle in 0..1, or nil for invalid input.
 function M.freq_to_angle(freq, root)
   freq = number(freq, nil)
   root = number(root, DEFAULT_ROOT)
@@ -29,11 +61,26 @@ function M.freq_to_angle(freq, root)
   return 0.5 - ratio
 end
 
+--- Convert a normalized angle and radius to canvas coordinates.
+--
+-- Angle 0 points up and increases clockwise over a full turn.
+-- @param number cx Center x coordinate.
+-- @param number cy Center y coordinate.
+-- @param number radius Circle radius.
+-- @param number angle Normalized angle in 0..1.
+-- @return number x coordinate.
+-- @return number y coordinate.
 function M.circle_pos(cx, cy, radius, angle)
   local radians = angle * math.pi * 2
   return cx + math.sin(radians) * radius, cy + math.cos(radians) * radius
 end
 
+--- Extract a usable frequency from a hap.
+--
+-- Prefers an explicit `freq`, then converts a MIDI `note` through the
+-- coordinates module. Returns nil for non-tables and events with neither.
+-- @param table|nil event Hap from the `_pitchwheel` payload.
+-- @return number|nil Frequency in Hz.
 function M.event_freq(event)
   if type(event) ~= 'table' then
     return nil
@@ -49,6 +96,17 @@ end
 
 -- Backend-independent pitchwheel geometry. Painter semantics match upstream:
 -- only active haps are passed in, and mode selects flake/polygon rendering.
+--- Render a native pitch-wheel frame from the `_pitchwheel` payload.
+--
+-- Honours `edo`, `root`, `mode` (`flake` or `polygon`), `circle`,
+-- `hapcircles`, `thickness`, `hapRadius`, `margin`, `color`, `background` and
+-- `id`; the first event may override `edo`/`root` and supplies
+-- `degree_indexes`/`int_labels` for the tonal lattice. Only tagged haps with
+-- a resolvable frequency contribute shape points, and polygon mode joins
+-- them by angle. Returns backend-independent operations and metadata; no
+-- canvas is touched here.
+-- @param table|nil opts Frame options with the event list in `events`.
+-- @return table Frame with `operations` and a `meta` summary.
 function M.render(opts)
   opts = type(opts) == 'table' and opts or {}
   local events = type(opts.events) == 'table' and opts.events or {}

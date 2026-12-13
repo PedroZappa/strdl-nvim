@@ -1,3 +1,16 @@
+/**
+ * Structural gate for the opt-in scope parity catalog.
+ *
+ * Checks tier/step/complexity escalation, case completeness, rendered buffer
+ * contents, balanced pattern syntax, tier/stress/resume filtering, and that the
+ * local CLI is deterministic and terminal-free. `--list` and `--help` run the
+ * parity script as a local Node child process; the visual checks are manual and
+ * opt-in (docs/SCOPE_PARITY_MANUAL.md), never part of this gate. No real browser,
+ * visible window, LSP server, Telescope picker, network access or telemetry is
+ * involved.
+ *
+ * @module tests.helper.scope-parity
+ */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -26,6 +39,7 @@ import {
 //          :checkhealth strdl    confirm Neovim 0.13+, vim.ui.img and terminal support
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/SCOPE_PARITY_MANUAL.md (opt-in; never part of make check/verify).
+/** Scope parity catalog structure, buffer rendering and CLI cases. */
 export default [
   {
     name: 'scope-parity catalog escalates through tiers and ends in stress',
@@ -122,6 +136,13 @@ export default [
     fn() {
       for (const testCase of CASES) {
         for (const line of testCase.lines) {
+          /**
+           * Count how many times a character occurs in a string.
+           *
+           * @param {string} text - Pattern line to scan.
+           * @param {string} character - Single character to count.
+           * @returns {number} Occurrence count.
+           */
           const count = (text, character) => text.split(character).length - 1;
           assert.equal(count(line, '('), count(line, ')'), `${testCase.id}: parentheses balance`);
           assert.equal(count(line, '{'), count(line, '}'), `${testCase.id}: braces balance`);
@@ -157,6 +178,17 @@ export default [
   {
     name: 'scope-parity --list is deterministic and needs no terminal',
     fn() {
+      /**
+       * Run the local parity CLI with the given arguments.
+       *
+       * Spawns `scripts/scope-parity.mjs` via Node synchronously, capturing
+       * UTF-8 output so `--list` and `--help` can be compared without a
+       * terminal. No browser, LSP or network resource is started.
+       *
+       * @param {string[]} args - Arguments passed to the parity script.
+       * @returns {import('node:child_process').SpawnSyncReturns<string>} Result
+       *   with `status`, `stdout` and `stderr` captured as strings.
+       */
       const run = (args) => spawnSync(process.execPath,
         [join(REPO_ROOT, 'scripts/scope-parity.mjs'), ...args], { encoding: 'utf8' });
       const first = run(['--list']);

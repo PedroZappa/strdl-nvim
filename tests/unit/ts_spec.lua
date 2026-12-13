@@ -1,3 +1,12 @@
+--- Unit specs for the Tree-sitter contract in `strdl.ts`.
+--
+-- Asserts language `strudel`, scope `source.strdl`, ABI 15 and parser pin
+-- `2.1.1`, that only the official `highlights.scm` and `locals.scm` queries
+-- ship and parse, and that parser installation is opt-in (`auto_install`
+-- defaults off). The spec is deterministic and local: it reads query files
+-- from disk and reports parser status without building or downloading a
+-- parser.
+-- @module tests.unit.ts_spec
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

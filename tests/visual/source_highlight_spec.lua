@@ -1,3 +1,11 @@
+--- Deterministic spec for source highlighting from pattern events.
+--
+-- Feeds `strdl.visual.source_highlight` fake pattern events and source ranges
+-- to assert exact token spans, earliest-onset colouring, bounded entries and
+-- fast-event deferral. Highlighting applies decorations only; it never mutates
+-- buffer text. No real runtime, browser, LSP server or window is involved.
+-- @module tests.visual.source_highlight_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -6,6 +14,10 @@ local test = require('tests.testutil')
 local highlight = require('strdl.visual.source_highlight')
 
 local buffers = {}
+--- Create a tracked scratch buffer for source-highlight fixtures.
+-- @param [lines] string[]|nil Buffer lines; defaults to a mini-notation call.
+-- @return bufnr The new scratch buffer number.
+-- @private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -13,6 +25,17 @@ local function scratch(lines)
   return bufnr
 end
 
+--- Build fake decorations and a source map for highlight assertions.
+--
+-- `decorations.apply` and `clear` record calls for the target buffer;
+-- `map.resolve` reports a fixed buffer and range, and `map.event_range`
+-- resolves a helper offset to a column span or nil when unmapped.
+-- @param bufnr bufnr Buffer targeted by the fake decorations.
+-- @param calls table Accumulator for decoration call tables.
+-- @param spans table<string,number[]> Map of helper offsets to `{start, end}` columns.
+-- @return table Fake decorations object.
+-- @return table Fake source-map object.
+-- @private
 local function harness(bufnr, calls, spans)
   local decorations = {
     PRIORITY = { overlay = 200 },
@@ -35,6 +58,13 @@ local function harness(bufnr, calls, spans)
   return decorations, map
 end
 
+--- Build one fake pattern event with a helper source range.
+-- @param onset number Event onset used to pick the earliest active colour.
+-- @param start_offset number Helper source offset for the event token.
+-- @param active boolean Whether the event should be highlighted.
+-- @param [color] string|nil Hap colour for the generated highlight group.
+-- @return table Fake event with onset, active flag, colour and source range.
+-- @private
 local function event(onset, start_offset, active, color)
   return {
     begin = onset, duration = 1, onset = onset,
@@ -43,6 +73,7 @@ local function event(onset, start_offset, active, color)
   }
 end
 
+--- Source highlighting stays inert when disabled.
 test.run('source highlight stays inert when disabled', function()
   local calls = {}
   local decorations, map = harness(scratch(), calls, {})
@@ -53,6 +84,7 @@ test.run('source highlight stays inert when disabled', function()
   highlight.shutdown()
 end)
 
+--- Only active events light their exact mini-notation token span.
 test.run('only active events light their exact mini-notation token', function()
   local bufnr = scratch()
   local calls = {}
@@ -71,6 +103,7 @@ test.run('only active events light their exact mini-notation token', function()
   highlight.shutdown()
 end)
 
+--- The earliest onset wins per token and decoration entries stay bounded.
 test.run('earliest onset wins per token and entries stay bounded', function()
   local bufnr = scratch()
   local calls = {}
@@ -85,6 +118,7 @@ test.run('earliest onset wins per token and entries stay bounded', function()
   highlight.shutdown()
 end)
 
+--- Hap colours become bounded background groups; invalid colours fall back.
 test.run('hap colour becomes a bounded background group, invalid colours fall back', function()
   local bufnr = scratch()
   local calls = {}
@@ -106,6 +140,7 @@ test.run('hap colour becomes a bounded background group, invalid colours fall ba
   highlight.shutdown()
 end)
 
+--- Dark and named colours keep readable contrast on the background.
 test.run('background highlight keeps dark and named colours readable', function()
   local bufnr = scratch()
   local calls = {}
@@ -125,6 +160,7 @@ test.run('background highlight keeps dark and named colours readable', function(
   highlight.shutdown()
 end)
 
+--- Unmapped or out-of-buffer ranges clear decorations instead of guessing.
 test.run('unmapped and out-of-buffer ranges clear rather than guess', function()
   local bufnr = scratch()
   local calls = {}
@@ -137,6 +173,7 @@ test.run('unmapped and out-of-buffer ranges clear rather than guess', function()
   highlight.shutdown()
 end)
 
+--- Pattern-event subscription and stop state tear the highlight down.
 test.run('pattern events subscribe and stop state tears down', function()
   local bufnr = scratch()
   local calls = {}
@@ -161,6 +198,7 @@ test.run('pattern events subscribe and stop state tears down', function()
   highlight.shutdown()
 end)
 
+--- The real source map places a helper token extmark without changing buffer text.
 test.run('real source map places a helper token range as an extmark', function()
   local bufnr = scratch({ 'note("c4 e4 g4 b4")' })
   local map = require('strdl.source_map')
@@ -186,6 +224,7 @@ test.run('real source map places a helper token range as an extmark', function()
   map.shutdown()
 end)
 
+--- Pattern events from fast events are deferred to the main loop.
 test.run('pattern events from fast events are deferred to the main loop', function()
   local bufnr = scratch()
   local calls = {}
@@ -217,6 +256,7 @@ test.run('pattern events from fast events are deferred to the main loop', functi
   highlight.shutdown()
 end)
 
+--- Plugin setup installs the shared source-map listener.
 test.run('plugin setup installs the shared source-map listener', function()
   local map = require('strdl.source_map')
   map.shutdown()
@@ -233,6 +273,7 @@ test.run('plugin setup installs the shared source-map listener', function()
   map.shutdown()
 end)
 
+--- Source highlighting can be toggled after startup.
 test.run('source highlight can be toggled after startup', function()
   local bufnr = scratch()
   local calls = {}

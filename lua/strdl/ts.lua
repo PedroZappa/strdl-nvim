@@ -1,7 +1,35 @@
+--- Tree-sitter detection, status and opt-in parser provisioning.
+--
+-- Syntax support only: semantic behavior comes from the LSP. The parser is
+-- pinned to `tree-sitter-strudel@2.1.1` with ABI 15, language `strudel` and
+-- scope `source.strdl`. Only the official `highlights.scm` and `locals.scm`
+-- queries are checked; no grammar, generated parser or bindings are vendored
+-- here. Existing parsers are detected automatically, while building the
+-- pinned parser is opt-in through `parser.auto_install` or `M.install`.
+-- ABI/version mismatches and load errors are reported loudly.
+-- @module strdl.ts
+
 local M = {}
 
 local config = require('strdl.config')
 
+--- Module-local Tree-sitter state.
+--
+-- Tracks the active language, scope, ABI and pin, whether a parser is ready,
+-- its path and detected version, mismatch/error information, whether the
+-- plugin installed the parser, and the status of each checked query.
+-- @field language string Grammar language name.
+-- @field scope string Query scope.
+-- @field abi number Expected parser ABI.
+-- @field pin string Pinned parser package version.
+-- @field ready boolean True when a compatible parser was loaded.
+-- @field parser_path string|nil Path of the loaded parser.
+-- @field parser_version string Detected parser version.
+-- @field parser_version_ok boolean True when the detected version equals the pin.
+-- @field abi_mismatch boolean True when a load error mentioned ABI or version.
+-- @field error string|nil Last detection error.
+-- @field installed_by_plugin boolean True when the loaded parser is plugin-built.
+-- @field queries table<string,table> Per-query `ok`/`path`/`error` status.
 local state = {
   language = 'strudel',
   scope = 'source.strdl',
@@ -17,6 +45,10 @@ local state = {
   queries = {},
 }
 
+--- Remove duplicate and falsy values from a list, preserving order.
+-- @param list any[] Input list.
+-- @return any[] A new list with unique truthy values.
+-- @private
 local function dedupe(list)
   local seen = {}
   local out = {}
@@ -29,10 +61,16 @@ local function dedupe(list)
   return out
 end
 
+--- Coerce a value to a whitespace-trimmed string.
+-- @param value any Value to stringify; nil becomes an empty string.
+-- @return string The value with leading and trailing whitespace removed.
+-- @private
 local function trim(value)
   return (tostring(value or ''):gsub('^%s+', ''):gsub('%s+$', ''))
 end
 
+--- Resolve the plugin root directory from this module's source path.
+-- @return string Absolute path to the plugin root.
 function M.plugin_root()
   local source = debug.getinfo(1, 'S').source
   local path = source:gsub('^@', '')
@@ -40,14 +78,25 @@ function M.plugin_root()
   return vim.fs.dirname(vim.fs.dirname(dir))
 end
 
+--- Return the data directory where the plugin builds its parser.
+-- @return string Path under `stdpath('data')/strdl/parser`.
+-- @private
 local function data_parser_dir()
   return vim.fs.joinpath(vim.fn.stdpath('data'), 'strdl', 'parser')
 end
 
+--- Return the version-file path adjacent to a parser binary.
+-- @param path string Parser library path.
+-- @return string Path to the sibling `strudel.version` file.
+-- @private
 local function version_path(path)
   return vim.fs.joinpath(vim.fs.dirname(path), 'strudel.version')
 end
 
+--- Read a whole file as text.
+-- @param path string File path.
+-- @return string|nil File contents, or nil when the file cannot be opened.
+-- @private
 local function read_file(path)
   local file = io.open(path, 'r')
   if not file then
@@ -58,6 +107,12 @@ local function read_file(path)
   return content
 end
 
+--- Write text to a file, creating parent directories.
+-- @param path string Target file path.
+-- @param content string Content to write.
+-- @return boolean True when writing succeeded.
+-- @return string|nil Error text when the file could not be opened.
+-- @private
 local function write_file(path, content)
   vim.fn.mkdir(vim.fs.dirname(path), 'p')
   local file = io.open(path, 'w')
@@ -69,6 +124,12 @@ local function write_file(path, content)
   return true
 end
 
+--- List candidate parser library paths in detection priority order.
+--
+-- Includes `.so`, `.dylib` and `.dll` parsers found on the runtime path, the
+-- plugin's data-directory parser and the currently loaded parser first.
+-- Duplicate paths are removed.
+-- @return string[] Candidate parser paths.
 function M.parser_paths()
   local paths = {}
   local data_path = vim.fs.joinpath(data_parser_dir(), state.language .. '.so')
@@ -90,6 +151,13 @@ function M.parser_paths()
   return dedupe(paths)
 end
 
+--- Detect the version recorded for a parser binary.
+--
+-- Looks for `strudel.version` beside the parser, in parser-info directories
+-- one or two levels up, and in the plugin's data parser directory.
+-- @param path string Parser library path.
+-- @return string Trimmed version text, or `'unknown'`.
+-- @private
 local function detect_parser_version(path)
   local candidates = {
     version_path(path),
@@ -108,6 +176,15 @@ local function detect_parser_version(path)
   return 'unknown'
 end
 
+--- Classify a parser load error and flag ABI/version mismatches.
+--
+-- Sets `state.abi_mismatch` when the message mentions ABI or version so
+-- callers can report a loud, specific failure instead of silently falling
+-- back to an incompatible parser.
+-- @param err any Error value from `vim.treesitter.language.add`.
+-- @return string String form of the error.
+-- @note Mutates `state.abi_mismatch`.
+-- @private
 local function classify_load_error(err)
   local message = tostring(err or '')
   if message:lower():find('abi') or message:lower():find('version') then
@@ -116,6 +193,14 @@ local function classify_load_error(err)
   return message
 end
 
+--- Check availability and parseability of the official queries.
+--
+-- Only `highlights.scm` and `locals.scm` under the plugin's
+-- `queries/strudel` directory are considered. Each result records `ok`,
+-- `path` and `error`; missing files and an unavailable parser are reported
+-- explicitly instead of being fabricated.
+-- @note Replaces `state.queries`.
+-- @private
 local function check_queries()
   state.queries = {}
   local root = M.plugin_root()
@@ -140,6 +225,12 @@ local function check_queries()
   end
 end
 
+--- Return a snapshot of the current Tree-sitter state.
+--
+-- The `queries` field is deep-copied so callers cannot mutate module state.
+-- @return table<string,any> Fields including `language`, `scope`, `abi`,
+--   `pin`, `ready`, `parser_path`, `parser_version`, `parser_version_ok`,
+--   `abi_mismatch`, `installed_by_plugin`, `error` and `queries`.
 function M.status()
   return {
     language = state.language,
@@ -157,6 +248,20 @@ function M.status()
   }
 end
 
+--- Detect and load a usable parser, optionally installing the pinned one.
+--
+-- Resets readiness and error state, then tries every readable candidate from
+-- `M.parser_paths` through `vim.treesitter.language.add`. On success records
+-- the path, detected version, pin match and query status. On failure
+-- accumulates per-path errors and a guidance message. Installation is
+-- attempted only when `opts.allow_install` is set and
+-- `config.parser.auto_install` is enabled; after a successful install,
+-- detection is retried once without further installation.
+-- @param opts table|nil Options: `allow_install` boolean.
+-- @return boolean True when a parser was loaded.
+-- @return string|nil Error text when detection failed.
+-- @note Mutates module state and may build a parser when explicitly allowed.
+-- @private
 local function ensure(opts)
   opts = opts or {}
   state.ready = false
@@ -198,15 +303,33 @@ local function ensure(opts)
   return false, state.error
 end
 
+--- Detect or load a parser, allowing opt-in auto-install.
+--
+-- Equivalent to `ensure({ allow_install = true })`; installation still
+-- requires `config.parser.auto_install` to be enabled.
+-- @return boolean True when a parser is ready.
+-- @return string|nil Error text when no parser is available.
 function M.ensure()
   return ensure({ allow_install = true })
 end
 
+--- Run a command synchronously and capture trimmed output.
+-- @param cmd string[] Command and arguments.
+-- @param cwd string|nil Working directory, or nil for the current one.
+-- @return number Process exit code.
+-- @return string Trimmed stdout.
+-- @return string Trimmed stderr.
+-- @private
 local function run(cmd, cwd)
   local result = vim.system(cmd, { text = true, cwd = cwd }):wait()
   return result.code, trim(result.stdout), trim(result.stderr)
 end
 
+--- Read the installed `tree-sitter` CLI major and minor version.
+-- @return number|nil Major version, or nil on failure.
+-- @return number|nil Minor version, or nil on failure.
+-- @return string|nil Error text, or nil on success.
+-- @private
 local function tree_sitter_version()
   local code, stdout, stderr = run({ 'tree-sitter', '--version' })
   if code ~= 0 then
@@ -219,12 +342,31 @@ local function tree_sitter_version()
   return tonumber(major), tonumber(minor), nil
 end
 
+--- Download and build the pinned Tree-sitter parser into the data directory.
+--
+-- Requires `npm`, `tar` and `tree-sitter >= 0.25` for ABI 15. Packs
+-- `tree-sitter-strudel@<pin>`, extracts it, builds `strudel.so` under
+-- `stdpath('data')/strdl/parser` and records the pin in a sibling
+-- `strudel.version` file. Temporary files are removed on every exit path,
+-- then detection is retried without allowing another install. This is the
+-- explicit opt-in provisioning path.
+-- @return boolean True when the built parser was subsequently detected.
+-- @return string|nil Error text on validation, download, extraction, build
+--   or version-write failure.
+-- @note Writes to the user data prefix; no grammar or parser is vendored here.
+-- @see strdl.ts.ensure
 function M.install()
   local cfg = config.get() or config.defaults()
   local pin = cfg.parser.pin
   local tmp = vim.fn.tempname()
   vim.fn.mkdir(tmp, 'p')
 
+  --- Clean up the temporary directory and return a failure result.
+  -- @param message string Error description.
+  -- @return boolean Always false.
+  -- @return string The supplied error description.
+  -- @note Deletes the build temp directory recursively.
+  -- @private
   local function fail(message)
     vim.fn.delete(tmp, 'rf')
     return false, message
@@ -290,6 +432,16 @@ function M.install()
   return ensure({ allow_install = false })
 end
 
+--- Configure Tree-sitter state from plugin configuration and detect a parser.
+--
+-- Sets language, scope, ABI and pin from `cfg.parser` with the documented
+-- defaults (`strudel`, `source.strdl`, 15 and `2.1.1`). Registers the language
+-- against the configured filetype when the registration API exists, then
+-- runs detection with opt-in installation allowed.
+-- @param cfg table|nil Plugin configuration; defaults to the active config.
+-- @return boolean True when a parser is ready.
+-- @return string|nil Error text when no parser could be loaded.
+-- @note Mutates module state and Neovim's Tree-sitter language registration.
 function M.setup(cfg)
   cfg = cfg or config.get() or config.defaults()
   state.language = cfg.parser.language or 'strudel'
@@ -304,6 +456,13 @@ function M.setup(cfg)
   return ensure({ allow_install = true })
 end
 
+--- Start Tree-sitter highlighting on a buffer.
+--
+-- Ensures a parser is available first, then delegates to
+-- `vim.treesitter.start` for the session's language.
+-- @param bufnr bufnr|nil Buffer number; 0 or nil means the current buffer.
+-- @return boolean True when highlighting started.
+-- @return string|nil Error text when detection or start failed.
 function M.start(bufnr)
   bufnr = bufnr or 0
   if not state.ready then
@@ -319,6 +478,14 @@ function M.start(bufnr)
   return true, nil
 end
 
+--- Return the named syntax node under the cursor.
+--
+-- Returns nil when the parser is not ready, no parser or tree exists for the
+-- buffer, or no window displays it. Buffer 0 resolves to the current buffer
+-- and the cursor is read from the first window showing that buffer. This is
+-- syntax information only; semantic behavior belongs to the LSP.
+-- @param bufnr bufnr|nil Buffer number; 0 or nil means the current buffer.
+-- @return userdata|nil Named Tree-sitter node covering the cursor position.
 function M.node_at_cursor(bufnr)
   bufnr = bufnr or 0
   if bufnr == 0 then

@@ -1,3 +1,14 @@
+--- Spiral and pitchwheel visualizers: geometry, frames, colours and payload shapes.
+--
+-- Validates upstream polar and angle conversions, then the emitted operations
+-- and metadata for spiral segments and fades, pitchwheel circles, centerlines,
+-- EDO labels and polygon mode. Frames derive from normalized `source` events and
+-- render into the `strdl://visual/draw` window; native style `steps` are outside
+-- these geometry contracts.
+-- Specs use deterministic local fakes only: no real browser, visible window,
+-- network or telemetry.
+-- @module tests.visualization.geometry_visualizers
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -5,6 +16,12 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 local test = require('tests.testutil')
 local viz = require('strdl.visualization')
 
+--- Normalize a minimal source event with optional field overrides.
+--
+-- @param overrides table|nil Fields merged over the default event shape.
+-- @return table A normalized event suitable for frame rendering.
+-- @throws Error through `assert` when normalization rejects the event.
+-- @private
 local function event(overrides)
   local raw = { begin = 0.5, duration = 0.5, value = 'x' }
   for key, value in pairs(overrides or {}) do
@@ -13,6 +30,12 @@ local function event(overrides)
   return assert(viz.events.normalize(raw))
 end
 
+--- Count emitted operations of a given kind in a rendered frame.
+--
+-- @param result table Rendered frame with an `operations` list.
+-- @param name string Operation `op` name to count.
+-- @return number Number of matching operations.
+-- @private
 local function count_ops(result, name)
   local count = 0
   for _, op in ipairs(result.operations) do

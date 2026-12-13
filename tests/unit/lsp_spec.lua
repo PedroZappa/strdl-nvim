@@ -1,3 +1,12 @@
+--- Deterministic unit spec for the built-in Strudel LSP client integration.
+--
+-- Covers the published v1 configuration and capability gates, whitelisted
+-- settings sync, namespace and diagnostics handling, and buffer mappings that
+-- are gated by `client:supports_method()` (references use `grr`, never bare
+-- `gr`). A local fake v1 server replaces the real binary; the spec needs no
+-- network access and emits no telemetry.
+-- @module tests.unit.lsp_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -12,8 +21,21 @@ local config = require('strdl.config')
 local lsp = require('strdl.lsp')
 local fake_lsp = require('tests.harness.fake_lsp')
 
+--- Execute a body with temporary stubbed table fields, restoring them after.
+--
+-- Passes a `stub(tbl, key, value)` helper to `fn`; every stub is recorded and
+-- unwound in reverse order. Original fields are restored even when `fn` raises,
+-- after which the error is rethrown to the caller.
+-- @param fn function Body receiving the `stub` helper.
+-- @throws Re-raises any error from `fn` after all stubs are restored.
+-- @private
 local function protect(fn)
   local restores = {}
+  --- Replace one table field and remember how to restore it.
+  -- @param tbl table Table whose field is replaced.
+  -- @param key string Field name to stub.
+  -- @param value any Replacement value.
+  -- @private
   local function stub(tbl, key, value)
     local previous = tbl[key]
     restores[#restores + 1] = function()
@@ -30,10 +52,20 @@ local function protect(fn)
   end
 end
 
+--- Report whether a non-nil table has a non-nil value at `key`.
+-- @param value any Candidate table.
+-- @param key string Key to probe.
+-- @return boolean True only when `value` is a table with a non-nil `key`.
+-- @private
 local function has_key(value, key)
   return value ~= nil and value[key] ~= nil
 end
 
+--- Find the first recorded LSP notification with the given method.
+-- @param record table Fake-server record with a `notifications` array.
+-- @param method string LSP method name to match.
+-- @return table|nil The matching notification, or nil when absent.
+-- @private
 local function find_notification(record, method)
   for _, entry in ipairs(record.notifications or {}) do
     if entry.method == method then
@@ -43,6 +75,11 @@ local function find_notification(record, method)
   return nil
 end
 
+--- Find a normal-mode buffer mapping by its left-hand side, case-insensitive.
+-- @param bufnr bufnr Buffer to inspect.
+-- @param lhs string Mapping left-hand side to match.
+-- @return table|nil The mapping, or nil when none matches.
+-- @private
 local function find_map(bufnr, lhs)
   local wanted = lhs:lower()
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
@@ -53,11 +90,25 @@ local function find_map(bufnr, lhs)
   return nil
 end
 
+--- Resolve a `<leader>`-prefixed mapping left-hand side for a suffix.
+--
+-- Falls back to a backslash leader when `mapleader` is unset or empty.
+-- @param suffix string Mapping suffix, e.g. `sd`.
+-- @return string The resolved left-hand side.
+-- @private
 local function leader_lhs(suffix)
   local leader = vim.g.mapleader ~= nil and vim.g.mapleader ~= '' and vim.g.mapleader or '\\'
   return leader .. suffix
 end
 
+--- Assert a mapping at `lhs` is not one owned by strdl.nvim.
+--
+-- When a mapping exists, its description must not mention "Strudel": foreign
+-- and Neovim-default mappings are deliberately left alone.
+-- @param bufnr bufnr Buffer to inspect.
+-- @param lhs string Mapping left-hand side to check.
+-- @param message string Assertion message used on failure.
+-- @private
 local function assert_not_strdl_map(bufnr, lhs, message)
   local mapping = find_map(bufnr, lhs)
   if mapping then
@@ -344,6 +395,11 @@ test.run('live start mappings chain runtime, audio consent, and visuals', functi
   local original_schedule = vim.schedule
   local scheduled = {}
   vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  --- Run every scheduled callback collected during a mapping test.
+  --
+  -- Executes the deferred `vim.schedule` closures in order and clears the queue
+  -- so each scenario observes only its own deferred work.
+  -- @private
   local function drain()
     for _, fn in ipairs(scheduled) do
       fn()
@@ -407,6 +463,11 @@ test.run('go mapping uses <leader>sg or falls back to <leader>sG', function()
   test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
   local keymaps = require('strdl.keymaps')
   local client = { id = 101, supports_method = function() return false end }
+  --- Find a normal-mode buffer mapping by an exact left-hand side.
+  -- @param buf bufnr Buffer to inspect.
+  -- @param wanted string Exact mapping left-hand side to match.
+  -- @return table|nil The mapping, or nil when none matches.
+  -- @private
   local function find_exact(buf, wanted)
     for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(buf, 'n')) do
       if mapping.lhs == wanted then

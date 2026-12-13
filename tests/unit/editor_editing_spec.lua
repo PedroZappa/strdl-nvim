@@ -1,3 +1,12 @@
+--- Structural editing helper specs for strdl.nvim.
+--
+-- Covers `strdl.editor.editing` mini-notation spans, step navigation, scope
+-- selection, per-buffer incremental selection opt-in, bracket matching and
+-- indentation, plus the guarantee that no mappings or query files are added.
+-- Deterministic and local: `eval.node_range` is injected and no real LSP,
+-- browser, network, or visible window is involved.
+-- @module tests.unit.editor_editing_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -11,6 +20,13 @@ local eval = require('strdl.eval')
 local buffers = {}
 local original_node_range = eval.node_range
 
+--- Create a scratch buffer filled with the given lines.
+--
+-- Creates an unlisted, unsaved buffer, sets its contents and makes it the
+-- current buffer. The buffer is tracked for cleanup at the end of the spec.
+-- @param lines string[] Lines to place in the buffer.
+-- @return bufnr The new buffer number.
+-- @private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr

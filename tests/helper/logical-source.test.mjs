@@ -1,7 +1,24 @@
+/**
+ * Gating specs for logical statement and graphics-call scanning.
+ *
+ * Covers multi-line chained statements, comment skipping, repeated and
+ * string-embedded calls, truncation after a graphics call, and unterminated
+ * calls. Every input is an in-memory string and both helpers are pure: no real
+ * browser, visible window, LSP server or network access is involved.
+ *
+ * @module tests.helper.logical-source
+ */
 import assert from 'node:assert/strict';
 import { findCalls, logicalStatements } from '../../runtime-helper/public/logical-source.mjs';
 
+/**
+ * Graphics method names passed to `findCalls()` by these specs.
+ */
 const METHODS = ['_pianoroll', '_punchcard', '_scope', '_spectrum'];
+
+/**
+ * Multi-line chained pattern used to exercise logical statement boundaries.
+ */
 const FORMATTED = [
   'note("c4 e4 g4")',
   '  .gain(0.02)',

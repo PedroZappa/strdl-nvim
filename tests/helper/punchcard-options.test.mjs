@@ -1,3 +1,14 @@
+/**
+ * Deterministic unit gate for punchcard painter options and negative haps.
+ *
+ * Exercises the pinned defaults and fixed timeframe, forwarding of user
+ * settings, removal of the REPL tag filter, input immutability and rejection of
+ * non-object settings, plus the shared `hideNegativeHaps()` helper. All inputs
+ * are plain objects and arrays; no real browser, visible window, LSP server,
+ * Telescope picker, network access or telemetry is involved in the gate.
+ *
+ * @module tests.helper.punchcard-options
+ */
 import assert from 'node:assert/strict';
 
 import {
@@ -8,6 +19,7 @@ import {
 
 import { hideNegativeHaps } from '../../runtime-helper/public/pianoroll-window.mjs';
 
+/** Punchcard option normalisation and negative-onset filtering cases. */
 export default [
   {
     name: 'punchcard-options defaults fold and keeps the fixed timeframe',

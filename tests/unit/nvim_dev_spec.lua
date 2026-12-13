@@ -1,3 +1,11 @@
+--- Deterministic unit spec for the `nvim-dev.sh` development launcher.
+--
+-- Launches a headless child Neovim whose runtimepath is reset by a simulated
+-- plugin manager, then asserts that the dev checkout wins over a published
+-- plugin and that the load guard prevents default setup. Uses only local
+-- scripts and temporary files.
+-- @module tests.unit.nvim_dev_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

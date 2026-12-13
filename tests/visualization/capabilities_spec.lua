@@ -1,3 +1,14 @@
+--- Terminal capability detection and capability-based backend selection.
+--
+-- Validates hints read from an injected environment (kitty, sixel, iTerm2,
+-- tmux), that unicode placeholders require explicit configuration rather than
+-- being inferred, and that selection preserves the configured backend with an
+-- explicit fallback reason. No real terminal is probed and no
+-- `strdl://visual/draw|hydra|native` window is opened.
+-- Specs use deterministic local fakes only: no real browser, visible window,
+-- network or telemetry.
+-- @module tests.visualization.capabilities
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

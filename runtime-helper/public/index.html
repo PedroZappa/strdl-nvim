@@ -26,8 +26,11 @@
   <div id="host"></div>
   <script type="module">
     import { logicalStatements, findCalls } from './logical-source.mjs';
+    import { analyserSilent } from './analyser-silence.mjs';
+    import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
     import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
+    import { pitchwheelOptions } from './pitchwheel-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
 import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
     import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';
@@ -129,8 +132,6 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     // Upstream Pattern.animate owns a full-screen DOM canvas and a rAF loop.
     // Scope those globals to a hidden canvas, capture one frame callback, and
     // drive it from the helper poll instead of display rate.
-    const ANIMATE_WIDTH = 500;
-    const ANIMATE_HEIGHT = 60;
     let animateHook = null;
     let animateCanvas = null;
 
@@ -149,8 +150,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       if (!pattern || typeof pattern.animate !== 'function') {
         return;
       }
-      const match = /_animate\s*\(\s*\{[^}]*smear\s*:\s*(-?[\d.]+)/.exec(code);
-      const smear = match ? Math.min(1, Math.max(0, Number(match[1]))) : 0.5;
+      const smear = parseSmear(code);
       const dpr = Number(window.devicePixelRatio) || 1;
       const canvas = document.createElement('canvas');
       canvas.id = 'test-canvas';
@@ -189,12 +189,8 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     }
 
     // _animate is a plugin-side widget marker, not an upstream REPL method.
-    // Strip it from the code sent to Strudel while keeping it for detection.
-    function stripAnimateCalls(code) {
-      return code
-        .replace(/\._animate\s*\(([^()]*)\)/g, '')
-        .replace(/(^|[\s;])_animate\s*\(([^()]*)\)\s*;?/g, '$1');
-    }
+    // stripAnimateCalls removes it from code sent to Strudel while detection
+    // keeps the original source lines.
 
     // The Strudel REPL evaluates only the final expression of a multi-line
     // buffer, so earlier pattern lines never reach the scheduler. Combine
@@ -703,6 +699,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                   && typeof drawModule.pitchwheel === 'function'
                   && widgetHaps.length > 0) {
                   emitCanvasFrame('_pitchwheel', widgetKey, 200, 200, (ctx) => drawModule.pitchwheel({
+                    ...pitchwheelOptions(widgetOptionsForFrame),
                     haps: widgetHaps, ctx,
                   }), widgetOptionsForFrame);
                 }
@@ -753,16 +750,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                 try {
                   const data = typeof web.getAnalyzerData === 'function'
                     ? web.getAnalyzerData('time', id) : null;
-                  if (!data || typeof data.length !== 'number' || data.length === 0) {
-                    return true;
-                  }
-                  const step = Math.max(1, Math.floor(data.length / 64));
-                  for (let index = 0; index < data.length; index += step) {
-                    if (Math.abs(Number(data[index])) > 0.002) {
-                      return false;
-                    }
-                  }
-                  return true;
+                  return analyserSilent(data);
                 } catch {
                   return true;
                 }

@@ -1,9 +1,21 @@
+/**
+ * Deterministic gate for the generated Strudel reference dataset.
+ *
+ * Reads `lua/strdl/data/reference.json` from disk and verifies version,
+ * attribution/licence metadata, bounded entry shape, excluded packages,
+ * filtered entries and preservation of prose structure and Strudel syntax in
+ * examples. The dataset is a local build artifact; no real browser, LSP server,
+ * Telescope picker, network access or telemetry is involved in this gate.
+ *
+ * @module tests.helper.reference
+ */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const DATA = fileURLToPath(new URL('../../lua/strdl/data/reference.json', import.meta.url));
 
+/** Generated reference dataset structure and prose-fidelity cases. */
 export default [
   {
     name: 'generated reference data is bounded, attributed and filtered',

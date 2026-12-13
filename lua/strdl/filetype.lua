@@ -1,3 +1,10 @@
+--- Filetype detection and buffer-local editing setup for Strudel sources.
+--
+-- Registers `.strudel` / `.strdl`, configures commentstring, Tree-sitter
+-- folding and buffer-local keymaps, and starts the pinned parser. Detection
+-- and highlighting only change options: buffer contents are never mutated.
+-- @module strdl.filetype
+
 local M = {}
 
 local config = require('strdl.config')
@@ -5,10 +12,20 @@ local ts = require('strdl.ts')
 
 local configured = false
 
+--- Resolve the effective configuration table.
+-- @return table The active config or the canonical defaults.
+-- @private
 local function cfg()
   return config.get() or config.defaults()
 end
 
+--- Test whether a file name ends with a configured extension.
+--
+-- Matching is case-insensitive and requires a leading dot separator.
+-- @param name string File name or path to test.
+-- @param extensions string[] Extension names without a leading dot.
+-- @return boolean True when `name` has one of the extensions.
+-- @private
 local function matches_extension(name, extensions)
   local lower = name:lower()
   for _, extension in ipairs(extensions) do
@@ -19,6 +36,15 @@ local function matches_extension(name, extensions)
   return false
 end
 
+--- Register Strudel filetypes and attach matching buffers already open.
+--
+-- Adds `.strudel` and `.strdl` to `vim.filetype` and marks the module as
+-- configured, so a later parser failure is reported as a warning. Loaded
+-- buffers without a filetype whose names match `opts.extensions` are assigned
+-- the configured filetype and attached. Only options change; buffer text is
+-- never mutated.
+-- @param opts table|nil Options: `filetype` and `extensions`; defaults to the active config.
+-- @see strdl.filetype.on_attach
 function M.setup(opts)
   opts = opts or cfg()
   configured = true
@@ -41,6 +67,12 @@ function M.setup(opts)
   end
 end
 
+--- Register Strudel extensions without attaching existing buffers.
+--
+-- Uses the active configuration's filetype name. This is the lightweight
+-- ftdetect path; it never edits buffer contents or options beyond the filetype
+-- registration itself.
+-- @see strdl.filetype.setup
 function M.detect()
   local opts = cfg()
   vim.filetype.add({
@@ -51,6 +83,16 @@ function M.detect()
   })
 end
 
+--- Apply buffer-local Strudel editing features.
+--
+-- Sets `commentstring` and the incremental-selection buffer flag, configures
+-- Tree-sitter expression folding in every window showing the buffer, and
+-- starts the pinned parser. A parser failure warns only after `setup()` has
+-- marked the module configured. Buffer-local keymaps are installed through
+-- `strdl.keymaps` when available, independently of LSP attachment. Buffer
+-- contents are never modified.
+-- @param bufnr bufnr|nil Target buffer; 0 or nil means the current buffer.
+-- @see strdl.filetype.setup
 function M.on_attach(bufnr)
   bufnr = bufnr or 0
   if bufnr == 0 then

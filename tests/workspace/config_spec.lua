@@ -1,3 +1,12 @@
+--- Deterministic spec for data-only workspace project configuration.
+--
+-- Installs fixture workspaces into temporary cwd and data paths to assert that
+-- project config stays data-only, explicit setup wins over project values,
+-- unsupported versions are ignored non-fatally and state opts out cleanly.
+-- Sample roots and state files resolve under temporary paths; no network,
+-- telemetry or executable project config is involved.
+-- @module tests.workspace.config_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -13,12 +22,17 @@ local fixtures = vim.fs.joinpath(root, 'tests/fixtures/workspaces')
 local project_root = vim.fs.joinpath(fixtures, 'project_a')
 local versioned_root = vim.fs.joinpath(fixtures, 'versioned')
 
+--- Reset workspace, snippet and sample modules between cases.
+--
+-- Clears in-memory state so each spec starts from plugin defaults.
+-- @private
 local function reset()
   workspace._reset()
   snippets._reset()
   samples._reset()
 end
 
+--- Project config is data-only and explicit setup wins over its values.
 test.run('project config is data-only and explicit setup wins', function()
   reset()
   local env = env_harness.install(project_root)
@@ -43,6 +57,7 @@ test.run('project config is data-only and explicit setup wins', function()
   reset()
 end)
 
+--- Unsupported project config versions are ignored non-fatally.
 test.run('unsupported project config versions are ignored non-fatally', function()
   reset()
   local env = env_harness.install(versioned_root)
@@ -57,6 +72,7 @@ test.run('unsupported project config versions are ignored non-fatally', function
   reset()
 end)
 
+--- Rejected project keys emit a structured StrdlLog record.
 test.run('rejected project keys emit a structured log', function()
   reset()
   local env = env_harness.install(project_root)
@@ -82,6 +98,7 @@ test.run('rejected project keys emit a structured log', function()
   reset()
 end)
 
+--- Reload preserves explicit precedence and stored state.
 test.run('reload preserves explicit precedence and stored state', function()
   reset()
   local env = env_harness.install(project_root)
@@ -105,6 +122,7 @@ test.run('reload preserves explicit precedence and stored state', function()
   reset()
 end)
 
+--- State opt-out keeps recents and favorites out of storage.
 test.run('state opt-out keeps recents and favorites out of storage', function()
   reset()
   local env = env_harness.install(project_root)
@@ -125,6 +143,11 @@ test.run('state opt-out keeps recents and favorites out of storage', function()
   reset()
 end)
 
+--- Read a documentation file in full from the repository root.
+-- @param path string Absolute path of the file to read.
+-- @return string Complete file contents.
+-- @throws Asserts with a clear message when the file is missing.
+-- @private
 local function read(path)
   local file = assert(io.open(path, 'r'), 'missing document: ' .. path)
   local content = file:read('*a')
@@ -132,6 +155,7 @@ local function read(path)
   return content
 end
 
+--- Workspace status documentation describes the implemented layer.
 test.run('workspace status sources describe the implemented layer', function()
   local plan = read(root .. '/docs/IMPLEMENTATION_PLAN.md')
   local wp10 = plan:match('## WP10[^\n]*\n(.-)\n## WP11') or ''

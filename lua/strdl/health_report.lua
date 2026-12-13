@@ -1,3 +1,11 @@
+--- Machine-readable health report assembly for strdl.nvim.
+--
+-- Combines configuration, diagnostics, performance, status and event-schema
+-- information into one versioned payload that can be encoded as JSON. The
+-- report is strictly local: `telemetry` is always false and no data leaves the
+-- editor.
+-- @module strdl.health_report
+
 local M = {}
 
 local config = require('strdl.config')
@@ -9,6 +17,15 @@ local events = require('strdl.events')
 local perf = require('strdl.perf')
 local status = require('strdl.status')
 
+--- Assemble the structured health-report payload.
+--
+-- Collects the active runtime session, the full `strdl.health.report()`, a
+-- local performance snapshot, the status schema and the registered event
+-- schemas into one table. `generated_at` is a local wall-clock timestamp and
+-- `telemetry` is always false; nothing is transmitted.
+-- @return table A `strdl/health_report/1` payload ready for JSON encoding.
+-- @see strdl.health.report
+-- @see strdl.perf.snapshot
 function M.build()
   local session = runtime.instance()
   return {
@@ -29,6 +46,13 @@ function M.build()
   }
 end
 
+--- Encode the health report as JSON.
+--
+-- Runs `vim.json.encode` on `build()` under `pcall` so an encoding failure is
+-- returned to the caller instead of raised.
+-- @return string|nil Encoded report, or nil when encoding failed.
+-- @return any The encoding error when the first value is nil.
+-- @see strdl.health_report.build
 function M.json()
   local ok, encoded = pcall(vim.json.encode, M.build())
   if not ok then

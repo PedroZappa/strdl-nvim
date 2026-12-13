@@ -1,16 +1,43 @@
+--- Timer-driven frame scheduler for visual refreshes.
+--
+-- Drives `on_frame(now)` at a configurable interval using injectable clock,
+-- timer and fast-event hooks so tests stay deterministic. Work is deferred
+-- through `vim.schedule` when started from a fast event context. A failing frame
+-- increments `errors` and is reported through `on_error` while the loop keeps
+-- running; `stop` cancels the pending timer. No rendering is done here.
+-- @module strdl.visualization.core.scheduler
+
 local M = {}
 
+--- Default frame interval in milliseconds (about 12 fps).
+-- @private
 local DEFAULT_INTERVAL = 83
 
+--- Read a millisecond clock for frame timestamps.
+--
+-- Prefers `vim.uv`/`vim.loop` `now`, falling back to `os.clock() * 1000`.
+-- @return number Current time in milliseconds.
+-- @private
 local function default_now()
   local uv = vim.uv or vim.loop
   return uv and type(uv.now) == 'function' and uv.now() or os.clock() * 1000
 end
 
+--- Report whether the current callback runs in Neovim's fast event context.
+-- @return boolean True when `vim.in_fast_event()` reports fast context.
+-- @private
 local function default_fast_event()
   return type(vim.in_fast_event) == 'function' and vim.in_fast_event() or false
 end
 
+--- Schedule a callback after an interval using `vim.defer_fn`.
+--
+-- Returns nil when `vim.defer_fn` is unavailable; frame loops still run on
+-- subsequent ticks driven by whichever hook was injected.
+-- @param interval number Delay in milliseconds.
+-- @param callback function Callback to schedule.
+-- @return any Timer handle from `vim.defer_fn`, or nil.
+-- @private
 local function default_set_timer(interval, callback)
   if type(vim.defer_fn) == 'function' then
     return vim.defer_fn(callback, interval)
@@ -18,12 +45,23 @@ local function default_set_timer(interval, callback)
   return nil
 end
 
+--- Cancel a previously scheduled timer, ignoring errors.
+-- @param timer any Timer handle returned by `set_timer`; nil is a no-op.
+-- @private
 local function default_clear_timer(timer)
   if timer and type(vim.fn.timer_stop) == 'function' then
     pcall(vim.fn.timer_stop, timer)
   end
 end
 
+--- Create scheduler state with injectable timing hooks.
+--
+-- Defaults to an 83 ms interval. `now`, `set_timer`, `clear_timer` and
+-- `in_fast_event` may be overridden for deterministic tests.
+-- @param opts table|nil Options: `interval`, `now`, `set_timer`, `clear_timer`,
+--   `in_fast_event`, `on_frame`, `on_error`.
+-- @return table Scheduler state with `running`, `timer`, counters and hooks.
+-- @see strdl.visualization.core.scheduler.start
 function M.new(opts)
   opts = type(opts) == 'table' and opts or {}
   return {
@@ -41,6 +79,13 @@ function M.new(opts)
   }
 end
 
+--- Run a callback outside Neovim's fast event context.
+--
+-- In fast context the callback is scheduled with `vim.schedule` when available;
+-- otherwise it runs immediately.
+-- @param state table Scheduler state from `new`.
+-- @param callback function Work to run.
+-- @private
 local function defer(state, callback)
   if state.in_fast_event() then
     if type(vim.schedule) == 'function' then
@@ -51,6 +96,13 @@ local function defer(state, callback)
   callback()
 end
 
+--- Execute one frame and schedule the next tick.
+--
+-- Calls `state.on_frame(state.now())` under `pcall`; failures increment
+-- `errors` and are forwarded to `on_error`. Reschedules only while `running`
+-- stays true, so `stop` called from inside a frame cancels the loop.
+-- @param state table Scheduler state from `new`.
+-- @private
 local function frame(state)
   if not state.running then
     return
@@ -68,6 +120,14 @@ local function frame(state)
   end
 end
 
+--- Start the frame loop.
+--
+-- Returns false when already running or when `on_frame` is not a function. The
+-- first timer is armed through `defer`, so starting from a fast event context
+-- is safe.
+-- @param state table Scheduler state from `new`.
+-- @return boolean True when the loop was started, false otherwise.
+-- @see strdl.visualization.core.scheduler.stop
 function M.start(state)
   if state.running then
     return false
@@ -85,6 +145,12 @@ function M.start(state)
   return true
 end
 
+--- Stop the frame loop and cancel its pending timer.
+--
+-- Returns false when the loop was not running. Timer cancellation is delegated
+-- to `state.clear_timer`.
+-- @param state table Scheduler state from `new`.
+-- @return boolean True when a running loop was stopped, false otherwise.
 function M.stop(state)
   if not state.running then
     return false
@@ -97,6 +163,9 @@ function M.stop(state)
   return true
 end
 
+--- Return a read-only diagnostic snapshot of scheduler state.
+-- @param state table Scheduler state from `new`.
+-- @return table Status with `running`, `interval`, `frames` and `errors`.
 function M.status(state)
   return {
     running = state.running,

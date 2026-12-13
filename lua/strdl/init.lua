@@ -1,3 +1,13 @@
+--- Public entry point for strdl.nvim.
+--
+-- Aggregates the plugin's public API and focused subsystems under a single
+-- `require` surface. `setup` orchestrates configuration, filetype, Tree-sitter,
+-- LSP, runtime, editor, visual and command registration; required-stage
+-- failures are reported via `vim.notify` and returned as `false` rather than
+-- raised. Re-exported names are aliases of `strdl.api` functions and subsystem
+-- modules.
+-- @module strdl
+
 local M = {}
 
 local config = require('strdl.config')
@@ -49,11 +59,31 @@ end
 
 local setup_complete = false
 
+--- Report whether the running Neovim meets the minimum version requirement.
+--
+-- Neovim 0.11 or newer is required: any major version above zero passes,
+-- otherwise the minor version must be at least 11. Read-only.
+-- @return boolean True when the version requirement is satisfied.
+-- @private
 local function version_supported()
   local v = vim.version()
   return v.major > 0 or v.minor >= 11
 end
 
+--- Initialise strdl.nvim.
+--
+-- Runs the setup sequence in order: check the Neovim version, resolve and
+-- validate configuration through `strdl.workspace.setup`, register filetype and
+-- Tree-sitter support, configure the built-in LSP client, start the runtime,
+-- install source-map listeners before evaluation, set up the editor, sidebar
+-- and visual layers and register user commands. A Tree-sitter registration
+-- failure is a non-modal warning, while config, LSP and runtime failures are
+-- reported and abort setup with `false`. On success the internal completion
+-- flag is set (see `M.is_setup`) and the module table is returned.
+-- @param opts table|nil Explicit setup options; override project-file config.
+-- @return table|false The module `M` on success, `false` on a required-stage failure.
+-- @see strdl.workspace.setup
+-- @see strdl.lsp.setup
 function M.setup(opts)
   if not version_supported() then
     vim.notify('strdl.nvim requires Neovim 0.11 or newer', vim.log.levels.ERROR, { title = 'strdl.nvim' })
@@ -125,6 +155,9 @@ function M.setup(opts)
   return M
 end
 
+--- Report whether `M.setup` has completed successfully.
+-- @return boolean True after a successful `setup`, false otherwise.
+-- @see strdl.init.setup
 function M.is_setup()
   return setup_complete
 end

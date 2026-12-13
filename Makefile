@@ -43,12 +43,14 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual pianoroll-parity \
+	pitchwheel-parity animate-parity \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
 	real-engine-inline real-native-img real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
-	real-spiral-matrix helper-refresh install-runtime vendor-strudel \
-	reference-refresh bootstrap parser-install docs-tags clean
+	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
+	helper-refresh install-runtime vendor-strudel \
+	reference-refresh bootstrap parser-install docs-tags docs-check clean
 
 ##@ Help 󰛵
 
@@ -82,7 +84,7 @@ syntax: ## Parse every Lua file with Neovim's Lua runtime
 		-c 'qa!'
 	@echo "$(YEL)* $(_SUCCESS) Lua syntax clean$(D)"
 
-check: syntax test ## Run Lua syntax parsing and all headless tests
+check: syntax test docs-check ## Run Lua syntax, headless tests, and doc coverage
 	@echo "$(YEL)Checking tracked-file whitespace...$(D)"
 	@git diff --check
 	@echo "$(YEL)* $(_SUCCESS) Correctness checks passed$(D)"
@@ -134,6 +136,12 @@ sidebar-manual: ## Opt-in interactive sidebar UX checklist wizard; never part of
 
 pianoroll-parity: ## Opt-in progressive piano-roll parity walk, ending in stress; never part of check or verify
 	@node scripts/pianoroll-parity.mjs --run
+
+pitchwheel-parity: ## Opt-in progressive pitchwheel parity walk, ending in stress; never part of check or verify
+	@node scripts/pitchwheel-parity.mjs --run
+
+animate-parity: ## Opt-in progressive animate parity walk, ending in stress; never part of check or verify
+	@node scripts/animate-parity.mjs --run
 
 punchcard-parity: ## Opt-in progressive punchcard parity walk, ending in stress; never part of check or verify
 	@node scripts/punchcard-parity.mjs --run
@@ -201,6 +209,14 @@ real-spiral-matrix: ## Opt-in systematic _spiral settings render check; never pa
 	@echo "$(YEL)Running opt-in spiral settings matrix...$(D)"
 	@STRDL_REAL_SPIRAL=1 node tests/integration/real_spiral_matrix.mjs
 
+real-pitchwheel-matrix: ## Opt-in systematic _pitchwheel settings render check; never part of check or verify
+	@echo "$(YEL)Running opt-in pitchwheel settings matrix...$(D)"
+	@STRDL_REAL_PITCHWHEEL=1 node tests/integration/real_pitchwheel_matrix.mjs
+
+real-animate-lifecycle: ## Opt-in animated frame change and cleanup check; never part of check or verify
+	@echo "$(YEL)Running opt-in animate lifecycle check...$(D)"
+	@STRDL_REAL_ANIMATE=1 node tests/integration/real_animate_lifecycle.mjs
+
 ##@ Runtime & tooling 📦
 
 helper-refresh: ## Opt-in: reinstall helper dependencies from the lockfile and re-vendor assets
@@ -244,6 +260,11 @@ docs-tags: ## Generate Vim help tags in doc/tags
 	@echo "$(YEL)Generating Vim help tags...$(D)"
 	@$(NVIM) --headless --noplugin -u NONE -c 'helptags $(DOC_DIR)' -c 'qa!'
 	@echo "$(YEL)* $(_SUCCESS) Help tags generated$(D)"
+
+docs-check: ## Verify module and function doc blocks in all non-vendored Lua/JS files
+	@echo "$(YEL)Checking in-code documentation coverage...$(D)"
+	@node scripts/check-doc-comments.mjs
+	@echo "$(YEL)* $(_SUCCESS) Documentation coverage complete$(D)"
 
 ##@ Cleanup 🧹
 

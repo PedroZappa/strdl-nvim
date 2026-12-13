@@ -1,4 +1,15 @@
 #!/usr/bin/env node
+/**
+ * Interactive response wizard for the R-73 sidebar manual UX checklist.
+ *
+ * Writes a generated `.strudel` buffer carrying the case's commands, opens it in
+ * a dedicated sidebar Neovim session, and records the operator's
+ * pass/fail/skip/note response in a local JSONL log. Opt-in only: never called
+ * by tests/run.sh, make check, make verify, or CI.
+ *
+ * @module scripts/sidebar-manual
+ * @see docs/TEST_PLAN.md
+ */
 // Interactive response wizard for the R-73 sidebar manual UX checklist.
 // Opt-in only: never called by tests/run.sh, make check, make verify, or CI.
 // See docs/TEST_PLAN.md (Native resource sidebar) for the checklist contract.
@@ -10,10 +21,39 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
 
+/**
+ * Paths and protocol tag for this checklist.
+ *
+ * REPO_ROOT is the repository root, RESULTS_DIR is the JSONL log directory,
+ * and CHECKLIST_VERSION is stamped into every appended result record.
+ */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/**
+ * Directory holding this checklist's JSONL result logs under `tests/fixtures`.
+ */
 export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/sidebar-manual/results');
+/**
+ * Protocol version stamped into every appended result record.
+ */
 export const CHECKLIST_VERSION = 'strdl/sidebar-manual/1';
 
+/**
+ * Shape of one sidebar checklist case.
+ *
+ * @typedef {object} ChecklistCase
+ * @property {string} id - Stable identifier used by --only and result logs.
+ * @property {string} title - Short human-readable case title.
+ * @property {Object<string, string>} env - Extra STRDL_SIDEBAR_* variables for
+ *   the session script, such as OPEN, SECTION or PIN.
+ * @property {string[]} steps - Numbered manual verification instructions.
+ * @property {string} check - Expected-result summary printed by the wizard.
+ */
+/**
+ * Frozen R-73 sidebar UX checklist.
+ *
+ * Each case sets up a specific sidebar state through `env` and lists the steps
+ * the operator must confirm in the generated buffer.
+ */
 export const CASES = Object.freeze([
   {
     id: 'S001-open',
@@ -407,6 +447,17 @@ export const CASES = Object.freeze([
   },
 ]);
 
+/**
+ * Render a checklist case into a `.strudel` buffer for manual validation.
+ *
+ * Emits @strdl metadata, the case title, numbered steps, the check summary, a
+ * pointer to the full checklist, and a small fixed Strudel pattern so the sidebar
+ * has a code buffer to act on. Pure: returns text without writing files.
+ *
+ * @param {ChecklistCase} testCase - Case to render.
+ * @returns {string} Buffer contents for the generated case file.
+ * @see ChecklistCase
+ */
 export function render_case_buffer(testCase) {
   const steps = (testCase.steps || []).map((step, index) => `//   ${index + 1}. ${step}`)
   return [
@@ -427,6 +478,19 @@ export function render_case_buffer(testCase) {
   ].join('\n')
 }
 
+/**
+ * Print a case's title, steps and check to stdout with a caller-supplied label.
+ *
+ * Called before launching Neovim and again after it closes, because Neovim's
+ * alternate screen can erase the first print.
+ *
+ * @param {ChecklistCase} testCase - Case being shown.
+ * @param {number} index - Zero-based position in the selected case list.
+ * @param {number} total - Number of selected cases.
+ * @param {string} label - Heading such as NEXT CASE or TEST THIS CASE.
+ * @returns {void}
+ * @private
+ */
 function print_case(testCase, index, total, label) {
   process.stdout.write(`\n[${index + 1}/${total}] ${label}: ${testCase.id} — ${testCase.title}\n`)
   for (const step of testCase.steps) {
@@ -435,6 +499,18 @@ function print_case(testCase, index, total, label) {
   process.stdout.write(`  check: ${testCase.check}\n`)
 }
 
+/**
+ * Parse CLI flags into a wizard options object.
+ *
+ * Recognises -h/--help, --list, --run, --no-launch, --resume, --only and
+ * --results. This wizard has no tier or stress filters. Value-taking flags
+ * consume the next argv element; an unknown flag or a missing value throws.
+ *
+ * @param {string[]} argv - Arguments after the script name.
+ * @returns {object} Options with boolean flags and nullable string values.
+ * @throws {Error} On an unknown option or a missing --only/--results value.
+ * @private
+ */
 function parseArgs(argv) {
   const options = {
     help: false, list: false, run: false, noLaunch: false, resume: false,
@@ -459,6 +535,15 @@ function parseArgs(argv) {
   return options;
 }
 
+/**
+ * Build the CLI help text.
+ *
+ * Lists every supported flag, the interactive response keys and the checklist
+ * contract document. Pure: returns a string without writing to stdout.
+ *
+ * @returns {string} Multiline usage text.
+ * @private
+ */
 function usage() {
   return [
     'Usage: node scripts/sidebar-manual.mjs [options]',
@@ -479,6 +564,19 @@ function usage() {
   ].join('\n');
 }
 
+/**
+ * Open a generated case buffer in a dedicated sidebar Neovim session.
+ *
+ * Spawns `sh scripts/sidebar-session.sh` synchronously with inherited stdio,
+ * exporting STRDL_SIDEBAR_CASE and STRDL_SIDEBAR_FILE plus every `env` entry as
+ * a STRDL_SIDEBAR_-prefixed variable so the child can configure the case.
+ *
+ * @param {ChecklistCase} testCase - Case whose id and env configure the child.
+ * @param {string} file - Absolute path of the generated `.strudel` buffer.
+ * @returns {string|null} Problem description on spawn failure or non-zero exit,
+ *   otherwise null.
+ * @private
+ */
 function launchNeovim(testCase, file) {
   const script = join(REPO_ROOT, 'scripts/sidebar-session.sh');
   const env = {
@@ -495,6 +593,14 @@ function launchNeovim(testCase, file) {
   return null;
 }
 
+/**
+ * List saved JSONL result logs in ascending filename order.
+ *
+ * Reads RESULTS_DIR but does not create it; returns an empty array when it is
+ * absent. Only files ending in `.jsonl` are returned, as absolute paths.
+ *
+ * @returns {string[]} Absolute paths of result logs, sorted ascending.
+ */
 export function resultFiles() {
   if (!existsSync(RESULTS_DIR)) return [];
   return readdirSync(RESULTS_DIR)
@@ -503,17 +609,52 @@ export function resultFiles() {
     .map((name) => join(RESULTS_DIR, name));
 }
 
+/**
+ * Append one timestamped result record to a JSONL log.
+ *
+ * Creates the parent directory when needed and writes a single line containing
+ * the checklist version, an ISO timestamp, and the caller's fields spread last
+ * so they take precedence over the defaults.
+ *
+ * @param {string} file - Absolute path of the JSONL log.
+ * @param {object} record - Result fields such as `case_id`, `status` and `note`.
+ * @returns {void}
+ */
 export function appendResult(file, record) {
   mkdirSync(dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify({ version: CHECKLIST_VERSION, at: new Date().toISOString(), ...record })}\n`);
 }
 
+/**
+ * Print pass/fail/skip/note totals, failures and the results path to stdout.
+ *
+ * @param {{pass: number, fail: number, skip: number, note: number}} totals - Response counts.
+ * @param {string[]} failures - Case ids that failed, in walk order.
+ * @param {string} resultsFile - Path where the results were saved.
+ * @returns {void}
+ * @private
+ */
 function summarize(totals, failures, resultsFile) {
   process.stdout.write(`\nResult: ${totals.pass} pass, ${totals.fail} fail, ${totals.skip} skip, ${totals.note} note\n`);
   if (failures.length > 0) process.stdout.write(`Failures: ${failures.join(', ')}\n`);
   process.stdout.write(`Saved: ${resultsFile}\n`);
 }
 
+/**
+ * Run the interactive sidebar checklist walk.
+ *
+ * Requires a TTY. Creates the results directory, optionally reads the latest
+ * log for passed ids, writes each case buffer into a fresh temp directory,
+ * launches the sidebar session unless --no-launch, and prompts for
+ * pass/fail/skip/note/relaunch/quit. Every response is appended to the JSONL
+ * log; the readline interface and temp directory are closed in a finally block.
+ * Quitting early returns the summary for responses recorded so far.
+ *
+ * @param {object} options - Parsed CLI options.
+ * @returns {Promise<void>} Resolves after printing the summary.
+ * @throws {Error} When stdin is not a TTY or --only matches no case.
+ * @private
+ */
 async function wizard(options) {
   if (!process.stdin.isTTY) {
     throw new Error('--run needs an interactive terminal; use --list or --help instead');
@@ -611,6 +752,16 @@ async function wizard(options) {
   return summarize(totals, failures, resultsFile);
 }
 
+/**
+ * CLI entry point.
+ *
+ * Prints help for --help or when no action flag is given, prints the flat case
+ * list for --list, and otherwise awaits the interactive wizard so callers can
+ * catch rejected promises.
+ *
+ * @param {string[]} argv - Arguments after the script name.
+ * @returns {Promise<void>}
+ */
 export async function main(argv) {
   const options = parseArgs(argv);
   if (options.help || (!options.list && !options.run)) {
@@ -626,6 +777,12 @@ export async function main(argv) {
   await wizard(options);
 }
 
+/**
+ * True when this module is executed as `node scripts/sidebar-manual.mjs`.
+ *
+ * Guards the side-effecting main() call so tests can import the exported
+ * helpers without starting an interactive wizard.
+ */
 const invokedDirectly = process.argv[1]
   && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (invokedDirectly) {

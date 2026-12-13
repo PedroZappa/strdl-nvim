@@ -1,3 +1,12 @@
+--- Editor-side highlighting of the sounding mini-notation token.
+--
+-- Fills the token that is actually sounding with the hap's colour, mirroring
+-- the Strudel REPL. This is an editor decoration only: it never writes buffer
+-- text, opens a window, or requires the Editor Engine (ADR-0045). Active notes
+-- come from `pattern_events` ranges resolved through `strdl.source_map` and are
+-- applied as bounded decorations via `strdl.editor.decorations`.
+-- @module strdl.visual.source_highlight
+
 local M = {}
 
 -- Editor-side counterpart of the Strudel REPL's source highlight: fill the
@@ -36,6 +45,10 @@ local state = {
   source_map = source_map,
 }
 
+--- Build a deduplication key for a decoration entry.
+-- @param entry table Entry with `row`, `col`, `end_row` and `end_col`.
+-- @return string Colon-joined four-coordinate key.
+-- @private
 local function entry_key(entry)
   return table.concat({
     tostring(entry.row), tostring(entry.col),
@@ -43,6 +56,13 @@ local function entry_key(entry)
   }, ':')
 end
 
+--- Validate a colour string from a helper event.
+--
+-- Accepts hex (`#rgb`/`#rrggbb`) and plain alphabetic colour names up to 32
+-- characters; rejects empty, overlong and malformed values.
+-- @param value any Candidate colour.
+-- @return string|nil The accepted colour, or nil when invalid.
+-- @private
 local function valid_color(value)
   if type(value) ~= 'string' or value == '' or #value > MAX_COLOR_LENGTH then
     return nil
@@ -57,6 +77,14 @@ end
 -- REPL's highlighted element. Invert the text from the background brightness so
 -- the token stays readable; a configured default covers colourless haps.
 -- Groups are bounded and created once per distinct colour.
+--- Pick black or white text for a solid highlight background.
+--
+-- Expands 3-digit hex, resolves named colours through `nvim_get_color_by_name`,
+-- computes relative luminance and chooses the contrasting foreground. Falls
+-- back to white for an unresolvable colour.
+-- @param color string Hex or named background colour.
+-- @return string '#000000' on light backgrounds, '#ffffff' otherwise.
+-- @private
 local function foreground_for(color)
   local rgb
   local hex = color:match('^#(%x+)$')
@@ -73,6 +101,12 @@ local function foreground_for(color)
   if not rgb or rgb < 0 then
     return '#ffffff'
   end
+  --- Convert an 8-bit colour channel to linear sRGB.
+  --
+  -- Helper used by `foreground_for` for the luminance calculation.
+  -- @param value number Channel value in 0-255.
+  -- @return number Linearised channel value.
+  -- @private
   local function channel(value)
     local srgb = value / 255
     if srgb <= 0.03928 then
@@ -91,6 +125,15 @@ local function foreground_for(color)
   return '#ffffff'
 end
 
+--- Resolve or create the highlight group for a hap colour.
+--
+-- Reuses a group already created for the same colour; creates a new, bounded
+-- `state.highlight`-prefixed group once per distinct colour. Falls back to the
+-- default group on invalid colours or when the 32-group cap is reached.
+-- @param color string|nil Hap colour.
+-- @return string Highlight group name safe for a decoration.
+-- @note Side effect: may define a global highlight group via `nvim_set_hl`.
+-- @private
 local function group_for(color)
   local name = state.highlight
   local chosen = valid_color(color)
@@ -113,12 +156,25 @@ local function group_for(color)
   return state.groups[key]
 end
 
+--- Define the fallback highlight group when it is not already set.
+--
+-- Uses `DEFAULT_BG` with a contrasting foreground and `default = true`, so a
+-- user's own `StrdlVisualSource` highlight takes precedence.
+-- @note Side effect: defines the global `state.highlight` group.
+-- @private
 local function ensure_default_group()
   pcall(vim.api.nvim_set_hl, 0, state.highlight, {
     bg = DEFAULT_BG, fg = foreground_for(DEFAULT_BG), bold = true, default = true,
   })
 end
 
+--- Clear source-highlight decorations.
+--
+-- Clears decorations for the provider from the given buffer (or the tracked
+-- one) and empties the entry and dropped counters. Safe on invalid buffers.
+-- @param bufnr bufnr|nil Buffer to clear; defaults to the tracked buffer.
+-- @return boolean Always true.
+-- @note Side effect: removes decorations; mutates `state.entries`/`dropped`.
 function M.clear(bufnr)
   local target = bufnr or state.bufnr
   if target and vim.api.nvim_buf_is_valid(target) then
@@ -129,6 +185,9 @@ function M.clear(bufnr)
   return true
 end
 
+--- Unsubscribe from the runtime session.
+-- @return boolean Always true.
+-- @note Side effect: calls the stored unsubscribe callback and clears it.
 function M.detach()
   if state.unsubscribe then
     pcall(state.unsubscribe)
@@ -138,6 +197,14 @@ function M.detach()
   return true
 end
 
+--- Subscribe to a session's `pattern_events` stream.
+--
+-- Detaches first, then subscribes and routes `pattern_events` to `ingest`.
+-- Helper callbacks can be fast events, so ingestion is deferred to the main
+-- loop when needed. Non-conforming sessions are ignored.
+-- @param session table|nil Session exposing `subscribe_events`.
+-- @return boolean True when a subscription was established.
+-- @see strdl.visual.source_highlight.ingest
 function M.attach(session)
   M.detach()
   if type(session) ~= 'table' or type(session.subscribe_events) ~= 'function' then
@@ -160,6 +227,14 @@ function M.attach(session)
   return true
 end
 
+--- Validate a helper source range against the current buffer line.
+--
+-- Requires a valid tracked buffer, a single-row range and columns within that
+-- line. Used to reject stale or malformed ranges.
+-- @param range table|nil Range with `start_row`, `end_row`, `start_col` and
+--   `end_col`.
+-- @return boolean True when the range can be decorated.
+-- @private
 local function in_buffer(range)
   if type(range) ~= 'table' or not vim.api.nvim_buf_is_valid(state.bufnr) then
     return false
@@ -178,6 +253,16 @@ end
 -- supplies precise per-note source ranges and an `active` flag, so no guessing
 -- or whole-string snapping is needed. Ties choose the earliest onset, like the
 -- REPL's smallest-whole.begin rule.
+--- Apply a batch of pattern events as source decorations.
+--
+-- Filters to active notes with resolvable ranges, maps each to the sounding
+-- mini-notation token through `source_map`, chooses the earliest onset on ties
+-- and caps entries at `max_entries`. Replaces the provider's decorations in the
+-- resolved buffer, clearing them when nothing is active.
+-- @param batch table Batch of pattern events from the helper.
+-- @return number Number of decoration entries applied.
+-- @note Side effect: applies or clears decorations; mutates tracked entries
+--   and the dropped counter.
 function M.ingest(batch)
   if not state.enabled then
     return 0
@@ -239,6 +324,13 @@ function M.ingest(batch)
   return #entries
 end
 
+--- Install lifecycle autocmds for source highlighting.
+--
+-- Watches `StrdlEvalPre` to record the evaluated buffer, `StrdlStatusChanged`
+-- to attach on ready and clear/detach on stop states, and `VimLeavePre` for
+-- cleanup. Idempotent through a cleared augroup.
+-- @note Side effect: creates the `strdl_source_highlight` augroup.
+-- @private
 local function install_autocmds()
   state.augroup = vim.api.nvim_create_augroup('strdl_source_highlight', { clear = true })
   vim.api.nvim_create_autocmd('User', {
@@ -273,6 +365,16 @@ local function install_autocmds()
   })
 end
 
+--- Initialise source highlighting.
+--
+-- Keeps options for re-enabling, shuts down existing state and enables only
+-- when `opts.enable == true`. Allows injection of decorations and source_map
+-- for tests, resolves the base highlight name and entry cap, defines the
+-- default group, installs autocmds and attaches to a session.
+-- @param opts table|nil Options: `enable`, `decorations`, `source_map`,
+--   `highlight`, `max_entries`, `session`.
+-- @return boolean Whether the subsystem was enabled.
+-- @see strdl.visual.source_highlight.set_enabled
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   state.setup_opts = opts
@@ -291,6 +393,12 @@ function M.setup(opts)
   return true
 end
 
+--- Enable or disable source highlighting.
+--
+-- Disabling shuts the subsystem down; enabling reuses saved setup options and
+-- the current runtime instance so it can be toggled after startup.
+-- @param enabled boolean `true` enables the subsystem.
+-- @return boolean The resulting enabled state.
 function M.set_enabled(enabled)
   if enabled ~= true then
     return M.shutdown()
@@ -304,6 +412,9 @@ function M.set_enabled(enabled)
   return M.setup(opts)
 end
 
+--- Report source-highlight state.
+-- @return table Status with `enable`, `provider`, `bufnr`, `entries`,
+--   `dropped`, `highlight` and `attached`.
 function M.status()
   return {
     enable = state.enabled,
@@ -316,6 +427,12 @@ function M.status()
   }
 end
 
+--- Tear down source highlighting.
+--
+-- Deletes the augroup, detaches from the session and clears decorations and
+-- tracked state. Idempotent.
+-- @return boolean Always true.
+-- @note Side effect: removes autocmds and decorations.
 function M.shutdown()
   if state.augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)

@@ -1,3 +1,14 @@
+--- Runtime session manager and lifecycle for strdl.nvim.
+--
+-- Owns named `Session` objects, each wrapping a runtime provider (headless,
+-- custom or noop) and serialising control calls through a priority queue. A
+-- session starts with a `hello` handshake and an optional `connect`, quits with
+-- a full teardown, and disconnects by detaching the transport without killing
+-- the helper. Evaluation is latest-wins with at most one in-flight request and
+-- one pending request. Audio requires explicit per-session consent, and
+-- `VimLeavePre` quits every registered session.
+-- @module strdl.runtime
+
 local M = {}
 
 local config = require('strdl.config')
@@ -9,30 +20,57 @@ local events = require('strdl.events')
 local log = require('strdl.log')
 local perf = require('strdl.perf')
 
+--- Re-exported runtime subsystems so one `require` reaches every backend.
 M.protocol = protocol
 M.headless = headless
 M.custom = custom
 M.noop = noop
 
+--- Compatibility shim for table unpack across Lua versions.
 local unpack_fn = table.unpack or unpack
 
+--- The current default session, or nil before `setup` or `ensure_session`.
 local current = nil
+
+--- Registry of named sessions, including the current session.
 local sessions = {}
 
+--- Maximum reconnect attempts before a session enters `error`.
 local RECONNECT_MAX_ATTEMPTS = 3
+
+--- Base delay and cap, in milliseconds, for exponential reconnect backoff.
 local RECONNECT_BASE_DELAY_MS = 50
 local RECONNECT_MAX_DELAY_MS = 1000
+
+--- Maximum number of buffered provider events before the oldest is dropped.
 local EVENT_QUEUE_MAX = 64
+
+--- Control priority order; lower values run first and act as evaluation barriers.
 local CONTROL_PRIORITY = { panic = 0, stop = 1, hush = 2, pause = 3 }
 
+--- Build the standard runtime error table.
+-- @param code string Machine-readable error code.
+-- @param message string Human-readable description.
+-- @param retryable boolean|nil Defaults to false.
+-- @return table Error with `code`, `message` and `retryable` fields.
+-- @private
 local function runtime_error(code, message, retryable)
   return { code = code, message = message, retryable = retryable == true }
 end
 
+--- Compute exponential reconnect backoff capped at one second.
+-- @param attempt number One-based attempt number.
+-- @return number Delay in milliseconds.
+-- @private
 local function default_reconnect_delay(attempt)
   return math.min(RECONNECT_BASE_DELAY_MS * 2 ^ (attempt - 1), RECONNECT_MAX_DELAY_MS)
 end
 
+--- Run work immediately when there is no delay, otherwise defer it.
+-- @param fn function Work to schedule.
+-- @param delay number Delay in milliseconds; zero or less runs immediately.
+-- @return any Timer handle from `vim.defer_fn`, or nil when `fn` ran immediately.
+-- @private
 local function default_scheduler(fn, delay)
   if delay <= 0 then
     fn()
@@ -41,6 +79,11 @@ local function default_scheduler(fn, delay)
   return vim.defer_fn(fn, delay)
 end
 
+--- Stop and optionally close a timer without raising on stale handles.
+-- Accepts numeric `vim.fn.timer_*` ids and userdata timers with `stop`/`close`.
+-- @param timer number|userdata|nil Timer handle, or nil for a no-op.
+-- @return nil Nothing.
+-- @private
 local function stop_timer(timer)
   if timer == nil then
     return
@@ -59,6 +102,12 @@ local function stop_timer(timer)
   end
 end
 
+--- Ask the user for per-session audio consent through `vim.ui.select`.
+-- Grants only when the first choice is selected. When no UI is available the
+-- callback receives `false` so audio never starts implicitly.
+-- @param callback function Called as `(granted)` with a boolean.
+-- @return nil Nothing; the answer is delivered through `callback`.
+-- @private
 local function default_autoplay_prompt(callback)
   if type(vim.ui) ~= 'table' or type(vim.ui.select) ~= 'function' then
     callback(false)
@@ -73,15 +122,30 @@ local function default_autoplay_prompt(callback)
   end)
 end
 
+--- Emit a `User` event through `strdl.events` and record the emission.
+-- @param name string Event name such as `StrdlStatusChanged`.
+-- @param payload table Event payload normalised by `strdl.events`.
+-- @return table The normalised event data produced by `events.emit`.
+-- @private
 local function emit_user(name, payload)
   local data = events.emit(name, payload)
   perf.record_event('user_emitted')
   return data
 end
 
+--- Session metatable; instances are created by `M.new`.
 local Session = {}
 Session.__index = Session
 
+--- Create a session object wrapping a runtime provider.
+--
+-- Registers the provider's event stream, seeds the state machine at `absent`
+-- with no consent, and stores the session under its name in the module registry.
+-- The session is not started automatically.
+-- @param options table|nil Creation options: `name`, `provider`, `config`,
+--   `autoplay_prompt`, `reconnect_delays` and `reconnect_scheduler`.
+-- @return table A new `Session` registered under `session.name`.
+-- @see strdl.runtime.ensure_session
 function M.new(options)
   options = options or {}
   local provider = options.provider or noop.new()
@@ -129,6 +193,11 @@ function M.new(options)
   return session
 end
 
+--- Subscribe to session events and return an idempotent unsubscribe closure.
+-- @param self table The session instance.
+-- @param handler function Callback receiving an event table.
+-- @return function Unsubscribe closure; repeated calls are no-ops.
+-- @throws Error when `handler` is not a function.
 function Session:subscribe_events(handler)
   if type(handler) ~= 'function' then
     error('event handler must be a function', 2)
@@ -149,6 +218,14 @@ function Session:subscribe_events(handler)
   end
 end
 
+--- Append a structured log entry to this session's bounded history.
+-- Delegates to `strdl.log.emit` so the global log receives the entry as well;
+-- entries beyond `runtime.history.max_entries` are dropped from the front.
+-- @param self table The session instance.
+-- @param level string Level such as `info`, `warn` or `error`.
+-- @param message string Human-readable message.
+-- @param data table|nil Structured context attached to the entry.
+-- @return nil Nothing; the entry is stored in `self.logs`.
 function Session:log(level, message, data)
   local entry = log.emit(level, message, data, {
     config = self.config,
@@ -164,6 +241,15 @@ function Session:log(level, message, data)
   end
 end
 
+--- Move to a new state and emit a `StrdlStatusChanged` event.
+-- Repeating the current state without extra fields is a no-op. The payload
+-- includes the previous state, session name and provider name; `reason` stays
+-- a top-level field while other extras are merged into the payload.
+-- @param self table The session instance.
+-- @param state string New state such as `ready`, `evaluating`, `disconnected`
+--   or `error`.
+-- @param extra table|nil Transition metadata such as `reason`, `code` or `attempt`.
+-- @return nil Nothing; a `User` event is emitted.
 function Session:transition(state, extra)
   if self.state == state and not extra then
     return
@@ -186,6 +272,10 @@ function Session:transition(state, extra)
   emit_user('StrdlStatusChanged', payload)
 end
 
+--- Cancel a pending reconnect timer without changing retry counters.
+-- @param self table The session instance.
+-- @return nil Nothing.
+-- @private
 function Session:stop_reconnect_timer()
   if self.reconnect_timer == nil then
     return
@@ -194,12 +284,28 @@ function Session:stop_reconnect_timer()
   self.reconnect_timer = nil
 end
 
+--- Stop reconnecting and reset the attempt counter.
+-- Called when an explicit `start`, `connect`, `quit` or `disconnect` supersedes
+-- automatic recovery.
+-- @param self table The session instance.
+-- @return nil Nothing.
+-- @private
 function Session:cancel_reconnect()
   self:stop_reconnect_timer()
   self.reconnecting = false
   self.reconnect_attempts = 0
 end
 
+--- Record a failed reconnect and either retry or enter `error`.
+-- Keeps the session `disconnected` with reason `reconnect_retry` while attempts
+-- remain, transitions to `error` with `reconnect_exhausted` on the last attempt,
+-- logs the cause and schedules the next attempt when retrying.
+-- @param self table The session instance.
+-- @param attempt number The attempt number that failed.
+-- @param reason string Trigger such as `helper_exit`.
+-- @param err table Error carrying `code` and `message`.
+-- @return nil Nothing.
+-- @private
 function Session:fail_reconnect(attempt, reason, err)
   self.last_error = err
   self.reconnecting = false
@@ -223,6 +329,16 @@ function Session:fail_reconnect(attempt, reason, err)
   end
 end
 
+--- Re-handshake and reattach the transport for one reconnect attempt.
+-- Skips all work after an intentional disconnect or close. Validates the
+-- helper's `protocol_version` against the pinned `strdl/1`, honours
+-- `runtime.auto_connect == false` by stopping at `ready`, and otherwise issues
+-- `connect` before returning to `ready`.
+-- @param self table The session instance.
+-- @param reason string Trigger recorded in the transition payload.
+-- @param attempt number One-based attempt number.
+-- @return nil Nothing; state transitions and logs are the side effects.
+-- @private
 function Session:attempt_reconnect(reason, attempt)
   if self.closed or self.intentional_disconnect then
     self.reconnecting = false
@@ -291,6 +407,14 @@ function Session:attempt_reconnect(reason, attempt)
   end)
 end
 
+--- Schedule the next reconnect using exponential backoff.
+-- No-ops when already reconnecting, closed, intentionally disconnected or when
+-- `runtime.reconnect == false`. Attempts beyond the configured maximum put the
+-- session into `error`; tests may inject delays and a scheduler.
+-- @param self table The session instance.
+-- @param reason string Trigger such as `helper_exit`.
+-- @return nil Nothing; a timer may be stored in `self.reconnect_timer`.
+-- @private
 function Session:schedule_reconnect(reason)
   if self.closed or self.intentional_disconnect or self.reconnecting or self.reconnect_timer then
     return
@@ -334,6 +458,15 @@ function Session:schedule_reconnect(reason)
   end
 end
 
+--- Apply one queued provider event to subscribers and session state.
+-- Notifies user subscribers first inside `pcall`, then handles `log`,
+-- `eval_error`, handshake `status`, `protocol_error` and unexpected `exit`
+-- events. An unexpected helper exit clears `attached` and schedules reconnect
+-- unless the disconnect was intentional.
+-- @param self table The session instance.
+-- @param event table Provider event with `type` and `params`.
+-- @return nil Nothing.
+-- @private
 function Session:dispatch_provider_event(event)
   local params = event.params or {}
 
@@ -381,6 +514,13 @@ function Session:dispatch_provider_event(event)
   end
 end
 
+--- Buffer a provider event and drain the queue without re-entrancy.
+-- Records the event in bounded recent history and performance counters, drops
+-- the oldest queued event when the queue is full, and dispatches queued events
+-- serially while guarding against recursive dispatch.
+-- @param self table The session instance.
+-- @param event table Provider event with `type` and `params`.
+-- @return nil Nothing.
 function Session:handle_provider_event(event)
   local params = event.params or {}
   self.recent_events[#self.recent_events + 1] = {
@@ -417,6 +557,17 @@ function Session:handle_provider_event(event)
   self.event_dispatching = false
 end
 
+--- Queue a provider control call in priority order and run the queue.
+-- `panic`, `stop`, `hush` and `pause` take priority over ordinary calls and act
+-- as barriers that suppress evaluation. Provider and callback errors are logged
+-- rather than propagated, and every queued callback runs at most once.
+-- @param self table The session instance.
+-- @param method string Provider method name.
+-- @param args table|nil Positional arguments forwarded to the provider.
+-- @param callback function|nil Called as `(err, result)` when the call finishes.
+-- @param options table|nil Optional `priority` override; lower values run first.
+-- @return nil Nothing; results arrive through `callback`.
+-- @private
 function Session:control(method, args, callback, options)
   args = args or {}
   callback = callback or function() end
@@ -459,6 +610,11 @@ function Session:control(method, args, callback, options)
   end
 
   self.control_busy = true
+  --- Run the highest-priority queued control entry, then recurse.
+  -- Decrements barrier counts on completion and clears the busy flag when the
+  -- queue empties; callback exceptions are logged, not propagated.
+  -- @return nil Nothing.
+  -- @private
   local function advance()
     local current_entry = table.remove(self.control_queue, 1)
     if not current_entry then
@@ -468,6 +624,11 @@ function Session:control(method, args, callback, options)
     perf.record_control('executed')
 
     local called = false
+    --- Complete one control entry exactly once and advance the queue.
+    -- @param err table|nil Provider error, or nil on success.
+    -- @param result any Provider result forwarded to the queued callback.
+    -- @return nil Nothing.
+    -- @private
     local function done(err, result)
       if called then
         return
@@ -498,6 +659,14 @@ function Session:control(method, args, callback, options)
   advance()
 end
 
+--- Start the session: handshake with the helper, then attach when configured.
+-- Cancels pending reconnects and clears the intentional-disconnect flag, sends
+-- `hello` and rejects a mismatched `protocol_version`. With
+-- `runtime.auto_connect == false` it stops at `ready`; otherwise it delegates
+-- to `connect`. Already-ready sessions report their status without restarting.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, status)`.
+-- @return nil Nothing; state changes and `User` events are emitted.
 function Session:start(callback)
   callback = callback or function() end
 
@@ -547,6 +716,14 @@ function Session:start(callback)
   end)
 end
 
+--- Attach the transport and merge connect results into the handshake info.
+-- Clears reconnect state and the intentional-disconnect flag, marks the session
+-- `ready` on success and combines handshake and connect payloads for the
+-- callback. Falls back to `status()` when both payloads are empty.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, info)`.
+-- @param handshake_info table|nil Result of a prior `hello` request.
+-- @return nil Nothing.
 function Session:connect(callback, handshake_info)
   callback = callback or function() end
 
@@ -574,6 +751,15 @@ function Session:connect(callback, handshake_info)
   end)
 end
 
+--- Detach the transport without terminating the helper process.
+-- Cancels reconnects and marks the disconnect intentional so a subsequent
+-- helper exit does not trigger recovery. Already-absent or errored sessions
+-- report their state immediately; otherwise a `disconnect` call is issued
+-- before the session moves to `disconnected`.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, result)`.
+-- @return nil Nothing.
+-- @note The helper stays alive and can be reattached with `connect` or `start`.
 function Session:disconnect(callback)
   callback = callback or function() end
 
@@ -597,6 +783,15 @@ function Session:disconnect(callback)
   end)
 end
 
+--- Quit the session and permanently tear down its provider subscription.
+-- Cancels evaluation and reconnects, marks the disconnect intentional, then
+-- unsubscribes from provider events, clears consent, handshake, evaluation and
+-- subscriber state, closes the session and transitions to `absent`. Cleanup
+-- runs even when the helper reports an error.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, result)` after cleanup.
+-- @return nil Nothing.
+-- @see strdl.runtime.setup
 function Session:quit(callback)
   callback = callback or function() end
 
@@ -625,9 +820,21 @@ function Session:quit(callback)
   end)
 end
 
+--- Notify and clear pending evaluations, optionally filtered by buffer.
+-- Sends a retryable `eval_cancelled` error once to each matching callback,
+-- resets the in-flight flag, returns the session to `ready` when it was
+-- evaluating, and records a cancellation counter and log entry.
+-- @param self table The session instance.
+-- @param reason string Cause such as `quit`, `stop` or `disconnect`.
+-- @param bufnr bufnr|nil When set, only evaluations for this buffer match.
+-- @return boolean True when at least one evaluation was cancelled.
 function Session:cancel_eval(reason, bufnr)
   local err = runtime_error('eval_cancelled', 'Evaluation was cancelled: ' .. (reason or 'explicit'), true)
   local cancelled = false
+  --- Test whether an evaluation entry matches the optional buffer filter.
+  -- @param entry table|nil Evaluation entry carrying `meta.bufnr`.
+  -- @return boolean True when the entry exists and the filter allows it.
+  -- @private
   local function matches(entry)
     return entry ~= nil and (bufnr == nil or (entry.meta and entry.meta.bufnr == bufnr))
   end
@@ -663,21 +870,40 @@ function Session:cancel_eval(reason, bufnr)
   return cancelled
 end
 
+--- Cancel evaluation and request a high-priority playback stop.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, result)` when the control call finishes.
+-- @return nil Nothing; the outcome arrives through `callback`.
 function Session:stop(callback)
   self:cancel_eval('stop')
   self:control('stop', {}, callback, { priority = CONTROL_PRIORITY.stop })
 end
 
+--- Cancel evaluation and request a high-priority playback pause.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, result)` when the control call finishes.
+-- @return nil Nothing; the outcome arrives through `callback`.
 function Session:pause(callback)
   self:cancel_eval('pause')
   self:control('pause', {}, callback, { priority = CONTROL_PRIORITY.pause })
 end
 
+--- Cancel evaluation and request a high-priority hush of all sounds.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, result)` when the control call finishes.
+-- @return nil Nothing; the outcome arrives through `callback`.
 function Session:hush(callback)
   self:cancel_eval('hush')
   self:control('hush', {}, callback, { priority = CONTROL_PRIORITY.hush })
 end
 
+--- Coordinate mute, stop and hush at panic priority.
+-- Cancels evaluation, issues all three control calls and invokes `callback`
+-- once with `(all_ok, results)` after the last one completes. The immediate
+-- return value is always false because completion is asynchronous.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(ok, results)` when all calls finish.
+-- @return boolean Always false; the outcome is delivered to `callback`.
 function Session:panic(callback)
   callback = callback or function() end
   self:cancel_eval('panic')
@@ -685,6 +911,9 @@ function Session:panic(callback)
   local results = { mute = false, stop = false, hush = false }
   local completed = 0
   local reported = false
+  --- Report the coordinated panic result once all three controls have finished.
+  -- @return nil Nothing; the caller's callback runs on the third completion.
+  -- @private
   local function finish()
     completed = completed + 1
     if completed < 3 or reported then
@@ -709,14 +938,30 @@ function Session:panic(callback)
   return false
 end
 
+--- Forward a tempo change to the provider.
+-- @param self table The session instance.
+-- @param bpm number Beats per minute.
+-- @param callback function|nil Called as `(err, result)`.
+-- @return nil Nothing; the outcome arrives through `callback`.
 function Session:tempo(bpm, callback)
   self:control('tempo', { bpm }, callback)
 end
 
+--- Forward a mute state change to the provider.
+-- Only boolean true mutes; every other value unmutes.
+-- @param self table The session instance.
+-- @param state boolean True to mute.
+-- @param callback function|nil Called as `(err, result)`.
+-- @return nil Nothing; the outcome arrives through `callback`.
 function Session:mute(state, callback)
   self:control('mute', { state == true }, callback)
 end
 
+--- Retrieve helper log entries, unwrapping the provider's `entries` field.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, entries)`; an empty list is
+--   supplied when the provider returns no entries.
+-- @return nil Nothing; the outcome arrives through `callback`.
 function Session:logs(callback)
   callback = callback or function() end
   self:control('logs', {}, function(err, result)
@@ -728,6 +973,14 @@ function Session:logs(callback)
   end)
 end
 
+--- Grant explicit per-session audio autoplay consent on the helper.
+-- Requires a `ready` or `evaluating` session; otherwise a `session_not_ready`
+-- error is reported. On success consent becomes `granted` and a status event
+-- with reason `consent_granted` is emitted. No audio starts without this call
+-- or the documented prompt flow.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, result)`.
+-- @return nil Nothing; the outcome arrives through `callback`.
 function Session:grant_autoplay(callback)
   callback = callback or function() end
 
@@ -751,12 +1004,27 @@ function Session:grant_autoplay(callback)
   end)
 end
 
+--- Record a denied or failed autoplay request without granting consent.
+-- Stores the error, logs a warning and emits a status change with reason
+-- `consent_denied`.
+-- @param self table The session instance.
+-- @param err table Error carrying `code` and `message`.
+-- @return nil Nothing.
+-- @private
 function Session:record_consent_denial(err)
   self.last_error = err
   self:log('warn', err.message or 'autoplay consent denied', { reason = 'consent_denied', code = err.code })
   self:transition(self.state, { reason = 'consent_denied', code = err.code })
 end
 
+--- Ask for audio consent when an auto-starting evaluation needs it.
+-- No-ops when consent is already granted. Without `autoplay_gesture = 'prompt'`
+-- a retryable `autoplay_consent_required` error is reported. Concurrent
+-- requests share one prompt through a waiter list; a denial never starts audio.
+-- @param self table The session instance.
+-- @param callback function|nil Called as `(err, granted)`.
+-- @return nil Nothing; the outcome arrives through `callback`.
+-- @note `autoplay_gesture` is restricted to false or `'prompt'`.
 function Session:prompt_for_autoplay(callback)
   callback = callback or function() end
 
@@ -788,6 +1056,11 @@ function Session:prompt_for_autoplay(callback)
 
   self.consent_prompt_active = true
   local settled = false
+  --- Settle one prompt, waking every waiter exactly once.
+  -- @param err table|nil Error from the prompt or consent step.
+  -- @param granted boolean Whether consent was granted.
+  -- @return nil Nothing; waiters and the original callback are invoked.
+  -- @private
   local function finish(err, granted)
     if settled then
       return
@@ -828,6 +1101,19 @@ function Session:prompt_for_autoplay(callback)
   end
 end
 
+--- Evaluate Strudel source with latest-wins in-flight handling.
+--
+-- Rejects evaluation outside `ready`/`evaluating` and while a control barrier
+-- is active. `meta` gains the current buffer and session name when missing.
+-- When `meta.autostart` is set without consent the documented prompt flow runs
+-- first. Only one request is in flight; a newer request supersedes the current
+-- one with `eval_superseded` and becomes the single pending request.
+-- @param self table The session instance.
+-- @param code string Strudel source to evaluate.
+-- @param meta table|nil Metadata including `bufnr`, `range`, `scope` and `autostart`.
+-- @param callback function|nil Called as `(err, result)`; superseded calls get
+--   a retryable `eval_superseded` error.
+-- @return nil Nothing; every outcome is delivered through a callback.
 function Session:evaluate(code, meta, callback)
   callback = callback or function() end
   meta = meta or {}
@@ -874,10 +1160,17 @@ function Session:evaluate(code, meta, callback)
     return
   end
 
+  --- Build the error for a request replaced by a newer evaluation.
+  -- @return table Retryable `eval_superseded` error.
+  -- @private
   local function superseded()
     return runtime_error('eval_superseded', 'A newer evaluation superseded this request.', true)
   end
 
+  --- Fail one pending evaluation entry with `eval_superseded` at most once.
+  -- @param entry table|nil Entry carrying `notified` and `callback`.
+  -- @return nil Nothing; the entry's callback receives the error.
+  -- @private
   local function supersede(entry)
     if not entry or entry.notified then
       return
@@ -927,6 +1220,12 @@ function Session:evaluate(code, meta, callback)
   end)
 end
 
+--- Return a snapshot of this session's observable state.
+-- Includes state, consent, a copy of the handshake, attachment flags,
+-- evaluation and reconnect counters, queue depths, last error and provider
+-- status. Nothing is mutated.
+-- @param self table The session instance.
+-- @return table<string,any> Status snapshot suitable for statuslines.
 function Session:status()
   return {
     state = self.state,
@@ -948,10 +1247,24 @@ function Session:status()
   }
 end
 
+--- Return a deep copy of this session's log history.
+-- @param self table The session instance.
+-- @return table[] Log entries in insertion order.
 function Session:local_logs()
   return vim.deepcopy(self.logs)
 end
 
+--- Configure the global session and register `VimLeavePre` cleanup.
+-- Selects a provider from `runtime.enable` and `runtime.provider`: disabled or
+-- unknown providers use `noop`, `headless` launches the hidden helper lazily and
+-- `custom` wraps the configured adapter. Replaces any existing current session
+-- and recreates the cleanup autocmd group. The autocmd quits every registered
+-- session on Neovim exit.
+-- @param options table|nil Setup options: `config`, `helper_path`,
+--   `transport_factory`, `adapter`, `autoplay_prompt`, `reconnect_delays` and
+--   `reconnect_scheduler`.
+-- @return table The new current session.
+-- @see strdl.runtime.ensure_session
 function M.setup(options)
   options = options or {}
   local cfg = options.config or config.get() or config.defaults()
@@ -993,6 +1306,11 @@ function M.setup(options)
   vim.api.nvim_create_augroup('strdl_runtime_cleanup', { clear = true })
   vim.api.nvim_create_autocmd('VimLeavePre', {
     group = 'strdl_runtime_cleanup',
+    --- Quit every registered session when Neovim exits.
+    --
+    -- Invoked by the `strdl_runtime_cleanup` `VimLeavePre` autocmd so each
+    -- session tears down its provider and helper process.
+    -- @return nil Nothing.
     callback = function()
       for _, session in pairs(sessions) do
         if session and type(session.quit) == 'function' then
@@ -1006,6 +1324,9 @@ function M.setup(options)
   return current
 end
 
+--- Look up a session by name, or return the current default session.
+-- @param name string|nil Session name; nil selects the current session.
+-- @return table|nil The session, or nil when the name is unknown.
 function M.instance(name)
   if name ~= nil then
     return sessions[name]
@@ -1013,6 +1334,15 @@ function M.instance(name)
   return current
 end
 
+--- Return an existing live session or create a replacement for `name`.
+-- A closed session is discarded because `quit` permanently closes its
+-- provider, so a later start must build a fresh session. Provider selection
+-- honours `options.provider` first and then `runtime.provider`. The new session
+-- becomes current when none exists or the name matches the current session.
+-- @param name string|nil Session name; defaults to `runtime.default_session`.
+-- @param options table|nil Options: `config`, `provider`, `autoplay_prompt`,
+--   `reconnect_delays` and `reconnect_scheduler`.
+-- @return table The live session for `name`.
 function M.ensure_session(name, options)
   name = name or (config.get() or config.defaults()).runtime.default_session
   if sessions[name] and not sessions[name].closed then
@@ -1047,6 +1377,9 @@ function M.ensure_session(name, options)
   return session
 end
 
+--- List registered session names in sorted order.
+-- Falls back to the current session's name when no named sessions exist.
+-- @return string[] Sorted session names.
 function M.sessions()
   local names = {}
   for name in pairs(sessions) do

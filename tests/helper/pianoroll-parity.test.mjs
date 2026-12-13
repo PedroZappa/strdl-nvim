@@ -1,3 +1,15 @@
+/**
+ * Gating specs for the piano-roll parity catalogue and rendered buffers.
+ *
+ * Checks tier escalation and complexity, case shape, rendered buffer contents,
+ * syntactic balance, tier/stress/resume selection and deterministic `--list`
+ * and `--help` output from the opt-in `scripts/pianoroll-parity.mjs` wizard.
+ * Every check is local and deterministic; the manual Neovim visual comparison
+ * is documented in `docs/PIANOROLL_PARITY_MANUAL.md` but never run here, and no
+ * browser, visible window, LSP server or network access is involved.
+ *
+ * @module tests.helper.pianoroll-parity
+ */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -126,6 +138,13 @@ export default [
     fn() {
       for (const testCase of CASES) {
         for (const line of testCase.lines) {
+          /**
+           * Count occurrences of a character in a pattern line.
+           *
+           * @param {string} text - Pattern line to inspect.
+           * @param {string} character - Single character to count.
+           * @returns {number} Number of occurrences.
+           */
           const count = (text, character) => text.split(character).length - 1;
           assert.equal(count(line, '('), count(line, ')'), `${testCase.id}: parentheses balance`);
           assert.equal(count(line, '{'), count(line, '}'), `${testCase.id}: braces balance`);
@@ -161,6 +180,13 @@ export default [
   {
     name: 'pianoroll-parity --list is deterministic and needs no terminal',
     fn() {
+      /**
+       * Run the parity script synchronously with the given CLI arguments.
+       *
+       * @param {string[]} args - Arguments for `scripts/pianoroll-parity.mjs`.
+       * @returns {object} `spawnSync` result with `status`, `stdout` and
+       *   `stderr`.
+       */
       const run = (args) => spawnSync(process.execPath,
         [join(REPO_ROOT, 'scripts/pianoroll-parity.mjs'), ...args], { encoding: 'utf8' });
       const first = run(['--list']);

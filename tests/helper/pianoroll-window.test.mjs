@@ -1,10 +1,35 @@
+/**
+ * Deterministic unit gate for the pinned pianoroll window wrapper.
+ *
+ * Exercises `pianorollWindow()` for its default, cycle-relative, playhead and
+ * overscan behaviour, including per-option finite-value fallback and the hard
+ * span bound, and `hideNegativeHaps()` for inert and negative-onset filtering.
+ * All inputs are plain objects and arrays, so the cases are local and
+ * reproducible: no real browser, visible window, LSP server, Telescope picker,
+ * network access or telemetry is involved in this gating spec.
+ *
+ * @module tests.helper.pianoroll-window
+ */
 import assert from 'node:assert/strict';
 import { pianorollWindow, hideNegativeHaps } from '../../runtime-helper/public/pianoroll-window.mjs';
 
+/**
+ * Assert that two numbers agree within a tight floating-point tolerance.
+ *
+ * Used for window bounds where arithmetic may differ by a few ulps. A
+ * difference of 1e-9 or more throws an AssertionError carrying `label`, so a
+ * failure names the exact bound being checked.
+ *
+ * @param {number} actual - Computed window bound.
+ * @param {number} expected - Expected window bound.
+ * @param {string} label - Case label included in the failure message.
+ * @returns {undefined} No value; a mismatch throws instead.
+ */
 const near = (actual, expected, label) => {
   assert.ok(Math.abs(actual - expected) < 1e-9, `${label}: expected ${expected}, got ${actual}`);
 };
 
+/** Pianoroll window geometry and negative-hap filtering cases. */
 export default [
   {
     name: 'pianoroll window matches the pinned wrapper defaults',

@@ -26,7 +26,7 @@ the pinned Strudel REPL painter, including the wrapper options that
 | --- | --- | --- | --- |
 | T1 | baseline rendering | 2 | one frame, correct anchor, and a no-widget negative case |
 | T2 | single options | 9 | one wrapper or painter option at a time |
-| T3 | option combinations | 4 | interacting settings on one call, including all 25 keys |
+| T3 | option combinations | 4 | interacting settings on one call, including the documented key set and deprecated `timeframe` |
 | T4 | multiple widgets | 5 | per-line capture, repeated calls, declarations, transformations |
 | T5 | edit and lifecycle | 3 | re-evaluation, visual toggle, scrolling |
 | STRESS | stress | 4 | many notes, seven widgets, rapid eval, option overload and edits |
@@ -115,7 +115,7 @@ pass/fail/skip/note summary and the log path when it ends.
 - **T2** — each option changes the frame in the way its name implies. In
   particular `cycles`/`playhead`/`overscan` change the query window and
   `hideNegative` drops pre-cycle-zero haps in a fresh session.
-- **T3** — options compose; the all-25-keys call renders without a parser or
+- **T3** — options compose; the all-keys call (including deprecated `timeframe`) renders without a parser or
   evaluation error.
 - **T4** — per-widget patterns win over the stacked buffer; repeated calls get
   their own anchors; declarations do not create widgets; `.color()` after

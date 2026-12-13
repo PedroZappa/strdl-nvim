@@ -1,3 +1,11 @@
+--- Onboarding surfaces: tutorial, dashboard and text objects.
+--
+-- Checks the offline tutorial and dashboard scratch buffers, their status
+-- rendering and the opt-in text objects. Lessons and notices are local and
+-- non-modal; the spec emits no telemetry and never contacts the network, so
+-- results are deterministic and isolated from the user's configuration.
+-- @module tests.ux.onboarding_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -11,6 +19,7 @@ local textobjects = require('strdl.textobjects')
 
 test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
 
+--- The tutorial is an offline scratch buffer with local lessons.
 test.run('tutorial is an offline scratch buffer with local lessons', function()
   local lines = tutorial.lines()
   test.ok(lines[1]:find('quick start', 1, true) ~= nil, 'tutorial has a heading')
@@ -26,6 +35,7 @@ test.run('tutorial is an offline scratch buffer with local lessons', function()
   test.eq(tutorial.open({}), bufnr, 'reopening reuses the same buffer')
 end)
 
+--- The dashboard reports session state and common actions.
 test.run('dashboard reports session state and common actions', function()
   local lines = dashboard.lines()
   local text = table.concat(lines, '\n')
@@ -40,6 +50,7 @@ test.run('dashboard reports session state and common actions', function()
   test.eq(dashboard.open({}), bufnr, 'reopening reuses the dashboard buffer')
 end)
 
+--- Dashboard highlights structure and status values for scanning.
 test.run('dashboard colors structure and status values for scanning', function()
   local bufnr = dashboard.open({})
   local marks = vim.api.nvim_buf_get_extmarks(bufnr, dashboard.NS, 0, -1, { details = true })
@@ -76,6 +87,7 @@ test.run('dashboard colors structure and status values for scanning', function()
     'a disabled toggle reads as inactive')
 end)
 
+--- API onboarding entry points delegate to the tutorial and dashboard.
 test.run('api onboarding entry points delegate to tutorial and dashboard', function()
   local tutorial_open = tutorial.open
   local dashboard_open = dashboard.open
@@ -124,6 +136,7 @@ test.run('api onboarding entry points delegate to tutorial and dashboard', funct
   test.eq(overview, 'overview called', 'api.overview delegates to dashboard')
 end)
 
+--- Text objects find inner and around composition fragments.
 test.run('text objects find inner and around composition fragments', function()
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, {
@@ -155,6 +168,7 @@ test.run('text objects find inner and around composition fragments', function()
   test.eq(mode, 'V', 'select leaves a linewise visual selection active')
 end)
 
+--- Text objects are opt-in and preserve existing mappings.
 test.run('text objects are opt-in and do not clobber existing mappings', function()
   local created_off = textobjects.setup({ enable = false })
   test.eq(#created_off, 0, 'disabled setup creates no mappings')

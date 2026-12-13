@@ -1,7 +1,18 @@
+--- Adapter-based runtime provider for strdl.nvim.
+--
+-- Wraps a user-supplied adapter table so it satisfies the runtime provider
+-- contract, filling optional visual and I/O methods with benign fallbacks and
+-- validating the core control methods up front. Methods that cannot be faked
+-- (PNG snapshots and exports) report `method_not_found` to their callbacks
+-- instead of being silently stubbed.
+-- @module strdl.runtime.custom
+
 local M = {}
 
+--- Provider name reported in status payloads and used as the registry key.
 M.NAME = 'custom'
 
+--- Visual methods installed as fallbacks when the adapter omits them.
 local VISUAL_METHODS = {
   'configure_visual',
   'start_visual',
@@ -10,6 +21,7 @@ local VISUAL_METHODS = {
   'visual.snapshot',
 }
 
+--- I/O methods installed as fallbacks when the adapter omits them.
 local IO_METHODS = {
   'export.wav',
   'export.png',
@@ -18,12 +30,15 @@ local IO_METHODS = {
   'midi.configure',
 }
 
+--- Subset of `IO_METHODS` that cannot be faked and must report an error.
 local EXPORT_METHODS = {
   ['export.wav'] = true,
   ['export.png'] = true,
   ['export.events'] = true,
 }
 
+--- Core control methods every custom adapter must implement.
+-- @note `M.new` rejects the adapter when any of these methods is absent.
 local REQUIRED_METHODS = {
   'hello',
   'consent',
@@ -40,6 +55,15 @@ local REQUIRED_METHODS = {
   'subscribe_events',
 }
 
+--- Wrap a user adapter table as a conforming runtime provider.
+--
+-- Validates the adapter's core control methods, defaults its `name`, aliases
+-- `quit` to `disconnect` when absent, and installs fallback implementations for
+-- optional visual and I/O methods. The adapter is mutated in place and returned;
+-- callers should pass a table dedicated to this provider.
+-- @param adapter table Adapter implementing the required control methods.
+-- @return table The same adapter, extended with any missing provider methods.
+-- @throws Error when `adapter` is not a table or a required method is absent.
 function M.new(adapter)
   if type(adapter) ~= 'table' then
     error('custom runtime adapter must be a table', 2)
@@ -65,6 +89,18 @@ function M.new(adapter)
     adapter.visual_visibility = adapter['visual.visibility']
   end
 
+  --- Supply an inert result or `method_not_found` for an unimplemented method.
+  --
+  -- Accepts either `(opts, callback)` or `(callback)`, normalises the optional
+  -- options table and dispatches exactly one result to the callback. Visual
+  -- configuration, visibility and OSC/MIDI configuration return benign success
+  -- payloads; PNG snapshots and exports report a non-retryable
+  -- `method_not_found` error.
+  -- @param method string Name of the missing provider method.
+  -- @param opts_or_callback table|function Options table or the callback.
+  -- @param [callback] function|nil Completion callback receiving `(err, result)`.
+  -- @return nil Nothing; results are delivered through the callback.
+  -- @private
   local function fallback(method, opts_or_callback, callback)
     local opts, cb = opts_or_callback, callback
     if type(opts) == 'function' then

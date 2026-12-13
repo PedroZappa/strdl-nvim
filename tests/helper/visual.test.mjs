@@ -1,3 +1,14 @@
+/**
+ * Deterministic gating specs for visual frames and controller lifecycle.
+ *
+ * Validates frame normalization, stream scheduling, visibility, pattern
+ * batches and dispatcher methods against the hidden-engine `strdl/1` visual
+ * contract. Clocks, engines and PNG bytes are injected local fakes — never a
+ * real browser capture — with no real Chromium, LSP server, audio device or
+ * network involved.
+ *
+ * @module tests.helper.visual
+ */
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -12,7 +23,19 @@ import {
   createVisualController,
 } from '../../runtime-helper/visuals.mjs';
 
+/**
+ * PNG file signature prefix used by the locally built test frames.
+ *
+ * Keeps generated data_url payloads recognisable as PNG to the frame
+ * normalizer without reading any image from disk or a browser.
+ */
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/**
+ * Precomputed IEEE CRC-32 lookup table for PNG chunk checksums.
+ *
+ * Built once at module load so each fake PNG chunk can be checksummed without
+ * a browser canvas or external image library.
+ */
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let crc = n;
   for (let bit = 0; bit < 8; bit += 1) {
@@ -21,6 +44,15 @@ const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   return crc;
 });
 
+/**
+ * Compute the IEEE CRC-32 checksum of a byte buffer.
+ *
+ * Used only to make locally generated PNG chunks structurally valid for the
+ * frame normalizer; it never validates or decodes real image content.
+ *
+ * @param {Buffer} value - Bytes to checksum.
+ * @returns {number} Unsigned 32-bit CRC of `value`.
+ */
 function crc32(value) {
   let crc = 0xffffffff;
   for (const byte of value) {
@@ -29,6 +61,16 @@ function crc32(value) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+/**
+ * Assemble one length-prefixed, checksummed PNG chunk.
+ *
+ * Produces the four fields the frame normalizer inspects (length, type, data,
+ * CRC) so frames can be built entirely in memory.
+ *
+ * @param {string} type - Four-character ASCII chunk type such as `IHDR`.
+ * @param {Buffer} data - Raw chunk payload bytes.
+ * @returns {Buffer} Serialized chunk with length, type, data and CRC.
+ */
 function chunk(type, data) {
   const typeBuffer = Buffer.from(type, 'ascii');
   const length = Buffer.alloc(4);
@@ -38,6 +80,17 @@ function chunk(type, data) {
   return Buffer.concat([length, typeBuffer, data, checksum]);
 }
 
+/**
+ * Build a tiny, structurally valid PNG as a Buffer.
+ *
+ * The optional `tag` makes otherwise identical frames byte-distinct for
+ * sequence assertions, and `extra` appends trailing bytes for oversize cases.
+ * No browser or image encoder is involved.
+ *
+ * @param {number} [tag=1] - Byte embedded in IDAT to vary frame content.
+ * @param {number} [extra=0] - Count of trailing bytes appended past IEND.
+ * @returns {Buffer} 1x1 PNG bytes with the requested trailing padding.
+ */
 function png(tag = 1, extra = 0) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(1, 0);
@@ -53,6 +106,16 @@ function png(tag = 1, extra = 0) {
   return extra > 0 ? Buffer.concat([base, Buffer.alloc(extra)]) : base;
 }
 
+/**
+ * Build a visual frame payload with a generated PNG data URL.
+ *
+ * Supplies the fields `normalizeFrame()` expects and lets a case override any
+ * of them via `raw` to exercise malformed or conflicting input.
+ *
+ * @param {object} [raw={}] - Fields that override the generated defaults.
+ * @param {object} [options={}] - Build knobs: `tag` varies bytes, `extra` pads.
+ * @returns {object} Frame-shaped payload with `data_url`, `width` and `height`.
+ */
 function frame(raw = {}, options = {}) {
   return {
     data_url: `data:image/png;base64,${png(options.tag ?? 1, options.extra ?? 0).toString('base64')}`,
@@ -62,24 +125,67 @@ function frame(raw = {}, options = {}) {
   };
 }
 
+/**
+ * Build a deterministic clock and task scheduler for controller specs.
+ *
+ * Replaces timers with an explicit task map so capture throttling and
+ * latest-frame coalescing can be advanced one step at a time without waiting
+ * on real time or touching browser scheduling.
+ *
+ * @param {number} [initial=0] - Starting clock value in milliseconds.
+ * @returns {object} Clock facade with scheduling, advancement and run helpers.
+ */
 function makeClock(initial = 0) {
   let time = initial;
   let next_id = 1;
   const tasks = new Map();
+  /**
+   * Register a callback to run at or after the injected delay.
+   *
+   * Negative and non-numeric delays are clamped to zero; the generated id is
+   * monotonic so equal-time tasks keep insertion order.
+   *
+   * @param {function} fn - Callback to invoke when the task becomes due.
+   * @param {number} [delay=0] - Delay in clock milliseconds.
+   * @returns {number} Monotonic task identifier usable with `cancel`.
+   */
   const scheduler = (fn, delay = 0) => {
     const id = next_id;
     next_id += 1;
     tasks.set(id, { fn, at: time + Math.max(0, Number(delay) || 0) });
     return id;
   };
+  /**
+   * Remove a scheduled task so it can never run.
+   *
+   * @param {number} id - Identifier returned by `scheduler`.
+   * @returns {boolean} True when a task was present and was removed.
+   */
   const cancel = (id) => tasks.delete(id);
+  /**
+   * Move the injected clock forward, making more tasks eligible to run.
+   *
+   * @param {number} ms - Milliseconds to add to the current clock value.
+   * @returns {void} Nothing; only the captured `time` is mutated.
+   */
   const advance = (ms) => {
     time += ms;
   };
+  /**
+   * List due tasks in scheduled-time then insertion-time order.
+   *
+   * @returns {Array<[number, {fn: function, at: number}]>} Due task entries,
+   *   sorted so earlier and older tasks run first.
+   */
   const due = () => [...tasks.entries()]
     .filter(([, task]) => task.at <= time)
     .sort((left, right) => left[1].at - right[1].at || left[0] - right[0]);
 
+  /**
+   * Run the earliest due task, if any, and remove it from the queue.
+   *
+   * @returns {boolean} True when a task ran, false when nothing was due.
+   */
   function runNext() {
     const next = due()[0];
     if (!next) {
@@ -90,6 +196,14 @@ function makeClock(initial = 0) {
     return true;
   }
 
+  /**
+   * Run only the latest due task, leaving all other due tasks queued.
+   *
+   * Models the "latest frame wins" policy by dropping everything the
+   * controller scheduled before the final entry.
+   *
+   * @returns {boolean} True when a task ran, false when nothing was due.
+   */
   function runLast() {
     const available = due();
     const last = available[available.length - 1];
@@ -101,6 +215,11 @@ function makeClock(initial = 0) {
     return true;
   }
 
+  /**
+   * Drain every currently due task by repeatedly running the earliest one.
+   *
+   * @returns {number} Count of tasks that ran.
+   */
   function runDue() {
     let count = 0;
     while (runNext()) {
@@ -112,31 +231,73 @@ function makeClock(initial = 0) {
   return { now: () => time, scheduler, cancel, advance, runNext, runLast, runDue, pending: () => tasks.size };
 }
 
+/**
+ * Yield through timer and immediate microtasks so async fakes can complete.
+ *
+ * Gives controller callbacks a deterministic chance to resolve between a
+ * scheduled run and an assertion, without depending on wall-clock time.
+ *
+ * @returns {Promise<void>} Resolves once the queued microtasks have drained.
+ */
 async function settle() {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setImmediate(resolve));
   await new Promise((resolve) => setImmediate(resolve));
 }
 
+/**
+ * Build a call-counting engine stub with optional capture results.
+ *
+ * Mirrors only the transport methods the visual dispatcher calls, so specs can
+ * assert attach/detach/close ordering without starting a real hidden engine.
+ *
+ * @param {object} [overrides={}] - Optional `capture()` result provider.
+ * @returns {object} Engine stub with a `calls` counter map and transport methods.
+ */
 function makeEngineStub(overrides = {}) {
   const calls = { attach: 0, detach: 0, close: 0, capture: 0, patterns: 0 };
   return {
     calls,
+    /**
+     * Record an attachment and return an empty transport handle.
+     *
+     * @returns {object} Empty handle accepted by the dispatcher.
+     */
     attach() {
       calls.attach += 1;
       return {};
     },
+    /**
+     * Record a transport detach without tearing down any real process.
+     *
+     * @returns {void} Nothing; only increments the `detach` counter.
+     */
     detach() {
       calls.detach += 1;
     },
+    /**
+     * Record a close and return an empty result payload.
+     *
+     * @returns {Promise<object>} Empty object after the counter is updated.
+     */
     async close() {
       calls.close += 1;
       return {};
     },
+    /**
+     * Record a capture attempt and return the configured fake result.
+     *
+     * @returns {Promise<*>} Override result when supplied, otherwise null.
+     */
     async captureFrame() {
       calls.capture += 1;
       return typeof overrides.capture === 'function' ? overrides.capture() : null;
     },
+    /**
+     * Record a pattern poll and return no events.
+     *
+     * @returns {Promise<null>} Always null for this stub.
+     */
     async patternEvents() {
       calls.patterns += 1;
       return null;
@@ -658,6 +819,13 @@ export default [
       const previousWindow = globalThis.window;
       globalThis.window = {
         strudelMirror: {
+          /**
+           * Return a fake captured frame sized from the requested maximum.
+           *
+           * @param {object} payload - Capture request with `max_width` and
+           *   `max_height` bounds supplied by the engine wrapper.
+           * @returns {Promise<object>} Frame with `data_url`, `width` and `height`.
+           */
           async captureFrame(payload) {
             return {
               data_url: 'data:image/png;base64,aVBCT1I=',
@@ -665,6 +833,11 @@ export default [
               height: payload.max_height ?? 3,
             };
           },
+          /**
+           * Return one fixed pattern batch without touching a live runtime.
+           *
+           * @returns {Promise<object>} Batch with `cycle` and a single event.
+           */
           async patternEvents() {
             return { cycle: 2, events: [{ onset: 0, duration: 1, value: 'bd' }] };
           },
@@ -674,6 +847,16 @@ export default [
       try {
         const payloads = [];
         const page = {
+          /**
+           * Invoke the browser-side function locally and record its payload.
+           *
+           * Stands in for a Chromium page so wrapper argument forwarding can be
+           * asserted without a real browser or remote evaluation.
+           *
+           * @param {function} fn - Browser-side function to call with `payload`.
+           * @param {object} payload - Arguments object forwarded by the engine.
+           * @returns {Promise<*>} Whatever `fn` returns for the fake payload.
+           */
           async evaluate(fn, payload) {
             payloads.push(payload);
             return fn(payload);

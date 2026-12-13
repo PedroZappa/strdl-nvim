@@ -1,3 +1,12 @@
+--- Built-in editor provider specs for strdl.nvim.
+--
+-- Covers `strdl.editor.builtin_providers` opt-in `config.editor.*` registration,
+-- independent enable/disable, context aggregation, the capability-gated
+-- formatter adapter, semantic decorations and shutdown cleanup. Deterministic
+-- and local: LSP clients and formatting are injected and no real LSP, browser,
+-- network, or visible window is involved.
+-- @module tests.unit.editor_providers_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -16,6 +25,13 @@ local original_get_clients = vim.lsp.get_clients
 local original_format = vim.lsp.buf.format
 local original_notify = vim.notify
 
+--- Create a scratch buffer filled with the given lines.
+--
+-- Creates an unlisted, unsaved buffer, sets its contents and makes it the
+-- current buffer. The buffer is tracked for cleanup at the end of the spec.
+-- @param lines string[] Lines to place in the buffer.
+-- @return bufnr The new buffer number.
+-- @private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -24,6 +40,15 @@ local function scratch(lines)
   return bufnr
 end
 
+--- Collect provider context sections at a position through a callback.
+--
+-- Calls `interactions.collect` and returns the sections delivered to its
+-- callback. Row and column default to zero.
+-- @param bufnr bufnr Buffer to query.
+-- @param [row] number|nil Zero-based row; defaults to 0.
+-- @param [col] number|nil Zero-based column; defaults to 0.
+-- @return table[]|nil Collected sections, or nil when none were delivered.
+-- @private
 local function collect(bufnr, row, col)
   local result
   interactions.collect(bufnr, row or 0, col or 0, function(sections)
@@ -32,6 +57,11 @@ local function collect(bufnr, row, col)
   return result
 end
 
+--- Build a sorted, comma-joined list of section titles.
+--
+-- @param sections table[] Context sections carrying a `title` field.
+-- @return string Sorted titles joined by commas.
+-- @private
 local function titles(sections)
   local out = {}
   for _, section in ipairs(sections) do

@@ -1,3 +1,12 @@
+--- Unit specs for snippet discovery, validation and pick actions.
+--
+-- Covers deterministic discovery from the snippet fixture directory, metadata
+-- names and tags, directory registration and action normalization, plus the
+-- invariant that snippet picks never evaluate: `new_buffer`,
+-- `insert_at_cursor` (one undo block) and `preview_only` are checked with
+-- stubbed LSP and runtime methods. The spec is deterministic and local: it
+-- reads only fixture and shipped files and uses in-memory stubs.
+-- @module tests.unit.snippets_spec
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -10,6 +19,15 @@ local snippets = require('strdl.snippets')
 
 local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 
+--- Replace a table field and record a closure that restores it.
+--
+-- Pushes the restore closure onto `restores` so callers can unwind stacked
+-- stubs in reverse order, even after a failed assertion.
+-- @param tbl table Table whose field is replaced.
+-- @param key string Field name to stub.
+-- @param value any Replacement value.
+-- @param restores function[] Accumulator receiving the restore closure.
+-- @private
 local function stub(tbl, key, value, restores)
   local original = tbl[key]
   restores[#restores + 1] = function()

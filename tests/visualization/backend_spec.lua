@@ -1,3 +1,14 @@
+--- Backend interface contract, fake implementation and renderer-free facade.
+--
+-- Validates that a backend exposes the minimal operation set, that the wrapper
+-- records drawing calls as payload shapes without rendering anything, and that
+-- the visualization facade reports a versioned, renderer-free status. Backend
+-- selection is capability-based; these specs never probe a real terminal or
+-- open a `strdl://visual/draw|hydra|native` window.
+-- Specs use deterministic local fakes only: no real browser, visible window,
+-- network or telemetry.
+-- @module tests.visualization.backend
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

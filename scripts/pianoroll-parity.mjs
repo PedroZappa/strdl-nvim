@@ -1,4 +1,15 @@
 #!/usr/bin/env node
+/**
+ * Progressive, human-executed piano-roll parity checks.
+ *
+ * Drives a tiered manual walk (T1 through T5, then STRESS) that writes a
+ * generated `.strudel` buffer, opens it in Neovim, prints case steps, and
+ * appends the operator's pass/fail/skip/note response to a local JSONL log.
+ * Opt-in only: never called by tests/run.sh, make check, make verify, or CI.
+ *
+ * @module scripts/pianoroll-parity
+ * @see docs/PIANOROLL_PARITY_MANUAL.md
+ */
 // Progressive, human-executed piano-roll parity checks. Each tier adds
 // complexity; the last tier is stress. Opt-in only: never called by
 // tests/run.sh, make check, make verify, or CI.
@@ -11,10 +22,36 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
 
+/**
+ * Paths and protocol tag for this walk.
+ *
+ * REPO_ROOT is the repository root, RESULTS_DIR is the JSONL log directory,
+ * and CHECKLIST_VERSION is stamped into every appended result record.
+ */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/**
+ * Directory holding this walk's JSONL result logs under `tests/fixtures`.
+ */
 export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/pianoroll-parity/results');
+/**
+ * Protocol version stamped into every appended result record.
+ */
 export const CHECKLIST_VERSION = 'strdl/pianoroll-parity/1';
 
+/**
+ * Shape of a tier descriptor in TIERS.
+ *
+ * @typedef {object} ParityTier
+ * @property {string} id - Short tier identifier such as T1 or STRESS.
+ * @property {string} title - Human-readable tier title.
+ * @property {string} focus - What the tier exercises, shown by --list.
+ */
+/**
+ * Ordered escalation tiers for the parity walk.
+ *
+ * Frozen so the walk order stays stable. T1 covers baseline rendering, T2..T5
+ * add options, combinations, widgets and lifecycle, and STRESS runs last.
+ */
 export const TIERS = Object.freeze([
   { id: 'T1', title: 'baseline rendering', focus: 'one frame, correct anchor, negative case' },
   { id: 'T2', title: 'single options', focus: 'one wrapper or painter option at a time' },
@@ -27,6 +64,17 @@ export const TIERS = Object.freeze([
 // No gain here: the painter applies gain to globalAlpha, so a quiet gain
 // makes notes 2% opaque and invisible. Parity cases are refresh-only, so no
 // audio is started and no gain suppression is needed.
+/**
+ * Build a silent note pattern for a parity case.
+ *
+ * Wraps the pattern in `note("...")` without a `gain()` call: the painter maps
+ * gain to globalAlpha, so a quiet gain would make notes nearly invisible. Cases
+ * are refresh-only and start no audio, so no gain suppression is required.
+ *
+ * @param {string} pattern - Strudel note pattern text.
+ * @returns {string} A `note("...")` expression.
+ * @private
+ */
 const quiet = (pattern) => `note("${pattern}")`;
 
 // Shared test config: fill notes in high-contrast colours and stroke every
@@ -34,10 +82,28 @@ const quiet = (pattern) => `note("${pattern}")`;
 // outline is visible against the filled inactive notes even after the frame
 // is scaled down to terminal cells. Cases that explicitly test these keys
 // keep their own values.
+/**
+ * High-contrast painter options injected into every `_pianoroll` call.
+ *
+ * OUTLINE_OPTIONS is a literal object body; OUTLINE_KEYS lists the keys it
+ * supplies so addOutline() can leave case-specific values untouched.
+ */
 const OUTLINE_OPTIONS = 'fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", '
   + 'active: "#ffdd00", inactive: "#4444ff", background: "#001122"';
 const OUTLINE_KEYS = ['fill', 'fillActive', 'strokeActive', 'stroke', 'active', 'inactive', 'background'];
 
+/**
+ * Inject the shared outline options into each `_pianoroll(` call in a line.
+ *
+ * Scans with quote awareness and parenthesis-depth tracking so a quoted comma
+ * or nested call cannot end the argument list early. Keys already set by a
+ * case are preserved. A line without a complete call is returned unchanged;
+ * no source buffer is mutated here.
+ *
+ * @param {string} line - Single Strudel source line.
+ * @returns {string} Line with high-contrast outline options added per call.
+ * @private
+ */
 function addOutline(line) {
   let result = '';
   let search = 0;
@@ -89,6 +155,13 @@ function addOutline(line) {
 // complexity is a design annotation for ordering the walk: it must increase
 // strictly from the first case to the last. The deterministic catalog test
 // checks this so the human run really does escalate.
+/**
+ * Authored parity cases before outline options are injected.
+ *
+ * Each entry carries an id, tier, step, strictly increasing `complexity`, a
+ * title, Strudel `lines`, manual `steps`, and a `check` summary. The deterministic
+ * catalog test asserts that complexity increases so the human walk escalates.
+ */
 const RAW_CASES = [
   {
     id: 'P001-empty', tier: 'T1', step: 1, complexity: 1,
@@ -240,13 +313,13 @@ const RAW_CASES = [
   {
     id: 'P023-all-options', tier: 'T3', step: 4, complexity: 15,
     title: 'every documented option on one call',
-    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, inactive: "#4444ff", active: "#ffdd00", background: "#001122", playheadColor: "white", smear: 0.25, minMidi: 30, maxMidi: 80, autorange: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace" })')],
+    lines: [quiet('c4 e4 g4 b4').concat('._pianoroll({ cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, inactive: "#4444ff", active: "#ffdd00", background: "#001122", playheadColor: "white", smear: 0.25, minMidi: 30, maxMidi: 80, autorange: 1, timeframe: 2, fold: 2, vertical: true, labels: true, fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace" })')],
     steps: [
       'Confirm a frame renders with visible notes and no evaluation error',
       'Confirm the many-option call does not change the buffer text',
       'Confirm the opt-in matrix equivalent passes with make real-pianoroll-matrix',
     ],
-    check: 'all 25 painter options parse and render together',
+    check: 'all documented painter keys, including deprecated timeframe, parse and render together',
   },
 
   {
@@ -407,7 +480,7 @@ const RAW_CASES = [
     id: 'P053-option-stress', tier: 'STRESS', step: 4, complexity: 27,
     title: 'quoted values, many keys, and repeated edits',
     lines: [
-      quiet('c4 e4 g4 b4').concat('._pianoroll({ background: "#001122", inactive: "#4444ff", active: "#ffdd00", cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, fold: 2, vertical: true, labels: true, fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace", minMidi: 30, maxMidi: 80, autorange: 1, smear: 0.25, id: 1 })'),
+      quiet('c4 e4 g4 b4').concat('._pianoroll({ background: "#001122", inactive: "#4444ff", active: "#ffdd00", cycles: 2, playhead: 0.25, overscan: 1, hideNegative: true, flipTime: 1, flipValues: 1, timeframe: 2, fold: 2, vertical: true, labels: true, fill: 1, fillActive: false, strokeActive: 1, stroke: "#ffffff", hideInactive: 0, colorizeInactive: 1, fontFamily: "monospace", minMidi: 30, maxMidi: 80, autorange: 1, smear: 0.25, id: 1 })'),
       quiet('c5 e5 g5').concat('._pianoroll({ cycles: 1, playhead: 1 })'),
     ],
     steps: [
@@ -415,15 +488,46 @@ const RAW_CASES = [
       'Edit the first call’s colours and re-evaluate three times',
       'Confirm no stale frame, ghost, or evaluation error survives the edits',
     ],
-    check: 'quoted colour, 25 keys, and repeated edits stay stable',
+    check: 'quoted colour, the full key set including deprecated timeframe, and repeated edits stay stable',
   },
 ];
 
+/**
+ * Shape of one parity case.
+ *
+ * @typedef {object} ParityCase
+ * @property {string} id - Stable identifier used by --only and result logs.
+ * @property {string} tier - Owning tier id, one of T1..T5 or STRESS.
+ * @property {number} step - Position of the case within its tier.
+ * @property {number} complexity - Escalation annotation; increases across CASES.
+ * @property {string} title - Short human-readable case title.
+ * @property {string[]} lines - Strudel source lines for the generated buffer.
+ * @property {string[]} steps - Numbered manual verification instructions.
+ * @property {string} check - Expected-result summary printed by the wizard.
+ */
+/**
+ * Frozen parity case catalog.
+ *
+ * Derived from RAW_CASES with the shared outline options injected into every
+ * call, so generated buffers use consistent high-contrast colours unless a case
+ * overrides them.
+ */
 export const CASES = Object.freeze(RAW_CASES.map((testCase) => ({
   ...testCase,
   lines: testCase.lines.map(addOutline),
 })));
 
+/**
+ * Render a parity case into a `.strudel` buffer for manual evaluation.
+ *
+ * Combines the case's Strudel lines with @strdl metadata, tier and complexity
+ * annotations, numbered manual steps, a check summary, and repeatable commands
+ * (including a focused `--only` rerun). Pure: returns text without writing files.
+ *
+ * @param {ParityCase} testCase - Case to render.
+ * @returns {string} Buffer contents for the generated case file.
+ * @see ParityCase
+ */
 export function render_case_buffer(testCase) {
   const tier = TIERS.find((item) => item.id === testCase.tier);
   const steps = testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`);
@@ -456,6 +560,18 @@ export function render_case_buffer(testCase) {
 
   ].join('\n');
 }
+/**
+ * Print a case's tier, title, manual steps and check to stdout.
+ *
+ * Called before launching Neovim and again after it closes, because Neovim's
+ * alternate screen can erase the first print.
+ *
+ * @param {ParityCase} testCase - Case being shown.
+ * @param {number} index - Zero-based position in the selected case list.
+ * @param {number} total - Number of selected cases.
+ * @returns {void}
+ * @private
+ */
 function print_case(testCase, index, total) {
   const tier = TIERS.find((item) => item.id === testCase.tier);
   process.stdout.write(`\n[${index + 1}/${total}] Tier ${testCase.tier} — ${tier.title}: ${testCase.id} — ${testCase.title}\n`);
@@ -465,6 +581,18 @@ function print_case(testCase, index, total) {
   process.stdout.write(`  CHECK: ${testCase.check}\n`);
 }
 
+/**
+ * Parse CLI flags into a wizard options object.
+ *
+ * Recognises -h/--help, --list, --run, --no-launch, --resume, --stress,
+ * --only, --tier and --results. Value-taking flags consume the next argv
+ * element; an unknown flag or a missing value throws.
+ *
+ * @param {string[]} argv - Arguments after the script name.
+ * @returns {object} Options with boolean flags and nullable string values.
+ * @throws {Error} On an unknown option or a missing --only/--tier/--results value.
+ * @private
+ */
 function parse_args(argv) {
   const options = {
     help: false, list: false, run: false, noLaunch: false, resume: false,
@@ -490,6 +618,15 @@ function parse_args(argv) {
   return options;
 }
 
+/**
+ * Build the CLI help text.
+ *
+ * Lists every supported flag, the interactive response keys and the manual
+ * procedure document. Pure: returns a string without writing to stdout.
+ *
+ * @returns {string} Multiline usage text.
+ * @private
+ */
 function usage() {
   return [
     'Usage: node scripts/pianoroll-parity.mjs [options]',
@@ -513,6 +650,19 @@ function usage() {
   ].join('\n');
 }
 
+/**
+ * Open a generated case buffer in Neovim through the visual session script.
+ *
+ * Spawns `sh scripts/visual-session.sh` synchronously with inherited stdio and
+ * STRDL_VISUAL_CASE / STRDL_VISUAL_FILE environment variables so the child can
+ * read the case id and buffer path. This is a visible, opt-in terminal session.
+ *
+ * @param {ParityCase} testCase - Case whose id is exported to the child.
+ * @param {string} file - Absolute path of the generated `.strudel` buffer.
+ * @returns {string|null} Problem description on spawn failure or non-zero exit,
+ *   otherwise null.
+ * @private
+ */
 function launch_neovim(testCase, file) {
   const script = join(REPO_ROOT, 'scripts/visual-session.sh');
   const env = {
@@ -526,6 +676,14 @@ function launch_neovim(testCase, file) {
   return null;
 }
 
+/**
+ * List saved JSONL result logs in ascending filename order.
+ *
+ * Reads RESULTS_DIR but does not create it; returns an empty array when it is
+ * absent. Only files ending in `.jsonl` are returned, as absolute paths.
+ *
+ * @returns {string[]} Absolute paths of result logs, sorted ascending.
+ */
 export function result_files() {
   if (!existsSync(RESULTS_DIR)) return [];
   return readdirSync(RESULTS_DIR)
@@ -534,11 +692,34 @@ export function result_files() {
     .map((name) => join(RESULTS_DIR, name));
 }
 
+/**
+ * Append one timestamped result record to a JSONL log.
+ *
+ * Creates the parent directory when needed and writes a single line containing
+ * the checklist version, an ISO timestamp, and the caller's fields spread last
+ * so they take precedence over the defaults.
+ *
+ * @param {string} file - Absolute path of the JSONL log.
+ * @param {object} record - Result fields such as `case_id`, `status` and `note`.
+ * @returns {void}
+ */
 export function append_result(file, record) {
   mkdirSync(dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify({ version: CHECKLIST_VERSION, at: new Date().toISOString(), ...record })}\n`);
 }
 
+/**
+ * Select the cases the wizard should walk.
+ *
+ * --only filters by case-id substring and throws when nothing matches;
+ * otherwise --tier/--stress filters by tier; otherwise, when --resume is set,
+ * ids already recorded as pass are removed. Only one filter branch applies.
+ *
+ * @param {object} options - Parsed CLI options.
+ * @param {Set<string>} [passed=new Set()] - Case ids already marked pass.
+ * @returns {ParityCase[]} Cases to walk.
+ * @throws {Error} If --only or --tier matches no case.
+ */
 export function select_cases(options, passed = new Set()) {
   let cases = CASES;
   if (options.only) {
@@ -554,12 +735,36 @@ export function select_cases(options, passed = new Set()) {
   return cases;
 }
 
+/**
+ * Print pass/fail/skip/note totals, failures and the results path to stdout.
+ *
+ * @param {{pass: number, fail: number, skip: number, note: number}} totals - Response counts.
+ * @param {string[]} failures - Case ids that failed, in walk order.
+ * @param {string} resultsFile - Path where the results were saved.
+ * @returns {void}
+ * @private
+ */
 function summarize(totals, failures, resultsFile) {
   process.stdout.write(`\nResult: ${totals.pass} pass, ${totals.fail} fail, ${totals.skip} skip, ${totals.note} note\n`);
   if (failures.length > 0) process.stdout.write(`Failures: ${failures.join(', ')}\n`);
   process.stdout.write(`Saved: ${resultsFile}\n`);
 }
 
+/**
+ * Run the interactive parity walk.
+ *
+ * Requires a TTY. Creates the results directory, optionally reads the most
+ * recent log for passed ids, writes each case buffer into a fresh temp
+ * directory, launches Neovim unless --no-launch, and prompts for
+ * pass/fail/skip/note/relaunch/quit. Every response is appended to the JSONL
+ * log; the readline interface and temp directory are closed in a finally block.
+ * Quitting early returns the summary for responses recorded so far.
+ *
+ * @param {object} options - Parsed CLI options.
+ * @returns {Promise<void>} Resolves after printing the summary.
+ * @throws {Error} When stdin is not a TTY or no case matches a filter.
+ * @private
+ */
 async function wizard(options) {
   if (!process.stdin.isTTY) {
     throw new Error('--run needs an interactive terminal; use --list or --help instead');
@@ -654,6 +859,16 @@ async function wizard(options) {
   return summarize(totals, failures, resultsFile);
 }
 
+/**
+ * CLI entry point.
+ *
+ * Prints help for --help or when no action flag is given, prints the tiered
+ * case list for --list, and otherwise awaits the interactive wizard so callers
+ * can catch rejected promises.
+ *
+ * @param {string[]} argv - Arguments after the script name.
+ * @returns {Promise<void>}
+ */
 export async function main(argv) {
   const options = parse_args(argv);
   if (options.help || (!options.list && !options.run)) {
@@ -672,6 +887,12 @@ export async function main(argv) {
   await wizard(options);
 }
 
+/**
+ * True when this module is executed as `node scripts/pianoroll-parity.mjs`.
+ *
+ * Guards the side-effecting main() call so tests can import the exported
+ * helpers without starting an interactive wizard.
+ */
 const invokedDirectly = process.argv[1]
   && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (invokedDirectly) {

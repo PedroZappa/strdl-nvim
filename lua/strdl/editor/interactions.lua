@@ -1,3 +1,13 @@
+--- Context aggregation and the shared hover float for editor providers.
+--
+-- Collects sections from registered context handlers (LSP, treesitter,
+-- inspector, formatter, reference) plus an LSP hover request, then renders them
+-- in one managed `strdl://editor/hover` scratch window. The LSP path uses the
+-- protocol only; the plugin never parses source to build a second hover engine.
+-- This is an opt-in editor client, separate from the `strudel-lsp-server`
+-- contract, and never mutates buffer contents.
+-- @module strdl.editor.interactions
+
 local M = {}
 
 local WINDOW = 'strdl://editor/hover'
@@ -11,13 +21,24 @@ local state = {
   augroup = nil,
 }
 
+--- Validate a context provider id.
+-- @param id string Non-empty provider id.
+-- @throws Error when `id` is not a non-empty string.
+-- @private
 local function check_id(id)
   if type(id) ~= 'string' or id == '' then
     error('strdl.editor: context provider id must be a non-empty string', 2)
   end
 end
 
--- Handlers receive (bufnr, row, col) and return lines, a string, or nil.
+--- Register or replace a context handler for an id.
+--
+-- Handlers receive `(bufnr, row, col)` and return lines, a string, or nil.
+-- Handler errors are caught when the handler is later invoked.
+-- @param id string Non-empty provider id.
+-- @param handler function Context handler.
+-- @return boolean Always `true`.
+-- @throws Error when `id` or `handler` is invalid.
 function M.register(id, handler)
   check_id(id)
   if type(handler) ~= 'function' then
@@ -27,6 +48,9 @@ function M.register(id, handler)
   return true
 end
 
+--- Remove a context handler.
+-- @param id string Non-empty provider id.
+-- @return boolean `false` when no handler was registered.
 function M.unregister(id)
   check_id(id)
   if not handlers[id] then
@@ -36,12 +60,24 @@ function M.unregister(id)
   return true
 end
 
+--- List ids with a registered context handler.
+-- @return string[] Sorted provider ids.
 function M.providers()
   local ids = vim.tbl_keys(handlers)
   table.sort(ids)
   return ids
 end
 
+--- Invoke a context handler and normalise its result to lines.
+--
+-- Catches handler errors, emits a non-modal warning and returns nil. A string
+-- result is split on newlines; a table passes through as a line list.
+-- @param id string Provider id.
+-- @param bufnr bufnr Source buffer.
+-- @param row number Zero-based row.
+-- @param col number Zero-based column.
+-- @return string[]|nil Lines, or nil on failure or no content.
+-- @private
 local function provider_lines(id, bufnr, row, col)
   local ok, result = pcall(handlers[id], bufnr, row, col)
   if not ok then
@@ -58,6 +94,10 @@ local function provider_lines(id, bufnr, row, col)
   return nil
 end
 
+--- Strip leading and trailing empty lines from a line list.
+-- @param lines string[] Lines to trim.
+-- @return string[] The trimmed slice as a new list.
+-- @private
 local function trim_empty_lines(lines)
   local first, last = 1, #lines
   while first <= last and lines[first] == '' do
@@ -73,6 +113,10 @@ local function trim_empty_lines(lines)
   return out
 end
 
+--- Find an LSP client supporting `textDocument/hover` for a buffer.
+-- @param bufnr bufnr Buffer to query.
+-- @return client|nil The first supporting client, or nil.
+-- @private
 local function hover_client(bufnr)
   if type(vim.lsp.get_clients) ~= 'function' then
     return nil
@@ -85,8 +129,17 @@ local function hover_client(bufnr)
   return nil
 end
 
+--- Request LSP hover lines for a position.
+--
 -- LSP hover is requested through the protocol; the plugin does not parse
--- source or build a second hover engine.
+-- source or build a second hover engine. Calls `done` with markdown-converted,
+-- trimmed lines. Missing support, a failed request or an error result yields an
+-- empty list, and failures emit non-modal warnings.
+-- @param bufnr bufnr Source buffer.
+-- @param row number Zero-based row.
+-- @param col number Zero-based column.
+-- @param done function Callback receiving `string[]`.
+-- @private
 local function lsp_lines(bufnr, row, col, done)
   if not hover_client(bufnr) or type(vim.lsp.buf_request) ~= 'function' then
     done({})
@@ -113,7 +166,16 @@ local function lsp_lines(bufnr, row, col, done)
   end
 end
 
--- Invokes the callback with { { title = string, lines = string[] }, ... }.
+--- Gather context sections from all providers and LSP hover.
+--
+-- Invokes the callback with `{ { title = string, lines = string[] }, ... }`.
+-- Provider sections are collected synchronously; the LSP section is appended
+-- when its asynchronous request completes, so aggregation may be delayed.
+-- @param bufnr bufnr Source buffer.
+-- @param row number Zero-based row.
+-- @param col number Zero-based column.
+-- @param callback function Receives the section list.
+-- @throws Error when any argument is invalid.
 function M.collect(bufnr, row, col, callback)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     error('strdl.editor: bufnr must be a valid buffer', 2)
@@ -139,6 +201,13 @@ function M.collect(bufnr, row, col, callback)
   end)
 end
 
+--- Flatten titled sections into display lines.
+--
+-- Each section becomes a title, an underline of dashes and its lines, with a
+-- blank line separating sections.
+-- @param sections table[] Sections with `title` and `lines`.
+-- @return string[] Display lines.
+-- @private
 local function flatten(sections)
   local lines = {}
   for index, section in ipairs(sections) do
@@ -154,6 +223,12 @@ local function flatten(sections)
   return lines
 end
 
+--- Close the managed hover float and clear its state.
+--
+-- State is cleared before closing because WinClosed/BufDelete autocmds can
+-- re-enter during cleanup. Safe to call when nothing is open.
+-- @note Side effect: deletes the augroup, closes the window and wipes the
+--   scratch buffer.
 function M.close()
   -- Clear state first: WinClosed/BufDelete autocmds can re-enter during close.
   local augroup, winid, bufnr = state.augroup, state.winid, state.bufnr
@@ -169,6 +244,13 @@ function M.close()
   end
 end
 
+--- Install autocmds that close the float when its context changes.
+--
+-- Closes on CursorMoved, BufLeave, BufDelete and BufUnload of the origin
+-- buffer, and on WinClosed of the float itself.
+-- @param origin_bufnr bufnr Buffer the hover belongs to.
+-- @note Side effect: creates the `strdl_editor_interactions` augroup.
+-- @private
 local function watch(origin_bufnr)
   state.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   vim.api.nvim_create_autocmd({ 'CursorMoved', 'BufLeave', 'BufDelete', 'BufUnload' }, {
@@ -189,8 +271,15 @@ local function watch(origin_bufnr)
   end
 end
 
--- Opens one managed float for a set of collected sections. Returns the
--- window id, or false when there is nothing to display.
+--- Render collected sections in the managed hover float.
+--
+-- Opens one managed float: a scratch `strdl://editor/hover` buffer and a
+-- cursor-relative, non-focusable rounded window that watches the origin buffer.
+-- Returns the window id, or false when there is nothing to display.
+-- @param origin_bufnr bufnr Buffer the hover belongs to.
+-- @param sections table[] Non-empty section list.
+-- @return number|boolean The window id, or `false` when `sections` is empty.
+-- @throws Error when `origin_bufnr` is invalid.
 function M.render(origin_bufnr, sections)
   if type(origin_bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(origin_bufnr) then
     error('strdl.editor: origin bufnr must be a valid buffer', 2)
@@ -233,25 +322,41 @@ function M.render(origin_bufnr, sections)
   return winid
 end
 
+--- Report whether the hover float is open and its window is valid.
+-- @return boolean True while the tracked window is valid.
 function M.is_open()
   return state.winid ~= nil and vim.api.nvim_win_is_valid(state.winid)
 end
 
+--- Return the tracked hover window id.
+-- @return number|nil The window id.
 function M.window()
   return state.winid
 end
 
+--- Return the tracked hover scratch buffer number.
+-- @return bufnr|nil The buffer number.
 function M.buffer()
   return state.bufnr
 end
 
+--- Collect context at the cursor and render the hover float.
+--
 -- Cursor-aware entry point. Aggregation may be asynchronous (LSP), so window
 -- work is deferred out of fast events.
+-- @param bufnr bufnr|nil Source buffer; defaults to the current buffer.
+-- @see strdl.editor.interactions.collect
+-- @see strdl.editor.interactions.render
 function M.show(bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   local win = vim.api.nvim_get_current_win()
   local cursor = vim.api.nvim_win_get_cursor(win)
   M.collect(bufnr, cursor[1] - 1, cursor[2], function(sections)
+    --- Render the collected sections, deferring out of fast events.
+    --
+    -- Anonymous callback invoked by `collect`; it has no parameters or return
+    -- values of its own.
+    -- @private
     local render = function()
       M.render(bufnr, sections)
     end
@@ -263,6 +368,8 @@ function M.show(bufnr)
   end)
 end
 
+--- Close the hover float and forget all registered context handlers.
+-- @note Side effect: closes the window and clears the handler registry.
 function M.shutdown()
   M.close()
   handlers = {}

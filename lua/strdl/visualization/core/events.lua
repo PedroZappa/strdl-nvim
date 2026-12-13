@@ -1,13 +1,34 @@
+--- Normalization and filtering of helper pattern events for visuals.
+--
+-- Converts raw helper events into a bounded shared representation: unknown or
+-- malformed fields are dropped, strings and arrays are length-capped and
+-- absolute times are bounded. Real analyser samples are kept separate from
+-- pattern events. Dropped counts stay explicit so callers can report loss.
+-- Filtering is data-level only: no rendering and no Neovim state is touched.
+-- @module strdl.visualization.core.events
+
 local M = {}
 
 local coordinates = require('strdl.visualization.core.coordinates')
 
+--- Maximum number of pattern events retained from a single helper batch.
+-- @private
 local MAX_EVENTS = 256
+--- Maximum number of tags kept on a normalized event.
+-- @private
 local MAX_TAGS = 8
+--- Magnitude bound applied to bounded numeric event fields.
+-- @private
 local MAX_ABS_TIME = 1e6
 -- The helper downsamples analyser data to this many samples per domain.
+--- Maximum samples kept per analyser domain (time or frequency).
+-- @private
 local MAX_ANALYZER_SAMPLES = 64
 
+--- Return a finite number or nil.
+-- @param value any Candidate numeric value.
+-- @return number|nil `value` when finite, nil otherwise.
+-- @private
 local function finite(value)
   if type(value) ~= 'number' then
     return nil
@@ -18,6 +39,11 @@ local function finite(value)
   return value
 end
 
+--- Return a finite number within a symmetric magnitude bound.
+-- @param value any Candidate numeric value.
+-- @param limit number Maximum absolute value.
+-- @return number|nil `value` when finite and within `limit`, nil otherwise.
+-- @private
 local function bounded(value, limit)
   value = finite(value)
   if not value or math.abs(value) > limit then
@@ -26,6 +52,11 @@ local function bounded(value, limit)
   return value
 end
 
+--- Return a non-empty string truncated to a maximum length.
+-- @param value any Candidate string value.
+-- @param limit number Maximum number of characters.
+-- @return string|nil Truncated string, or nil for non-string/empty input.
+-- @private
 local function string_value(value, limit)
   if type(value) ~= 'string' or value == '' then
     return nil
@@ -36,6 +67,16 @@ end
 -- Converts one helper pattern event into the shared visualizer representation.
 -- Unknown or malformed fields are dropped rather than guessed; scores remain
 -- explicit so callers can report dropped events.
+--- Normalize one raw helper event into the shared visual representation.
+--
+-- Drops unknown or malformed fields rather than guessing and derives `end` from
+-- `begin + duration`. Optional note, root, degree, label, tag and source-range
+-- data are normalized under explicit caps. A string `root` is resolved to a
+-- frequency through the coordinate note helpers.
+-- @param raw table|nil Raw event from the helper.
+-- @return table|nil Normalized event, or nil.
+-- @return string|nil Error reason: `invalid_event` or `invalid_time`.
+-- @see strdl.visualization.core.events.normalize_batch
 function M.normalize(raw)
   if type(raw) ~= 'table' then
     return nil, 'invalid_event'
@@ -126,6 +167,13 @@ function M.normalize(raw)
   return event
 end
 
+--- Normalize a bounded array of analyser samples.
+--
+-- Keeps at most `MAX_ANALYZER_SAMPLES` finite values within magnitude 1e4 and
+-- returns nil when nothing usable remains.
+-- @param raw any Candidate array of numeric samples.
+-- @return number[]|nil Normalized samples, or nil.
+-- @private
 local function sample_array(raw)
   if type(raw) ~= 'table' then
     return nil
@@ -144,6 +192,12 @@ local function sample_array(raw)
 end
 
 -- Real analyser samples from the helper, kept separate from pattern events.
+--- Normalize real analyser samples from the helper.
+--
+-- Keeps analyser data separate from pattern events. Returns nil when neither
+-- the `time` nor the `frequency` array contains usable samples.
+-- @param raw table|nil Raw analyser data with `time` and `frequency` arrays.
+-- @return table|nil Table with optional `time` and `frequency` sample arrays, or nil.
 function M.normalize_analyzer(raw)
   if type(raw) ~= 'table' then
     return nil
@@ -158,6 +212,14 @@ function M.normalize_analyzer(raw)
   return out
 end
 
+--- Normalize a raw helper event batch with explicit drop accounting.
+--
+-- Bounds cycle, time and phase, normalizes analyser data and ingests at most
+-- `MAX_EVENTS` events. Additional or malformed events increment `dropped`.
+-- Always returns an `events` array so callers can render an empty frame.
+-- @param raw table|nil Raw batch with `events`, `cycle`, `time`, `phase` and `analyzer`.
+-- @return table Result with `events`, `dropped`, `cycle`, `time`, `phase` and `analyzer`.
+-- @see strdl.visualization.core.events.normalize
 function M.normalize_batch(raw)
   local out = { events = {}, dropped = 0, cycle = nil, time = nil, phase = nil,
     analyzer = nil }
@@ -187,6 +249,14 @@ function M.normalize_batch(raw)
   return out
 end
 
+--- Report whether an event is active at a given time.
+--
+-- An explicit boolean `active` field wins. Otherwise the event is active when
+-- `time` lies in the half-open interval `[begin, end)`. Non-table events or a
+-- non-numeric time return false.
+-- @param event table|nil Normalized event.
+-- @param time number|nil Absolute time.
+-- @return boolean True when the event is active.
 function M.is_active(event, time)
   if type(event) ~= 'table' then
     return false
@@ -200,6 +270,13 @@ function M.is_active(event, time)
   return event.begin <= time and time < event['end']
 end
 
+--- Report whether an event intersects a time range.
+--
+-- Uses inclusive overlap on closed intervals: `end >= from` and `begin <= to`.
+-- @param event table|nil Normalized event.
+-- @param from number Range start time.
+-- @param to number Range end time.
+-- @return boolean True when the event overlaps `[from, to]`.
 function M.within(event, from, to)
   if type(event) ~= 'table' or type(from) ~= 'number' or type(to) ~= 'number' then
     return false
@@ -207,6 +284,12 @@ function M.within(event, from, to)
   return event['end'] >= from and event.begin <= to
 end
 
+--- Select events that intersect a time range.
+-- @param events table[]|nil List of normalized events.
+-- @param from number Range start time.
+-- @param to number Range end time.
+-- @return table[] Events within the range, in input order.
+-- @see strdl.visualization.core.events.within
 function M.filter(events, from, to)
   local out = {}
   for _, event in ipairs(events or {}) do
@@ -217,6 +300,7 @@ function M.filter(events, from, to)
   return out
 end
 
+--- Exported per-batch event cap used by callers that size their own buffers.
 M.MAX_EVENTS = MAX_EVENTS
 
 return M

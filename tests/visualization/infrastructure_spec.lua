@@ -1,3 +1,13 @@
+--- Visualization infrastructure: history, painter registry and frame collector.
+--
+-- Validates deduplication and pruning of `source` events, deterministic painter
+-- ordering and lifecycle, and the collector's single shared event view,
+-- dirty-driven redraw and error isolation. This covers frame scheduling and
+-- payload shapes without any real rendering or visual window.
+-- Specs use deterministic local fakes only: no real browser, visible window,
+-- network or telemetry.
+-- @module tests.visualization.infrastructure
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

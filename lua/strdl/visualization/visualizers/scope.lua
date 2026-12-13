@@ -1,5 +1,21 @@
+--- Native `_scope` visualizer: time-domain waveform.
+--
+-- Consumes the hidden engine's `_scope` payload as bounded analyser samples
+-- (one numeric array per graphics-call occurrence) and maps them to Strudel's
+-- native time-scope steps: joined line segments from real samples, or a
+-- styled baseline when none are available. Alignment follows upstream's first
+-- falling crossing of `-trigger`.
+-- @module strdl.visualization.visualizers.scope
+
 local M = {}
 
+--- Upstream-aligned defaults for the time-scope painter.
+-- @field boolean align Align the waveform to the first falling trigger.
+-- @field string color Stroke color.
+-- @field number thickness Stroke width in pixels.
+-- @field number scale Vertical amplitude scale.
+-- @field number pos Vertical center as a fraction of canvas height.
+-- @field number trigger Falling-crossing threshold.
 M.DEFAULTS = {
   align = true,
   color = '#75baff',
@@ -9,6 +25,14 @@ M.DEFAULTS = {
   trigger = 0,
 }
 
+--- Return a finite number or a fallback.
+--
+-- Rejects non-numbers, NaN and both infinities so malformed helper values
+-- never reach waveform geometry.
+-- @param any value Candidate value.
+-- @param any fallback Value returned when `value` is not finite.
+-- @return any The finite value or `fallback`.
+-- @private
 local function number(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -17,12 +41,27 @@ local function number(value, fallback)
   return value
 end
 
+--- Clamp a number to an inclusive range.
+-- @param number value Value to clamp.
+-- @param number min Lower bound.
+-- @param number max Upper bound.
+-- @return number The clamped value.
+-- @private
 local function clamp(value, min, max)
   return math.max(min, math.min(max, value))
 end
 
 -- Upstream aligns to the first falling crossing of -trigger, falling back to
 -- the first sample. Lua arrays are 1-based, so index 1 is the upstream index 0.
+--- Find the sample index at which the waveform triggers.
+--
+-- With `align` enabled, returns the first index where a value falls from
+-- above `-trigger` to at or below it; otherwise falls back to index 1. Lua's
+-- 1-based arrays make index 1 the upstream index 0.
+-- @param table|nil samples Analyser sample values.
+-- @param number|nil trigger Falling-crossing threshold.
+-- @param boolean|nil align Whether to align to the crossing.
+-- @return number 1-based sample index.
 function M.trigger_index(samples, trigger, align)
   if not align or type(samples) ~= 'table' or #samples < 2 then
     return 1
@@ -37,6 +76,17 @@ end
 
 -- Time-domain waveform geometry from real analyser samples. When no samples
 -- are available, upstream draws a straight baseline instead of guessing data.
+--- Build a time-domain waveform frame from analyser samples.
+--
+-- Maps real samples to joined line segments across `width`, using `pos`,
+-- `scale`, `thickness`, `color`, `align` and `trigger` from `opts` with
+-- `DEFAULTS` fallbacks. With no samples it draws a single baseline instead of
+-- inventing data. Returns backend-independent operations and metadata; no
+-- canvas is touched here.
+-- @param table|nil samples Bounded analyser samples for one `_scope` call.
+-- @param table|nil opts Frame options: `width`, `height`, `pos`, `scale`,
+--   `thickness`, `color`, `align`, `trigger`, `background`.
+-- @return table Frame with `operations` and a `meta` summary.
 function M.frame(samples, opts)
   opts = type(opts) == 'table' and opts or {}
   samples = type(samples) == 'table' and samples or {}
@@ -50,6 +100,16 @@ function M.frame(samples, opts)
   local trigger = number(opts.trigger, M.DEFAULTS.trigger)
   local operations = { { op = 'clear', color = opts.background or 'transparent' } }
 
+  --- Append one stroke operation to the frame's operation list.
+  --
+  -- Closes over `operations` and the resolved color and thickness; no drawing
+  -- happens until a backend applies the operations.
+  -- @param number x1 Start x coordinate.
+  -- @param number y1 Start y coordinate.
+  -- @param number x2 End x coordinate.
+  -- @param number y2 End y coordinate.
+  -- @note Mutates the enclosing `operations` list.
+  -- @private
   local function line(x1, y1, x2, y2)
     operations[#operations + 1] = {
       op = 'line', x1 = x1, y1 = y1, x2 = x2, y2 = y2,

@@ -1,3 +1,14 @@
+/**
+ * Deterministic gating specs for generated spectrum-frame payloads.
+ *
+ * Validates the option bounds and dB-to-rectangle geometry that the helper
+ * sends to the hidden engine against the pinned painter's contract, including
+ * no-op keys, silent baselines and capped bins. Frames are computed from fixed
+ * numeric arrays and painted into an in-memory fake canvas context — never a
+ * real browser capture. No LSP server, network or audio runtime is involved.
+ *
+ * @module tests.helper.spectrum-frame
+ */
 import assert from 'node:assert/strict';
 
 import {
@@ -8,10 +19,25 @@ import {
   spectrumOptions,
 } from '../../runtime-helper/public/spectrum-frame.mjs';
 
+/**
+ * Build an in-memory canvas context that records painted rectangles.
+ *
+ * Replaces the browser 2D context with a plain object so painting can be
+ * checked deterministically without a visible window or real browser capture.
+ *
+ * @returns {{fillStyle: *, rects: Array<number[]>, fillRect: function}} Fake
+ *   context whose `rects` accumulate every `fillRect` argument tuple.
+ */
 function fakeContext() {
   return {
     fillStyle: null,
     rects: [],
+    /**
+     * Record one rectangle instead of painting it on a real canvas.
+     *
+     * @param {...number} args - Rectangle coordinates and size in canvas units.
+     * @returns {void} Nothing; the arguments are appended to `rects`.
+     */
     fillRect(...args) {
       this.rects.push(args);
     },

@@ -1,3 +1,12 @@
+--- Hidden/headless runtime provider backed by the Node helper over stdio.
+--
+-- Launches `runtime-helper/index.mjs` as a Node process with no visible browser
+-- window, speaks the `strdl/1` newline-delimited JSON protocol over stdin and
+-- stdout, and relays helper events to session subscribers. The helper starts
+-- lazily on the first request, can be detached with `disconnect` without being
+-- killed, and is terminated only by `quit`/`close`.
+-- @module strdl.runtime.headless
+
 local M = {}
 
 local config = require('strdl.config')
@@ -5,8 +14,16 @@ local ts = require('strdl.ts')
 local protocol = require('strdl.runtime.protocol')
 local notify = require('strdl.notify')
 
+--- Provider name reported in status payloads and used as the registry key.
 M.NAME = 'headless'
 
+--- Deliver an event to subscribers without letting one handler abort the rest.
+-- Each handler runs inside `pcall` over a deep copy of the handler list;
+-- failures are reported as warnings through `strdl.notify`.
+-- @param handlers function[] Event handlers invoked in registration order.
+-- @param event table Event envelope with `type` and `params` fields.
+-- @return nil Nothing; handlers receive the event.
+-- @private
 local function publish(handlers, event)
   for _, handler in ipairs(vim.deepcopy(handlers)) do
     local ok, err = pcall(handler, event)
@@ -18,6 +35,16 @@ local function publish(handlers, event)
   end
 end
 
+--- Create a headless provider that has not yet started a helper process.
+--
+-- Returns a provider table whose methods queue protocol requests against a
+-- lazily created client. `options.transport_factory` overrides helper startup
+-- and `options.helper_path` overrides the bundled helper script; both are used
+-- by deterministic tests. Engine configuration always sets `mode = 'hidden'`.
+-- @param options table|nil Provider options: `helper_path` string and
+--   `transport_factory` function returning a transport.
+-- @return table Provider implementing the runtime contract.
+-- @throws Error when the helper script is missing or cannot be started.
 function M.new(options)
   options = options or {}
 
@@ -29,10 +56,23 @@ function M.new(options)
   local closed = false
   local closing = false
 
+  --- Build an internal event envelope from a kind and optional parameters.
+  -- @param kind string Event type name such as `log` or `exit`.
+  -- @param params table|nil Event parameters; defaults to an empty table.
+  -- @return table Envelope with `type` and `params` fields.
+  -- @private
   local function event(kind, params)
     return { type = kind, params = params or {} }
   end
 
+  --- Buffer helper stdout and feed each complete line to the protocol client.
+  -- Handles partial lines across callbacks and strips CRLF endings; incomplete
+  -- trailing data is retained for the next call. Lines are ignored when no
+  -- client exists.
+  -- @param _ any Unused job id supplied by `vim.system`.
+  -- @param data string|nil Stdout chunk, possibly containing several lines.
+  -- @return nil Nothing; side effect is `client:receive(line)`.
+  -- @private
   local function on_stdout(_, data)
     if not data then
       return
@@ -54,6 +94,13 @@ function M.new(options)
     end
   end
 
+  --- Report helper stderr output as a warning `log` event.
+  -- Empty chunks are ignored; non-empty chunks are published with the default
+  -- session name so they reach the session's log history.
+  -- @param _ any Unused job id supplied by `vim.system`.
+  -- @param data string|nil Stderr chunk.
+  -- @return nil Nothing; publishes a `log` event to subscribers.
+  -- @private
   local function on_stderr(_, data)
     if data and data ~= '' then
       publish(handlers, event('log', {
@@ -65,6 +112,13 @@ function M.new(options)
     end
   end
 
+  --- Handle helper exit by closing the client and announcing unexpected exits.
+  -- Exits caused by an intentional shutdown are ignored. Otherwise the client
+  -- is closed with `connection_lost`, process state is cleared and an `exit`
+  -- event with the code and signal is published so the session can reconnect.
+  -- @param obj table|nil `vim.system` result carrying `code` and `signal`.
+  -- @return nil Nothing.
+  -- @private
   local function on_exit(obj)
     if closing then
       return
@@ -86,6 +140,13 @@ function M.new(options)
     end
   end
 
+  --- Create the stdio transport used by the protocol client.
+  -- Prefers `options.transport_factory`; otherwise verifies that the bundled
+  -- helper exists and starts it with `vim.system`, wiring stdout, stderr and
+  -- exit callbacks back into this provider.
+  -- @return table Transport with `write(line)` and `close()` functions.
+  -- @throws Error when the helper is missing or `vim.system` fails to start it.
+  -- @private
   local function create_transport()
     if options.transport_factory then
       return options.transport_factory({
@@ -111,15 +172,27 @@ function M.new(options)
     process = handle
 
     return {
+      --- Write one newline-terminated protocol line to helper stdin.
+      -- @param line string Encoded message without a trailing newline.
+      -- @return nil Nothing.
       write = function(line)
         process:write(line .. '\n')
       end,
+      --- Terminate the helper process, suppressing errors if it already exited.
+      -- @return nil Nothing.
       close = function()
         pcall(process.kill, process, 15)
       end,
     }
   end
 
+  --- Lazily create the protocol client and subscribe it to helper events.
+  -- Reuses the existing client and refuses to recreate one after `shutdown`.
+  -- On creation it starts the transport, wraps malformed-line reports as `log`
+  -- events and forwards all protocol events to the provider's subscribers.
+  -- @return table The active protocol client.
+  -- @throws Error when called after the provider has been closed.
+  -- @private
   local function ensure_client()
     if client then
       return client
@@ -131,6 +204,9 @@ function M.new(options)
     local transport = create_transport()
     client = protocol.new_client(transport, {
       timeout_ms = cfg.runtime.timeout_ms,
+      --- Surface a malformed helper line as a warning `log` event.
+      -- @param message string Description of the bad input from the protocol layer.
+      -- @return nil Nothing; publishes a `log` event.
       on_malformed = function(message)
         publish(handlers, event('log', {
           level = 'warn',
@@ -153,6 +229,15 @@ function M.new(options)
     return client
   end
 
+  --- Dispatch a protocol request, reporting lazy-start failures to the callback.
+  -- Client creation happens inside `pcall`; failures become a non-retryable
+  -- `provider_unavailable` error instead of propagating to callers. Successful
+  -- calls rely on the client's own reply and timeout handling.
+  -- @param method string Protocol method name.
+  -- @param params table Parameters sent with the request.
+  -- @param callback function|nil Called as `(err, result)` when the helper replies.
+  -- @return nil Nothing; the result is delivered through `callback`.
+  -- @private
   local function request(method, params, callback)
     local ok, active = pcall(ensure_client)
     if not ok then
@@ -164,6 +249,12 @@ function M.new(options)
     active:request(method, params, callback)
   end
 
+  --- Close the client and kill the helper, marking the provider closed.
+  -- Suppresses exit events from the intentional kill, stops timers held by the
+  -- client, resets the stdout buffer and reports an `absent` state.
+  -- @param callback function|nil Called as `(nil, { state = 'absent' })`.
+  -- @return nil Nothing.
+  -- @private
   local function shutdown(callback)
     closing = true
     if client then
@@ -181,6 +272,11 @@ function M.new(options)
     end
   end
 
+  --- Build the hidden-engine configuration sent in `hello` and `connect`.
+  -- Forces `mode = 'hidden'` so Chromium never opens a visible window, and deep
+  -- copies launch arguments so config changes cannot affect an in-flight request.
+  -- @return table Engine, audio and CDP settings for the helper.
+  -- @private
   local function engine_config()
     return {
       mode = 'hidden',
@@ -195,6 +291,10 @@ function M.new(options)
     }
   end
 
+  --- Build the export, OSC and MIDI configuration sent to the helper.
+  -- Deep copies each subsection so later config changes cannot affect a request.
+  -- @return table Table with `export`, `osc` and `midi` subsections.
+  -- @private
   local function io_config()
     return {
       export = vim.deepcopy(cfg.runtime.io.export or {}),
@@ -206,14 +306,27 @@ function M.new(options)
   local provider = {
     name = M.NAME,
 
+    --- Query helper capabilities and versions with the `hello` handshake.
+    -- @param callback function|nil Called as `(err, info)` with handshake details.
+    -- @return nil Nothing; completion is delivered through `callback`.
     hello = function(callback)
       request('hello', { engine = engine_config(), io = io_config() }, callback)
     end,
 
+    --- Grant per-session audio consent on the helper when `autoplay` is true.
+    -- @param opts table Consent options; `autoplay` must be boolean true to grant.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     consent = function(opts, callback)
       request('consent', { autoplay = opts.autoplay == true }, callback)
     end,
 
+    --- Attach the transport to the helper after a successful handshake.
+    -- Sends the provider name plus hidden-engine and I/O configuration; `opts`
+    -- is accepted only for interface symmetry.
+    -- @param opts table|nil Unused connect options.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     connect = function(opts, callback)
       opts = opts or {}
       request('connect', {
@@ -223,6 +336,11 @@ function M.new(options)
       }, callback)
     end,
 
+    --- Detach the transport without killing the helper process.
+    -- With no client it reports `disconnected` immediately; otherwise it sends
+    -- `disconnect` and leaves the process available for a later `connect`.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     disconnect = function(callback)
       if not client then
         if callback then
@@ -233,82 +351,158 @@ function M.new(options)
       request('disconnect', {}, callback)
     end,
 
+    --- Send Strudel source and its metadata to the hidden engine.
+    -- @param code string Source code to evaluate.
+    -- @param meta table Buffer and range metadata attached to the request.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     evaluate = function(code, meta, callback)
       request('evaluate', { code = code, meta = meta }, callback)
     end,
 
+    --- Ask the helper to stop the currently playing pattern.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     stop = function(callback)
       request('stop', {}, callback)
     end,
 
+    --- Ask the helper to pause pattern playback.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     pause = function(callback)
       request('pause', {}, callback)
     end,
 
+    --- Ask the helper to silence all sounds without changing transport state.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     hush = function(callback)
       request('hush', {}, callback)
     end,
 
+    --- Set the helper's tempo in beats per minute.
+    -- @param bpm number Beats per minute.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     tempo = function(bpm, callback)
       request('tempo', { bpm = bpm }, callback)
     end,
 
+    --- Set the helper's mute state.
+    -- @param state boolean True to mute, false to unmute.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     mute = function(state, callback)
       request('mute', { state = state }, callback)
     end,
 
+    --- Fetch recent helper log entries.
+    -- @param callback function|nil Called as `(err, result)` with an `entries` list.
+    -- @return nil Nothing; completion is delivered through `callback`.
     logs = function(callback)
       request('logs', {}, callback)
     end,
 
+    --- Forward visual configuration to the helper.
+    -- @param opts table Visual source configuration.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     configure_visual = function(opts, callback)
       request('configure_visual', opts, callback)
     end,
 
+    --- Start a visual source stream in the helper.
+    -- @param opts table Source selection and layout options.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     start_visual = function(opts, callback)
       request('start_visual', opts, callback)
     end,
 
+    --- Stop a visual source stream in the helper.
+    -- @param opts table Source selection options.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     stop_visual = function(opts, callback)
       request('stop_visual', opts, callback)
     end,
 
+    --- Show or hide a visual source stream in the helper.
+    -- @param opts table Visibility options: `source`, `visible` and `window`.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     ['visual.visibility'] = function(opts, callback)
       request('visual.visibility', opts, callback)
     end,
 
+    --- Alias for `visual.visibility` using an identifier-friendly key.
+    -- @param opts table Visibility options.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     visual_visibility = function(opts, callback)
       request('visual.visibility', opts, callback)
     end,
 
+    --- Query active visual streams from the helper.
+    -- @param _ any Unused argument kept for interface symmetry.
+    -- @param callback function|nil Called as `(err, result)` with a `streams` list.
+    -- @return nil Nothing; completion is delivered through `callback`.
     visual_status = function(_, callback)
       request('visual_status', {}, callback)
     end,
 
+    --- Capture a PNG snapshot of a visual window through the helper.
+    -- @param opts table Capture options including the target window.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     ['visual.snapshot'] = function(opts, callback)
       request('visual.snapshot', opts, callback)
     end,
 
+    --- Export the current pattern to a WAV file via the helper.
+    -- @param opts table Export options including the destination path.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     ['export.wav'] = function(opts, callback)
       request('export.wav', opts, callback)
     end,
 
+    --- Export the current visuals to a PNG file via the helper.
+    -- @param opts table Export options including the destination path.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     ['export.png'] = function(opts, callback)
       request('export.png', opts, callback)
     end,
 
+    --- Export pattern events as JSON Lines via the helper.
+    -- @param opts table Export options including the destination path.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     ['export.events'] = function(opts, callback)
       request('export.events', opts, callback)
     end,
 
+    --- Configure OSC output on the helper.
+    -- @param opts table OSC `enable`, `host` and `port` options.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     ['osc.configure'] = function(opts, callback)
       request('osc.configure', opts, callback)
     end,
 
+    --- Configure MIDI output on the helper.
+    -- @param opts table MIDI `enable` option.
+    -- @param callback function|nil Called as `(err, result)`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     ['midi.configure'] = function(opts, callback)
       request('midi.configure', opts, callback)
     end,
 
+    --- Report local provider state without contacting the helper.
+    -- @return table Snapshot with `provider`, `client`, `process`, `closed` and
+    --   `helper` fields.
     status = function()
       return {
         provider = M.NAME,
@@ -319,6 +513,9 @@ function M.new(options)
       }
     end,
 
+    --- Register a helper-event subscriber and return an idempotent unsubscribe.
+    -- @param handler function Callback receiving an event table.
+    -- @return function Unsubscribe closure; calling it twice is a no-op.
     subscribe_events = function(handler)
       handlers[#handlers + 1] = handler
       local active = true
@@ -336,6 +533,11 @@ function M.new(options)
       end
     end,
 
+    --- Request helper shutdown, then close the provider regardless of errors.
+    -- Sends `quit` when a client exists and always calls `shutdown`, which kills
+    -- the process and marks the provider permanently closed.
+    -- @param callback function|nil Called as `(err, { state = 'absent' })`.
+    -- @return nil Nothing; completion is delivered through `callback`.
     quit = function(callback)
       if not client then
         shutdown(callback)
@@ -346,6 +548,7 @@ function M.new(options)
       end)
     end,
 
+    --- Alias for `shutdown`, used by session cleanup paths.
     close = shutdown,
   }
 

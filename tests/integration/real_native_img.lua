@@ -1,9 +1,29 @@
+--- Opt-in check of the Neovim 0.13 `vim.ui.img` contract and native backend.
+--
+-- This is an OPT-IN check that requires explicit environment gates and a real
+-- dependency: Neovim 0.13+ with `vim.ui.img`, a PNG fixture supplied via
+-- `STRDL_NATIVE_IMG_PNG`, and a terminal that answers the Kitty APC query. In a
+-- tmux session with `allow-passthrough` enabled it validates strdl's DCS
+-- passthrough wrapper instead. It is NEVER part of `make check` or `make
+-- verify`; run it only through `make real-native-img` in a real TUI. Results
+-- are written to `STRDL_NATIVE_IMG_OUT` when set and echoed to stdout.
+-- @module tests.integration.real_native_img
+
 -- Opt-in Neovim 0.13 vim.ui.img check. Never part of tests/run.sh.
 -- Runs in a real TUI: vim.ui.img._supported needs stdout_tty and a terminal
 -- that answers the Kitty APC query. Inside tmux that query is consumed by
 -- tmux, so the same check validates strdl's DCS-passthrough wrapper instead.
 local result = {}
+--- Append one result line to the accumulated report.
+-- @param line string Result line to record, including its `PASS`/`FAIL`/`SKIP` label.
+-- @return nil The line is appended to the module-local `result` list.
 local function report(line) result[#result + 1] = line end
+--- Emit the accumulated report to its optional output file and stdout.
+--
+-- Writes the report lines to `STRDL_NATIVE_IMG_OUT` when that path is set, then
+-- echoes every line to stdout. It does not exit Neovim itself; callers decide
+-- whether to follow a failure with `cq!`.
+-- @return nil Results are written to the optional output file and to stdout.
 local function finish()
   local path = vim.env.STRDL_NATIVE_IMG_OUT
   if path and path ~= '' then
@@ -60,6 +80,14 @@ end
 -- Record the final bytes handed to the UI so we can verify the tmux wrapper.
 local sends = {}
 local original_send = vim.api.nvim_ui_send
+--- Capture UI sends while forwarding them to the real UI channel.
+--
+-- Temporary monkeypatch that records each payload in `sends` before delegating
+-- to the saved original, so the check can verify tmux DCS wrapping. Restored
+-- to `original_send` after the native render/clear sequence.
+-- @param data string UI protocol payload to send.
+-- @param ... any Additional arguments forwarded to the original sender.
+-- @return any The original `nvim_ui_send` result.
 vim.api.nvim_ui_send = function(data, ...)
   sends[#sends + 1] = data
   return original_send(data, ...)

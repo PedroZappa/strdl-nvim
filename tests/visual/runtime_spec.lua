@@ -1,3 +1,13 @@
+--- Deterministic spec for the runtime-to-visual image bridge.
+--
+-- Drives `strdl.visual.runtime` with a fake session and fake image renderer to
+-- assert source-row placement, per-occurrence widget keys, fast-event deferral,
+-- delayed facade attachment and opt-in enable/disable. Visual windows use
+-- `strdl://visual/draw|hydra|native` with filetype `strdl-visual`, and native
+-- images go through `vim.ui.img` when available. No real runtime, browser or
+-- visible window is started.
+-- @module tests.visual.runtime_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -11,6 +21,13 @@ local visual = require('strdl.visual')
 
 local buffers = {}
 
+--- Create a tracked scratch buffer with Strudel-looking lines.
+--
+-- The buffer is registered for cleanup after the suite and filled with the
+-- supplied lines or a default `_pianoroll` call.
+-- @param [lines] string[]|nil Buffer lines; defaults to one pianoroll call.
+-- @return bufnr The new scratch buffer number.
+-- @private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -18,6 +35,13 @@ local function scratch(lines)
   return bufnr
 end
 
+--- Build a fake runtime session with event subscribe/emit recording.
+--
+-- `subscribe_events` registers a handler and returns an unsubscribe closure;
+-- `emit` delivers an event to a copy of the handler list. No real helper is
+-- contacted, so cases stay deterministic and local.
+-- @return table Fake session with `handlers`, `subscribe_events` and `emit`.
+-- @private
 local function fake_session()
   return {
     name = 'default',
@@ -41,6 +65,15 @@ local function fake_session()
   }
 end
 
+--- Build a fake image renderer that records render calls.
+--
+-- `setup`, `clear` and `clear_all` are inert; `render` records the buffer, row
+-- and options, then returns `result` (default `true`) so failure paths can be
+-- forced without a real `vim.ui.img` backend.
+-- @param calls table Accumulator for recorded render call tables.
+-- @param [result] boolean|nil Result returned by `render`; defaults to true.
+-- @return table Fake image renderer with a `status` reporting recorded calls.
+-- @private
 local function renderer(calls, result)
   return {
     setup = function() end,
@@ -54,11 +87,18 @@ local function renderer(calls, result)
   }
 end
 
+--- Count inline visual extmarks in a buffer.
+--
+-- Reads the `strdl_visual_inline` namespace only; buffer text is never mutated.
+-- @param bufnr bufnr Buffer to inspect.
+-- @return number Number of extmarks in the namespace.
+-- @private
 local function extmark_count(bufnr)
   local ns = vim.api.nvim_create_namespace('strdl_visual_inline')
   return #vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})
 end
 
+--- Config exposes only the image-only visual surface.
 test.run('config exposes only the image-only visual surface', function()
   local ok, cfg = config.setup({})
   test.ok(ok, 'config setup succeeds')
@@ -68,6 +108,7 @@ test.run('config exposes only the image-only visual surface', function()
   test.eq(cfg.visual.accessible, nil, 'no ASCII glyph config')
 end)
 
+--- Source rows are recorded for image placement only, with no text extmarks.
 test.run('source rows are recorded for image placement only', function()
   local session = fake_session()
   local calls = {}
@@ -91,6 +132,7 @@ test.run('source rows are recorded for image placement only', function()
   runtime_visual.shutdown()
 end)
 
+--- Duplicate graphic methods render once at every recorded source row.
 test.run('duplicate graphic methods render at every source row', function()
   local session = fake_session()
   local calls = {}
@@ -121,6 +163,7 @@ test.run('duplicate graphic methods render at every source row', function()
   runtime_visual.shutdown()
 end)
 
+--- Repeated frames update only their own widget occurrence.
 test.run('repeated widget frames only update their own occurrence', function()
   local session = fake_session()
   local calls = {}
@@ -153,6 +196,7 @@ test.run('repeated widget frames only update their own occurrence', function()
   runtime_visual.shutdown()
 end)
 
+--- A failed image render produces no visual and one unavailable notice.
 test.run('failed image render produces no visual and one notice', function()
   local session = fake_session()
   local calls = {}
@@ -174,6 +218,7 @@ test.run('failed image render produces no visual and one notice', function()
   runtime_visual.shutdown()
 end)
 
+--- The event path drives the real native image renderer through `vim.ui.img`.
 test.run('event path drives the real native image renderer', function()
   local records = {}
   local api = {
@@ -212,6 +257,7 @@ test.run('event path drives the real native image renderer', function()
   native_img.shutdown()
 end)
 
+--- Unanchored widget frames do not emit a false unavailable notice.
 test.run('unanchored widget images do not emit an unavailable notice', function()
   local session = fake_session()
   local calls = {}
@@ -233,6 +279,7 @@ test.run('unanchored widget images do not emit an unavailable notice', function(
   runtime_visual.shutdown()
 end)
 
+--- Fast-event image frames are deferred before any buffer access.
 test.run('fast-event image events are deferred before touching buffers', function()
   local session = fake_session()
   local calls = {}
@@ -264,6 +311,7 @@ test.run('fast-event image events are deferred before touching buffers', functio
   runtime_visual.shutdown()
 end)
 
+--- Non-image runtime events are ignored by the image bridge.
 test.run('non-image events are ignored', function()
   local session = fake_session()
   local calls = {}
@@ -277,6 +325,7 @@ test.run('non-image events are ignored', function()
   runtime_visual.shutdown()
 end)
 
+--- Visual consumers attach when the runtime later reports ready.
 test.run('visual consumers attach when the runtime reports ready', function()
   local session = fake_session()
   local calls = {}
@@ -314,6 +363,7 @@ test.run('visual consumers attach when the runtime reports ready', function()
   runtime_visual.shutdown()
 end)
 
+--- A post with no code still uses the eval-pre widget anchors.
 test.run('eval post without code uses the eval pre anchor', function()
   runtime_visual.setup({
     editor = {}, enable = true, image_backend = 'vim.ui.img',
@@ -335,6 +385,7 @@ test.run('eval post without code uses the eval pre anchor', function()
   runtime_visual.shutdown()
 end)
 
+--- A plain mini-notation eval still starts the native source-event stream.
 test.run('a plain mini-notation eval still starts the source-event stream', function()
   local session = fake_session()
   local controls = {}
@@ -374,6 +425,7 @@ test.run('a plain mini-notation eval still starts the source-event stream', func
   runtime_visual.shutdown()
 end)
 
+--- Cursor redraw is deferred until after Neovim paints.
 test.run('cursor redraw is deferred after Neovim paints', function()
   local session = fake_session()
   local calls = {}
@@ -395,6 +447,7 @@ test.run('cursor redraw is deferred after Neovim paints', function()
   runtime_visual.shutdown()
 end)
 
+--- Inline visuals are opt-in through the visual facade.
 test.run('inline visuals are opt-in through the visual facade', function()
   local session = fake_session()
   local calls = {}
@@ -427,6 +480,7 @@ test.run('inline visuals are opt-in through the visual facade', function()
   runtime_visual.shutdown()
 end)
 
+--- A visual toggle from a fast event is deferred to the main loop.
 test.run('visual toggle from a fast event is deferred to the main loop', function()
   local session = fake_session()
   local calls = {}

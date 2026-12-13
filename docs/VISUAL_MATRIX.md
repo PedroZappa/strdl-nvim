@@ -192,7 +192,7 @@ Failure triage:
 - Deterministic layer: `tests/visual/` (fake `visual_image` placement) and
   `tests/visualization/` (renderer-free geometry). Always run with `make test`.
 - Real helper smoke: `make real-engine-inline` verifies real canvas PNG paths,
-  including `_animate`, without a human.
+  including `_animate` and `_pitchwheel`, without a human.
 - This procedure: human-visible correctness across the full widget-combination
   space. A failure here should be reduced to a deterministic regression test in
   `tests/visual/` or `tests/helper/` before being fixed.

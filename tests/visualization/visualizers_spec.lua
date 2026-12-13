@@ -1,3 +1,14 @@
+--- Roll, piano roll and punchcard visualizers: geometry, colours and payload shapes.
+--
+-- Validates time-window rect geometry, playhead and native style `steps`
+-- output, fallback versus preserved post-painter colours, and the `meta` flags
+-- distinguishing direct call-site drawing from transformation-aware `source`
+-- data reuse. Frames derive from normalized events for the `strdl://visual/draw`
+-- window in `float|split|buffer|focus` layouts.
+-- Specs use deterministic local fakes only: no real browser, visible window,
+-- network or telemetry.
+-- @module tests.visualization.visualizers
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -5,6 +16,14 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 local test = require('tests.testutil')
 local viz = require('strdl.visualization')
 
+--- Normalize a minimal source event with explicit timing and field overrides.
+--
+-- @param begin number Event onset time.
+-- @param duration number Event duration.
+-- @param overrides table|nil Fields merged over the default event shape.
+-- @return table A normalized event suitable for frame rendering.
+-- @throws Error through `assert` when normalization rejects the event.
+-- @private
 local function event(begin, duration, overrides)
   local raw = { begin = begin, duration = duration, value = 'x' }
   for key, value in pairs(overrides or {}) do
@@ -13,6 +32,13 @@ local function event(begin, duration, overrides)
   return assert(viz.events.normalize(raw))
 end
 
+--- Collect the rectangle operations from a rendered frame.
+--
+-- Native style `steps` are represented as `rect` operations; this helper
+-- extracts them for geometry and colour assertions.
+-- @param result table Rendered frame with an `operations` list.
+-- @return table[] The `rect` operations in emission order.
+-- @private
 local function rects(result)
   local out = {}
   for _, op in ipairs(result.operations) do

@@ -1,4 +1,16 @@
 #!/usr/bin/env node
+/**
+ * Manual visual widget matrix generator and response wizard.
+ *
+ * Builds `.strudel` cases for every combination of one to five inline graphics
+ * calls (or every ordered permutation with --ordered), writes them with a
+ * manifest, then optionally launches Neovim and records pass/fail/skip/note
+ * responses in a local JSONL log. Opt-in only: never called by tests/run.sh,
+ * make check, make verify, or CI.
+ *
+ * @module scripts/visual-matrix
+ * @see docs/VISUAL_MATRIX.md
+ */
 // Manual visual widget matrix: generate .strudel cases for every combination
 // of 1-5 inline graphics calls and collect pass/fail/skip responses in a
 // terminal wizard. This is opt-in and never called by tests/run.sh, make
@@ -11,15 +23,56 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
 
+/**
+ * Root paths, protocol tag and matrix size bounds.
+ *
+ * REPO_ROOT is the repository root, FIXTURE_ROOT holds generated cases,
+ * RESULTS_DIR holds JSONL logs, MATRIX_VERSION gates manifest compatibility,
+ * and MIN_SIZE/MAX_SIZE bound combination size.
+ */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+/**
+ * Fixture root holding generated case directories and the results directory.
+ */
 export const FIXTURE_ROOT = join(REPO_ROOT, 'tests/fixtures/visual-matrix');
+/**
+ * Directory holding the matrix wizard's JSONL result logs.
+ */
 export const RESULTS_DIR = join(FIXTURE_ROOT, 'results');
+/**
+ * Protocol version for manifests and appended result records.
+ *
+ * loadCases() rejects a manifest carrying any other version rather than
+ * assuming compatibility.
+ */
 export const MATRIX_VERSION = 'strdl/visual-matrix/1';
+/**
+ * Smallest number of graphics calls in a generated combination case.
+ */
 export const MIN_SIZE = 1;
+/**
+ * Largest number of graphics calls in a generated combination case.
+ */
 export const MAX_SIZE = 5;
 
+/**
+ * One user-triggerable inline visual in WIDGETS.
+ *
+ * @typedef {object} Widget
+ * @property {string} id - Short widget identifier used in case ids.
+ * @property {string} method - Strudel graphics method name.
+ * @property {string} pattern - Ready-to-use Strudel expression for the widget.
+ * @property {string} data - What the painter captures, for documentation.
+ */
 // The seven user-triggerable inline visuals. Both this list and the hidden
 // page's GRAPHIC_METHODS must stay in sync (docs/PLUGIN_SKELETON.md section 4).
+/**
+ * Frozen catalog of the seven inline visuals the matrix combines.
+ *
+ * Must stay in sync with the hidden page's `GRAPHIC_METHODS` (see
+ * docs/PLUGIN_SKELETON.md section 4). Each entry supplies both an id and a
+ * ready-to-use Strudel pattern.
+ */
 export const WIDGETS = Object.freeze([
   {
     id: 'pianoroll',
@@ -67,6 +120,21 @@ export const WIDGETS = Object.freeze([
 
 // Coverage that a plain widget combination cannot express: repeated widgets,
 // the no-widget negative case, source options, and painter ordering.
+/**
+ * Shape of a hand-authored extra matrix case.
+ *
+ * @typedef {object} ExtraCase
+ * @property {string} id - Stable case identifier such as E001-repeat-widget.
+ * @property {string[]} lines - Strudel source lines for the generated buffer.
+ * @property {string} description - Why this case exists beyond plain combinations.
+ * @property {string} check - Expected-result summary shown to the operator.
+ */
+/**
+ * Frozen cases covering behaviour plain combinations cannot express.
+ *
+ * These add repeated widgets, the no-widget negative case, source option
+ * literals and painter-ordering checks on top of the generated combinations.
+ */
 export const EXTRAS = Object.freeze([
   {
     id: 'E001-repeat-widget',
@@ -103,6 +171,20 @@ export const EXTRAS = Object.freeze([
   },
 ]);
 
+/**
+ * Enumerate fixed-size groups of items, optionally in every ordering.
+ *
+ * Recursively collects combinations of exactly `size` distinct items in index
+ * order, then, when `ordered` is true, expands each group into all of its
+ * permutations. Pure: no filesystem access; nested visits/walks are inline
+ * callbacks.
+ *
+ * @param {Widget[]} items - Items to choose from.
+ * @param {number} size - Exact number of items per group.
+ * @param {boolean} ordered - Whether to emit permutations instead of combinations.
+ * @returns {Array<Widget[]>} Groups of chosen items.
+ * @private
+ */
 function choose(items, size, ordered) {
   const groups = [];
   const current = [];
@@ -144,7 +226,34 @@ function choose(items, size, ordered) {
   return permutations;
 }
 
-/** Build the deterministic case list. Pure: no filesystem access. */
+/**
+ * Shape of one generated matrix case.
+ *
+ * @typedef {object} MatrixCase
+ * @property {string} id - Stable case id used in buffers, manifests and logs.
+ * @property {'combination'|'extra'} kind - Generated combination or authored extra.
+ * @property {number} size - Number of source lines / graphics calls.
+ * @property {string[]} widgets - Widget ids, empty for extras.
+ * @property {string[]} methods - Graphics method names, empty for extras.
+ * @property {string[]} lines - Strudel source lines for the generated buffer.
+ * @property {string} check - Expected-result summary shown to the operator.
+ * @property {string} [description] - Extra-only explanation of the case.
+ */
+
+/**
+ * Build the deterministic case list.
+ *
+ * Combines WIDGETS into groups whose size runs from `minSize` to `maxSize`,
+ * emitting combinations by default or every permutation when `ordered` is true,
+ * then appends EXTRAS. Case ids are prefixed `C` for combinations and `P` for
+ * permutations. Pure: no filesystem access and no mutated inputs.
+ *
+ * @param {object} [options={}] - Build options.
+ * @param {boolean} [options.ordered=false] - Use permutations instead of combinations.
+ * @param {number} [options.minSize=MIN_SIZE] - Smallest group size.
+ * @param {number} [options.maxSize=MAX_SIZE] - Largest group size.
+ * @returns {MatrixCase[]} Deterministically ordered cases.
+ */
 export function buildCases({ ordered = false, minSize = MIN_SIZE, maxSize = MAX_SIZE } = {}) {
   const cases = [];
   let number = 0;
@@ -169,7 +278,17 @@ export function buildCases({ ordered = false, minSize = MIN_SIZE, maxSize = MAX_
   return cases;
 }
 
-/** Case-specific commands shown in the buffer and in the wizard output. */
+/**
+ * Build the manual verification steps for one matrix case.
+ *
+ * Detects whether the case contains a graphics call, collects the method names
+ * from `methods` or by matching call syntax in `lines`, and adds prompts for
+ * audio consent when analyser or animate widgets are present. Pure: returns a
+ * string array without printing or writing.
+ *
+ * @param {MatrixCase} testCase - Case whose lines and methods are inspected.
+ * @returns {string[]} Ordered instruction strings.
+ */
 export function caseSteps(testCase) {
   const hasGraphics = testCase.lines.some((line) => /\._[a-z]+\(/.test(line));
   const methods = testCase.methods.length
@@ -191,7 +310,16 @@ export function caseSteps(testCase) {
   return steps;
 }
 
-/** Render one .strudel case with @strdl metadata and an inline test sequence. */
+/**
+ * Render one `.strudel` case with @strdl metadata and an inline test sequence.
+ *
+ * Emits a title, tags, description, numbered steps from caseSteps(), the check
+ * summary, a pointer to docs/VISUAL_MATRIX.md, then the source lines. Pure:
+ * returns text without writing files.
+ *
+ * @param {MatrixCase} testCase - Case to render.
+ * @returns {string} Buffer contents for the generated case file.
+ */
 export function renderCase(testCase) {
   const suffix = testCase.kind === 'extra' ? testCase.description : `layer ${testCase.size} of ${WIDGETS.length} inline graphics calls`;
   return [
@@ -209,11 +337,43 @@ export function renderCase(testCase) {
   ].join('\n');
 }
 
+/**
+ * Resolve the directory holding generated case files.
+ *
+ * Combinations live in `cases/`, permutations in `ordered/`, both under
+ * `tests/fixtures/visual-matrix` of the chosen root. Pure path computation.
+ *
+ * @param {object} [options={}] - Path options.
+ * @param {boolean} [options.ordered=false] - Select the ordered permutations directory.
+ * @param {string} [options.root=REPO_ROOT] - Repository root to resolve from.
+ * @returns {string} Absolute directory path.
+ */
 export function casesDir({ ordered = false, root = REPO_ROOT } = {}) {
   return join(root, 'tests/fixtures/visual-matrix', ordered ? 'ordered' : 'cases');
 }
 
-/** Write all case snippets and a manifest. Deterministic and idempotent. */
+/**
+ * Result of loading or generating a matrix.
+ *
+ * @typedef {object} LoadedMatrix
+ * @property {string} dir - Directory containing the generated case files.
+ * @property {MatrixCase[]} cases - Cases described by the manifest.
+ * @property {object} manifest - Parsed or generated manifest object.
+ */
+
+/**
+ * Write all case snippets and a manifest. Deterministic and idempotent.
+ *
+ * Creates the target directory, writes one `.strudel` file per case using
+ * renderCase(), and writes `manifest.json` with the protocol version, mode,
+ * widget methods, case count and case summaries. Re-running overwrites the
+ * same files; no other paths are touched.
+ *
+ * @param {object} [options={}] - Generation options.
+ * @param {boolean} [options.ordered=false] - Generate permutations instead of combinations.
+ * @param {string} [options.root=REPO_ROOT] - Repository root to write under.
+ * @returns {LoadedMatrix} The directory, cases and generated manifest.
+ */
 export function generateMatrixFiles({ ordered = false, root = REPO_ROOT } = {}) {
   const cases = buildCases({ ordered });
   const dir = casesDir({ ordered, root });
@@ -234,6 +394,20 @@ export function generateMatrixFiles({ ordered = false, root = REPO_ROOT } = {}) 
   return { dir, cases, manifest };
 }
 
+/**
+ * Load a previously generated matrix, generating it when absent.
+ *
+ * Reads `manifest.json` from casesDir(). A missing manifest triggers generation;
+ * an unsupported `version` throws rather than being assumed compatible. Each
+ * manifest case id is resolved back to a freshly built MatrixCase so stale or
+ * unknown ids fail loudly.
+ *
+ * @param {object} [options={}] - Load options.
+ * @param {boolean} [options.ordered=false] - Select the ordered permutations directory.
+ * @param {string} [options.root=REPO_ROOT] - Repository root to read from.
+ * @returns {LoadedMatrix} The directory, cases and parsed manifest.
+ * @throws {Error} When the manifest version is unsupported or an id is unknown.
+ */
 export function loadCases({ ordered = false, root = REPO_ROOT } = {}) {
   const dir = casesDir({ ordered, root });
   const manifestPath = join(dir, 'manifest.json');
@@ -252,11 +426,32 @@ export function loadCases({ ordered = false, root = REPO_ROOT } = {}) {
   return { dir, cases, manifest };
 }
 
+/**
+ * Append one timestamped result record to a JSONL log.
+ *
+ * Creates the parent directory when needed and writes a single line containing
+ * the matrix version, an ISO timestamp, and the caller's fields spread last so
+ * they take precedence over the defaults.
+ *
+ * @param {string} file - Absolute path of the JSONL log.
+ * @param {object} record - Result fields such as `case_id`, `status` and `note`.
+ * @returns {void}
+ */
 export function appendResult(file, record) {
   mkdirSync(dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify({ version: MATRIX_VERSION, at: new Date().toISOString(), ...record })}\n`);
 }
 
+/**
+ * List saved JSONL result logs in ascending filename order.
+ *
+ * Reads `tests/fixtures/visual-matrix/results` under the given root but does not
+ * create it; returns an empty array when absent. Only `.jsonl` files are returned,
+ * as absolute paths.
+ *
+ * @param {string} [root=REPO_ROOT] - Repository root to read from.
+ * @returns {string[]} Absolute paths of result logs, sorted ascending.
+ */
 export function resultFiles(root = REPO_ROOT) {
   const dir = join(root, 'tests/fixtures/visual-matrix/results');
   if (!existsSync(dir)) return [];
@@ -266,6 +461,18 @@ export function resultFiles(root = REPO_ROOT) {
     .map((name) => join(dir, name));
 }
 
+/**
+ * Parse CLI flags into a wizard options object.
+ *
+ * Recognises -h/--help, --generate, --list, --run, --ordered, --no-launch,
+ * --resume, --only and --results. Value-taking flags consume the next argv
+ * element; an unknown flag or a missing value throws.
+ *
+ * @param {string[]} argv - Arguments after the script name.
+ * @returns {object} Options with boolean flags and nullable string values.
+ * @throws {Error} On an unknown option or a missing --only/--results value.
+ * @private
+ */
 function parseArgs(argv) {
   const options = {
     help: false, generate: false, list: false, run: false, ordered: false,
@@ -292,6 +499,15 @@ function parseArgs(argv) {
   return options;
 }
 
+/**
+ * Build the CLI help text.
+ *
+ * Lists every supported flag, the interactive response keys and the matrix
+ * procedure document. Pure: returns a string without writing to stdout.
+ *
+ * @returns {string} Multiline usage text.
+ * @private
+ */
 function usage() {
   return [
     'Usage: node scripts/visual-matrix.mjs [options]',
@@ -315,6 +531,19 @@ function usage() {
   ].join('\n');
 }
 
+/**
+ * Open a generated case buffer in Neovim through the visual session script.
+ *
+ * Spawns `sh scripts/visual-session.sh` synchronously with inherited stdio and
+ * STRDL_VISUAL_FILE / STRDL_VISUAL_CASE environment variables so the child can
+ * read the buffer path and case id. Visible and opt-in.
+ *
+ * @param {MatrixCase} testCase - Case whose id is exported to the child.
+ * @param {string} file - Absolute path of the generated `.strudel` buffer.
+ * @returns {string|null} Problem description on spawn failure or non-zero exit,
+ *   otherwise null.
+ * @private
+ */
 function launchNeovim(testCase, file) {
   const script = join(REPO_ROOT, 'scripts/visual-session.sh');
   const result = spawnSync('sh', [script], {
@@ -326,6 +555,20 @@ function launchNeovim(testCase, file) {
   return null;
 }
 
+/**
+ * Print a case's detail, temp-buffer path, steps and check to stdout.
+ *
+ * Called before launching Neovim and again after it closes, because Neovim's
+ * alternate screen can erase the first print.
+ *
+ * @param {MatrixCase} testCase - Case being shown.
+ * @param {number} index - Zero-based position in the selected case list.
+ * @param {number} total - Number of selected cases.
+ * @param {string} label - Heading such as NEXT CASE or TEST THIS CASE.
+ * @param {string} file - Absolute path of the generated case buffer.
+ * @returns {void}
+ * @private
+ */
 function printCase(testCase, index, total, label, file) {
   const detail = testCase.methods.length ? testCase.methods.join(', ') : (testCase.description || 'no graphics call');
   process.stdout.write(`\n[${index + 1}/${total}] ${label}: ${testCase.id} — ${detail}\n`);
@@ -336,6 +579,22 @@ function printCase(testCase, index, total, label, file) {
   process.stdout.write(`  check: ${testCase.check}\n`);
 }
 
+/**
+ * Run the interactive visual matrix walk.
+ *
+ * Requires a TTY. Creates the results directory, optionally reads the latest
+ * log for passed ids, writes each case buffer into a fresh temp directory
+ * (leaving tracked fixtures untouched), launches Neovim unless --no-launch,
+ * and prompts for pass/fail/skip/note/relaunch/quit. Every response is appended
+ * to the JSONL log; the readline interface and temp directory are closed in a
+ * finally block. Quitting early returns the summary recorded so far.
+ *
+ * @param {object} options - Parsed CLI options.
+ * @param {LoadedMatrix} loaded - Generated or loaded matrix to walk.
+ * @returns {Promise<void>} Resolves after printing the summary.
+ * @throws {Error} When stdin is not a TTY or --only matches no case.
+ * @private
+ */
 async function wizard(options, loaded) {
   if (!process.stdin.isTTY) {
     throw new Error('--run needs an interactive terminal; use --generate or --list instead');
@@ -442,12 +701,34 @@ async function wizard(options, loaded) {
   return summarize(totals, failures, resultsFile);
 }
 
+/**
+ * Print pass/fail/skip/note totals, failures and the results path to stdout.
+ *
+ * @param {{pass: number, fail: number, skip: number, note: number}} totals - Response counts.
+ * @param {string[]} failures - Case ids that failed, in walk order.
+ * @param {string} resultsFile - Path where the results were saved.
+ * @returns {void}
+ * @private
+ */
 function summarize(totals, failures, resultsFile) {
   process.stdout.write(`\nResult: ${totals.pass} pass, ${totals.fail} fail, ${totals.skip} skip, ${totals.note} note\n`);
   if (failures.length > 0) process.stdout.write(`Failures: ${failures.join(', ')}\n`);
   process.stdout.write(`Saved: ${resultsFile}\n`);
 }
 
+/**
+ * CLI entry point.
+ *
+ * Prints help for --help or when no action flag is given, generates and writes
+ * the matrix for --generate, prints case ids for --list, and otherwise awaits
+ * the interactive wizard. `root` is injectable so tests can use a temporary
+ * fixture root instead of the repository.
+ *
+ * @param {string[]} argv - Arguments after the script name.
+ * @param {object} [options={}] - Injection options.
+ * @param {string} [options.root=REPO_ROOT] - Repository root used for generation/loading.
+ * @returns {Promise<void>}
+ */
 export async function main(argv, { root = REPO_ROOT } = {}) {
   const options = parseArgs(argv);
   if (options.help) {
@@ -473,6 +754,12 @@ export async function main(argv, { root = REPO_ROOT } = {}) {
   await wizard(options, loaded);
 }
 
+/**
+ * True when this module is executed as `node scripts/visual-matrix.mjs`.
+ *
+ * Guards the side-effecting main() call so tests can import the exported
+ * helpers without generating files or starting a wizard.
+ */
 const invokedDirectly = process.argv[1]
   && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (invokedDirectly) {

@@ -1,9 +1,29 @@
+/**
+ * Gating specs for advisory helper metrics and evaluation cancellation.
+ *
+ * Verifies bounded sample buffers, budget counters, metrics disablement and
+ * dispatcher integration, plus the `latest` and control-cancellation policy
+ * for queued, started and coalesced evaluations. Fake engines keep every spec
+ * deterministic and local: no real browser, visible window, LSP server or
+ * network access is used.
+ *
+ * @module tests.helper.metrics
+ */
 import assert from 'node:assert/strict';
 import { createDispatcher } from '../../runtime-helper/index.mjs';
 import { METRICS_VERSION, createMetrics } from '../../runtime-helper/metrics.mjs';
 import { request } from '../../runtime-helper/protocol.mjs';
 
+/**
+ * Yield once to the event loop so pending dispatcher work settles.
+ *
+ * @returns {Promise<void>} Resolves after one `setImmediate` turn.
+ */
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+/**
+ * Tiny PNG data URL used as a fake captured visual frame payload.
+ */
 const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==';
 
 export default [

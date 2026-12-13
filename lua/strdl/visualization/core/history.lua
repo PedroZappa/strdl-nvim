@@ -1,9 +1,25 @@
+--- Bounded event history for visual frames.
+--
+-- Stores normalized pattern events, deduplicates them by a stable key and
+-- prunes to the timeline's visible window. `invalidate` mirrors upstream
+-- Drawer.invalidate by dropping future events after a pattern change so a
+-- following ingest repopulates them deterministically. This is pure data state:
+-- no rendering, windows or backend calls.
+-- @module strdl.visualization.core.history
+
 local M = {}
 
 local event_core = require('strdl.visualization.core.events')
 
+--- Extra time margin on the visible window so near-edge events survive pruning.
+-- @private
 local CATCHUP = 0.1
 
+--- Coerce a finite number or fall back.
+-- @param value any Candidate numeric value.
+-- @param fallback any Value returned when `value` is not finite.
+-- @return any `value` when finite, otherwise `fallback`.
+-- @private
 local function number(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -12,12 +28,27 @@ local function number(value, fallback)
   return value
 end
 
+--- Build a deduplication key for a normalized event.
+--
+-- Combines begin, duration, value, source start and colour so repeated
+-- deliveries of the same event are ignored.
+-- @param event table Normalized event.
+-- @return string Stable event key.
+-- @private
 local function event_key(event)
   return string.format('%.6f|%.6f|%s|%s|%s',
     event.begin, event.duration,
     tostring(event.value), tostring(event.source_start or ''), tostring(event.color or ''))
 end
 
+--- Create an empty bounded event history.
+--
+-- `opts.max` caps retained events and defaults to `events.MAX_EVENTS`;
+-- duplicate deliveries are tracked in `seen`.
+-- @param opts table|nil Options: `max` maximum retained events.
+-- @return table History state with `max`, `events`, `seen`, `dropped` and
+--   `invalidated_at`.
+-- @see strdl.visualization.core.events.MAX_EVENTS
 function M.new(opts)
   opts = type(opts) == 'table' and opts or {}
   return {
@@ -29,6 +60,10 @@ function M.new(opts)
   }
 end
 
+--- Rebuild the duplicate-detection index from retained events.
+-- @param state table History state from `new`.
+-- @note Mutates `state.seen` in place; called after any change to `state.events`.
+-- @private
 local function rebuild_seen(state)
   state.seen = {}
   for _, event in ipairs(state.events) do
@@ -36,6 +71,15 @@ local function rebuild_seen(state)
   end
 end
 
+--- Drop events outside the visible window and rebuild the duplicate index.
+--
+-- Retains events whose interval overlaps `[time + lookbehind, time + lookahead]`
+-- with a small catch-up margin; dropped events increment `state.dropped`.
+-- @param state table History state from `new`.
+-- @param time number|nil Current timeline time.
+-- @param lookbehind number Window extent before `time`.
+-- @param lookahead number Window extent after `time`.
+-- @return table The same history state.
 function M.prune(state, time, lookbehind, lookahead)
   time = number(time, 0)
   local from = time + lookbehind - CATCHUP
@@ -53,6 +97,19 @@ function M.prune(state, time, lookbehind, lookahead)
   return state
 end
 
+--- Add events from a batch, deduplicate, cap and prune.
+--
+-- Normalizes through `events.normalize_batch`, skips events already in `seen`,
+-- evicts oldest events past `max`, rebuilds the duplicate index and prunes to
+-- the visible window. The normalization result is returned so drops from both
+-- layers remain visible to callers.
+-- @param state table History state from `new`.
+-- @param batch table|nil Raw event batch.
+-- @param time number|nil Current timeline time.
+-- @param lookbehind number Window extent before `time`.
+-- @param lookahead number Window extent after `time`.
+-- @return table Normalization result with `events`, `dropped` and timing fields.
+-- @see strdl.visualization.core.events.normalize_batch
 function M.ingest(state, batch, time, lookbehind, lookahead)
   local normalized = event_core.normalize_batch(batch)
   for _, event in ipairs(normalized.events) do
@@ -73,10 +130,21 @@ function M.ingest(state, batch, time, lookbehind, lookahead)
   return normalized
 end
 
+--- Return events intersecting the visible time window.
+-- @param state table History state from `new`.
+-- @param time number|nil Current timeline time.
+-- @param lookbehind number Window extent before `time`.
+-- @param lookahead number Window extent after `time`.
+-- @return table[] Events within the window.
+-- @see strdl.visualization.core.events.filter
 function M.visible(state, time, lookbehind, lookahead)
   return event_core.filter(state.events, time + lookbehind, time + lookahead)
 end
 
+--- Return events that begin after a given time.
+-- @param state table History state from `new`.
+-- @param time number Cutoff time.
+-- @return table[] Events with `begin > time`, in insertion order.
 function M.future(state, time)
   local out = {}
   for _, event in ipairs(state.events) do
@@ -89,6 +157,15 @@ end
 
 -- Mirrors Drawer.invalidate: future haps are dropped so a following ingest can
 -- repopulate them deterministically after a pattern change.
+--- Drop future events after a pattern change.
+--
+-- Mirrors upstream Drawer.invalidate: only events beginning at or before
+-- `time` are retained, and `invalidated_at` records the cutoff. A following
+-- ingest can repopulate future events deterministically.
+-- @param state table History state from `new`.
+-- @param time number|nil Invalidation cutoff; non-finite values keep the
+--   previous `invalidated_at`.
+-- @return table The same history state.
 function M.invalidate(state, time)
   local kept = {}
   for _, event in ipairs(state.events) do
@@ -104,6 +181,9 @@ function M.invalidate(state, time)
   return state
 end
 
+--- Clear all history state.
+-- @param state table History state from `new`.
+-- @return table The same history state with empty events and reset counters.
 function M.cleanup(state)
   state.events = {}
   state.seen = {}
@@ -112,6 +192,9 @@ function M.cleanup(state)
   return state
 end
 
+--- Return a read-only diagnostic snapshot of history state.
+-- @param state table History state from `new`.
+-- @return table Status with `events`, `dropped`, `max` and `invalidated_at`.
 function M.status(state)
   return {
     events = #state.events,

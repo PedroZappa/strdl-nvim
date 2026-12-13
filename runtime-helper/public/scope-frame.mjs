@@ -1,3 +1,38 @@
+/**
+ * Pure helpers for the inline `_scope` widget.
+ *
+ * The hidden page draws its own offscreen canvas frame instead of relying on
+ * Pattern.prototype.draw's requestAnimationFrame loop, which never publishes a
+ * painter that queryArc can fetch. Defaults mirror the pinned REPL wrapper and
+ * geometry mirrors its time-scope painter; this module also rewrites analyser
+ * ids so each widget in a buffer reads its own analyser. It is dependency-free
+ * apart from logical-source.mjs so the deterministic gate can check it without
+ * a browser, and its geometry and meta feed the inline `_scope` visual.
+ *
+ * @module strdl-helper/public/scope-frame
+ */
+
+/**
+ * One time-domain waveform point.
+ *
+ * @typedef {object} ScopePoint
+ * @property {number} x - Horizontal pixel coordinate.
+ * @property {number} y - Vertical pixel coordinate.
+ */
+
+/**
+ * Geometry plus provenance meta returned by scopeGeometry().
+ *
+ * The `meta` object reports whether a baseline frame was substituted and why;
+ * paintScope() returns it unchanged so the hidden page can describe the frame.
+ *
+ * @typedef {object} ScopeGeometry
+ * @property {number} width - Canvas width in pixels.
+ * @property {number} height - Canvas height in pixels.
+ * @property {number} start - Sample index where drawing begins.
+ * @property {ScopePoint[]} points - Points to connect with stroked lines.
+ * @property {object} meta - Baseline/segments/reason provenance.
+ */
 // Pure helpers for the inline _scope widget. The hidden page draws its own
 // offscreen canvas frame instead of relying on Pattern.prototype.draw's
 // requestAnimationFrame loop, which never publishes painters via queryArc.
@@ -8,6 +43,11 @@
 
 import { findCalls } from './logical-source.mjs';
 
+/**
+ * Default `_scope` painter settings mirrored from the pinned REPL wrapper.
+ *
+ * `trigger: 0` disables explicit alignment unless a non-zero trigger is given.
+ */
 export const SCOPE_DEFAULTS = Object.freeze({
   align: true,
   color: 'white',
@@ -17,7 +57,16 @@ export const SCOPE_DEFAULTS = Object.freeze({
   trigger: 0,
 });
 
+/**
+ * Maximum number of analyser samples converted into geometry.
+ */
 const MAX_SAMPLES = 1024;
+/**
+ * Widget methods whose analyser ids are rewritten together in source order.
+ *
+ * Both `_scope` and `_spectrum` share the upstream `options.id ?? 1` default,
+ * so they are numbered per method to keep each widget on its own analyser.
+ */
 const ANALYSER_METHODS = ['_scope', '_spectrum'];
 
 // `web.initStrudel()` evaluates with the web REPL transpiler, which does not
@@ -28,6 +77,24 @@ const ANALYSER_METHODS = ['_scope', '_spectrum'];
 // rewritten to that two-argument form; a numeric first argument or an explicit
 // object id is the user's choice and is honoured. Quote-aware scanning avoids
 // rewriting text inside strings.
+/**
+ * Assign a distinct numeric analyser id to every `_scope`/`_spectrum` call.
+ *
+ * `web.initStrudel()` evaluates with the web REPL transpiler, which generates
+ * no widget tags, so upstream falls back to `options.id ?? 1` and every
+ * analyser widget in a buffer would read analyser 1. Calls are numbered per
+ * method starting at 1 in source order, in both the playing and captured
+ * patterns. An options-only call is rewritten to the two-argument
+ * `(id, options)` form the REPL wrapper expects; a numeric first argument or an
+ * explicit object `id` is preserved as the user's choice. Rewrites are applied
+ * from the end so earlier offsets remain valid. Invalid or unmatched calls are
+ * left untouched.
+ *
+ * @param {any} code - Source text, or a nil/non-string value.
+ * @returns {string} Source with analyser id rewrites applied; input is first
+ *   coerced with `String(code || '')`.
+ * @see findCalls
+ */
 export function assignAnalyserIds(code) {
   const counts = {};
   const edits = findCalls(code, ANALYSER_METHODS).map((call) => {
@@ -70,17 +137,47 @@ export function assignAnalyserIds(code) {
   return result;
 }
 
+/**
+ * Coerce a value to a finite number or fall back.
+ *
+ * @param {any} value - Candidate value supplied by the user.
+ * @param {number} fallback - Value used when coercion is not finite.
+ * @returns {number} The finite number, or `fallback`.
+ * @private
+ */
 function finiteOr(value, fallback) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
 }
 
+/**
+ * Clamp a number to an inclusive range.
+ *
+ * @param {number} value - Number to bound.
+ * @param {number} min - Inclusive lower bound.
+ * @param {number} max - Inclusive upper bound.
+ * @returns {number} `value` clamped into [min, max].
+ * @private
+ */
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
 // Bound user settings the same way the native scope visualizer does, so a
 // malformed call can never produce NaN canvas coordinates.
+/**
+ * Normalize and bound `_scope` options for the offscreen painter.
+ *
+ * `align` defaults to true and is only disabled by an explicit false. `color`
+ * falls back to SCOPE_DEFAULTS.color unless a non-empty string is supplied.
+ * `thickness` and `scale` have lower bounds of 1 and 0, `pos` is clamped to
+ * [0, 1], and `trigger` is left unbounded. `width` and `height` are floored and
+ * bounded to at least 1 pixel (defaults 500 and 60). Invalid numeric values
+ * fall back to SCOPE_DEFAULTS via finiteOr().
+ *
+ * @param {object} [options={}] - User option table for `_scope`.
+ * @returns {object} Fresh normalized settings including `width` and `height`.
+ */
 export function scopeOptions(options = {}) {
   const source = options && typeof options === 'object' ? options : {};
   return {
@@ -97,6 +194,21 @@ export function scopeOptions(options = {}) {
 
 // Upstream aligns on the first falling crossing of -trigger and falls back to
 // sample zero. Index zero is a no-crossing fallback, like upstream's Math.max.
+/**
+ * Find the first falling crossing of `-trigger` in a sample series.
+ *
+ * A crossing is a transition from a value greater than `-trigger` to one less
+ * than or equal to it, matching upstream's alignment. Alignment is skipped
+ * when `align` is falsy and when fewer than two samples are available; both
+ * cases return index 0, which is the no-crossing fallback. Non-finite sample
+ * pairs never count as crossings.
+ *
+ * @param {any} samples - Indexed sample values, or a string/missing value.
+ * @param {number} trigger - Trigger threshold, negated before comparison.
+ * @param {boolean} align - Whether to look for a crossing at all.
+ * @returns {number} Zero-based index of the first crossing, or 0 when none or
+ *   alignment is disabled.
+ */
 export function triggerIndex(samples, trigger, align) {
   if (!align || !samples || typeof samples === 'string'
     || typeof samples.length !== 'number' || samples.length < 2) {
@@ -115,12 +227,34 @@ export function triggerIndex(samples, trigger, align) {
 
 // Time-domain waveform coordinates. Without finite analyser samples upstream
 // draws a flat baseline instead of inventing data; keep that explicit in meta.
+/**
+ * Build time-domain waveform geometry from analyser samples.
+ *
+ * Accepts array-like samples, including a Float32Array from `getAnalyzerData`
+ * (which Array.isArray rejects), and converts at most MAX_SAMPLES of them.
+ * Options are normalized with scopeOptions(). When there are no samples, any
+ * sample is non-finite, or fewer than two plottable points remain, a two-point
+ * flat baseline at `pos * height` is returned instead of inventing data; meta
+ * reports the reason. Otherwise points are spaced across `width` starting at
+ * the trigger index.
+ *
+ * @param {any} samples - Indexed analyser samples, or another value.
+ * @param {object} [options={}] - User option table for `_scope`.
+ * @returns {ScopeGeometry} Geometry and meta for the hidden page to paint.
+ */
 export function scopeGeometry(samples, options = {}) {
   const settings = scopeOptions(options);
   const { width, height, pos, scale, trigger, align } = settings;
   // getAnalyzerData returns a Float32Array, which Array.isArray rejects.
   const values = samples && typeof samples === 'object' && typeof samples.length === 'number'
     ? Array.from(samples).slice(0, MAX_SAMPLES) : [];
+  /**
+   * Build a two-point flat baseline and tag its meta with the given reason.
+   *
+   * @param {string} reason - Machine-readable reason for substituting a
+   *   baseline, stored in `meta.reason`.
+   * @returns {ScopeGeometry} Baseline geometry with one stroked segment.
+   */
   const baseline = (reason) => ({
     width, height, start: 0,
     points: [{ x: 0, y: pos * height }, { x: width, y: pos * height }],
@@ -155,6 +289,21 @@ export function scopeGeometry(samples, options = {}) {
 
 // Canvas-side painter. The ctx only needs beginPath/moveTo/lineTo/stroke and
 // strokeStyle/lineWidth, so a fake context is enough in the deterministic gate.
+/**
+ * Stroke scope geometry onto a canvas context.
+ *
+ * Sets `lineWidth` and `strokeStyle` from normalized options, traces the
+ * geometry points with moveTo/lineTo, strokes the path and returns the
+ * geometry's meta unchanged. Only beginPath/moveTo/lineTo/stroke plus
+ * strokeStyle/lineWidth are needed, so a fake context suffices in the gate.
+ * The caller retains ownership of both `ctx` and `geometry`.
+ *
+ * @param {object} ctx - Canvas 2D context (or a compatible fake).
+ * @param {ScopeGeometry} geometry - Geometry produced by scopeGeometry().
+ * @param {object} [options={}] - User option table; only stroke style and
+ *   thickness are read.
+ * @returns {object} The geometry's `meta` object, including baseline reason.
+ */
 export function paintScope(ctx, geometry, options = {}) {
   const settings = scopeOptions(options);
   ctx.lineWidth = settings.thickness;

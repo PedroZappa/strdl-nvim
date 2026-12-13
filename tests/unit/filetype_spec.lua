@@ -1,3 +1,11 @@
+--- Deterministic unit spec for Strudel filetype and ftplugin integration.
+--
+-- Verifies extension detection, editing options installed by the ftplugin,
+-- core buffer keymaps without an LSP client, and command registration. Uses a
+-- local, helper-free configuration with runtime disabled and asserts that
+-- attaching the filetype never mutates buffer contents.
+-- @module tests.unit.filetype_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

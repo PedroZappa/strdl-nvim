@@ -1,3 +1,16 @@
+/**
+ * Deterministic gating specs for the sidebar manual-checklist generator.
+ *
+ * Verifies that `scripts/sidebar-manual.mjs` renders a distinct, complete case
+ * buffer for every implemented sidebar feature, that each case carries the
+ * expected coverage needles, and that the wizard's relaunch, devicon-path and
+ * session overrides are wired up. These are local, deterministic checks: they
+ * read checked-in script text and run a small shell helper in a temporary
+ * directory, never a real browser, LSP server, network or visible Neovim. The
+ * interactive walkthrough is opt-in and outside the gate.
+ *
+ * @module tests.helper.sidebar-manual
+ */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';

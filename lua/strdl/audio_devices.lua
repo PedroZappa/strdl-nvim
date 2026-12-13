@@ -1,19 +1,51 @@
+--- Local audio output device discovery and picker for strdl.nvim.
+--
+-- Probes PulseAudio/PipeWire, ALSA or macOS system_profiler with read-only
+-- local commands, then offers a normal-mode list picker. No browser, network,
+-- runtime session or telemetry is required: the picker works with
+-- `runtime.enable = false` and `provider = 'noop'`. Probes and platform can be
+-- injected so deterministic tests never touch real hardware.
+-- @module strdl.audio_devices
+
 local M = {}
 
+--- Maximum number of device names returned by `available()`.
 local MAX_DEVICES = 64
+--- Timeout in milliseconds for each local probe command.
 local COMMAND_TIMEOUT_MS = 3000
+--- Namespace used for the picker's selection highlight extmark.
 local PICKER_NS = vim.api.nvim_create_namespace('strdl_audio_devices_picker')
 local HINT = '  i: filter | j/k: move | <CR>: select | Esc: cancel'
 
+--- Strip surrounding whitespace from a value.
+-- @param value any Value converted to a string before trimming.
+-- @return string The trimmed text.
+-- @private
 local function trim(value)
   return (tostring(value or ''):gsub('^%s+', ''):gsub('%s+$', ''))
 end
 
 -- Local, read-only probes. No network, no plugin telemetry, no browser needed:
 -- the picker works with runtime.enable = false and provider = 'noop'.
+--- Probe audio outputs with a read-only local command.
+--
+-- Runs the command through `vim.system` and calls back with trimmed standard
+-- output on success or nil on failure, missing executable or raised error.
+-- `vim.system`'s exit callback is a fast event, so delivery is deferred to the
+-- main loop to avoid E5560 when the caller opens a float.
+-- @param cmd string[] Command and arguments to execute.
+-- @param callback function Called as `(stdout|nil)` on the main loop.
+-- @see strdl.audio_devices.available
+-- @private
 local function default_runner(cmd, callback)
   -- vim.system's exit callback is a fast event; UI work must be deferred to
   -- the main loop so opening the float never raises E5560.
+  --- Deliver a probe result on the main loop.
+  --
+  -- Schedules the callback when invoked from Neovim's fast event context so
+  -- picker UI work never raises E5560.
+  -- @param output string|nil Captured probe output, or nil on failure.
+  -- @private
   local function done(output)
     if type(vim.schedule) == 'function' then
       vim.schedule(function() callback(output) end)
@@ -33,6 +65,10 @@ local function default_runner(cmd, callback)
   end
 end
 
+--- Extract sink descriptions from `pactl list sinks` output.
+-- @param output string|nil Command output; nil is treated as empty.
+-- @param add function Callback invoked once per description found.
+-- @private
 local function parse_pactl(output, add)
   for line in (output or ''):gmatch('[^\n]+') do
     local description = line:match('^%s*Description:%s*(.+)$')
@@ -42,6 +78,12 @@ local function parse_pactl(output, add)
   end
 end
 
+--- Extract device names from `aplay -l` output.
+--
+-- Used as a fallback on systems without PulseAudio/PipeWire.
+-- @param output string|nil Command output; nil is treated as empty.
+-- @param add function Callback invoked once per device name found.
+-- @private
 local function parse_aplay(output, add)
   for line in (output or ''):gmatch('[^\n]+') do
     local description = line:match('device%s+%d+:%s*([^,%[]+)')
@@ -51,8 +93,18 @@ local function parse_aplay(output, add)
   end
 end
 
+--- Extract output device names from `system_profiler SPAudioDataType` output.
+--
+-- Detects output-capable devices from indented labels and output markers.
+-- @param output string|nil Command output; nil is treated as empty.
+-- @param add function Callback invoked once per output device found.
+-- @private
 local function parse_macos(output, add)
   local name, is_output = nil, false
+  --- Commit the pending macOS device entry when it is an output.
+  --
+  -- Resets the parser state after adding the current name.
+  -- @private
   local function flush()
     if name and is_output then
       add(name)
@@ -75,6 +127,16 @@ end
 
 -- Returns a sorted list of sink names. `runner` and `platform` are injectable
 -- so the deterministic gate never probes the developer's audio hardware.
+--- Discover available audio output device names.
+--
+-- Probes the local platform read-only: `system_profiler` on macOS, otherwise
+-- `pactl list sinks` with an `aplay -l` fallback. Names are trimmed, deduped,
+-- sorted and capped at `MAX_DEVICES`. `runner` and `platform` are injectable
+-- so the deterministic gate never probes real hardware. No network, browser,
+-- runtime session or telemetry is involved.
+-- @param opts table|nil Options: `runner` function and `platform` string (`mac` or `linux`).
+-- @param callback function|nil Called as `(string[])` with the sorted names.
+-- @see strdl.audio_devices.default_runner
 function M.available(opts, callback)
   opts = type(opts) == 'table' and opts or {}
   callback = callback or function() end
@@ -82,6 +144,11 @@ function M.available(opts, callback)
   local platform = opts.platform or (vim.fn.has('mac') == 1 and 'mac' or 'linux')
   local names, seen = {}, {}
 
+  --- Add a unique, trimmed device name to the result.
+  --
+  -- Empty names and duplicates are ignored.
+  -- @param value string Candidate device name.
+  -- @private
   local function add(value)
     local name = trim(value)
     if name == '' or seen[name] then
@@ -91,6 +158,10 @@ function M.available(opts, callback)
     names[#names + 1] = name
   end
 
+  --- Sort, cap and deliver the discovered device names.
+  --
+  -- Trims results beyond `MAX_DEVICES` before calling back.
+  -- @private
   local function finish()
     table.sort(names)
     for index = #names, MAX_DEVICES + 1, -1 do
@@ -122,6 +193,12 @@ function M.available(opts, callback)
   end)
 end
 
+--- Define the picker's selection highlight as a default.
+--
+-- Only sets `StrdlHoverTitle` when absent, so user and colorscheme
+-- definitions win.
+-- @see strdl.audio_devices.pick
+-- @private
 local function ensure_highlight()
   if vim.fn.hlexists('StrdlHoverTitle') == 0 then
     vim.api.nvim_set_hl(0, 'StrdlHoverTitle', {
@@ -137,6 +214,19 @@ end
 -- the filter row for incremental typing; <CR> there returns to the list.
 -- Device picking keeps Default (false) and accepts an unmatched typed name;
 -- fixed choice lists set include_default/allow_typed to false instead.
+--- Open a normal-mode picker for an audio output device.
+--
+-- Renders a filterable list in a centered scratch float and calls back with
+-- the selected value: `false` for the system default, a string for a listed
+-- or typed name, or nil when cancelled. The cursor is the selection, so j/k,
+-- arrows, mouse clicks and scrolling work; `i` or `/` enters the filter row.
+-- Cleans up its autocmds, window, buffer and keymaps on close and restores the
+-- source window. No evaluation, runtime session or telemetry is involved.
+-- @param opts table|nil Options: `items` string[], `current` value, `include_default`,
+--   `allow_typed`, `note`, `empty_text`, `title` and `name`.
+-- @param callback function|nil Called as `(value|nil)` on selection or cancel.
+-- @return boolean `true` once the picker has been opened.
+-- @see strdl.audio_devices.available
 function M.pick(opts, callback)
   opts = type(opts) == 'table' and opts or {}
   callback = callback or function() end
@@ -187,6 +277,12 @@ function M.pick(opts, callback)
 
   local group = vim.api.nvim_create_augroup('strdl_audio_devices_picker', { clear = true })
   local closed = false
+  --- Tear down the picker exactly once.
+  --
+  -- Deletes the autocmd group, stops insert mode, closes the float, wipes the
+  -- scratch buffer and restores the window that was current when the picker
+  -- opened. All window and buffer operations are protected with `pcall`.
+  -- @private
   local function close()
     if closed then
       return
@@ -207,6 +303,10 @@ function M.pick(opts, callback)
     end
   end
 
+  --- Highlight the currently selected entry.
+  --
+  -- Clears the picker namespace and adds an extmark over the selected row.
+  -- @private
   local function render_highlight()
     vim.api.nvim_buf_clear_namespace(bufnr, PICKER_NS, 0, -1)
     local row = selected + list_offset
@@ -218,6 +318,11 @@ function M.pick(opts, callback)
     end
   end
 
+  --- Rebuild the picker buffer contents.
+  --
+  -- Renders the filter row, optional note, filtered entries, an empty-state
+  -- hint and the key legend, then refreshes the selection highlight.
+  -- @private
   local function render_lines()
     local lines = { '> ' .. query }
     if opts.note then
@@ -235,6 +340,11 @@ function M.pick(opts, callback)
     render_highlight()
   end
 
+  --- Recompute the filtered list from the current query.
+  --
+  -- Matches labels case-insensitively and moves the selection to the first
+  -- result, or to "no selection" when nothing matches.
+  -- @private
   local function apply_query()
     filtered = {}
     for _, entry in ipairs(entries) do
@@ -247,6 +357,12 @@ function M.pick(opts, callback)
 
   -- entry_index is 1-based into `filtered`; 0 means "no entry selected".
   -- The filter row is line 1 and an optional note pushes entries further down.
+  --- Place the cursor on a filtered entry.
+  --
+  -- Entry indices are 1-based into `filtered`; 0 targets the filter row. The
+  -- optional note shifts entry rows down by one.
+  -- @param entry_index number One-based entry index, or 0 for no selection.
+  -- @private
   local function set_cursor(entry_index)
     if vim.api.nvim_win_is_valid(winid) then
       local line = entry_index > 0 and (1 + list_offset + entry_index) or 1
@@ -254,16 +370,26 @@ function M.pick(opts, callback)
     end
   end
 
+  --- Close the picker and return the chosen value.
+  -- @param value any Selected device value, including `false` for default.
+  -- @private
   local function finish(value)
     close()
     callback(value)
   end
 
+  --- Close the picker and report cancellation as nil.
+  -- @private
   local function cancel()
     close()
     callback(nil)
   end
 
+  --- Confirm the highlighted entry, or a typed name when allowed.
+  --
+  -- Accepts an unmatched typed query when `allow_typed` is not false; with no
+  -- entry and no query the picker stays open.
+  -- @private
   local function choose()
     local entry = filtered[selected]
     if entry then
@@ -273,6 +399,12 @@ function M.pick(opts, callback)
     end
   end
 
+  --- Move the selection by a relative number of entries.
+  --
+  -- Clamps to the filtered list, updates the cursor and refreshes the
+  -- highlight. Does nothing when the list is empty.
+  -- @param delta number Number of entries to move, positive or negative.
+  -- @private
   local function move(delta)
     if #filtered == 0 then
       return
@@ -282,6 +414,11 @@ function M.pick(opts, callback)
     render_highlight()
   end
 
+  --- Apply the typed filter and return from insert mode to the list.
+  --
+  -- Leaves insert mode, reads the query from the filter row, re-filters and
+  -- selects the first match.
+  -- @private
   local function back_to_list()
     editing = false
     if vim.fn.mode():find('i') then
@@ -294,6 +431,10 @@ function M.pick(opts, callback)
     set_cursor(#filtered > 0 and 1 or 0)
   end
 
+  --- Enter insert mode on the filter row for incremental typing.
+  --
+  -- Places the cursor at the end of the current query.
+  -- @private
   local function start_filter()
     editing = true
     if vim.api.nvim_win_is_valid(winid) then

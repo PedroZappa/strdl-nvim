@@ -1,3 +1,11 @@
+--- Deterministic spec for pianoroll option parsing in the visual widgets detector.
+--
+-- Parses every documented `@strudel/draw` pianoroll option, its numeric
+-- boundaries, quoted values containing commas and parentheses, and the
+-- fixture corpus. Detection is text-based and local: no parser build, real
+-- browser, LSP server or evaluation is involved.
+-- @module tests.visual.pianoroll_options_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -5,6 +13,14 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 local test = require('tests.testutil')
 local widgets = require('strdl.visual.widgets')
 
+--- Compare two values recursively by table contents.
+--
+-- Tables match only when they carry the same key set and recursively equal
+-- values; non-tables compare with `==`. Used to assert exact parsed options.
+-- @param a any First value.
+-- @param b any Second value.
+-- @return boolean True when both values are structurally equal.
+-- @private
 local function same(a, b)
   if type(a) ~= type(b) then
     return false
@@ -25,6 +41,13 @@ local function same(a, b)
   return true
 end
 
+--- Parse one `_pianoroll` settings literal and return its options table.
+--
+-- Wraps the detector around a synthetic call and asserts that exactly one
+-- call is found before returning its options.
+-- @param settings string Source text of the options literal.
+-- @return table Parsed options for the single detected widget.
+-- @private
 local function parsed(settings)
   local calls = widgets.text_detect('note("c4 e4 g4")._pianoroll(' .. settings .. ')')
   test.eq(#calls, 1, 'one call parsed for ' .. settings:sub(1, 32))
@@ -32,6 +55,7 @@ local function parsed(settings)
 end
 
 -- Authoritative option set: vendored @strudel/draw pianoroll wrapper and painter.
+--- Every documented pianoroll option parses with its own value.
 test.run('every documented pianoroll option parses with its own value', function()
   local cases = {
     ['{ cycles: 1 }'] = { cycles = 1 },
@@ -66,6 +90,7 @@ test.run('every documented pianoroll option parses with its own value', function
   end
 end)
 
+--- Numeric boundaries and option interactions parse without loss.
 test.run('pianoroll numeric boundaries and interactions parse', function()
   test.ok(same(parsed('{ cycles: 0 }'), { cycles = 0 }), 'zero cycles')
   test.ok(same(parsed('{ cycles: 8 }'), { cycles = 8 }), 'large cycles')
@@ -80,6 +105,7 @@ test.run('pianoroll numeric boundaries and interactions parse', function()
     { autorange = 1, minMidi = 40, maxMidi = 70 }), 'autorange interaction')
 end)
 
+--- Quoted commas, parentheses and the full key set survive parsing.
 test.run('quoted commas parentheses and many keys survive parsing', function()
   test.ok(same(parsed('{ background: "rgba(0,0,0,0.5)", labels: true, cycles: 2 }'), {
     background = 'rgba(0,0,0,0.5)', labels = true, cycles = 2,
@@ -99,6 +125,7 @@ test.run('quoted commas parentheses and many keys survive parsing', function()
   test.eq(count, 25, 'all 25 documented keys survive the old 16-key limit')
 end)
 
+--- Pianoroll fixture files stay detectable with the expected call counts.
 test.run('pianoroll settings fixtures stay detectable', function()
   local directory = root .. '/tests/fixtures/inline/'
   local expected = {

@@ -1,3 +1,11 @@
+--- Deterministic unit spec for the observability layer.
+--
+-- Covers fast-context deferral, versioned event schemas, redacted structured
+-- logs, advisory-only performance snapshots, control ordering and barriers,
+-- bounded event backpressure, and the status/health report schemas. All
+-- providers are fakes; the spec emits no telemetry and needs no real helper.
+-- @module tests.unit.observability_spec
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -14,6 +22,13 @@ local health_report = require('strdl.health_report')
 local eval_module = require('strdl.eval')
 
 
+--- Apply a `config_version = 1` setup with optional overrides and assert it.
+--
+-- Merges `overrides` into the root options, requires setup to succeed and
+-- returns the resolved configuration for the subsystems under test.
+-- @param overrides table|nil Root-level config keys to override.
+-- @return table The resolved, validated configuration.
+-- @private
 local function setup_config(overrides)
   local options = { config_version = 1 }
   if overrides then
@@ -26,6 +41,13 @@ local function setup_config(overrides)
   return cfg
 end
 
+--- Build a runtime provider whose methods never call their callbacks.
+--
+-- Implements the provider surface with no-op methods and an event subscription
+-- returning a no-op unsubscribe, letting tests inspect queued controls and
+-- in-flight evaluation without a real helper.
+-- @return table A deferred runtime provider.
+-- @private
 local function make_deferred_provider()
   local provider = { name = 'deferred' }
   for _, name in ipairs({

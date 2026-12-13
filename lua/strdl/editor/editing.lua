@@ -1,32 +1,59 @@
+--- Buffer-local editing helpers for Strudel live sets.
+--
+-- Finds mini-notation spans, resolves evaluation scopes, moves between matching
+-- brackets and computes indentation. Opt-in via `config.editor.enable`; every
+-- helper first requires the engine to be enabled and a valid buffer. Mini and
+-- bracket scans skip quoted text and never rewrite buffer lines; only `indent`
+-- changes a single line, keeping that edit small and undoable. These helpers
+-- stay separate from the `strudel-lsp-server` contract.
+-- @module strdl.editor.editing
+
 local M = {}
 
 local eval = require('strdl.eval')
 
 local enabled = false
 
+--- Enable or disable the editing helpers.
+-- @param opts table|nil Options; `enable == true` activates the helpers.
+-- @return boolean The resulting enabled state.
 function M.setup(opts)
   enabled = type(opts) == 'table' and opts.enable == true
   return enabled
 end
 
+--- Report whether the editing helpers are enabled.
+-- @return boolean True while editing helpers are enabled.
 function M.is_enabled()
   return enabled
 end
 
+--- Guard that the editor engine has been enabled before editing.
+-- @throws Error when called before setup enabled the engine.
+-- @private
 local function ensure_enabled()
   if not enabled then
     error('strdl.editor: enable the editor engine before using editing helpers', 2)
   end
 end
 
+--- Validate a buffer handle before a buffer API call.
+-- @param bufnr bufnr Valid, open buffer number.
+-- @throws Error when `bufnr` is not a valid buffer.
+-- @private
 local function check_buffer(bufnr)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     error('strdl.editor: bufnr must be a valid buffer', 2)
   end
 end
 
--- Returns quoted spans on one line. End columns are exclusive and zero-based.
--- Escaped quotes are skipped and an unclosed quote ends the scan for that line.
+--- Find quoted spans on a single line.
+--
+-- Returns half-open, zero-based `[start_col, end_col)` spans. Escaped quotes are
+-- skipped and an unclosed quote ends the scan for that line.
+-- @param line string The line to scan.
+-- @return table[] Spans with `start_col`, `end_col` and inner `text`.
+-- @private
 local function quoted_spans(line)
   local spans = {}
   local index = 1
@@ -63,6 +90,13 @@ local function quoted_spans(line)
   return spans
 end
 
+--- Find every mini-notation string in a buffer.
+--
+-- Uses `quoted_spans` on each line, so escaped quotes are respected and an
+-- unclosed quote stops the scan for that line.
+-- @param bufnr bufnr Buffer to scan.
+-- @return table[] Spans with zero-based `start_row`, `start_col`, `end_row`,
+--   `end_col` and the `text` between the quotes.
 function M.mini_spans(bufnr)
   ensure_enabled()
   check_buffer(bufnr)
@@ -82,6 +116,14 @@ function M.mini_spans(bufnr)
   return spans
 end
 
+--- Find the mini-notation span containing a position.
+--
+-- Falls back to the current window cursor when `row` or `col` is omitted.
+-- @param bufnr bufnr Buffer to scan.
+-- @param row number|nil Zero-based row; defaults to the cursor row.
+-- @param col number|nil Zero-based column; defaults to the cursor column.
+-- @return table|nil The containing span, or nil when the position is outside
+--   every mini string.
 function M.mini_at_cursor(bufnr, row, col)
   ensure_enabled()
   check_buffer(bufnr)
@@ -97,7 +139,12 @@ function M.mini_at_cursor(bufnr, row, col)
   return nil
 end
 
--- Mini-notation steps are whitespace-separated at bracket depth zero.
+--- Split mini-notation text into whitespace-separated steps.
+--
+-- Whitespace inside square brackets does not split a step.
+-- @param text string Mini-notation text.
+-- @return table[] Ranges with one-based `start` and `stop` byte offsets.
+-- @private
 local function steps(text)
   local result = {}
   local depth = 0
@@ -117,8 +164,13 @@ local function steps(text)
   return result
 end
 
--- Moves the cursor to a step inside the mini string under it. Index is
--- one-based and wraps; returns the resolved index, or nil when not in a mini.
+--- Move the cursor to a step of the mini string under it.
+--
+-- The index is one-based and wraps around.
+-- @param bufnr bufnr Buffer containing the mini string.
+-- @param index number One-based step index.
+-- @return number|nil The resolved step index, or nil when not inside a mini.
+-- @note Side effect: moves the cursor when a mini span is found.
 function M.goto_mini_step(bufnr, index)
   ensure_enabled()
   check_buffer(bufnr)
@@ -138,12 +190,25 @@ function M.goto_mini_step(bufnr, index)
   return resolved
 end
 
+--- Build a range covering the cursor's current line.
+-- @param bufnr bufnr Buffer to read.
+-- @return table A zero-based range spanning the whole line.
+-- @private
 local function line_range(bufnr)
   local row = vim.api.nvim_win_get_cursor(vim.api.nvim_get_current_win())[1] - 1
   local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
   return { start_row = row, start_col = 0, end_row = row, end_col = #line }
 end
 
+--- Resolve an evaluation scope and set the buffer's visual marks.
+--
+-- `scope` selects `mini`, `node`, `line`, or `auto` (the default), which prefers
+-- a mini span, then a node range from `eval.node_range`, then the current line.
+-- @param bufnr bufnr Target buffer.
+-- @param scope string|nil One of `mini`, `node`, `line` or `auto`.
+-- @return table|nil The resolved range, or nil when no scope was found.
+-- @note Side effect: sets the `'<` and `'>` marks; buffer lines are unchanged.
+-- @see strdl.eval.node_range
 function M.select_scope(bufnr, scope)
   ensure_enabled()
   check_buffer(bufnr)
@@ -165,8 +230,12 @@ function M.select_scope(bufnr, scope)
   return range
 end
 
--- Expands the current selection only when the buffer opted into incremental
--- structural selection. Never rewrites buffer lines.
+--- Expand the current selection when incremental selection is opted in.
+--
+-- Acts only when the buffer variable `strdl_incremental_selection` is `true`.
+-- Never rewrites buffer lines.
+-- @param bufnr bufnr Target buffer.
+-- @return table|nil The resolved `auto` scope, or nil when not opted in.
 function M.expand(bufnr)
   ensure_enabled()
   check_buffer(bufnr)
@@ -176,6 +245,10 @@ function M.expand(bufnr)
   return M.select_scope(bufnr, 'auto')
 end
 
+--- Copy a list into reverse order.
+-- @param list table[] Source list.
+-- @return table[] A new list with the elements reversed.
+-- @private
 local function reversed(list)
   local out = {}
   for index = #list, 1, -1 do
@@ -184,6 +257,10 @@ local function reversed(list)
   return out
 end
 
+--- Map an opening bracket to its closing counterpart.
+-- @param char string One character.
+-- @return string|nil The matching closer, or nil for a non-bracket.
+-- @private
 local function matching(char)
   if char == '(' then return ')' end
   if char == '[' then return ']' end
@@ -191,6 +268,10 @@ local function matching(char)
   return nil
 end
 
+--- Map a closing bracket to its opening counterpart.
+-- @param char string One character.
+-- @return string|nil The matching opener, or nil for a non-bracket.
+-- @private
 local function closing(char)
   if char == ')' then return '(' end
   if char == ']' then return '[' end
@@ -198,7 +279,13 @@ local function closing(char)
   return nil
 end
 
--- Finds the bracket matching the one at (row, col), skipping quoted text.
+--- Find the bracket matching the one at a position.
+--
+-- Scans forward from an opener or backward from a closer, skipping quoted text.
+-- @param bufnr bufnr Buffer to scan.
+-- @param row number Zero-based row of the bracket.
+-- @param col number Zero-based column of the bracket.
+-- @return table|nil `{ row = ..., col = ... }` of the match, or nil.
 function M.match_bracket(bufnr, row, col)
   ensure_enabled()
   check_buffer(bufnr)
@@ -252,6 +339,10 @@ function M.match_bracket(bufnr, row, col)
   return nil
 end
 
+--- Move the cursor to the bracket matching the one under it.
+-- @param bufnr bufnr Buffer to scan.
+-- @return boolean `true` when a match was found and the cursor was moved.
+-- @note Side effect: moves the cursor on a successful match.
 function M.goto_matching_bracket(bufnr)
   ensure_enabled()
   local cursor = vim.api.nvim_win_get_cursor(vim.api.nvim_get_current_win())
@@ -263,8 +354,15 @@ function M.goto_matching_bracket(bufnr)
   return true
 end
 
--- Computes a line's indent from the previous non-empty line and bracket
--- balance. Only the target line changes, so the edit stays small and undoable.
+--- Reindent one line from the previous non-empty line and bracket balance.
+--
+-- Uses `shiftwidth` (falling back to 2). Only the target line changes, so the
+-- edit stays small and undoable.
+-- @param bufnr bufnr Target buffer.
+-- @param row number Zero-based row to reindent.
+-- @return boolean `true` when the line changed, `false` when it did not or the
+--   row does not exist.
+-- @note Side effect: rewrites the target buffer line.
 function M.indent(bufnr, row)
   ensure_enabled()
   check_buffer(bufnr)

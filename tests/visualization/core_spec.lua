@@ -1,3 +1,14 @@
+--- Renderer-free visualization core: events, timelines, viewports and colours.
+--
+-- Validates normalized `source` event payload shapes and bounded batches,
+-- absolute-time activity and filtering, timeline and viewport geometry, pure
+-- coordinate conversions, and colour parsing and blending for hex, short hex
+-- and named values. These values feed the `strdl://visual/draw|hydra|native`
+-- windows without performing any rendering themselves.
+-- Specs use deterministic local fakes only: no real browser, visible window,
+-- network or telemetry.
+-- @module tests.visualization.core
+
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

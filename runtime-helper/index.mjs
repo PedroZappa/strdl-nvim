@@ -1,3 +1,16 @@
+/**
+ * Request dispatcher and stdio transport for the hidden Node helper.
+ *
+ * createDispatcher() owns the full session lifecycle: handshake, consent,
+ * connect/disconnect, evaluation coalescing, transport control, visuals,
+ * export, OSC and MIDI. All requests arrive as `strdl/1` envelopes on stdin and
+ * all responses and events are written to stdout. Stateful collaborators are
+ * created lazily and torn down on close. The module is also executable: when
+ * invoked as the main module it starts the stdio loop.
+ *
+ * @module strdl-helper/index
+ */
+
 import readline from 'node:readline';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -23,12 +36,29 @@ import { createEventLog, createExporter } from './export.mjs';
 import { createOscController } from './osc.mjs';
 import { createMidiController } from './midi.mjs';
 
+/**
+ * Absolute directory of this module, used to read bundled package metadata.
+ */
 const HELPER_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Test whether a value is a non-null, non-array object.
+ *
+ * @param {*} value - Value to inspect.
+ * @returns {boolean} True for objects and class instances, false for null,
+ *   arrays and primitives.
+ * @private
+ */
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * Static capability set reported during the hello handshake.
+ *
+ * Visual sources and layouts are always advertised; OSC, MIDI and export are
+ * refined at hello time from the effective IO configuration.
+ */
 const CAPABILITIES = Object.freeze({
   visual_sources: ['draw', 'hydra', 'native'],
   layouts: ['float', 'split', 'buffer', 'focus'],
@@ -37,15 +67,34 @@ const CAPABILITIES = Object.freeze({
   export: [],
 });
 
+/**
+ * Export kinds considered when reporting effective capabilities.
+ */
 const EXPORT_KINDS = ['wav', 'png', 'events'];
+
+/**
+ * Mapping from Lua-facing audio option names to Strudel Web camelCase keys.
+ *
+ * Only these keys are forwarded; anything else in the request is ignored.
+ */
 const AUDIO_KNOBS = Object.freeze({
   max_polyphony: 'maxPolyphony',
   multi_channel_orbits: 'multiChannelOrbits',
   audio_device_name: 'audioDeviceName',
   disable_worklets: 'disableWorklets',
 });
+
+/**
+ * Minimum `@strudel/web` version required for the audio knobs in AUDIO_KNOBS.
+ */
 const AUDIO_KNOB_MIN_WEB_VERSION = '1.3.0';
 
+/**
+ * Canonical IO defaults used as the base for every normalisation pass.
+ *
+ * All outputs are disabled by default; OSC uses loopback port 8080 and exports
+ * are confined to `.strdl/export`.
+ */
 const DEFAULT_IO = Object.freeze({
   export: Object.freeze({
     dir: '.strdl/export',
@@ -57,10 +106,34 @@ const DEFAULT_IO = Object.freeze({
   midi: Object.freeze({ enable: false }),
 });
 
+/**
+ * Return a boolean value unchanged, or a fallback for any other type.
+ *
+ * @param {*} value - Candidate boolean.
+ * @param {boolean} fallback - Value used when `value` is not a boolean.
+ * @returns {boolean} Effective boolean.
+ * @private
+ */
 function booleanOr(value, fallback) {
   return typeof value === 'boolean' ? value : fallback;
 }
 
+/**
+ * Normalise user IO configuration against a base configuration.
+ *
+ * Unknown or non-object sections fall back to the base. An explicitly supplied
+ * OSC host must be a non-empty string and port an integer in 1..65535;
+ * otherwise a non-retryable `invalid_params` ProtocolError is raised. Booleans
+ * are accepted only as literal booleans. The result is a fresh object and does
+ * not mutate either input.
+ *
+ * @param {*} candidate - Raw IO configuration from a request.
+ * @param {object} [base=DEFAULT_IO] - Baseline used for missing or invalid
+ *   fields.
+ * @returns {object} Normalised `{ export, osc, midi }` configuration.
+ * @throws {ProtocolError} With `invalid_params` for an invalid OSC host or port.
+ * @see DEFAULT_IO
+ */
 function normalizeIo(candidate, base = DEFAULT_IO) {
   const source = isObject(candidate) ? candidate : {};
   const exportConfig = isObject(source.export) ? source.export : {};
@@ -98,6 +171,17 @@ function normalizeIo(candidate, base = DEFAULT_IO) {
   };
 }
 
+/**
+ * Read the first available package version from a list of metadata paths.
+ *
+ * Paths are resolved relative to HELPER_ROOT and tried in order; a missing
+ * file, invalid JSON or a non-string `version` simply advances to the next
+ * location. This supports both vendored and installed package layouts.
+ *
+ * @param {string|string[]} relativePaths - Candidate package.json paths.
+ * @returns {Promise<string>} First string version found, or `'unavailable'`.
+ * @private
+ */
 async function packageVersion(relativePaths) {
   const paths = Array.isArray(relativePaths) ? relativePaths : [relativePaths];
   for (const relativePath of paths) {
@@ -114,11 +198,35 @@ async function packageVersion(relativePaths) {
   return 'unavailable';
 }
 
+/**
+ * Extract a numeric major/minor/patch triple from a version string.
+ *
+ * Accepts an optional leading `v`-free semantic version prefix and ignores any
+ * suffix after the third component. Non-strings and non-matching values produce
+ * `null`.
+ *
+ * @param {*} value - Candidate version string.
+ * @returns {number[]|null} Three numeric components, or `null` if unparsable.
+ * @private
+ */
 function parseVersion(value) {
   const match = typeof value === 'string' ? /^(\d+)\.(\d+)\.(\d+)/.exec(value) : null;
   return match ? match.slice(1).map(Number) : null;
 }
 
+/**
+ * Compare a version string against a minimum semantic version.
+ *
+ * Missing or unparsable values on either side compare as false, so an unknown
+ * Strudel version never unlocks version-gated features.
+ *
+ * @param {*} value - Version to test.
+ * @param {string} minimum - Inclusive lower bound.
+ * @returns {boolean} True only when both parse and `value` is at least
+ *   `minimum`.
+ * @see parseVersion
+ * @private
+ */
 function versionAtLeast(value, minimum) {
   const actual = parseVersion(value);
   const required = parseVersion(minimum);
@@ -133,12 +241,51 @@ function versionAtLeast(value, minimum) {
   return true;
 }
 
+/**
+ * Create the stateful request dispatcher for one helper process.
+ *
+ * The dispatcher starts with no engine and no completed handshake. It owns
+ * metrics, IO configuration, an event log, and lazily created visual, export,
+ * OSC and MIDI controllers. Control requests are serialised through a promise
+ * chain; evaluation requests are coalesced so only the newest in-flight
+ * request produces a result. Visual frames are timed through metrics and all
+ * emitted envelopes pass through the event log before reaching the sink.
+ *
+ * @param {object} [options={}] - Dispatcher configuration and test seams.
+ * @param {string} [options.session='default'] - Session identifier.
+ * @param {Function} [options.emit] - Envelope sink; defaults to a no-op.
+ * @param {object} [options.io] - Initial IO configuration.
+ * @param {object} [options.eventLog] - Shared event log to reuse.
+ * @param {number} [options.event_log_max_entries] - Event-log capacity.
+ * @param {Function} [options.engineFactory] - Test seam for engine creation.
+ * @param {Function} [options.browserFactory] - Test seam for browser creation.
+ * @param {Function} [options.oscPeerFactory] - Test seam for OSC peers.
+ * @param {object} [options.oscPeer] - Prebuilt OSC peer used by the default
+ *   factory.
+ * @param {object} [options.midiPeer] - Prebuilt MIDI peer.
+ * @param {object} [options.strudelPackages] - Override detected Strudel
+ *   package versions.
+ * @param {Function} [options.chromiumVersionResolver] - Override Chromium
+ *   version detection.
+ * @returns {object} Handle with `dispatch()`, `close()`, and `state`,
+ *   `consent` and `metrics` getters.
+ */
 export function createDispatcher(options = {}) {
   const session = options.session || 'default';
   const metrics = createMetrics();
   let io = normalizeIo(options.io);
   const eventLog = options.eventLog || createEventLog({ max_entries: options.event_log_max_entries });
   const rawEmit = options.emit || (() => {});
+  /**
+   * Record an envelope in the event log and forward it to the raw sink.
+   *
+   * Visual frame events are additionally timed and recorded in metrics; the
+   * timing is finalised even when the sink throws, which then propagates.
+   *
+   * @param {object} envelope - Protocol envelope to deliver.
+   * @returns {void} No value.
+   * @private
+   */
   const emit = (envelope) => {
     eventLog.record(envelope);
     const frameEvent = envelope && typeof envelope.event === 'string'
@@ -173,8 +320,28 @@ export function createDispatcher(options = {}) {
   let reportedStrudelPackages = {};
   let cancelEpoch = 0;
 
+  /**
+   * Emit a session-scoped log event through the shared log helper.
+   *
+   * @param {string} level - Severity label.
+   * @param {string} message - Human-readable text.
+   * @param {*} [data=null] - Optional structured detail.
+   * @returns {void} No value.
+   * @private
+   */
   const log = (level, message, data = null) => emitLog(emit, session, level, message, data);
 
+  /**
+   * Lazily create the visual controller, wiring it to the current engine.
+   *
+   * Capture and pattern hooks resolve the engine at call time so a later
+   * reconnect is observed without recreating the controller. Capture warnings
+   * are recorded in frame metrics and emitted as log events.
+   *
+   * @returns {object} The shared visual controller.
+   * @see createVisualController
+   * @private
+   */
   function requireVisual() {
     if (visual) {
       return visual;
@@ -204,6 +371,12 @@ export function createDispatcher(options = {}) {
     return visual;
   }
 
+  /**
+   * Lazily create the export controller from the current IO configuration.
+   *
+   * @returns {object} The shared exporter, rebuilt by applyIo() when IO changes.
+   * @private
+   */
   function requireExporter() {
     if (!exporter) {
       exporter = createExporter({ io, eventLog });
@@ -211,6 +384,12 @@ export function createDispatcher(options = {}) {
     return exporter;
   }
 
+  /**
+   * Lazily create the OSC controller with the configured peer seam.
+   *
+   * @returns {object} The shared OSC controller.
+   * @private
+   */
   function requireOsc() {
     if (!osc) {
       osc = createOscController({ io, oscPeer: options.oscPeer, oscPeerFactory: options.oscPeerFactory });
@@ -218,6 +397,12 @@ export function createDispatcher(options = {}) {
     return osc;
   }
 
+  /**
+   * Lazily create the MIDI controller bound to the current engine.
+   *
+   * @returns {object} The shared MIDI controller.
+   * @private
+   */
   function requireMidi() {
     if (!midi) {
       midi = createMidiController({ io, midiPeer: options.midiPeer, engine });
@@ -225,6 +410,19 @@ export function createDispatcher(options = {}) {
     return midi;
   }
 
+  /**
+   * Apply a new IO configuration when the request supplies one.
+   *
+   * Existing OSC and MIDI peers are closed and reset, the exporter is discarded
+   * so it picks up the new settings, and other state is left untouched. A
+   * request without an `io` object is a no-op. Invalid OSC values still raise
+   * through normalizeIo().
+   *
+   * @param {object} [params={}] - Request parameters possibly containing `io`.
+   * @returns {void} No value; IO state is mutated as a side effect.
+   * @throws {ProtocolError} With `invalid_params` for an invalid OSC host/port.
+   * @private
+   */
   function applyIo(params = {}) {
     if (!isObject(params.io)) {
       return;
@@ -242,6 +440,23 @@ export function createDispatcher(options = {}) {
     io = next;
   }
 
+  /**
+   * Validate and translate Lua-facing audio knobs for the loaded Strudel.
+   *
+   * Each AUDIO_KNOBS entry is validated only when `@strudel/web` is new enough;
+   * otherwise its name is recorded as ignored. `max_polyphony` must be a
+   * positive integer, boolean knobs must be booleans, and the device name must
+   * be `false` or a non-empty string. Unsupported versions do not validate
+   * values. No audio is started here.
+   *
+   * @param {object} [params={}] - Request parameters containing an `engine`
+   *   object with Lua-named knobs.
+   * @returns {{applied: object, ignored: string[]}} CamelCase knobs ready to
+   *   send and names skipped for version reasons.
+   * @throws {ProtocolError} With `invalid_params` when a supported knob is
+   *   malformed.
+   * @private
+   */
   function normalizeAudio(params = {}) {
     const requested = isObject(params.engine) ? params.engine : {};
     const supported = versionAtLeast(
@@ -279,6 +494,21 @@ export function createDispatcher(options = {}) {
     return { applied, ignored };
   }
 
+  /**
+   * Merge or replace stored audio configuration and record gate decisions.
+   *
+   * Ignored knobs raise a warning log event carrying the detected Strudel Web
+   * version. The returned gate snapshot describes only the latest request;
+   * `audioConfig` accumulates across calls unless `replace` is set.
+   *
+   * @param {object} [params={}] - Request parameters containing audio knobs.
+   * @param {boolean} [replace=false] - Replace rather than merge the stored
+   *   configuration.
+   * @returns {{applied: object, ignored: string[]}} Latest audio gate snapshot.
+   * @throws {ProtocolError} With `invalid_params` when a supported knob is
+   *   malformed.
+   * @private
+   */
   function recordAudioConfig(params = {}, replace = false) {
     const normalized = normalizeAudio(params);
     audioConfig = replace ? normalized.applied : { ...audioConfig, ...normalized.applied };
@@ -293,6 +523,17 @@ export function createDispatcher(options = {}) {
     return audioGate;
   }
 
+  /**
+   * Determine the Strudel package versions reported at hello time.
+   *
+   * An explicit `options.strudelPackages` map wins and is shallow-copied;
+   * otherwise packageVersion() probes vendored then installed metadata for
+   * `@strudel/web`, `@strudel/repl` and `@strudel/draw`. These versions gate
+   * audio knobs and appear in the hello result.
+   *
+   * @returns {Promise<object>} Map of package names to version strings.
+   * @private
+   */
   async function resolveStrudelPackages() {
     if (isObject(options.strudelPackages)) {
       return { ...options.strudelPackages };
@@ -313,6 +554,13 @@ export function createDispatcher(options = {}) {
     };
   }
 
+  /**
+   * Compute the enabled subset of IO capabilities from current config.
+   *
+   * @returns {object} `{ export: string[], osc: boolean, midi: boolean }`
+   *   reflecting only explicitly enabled features.
+   * @private
+   */
   function ioCapabilities() {
     const exportConfig = isObject(io.export) ? io.export : {};
     const oscConfig = isObject(io.osc) ? io.osc : {};
@@ -324,16 +572,52 @@ export function createDispatcher(options = {}) {
     };
   }
 
+  /**
+   * Update the dispatcher's state and emit a `status` event.
+   *
+   * The provider is always `headless` and the event carries the session and
+   * any extra fields supplied by the caller.
+   *
+   * @param {string} nextState - New state value to store and report.
+   * @param {object} [extra={}] - Additional event fields.
+   * @returns {void} No value; state and emitted event are side effects.
+   * @private
+   */
   function emitStatus(nextState, extra = {}) {
     state = nextState;
     emit(event('status', { state, provider: 'headless', session, ...extra }));
   }
 
+  /**
+   * Build the option object passed to engine and browser factories.
+   *
+   * Dispatcher-level options are overlaid with the request's `engine` object,
+   * then a copy of the current audio configuration is attached. Existing
+   * options are not mutated.
+   *
+   * @param {object} [params={}] - Request parameters containing `engine`.
+   * @returns {object} Resolved factory options.
+   * @private
+   */
   function engineOptions(params = {}) {
     const requested = params.engine && typeof params.engine === 'object' ? params.engine : {};
     return { ...options, ...requested, audio: { ...audioConfig } };
   }
 
+  /**
+   * Perform the hello handshake and build its result payload.
+   *
+   * Applies IO, resolves Strudel package versions, records audio configuration
+   * in replace mode, and resolves a Chromium version from the live browser, an
+   * injected resolver, or binary probing. The result reports helper and
+   * protocol versions, capabilities and the current audio gate.
+   *
+   * @param {object} [params={}] - Hello request parameters.
+   * @returns {Promise<object>} Handshake result describing versions,
+   *   capabilities and audio gating.
+   * @throws {ProtocolError} With `invalid_params` when supplied IO is invalid.
+   * @private
+   */
   async function helloResult(params = {}) {
     applyIo(params);
     reportedStrudelPackages = await resolveStrudelPackages();
@@ -359,10 +643,31 @@ export function createDispatcher(options = {}) {
     };
   }
 
+  /**
+   * Attach page event bridges and retain the detach function for teardown.
+   *
+   * @param {object} page - Playwright page to observe.
+   * @returns {Promise<void>} Resolves once listeners and bindings are ready.
+   * @private
+   */
   async function attachPage(page) {
     detachPageEvents = await attachPageEvents(page, emit, session);
   }
 
+  /**
+   * Return the existing engine or create browser, page and engine lazily.
+   *
+   * An injected `engineFactory` bypasses browser creation entirely; otherwise a
+   * browser (or injected `browserFactory`) is launched with attachPage as an
+   * `onPage` hook, page events are attached if the factory did not do so, and a
+   * createEngine() handle is produced. Audio configuration is applied after a
+   * factory-supplied engine is created.
+   *
+   * @param {object} [params={}] - Connect parameters used to resolve options.
+   * @returns {Promise<object>} The active engine handle.
+   * @throws {ProtocolError} If browser or engine creation fails.
+   * @private
+   */
   async function ensureEngine(params = {}) {
     if (engine) {
       return engine;
@@ -386,12 +691,27 @@ export function createDispatcher(options = {}) {
     return engine;
   }
 
+  /**
+   * Enforce that the hello handshake completed before any other request.
+   *
+   * @returns {void} Resolves when the handshake is done.
+   * @throws {ProtocolError} With non-retryable `hello_required` otherwise.
+   * @private
+   */
   function requireHello() {
     if (!helloDone) {
       throw new ProtocolError('hello_required', 'The first request must be hello.', false);
     }
   }
 
+  /**
+   * Return the active engine, or fail with a retryable connection error.
+   *
+   * @returns {object} The active engine handle.
+   * @throws {ProtocolError} With retryable `engine_not_connected` when no
+   *   engine exists yet.
+   * @private
+   */
   function requireEngine() {
     if (!engine) {
       throw new ProtocolError('engine_not_connected', 'Connect to the hidden engine first.', true);
@@ -399,17 +719,42 @@ export function createDispatcher(options = {}) {
     return engine;
   }
 
+  /**
+   * Push accumulated audio configuration to the engine, if supported.
+   *
+   * No-op when there is no engine, no configuration, or no configureAudio()
+   * method. Does not start audio.
+   *
+   * @returns {Promise<void>} Resolves after configuration is applied or skipped.
+   * @private
+   */
   async function applyAudioConfig() {
     if (engine && Object.keys(audioConfig).length > 0 && typeof engine.configureAudio === 'function') {
       await engine.configureAudio({ ...audioConfig });
     }
   }
 
+  /**
+   * Invalidate in-flight evaluations and immediately settle any pending one.
+   *
+   * Control operations that change transport state call this so a stale
+   * evaluation cannot land after a stop, disconnect or quit.
+   *
+   * @returns {void} No value; the cancellation epoch is mutated as a side effect.
+   * @private
+   */
   function bumpCancelEpoch() {
     cancelEpoch += 1;
     cancelPendingEvaluate();
   }
 
+  /**
+   * Build the canonical no-op result for a cancelled or superseded evaluation.
+   *
+   * @returns {object} Result marked `ok: true` and `skipped: true` with reason
+   *   `control_cancelled` and zero latency.
+   * @private
+   */
   function skippedEvaluateResult() {
     return {
       ok: true,
@@ -420,6 +765,24 @@ export function createDispatcher(options = {}) {
     };
   }
 
+  /**
+   * Dispatch a non-evaluation request and return its result payload.
+   *
+   * The hello method is the only one allowed before the handshake. Consent,
+   * connect, disconnect, transport control, status, logs, visual, export, OSC
+   * and MIDI methods are handled here; `evaluate` is explicitly rejected so it
+   * cannot bypass the coalescing path. Unknown methods raise `method_not_found`.
+   * Transport-changing operations bump the cancellation epoch and emit status
+   * events as side effects.
+   *
+   * @param {object} request - Validated request envelope.
+   * @param {string} request.method - Method name to execute.
+   * @param {object} [request.params] - Method parameters.
+   * @returns {Promise<object>} Result payload to place in a success envelope.
+   * @throws {ProtocolError} For handshake, validation, consent, method and
+   *   transport errors raised by the selected branch.
+   * @private
+   */
   async function handle(request) {
     const method = request.method;
     const params = isRequest(request) && request.params && typeof request.params === 'object'
@@ -582,6 +945,25 @@ export function createDispatcher(options = {}) {
     throw new ProtocolError('method_not_found', `Unknown method: ${method}`, false);
   }
 
+  /**
+   * Execute one evaluation request with consent and cancellation checks.
+   *
+   * Requires string code and an explicit integer `meta.bufnr`. Autostart is
+   * refused without a prior consent grant. A yielded tick after recording the
+   * trigger lets control operations cancel before the mirror is invoked; the
+   * cancellation epoch is checked again after evaluation and on failure.
+   * Outcomes are recorded in metrics and status events are emitted around the
+   * call. Mirror evaluation errors become retryable-safe `eval_error` events.
+   *
+   * @param {object} request - Evaluation request envelope.
+   * @param {object} request.params - Must contain string `code` and optional
+   *   `meta` with an integer `bufnr` and optional `autostart`.
+   * @returns {Promise<object>} `{ ok, eval_error, latency_ms, skipped }` result;
+   *   `skipped` is true for cancelled requests.
+   * @throws {ProtocolError} With `hello_required`, `invalid_params`,
+   *   `autoplay_consent_required`, `engine_not_connected` or `eval_error`.
+   * @private
+   */
   async function handleEvaluate(request) {
     requireHello();
     const params = request.params && typeof request.params === 'object' ? request.params : {};
@@ -657,11 +1039,28 @@ export function createDispatcher(options = {}) {
     }
   }
 
+  /**
+   * Emit and return a success envelope for a request id.
+   *
+   * @param {number} id - Identifier of the request being answered.
+   * @param {object} result - Result payload.
+   * @returns {object} The emitted success envelope.
+   * @private
+   */
   function emitResponse(id, result) {
     emit(success(id, result));
     return success(id, result);
   }
 
+  /**
+   * Settle the single queued evaluation with a skipped result.
+   *
+   * Clears the pending slot, emits and resolves the corresponding response, and
+   * records cancellation metrics. Safe to call when nothing is pending.
+   *
+   * @returns {void} No value; pending evaluation state is mutated.
+   * @private
+   */
   function cancelPendingEvaluate() {
     if (!pendingEval) {
       return;
@@ -674,17 +1073,47 @@ export function createDispatcher(options = {}) {
     metrics.recordEval(0, 'cancelled');
   }
 
+  /**
+   * Build a failure envelope from any thrown value.
+   *
+   * Uses errorInfo() to recover a stable code, message and retryable hint, so
+   * non-ProtocolError values also produce a well-formed failure.
+   *
+   * @param {number} id - Identifier of the request being answered.
+   * @param {*} error - Caught error or other value.
+   * @returns {object} Failure envelope.
+   * @private
+   */
   function makeFailure(id, error) {
     const info = errorInfo(error);
     return failure(id, info.code, info.message, info.retryable);
   }
 
+  /**
+   * Build and emit a failure envelope for a request id.
+   *
+   * @param {number} id - Identifier of the request being answered.
+   * @param {*} error - Caught error or other value.
+   * @returns {object} The emitted failure envelope.
+   * @private
+   */
   function emitFailure(id, error) {
     const response = makeFailure(id, error);
     emit(response);
     return response;
   }
 
+  /**
+   * Run one control request through handle() and emit its response.
+   *
+   * Both success and failure paths record an executed control metric; failures
+   * are converted to envelopes rather than rethrown, so the promise always
+   * resolves.
+   *
+   * @param {object} request - Validated request envelope.
+   * @returns {Promise<object>} Success or failure envelope.
+   * @private
+   */
   async function run(request) {
     try {
       const result = await handle(request);
@@ -696,6 +1125,17 @@ export function createDispatcher(options = {}) {
     }
   }
 
+  /**
+   * Execute an evaluation and convert its outcome to an envelope.
+   *
+   * Unlike run(), this does not emit the envelope; the coalescing layer decides
+   * whether the result is still current before delivery. Transforming errors
+   * here also keeps stale evaluations from raising unhandled rejections.
+   *
+   * @param {object} request - Evaluation request envelope.
+   * @returns {Promise<object>} Success or failure envelope.
+   * @private
+   */
   async function executeEvaluate(request) {
     try {
       return success(request.id, await handleEvaluate(request));
@@ -704,6 +1144,17 @@ export function createDispatcher(options = {}) {
     }
   }
 
+  /**
+   * Mark an evaluation entry stale and settle it as superseded.
+   *
+   * Emits a retryable `eval_superseded` failure, resolves the entry's promise,
+   * and records a superseded metric. Already-stale or missing entries are
+   * ignored, so multiple coalescing passes cannot double-settle a request.
+   *
+   * @param {object|null} entry - Evaluation entry to supersede.
+   * @returns {void} No value; the entry is mutated as a side effect.
+   * @private
+   */
   function supersedeEvaluate(entry) {
     if (!entry || entry.stale) {
       return;
@@ -717,6 +1168,18 @@ export function createDispatcher(options = {}) {
     entry.resolve(response);
   }
 
+  /**
+   * Begin an evaluation and return a promise for its eventual response.
+   *
+   * Creates a resolve handle and entry, records it as the active evaluation,
+   * and launches executeEvaluate(). When it settles, a fresh response is
+   * emitted only if the entry is not stale; the single pending request is then
+   * started, if any. The active slot is cleared regardless of outcome.
+   *
+   * @param {object} request - Evaluation request envelope.
+   * @returns {Promise<object>} Promise resolving to the final envelope.
+   * @private
+   */
   function startEvaluate(request) {
     let resolveRequest;
     const promise = new Promise((resolve) => {
@@ -742,6 +1205,18 @@ export function createDispatcher(options = {}) {
     return promise;
   }
 
+  /**
+   * Coalesce evaluations so only the newest request produces a result.
+   *
+   * With no active evaluation, starts one immediately. Otherwise the pending
+   * request (if any) and the active evaluation are both superseded, and the new
+   * request takes the pending slot, replacing any earlier queued request.
+   *
+   * @param {object} request - Evaluation request envelope.
+   * @returns {Promise<object>} Promise resolving to the eventual response.
+   * @see startEvaluate
+   * @private
+   */
   function coalesceEvaluate(request) {
     if (!evaluating) {
       return startEvaluate(request);
@@ -755,6 +1230,18 @@ export function createDispatcher(options = {}) {
     });
   }
 
+  /**
+   * Validate and route one decoded request message.
+   *
+   * Version mismatches and malformed envelopes are turned into failure responses
+   * without throwing. Evaluation requests go through the coalescing path; all
+   * other methods are queued on a serial promise chain so state changes happen
+   * in arrival order, regardless of individual completion time.
+   *
+   * @param {object} message - Decoded request message.
+   * @returns {Promise<object>} Response envelope for this request.
+   * @private
+   */
   function dispatch(message) {
     let request;
     try {
@@ -774,6 +1261,17 @@ export function createDispatcher(options = {}) {
     return controlChain;
   }
 
+  /**
+   * Tear down all owned resources and reset session state.
+   *
+   * Closes visual, OSC, MIDI, page-event bridges, engine and browser handles in
+   * order, tolerating missing optional methods. Afterwards the dispatcher is
+   * back to `absent` / `disconnected` with no handshake, consent or engine.
+   * Safe to call repeatedly.
+   *
+   * @returns {Promise<void>} Resolves once teardown completes.
+   * @private
+   */
   async function closeInternal() {
     if (visual) {
       await visual.close();
@@ -808,21 +1306,56 @@ export function createDispatcher(options = {}) {
 
   return {
     dispatch,
+    /**
+     * Tear down the dispatcher and all resources it created.
+     *
+     * @returns {Promise<void>} Resolves after closeInternal() completes.
+     */
     async close() {
       await closeInternal();
     },
+    /**
+     * Current lifecycle state (`absent`, `ready`, `evaluating`, etc.).
+     *
+     * @returns {string} Current state value.
+     */
     get state() {
       return state;
     },
+    /**
+     * Current autoplay consent status for this session.
+     *
+     * @returns {string} `'granted'` or `'not granted'`.
+     */
     get consent() {
       return consentGranted ? 'granted' : 'not granted';
     },
+    /**
+     * Advisory, non-telemetry metrics snapshot.
+     *
+     * @returns {object} Snapshot produced by createMetrics().
+     */
     get metrics() {
       return metrics.snapshot();
     },
   };
 }
 
+/**
+ * Decode and route one newline-delimited stdin line.
+ *
+ * Malformed JSON is reported as a warning log rather than thrown; non-request
+ * envelopes are ignored with a warning. Valid requests are handed to the
+ * dispatcher, which emits the response through its own sink. This function is
+ * exported primarily for deterministic tests of the stdio framing path.
+ *
+ * @param {string} line - One JSON line without its trailing newline.
+ * @param {object} dispatcher - Dispatcher exposing `dispatch()`.
+ * @param {Function} [emit=()=>{}] - Warning/log sink for framing failures.
+ * @returns {Promise<void>} Resolves once the request has been dispatched or
+ *   the line has been rejected.
+ * @see startStdio
+ */
 export async function handleLine(line, dispatcher, emit = () => {}) {
   let message;
   try {
@@ -840,6 +1373,21 @@ export async function handleLine(line, dispatcher, emit = () => {}) {
   await dispatcher.dispatch(message);
 }
 
+/**
+ * Start the newline-delimited JSON stdio loop and return its dispatcher.
+ *
+ * Reads stdin line by line, routes each through handleLine(), and writes
+ * responses to stdout via serialize() unless an `emit` sink is supplied.
+ * Per-line rejections are logged rather than terminating the process. When
+ * stdin closes, the dispatcher is closed and the process exits with status 0.
+ * Calling this module as the main entry point triggers this function.
+ *
+ * @param {object} [options={}] - Options forwarded to createDispatcher().
+ * @param {Function} [options.emit] - Override the stdout envelope sink.
+ * @returns {object} The dispatcher driving the loop.
+ * @throws {Error} If readline cannot attach to stdin.
+ * @see handleLine
+ */
 export function startStdio(options = {}) {
   const emit = options.emit || ((envelope) => {
     process.stdout.write(serialize(envelope));
