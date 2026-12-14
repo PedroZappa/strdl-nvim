@@ -1905,6 +1905,35 @@ test.run('settings notes wrap to the sidebar width and reflow on resize', functi
   config.setup({ config_version = 1 })
 end)
 
+test.run('settings note and Reset Settings fit the content text area', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 54, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local usable = sidebar.content_width()
+  test.eq(usable < sidebar.status().width, true, 'the number gutter consumes content columns')
+  local note_rows, reset_rows = 0, 0
+  for _, line in ipairs(sidebar.build()) do
+    local width = vim.fn.strdisplaywidth(line)
+    if line:find('session-only', 1, true) or line:find('apply immediately', 1, true)
+      or line:find('persistent changes', 1, true) or line:find('.strdl/config.json', 1, true) then
+      note_rows = note_rows + 1
+      test.ok(width <= usable, 'settings note row fits the text area: ' .. line)
+    end
+    if line:find('Reset Settings', 1, true) then
+      reset_rows = reset_rows + 1
+      test.eq(width, usable, 'reset is right-aligned to the text area')
+    end
+  end
+  test.ok(note_rows > 0, 'the settings note is rendered')
+  test.eq(reset_rows, 1, 'the Reset Settings row is rendered once')
+  sidebar.close()
+  sidebar.shutdown()
+  config.setup({ config_version = 1 })
+end)
+
 test.run('dragging the sidebar left edge resizes it', function()
   sidebar.setup({ enable = true, width = 40 })
   local winid = sidebar.open()
@@ -3581,7 +3610,7 @@ test.run('settings group labels are skipped and Reset Settings is red at the bot
     if row == #lines then break end
   end
 
-  local reset = string.rep(' ', sidebar.status().width - #'Reset Settings') .. 'Reset Settings'
+  local reset = string.rep(' ', sidebar.content_width() - #'Reset Settings') .. 'Reset Settings'
   test.eq(lines[#lines], reset, 'reset is right-aligned on the last row')
   test.eq(lines[#lines - 1], '', 'a blank line separates reset from the settings above')
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
@@ -3623,7 +3652,7 @@ test.run('G lands on Reset above the pinned footer', function()
   vim.api.nvim_win_set_cursor(winid, { 1, 0 })
   keymaps['G']()
   local row = vim.api.nvim_win_get_cursor(winid)[1]
-  local expected = string.rep(' ', sidebar.status().width - #'Reset Settings') .. 'Reset Settings'
+  local expected = string.rep(' ', sidebar.content_width() - #'Reset Settings') .. 'Reset Settings'
   test.eq(vim.api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1], expected,
     'G lands on the Reset row')
   test.ok(vim.fn.winline() <= vim.api.nvim_win_get_height(winid) - 2,
@@ -4041,18 +4070,18 @@ test.run('sidebar relative numbers apply to the window and toggle live', functio
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   vim.api.nvim_set_current_win(winid)
-  test.eq(vim.wo[winid].relativenumber, true, 'relative numbers on by default')
+  test.ok(vim.wo[winid].statuscolumn ~= '', 'relative numbers on by default')
   test.eq(vim.wo[winid].number, false, 'absolute numbers stay off')
   test.eq(sidebar.status().relative_numbers, true, 'status reports numbers on')
 
   local maps = sidebar_keymap(vim.api.nvim_win_get_buf(winid))
-  test.ok(type(maps['n']) == 'function', 'n key is mapped')
-  maps['n']()
-  test.eq(config.get().reference.sidebar.relative_numbers, false, 'n disables relative numbers')
-  test.eq(vim.wo[winid].relativenumber, false, 'n updates the window')
+  test.ok(type(maps['N']) == 'function', 'N key is mapped')
+  maps['N']()
+  test.eq(config.get().reference.sidebar.relative_numbers, false, 'N disables relative numbers')
+  test.eq(vim.wo[winid].statuscolumn, '', 'N updates the window')
   test.eq(sidebar.status().relative_numbers, false, 'status follows the toggle')
   test.eq(sidebar.toggle_relative_numbers(), true, 'API re-enables relative numbers')
-  test.eq(vim.wo[winid].relativenumber, true, 'API updates the window')
+  test.ok(vim.wo[winid].statuscolumn ~= '', 'API updates the window')
 
   local row
   for index, line in ipairs(sidebar.build()) do
@@ -4065,7 +4094,7 @@ test.run('sidebar relative numbers apply to the window and toggle live', functio
   vim.api.nvim_win_set_cursor(winid, { row, 4 })
   maps['<CR>']()
   test.eq(config.get().reference.sidebar.relative_numbers, false, 'Enter toggles the settings row')
-  test.eq(vim.wo[winid].relativenumber, false, 'settings row updates the window')
+  test.eq(vim.wo[winid].statuscolumn, '', 'settings row updates the window')
 
   local reset_row
   for index, line in ipairs(sidebar.build()) do
@@ -4078,7 +4107,7 @@ test.run('sidebar relative numbers apply to the window and toggle live', functio
   vim.api.nvim_win_set_cursor(winid, { reset_row, 4 })
   maps['<CR>']()
   test.eq(config.get().reference.sidebar.relative_numbers, true, 'reset restores the default')
-  test.eq(vim.wo[winid].relativenumber, true, 'reset updates the window')
+  test.ok(vim.wo[winid].statuscolumn ~= '', 'reset updates the window')
 
   sidebar.close()
   sidebar.shutdown()
@@ -5387,7 +5416,7 @@ test.run('pinned footer keeps the help hint at every sidebar height', function()
 
   -- Reset is still offered once, at the bottom of the Settings section.
   local content_lines = vim.api.nvim_buf_get_lines(content, 0, -1, false)
-  local reset = string.rep(' ', 52 - #'Reset Settings') .. 'Reset Settings'
+  local reset = string.rep(' ', sidebar.content_width() - #'Reset Settings') .. 'Reset Settings'
   test.eq(contains(content_lines, reset), true, 'Reset Settings is in the settings section')
 
   vim.api.nvim_win_set_height(winid, math.max(original_height, 24))
@@ -5405,6 +5434,9 @@ test.run('pinned header keeps the tab row, Current section and separator while s
   local code = vim.api.nvim_get_current_win()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
+  -- The overlay height is clamped by the window height; make it deterministic
+  -- rather than inheriting a short split left by an earlier test.
+  vim.api.nvim_win_set_height(winid, 24)
   local bufnr = vim.api.nvim_win_get_buf(winid)
   local header
   for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
@@ -5482,7 +5514,7 @@ test.run('pinned Current rows cannot wrap below the overlay', function()
   sidebar.pin('note')
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
-  test.eq(vim.wo[winid].relativenumber, true, 'relative numbers narrow the content split')
+  test.ok(vim.wo[winid].statuscolumn ~= '', 'relative numbers narrow the content split')
   test.eq(vim.wo[winid].wrap, false, 'content rows never wrap under the pinned overlay')
   local header
   for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
@@ -6850,6 +6882,275 @@ test.run('pattern open retries without a swap file on E325', function()
   vim.fn.filereadable = original_readable
   workspace.is_trusted = original_trusted
   workspace.root = original_root
+end)
+
+test.run('statuscolumn numbers count only navigable rows', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 56, default_section = 'reference' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = sidebar.build()
+  local layout_row, first_useful, next_useful, fifth_useful
+  for index, line in ipairs(lines) do
+    if not layout_row and (line == '' or line:sub(1, 3) == '## ') then
+      layout_row = index
+    end
+    if sidebar.useful_row(index) then
+      if not first_useful then first_useful = index
+      elseif first_useful and not next_useful then next_useful = index end
+    end
+  end
+  test.ok(layout_row ~= nil and first_useful ~= nil and next_useful ~= nil,
+    'layout and navigable rows exist')
+  test.eq(sidebar.status_number(layout_row), '', 'a layout row shows no number')
+
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { first_useful, 0 })
+  test.eq(sidebar.status_number(first_useful), '1', 'the cursor row shows its own ordinal')
+  test.eq(sidebar.status_number(next_useful), '1', 'the next stop is labelled 1')
+  sidebar_key(bufnr, 'j')
+  test.eq(vim.api.nvim_win_get_cursor(winid)[1], next_useful, 'j lands on the row labelled 1')
+
+  local ordinal = 0
+  for index in ipairs(lines) do
+    if sidebar.useful_row(index) then
+      ordinal = ordinal + 1
+      if ordinal == 6 then fifth_useful = index break end
+    end
+  end
+  test.ok(fifth_useful ~= nil, 'six navigable rows exist')
+  vim.api.nvim_win_set_cursor(winid, { first_useful, 0 })
+  test.eq(sidebar.status_number(fifth_useful), '5', 'the fifth stop is labelled 5')
+  sidebar.close()
+  config.setup({ config_version = 1 })
+end)
+
+test.run('filter row is skipped by j and k', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 56, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  sidebar.filter('nt')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local filter_row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('filter: nt', 1, true) then filter_row = index break end
+  end
+  test.ok(filter_row ~= nil, 'filter row is rendered')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { filter_row - 1, 0 })
+  sidebar_key(bufnr, 'j')
+  test.ok(vim.api.nvim_win_get_cursor(winid)[1] ~= filter_row,
+    'j skips the filter row')
+  sidebar.close()
+  config.setup({ config_version = 1 })
+end)
+
+test.run('h and l step between reference method columns without folding', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local paired, paired_row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('note', 1, true) and line:find('gain', 1, true) then
+      paired, paired_row = line, index
+      break
+    end
+  end
+  test.ok(paired ~= nil, 'a two-column method row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { paired_row, 0 })
+  local before_col = vim.api.nvim_win_get_cursor(winid)[2]
+  sidebar_key(bufnr, 'l')
+  local next_col = vim.api.nvim_win_get_cursor(winid)[2]
+  test.ok(next_col > before_col, 'l moves to the next column')
+  sidebar_key(bufnr, 'h')
+  test.ok(vim.api.nvim_win_get_cursor(winid)[2] < next_col, 'h moves back')
+
+  local workspace = require('strdl.workspace')
+  local original_root = workspace.root
+  local original_trusted = workspace.is_trusted
+  local original_glob = vim.fn.glob
+  local original_readable = vim.fn.filereadable
+  local base = '/tmp/strdl-hl-tree'
+  workspace.root = function() return base end
+  workspace.is_trusted = function() return true end
+  vim.fn.glob = function() return { base .. '/group/demo.strudel' } end
+  vim.fn.filereadable = function() return 1 end
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'patterns' })
+  winid = sidebar.open()
+  bufnr = vim.api.nvim_win_get_buf(winid)
+  local dir_row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('group/', 1, true) then dir_row = index break end
+  end
+  test.ok(dir_row ~= nil, 'a directory row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { dir_row, 0 })
+  local before = sidebar.build()[dir_row]
+  sidebar_key(bufnr, 'h')
+  test.eq(sidebar.build()[dir_row], before, 'h leaves the folder fold unchanged')
+  sidebar_key(bufnr, 'l')
+  test.eq(sidebar.build()[dir_row], before, 'l leaves the folder fold unchanged')
+  sidebar.close()
+  sidebar.shutdown()
+  vim.fn.glob = original_glob
+  vim.fn.filereadable = original_readable
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+  reference.setup({ path = fixture })
+end)
+
+test.run('inserting a sound closes its hover float', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local row = sound_row(bufnr, 'sine')
+  test.ok(row ~= nil, 'synth row is available')
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  test.eq(sidebar.hover(), true, 'synth float opens')
+  local float = new_float(before)
+  test.ok(float ~= nil, 'sound float exists')
+  sidebar_key(bufnr, 'i')
+  test.eq(vim.api.nvim_win_is_valid(float), false, 'insert closes the sound float')
+  sidebar.close()
+end)
+
+test.run('pattern file preview highlights its Strudel source', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  local path = fixture:gsub('reference.json$', 'sidebar/checklist.strudel')
+  local workspace = require('strdl.workspace')
+  local original_root = workspace.root
+  local original_trusted = workspace.is_trusted
+  local original_glob = vim.fn.glob
+  local original_readable = vim.fn.filereadable
+  workspace.root = function() return vim.fs.dirname(path) end
+  workspace.is_trusted = function() return true end
+  vim.fn.glob = function() return { path } end
+  vim.fn.filereadable = function(candidate) return candidate == path and 1 or 0 end
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 56, default_section = 'patterns' })
+  local winid = sidebar.open()
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('checklist.strudel', 1, true) then row = index break end
+  end
+  test.ok(row ~= nil, 'a pattern file row is available')
+  local original = sidebar.highlight_code
+  local calls = {}
+  sidebar.highlight_code = function(target, lines, first, last)
+    calls[#calls + 1] = { target = target, first = first, last = last, lines = lines }
+  end
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  test.eq(sidebar.preview(), true, 'file preview opens')
+  sidebar.highlight_code = original
+  test.ok(#calls > 0, 'preview highlights source lines')
+  test.eq(calls[1].first, 6, 'highlight starts at the first file line')
+  sidebar.close()
+  vim.fn.glob = original_glob
+  vim.fn.filereadable = original_readable
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+end)
+
+test.run('n and d create pattern entries in the trusted folder', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  local root = vim.fn.tempname() .. '/strdl-create'
+  vim.fn.mkdir(root, 'p')
+  local workspace = require('strdl.workspace')
+  local original_root = workspace.root
+  local original_trusted = workspace.is_trusted
+  local original_glob = vim.fn.glob
+  local original_input = vim.ui.input
+  workspace.root = function() return root end
+  workspace.is_trusted = function() return true end
+  vim.fn.glob = function() return {} end
+  vim.ui.input = function(opts, on_confirm) on_confirm('demo') end
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'patterns' })
+  local winid = sidebar.open()
+  test.eq(sidebar.create_pattern_entry(false), true, 'file prompt opens')
+  test.eq(vim.fn.filereadable(root .. '/demo.strudel'), 1, 'file was created')
+  test.eq(sidebar.create_pattern_entry(true), true, 'folder prompt opens')
+  test.eq(vim.fn.isdirectory(root .. '/demo'), 1, 'folder was created')
+
+  sidebar.close()
+  vim.ui.input = original_input
+  vim.fn.glob = original_glob
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+  vim.fn.delete(root, 'rf')
+  config.setup({ config_version = 1 })
+end)
+
+test.run('opening a pattern from the tree keeps a way back to the code buffer', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  local workspace = require('strdl.workspace')
+  local original_glob = vim.fn.glob
+  local original_readable = vim.fn.filereadable
+  local original_trusted = workspace.is_trusted
+  local original_root = workspace.root
+  local pattern = fixture:gsub('reference.json$', 'sidebar/checklist.strudel')
+  workspace.root = function() return vim.fs.dirname(pattern) end
+  workspace.is_trusted = function() return true end
+  vim.fn.filereadable = function(path) return path == pattern and 1 or 0 end
+  vim.fn.glob = function() return { pattern } end
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'patterns' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local code_win = vim.api.nvim_get_current_win()
+  local code_buf = vim.api.nvim_win_get_buf(code_win)
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('checklist.strudel', 1, true) then row = index break end
+  end
+  test.ok(row ~= nil, 'pattern row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  sidebar_key(bufnr, '<CR>')
+  local opened = vim.api.nvim_win_get_buf(code_win)
+  test.ok(opened ~= code_buf, 'the pattern replaced the code buffer')
+  local back
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(opened, 'n')) do
+    if mapping.lhs == 'q' and type(mapping.callback) == 'function' then
+      back = mapping.callback
+      break
+    end
+  end
+  test.ok(back ~= nil, 'the opened buffer maps q back')
+  if back then
+    back()
+    test.eq(vim.api.nvim_win_get_buf(code_win), code_buf, 'q restores the original code buffer')
+  end
+
+  sidebar.close()
+  vim.fn.glob = original_glob
+  vim.fn.filereadable = original_readable
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+  config.setup({ config_version = 1 })
 end)
 
 sidebar.shutdown()

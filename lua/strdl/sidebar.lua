@@ -96,10 +96,12 @@ local KEY_HELP = {
   { 'i', 'insert an example or sound snippet at the code cursor' },
   { 'p/P', 'preview the file under the cursor (arrows keep moving)' },
   { 'o', 'toggle a pattern folder or reference category' },
-  { 'h', 'collapse a pattern folder or reference category' },
-  { 'l', 'expand a pattern folder or reference category' },
+  { 'h', 'previous reference method column' },
+  { 'l', 'next reference method column' },
   { 's/S', 'open a pattern or resource in a vertical split' },
-  { 'n', 'toggle relative line numbers in the sidebar' },
+  { 'n', 'create a new pattern file in the current folder' },
+  { 'd', 'create a new pattern folder in the current folder' },
+  { 'N', 'toggle relative line numbers in the sidebar' },
   { 'R', 'refresh the current section' },
   { '+', 'widen the sidebar' },
   { '-', 'narrow the sidebar' },
@@ -672,6 +674,20 @@ function M.highlight_examples(bufnr, lines)
   end
 end
 
+--- Highlight a range of Strudel code lines in a documentation float.
+--
+-- Replays pinned Tree-sitter captures as extmarks over the given 1-based line
+-- range. Text stays plain when no parser or captures are available. Used by the
+-- file preview so pattern source reads like a normal Strudel buffer.
+-- @param bufnr number Float buffer to mark.
+-- @param string[] lines Rendered float lines.
+-- @param number first First code line, 1-based.
+-- @param number last Last code line, 1-based.
+-- @see strdl.sidebar.highlight_examples
+function M.highlight_code(bufnr, lines, first, last)
+  apply_example_highlights(bufnr, lines, first, last)
+end
+
 -- Guide floats are plain prose, so the shared float highlighter leaves their
 -- technical tokens unstyled. Mark the few patterns a reader scans for: the
 -- title, numbered steps, commands, widget calls, dotted identifiers and quoted
@@ -987,6 +1003,38 @@ state = {
   header_last = 2,
   reference_first_row = nil,
 }
+
+-- The content split keeps relative numbers on by default and does not wrap, so
+-- its four-column number gutter clips rows laid out at the full window width.
+--- Return the usable text width of the sidebar content window.
+--
+-- Uses the live number gutter when the window is open; before it exists, or
+-- when the screen position is unavailable, reserves the default four columns.
+-- Pinned header and footer floats have no gutter and keep the full width.
+-- @return number Usable text columns, at least 1.
+-- @private
+function M.content_width()
+  local width = math.max(1, state.width)
+  local win = state.winid
+  if type(win) ~= 'number' or not vim.api.nvim_win_is_valid(win) then
+    return math.max(1, width - 4)
+  end
+  local statuscolumn = vim.wo[win].statuscolumn
+  local custom_numbers = type(statuscolumn) == 'string' and statuscolumn ~= ''
+  if not (vim.wo[win].number or vim.wo[win].relativenumber or custom_numbers) then
+    return width
+  end
+  local pos = vim.fn.win_screenpos(win)
+  local text = vim.fn.screenpos(win, 1, 1)
+  if type(pos) == 'table' and type(text) == 'table'
+    and pos[2] > 0 and text.col > 0 then
+    local gutter = text.col - pos[2]
+    if gutter > 0 then
+      return math.max(1, width - gutter)
+    end
+  end
+  return math.max(1, width - 4)
+end
 
 -- Resource guides open left of the sidebar so the sidebar stays visible while
 -- they are focused. The width is capped at the code area beside the sidebar.
@@ -1715,7 +1763,7 @@ local function render_reference(lines, add, section, entry_at, resource_at, node
   if state.filter ~= '' then
     local text = '  filter: ' .. state.filter
     add(text)
-    key_at[#lines] = { col = 2, len = #text - 2, hl = 'StrdlSidebarFilter' }
+    key_at[#lines] = { col = 2, len = #text - 2, hl = 'StrdlSidebarFilter', skip_nav = true }
   end
   -- Group once, then render every method. Folding controls visibility; the
   -- catalogue itself is never truncated.
@@ -2333,9 +2381,10 @@ end
 -- edit, so setup defaults, `n`, the Settings row and Reset all agree.
 --- Apply the sidebar's line-number window options from config.
 --
--- Enables `relativenumber` when `reference.sidebar.relative_numbers` is true
--- and disables both number columns when it is false. Absolute `number` stays
--- off either way. No buffer text is changed.
+-- When `reference.sidebar.relative_numbers` is true, replaces the built-in
+-- number columns with a `statuscolumn` expression that numbers only navigable
+-- rows via `strdl.sidebar.status_number`. Disabling the setting clears the
+-- custom column. Absolute `number` stays off either way. No buffer text changes.
 -- @note Takes no parameters; changes only the sidebar window's options.
 -- @private
 local function apply_number_options()
@@ -2344,7 +2393,12 @@ local function apply_number_options()
   end
   local enabled = config_value('reference.sidebar.relative_numbers') == true
   vim.wo[state.winid].number = false
+  -- Keep relativenumber on so Neovim invalidates the statuscolumn when the
+  -- cursor moves; the custom column replaces the built-in digits entirely.
   vim.wo[state.winid].relativenumber = enabled
+  vim.wo[state.winid].statuscolumn = enabled
+    and [[%{luaeval('require("strdl.sidebar").status_number(_A)', v:lnum)} ]]
+    or ''
 end
 
 -- Short, local explanations used by the settings hover float. They mirror the
@@ -2709,7 +2763,7 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   local function add_reset_row()
     add('')
     local label = 'Reset Settings'
-    local col = math.max(0, state.width - #label)
+    local col = math.max(0, M.content_width() - #label)
     local row = string.rep(' ', col) .. label
     add(row)
     key_at[#lines] = { { col = col, len = #label, hl = 'StrdlSidebarReset' } }
@@ -2749,7 +2803,7 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
     add_pair('    ', setting.label, config_value(setting.path), nil, nil, setting.kind)
     setting_at[#lines] = setting
   end
-  for _, part in ipairs(wrap_note('  session-only; width, relative numbers and visuals apply immediately; persistent changes belong in setup() or .strdl/config.json', state.width)) do
+  for _, part in ipairs(wrap_note('  session-only; width, relative numbers and visuals apply immediately; persistent changes belong in setup() or .strdl/config.json', M.content_width())) do
     add(part)
   end
 
@@ -2865,6 +2919,16 @@ function M.build()
   state.marker_at = marker_at
   state.key_at = key_at
   state.console_at = console_at
+  -- Cache the navigable rows so the statuscolumn can number only stops that
+  -- j/k actually visits, making count-based jumps match the displayed numbers.
+  state.useful_rows = {}
+  state.useful_index = {}
+  for index in ipairs(lines) do
+    if M.useful_row(index) then
+      state.useful_index[index] = #state.useful_rows + 1
+      state.useful_rows[#state.useful_rows + 1] = index
+    end
+  end
   return lines, entry_at, resource_at
 end
 
@@ -3886,6 +3950,83 @@ local function current_line()
   return vim.api.nvim_win_get_cursor(winid)[1]
 end
 
+--- Resolve the trusted folder for a new pattern entry.
+--
+-- Uses the directory under the cursor, the parent of a file row, or the
+-- workspace root. Returns nil outside the patterns section or for a path the
+-- workspace does not trust. No filesystem changes are made.
+-- @return string|nil Absolute target directory.
+-- @private
+function M.new_pattern_dir()
+  if state.section ~= 'patterns' then
+    return nil
+  end
+  local line = current_line()
+  local node = line and state.node_at[line] or nil
+  local root = workspace.root() or vim.fn.getcwd()
+  local dir = root
+  if node and node.type == 'directory' and node.path then
+    dir = node.path
+  elseif line and state.file_at[line] then
+    dir = vim.fs.dirname(state.file_at[line])
+  end
+  local full = vim.fs.normalize(dir)
+  if type(full) ~= 'string' or full == '' or not workspace.is_trusted(full) then
+    return nil
+  end
+  return full
+end
+
+--- Create a new pattern file or folder from a prompted name.
+--
+-- Rejects empty names, separators, traversal segments and existing paths, then
+-- creates the entry in the trusted patterns folder and refreshes the tree. A
+-- file name without a Strudel extension gets `.strudel` appended. Nothing is
+-- evaluated or fetched.
+-- @param boolean directory True to create a folder, false for a file.
+-- @return boolean True when the prompt opened; the entry is created in the
+--   callback, which reports failures non-modally.
+function M.create_pattern_entry(directory)
+  local dir = M.new_pattern_dir()
+  if not dir then
+    vim.notify('strdl.nvim: no trusted pattern folder is available',
+      vim.log.levels.WARN, { title = 'strdl.nvim' })
+    return false
+  end
+  vim.ui.input({ prompt = directory and 'New folder: ' or 'New file: ' }, function(value)
+    if type(value) ~= 'string' then
+      return
+    end
+    local name = vim.trim(value)
+    if name == '' or name == '.' or name == '..' or name:find('/', 1, true)
+      or name:find('\\', 1, true) then
+      vim.notify('strdl.nvim: invalid pattern name: ' .. name,
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+      return
+    end
+    if not directory and not (name:match('%.strudel$') or name:match('%.strdl$')) then
+      name = name .. '.strudel'
+    end
+    local path = vim.fs.joinpath(dir, name)
+    if vim.fn.filereadable(path) == 1 or vim.fn.isdirectory(path) == 1 then
+      vim.notify('strdl.nvim: already exists: ' .. path,
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+      return
+    end
+    local ok = directory and vim.fn.mkdir(path, 'p') == 1
+      or vim.fn.writefile({}, path) == 0
+    if not ok then
+      vim.notify('strdl.nvim: could not create ' .. path,
+        vim.log.levels.ERROR, { title = 'strdl.nvim' })
+      return
+    end
+    vim.notify('strdl.nvim: created ' .. path, vim.log.levels.INFO,
+      { title = 'strdl.nvim' })
+    M.refresh()
+  end)
+  return true
+end
+
 -- Resolve the method under the cursor. A multi-column reference row holds one
 -- entry per column; every other row keeps the original line-to-entry mapping.
 --- Resolve the reference entry under the sidebar cursor.
@@ -4241,7 +4382,19 @@ local function open_pattern(path, command)
       return edit_pattern('vsplit', path)
     end)
   end
-  return edit_pattern('edit', path)
+  -- `<CR>` replaces the code buffer in place. Keep a way back: q restores the
+  -- buffer that was there instead of closing the window and leaving the sidebar
+  -- as the only split.
+  local code_win = vim.api.nvim_get_current_win()
+  local restore_buf = vim.api.nvim_win_get_buf(code_win)
+  if not edit_pattern('edit', path) then
+    return false
+  end
+  local opened_buf = vim.api.nvim_win_get_buf(code_win)
+  if opened_buf ~= restore_buf then
+    attach_sidebar_return(opened_buf, code_win, restore_buf)
+  end
+  return true
 end
 
 -- Resources whose commands render into named scratch buffers rather than
@@ -4421,6 +4574,7 @@ local function insert_example(word)
     return false
   end
   close_hover()
+  close_sound_float()
   if not focus_code_window() or not vim.bo.modifiable then
     return false
   end
@@ -4470,6 +4624,7 @@ end
 -- @private
 local function insert_sound_example(value, meta)
   close_hover()
+  close_sound_float()
   if not focus_code_window() or not vim.bo.modifiable then
     return false
   end
@@ -5093,6 +5248,7 @@ local function open_file_preview(path)
   state.preview_buf = vim.api.nvim_win_get_buf(winid)
   state.preview_path = path
   highlight_float_keys(state.preview_buf, { 'p/P', 'Enter' })
+  M.highlight_code(state.preview_buf, lines, 6, #lines)
   return true
 end
 
@@ -5518,7 +5674,7 @@ end
 -- @param number row 1-based row number.
 -- @return boolean True when `<Down>`/`<Up>` should stop there.
 -- @private
-local function useful_row(row)
+function M.useful_row(row)
   if type(row) ~= 'number' or row < 1 then
     return false
   end
@@ -5538,6 +5694,44 @@ local function useful_row(row)
     end
   end
   return false
+end
+
+--- Format a sidebar number that counts only navigable rows.
+--
+-- Called from the window's `statuscolumn` expression for each drawn line.
+-- Layout-only rows are blank; the cursor row shows its navigable ordinal and
+-- other rows show their distance from it, so a counted `5j` lands on the row
+-- labelled 5. No editor state is changed.
+-- @param number lnum 1-based buffer line being drawn.
+-- @return string Number text, or an empty string for a layout row.
+function M.status_number(lnum)
+  if type(lnum) ~= 'number' or not state.useful_index then
+    return ''
+  end
+  local ordinal = state.useful_index[lnum]
+  if not ordinal then
+    return ''
+  end
+  local win = state.winid
+  if type(win) ~= 'number' or not vim.api.nvim_win_is_valid(win) then
+    return tostring(ordinal)
+  end
+  local cursor_row = vim.api.nvim_win_get_cursor(win)[1]
+  local cursor_ordinal = state.useful_index[cursor_row]
+  if not cursor_ordinal then
+    -- A mouse click can land on a layout row; number from the nearest stop.
+    local distance
+    for row, index in pairs(state.useful_index) do
+      local candidate = math.abs(row - cursor_row)
+      if not distance or candidate < distance then
+        distance, cursor_ordinal = candidate, index
+      end
+    end
+  end
+  if lnum == cursor_row then
+    return tostring(ordinal)
+  end
+  return tostring(math.abs(ordinal - (cursor_ordinal or ordinal)))
 end
 
 -- The footer covers the window's last two rows, so placing the cursor there
@@ -5593,7 +5787,7 @@ local function jump_useful_row(delta)
     if row < 1 or row > total then
       return false
     end
-    if useful_row(row) then
+    if M.useful_row(row) then
       remaining = remaining - 1
     end
   end
@@ -5621,7 +5815,7 @@ local function jump_last_useful()
   end
   local count = vim.api.nvim_buf_line_count(state.bufnr)
   for row = count, 1, -1 do
-    if useful_row(row) then
+    if M.useful_row(row) then
       reveal_row(row, 0)
       return true
     end
@@ -5896,18 +6090,14 @@ local function actions()
       M.toggle_node(node.id)
     end
   end, vim.tbl_extend('force', opts, { desc = 'Toggle Strudel sidebar directory' }))
+  -- h/l step between reference method columns when the row has more than one.
+  -- Folding is `o`; h/l must not collapse or expand directory rows.
   vim.keymap.set('n', 'h', function()
-    local node = tree_node_at_cursor()
-    if node then
-      M.collapse_node(node.id)
-    end
-  end, vim.tbl_extend('force', opts, { desc = 'Collapse Strudel sidebar directory' }))
+    select_reference_column(-1)
+  end, vim.tbl_extend('force', opts, { desc = 'Previous reference method column' }))
   vim.keymap.set('n', 'l', function()
-    local node = tree_node_at_cursor()
-    if node then
-      M.expand_node(node.id)
-    end
-  end, vim.tbl_extend('force', opts, { desc = 'Expand Strudel sidebar directory' }))
+    select_reference_column(1)
+  end, vim.tbl_extend('force', opts, { desc = 'Next reference method column' }))
   vim.keymap.set('n', 'R', function()
     M.refresh()
   end, vim.tbl_extend('force', opts, { desc = 'Refresh Strudel sidebar' }))
@@ -6044,6 +6234,12 @@ local function actions()
   vim.keymap.set('n', 'S', open_row_split,
     vim.tbl_extend('force', opts, { desc = 'Open a pattern or resource in a vertical split' }))
   vim.keymap.set('n', 'n', function()
+    M.create_pattern_entry(false)
+  end, vim.tbl_extend('force', opts, { desc = 'Create a new pattern file in the current folder' }))
+  vim.keymap.set('n', 'd', function()
+    M.create_pattern_entry(true)
+  end, vim.tbl_extend('force', opts, { desc = 'Create a new pattern folder in the current folder' }))
+  vim.keymap.set('n', 'N', function()
     M.toggle_relative_numbers()
   end, vim.tbl_extend('force', opts, { desc = 'Toggle sidebar relative line numbers' }))
 end

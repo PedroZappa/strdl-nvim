@@ -388,10 +388,19 @@ function M.fuzzy_pick(opts)
     local result = M.load(entry, { action = action, bufnr = source_bufnr })
     return result ~= false
   end
-  vim.keymap.set('i', '<CR>', function() finish(opts.action or 'show') end,
-    vim.tbl_extend('force', opts_map, { desc = 'Show the selected reference entry' }))
-  vim.keymap.set('i', '<C-i>', function() finish('insert_example') end,
-    vim.tbl_extend('force', opts_map, { desc = 'Insert the selected example' }))
+  --- Finish typing the query without closing the picker.
+  --
+  -- Leaves insert mode so the result list can be scrolled and an action applied
+  -- from normal mode. Typing can still be resumed by editing the prompt line.
+  -- @note Takes no parameters and returns nothing.
+  -- @private
+  local function commit_query()
+    if vim.fn.mode():find('i') then
+      vim.cmd('stopinsert')
+    end
+  end
+  vim.keymap.set('i', '<CR>', commit_query,
+    vim.tbl_extend('force', opts_map, { desc = 'Finish filtering the reference list' }))
   --- Move the selection by a wrapped offset and redraw.
   --
   -- With no entries this is a no-op; otherwise selection wraps around the
@@ -405,18 +414,32 @@ function M.fuzzy_pick(opts)
     selected = ((selected - 1 + delta) % #entries) + 1
     render()
   end
-  vim.keymap.set('i', '<Down>', function() move(1) end,
-    vim.tbl_extend('force', opts_map, { desc = 'Next reference result' }))
-  vim.keymap.set('i', '<Up>', function() move(-1) end,
-    vim.tbl_extend('force', opts_map, { desc = 'Previous reference result' }))
-  vim.keymap.set('i', '<C-j>', function() move(1) end,
-    vim.tbl_extend('force', opts_map, { desc = 'Next reference result' }))
-  vim.keymap.set('i', '<C-k>', function() move(-1) end,
-    vim.tbl_extend('force', opts_map, { desc = 'Previous reference result' }))
+  -- Result navigation works in both modes; actions are normal-mode mappings so
+  -- `<C-i>` is no longer swallowed as literal input in the filter prompt.
+  for _, key in ipairs({ '<Down>', '<C-j>', 'j' }) do
+    vim.keymap.set('i', key, function() move(1) end,
+      vim.tbl_extend('force', opts_map, { desc = 'Next reference result' }))
+    vim.keymap.set('n', key, function() move(1) end,
+      vim.tbl_extend('force', opts_map, { desc = 'Next reference result' }))
+  end
+  for _, key in ipairs({ '<Up>', '<C-k>', 'k' }) do
+    vim.keymap.set('i', key, function() move(-1) end,
+      vim.tbl_extend('force', opts_map, { desc = 'Previous reference result' }))
+    vim.keymap.set('n', key, function() move(-1) end,
+      vim.tbl_extend('force', opts_map, { desc = 'Previous reference result' }))
+  end
+  vim.keymap.set('n', '<CR>', function() finish(opts.action or 'show') end,
+    vim.tbl_extend('force', opts_map, { desc = 'Show the selected reference entry' }))
+  vim.keymap.set('n', '<C-i>', function() finish('insert_example') end,
+    vim.tbl_extend('force', opts_map, { desc = 'Insert the selected example' }))
   vim.keymap.set('i', '<Esc>', function()
     close()
     return false
   end, vim.tbl_extend('force', opts_map, { nowait = false, desc = 'Close the reference picker' }))
+  vim.keymap.set('n', 'q', close,
+    vim.tbl_extend('force', opts_map, { desc = 'Close the reference picker' }))
+  vim.keymap.set('n', '<Esc>', close,
+    vim.tbl_extend('force', opts_map, { desc = 'Close the reference picker' }))
 
   state_group = vim.api.nvim_create_augroup('strdl_reference_picker', { clear = true })
   vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {

@@ -764,7 +764,7 @@ five sections:
   the same reports as `:StrdlInfo`, `:Strdl` and `:StrdlTutorial`. `/`
   opens a one-line live filter prompt: matches narrow as you type, searching
   names and synonyms with case-insensitive fuzzy (in-order character) matching;
-  Enter keeps the query, Enter without edits clears it, and Esc or `<C-c>`
+  the active filter row is skipped by `j`/`k`; Enter keeps the query, Enter without edits clears it, and Esc or `<C-c>`
   cancels it, restoring the query active before the prompt or, after a clear,
   the last query cleared by an unedited Enter. Float text wraps to fit; titles and `##` sub headings are coloured. Entry tags are coloured and right-aligned on the title line when they fit, `Synonyms:` is followed by a blank line, and in `## Arguments` keys and value types are coloured while descriptions stay plain, with another blank line before `Returns`. Example floats and the `## Examples` sections of detail, hover, and popup floats use the pinned Strudel Tree-sitter parser for syntax highlighting when it is available and stay plain text when it is not. Strudel examples with several chained methods are formatted one method per line and never split inside a call or a quoted string. Labelled fields in every float (`Config path:`, `Type:`, `Current:`, `Synonyms:`, `source:`, `Waveform:`, `Alias:`, `Path:`, `Command:`) colour only the label with the same overridable `StrdlConsoleKey` group used by sidebar key rows; values stay plain, typed arguments keep their own key/type groups, and a label wrapped alone on its line is still coloured. The local guides
   colour their title, numbered steps, commands, widget calls, dotted config keys
@@ -853,12 +853,12 @@ window or close the sidebar. `q` dismisses an open hover or preview float first;
 only a second `q` with no float open (or `<Esc>`) closes the sidebar. A dismissed
 float stays hidden through ordinary cursor movement, including `<Up>`/`<Down>`
 and `j`/`k`; press `K` to bring it back. `reference.sidebar.default_section`
-(default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. `follow_cursor` defaults to `true`: the Current row follows the word under the code cursor after a short debounce; set it to `false` to pin only through the API. Set `reference.sidebar.icons = false` to keep the built-in ASCII fallback glyphs even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh. `relative_numbers` is a validated boolean key too, on by default: the sidebar shows relative line numbers and `n` toggles them for the session. The same toggle is an editable Settings row, and `strdl.sidebar.toggle_relative_numbers()` exposes it in Lua; none of these write a config file. The content split does not wrap rows, so the pinned header covers exactly the pinned buffer rows instead of letting Current appear again below it.
+(default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. `follow_cursor` defaults to `true`: the Current row follows the word under the code cursor after a short debounce; set it to `false` to pin only through the API. Set `reference.sidebar.icons = false` to keep the built-in ASCII fallback glyphs even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh. `relative_numbers` is a validated boolean key too, on by default: the sidebar shows relative line numbers that count only rows `j`/`k` visits, so a counted jump lands on the row with that number; layout rows show no number. `N` toggles them for the session. In a wide Reference layout `h` and `l` step between method columns; folder folding is `o` only, and `n` / `d` create a new file or folder in the current Patterns folder. The same toggle is an editable Settings row, and `strdl.sidebar.toggle_relative_numbers()` exposes it in Lua; none of these write a config file. The content split does not wrap rows, so the pinned header covers exactly the pinned buffer rows instead of letting Current appear again below it.
 `:StrdlSidebar <section>` opens the sidebar, switches tabs, and leaves the cursor
 in it. A small footer pinned to the bottom of the sidebar keeps `Press ? for help` in view in yellow above a separator like the header; on a short window the separator is dropped before the hint. Press `?` in the
 sidebar for a floating list of every implemented keybind with the keys highlighted;
 `q`, `<Esc>`, or a cursor move closes it. On a pattern row, `s` or `S` opens that file in a vertical split, while `<CR>`
-opens it in the code window. On the Dashboard, Info and health, or Tutorial resource row, `s` or `S` opens that named scratch buffer in a vertical split. On Help reference, `s` or `S` opens the user manual in a vertical help split, while `<CR>` opens it without splitting. `<CR>` on Info and health, Dashboard or Tutorial opens that report in a guide float instead; `s` or `S` still opens the split. Neither key changes the sidebar width: the code area is split as you arranged it.
+opens it in the code window; `q` there restores the buffer that was open, so closing a pattern never leaves the sidebar as the only split. On the Dashboard, Info and health, or Tutorial resource row, `s` or `S` opens that named scratch buffer in a vertical split. On Help reference, `s` or `S` opens the user manual in a vertical help split, while `<CR>` opens it without splitting. `<CR>` on Info and health, Dashboard or Tutorial opens that report in a guide float instead; `s` or `S` still opens the split. Neither key changes the sidebar width: the code area is split as you arranged it.
 `:StrdlSidebar <word>` shows only a compact bottom-right popup with that
 word's reference detail; the full sidebar stays closed and the popup closes on
 cursor movement or `q` / `<Esc>` / `<CR>`. Use `strdl.sidebar.pin(word)` to set
@@ -869,8 +869,9 @@ disables that update.
 reference catalogue with Telescope, or with a built-in incremental fuzzy float
 picker when Telescope is not installed: type a query to narrow results while
 the preview shows method detail with the same key-label highlighting as the
-sidebar floats, `<CR>` shows the entry, and `<C-i>` inserts its
-first example at the cursor. Snippet and sample pickers keep the
+sidebar floats. Enter finishes filtering without closing the picker;
+`j`/`k` or `<Up>`/`<Down>` then scroll the results, `<CR>` shows the entry,
+and `<C-i>` inserts its first example at the cursor. Snippet and sample pickers keep the
 `vim.ui.select` fallback. See ADR-0043 and
 `docs/SIDEBAR_TABS_PLAN.md`.
 

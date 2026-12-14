@@ -92,13 +92,25 @@ test.run('built-in fuzzy picker filters as you type and inserts with <C-i>', fun
   test.eq(has_note, true, 'fuzzy query matches the note synonym')
   test.eq(has_gain, false, 'non-matching gain is hidden')
 
-  local insert
+  local commit
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
-    if mapping.lhs == '<C-I>' and type(mapping.callback) == 'function' then
-      insert = mapping.callback
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      commit = mapping.callback
+      break
     end
   end
-  test.ok(insert ~= nil, '<C-i> is mapped')
+  test.ok(commit ~= nil, 'Enter finishes filtering')
+  commit()
+  test.eq(vim.api.nvim_win_is_valid(windows[1]), true, 'picker stays open after Enter')
+  test.eq(vim.api.nvim_buf_is_valid(picker_buf), true, 'picker buffer stays open after Enter')
+  local insert
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'n')) do
+    if mapping.lhs == '<C-I>' and type(mapping.callback) == 'function' then
+      insert = mapping.callback
+      break
+    end
+  end
+  test.ok(insert ~= nil, '<C-i> is mapped in normal mode')
   insert()
   local inserted = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
   local found = false
@@ -142,14 +154,24 @@ test.run('fuzzy picker accepts call-form queries and selects after filtering', f
   test.eq(vim.api.nvim_win_get_cursor(picker_win)[2], #('> gain()') - 1,
     'typing stays at the end of the query line')
 
-  local confirm
+  local commit
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      commit = mapping.callback
+      break
+    end
+  end
+  test.ok(commit ~= nil, 'Enter finishes filtering')
+  commit()
+  test.eq(vim.api.nvim_win_is_valid(picker_win), true, 'Enter does not close the picker')
+  local confirm
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'n')) do
     if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
       confirm = mapping.callback
       break
     end
   end
-  test.ok(confirm ~= nil, 'Enter confirms the selection')
+  test.ok(confirm ~= nil, 'Enter in normal mode confirms the selection')
   confirm()
   test.eq(vim.api.nvim_win_is_valid(picker_win), false, 'Enter selects after filtering')
   vim.api.nvim_buf_delete(code_buf, { force = true })

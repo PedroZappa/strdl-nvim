@@ -905,6 +905,44 @@ Verify:
   each fix. `NO_COLOR=1 make verify` passed 682/682 checks across 55 specs,
   docs coverage passed 226 files, `git diff --check` was clean, and health was
   green. A fresh operator verdict is still required for S018, S019 and S021.
+- An operator reported that the Settings note and the right-aligned `Reset
+  Settings` row were clipped at the right edge. The content split sets `wrap =
+  false`, and relative numbers (on by default) reserve four gutter columns, so
+  rows laid out at the full window width lost their last characters. Settings
+  rows now use `sidebar.content_width()`, which measures the live gutter and
+  reserves four columns before the window exists; the note wraps to that width
+  and `Reset Settings` is right-aligned within it. A failures-first regression
+  asserts both rows fit the text area at the default width. The three
+  right-alignment assertions now derive the expected row from `content_width()`
+  instead of the window width, and the pinned-header test sets an explicit
+  window height so it no longer inherits a short split from an earlier case.
+  `NO_COLOR=1 make verify` passed 683/683 checks across 55 specs, docs coverage
+  passed 226 files, `git diff --check` was clean, and health was green.
+- On 2026-12-14 a second operator `make sidebar-manual` run recorded 28 pass,
+  2 fail, 0 skip, 5 note, in
+  [`2026-12-14T16-40-28-921Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T16-40-28-921Z.jsonl).
+  S018-reference-picker could fuzzy search but not select: insert-mode
+  `<C-i>` typed a literal `i` and the prompt kept focus. Enter now commits the
+  filter and leaves the picker open, with normal-mode `j`/`k`, `<CR>` and
+  `<C-i>` for navigation and actions. S020-tree lost the code window when a
+  pattern opened from the tree was closed, leaving the sidebar full width; the
+  opened buffer now maps `q` back to the buffer it replaced. The five notes
+  were addressed: the filter row is skipped by `j`/`k`, `h`/`l` step between
+  reference method columns instead of folding (`o` remains the fold key),
+  inserting a sound closes its hover or sound float, `n`/`d` create a pattern
+  file or folder (the relative-numbers toggle moved to `N`), and file previews
+  highlight Strudel source. Failures-first regressions in
+  `tests/unit/reference_picker_spec.lua` and `tests/unit/sidebar_spec.lua`
+  failed before each fix. Focused Lua specs (`sidebar`, `reference_picker`,
+  `api`, `sidebar_save`) passed 347/347 checks.
+- For S011 the sidebar now numbers only navigable rows. `M.build()` caches the
+  rows that `j`/`k` can stop on, and a `statuscolumn` expression renders the
+  cursor row's ordinal and each other stop's distance from it; layout rows get
+  no number. `relativenumber` stays enabled so Neovim invalidates the custom
+  column on cursor movement, while the expression replaces the built-in digits.
+  A failures-first regression checks that a layout row is blank, the next stop
+  is labelled 1 and the fifth stop 5, and a pty check confirmed the gutter
+  updates after cursor moves. Focused Lua specs passed 347/347 checks.
 
 ---
 
