@@ -108,6 +108,31 @@ test.run('v2 reference detail includes web REPL tags, types, returns and example
   reference.setup({ path = fixture })
 end)
 
+test.run('offline reference documents the inline visual widget methods', function()
+  reference.setup({})
+  local names = {
+    '_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum', '_pitchwheel', '_animate',
+  }
+  local visual_found = false
+  for _, category in ipairs(reference.categories()) do
+    if category.name == 'Visual' then
+      visual_found = true
+      test.eq(category.count, #names, 'Visual category lists every inline widget')
+    end
+  end
+  test.eq(visual_found, true, 'Visual category exists')
+  for _, name in ipairs(names) do
+    local entry = reference.lookup(name)
+    test.ok(entry ~= nil, name .. ' resolves offline')
+    test.eq(entry.category, 'Visual', name .. ' is in the Visual category')
+    local detail = reference.detail(name)
+    test.ok(detail ~= nil and #detail > 1, name .. ' has detail')
+    test.eq(reference.matches(entry, 'visualization'), true,
+      name .. ' matches the visualization tag')
+  end
+  reference.setup({ path = fixture })
+end)
+
 test.run('reference rendering keeps structured descriptions and code examples', function()
   reference.setup({})
   local detail = reference.detail('note')
@@ -125,6 +150,16 @@ test.run('reference rendering keeps structured descriptions and code examples', 
   test.ok(n_detail ~= nil
     and table.concat(n_detail, '\n'):find('.n("<0 1>")', 1, true) ~= nil,
   'Strudel alternation syntax survives in examples')
+  reference.setup({ path = fixture })
+end)
+
+test.run('reference detail does not insert a fixed-width break inside a sentence', function()
+  reference.setup({})
+  local detail = reference.detail('fmdecay')
+  test.ok(detail ~= nil, 'fmdecay detail is available')
+  local joined = table.concat(detail, '\n')
+  test.ok(joined:find('level is reached after the attack phase.', 1, true) ~= nil,
+    'the first sentence stays contiguous before float wrapping')
   reference.setup({ path = fixture })
 end)
 

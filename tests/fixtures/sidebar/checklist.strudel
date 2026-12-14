@@ -13,21 +13,23 @@
 //     S001 open       :StrdlSidebar — right window, cursor inside; ? help
 //     S002 word popup :StrdlSidebar note — bottom-right popup, no sidebar
 //     S003 detail     hover / K preview; <CR> opens in code; fold a category by key and click
-//     S004 resources  check Inline visuals / Image backend setup, <CR> on each;
-//                     confirm no retired :StrdlVisual command is listed
+//     S004 resources  Inline visuals / Image backend setup / Info and health /
+//                     Dashboard / Tutorial / Help reference; <CR> opens guide
+//                     floats (except Help reference), S opens scratch splits;
+//                     check whole <leader> shortcuts and no retired :StrdlVisual
 //     S005 example    i on a Reference row inserts one undo block at the code cursor, no eval
 //     S006 filter     / then gn, gain(), nt, sdo, superdough; Enter keeps, / Enter clears, Esc cancels
-//     S007 follow     cursor on note below, wait for debounce; status().pinned updates; no Current section
+//     S007 follow     cursor on note below, wait for debounce; status().pinned updates; Current shows the pinned word once
 //     S008 cleanup    q; reopen with :StrdlSidebar; close with :close
 //     S009 stop/leave :lua vim.api.nvim_exec_autocmds("User", { pattern="StrdlStatusChanged", data={ state="stopped" } })
 //                     then :qa! — both clean up silently
 //     S010 disabled   wizard opens with the sidebar off; expect one warning
-//     S011 tabs       1-5, <Tab>/<S-Tab>, < / >, tab-row <Left>/<Right> + <CR>, click
+//     S011 tabs       <Tab>/<S-Tab>, < / >, tab-row <Left>/<Right> + <CR>, click, 5j/3k counts
 //     S012 patterns   :StrdlSidebar patterns, <CR> opens a file, S opens a split, no eval
 //     S013 sounds     :StrdlSidebar sounds; synth/map floats, y copy, custom map row, i snippets
 //     S014 console    :StrdlSidebar console; Live set, keys, schemas one per line, R refreshes
-//     S015 settings   groups, hover, toggles/prompts, More Settings, Zen Mode, Reset Settings
-//     S016 hover      cursor move / K shows wrapped, coloured detail left of the sidebar
+//     S015 settings   groups, hover, toggles/prompts, sidebar relative_numbers + n, More Settings, Zen Mode, Reset Settings
+//     S016 hover      cursor move / K shows wrapped, coloured detail left of the sidebar; K on a resource row details it without activating
 //     S017 resize     :vertical resize 60, <C-w>>/<C-w><, + / -, mouse drag
 //     S018 reference  :StrdlReference picker, <C-i> inserts the example
 //     S019 visuals    :StrdlVisual on/off toggles visual state in :StrdlInfo
@@ -35,9 +37,9 @@
 //     S021 extras     local git/diagnostic markers, hover and p/P file preview
 //     S022 focus      close restores focus; width stable; files open in code
 //     S023 devicons   file icons (when installed), fallback glyph, no eval
-//     S024 overlays   pinned tab row + separator and "Press ? for help" footer stay put while scrolling
+//     S024 overlays   pinned tab row, separator, Current (once) + separator and "Press ? for help" footer stay put while scrolling
 //     S025 rows       j/k skip decoration and ## headings; G stops above the footer
-//     S026 floats     q dismisses a float first, arrows reopen it, second q closes the sidebar
+//     S026 floats     q dismisses a float first, K reopens it (arrows do not), second q closes the sidebar
 //     S027 columns    width 98 gives four method columns; <Left>/<Right>, <CR>, K and i follow the cell
 //     S028 settings2  settings groups, More Settings fold, hover, validation and Reset Settings
 //     S029 audio      local audio-device float picker: navigate, filter, select, Default, cancel

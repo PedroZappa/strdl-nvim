@@ -89,7 +89,7 @@ require('strdl').setup({
   reference = {
     sidebar = {
       enable = $(lua_string "${STRDL_SIDEBAR_ENABLE:-1}") == '1',
-      width = tonumber($(lua_string "${STRDL_SIDEBAR_WIDTH:-52}")) or 52,
+      width = tonumber($(lua_string "${STRDL_SIDEBAR_WIDTH:-54}")) or 54,
       follow_cursor = $(lua_string "${STRDL_SIDEBAR_FOLLOW:-1}") == '1',
       icons = $(lua_string "$icons") == '1',
     },

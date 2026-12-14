@@ -79,6 +79,170 @@ const CATEGORIES = {
 };
 
 /**
+ * Curated reference entries for the seven inline visual widget methods.
+ *
+ * The pinned Strudel REPL registers the six `_`-prefixed chain methods, and
+ * strdl.nvim adds the `_animate` marker; none is described in the upstream
+ * live-docs dataset, so they are maintained here rather than derived from
+ * vendored prose. They are the calls the image-only inline path detects and
+ * paints, so the offline catalogue should document them. The `strdl/` source
+ * prefix marks them as plugin-curated and keeps the excluded-package check on
+ * upstream data intact. See ADR-0039 and the Visual reference item in ROADMAP.md.
+ *
+ * @type {ReferenceEntry[]}
+ */
+const VISUAL_WIDGET_ENTRIES = [
+  {
+    name: '_pianoroll',
+    longname: 'Pattern#_pianoroll',
+    description: 'Renders the pattern as a piano roll in an inline canvas below the source line. strdl.nvim paints the pinned @strudel/draw canvas and places it with vim.ui.img; run :StrdlVisual on first, because evaluation is audio-only while visuals are off. cycles, playhead and overscan size the query window; hideNegative drops negative-onset haps.',
+    params: [
+      { name: 'cycles', type: 'number', description: 'Total cycles shown, default 4.' },
+      { name: 'playhead', type: 'number', description: 'Playhead position as a fraction of cycles, default 0.5.' },
+      { name: 'overscan', type: 'number', description: 'Cycles added to both window ends, default 0.' },
+      { name: 'hideNegative', type: 'boolean', description: 'Drop haps with a negative onset.' },
+      { name: 'vertical', type: 'boolean', description: 'Draw the roll vertically.' },
+      { name: 'flipTime', type: 'boolean', description: 'Reverse the time axis.' },
+      { name: 'labels', type: 'boolean', description: 'Label note rows.' },
+      { name: 'fold', type: 'number', description: 'Octave fold factor, default 1.' },
+    ],
+    examples: [
+      'note("c4 e4 g4 b4")._pianoroll()',
+      'note("c4 e4")._pianoroll({ cycles: 2, labels: 1 })',
+    ],
+    synonyms: [],
+    tags: ['visualization', 'inline', 'widget'],
+    returns: ['Pattern'],
+    source: 'strdl/visual.mjs',
+    category: 'Visual',
+  },
+  {
+    name: '_punchcard',
+    longname: 'Pattern#_punchcard',
+    description: 'Renders the pattern as a punch card in an inline canvas below the source line, reflecting transformations chained after the call. strdl.nvim paints the pinned @strudel/draw canvas and places it with vim.ui.img; run :StrdlVisual on first. cycles and playhead are no-ops here because the pinned painter fixes the timeframe.',
+    params: [
+      { name: 'fold', type: 'number', description: 'Octave fold factor, default 1.' },
+      { name: 'cycles', type: 'number', description: 'No-op: the painter timeframe fixes the window.' },
+      { name: 'playhead', type: 'number', description: 'No-op: the painter timeframe fixes the playhead.' },
+      { name: 'hideNegative', type: 'boolean', description: 'Drop haps with a negative onset.' },
+      { name: 'vertical', type: 'boolean', description: 'Draw the card vertically.' },
+      { name: 'flipTime', type: 'boolean', description: 'Reverse the time axis.' },
+      { name: 'labels', type: 'boolean', description: 'Label note rows.' },
+    ],
+    examples: [
+      's("bd sd hh*2 cp")._punchcard()',
+      'note("<c4 e4>*2")._punchcard({ fold: 1 })',
+    ],
+    synonyms: [],
+    tags: ['visualization', 'inline', 'widget'],
+    returns: ['Pattern'],
+    source: 'strdl/visual.mjs',
+    category: 'Visual',
+  },
+  {
+    name: '_spiral',
+    longname: 'Pattern#_spiral',
+    description: 'Renders the pattern as a spiral in an inline canvas below the source line. size sets the canvas dimension and stretch controls how far the spiral winds; the pinned @strudel/draw painter is captured by strdl.nvim and placed with vim.ui.img. Run :StrdlVisual on first.',
+    params: [
+      { name: 'size', type: 'number', description: 'Canvas size in pixels, default 275.' },
+      { name: 'stretch', type: 'number', description: 'Turns the spiral winds, default 1.' },
+      { name: 'thickness', type: 'number', description: 'Line thickness in pixels.' },
+      { name: 'steady', type: 'number', description: 'Steady rotation multiplier, default 1.' },
+      { name: 'fade', type: 'boolean', description: 'Fade distant segments, default true.' },
+      { name: 'inset', type: 'number', description: 'Radial inset in pixels, default 3.' },
+      { name: 'playheadColor', type: 'string', description: 'Colour of the playhead marker.' },
+    ],
+    examples: [
+      'note("<c4 e4 g4 b4>*4")._spiral({ size: 275 })',
+      's("bd*8")._spiral({ stretch: 2 })',
+    ],
+    synonyms: [],
+    tags: ['visualization', 'inline', 'widget'],
+    returns: ['Pattern'],
+    source: 'strdl/visual.mjs',
+    category: 'Visual',
+  },
+  {
+    name: '_scope',
+    longname: 'Pattern#_scope',
+    description: 'Renders an analyser-backed time-domain waveform in an inline canvas below the source line. strdl.nvim samples the hidden engine analyser and paints a bounded frame with vim.ui.img; run :StrdlVisual on first. A silent analyser produces no frame.',
+    params: [
+      { name: 'width', type: 'number', description: 'Canvas width in pixels, default 500.' },
+      { name: 'height', type: 'number', description: 'Canvas height in pixels, default 60.' },
+      { name: 'pos', type: 'number', description: 'Waveform position, default 0.5.' },
+      { name: 'scale', type: 'number', description: 'Waveform amplitude scale, default 1.' },
+    ],
+    examples: [
+      'note("c4 e4").gain(0.02)._scope()',
+      's("bd sd").gain(0.02)._scope({ width: 500, height: 60 })',
+    ],
+    synonyms: [],
+    tags: ['visualization', 'inline', 'widget'],
+    returns: ['Pattern'],
+    source: 'strdl/visual.mjs',
+    category: 'Visual',
+  },
+  {
+    name: '_spectrum',
+    longname: 'Pattern#_spectrum',
+    description: 'Renders an analyser-backed frequency spectrum in an inline canvas below the source line. strdl.nvim samples the hidden engine analyser and paints a bounded frame with vim.ui.img; run :StrdlVisual on first. A silent analyser produces no frame.',
+    params: [
+      { name: 'size', type: 'number', description: 'Canvas size in pixels, default 200.' },
+      { name: 'smooth', type: 'number', description: 'Smoothing applied to the spectrum.' },
+    ],
+    examples: [
+      'note("c4 e4").gain(0.02)._spectrum()',
+      's("bd*8").gain(0.02)._spectrum()',
+    ],
+    synonyms: [],
+    tags: ['visualization', 'inline', 'widget'],
+    returns: ['Pattern'],
+    source: 'strdl/visual.mjs',
+    category: 'Visual',
+  },
+  {
+    name: '_pitchwheel',
+    longname: 'Pattern#_pitchwheel',
+    description: 'Renders pitch classes as a wheel in an inline canvas below the source line using the pinned @strudel/draw painter. mode selects flake or polygon; root, edo, thickness and margin shape the wheel. strdl.nvim places the frame with vim.ui.img; run :StrdlVisual on first.',
+    params: [
+      { name: 'mode', type: 'string', description: 'flake or polygon.' },
+      { name: 'root', type: 'number', description: 'Root note in [0, 127].' },
+      { name: 'edo', type: 'number', description: 'Notes per octave in [1, 24].' },
+      { name: 'thickness', type: 'number', description: 'Wheel thickness in [1, 32].' },
+      { name: 'hapRadius', type: 'number', description: 'Hap marker radius in [1, 64].' },
+      { name: 'margin', type: 'number', description: 'Canvas margin in [0, 100].' },
+      { name: 'hapcircles', type: 'boolean', description: 'No-op in a refresh-only frame.' },
+      { name: 'circle', type: 'boolean', description: 'Draw the outer circle.' },
+    ],
+    examples: [
+      'note("<c4 e4 g4 b4>*2")._pitchwheel({ mode: "flake" })',
+      'note("c3 e3 g3")._pitchwheel({ edo: 12, root: 60 })',
+    ],
+    synonyms: [],
+    tags: ['visualization', 'inline', 'widget'],
+    returns: ['Pattern'],
+    source: 'strdl/visual.mjs',
+    category: 'Visual',
+  },
+  {
+    name: '_animate',
+    longname: 'Pattern#_animate',
+    description: 'Plugin-only visual marker that captures one animated canvas frame below the source line. Unlike the upstream full-screen animation loop, strdl.nvim removes the marker before evaluation and paints a single frame with vim.ui.img. smear blends successive frames into [0, 1]; run :StrdlVisual on first.',
+    params: [
+      { name: 'smear', type: 'number', description: 'Frame blend in [0, 1], default 0.5.' },
+    ],
+    examples: [
+      'note("c4 e4 g4 b4")._animate({ smear: 0.5 })',
+    ],
+    synonyms: [],
+    tags: ['visualization', 'inline', 'widget', 'plugin'],
+    returns: ['Pattern'],
+    source: 'strdl/visual.mjs',
+    category: 'Visual',
+  },
+];
+
+/**
  * Extract the Strudel package name from a docs entry's source path.
  *
  * Finds the `packages` path segment and returns the segment immediately after
@@ -104,19 +268,31 @@ function package_of(entry) {
  */
 const PARAGRAPH = '\u0001';
 
+/**
+ * Line-break sentinel for hard breaks inside a paragraph.
+ *
+ * `<br>`, `<li>` and closing list tags produce a real line break. The source's
+ * own newlines are just JSDoc soft wraps and must become spaces, so only the
+ * hard breaks are substituted with this sentinel before soft wraps collapse.
+ */
+const LINE = '\u0002';
+
 // Prose from the REPL docs is rendered HTML. Convert it to plain text while
-// keeping its shape: closing block tags end a paragraph, list items and <br>
-// get their own lines, inline tags vanish without adding spaces (so
-// `<code>c</code>, <code>bb</code>` becomes `c, bb`), and entities are decoded.
-// Bound after conversion so tag-heavy text is not cut off in mid-tag.
+// keeping its shape: closing block tags end a paragraph, list items, <br> and
+// closing list tags get their own lines, source soft wraps join into spaces,
+// inline tags vanish without adding spaces (so `<code>c</code>, <code>bb</code>`
+// becomes `c, bb`), and entities are decoded. Bound after conversion so
+// tag-heavy text is not cut off in mid-tag.
 /**
  * Convert REPL prose HTML into bounded plain text.
  *
- * Normalises escaped newlines, turns closing block tags into paragraph breaks,
- * gives list items and <br> their own lines, strips inline tags without adding
- * spaces (so `<code>c</code>, <code>bb</code>` becomes `c, bb`), decodes common
- * entities, trims whitespace, and bounds the result to MAX_TEXT characters after
- * conversion so tag-heavy text is not cut off mid-tag. Non-string input yields ''.
+ * Turns closing block tags into paragraph breaks, gives list items, <br> and
+ * closing list tags their own lines, joins the source's JSDoc soft wraps with
+ * spaces so a sentence is never broken mid-paragraph, strips inline tags
+ * without adding spaces (so `<code>c</code>, <code>bb</code>` becomes
+ * `c, bb`), decodes common entities, trims whitespace, and bounds the result to
+ * MAX_TEXT characters after conversion so tag-heavy text is not cut off
+ * mid-tag. Non-string input yields ''.
  *
  * @param {*} value - Raw HTML prose from the docs dataset.
  * @returns {string} Plain text with blank lines between paragraphs.
@@ -128,10 +304,11 @@ function plain(value) {
   }
   const normalized = value
     .replace(/\\n/g, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, LINE)
     .replace(/<\/(p|div|h[1-6]|blockquote|pre)\s*>/gi, PARAGRAPH)
-    .replace(/<\/?(ul|ol)\b[^>]*>/gi, '')
-    .replace(/<li\b[^>]*>/gi, '\n')
+    .replace(/<(ul|ol)\b[^>]*>/gi, '')
+    .replace(/<\/(ul|ol)\b[^>]*>/gi, LINE)
+    .replace(/<li\b[^>]*>/gi, LINE)
     .replace(/<\/li\b[^>]*>/gi, '')
     .replace(/<[^>]*>/g, '')
     .replace(/&lt;/g, '<')
@@ -139,13 +316,15 @@ function plain(value) {
     .replace(/&quot;/g, '"')
     .replace(/&#(?:39|x27);|&apos;/gi, "'")
     .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&');
+    .replace(/&amp;/g, '&')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/[ \t]+/g, ' ');
 
   const lines = [];
   for (const block of normalized.split(PARAGRAPH)) {
     const blockLines = block
-      .split('\n')
-      .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+      .split(LINE)
+      .map((line) => line.trim())
       .filter((line) => line !== '');
     for (const line of blockLines) {
       lines.push(line);
@@ -292,6 +471,10 @@ for (const entry of entries) {
   filtered.push(item);
 }
 
+// The curated visual widgets are not part of the upstream prose dataset, so
+// append them after filtering rather than passing them through plain()/code().
+filtered.push(...VISUAL_WIDGET_ENTRIES);
+
 /**
  * Output envelope serialised to TARGET.
  *
@@ -303,7 +486,7 @@ const result = {
   version: 2,
   source: 'strudel.cc live REPL docs (Strudel 1.2.5), fetched 2026-12-13',
   license: 'AGPL-3.0-or-later',
-  transformation: 'core/pattern/tonal/webaudio/superdough entries; noAutocomplete, superdirtOnly and CodeMirror entries removed; HTML prose converted to structured plain text with entities decoded; Strudel code examples preserved verbatim; types, tags, returns and examples bounded',
+  transformation: 'core/pattern/tonal/webaudio/superdough entries; noAutocomplete, superdirtOnly and CodeMirror entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose)',
   entries: filtered,
 };
 

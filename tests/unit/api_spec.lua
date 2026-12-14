@@ -47,9 +47,10 @@ test.run('strdl.eval delegates to the canonical eval module', function()
   test.eq(captured.bufnr, 9, 'explicit bufnr reaches the eval module')
 end)
 
-test.run('show_info writes a persistent report instead of a notification', function()
+test.run('show_info renders a highlighted scratch buffer instead of quickfix', function()
   local api = require('strdl.api')
   local config = require('strdl.config')
+  -- The default quickfix preference must not redirect this report.
   config.setup({ config_version = 1 })
   vim.fn.setqflist({}, ' ')
   local notices = {}
@@ -62,18 +63,52 @@ test.run('show_info writes a persistent report instead of a notification', funct
 
   test.eq(type(info), 'table', 'show_info still returns the info table')
   test.eq(#notices, 0, 'info is not a disappearing notification')
-  local found_title, found_runtime = false, false
-  for _, item in ipairs(vim.fn.getqflist()) do
-    if tostring(item.text):find('strdl.nvim info', 1, true) then
-      found_title = true
-    end
-    if tostring(item.text):find('runtime:', 1, true) then
+  local bufnr = vim.fn.bufnr('strdl://info')
+  test.ok(bufnr > 0, 'info report uses the named scratch buffer')
+  test.eq(vim.bo[bufnr].buftype, 'nofile', 'info buffer is a scratch buffer')
+  test.eq(vim.bo[bufnr].modifiable, false, 'info buffer is read-only')
+  test.eq(vim.bo[bufnr].filetype, 'strdl-info', 'info buffer has its own filetype')
+  test.eq(vim.api.nvim_win_get_buf(0), bufnr, 'info buffer is shown in the current window')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(lines[1], 'strdl.nvim info', 'report starts with a title')
+  local found_runtime = false
+  for _, line in ipairs(lines) do
+    if line:find('runtime:', 1, true) then
       found_runtime = true
     end
   end
-  test.ok(found_title, 'info report is stored in the quickfix list')
   test.ok(found_runtime, 'runtime state is part of the persistent report')
-  vim.cmd('cclose')
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr,
+    vim.api.nvim_get_namespaces()['strdl_dashboard'], 0, -1, { details = true })
+  local title_marked, key_marked = false, false
+  for _, mark in ipairs(marks) do
+    if mark[2] == 0 and mark[4].hl_group == 'StrdlDashboardTitle' then
+      title_marked = true
+    elseif mark[4].hl_group == 'StrdlDashboardKey' then
+      key_marked = true
+    end
+  end
+  test.eq(title_marked, true, 'info title uses the dashboard title highlight')
+  test.eq(key_marked, true, 'info fields use the dashboard key highlight')
+  test.eq(#vim.fn.getqflist(), 0, 'info does not touch the quickfix list')
+  test.eq(vim.fn.win_gettype(), '', 'no quickfix window is opened')
+end)
+
+test.run('info_lines formats the report without opening a buffer', function()
+  local api = require('strdl.api')
+  local before = vim.fn.bufnr('strdl://info')
+  local info = api.info()
+  local lines = api.info_lines(info)
+  test.eq(lines[1], 'strdl.nvim info', 'report starts with a title')
+  local found_runtime = false
+  for _, line in ipairs(lines) do
+    if line:find('runtime:', 1, true) then
+      found_runtime = true
+    end
+  end
+  test.ok(found_runtime, 'runtime state is formatted')
+  test.eq(vim.fn.bufnr('strdl://info'), before, 'no scratch buffer is opened')
+  test.eq(type(api.info_lines()), 'table', 'info_lines defaults to a fresh snapshot')
 end)
 
 local fake_api = {

@@ -7,6 +7,70 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- `:StrdlInfo` now renders in the read-only `strdl://info` scratch buffer with
+  the Dashboard's title, key/value and status highlights instead of the
+  quickfix list. `ui.logs` no longer redirects this report, and field
+  highlighting now handles indented keys. The sidebar's "Info and health" row
+  shows the same report in a guide float beside the sidebar; `S` on that row
+  still opens the `strdl://info` scratch buffer in a vertical split.
+- The sidebar's `S` key now opens the Dashboard, Info and health, and Tutorial
+  scratch buffers in a vertical split from their resource rows, alongside the
+  existing pattern-row behavior. `S` no longer resizes the sidebar to make
+  room: the code windows share the remaining columns while the sidebar keeps
+  its width. Regressions cover all three resource buffers and that the sidebar
+  width stays fixed. Enter on the Dashboard, Info and health and Tutorial rows
+  shows those reports in guide floats beside the sidebar instead; `S` still
+  opens the scratch buffers. The tutorial now also teaches the one-command
+  `:StrdlGo` first set and its `<leader>sg` mapping (`<leader>sG` when `sg` is
+  already taken).
+- The Reference tab's `## Reference` heading now follows the pinned separator
+  directly, with no extra blank row above it.
+
+- The offline reference now documents the seven inline visual widget methods
+  (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_spectrum`, `_pitchwheel`
+  and the plugin-only `_animate`) in a new Visual category. The sidebar
+  Reference tab, `:StrdlReference` picker and opt-in editor reference hover
+  resolve them offline, so Current no longer says `no offline reference entry`
+  for those calls. The remaining upstream visual methods are tracked as R-93.
+
+- The sidebar now shows relative line numbers by default (`reference.sidebar.relative_numbers = true`, session-only). Press `n`, toggle the `sidebar relative_numbers` Settings row, or call `strdl.sidebar.toggle_relative_numbers()` to turn them off and back on; the window options apply immediately and Reset Settings restores the default. The `?` key help lists `n`, and regressions cover the default, validation, the key, the API, the Settings row and Reset.
+- After clearing the sidebar filter with `/` and an unedited Enter, cancelling the next filter prompt with `<Esc>` or `<C-c>` now restores that last query instead of an empty filter. A failures-first regression covers apply, clear and both cancel paths.
+- Every float the sidebar opens now carries readable, overridable highlights.
+  The Inline visuals and Image backend setup guides colour their titles,
+  numbered steps, commands, widget calls, dotted config keys and quoted
+  literals; sample-map, synth and file-preview floats colour their key hints
+  (`q`, `<Esc>`, `y`, `p/P`, `Enter`); the filter and value prompts use the
+  float-title colour on their border; and the audio/choice picker colours its
+  key legend. Regressions cover the guides, copy and preview floats, both
+  prompts and the picker legend. Guide highlights now mark a whole
+  `<leader>sE` shortcut sequence instead of colouring only `<leader>`, with a
+  regression on the tutorial float.
+- The opt-in `make sidebar-manual` checklist now exercises the Dashboard,
+  Info and health and Tutorial report floats, their `S` scratch-buffer splits,
+  the still-full-window Help reference, whole `<leader>` shortcut highlighting,
+  the `sidebar relative_numbers` row and `n`, and a single pinned Current block;
+  stale "two-line header" and arrow-reopen steps were corrected.
+
+- Opening a pattern from the sidebar no longer raises E325 when a swap file
+  exists: the edit retries with `:noswapfile` and shows a non-modal notice.
+
+- The Reference tab's `## Current` heading now follows the header separator
+  directly, with no blank line between them.
+
+- The Reference tab's Current section now stays pinned at the top of the sidebar
+  with the tab row, closed off by a second separator; only the catalogue below
+  that separator scrolls. Opening or switching back to Reference lands the
+  cursor on the first category folder, and `<Up>`/`<Down>` step over the pinned
+  Current row instead of stopping under the overlay.
+
+- Keyboard navigation keeps the cursor above the pinned footer by centering a
+  row that would land behind an overlay. Hover and scroll events no longer move
+  the viewport: see the wheel-scrolling fix below.
+- The sidebar content split no longer wraps rows. With relative line numbers on,
+  the number gutter made the pinned Current rows wrap below the header overlay,
+  so the section appeared twice; failures-first regressions check the content
+  window's `wrap` option and the last pinned row's screen position.
+
 - Follow-cursor now pins method calls that have no offline reference entry, so
   plugin-specific widgets such as `_pianoroll()` update Current instead of
   leaving the previous method pinned; the row says `no offline reference entry`
@@ -56,7 +120,7 @@ published on 2026-11-30 at release commit `e330338`.
   contain. No operator run is claimed for the new cases.
 
 - The sidebar Reference catalogue now uses up to four method columns as the
-  sidebar widens (two at the default 52 columns, three at 74 and four at 98),
+  sidebar widens (two at the default 54 columns, three at 74 and four at 98),
   falling back to one column when narrow. `<Left>` / `<Right>` step through every
   column, and `<CR>`, `K` and `i` act on the entry under the cursor. Long names
   are shortened only when more than one column fits, and resize reflows the
@@ -93,17 +157,17 @@ published on 2026-11-30 at release commit `e330338`.
   Example floats request the pinned Strudel Tree-sitter parser so snippets are
   syntax-highlighted when the parser is available; a missing parser leaves the
   plain text intact and the deterministic gate unchanged. The sidebar's default
-  width is now 52 columns, which fits all five section titles on one line.
+  width is now 54 columns, which fits all five section titles on one line.
 - Sidebar UI polish: `##` section headings now use a bold accent highlight, and
   the top tab row can be navigated with `<Left>` / `<Right>`. Each arrow press
   selects the next/previous tab (wrapping) without switching sections and jumps
   the cursor to it; `<CR>` confirms the selection. Outside the tab row the
-  arrows keep their normal character motion. `1`–`5`, `<Tab>` / `<S-Tab>`,
-  `<` / `>` and mouse clicks are unchanged. Regressions cover the header and
+  arrows keep their normal character motion. `<Tab>` / `<S-Tab>`, `<` / `>`
+  and mouse clicks are unchanged. Regressions cover the header and
   tab highlights, arrow selection and confirmation, and normal motion off the
   tab row.
 - The sidebar Reference catalogue now pairs methods into two columns when the
-  sidebar is at least 50 columns wide (including the default 52); narrower
+  sidebar is at least 50 columns wide (including the default 54); narrower
   sidebars fall back to the original single column with full names. In the
   two-column layout one `<Left>` / `<Right>` press jumps between the method
   columns, and `<CR>`, `K` and `i` act on the entry under the cursor. Long names
@@ -190,7 +254,7 @@ published on 2026-11-30 at release commit `e330338`.
   wizard now expose an already-installed nvim-web-devicons to their isolated
   Neovim via `scripts/devicons-path.sh` (or `STRDL_DEVICONS_PATH`), and the
   checklist gained S023 for icons, fallback, and icon-row activation.
-- The sidebar's default width is now 56 columns so the full
+- The sidebar's default width is now 54 columns so the full
   `[patterns]| sounds | reference | console | settings ` tab row fits without
   truncation, and a separator line divides that header from the section
   content. Width remains user-configurable and validated between 20 and 100.
@@ -244,11 +308,17 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Removed
 
+- The sidebar's `1`-`5` section-switching mappings are gone so digits stay available as motion counts: `5j` and `3k` now jump that many useful rows using the relative line numbers. Tabs still switch with `<Tab>`/`<S-Tab>`, `<`/`>`, a click on the tab row, `:StrdlSidebar <section>` and `strdl.sidebar.set_section()`. The `?` help and manual checklist no longer advertise digit shortcuts; regressions assert the mappings are absent, counted jumps land on the right rows and no section change occurs.
 - The sidebar's static `## Current` section is gone; the Reference tab now starts at `## Reference`. It showed a short preview of a pinned word but had no actionable rows and, with `follow_cursor` off by default, mostly displayed a stale hint. `strdl.sidebar.pin(word)` and `reference.sidebar.follow_cursor` remain as the default word for `strdl.sidebar.detail()` / `strdl.sidebar.example()` when called without a word; no config key or public API was removed. A regression asserts the section is absent.
 - [ADR-0041](docs/adr/0041-image-only-inline-visuals.md): removed all ASCII/native text pattern rendering, managed draw/hydra/native visual windows and layouts, `visual_frame`/`visual_geometry` frames, visual snapshots/summaries, and backend fallbacks. Visuals are now only `image.nvim` inline renders of real `@strudel/draw` canvas PNG frames emitted during evaluation of graphics calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, `_animate`). If `image.nvim` is unavailable or a render fails, one non-modal notice is shown, zero visuals are drawn, and audio is unaffected. Config is reduced to `visual.enable`, `visual.inline.image_backend`, `visual.image.fps`, and `visual.image.max_frame_bytes`; removed keys are ignored with warnings. `:StrdlVisual` was later repurposed to enable/disable/toggle inline frames, while `:StrdlVisualStop`, `:StrdlVisualSummary`, `:StrdlVisualSnapshot` and `strdl.visual.show/stop/summary/snapshot/visibility` remain retired no-ops that print guidance; `strdl.visual.status()` reports inline image state. The helper keeps its `native` source only as a transport-only event pump. Audio consent, LSP, parser, snippets, export, and session behavior are unchanged.
 
 ### Changed
 
+- The sidebar default width is now 54 columns, two wider than before. `config` defaults, the sidebar module's fallback and the opt-in dev session helper all use 54; explicit `setup({ reference = { sidebar = { width = ... } } })` values and the 20-100 validation range are unchanged. Tests, help and docs that described the old default were updated.
+- Scroll-wheel scrolling in the sidebar no longer loops over a few rows. `WinScrolled` now only repaints the pinned overlays, and neither the hover path nor `K` re-centers the viewport; the old `zz` clamp fought every wheel event and pulled the window back to the cursor. Keyboard `j`/`k`/`G` still center rows near the footer through `reveal_row`. Regressions assert repeated scroll events leave the viewport and cursor untouched and that hover does not undo a scroll.
+- Sidebar horizontal rules (tab separator, the rule closing pinned Current and the footer rule) now share the split-edge colour through the overridable `StrdlSidebarSeparator` group, linked to `WinSeparator` with a neutral fallback. Unselected tab titles get the muted, overridable `StrdlSidebarTabInactive` group (linked to `Comment`), while the active tab keeps `StrdlSidebarTab`; the highlight swaps with the selected tab. Regressions cover both groups, their links, the separator rows and the swap.
+- Sidebar `j`/`k` and `<Down>`/`<Up>` now honour a typed count: `jump_useful_row` steps one buffer row at a time and counts useful stops, so a count jumps exactly that many actionable rows instead of sampling rows at a wider stride. Counts are gated on the digits no longer being mapped to section switches; the help lists `<count>j/k`.
+- The sidebar's `?` keybind float now colours each leading key with `StrdlConsoleKey`, so the key stands out from its description. Wrapped rows keep their description plain; the regression checks both the highlighted keys and that description words stay unmarked.
 - Sidebar tab labels are now capitalized (`Patterns | Sounds | Reference | Console | Settings`); the lowercase section identifiers used by `1`-`5`, `<Tab>`/`<S-Tab>`, mouse clicks and the API are unchanged. Regressions were updated for the new tab text.
 - Sidebar `## ` section headings now use title case (`Live Set`, `Recent Logs`, `Advisory Counters`, `Event Schemas`, `Offline Synths`, `Network Sample Maps`, `Custom Sample Maps (Session-Only)`, `Editable Settings (Enter to Change)`, `Actions (Enter to Apply)`). The tab labels and the `Web REPL — ...` headings are unchanged. Existing regressions were updated for the new heading text.
 - Switching sidebar sections now resets the cursor to the top of the newly opened tab (the active tab on the header row), so changing tabs after `G` no longer leaves the cursor where the previous section was scrolled. Switching back also starts at the top. A regression covers both directions after a bottom jump.
@@ -282,6 +352,8 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- Reference descriptions no longer break sentences at the vendored docs' JSDoc soft wraps. The generator joins those wraps into spaces while preserving paragraph, list and `<br>` breaks, and the dataset was regenerated (`fm` and `s` now read as single sentences per paragraph). `reference.detail()` no longer pre-wraps at 72 columns, and float wrapping rebalances short trailing rows so a lone word such as "is" is not orphaned. A stray doubled space from call-like atoms in the float wrapper is also fixed. Regressions cover the generated data, `fm`/`fmdecay` floats and narrow float output.
+- Opening a pattern with `S` after widening the sidebar no longer leaves a one-column code window. The split now reserves at least 20 columns for each code pane, taking the space back from an overly wide sidebar before the edit. A regression covers both pane widths after a wide sidebar drag.
 - Setting-value and custom-map input prompts now use a sidebar-owned one-line float with `<Esc>`/`<C-c>` cancel and `<CR>` confirm, instead of relying on the user's `vim.ui.input` provider. Cancelling at either custom-map prompt now adds nothing (previously Esc on the display-name prompt accepted the default). Regressions cover both cancel paths and an unchanged setting.
 - Clicking the sidebar's pinned header overlay no longer focuses its two-line window. The overlay is now non-focusable with mouse events passing through to the real split, and a click still reported against it is routed to that split, so scrolling cannot move the tab row out of a two-line float while the sidebar sits frozen behind it. Pinned tab clicks and content scrolling still work. A regression covers the overlay config, a separator click, and scrolling.
 - Selecting a network sample map in the sidebar now opens only a non-focusing float beside the sidebar instead of a code-window scratch buffer. The float shows the map's `samples('<url>')` call and closes with `q` or `<Esc>`; local samples and synths keep the code-window snippet behavior. A regression checks no scratch buffer is created, focus stays in the sidebar, and the float carries the copyable call.

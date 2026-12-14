@@ -218,6 +218,10 @@ reference data directly, does not require the editor engine, and never
 auto-evaluates copied examples. The Current section shows the word under the
 code cursor on a short debounce: `reference.sidebar.follow_cursor` defaults to
 `true` and can be set to `false` to pin only through `strdl.sidebar.pin()`.
+The sidebar window shows relative line numbers by default:
+`reference.sidebar.relative_numbers = true` sets `relativenumber` without
+absolute numbering; `n`, the Settings row and `strdl.sidebar.toggle_relative_numbers()`
+toggle it session-only and write no config file.
 - Visual output is one path only: real `@strudel/draw` canvas PNG frames emitted as `visual_image` events and placed inline by `vim.ui.img` under the line that evaluated the graphics call. There is no Hydra visual stream, no text renderer, and no window. See [ADR-0041](docs/adr/0041-image-only-inline-visuals.md) for the image-only boundary and [ADR-0044](docs/adr/0044-native-image-backend.md) for the backend.
 - `vim.ui.img` is the only visual backend. On Neovim 0.11/0.12 it is unavailable; one non-modal notice is shown, no visual is rendered, and audio evaluation continues. A failed render behaves the same way.
 - Telescope is optional. The plugin registers an extension only when Telescope is available and otherwise provides `:StrdlSnippets` backed by `vim.ui.select`; both pickers expose the same default/insert/preview actions.
@@ -349,7 +353,7 @@ require('strdl').setup({
   session = { persist = false }, -- opt-in local session state
 
   reference = {
-    sidebar = { enable = true, width = 56, follow_cursor = true },
+    sidebar = { enable = true, width = 54, follow_cursor = true, relative_numbers = true },
   },
 
   editor = {

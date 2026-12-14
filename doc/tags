@@ -36,6 +36,7 @@ strdl-treesitter	strdl.txt	/*strdl-treesitter*
 strdl-troubleshooting-scenarios	strdl.txt	/*strdl-troubleshooting-scenarios*
 strdl-visual	strdl.txt	/*strdl-visual*
 strdl-visual-inline	strdl.txt	/*strdl-visual-inline*
+strdl-visual-reference	strdl.txt	/*strdl-visual-reference*
 strdl-visual-windows	strdl.txt	/*strdl-visual-windows*
 strdl-workspace	strdl.txt	/*strdl-workspace*
 strdl.nvim	strdl.txt	/*strdl.nvim*

@@ -542,7 +542,7 @@ Verify:
   and `##` sub headings use extmarks in the hover namespace, and example floats
   call `strdl.ts.start` on their buffer; the deterministic gate stubs that call
   because its isolated `XDG_DATA_HOME` has no parser, while a local run with the
-  pinned parser confirmed `ts_highlight` is active. The default width is 52,
+  pinned parser confirmed `ts_highlight` is active. The default width is 54,
   asserted to equal the rendered tab row length. `p`/`P` file previews are
   covered with stubbed workspace files: a non-focusable float opens on the file
   row, follows the cursor to the next file, leaves focus in the sidebar so arrow
@@ -599,13 +599,16 @@ Verify:
   [`tests/fixtures/sidebar/checklist.strudel`](../tests/fixtures/sidebar/checklist.strudel).
   S001–S010 cover: right-hand open without focus change; a word-argument popup
   that does not open the full sidebar;
-  hover detail with `<CR>` opening the doc in the code window; current resource guides with
-  no retired command; `i` example inserted at the code cursor
+  hover detail with `<CR>` opening the doc in the code window; resource guides with
+  no retired command, including the Info and health, Dashboard and Tutorial report
+  floats, their `S` scratch splits, whole `<leader>` shortcut highlighting and
+  the full-window Help reference; `i` example inserted at the code cursor
   without evaluation; `/` filter; `follow_cursor`; `q`/`WinClosed`;
   stop-status/`VimLeavePre`; and the disabled-mode refusal. S011–S015 cover tab
-  switching by key/`Tab`/click, opening a pattern without evaluating, the local
+  switching by `<Tab>`/`<`/`>`/click (digits now count for `j`/`k`), opening a pattern without evaluating, the local
   sound bank plus display-only network map names, the read-only console, and
-  validated session-only settings edits with safe actions. S016 checks the
+  validated session-only settings edits with safe actions, including the
+  `sidebar relative_numbers` row and the `n` toggle. S016 checks the
   LSP-style `K` / `CursorMoved` hover on reference rows and tabs; S017 checks
   resizing the right-hand split with normal window commands and mouse drags;
   S018 checks the `:StrdlReference` picker preview and the `<C-i>`
@@ -615,9 +618,10 @@ Verify:
   behaviour, and focus restoration with a stable width and code-window file
   opening; S023 exercises optional devicons file rows, the built-in glyph
   fallback, and icon-row activation without evaluation. S024 checks the
-  pinned tab row and footer while content scrolls; S025 checks `j`/`k`/`G`
-  useful-row navigation and skipped group labels; S026 checks two-step float
-  dismissal with `q` and arrow-driven reopen; S027 checks the width-driven
+  pinned tab row, separator, a single Current block and footer while content
+  scrolls; S025 checks `j`/`k`/`G`
+  useful-row navigation, skipped group labels and the pinned Current rows; S026 checks two-step float
+  dismissal with `q` and `K`-only reopen; S027 checks the width-driven
   one-to-four method-column layout, column-aware `<Left>`/`<Right>`, `<CR>`,
   `K`, `i` and resize reflow; S028 checks grouped settings, `More Settings`
   folding, hover, validation, `Zen Mode` and `Reset Settings`; S029 checks the
@@ -629,9 +633,10 @@ Verify:
   coverage keywords are present, that the wide case sets width 98 and 120
   columns, and that the session forwards those switches. `--list` prints
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
-  records reviews without opening Neovim. The expanded checklist has not
-  been executed by an operator; no pass/fail result is claimed for
-  S024–S030. On 2026-12-12 a partial opt-in run
+  records reviews without opening Neovim. The refreshed steps for S001,
+  S004, S007, S015, S024 and S025 have not been executed by an operator;
+  no pass/fail result is claimed for them. The historical operator runs below
+  predate these additions. On 2026-12-12 a partial opt-in run
   recorded S001–S004 (3 pass, 0 fail, 0 skip, 2 note) in
   [`2026-12-12T10-44-40-086Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-12T10-44-40-086Z.jsonl);
   a second run covered all 22 cases (18 pass, 2 fail, 2 skip, 7 note) in
@@ -680,6 +685,16 @@ Verify:
   `:StrdlSidebar <section>` command path. No dependency, install, network, or
   protocol change is involved. The interactive tab checklist is recorded in
   `tests/fixtures/sidebar/checklist.strudel` and `scripts/sidebar-manual.mjs`.
+- Sidebar relative line numbers (R-84, ADR-0043): `tests/unit/sidebar_spec.lua`
+   asserts `reference.sidebar.relative_numbers` defaults to `true`, rejects a
+   non-boolean value, and applies `relativenumber` (with `number` off) at open.
+   Regressions cover the `n` mapping, `strdl.sidebar.toggle_relative_numbers()`,
+   the editable Settings row, and `Reset Settings`; the note-wrapping and
+   skip-navigation cases were updated for the extra overview row. Focused run:
+   `NO_COLOR=1 sh tests/run.sh tests/unit/sidebar_spec.lua tests/unit/config_spec.lua`
+   passed 310/310 checks across 3 specs; `NO_COLOR=1 make check` passed
+   659/659 checks across 54 specs with docs coverage on 225 files. No
+   dependency, install, network, helper protocol or config file is involved.
 - Web REPL settings parity (R-84, ADR-0043 amendment): `tests/unit/sidebar_spec.lua` adds three failures-first cases for grouped row rendering with advanced rows folded, `More Settings`/`Hide action buttons`/`Zen Mode` toggles, validated audio edits (boolean toggle, number prompt with rejection of `0`, device name set and empty-input clear), `Reset Settings`, and `(read-only)` markers on browser-only rows. `tests/unit/config_spec.lua` asserts the three audio paths are session-settable, validation rejects `0` polyphony without mutating config, and unmapped audio keys stay read-only. Before implementation the same specs reported 3 failed (audio group not rendered, orbits row missing, `config.set` refusing the audio path); afterwards they reported 234 passed / 0 failed via `NO_COLOR=1 sh tests/run.sh tests/unit/sidebar_spec.lua tests/unit/config_spec.lua`. No dependency, install, network, helper protocol or hidden-page setting is involved.
 - Neo-tree-like native sidebar (R-92, ADR-0047): `tests/unit/sidebar_spec.lua`
   adds three failures-first cases for the directory tree (expansion survives a
@@ -802,17 +817,73 @@ Verify:
   keeps the prompt cursor at the end, and selects after filtering; S023 uses
   ASCII glyphs when `reference.sidebar.icons = false`; S026 reopens dismissed
   hovers only with `K`, not arrows; S029 keeps the audio-device filter cursor at
-  the end of the query. `scripts/sidebar-manual.mjs` now states the S012 negative
+  the end of the query; sidebar keyboard navigation still centers rows that
+  would sit under the pinned footer, while hover and scroll events keep the
+  viewport where the wheel left it; and pattern opens retry with `:noswapfile`
+  on E325 instead of raising an error.
+  `scripts/sidebar-manual.mjs` now states the S012 negative
   scope and the `K`-only dismissal rule, and its helper keywords were updated.
   `reference.sidebar.follow_cursor` now defaults to `true`, so the Current row
   follows the code cursor after the existing debounce in a normal `:StrdlSidebar`
   session as well as in S007; a headless isolated-session reproduction printed
   `FT=strudel`, `PIN=note`, and the rendered Current row. `NO_COLOR=1 make verify`
-  passed 642/642 checks across 54 specs, docs coverage passed 225 files,
-  `git diff --check` was clean, and health was green. S012 is
-  an expectation mismatch, not a defect; the `d`/`n` file-action note (S021) is
+  passed 647/647 checks across 54 specs, docs coverage passed 225 files,
+  `git diff --check` was clean, and health was green. The earlier S012 verdict
+  was an expectation mismatch about playback/audio in a negative check that
+  runs with `runtime.enable = false`; the `d`/`n` file-action note (S021) is
   left as a separate feature request. A fresh operator `make sidebar-manual`
   pass/fail run is still required before R-73/R-84/R-92 can be marked `Done`.
+- On 2026-12-14 a second operator `make sidebar-manual` run recorded 11 pass,
+  1 fail, 0 skip, 1 note, in
+  [`2026-12-14T10-24-17-642Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T10-24-17-642Z.jsonl).
+  S012-patterns failed on layout rather than consent: after the sidebar had
+  been resized almost to the full editor width, `S` left the original code
+  window one column wide. `open_pattern()` now reserves 20 columns for each
+  side of a `vsplit`, taking the space back from an overly wide sidebar before
+  the edit; a failures-first regression asserts both code panes stay usable
+  after a wide drag. `NO_COLOR=1 make verify` passed 647/647 checks across
+  54 specs, docs coverage passed 225 files, and health was green.
+- On 2026-12-14 a third operator `make sidebar-manual` run recorded 5 pass,
+  1 fail, 0 skip, 0 note, in
+  [`2026-12-14T10-50-41-076Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T10-50-41-076Z.jsonl).
+  S006-filter failed on the cancel path after a clear: `<C-c>` restored an
+  empty filter instead of the last applied query. Clearing with `/` and an
+  unedited Enter left the catalogue empty, and the next `open_filter()` used
+  that empty filter as the cancel restore point. `open_filter()` now keeps the
+  cleared query as the restore point while the catalogue is unfiltered, and
+  `setup()` / `shutdown()` reset that value. A failures-first regression in
+  `tests/unit/sidebar_spec.lua` covers apply, clear, then `<C-c>`/`<Esc>`
+  restore and was confirmed to fail against the pre-fix code with the active
+  filter empty rather than the expected query. `NO_COLOR=1 make verify` passed
+  651/651 checks across
+  54 specs, docs coverage passed 225 files, `git diff --check` was clean, and
+  health was green. A fresh operator verdict is still required for S006.
+- Reference descriptions such as `fm` kept the vendored JSDoc's soft line wraps
+  as hard newlines in `lua/strdl/data/reference.json`, so floats broke sentences
+  mid-line. `scripts/build-reference.mjs` now gives `<br>`, `<li>` and closing
+  list tags a distinct break sentinel, joins source soft wraps with spaces and
+  keeps only paragraph, list and `<br>` breaks. The dataset was regenerated from
+  the vendored docs; `note` and `transpose` keep their list items and paragraph
+  boundaries. Reference detail no longer pre-wraps at 72 columns, and float
+  wrapping rebalances a short trailing row so a lone word is not orphaned.
+  `tests/helper/reference.test.mjs` and two failures-first regressions in the
+  Lua specs cover `fm`, `s`, `fmdecay` and narrow float output.
+  `NO_COLOR=1 make verify` passed 659/659 checks across 54 specs, docs coverage
+  passed 225 files, `git diff --check` was clean, and health was green.
+- On 2026-12-14 an operator `make sidebar-manual` run recorded 6 pass, 1 fail,
+  0 skip, 0 note, in
+  [`2026-12-14T11-38-57-751Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T11-38-57-751Z.jsonl).
+  S007-follow failed because the pinned Current block appeared twice: once in
+  the header overlay and once in the scrollable catalogue. With relative line
+  numbers enabled by default, the number gutter left the content split narrower
+  than the pinned rows, so those rows wrapped and spilled below the overlay
+  even though the overlay height is measured in buffer rows. `M.open()` now sets
+  `wrap = false` on the content split, giving one screen row per buffer row.
+  A failures-first regression asserted the content `wrap` option and the last
+  pinned row's screen position and failed before the fix (`expected false, got
+  true`). A tmux reproduction showed the duplicate at the default width and its
+  disappearance with `nowrap`. A fresh operator verdict is still required for
+  S007.
 
 ---
 

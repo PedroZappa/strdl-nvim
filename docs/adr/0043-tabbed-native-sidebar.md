@@ -199,6 +199,18 @@ Settings`, `Hide action buttons` and `Zen Mode` are local display choices, and
 rejection of a browser editor in Neovim remains the reason these are not real
 toggles here.
 
+## Amendment: relative numbers free the digit keys (2026-12-14)
+
+`reference.sidebar.relative_numbers` now enables `relativenumber` in the sidebar
+window by default, session-togglable with `n`, the Settings row and
+`strdl.sidebar.toggle_relative_numbers()`. The original `1`–`5` section
+shortcuts are removed so digits can be typed as motion counts: `5j` and `3k`
+jump that many useful rows, and `j`/`k` now count actionable stops rather than
+sampling buffer rows at a wider stride. Section switching still works with
+`<Tab>`/`<S-Tab>`, `<`/`>`, a click on the tab row, `:StrdlSidebar <section>`
+and `strdl.sidebar.set_section()`. No config, protocol, consent or API surface
+is removed beyond those five buffer-local mappings.
+
 ## Related decisions
 
 - [ADR-0040](0040-strudel-resource-sidebar.md) — native sidebar is retained;

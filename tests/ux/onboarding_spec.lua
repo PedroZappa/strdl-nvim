@@ -25,6 +25,10 @@ test.run('tutorial is an offline scratch buffer with local lessons', function()
   test.ok(lines[1]:find('quick start', 1, true) ~= nil, 'tutorial has a heading')
   test.ok(table.concat(lines, '\n'):find(':StrdlEnableAudio', 1, true) ~= nil, 'audio consent is taught')
   test.ok(table.concat(lines, '\n'):find(':StrdlEval', 1, true) ~= nil, 'evaluation is taught')
+  test.ok(table.concat(lines, '\n'):find(':StrdlGo', 1, true) ~= nil,
+    'one-command first set is taught')
+  test.ok(table.concat(lines, '\n'):find('<leader>sg', 1, true) ~= nil,
+    'one-command first set shortcut is taught')
 
   local bufnr = tutorial.open({})
   test.eq(vim.api.nvim_buf_get_name(bufnr), 'strdl://tutorial', 'tutorial uses a stable URI')

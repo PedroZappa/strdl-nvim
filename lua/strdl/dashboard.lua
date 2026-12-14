@@ -162,16 +162,18 @@ local function mark(bufnr, row, start_col, end_col, group)
   })
 end
 
---- Apply dashboard highlights to a rendered buffer.
+--- Apply dashboard-style highlights to a rendered buffer.
 --
 -- Returns false for a missing or invalid buffer. Otherwise clears the
--- dashboard namespace and marks the title, section, footer note, key/value
--- pairs and `:Strdl*` commands.
+-- dashboard namespace and marks the title, section, footer note, indented or
+-- flush-left key/value pairs and `:Strdl*` commands. Callers rendering another
+-- read-only report, such as `strdl.api.show_info`, can pass their own title.
 -- @param bufnr bufnr|nil Target buffer.
--- @param lines string[] Dashboard lines as produced by `lines()`.
+-- @param lines string[] Rendered lines to highlight.
+-- @param string|nil title Title line; defaults to the dashboard title.
 -- @return boolean True when highlights were applied, false for an invalid buffer.
 -- @see strdl.dashboard.lines
-function M.apply_highlights(bufnr, lines)
+function M.apply_highlights(bufnr, lines, title)
   if not bufnr or not vim.api.nvim_buf_is_valid(bufnr) then
     return false
   end
@@ -180,17 +182,18 @@ function M.apply_highlights(bufnr, lines)
 
   for row, line in ipairs(lines) do
     local index = row - 1
-    if line == TITLE then
+    if line == (title or TITLE) then
       mark(bufnr, index, 0, #line, 'StrdlDashboardTitle')
     elseif line == SECTION then
       mark(bufnr, index, 0, #line, 'StrdlDashboardSection')
     elseif line:sub(1, #FOOTER_PREFIX) == FOOTER_PREFIX then
       mark(bufnr, index, 0, #line, 'StrdlDashboardNote')
     else
-      local key, value = line:match('^(%a[%a%-]*:) (.*)$')
+      local indent, key, value = line:match('^(%s*)(%a[%a%-]*:) (.*)$')
       if key then
-        mark(bufnr, index, 0, #key, 'StrdlDashboardKey')
-        mark(bufnr, index, #key + 1, #line, M.value_group(key:sub(1, -2):lower(), value))
+        mark(bufnr, index, #indent, #indent + #key, 'StrdlDashboardKey')
+        mark(bufnr, index, #indent + #key + 1, #line,
+          M.value_group(key:sub(1, -2):lower(), value))
       else
         local from = 1
         while true do

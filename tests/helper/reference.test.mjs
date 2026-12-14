@@ -30,7 +30,7 @@ export default [
         && data.entries.length < 1000, 'entry count is bounded');
 
       const excluded = ['codemirror', 'draw', 'midi', 'motion', 'osc', 'csound'];
-      const categories = ['Controls', 'Pattern', 'Signal', 'Tonal', 'Web Audio', 'Samples'];
+      const categories = ['Controls', 'Pattern', 'Signal', 'Tonal', 'Visual', 'Web Audio', 'Samples'];
       for (const entry of data.entries) {
         assert.ok(typeof entry.name === 'string' && entry.name.length > 0
           && entry.name.length <= 64, 'entry has a bounded name');
@@ -58,6 +58,53 @@ export default [
       assert.equal(s.examples.length, 2, 'both documented examples are kept');
       const soundAlias = data.entries.find((entry) => entry.name === 'soundAlias');
       assert.ok(soundAlias, 'related sound alias entry is present');
+    },
+  },
+  {
+    name: 'generated reference data documents the inline visual widget methods',
+    async fn() {
+      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const widgets = [
+        '_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum', '_pitchwheel', '_animate',
+      ];
+      const visual = data.entries.filter((entry) => entry.category === 'Visual');
+      assert.equal(visual.length, widgets.length, 'one Visual entry per inline widget');
+      for (const name of widgets) {
+        const entry = visual.find((item) => item.name === name);
+        assert.ok(entry, `${name} has a reference entry`);
+        assert.equal(entry.source, 'strdl/visual.mjs', `${name} is marked plugin-curated`);
+        assert.ok(entry.tags.includes('visualization'), `${name} is findable by its tag`);
+        assert.ok(entry.description.length > 0 && entry.description.length <= 600,
+          `${name} has bounded prose`);
+        assert.ok(entry.examples.some((example) => example.includes(name)),
+          `${name} example uses the method`);
+        assert.deepEqual(entry.returns, ['Pattern'], `${name} returns a Pattern`);
+      }
+    },
+  },
+  {
+    name: 'reference prose joins source soft wraps but keeps lists and paragraphs',
+    async fn() {
+      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const fm = data.entries.find((entry) => entry.name === 'fm');
+      assert.ok(fm, 'fm entry is present');
+      assert.deepEqual(fm.description.split('\n'), [
+        'Sets the Frequency Modulation of the synth. Controls the modulation index, which defines the brightness of the sound.',
+        '',
+        'A number may be added afterwards to control the modulation index of any of the 8 individual FMs (e.g. fm3). Also, FMs may be routed into each other with matrix commands like fm13, which would send fm1 back into fm3',
+      ], 'JSDoc soft wraps join into sentences while the paragraph break stays');
+
+      const s = data.entries.find((entry) => entry.name === 's');
+      assert.ok(s.description.includes('parameters separated by \':\'.'),
+        'a wrapped sentence stays on one line');
+
+      const transpose = data.entries.find((entry) => entry.name === 'transpose');
+      const lines = transpose.description.split('\n');
+      assert.ok(lines[0].startsWith('Change the pitch of each value by the given amount.'),
+        'soft-wrapped prose is joined');
+      assert.deepEqual(lines.slice(lines.indexOf('M = major'), lines.indexOf('d = diminished') + 1), [
+        'M = major', 'm = minor', 'P = perfect', 'A = augmented', 'd = diminished',
+      ], 'list items stay on their own lines');
     },
   },
   {

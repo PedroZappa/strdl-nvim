@@ -15,6 +15,8 @@ local MAX_DEVICES = 64
 local COMMAND_TIMEOUT_MS = 3000
 --- Namespace used for the picker's selection highlight extmark.
 local PICKER_NS = vim.api.nvim_create_namespace('strdl_audio_devices_picker')
+--- Namespace used for the picker's key-legend highlight extmarks.
+local HINT_NS = vim.api.nvim_create_namespace('strdl_audio_devices_hint')
 local HINT = '  i: filter | j/k: move | <CR>: select | Esc: cancel'
 
 --- Strip surrounding whitespace from a value.
@@ -193,10 +195,10 @@ function M.available(opts, callback)
   end)
 end
 
---- Define the picker's selection highlight as a default.
+--- Define the picker's selection and key-legend highlights as defaults.
 --
--- Only sets `StrdlHoverTitle` when absent, so user and colorscheme
--- definitions win.
+-- Only sets `StrdlHoverTitle` and `StrdlConsoleKey` when absent, so user and
+-- colorscheme definitions win.
 -- @see strdl.audio_devices.pick
 -- @private
 local function ensure_highlight()
@@ -206,6 +208,38 @@ local function ensure_highlight()
       fg = '#7ec8e3',
       default = true,
     })
+  end
+  if vim.fn.hlexists('StrdlConsoleKey') == 0 then
+    vim.api.nvim_set_hl(0, 'StrdlConsoleKey', {
+      bold = true,
+      fg = '#d19a66',
+      default = true,
+    })
+  end
+end
+
+--- Colour the key legend in the picker buffer.
+--
+-- Finds the constant hint row and marks each key label (`i`, `j/k`, `<CR>`,
+-- `Esc`) with `StrdlConsoleKey`, leaving the action words plain. Stale marks
+-- are cleared first so a re-render never leaves duplicates behind.
+-- @param bufnr bufnr Picker buffer holding the rendered hint row.
+-- @note Side effect: sets extmarks in the hint namespace.
+-- @private
+local function highlight_hint_keys(bufnr)
+  vim.api.nvim_buf_clear_namespace(bufnr, HINT_NS, 0, -1)
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    if line == HINT then
+      for _, token in ipairs({ 'i', 'j/k', '<CR>', 'Esc' }) do
+        local start = line:find(token, 1, true)
+        if start then
+          vim.api.nvim_buf_set_extmark(bufnr, HINT_NS, index - 1, start - 1, {
+            end_col = start - 1 + #token, hl_group = 'StrdlConsoleKey',
+          })
+        end
+      end
+      return
+    end
   end
 end
 
@@ -337,6 +371,7 @@ function M.pick(opts, callback)
     end
     lines[#lines + 1] = HINT
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+    highlight_hint_keys(bufnr)
     render_highlight()
   end
 

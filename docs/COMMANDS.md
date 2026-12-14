@@ -49,9 +49,9 @@ surface exactly.
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
 | `:Strdl` | Open the dashboard buffer with session state and a list of common actions. | `overview()` → `dashboard()` | Convenience |
-| `:StrdlInfo` | Persistent report of buffer, parser, LSP, runtime, visual, auto-eval, and mute state, written to the quickfix list (or a scratch buffer when `ui.logs = 'scratch'`). | `show_info()` → `info()` | Convenience |
+| `:StrdlInfo` | Persistent read-only `strdl://info` scratch buffer with buffer, parser, LSP, runtime, visual, auto-eval, and mute state; the sidebar's Info and health row shows the same report in a float. | `show_info()` → `info()` | Convenience |
 | `:StrdlGo` | One-command first set: enable visuals, start the runtime, grant per-session audio, then evaluate the buffer; stages are chained and a failure stops the chain. Mapped to `<leader>sg`, or `<leader>sG` when `sg` is taken. | `go()` | Convenience |
-| `:StrdlTutorial` | Open the offline five-lesson quick-start buffer (start, consent, eval, stop/panic, inline visuals). | `tutorial()` | Contract |
+| `:StrdlTutorial` | Open the offline six-lesson quick-start buffer (start, consent, eval, stop/panic, inline visuals, `:StrdlGo` one-command first set). The sidebar's Tutorial row shows the same lessons in a float. | `tutorial()` | Contract |
 
 ### 3.2 Evaluation
 

@@ -29,8 +29,9 @@ criteria; a phase is not complete until its checks are recorded in
 3. Add `sidebar.set_section(name)` and expose it as `strdl.sidebar.set_section`.
    `:StrdlSidebar <arg>` switches tabs when the arg names a section, else shows
    a compact word popup.
-4. Support keys `1`–`5`, `<Tab>`, `<CR>` on a tab, and `<LeftMouse>` on the tab
-   row. `:StrdlSidebar` leaves the cursor in the sidebar on open (ADR-0043
+4. Support `<Tab>` / `<S-Tab>`, `<` / `>`, `<CR>` on a tab, and `<LeftMouse>` on
+   the tab row; digits stay free for counted `j`/`k` motions. `:StrdlSidebar`
+   leaves the cursor in the sidebar on open (ADR-0043
    amendment), while `sidebar.open()` still keeps focus in the calling window.
    The sidebar is a normal right-hand split, resizable with `:vertical resize`,
    `<C-w>>`, mouse drags, and `+`/`-`; reference rows are name-only and

@@ -13,7 +13,7 @@ local ui = require('strdl.ui')
 --
 -- Each entry has a `title` and a list of `lines` displayed in the tutorial
 -- buffer. The text covers the hidden runtime, audio consent, evaluation,
--- stop/panic and visuals.
+-- stop/panic, visuals and the one-command `:StrdlGo` first set.
 -- @field title string Lesson heading.
 -- @field lines string[] Display lines for the lesson.
 M.lessons = {
@@ -50,6 +50,15 @@ M.lessons = {
     lines = {
       '5. :StrdlVisual on enables inline image frames (bare toggles).',
       '   Eval is audio-only while visuals are off; :StrdlVisual off clears them.',
+    },
+  },
+  {
+    title = 'One-command first set',
+    lines = {
+      '6. <leader>sg / :StrdlGo runs the whole first set:',
+      '   visuals on, runtime started, session audio granted,',
+      '   then the buffer evaluated.',
+      '   <leader>sG is used when sg is already taken.',
     },
   },
 }

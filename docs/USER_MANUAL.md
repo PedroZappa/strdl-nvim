@@ -246,9 +246,10 @@ strdl` and its sub-tags resolve.
    processes the plugin owns. `VimLeavePre` performs the same cleanup
    automatically.
 
-Open `:StrdlTutorial` any time for the built-in quick-start lessons, or run
-bare `:Strdl` for a dashboard of the current session, consent, and visual
-state. The dashboard color-codes headings, field labels, commands, and status
+Open `:StrdlTutorial` any time for the built-in quick-start lessons, which
+now include the one-command `:StrdlGo` first set (`<leader>sg`, or `<leader>sG`
+when `sg` is taken), or run bare `:Strdl` for a
+dashboard of the current session, consent, and visual state. The dashboard color-codes headings, field labels, commands, and status
 values (`StrdlDashboard*` highlight groups); override any group to match your
 colorscheme.
 
@@ -729,15 +730,16 @@ The sidebar is enabled by default. Run `:StrdlSidebar` to open the right-hand
 `reference.sidebar.enable = false` in `setup()` if you want to disable it. It is resizable with `:vertical resize 52`, `<C-w>>`/`<C-w><`, dragging the split border or the sidebar's own left edge, mouse
 drags, or `+`/`-` while the cursor is in the sidebar. `:StrdlSidebar` leaves the cursor in the sidebar when it opens: the Reference section starts on its first category folder, skipping the tab row and headings, while other sections keep the cursor on the active tab. The `strdl.sidebar.open()` API still keeps focus in the calling window, and `strdl.sidebar.focus()` moves it explicitly. Hover and preview floats never take focus. Clicking another window while the
 sidebar holds the cursor still moves focus and the cursor to the clicked line,
-as it does anywhere else in Neovim. It needs no third-party plugin. When nvim-web-devicons is already installed, Patterns file rows and Reference method rows use its icons and highlight colours; otherwise the built-in text icons are shown. Folder rows use a folder icon (a devicons `folder` override when present, otherwise the built-in glyph). The default width is 52 columns so the
-whole tab row fits; a separator line divides it from the section content. `<Down>`/`j` and `<Up>`/`k` jump to the next or previous useful row in every
+as it does anywhere else in Neovim. It needs no third-party plugin. When nvim-web-devicons is already installed, Patterns file rows and Reference method rows use its icons and highlight colours; otherwise the built-in text icons are shown. Folder rows use a folder icon (a devicons `folder` override when present, otherwise the built-in glyph). The default width is 54 columns so the
+whole tab row fits; a separator line divides it from the section content. On the Reference tab the `## Current` row and a second separator stay pinned with the tab row, so only the catalogue below that separator scrolls. `<Down>`/`j` and `<Up>`/`k` jump to the next or previous useful row in every
 section, skipping blank lines, the header separator, `##` titles, and the Settings group labels (`runtime:`, `visual:`); in
-Reference the first stop below the header is the Controls folder, and `k` from
+Reference the first stop below the header is the Controls folder (the pinned Current row is skipped), and `k` from
 there returns to the header. `G` jumps to the last useful row instead of the
 buffer end; a row in the final two lines is centred so it stays above the pinned
 footer, keeping the right-aligned `Reset Settings` row readable. Switching
 sections (by tab click, `1`-`5`, `<Tab>`/`<S-Tab>` or `<`/`>`) starts the cursor
-at the top of the newly opened tab, in both directions. A clickable tab row switches between
+at the tab row of the newly opened tab, in both directions, except Reference
+which starts on its first category folder. A clickable tab row switches between
 five sections:
 
 - `patterns` — trusted `.strudel`/`.strdl` files under the workspace root and
@@ -748,7 +750,7 @@ five sections:
 - `sounds` — local sample files from `workspace.sample_root`, a small offline
   synth list, and the network sample maps registered by the hidden page (the
   sidebar displays them but never fetches them).
-- `reference` — Current, Reference, and Resources. Every Controls,
+- `reference` — Current, Reference, and Resources. Current stays pinned at the top with the tab row, closed off by a separator before the scrollable catalogue. Every Controls,
   Pattern, Samples, Signal, Tonal and Web Audio method is listed; nothing is
   omitted. Categories are foldable (expanded by default), prefixed by a folder
   icon, and use the same `<CR>`/`o`, `h`, and `l` keys as pattern folders. Method
@@ -756,11 +758,22 @@ five sections:
   that doc in the code window, `i` inserts its first example at the code cursor
   as one undo block (no evaluation); for a method with no example it appends a
   minimal chain call built from the argument types. Local resource guides
-  (Inline visuals, Image backend setup) open in floats that `q` closes. `/`
+  (Inline visuals, Image backend setup, Info and health, Dashboard, Tutorial)
+  open in floats that `q` closes; the info, dashboard and tutorial floats show
+  the same reports as `:StrdlInfo`, `:Strdl` and `:StrdlTutorial`. `/`
   opens a one-line live filter prompt: matches narrow as you type, searching
   names and synonyms with case-insensitive fuzzy (in-order character) matching;
   Enter keeps the query, Enter without edits clears it, and Esc or `<C-c>`
-  cancels it. Float text wraps to fit; titles and `##` sub headings are coloured. Entry tags are coloured and right-aligned on the title line when they fit, `Synonyms:` is followed by a blank line, and in `## Arguments` keys and value types are coloured while descriptions stay plain, with another blank line before `Returns`. Example floats and the `## Examples` sections of detail, hover, and popup floats use the pinned Strudel Tree-sitter parser for syntax highlighting when it is available and stay plain text when it is not. Strudel examples with several chained methods are formatted one method per line and never split inside a call or a quoted string. Labelled fields in every float (`Config path:`, `Type:`, `Current:`, `Synonyms:`, `source:`, `Waveform:`, `Alias:`, `Path:`, `Command:`) colour only the label with the same overridable `StrdlConsoleKey` group used by sidebar key rows; values stay plain, typed arguments keep their own key/type groups, and a label wrapped alone on its line is still coloured.
+  cancels it, restoring the query active before the prompt or, after a clear,
+  the last query cleared by an unedited Enter. Float text wraps to fit; titles and `##` sub headings are coloured. Entry tags are coloured and right-aligned on the title line when they fit, `Synonyms:` is followed by a blank line, and in `## Arguments` keys and value types are coloured while descriptions stay plain, with another blank line before `Returns`. Example floats and the `## Examples` sections of detail, hover, and popup floats use the pinned Strudel Tree-sitter parser for syntax highlighting when it is available and stay plain text when it is not. Strudel examples with several chained methods are formatted one method per line and never split inside a call or a quoted string. Labelled fields in every float (`Config path:`, `Type:`, `Current:`, `Synonyms:`, `source:`, `Waveform:`, `Alias:`, `Path:`, `Command:`) colour only the label with the same overridable `StrdlConsoleKey` group used by sidebar key rows; values stay plain, typed arguments keep their own key/type groups, and a label wrapped alone on its line is still coloured. The local guides
+  colour their title, numbered steps, commands, widget calls, dotted config keys
+  and quoted literals so the technical tokens are easy to pick out from prose;
+  `<leader>` shortcuts are coloured as whole sequences such as `<leader>sE`,
+  not just the prefix. The info and dashboard guides colour their titles, field
+  labels and key hints.
+  Map, synth and file-preview floats colour their key hints, the filter and value
+  prompts colour their border titles, and the audio/choice picker colours its
+  key legend.
 - `console` — status, the Live set (state, provider, consent, session, attached,
   evaluating, auto-eval, visuals, muted and bounded recent evaluations), recent
   logs, advisory counters, and event schemas; keys in each subsection are
@@ -807,7 +820,7 @@ five sections:
   section, restores session-only edits to `setup()` defaults. None of these
   write a config file. Plugin-only editable settings
   keep their previous behaviour: boolean rows toggle on `<CR>`, other rows
-  prompt, and width and inline visuals apply immediately.
+  prompt, and width, relative numbers and inline visuals apply immediately.
 
    The `patterns` section is a directory tree and the `reference` catalogue is a
    set of foldable categories: `<CR>` or `o` toggles a folder/category, `h`
@@ -823,9 +836,10 @@ five sections:
    shrunk by other windows. Resource guides open in the code window; `q` or
    `<Esc>` in a guide closes it and returns focus to the sidebar.
 
-Section headings (`## ...`) are highlighted. Switch tabs with `1`–`5`,
-`<Tab>` / `<S-Tab>` or `<` / `>` for next / previous section, or a mouse click on
-the tab row. On the top row, `<Left>` / `<Right>` select one tab at a time
+Section headings (`## ...`) are highlighted; horizontal rules follow the sidebar's split-edge colour through the overridable `StrdlSidebarSeparator` group, and unselected tab titles use the muted, overridable `StrdlSidebarTabInactive` group while the active tab keeps `StrdlSidebarTab`. Switch tabs with `<Tab>` / `<S-Tab>`
+or `<` / `>` for next / previous section, or a mouse click on the tab row. Digits
+are deliberately not tab shortcuts: with relative line numbers on, `5j` or `3k`
+jumps that many useful rows. On the top row, `<Left>` / `<Right>` select one tab at a time
 (wrapping) without changing sections, and `<CR>` confirms the selection;
 elsewhere the arrows still move one character. Moving the cursor onto a reference method row opens an immediate LSP-style
 markdown hover placed beside the left edge of the sidebar, not over it. For
@@ -837,12 +851,12 @@ window or close the sidebar. `q` dismisses an open hover or preview float first;
 only a second `q` with no float open (or `<Esc>`) closes the sidebar. A dismissed
 float stays hidden through ordinary cursor movement, including `<Up>`/`<Down>`
 and `j`/`k`; press `K` to bring it back. `reference.sidebar.default_section`
-(default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. `follow_cursor` defaults to `true`: the Current row follows the word under the code cursor after a short debounce; set it to `false` to pin only through the API. Set `reference.sidebar.icons = false` to keep the built-in ASCII fallback glyphs even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh.
+(default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. `follow_cursor` defaults to `true`: the Current row follows the word under the code cursor after a short debounce; set it to `false` to pin only through the API. Set `reference.sidebar.icons = false` to keep the built-in ASCII fallback glyphs even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh. `relative_numbers` is a validated boolean key too, on by default: the sidebar shows relative line numbers and `n` toggles them for the session. The same toggle is an editable Settings row, and `strdl.sidebar.toggle_relative_numbers()` exposes it in Lua; none of these write a config file. The content split does not wrap rows, so the pinned header covers exactly the pinned buffer rows instead of letting Current appear again below it.
 `:StrdlSidebar <section>` opens the sidebar, switches tabs, and leaves the cursor
 in it. A small footer pinned to the bottom of the sidebar reads `Press ? for help` in yellow beneath a separator like the header. Press `?` in the
-sidebar for a floating list of every implemented keybind; `q`, `<Esc>`, or a
-cursor move closes it. On a pattern row, `S` opens that file in a vertical split, while `<CR>`
-opens it in the code window.
+sidebar for a floating list of every implemented keybind with the keys highlighted;
+`q`, `<Esc>`, or a cursor move closes it. On a pattern row, `S` opens that file in a vertical split, while `<CR>`
+opens it in the code window. On the Dashboard, Info and health, or Tutorial resource row, `S` opens that named scratch buffer in a vertical split. `<CR>` on Info and health, Dashboard or Tutorial opens that report in a guide float instead; `S` still opens the scratch buffer. `S` never changes the sidebar width: the code area is split as you arranged it.
 `:StrdlSidebar <word>` shows only a compact bottom-right popup with that
 word's reference detail; the full sidebar stays closed and the popup closes on
 cursor movement or `q` / `<Esc>` / `<CR>`. Use `strdl.sidebar.pin(word)` to set
@@ -990,7 +1004,7 @@ The complete, authoritative default schema and migration notes are in
 | Command | Purpose |
 | --- | --- |
 | `:Strdl` | Dashboard/overview of session, consent, and visual state |
-| `:StrdlInfo` | Show buffer, parser, LSP, runtime, and visual state |
+| `:StrdlInfo` | Show buffer, parser, LSP, runtime, and visual state in the read-only `strdl://info` scratch buffer |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer` |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |

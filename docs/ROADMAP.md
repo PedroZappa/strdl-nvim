@@ -402,8 +402,9 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 - **Depends on:** ADR-0040, ADR-0043, R-73 (manual checklist to be extended),
   R-74 for console data; archived R-62/R-63 for reference and data accessors.
 - **Exit criteria:**
-  - Tab row renders and switches with `1`–`5`, `<Tab>`, `<CR>`, and
-    `<LeftMouse>`; `:StrdlSidebar` leaves the cursor in the sidebar on open.
+  - Tab row renders and switches with `<Tab>` / `<S-Tab>`, `<` / `>`, `<CR>` on
+    a highlighted tab, and `<LeftMouse>`; digits are free for counted `j`/`k`
+    motions. `:StrdlSidebar` leaves the cursor in the sidebar on open.
   - Patterns lists trusted workspace/`.strudel` files recursively and opens
     without evaluating; sounds stays fetch-free while showing registered network
     map names; console is read-only; settings writes only allowlisted,
@@ -417,7 +418,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0043.
 - Remaining sub-items:
   - [ ] **Agent** — Keep the failures-first tab, section, settings-edit and web-REPL-row specs in the deterministic gate; re-run `NO_COLOR=1 make verify` and `git diff --check` at the release candidate.
-  - [ ] **Operator** — Execute the manual tab checklist via `make sidebar-manual` (S001–S030, including `1`–`5`, `<Tab>`, `<CR>`, `<LeftMouse>`, and `:StrdlSidebar` leaving the cursor in the sidebar on open) and record verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Operator** — Execute the manual tab checklist via `make sidebar-manual` (S001–S030, including `<Tab>` / `<S-Tab>`, `<CR>`, `<LeftMouse>`, counted `5j`/`3k` motions, and `:StrdlSidebar` leaving the cursor in the sidebar on open) and record verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
   - [ ] **Agent** — Resolve reported failures with regressions, then mark R-84 `Done` with the recorded verdicts.
 
 #### R-86 — Run and record the operator opt-in checks
@@ -727,6 +728,35 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   - [ ] **Agent** — Keep the failures-first tree, extras and window-QoL specs in the gate; re-run `NO_COLOR=1 make verify` and `git diff --check` at the release candidate.
   - [ ] **Operator** — Execute a fresh sidebar checklist via `make sidebar-manual` for S001-open, S003-detail, S006-filter, the open S015 note, and S024–S030; record verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
   - [ ] **Agent** — Resolve any reported failure with a regression and mark R-92 `Done` only with clean verdicts.
+
+#### R-93 — Reference entries for the remaining visual methods
+
+- [ ] **Status:** Proposed (P2). The seven inline widget calls are covered by
+  the curated Visual category; the remaining upstream visual methods are still
+  missing from the offline reference catalogue.
+- **Problem:** the offline reference is generated from `core`, `pattern`,
+  `tonal`, `webaudio` and `superdough` entries only. The `draw` package and the
+  other `visualization`-tagged upstream methods are filtered out, so they
+  cannot be browsed or hover-documented offline. Enabling the whole package
+  blindly would also pull in internal and debugging entries without deciding
+  what belongs in an editor reference.
+- **Outcome:** a bounded decision and implementation that adds the remaining
+  user-facing visual methods to the offline catalogue without changing the
+  runtime, protocol or config surface.
+- **Depends on:** ADR-0039 (curated Visual category amendment), ADR-0041.
+- **Exit criteria:**
+  - The exact upstream methods to include are listed with provenance and a
+    rationale for every excluded internal or debugging entry.
+  - `scripts/build-reference.mjs` and `lua/strdl/data/reference.json` carry
+    them with bounded prose, examples and tags; the generated-data gate checks
+    the result.
+  - The sidebar Reference tab, `:StrdlReference` and the editor reference
+    hover resolve the new entries, and `doc/strdl.txt` records the coverage.
+  - Deterministic gates stay green with no network access, new dependency or
+    protocol change.
+- **Evidence/owner:** [`scripts/build-reference.mjs`](../scripts/build-reference.mjs),
+  [`reference.json`](../lua/strdl/data/reference.json),
+  [`ADR-0039`](adr/0039-offline-strudel-reference-data.md).
 
 ### Explicitly deferred for v1.0.0
 

@@ -590,17 +590,18 @@ function M.info()
   }
 end
 
---- Display the structured info report in a Neovim UI window.
+--- Format the structured info report as human-readable lines.
 --
--- Renders `info()` as human-readable lines through `ui.show_lines` under the
--- name `strdl://info` with filetype `strdl-info`. When `ui.logs` is
--- `'quickfix'`, the quickfix list is opened as well so the report stays
--- visible. Returns the info table for programmatic callers.
--- @return table The same structured info object produced by `info()`.
+-- Uses the same layout as `show_info` so the sidebar guide and the scratch
+-- report stay in sync. Read-only: opens no window or buffer and changes no
+-- plugin state.
+-- @param table|nil info Structured info; defaults to a fresh `info()` snapshot.
+-- @return string[] Report lines beginning with the title.
 -- @see strdl.api.info
-function M.show_info()
-  local info = M.info()
-  local lines = {
+-- @see strdl.api.show_info
+function M.info_lines(info)
+  info = info or M.info()
+  return {
     'strdl.nvim info',
     '  session: ' .. info.session,
     '  neovim: ' .. info.neovim,
@@ -615,13 +616,27 @@ function M.show_info()
     '  auto-eval: ' .. tostring(info.auto_eval) .. ' muted: ' .. tostring(info.muted),
     '  visual: enable=' .. tostring(info.visual.enable) .. ' source=' .. visual_source(info.visual),
   }
-  -- Keep the report visible like :StrdlLogs: quickfix by default, scratch
-  -- buffer when the user prefers it. A one-shot notification disappears too
-  -- fast to read the session, parser, LSP, runtime and visual state.
-  local current_cfg = config.get() or config.defaults()
-  ui.show_lines('strdl://info', lines, 'strdl-info')
-  if current_cfg.ui.logs == 'quickfix' then
-    vim.cmd('copen')
+end
+
+--- Display the structured info report in a read-only scratch buffer.
+--
+-- Renders `info_lines(info)` in `strdl://info` with filetype `strdl-info`,
+-- using the Dashboard's scratch-buffer rendering and highlights. The report
+-- never touches the quickfix list or emits a notification, so the `ui.logs`
+-- preference does not affect it. Returns the info table for callers.
+-- @return table The same structured info object produced by `info()`.
+-- @see strdl.api.info
+-- @see strdl.api.info_lines
+-- @see strdl.dashboard.apply_highlights
+function M.show_info()
+  local info = M.info()
+  local lines = M.info_lines(info)
+  -- Render like the Dashboard: a persistent, read-only scratch buffer with
+  -- title, key/value and status highlights. A one-shot notification or a
+  -- quickfix entry disappears too fast to read this state.
+  local bufnr = ui.open_buffer('strdl://info', lines, 'strdl-info')
+  if bufnr then
+    dashboard_mod.apply_highlights(bufnr, lines, lines[1])
   end
   return info
 end

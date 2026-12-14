@@ -47,7 +47,7 @@ local api_names = {
   'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'go',
   'logs', 'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
   'toggle_auto_eval', 'auto_eval_enabled', 'set_save_eval', 'toggle_save_eval',
-  'save_eval_enabled', 'history', 'info', 'show_info',
+  'save_eval_enabled', 'history', 'info', 'info_lines', 'show_info',
   'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report', 'bootstrap',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',

@@ -354,6 +354,22 @@ local function wrap(text, width)
   return lines
 end
 
+--- Split a reference description into its source lines without reflowing.
+--
+-- The generated dataset already carries paragraph and list breaks as newlines.
+-- Re-wrapping here would add a second, arbitrary break at 72 columns that the
+-- float then wraps again at its own width, orphaning words between lines.
+-- @param any text Description text; nil becomes an empty string.
+-- @return string[] Source lines with blank lines preserved.
+-- @private
+local function description_lines(text)
+  local value = tostring(text or '')
+  if value == '' then
+    return {}
+  end
+  return vim.split(value, '\n', { plain = true })
+end
+
 --- Append a line to a bounded hover-context list.
 --
 -- Silently drops lines once the list reaches `MAX_LINES` so hover output stays
@@ -453,7 +469,7 @@ function M.detail(word)
     -- Legacy generated dataset: keep the original layout for v1 artifacts.
     add('strdl reference: ' .. tostring(entry.longname or entry.name))
     add('source: ' .. tostring(entry.source or 'core'))
-    for _, line in ipairs(wrap(entry.description, MAX_LINE_WIDTH)) do
+    for _, line in ipairs(description_lines(entry.description)) do
       add(line)
     end
     if entry.params and #entry.params > 0 then
@@ -481,7 +497,7 @@ function M.detail(word)
   if entry.synonyms and #entry.synonyms > 0 then
     add('Synonyms: ' .. table.concat(entry.synonyms, ', '))
   end
-  for _, line in ipairs(wrap(entry.description, MAX_LINE_WIDTH)) do
+  for _, line in ipairs(description_lines(entry.description)) do
     add(line)
   end
   if entry.params and #entry.params > 0 then

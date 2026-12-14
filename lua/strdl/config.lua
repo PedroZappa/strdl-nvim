@@ -143,8 +143,8 @@ local defaults = {
 
   reference = {
     sidebar = {
-      enable = true, width = 52, follow_cursor = true, default_section = 'reference',
-      icons = true,
+      enable = true, width = 54, follow_cursor = true, default_section = 'reference',
+      icons = true, relative_numbers = true,
     },
   },
 
@@ -567,6 +567,9 @@ local function validate(cfg)
     if type(cfg.reference.sidebar.icons) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'reference.sidebar.icons must be a boolean'
     end
+    if type(cfg.reference.sidebar.relative_numbers) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'reference.sidebar.relative_numbers must be a boolean'
+    end
     local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true }
     if type(cfg.reference.sidebar.default_section) ~= 'string'
       or not sections[cfg.reference.sidebar.default_section] then
@@ -893,6 +896,7 @@ local SETTABLE = {
   ['reference.sidebar.follow_cursor'] = true,
   ['reference.sidebar.default_section'] = true,
   ['reference.sidebar.icons'] = true,
+  ['reference.sidebar.relative_numbers'] = true,
   ['visual.enable'] = true,
   ['visual.image.fps'] = true,
   ['visual.image.max_frame_bytes'] = true,

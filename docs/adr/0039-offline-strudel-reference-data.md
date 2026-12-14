@@ -65,6 +65,29 @@ returns and all examples, with a taller editor-relative float.
 No runtime fetch, install, new protocol method or mandatory dependency is
 introduced. Regeneration remains opt-in and deterministic.
 
+## Amendment — curated inline visual widget entries (2026-12-14)
+
+The seven chained visual calls that strdl.nvim detects and paints inline
+(`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_spectrum`, `_pitchwheel` and
+the plugin-only `_animate`) are absent from the upstream `live-docs.json`
+dataset. They are registered by the pinned Strudel REPL, or added by
+strdl.nvim for `_animate`, but are not part of the vendored prose. The sidebar
+Reference tab, `:StrdlReference` picker and editor reference hover therefore
+reported `no offline reference entry` for them.
+
+`scripts/build-reference.mjs` now appends a small curated, deterministic set of
+entries for these methods under a new `Visual` category after the upstream
+filtering pass. They carry `source = 'strdl/visual.mjs'` to mark them as
+plugin-curated rather than vendored, and their descriptions record the pinned
+painter/analyser contract and the `:StrdlVisual` gate. This is a deliberate,
+bounded exception to the "no hand-written docs" alternative: upstream prose
+for these calls does not exist to derive from. No other upstream package is
+enabled, no protocol or config key changes, and regeneration stays opt-in.
+
+The remaining upstream visual methods (the `draw` package and the
+`visualization`-tagged core entries) are intentionally out of scope here and
+tracked as R-93 in `docs/ROADMAP.md`.
+
 ## Alternatives considered
 
 - **Rely on LSP hover alone:** no new data, but examples/synonyms may remain

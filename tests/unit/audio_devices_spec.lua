@@ -245,6 +245,29 @@ test.run('audio device picker filters and accepts a typed name', function()
   test.eq(chosen, 'Virtual Output', 'a custom sink name is accepted')
 end)
 
+test.run('audio device picker colours its key legend', function()
+  local _, bufnr = open_picker({ 'Built-in Audio' }, function() end)
+  if not bufnr then
+    return
+  end
+  local ns = vim.api.nvim_get_namespaces()['strdl_audio_devices_hint']
+  test.ok(ns ~= nil, 'hint namespace exists')
+  local texts = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    local line = vim.api.nvim_buf_get_lines(bufnr, mark[2], mark[2] + 1, false)[1] or ''
+    test.eq(mark[4].hl_group, 'StrdlConsoleKey', 'legend keys use the key highlight')
+    texts[#texts + 1] = line:sub(mark[3] + 1, mark[4].end_col)
+  end
+  for _, key in ipairs({ 'i', 'j/k', '<CR>', 'Esc' }) do
+    test.eq(vim.tbl_contains(texts, key), true, key .. ' is coloured in the legend')
+  end
+  test.eq(vim.tbl_contains(texts, 'filter'), false, 'action words stay plain')
+  local cancel = mapping(bufnr, 'n', '<Esc>')
+  if cancel then
+    cancel()
+  end
+end)
+
 test.run('audio device picker cancels without changing the setting', function()
   local chosen = 'unset'
   local _, bufnr = open_picker({ 'Built-in Audio' }, function(value) chosen = value end)
