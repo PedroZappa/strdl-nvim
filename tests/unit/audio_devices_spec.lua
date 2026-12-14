@@ -355,20 +355,57 @@ test.run('audio device filter keeps the cursor at the end of the query', functio
   local start_filter = mapping(bufnr, 'n', 'i')
   test.ok(start_filter ~= nil, 'i opens the filter row')
   start_filter()
+  -- startinsert! appends after the prompt so typing does not overwrite the
+  -- space in `> ` and leave a trailing space in the query.
+  test.eq(vim.api.nvim_win_get_cursor(win)[2], 2,
+    'the filter starts at the end of the empty prompt')
   vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, { '> u' })
   vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
-  test.eq(vim.api.nvim_win_get_cursor(win)[2], 2,
+  test.eq(vim.api.nvim_win_get_cursor(win)[2], 3,
     'the first typed character leaves the cursor after the query')
   vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, { '> usb' })
   vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
   test.eq(vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)[1], '> usb',
     'the rendered prompt keeps the typed text')
-  test.eq(vim.api.nvim_win_get_cursor(win)[2], 4,
+  test.eq(vim.api.nvim_win_get_cursor(win)[2], 5,
     'continued typing stays at the end of the query')
   local cancel = mapping(bufnr, 'i', '<Esc>')
   if cancel then
     cancel()
   end
+end)
+
+test.run('audio device filter matches a device name typed at the prompt', function()
+  local chosen = 'unset'
+  local win, bufnr = open_picker({ 'Built-in Audio', 'USB Headset' }, function(value)
+    chosen = value
+  end)
+  if not bufnr then
+    return
+  end
+  local start_filter = mapping(bufnr, 'n', 'i')
+  test.ok(start_filter ~= nil, 'i opens the filter row')
+  start_filter()
+
+  -- Mimic insert-mode typing: insert each character at the cursor the way
+  -- Neovim does, then let the picker's TextChangedI handler re-filter. Before
+  -- the cursor fix the first character landed before the `> ` space, leaving a
+  -- trailing space in the query so every device disappeared.
+  for _, ch in ipairs({ 'B', 'u', 'i', 'l', 't', '-', 'i', 'n', ' ', 'A', 'u', 'd', 'i', 'o' }) do
+    local col = vim.api.nvim_win_get_cursor(win)[2]
+    vim.api.nvim_buf_set_text(bufnr, 0, col, 0, col, { ch })
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+  end
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(lines[1], '> Built-in Audio', 'typed characters keep their order after the prompt')
+  test.eq(vim.tbl_contains(lines, '  Built-in Audio'), true,
+    'typing the exact device name keeps it in the list')
+
+  local apply = mapping(bufnr, 'i', '<CR>')
+  apply()
+  local choose = mapping(bufnr, 'n', '<CR>')
+  choose()
+  test.eq(chosen, 'Built-in Audio', 'the typed device name can be selected')
 end)
 
 test.finish()

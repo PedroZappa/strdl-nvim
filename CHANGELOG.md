@@ -7,6 +7,15 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Hovering or pressing `K` on a Console row now opens a markdown float beside
+  the sidebar explaining that status key, counter, log level or event schema,
+  including the event's required and optional payload fields. Regressions cover
+  the row-level detail and that other tabs keep their own hover content.
+- The sidebar's `Add custom sample map` URL prompt now starts pre-filled with
+  `https://` and puts the caret after both slashes, so typing a URL no longer
+  inserts between them; `http://` and `github:` URLs are still accepted. A
+  regression starts from normal mode and checks the pre-filled value and
+  cursor column (it failed with the caret on the second slash).
 - `:StrdlInfo` now renders in the read-only `strdl://info` scratch buffer with
   the Dashboard's title, key/value and status highlights instead of the
   quickfix list. `ui.logs` no longer redirects this report, and field
@@ -34,6 +43,7 @@ published on 2026-11-30 at release commit `e330338`.
   for those calls. The remaining upstream visual methods are tracked as R-93.
 
 - The sidebar now shows relative line numbers by default (`reference.sidebar.relative_numbers = true`, session-only). Press `n`, toggle the `sidebar relative_numbers` Settings row, or call `strdl.sidebar.toggle_relative_numbers()` to turn them off and back on; the window options apply immediately and Reset Settings restores the default. The `?` key help lists `n`, and regressions cover the default, validation, the key, the API, the Settings row and Reset.
+- The sidebar minimum width is now 36 columns so the five tab titles wrap into at most two rows without splitting a title and single-column reference entries, including with double-width icons, never wrap. `setup()`, `M.resize()`, mouse drags and `+`/`-` all clamp to that bound; config validation rejects narrower widths. Tab clicks, `<CR>`, hover and navigation work on either wrapped row.
 - After clearing the sidebar filter with `/` and an unedited Enter, cancelling the next filter prompt with `<Esc>` or `<C-c>` now restores that last query instead of an empty filter. A failures-first regression covers apply, clear and both cancel paths.
 - Every float the sidebar opens now carries readable, overridable highlights.
   The Inline visuals and Image backend setup guides colour their titles,
@@ -305,6 +315,14 @@ published on 2026-11-30 at release commit `e330338`.
   200×200 snapshot, so it cannot reproduce upstream's scrolling waterfall or
   fscope fade. Measured matrix hashes and the live two-spectrum result are in
   `docs/TEST_PLAN.md`; see `docs/SPECTRUM_PARITY_MANUAL.md`.
+
+### Fixed
+
+- Typing in the Audio Output Device filter no longer hides every device. `i`
+  now appends after the `> ` prompt and the re-filter cursor returns to the end
+  of the line, so the query keeps the typed characters in order with no stray
+  trailing space. A regression types a full device name at the prompt and
+  checks it stays in the list and can be selected.
 
 ### Removed
 

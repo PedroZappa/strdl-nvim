@@ -117,7 +117,7 @@ test.run('sidebar config is enabled by default and validated', function()
     sidebar = { follow_cursor = false },
   } }), true, 'cursor follow can be disabled')
   test.eq(config.setup({ config_version = 1, reference = {
-    sidebar = { enable = true, width = 24, follow_cursor = true },
+    sidebar = { enable = true, width = 36, follow_cursor = true },
   } }), true, 'sidebar config is accepted')
   test.eq(config.setup({ config_version = 1, reference = {
     sidebar = { enable = true, width = 4 },
@@ -157,7 +157,16 @@ test.run('sidebar build renders bounded sections from real data', function()
   sidebar.setup({ enable = true, width = 40 })
   local lines, entry_at, resource_at = sidebar.build()
   test.eq(contains(lines, '## Current'), true, 'current section is present')
-  test.eq(lines[3], '## Current', 'Current follows the tab separator without a blank line')
+  local separator_row
+  for index, line in ipairs(lines) do
+    if line:match('^[─-]+$') then
+      separator_row = index
+      break
+    end
+  end
+  test.ok(separator_row ~= nil, 'header separator is present')
+  test.eq(lines[separator_row + 1], '## Current',
+    'Current follows the tab separator without a blank line')
   test.eq(contains(lines, '## Reference'), true, 'reference section')
   test.eq(contains(lines, '## Resources'), true, 'resources section')
   test.eq(contains(lines, '## Live Set'), false, 'live set is not in the reference tab')
@@ -508,7 +517,14 @@ test.run('sidebar.focus moves the cursor to the active tab in the sidebar', func
   test.eq(sidebar.focus(), true, 'focus succeeds')
   test.eq(vim.api.nvim_get_current_win(), winid, 'cursor moves into the sidebar')
   local cursor = vim.api.nvim_win_get_cursor(winid)
-  test.eq(cursor[1], 1, 'cursor lands on the tab row')
+  local active_row
+  for index, line in ipairs(vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(winid), 0, -1, false)) do
+    if line:find('[Console]', 1, true) then
+      active_row = index
+      break
+    end
+  end
+  test.eq(cursor[1], active_row, 'cursor lands on the active tab row')
   test.ok(cursor[2] > 0, 'cursor lands on the active tab')
   sidebar.close()
   test.eq(sidebar.focus(), false, 'focus fails when the sidebar is closed')
@@ -1824,7 +1840,7 @@ test.run('settings notes wrap to the sidebar width and reflow on resize', functi
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
-  sidebar.setup({ enable = true, width = 24, default_section = 'settings' })
+  sidebar.setup({ enable = true, width = 36, default_section = 'settings' })
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened on settings')
 
@@ -1863,7 +1879,7 @@ test.run('settings notes wrap to the sidebar width and reflow on resize', functi
   local narrow = note_parts()
   test.ok(#narrow > 2, 'notes wrap into multiple rows when narrow')
   for _, line in ipairs(narrow) do
-    test.ok(vim.fn.strdisplaywidth(line) <= 24, 'note row fits the narrow sidebar: ' .. line)
+    test.ok(vim.fn.strdisplaywidth(line) <= 36, 'note row fits the narrow sidebar: ' .. line)
     test.eq(line:sub(1, 2), '  ', 'wrapped rows keep the indentation')
   end
   test.eq(contains(narrow, 'session-only; width, relative numbers and visuals apply immediately'), false,
@@ -2775,6 +2791,38 @@ test.run('sound and settings floats colour their key/value labels', function()
   end
 
   sidebar.close()
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('custom sample map URL prompt starts with https://', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'sounds' })
+  local winid = sidebar.open()
+  vim.api.nvim_set_current_win(winid)
+  -- Start from normal mode: an insert-mode session would allow an end-of-line
+  -- cursor column and hide the clamping this regression checks.
+  vim.cmd('stopinsert')
+
+  sidebar.add_custom_map()
+  local input = buffer_by_name('strdl://sidebar/input')
+  test.ok(input ~= nil, 'URL input float is open')
+  local lines = vim.api.nvim_buf_get_lines(input, 0, -1, false)
+  test.eq(lines[1], 'https://', 'URL input is pre-filled with https://')
+  local input_win
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_win_get_buf(win) == input then
+      input_win = win
+      break
+    end
+  end
+  test.ok(input_win ~= nil, 'URL input float window exists')
+  local cursor = vim.api.nvim_win_get_cursor(input_win)
+  test.eq(cursor[2], #'https://', 'cursor sits after the pre-filled https://')
+
+  press_input('<Esc>')
   sidebar.shutdown()
   reference.setup({ path = fixture })
 end)
@@ -5028,6 +5076,60 @@ test.run('default width fits the tab row and a separator divides the header', fu
   sidebar.shutdown()
 end)
 
+test.run('minimum width keeps tab titles and method rows unwrapped', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  test.eq(config.setup({ config_version = 1, reference = { sidebar = { width = 20 } } }), false,
+    'width below the readable minimum is rejected')
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 20, default_section = 'reference' })
+  test.eq(sidebar.status().width, 36, 'setup clamps to the readable minimum')
+  local lines = sidebar.build()
+  local joined = (lines[1] or '') .. '|' .. (lines[2] or '')
+  for _, name in ipairs({ 'Patterns', 'Sounds', 'Reference', 'Console', 'Settings' }) do
+    test.eq(joined:find(name, 1, true) ~= nil, true, name .. ' stays whole in the wrapped header')
+  end
+  test.eq(joined:find('[Reference]', 1, true) ~= nil, true,
+    'the active tab keeps its brackets across the wrap')
+  test.ok(vim.fn.strdisplaywidth(lines[1]) <= 36, 'first tab row fits the minimum width')
+  test.ok(vim.fn.strdisplaywidth(lines[2]) <= 36, 'second tab row fits the minimum width')
+  test.ok((lines[3] or ''):match('^[─-]+$') ~= nil, 'separator follows the wrapped header')
+  local method_rows = 0
+  for index, line in ipairs(lines) do
+    if line:find('^    %S+ ') then
+      method_rows = method_rows + 1
+      test.ok(vim.fn.strdisplaywidth(line) <= 36, 'method row ' .. index .. ' fits without wrapping')
+    end
+  end
+  test.ok(method_rows > 0, 'single-column methods render at the minimum width')
+  sidebar.shutdown()
+end)
+
+test.run('wrapped tab rows stay clickable and confirmable', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 36, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened at the minimum width')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  vim.api.nvim_set_current_win(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local row, col
+  for index = 1, 2 do
+    local found = lines[index] and lines[index]:find('Settings', 1, true)
+    if found then
+      row, col = index, found - 1
+    end
+  end
+  test.ok(row ~= nil and row > 1, 'a tab title lives on the second header row')
+  vim.api.nvim_win_set_cursor(winid, { row, col })
+  sidebar_keymap(bufnr)['<CR>']()
+  test.eq(sidebar.status().section, 'settings', '<CR> on the wrapped row switches section')
+  sidebar.close()
+end)
+
 test.run('header tab row stays centered as the sidebar widens', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
@@ -5524,6 +5626,91 @@ test.run('git markers use distinct highlight groups', function()
   vim.fn.systemlist = original_systemlist
   workspace.is_trusted = original_trusted
   workspace.root = original_root
+end)
+
+test.run('console rows explain their values in the hover float', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 60, default_section = 'console' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on console')
+  vim.api.nvim_set_current_win(winid)
+
+  --- Report whether text contains a substring, ignoring all whitespace.
+  --
+  -- Hover floats wrap into the space left of the split, so line breaks must
+  -- not affect the comparison.
+  -- @param content any Text coerced with `tostring`.
+  -- @param needle any Substring coerced with `tostring`.
+  -- @return boolean True when the whitespace-free texts match.
+  -- @private
+  local function has(content, needle)
+    local flat = tostring(content):gsub('%s+', '')
+    return flat:find(tostring(needle):gsub('%s+', ''), 1, true) ~= nil
+  end
+
+  --- Hover a rendered row and return the resulting float's lines.
+  -- @param needle string Row text matched by substring.
+  -- @return string[]|nil Float buffer lines, or nil when no row/float was found.
+  -- @private
+  local function hover_on_row(needle)
+    local target
+    for index, line in ipairs(sidebar.build()) do
+      if line:find(needle, 1, true) then
+        target = index
+        break
+      end
+    end
+    test.ok(target ~= nil, 'row found: ' .. needle)
+    if not target then
+      return nil
+    end
+    vim.api.nvim_win_set_cursor(winid, { target, 4 })
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.hover_cursor(), true, 'cursor hover opens on ' .. needle)
+    for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local seen = false
+      for _, existing in ipairs(before) do
+        if existing == candidate then
+          seen = true
+        end
+      end
+      if not seen then
+        return vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(candidate), 0, -1, false)
+      end
+    end
+    test.ok(false, 'hover float exists')
+    return nil
+  end
+
+  local lines = hover_on_row('  state: ')
+  if lines then
+    local content = table.concat(lines, '\n')
+    test.ok(has(content, '# state'), 'hover titles the status key')
+    test.ok(has(content, 'no helper has connected'), 'hover explains the state field')
+    test.ok(has(content, 'R refreshes this section'), 'hover marks the row read-only')
+  end
+
+  lines = hover_on_row('  StrdlLog')
+  if lines then
+    local content = table.concat(lines, '\n')
+    test.ok(has(content, '# StrdlLog'), 'hover titles the event schema')
+    test.ok(has(content, 'Required fields: version, event, level, message, session, time'),
+      'hover lists the required payload fields')
+    test.ok(has(content, 'Optional fields: data'), 'hover lists the optional payload fields')
+  end
+
+  -- Row metadata is rebuilt per section, so other tabs keep their own hovers.
+  sidebar.set_section('settings')
+  lines = hover_on_row('  enable: ')
+  if lines then
+    local content = table.concat(lines, '\n')
+    test.ok(has(content, 'Config path: reference.sidebar.enable'),
+      'settings hover is unchanged')
+    test.ok(has(content, 'Master switch'), 'settings hover keeps its explanation')
+  end
+  sidebar.close()
 end)
 
 test.run('console renders one labeled value per line', function()
@@ -6228,6 +6415,7 @@ test.run('Current row wraps to the sidebar width and highlights the method key',
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 32 })
+  test.eq(sidebar.status().width, 36, 'too-narrow width is clamped to the readable minimum')
   sidebar.pin('note')
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
@@ -6247,7 +6435,7 @@ test.run('Current row wraps to the sidebar width and highlights the method key',
   test.ok(first ~= nil and last ~= nil, 'Current section is bounded')
   test.ok(#rows > 1, 'the description wraps instead of overflowing')
   for _, row in ipairs(rows) do
-    test.ok(vim.fn.strdisplaywidth(lines[row]) <= 32,
+    test.ok(vim.fn.strdisplaywidth(lines[row]) <= 36,
       'Current row ' .. row .. ' fits the sidebar width')
   end
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']

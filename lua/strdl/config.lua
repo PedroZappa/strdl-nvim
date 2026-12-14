@@ -22,6 +22,14 @@ M.PROTOCOL_VERSION = 'strdl/1'
 --- Only accepted root `config_version`; other values fail validation.
 M.CONFIG_VERSION = 1
 
+--- Narrowest sidebar width that still renders every tab title and method name.
+--
+-- The tab titles wrap into at most two rows, so they need about 27 columns.
+-- A single-column reference entry needs the four-column gutter, a double-width
+-- icon, one space and the longest offline method name (29 cells), or 36 cells.
+-- The larger constraint wins; narrower widths would clip or wrap entries.
+M.MIN_SIDEBAR_WIDTH = 36
+
 --- Canonical default configuration tree.
 --
 -- Every schema group and subgroup has a value here, so partial user configs
@@ -558,8 +566,9 @@ local function validate(cfg)
       last_errors[#last_errors + 1] = 'reference.sidebar.enable must be a boolean'
     end
     if not positive_number(cfg.reference.sidebar.width)
-      or cfg.reference.sidebar.width < 20 or cfg.reference.sidebar.width > 100 then
-      last_errors[#last_errors + 1] = 'reference.sidebar.width must be between 20 and 100'
+      or cfg.reference.sidebar.width < M.MIN_SIDEBAR_WIDTH or cfg.reference.sidebar.width > 100 then
+      last_errors[#last_errors + 1] = 'reference.sidebar.width must be between '
+        .. M.MIN_SIDEBAR_WIDTH .. ' and 100'
     end
     if type(cfg.reference.sidebar.follow_cursor) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'reference.sidebar.follow_cursor must be a boolean'

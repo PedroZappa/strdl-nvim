@@ -289,6 +289,7 @@ export const CASES = Object.freeze([
       'Run :vertical resize 60 and confirm the window widens',
       'Use <C-w>>, <C-w><, or + / - inside the sidebar and confirm it resizes',
       'Drag the split border or the sidebar left edge with the mouse and confirm the width follows',
+      'Try shrinking below 36 columns and confirm the width is clamped, tab titles stay whole in at most two rows and reference entries do not wrap',
     ],
     check: 'normal resize commands and mouse drags change the sidebar width',
   },

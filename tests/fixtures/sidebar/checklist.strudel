@@ -30,7 +30,7 @@
 //     S014 console    :StrdlSidebar console; Live set, keys, schemas one per line, R refreshes
 //     S015 settings   groups, hover, toggles/prompts, sidebar relative_numbers + n, More Settings, Zen Mode, Reset Settings
 //     S016 hover      cursor move / K shows wrapped, coloured detail left of the sidebar; K on a resource row details it without activating
-//     S017 resize     :vertical resize 60, <C-w>>/<C-w><, + / -, mouse drag
+//     S017 resize     :vertical resize 60, <C-w>>/<C-w><, + / -, mouse drag; below 36 clamps
 //     S018 reference  :StrdlReference picker, <C-i> inserts the example
 //     S019 visuals    :StrdlVisual on/off toggles visual state in :StrdlInfo
 //     S020 tree       o/h/l expand and collapse; <Tab> still switches tabs

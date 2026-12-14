@@ -68,7 +68,7 @@ export default [
         'S014-console': ['Live set', 'advisory counters', 'event schemas', 'R'],
         'S015-settings': ['Audio', 'Appearance', 'Editor', 'Behaviour', 'read-only', 'sidebar relative_numbers', 'More Settings', 'Zen Mode', 'Reset Settings'],
         'S016-hover': ['left of the sidebar', 'return types', 'key labels', 'wrap', 'resource row'],
-        'S017-resize': ['<C-w>>', '+', 'mouse drag'],
+        'S017-resize': ['<C-w>>', '+', 'mouse drag', '36 columns'],
         'S018-reference-picker': ['fuzzy float picker', '<C-i>'],
         'S019-visual-gate': ['on|off|toggle'],
         'S020-tree': ['o', 'h', 'l', '<Tab>'],

@@ -468,16 +468,16 @@ function M.pick(opts, callback)
 
   --- Enter insert mode on the filter row for incremental typing.
   --
-  -- Places the cursor at the end of the current query.
+  -- Appends at the end of the filter row so the first character goes after the
+  -- `> ` prompt instead of before its trailing space, which would leave a
+  -- stray space in the query and hide every device.
   -- @private
   local function start_filter()
     editing = true
     if vim.api.nvim_win_is_valid(winid) then
       pcall(vim.api.nvim_win_set_cursor, winid, { 1, 0 })
-      local column = math.min(#query + 2, math.max(0, #('> ' .. query) - 1))
-      pcall(vim.api.nvim_win_set_cursor, winid, { 1, column })
     end
-    vim.cmd('startinsert')
+    vim.cmd('startinsert!')
   end
 
   local opts_map = { buffer = bufnr, silent = true, nowait = true }
@@ -544,9 +544,11 @@ function M.pick(opts, callback)
       render_lines()
       if vim.api.nvim_win_is_valid(winid) then
         -- Rewriting the buffer moves the cursor before the prompt prefix in
-        -- insert mode. Put it back at the end of the query so typing continues.
+        -- insert mode. Restore it past the last byte: in insert mode that is
+        -- the end of the line, so typed characters append in order instead of
+        -- being inserted before the last query character.
         local prompt = '> ' .. query
-        pcall(vim.api.nvim_win_set_cursor, winid, { 1, math.max(0, #prompt - 1) })
+        pcall(vim.api.nvim_win_set_cursor, winid, { 1, #prompt })
       end
     end,
   })

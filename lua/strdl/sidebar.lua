@@ -153,6 +153,8 @@ local METHOD_LEFT_COL = 4
 local MIN_METHOD_COL_WIDTH = 22
 local METHOD_COL_GAP = 2
 local MAX_METHOD_COLS = 4
+-- The minimum is owned by config so setup validation and live resizing agree.
+local MIN_WIDTH = config.MIN_SIDEBAR_WIDTH
 local GLYPHS = {
   dir_open = '▾', dir_closed = '▸', folder = '󰉋', file = '🌀', separator = '─',
 }
@@ -936,6 +938,7 @@ state = {
   icons = true,
   origin_win = nil,
   tab_spans = {},
+  tab_rows = {},
   tab_line = nil,
   tab_index = 1,
   hover_win = nil,
@@ -1202,36 +1205,152 @@ local function pad_to_display(text, col)
   return width >= col and text or (text .. string.rep(' ', col - width))
 end
 
---- Append the centered section tab row and separator.
+--- Build the display label for one section tab.
 --
--- Records each section's byte span in `state.tab_spans` and the row number in
--- `state.tab_line` for mouse and cursor hit-testing. Mutates both the supplied
--- line list and sidebar state.
+-- The active section is bracketed; inactive titles keep a space on each side.
+-- @param string section Section key from `SECTIONS`.
+-- @return string Tab label.
+-- @private
+local function tab_label(section)
+  local name = section:sub(1, 1):upper() .. section:sub(2)
+  return section == state.section and ('[' .. name .. ']') or (' ' .. name .. ' ')
+end
+
+--- Join a consecutive slice of tab parts into one row's text.
+-- @param table[] parts Tab parts with `label` and `section`.
+-- @param number from First index in the slice.
+-- @param number to Last index in the slice.
+-- @return string Tab row text.
+-- @private
+local function tab_row_text(parts, from, to)
+  local chunks = {}
+  for index = from, to do
+    if index > from then
+      chunks[#chunks + 1] = '|'
+    end
+    chunks[#chunks + 1] = parts[index].label
+  end
+  return table.concat(chunks)
+end
+
+--- Split the tab titles into one or two rows that fit the sidebar width.
+--
+-- Splits only at separators, so a title is never broken. A two-row layout is
+-- used when the full row overflows; the split with the smallest widest row
+-- keeps both halves readable. An impossible split keeps the single row.
+-- @param table[] parts Tab parts in section order.
+-- @return table[][] One or two lists of tab parts.
+-- @private
+local function tab_row_groups(parts)
+  if display_width(tab_row_text(parts, 1, #parts)) <= state.width then
+    return { parts }
+  end
+  local best
+  for split = 1, #parts - 1 do
+    local left = tab_row_text(parts, 1, split)
+    local right = tab_row_text(parts, split + 1, #parts)
+    local left_width, right_width = display_width(left), display_width(right)
+    if left_width <= state.width and right_width <= state.width then
+      local cost = math.max(left_width, right_width)
+      if not best or cost < best.cost then
+        best = { cost = cost, split = split }
+      end
+    end
+  end
+  if not best then
+    return { parts }
+  end
+  --- Copy a slice of the tab parts.
+  -- @param number from First index.
+  -- @param number to Last index.
+  -- @return table[] Part slice.
+  -- @private
+  local function slice(from, to)
+    local out = {}
+    for index = from, to do
+      out[#out + 1] = parts[index]
+    end
+    return out
+  end
+  return { slice(1, best.split), slice(best.split + 1, #parts) }
+end
+
+--- Append the centered section tab rows and separator.
+--
+-- Titles wrap into at most two rows when they do not fit one line. Each part's
+-- byte span and row are recorded in `state.tab_spans`; `state.tab_line` is the
+-- first row and `state.header_last` counts the pinned tab rows plus separator.
+-- Mutates both the supplied line list and sidebar state.
 -- @param string[] lines Accumulator of rendered lines.
 -- @private
 local function add_tab_row(lines)
-  local text = ''
-  local spans = {}
+  local parts = {}
   for _, section in ipairs(SECTIONS) do
-    if #spans > 0 then
-      text = text .. '|'
-    end
-    local name = section:sub(1, 1):upper() .. section:sub(2)
-    local label = section == state.section and ('[' .. name .. ']') or (' ' .. name .. ' ')
-    local start_col = #text + 1
-    text = text .. label
-    spans[#spans + 1] = { start = start_col, stop = #text, section = section }
+    parts[#parts + 1] = { label = tab_label(section), section = section }
   end
-  local width = math.max(state.width, display_width(text))
-  local pad = math.floor((width - display_width(text)) / 2)
-  lines[#lines + 1] = string.rep(' ', pad) .. text
-  for _, span in ipairs(spans) do
-    span.start = span.start + pad
-    span.stop = span.stop + pad
+  local spans, rows = {}, {}
+  local header_width = state.width
+  for _, group in ipairs(tab_row_groups(parts)) do
+    local text = ''
+    for _, part in ipairs(group) do
+      if text ~= '' then
+        text = text .. '|'
+      end
+      local start_col = #text + 1
+      text = text .. part.label
+      spans[#spans + 1] = {
+        start = start_col, stop = #text, section = part.section, row = #lines + 1,
+      }
+    end
+    local width = math.max(state.width, display_width(text))
+    header_width = math.max(header_width, width)
+    local pad = math.floor((width - display_width(text)) / 2)
+    lines[#lines + 1] = string.rep(' ', pad) .. text
+    for _, span in ipairs(spans) do
+      if span.row == #lines then
+        span.start = span.start + pad
+        span.stop = span.stop + pad
+      end
+    end
+    rows[#rows + 1] = #lines
   end
   state.tab_spans = spans
-  state.tab_line = #lines
-  lines[#lines + 1] = string.rep(glyph('separator'), width)
+  state.tab_rows = rows
+  state.tab_line = rows[1]
+  state.header_last = #rows + 1
+  lines[#lines + 1] = string.rep(glyph('separator'), header_width)
+end
+
+--- Report whether a buffer row is one of the tab rows.
+-- @param number|nil line 1-based row to check.
+-- @return boolean True on a tab row.
+-- @private
+local function is_tab_row(line)
+  for _, row in ipairs(state.tab_rows or {}) do
+    if row == line then
+      return true
+    end
+  end
+  return false
+end
+
+--- Find the tab span under a row and column.
+-- @param number|nil line 1-based row.
+-- @param number|nil column Cursor column (zero-based when `zero_based`).
+-- @param boolean|nil zero_based Whether `column` came from `nvim_win_get_cursor`.
+-- @return table|nil Matching span with `section`, `start`, `stop` and `row`.
+-- @private
+local function tab_span_at(line, column, zero_based)
+  if type(line) ~= 'number' or type(column) ~= 'number' then
+    return nil
+  end
+  local col = zero_based and column + 1 or column
+  for _, span in ipairs(state.tab_spans or {}) do
+    if span.row == line and col >= span.start and col <= span.stop then
+      return span
+    end
+  end
+  return nil
 end
 
 --- Return the overlay footer width.
@@ -1961,26 +2080,50 @@ local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_a
   key_at[#lines] = { col = 4, len = #add_label }
 end
 
+-- Local explanations for console keys, used by the hover float. They mirror
+-- doc/strdl.txt and SPEC.md; nothing here reads a file or fetches docs.
+local CONSOLE_DETAIL = {
+  state = 'Runtime session state reported by the active provider. `absent` means no helper has connected.',
+  provider = 'Backend selected in config: `headless` (hidden Node/Chromium helper), `custom` or `noop`. A change applies to the next session.',
+  consent = 'Audio consent for this session: `not granted`, `prompt configured` or `granted`. Audio starts only after :StrdlEnableAudio / strdl.grant_autoplay().',
+  session = 'Identifier of the current runtime session; the default comes from config.',
+  evaluating = 'True while an evaluation is in flight in the hidden runtime.',
+  pending = 'True while an eval request is queued behind another one; the in-flight policy is `latest`.',
+  logs = 'Count of bounded runtime log entries kept in the local ring buffer; :StrdlLogs shows the entries.',
+  attached = 'True when the client is attached to the helper transport. `disconnect` detaches without killing the helper.',
+  ['auto-eval'] = 'Auto-eval mode: `refresh_only` refreshes a running set only; `autostart` is opt-in and still requires audio consent.',
+  visuals = 'True when inline image visuals are enabled for Strudel code.',
+  muted = 'True when the active session is muted. Muting does not change audio consent.',
+  ['recent evaluations'] = 'Up to three most recent evaluations with scope, buffer number and success flag; history is bounded by runtime.history.max_entries.',
+  eval = 'Advisory local eval counter: triggered, completed, cancelled and superseded evaluations. Never transmitted.',
+  frame = 'Advisory local frame counter: frames received, queued, dropped and decoded. Never transmitted.',
+  event = 'Advisory local event counter: events received, dispatched, dropped and emitted as user autocmds. Never transmitted.',
+}
+
 --- Render runtime status, live set, logs and advisory counters.
 --
 -- Collects each subsection through `pcall` so a failing subsystem renders an
 -- `unavailable` line instead of breaking the sidebar. All data is read-only;
--- `R` refreshes this section.
+-- `R` refreshes this section. Every labelled row also receives a local
+-- explanation in `console_at` for the hover float.
 -- @param string[] lines Accumulator of rendered lines.
 -- @param function add Appender used instead of writing `lines` directly.
 -- @param function section Section-title callback.
 -- @param table key_at Row-to-key metadata map to populate.
+-- @param table console_at Row-to-detail metadata map to populate.
 -- @private
-local function render_console(lines, add, section, key_at)
+local function render_console(lines, add, section, key_at, console_at)
   --- Append a labelled key/value console row.
   --
-  -- Records the label span in `key_at` for highlighting and navigation.
+  -- Records the label span in `key_at` for highlighting and its explanation in
+  -- `console_at` for hover.
   -- @param string name Key label.
   -- @param any value Display value.
   -- @private
   local function add_key(name, value)
     add('  ' .. name .. ': ' .. tostring(value))
     key_at[#lines] = { col = 2, len = #name }
+    console_at[#lines] = { label = name, detail = CONSOLE_DETAIL[name] }
   end
   section('Console')
   local ok_status, live = pcall(status_module.build, {})
@@ -1999,13 +2142,15 @@ local function render_console(lines, add, section, key_at)
   section('Live Set')
   --- Append a labelled live-set row.
   --
-  -- Shows a trailing colon when the value is nil and records the label span.
+  -- Shows a trailing colon when the value is nil and records the label span
+  -- and hover explanation.
   -- @param string name Key label.
   -- @param any value Display value.
   -- @private
   local function add_live_key(name, value)
     add('  ' .. name .. (value ~= nil and (': ' .. tostring(value)) or ':'))
     key_at[#lines] = { col = 2, len = #name }
+    console_at[#lines] = { label = name, detail = CONSOLE_DETAIL[name] }
   end
   local ok_live, live = pcall(function()
     return dashboard.state() or {}
@@ -2047,6 +2192,10 @@ local function render_console(lines, add, section, key_at)
       local level = tostring(entry.level or 'info')
       add('  ' .. level .. ' ' .. first_line(entry.message, 36))
       key_at[#lines] = { col = 2, len = #level }
+      console_at[#lines] = {
+        label = level .. ' log',
+        detail = 'Structured level from the bounded local runtime log ring buffer (info, warn, error, debug). :StrdlLogs shows the full entries.',
+      }
     end
   else
     add('  unavailable')
@@ -2064,14 +2213,25 @@ local function render_console(lines, add, section, key_at)
   end
 
   section('Event Schemas')
+  local schemas = events.schemas() or {}
   local names = {}
-  for name in pairs(events.schemas() or {}) do
+  for name in pairs(schemas) do
     names[#names + 1] = name
   end
   table.sort(names)
   for _, name in ipairs(names) do
     add('  ' .. name)
     key_at[#lines] = { col = 2, len = #name }
+    local schema = schemas[name]
+    local detail = 'User autocommand emitted by strdl.nvim; every payload carries version `strdl/1`.'
+    if schema then
+      detail = detail .. '\nRequired fields: ' .. table.concat(schema.required or {}, ', ')
+      local optional = schema.optional or {}
+      if #optional > 0 then
+        detail = detail .. '\nOptional fields: ' .. table.concat(optional, ', ')
+      end
+    end
+    console_at[#lines] = { label = name, detail = detail }
   end
   add('  R refreshes this section')
 end
@@ -2117,7 +2277,7 @@ end
 -- user manual and doc/strdl.txt; nothing here reads a file or fetches docs.
 local SETTING_DETAIL = {
   ['reference.sidebar.enable'] = 'Master switch for the native tabbed sidebar. Enabled by default; set false in setup() to hide it.',
-  ['reference.sidebar.width'] = 'Sidebar width in columns (20-100). Use +/- or drag the left edge; the session-only edit applies immediately.',
+  ['reference.sidebar.width'] = 'Sidebar width in columns (' .. MIN_WIDTH .. '-100). Narrower values are clamped so tab titles and single-column method names stay readable. Use +/- or drag the left edge; the session-only edit applies immediately.',
   ['reference.sidebar.default_section'] = 'Section shown when the sidebar opens: patterns, sounds, reference, console or settings. Enter opens a float picker of those five sections.',
   ['reference.sidebar.follow_cursor'] = 'When enabled, moving the code cursor updates the Current reference row after a short debounce.',
   ['reference.sidebar.icons'] = 'Use nvim-web-devicons for pattern file icons when available; false keeps the built-in text icons.',
@@ -2568,8 +2728,8 @@ end
 -- @return table Row-to-reference-entry map.
 -- @return table Row-to-resource map.
 function M.build()
-  -- Recomputed by the active renderer; the reference tab pins Current with the
-  -- header, while every other tab keeps the two-row tab header.
+  -- Recomputed by add_tab_row (one or two tab rows plus separator); the
+  -- reference renderer extends it to include the pinned Current block.
   state.header_last = 2
   state.reference_first_row = nil
   local lines = {}
@@ -2585,6 +2745,7 @@ function M.build()
   local icon_at = {}
   local marker_at = {}
   local key_at = {}
+  local console_at = {}
   --- Append a rendered line to the build accumulator.
   --
   -- Converts the value with `tostring`.
@@ -2613,7 +2774,7 @@ function M.build()
   elseif state.section == 'sounds' then
     render_sounds(lines, add, section, sound_at, sound_meta_at, key_at, resource_at)
   elseif state.section == 'console' then
-    render_console(lines, add, section, key_at)
+    render_console(lines, add, section, key_at, console_at)
   elseif state.section == 'settings' then
     render_settings(lines, add, section, toggle_at, setting_at, key_at)
   else
@@ -2632,6 +2793,7 @@ function M.build()
   state.icon_at = icon_at
   state.marker_at = marker_at
   state.key_at = key_at
+  state.console_at = console_at
   return lines, entry_at, resource_at
 end
 
@@ -2672,12 +2834,12 @@ local function apply_lines()
     end
   end
   local tab = state.tab_spans and state.tab_spans[state.tab_index]
-  if tab and type(state.tab_line) == 'number' then
-    vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, state.tab_line - 1,
+  if tab then
+    vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, tab.row - 1,
       tab.start - 1, { end_col = tab.stop, hl_group = 'StrdlSidebarTab' })
     for index, span in ipairs(state.tab_spans) do
       if index ~= state.tab_index then
-        vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, state.tab_line - 1,
+        vim.api.nvim_buf_set_extmark(state.bufnr, ICON_NS, span.row - 1,
           span.start - 1, { end_col = span.stop, hl_group = 'StrdlSidebarTabInactive' })
       end
     end
@@ -2760,8 +2922,8 @@ function M.set_section(name)
     else
       local tab = state.tab_spans and state.tab_spans[state.tab_index]
       local col = tab and tab.start - 1 or 0
-      vim.api.nvim_win_set_cursor(state.winid,
-        { type(state.tab_line) == 'number' and state.tab_line or 1, col })
+      local row = tab and tab.row or state.tab_line or 1
+      vim.api.nvim_win_set_cursor(state.winid, { row, col })
     end
   end
   return true
@@ -2775,8 +2937,10 @@ local INPUT_NAME = 'strdl://sidebar/input'
 --
 -- The plugin owns the window so `<Esc>` and `<C-c>` always cancel regardless
 -- of the user's `vim.ui.input` provider. Closing removes the autocmd group,
--- window and scratch buffer and returns focus to the sidebar. The confirm
--- callback receives the entered string, or nil on cancel.
+-- window and scratch buffer and returns focus to the sidebar. A non-empty
+-- `default` is pre-filled and insert mode starts after it (end of line), so
+-- typing never lands inside it. The confirm callback receives the entered
+-- string, or nil on cancel.
 -- @param table|nil opts Options: `title` and `default` string.
 -- @param function on_confirm Called with the input string or nil.
 -- @return number Window id of the opened input float.
@@ -2867,7 +3031,10 @@ local function open_input_float(opts, on_confirm)
     group = group, buffer = bufnr, callback = cancel,
   })
   vim.api.nvim_win_set_cursor(winid, { 1, #initial })
-  vim.cmd('startinsert')
+  -- Normal-mode cursor columns clamp to the last character, which would start
+  -- insert mode inside a pre-filled default. The `!` form appends at end of
+  -- line, so typed text follows the default instead of splitting it.
+  vim.cmd('startinsert!')
   return winid
 end
 
@@ -2876,10 +3043,11 @@ end
 -- itself. Evaluating samples('<url>') in a code buffer remains the user's call.
 --- Add a session-only custom sample map through two input floats.
 --
--- Prompts for an `http(s)://` or `github:` URL and a display name, rejects
--- duplicates, appends the entry to `state.custom_maps` and refreshes. The map
--- is never fetched or registered here, no config file is written, and the
--- entry disappears on reload. Returns false when the per-session cap is hit.
+-- Prompts for an `http(s)://` or `github:` URL (pre-filled with `https://`)
+-- and a display name, rejects duplicates, appends the entry to
+-- `state.custom_maps` and refreshes. The map is never fetched or registered
+-- here, no config file is written, and the entry disappears on reload.
+-- Returns false when the per-session cap is hit.
 -- @return boolean True when the prompt flow was started.
 function M.add_custom_map()
   if #(state.custom_maps or {}) >= MAX_CUSTOM_MAPS then
@@ -2887,7 +3055,7 @@ function M.add_custom_map()
       vim.log.levels.WARN, { title = 'strdl.nvim' })
     return false
   end
-  open_input_float({ title = 'Sample map URL (https:// or github:)' }, function(url_raw)
+  open_input_float({ title = 'Sample map URL (https:// or github:)', default = 'https://' }, function(url_raw)
     if url_raw == nil then
       return
     end
@@ -3716,30 +3884,23 @@ local function mouse_column(pos)
   return type(value) == 'number' and value or nil
 end
 
---- Resolve a mouse position on the tab row to a section name.
+--- Resolve a mouse position on any tab row to a section name.
 --
--- Requires an open sidebar, a valid tab line and a click inside a recorded tab
--- span in a sidebar overlay window.
+-- Requires an open sidebar and a click inside a recorded tab span in a sidebar
+-- overlay window; spans may sit on one or two rows.
 -- @param table|nil pos Mouse position table.
 -- @return string|nil Section name, or nil when the click was not on a tab.
 -- @private
 local function section_at(pos)
-  if not M.is_open() or type(state.tab_line) ~= 'number' or type(pos) ~= 'table' then
+  if not M.is_open() or type(pos) ~= 'table' then
     return nil
   end
   if type(pos.winid) ~= 'number' or not sidebar_win(pos.winid) then
     return nil
   end
   local line, column = mouse_line(pos), mouse_column(pos)
-  if not line or not column or line ~= state.tab_line then
-    return nil
-  end
-  for _, span in ipairs(state.tab_spans or {}) do
-    if column >= span.start and column <= span.stop then
-      return span.section
-    end
-  end
-  return nil
+  local span = tab_span_at(line, column, false)
+  return span and span.section or nil
 end
 
 --- Resolve the current mouse position to a clicked tab section.
@@ -4374,9 +4535,9 @@ end
 --- Build hover content for a sidebar row.
 --
 -- Resolves tab labels, reference entries, resources, pattern files (including
--- up to 12 source lines), sounds, toggles and settings. Falls back to the
--- current section's description. Reading a pattern file is local and does not
--- evaluate it.
+-- up to 12 source lines), sounds, toggles, settings and console rows. Falls
+-- back to the current section's description. Reading a pattern file is local
+-- and does not evaluate it.
 -- @param number|nil line Row to describe.
 -- @return string[]|nil Hover lines, or nil when there is nothing to show.
 -- @return string|nil Category label for the hover title.
@@ -4385,12 +4546,11 @@ local function hover_lines_for(line)
   if type(line) ~= 'number' then
     return nil
   end
-  if line == state.tab_line then
+  if is_tab_row(line) then
     local _, column = unpack(vim.api.nvim_win_get_cursor(active_sidebar_win() or state.winid))
-    for _, span in ipairs(state.tab_spans or {}) do
-      if column + 1 >= span.start and column + 1 <= span.stop then
-        return { '# ' .. span.section, '', SECTION_INFO[span.section] or '' }, span.section
-      end
+    local span = tab_span_at(line, column, true)
+    if span then
+      return { '# ' .. span.section, '', SECTION_INFO[span.section] or '' }, span.section
     end
     return nil
   end
@@ -4495,6 +4655,16 @@ local function hover_lines_for(line)
       detail[#detail + 1] = 'This row is display-only.'
     end
     return detail, 'Setting'
+  end
+  local console = state.console_at[line]
+  if console then
+    local detail = { '# ' .. (console.label or 'Console'), '' }
+    if console.detail then
+      detail[#detail + 1] = console.detail
+      detail[#detail + 1] = ''
+    end
+    detail[#detail + 1] = 'Read-only; R refreshes this section.'
+    return detail, 'Console'
   end
   return {
     '# ' .. state.section,
@@ -4835,14 +5005,14 @@ function M.preview()
   return open_file_preview(path)
 end
 
--- Cursor-driven hover covers reference rows, sound/map rows and every settings
--- row. K still shows the same row details through M.hover().
+-- Cursor-driven hover covers reference rows, sound/map rows, every settings
+-- row and every console row. K still shows the same row details via M.hover().
 --- Show cursor-driven hover for the current row.
 --
--- Covers map and synth rows, settings rows and reference entries, closing any
--- previous sound or reference hover when the row has no match. Read-only and
--- viewport-neutral: it never re-centers the window, which made wheel scrolling
--- loop over a few rows.
+-- Covers map and synth rows, settings rows, console rows and reference entries,
+-- closing any previous sound or reference hover when the row has no match.
+-- Read-only and viewport-neutral: it never re-centers the window, which made
+-- wheel scrolling loop over a few rows.
 -- @return boolean True when a float opened.
 -- @private
 hover_reference_only = function()
@@ -4859,6 +5029,10 @@ hover_reference_only = function()
   close_sound_float()
   local setting = line and state.setting_at[line] or nil
   if setting then
+    return open_hover(hover_lines_for(line))
+  end
+  local console = line and state.console_at[line] or nil
+  if console then
     return open_hover(hover_lines_for(line))
   end
   local entry = line and entry_at_cursor(line) or nil
@@ -5182,7 +5356,7 @@ local function useful_row(row)
   if type(row) ~= 'number' or row < 1 then
     return false
   end
-  if type(state.tab_line) == 'number' and row == state.tab_line then
+  if is_tab_row(row) then
     return true
   end
   local key_meta = state.key_at and state.key_at[row]
@@ -5257,9 +5431,9 @@ local function jump_useful_row(delta)
     end
   end
   local col = vim.api.nvim_win_get_cursor(state.winid)[2]
-  if row == state.tab_line then
+  if is_tab_row(row) then
     local tab = state.tab_spans and state.tab_spans[state.tab_index]
-    col = tab and tab.start - 1 or 0
+    col = tab and tab.row == row and tab.start - 1 or 0
   elseif state.node_at and state.node_at[row] then
     local icon = state.icon_at and state.icon_at[row]
     col = icon and icon.col + #icon.icon + 1 or 0
@@ -5298,8 +5472,7 @@ end
 -- @return boolean True when the tab highlight moved.
 -- @private
 local function select_tab(delta)
-  if not M.is_open() or current_line() ~= state.tab_line
-    or type(state.tab_line) ~= 'number' then
+  if not M.is_open() or not is_tab_row(current_line()) then
     return false
   end
   state.tab_index = ((state.tab_index - 1 + delta) % #SECTIONS) + 1
@@ -5307,7 +5480,7 @@ local function select_tab(delta)
   local tab = state.tab_spans and state.tab_spans[state.tab_index]
   local winid = active_sidebar_win()
   if tab and winid then
-    vim.api.nvim_win_set_cursor(winid, { state.tab_line, tab.start - 1 })
+    vim.api.nvim_win_set_cursor(winid, { tab.row, tab.start - 1 })
   end
   return true
 end
@@ -5578,10 +5751,10 @@ local function actions()
     if not line then
       return
     end
-    if line == state.tab_line then
+    if is_tab_row(line) then
       local _, column = unpack(vim.api.nvim_win_get_cursor(active_sidebar_win() or state.winid))
       for index, span in ipairs(state.tab_spans or {}) do
-        if column + 1 >= span.start and column + 1 <= span.stop then
+        if span.row == line and column + 1 >= span.start and column + 1 <= span.stop then
           state.tab_index = index
           M.set_section(span.section)
           return
@@ -5698,11 +5871,13 @@ end
 
 --- Clamp a sidebar width to the supported range.
 --
+-- The lower bound keeps the tab titles readable in at most two rows and a
+-- single-column reference entry unwrapped; see `config.MIN_SIDEBAR_WIDTH`.
 -- @param number width Requested width.
--- @return number Integer width between 20 and 100 inclusive.
+-- @return number Integer width between the readable minimum and 100 inclusive.
 -- @private
 local function clamp_width(width)
-  return math.max(20, math.min(100, math.floor(width)))
+  return math.max(MIN_WIDTH, math.min(100, math.floor(width)))
 end
 
 --- Report whether the sidebar content window is open and valid.
@@ -5770,8 +5945,8 @@ function M.focus()
     return true
   end
   local tab = state.tab_spans and state.tab_spans[state.tab_index]
-  if tab and type(state.tab_line) == 'number' then
-    vim.api.nvim_win_set_cursor(state.winid, { state.tab_line, tab.start - 1 })
+  if tab then
+    vim.api.nvim_win_set_cursor(state.winid, { tab.row, tab.start - 1 })
   else
     vim.api.nvim_win_set_cursor(state.winid, { 1, 0 })
   end
@@ -6007,7 +6182,8 @@ function M.setup(opts)
   M.shutdown()
   opts = type(opts) == 'table' and opts or {}
   state.enabled = opts.enable == true
-  state.width = type(opts.width) == 'number' and math.max(20, math.min(100, math.floor(opts.width))) or 54
+  state.width = type(opts.width) == 'number'
+    and clamp_width(opts.width) or 54
   -- Follow-cursor is on by default; only an explicit false disables it.
   state.follow_cursor = opts.follow_cursor ~= false
   state.icons = opts.icons ~= false
@@ -6103,6 +6279,7 @@ function M.shutdown()
   state.expanded = {}
   state.origin_win = nil
   state.tab_spans = {}
+  state.tab_rows = {}
   state.tab_line = nil
   state.filter_win = nil
   state.filter_buf = nil
