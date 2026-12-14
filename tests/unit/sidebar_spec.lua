@@ -112,7 +112,10 @@ test.run('sidebar config is enabled by default and validated', function()
   test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
   test.eq(config.get().reference.sidebar.enable, true, 'sidebar on by default')
   test.eq(config.get().reference.sidebar.width, 52, 'default width')
-  test.eq(config.get().reference.sidebar.follow_cursor, false, 'cursor follow off by default')
+  test.eq(config.get().reference.sidebar.follow_cursor, true, 'cursor follow on by default')
+  test.eq(config.setup({ config_version = 1, reference = {
+    sidebar = { follow_cursor = false },
+  } }), true, 'cursor follow can be disabled')
   test.eq(config.setup({ config_version = 1, reference = {
     sidebar = { enable = true, width = 24, follow_cursor = true },
   } }), true, 'sidebar config is accepted')
@@ -141,7 +144,7 @@ test.run('sidebar build renders bounded sections from real data', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
   local lines, entry_at, resource_at = sidebar.build()
-  test.eq(contains(lines, '## Current'), false, 'no static Current section')
+  test.eq(contains(lines, '## Current'), true, 'current section is present')
   test.eq(contains(lines, '## Reference'), true, 'reference section')
   test.eq(contains(lines, '## Resources'), true, 'resources section')
   test.eq(contains(lines, '## Live Set'), false, 'live set is not in the reference tab')
@@ -171,14 +174,16 @@ test.run('sidebar filter changes the rendered data', function()
   sidebar.filter('')
 end)
 
-test.run('sidebar pin updates status without rendering a section', function()
+test.run('sidebar pin renders the word under the cursor in Current', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true })
   test.eq(sidebar.pin('note'), 'note', 'pin stores a word')
   test.eq(sidebar.status().pinned, 'note', 'pin is reported in status')
-  test.eq(contains(sidebar.build(), '## Current'), false, 'pin adds no section')
+  test.eq(contains(sidebar.build(), '## Current'), true, 'current section is present')
+  test.eq(contains(sidebar.build(), 'note'), true, 'pinned word is shown in Current')
   sidebar.pin(nil)
   test.eq(sidebar.status().pinned, nil, 'pin clears')
+  test.eq(contains(sidebar.build(), '## Current'), true, 'Current stays visible without a pin')
 end)
 
 test.run('sidebar filter accepts a Strudel method call form', function()
@@ -332,8 +337,11 @@ test.run('/ opens a live filter prompt that updates the sidebar as text changes'
   filter_callback()
   local prompt3 = open_prompt(before_third)
   test.ok(vim.api.nvim_win_is_valid(prompt3), 'a third prompt can be opened after cancel')
-  -- Enter without editing is the quick clear path: '/' then <CR>.
+  -- A deferred TextChanged from the prompt's own prefill must not count as an
+  -- edit: '/' then <CR> still clears the active filter.
   local third_buf = vim.api.nvim_win_get_buf(prompt3)
+  vim.api.nvim_exec_autocmds('TextChanged', { buffer = third_buf })
+  test.eq(sidebar.status().filter, 'gn', 'prefill event leaves the filter intact')
   local third_enter
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(third_buf, 'i')) do
     if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
@@ -620,7 +628,7 @@ test.run('sidebar ## headers and the selected tab are highlighted', function()
       tabs = tabs + 1
     end
   end
-  test.eq(headers, 2, 'both reference section headers are highlighted')
+  test.eq(headers, 3, 'Current, Reference and Resources headers are highlighted')
   test.eq(tabs, 1, 'the selected tab is highlighted')
   local header = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarHeader' })
   test.eq(header.bold, true, 'header highlight is bold')
@@ -1374,7 +1382,8 @@ test.run('sidebar hover shows method details like K', function()
   test.eq(config.relative, 'editor', 'hover is editor-relative beside the split')
   local sidebar_col = vim.fn.win_screenpos(winid)[2]
   test.ok(config.col < sidebar_col, 'hover sits left of the sidebar')
-  test.ok(config.col + config.width >= sidebar_col - 2, 'hover is adjacent to the sidebar')
+  test.eq(config.col, math.max(0, sidebar_col - config.width - 3),
+    'hover keeps a two-column gap from the sidebar so wrapped lines stay clear')
   local hover_buf = vim.api.nvim_win_get_buf(hover_win)
   local first = vim.api.nvim_buf_get_lines(hover_buf, 0, 1, false)[1] or ''
   test.eq(first:find('strdl reference', 1, true), nil, 'hover title omits strdl reference prefix')
@@ -1537,14 +1546,14 @@ test.run('q dismisses an open sidebar float before closing the sidebar', functio
   vim.api.nvim_set_current_win(original)
 end)
 
-test.run('a dismissed sidebar float reopens only on vertical arrows', function()
+test.run('a dismissed sidebar float reopens only on K', function()
   local original, winid, bufnr, row, before, hover_win = open_hovered_sidebar()
 
   sidebar_key(bufnr, 'q')
   test.eq(vim.api.nvim_win_is_valid(hover_win), false, 'q closes the open hover')
   test.eq(sidebar.status().float_dismissed, true, 'dismissal is recorded')
 
-  -- Ordinary cursor movement must not bring the float back.
+  -- Cursor movement and vertical arrows must not bring the float back.
   vim.api.nvim_exec_autocmds('CursorMoved', { buffer = bufnr })
   local reopened = vim.wait(250, function()
     return new_float(before) ~= nil
@@ -1552,15 +1561,19 @@ test.run('a dismissed sidebar float reopens only on vertical arrows', function()
   test.eq(reopened, false, 'cursor movement alone keeps the float dismissed')
   test.eq(sidebar.status().float_dismissed, true, 'dismissal survives cursor movement')
 
-  -- A vertical arrow clears the dismissal; the next cursor event reopens it.
   sidebar_key(bufnr, '<Down>')
-  test.eq(sidebar.status().float_dismissed, false, 'down arrow clears the dismissal')
+  test.eq(sidebar.status().float_dismissed, true, 'down arrow keeps the dismissal')
   vim.api.nvim_win_set_cursor(winid, { row, 4 })
   vim.api.nvim_exec_autocmds('CursorMoved', { buffer = bufnr })
-  local came_back = vim.wait(250, function()
+  local arrow_reopened = vim.wait(250, function()
     return new_float(before) ~= nil
   end, 20)
-  test.eq(came_back, true, 'a vertical arrow brings the float back')
+  test.eq(arrow_reopened, false, 'a vertical arrow keeps the float dismissed')
+
+  -- K is the explicit signal to show the dismissed float again.
+  sidebar_key(bufnr, 'K')
+  test.eq(sidebar.status().float_dismissed, false, 'K clears the dismissal')
+  test.ok(new_float(before) ~= nil, 'K brings the float back')
 
   -- Esc closes the sidebar even while a float is open.
   sidebar_key(bufnr, '<Esc>')
@@ -4964,6 +4977,364 @@ test.run('i appends a chain call when a method has no example', function()
   test.eq(vim.api.nvim_get_current_win(), code, 'focus returns to the code window')
   sidebar.close()
   reference.setup({ path = fixture })
+end)
+
+test.run('icons off uses ASCII fallback glyphs', function()
+  local workspace = require('strdl.workspace')
+  local original_glob = vim.fn.glob
+  local original_trusted = workspace.is_trusted
+  local original_readable = vim.fn.filereadable
+  local original_root = workspace.root
+  local base = '/tmp/strdl-ascii-icons'
+  workspace.root = function() return base end
+  workspace.is_trusted = function() return true end
+  vim.fn.filereadable = function() return 1 end
+  vim.fn.glob = function() return { base .. '/a/nested.strudel' } end
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, icons = false, default_section = 'patterns' })
+  local lines = sidebar.build()
+  test.eq(contains(lines, '+ [+] a/'), true, 'ASCII folder glyph replaces the nerd-font one')
+  local joined = table.concat(lines, '\n')
+  test.eq(joined:find('󰉋', 1, true), nil, 'folder nerd glyph is absent with icons off')
+  test.eq(joined:find('🌀', 1, true), nil, 'file swirl glyph is absent with icons off')
+
+  sidebar.shutdown()
+  vim.fn.glob = original_glob
+  vim.fn.filereadable = original_readable
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+end)
+
+test.run('reference doc is highlighted and q restores the original buffer', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  local fresh = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(fresh, 0, -1, false, { 's("bd sd")' })
+  vim.api.nvim_set_current_buf(fresh)
+  for _, existing in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_get_name(existing) == 'strdl://reference/detail' then
+      pcall(vim.api.nvim_buf_delete, existing, { force = true })
+    end
+  end
+  sidebar.setup({ enable = true })
+  local code = vim.api.nvim_get_current_win()
+  local original_buf = vim.api.nvim_get_current_buf()
+  test.ok(vim.api.nvim_win_is_valid(code), 'code window is valid at setup')
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if is_row(line, 'note') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'reference row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  local detail = vim.api.nvim_get_current_buf()
+  test.eq(vim.bo[detail].filetype, 'markdown', 'detail buffer is highlighted as markdown')
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_hover']
+  local marks = vim.api.nvim_buf_get_extmarks(detail, ns, 0, -1, {})
+  test.ok(#marks > 0, 'detail extmarks are applied')
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(detail, 'n')) do
+    if mapping.lhs == 'q' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  test.eq(vim.api.nvim_win_get_buf(code), original_buf, 'q restores the original code buffer')
+  test.eq(vim.api.nvim_get_current_win(), winid, 'q returns to the sidebar')
+  sidebar.close()
+end)
+
+test.run('clicking a reference method opens its doc in the code window', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  for _, existing in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_get_name(existing) == 'strdl://reference/detail' then
+      pcall(vim.api.nvim_buf_delete, existing, { force = true })
+    end
+  end
+  local fresh = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(fresh, 0, -1, false, { 's("bd sd")' })
+  vim.api.nvim_set_current_buf(fresh)
+  local code = vim.api.nvim_get_current_win()
+  sidebar.setup({ enable = true })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if is_row(line, 'note') then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'reference row is available')
+  local click
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
+    if mapping.lhs == '<LeftMouse>' and type(mapping.callback) == 'function' then
+      click = mapping.callback
+      break
+    end
+  end
+  test.ok(click ~= nil, 'left mouse is mapped')
+  local original_mouse = vim.fn.getmousepos
+  vim.fn.getmousepos = function()
+    return { winid = winid, line = row, column = 5 }
+  end
+  click()
+  vim.fn.getmousepos = original_mouse
+  test.eq(vim.api.nvim_buf_get_name(0), 'strdl://reference/detail',
+    'mouse click opens the detail buffer')
+  test.eq(vim.api.nvim_get_current_win(), code, 'detail opens in the code window')
+  sidebar.close()
+end)
+
+test.run('q dismisses a word popup without closing the sidebar', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true })
+  local original, _, bufnr = open_hovered_sidebar()
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.show_word('note'), true, 'word popup opened')
+  local word_win = new_float(before)
+  test.ok(word_win ~= nil, 'word popup window exists')
+  sidebar_key(bufnr, 'q')
+  test.eq(sidebar.is_open(), true, 'q keeps the sidebar open')
+  test.eq(vim.api.nvim_win_is_valid(word_win), false, 'q closes the word popup')
+  sidebar.close()
+  vim.api.nvim_set_current_win(original)
+end)
+
+test.run('settings action rows and active choices have visible feedback', function()
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on settings')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local toggle_row, choice_row
+  for index, line in ipairs(lines) do
+    if line:find('mute / unmute', 1, true) then
+      toggle_row = index
+    end
+    if line:find('auto-eval mode:', 1, true) then
+      choice_row = index
+    end
+  end
+  test.ok(toggle_row ~= nil, 'mute action row is visible')
+  test.ok(choice_row ~= nil, 'auto-eval choice row is visible')
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local function has_hl(row, hl)
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+      if mark[2] == row - 1 and mark[4].hl_group == hl then
+        return true
+      end
+    end
+    return false
+  end
+  test.eq(has_hl(toggle_row, 'StrdlSidebarAction'), true, 'action word has button-like feedback')
+  test.eq(has_hl(choice_row, 'StrdlSidebarAction'), true, 'active choice value is highlighted')
+  local hl = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarAction' })
+  test.ok(hl.bg ~= nil, 'action highlight has a background')
+  sidebar.close()
+end)
+
+test.run('q dismisses a sound float before closing the sidebar', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'sounds' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened on sounds')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local row = sound_row(bufnr, 'sine')
+  test.ok(row ~= nil, 'synth row is available')
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  test.eq(sidebar.hover(), true, 'synth float opens')
+  local float = new_float(before)
+  test.ok(float ~= nil, 'sound float exists')
+  sidebar_key(bufnr, 'q')
+  test.eq(sidebar.is_open(), true, 'q keeps the sidebar open')
+  test.eq(vim.api.nvim_win_is_valid(float), false, 'q closes only the sound float')
+  sidebar.close()
+end)
+
+test.run('follow cursor updates the Current row in the sidebar buffer', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  -- follow_cursor is deliberately omitted: the shipped default must update
+  -- Current when the cursor moves in a Strudel buffer.
+  sidebar.setup({ enable = true, width = 56, default_section = 'reference' })
+  local code = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(code, 'follow-current.strudel')
+  vim.api.nvim_buf_set_lines(code, 0, -1, false, { 'note("c4")' })
+  vim.bo[code].filetype = 'strudel'
+  vim.api.nvim_set_current_buf(code)
+  local code_win = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened with follow cursor on')
+  test.eq(sidebar.status().follow_cursor, true, 'follow cursor is on by default')
+  local sidebar_buf = vim.api.nvim_win_get_buf(winid)
+
+  vim.api.nvim_set_current_win(code_win)
+  vim.api.nvim_win_set_cursor(code_win, { 1, 1 })
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = code })
+  local pinned = vim.wait(600, function()
+    return sidebar.status().pinned == 'note'
+  end, 20)
+  test.eq(pinned, true, 'moving over a known word pins it')
+
+  local current = false
+  local in_current = false
+  for _, line in ipairs(vim.api.nvim_buf_get_lines(sidebar_buf, 0, -1, false)) do
+    if line:find('^## Current', 1) then
+      in_current = true
+    elseif in_current and line:find('^## ', 1) then
+      in_current = false
+    elseif in_current and line:find('note', 1, true) then
+      current = true
+    end
+  end
+  test.eq(current, true, 'the rendered Current row shows the pinned word')
+  sidebar.close()
+  vim.api.nvim_buf_delete(code, { force = true })
+end)
+
+test.run('Current row wraps to the sidebar width and highlights the method key', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 32 })
+  sidebar.pin('note')
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local first, last, rows = nil, nil, {}
+  for index, line in ipairs(lines) do
+    if line:find('^## Current', 1) then
+      first = index
+    elseif first and line:find('^## ', 1) then
+      last = index - 1
+      break
+    elseif first then
+      rows[#rows + 1] = index
+    end
+  end
+  test.ok(first ~= nil and last ~= nil, 'Current section is bounded')
+  test.ok(#rows > 1, 'the description wraps instead of overflowing')
+  for _, row in ipairs(rows) do
+    test.ok(vim.fn.strdisplaywidth(lines[row]) <= 32,
+      'Current row ' .. row .. ' fits the sidebar width')
+  end
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local marked = false
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[2] == rows[1] - 1 and mark[4].hl_group == 'StrdlConsoleKey' then
+      marked = true
+    end
+  end
+  test.eq(marked, true, 'the pinned method name is highlighted')
+  sidebar.close()
+end)
+
+test.run('follow cursor shows the chained method in Current', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 48 })
+  local code = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(code, 'chain.strudel')
+  vim.api.nvim_buf_set_lines(code, 0, -1, false, { 'note("c4").gain(0.5)' })
+  vim.bo[code].filetype = 'strudel'
+  vim.api.nvim_set_current_buf(code)
+  local code_win = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+
+  vim.api.nvim_set_current_win(code_win)
+  vim.api.nvim_win_set_cursor(code_win, { 1, 11 })
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = code })
+  local pinned = vim.wait(600, function()
+    return sidebar.status().pinned == 'gain'
+  end, 20)
+  test.eq(pinned, true, 'the chained method under the cursor is pinned')
+  local lines = vim.api.nvim_buf_get_lines(vim.api.nvim_win_get_buf(winid), 0, -1, false)
+  local found = false
+  local in_current = false
+  for _, line in ipairs(lines) do
+    if line:find('^## Current', 1) then
+      in_current = true
+    elseif in_current and line:find('^## ', 1) then
+      in_current = false
+    elseif in_current and line:find('gain', 1, true) then
+      found = true
+    end
+  end
+  test.eq(found, true, 'Current shows the chained method')
+  sidebar.close()
+end)
+
+test.run('follow cursor shows a plugin-specific chained call in Current', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 48 })
+  local code = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(code, 'widget.strudel')
+  vim.api.nvim_buf_set_lines(code, 0, -1, false, {
+    'note("c4 f3 c3 d3")._pianoroll()',
+  })
+  vim.bo[code].filetype = 'strudel'
+  vim.api.nvim_set_current_buf(code)
+  local code_win = vim.api.nvim_get_current_win()
+  local winid = sidebar.open()
+
+  vim.api.nvim_set_current_win(code_win)
+  vim.api.nvim_win_set_cursor(code_win, { 1, 20 })
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = code })
+  local pinned = vim.wait(600, function()
+    return sidebar.status().pinned == '_pianoroll'
+  end, 20)
+  test.eq(pinned, true, 'the plugin-specific method is pinned')
+
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local row, shown = nil, false
+  for index, line in ipairs(lines) do
+    if line:find('^## Current', 1) then
+      row = index
+    elseif row and line:find('^## ', 1) then
+      break
+    elseif row and line:find('_pianoroll', 1, true) then
+      shown = true
+    end
+  end
+  test.eq(shown, true, 'Current shows the plugin-specific method')
+  local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
+  local marked = false
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })) do
+    if mark[2] == row and mark[4].hl_group == 'StrdlConsoleKey' then
+      marked = true
+    end
+  end
+  test.eq(marked, true, 'the plugin-specific method name is highlighted')
+  sidebar.close()
 end)
 
 sidebar.shutdown()

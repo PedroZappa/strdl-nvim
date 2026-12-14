@@ -1,15 +1,15 @@
 # Visualization engine — phased implementation plan
 
 **Owner:** roadmap items [`R-65`–`R-71`](ROADMAP.md); research source
-[`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md); pending design
-[ADR-0042](adr/0042-layered-visualization-engine.md).
+[`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md); design
+[ADR-0042](adr/0042-layered-visualization-engine.md) (Accepted 2026-12-09).
 
 **Status:** ADR-0042 accepted 2026-12-09. Phase 0 research, the full R-65
 renderer-free foundation, R-66 piano roll/punchcard, R-67 spiral/pitchwheel
 geometry, R-68 pattern-driven animation, R-69 analyser-driven scope/spectrum,
 R-70 editor/source-range integration, and R-71 backend capability investigation
-are implemented. No renderer or visual window is implemented; presentation
-remains image.nvim inline frames. Evidence:
+are implemented. No renderer or visual window is implemented in the visualization core;
+presentation is `vim.ui.img` inline frames (ADR-0044). Evidence:
 `NO_COLOR=1 make test-layer LAYER=visualization` passed 45 checks across 10 specs,
 and `NO_COLOR=1 make check` passed 345 checks across 50 specs.
 
@@ -34,9 +34,9 @@ center offset to the `x`/`y` parameters.
 Verified current state (2026-12-09):
 
 - ADR-0041 removed all ASCII/native renderers, managed visual windows,
-  `visual_geometry` events, and ANSI/ASCII backends. Only inline image.nvim
-  rendering remains.
-- `lua/strdl/visual/inline_image.lua` is the sole renderer; `visual/runtime.lua`
+  `visual_geometry` events, and ANSI/ASCII backends. Only inline `vim.ui.img`
+  rendering remains (ADR-0044).
+- `lua/strdl/visual/native_img.lua` is the sole renderer; `visual/runtime.lua`
   routes `visual_image { path, width, height, source='canvas' }` events to it
   and defers helper stdout callbacks before touching buffers.
 - `lua/strdl/visual/widgets.lua` detects graphics call names and option literals,

@@ -24,6 +24,10 @@ detail in `SPEC.md`. Completed items go to `CHANGELOG.md` and
   is recorded.
 - `Done` requires recorded validation commands and results; implementation
   alone is not completion.
+- Each open item lists the remaining steps as sub-items tagged **Agent**
+  (deterministic code, tests, docs, or commands) or **Operator** (a human at
+  the terminal, a human verdict, or an explicit approval). An item's box is
+  ticked only when its sub-items are met and their evidence is recorded.
 
 ## Guiding constraints
 
@@ -166,10 +170,9 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   still lists the retired `:StrdlVisual` command and its image-backend guide
   recommends native text, Kitty/Sixel/ueberzugpp, and tmux unicode
   placeholders. The Live set section shows only state/provider/consent, not the
-  planned recent evals. [`STRDL_SIDEBAR_PLAN.md`](STRDL_SIDEBAR_PLAN.md) still
-  says "Proposed, not approved / no UI code written" although R-63 is archived
-  as done. A manual UX checklist is now recorded in `TEST_PLAN.md` but has not
-  been executed.
+  planned recent evals. `STRDL_SIDEBAR_PLAN.md` is already marked as a
+  historical implementation plan. A manual UX checklist is now recorded in
+  `TEST_PLAN.md` but has not been executed.
 - **Outcome:** the sidebar matches ADR-0040, ADR-0041, and ADR-0043, keeps
   `reference.sidebar.enable = true` by default with no default mapping, and its
   sections, filter, doc/example actions, and teardown paths are verified.
@@ -191,6 +194,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   - `NO_COLOR=1 make verify` and `git diff --check` green.
 - **Evidence/owner:** [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua),
   [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0040.
+- Remaining sub-items:
+  - [ ] **Agent** — Confirm the reconciled sidebar content, docs, and bounded recent-eval lines pass `NO_COLOR=1 make verify` and `git diff --check` at the release commit.
+  - [ ] **Operator** — Execute `make sidebar-manual` (S001–S030) and record pass/fail/skip/note JSONL in [`TEST_PLAN.md`](TEST_PLAN.md); the latest runs left S001-open, S003-detail and S006-filter needing fresh verdicts, and S024–S030 have no verdict yet.
+  - [ ] **Agent** — Fix each reported failure with a failures-first regression, re-run `NO_COLOR=1 make verify`, then mark R-73 `Done` with the recorded evidence.
 
 #### R-74 — Verify the current tooling pins with real LSP and ABI checks
 
@@ -241,6 +248,13 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
     explicit approval.
 - **Evidence/owner:** [`RELEASE.md`](RELEASE.md), [`Makefile`](../Makefile),
   [`CHANGELOG.md`](../CHANGELOG.md).
+- Remaining sub-items:
+  - [ ] **Agent** — Add a `v1.0.0` section to [`CHANGELOG.md`](../CHANGELOG.md) with pins and known limitations.
+  - [ ] **Agent** — Run `make docs-tags` and `make clean`; confirm `doc/tags` is present in the release artifact.
+  - [ ] **Agent** — Run `NO_COLOR=1 make verify` and `git diff --check` at the release commit and record the results.
+  - [ ] **Operator** — Ensure the required CI matrix is green at that commit (R-72 evidence); the release commit and push need explicit approval.
+  - [ ] **Agent** — Tick the [`RELEASE.md`](RELEASE.md) checklist and mark the v1.0.0 gate items here `Done` only after the commands above and the operator checks have recorded evidence.
+  - [ ] **Operator** — Create the `v1.0.0` tag only after the checklist is complete; no tag or push without explicit per-command approval.
 
 ### P1 — high value before the tag
 
@@ -261,6 +275,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   - Result recorded in [`TEST_PLAN.md`](TEST_PLAN.md) and the `RELEASE.md`
     known-limitation note updated.
 - **Evidence/owner:** [`docs/TEST_PLAN.md`](TEST_PLAN.md), ADR-0012.
+- Remaining sub-items:
+  - [ ] **Agent** — Add the opt-in local check or documented manual procedure that grants consent and confirms sound; keep consent unpersisted and the deterministic gate unchanged.
+  - [ ] **Operator** — Run the opt-in audio check, confirm audible output after `:StrdlEnableAudio`, and record the result in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Update the [`RELEASE.md`](RELEASE.md) known-limitation note with the result and mark R-76 `Done`.
 
 #### R-77 — Re-run opt-in real-engine checks after the image-only and 0.13 changes
 
@@ -300,6 +318,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   - `--ordered` mode used only if an ordering-specific defect is suspected.
 - **Evidence/owner:** [`docs/VISUAL_MATRIX.md`](VISUAL_MATRIX.md),
   [`scripts/visual-matrix.mjs`](../scripts/visual-matrix.mjs).
+- Remaining sub-items:
+  - [ ] **Agent** — Keep the 123 generated `.strudel` cases and `--ordered` mode ready, and verify the catalog structurally in the deterministic gate.
+  - [ ] **Operator** — Run `make visual-matrix` through the cases and record pass/fail/skip/note JSONL in [`TEST_PLAN.md`](TEST_PLAN.md); use `--ordered` only for a suspected ordering defect.
+  - [ ] **Agent** — Summarise the JSONL in [`TEST_PLAN.md`](TEST_PLAN.md), fix each failure with a deterministic regression or record it as an environment limitation, then mark R-78 `Done`.
 
 #### R-79 — Verify real export and I/O paths
 
@@ -317,15 +339,27 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
     results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
 - **Evidence/owner:** [`tests/io/`](../tests/io/),
   [`tests/integration/`](../tests/integration/).
+- Remaining sub-items:
+  - [ ] **Agent** — Add an opt-in local WAV export check against bundled Strudel assets and a fake-peer OSC/WebMIDI smoke that records attempts only when explicitly enabled; keep both out of the required gate.
+  - [ ] **Operator** — Validate with real external devices only if available and explicitly enabled; otherwise record an explicit environment skip.
+  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) with default-off behavior unchanged and mark R-79 `Done`.
 
 #### R-80 — Final current-state documentation sweep
 
-- [ ] **Status:** Proposed (P1).
+- [x] **Status:** Done (P1, 2026-12-14). Reconciled retired `image.nvim`
+  current-state claims with ADR-0044 in `SPEC.md`, `docs/COMMANDS.md`,
+  `docs/LOCAL_DEVELOPMENT.md`, `docs/RELEASE.md`, `docs/adr/README.md`,
+  `docs/BACKEND_CAPABILITIES.md`, and `docs/VISUALIZATION_ENGINE_PLAN.md`;
+  removed the stale R-21 pointer; cleared `Proposed` headers from completed plan
+  records and the implemented skeleton; recorded the ADR-0029/0042 supersession.
+  `STRDL_SIDEBAR_PLAN.md` was already historical. A deterministic text guard in
+  `tests/unit/release_spec.lua` prevents regression. Evidence is in
+  [`TEST_PLAN.md`](TEST_PLAN.md#documentation-consistency-sweep-r-80).
 - **Problem:** the four stale visual docs locations were reconciled in
-  `867f376`, but other current-state references remain: `RELEASE.md` still
-  points real-terminal measurement at completed R-21, the sidebar plan header
-  (R-73), and opt-in result counts are point-in-time. Cross-document claims must
-  agree at the release commit.
+  current-state references still described the retired `image.nvim` backend as
+  active, pointed real-terminal measurement at archived R-21, and left completed
+  plan headers saying `Proposed`. Opt-in result counts remain point-in-time.
+  Cross-document claims must agree at the release commit.
 - **Outcome:** no current-state document contradicts ADR-0041/ADR-0042, the
   current pins, or the release gate.
 - **Depends on:** R-73; R-74; archived R-05.
@@ -338,7 +372,8 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
     [`tests/unit/release_spec.lua`](../tests/unit/release_spec.lua) for any
     check that can be expressed as text.
   - `NO_COLOR=1 make verify` and `git diff --check` green.
-- **Evidence/owner:** [`tests/unit/release_spec.lua`](../tests/unit/release_spec.lua).
+- **Evidence/owner:** [`tests/unit/release_spec.lua`](../tests/unit/release_spec.lua),
+  [`TEST_PLAN.md`](TEST_PLAN.md#documentation-consistency-sweep-r-80).
 
 #### R-84 — Tabbed native sidebar with five sections
 
@@ -380,6 +415,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
     recorded before the item is `Done`.
 - **Evidence/owner:** [`docs/SIDEBAR_TABS_PLAN.md`](SIDEBAR_TABS_PLAN.md),
   [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0043.
+- Remaining sub-items:
+  - [ ] **Agent** — Keep the failures-first tab, section, settings-edit and web-REPL-row specs in the deterministic gate; re-run `NO_COLOR=1 make verify` and `git diff --check` at the release candidate.
+  - [ ] **Operator** — Execute the manual tab checklist via `make sidebar-manual` (S001–S030, including `1`–`5`, `<Tab>`, `<CR>`, `<LeftMouse>`, and `:StrdlSidebar` leaving the cursor in the sidebar on open) and record verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Resolve reported failures with regressions, then mark R-84 `Done` with the recorded verdicts.
 
 #### R-86 — Run and record the operator opt-in checks
 
@@ -413,6 +452,11 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md),
   [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md),
   [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
+- Remaining sub-items:
+  - [ ] **Operator** — Run `make pianoroll-parity`, `make scope-parity`, `make visual-matrix` and `make sidebar-manual`; record pass/fail/skip/note JSONL summaries in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Re-run `make real-pianoroll-matrix`, `make real-scope-matrix`, `make real-scope-waveform`, `make real-engine-inline` and `make real-native-img` at the release candidate; record outputs and environment limitations.
+  - [ ] **Agent** — Re-run `make real-engine-smoke`, `make real-engine-controls`, `make real-engine-hydra` and `make real-engine-perf` unless R-77/R-81 already close them; link the results here.
+  - [ ] **Agent** — Fix each failure with a deterministic regression or record it as an environment limitation, keep every opt-in command out of `make check`, `make verify` and CI, then mark R-86 `Done`.
 
 #### R-87 — Punchcard option parity and operator walk
 
@@ -491,6 +535,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 - **Evidence/owner:** [`runtime-helper/public/spectrum-frame.mjs`](../runtime-helper/public/spectrum-frame.mjs),
   [`tests/helper/spectrum-frame.test.mjs`](../tests/helper/spectrum-frame.test.mjs),
   [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md), [`TEST_PLAN.md`](TEST_PLAN.md).
+- Remaining sub-items:
+  - [ ] **Agent** — Keep the pure frame helper, deterministic specs, wizard, matrix and live consent check in the gate; re-run `NO_COLOR=1 make verify` at the release candidate.
+  - [ ] **Operator** — Run `make spectrum-parity` and record human verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Mark R-88 `Done` with the recorded verdicts and results.
 
 ### P2 — advisory / exploratory
 
@@ -511,6 +559,9 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   measurement rationale.
 - **Evidence/owner:** [`Makefile`](../Makefile),
   [`docs/TEST_PLAN.md`](TEST_PLAN.md).
+- Remaining sub-items:
+  - [ ] **Agent** — Re-run `make perf-advisory` and `make real-engine-perf` on the release candidate; record p50/p95 baselines in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Change no budget or fps default without a measurement rationale; mark R-81 `Done` only with the recorded results.
 
 #### R-82 — Windows best-effort validation
 
@@ -525,6 +576,9 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   [`RELEASE.md`](RELEASE.md); required matrix unchanged.
 - **Evidence/owner:** ADR-0017,
   [`.github/workflows/test.yml`](../.github/workflows/test.yml).
+- Remaining sub-items:
+  - [ ] **Operator** — Dispatch the advisory `windows-latest` job with `workflow_dispatch advisory=true`; the dispatch needs explicit approval.
+  - [ ] **Agent** — Record the outcome and limitations in [`RELEASE.md`](RELEASE.md) with the required matrix unchanged, then mark R-82 `Done`.
 
 #### R-83 — Evaluate the `vim.ui.img` backend on Neovim 0.13+
 
@@ -580,6 +634,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   [`tests/helper/spiral-options.test.mjs`](../tests/helper/spiral-options.test.mjs),
   [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md),
   [`TEST_PLAN.md`](TEST_PLAN.md).
+- Remaining sub-items:
+  - [ ] **Agent** — Keep the option, geometry and catalog specs in the deterministic gate; re-run `make real-spiral-matrix` at the release candidate and record results.
+  - [ ] **Operator** — Run `make spiral-parity` and record human verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Mark R-89 `Done` with the recorded verdicts.
 
 #### R-90 — Pitchwheel painter options and operator walk
 
@@ -605,6 +663,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   - Results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
 - **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
   [`INLINE_LOOK_PARITY_PLAN.md`](INLINE_LOOK_PARITY_PLAN.md).
+- Remaining sub-items:
+  - [ ] **Agent** — Keep the option helper, contract/catalog specs and opt-in `make real-pitchwheel-matrix` green; keep `hapcircles` documented as a no-op in a refresh-only frame.
+  - [ ] **Operator** — Run `make pitchwheel-parity` and record human verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Record results and mark R-90 `Done`.
 
 #### R-91 — Animate lifecycle parity and operator walk
 
@@ -630,6 +692,11 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
     [`TEST_PLAN.md`](TEST_PLAN.md).
 - **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
   [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
+- Remaining sub-items:
+  - [ ] **Agent** — Keep the option-parse and lifecycle spec plus the wizard catalog green in the deterministic gate; re-run `make real-animate-lifecycle` at the release candidate.
+  - [ ] **Operator** — Run `make animate-parity` and record human verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Operator** — Decide whether the byte-identical refresh-only frames (ADR-0038) satisfy the visible-change exit criterion or must be recorded as an explicit limitation; an agent must not relax that criterion alone.
+  - [ ] **Agent** — Record the decision, results and any terminal/upstream limitation, then mark R-91 `Done` only if the exit criteria are met.
 
 #### R-92 — Neo-tree-like native sidebar: tree, extras, window QoL
 
@@ -656,6 +723,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 - **Evidence/owner:** [`SIDEBAR_TREE_PLAN.md`](SIDEBAR_TREE_PLAN.md),
   [`ADR-0047`](adr/0047-neotree-like-native-sidebar.md),
   [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua).
+- Remaining sub-items:
+  - [ ] **Agent** — Keep the failures-first tree, extras and window-QoL specs in the gate; re-run `NO_COLOR=1 make verify` and `git diff --check` at the release candidate.
+  - [ ] **Operator** — Execute a fresh sidebar checklist via `make sidebar-manual` for S001-open, S003-detail, S006-filter, the open S015 note, and S024–S030; record verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Resolve any reported failure with a regression and mark R-92 `Done` only with clean verdicts.
 
 ### Explicitly deferred for v1.0.0
 

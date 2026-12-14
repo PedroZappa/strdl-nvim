@@ -21,6 +21,22 @@ M.ACTIONS = {
 
 local ACTION_SET = { show = true, insert_example = true }
 
+--- Normalize a typed picker query to a method name.
+--
+-- Strips a method-call suffix and a leading dot so `gain()`, `.gain()` and
+-- `gain` all match the same offline entry. The sidebar filter applies the same
+-- rule; both pickers must agree on what a typed query means.
+-- @param any value Raw query text.
+-- @return string Lowercase method name, or an empty string.
+-- @private
+local function normalize_query(value)
+  if type(value) ~= 'string' then
+    return ''
+  end
+  local text = value:gsub('%s*%(.*$', ''):gsub('^%.', ''):gsub('%s+$', '')
+  return text:lower()
+end
+
 --- Normalize a reference pick action name.
 --
 -- Defaults to `'show'`; accepts only the actions declared in `M.ACTIONS`.
@@ -63,7 +79,7 @@ end
 -- @see strdl.reference.entries
 function M.available(opts)
   opts = type(opts) == 'table' and opts or {}
-  local filter = type(opts.filter) == 'string' and opts.filter:lower() or ''
+  local filter = normalize_query(opts.filter)
   local out = {}
   for _, entry in ipairs(reference.entries() or {}) do
     local name = tostring(entry.name or '')
@@ -187,7 +203,7 @@ end
 -- @param string|nil query Case-insensitive query.
 -- @return boolean True when the entry matches.
 function M.matches_query(entry, query)
-  local needle = type(query) == 'string' and query:lower() or ''
+  local needle = normalize_query(query)
   if needle == '' then
     return true
   end
@@ -323,24 +339,26 @@ function M.fuzzy_pick(opts)
         end_col = #lines[selected + 1], hl_group = 'StrdlHoverTitle',
       })
     end
-    local lines = M.preview_lines(entries[selected]) or { 'No reference detail.' }
+    local preview_lines = M.preview_lines(entries[selected]) or { 'No reference detail.' }
     vim.bo[preview_buf].modifiable = true
-    vim.api.nvim_buf_set_lines(preview_buf, 0, -1, false, lines)
+    vim.api.nvim_buf_set_lines(preview_buf, 0, -1, false, preview_lines)
     vim.bo[preview_buf].modifiable = false
     -- The preview is plain reference docs, so give its labels the same key
     -- highlight as the sidebar's float docs. Clear marks first because the
     -- preview buffer is reused as the selection changes.
     vim.api.nvim_buf_clear_namespace(preview_buf, -1, 0, -1)
     local skip = {}
-    for index, line in ipairs(lines) do
+    for index, line in ipairs(preview_lines) do
       if line == 'Examples' or line == 'examples:' then
-        skip[#skip + 1] = { index + 1, #lines }
+        skip[#skip + 1] = { index + 1, #preview_lines }
         break
       end
     end
-    sidebar.highlight_key_values(preview_buf, lines, skip)
+    sidebar.highlight_key_values(preview_buf, preview_lines, skip)
     if vim.api.nvim_win_is_valid(picker_win) then
-      vim.api.nvim_win_set_cursor(picker_win, { 1, #query + 2 })
+      -- Rewriting the query buffer resets the cursor; keep it at the end of
+      -- the typed text so incremental filtering remains usable.
+      vim.api.nvim_win_set_cursor(picker_win, { 1, math.max(0, #('> ' .. query) - 1) })
     end
   end
 

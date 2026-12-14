@@ -55,7 +55,7 @@ export default [
         'S004-resources': ['Inline visuals', 'Image backend setup'],
         'S005-example': ['undo block', 'wtattack', 'no autoplay'],
         'S006-filter': ['synonym', 'gain()', 'tag', 'superdough', 'clear'],
-        'S007-follow': ['pinned', 'debounce', 'no static Current section'],
+        'S007-follow': ['pinned', 'debounce', 'Current section shows the pinned word'],
         'S008-close': ['WinClosed'],
         'S009-stop-leave': ['stopped', 'VimLeavePre'],
         'S010-disabled': ['warning', 'unchanged'],

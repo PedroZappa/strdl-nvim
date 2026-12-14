@@ -69,6 +69,85 @@ test.run('docs point to the roadmap and avoid stale status wording', function()
   end
 end)
 
+test.run('current-state docs agree on the image backend and release gate', function()
+  local current_docs = {
+    'README.md', 'SPEC.md', 'doc/strdl.txt', 'docs/USER_MANUAL.md',
+    'docs/PLUGIN_SKELETON.md', 'docs/COMMANDS.md',
+    'docs/LOCAL_DEVELOPMENT.md', 'docs/RELEASE.md',
+  }
+  local stale_tokens = {
+    'rendered by `image.nvim`',
+    '`image.nvim` is the only visual backend',
+    '`image.nvim` renders',
+    '`image.nvim` places',
+    'Without `image.nvim`',
+    "image_backend = 'image.nvim'",
+    'Real-terminal measurement is ROADMAP R-21',
+    'ANSI/ASCII guaranteed',
+    '# Proposed Plugin Skeleton',
+    '## 1. Exact proposed file tree',
+    '## 3. Proposed config schema',
+    '## 4. Proposed public Lua API stubs',
+    'image.nvim-rendered inline visuals',
+  }
+  for _, path in ipairs(current_docs) do
+    local text = read(root .. '/' .. path)
+    for _, token in ipairs(stale_tokens) do
+      test.eq(text:find(token, 1, true), nil, path .. ' has no stale token: ' .. token)
+    end
+  end
+
+  for _, path in ipairs({
+    'README.md', 'SPEC.md', 'docs/USER_MANUAL.md',
+    'docs/PLUGIN_SKELETON.md', 'docs/COMMANDS.md',
+    'docs/LOCAL_DEVELOPMENT.md', 'docs/RELEASE.md',
+  }) do
+    local text = read(root .. '/' .. path)
+    test.ok(text:find('`vim.ui.img`', 1, true) ~= nil, path .. ' names vim.ui.img as the renderer')
+  end
+
+  local release = read(root .. '/docs/RELEASE.md')
+  test.ok(release:find('R-21 is archived', 1, true) ~= nil, 'release notes mark R-21 archived')
+
+  local adr_index = read(root .. '/docs/adr/README.md')
+  test.ok(adr_index:find('Superseded by 0041/0044 (no detection chain)', 1, true) ~= nil,
+    'ADR index retires 0010 backend detection')
+  test.ok(adr_index:find('Renderer superseded by 0044', 1, true) ~= nil,
+    'ADR index retires the 0036 and 0038 renderer choice')
+  test.ok(adr_index:find('| [0044](', 1, true) ~= nil, 'ADR index records 0044')
+
+  local sidebar_plan = read(root .. '/docs/STRDL_SIDEBAR_PLAN.md')
+  test.ok(sidebar_plan:find('historical implementation plan', 1, true) ~= nil,
+    'sidebar plan marks itself historical')
+  test.eq(sidebar_plan:find('Proposed, not approved', 1, true), nil,
+    'sidebar plan has no proposed header')
+
+  local reference_plan = read(root .. '/docs/STRUDEL_REFERENCE_PLAN.md')
+  test.eq(reference_plan:find('Proposed, not approved', 1, true), nil,
+    'reference plan is no longer marked unapproved')
+  local image_plan = read(root .. '/docs/IMAGE_ONLY_VISUAL_PLAN.md')
+  test.ok(image_plan:find('Historical goal (R-64, pre-ADR-0044)', 1, true) ~= nil,
+    'image-only plan marks its renderer historical')
+  local tree_plan = read(root .. '/docs/SIDEBAR_TREE_PLAN.md')
+  test.ok(tree_plan:find('In progress (phases 1–3 implemented; manual checklist pending)', 1, true) ~= nil,
+    'sidebar tree plan reports its actual status')
+  local canvas_plan = read(root .. '/docs/REAL_CANVAS_INLINE_PLAN.md')
+  test.ok(canvas_plan:find('Historical (pre-ADR-0044)', 1, true) ~= nil,
+    'real-canvas plan marks its renderer historical')
+  local native_plan = read(root .. '/docs/NATIVE_IMAGE_BACKEND_PLAN.md')
+  test.ok(native_plan:find('All six phases (0–5) are complete', 1, true) ~= nil,
+    'native backend plan counts every phase')
+
+  local adr_0042 = read(root .. '/docs/adr/0042-layered-visualization-engine.md')
+  test.eq(adr_0042:find('## Decision (proposed)', 1, true), nil,
+    'accepted ADR 0042 has no proposed decision heading')
+  test.ok(adr_index:find('LSP pin superseded by 0049', 1, true) ~= nil,
+    'ADR index records the current LSP pin')
+  test.ok(adr_index:find('| [0042](', 1, true) ~= nil
+    and adr_index:find('Accepted (2026-12-09)', 1, true) ~= nil,
+    'ADR index records 0042 as accepted')
+end)
+
 test.run('release notes record the v0.1.0 publication', function()
   local help = read(root .. '/doc/strdl.txt')
   test.ok(help:find('a real CI run remains a release blocker', 1, true) == nil,

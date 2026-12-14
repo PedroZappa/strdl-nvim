@@ -14,7 +14,7 @@ checklist has not been executed, so R-92 is not Done.
 
 | Item | Role | State |
 | --- | --- | --- |
-| R-92 | Owns this work (tree, extras, window QoL) | Proposed |
+| R-92 | Owns this work (tree, extras, window QoL) | In progress (phases 1–3 implemented; manual checklist pending) |
 | ADR-0047 | Design authority and approval gate | Accepted (2026-12-12) |
 | R-73 / R-84 | Existing sidebar content and tab work | In progress |
 | ADR-0040 / ADR-0043 | Native sidebar, no third-party dependency | Accepted dependencies |

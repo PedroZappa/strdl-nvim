@@ -6,16 +6,18 @@ all phases passed their exit criteria; evidence is in
 [`TEST_PLAN.md`](TEST_PLAN.md) and the archived roadmap record in
 [`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
 
-**Goal:** remove all text/ASCII pattern rendering and all managed visual windows;
-keep only image.nvim-rendered inline visuals. If image.nvim cannot render, show
-one notice and render no visual at all; audio remains unaffected.
+**Historical goal (R-64, pre-ADR-0044):** remove all text/ASCII pattern
+rendering and all managed visual windows; keep only inline canvas PNG visuals.
+The original `image.nvim` renderer was superseded by `vim.ui.img` (ADR-0044).
+If the renderer cannot render, show one notice and render no visual at all;
+audio remains unaffected.
 
 ## Mapping to the roadmap
 
 | Item | Role | State |
 | --- | --- | --- |
-| R-64 | Owns this work; phases below refine it | Proposed |
-| ADR-0041 | Design authority and approval gate | Proposed |
+| R-64 | Owns this work; phases below refine it | Done (2026-12-09; renderer superseded by ADR-0044) |
+| ADR-0041 | Design authority and approval gate | Accepted (renderer superseded by ADR-0044) |
 | ADR-0012, ADR-0023 | Audio consent and no implicit install | Unchanged |
 | ADR-0009/0010/0033/0034/0035/0036/0038 | Superseded visual decisions | Preserved |
 | R-39–R-63 | Completed inline/reference/sidebar work | Not reopened |

@@ -112,6 +112,49 @@ test.run('built-in fuzzy picker filters as you type and inserts with <C-i>', fun
   vim.api.nvim_buf_delete(code_buf, { force = true })
 end)
 
+test.run('fuzzy picker accepts call-form queries and selects after filtering', function()
+  test.eq(picker.matches_query({ name = 'gain', synonyms = {}, tags = {} }, 'gain()'), true,
+    'a method call form matches the bare method name')
+
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(picker.fuzzy_pick({ bufnr = code_buf }), true, 'fuzzy picker opens')
+  local picker_win, picker_buf
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == win then seen = true end
+    end
+    if not seen and vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
+        == 'strdl://reference/picker' then
+      picker_win, picker_buf = win, vim.api.nvim_win_get_buf(win)
+    end
+  end
+  test.ok(picker_buf ~= nil, 'picker buffer is available')
+
+  vim.api.nvim_buf_set_lines(picker_buf, 0, 1, false, { '> gain()' })
+  vim.api.nvim_exec_autocmds('TextChangedI', { buffer = picker_buf })
+  local found = false
+  for _, line in ipairs(vim.api.nvim_buf_get_lines(picker_buf, 0, -1, false)) do
+    if line:find('gain', 1, true) then found = true end
+  end
+  test.eq(found, true, 'call-form query keeps matching rows visible')
+  test.eq(vim.api.nvim_win_get_cursor(picker_win)[2], #('> gain()') - 1,
+    'typing stays at the end of the query line')
+
+  local confirm
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      confirm = mapping.callback
+      break
+    end
+  end
+  test.ok(confirm ~= nil, 'Enter confirms the selection')
+  confirm()
+  test.eq(vim.api.nvim_win_is_valid(picker_win), false, 'Enter selects after filtering')
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
 test.run('reference picker preview colours key labels like float docs', function()
   local code_buf = vim.api.nvim_create_buf(false, true)
   local before = vim.api.nvim_tabpage_list_wins(0)

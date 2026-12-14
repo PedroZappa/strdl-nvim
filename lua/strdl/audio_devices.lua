@@ -504,11 +504,14 @@ function M.pick(opts, callback)
         return
       end
       local line = vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)[1] or '> '
-      query = line:match('^> (.*)$') or ''
+      query = line:match('^> (.*)$') or line:match('^>? ?(.*)$') or ''
       apply_query()
       render_lines()
       if vim.api.nvim_win_is_valid(winid) then
-        pcall(vim.api.nvim_win_set_cursor, winid, { 1, 0 })
+        -- Rewriting the buffer moves the cursor before the prompt prefix in
+        -- insert mode. Put it back at the end of the query so typing continues.
+        local prompt = '> ' .. query
+        pcall(vim.api.nvim_win_set_cursor, winid, { 1, math.max(0, #prompt - 1) })
       end
     end,
   })

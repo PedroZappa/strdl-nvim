@@ -254,7 +254,7 @@ end
 -- buffers or non-numeric rows yield nil.
 -- @param bufnr bufnr Buffer to read.
 -- @param number row Zero-based line index.
--- @param number col Byte column within the line.
+-- @param number col Zero-based byte column, as returned by `nvim_win_get_cursor`.
 -- @return string|nil The identifier at the position, or nil when empty.
 function M.word_at(bufnr, row, col)
   if not vim.api.nvim_buf_is_valid(bufnr) or type(row) ~= 'number' then
@@ -265,13 +265,44 @@ function M.word_at(bufnr, row, col)
   if type(line) ~= 'string' then
     return nil
   end
-  local position = math.max(0, math.min(#line, math.floor(tonumber(col) or 0)))
-  local start = position
-  while start > 1 and line:sub(start - 1, start - 1):match('[%w_]') do
+  -- Neovim reports a zero-based column; `line:sub` is one-based.
+  local position = math.max(1, math.min(#line, math.floor(tonumber(col) or 0) + 1))
+  --- Test whether a one-based byte offset holds an identifier character.
+  --
+  -- @param number index One-based byte offset in the line.
+  -- @return boolean True for letters, digits and underscores in range.
+  -- @private
+  local function is_word(index)
+    if index < 1 or index > #line then
+      return false
+    end
+    return line:sub(index, index):match('[%w_]') ~= nil
+  end
+  -- A cursor on a chain separator or paren belongs to the closest identifier,
+  -- not to the punctuation itself. Prefer the identifier to the left, then the
+  -- one to the right, so `note("c4").gain(0.5)` resolves to `gain` across its
+  -- dot and parens instead of returning `)` or `.gain`.
+  local anchor = position
+  if not is_word(anchor) then
+    if is_word(anchor - 1) then
+      anchor = anchor - 1
+    else
+      for index = anchor + 1, math.min(#line, anchor + 8) do
+        if is_word(index) then
+          anchor = index
+          break
+        end
+      end
+      if not is_word(anchor) then
+        return nil
+      end
+    end
+  end
+  local start, finish = anchor, anchor
+  while is_word(start - 1) do
     start = start - 1
   end
-  local finish = position
-  while finish < #line and line:sub(finish + 1, finish + 1):match('[%w_]') do
+  while is_word(finish + 1) do
     finish = finish + 1
   end
   local word = line:sub(start, finish)

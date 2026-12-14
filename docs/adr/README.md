@@ -11,7 +11,7 @@
 | [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022, 0029 |
 | [0008](0008-hidden-headless-engine.md) | Run Strudel in a hidden headless engine | Accepted |
 | [0009](0009-in-neovim-visual-pipeline.md) | Stream Strudel visuals into Neovim and keep a native fallback | Accepted |
-| [0010](0010-auto-detected-image-backend.md) | Auto-detect the in-Neovim image backend | Accepted |
+| [0010](0010-auto-detected-image-backend.md) | Auto-detect the in-Neovim image backend | Superseded by 0041/0044 (no detection chain) |
 | [0011](0011-telescope-snippets-extension.md) | Optional Telescope snippets extension | Accepted |
 | [0012](0012-explicit-autoplay-consent.md) | Explicit per-session autoplay consent | Accepted |
 | [0013](0013-versioned-helper-protocol.md) | Versioned helper protocol and config migration | Accepted |
@@ -30,20 +30,20 @@
 | [0026](0026-privacy-and-security-boundaries.md) | Privacy and security boundaries for v1.0.0 | Accepted |
 | [0027](0027-language-tooling-evolution-decisions.md) | Language tooling evolution decisions for v1.0.0 | Accepted |
 | [0028](0028-visual-performance-and-export-decisions.md) | Visual performance and export decisions for v1.0.0 | Accepted |
-| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade compatibility pins to `1.4.0` / `2.1.1` | Accepted |
+| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade compatibility pins to `1.4.0` / `2.1.1` | LSP pin superseded by 0049 (now 1.5.0); parser stays 2.1.1 |
 | [0030](0030-offline-synth-only-audio.md) | Offline synth-only audio for the Neovim REPL | Accepted; superseded by 0031 |
 | [0031](0031-network-sample-maps.md) | Network sample maps for the Strudel REPL | Accepted |
 | [0032](0032-strdl-editor-engine.md) | Strdl Editor Engine as internal Neovim-native infrastructure | Accepted |
 | [0033](0033-inline-visual-parity-contract.md) | Inline visual parity contract (native-text first) | Accepted |
 | [0034](0034-scope-and-spectrum-inline-feasibility.md) | Feasibility of animated `_scope` and `_spectrum` inline widgets | Accepted |
 | [0035](0035-upstream-geometry-feed.md) | Bounded upstream geometry feed for inline visuals | Accepted |
-| [0036](0036-image-backed-inline-widgets.md) | Image-backed inline widgets (image.nvim backend) | Accepted |
+| [0036](0036-image-backed-inline-widgets.md) | Image-backed inline widgets (image.nvim backend) | Renderer superseded by 0044 |
 | [0037](0037-shared-clock-and-sync-groups.md) | Opt-in shared clock and sync groups | Accepted |
-| [0038](0038-real-canvas-inline-frames.md) | Real offscreen canvas frames rendered inline via `visual_image` | Accepted (2026-12-09) |
+| [0038](0038-real-canvas-inline-frames.md) | Real offscreen canvas frames rendered inline via `visual_image` | Accepted (2026-12-09); renderer superseded by 0044 |
 | [0039](0039-offline-strudel-reference-data.md) | Offline Strudel reference data for editor hover context | Accepted (2026-12-09) |
 | [0040](0040-strudel-resource-sidebar.md) | Native Strudel resource sidebar | Accepted (2026-12-09) |
-| [0041](0041-image-only-inline-visuals.md) | Image-only inline visuals; supersedes earlier visual/renderer decisions | Accepted (2026-12-09) |
-| [0042](0042-layered-visualization-engine.md) | Proposed layered visualization core and backend interface | Proposed (2026-12-09) |
+| [0041](0041-image-only-inline-visuals.md) | Image-only inline visuals; supersedes earlier visual/renderer decisions | Image-only boundary current; renderer superseded by 0044 |
+| [0042](0042-layered-visualization-engine.md) | Layered visualization core and backend interface | Accepted (2026-12-09) |
 | [0043](0043-tabbed-native-sidebar.md) | Tabbed native sidebar with patterns/sounds/reference/console/settings | Accepted (2026-12-10); amends 0040 |
 | [0044](0044-native-image-backend.md) | Native `vim.ui.img` inline image backend | Accepted (2026-12-10); supersedes 0041 renderer choice |
 | [0045](0045-current-note-source-highlight.md) | Current-note source highlight as an editor decoration | Accepted (2026-12-11); presentation amended by 0046 |

@@ -10,6 +10,9 @@ commands and results are in [`TEST_PLAN.md`](TEST_PLAN.md), and the archived
 roadmap record is in
 [`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
 
+**Historical (pre-ADR-0044):** the `image.nvim` references below describe the
+R-61 design at the time; the current renderer is `vim.ui.img`.
+
 **Non-goals:** no visible browser, no new dependency, no pixel bytes in
 `strdl/1`, no change to the native-text default, no `vim.ui.img`/Kitty backend
 (ADR-0036 deferral), and no change to the managed `draw` window path.

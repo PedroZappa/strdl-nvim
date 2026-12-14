@@ -18,6 +18,8 @@ local show_synth_float
 local show_help_reference
 local sidebar_left_placement
 local sidebar_available_width
+local wrap_note
+local state
 
 local reference = require('strdl.reference')
 local dashboard = require('strdl.dashboard')
@@ -96,7 +98,7 @@ local KEY_HELP = {
   { '<LeftDrag>', 'resize by dragging the left edge' },
   { 'q', 'dismiss an open float, then close the sidebar' },
   { '<Esc>', 'close the sidebar' },
-  { '<LeftMouse>', 'click a section tab or toggle a folder/category' },
+  { '<LeftMouse>', 'click a section tab, toggle a folder/category or open a reference method' },
 }
 local SYNTH_NAMES = { 'sine', 'saw', 'triangle', 'square' }
 -- Curated from the pinned @strudel/web registerSynthSounds list (ADR-0030):
@@ -183,7 +185,8 @@ end
 -- @return string Glyph suited to `vim.o.encoding`.
 -- @private
 local function glyph(name)
-  local set = vim.o.encoding == 'utf-8' and GLYPHS or ASCII_GLYPHS
+  local unicode = vim.o.encoding == 'utf-8' and state.icons ~= false
+  local set = unicode and GLYPHS or ASCII_GLYPHS
   return set[name] or name
 end
 
@@ -241,6 +244,14 @@ local function ensure_ui_highlight()
       bold = true,
       underline = true,
       fg = '#e5c07b',
+      default = true,
+    })
+  end
+  if vim.fn.hlexists('StrdlSidebarAction') == 0 then
+    vim.api.nvim_set_hl(0, 'StrdlSidebarAction', {
+      bold = true,
+      fg = '#7ec8e3',
+      bg = '#3b4252',
       default = true,
     })
   end
@@ -670,10 +681,10 @@ local RESOURCES = {
   { label = 'Help reference', action = function() show_help_reference() end },
 }
 
-local state = {
+state = {
   enabled = false,
   width = 52,
-  follow_cursor = false,
+  follow_cursor = true,
   section = DEFAULT_SECTION,
   pinned = nil,
   filter = '',
@@ -1214,6 +1225,48 @@ end
 -- @param table key_at Row-to-key metadata map to populate.
 -- @private
 local function render_reference(lines, add, section, entry_at, resource_at, node_at, icon_at, method_cells, key_at)
+  -- Current is the live companion to the catalogue: it shows the word the
+  -- performer is editing, or a bounded hint when follow-cursor has no match.
+  section('Current')
+  local current = state.pinned
+  -- Keep Current compact and inside the split: wrap the description to the
+  -- sidebar width and cap it at three rows, marking the method name as a key.
+  --- Append a bounded, width-wrapped Current row.
+  --
+  -- Wraps at the current sidebar width and keeps at most three rows, with an
+  -- ellipsis on the last one. Mutates `lines` through `add`.
+  -- @param string text Text to render, including its leading indent.
+  -- @param string|nil key_name Identifier to highlight on the first row.
+  -- @private
+  local function add_wrapped(text, key_name)
+    local rows = wrap_note(text, state.width)
+    if #rows > 3 then
+      rows = vim.list_slice(rows, 1, 3)
+      rows[3] = truncate_display(rows[3], math.max(4, state.width - 1))
+    end
+    for _, row in ipairs(rows) do
+      add(row)
+    end
+    if type(key_name) == 'string' and key_name ~= '' and rows[1] then
+      key_at[#lines - #rows + 1] = { col = 2, len = #key_name, hl = 'StrdlConsoleKey' }
+    end
+  end
+  if type(current) == 'string' and current ~= '' then
+    local entry = reference.lookup(current)
+    local first_row = #lines + 1
+    if entry then
+      local name = tostring(entry.name or current)
+      add_wrapped('  ' .. name .. '  ' .. tostring(entry.description or ''), name)
+      entry_at[first_row] = entry
+    else
+      -- Plugin-specific calls have no offline entry; still show and highlight
+      -- the method so follow-cursor is visible for the whole composition.
+      add_wrapped('  ' .. current .. '  no offline reference entry', current)
+    end
+  else
+    add_wrapped('  move the cursor over a known word in a Strudel buffer')
+  end
+
   section('Reference')
   if state.filter ~= '' then
     local text = '  filter: ' .. state.filter
@@ -1928,12 +1981,22 @@ end
 -- @param table setting_at Row-to-setting map to populate.
 -- @param table setting REPL setting descriptor.
 -- @private
-local function add_repl_setting(lines, add, setting_at, setting)
-  local line = '  ' .. setting.label .. ': ' .. repl_value(setting)
+local function add_repl_setting(lines, add, setting_at, setting, key_at)
+  local value = repl_value(setting)
+  local line = '  ' .. setting.label .. ': ' .. value
   if setting.read_only then
     line = line .. ' (read-only)'
   end
   add(line, { setting.label })
+  if key_at and setting.kind == 'choice' then
+    local row = #lines
+    local existing = key_at[row] or {}
+    local marks = type(existing[1]) == 'table' and vim.list_extend({}, existing) or { existing }
+    marks[#marks + 1] = {
+      col = #setting.label + 4, len = #value, hl = 'StrdlSidebarAction',
+    }
+    key_at[row] = marks
+  end
   setting_at[#lines] = vim.tbl_extend('force', { repl = true }, setting)
 end
 
@@ -1961,7 +2024,7 @@ local function render_repl_settings(lines, add, section, setting_at, key_at)
       section('Web REPL — ' .. group)
       for _, setting in ipairs(REPL_SETTINGS) do
         if setting.group == group and (not setting.advanced or state.repl_expanded) then
-          add_repl_setting(lines, add, setting_at, setting)
+          add_repl_setting(lines, add, setting_at, setting, key_at)
         end
       end
     end
@@ -1994,7 +2057,7 @@ end
 -- @param number width Available sidebar width.
 -- @return string[] Wrapped note lines.
 -- @private
-local function wrap_note(text, width)
+wrap_note = function(text, width)
   local indent = text:match('^(%s*)') or ''
   local room = math.max(1, width - #indent - 1)
   local out, current = {}, nil
@@ -2068,9 +2131,27 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   -- @param string|nil hl Optional highlight group.
   -- @param string|nil path Configuration path for hover info.
   -- @private
-  local function add_pair(indent, key, value, hl, path)
+  --- Append a second highlight mark to a settings row.
+  --
+  -- Used for active choice values and actionable labels so the user can see
+  -- which option is selected and which words can be applied with Enter.
+  -- @param number row One-based row in the rendered sidebar.
+  -- @param number col Zero-based byte column where the mark starts.
+  -- @param number len Byte length of the mark.
+  -- @param string hl Highlight group to apply.
+  -- @private
+  local function append_mark(row, col, len, hl)
+    local existing = key_at[row] or {}
+    local marks = type(existing[1]) == 'table' and vim.list_extend({}, existing) or { existing }
+    marks[#marks + 1] = { col = col, len = len, hl = hl }
+    key_at[row] = marks
+  end
+  local function add_pair(indent, key, value, hl, path, kind)
     add(indent .. key .. ': ' .. tostring(value))
     key_at[#lines] = { col = #indent, len = #key, hl = hl }
+    if kind == 'choice' then
+      append_mark(#lines, #indent + #key + 2, #tostring(value), 'StrdlSidebarAction')
+    end
     if path then
       setting_at[#lines] = {
         label = path, path = path, read_only = true, detail = SETTING_DETAIL[path],
@@ -2155,7 +2236,7 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
 
   section('Editable Settings (Enter to Change)')
   for _, setting in ipairs(EDITABLE_SETTINGS) do
-    add_pair('    ', setting.label, config_value(setting.path))
+    add_pair('    ', setting.label, config_value(setting.path), nil, nil, setting.kind)
     setting_at[#lines] = setting
   end
   for _, part in ipairs(wrap_note('  session-only; width and inline visuals apply immediately', state.width)) do
@@ -2196,6 +2277,7 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   }
   for _, toggle in ipairs(toggles) do
     add('    ' .. toggle.label)
+    key_at[#lines] = { col = 4, len = #toggle.label, hl = 'StrdlSidebarAction' }
     toggle_at[#lines] = toggle
   end
   add_reset_row()
@@ -3123,8 +3205,11 @@ function M.open_filter()
       if state.filter_closing then
         return
       end
-      state.filter_edited = true
       local line = vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)[1] or ''
+      -- Neovim may deliver a deferred TextChanged for the lines written while
+      -- opening the prompt. Equal text is the unchanged prefill, not an edit,
+      -- so '/' then <CR> keeps its documented clear behaviour.
+      state.filter_edited = line ~= state.filter
       M.filter(line)
     end,
   })
@@ -3342,26 +3427,28 @@ end
 
 --- Attach `q`/`<Esc>` mappings that return from an opened buffer to the sidebar.
 --
--- Does nothing when the buffer already has a `q` mapping. Closing deletes
--- `nofile` scratch buffers and restores the sidebar as the current window.
+-- Always installs a fresh mapping: a reused named scratch buffer may still
+-- carry a stale closure from an earlier window. Closing deletes `nofile`
+-- scratch buffers, restores the original buffer in the code window when one
+-- was recorded, and focuses the sidebar.
 -- @param bufnr bufnr Buffer opened from the sidebar.
+-- @param number|nil code_win Window that held the original buffer.
+-- @param number|nil restore_buf Buffer to put back in the code window.
 -- @private
-local function attach_sidebar_return(bufnr)
+local function attach_sidebar_return(bufnr, code_win, restore_buf)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     return
-  end
-  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
-    if mapping.lhs == 'q' then
-      return
-    end
   end
   --- Delete an opened `nofile` buffer and return focus to the sidebar.
   --
   -- @note Takes no parameters and returns nothing.
   -- @private
   local function back_to_sidebar()
-    if vim.api.nvim_buf_is_valid(bufnr) and vim.bo[bufnr].buftype == 'nofile' then
-      vim.api.nvim_buf_delete(bufnr, { force = true })
+    -- Leave the nofile scratch buffer hidden (`bufhidden = hide`) so deleting
+    -- it cannot close the code window; a later open reuses it by name.
+    if restore_buf and vim.api.nvim_buf_is_valid(restore_buf)
+      and type(code_win) == 'number' and vim.api.nvim_win_is_valid(code_win) then
+      vim.api.nvim_win_set_buf(code_win, restore_buf)
     end
     if M.is_open() and vim.api.nvim_win_is_valid(state.winid) then
       vim.api.nvim_set_current_win(state.winid)
@@ -3442,17 +3529,34 @@ end
 -- @return boolean True when a detail buffer opened.
 -- @private
 local function open_reference_doc(word)
-  local detail = reference.detail(word)
-  if not detail then
+  local lines = reference_detail_lines(word)
+  if not lines then
     return false
   end
   close_hover()
-  if not focus_code_window() then
+  local code_win = focus_code_window()
+  if not code_win then
     return false
   end
-  local bufnr = ui.open_buffer('strdl://reference/detail', detail, nil)
+  local restore_buf = vim.api.nvim_win_get_buf(code_win)
+  local width = math.max(20, vim.api.nvim_win_get_width(code_win) - 2)
+  local header, tags = merge_title_tags(lines, width)
+  local bufnr = ui.open_buffer('strdl://reference/detail', header, 'markdown')
   if type(bufnr) == 'number' then
-    attach_sidebar_return(bufnr)
+    vim.api.nvim_buf_clear_namespace(bufnr, HOVER_NS, 0, -1)
+    vim.api.nvim_buf_clear_namespace(bufnr, FIELD_NS, 0, -1)
+    apply_float_highlights(bufnr, header)
+    apply_tag_highlights(bufnr, header, tags)
+    local skip = {}
+    local first, last = example_line_range(header)
+    apply_example_highlights(bufnr, header, first, last)
+    skip[#skip + 1] = { first, last }
+    first, last = argument_line_range(header)
+    apply_argument_highlights(bufnr, header, first, last)
+    skip[#skip + 1] = { first, last }
+    apply_return_highlights(bufnr, header)
+    apply_key_value_highlights(bufnr, header, skip)
+    attach_sidebar_return(bufnr, code_win, restore_buf)
   end
   return true
 end
@@ -3894,7 +3998,9 @@ local function hover_placement(lines)
   return {
     relative = 'editor',
     row = row,
-    col = math.max(0, sidebar_col - width - 1),
+    -- Leave two columns clear of the sidebar so wrapped sidebar rows cannot
+    -- sit under the float's right edge.
+    col = math.max(0, sidebar_col - width - 3),
     width = width,
     height = height,
     border = 'rounded',
@@ -3979,6 +4085,8 @@ end
 -- fetched.
 -- @return boolean True when a float opened.
 function M.hover()
+  -- K is the explicit signal to show a float dismissed with q again.
+  state.float_dismissed = false
   local line = current_line()
   local meta = line and state.sound_meta_at[line] or nil
   if type(meta) == 'table' and meta.kind == 'map' then
@@ -4700,12 +4808,19 @@ end
 -- are not dismissible floats, so they are deliberately not counted here.
 --- Report whether any dismissible sidebar float is visible.
 --
--- Checks hover, file preview and sound floats. Pinned header and footer
--- overlays share the buffer and are deliberately not counted.
+-- Checks hover, file preview, sound, word-popup and filter-prompt floats.
+-- Pinned header and footer overlays share the buffer and are deliberately not
+-- counted.
 -- @return boolean True when at least one float is open.
 -- @private
 local function sidebar_float_open()
-  for _, win in ipairs({ state.hover_win, state.preview_win, state.sound_win }) do
+  if M.is_filter_open() then
+    return true
+  end
+  -- Iterate over keys, not window ids: a nil hover or preview entry would
+  -- stop `ipairs` before the later sound and word floats were inspected.
+  for _, key in ipairs({ 'hover_win', 'preview_win', 'sound_win', 'word_win' }) do
+    local win = state[key]
     if type(win) == 'number' and vim.api.nvim_win_is_valid(win) then
       return true
     end
@@ -4725,6 +4840,8 @@ local function dismiss_floats()
   close_hover()
   close_preview()
   close_sound_float()
+  M.close_word()
+  M.close_filter(false)
   state.float_dismissed = true
 end
 
@@ -4785,8 +4902,14 @@ local function actions()
     local node = state.node_at[line]
     if node and node.type == 'directory' then
       M.toggle_node(node.id)
+      return
     end
-  end, vim.tbl_extend('force', opts, { desc = 'Click a Strudel sidebar tab or directory' }))
+    local entry = entry_at_cursor(line)
+    if entry then
+      open_reference_doc(entry.name)
+    end
+  end, vim.tbl_extend('force', opts,
+    { desc = 'Click a Strudel sidebar tab, directory or reference method' }))
   --- Switch to the next or previous section by wrapping `SECTIONS`.
   --
   -- @param number delta Direction, +1 or -1.
@@ -4830,16 +4953,15 @@ local function actions()
     vim.tbl_extend('force', opts, { desc = 'Previous tab or reference method column' }))
   vim.keymap.set('n', '<Right>', arrow_tab(1, 'l'),
     vim.tbl_extend('force', opts, { desc = 'Next tab or reference method column' }))
-  --- Build a vertical-arrow handler that re-enables dismissed hovers.
+  --- Build a vertical-arrow handler that keeps dismissed hovers hidden.
   --
   -- @param number delta Direction, +1 or -1.
   -- @return function Buffer-local key handler.
   -- @private
   local function arrow_vertical(delta)
     return function()
-      -- Moving with <Up>/<Down> (or j/k) is the deliberate signal to show a
-      -- float dismissed with q again; other cursor motion keeps it hidden.
-      state.float_dismissed = false
+      -- Vertical motion only moves the cursor. A float dismissed with q is
+      -- restored explicitly with K, never by ordinary navigation.
       jump_useful_row(delta)
     end
   end
@@ -5229,7 +5351,13 @@ function M.open(opts)
           local bufnr = vim.api.nvim_get_current_buf()
           local row, col = unpack(vim.api.nvim_win_get_cursor(0))
           local word = reference.word_at(bufnr, row - 1, col)
-          if word and reference.lookup(word) then
+          local line = vim.api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1] or ''
+          -- Plugin-specific calls such as `_pianoroll()` have no offline
+          -- reference entry, but they are still methods the performer hovers
+          -- over. Pin any identifier used as a call, known or not.
+          local is_call = word ~= nil
+            and line:find('%f[%w_]' .. vim.pesc(word) .. '%s*%(', 1) ~= nil
+          if word and (reference.lookup(word) or is_call) then
             M.pin(word)
           end
         end, 250)
@@ -5302,7 +5430,8 @@ function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   state.enabled = opts.enable == true
   state.width = type(opts.width) == 'number' and math.max(20, math.min(100, math.floor(opts.width))) or 52
-  state.follow_cursor = opts.follow_cursor == true
+  -- Follow-cursor is on by default; only an explicit false disables it.
+  state.follow_cursor = opts.follow_cursor ~= false
   state.icons = opts.icons ~= false
   state.section = SECTION_SET[opts.default_section] and opts.default_section or DEFAULT_SECTION
   state.tab_index = section_index(state.section)

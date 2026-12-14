@@ -40,7 +40,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | Windows | Best-effort, advisory | Added as an opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not yet validated enough to gate `v1.0.0` (ADR-0017). |
 | Chromium for the hidden engine | Locally discovered, version reported in handshake | No exact release pin; opt-in real smoke passed on this machine |
 | `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
-| Kitty / WezTerm / iTerm2 / tmux passthrough | Best-effort; ANSI/ASCII guaranteed | Real-terminal measurement is ROADMAP R-21 |
+| `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived |
 
 See [ADR-0024](adr/0024-v1-api-stability.md) for the stable, opt-in-stable, and
 experimental surface tiers.

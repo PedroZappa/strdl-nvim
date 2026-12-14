@@ -128,6 +128,15 @@ test.run('reference rendering keeps structured descriptions and code examples', 
   reference.setup({ path = fixture })
 end)
 
+test.run('word_at finds chained methods around dots and parentheses', function()
+  reference.setup({ path = fixture })
+  local bufnr = scratch('note("c4").gain(0.5)')
+  test.eq(reference.word_at(bufnr, 0, 10), 'gain', 'cursor on the chain dot finds gain')
+  test.eq(reference.word_at(bufnr, 0, 11), 'gain', 'cursor on the method name finds gain')
+  test.eq(reference.word_at(bufnr, 0, 14), 'gain', 'cursor at the end of the name finds gain')
+  test.eq(reference.word_at(bufnr, 0, 15), 'gain', 'cursor on the opening paren keeps gain')
+end)
+
 test.run('reference context is bounded and anchored to the word under cursor', function()
   reference.setup({ path = fixture })
   local bufnr = scratch('note("c a f e")')

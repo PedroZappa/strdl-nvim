@@ -1,8 +1,9 @@
 # R-62 — offline Strudel reference data: implementation plan
 
 **Owner:** R-62 in [`ROADMAP.md`](ROADMAP.md); design authority
-[ADR-0039](adr/0039-offline-strudel-reference-data.md). **Proposed, not
-approved.** No package has been installed, downloaded, vendored, or generated.
+[ADR-0039](adr/0039-offline-strudel-reference-data.md). **Historical
+implementation plan; all phases completed 2026-12-09 and amended 2026-12-13.**
+No package is installed by `setup()` or the test gate.
 
 **Goal:** make the published `@strudel/reference` function catalogue available
 to Neovim as opt-in, offline context for hover, without changing the hidden
@@ -27,10 +28,10 @@ or visual changes, and no new required dependency in `setup()` or the test gate.
 
 | Item | Role | State |
 | --- | --- | --- |
-| R-62 | Owns this work; phases below refine it | Proposed |
-| ADR-0039 | Design authority and approval gate | Proposed |
+| R-62 | Owns this work; phases below refine it | Done (archived 2026-12-09) |
+| ADR-0039 | Design authority and approval gate | Accepted (2026-12-09; amended 2026-12-13) |
 | ADR-0024 | Opt-in-stable / experimental API tiers | Accepted dependency |
-| ADR-0025 | License and provenance inventory | Must be updated when vendored |
+| ADR-0025 | License and provenance inventory | Accepted; audit complete |
 | ADR-0032 | Provider-based editor engine, namespace ownership | Accepted dependency |
 | ADR-0013 | `strdl/1` additive contract | Unchanged — no protocol work |
 | R-39–R-44, R-54–R-58 | Inline parity baseline | Completed; not reopened |

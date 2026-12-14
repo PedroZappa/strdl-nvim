@@ -169,6 +169,18 @@ on it, and with `follow_cursor` off by default it only displayed a stale hint.
 default word for `strdl.sidebar.detail()` and `strdl.sidebar.example()` when
 called without a word; no config key or public API is removed.
 
+## Amendment: Current section restored, follow_cursor default on (2026-12-14)
+
+The operator asked for the word under the code cursor to be visible in the
+Reference tab. The `## Current` section is restored as a bounded, actionable
+row: it shows the pinned word with a short description, maps `<CR>`/mouse to
+the same documentation action as other reference rows, and falls back to a hint
+when no word is pinned. `reference.sidebar.follow_cursor` now defaults to
+`true`, so ordinary cursor movement in a `strudel` buffer updates Current after
+the existing debounce; explicit `false` keeps the previous pin-only behavior.
+This supersedes the default-off choice in the earlier amendment above. No new
+config key or public API is introduced.
+
 ## Amendment: web REPL settings mapping (2026-12-13)
 
 The settings tab also mirrors the Strudel web REPL settings. Where a web

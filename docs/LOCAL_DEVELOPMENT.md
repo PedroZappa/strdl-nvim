@@ -208,7 +208,7 @@ the local Chromium and terminal; the deterministic gate does not cover it.
 isolated config and prerequisite checks as `dev-session`, opens
 `examples/visual-demo.strudel`, starts the hidden runtime, and evaluates the
 demo at startup. Visuals are image-only inline: the hidden page renders a real
-`@strudel/draw` canvas frame and `image.nvim` places the PNG below its graphics
+`@strudel/draw` canvas frame and `vim.ui.img` places the PNG below its graphics
 call. There is no `visual.layout`, native text grid, or visual window, and this
 script never installs, builds, or fetches anything. Set `STRDL_VISUAL_FILE` to
 open another `.strudel` buffer; `make visual-matrix` runs the exhaustive
@@ -226,7 +226,7 @@ What to check in the session:
 
 1. At startup an inline PNG appears below the `_pianoroll` line. No split,
    visual window, or text fallback appears and the source buffer is unchanged.
-2. `:checkhealth strdl` reports the image backend. Without `image.nvim`, one
+2. `:checkhealth strdl` reports `vim.ui.img` support. Without `vim.ui.img`, one
    non-modal notice is shown, zero visuals are drawn, and audio is unaffected.
 3. `:StrdlEnableAudio` is required for sound; scope/spectrum frames need an
    audio grant for real analyser data.

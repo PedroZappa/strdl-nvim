@@ -84,7 +84,7 @@ surface exactly.
 
 ### 3.5 Visual output
 
-Visuals are image-only inline per ADR-0041: `image.nvim` renders real
+Visuals are image-only inline per ADR-0044 (superseding ADR-0041's renderer choice): `vim.ui.img` renders real
 `@strudel/draw` canvas PNG frames emitted during evaluation of code with
 graphics calls. There are no windows, layouts, source pickers, text renderers,
 or fallbacks. Inline visuals are off by default, so evaluation is audio-only

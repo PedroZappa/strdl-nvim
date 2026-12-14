@@ -4,7 +4,7 @@
 and [ADR-0044](adr/0044-native-image-backend.md). This document owns the phases,
 dependencies and exit criteria; `ROADMAP.md` owns the priority and status.
 
-**Status (2026-12-10):** All four phases are complete. Neovim 0.13.0 is
+**Status (2026-12-10):** All six phases (0–5) are complete. Neovim 0.13.0 is
 installed locally. `vim.ui.img` sends bare Kitty APC, which tmux consumes even
 with `allow-passthrough on`, so the renderer DCS-wraps its own sends when `$TMUX`
 is set, targets Neovim's own pane with `-t "$TMUX_PANE"`, adds the pane and
@@ -86,7 +86,8 @@ key or module path remains in `lua/`.
   `doc/strdl.txt`, `USER_MANUAL.md`, `PLUGIN_SKELETON.md`, and `CHANGELOG.md`.
 - Remove `image.nvim` from health guidance and plugin-manager docs.
 
-**Exit:** `rg image.nvim` finds only historical ADR/archive mentions; `make
+**Exit:** no current-state code or config references `image.nvim`; remaining
+mentions are historical in ADRs, archive, CHANGELOG, and plan records; `make
 verify` and `git diff --check` green.
 
 ## Phase 5 — Release readiness

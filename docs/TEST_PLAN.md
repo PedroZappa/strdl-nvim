@@ -772,6 +772,47 @@ Verify:
   insert-example path, and the Telescope extension export. `:StrdlReference`
   uses the shared picker with a `vim.ui.select` fallback and never records a
   workspace recent for reference entries.
+- On 2026-12-14 an operator ran `make sidebar-manual` at HEAD `e1948df`: 19
+  pass, 11 fail, 0 skip, 4 note. Results are in
+  [`2026-12-14T08-12-30-789Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T08-12-30-789Z.jsonl).
+  Failures: S003-detail (reference doc open/highlight, `q` and mouse),
+  S006-filter (clearing an applied filter), S007-follow (missing Current
+  section), S012-patterns (playback/audio consent and `_animate()` visuals —
+  an operator expectation outside this negative check, which runs with
+  `runtime.enable = false`; real audio and visible animation remain R-76 and
+  R-91/ADR-0038),
+  S013-sounds (`q` closes the sidebar instead of the float), S015-settings
+  (missing action/active-option feedback), S016-hover (float overlaps the
+  wrapped sidebar line), S018-reference-picker (fallback select and `i` insert
+  after filtering), S023-devicons (icons toggle does not reach nerd-font rows),
+  S026-float-dismissal (`p` preview and arrow-triggered reopen), and
+  S029-audio-device (`i` filter input). The notes also request `d`/`n` file
+  actions in the patterns tree. These are outstanding operator findings; no
+  fix or verdict is claimed here.
+- On 2026-12-14 the ten in-scope findings were fixed with failures-first
+  regressions in `tests/unit/sidebar_spec.lua`, `tests/unit/audio_devices_spec.lua`
+  and `tests/unit/reference_picker_spec.lua`: S003 detail buffers now open as
+  highlighted markdown and `q` restores the original code buffer; mouse clicks
+  on reference method rows open the doc; S006 ignores the deferred `TextChanged`
+  from the filter prompt's own prefill; S007 renders a bounded `Current` section
+  for the pinned word; S013 finds sound and word floats even when hover is nil
+  (the old `ipairs` over window ids stopped at the first nil); S015 marks action
+  words and active choice values with `StrdlSidebarAction`; S016 keeps a two-column
+  gap between hover floats and the sidebar; S018 normalizes call-form queries,
+  keeps the prompt cursor at the end, and selects after filtering; S023 uses
+  ASCII glyphs when `reference.sidebar.icons = false`; S026 reopens dismissed
+  hovers only with `K`, not arrows; S029 keeps the audio-device filter cursor at
+  the end of the query. `scripts/sidebar-manual.mjs` now states the S012 negative
+  scope and the `K`-only dismissal rule, and its helper keywords were updated.
+  `reference.sidebar.follow_cursor` now defaults to `true`, so the Current row
+  follows the code cursor after the existing debounce in a normal `:StrdlSidebar`
+  session as well as in S007; a headless isolated-session reproduction printed
+  `FT=strudel`, `PIN=note`, and the rendered Current row. `NO_COLOR=1 make verify`
+  passed 642/642 checks across 54 specs, docs coverage passed 225 files,
+  `git diff --check` was clean, and health was green. S012 is
+  an expectation mismatch, not a defect; the `d`/`n` file-action note (S021) is
+  left as a separate feature request. A fresh operator `make sidebar-manual`
+  pass/fail run is still required before R-73/R-84/R-92 can be marked `Done`.
 
 ---
 
@@ -1052,6 +1093,30 @@ against the **installed `tree-sitter-strudel@2.1.1` parser**: `PASS: ABI 15,
 pinned parser 2.1.1, both official queries parse, and 14 highlight captures are
 active`. The earlier local-checkout and 2.1.0 runs also passed. No real browser,
 server, network, visible window, or telemetry was involved.
+
+## Documentation consistency sweep (R-80)
+
+Current-state documents were reconciled with ADR-0044 (the `vim.ui.img`
+backend) and the archived R-21: `SPEC.md`, `docs/COMMANDS.md`,
+`docs/LOCAL_DEVELOPMENT.md`, `docs/RELEASE.md`, `docs/adr/README.md`,
+`docs/BACKEND_CAPABILITIES.md`, and `docs/VISUALIZATION_ENGINE_PLAN.md`.
+A second pass cleared stale `Proposed` wording from the implemented
+`docs/PLUGIN_SKELETON.md`, completed plan headers (`STRUDEL_REFERENCE_PLAN.md`,
+`IMAGE_ONLY_VISUAL_PLAN.md`, `SIDEBAR_TREE_PLAN.md`), and ADR-0042; it also
+marked `REAL_CANVAS_INLINE_PLAN.md` historical and recorded the ADR-0029 pin
+supersession. `docs/STRDL_SIDEBAR_PLAN.md` already carried the historical
+header. A new guard in `tests/unit/release_spec.lua` asserts that current-state
+docs name `vim.ui.img`, carry no retired `image.nvim` renderer claims, stale
+R-21 pointer, or `Proposed` headers for completed work, and that the ADR index
+records the superseded statuses.
+
+Recorded on 2026-12-14 on the working tree before the v1.0.0 release commit:
+
+- `NO_COLOR=1 make verify` — passed: 629 checks, 0 failures across 54 specs;
+  150 Lua files parsed; docs-check covered 225 files; health report clean.
+- `git diff --check` — clean.
+- Not run here: required CI on the final release commit (R-72/R-75). No tag or
+  push was created.
 
 ## Definition of done for test coverage
 

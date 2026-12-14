@@ -28,7 +28,7 @@ pattern directly, whereas punchcard incorporates transformations applied after
 the punchcard painter is attached and can reuse mini-notation highlighting
 data**. Treating them as interchangeable would lose documented behavior.
 
-## Decision (proposed)
+## Decision
 
 1. Add a visualization core independent of Neovim UI, image.nvim, browser APIs,
    and audio processing. It owns normalized events, timeline/viewport math,

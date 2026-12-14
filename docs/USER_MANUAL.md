@@ -835,9 +835,9 @@ examples; patterns, sounds, resources, toggles, and settings show their own
 details. The hover never takes focus and closes when you leave the sidebar
 window or close the sidebar. `q` dismisses an open hover or preview float first;
 only a second `q` with no float open (or `<Esc>`) closes the sidebar. A dismissed
-float stays hidden through ordinary cursor movement and returns when you move
-with `<Up>`/`<Down>` (or `j`/`k`). `reference.sidebar.default_section`
-(default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. Set `reference.sidebar.icons = false` to keep the built-in text icons even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh.
+float stays hidden through ordinary cursor movement, including `<Up>`/`<Down>`
+and `j`/`k`; press `K` to bring it back. `reference.sidebar.default_section`
+(default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. `follow_cursor` defaults to `true`: the Current row follows the word under the code cursor after a short debounce; set it to `false` to pin only through the API. Set `reference.sidebar.icons = false` to keep the built-in ASCII fallback glyphs even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh.
 `:StrdlSidebar <section>` opens the sidebar, switches tabs, and leaves the cursor
 in it. A small footer pinned to the bottom of the sidebar reads `Press ? for help` in yellow beneath a separator like the header. Press `?` in the
 sidebar for a floating list of every implemented keybind; `q`, `<Esc>`, or a
@@ -847,7 +847,8 @@ opens it in the code window.
 word's reference detail; the full sidebar stays closed and the popup closes on
 cursor movement or `q` / `<Esc>` / `<CR>`. Use `strdl.sidebar.pin(word)` to set
 the default word for `strdl.sidebar.detail()` and `strdl.sidebar.example()`;
-with `reference.sidebar.follow_cursor` enabled the code cursor updates it.
+by default the code cursor updates it; `reference.sidebar.follow_cursor = false`
+disables that update.
 `:StrdlReference [filter]` searches the
 reference catalogue with Telescope, or with a built-in incremental fuzzy float
 picker when Telescope is not installed: type a query to narrow results while

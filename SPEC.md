@@ -1,6 +1,6 @@
 # strdl.nvim — Product and Technical Specification
 
-**Status:** All work packages WP0–WP13 are implemented and recorded in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md). `v0.1.0` is tagged and published; `v1.0.0` release-readiness work is tracked in [`CHANGELOG.md`](CHANGELOG.md) and [`docs/RELEASE.md`](docs/RELEASE.md). WP10 is implemented: data-only project config, deterministic snippet trust/state, and local sample browsing. Visuals are now image-only inline per [ADR-0041](docs/adr/0041-image-only-inline-visuals.md); older native/window/fallback decisions remain in historical records but are superseded. Future improvements and deferred items live in [`docs/ROADMAP.md`](docs/ROADMAP.md). This specification describes the implemented contract; where a detail is still aspirational it is marked as such.
+**Status:** All work packages WP0–WP13 are implemented and recorded in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md). `v0.1.0` is tagged and published; `v1.0.0` release-readiness work is tracked in [`CHANGELOG.md`](CHANGELOG.md) and [`docs/RELEASE.md`](docs/RELEASE.md). WP10 is implemented: data-only project config, deterministic snippet trust/state, and local sample browsing. Visuals are now image-only inline through `vim.ui.img` per [ADR-0044](docs/adr/0044-native-image-backend.md), which supersedes the renderer choice in [ADR-0041](docs/adr/0041-image-only-inline-visuals.md); older native/window/fallback decisions remain in historical records but are superseded. Future improvements and deferred items live in [`docs/ROADMAP.md`](docs/ROADMAP.md). This specification describes the implemented contract; where a detail is still aspirational it is marked as such.
 
 **Name:** `strdl.nvim` — chosen to avoid the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance. See [section 14](#14-risks-open-questions-and-decisions).
 
@@ -14,9 +14,9 @@ This specification defines a Neovim plugin for Strudel live coding. It is ground
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 - [Test and CI plan](docs/TEST_PLAN.md)
 - [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md)
-- [ADR index](docs/adr/README.md): decisions 0001–0041, including [0012](docs/adr/0012-explicit-autoplay-consent.md) (audio consent), [0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability), [0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions), [0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API), [0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals), [0017](docs/adr/0017-linux-macos-first-release-platforms.md) (platforms), [0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace trust), [0019](docs/adr/0019-capture-export-and-external-io.md) (I/O), [0020](docs/adr/0020-local-strudel-assets.md) and [0021](docs/adr/0021-hydra-local-assets.md) (local assets), [0022](docs/adr/0022-upgrade-package-pins.md) (pins), [0023](docs/adr/0023-opt-in-tooling-bootstrap.md) (bootstrap), [0024](docs/adr/0024-v1-api-stability.md) (API tiers), [0025](docs/adr/0025-license-and-provenance-audit.md) (licensing), [0026](docs/adr/0026-privacy-and-security-boundaries.md) (privacy), [0027](docs/adr/0027-language-tooling-evolution-decisions.md) (language tooling), and [0028](docs/adr/0028-visual-performance-and-export-decisions.md) (visual/export performance), and [0041](docs/adr/0041-image-only-inline-visuals.md) (image-only inline visuals, superseding earlier visual decisions).
+- [ADR index](docs/adr/README.md): decisions 0001–0041, including [0012](docs/adr/0012-explicit-autoplay-consent.md) (audio consent), [0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability), [0014](docs/adr/0014-session-lifecycle-and-cleanup.md) (sessions), [0015](docs/adr/0015-evaluation-policy-and-api-parity.md) (eval/API), [0016](docs/adr/0016-visual-source-window-and-accessibility-contract.md) (visuals), [0017](docs/adr/0017-linux-macos-first-release-platforms.md) (platforms), [0018](docs/adr/0018-project-config-and-snippet-trust.md) (workspace trust), [0019](docs/adr/0019-capture-export-and-external-io.md) (I/O), [0020](docs/adr/0020-local-strudel-assets.md) and [0021](docs/adr/0021-hydra-local-assets.md) (local assets), [0022](docs/adr/0022-upgrade-package-pins.md) (pins), [0023](docs/adr/0023-opt-in-tooling-bootstrap.md) (bootstrap), [0024](docs/adr/0024-v1-api-stability.md) (API tiers), [0025](docs/adr/0025-license-and-provenance-audit.md) (licensing), [0026](docs/adr/0026-privacy-and-security-boundaries.md) (privacy), [0027](docs/adr/0027-language-tooling-evolution-decisions.md) (language tooling), and [0028](docs/adr/0028-visual-performance-and-export-decisions.md) (visual/export performance), and [0041](docs/adr/0041-image-only-inline-visuals.md) (image-only inline visuals, superseding earlier visual decisions), and [0044](docs/adr/0044-native-image-backend.md) (`vim.ui.img` backend, supersedes the renderer choice in 0041).
 
-Locked decisions: `strdl.nvim`; Lua module `strdl`; commands `:Strdl*` with health at `:checkhealth strdl` (`:StrdlHealth` is an alias); filetype `strudel` for `.strudel`/`.strdl`; Neovim 0.11+ built-in `vim.lsp` with no mandatory `nvim-lspconfig`; published `strudel-lsp-server@1.5.0` over stdio with only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`; Tree-sitter ABI 15 with parser pin `tree-sitter-strudel@2.1.1`, language `strudel`, scope `source.strdl`, and only `highlights.scm` + `locals.scm`; a **hidden headless Strudel engine with no visible browser window** owned by a local Node helper; **image-only inline visuals** (real `@strudel/draw` canvas PNG frames rendered by `image.nvim`), with no text/ASCII rendering, no managed visual windows or layouts, and no backend fallback ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md)); an **optional Telescope snippets extension** with `vim.ui.select` fallback; no auto-eval-on-pick; whole-buffer eval as the canonical default with explicit fragments; no telemetry; Linux/macOS as first-release supported platforms, with Windows later/best-effort.
+Locked decisions: `strdl.nvim`; Lua module `strdl`; commands `:Strdl*` with health at `:checkhealth strdl` (`:StrdlHealth` is an alias); filetype `strudel` for `.strudel`/`.strdl`; Neovim 0.11+ built-in `vim.lsp` with no mandatory `nvim-lspconfig`; published `strudel-lsp-server@1.5.0` over stdio with only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`; Tree-sitter ABI 15 with parser pin `tree-sitter-strudel@2.1.1`, language `strudel`, scope `source.strdl`, and only `highlights.scm` + `locals.scm`; a **hidden headless Strudel engine with no visible browser window** owned by a local Node helper; **image-only inline visuals** (real `@strudel/draw` canvas PNG frames rendered by `vim.ui.img`), with no text/ASCII rendering, no managed visual windows or layouts, and no backend fallback ([ADR-0044](docs/adr/0044-native-image-backend.md), superseding the renderer choice in [ADR-0041](docs/adr/0041-image-only-inline-visuals.md)); an **optional Telescope snippets extension** with `vim.ui.select` fallback; no auto-eval-on-pick; whole-buffer eval as the canonical default with explicit fragments; no telemetry; Linux/macOS as first-release supported platforms, with Windows later/best-effort.
 
 ## 1. Purpose
 
@@ -25,7 +25,7 @@ Locked decisions: `strdl.nvim`; Lua module `strdl`; commands `:Strdl*` with heal
 1. **Tree-sitter** for immediate syntax highlighting, structure-aware selection, folding, and eval-range discovery.
 2. **The Strudel language server** for completion, hover, signature help, conservative diagnostics, navigation, refactors, semantic tokens, and mini-notation assistance.
 3. **A hidden runtime engine** that runs Strudel with Web Audio, Hydra, and `@strudel/draw` in a headless browser process controlled by a local Node helper. No browser window needs to be opened or managed by the performer.
-4. **An inline image visual pipeline** that renders real `@strudel/draw` canvas PNG frames under the evaluated code line through `image.nvim`, with no text renderer or managed window.
+4. **An inline image visual pipeline** that renders real `@strudel/draw` canvas PNG frames under the evaluated code line through `vim.ui.img`, with no text renderer or managed window.
 5. **A snippet browser** built around an optional Telescope extension for quickly finding, previewing, loading, or inserting saved Strudel snippets.
 
 The plugin must optimize for a performer: fast, quiet, predictable, and recoverable. Editor work must never block typing or introduce surprising modal prompts during a set.
@@ -34,13 +34,13 @@ The plugin must optimize for a performer: fast, quiet, predictable, and recovera
 
 ### Goals
 
-- Neovim 0.11+ support with no mandatory Neovim plugin dependency. Telescope is optional; `image.nvim` is required only for visuals and is never installed by the plugin.
+- Neovim 0.11+ support with no mandatory Neovim plugin dependency. Telescope is optional; `vim.ui.img` (Neovim 0.13+) is required only for visuals and is never installed by the plugin.
 - Canonical filetype `strudel` for `.strudel`, with `.strdl` accepted as an alias.
 - LSP integration through built-in `vim.lsp`; no `nvim-lspconfig` requirement.
 - Tree-sitter integration through the `tree-sitter-strdl` grammar.
 - Whole-buffer evaluation as the safe default, plus explicit node, line, and selection evaluation implemented by the plugin.
 - A headless engine that provides Web Audio, `@strudel/draw`, and Hydra without a visible browser window.
-- Visual output inside Neovim: inline PNG frames from the real `@strudel/draw` canvas, rendered only by `image.nvim`.
+- Visual output inside Neovim: inline PNG frames from the real `@strudel/draw` canvas, rendered only by `vim.ui.img`.
 - An optional `:Telescope strdl snippets` picker with a builtin fallback.
 - Session controls: start/quit engine, connect/disconnect transport, stop, hush, panic, tempo, mute, bounded eval history, and structured logs.
 - Explicit, per-session audio consent; no simulated browser gesture without it.
@@ -51,7 +51,7 @@ The plugin must optimize for a performer: fast, quiet, predictable, and recovera
 
 - Reimplementing `strudel-lsp-server`, the grammar, or the Strudel compiler/scheduler.
 - Requiring the performer to open, focus, or manually attach to a browser window.
-- Guaranteeing any visual output on a terminal where `image.nvim` cannot render; in that case one non-modal notice is shown and no visual is rendered. Audio is unaffected.
+- Guaranteeing any visual output on a terminal where `vim.ui.img` cannot render; in that case one non-modal notice is shown and no visual is rendered. Audio is unaffected.
 - Becoming a complete ECMAScript/TypeScript language server.
 - Aggressive auto-formatting on save or eval.
 - Auto-evaluating a picked snippet on open.
@@ -66,7 +66,7 @@ The plugin must optimize for a performer: fast, quiet, predictable, and recovera
 2. **Quiet by default.** Diagnostics do not flash on every keystroke; inlay hints are opt-in.
 3. **Whole-buffer is canonical; fragments are explicit.** Strudel's own editor evaluates the whole document. Partial evaluation is a plugin feature with clear semantics.
 4. **No visible browser required.** The engine runs hidden; the performer stays in Neovim.
-5. **Visuals are image-only and fail quietly.** Render real canvas frames inline when `image.nvim` works; otherwise show one notice and no visual. Never substitute text or open a window.
+5. **Visuals are image-only and fail quietly.** Render real canvas frames inline when `vim.ui.img` works; otherwise show one notice and no visual. Never substitute text or open a window.
 6. **Always recoverable.** Every eval is recorded; stop/hush/panic is one keystroke away; runtime errors are non-modal.
 7. **Independent layers.** Editing, Tree-sitter, LSP, runtime, visuals, and Telescope each work or fail independently.
 8. **No surprise rewrites.** No buffer mutation or implicit reformatting on eval or snippet insertion beyond the explicit insert action.
@@ -91,7 +91,7 @@ Priority: **P0** = first release, **P1** = important follow-up, **P2** = later/o
 | F-09 | Inline draw-canvas images | P0 | Render real `@strudel/draw` canvas PNG frames inline for graphics calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, `_animate`). |
 | F-10 | Hydra runtime support | P0 | Hydra/WebGL runs in the hidden engine; there is no Hydra visual stream, window, or snapshot. |
 | F-11 | Native pattern renderer | Removed (ADR-0041) | No `steps` view, extmark grid, or text renderer; the helper's `native` stream is a transport-only event pump. |
-| F-12 | Image backend | P0 | `image.nvim` only; no `vim.ui.img`/ueberzugpp/ANSI/ASCII detection or fallback. |
+| F-12 | Image backend | P0 | `vim.ui.img` only on Neovim 0.13+; no `image.nvim`/ueberzugpp/ANSI/ASCII detection or fallback. |
 | F-13 | Telescope snippets extension | P0 | Optional `:Telescope strdl snippets`; `vim.ui.select` fallback has identical actions. |
 | F-14 | Mini-notation assistance | P1 | Step/operator completion and hover inside mini strings via LSP. |
 | F-15 | Navigation and refactors | P1 | Definition via `grr`, references, symbols, rename, code actions, document highlights. |
@@ -137,7 +137,7 @@ Neovim buffer (filetype=strudel)
         └── noop provider (editing only)
 
 Hidden engine ── JSON-lines ──> Neovim
-  └── visual_image (local PNG path) ──> image.nvim inline placement
+  └── visual_image (local PNG path) ──> vim.ui.img inline placement
       (the helper's native event pump drives emission; it renders no text)
 ```
 
@@ -177,7 +177,7 @@ telescope/_extensions/
   visual/
     runtime.lua            visual_image subscription and inline image lifecycle
     widgets.lua            detection of graphics calls for source rows
-    inline_image.lua       image.nvim inline PNG placement and per-widget cleanup
+    native_img.lua         vim.ui.img inline PNG placement and per-widget cleanup
 runtime-helper/            small Node bridge + bundled local engine page
   package.json
   package-lock.json        authoritative helper/@strudel version pins for releases
@@ -215,19 +215,21 @@ tests/
 native right-hand sidebar `strdl://sidebar` (`:StrdlReference [word]`) with
 Current, Reference, Resources, and Live set sections; it reads the offline
 reference data directly, does not require the editor engine, and never
-auto-evaluates copied examples.
-- Visual output is one path only: real `@strudel/draw` canvas PNG frames emitted as `visual_image` events and placed inline by `image.nvim` under the line that evaluated the graphics call. There is no Hydra visual stream, no text renderer, and no window. See [ADR-0041](docs/adr/0041-image-only-inline-visuals.md).
-- `image.nvim` is the only visual backend. If it is missing, misconfigured, or a render fails, one non-modal notice is shown, no visual is rendered, and audio evaluation continues.
+auto-evaluates copied examples. The Current section shows the word under the
+code cursor on a short debounce: `reference.sidebar.follow_cursor` defaults to
+`true` and can be set to `false` to pin only through `strdl.sidebar.pin()`.
+- Visual output is one path only: real `@strudel/draw` canvas PNG frames emitted as `visual_image` events and placed inline by `vim.ui.img` under the line that evaluated the graphics call. There is no Hydra visual stream, no text renderer, and no window. See [ADR-0041](docs/adr/0041-image-only-inline-visuals.md) for the image-only boundary and [ADR-0044](docs/adr/0044-native-image-backend.md) for the backend.
+- `vim.ui.img` is the only visual backend. On Neovim 0.11/0.12 it is unavailable; one non-modal notice is shown, no visual is rendered, and audio evaluation continues. A failed render behaves the same way.
 - Telescope is optional. The plugin registers an extension only when Telescope is available and otherwise provides `:StrdlSnippets` backed by `vim.ui.select`; both pickers expose the same default/insert/preview actions.
 - All helper messages use envelope version `strdl/1`; the handshake carries helper, protocol, bundled `@strudel` package, Chromium, and capability information. Exact helper/package versions come from the helper lockfile and are recorded in release docs, never guessed here.
 - Audio consent is per session: `runtime.engine.autoplay_gesture = false` means never simulate a gesture, while `'prompt'` asks on first audio start. The helper enforces consent independently of the Lua side.
 - There is exactly one default session, `default`. `:StrdlStart` owns helper and Chromium processes; `:StrdlConnect` attaches to an external helper; `:StrdlDisconnect` never kills it. `VimLeavePre` cleans up anything the plugin owns.
 - Evaluation carries an explicit `bufnr` and no hidden synced buffer. `:StrdlEval` / `strdl.eval()` with no arguments mean `buffer`; `<leader>se` remains `auto`.
 - Auto-eval defaults to `refresh_only`: it may refresh a running set but must not start one. A skipped not-started eval is a non-modal notice. At most one eval is in flight, with latest-only coalescing.
-- Evaluation detects graphics calls in the source (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and plugin-specific `_animate`) and registers the source row. The hidden page calls the pinned painters on real offscreen `@strudel/draw` canvases and emits `visual_image` events carrying a local PNG path plus optional `seq`, `width`, `height`, and `source = 'canvas'`. `image.nvim` places those frames inline below the source row. No pixel bytes enter `strdl/1`, no visible window is created, and the source buffer is never mutated. All earlier window names, layouts, frames, geometry feeds, text summaries, and fallbacks are removed by [ADR-0041](docs/adr/0041-image-only-inline-visuals.md).
+- Evaluation detects graphics calls in the source (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and plugin-specific `_animate`) and registers the source row. The hidden page calls the pinned painters on real offscreen `@strudel/draw` canvases and emits `visual_image` events carrying a local PNG path plus optional `seq`, `width`, `height`, and `source = 'canvas'`. `vim.ui.img` places those frames inline below the source row. No pixel bytes enter `strdl/1`, no visible window is created, and the source buffer is never mutated. All earlier window names, layouts, frames, geometry feeds, text summaries, and fallbacks are removed by [ADR-0041](docs/adr/0041-image-only-inline-visuals.md).
 - The helper keeps its `native` source and visual control methods as a transport-only event pump that drives `visual_image` emission; its advertised capabilities are retained for protocol compatibility but do not describe a renderer. No pattern text is rendered in Neovim.
-- If `image.nvim` is unavailable, not configured, or a render fails, the plugin emits one non-modal notice per session and renders nothing. No ASCII/text or window fallback exists; audio evaluation is unaffected.
-- Linux and macOS are the first-release targets; Windows is later/best-effort. Kitty graphics are the best path for `image.nvim`, with WezTerm/iTerm2/tmux passthrough best-effort. There is no text fallback.
+- If `vim.ui.img` is unavailable (including Neovim 0.11/0.12), disabled, or a render fails, the plugin emits one non-modal notice per session and renders nothing. No ASCII/text or window fallback exists; audio evaluation is unaffected.
+- Linux and macOS are the first-release targets; Windows is later/best-effort. Kitty graphics are the best path for `vim.ui.img` (the renderer handles tmux DCS passthrough), with WezTerm/iTerm2/tmux passthrough best-effort. There is no text fallback.
 
 ## 6. Configuration
 
@@ -334,7 +336,7 @@ require('strdl').setup({
 
   visual = {
     enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
-    inline = { image_backend = 'image.nvim' },
+    inline = { image_backend = 'vim.ui.img' },
     image = { fps = 6, max_frame_bytes = 1048576 },
   },
 
@@ -347,7 +349,7 @@ require('strdl').setup({
   session = { persist = false }, -- opt-in local session state
 
   reference = {
-    sidebar = { enable = true, width = 56, follow_cursor = false },
+    sidebar = { enable = true, width = 56, follow_cursor = true },
   },
 
   editor = {
@@ -709,9 +711,9 @@ Visuals are image-only inline placements under [ADR-0041](docs/adr/0041-image-on
 
 - On `StrdlEvalPost`, the plugin detects graphics calls in the evaluated code (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, plugin-specific `_animate`) and records their source rows. It then ensures the helper's transport pump is running.
 - The hidden page calls the pinned `@strudel/draw` painters on real offscreen 2D canvases and emits `visual_image` with a local PNG `path`, `widget_type`, optional `seq`, `width`, `height`, and `source = 'canvas'`. No pixel bytes or remote URLs cross `strdl/1`; paths and dimensions are bounded by the helper.
-- `image.nvim` places each PNG inline under the matching source row. The source buffer is never mutated and no floating/split/buffer/focus window is opened.
+- `vim.ui.img` places each PNG inline under the matching source row. The source buffer is never mutated and no floating/split/buffer/focus window is opened.
 - `visual.image.fps` and `visual.image.max_frame_bytes` bound capture and transport cost. `editor.runtime_visual` is the image-only inline switch.
-- An unavailable `image.nvim` backend, a non-`image.nvim` `visual.inline.image_backend`, or a failed render produces one non-modal notice per session and zero visuals. There is no ASCII/text fallback, and audio evaluation is unaffected.
+- An unavailable `vim.ui.img` backend (Neovim 0.11/0.12), a non-`vim.ui.img` `visual.inline.image_backend`, or a failed render produces one non-modal notice per session and zero visuals. There is no ASCII/text fallback, and audio evaluation is unaffected.
 
 **Transport-only native stream:**
 
@@ -756,7 +758,7 @@ Visuals are image-only inline placements under [ADR-0041](docs/adr/0041-image-on
 - Config schema version (`config_version = 1`), protocol version (`strdl/1`), helper release, bundled `@strudel` package versions from the lockfile, Chromium version, and handshake capabilities.
 - Headless engine status: helper file presence, hidden Chromium executable candidates, runtime state, and last error. It does not probe CDP reachability or page load directly.
 - Autoplay consent state as `not granted`, `prompt configured`, or `granted`; consent is per session.
-- Visual status: configured `visual.inline.image_backend`, `image.nvim` availability/backend guidance, and a clear statement that no text fallback or visual window exists. Removed visual keys are ignored with warnings at setup, not reported individually by health.
+- Visual status: configured `visual.inline.image_backend`, `vim.ui.img` availability/guidance, and a clear statement that no text fallback or visual window exists. Removed visual keys are ignored with warnings at setup, not reported individually by health.
 - Performance metrics (`eval_budget_ms`, `frame_budget_ms`) from `strdl.perf()` when metrics tracking is enabled.
 - Telescope availability and snippet directory validity, including project config precedence and trust warnings.
 - Settings conflicts with other plugins (completion, diagnostics, semantic tokens, image rendering).
@@ -770,7 +772,7 @@ Visuals are image-only inline placements under [ADR-0041](docs/adr/0041-image-on
 - Fake helper tests for `strdl/1` framing, handshake fields, version mismatch handling, consent enforcement, connect/disconnect ownership, and `VimLeavePre` cleanup with no orphan processes.
 - Fake headless engine tests for connect/reconnect, `repl.evaluate` argument composition, stop/pause/hush/tempo, log events, eval errors, strict ordering, and latest-only coalescing.
 - Eval-policy tests in `tests/unit/eval_spec.lua` cover no-argument `buffer`, explicit `bufnr`, `refresh_only` skip notices, cancellation on `BufLeave`/`FocusLost`/stop/error, autostart refusal, and the bounded history path; API/command parity is in `tests/unit/api_spec.lua`.
-- Image-only visual tests cover widget detection, `visual_image` fast-event scheduling, successful inline image placement, no text extmarks, failed render or unavailable `image.nvim` producing one notice and zero visuals, and per-widget cleanup. Helper tests cover bounded local PNG paths. The opt-in real inline check verifies real canvas PNG frames including `_animate`.
+- Image-only visual tests cover widget detection, `visual_image` fast-event scheduling, successful inline image placement, no text extmarks, failed render or unavailable `vim.ui.img` producing one notice and zero visuals, and per-widget cleanup. Helper tests cover bounded local PNG paths. The opt-in real inline check verifies real canvas PNG frames including `_animate`.
 - Text-renderer, window, layout, backend-fallback, snapshot, summary, and geometry test files were removed with ADR-0041; no required gate expects text pattern output.
 - Picker parity tests asserting Telescope and `vim.ui.select` expose the same `<CR>`/`load`, `<C-i>`/`insert`, `<C-p>`/`preview` actions, with no auto-eval on pick.
 - Fragment-composition tests proving declarations are included, `$:` labels are preserved, and no duplicate declarations are emitted.
@@ -805,7 +807,7 @@ opt-in external I/O, and no grammar or parser vendoring.
 - **Eval fairness:** latest-only coalescing can starve earlier requests; strict ordering plus bounded history must make behavior predictable. `refresh_only` must never start a set accidentally. (ADR 0015)
 - **Hydra/WebGL compatibility:** Hydra may fail on machines without GPU/WebGL support, but it is no longer a visual surface: no frame is rendered in Neovim. Local vendoring avoids network dependence but increases repo size.
 - **Inline image performance:** local PNG capture and inline placement are expensive; keep `visual.image.fps` low by default, bound frame bytes, and treat budget numbers as targets until measured. A failed render must never block audio.
-- **Image backend drift:** `image.nvim` APIs and terminal graphics support can change. Missing support yields one notice and zero visuals rather than a different backend. (ADR-0041)
+- **Image backend drift:** `vim.ui.img` APIs and terminal graphics support can change. Missing support yields one notice and zero visuals rather than a different backend. (ADR-0044)
 - **Telescope optionality:** extension APIs can change; pin a compatible Telescope version range and keep the `vim.ui.select` fallback.
 - **Fragment semantics:** partial eval is not native to Strudel; declarations and `$:` labels must be composed carefully. Prefer whole-buffer fallback when uncertain.
 - **LSP version drift:** the published `1.5.0` server includes additive negotiated features; the plugin keeps conservative capability gating so editor behavior does not depend on them (ADR-0022).
@@ -816,7 +818,7 @@ opt-in external I/O, and no grammar or parser vendoring.
 - **Docs drift:** grammar docs cite 1.5.0 in places and historical capture tables list removed captures. Treat query files and `src/node-types.json` as source of truth.
 - **Auto-eval risk:** aggressive auto-eval can be musically dangerous; keep `refresh_only` default, opt-in `autostart`, and cancel on BufLeave/FocusLost/panic/stop/error.
 - **Workspace trust:** `.strdl/config.json` is data only; snippet paths and recents/favorites must not become arbitrary code execution or leak private paths. (ADR 0018)
-- **Platform limits:** Linux/macOS are required first; Windows is later/best-effort. Kitty graphics are the best path for `image.nvim`, with WezTerm/iTerm2/tmux passthrough best-effort; there is no text fallback. (ADR 0017, ADR-0041)
+- **Platform limits:** Linux/macOS are required first; Windows is later/best-effort. Kitty graphics are the best path for `vim.ui.img`, with WezTerm/iTerm2/tmux passthrough best-effort; there is no text fallback. (ADR 0017, ADR-0044)
 - **Capture/I-O surface:** `renderPatternAudio()` reinitializes audio after rendering, and OSC/WebMIDI are opt-in P2 features with their own security/permission questions. Real-device verification is opt-in and outside the deterministic gate. (ADR 0019)
 - **Latency numbers are advisory:** server benchmarks are not editor latency guarantees; only `strdl.perf()` measurements should be presented as plugin budgets.
 - **Licensing check:** AGPL-3.0 compatibility for bundled helper packages was audited in [ADR-0025](docs/adr/0025-license-and-provenance-audit.md). `strudel-atlas` remains excluded until a license is declared.
@@ -838,5 +840,4 @@ Prior art and platform APIs:
 - [Neovim Tree-sitter documentation](https://neovim.io/doc/user/treesitter.html).
 - [Neovim API documentation](https://neovim.io/doc/user/api.html) and [autocommand documentation](https://neovim.io/doc/user/autocmd.html) — `VimLeavePre`, stable event payloads.
 - [Neovim Lua `vim.ui` documentation](https://neovim.io/doc/user/lua.html#vim.ui.select) — picker fallback.
-- [image.nvim](https://github.com/3rd/image.nvim) — Kitty graphics protocol / ueberzugpp backend.
 - [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim) — optional snippets picker.

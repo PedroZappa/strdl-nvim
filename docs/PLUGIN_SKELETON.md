@@ -1,4 +1,4 @@
-# Proposed Plugin Skeleton and Interface Contracts
+# Plugin Skeleton and Interface Contracts
 
 **Status: design contract for the implemented plugin.** All work packages WP0–WP13 are complete. WP10 implements data-only project config, stable snippet/sample ids, session-scoped trust, bounded versioned state under `stdpath('data')`, and local sample browsing through the shared picker. Visuals are image-only inline per [ADR-0041](adr/0041-image-only-inline-visuals.md): text renderers, managed windows/layouts, and backend fallbacks are removed. This document owns the canonical configuration schema, API/command surface, protocol envelopes, and visual/session contracts; [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) is the completed work-package record, [`docs/USER_MANUAL.md`](USER_MANUAL.md) is the guided user reference, and [`doc/strdl.txt`](../doc/strdl.txt) is the in-editor reference. Real-browser, real-server, real-Telescope, device I/O, and timing measurements are opt-in and are reported in [`docs/TEST_PLAN.md`](TEST_PLAN.md); no required gate uses them.
 
@@ -18,7 +18,7 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 
 ---
 
-## 1. Exact proposed file tree
+## 1. Exact file tree
 
 ```text
 strdl.nvim/
@@ -188,7 +188,7 @@ strdl.nvim/
 
 WP3 implements the runtime files above except the planned `package-lock.json`, `visuals.mjs`, and split specs; the runtime suite is consolidated in `tests/unit/runtime_spec.lua` and `tests/helper/`. The hardening increment adds reconnect/backoff, reason-bearing events/logs, handshake health output, and helper-side reattach; `tests/integration/real_headless_engine.sh` is opt-in and excluded from the required suite.
 
-Notes on the proposed tree:
+Notes on the file tree:
 
 - `queries/strudel/` intentionally contains only `highlights.scm` and `locals.scm`; no `injections.scm`, `tags.scm`, `folds.scm`, or `indents.scm` are planned.
 - `lsp/strudel_lsp.lua` is a config module loaded through `runtimepath`; it does not implement a language server.
@@ -200,7 +200,7 @@ Notes on the proposed tree:
 
 ## 2. Module responsibility table
 
-| Proposed module | Planned responsibility |
+| Module | Responsibility |
 | --- | --- |
 | `plugin/strdl.lua` | Thin Vim `plugin/` entry point; calls `require('strdl').setup()` with documented defaults and defers to explicit `setup(opts)` when provided. |
 | `lua/strdl/init.lua` | Public entry point; validate/merge config and coordinate subsystem setup. |
@@ -313,7 +313,7 @@ Only those three `strudelLsp` keys are sent. Unknown keys are ignored by the plu
 
 ---
 
-## 3. Proposed config schema and migration
+## 3. Config schema and migration
 
 The schema is enforced at runtime. `setup(opts)` validates explicit options and the data-only project config against defaults with `config_version = 1`; precedence is **explicit setup > project config > defaults** (WP10).
 
@@ -438,7 +438,7 @@ local defaults = {
     sidebar = {
       enable = true,
       width = 56,
-      follow_cursor = false,
+      follow_cursor = true, -- Current row follows the code word; false pins only via the API
       default_section = 'reference', -- patterns|sounds|reference|console|settings
       icons = true, -- optional nvim-web-devicons file icons; falls back to text glyphs
     },
@@ -485,7 +485,7 @@ Planned migration notes (implemented in `lua/strdl/config.lua`, not in user file
 
 ---
 
-## 4. Proposed public Lua API stubs
+## 4. Public Lua API
 
 These are signatures only. Bodies are intentionally empty.
 

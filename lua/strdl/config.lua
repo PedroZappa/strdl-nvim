@@ -143,7 +143,7 @@ local defaults = {
 
   reference = {
     sidebar = {
-      enable = true, width = 52, follow_cursor = false, default_section = 'reference',
+      enable = true, width = 52, follow_cursor = true, default_section = 'reference',
       icons = true,
     },
   },

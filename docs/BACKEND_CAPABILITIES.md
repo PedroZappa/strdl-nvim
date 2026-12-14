@@ -2,8 +2,9 @@
 
 **Owner:** roadmap item [`R-71`](ROADMAP.md); architecture
 [ADR-0042](adr/0042-layered-visualization-engine.md). This document records
-verified findings and the boundary of what was implemented. It does not
-authorize a dependency or a new graphics protocol.
+historical R-71 findings about the retired `image.nvim` backend; [ADR-0044](adr/0044-native-image-backend.md)
+supersedes that renderer choice with `vim.ui.img`. The renderer-free capability
+module remains advisory and does not authorize a dependency or graphics protocol.
 
 ## Verified facts
 
@@ -35,7 +36,7 @@ authorize a dependency or a new graphics protocol.
 - `detect` reads an injectable environment table and reports `kitty`, `sixel`,
   `iterm2`, `tmux`, `tmux_passthrough = nil`, `unicode_placeholders`, and the
   configured `kitty_method`. Hints are never treated as guaranteed support.
-- `select` preserves the configured `image.nvim` backend and method. It returns
+- `select` preserves the configured backend and method. It returns
   `noop` only when visuals are explicitly disabled or the image API is
   unavailable. No hint silently switches backends or changes `kitty_method`.
 

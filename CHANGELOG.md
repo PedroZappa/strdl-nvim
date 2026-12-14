@@ -7,6 +7,27 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Follow-cursor now pins method calls that have no offline reference entry, so
+  plugin-specific widgets such as `_pianoroll()` update Current instead of
+  leaving the previous method pinned; the row says `no offline reference entry`
+  and still highlights the name.
+
+- The Current row wraps its description to the sidebar width, caps it at three
+  rows, and highlights the method name with `StrdlConsoleKey`. `reference.word_at`
+  now uses the zero-based cursor column and resolves chained methods across dots
+  and parentheses, so `note("c4").gain(0.5)` pins `gain` instead of `)`/`.gain`.
+
+- The sidebar Reference tab shows a bounded, actionable `## Current` row with
+  the word under the code cursor and a short description. `reference.sidebar.follow_cursor`
+  now defaults to `true`; explicit `false` keeps pin-only updates through
+  `strdl.sidebar.pin()`. Dismissed floats reopen only on `K`, not on ordinary
+  arrow navigation. Operator findings from the 2026-12-14 sidebar walk were
+  fixed with failures-first regressions: highlighted reference docs and buffer
+  restoration on `q`, method-row mouse activation, filter-prompt clear, sound
+  float detection, settings action/active-choice feedback, two-column hover
+  clearance, call-form reference-picker queries, ASCII icons when devicons are
+  off, and audio-device filter typing.
+
 - Visual widget coverage now reaches the two calls without dedicated parity
   wizards deterministically: `runtime-helper/public/animate-options.mjs` parses
   and bounds `_animate` smear and strips the plugin marker, with helper specs

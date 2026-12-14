@@ -324,4 +324,28 @@ test.run('fixed choice picker ignores unmatched typed text', function()
   cancel()
 end)
 
+test.run('audio device filter keeps the cursor at the end of the query', function()
+  local win, bufnr = open_picker({ 'USB Headset', 'Built-in Audio' }, function() end)
+  if not bufnr then
+    return
+  end
+  local start_filter = mapping(bufnr, 'n', 'i')
+  test.ok(start_filter ~= nil, 'i opens the filter row')
+  start_filter()
+  vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, { '> u' })
+  vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+  test.eq(vim.api.nvim_win_get_cursor(win)[2], 2,
+    'the first typed character leaves the cursor after the query')
+  vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, { '> usb' })
+  vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+  test.eq(vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)[1], '> usb',
+    'the rendered prompt keeps the typed text')
+  test.eq(vim.api.nvim_win_get_cursor(win)[2], 4,
+    'continued typing stays at the end of the query')
+  local cancel = mapping(bufnr, 'i', '<Esc>')
+  if cancel then
+    cancel()
+  end
+end)
+
 test.finish()
