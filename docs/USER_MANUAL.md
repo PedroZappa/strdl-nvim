@@ -735,8 +735,9 @@ whole tab row fits on one line; narrower widths wrap the five titles into at mos
 section, skipping blank lines, the header separator, `##` titles, and the Settings group labels (`runtime:`, `visual:`); in
 Reference the first stop below the header is the Controls folder (the pinned Current row is skipped), and `k` from
 there returns to the header. `G` jumps to the last useful row instead of the
-buffer end; a row in the final two lines is centred so it stays above the pinned
-footer, keeping the right-aligned `Reset Settings` row readable. Switching
+buffer end; a row near the bottom is centred so it stays above the pinned
+footer, which keeps the `Press ? for help` hint visible at any
+sidebar height. Switching
 sections (by tab click, `1`-`5`, `<Tab>`/`<S-Tab>` or `<`/`>`) starts the cursor
 at the tab row of the newly opened tab, in both directions, except Reference
 which starts on its first category folder. A clickable tab row switches between
@@ -817,8 +818,9 @@ five sections:
   reports how many rows are hidden and folds the editor/behaviour groups;
   `Hide action buttons` hides the Actions subsection; `Zen Mode` shows only the
   web REPL rows; and `Reset Settings`, shown in red at the bottom of the
-  section, restores session-only edits to `setup()` defaults. None of these
-  write a config file. Plugin-only editable settings
+  section, restores session-only edits to `setup()` defaults. It is not pinned
+  in the footer; use the section row to reset. None of these write a config
+  file. Plugin-only editable settings
   keep their previous behaviour: boolean rows toggle on `<CR>`, other rows
   prompt, and width, relative numbers and inline visuals apply immediately.
 
@@ -853,10 +855,10 @@ float stays hidden through ordinary cursor movement, including `<Up>`/`<Down>`
 and `j`/`k`; press `K` to bring it back. `reference.sidebar.default_section`
 (default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. `follow_cursor` defaults to `true`: the Current row follows the word under the code cursor after a short debounce; set it to `false` to pin only through the API. Set `reference.sidebar.icons = false` to keep the built-in ASCII fallback glyphs even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh. `relative_numbers` is a validated boolean key too, on by default: the sidebar shows relative line numbers and `n` toggles them for the session. The same toggle is an editable Settings row, and `strdl.sidebar.toggle_relative_numbers()` exposes it in Lua; none of these write a config file. The content split does not wrap rows, so the pinned header covers exactly the pinned buffer rows instead of letting Current appear again below it.
 `:StrdlSidebar <section>` opens the sidebar, switches tabs, and leaves the cursor
-in it. A small footer pinned to the bottom of the sidebar reads `Press ? for help` in yellow beneath a separator like the header. Press `?` in the
+in it. A small footer pinned to the bottom of the sidebar keeps `Press ? for help` in view in yellow above a separator like the header; on a short window the separator is dropped before the hint. Press `?` in the
 sidebar for a floating list of every implemented keybind with the keys highlighted;
-`q`, `<Esc>`, or a cursor move closes it. On a pattern row, `S` opens that file in a vertical split, while `<CR>`
-opens it in the code window. On the Dashboard, Info and health, or Tutorial resource row, `S` opens that named scratch buffer in a vertical split. `<CR>` on Info and health, Dashboard or Tutorial opens that report in a guide float instead; `S` still opens the scratch buffer. `S` never changes the sidebar width: the code area is split as you arranged it.
+`q`, `<Esc>`, or a cursor move closes it. On a pattern row, `s` or `S` opens that file in a vertical split, while `<CR>`
+opens it in the code window. On the Dashboard, Info and health, or Tutorial resource row, `s` or `S` opens that named scratch buffer in a vertical split. On Help reference, `s` or `S` opens the user manual in a vertical help split, while `<CR>` opens it without splitting. `<CR>` on Info and health, Dashboard or Tutorial opens that report in a guide float instead; `s` or `S` still opens the split. Neither key changes the sidebar width: the code area is split as you arranged it.
 `:StrdlSidebar <word>` shows only a compact bottom-right popup with that
 word's reference detail; the full sidebar stays closed and the popup closes on
 cursor movement or `q` / `<Esc>` / `<CR>`. Use `strdl.sidebar.pin(word)` to set

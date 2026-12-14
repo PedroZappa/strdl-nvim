@@ -214,4 +214,83 @@ test.run('reference picker preview colours key labels like float docs', function
   vim.api.nvim_buf_delete(code_buf, { force = true })
 end)
 
+test.run('fuzzy picker ignores its own buffer writes while filtering', function()
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, { 'note("c4")' })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(picker.fuzzy_pick({ bufnr = code_buf }), true, 'picker opens')
+  local picker_buf
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local seen = false
+    for _, existing in ipairs(before) do
+      if existing == win then seen = true end
+    end
+    if not seen and vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
+        == 'strdl://reference/picker' then
+      picker_buf = vim.api.nvim_win_get_buf(win)
+    end
+  end
+  test.ok(picker_buf ~= nil, 'picker buffer is available')
+
+  -- Rendering writes the picker buffer, which itself fires TextChanged events.
+  -- The callback must ignore those self-inflicted events instead of rendering
+  -- again and clearing the query the user typed.
+  local tick = vim.api.nvim_buf_get_changedtick(picker_buf)
+  vim.api.nvim_exec_autocmds('TextChangedI', { buffer = picker_buf })
+  test.eq(vim.api.nvim_buf_get_changedtick(picker_buf), tick,
+    'a self-triggered insert change does not rewrite the picker')
+  vim.api.nvim_exec_autocmds('TextChanged', { buffer = picker_buf })
+  test.eq(vim.api.nvim_buf_get_changedtick(picker_buf), tick,
+    'a self-triggered change does not rewrite the picker')
+
+  -- The first keystroke can land before the prompt prefix; it still filters.
+  vim.api.nvim_buf_set_lines(picker_buf, 0, 1, false, { '>nt' })
+  vim.api.nvim_exec_autocmds('TextChangedI', { buffer = picker_buf })
+  local found = false
+  for _, line in ipairs(vim.api.nvim_buf_get_lines(picker_buf, 0, -1, false)) do
+    if line:find('note', 1, true) then found = true end
+  end
+  test.eq(found, true, 'a query without the prompt space still matches note')
+  test.eq(vim.api.nvim_buf_get_lines(picker_buf, 0, 1, false)[1], '>nt',
+    'redraw leaves the editable prompt line untouched')
+
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
+    if mapping.lhs == '<Esc>' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
+test.run('reference picker highlights example code in its preview', function()
+  local sidebar = require('strdl.sidebar')
+  local original = sidebar.highlight_examples
+  local calls = {}
+  sidebar.highlight_examples = function(bufnr, lines)
+    calls[#calls + 1] = { bufnr = bufnr, lines = lines }
+  end
+
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  test.eq(picker.fuzzy_pick({ bufnr = code_buf, filter = 'note' }), true, 'picker opens')
+  test.ok(#calls > 0, 'preview examples are highlighted on open')
+  local preview_buf = vim.fn.bufnr('strdl://reference/picker-preview')
+  test.eq(calls[1].bufnr, preview_buf, 'highlight targets the preview buffer')
+  local has_examples = false
+  for _, line in ipairs(calls[1].lines) do
+    if line == 'Examples' or line == 'examples:' then has_examples = true end
+  end
+  test.eq(has_examples, true, 'preview carries an examples block')
+
+  sidebar.highlight_examples = original
+  local picker_buf = vim.fn.bufnr('strdl://reference/picker')
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
+    if mapping.lhs == '<Esc>' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
 test.finish()

@@ -195,7 +195,8 @@ tab sync, CSS animations) are informational rows labelled read-only whose hover
 names the Neovim facility that replaces them; no new config key, localStorage
 write, helper protocol change or hidden-page setting is introduced. `More
 Settings`, `Hide action buttons` and `Zen Mode` are local display choices, and
-`Reset Settings` restores session-only edits to `setup()` defaults. ADR-0032's
+`Reset Settings` restores session-only edits to `setup()` defaults and is not
+pinned in the footer. ADR-0032's
 rejection of a browser editor in Neovim remains the reason these are not real
 toggles here.
 
@@ -210,6 +211,15 @@ sampling buffer rows at a wider stride. Section switching still works with
 `<Tab>`/`<S-Tab>`, `<`/`>`, a click on the tab row, `:StrdlSidebar <section>`
 and `strdl.sidebar.set_section()`. No config, protocol, consent or API surface
 is removed beyond those five buffer-local mappings.
+
+## Amendment: reset only in the Settings section (2026-12-14)
+
+`Reset Settings` is offered only as the red row at the bottom of the Settings
+section. The earlier pinned footer button and its click handler are removed:
+the footer keeps the separator and the right-aligned `Press ? for help` hint,
+dropping the separator first when the window is short. `Enter` on the Settings
+row remains the only way to reset session-only edits. No config key, protocol,
+consent or API surface changes.
 
 ## Related decisions
 

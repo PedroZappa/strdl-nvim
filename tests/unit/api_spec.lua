@@ -111,6 +111,31 @@ test.run('info_lines formats the report without opening a buffer', function()
   test.eq(type(api.info_lines()), 'table', 'info_lines defaults to a fresh snapshot')
 end)
 
+test.run('show_info maps q back to the code buffer it replaced', function()
+  local api = require('strdl.api')
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(code_buf, 'strdl://test-info-code')
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, { 'note("c4")' })
+  vim.api.nvim_set_current_buf(code_buf)
+
+  api.show_info()
+  local info_buf = vim.fn.bufnr('strdl://info')
+  test.ok(info_buf > 0, 'info buffer is open')
+  local back
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(info_buf, 'n')) do
+    if mapping.lhs == 'q' and type(mapping.callback) == 'function' then
+      back = mapping.callback
+      break
+    end
+  end
+  test.ok(back ~= nil, 'info buffer offers a return mapping')
+  if back then
+    back()
+    test.eq(vim.api.nvim_get_current_buf(), code_buf, 'q restores the code buffer')
+  end
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
 local fake_api = {
   setup = recorder('setup'),
   eval = recorder('eval'),

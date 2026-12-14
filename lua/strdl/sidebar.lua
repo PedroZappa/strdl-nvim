@@ -1,9 +1,10 @@
 --- Native tabbed sidebar for Strudel editing and reference.
 --
 -- Renders five sections (patterns, sounds, reference, console and settings)
--- in a non-focusing split with pinned header and footer overlays. On the
--- reference tab the header also pins the Current row above a separator, so
--- only the catalogue below it scrolls. Pattern and sample listings honour
+-- in a non-focusing split with pinned header and footer overlays. The footer
+-- keeps the help hint in view even when the window shrinks or the content
+-- scrolls. On the reference tab the header also pins the Current row
+-- above a separator, so only the catalogue below it scrolls. Pattern and sample listings honour
 -- workspace trust; reference and resource data are offline and generated from
 -- vendored Strudel docs. Settings edits are
 -- validated and session-only, and no row evaluation happens automatically.
@@ -18,9 +19,12 @@ local close_sound_float
 local show_sound_float
 local show_synth_float
 local show_help_reference
+local split_without_resizing_sidebar
 local sidebar_left_placement
 local sidebar_available_width
 local wrap_note
+--- Pinned footer helpers for the overlay renderer.
+local footer_ui = {}
 local state
 
 local reference = require('strdl.reference')
@@ -40,6 +44,7 @@ local NAME = 'strdl://sidebar'
 local FILTER_NAME = 'strdl://sidebar/filter'
 -- The footer is drawn in a pinned overlay, so it does not depend on the
 -- user's statusline settings and does not follow the content when it scrolls.
+-- It carries the help hint; Reset Settings lives only in the Settings section.
 local FOOTER_TEXT = ' Press ? for help'
 local FILETYPE = 'strdl-sidebar'
 local FILTER_AUGROUP = 'strdl_sidebar_filter'
@@ -93,7 +98,7 @@ local KEY_HELP = {
   { 'o', 'toggle a pattern folder or reference category' },
   { 'h', 'collapse a pattern folder or reference category' },
   { 'l', 'expand a pattern folder or reference category' },
-  { 'S', 'open a pattern or scratch resource in a vertical split' },
+  { 's/S', 'open a pattern or resource in a vertical split' },
   { 'n', 'toggle relative line numbers in the sidebar' },
   { 'R', 'refresh the current section' },
   { '+', 'widen the sidebar' },
@@ -645,6 +650,28 @@ end
 -- the same way in every float.
 M.highlight_key_values = apply_key_value_highlights
 
+--- Highlight the example code block of a shared documentation preview.
+--
+-- Finds the `Examples` or `examples:` heading and replays pinned Tree-sitter
+-- captures on the code lines below it. Text stays plain when no parser or
+-- captures are available. Shared with the reference picker preview so its
+-- examples match every other documentation float.
+-- @param bufnr number Preview buffer to mark.
+-- @param string[] lines Rendered preview lines.
+-- @see strdl.reference_picker
+function M.highlight_examples(bufnr, lines)
+  local first
+  for index, line in ipairs(lines) do
+    if line == 'Examples' or line == 'examples:' then
+      first = index + 1
+      break
+    end
+  end
+  if first and first <= #lines then
+    apply_example_highlights(bufnr, lines, first, #lines)
+  end
+end
+
 -- Guide floats are plain prose, so the shared float highlighter leaves their
 -- technical tokens unstyled. Mark the few patterns a reader scans for: the
 -- title, numbered steps, commands, widget calls, dotted identifiers and quoted
@@ -899,7 +926,7 @@ local RESOURCES = {
   { label = 'Inline visuals', action = show_visual_help },
   { label = 'Info and health', command = 'StrdlInfo', action = show_info_guide },
   { label = 'Image backend setup', action = show_image_help },
-  { label = 'Help reference', action = function() show_help_reference() end },
+  { label = 'Help reference', command = 'HelpReference', action = function() show_help_reference() end },
 }
 
 state = {
@@ -948,6 +975,8 @@ state = {
   preview_path = nil,
   word_win = nil,
   word_augroup = nil,
+  word_close_buf = nil,
+  word_mapped_keys = nil,
   debounce = nil,
   filter_win = nil,
   filter_buf = nil,
@@ -1355,11 +1384,24 @@ end
 
 --- Return the overlay footer width.
 --
--- At least the width of `FOOTER_TEXT` and the current sidebar width.
+-- At least the width of `FOOTER_TEXT` and the current sidebar width, so the
+-- hint always fits on one row.
 -- @return number Footer width in columns.
 -- @private
 local function footer_width()
   return math.max(state.width, #FOOTER_TEXT)
+end
+
+--- Return how many rows the pinned footer may occupy.
+--
+-- Keeps at least one content row visible and uses two rows when space allows.
+-- The help hint is always included as the window shrinks; the separator is the
+-- row that gets dropped.
+-- @return number Footer height in rows, from 1 to 2.
+-- @private
+function footer_ui.row_count()
+  local height = M.is_open() and vim.api.nvim_win_get_height(state.winid) or 3
+  return math.max(1, math.min(2, height - 1))
 end
 
 --- Build the right-aligned footer help text.
@@ -1368,6 +1410,43 @@ end
 -- @private
 local function footer_text()
   return string.rep(' ', footer_width() - #FOOTER_TEXT) .. FOOTER_TEXT
+end
+
+--- Build the pinned footer rows.
+--
+-- Returns the separator and help hint when the window is tall enough; narrower
+-- windows drop the separator but never the hint.
+-- @return string[] Footer rows, top to bottom.
+-- @private
+function footer_ui.layout()
+  if footer_ui.row_count() >= 2 then
+    return {
+      string.rep(glyph('separator'), footer_width()),
+      footer_text(),
+    }
+  end
+  return { footer_text() }
+end
+
+--- Highlight the separator and help hint in the footer.
+--
+-- @param bufnr number Footer scratch buffer.
+-- @param lines string[] Rendered footer rows.
+-- @private
+function footer_ui.highlight(bufnr, lines)
+  ensure_ui_highlight()
+  local help_row = #lines
+  for index, line in ipairs(lines) do
+    local group, start, finish
+    if index == help_row then
+      group, start, finish = 'StrdlSidebarFooter', footer_width() - #FOOTER_TEXT, footer_width()
+    else
+      group, start, finish = 'StrdlSidebarSeparator', 0, #line
+    end
+    vim.api.nvim_buf_set_extmark(bufnr, ICON_NS, index - 1, start, {
+      end_col = finish, hl_group = group,
+    })
+  end
 end
 
 -- A small overlay pins the buffer's own leading rows above the scrolling
@@ -1422,8 +1501,8 @@ local function header_float_config()
 end
 
 -- The footer is pinned to the bottom of the sidebar window with a small
--- non-focusable float, so it stays visible while the catalogue scrolls. Its
--- own scratch buffer keeps cursor and mouse handling in the sidebar buffer.
+-- non-focusable float, so the help hint stays visible while the content
+-- scrolls. Its own scratch buffer keeps cursor handling in the sidebar buffer.
 --- Close the pinned footer overlay and delete its scratch buffer.
 --
 -- Validity-checked and protected; clears both `state.footer_win` and
@@ -1442,7 +1521,9 @@ end
 
 --- Build the geometry for the pinned footer overlay.
 --
--- Places a non-focusable two-line float at the bottom of the sidebar window.
+-- Places a non-focusable float at the bottom of the sidebar window. Its height
+-- follows `footer_ui.row_count()`, so the help hint stays in view even when the
+-- window is too short for the separator.
 -- Returns nil when the sidebar has no valid screen position.
 -- @return table|nil Editor-relative float configuration.
 -- @private
@@ -1453,31 +1534,21 @@ local function footer_float_config()
     return nil
   end
   local height = vim.api.nvim_win_get_height(state.winid)
+  local rows = footer_ui.row_count()
   return {
     relative = 'editor',
-    row = math.max(0, screen[1] - 1 + math.max(0, height - 2)),
+    row = math.max(0, screen[1] - 1 + math.max(0, height - rows)),
     col = screen[2] - 1,
-    width = vim.api.nvim_win_get_width(state.winid), height = 2,
+    width = vim.api.nvim_win_get_width(state.winid), height = rows,
     zindex = 10, style = 'minimal', focusable = false,
-  }
-end
-
---- Render the footer's separator and help lines.
---
--- @return string[] Two lines used to fill the pinned footer buffer.
--- @private
-local function footer_lines()
-  return {
-    string.rep(glyph('separator'), footer_width()),
-    footer_text(),
   }
 end
 
 --- Keep the pinned footer overlay open, positioned and current.
 --
 -- Closes it when the sidebar is closed or has no geometry; otherwise creates,
--- repositions or repaints its scratch buffer and applies the separator and
--- footer highlights.
+-- repositions or repaints its scratch buffer and applies the separator and help
+-- highlights.
 -- Called by `sync_header` after each header update.
 -- @note Takes no parameters and returns nothing.
 -- @private
@@ -1513,18 +1584,21 @@ local function sync_footer()
       pcall(vim.api.nvim_win_set_config, state.footer_win, floater)
     end
   end
-  local lines = footer_lines()
+  local lines = footer_ui.layout()
   local existing = vim.api.nvim_buf_get_lines(state.footer_buf, 0, -1, false)
-  if existing[1] ~= lines[1] or existing[2] ~= lines[2] then
+  local changed = #existing ~= #lines
+  if not changed then
+    for index, line in ipairs(lines) do
+      if existing[index] ~= line then
+        changed = true
+        break
+      end
+    end
+  end
+  if changed then
     vim.api.nvim_buf_set_lines(state.footer_buf, 0, -1, false, lines)
-    ensure_ui_highlight()
-    vim.api.nvim_buf_set_extmark(state.footer_buf, ICON_NS, 0, 0, {
-      end_col = #lines[1], hl_group = 'StrdlSidebarSeparator',
-    })
-    vim.api.nvim_buf_set_extmark(state.footer_buf, ICON_NS, 1,
-      footer_width() - #FOOTER_TEXT, {
-        end_col = footer_width(), hl_group = 'StrdlSidebarFooter',
-      })
+    vim.api.nvim_buf_clear_namespace(state.footer_buf, ICON_NS, 0, -1)
+    footer_ui.highlight(state.footer_buf, lines)
   end
 end
 
@@ -2675,10 +2749,7 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
     add_pair('    ', setting.label, config_value(setting.path), nil, nil, setting.kind)
     setting_at[#lines] = setting
   end
-  for _, part in ipairs(wrap_note('  session-only; width, relative numbers and visuals apply immediately', state.width)) do
-    add(part)
-  end
-  for _, part in ipairs(wrap_note('  persistent changes belong in setup() or .strdl/config.json', state.width)) do
+  for _, part in ipairs(wrap_note('  session-only; width, relative numbers and visuals apply immediately; persistent changes belong in setup() or .strdl/config.json', state.width)) do
     add(part)
   end
 
@@ -2978,7 +3049,9 @@ local function open_input_float(opts, on_confirm)
   --- Close the input float once and deliver the result.
   --
   -- Guarded against re-entry, removes the augroup/window/buffer, restores the
-  -- sidebar as the current window and calls `on_confirm`.
+  -- sidebar as the current window and normal mode, then calls `on_confirm`.
+  -- Normal mode is restored before the callback so a nested prompt can start
+  -- insert mode again.
   -- @param string|nil value Confirmed input, or nil on cancel.
   -- @private
   local function finish(value)
@@ -2995,6 +3068,11 @@ local function open_input_float(opts, on_confirm)
     end
     if M.is_open() and vim.api.nvim_win_is_valid(state.winid) then
       vim.api.nvim_set_current_win(state.winid)
+    end
+    -- Prompts open with `startinsert!`; without this the sidebar stays in
+    -- insert mode after the last confirm.
+    if vim.fn.mode():sub(1, 1) == 'i' then
+      vim.cmd('stopinsert')
     end
     on_confirm(value)
   end
@@ -4009,15 +4087,18 @@ end
 -- have the tag for this file. Refresh the plugin's tags on demand, then use
 -- :help so the help filetype and its q mapping work as usual. A read-only
 -- install cannot write tags, so fall back to opening the file directly.
---- Open the user manual with regenerated tags when possible.
+--- Render the user manual into a code window with regenerated tags when possible.
 --
--- Locates `doc/strdl.txt`, refreshes plugin tags with `helptags` and opens
--- `:help strdl.txt`, falling back to a direct edit with help filetype in
--- read-only installs. Attaches a return-to-sidebar mapping when a code window
--- changes buffer.
+-- Locates `doc/strdl.txt`, refreshes plugin tags with `helptags` and runs the
+-- given help command, falling back to a direct edit with help filetype in
+-- read-only installs. Attaches a return-to-sidebar mapping when the window's
+-- buffer changes. The caller supplies the window so a vertical split keeps its
+-- own buffer instead of being redirected to the origin window.
+-- @param string command Ex command such as `help` or `vertical help`.
+-- @param number|nil target Window to render in; defaults to the current one.
 -- @return boolean True when a help file was opened.
 -- @private
-show_help_reference = function()
+local function render_help(command, target)
   local found = vim.api.nvim_get_runtime_file('doc/strdl.txt', false)
   local path = type(found) == 'table' and found[1] or nil
   if type(path) ~= 'string' or path == '' then
@@ -4026,22 +4107,30 @@ show_help_reference = function()
     return false
   end
   pcall(vim.cmd, 'helptags ' .. vim.fn.fnameescape(vim.fn.fnamemodify(path, ':h')))
-  local target = focus_code_window()
-  local before = target and vim.api.nvim_win_is_valid(target)
-    and vim.api.nvim_win_get_buf(target) or nil
-  local ok = pcall(vim.cmd, 'help strdl.txt')
+  local win = target or vim.api.nvim_get_current_win()
+  local before = vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) or nil
+  local ok = pcall(vim.cmd, command .. ' strdl.txt')
   if not ok then
     vim.cmd('edit ' .. vim.fn.fnameescape(path))
     vim.bo.buftype = 'help'
     vim.bo.filetype = 'help'
   end
-  if target and vim.api.nvim_win_is_valid(target) then
-    local after = vim.api.nvim_win_get_buf(target)
+  if vim.api.nvim_win_is_valid(win) then
+    local after = vim.api.nvim_win_get_buf(win)
     if after ~= before then
       attach_sidebar_return(after)
     end
   end
   return true
+end
+
+--- Open the user manual in the focused code window.
+--
+-- Used by the Help reference resource's `<CR>` action; it never opens a split.
+-- @return boolean True when a help file was opened.
+-- @private
+show_help_reference = function()
+  return render_help('help', focus_code_window())
 end
 
 --- Run a code-area split while keeping the sidebar window width fixed.
@@ -4053,7 +4142,7 @@ end
 -- @param fn function Split operation to run.
 -- @return any The result of `fn`.
 -- @private
-local function split_without_resizing_sidebar(fn)
+split_without_resizing_sidebar = function(fn)
   local sidebar_win = M.is_open() and state.winid or nil
   local width = sidebar_win and vim.api.nvim_win_is_valid(sidebar_win)
     and vim.api.nvim_win_get_width(sidebar_win) or nil
@@ -4079,6 +4168,22 @@ local function split_without_resizing_sidebar(fn)
     error(results[2], 0)
   end
   return results[2]
+end
+
+--- Open the user manual in a vertical code split.
+--
+-- Focuses a code window and renders the help with `vertical help`, keeping the
+-- sidebar width fixed. The help window gets the usual return-to-sidebar keys.
+-- @return boolean True when help opened in a new vertical split.
+-- @private
+local function open_help_split()
+  close_hover()
+  if not focus_code_window() then
+    return false
+  end
+  return split_without_resizing_sidebar(function()
+    return render_help('vertical help', nil)
+  end)
 end
 
 --- Open a pattern file with a non-modal swap-file fallback.
@@ -4168,6 +4273,9 @@ local SPLITTABLE_RESOURCES = {
 -- @return boolean True when the resource opened in a new split.
 -- @private
 local function open_resource_split(resource)
+  if resource.command == 'HelpReference' then
+    return open_help_split()
+  end
   local spec = type(resource.command) == 'string'
     and SPLITTABLE_RESOURCES[resource.command] or nil
   if not spec then
@@ -5073,11 +5181,37 @@ local function word_placement(lines)
   }
 end
 
+--- Keys mapped on the calling buffer so the non-focusing popup can be
+--- dismissed from the code window. The popup's own buffer is never focused, so
+--- its buffer-local mappings cannot receive these keys.
+local WORD_CLOSE_KEYS = { 'q', '<Esc>', '<CR>' }
+
+--- Remove the temporary close mappings installed on the word popup caller.
+--
+-- Validity-checked and protected; safe to call when nothing was mapped or the
+-- caller buffer was wiped. Only mappings installed by this module are removed,
+-- so existing user mappings are preserved.
+-- @note Takes no parameters and returns nothing.
+-- @private
+local function unmap_word_close_keys()
+  local bufnr = state.word_close_buf
+  state.word_close_buf = nil
+  local keys = state.word_mapped_keys
+  state.word_mapped_keys = nil
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+  for _, key in ipairs(keys or {}) do
+    pcall(vim.keymap.del, 'n', key, { buffer = bufnr })
+  end
+end
+
 --- Close the compact reference popup and remove its autocmd group.
 --
 -- Validity-checked and protected; safe to call when nothing is open.
 -- @note Takes no parameters and returns nothing.
 function M.close_word()
+  unmap_word_close_keys()
   if state.word_augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.word_augroup)
     state.word_augroup = nil
@@ -5088,16 +5222,47 @@ function M.close_word()
   state.word_win = nil
 end
 
+--- Map close keys on the buffer that invoked the word popup.
+--
+-- The popup is non-focusing and keeps the cursor in the code window, so keys
+-- pressed there never reach the popup's own buffer-local mappings. Install
+-- temporary mappings on the calling buffer for keys without an existing
+-- mapping; `M.close_word` removes only the keys installed here.
+-- @param number|nil bufnr Buffer that was current when the popup opened.
+-- @note Takes no other parameters and returns nothing.
+-- @private
+local function map_word_close_keys(bufnr)
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+  local existing = {}
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    existing[mapping.lhs] = true
+  end
+  state.word_close_buf = bufnr
+  state.word_mapped_keys = {}
+  local opts = { buffer = bufnr, silent = true, nowait = true }
+  for _, key in ipairs(WORD_CLOSE_KEYS) do
+    if not existing[key] then
+      vim.keymap.set('n', key, M.close_word,
+        vim.tbl_extend('force', opts, { desc = 'Close Strudel reference popup' }))
+      state.word_mapped_keys[#state.word_mapped_keys + 1] = key
+    end
+  end
+end
+
 -- :StrdlReference <word> shows only a compact reference popup in the bottom
 -- right. The full sidebar is not opened or focused.
 --- Show a compact offline reference popup for a word.
 --
 -- Used by `:StrdlReference`; it does not open or focus the sidebar. Closes any
--- previous popup, emits a WARN for unknown words and installs one-shot
--- `CursorMoved`/`WinLeave` autocmds to dismiss the popup.
+-- previous popup, emits a WARN for unknown words, maps close keys on the
+-- calling buffer and installs one-shot `CursorMoved`/`WinLeave` autocmds to
+-- dismiss the popup.
 -- @param string|nil word Word to describe.
 -- @return boolean True when the popup opened.
 function M.show_word(word)
+  local caller = vim.api.nvim_get_current_buf()
   M.close_word()
   local lines = reference_detail_lines(word)
   if not lines then
@@ -5108,10 +5273,11 @@ function M.show_word(word)
   state.word_win = open_preview(lines, word_placement(lines))
   local bufnr = vim.api.nvim_win_get_buf(state.word_win)
   local opts = { buffer = bufnr, silent = true, nowait = true }
-  for _, key in ipairs({ 'q', '<Esc>', '<CR>' }) do
+  for _, key in ipairs(WORD_CLOSE_KEYS) do
     vim.keymap.set('n', key, M.close_word,
       vim.tbl_extend('force', opts, { desc = 'Close Strudel reference popup' }))
   end
+  map_word_close_keys(caller)
   state.word_augroup = vim.api.nvim_create_augroup('strdl_sidebar_word', { clear = true })
   vim.api.nvim_create_autocmd('CursorMoved', {
     group = state.word_augroup, once = true, callback = M.close_word,
@@ -5391,7 +5557,8 @@ local function reveal_row(row, col)
   local height = vim.api.nvim_win_get_height(state.winid)
   local line = vim.fn.winline()
   local header = header_height()
-  if height >= header + 4 and (line > height - 2 or line <= header) then
+  local footer = footer_ui.row_count()
+  if height >= header + footer + 2 and (line > height - footer or line <= header) then
     vim.cmd('normal! zz')
   end
 end
@@ -5559,6 +5726,26 @@ local function dismiss_floats()
   M.close_word()
   M.close_filter(false)
   state.float_dismissed = true
+end
+
+--- Open the pattern or resource under the cursor in a vertical code split.
+--
+-- Patterns open with `:vsplit`; resources open their named scratch buffer (or
+-- the user manual) in a split that never resizes the sidebar. `s` and `S` share
+-- this action so both spellings behave identically.
+-- @note Takes no parameters and returns nothing.
+-- @private
+local function open_row_split()
+  local line = current_line()
+  local path = line and state.file_at[line] or nil
+  if path then
+    open_pattern(path, 'vsplit')
+    return
+  end
+  local resource = line and state.resource_at[line] or nil
+  if resource then
+    open_resource_split(resource)
+  end
 end
 
 --- Install the sidebar's buffer-local key mappings.
@@ -5852,18 +6039,10 @@ local function actions()
   vim.keymap.set('n', '?', function()
     M.show_keys()
   end, vim.tbl_extend('force', opts, { desc = 'Show StrdlSidebar keybinds' }))
-  vim.keymap.set('n', 'S', function()
-    local line = current_line()
-    local path = line and state.file_at[line] or nil
-    if path then
-      open_pattern(path, 'vsplit')
-      return
-    end
-    local resource = line and state.resource_at[line] or nil
-    if resource then
-      open_resource_split(resource)
-    end
-  end, vim.tbl_extend('force', opts, { desc = 'Open a pattern or scratch resource in a vertical split' }))
+  vim.keymap.set('n', 's', open_row_split,
+    vim.tbl_extend('force', opts, { desc = 'Open a pattern or resource in a vertical split' }))
+  vim.keymap.set('n', 'S', open_row_split,
+    vim.tbl_extend('force', opts, { desc = 'Open a pattern or resource in a vertical split' }))
   vim.keymap.set('n', 'n', function()
     M.toggle_relative_numbers()
   end, vim.tbl_extend('force', opts, { desc = 'Toggle sidebar relative line numbers' }))
@@ -6172,9 +6351,10 @@ end
 --- Configure and enable or disable the sidebar.
 --
 -- Shuts down any existing state, applies width, section, follow-cursor and
--- icon options, and when enabled registers `VimLeavePre` cleanup and
--- `StrdlStatusChanged` refresh/close autocmds. A stop state closes the
--- sidebar; other states refresh the console panel.
+-- icon options, and when enabled registers `VimLeavePre` cleanup,
+-- `StrdlStatusChanged` refresh/close, and trusted-pattern `BufWritePost`
+-- refresh autocmds. A stop state closes the sidebar; other states refresh the
+-- console panel.
 -- @param table|nil opts Options: `enable`, `width`, `default_section`,
 --   `follow_cursor`, `icons`.
 -- @return boolean The resulting enabled state.
@@ -6205,6 +6385,24 @@ function M.setup(opts)
         else
           -- Runtime state, consent and evaluation flags all live in the panel;
           -- keep it current as the engine moves through its states.
+          M.refresh()
+        end
+      end,
+    })
+    -- Local git and diagnostic markers are derived from current file state;
+    -- re-read them after a save so the patterns tree stays current.
+    vim.api.nvim_create_autocmd('BufWritePost', {
+      group = state.augroup,
+      callback = function(args)
+        if not M.is_open() or state.section ~= 'patterns' then
+          return
+        end
+        local path = vim.api.nvim_buf_get_name(args.buf)
+        if type(path) ~= 'string'
+          or not (path:match('%.strudel$') or path:match('%.strdl$')) then
+          return
+        end
+        if workspace.is_trusted(path) then
           M.refresh()
         end
       end,

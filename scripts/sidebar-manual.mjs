@@ -260,7 +260,7 @@ export const CASES = Object.freeze([
       'Press <CR> on "sidebar relative_numbers" and confirm the gutter toggles immediately; press n and confirm the same session-only toggle reverses it without a config write',
       'Press <CR> on Audio Output Device and confirm the local float picker opens (see S029-audio-device)',
       'Press <CR> on More Settings and confirm the fold glyph/count changes and advanced rows hide; toggle Hide action buttons and Zen Mode',
-      'Confirm Reset Settings sits last, separated and red, and restores session-only edits without writing a config file',
+      'Confirm Reset Settings sits last, separated and red, and restores session-only edits without writing a config file; confirm no reset button is pinned in the footer',
       'Press <CR> on mute / unmute and confirm the action applies',
       'Confirm j/k skip the runtime: and visual: group labels and no project config file or setup options were written',
     ],
@@ -376,11 +376,12 @@ export const CASES = Object.freeze([
     steps: [
       'In Reference, confirm the pinned header has four rows: tab row with selected-tab marker, ─ separator, the Current block and its closing ─ separator; scroll the catalogue and confirm only the catalogue moves',
       'Confirm Current appears exactly once above the closing separator, never duplicated in the scrollable rows, and relative numbers do not misalign the pinned rows',
-      'Confirm the bottom two lines show a ─ separator and a right-aligned yellow "Press ? for help" and stay visible while scrolling',
+      'Confirm the bottom two lines show a ─ separator and a right-aligned yellow "Press ? for help"; scroll the catalogue and confirm both stay visible, with no Reset Settings button in the footer',
+      'Resize the sidebar to a very short window and confirm "Press ? for help" stays in view even when the separator no longer fits',
       'Click a tab in the pinned overlay and confirm the section switches without taking focus',
       'Confirm both overlays disappear with the sidebar and never hold the cursor',
     ],
-    check: 'pinned header (including Current, once) and footer stay put while content scrolls and close with the sidebar',
+    check: 'pinned header (including Current, once) and footer with the help hint stay put while content scrolls or the window shrinks, and close with the sidebar',
   },
   {
     id: 'S025-row-navigation',

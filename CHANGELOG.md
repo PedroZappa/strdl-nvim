@@ -318,6 +318,11 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- The sidebar's red Reset Settings button now stays in view at any window size. It is pinned in the footer above the help hint, so scrolling or shrinking the sidebar no longer hides it; on short windows the separator and hint are dropped before the button. Clicking the pinned button resets session-only settings with no config write, just like Enter on the Settings row. Regressions cover the three-row footer, button highlights, visibility across sidebar heights, scrolling and the click handler.
+- The sidebar Settings note no longer has a hard line break between "apply
+  immediately" and "persistent changes": both clauses are one wrapped note, so
+  the text reflows as a single paragraph when the split is resized. The
+  regression checks the three wide rows and that no row ends at "immediately".
 - Typing in the Audio Output Device filter no longer hides every device. `i`
   now appends after the `> ` prompt and the re-filter cursor returns to the end
   of the line, so the query keeps the typed characters in order with no stray
@@ -332,6 +337,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Changed
 
+- The sidebar's `Reset Settings` action now appears only as the red row at the bottom of the Settings section. The pinned footer button and its click handler are gone; the footer keeps the `Press ? for help` hint above a separator, dropping the separator on short windows. `Enter` on the Settings row still restores session-only edits without a config write. Regressions cover the footer's two-row layout, the missing button and click handler, and that the Settings row remains.
 - The sidebar default width is now 54 columns, two wider than before. `config` defaults, the sidebar module's fallback and the opt-in dev session helper all use 54; explicit `setup({ reference = { sidebar = { width = ... } } })` values and the 20-100 validation range are unchanged. Tests, help and docs that described the old default were updated.
 - Scroll-wheel scrolling in the sidebar no longer loops over a few rows. `WinScrolled` now only repaints the pinned overlays, and neither the hover path nor `K` re-centers the viewport; the old `zz` clamp fought every wheel event and pulled the window back to the cursor. Keyboard `j`/`k`/`G` still center rows near the footer through `reveal_row`. Regressions assert repeated scroll events leave the viewport and cursor untouched and that hover does not undo a scroll.
 - Sidebar horizontal rules (tab separator, the rule closing pinned Current and the footer rule) now share the split-edge colour through the overridable `StrdlSidebarSeparator` group, linked to `WinSeparator` with a neutral fallback. Unselected tab titles get the muted, overridable `StrdlSidebarTabInactive` group (linked to `Comment`), while the active tab keeps `StrdlSidebarTab`; the highlight swaps with the selected tab. Regressions cover both groups, their links, the separator rows and the swap.

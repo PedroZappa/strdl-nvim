@@ -618,17 +618,49 @@ function M.info_lines(info)
   }
 end
 
+--- Attach a return mapping to a scratch report buffer.
+--
+-- Maps `q` and `<Esc>` in the report buffer to restore the buffer that was
+-- current before the report opened. Re-running the report refreshes the
+-- mapping, so a reused named buffer always returns to the latest caller.
+-- Edits only buffer-local keymaps; no runtime or window state changes.
+-- @param bufnr number Scratch buffer to map.
+-- @param number|nil restore_buf Buffer to show again on return.
+-- @private
+local function attach_report_return(bufnr, restore_buf)
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr)
+    or type(restore_buf) ~= 'number' or not vim.api.nvim_buf_is_valid(restore_buf) then
+    return
+  end
+  --- Restore the buffer that the report replaced.
+  --
+  -- Validity-checked so a buffer wiped while the report was open is ignored.
+  -- @note Takes no parameters and returns nothing.
+  -- @private
+  local function back()
+    if vim.api.nvim_buf_is_valid(restore_buf) then
+      pcall(vim.api.nvim_set_current_buf, restore_buf)
+    end
+  end
+  local opts = { buffer = bufnr, silent = true, nowait = true }
+  vim.keymap.set('n', 'q', back, vim.tbl_extend('force', opts, { desc = 'Return to the code buffer' }))
+  vim.keymap.set('n', '<Esc>', back, vim.tbl_extend('force', opts, { desc = 'Return to the code buffer' }))
+end
+
 --- Display the structured info report in a read-only scratch buffer.
 --
 -- Renders `info_lines(info)` in `strdl://info` with filetype `strdl-info`,
 -- using the Dashboard's scratch-buffer rendering and highlights. The report
--- never touches the quickfix list or emits a notification, so the `ui.logs`
--- preference does not affect it. Returns the info table for callers.
+-- replaces the current buffer, so `q` and `<Esc>` return to the buffer that
+-- was current before the call. It never touches the quickfix list or emits a
+-- notification, so the `ui.logs` preference does not affect it. Returns the
+-- info table for callers.
 -- @return table The same structured info object produced by `info()`.
 -- @see strdl.api.info
 -- @see strdl.api.info_lines
 -- @see strdl.dashboard.apply_highlights
 function M.show_info()
+  local restore_buf = vim.api.nvim_get_current_buf()
   local info = M.info()
   local lines = M.info_lines(info)
   -- Render like the Dashboard: a persistent, read-only scratch buffer with
@@ -637,6 +669,7 @@ function M.show_info()
   local bufnr = ui.open_buffer('strdl://info', lines, 'strdl-info')
   if bufnr then
     dashboard_mod.apply_highlights(bufnr, lines, lines[1])
+    attach_report_return(bufnr, restore_buf)
   end
   return info
 end

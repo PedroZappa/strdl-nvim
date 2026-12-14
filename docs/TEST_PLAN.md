@@ -884,6 +884,27 @@ Verify:
   true`). A tmux reproduction showed the duplicate at the default width and its
   disappearance with `nowrap`. A fresh operator verdict is still required for
   S007.
+- On 2026-12-14 an operator `make sidebar-manual` run recorded 18 pass, 3 fail,
+  0 skip, 0 note, in
+  [`2026-12-14T13-14-37-172Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T13-14-37-172Z.jsonl).
+  S018-reference-picker lost typed queries: `render()` rewrote the prompt row,
+  whose own `TextChanged` fired another render in a loop, and a strict `^> `
+  parse reset the query when the first keystroke landed before the prefix. The
+  fallback picker now writes the prompt once, redraws only the result rows,
+  guards the autocmd with the buffer changed tick, and accepts unspaced
+  queries; a pseudo-terminal reproduction confirmed `n`/`nt` narrow the list.
+  Its preview now replays pinned Tree-sitter captures on example lines through
+  the shared `sidebar.highlight_examples`, matching the other floats.
+  S019-visual-gate replaced the code buffer with `strdl://info` and offered no
+  way back: `api.show_info()` now maps `q`/`<Esc>` in the report to restore the
+  buffer that was current before the call. S021-extras showed no new git marker
+  after a save because the sidebar never listened for writes: a trusted
+  `BufWritePost` on `.strudel`/`.strdl` now refreshes the patterns tree.
+  Failures-first regressions in `tests/unit/reference_picker_spec.lua`,
+  `tests/unit/api_spec.lua` and `tests/unit/sidebar_save_spec.lua` failed before
+  each fix. `NO_COLOR=1 make verify` passed 682/682 checks across 55 specs,
+  docs coverage passed 226 files, `git diff --check` was clean, and health was
+  green. A fresh operator verdict is still required for S018, S019 and S021.
 
 ---
 

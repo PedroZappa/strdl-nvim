@@ -1844,7 +1844,7 @@ test.run('settings notes wrap to the sidebar width and reflow on resize', functi
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened on settings')
 
-  --- Collect the wrapped rows of the session-only settings note.
+  --- Collect the wrapped rows of the merged session-only settings note.
   --
   -- Reads the live sidebar buffer, so reflowing after a resize yields a
   -- different set of rows for the same note.
@@ -1888,15 +1888,16 @@ test.run('settings notes wrap to the sidebar width and reflow on resize', functi
   sidebar.resize(70)
   test.eq(sidebar.status().width, 70, 'resize updates the tracked width')
   local wide = note_parts()
-  test.eq(#wide, 2, 'each note fits on one row when the sidebar is wide')
-  test.eq(contains(wide, '  session-only; width, relative numbers and visuals apply immediately'), true,
-    'wide note is a single row')
-  test.eq(contains(wide, '  persistent changes belong in setup() or .strdl/config.json'), true,
-    'second wide note is a single row')
+  test.eq(#wide, 3, 'the merged note wraps into three rows when wide')
+  test.eq(contains(wide, '  session-only; width, relative numbers and visuals apply'), true,
+    'first wide row ends after apply')
+  test.eq(contains(wide, '  immediately; persistent changes belong in setup() or'), true,
+    'no hard break between immediately and persistent')
+  test.eq(contains(wide, '  .strdl/config.json'), true, 'last wide row holds the config path')
 
   local bufnr = vim.api.nvim_win_get_buf(winid)
   local buffer_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  test.eq(contains(buffer_lines, '  session-only; width, relative numbers and visuals apply immediately'), true,
+  test.eq(contains(buffer_lines, '  session-only; width, relative numbers and visuals apply'), true,
     'buffer rows are rebuilt on resize')
 
   sidebar.close()
@@ -2860,6 +2861,38 @@ test.run('custom sample maps are session-only and open the same float', function
   sidebar.setup({ enable = true, default_section = 'sounds' })
   lines = sidebar.build()
   test.eq(contains(lines, 'my kit'), false, 'shutdown clears session-only custom maps')
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
+test.run('adding a custom sample map restores normal mode after each prompt', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'sounds' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+
+  sidebar.add_custom_map()
+  local original_mode = vim.fn.mode
+  local original_cmd = vim.cmd
+  local stopinserts = 0
+  -- Headless Neovim never really enters insert mode, so stub the mode seen by
+  -- the prompt and count the stopinsert calls it should make on confirm.
+  vim.fn.mode = function() return 'i' end
+  vim.cmd = function(arg)
+    if arg == 'stopinsert' then
+      stopinserts = stopinserts + 1
+    end
+    return original_cmd(arg)
+  end
+  submit_input('https://example.com/new-map.json')
+  submit_input('new map')
+  vim.fn.mode = original_mode
+  vim.cmd = original_cmd
+
+  test.eq(stopinserts, 2, 'both prompts leave insert mode before their callback')
+  test.eq(contains(sidebar.build(), 'new map'), true, 'the custom map was added')
   sidebar.shutdown()
   reference.setup({ path = fixture })
 end)
@@ -4535,6 +4568,67 @@ test.run('Help reference opens the in-editor help without E149', function()
   sidebar.close()
 end)
 
+test.run('s and S open Help reference in a vertical help split', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'reference' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('Help reference', 1, true) then
+      row = index
+      break
+    end
+  end
+  test.ok(row ~= nil, 'help reference row is available')
+
+  -- Use an isolated doc copy so on-demand helptags never touch the checkout.
+  local temp_dir = vim.fn.tempname()
+  vim.fn.mkdir(temp_dir .. '/doc', 'p')
+  local doc_path = temp_dir .. '/doc/strdl.txt'
+  vim.fn.writefile(vim.fn.readfile(root .. '/doc/strdl.txt'), doc_path)
+  local original_rtp = vim.o.runtimepath
+  vim.o.runtimepath = temp_dir .. ',' .. original_rtp
+  local original_runtime_file = vim.api.nvim_get_runtime_file
+  vim.api.nvim_get_runtime_file = function(name, all)
+    if name == 'doc/strdl.txt' then
+      return { doc_path }
+    end
+    return original_runtime_file(name, all)
+  end
+
+  local sidebar_width = vim.api.nvim_win_get_width(winid)
+  for _, key in ipairs({ 's', 'S' }) do
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    vim.api.nvim_set_current_win(winid)
+    vim.api.nvim_win_set_cursor(winid, { row, 4 })
+    sidebar_key(bufnr, key)
+
+    local split_win = new_float(before)
+    test.ok(split_win ~= nil, key .. ' opens a new window')
+    if split_win then
+      test.eq(vim.api.nvim_win_get_config(split_win).relative, '',
+        key .. ' opens a normal split, not a float')
+      local buf = vim.api.nvim_win_get_buf(split_win)
+      test.eq(vim.fn.resolve(vim.api.nvim_buf_get_name(buf)), vim.fn.resolve(doc_path),
+        key .. ' shows the user manual')
+      test.eq(vim.bo[buf].buftype, 'help', key .. ' opens a help buffer')
+      test.eq(vim.api.nvim_get_current_win(), split_win, key .. ' leaves focus in the split')
+      test.eq(vim.api.nvim_win_get_width(winid), sidebar_width,
+        key .. ' does not resize the sidebar')
+      vim.api.nvim_win_close(split_win, true)
+    end
+  end
+
+  vim.api.nvim_get_runtime_file = original_runtime_file
+  vim.o.runtimepath = original_rtp
+  vim.fn.delete(temp_dir, 'rf')
+  sidebar.close()
+end)
+
 test.run('cursor hover opens only for reference rows', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
@@ -4676,7 +4770,7 @@ test.run('? shows the implemented sidebar keybinds in a float', function()
       coloured[#coloured + 1] = lines[mark[2] + 1]:sub(mark[3] + 1, mark[4].end_col)
     end
   end
-  for _, key in ipairs({ '<count>j/k', '<Tab>', 'S', '?', 'q', '<Esc>' }) do
+  for _, key in ipairs({ '<count>j/k', '<Tab>', 's/S', '?', 'q', '<Esc>' }) do
     test.eq(vim.tbl_contains(coloured, key), true, key .. ' is coloured in the help float')
   end
   test.eq(vim.tbl_contains(coloured, '1-5'), false, 'digit tab keys are gone from the help')
@@ -5169,7 +5263,7 @@ test.run('header tab row stays centered as the sidebar widens', function()
   config.setup({ config_version = 1 })
 end)
 
-test.run('sidebar footer stays pinned at the bottom, is yellow, and appears only once', function()
+test.run('sidebar footer stays pinned at the bottom with the help hint', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
@@ -5177,17 +5271,16 @@ test.run('sidebar footer stays pinned at the bottom, is yellow, and appears only
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local bufnr = vim.api.nvim_win_get_buf(winid)
-  local expected = string.rep(' ', 35) .. ' Press ? for help'
+  local help = string.rep(' ', 35) .. ' Press ? for help'
   local buffer_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  test.ok(buffer_lines[#buffer_lines] ~= expected, 'content does not end with a footer text row')
-  test.ok(buffer_lines[#buffer_lines - 1] ~= string.rep('─', 52), 'content does not end with a footer separator')
+  test.ok(not contains(buffer_lines, help), 'content does not end with a footer text row')
 
   local footer_win, footer_buf
   for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     local candidate_buf = vim.api.nvim_win_get_buf(candidate)
     if candidate ~= winid and candidate_buf ~= bufnr then
       local lines = vim.api.nvim_buf_get_lines(candidate_buf, 0, -1, false)
-      if lines[2] == expected then
+      if lines[#lines] == help then
         footer_win, footer_buf = candidate, candidate_buf
       end
     end
@@ -5195,18 +5288,19 @@ test.run('sidebar footer stays pinned at the bottom, is yellow, and appears only
   test.ok(footer_win ~= nil, 'pinned footer overlay opens')
   local cfg = vim.api.nvim_win_get_config(footer_win)
   test.eq(cfg.relative, 'editor', 'footer is an editor overlay')
-  test.eq(cfg.height, 2, 'footer holds the separator and the text')
+  test.eq(cfg.height, 2, 'footer holds the separator and text')
   local screen = vim.fn.win_screenpos(winid)
   test.eq(cfg.row, screen[1] - 1 + vim.api.nvim_win_get_height(winid) - 2,
     'footer is pinned to the bottom of the sidebar')
   local lines = vim.api.nvim_buf_get_lines(footer_buf, 0, -1, false)
   test.ok(lines[1]:match('^[─-]+$') ~= nil, 'footer overlay shows the separator')
-  test.eq(lines[2], expected, 'footer overlay shows the right-aligned help hint')
+  test.eq(lines[2], help, 'footer overlay shows the right-aligned help hint')
   test.eq(#lines[2], 52, 'footer text ends at the sidebar width')
   test.ok(lines[2]:sub(1, 35):match('^ +$') ~= nil, 'padding is on the left')
   test.ok(#lines[1] >= 52, 'footer separator spans the sidebar width')
-  local highlight = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFooter' })
-  test.eq(highlight.fg, tonumber('e5c07b', 16), 'footer text is yellow')
+  test.eq(contains(lines, 'Reset Settings'), false, 'footer has no Reset Settings button')
+  local help_hl = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFooter' })
+  test.eq(help_hl.fg, tonumber('e5c07b', 16), 'footer text is yellow')
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
   local marks = vim.api.nvim_buf_get_extmarks(footer_buf, ns, 0, -1, { details = true })
   test.eq(#marks, 2, 'footer has separator and help extmarks')
@@ -5215,14 +5309,18 @@ test.run('sidebar footer stays pinned at the bottom, is yellow, and appears only
     if mark[4].hl_group == 'StrdlSidebarFooter' then help_mark = mark end
     if mark[4].hl_group == 'StrdlSidebarSeparator' then rule_mark = mark end
   end
-  test.ok(help_mark ~= nil, 'help text is highlighted')
+  test.ok(help_mark ~= nil and help_mark[2] == 1, 'help text is highlighted')
   test.eq(help_mark[3], 35, 'highlight starts at the first visible character')
   test.eq(help_mark[4].end_col, 52, 'highlight ends at the right edge')
   test.ok(rule_mark ~= nil and rule_mark[2] == 0, 'footer rule is highlighted')
   test.eq(vim.fn.strdisplaywidth(lines[1]:sub(1, rule_mark[4].end_col)), 52,
     'footer rule spans the sidebar width')
+  local mouse_handler = false
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(footer_buf, 'n')) do
+    if mapping.lhs == '<LeftMouse>' then mouse_handler = true end
+  end
+  test.eq(mouse_handler, false, 'footer has no click handler')
 
-  -- Scrolling the catalogue must not scroll the footer away.
   vim.api.nvim_set_current_win(winid)
   vim.api.nvim_win_set_cursor(winid, { vim.api.nvim_buf_line_count(bufnr), 0 })
   vim.api.nvim_exec_autocmds('WinScrolled', { pattern = tostring(winid) })
@@ -5231,6 +5329,72 @@ test.run('sidebar footer stays pinned at the bottom, is yellow, and appears only
   sidebar.close()
   test.eq(vim.api.nvim_win_is_valid(footer_win), false, 'footer closes with the sidebar')
   test.eq(vim.api.nvim_buf_is_valid(footer_buf), false, 'footer scratch buffer is cleaned up')
+end)
+
+test.run('pinned footer keeps the help hint at every sidebar height', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 52, default_section = 'settings' })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened')
+  local content = vim.api.nvim_win_get_buf(winid)
+  local original_height = vim.api.nvim_win_get_height(winid)
+  local help = string.rep(' ', 35) .. ' Press ? for help'
+
+  --- Find the pinned footer overlay and its rendered rows.
+  -- @return number|nil Footer window id.
+  -- @return number|nil Footer buffer id.
+  -- @return table|nil Footer rows.
+  -- @private
+  local function pinned_footer()
+    for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      local candidate_buf = vim.api.nvim_win_get_buf(candidate)
+      if candidate ~= winid and candidate_buf ~= content then
+        local lines = vim.api.nvim_buf_get_lines(candidate_buf, 0, -1, false)
+        if contains(lines, 'Press ? for help') then
+          return candidate, candidate_buf, lines
+        end
+      end
+    end
+    return nil, nil, nil
+  end
+
+  for _, height in ipairs({ 2, 3, 4, 6, 12, 24 }) do
+    vim.api.nvim_win_set_height(winid, height)
+    sidebar.refresh()
+    local footer_win, footer_buf, lines = pinned_footer()
+    test.ok(footer_win ~= nil, 'pinned footer exists at height ' .. height)
+    if footer_win then
+      test.eq(contains(lines, help), true, 'help hint stays visible at height ' .. height)
+      test.eq(contains(lines, 'Reset Settings'), false, 'no reset button at height ' .. height)
+      local actual = vim.api.nvim_win_get_height(winid)
+      local cfg = vim.api.nvim_win_get_config(footer_win)
+      test.ok(cfg.height <= math.max(1, actual - 1), 'footer leaves content space at height ' .. height)
+      local screen = vim.fn.win_screenpos(winid)
+      test.eq(cfg.row + cfg.height, screen[1] - 1 + actual,
+        'footer bottom stays aligned with the sidebar at height ' .. height)
+      test.ok(type(footer_buf) == 'number', 'footer has a scratch buffer at height ' .. height)
+    end
+  end
+
+  vim.api.nvim_win_set_height(winid, 8)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { vim.api.nvim_buf_line_count(content), 0 })
+  vim.api.nvim_exec_autocmds('WinScrolled', { pattern = tostring(winid) })
+  local footer_win, footer_buf, lines = pinned_footer()
+  test.ok(footer_win ~= nil and contains(lines, help), 'help hint survives scrolling')
+
+  -- Reset is still offered once, at the bottom of the Settings section.
+  local content_lines = vim.api.nvim_buf_get_lines(content, 0, -1, false)
+  local reset = string.rep(' ', 52 - #'Reset Settings') .. 'Reset Settings'
+  test.eq(contains(content_lines, reset), true, 'Reset Settings is in the settings section')
+
+  vim.api.nvim_win_set_height(winid, math.max(original_height, 24))
+  sidebar.refresh()
+  sidebar.close()
+  sidebar.shutdown()
+  config.setup({ config_version = 1 })
 end)
 
 test.run('pinned header keeps the tab row, Current section and separator while scrolling', function()
@@ -6309,6 +6473,93 @@ test.run('q dismisses a word popup without closing the sidebar', function()
   test.eq(vim.api.nvim_win_is_valid(word_win), false, 'q closes the word popup')
   sidebar.close()
   vim.api.nvim_set_current_win(original)
+end)
+
+-- The word popup is non-focusing, so a `q` typed in the calling code window
+-- never reaches the popup buffer's own mappings. It must dismiss via a
+-- temporary mapping on the caller instead.
+test.run('q in the calling buffer dismisses a non-focusing word popup', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true })
+
+  local code = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(code, 0, -1, false, { 'note("c e g")' })
+  local original = vim.api.nvim_get_current_win()
+  local original_buf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_set_current_buf(code)
+
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.show_word('note'), true, 'word popup opened from the code buffer')
+  local word_win = new_float(before)
+  test.ok(word_win ~= nil, 'word popup window exists')
+  test.eq(vim.api.nvim_get_current_buf(), code, 'popup keeps focus in the code buffer')
+
+  local q_map
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(code, 'n')) do
+    if mapping.lhs == 'q' then
+      q_map = mapping
+      break
+    end
+  end
+  test.ok(q_map ~= nil and type(q_map.callback) == 'function',
+    'q is mapped on the calling code buffer')
+  q_map.callback()
+  test.eq(vim.api.nvim_win_is_valid(word_win), false, 'q in the code buffer closes the popup')
+
+  local still_mapped = false
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(code, 'n')) do
+    if mapping.lhs == 'q' then
+      still_mapped = true
+      break
+    end
+  end
+  test.eq(still_mapped, false, 'temporary q mapping is removed when the popup closes')
+
+  vim.api.nvim_set_current_buf(original_buf)
+  vim.api.nvim_set_current_win(original)
+  vim.api.nvim_buf_delete(code, { force = true })
+end)
+
+test.run('word popup preserves an existing q mapping in the calling buffer', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true })
+
+  local code = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(code, 0, -1, false, { 'note("c e g")' })
+  local original = vim.api.nvim_get_current_win()
+  local original_buf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_set_current_buf(code)
+
+  local called = 0
+  vim.keymap.set('n', 'q', function() called = called + 1 end,
+    { buffer = code, silent = true, desc = 'user q mapping' })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.show_word('note'), true, 'word popup opened')
+  local word_win = new_float(before)
+  test.ok(word_win ~= nil, 'word popup window exists')
+
+  local q_map
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(code, 'n')) do
+    if mapping.lhs == 'q' then
+      q_map = mapping
+      break
+    end
+  end
+  test.ok(q_map ~= nil and q_map.desc == 'user q mapping',
+    'the existing q mapping is left in place')
+  q_map.callback()
+  test.eq(called, 1, 'the existing q mapping still runs')
+  test.eq(vim.api.nvim_win_is_valid(word_win), true, 'an existing q mapping keeps the popup open')
+
+  sidebar.close_word()
+  test.eq(vim.api.nvim_win_is_valid(word_win), false, 'the popup still closes on cursor-driven cleanup')
+  vim.api.nvim_set_current_buf(original_buf)
+  vim.api.nvim_set_current_win(original)
+  vim.api.nvim_buf_delete(code, { force = true })
 end)
 
 test.run('settings action rows and active choices have visible feedback', function()

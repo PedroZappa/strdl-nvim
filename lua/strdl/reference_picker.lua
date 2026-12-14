@@ -301,12 +301,19 @@ function M.fuzzy_pick(opts)
     width = width, height = height,
     border = 'rounded', style = 'minimal', focusable = false,
   })
+  -- Line 1 is the user's prompt and is written once. Redraws only rewrite the
+  -- result rows below it, so typing never fights a programmatic rewrite of the
+  -- line being edited.
+  vim.api.nvim_buf_set_lines(picker_buf, 0, -1, false, { '> ' .. query })
   vim.wo[picker_win].wrap = false
   vim.wo[preview_win].wrap = true
   vim.wo[preview_win].linebreak = true
   local windows = { picker_win, preview_win }
   local buffers = { picker_buf, preview_buf }
   local state_group
+  -- Changed tick recorded after our own writes, so the autocmd can ignore the
+  -- TextChanged events they trigger instead of re-rendering in a loop.
+  local render_tick = nil
 
   --- Dismiss the fallback picker and leave insert mode.
   --
@@ -320,23 +327,25 @@ function M.fuzzy_pick(opts)
     close_floats(windows, buffers, state_group)
   end
 
-  --- Redraw the query and preview floats for the current selection.
+  --- Redraw the result and preview floats for the current selection.
   --
-  -- Rewrites both buffers, marks the selected row, reapplies preview labels
-  -- and highlights, and restores the cursor to the editable query line.
+  -- Rewrites the result rows below the prompt, marks the selected row,
+  -- reapplies preview labels and highlights, and places the cursor at the end
+  -- of the editable query line. The prompt row itself is never rewritten.
   -- @note Takes no parameters and returns nothing.
   -- @private
   local function render()
-    local lines = { '> ' .. query }
+    local lines = {}
     for _, entry in ipairs(entries) do
       lines[#lines + 1] = M.format_item(entry)
     end
-    -- The query line stays editable; only the preview is read-only.
-    vim.api.nvim_buf_set_lines(picker_buf, 0, -1, false, lines)
+    -- Row 0 is the user's prompt; replace only the result rows below it.
+    vim.api.nvim_buf_set_lines(picker_buf, 1, -1, false, lines)
+    render_tick = vim.api.nvim_buf_get_changedtick(picker_buf)
     vim.api.nvim_buf_clear_namespace(picker_buf, PICKER_NS, 0, -1)
-    if selected > 0 and lines[selected + 1] then
+    if selected > 0 and lines[selected] then
       vim.api.nvim_buf_set_extmark(picker_buf, PICKER_NS, selected, 0, {
-        end_col = #lines[selected + 1], hl_group = 'StrdlHoverTitle',
+        end_col = #lines[selected], hl_group = 'StrdlHoverTitle',
       })
     end
     local preview_lines = M.preview_lines(entries[selected]) or { 'No reference detail.' }
@@ -355,9 +364,9 @@ function M.fuzzy_pick(opts)
       end
     end
     sidebar.highlight_key_values(preview_buf, preview_lines, skip)
+    sidebar.highlight_examples(preview_buf, preview_lines)
     if vim.api.nvim_win_is_valid(picker_win) then
-      -- Rewriting the query buffer resets the cursor; keep it at the end of
-      -- the typed text so incremental filtering remains usable.
+      -- Keep the caret at the end of the prompt without rewriting its text.
       vim.api.nvim_win_set_cursor(picker_win, { 1, math.max(0, #('> ' .. query) - 1) })
     end
   end
@@ -413,8 +422,16 @@ function M.fuzzy_pick(opts)
   vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {
     group = state_group, buffer = picker_buf,
     callback = function()
-      local line = vim.api.nvim_buf_get_lines(picker_buf, 0, 1, false)[1] or '> '
-      query = line:match('^> (.*)$') or ''
+      -- Rendering writes this buffer, which fires TextChanged/TextChangedI in
+      -- turn. Ignore those self-inflicted events; otherwise each rewrite
+      -- schedules another render and the typed query is lost.
+      if vim.api.nvim_buf_get_changedtick(picker_buf) == render_tick then
+        return
+      end
+      -- The first keystroke can land before the prompt prefix. Accept both
+      -- `> query` and an unspaced prefix, and trim padding from either end.
+      local line = vim.api.nvim_buf_get_lines(picker_buf, 0, 1, false)[1] or ''
+      query = (line:gsub('^>', ''):gsub('^%s+', ''):gsub('%s+$', ''))
       entries = M.fuzzy_entries(query)
       selected = #entries > 0 and 1 or 0
       render()
