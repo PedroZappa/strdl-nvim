@@ -11,18 +11,117 @@ local M = {}
 -- Shared Strudel intelligence: bridges eval source anchors to runtime events.
 -- This is deliberately not owned by any single visual consumer.
 local AUGROUP = 'strdl_source_map'
+local NS = vim.api.nvim_create_namespace('strdl_source_map')
+local MAX_CODE_LINES = 256
 local anchors = {}
 local latest = nil
+
+--- Place a row-following anchor extmark in a buffer.
+--
+-- Neovim moves extmarks when lines are inserted or deleted above them, so an
+-- anchor backed by an extmark keeps pointing at the evaluated code after edits.
+-- The row is clamped to the current buffer; placement failures return nil so
+-- callers fall back to the stored numeric row.
+-- @param bufnr bufnr Buffer holding the evaluated code.
+-- @param row number Zero-based row to mark.
+-- @return number|nil Extmark id, or nil when placement fails.
+-- @private
+local function place_anchor(bufnr, row)
+  local count = vim.api.nvim_buf_line_count(bufnr)
+  local target = math.max(0, math.min(math.floor(row), count - 1))
+  local ok, id = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, target, 0, {})
+  if ok and type(id) == 'number' then
+    return id
+  end
+  return nil
+end
+
+--- Remove an anchor's extmarks.
+-- @param anchor table|nil Anchor whose code, range and per-line marks are removed.
+-- @return boolean Always true.
+-- @note Side effect: deletes extmarks from the anchor's buffer.
+-- @private
+local function drop_marks(anchor)
+  if type(anchor) ~= 'table' then
+    return true
+  end
+  if vim.api.nvim_buf_is_valid(anchor.bufnr) then
+    for _, key in ipairs({ 'code_mark', 'range_mark' }) do
+      if type(anchor[key]) == 'number' then
+        pcall(vim.api.nvim_buf_del_extmark, anchor.bufnr, NS, anchor[key])
+      end
+    end
+    if type(anchor.line_marks) == 'table' then
+      for _, id in ipairs(anchor.line_marks) do
+        if type(id) == 'number' then
+          pcall(vim.api.nvim_buf_del_extmark, anchor.bufnr, NS, id)
+        end
+      end
+    end
+  end
+  anchor.code_mark = nil
+  anchor.range_mark = nil
+  anchor.line_marks = nil
+  return true
+end
+
+--- Read an extmark's current row.
+-- @param bufnr bufnr Buffer holding the mark.
+-- @param id number|nil Extmark id.
+-- @param fallback number Row to use when the mark is gone.
+-- @return number Current zero-based row, or `fallback`.
+-- @private
+local function mark_row(bufnr, id, fallback)
+  if type(id) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return fallback
+  end
+  local ok, position = pcall(vim.api.nvim_buf_get_extmark_by_id, bufnr, NS, id, {})
+  if ok and type(position) == 'table' and type(position[1]) == 'number' then
+    return position[1]
+  end
+  return fallback
+end
+
+--- Synchronise an anchor's stored rows with its live extmarks.
+--
+-- Edits above the evaluated code move the extmarks but leave numeric rows
+-- behind. Both the code start and the evaluated range are refreshed in place
+-- so every consumer of `resolve` sees the current buffer positions.
+-- @param anchor table|nil Anchor to refresh.
+-- @return table|nil The same anchor, or nil when none was supplied.
+-- @note Side effect: mutates `code_start_row`, `range.start_row` and `range.end_row`.
+-- @private
+local function refresh_anchor(anchor)
+  if type(anchor) ~= 'table' or not vim.api.nvim_buf_is_valid(anchor.bufnr) then
+    return anchor
+  end
+  if anchor.code_mark then
+    anchor.code_start_row = mark_row(anchor.bufnr, anchor.code_mark, anchor.code_start_row)
+  end
+  if anchor.range_mark and type(anchor.range) == 'table' then
+    local row = mark_row(anchor.bufnr, anchor.range_mark, anchor.range_row or anchor.range.start_row)
+    local delta = row - (anchor.range_row or anchor.range.start_row or row)
+    anchor.range.start_row = row
+    if type(anchor.range.end_row) == 'number' then
+      anchor.range.end_row = math.max(row, anchor.range.end_row + delta)
+    end
+    anchor.range_row = row
+  end
+  return anchor
+end
 
 --- Record an evaluation's source anchor.
 --
 -- Accepts data with a valid `bufnr`, a `range` table and an optional session
 -- name, code string and range. Fragment evaluations can prepend definition
 -- lines to the composed code, so the first composed line is located in the
--- buffer and stored as the offset base. The anchor is stored under its session
--- and as the global latest; invalid input changes nothing.
+-- buffer and stored as the offset base. A bounded set of per-code-line marks
+-- keeps offsets attached to their original line when lines are inserted inside
+-- the evaluated range. The anchor is stored under its session and as the global
+-- latest; invalid input changes nothing.
 -- @param table data Eval payload with `bufnr`, `range`, optional `session` and `code`.
 -- @return boolean True when the anchor was recorded.
+-- @note Side effect: replaces the session's row-following anchor extmarks.
 function M.note_eval(data)
   if type(data) ~= 'table' or type(data.bufnr) ~= 'number'
     or type(data.range) ~= 'table' or not vim.api.nvim_buf_is_valid(data.bufnr) then
@@ -41,13 +140,33 @@ function M.note_eval(data)
       end
     end
   end
+  local session = type(data.session) == 'string' and data.session or 'default'
+  if anchors[session] then
+    drop_marks(anchors[session])
+  end
   local anchor = {
     bufnr = data.bufnr,
     range = vim.deepcopy(data.range),
+    range_row = type(data.range.start_row) == 'number' and data.range.start_row or 0,
     code_start_row = code_start_row,
-    session = type(data.session) == 'string' and data.session or 'default',
+    session = session,
     code = type(data.code) == 'string' and data.code or nil,
   }
+  anchor.code_mark = place_anchor(data.bufnr, code_start_row)
+  anchor.range_mark = place_anchor(data.bufnr, anchor.range_row)
+  -- Each evaluated code line gets its own row-following mark. The helper's
+  -- offsets are relative to this code text, so a line inserted *inside* the
+  -- evaluated range must not shift later tokens onto an earlier line.
+  if type(anchor.code) == 'string' then
+    local code_lines = vim.split(anchor.code, '\n', { plain = true })
+    if #code_lines <= MAX_CODE_LINES then
+      anchor.code_lines = code_lines
+      anchor.line_marks = {}
+      for index in ipairs(code_lines) do
+        anchor.line_marks[index] = place_anchor(data.bufnr, code_start_row + index - 1)
+      end
+    end
+  end
   anchors[anchor.session] = anchor
   latest = anchor
   return true
@@ -58,6 +177,8 @@ end
 -- Selects the anchor for `opts.session` when given, otherwise the latest one.
 -- An anchor whose buffer is no longer valid, or one that does not match an
 -- explicit `opts.bufnr`, is treated as unavailable.
+-- Rows are synchronised with the anchor's extmarks before returning, so edits
+-- above the evaluated code keep every consumer on the current buffer rows.
 -- @param table|nil opts Options: `session` string and `bufnr` buffer filter.
 -- @return table|nil The resolved anchor, or nil when none is valid.
 function M.resolve(opts)
@@ -69,7 +190,7 @@ function M.resolve(opts)
   if opts.bufnr and anchor.bufnr ~= opts.bufnr then
     return nil
   end
-  return anchor
+  return refresh_anchor(anchor)
 end
 
 -- Converts a Strudel source offset (relative to the evaluated code) into a
@@ -105,6 +226,28 @@ local function byte_column(line, column)
   return math.min(math.max(0, math.floor(column)), #line)
 end
 
+--- Map a source offset to a line of the original evaluated code.
+--
+-- Uses the code text recorded at evaluation time, not the current buffer, so
+-- offsets stay attached to the right code line when lines are inserted inside
+-- the evaluated range. A trailing offset resolves to the end of its line.
+-- @param string[] code_lines Original evaluated code lines.
+-- @param number offset Source offset in UTF-16 units.
+-- @return number|nil One-based code line index, or nil when unresolved.
+-- @return number|nil UTF-16 column within that line, or nil when unresolved.
+-- @private
+local function code_line_position(code_lines, offset)
+  local consumed = 0
+  for index, line in ipairs(code_lines) do
+    local units = utf16_length(line)
+    if offset <= consumed + units or index == #code_lines then
+      return index, math.max(0, offset - consumed)
+    end
+    consumed = consumed + units + 1
+  end
+  return nil, nil
+end
+
 --- Convert a source offset into a buffer row and column.
 --
 -- Walks lines from `base_row`, charging one UTF-16 unit per line break. Offsets
@@ -132,6 +275,10 @@ end
 -- Validates the anchor's buffer, non-negative ordered offsets and bounds
 -- against the buffer's line content in UTF-16 units. Returned columns are byte
 -- offsets clamped to line length; unresolved or invalid input yields nil.
+-- The anchor's rows are synchronised with its extmarks first. When the anchor
+-- has per-code-line marks, offsets are resolved against the recorded code and
+-- each line is placed at its current row, so insertions above or inside the
+-- evaluated code keep tokens on their own lines.
 -- @param table anchor Source anchor from `resolve` or `note_eval`.
 -- @param number start_offset Inclusive source start offset.
 -- @param number stop_offset Source stop offset; must be >= start.
@@ -141,6 +288,7 @@ function M.locate(anchor, start_offset, stop_offset)
   if type(anchor) ~= 'table' or not vim.api.nvim_buf_is_valid(anchor.bufnr) then
     return nil
   end
+  refresh_anchor(anchor)
   if type(start_offset) ~= 'number' or type(stop_offset) ~= 'number'
     or start_offset < 0 or stop_offset < start_offset then
     return nil
@@ -150,6 +298,37 @@ function M.locate(anchor, start_offset, stop_offset)
   local base_row = type(anchor.code_start_row) == 'number' and anchor.code_start_row
     or (type(anchor.range) == 'table' and type(anchor.range.start_row) == 'number'
       and anchor.range.start_row or 0)
+  if type(anchor.code_lines) == 'table' and #anchor.code_lines > 0
+    and type(anchor.line_marks) == 'table' then
+    -- The offsets were produced from the recorded code, so resolve them against
+    -- that text and use each line's extmark for its current buffer row.
+    local total = 0
+    for _, line in ipairs(anchor.code_lines) do
+      total = total + utf16_length(line) + 1
+    end
+    if start_offset > total or stop_offset > total then
+      return nil
+    end
+    local start_index, start_units = code_line_position(anchor.code_lines, start_offset)
+    local end_index, end_units = code_line_position(anchor.code_lines, stop_offset)
+    if not start_index or not end_index then
+      return nil
+    end
+    local current = vim.api.nvim_buf_get_lines(anchor.bufnr, 0, -1, false)
+    local start_row = mark_row(anchor.bufnr, anchor.line_marks[start_index],
+      base_row + start_index - 1)
+    local end_row = mark_row(anchor.bufnr, anchor.line_marks[end_index],
+      base_row + end_index - 1)
+    if start_row < 0 or start_row >= #current or end_row < 0 or end_row >= #current then
+      return nil
+    end
+    return {
+      start_row = start_row,
+      start_col = byte_column(current[start_row + 1] or '', start_units),
+      end_row = end_row,
+      end_col = byte_column(current[end_row + 1] or '', end_units),
+    }
+  end
   local lines = vim.api.nvim_buf_get_lines(anchor.bufnr, base_row, -1, false)
   local total = 0
   for _, line in ipairs(lines) do
@@ -194,11 +373,18 @@ end
 -- at the removed one.
 -- @param string|nil session Session whose anchor should be removed.
 -- @return boolean Always true.
+-- @note Side effect: deletes the removed anchors' extmarks.
 function M.clear(session)
   if session == nil then
+    for _, anchor in pairs(anchors) do
+      drop_marks(anchor)
+    end
     anchors = {}
     latest = nil
     return true
+  end
+  if anchors[session] then
+    drop_marks(anchors[session])
   end
   anchors[session] = nil
   if latest and latest.session == session then

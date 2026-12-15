@@ -343,6 +343,90 @@ test.run('source highlight can be toggled after startup', function()
   highlight.shutdown()
 end)
 
+--- An insertion above the evaluated code moves the extmark to the new row.
+test.run('inserting a line above moves real source extmarks to the new row', function()
+  local bufnr = scratch({ 'note("c4 e4 g4")' })
+  local map = require('strdl.source_map')
+  local decorations = require('strdl.editor.decorations')
+  map.setup()
+  map.note_eval({
+    bufnr = bufnr, range = { start_row = 0 }, session = 'default',
+    code = 'note("c4 e4 g4")',
+  })
+  local session = { subscribe_events = function() return function() end end }
+  test.eq(highlight.setup({ enable = true, session = session }), true, 'real bridge setup')
+  vim.api.nvim_buf_set_lines(bufnr, 0, 0, false, { '// inserted above' })
+  test.eq(highlight.ingest({ events = { event(0, 6, true, '#ff0000') } }), 1,
+    'the event still resolves after the insertion')
+  local ns = decorations.namespace(highlight.PROVIDER)
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  test.eq(#marks, 1, 'one real extmark after the insertion')
+  test.eq(marks[1][2], 1, 'the mark follows the pattern to its new row')
+  test.eq(marks[1][3], 6, 'the mark keeps its exact column')
+  highlight.shutdown()
+  map.shutdown()
+end)
+
+--- The resolved anchor range follows edits without a re-evaluation.
+test.run('resolved source range follows insertions and deletions', function()
+  local bufnr = scratch({ 'note("c4 e4 g4")' })
+  local map = require('strdl.source_map')
+  map.setup()
+  map.note_eval({
+    bufnr = bufnr, range = { start_row = 0, end_row = 0 }, session = 'default',
+    code = 'note("c4 e4 g4")',
+  })
+  vim.api.nvim_buf_set_lines(bufnr, 0, 0, false, { '// first insertion', '// second insertion' })
+  local anchor = map.resolve({ bufnr = bufnr })
+  test.eq(anchor.range.start_row, 2, 'the range follows two insertions')
+  test.eq(anchor.range.end_row, 2, 'the range end follows too')
+  local range = map.locate(anchor, 6, 8)
+  test.eq(range.start_row, 2, 'offsets resolve from the current code row')
+  test.eq(range.start_col, 6, 'columns stay exact')
+  vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, {})
+  test.eq(map.resolve({ bufnr = bufnr }).range.start_row, 1, 'the range follows a deletion')
+  map.shutdown()
+end)
+
+--- Lines inserted inside the evaluated code keep offsets on their own tokens.
+test.run('insertions inside evaluated code keep exact token rows', function()
+  local prefix = table.concat({ '// padding above', '// padding above' }, '\n')
+  local code = table.concat({ prefix, 'note("c4 e4 g4 b4")', '// padding below' }, '\n')
+  local bufnr = scratch(vim.split(code, '\n'))
+  local map = require('strdl.source_map')
+  local decorations = require('strdl.editor.decorations')
+  map.setup()
+  map.note_eval({
+    bufnr = bufnr, range = { start_row = 0 }, session = 'default', code = code,
+  })
+  local session = { subscribe_events = function() return function() end end }
+  test.eq(highlight.setup({ enable = true, session = session }), true, 'real bridge setup')
+  local offset = #prefix + 1 + 6
+  local ns = decorations.namespace(highlight.PROVIDER)
+
+  --- Probe one event and assert the row and column of its single mark.
+  -- @param row number Expected 1-based buffer row.
+  -- @private
+  local function expect_mark(row)
+    test.eq(highlight.ingest({ events = { event(0, offset, true, '#ff0000') } }), 1,
+      'one active token resolves')
+    local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})
+    test.eq(#marks, 1, 'one real extmark is placed')
+    test.eq(marks[1][2], row - 1, 'mark is on the expected zero-based row')
+    test.eq(marks[1][3], 6, 'mark starts on c4')
+  end
+
+  expect_mark(3)
+  vim.api.nvim_buf_set_lines(bufnr, 2, 2, false, { '// inserted inside' })
+  expect_mark(4)
+  vim.api.nvim_buf_set_lines(bufnr, 1, 1, false, { '// second insertion' })
+  expect_mark(5)
+  vim.api.nvim_buf_set_lines(bufnr, 1, 2, false, {})
+  expect_mark(4)
+  highlight.shutdown()
+  map.shutdown()
+end)
+
 for _, bufnr in ipairs(buffers) do
   if vim.api.nvim_buf_is_valid(bufnr) then
     vim.api.nvim_buf_delete(bufnr, { force = true })

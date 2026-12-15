@@ -27,6 +27,7 @@ const WIZARDS = [
   'spiral-parity.mjs',
   'pitchwheel-parity.mjs',
   'animate-parity.mjs',
+  'extmarks-wizard.mjs',
 ];
 
 /**
