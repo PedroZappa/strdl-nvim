@@ -5,8 +5,10 @@
 -- `PRIORITY` layer instead of inventing priorities. Every operation only
 -- creates, updates and clears extmarks and namespaces; buffer lines are never
 -- mutated. Work is scheduled out of fast events when needed, so a deferred
--- call cannot return an extmark id to its caller. Editor decorations stay
--- separate from the `strudel-lsp-server` contract.
+-- call cannot return an extmark id to its caller. Extmark changes are repainted
+-- while the command line is open, where Neovim otherwise leaves the buffer
+-- frozen. Editor decorations stay separate from the `strudel-lsp-server`
+-- contract.
 -- @module strdl.editor.decorations
 
 local M = {}
@@ -100,25 +102,49 @@ local function track(bufnr, provider, mark_id)
   tracked[bufnr][provider][mark_id] = true
 end
 
+--- Force a repaint when decorations change in command-line mode.
+--
+-- Neovim does not paint buffer extmark changes while the command line is open,
+-- so a moving decoration (for example the current-note highlight) would freeze
+-- until the command line closes. `redraw` flushes the pending changes from the
+-- main loop, where every decoration operation runs. Outside command-line mode
+-- API-driven extmark changes already repaint, so this is a no-op.
+-- @note Side effect: forces a screen redraw in command-line mode.
+-- @private
+local function repaint_in_cmdline()
+  local mode = vim.fn.mode()
+  if type(mode) ~= 'string' or mode:sub(1, 1) ~= 'c' then
+    return
+  end
+  pcall(vim.cmd, 'redraw')
+end
+
 -- Returns true when fn ran immediately, false when it had to be scheduled.
 -- A scheduled call cannot return an extmark id to its caller.
 --- Run a callback immediately, or defer it out of a fast event.
 --
 -- When `vim.in_fast_event()` reports a fast event, the callback is handed to
--- `vim.schedule` and no extmark id can be returned synchronously.
+-- `vim.schedule` and no extmark id can be returned synchronously. Either way
+-- the callback is followed by a command-line repaint so updated extmarks stay
+-- visible while typing an Ex command.
 -- @param fn function Callback to run.
 -- @return boolean `true` when `fn` ran immediately, `false` when it was
 --   scheduled.
 -- @throws Error when `fn` is not a function.
+-- @note Side effect: may force a redraw in command-line mode.
 function M.call(fn)
   if type(fn) ~= 'function' then
     error('strdl.editor: callback must be a function', 2)
   end
   if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
-    vim.schedule(fn)
+    vim.schedule(function()
+      fn()
+      repaint_in_cmdline()
+    end)
     return false
   end
   fn()
+  repaint_in_cmdline()
   return true
 end
 

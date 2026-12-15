@@ -176,6 +176,49 @@ test.run('call runs immediately outside fast events', function()
   test.eq(ran, true, 'callback ran')
 end)
 
+test.run('decoration updates repaint while the command line is open', function()
+  local alpha = editor.register_provider('alpha')
+  local bufnr = scratch()
+  local original_mode = vim.fn.mode
+  local original_cmd = vim.cmd
+  local redraws = 0
+  vim.fn.mode = function() return 'c' end
+  vim.cmd = function(command)
+    if command == 'redraw' then
+      redraws = redraws + 1
+    end
+  end
+  local ok, err = pcall(function()
+    alpha:apply(bufnr, { { row = 0, col = 0, hl_group = 'Search' } })
+    alpha:clear(bufnr)
+  end)
+  vim.fn.mode = original_mode
+  vim.cmd = original_cmd
+  test.ok(ok, 'apply and clear succeed in cmdline mode: ' .. tostring(err))
+  test.eq(redraws, 2, 'each decoration update forces a repaint')
+end)
+
+test.run('decoration updates do not repaint outside the command line', function()
+  local alpha = editor.register_provider('alpha')
+  local bufnr = scratch()
+  local original_mode = vim.fn.mode
+  local original_cmd = vim.cmd
+  local redraws = 0
+  vim.fn.mode = function() return 'n' end
+  vim.cmd = function(command)
+    if command == 'redraw' then
+      redraws = redraws + 1
+    end
+  end
+  local ok, err = pcall(function()
+    alpha:apply(bufnr, { { row = 0, col = 0, hl_group = 'Search' } })
+  end)
+  vim.fn.mode = original_mode
+  vim.cmd = original_cmd
+  test.ok(ok, 'apply succeeds outside cmdline mode: ' .. tostring(err))
+  test.eq(redraws, 0, 'no repaint outside cmdline mode')
+end)
+
 test.run('shutdown resets engine state and setup is idempotent', function()
   editor.register_provider('gamma')
   test.eq(editor.status().enable, true, 'engine enabled before shutdown')
