@@ -284,8 +284,10 @@ export function buildCases({ ordered = false, minSize = MIN_SIZE, maxSize = MAX_
  *
  * Detects whether the case contains a graphics call, collects the method names
  * from `methods` or by matching call syntax in `lines`, and adds prompts for
- * audio consent when analyser or animate widgets are present. Pure: returns a
- * string array without printing or writing.
+ * audio consent when analyser or animate widgets are present. Consent is
+ * followed by a re-evaluation step because the session's opening eval is
+ * refresh-only and cannot start a set. Pure: returns a string array without
+ * printing or writing.
  *
  * @param {MatrixCase} testCase - Case whose lines and methods are inspected.
  * @returns {string[]} Ordered instruction strings.
@@ -305,6 +307,7 @@ export function caseSteps(testCase) {
   if (testCase.methods.some((method) => ['_scope', '_spectrum', '_animate'].includes(method))
     || /\._(scope|spectrum|animate)\(/.test(testCase.lines.join(' '))) {
     steps.push('Run :StrdlEnableAudio for real analyser data (a baseline frame without audio is not a failure)');
+    steps.push('After :StrdlEnableAudio, run :StrdlEval again to start the set; the first frame is refresh-only');
   }
   steps.push('Run :checkhealth strdl if the backend or runtime looks wrong');
   steps.push('Return with :q, then record the result in the wizard');

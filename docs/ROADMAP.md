@@ -77,7 +77,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make scope-parity` | Wizard ready; no human verdicts recorded | [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md), R-86 |
 | `make spectrum-parity` | Wizard ready; no human verdicts recorded | [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md), R-88 |
 | `make spiral-parity` | Wizard ready; no human verdicts recorded | [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md), R-89 |
-| `make visual-matrix` | 123 cases generated; no human verdicts recorded | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
+| `make visual-matrix` | Partial run 2026-12-15: 4 pass, 1 fail (C005); 118 cases left | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
 | `make sidebar-manual` | Passed 2026-12-15 (S001–S030 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-73, R-84, R-86 |
 | `make external-io-manual` | Wizard ready; no human verdicts recorded | [`EXTERNAL_IO_MANUAL.md`](EXTERNAL_IO_MANUAL.md), R-79 |
 
@@ -309,9 +309,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 - [ ] **Status:** Proposed (P1).
 - **Problem:** [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md) and 123 generated
-  `.strudel` cases exist, but no human pass/fail responses have been recorded.
-  Deterministic fakes cannot prove that every real canvas frame appears for a
-  given combination of 1–5 graphics calls.
+  `.strudel` cases exist, but only a partial human run has been recorded
+  (C001–C004 passed, C005-scope failed on 2026-12-15). Deterministic fakes
+  cannot prove that every real canvas frame appears for a given combination of
+  1–5 graphics calls.
 - **Outcome:** recorded human evidence for all seven implemented widgets across
   the 119 combinations plus four extras.
 - **Depends on:** R-77, R-85; working native `vim.ui.img` backend and local Chromium.

@@ -6,8 +6,9 @@
 //   1. Confirm one inline PNG below each graphics call: _pianoroll, _punchcard, _pitchwheel, _spectrum
 //   2. Run :StrdlEval if a frame is missing; the source buffer must not change
 //   3. Run :StrdlEnableAudio for real analyser data (a baseline frame without audio is not a failure)
-//   4. Run :checkhealth strdl if the backend or runtime looks wrong
-//   5. Return with :q, then record the result in the wizard
+//   4. After :StrdlEnableAudio, run :StrdlEval again to start the set; the first frame is refresh-only
+//   5. Run :checkhealth strdl if the backend or runtime looks wrong
+//   6. Return with :q, then record the result in the wizard
 // Check: one inline PNG below each of the 4 graphics call(s)
 // Full matrix: docs/VISUAL_MATRIX.md
 

@@ -20,9 +20,12 @@
  * Build a translator from generated-program offsets to original source offsets.
  *
  * Each evaluated line is matched to the original source line with the longest
- * common trimmed prefix (trailing commas and a trailing semicolon are ignored),
- * and that prefix's characters are mapped one-to-one to absolute offsets in the
- * user's text, starting after leading whitespace. Synthetic characters such as
+ * common trimmed prefix (trailing commas and a trailing semicolon are ignored);
+ * when several lines tie, the first unused line wins so identical source lines
+ * are assigned in order to their own generated statement. A fully consumed best
+ * match can still be reused rather than left unmapped. That prefix's characters
+ * are mapped one-to-one to absolute offsets in the user's text, starting after
+ * leading whitespace. Synthetic characters such as
  * `stack(`, commas and newlines inherit the last matched source offset so an
  * offset inside a generated line cannot point past its source line. The returned
  * function clamps non-finite input to 0, clamps indices to the evaluated text
@@ -49,11 +52,15 @@ export function buildSourceOffsetMap(code, evaluatedCode) {
   }
 
   const translated = new Array(evaluated.length + 1);
+  /** Source lines already chosen for an earlier generated line, so duplicates stay ordered. */
+  const matchedLines = new Set();
   let evalOffset = 0;
   for (const raw of evalLines) {
     const core = raw.replace(/,+$/, '').trimEnd();
     let bestLine = -1;
     let bestLength = 0;
+    /** Prefix match length for each source line, reused for the unused-line tie break. */
+    const lengths = [];
     if (core.length > 0) {
       for (let index = 0; index < sourceLines.length; index += 1) {
         const candidate = sourceLines[index].trim().replace(/;\s*$/, '');
@@ -62,6 +69,7 @@ export function buildSourceOffsetMap(code, evaluatedCode) {
         while (length < limit && core[length] === candidate[length]) {
           length += 1;
         }
+        lengths[index] = length;
         if (length > bestLength) {
           bestLength = length;
           bestLine = index;
@@ -69,9 +77,19 @@ export function buildSourceOffsetMap(code, evaluatedCode) {
       }
     }
     if (bestLine >= 0) {
+      let chosen = bestLine;
+      if (bestLength > 0) {
+        for (let index = 0; index < lengths.length; index += 1) {
+          if (lengths[index] === bestLength && !matchedLines.has(index)) {
+            chosen = index;
+            break;
+          }
+        }
+      }
+      matchedLines.add(chosen);
       const base = raw.indexOf(core);
       for (let index = 0; index < bestLength; index += 1) {
-        translated[evalOffset + base + index] = sourceStarts[bestLine] + index;
+        translated[evalOffset + base + index] = sourceStarts[chosen] + index;
       }
     }
     evalOffset += raw.length + 1;

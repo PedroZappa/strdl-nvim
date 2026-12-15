@@ -103,6 +103,27 @@ export default [
     },
   },
   {
+    name: 'visual-matrix analyser cases require re-evaluation after audio consent',
+    fn() {
+      const cases = buildCases();
+      const steps = caseSteps(cases.find((item) => item.id === 'C005-scope'));
+      const consent = steps.findIndex((step) => step.includes(':StrdlEnableAudio'));
+      assert.ok(consent >= 0, 'an analyser case shows the audio grant step');
+      assert.ok(
+        steps[consent + 1]?.includes(':StrdlEval') && steps[consent + 1].includes('again'),
+        'the grant is followed by a re-evaluation that starts the set',
+      );
+      assert.ok(
+        renderCase(cases.find((item) => item.id === 'C005-scope')).includes(steps[consent + 1]),
+        'the generated buffer carries the re-evaluation step',
+      );
+
+      const plainSteps = caseSteps(cases.find((item) => item.id === 'C001-pianoroll'));
+      assert.ok(!plainSteps.some((step) => step.includes(':StrdlEnableAudio')), 'no grant step without analysers');
+      assert.ok(!plainSteps.some((step) => step.includes(':StrdlEval again')), 'no re-eval step without analysers');
+    },
+  },
+  {
     name: 'visual-matrix generates one .strudel file per case plus a versioned manifest',
     async fn() {
       const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-matrix-'));

@@ -70,6 +70,26 @@ export default [
     },
   },
   {
+    name: 'source offset map maps identical source lines to their own occurrence',
+    fn() {
+      const line = 'note("c4 e4 g4").s("saw")._pianoroll()';
+      const code = ['s("sine")', line, line].join('\n');
+      const stacked = ['stack(', 's("sine"),', line + ',', line, ')'].join('\n');
+      const toSource = buildSourceOffsetMap(code, stacked);
+      const first = code.indexOf(line);
+      const second = code.indexOf(line, first + 1);
+      const stackedFirst = stacked.indexOf(line);
+      const stackedSecond = stacked.indexOf(line, stackedFirst + 1);
+      assert.ok(toSource(stackedFirst) >= first && toSource(stackedFirst) < first + line.length,
+        'the first identical line maps to the first source line');
+      assert.ok(toSource(stackedSecond) >= second && toSource(stackedSecond) < second + line.length,
+        'the second identical line maps to the second source line');
+      const token = stacked.indexOf('g4', stackedSecond);
+      const mapped = toSource(token);
+      assert.equal(code.slice(mapped, mapped + 2), 'g4', 'the second line token resolves on its own row');
+    },
+  },
+  {
     name: 'source offset map keeps commented multi-line fixtures on their code lines',
     fn() {
       const toSource = buildSourceOffsetMap(fixture, stackedFixture);
