@@ -158,7 +158,11 @@ service.
 
 - Real audio playback still requires a local Chromium and the optional runtime;
   the opt-in smoke verified startup, connect, no-audio evaluate, draw-canvas PNG
-  capture, stop cancellation, panic controls, and quit, but not audio. WP9's
+  capture, stop cancellation, panic controls, and quit. The 2026-12-15 opt-in
+  consent check granted session audio, started a short set without an eval error
+  and stopped cleanly, but audible output is still an operator verdict (R-76). A
+  real local WAV export produced a valid RIFF/WAVE file, so offline rendering is
+  verified; external OSC/MIDI devices remain opt-in and unverified (R-79). WP9's
   opt-in `make real-engine-hydra` verified a real local Hydra PNG frame without
   network access; WebGL capability still depends on the local Chromium. The real
   control check verifies client-visible suppression; an already-started

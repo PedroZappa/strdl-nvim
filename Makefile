@@ -46,7 +46,8 @@ _INFO    = [$(BLU)INFO$(D)]
 	pitchwheel-parity animate-parity \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
-	real-engine-inline real-native-img real-pianoroll-matrix real-punchcard-matrix \
+	real-engine-inline real-native-img real-audio-consent real-export-wav \
+	io-fake-peers real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
 	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
 	helper-refresh install-runtime vendor-strudel \
@@ -180,6 +181,18 @@ real-engine-inline: ## Opt-in real inline visual verification; never part of che
 real-native-img: ## Opt-in Neovim 0.13 vim.ui.img contract check; never part of check or verify
 	@echo "$(YEL)Running opt-in native image check...$(D)"
 	@STRDL_REAL_NATIVE_IMG=1 sh tests/integration/real_native_img.sh
+
+real-audio-consent: ## Opt-in real audio consent and audible-set check; operator confirms sound; never gated
+	@echo "$(YEL)Running opt-in real audio consent check...$(D)"
+	@STRDL_REAL_AUDIO=1 node tests/integration/real_audio_consent.mjs
+
+real-export-wav: ## Opt-in real local WAV export check; never part of check or verify
+	@echo "$(YEL)Running opt-in real WAV export check...$(D)"
+	@STRDL_REAL_EXPORT_WAV=1 node tests/integration/real_export_wav.mjs
+
+io-fake-peers: ## Opt-in fake-peer OSC/MIDI/export gate smoke; never part of check or verify
+	@echo "$(YEL)Running opt-in fake I/O peer smoke...$(D)"
+	@STRDL_IO_PEERS=1 $(NVIM) --headless --noplugin -u NONE -i NONE -l tests/integration/io_fake_peers.lua
 
 real-pianoroll-matrix: ## Opt-in systematic _pianoroll settings render check; never part of check or verify
 	@echo "$(YEL)Running opt-in pianoroll settings matrix...$(D)"

@@ -261,7 +261,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-76 — Verify real audio playback with explicit consent
 
-- [ ] **Status:** Proposed (P1).
+- [ ] **Status:** In progress (P1, 2026-12-15). The opt-in consent check is
+  implemented and recorded in `TEST_PLAN.md`; it grants session audio, starts a
+  short set without an eval error and stops cleanly. Audible output is an
+  operator verdict and has not been recorded.
 - **Problem:** the opt-in engine checks verify startup, no-autostart eval, frame
   capture, cancellation, panic, and Hydra capture, but not audible playback
   after `:StrdlEnableAudio` / `strdl.grant_autoplay()`.
@@ -276,10 +279,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   - Result recorded in [`TEST_PLAN.md`](TEST_PLAN.md) and the `RELEASE.md`
     known-limitation note updated.
 - **Evidence/owner:** [`docs/TEST_PLAN.md`](TEST_PLAN.md), ADR-0012.
-- Remaining sub-items:
-  - [ ] **Agent** — Add the opt-in local check or documented manual procedure that grants consent and confirms sound; keep consent unpersisted and the deterministic gate unchanged.
+- Sub-items:
+  - [x] **Agent** — Added the opt-in `make real-audio-consent` check; it grants unpersisted session consent, starts a short set and keeps the deterministic gate unchanged.
   - [ ] **Operator** — Run the opt-in audio check, confirm audible output after `:StrdlEnableAudio`, and record the result in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Agent** — Update the [`RELEASE.md`](RELEASE.md) known-limitation note with the result and mark R-76 `Done`.
+  - [ ] **Agent** — Record the operator verdict in the [`RELEASE.md`](RELEASE.md) known-limitation note and mark R-76 `Done`.
 
 #### R-77 — Re-run opt-in real-engine checks after the image-only and 0.13 changes
 
@@ -326,7 +329,9 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-79 — Verify real export and I/O paths
 
-- [ ] **Status:** Proposed (P1).
+- [ ] **Status:** In progress (P1, 2026-12-15). The opt-in real WAV export and
+  fake-peer OSC/MIDI checks are implemented and recorded in `TEST_PLAN.md`. Real
+  device validation or an explicit environment skip remains for the operator.
 - **Problem:** WAV/PNG/event export and OSC/WebMIDI are covered with fakes; real
   WAV rendering and real external devices remain opt-in and unverified.
 - **Outcome:** local, opt-in evidence that explicit export and I/O gates work
@@ -340,10 +345,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
     results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
 - **Evidence/owner:** [`tests/io/`](../tests/io/),
   [`tests/integration/`](../tests/integration/).
-- Remaining sub-items:
-  - [ ] **Agent** — Add an opt-in local WAV export check against bundled Strudel assets and a fake-peer OSC/WebMIDI smoke that records attempts only when explicitly enabled; keep both out of the required gate.
+- Sub-items:
+  - [x] **Agent** — Added `make real-export-wav` against bundled Strudel assets (valid RIFF/WAVE file) and `make io-fake-peers` for OSC/MIDI/export gates; both stay out of the required gate.
   - [ ] **Operator** — Validate with real external devices only if available and explicitly enabled; otherwise record an explicit environment skip.
-  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) with default-off behavior unchanged and mark R-79 `Done`.
+  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) with default-off behavior unchanged and mark R-79 `Done` after the operator entry.
 
 #### R-80 — Final current-state documentation sweep
 

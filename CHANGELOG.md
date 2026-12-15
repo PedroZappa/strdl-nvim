@@ -7,6 +7,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Opt-in `make real-export-wav`, `make io-fake-peers` and `make real-audio-consent` checks cover real local WAV rendering, fake-peer OSC/MIDI/export gates, and an explicit session audio grant with a short audible set. None is part of the required gate. The consent check reports only that the set started; audible output remains an operator verdict. Results are recorded in `docs/TEST_PLAN.md`.
 - Human-facing terminal output is now coloured: the opt-in interactive wizards
   (case headings, checks, warnings, prompts and summaries), the opt-in
   integration checks (SKIP/INFO/PASS/FAIL labels), the session launchers, the
