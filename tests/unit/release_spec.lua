@@ -89,6 +89,7 @@ test.run('current-state docs agree on the image backend and release gate', funct
     '## 3. Proposed config schema',
     '## 4. Proposed public Lua API stubs',
     'image.nvim-rendered inline visuals',
+    'same <CR>/o, h and l keys toggle, collapse and expand them',
   }
   for _, path in ipairs(current_docs) do
     local text = read(root .. '/' .. path)

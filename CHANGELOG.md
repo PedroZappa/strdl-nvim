@@ -42,7 +42,7 @@ published on 2026-11-30 at release commit `e330338`.
   resolve them offline, so Current no longer says `no offline reference entry`
   for those calls. The remaining upstream visual methods are tracked as R-93.
 
-- The sidebar now shows relative line numbers by default (`reference.sidebar.relative_numbers = true`, session-only). Press `n`, toggle the `sidebar relative_numbers` Settings row, or call `strdl.sidebar.toggle_relative_numbers()` to turn them off and back on; the window options apply immediately and Reset Settings restores the default. The `?` key help lists `n`, and regressions cover the default, validation, the key, the API, the Settings row and Reset.
+- The sidebar now shows relative line numbers by default (`reference.sidebar.relative_numbers = true`, session-only). Press `N`, toggle the `sidebar relative_numbers` Settings row, or call `strdl.sidebar.toggle_relative_numbers()` to turn them off and back on; the window options apply immediately and Reset Settings restores the default. The `?` key help lists `N`, and regressions cover the default, validation, the key, the API, the Settings row and Reset.
 - The sidebar minimum width is now 36 columns so the five tab titles wrap into at most two rows without splitting a title and single-column reference entries, including with double-width icons, never wrap. `setup()`, `M.resize()`, mouse drags and `+`/`-` all clamp to that bound; config validation rejects narrower widths. Tab clicks, `<CR>`, hover and navigation work on either wrapped row.
 - After clearing the sidebar filter with `/` and an unedited Enter, cancelling the next filter prompt with `<Esc>` or `<C-c>` now restores that last query instead of an empty filter. A failures-first regression covers apply, clear and both cancel paths.
 - Every float the sidebar opens now carries readable, overridable highlights.
@@ -58,7 +58,7 @@ published on 2026-11-30 at release commit `e330338`.
 - The opt-in `make sidebar-manual` checklist now exercises the Dashboard,
   Info and health and Tutorial report floats, their `S` scratch-buffer splits,
   the still-full-window Help reference, whole `<leader>` shortcut highlighting,
-  the `sidebar relative_numbers` row and `n`, and a single pinned Current block;
+  the `sidebar relative_numbers` row and `N`, and a single pinned Current block;
   stale "two-line header" and arrow-reopen steps were corrected.
 
 - Opening a pattern from the sidebar no longer raises E325 when a swap file
@@ -318,6 +318,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- The sidebar manual wizard now checks every implemented capability. It no longer asks for `n`/`h`/`l`/`1` as relative-number, fold or tab keys (they are `N`/`o`/column motion and no digit shortcuts); it adds the Snippets and Samples resource rows, `s`/`S` splits, the auto-eval and audio-consent action rows, custom-map/value-prompt cancellation, save-refresh of the tree, devicons on reference rows, navigable-row statuscolumn numbering, and the full `strdl.sidebar` open/focus/entry-point contract. The generated fixture, sidebar setting prose, help and stale-token regressions were updated with it. No operator verdict is claimed.
 - Sidebar relative numbers now count only rows that `j`/`k` actually visits. A custom statuscolumn labels navigable rows with their distance from the cursor, leaves layout rows blank, and makes a counted jump land on the row with that number. The built-in digits are replaced and the custom column refreshes on cursor movement.
 - A second operator sidebar pass fixed the reference picker and tree findings. The fallback picker now treats Enter as "finish filtering" and leaves the picker open in normal mode, where `j`/`k` or `<Up>`/`<Down>` scroll results, `<CR>` shows an entry and `<C-i>` inserts it without being swallowed by the prompt. The active filter row is skipped by `j`/`k`; `h`/`l` step between reference method columns instead of folding folders (`o` still folds). Inserting a sound now closes its hover or sound float. A pattern opened from the tree maps `q` back to the buffer it replaced so closing it no longer leaves the sidebar as the only split, and file previews highlight their Strudel source. `n` and `d` create a pattern file or folder in the current folder; the relative-numbers toggle moved to `N`. Regressions cover each behavior.
 - The Settings note and the `Reset Settings` row no longer clip at the right edge. The non-wrapping content split reserves four columns for relative line numbers, so both now use the measured text width: the note wraps within it and the action is right-aligned inside it. A regression asserts both rows fit the text area at the default width.

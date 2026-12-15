@@ -943,6 +943,21 @@ Verify:
   A failures-first regression checks that a layout row is blank, the next stop
   is labelled 1 and the fifth stop 5, and a pty check confirmed the gutter
   updates after cursor moves. Focused Lua specs passed 347/347 checks.
+- On 2026-12-15 a full capability audit compared `lua/strdl/sidebar.lua` with
+  all 30 wizard cases. Stale expectations were corrected: `N` (not `n`) toggles
+  relative numbers, `o`/`<CR>` folds but `h`/`l` only step method columns, and
+  digits are motion counts rather than tab shortcuts. Coverage was extended to
+  the Snippets/Samples resource rows, `s`/`S` splits, the Help-reference split,
+  all three Settings action rows, prompt cancellation, save-refresh of the
+  patterns tree, reference-row devicons, navigable-row statuscolumn numbering,
+  the `strdl://sidebar/sound` scratch buffer, and the `strdl.sidebar`
+  open/focus/entry-point contract. The generated fixture, sidebar setting
+  prose, `doc/strdl.txt` and `CHANGELOG.md` were reconciled. Failures-first
+  coverage was added in `tests/helper/sidebar-manual.test.mjs` (new coverage
+  needles plus a stale-token guard) and `tests/unit/release_spec.lua` (stale
+  help token). `NO_COLOR=1 make verify` passed 691/691 checks across 55 specs,
+  docs coverage passed 226 files, `git diff --check` was clean, and health was
+  green. No operator walk is claimed by this audit.
 
 ---
 
