@@ -41,8 +41,10 @@ The `widgets/` directory holds a curated set for manual widget checks:
 - `stress-repeats.strudel` — repeated widget calls that exercise per-occurrence keys.
 
 Open any of them with `make dev-nvim <path>` or `make visual-session` after setting
-`STRDL_VISUAL_FILE`. Scope and spectrum cases render a baseline frame without
-audio; grant `:StrdlEnableAudio` for live analyser data.
+`STRDL_VISUAL_FILE`. The visual session grants audio consent by default and its
+opening evaluation is refresh-only, so scope and spectrum cases first render a
+baseline frame; run `:StrdlEval` to start a set for live analyser data. Set
+`STRDL_VISUAL_AUDIO=0` to opt out of consent.
 
 The fixtures stay syntax-only: no new Tree-sitter query files are added, and no
 fixture requires network access or an image backend to be evaluated.

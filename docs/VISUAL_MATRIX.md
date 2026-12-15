@@ -114,11 +114,9 @@ auto-starts the hidden runtime and evaluates the buffer once. In Neovim:
 
 1. Wait for the "hidden runtime ready" notice and confirm the inline frames
    under each graphics line. Re-run `:StrdlEval` if a frame is missing.
-2. For `_scope` / `_spectrum` / `_animate`, grant audio with
-   `:StrdlEnableAudio` to see real analyser data; without a grant a baseline
-   frame is expected and is **not** a failure. Then run `:StrdlEval` again: the
-   session's opening evaluation is refresh-only, so consent alone does not start
-   the set that feeds the analyser.
+2. For `_scope` / `_spectrum` / `_animate`, audio consent is already granted;
+   run `:StrdlEval` to start a set and see real analyser data. The opening
+   refresh-only evaluation shows a baseline, which is **not** a failure.
 3. Use `:checkhealth strdl` if the backend or runtime looks wrong.
 4. Use `:q` to leave Neovim. The wizard then asks for a response.
 
@@ -167,7 +165,8 @@ Known boundaries that are **not** failures:
 
 - `visual.inline.image_backend = false`, Neovim older than 0.13, or an
   unsupported terminal gives one notice and zero visuals. No text fallback exists.
-- Scope/spectrum show baselines without an audio grant. Matrix patterns use
+- Scope/spectrum show baselines on the opening refresh-only evaluation, before a
+  set plays. Matrix patterns use
   `gain(0.02)` to keep playback quiet, so even live analyser traces are small;
   `make real-scope-waveform` owns the live-fidelity check.
 - `_pianoroll` reads its source options, but `id` is a no-op (each widget uses its
@@ -190,7 +189,7 @@ Failure triage:
 | `_punchcard` color equals `_pianoroll` color | post-painter transformation path (`E004-transform`) |
 | all cases show a notice | image backend setup, not the matrix |
 | frames arrive but are stale | latest-only eval coalescing / `visual_image` fast-event scheduling |
-| analyser trace stays flat while audio plays | opening eval was refresh-only; grant with `:StrdlEnableAudio` and re-run `:StrdlEval`; quiet matrix gains make live motion subtle; if the canonical `make real-scope-waveform` also reports flat frames, treat it as an environment/audio limitation |
+| analyser trace stays flat while audio plays | opening eval was refresh-only; run `:StrdlEval` to start a set; quiet matrix gains make live motion subtle; if the canonical `make real-scope-waveform` also reports flat frames, treat it as an environment/audio limitation |
 
 ## 6. Relationship to other checks
 

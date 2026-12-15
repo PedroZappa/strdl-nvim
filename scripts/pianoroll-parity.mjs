@@ -178,6 +178,7 @@ const RAW_CASES = [
   {
     id: 'P002-baseline', tier: 'T1', step: 2, complexity: 2,
     title: 'one piano-roll below its source line',
+    no_audio: true,
     lines: [quiet('c4 e4 g4 b4').concat('._pianoroll()')],
     steps: [
       'Confirm one inline PNG appears directly below the _pianoroll line',
@@ -505,6 +506,8 @@ const RAW_CASES = [
  * @property {string[]} lines - Strudel source lines for the generated buffer.
  * @property {string[]} steps - Numbered manual verification instructions.
  * @property {string} check - Expected-result summary printed by the wizard.
+ * @property {boolean} [no_audio] - Launch the session without audio consent for
+ *   baseline cases whose check requires no set to be playing.
  */
 /**
  * Frozen parity case catalog.
@@ -656,7 +659,9 @@ function usage() {
  *
  * Spawns `sh scripts/visual-session.sh` synchronously with inherited stdio and
  * STRDL_VISUAL_CASE / STRDL_VISUAL_FILE environment variables so the child can
- * read the case id and buffer path. This is a visible, opt-in terminal session.
+ * read the case id and buffer path. Audio consent is granted by default; a case
+ * with `no_audio` sets STRDL_VISUAL_AUDIO=0 so its baseline check stays valid.
+ * This is a visible, opt-in terminal session.
  *
  * @param {ParityCase} testCase - Case whose id is exported to the child.
  * @param {string} file - Absolute path of the generated `.strudel` buffer.
@@ -670,6 +675,7 @@ function launch_neovim(testCase, file) {
     ...process.env,
     STRDL_VISUAL_CASE: testCase.id,
     STRDL_VISUAL_FILE: file,
+    STRDL_VISUAL_AUDIO: testCase.no_audio ? '0' : '1',
   };
   const result = spawnSync('sh', [script], { env, stdio: 'inherit' });
   if (result.error) return `launch failed: ${result.error.message}`;

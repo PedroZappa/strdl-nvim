@@ -65,6 +65,7 @@ export const CASES = Object.freeze([
   {
     id: 'A002-baseline', tier: 'T1', step: 2, complexity: 2,
     title: 'one animate frame below its source line',
+    no_audio: true,
     lines: [quiet('c4 e4 g4 b4') + '._animate()'],
     steps: [
       'Run :StrdlEval and confirm one inline PNG below the _animate line',
@@ -433,6 +434,9 @@ function usage() {
 /**
  * Open the isolated visual session for a case.
  *
+ * Audio consent is granted by default; a case with `no_audio` opts out so its
+ * baseline check stays valid.
+ *
  * @private
  */
 function launch_neovim(testCase, file) {
@@ -441,6 +445,7 @@ function launch_neovim(testCase, file) {
     ...process.env,
     STRDL_VISUAL_CASE: testCase.id,
     STRDL_VISUAL_FILE: file,
+    STRDL_VISUAL_AUDIO: testCase.no_audio ? '0' : '1',
   };
   const result = spawnSync('sh', [script], { env, stdio: 'inherit' });
   if (result.error) return `launch failed: ${result.error.message}`;
@@ -538,6 +543,7 @@ async function wizard(options) {
   process.stdout.write(`${blue('Animate parity walk:')} ${cases.length} case(s)\n`);
   process.stdout.write(`${cyan('Results:')} ${resultsFile}\n`);
   process.stdout.write('Tiers escalate from a baseline frame to stress. Do not skip ahead.\n');
+  process.stdout.write('Audio is granted by default; the baseline case opts out of audio consent.\n');
   process.stdout.write('Baseline cases are refresh-only; start a set for the smear cases that need moving shapes.\n');
   process.stdout.write('Case details print before Neovim opens, then repeat after it closes.\n');
   process.stdout.write('Then record the result. Procedure: docs/ANIMATE_PARITY_MANUAL.md\n\n');

@@ -169,7 +169,9 @@ The session warns at startup if no `strudel-lsp-server` binary is found, prints
 a message when `strudel_lsp` attaches, exports `CHROMIUM_PATH` when a system
 Chromium is available, and starts the hidden runtime automatically. It reports
 a runtime startup failure instead of leaving evaluation silently unavailable.
-Audio still requires an explicit `:StrdlEnableAudio` in each session. To verify editing layers from inside Neovim, run:
+In the dev session, audio still requires an explicit `:StrdlEnableAudio` in each
+session; the visual/parity sessions grant it by default. To verify editing layers
+from inside Neovim, run:
 
 ```vim
 :checkhealth strdl
@@ -210,8 +212,11 @@ isolated config and prerequisite checks as `dev-session`, opens
 demo at startup. Visuals are image-only inline: the hidden page renders a real
 `@strudel/draw` canvas frame and `vim.ui.img` places the PNG below its graphics
 call. There is no `visual.layout`, native text grid, or visual window, and this
-script never installs, builds, or fetches anything. Set `STRDL_VISUAL_FILE` to
-open another `.strudel` buffer; `make visual-matrix` runs the exhaustive
+script never installs, builds, or fetches anything. Audio consent is granted by
+default, so `:StrdlEval` starts a set without a separate grant; set
+`STRDL_VISUAL_AUDIO=0` to opt out. The opening evaluation is refresh-only, so a
+baseline frame appears before any set plays. Set `STRDL_VISUAL_FILE` to open
+another `.strudel` buffer; `make visual-matrix` runs the exhaustive
 widget-combination wizard described in [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
 
 The demo uses `note("<0 2 1 3 2>*2")`, `s("bd sd hh*2 cp")`, `.euclid(5, 8)`,
@@ -228,8 +233,8 @@ What to check in the session:
    visual window, or text fallback appears and the source buffer is unchanged.
 2. `:checkhealth strdl` reports `vim.ui.img` support. Without `vim.ui.img`, one
    non-modal notice is shown, zero visuals are drawn, and audio is unaffected.
-3. `:StrdlEnableAudio` is required for sound; scope/spectrum frames need an
-   audio grant for real analyser data.
+3. Audio is already granted; run `:StrdlEval` to start a set. Scope/spectrum
+   frames need a playing set for real analyser data.
 4. `:StrdlQuit` clears inline images. `:StrdlVisual off` also clears them and
    returns to audio-only evaluation; the retired `:StrdlVisualStop`,
    `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` commands only print

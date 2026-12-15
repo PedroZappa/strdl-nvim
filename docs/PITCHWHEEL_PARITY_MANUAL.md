@@ -10,7 +10,8 @@ open Neovim or run the wizard. Deterministic structure checks live in
 ## 1. Purpose
 
 `_pitchwheel()` draws note marks around a circle from captured pattern haps, so
-it renders on a refresh-only evaluation without audio consent. The hidden page
+it renders on a refresh-only evaluation. The wizard grants audio consent by
+default, but its opening evaluation starts no set. The hidden page
 paints the pinned `@strudel/draw` pitchwheel painter through
 `runtime-helper/public/pitchwheel-options.mjs`. That helper forwards the
 documented settings (`hapcircles`, `circle`, `edo`, `root`, `thickness`,
@@ -42,8 +43,10 @@ steps and complexity, and that stress runs last. Do not skip ahead.
    `make install-runtime` only with explicit approval; it may use the network.
 3. A local Chromium discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
-4. No audio grant is needed. Visuals require `visual.enable = true` and a
-   working image backend; otherwise record `skip`.
+4. Audio consent is granted by default and the opening evaluation is
+   refresh-only; run `:StrdlEval` when a case needs a set. Visuals require
+   `visual.enable = true` and a working image backend; otherwise record `skip`.
+   The baseline case (`N002-baseline`) opts out of consent.
 
 ## 4. Procedure
 

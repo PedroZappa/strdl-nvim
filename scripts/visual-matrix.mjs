@@ -306,8 +306,8 @@ export function caseSteps(testCase) {
   steps.push('Run :StrdlEval if a frame is missing; the source buffer must not change');
   if (testCase.methods.some((method) => ['_scope', '_spectrum', '_animate'].includes(method))
     || /\._(scope|spectrum|animate)\(/.test(testCase.lines.join(' '))) {
-    steps.push('Run :StrdlEnableAudio for real analyser data (a baseline frame without audio is not a failure)');
-    steps.push('After :StrdlEnableAudio, run :StrdlEval again to start the set; the first frame is refresh-only');
+    steps.push('Audio is granted by default; :StrdlEnableAudio is not needed (a baseline frame without a set is not a failure)');
+    steps.push('Run :StrdlEval again to start the set; the opening frame is refresh-only');
   }
   steps.push('Run :checkhealth strdl if the backend or runtime looks wrong');
   steps.push('Return with :q, then record the result in the wizard');

@@ -22,10 +22,12 @@ The hidden page draws the bars itself from bounded frequency data using
 vendored `@strudel/web` bundle), with `min: -80`, `max: 0`, `scale: 0.25`,
 `pos: 0.75`, `lean: 0.5`, and `color: 'white'` as defaults. `assignAnalyserIds`
 gives each graphics call a numeric analyser id in both the playing and captured
-patterns, so two spectra no longer both read analyser 1. Without audio consent
-an unusable analyser yields a flat baseline at the configured `pos` (0.75 by
-default), matching the bar reference line; that is the expected no-audio result,
-not a failure.
+patterns, so two spectra no longer both read analyser 1. With no set playing an
+unusable analyser yields a flat baseline at the configured `pos` (0.75 by
+default), matching the bar reference line; that is the expected baseline result,
+not a failure. The wizard grants audio consent by default but keeps its opening
+evaluation refresh-only, so the first frame is still a baseline until you run
+`:StrdlEval`.
 
 **Contract choice (R-88):** this widget renders instantaneous frequency bars,
 not Strudel's scrolling `drawSpectrum()` waterfall. `thickness`, `speed` and
@@ -62,10 +64,11 @@ Each case's printed steps are also embedded as comments in the temporary
    network, so run it only with explicit approval.
 3. A local Chromium executable discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
-4. **Audio consent is needed for bar cases** (T2 onward): run
-   `:StrdlEnableAudio` and restart an already-running session so Chromium is
-   relaunched without muted audio. T1 baseline cases must be checked with audio
-   *not* granted, because that is the documented no-consent fallback.
+4. **Audio consent is granted by default** in every wizard session, so you do
+   not need to run `:StrdlEnableAudio` for bar cases (T2 onward). The T1 baseline
+   case (`X002-baseline`) opts out automatically because its check requires audio
+   *not* to be granted; that is the documented no-consent fallback. You can also
+   opt any session out with `STRDL_VISUAL_AUDIO=0`.
 
 Confirm the setup with `:checkhealth strdl`. A missing backend gives one
 non-modal notice and zero visuals; record that as `skip`, not `fail`, because
@@ -83,12 +86,14 @@ make spectrum-parity            # node scripts/spectrum-parity.mjs --run
 The wizard prints the current tier, case id, title, and every check step before
 Neovim opens, then repeats them after it closes. `scripts/visual-session.sh`
 opens an isolated Neovim session, enables `vim.ui.img`, starts the hidden
-runtime, and evaluates the temporary buffer once. In Neovim:
+runtime, grants audio consent (unless the case opted out), and evaluates the
+temporary buffer once with `autostart = false`. In Neovim:
 
 1. Wait for the "hidden runtime ready" notice and inspect the inline frames.
-2. Follow the numbered steps printed for the case. Some cases ask you to grant
-   audio, edit the pattern, or run `:StrdlVisual off` / `on` and `:StrdlEval`
-   again.
+2. Follow the numbered steps printed for the case. Run `:StrdlEval` when a step
+   needs a playing set; consent is already granted, so no grant command is
+   needed. Some cases also ask you to edit the pattern or run
+   `:StrdlVisual off` / `on` and `:StrdlEval` again.
 3. Return with `:q`. The wizard then asks for a verdict.
 
 Useful flags:
@@ -124,8 +129,8 @@ human verdict as a pass condition.
   record `skip` for an environment issue, `fail` for a missing frame with a
   healthy backend.
 - **Empty baseline with audio granted and audible sound:** the analyser key or
-  consent path is wrong. Check that the session was restarted after
-  `:StrdlEnableAudio` and report the case id.
+  consent path is wrong. Confirm audio is granted in this session (not an opted
+  out baseline case) and report the case id.
 - **Two spectra show the same bars:** per-occurrence analyser id plumbing
   regressed; attach both frames to the result note.
 - **Bars look scrolled or faded:** `speed` or `smear` unexpectedly acquired

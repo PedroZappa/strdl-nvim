@@ -56,9 +56,9 @@ Each case's printed steps are also embedded as comments in the temporary
    explicit approval, because it modifies the checkout and may use the network.
 3. A local Chromium executable discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
-4. No audio consent is required. Evaluation without a grant is refresh-only but
-   still feeds `pattern_events`, so marks move. If a case shows no marks at all,
-   run `:StrdlEnableAudio` and `:StrdlEval` once before recording `skip`.
+4. Audio consent is granted by default and the opening evaluation is
+   refresh-only; it still feeds `pattern_events`, so marks move. If a case shows
+   no marks at all, run `:StrdlEval` once to start a set before recording `skip`.
 
 A missing backend gives one non-modal notice and no images; it does not block
 source extmarks. Record an environment limitation as `skip`, not `fail`.
@@ -124,8 +124,8 @@ human verdict as a pass condition.
 
 ## 6. Triage
 
-- **No marks at all:** grant audio with `:StrdlEnableAudio`, re-evaluate and
-  probe again. Empty still means the native stream or the `StrdlEvalPre` anchor
+- **No marks at all:** run `:StrdlEval` to start a set (audio is already granted),
+  then probe again. Empty still means the native stream or the `StrdlEvalPre` anchor
   is missing; record `skip` for an environment issue, `fail` for a healthy
   runtime that emits no events.
 - **Mark on a repeat count, divisor or sample argument:** `selectMiniLocation`

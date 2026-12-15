@@ -40,8 +40,9 @@ steps and complexity, and that stress runs last. Do not skip ahead.
    `make install-runtime` only with explicit approval; it may use the network.
 3. A local Chromium discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
-4. Baseline cases are refresh-only. Start a set with `:StrdlStart` for smear
-   cases that need moving shapes; `:StrdlEnableAudio` is not required.
+4. Audio consent is granted by default and the opening evaluation is
+   refresh-only. Run `:StrdlEval` to start a set for smear cases that need moving
+   shapes; no grant command is needed.
 
 ## 4. Procedure
 
@@ -59,7 +60,7 @@ temporary `.strudel` buffer carrying the case id, steps and check. The session
 evaluates it once. In Neovim:
 
 - `:StrdlEval` re-evaluates the buffer and reinstalls the hidden canvas;
-- `:StrdlStart` starts moving shapes; `:StrdlEnableAudio` is optional;
+- `:StrdlEval` starts a set; audio consent is already granted in the session;
 - `:StrdlVisual off` / `on` clears and restores inline frames;
 - `:checkhealth strdl` confirms the backend and runtime;
 - `:q` returns to the wizard to record a verdict.

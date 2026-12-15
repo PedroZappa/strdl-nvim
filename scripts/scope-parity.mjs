@@ -5,8 +5,8 @@
  * Drives a tiered manual walk (T1 through T5, then STRESS) that writes a
  * generated `.strudel` buffer, opens it in Neovim, prints case steps, and
  * appends the operator's pass/fail/skip/note response to a local JSONL log.
- * Waveform cases need an explicit per-session audio grant; baseline cases do
- * not. Opt-in only: never called by tests/run.sh, make check, make verify, or CI.
+ * Audio consent is granted by default; the no-audio baseline case opts out.
+ * Opt-in only: never called by tests/run.sh, make check, make verify, or CI.
  *
  * @module scripts/scope-parity
  * @see docs/SCOPE_PARITY_MANUAL.md
@@ -115,6 +115,8 @@ const spectrum = (options) => (options ? `._spectrum(${options})` : '._spectrum(
  * @property {string[]} lines - Strudel source lines for the generated buffer.
  * @property {string[]} steps - Numbered manual verification instructions.
  * @property {string} check - Expected-result summary printed by the wizard.
+ * @property {boolean} [no_audio] - Launch the session without audio consent for
+ *   baseline cases whose check requires no set to be playing.
  */
 /**
  * Frozen parity case catalog.
@@ -138,6 +140,7 @@ export const CASES = Object.freeze([
   {
     id: 'S002-baseline', tier: 'T1', step: 2, complexity: 2,
     title: 'one flat scope below its source line',
+    no_audio: true,
     lines: [quiet('c4 e4 g4 b4') + scope()],
     steps: [
       'With audio not granted, run :StrdlEval and confirm one inline PNG below the _scope line',
@@ -152,7 +155,7 @@ export const CASES = Object.freeze([
     title: 'colour changes the waveform stroke',
     lines: [quiet('c4 e4 g4 b4') + scope('{ color: "#ff0000" }')],
     steps: [
-      'Grant audio with :StrdlEnableAudio, restart the session if needed, and evaluate',
+      'Audio is granted by default; run :StrdlEval to start a set',
       'Confirm the waveform is red rather than white',
       'Confirm a second evaluation keeps the same stroke colour',
     ],
@@ -538,7 +541,9 @@ function usage() {
  *
  * Spawns `sh scripts/visual-session.sh` synchronously with inherited stdio and
  * STRDL_VISUAL_CASE / STRDL_VISUAL_FILE environment variables so the child can
- * read the case id and buffer path. This is a visible, opt-in terminal session.
+ * read the case id and buffer path. Audio consent is granted by default; a case
+ * with `no_audio` sets STRDL_VISUAL_AUDIO=0 so its baseline check stays valid.
+ * This is a visible, opt-in terminal session.
  *
  * @param {ParityCase} testCase - Case whose id is exported to the child.
  * @param {string} file - Absolute path of the generated `.strudel` buffer.
@@ -552,6 +557,7 @@ function launch_neovim(testCase, file) {
     ...process.env,
     STRDL_VISUAL_CASE: testCase.id,
     STRDL_VISUAL_FILE: file,
+    STRDL_VISUAL_AUDIO: testCase.no_audio ? '0' : '1',
   };
   const result = spawnSync('sh', [script], { env, stdio: 'inherit' });
   if (result.error) return `launch failed: ${result.error.message}`;
@@ -680,7 +686,7 @@ async function wizard(options) {
   process.stdout.write(`${blue('Scope parity walk:')} ${cases.length} case(s)\n`);
   process.stdout.write(`${cyan('Results:')} ${resultsFile}\n`);
   process.stdout.write('Tiers escalate from a baseline frame to stress. Do not skip ahead.\n');
-  process.stdout.write('Waveform cases need :StrdlEnableAudio; baseline cases do not.\n');
+  process.stdout.write('Audio is granted by default; the baseline case opts out of audio consent.\n');
   process.stdout.write('Case details print before Neovim opens, then repeat after it closes.\n');
   process.stdout.write('Then record the result. Procedure: docs/SCOPE_PARITY_MANUAL.md\n\n');
 

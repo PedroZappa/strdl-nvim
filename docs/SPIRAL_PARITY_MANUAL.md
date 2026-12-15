@@ -10,8 +10,9 @@ in `tests/helper/spiral-parity.test.mjs`.
 ## 1. Purpose
 
 `_spiral()` is driven by pattern haps, so unlike the analyser widgets it renders
-on a refresh-only evaluation: no audio grant is needed for any case except
-S013, which watches live rotation. The opt-in `make real-spiral-matrix` proves
+on a refresh-only evaluation. The wizard grants audio consent by default, but
+its opening evaluation starts no set; run `:StrdlEval` when a case needs live
+rotation, such as S013. The opt-in `make real-spiral-matrix` proves
 that each documented setting produces a real canvas PNG with a distinct widget
 key and option-driven pixel changes. It cannot prove that the arms and playhead
 look right in a live terminal, that edits and stress leave no stale images, or
@@ -57,9 +58,10 @@ Each case's printed steps are also embedded as comments in the temporary
    network, so run it only with explicit approval.
 3. A local Chromium executable discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
-4. **No audio grant is needed** for T1–T5 baseline and option cases. S013
-   needs a running set (`:StrdlStart`) to observe rotation over time; stop it
-   before moving on.
+4. **Audio consent is granted by default** in every wizard session. The opening
+   evaluation is refresh-only, so run `:StrdlEval` to start a set; S013 needs a
+   running set to observe rotation over time. Stop it before moving on. The T1
+   baseline case (`S002-baseline`) opts out of consent.
 
 Confirm the setup with `:checkhealth strdl`. A missing backend gives one
 non-modal notice and zero visuals; record that as `skip`, not `fail`, because

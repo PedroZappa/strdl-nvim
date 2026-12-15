@@ -54,8 +54,10 @@ Each case's printed steps are also embedded as comments in the temporary
    network, so run it only with explicit approval.
 3. A local Chromium executable discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
-4. No audio grant is required. All cases use the refresh-only
-   visual path; audio consent stays per-session and off.
+4. Audio consent is granted by default, but the opening evaluation is
+   refresh-only. All cases use the refresh-only visual path; run `:StrdlEval`
+   only when a case needs a set. The baseline case (`C002-baseline`) opts out of
+   consent.
 
 Confirm the setup with `:checkhealth strdl`. A missing backend gives one
 non-modal notice and zero visuals; record that as `skip`, not `fail`, because
