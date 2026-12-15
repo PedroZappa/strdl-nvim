@@ -187,8 +187,14 @@ export default [
         'pattern events use the translated offsets');
       assert.ok(html.includes("import { selectMiniLocation } from './mini-location.mjs';"),
         'mini-notation range selection is loaded by the hidden page');
-      assert.ok(html.includes('selectMiniLocation(locations)'),
-        'pattern events prefer the mini-notation source range');
+      assert.ok(html.includes('selectMiniLocation(locations, miniLocations, {'),
+        'pattern events pass source text and the hap label to range selection');
+      assert.ok(html.includes('const sourceLabel ='),
+        'note and sample labels disambiguate mini ranges from repeat counts');
+      assert.ok(html.includes('globalThis.__strdlEvalCode = evalCode;'),
+        'the generated program is retained for label matching');
+      assert.ok(html.includes('repl?.state?.miniLocations'),
+        'transpiler mini ranges come from the active REPL instance');
       assert.ok(html.indexOf('repl.evaluate(evalCode, autostart, shouldHush)')
         < html.indexOf('editor.repl.evaluate(evalCode, autostart, shouldHush)'),
       'the web playback instance is preferred over the editor instance');

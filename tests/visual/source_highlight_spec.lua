@@ -224,6 +224,35 @@ test.run('real source map places a helper token range as an extmark', function()
   map.shutdown()
 end)
 
+--- Non-ASCII source text must not shift helper offsets into earlier columns.
+test.run('utf8 source text keeps extmarks on the helper token', function()
+  local header = '-- note — here'
+  local pattern = 'note("c4 e4 g4")'
+  local bufnr = scratch({ header, pattern })
+  local map = require('strdl.source_map')
+  local decorations = require('strdl.editor.decorations')
+  map.setup()
+  map.note_eval({
+    bufnr = bufnr, range = { start_row = 0 }, session = 'default',
+    code = table.concat({ header, pattern }, '\n'),
+  })
+  local token_column = pattern:find('c4') - 1
+  -- Helper offsets count UTF-16 code units, not UTF-8 bytes.
+  local token_offset = vim.str_utfindex(header, #header, true) + 1 + token_column
+  local session = { subscribe_events = function() return function() end end }
+  test.eq(highlight.setup({ enable = true, session = session }), true, 'real bridge setup')
+  test.eq(highlight.ingest({ events = { event(0, token_offset, true, '#ff0000') } }), 1,
+    'helper offset resolves to the note token')
+  local ns = decorations.namespace(highlight.PROVIDER)
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  test.eq(#marks, 1, 'one real extmark placed')
+  test.eq(marks[1][2], 1, 'the mark stays on the pattern line')
+  test.eq(marks[1][3], token_column, 'the mark starts on c4, not two columns early')
+  test.eq(marks[1][4].end_col, token_column + 2, 'the mark ends after c4')
+  highlight.shutdown()
+  map.shutdown()
+end)
+
 --- Fragment evaluation prepends definitions; offsets must stay on those lines.
 test.run('fragment definitions keep source offsets on their own lines', function()
   local bufnr = scratch({

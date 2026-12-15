@@ -587,10 +587,20 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                 event.active = true;
               }
               const locations = Array.isArray(hap.context?.locations) ? hap.context.locations : null;
-              // A hap can carry locations from chained methods such as .color().
-              // Prefer the mini-notation range the transpiler emitted so the
-              // editor highlights the token that is actually sounding.
-              const location = selectMiniLocation(locations);
+              const miniLocations = Array.isArray(repl?.state?.miniLocations)
+                ? repl.state.miniLocations : null;
+              const sourceCode = typeof globalThis.__strdlEvalCode === 'string'
+                ? globalThis.__strdlEvalCode : '';
+              const sourceLabel = typeof value.note === 'string' && value.note !== ''
+                ? value.note
+                : (typeof value.s === 'string' && value.s !== '' ? value.s : null);
+              // A hap can carry locations from chained methods such as .color()
+              // or .s("saw") as well as the note token. Prefer the range that
+              // spells the hap's note or sample so neither a sample name nor a
+              // width-one repeat count masks the sounding token.
+              const location = selectMiniLocation(locations, miniLocations, {
+                source: sourceCode, label: sourceLabel,
+              });
               if (location) {
                 // Locations are relative to the generated stack() program for
                 // multi-line buffers; translate them back to buffer offsets.
@@ -853,6 +863,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           const code = typeof payload.code === 'string' ? payload.code : '';
           const visualCode = assignAnalyserIds(stripAnimateCalls(code));
           const evalCode = combinePatternLines(visualCode);
+          globalThis.__strdlEvalCode = evalCode;
           globalThis.__strdlSourceOffsetMap = buildSourceOffsetMap(code, evalCode);
           const meta = payload.meta ?? {};
           const autostart = meta.autostart !== false;

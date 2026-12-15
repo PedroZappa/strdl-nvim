@@ -77,7 +77,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make scope-parity` | Wizard ready; no human verdicts recorded | [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md), R-86 |
 | `make spectrum-parity` | Wizard ready; no human verdicts recorded | [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md), R-88 |
 | `make spiral-parity` | Wizard ready; no human verdicts recorded | [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md), R-89 |
-| `make visual-matrix` | Partial run 2026-12-15: 4 pass, 1 fail (C005); 118 cases left | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
+| `make visual-matrix` | Partial runs 2026-12-15: C001 and C005 failed; full walk pending | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
 | `make sidebar-manual` | Passed 2026-12-15 (S001–S030 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-73, R-84, R-86 |
 | `make external-io-manual` | Wizard ready; no human verdicts recorded | [`EXTERNAL_IO_MANUAL.md`](EXTERNAL_IO_MANUAL.md), R-79 |
 
@@ -309,8 +309,9 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 - [ ] **Status:** Proposed (P1).
 - **Problem:** [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md) and 123 generated
-  `.strudel` cases exist, but only a partial human run has been recorded
-  (C001–C004 passed, C005-scope failed on 2026-12-15). Deterministic fakes
+  `.strudel` cases exist, but only partial human runs have been recorded on
+  2026-12-15 (C001 passed first, then failed on a later rerun; C005-scope
+  failed). Deterministic fakes
   cannot prove that every real canvas frame appears for a given combination of
   1–5 graphics calls.
 - **Outcome:** recorded human evidence for all seven implemented widgets across
@@ -780,10 +781,109 @@ These remain out of scope and require an explicit decision to reopen:
   [ADR-0041](adr/0041-image-only-inline-visuals.md), archived R-71. The
   renderer-free core from ADR-0042 has no presentation adapter.
 - Hydra visual surface in Neovim — hidden-engine-only
-  ([ADR-0021](adr/0021-hydra-local-assets.md), ADR-0041).
+  ([ADR-0021](adr/0021-hydra-local-assets.md), ADR-0041). Planned post-v1 as
+  [R-95](#r-95--full-hydra-integration-in-neovim); reopening it needs the new
+  ADR and explicit decision recorded there.
 - Vendoring Strudel samples — network sample maps are accepted under
   [ADR-0031](adr/0031-network-sample-maps.md); `strudel-atlas` stays excluded
   until its license is resolved ([ADR-0025](adr/0025-license-and-provenance-audit.md)).
+
+## Post-v1.0.0 work
+
+These are planned improvements, not release blockers. They do not gate
+`v1.0.0` and require an explicit decision to pull forward into the readiness
+work above.
+
+#### R-94 — Export tab in the sidebar
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
+- **Problem:** the tabbed sidebar exposes patterns, sounds, reference, console
+  and settings (R-84, ADR-0043), but export is reachable only through
+  `:StrdlExportWav`, `:StrdlExportPng`, `:StrdlExportEvents` and the
+  `strdl.export` API. A user browsing the sidebar cannot see which export kinds
+  are enabled, where files go, or the result of an action without leaving that
+  surface.
+- **Outcome:** a sixth `export` tab that presents the existing WAV/PNG/event
+  export gates as a bounded, local view with explicit actions, reusing the
+  current provider commands and config. No new dependency, protocol version,
+  network path or implicit write is introduced.
+- **Depends on:** R-73, R-84, R-92 (sidebar implementation and manual
+  checklist); R-79 (real export/IO verification); ADR-0040, ADR-0043, ADR-0047
+  (sidebar), ADR-0019 (I/O gates).
+- **Exit criteria:**
+  - A sixth `export` section is added to `SECTIONS` in
+    `lua/strdl/sidebar.lua`, validated by `reference.sidebar.default_section`,
+    reachable through the existing tab navigation (`<Tab>` / `<S-Tab>`, `<` /
+    `>`, `<CR>`, `<LeftMouse>`), and shown in the help hints and section docs.
+  - The tab shows only bounded local data — enabled kinds from
+    `runtime.io.export` and the configured `dir` — with no fetch, no implicit
+    export on open/selection and no new persistent config keys.
+  - Actions delegate to `api.export_wav` / `api.export_png` /
+    `api.export_events`; disabled kinds are shown as unavailable and respect
+    the existing consent and capability gates.
+  - Failures-first specs in
+    [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua) cover the
+    new tab, bounded rendering and action delegation; the
+    `make sidebar-manual` wizard gains export cases with recorded operator
+    verdicts before the item is `Done`.
+  - [`doc/strdl.txt`](../doc/strdl.txt) and
+    [`USER_MANUAL.md`](USER_MANUAL.md) record the tab and ADR-0043's section
+    list is amended; `NO_COLOR=1 make verify` and `git diff --check` stay green.
+    No opt-in command enters the required gate.
+- **Evidence/owner:** [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua),
+  [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0043.
+
+#### R-95 — Full Hydra integration in Neovim
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
+- **Problem:** Hydra runs in the hidden engine with locally vendored AGPL assets
+  ([ADR-0021](adr/0021-hydra-local-assets.md)) and the hidden page tags its WebGL
+  canvas `data-strdl-source=hydra` / `data-strdl-view=hydra`; the opt-in
+  `make real-engine-hydra` check captures a real PNG. But ADR-0041 removed the
+  `hydra` visual stream and all managed windows, leaving only inline
+  `@strudel/draw` frames rendered by `vim.ui.img` (ADR-0044). There is no Hydra
+  visual surface in Neovim: `initHydra` output exists only inside the hidden
+  page, which the current docs state explicitly
+  ([`USER_MANUAL.md`](USER_MANUAL.md), [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md),
+  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md)).
+- **Outcome:** a real, opt-in `hydra` visual source that captures the tagged
+  WebGL canvas as bounded `visual_image` PNG frames and renders them inline in
+  Neovim through `vim.ui.img`, with source selection, snapshot/export, health
+  reporting and cleanup. No new dependency, network fetch, protocol version or
+  vendored-asset change; failures (no WebGL, unsupported terminal) are explicit
+  and never produce text fallbacks.
+- **Depends on:** ADR-0009 (in-Neovim visual pipeline), ADR-0021 (local Hydra
+  assets), ADR-0041 and ADR-0044 (image-only, `vim.ui.img`); R-85, R-77 (real
+  engine evidence), R-79 (export), R-93 (reference entries). This reopens the
+  "Hydra visual surface in Neovim" deferral below and therefore needs a new
+  ADR amending the no-Hydra-stream/no-managed-window parts of ADR-0041 plus an
+  explicit decision before implementation.
+- **Exit criteria:**
+  - A new accepted ADR records the reversal and confirms `vim.ui.img` as the
+    renderer; the deferral bullet below points at this item, and no completed
+    ADR is silently rewritten.
+  - The helper emits source-tagged `visual_image` frames from the Hydra canvas
+    with bounded dimensions, sequence/timestamp and a local PNG path only; no
+    network path and an explicit error when WebGL is unavailable.
+  - Neovim exposes a `hydra` source in `visual.show` / `:StrdlVisual`, renders
+    those frames inline via `vim.ui.img`, supports local PNG snapshot/export,
+    and cleans up frames on stop/disconnect/quit; capture is opt-in and off by
+    default with the existing visual gating unchanged.
+  - Deterministic fakes cover the helper event schema, source selection,
+    bounding, gating and cleanup; no real browser, WebGL, window or network is
+    added to `make check`, `make verify` or CI.
+  - The opt-in `make real-engine-hydra` check is extended to prove a real Hydra
+    frame reaches the Neovim inline rendering path; an operator records a manual
+    verdict and results in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [`USER_MANUAL.md`](USER_MANUAL.md), [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md),
+    [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md), [`COMMANDS.md`](COMMANDS.md) and
+    [`doc/strdl.txt`](../doc/strdl.txt) describe the new source, health reports
+    Hydra/WebGL capability, and `NO_COLOR=1 make verify` and `git diff --check`
+    stay green with the pins unchanged.
+- **Evidence/owner:** [`lua/strdl/visual.lua`](../lua/strdl/visual.lua),
+  [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
+  [ADR-0021](adr/0021-hydra-local-assets.md), [ADR-0041](adr/0041-image-only-inline-visuals.md),
+  [ADR-0044](adr/0044-native-image-backend.md).
 
 ## Deferred and completed work
 

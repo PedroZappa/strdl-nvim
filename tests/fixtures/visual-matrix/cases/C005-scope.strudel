@@ -12,4 +12,4 @@
 // Check: one inline PNG below each of the 1 graphics call(s)
 // Full matrix: docs/VISUAL_MATRIX.md
 
-note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._scope()
+note("<c4 e4 g4>*2").s("sawtooth").gain(0.82)._scope()

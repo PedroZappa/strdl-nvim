@@ -190,7 +190,7 @@ Failure triage:
 | `_punchcard` color equals `_pianoroll` color | post-painter transformation path (`E004-transform`) |
 | all cases show a notice | image backend setup, not the matrix |
 | frames arrive but are stale | latest-only eval coalescing / `visual_image` fast-event scheduling |
-| analyser trace stays flat while audio plays | opening eval was refresh-only; grant with `:StrdlEnableAudio` and re-run `:StrdlEval`; quiet matrix gains make live motion subtle |
+| analyser trace stays flat while audio plays | opening eval was refresh-only; grant with `:StrdlEnableAudio` and re-run `:StrdlEval`; quiet matrix gains make live motion subtle; if the canonical `make real-scope-waveform` also reports flat frames, treat it as an environment/audio limitation |
 
 ## 6. Relationship to other checks
 

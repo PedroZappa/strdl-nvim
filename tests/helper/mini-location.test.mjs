@@ -27,6 +27,36 @@ export default [
     },
   },
   {
+    name: 'mini-location selection uses the hap label to skip a sample name',
+    fn() {
+      const source = 'stack(\nnote("c4 e4 g4").s("saw")._pianoroll()\n)';
+      const note = source.indexOf('c4');
+      const sample = source.indexOf('saw');
+      const locations = [
+        { start: sample, end: sample + 3 },
+        { start: note, end: note + 2 },
+      ];
+      const miniLocations = [[sample, sample + 3], [note, note + 2]];
+      assert.deepEqual(selectMiniLocation(locations, miniLocations, { source, label: 'c4' }),
+        locations[1], 'the note token wins over the earlier sample range');
+      assert.deepEqual(selectMiniLocation(locations, null, { source, label: 'c4' }),
+        locations[1], 'the label hint also wins without transpiler ranges');
+      assert.deepEqual(selectMiniLocation(locations, miniLocations, { source, label: 'saw' }),
+        locations[0], 'a sample-only hap keeps its sample range');
+    },
+  },
+  {
+    name: 'mini-location selection keeps a note token ahead of a repeat count',
+    fn() {
+      const locations = [{ start: 619, end: 621 }, { start: 632, end: 633 }];
+      const miniLocations = [[619, 621], [622, 624], [625, 627], [628, 630], [632, 633]];
+      assert.deepEqual(selectMiniLocation(locations, miniLocations), { start: 619, end: 621 },
+        'the transpiler range identifies the sounding note');
+      assert.deepEqual(selectMiniLocation(locations), { start: 632, end: 633 },
+        'the narrowest fallback alone cannot distinguish a repeat count from a note');
+    },
+  },
+  {
     name: 'mini-location selection prefers the note token over chained arguments',
     fn() {
       const locations = [{ start: 29, end: 33 }, { start: 9, end: 10 }, { start: 34, end: 41 }];

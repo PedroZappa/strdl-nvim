@@ -7,7 +7,9 @@
  * colour argument instead of the note being played. Mini-notation leaves are
  * the narrowest ranges in that list, while control arguments are wider; when
  * the transpiler's `miniLocations` are available they are preferred, otherwise
- * the narrowest range wins. Ties choose the earliest range. Pure and
+ * the narrowest range wins. A width-one repeat count such as the `2` in `*2`
+ * can also be narrower than a note token, so callers should pass the REPL's
+ * mini ranges whenever they exist. Ties choose the earliest range. Pure and
  * dependency-free so the deterministic gate can check it without a browser.
  *
  * @module strdl-helper/public/mini-location
@@ -40,31 +42,46 @@ function key_for(range) {
  * Pick the hap location that belongs to a mini-notation literal.
  *
  * Returns the first matching mini location when `miniLocations` are given.
- * Without them, chooses the narrowest usable hap location so a `.color()` or
- * `.gain()` argument cannot mask the note token; ties choose the earliest
- * range, mirroring the REPL's smallest-whole.begin rule. Returns null when the
- * hap has no usable location. Does not mutate either input.
+ * Both note tokens and sample names can appear in that set, so `options.source`
+ * and `options.label` let the caller prefer the range spelling the hap's note
+ * or sample over a nearby repeat count or `.s("...")` argument. Without them,
+ * a narrowest-width fallback is used; ties choose the earliest range, mirroring
+ * the REPL's smallest-whole.begin rule. Returns null when the hap has no usable
+ * location. Does not mutate any input.
  *
  * @param {Array<{start: number, end: number}>|null} locations - Hap source locations.
  * @param {Array<number[]>|null} miniLocations - Transpiler mini-notation ranges.
+ * @param {object} [options={}] Optional matching hints.
+ * @param {string} [options.source] Generated source text indexed by the ranges.
+ * @param {string} [options.label] Hap note or sample label to match in that text.
  * @returns {object|null} The chosen `{ start, end }` location, or null.
  */
-export function selectMiniLocation(locations, miniLocations) {
+export function selectMiniLocation(locations, miniLocations, options = {}) {
   if (!Array.isArray(locations) || locations.length === 0) return null;
   const candidates = locations.filter((range) => key_for(range) !== null);
   if (candidates.length === 0) return null;
+  const hints = options && typeof options === 'object' ? options : {};
+  const labelled = (range) => {
+    if (typeof hints.source !== 'string' || typeof hints.label !== 'string' || hints.label === '') {
+      return false;
+    }
+    const text = hints.source.slice(range.start, range.end);
+    return text === hints.label || text.includes(hints.label);
+  };
+  const narrowest = (pool) => pool.reduce((best, range) => {
+    const width = range.end - range.start;
+    const bestWidth = best.end - best.start;
+    return width < bestWidth || (width === bestWidth && range.start < best.start)
+      ? range : best;
+  }, pool[0]);
   if (!Array.isArray(miniLocations) || miniLocations.length === 0) {
-    return candidates.reduce((best, range) => {
-      const width = range.end - range.start;
-      const bestWidth = best.end - best.start;
-      return width < bestWidth || (width === bestWidth && range.start < best.start)
-        ? range : best;
-    }, candidates[0]);
+    return candidates.find(labelled) || narrowest(candidates);
   }
   const mini = new Set();
   for (const range of miniLocations.slice(0, MAX_MINI_LOCATIONS)) {
     const key = key_for(range);
     if (key !== null) mini.add(key);
   }
-  return candidates.find((range) => mini.has(key_for(range))) || candidates[0];
+  const inMini = candidates.filter((range) => mini.has(key_for(range)));
+  return inMini.find(labelled) || inMini[0] || narrowest(candidates);
 }

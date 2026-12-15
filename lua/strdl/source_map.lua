@@ -73,24 +73,56 @@ function M.resolve(opts)
 end
 
 -- Converts a Strudel source offset (relative to the evaluated code) into a
--- buffer range. Offsets that do not resolve are rejected rather than guessed.
+-- buffer range. Helper offsets count UTF-16 code units while extmark columns
+-- are byte indices, so non-ASCII text is converted rather than charged as one
+-- byte per unit. Offsets that do not resolve are rejected.
+--- Count a line's UTF-16 code units, matching the helper's source offsets.
+-- @param string line Buffer line text.
+-- @return number UTF-16 length, or the byte length when no Neovim helper exists.
+-- @private
+local function utf16_length(line)
+  if type(vim.str_utfindex) == 'function' then
+    local ok, length = pcall(vim.str_utfindex, line, #line, true)
+    if ok and type(length) == 'number' then
+      return length
+    end
+  end
+  return #line
+end
+
+--- Convert a UTF-16 column within a line into a byte column for extmarks.
+-- @param string line Buffer line text.
+-- @param number column UTF-16 offset from the line start.
+-- @return number Byte column clamped to the line length.
+-- @private
+local function byte_column(line, column)
+  if type(vim.str_byteindex) == 'function' then
+    local ok, byte = pcall(vim.str_byteindex, line, math.max(0, math.floor(column)), true)
+    if ok and type(byte) == 'number' then
+      return math.min(math.max(0, byte), #line)
+    end
+  end
+  return math.min(math.max(0, math.floor(column)), #line)
+end
+
 --- Convert a source offset into a buffer row and column.
 --
--- Walks lines from `base_row`, charging one character per line break. Offsets
+-- Walks lines from `base_row`, charging one UTF-16 unit per line break. Offsets
 -- that fall outside the supplied lines are rejected instead of guessed.
 -- @param string[] lines Buffer lines starting at `base_row`.
 -- @param number base_row Zero-based row of the first line.
--- @param number offset Source offset relative to the evaluated code.
+-- @param number offset Source offset in UTF-16 units relative to the code.
 -- @return number|nil Zero-based buffer row, or nil when unresolved.
 -- @return number|nil Byte column in that row, or nil when unresolved.
 -- @private
 local function offset_to_position(lines, base_row, offset)
   local consumed = 0
   for index, line in ipairs(lines) do
-    if offset <= consumed + #line then
-      return base_row + index - 1, offset - consumed
+    local units = utf16_length(line)
+    if offset <= consumed + units then
+      return base_row + index - 1, byte_column(line, offset - consumed)
     end
-    consumed = consumed + #line + 1
+    consumed = consumed + units + 1
   end
   return nil
 end
@@ -98,8 +130,8 @@ end
 --- Map a source offset range onto a buffer range.
 --
 -- Validates the anchor's buffer, non-negative ordered offsets and bounds
--- against the buffer's line content. Returned columns are clamped to line
--- length; unresolved or invalid input yields nil.
+-- against the buffer's line content in UTF-16 units. Returned columns are byte
+-- offsets clamped to line length; unresolved or invalid input yields nil.
 -- @param table anchor Source anchor from `resolve` or `note_eval`.
 -- @param number start_offset Inclusive source start offset.
 -- @param number stop_offset Source stop offset; must be >= start.
@@ -121,7 +153,7 @@ function M.locate(anchor, start_offset, stop_offset)
   local lines = vim.api.nvim_buf_get_lines(anchor.bufnr, base_row, -1, false)
   local total = 0
   for _, line in ipairs(lines) do
-    total = total + #line + 1
+    total = total + utf16_length(line) + 1
   end
   if start_offset > total or stop_offset > total then
     return nil

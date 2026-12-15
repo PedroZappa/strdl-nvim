@@ -1,3 +1,7 @@
 s("sine")
-note("c4 e4 g4").s("saw")
+note("c4 e4 g4").s("saw")._pianoroll()
+note("c4 e4 g4").s("saw")._pianoroll()
+note("c4 e4 g4").s("saw")._pianoroll()
+note("c4 e4 g4").s("saw")._pianoroll()
+note("c4 e4 g4").s("saw")._pianoroll()
 note("c4 e4 g4").s("saw")._pianoroll()
