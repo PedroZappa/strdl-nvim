@@ -1036,6 +1036,14 @@ Verify:
   deterministic gate was green at each fix (`NO_COLOR=1 make verify` passed
   710/710 checks across 55 specs, docs coverage 229 files, `git diff --check`
   clean, health green). No new walk is claimed by this documentation closure.
+- On 2026-12-15 the agent-side R-75 release-artifact work was completed. A
+  `v1.0.0` section was added to `CHANGELOG.md` with the compatibility pins and
+  known limitations. `make clean` followed by `make docs-tags` was run and the
+  tracked `doc/tags` was regenerated with no content change. `NO_COLOR=1 make
+  verify` passed 710/710 checks across 55 specs, docs coverage passed 229 files,
+  `git diff --check` was clean and health was green on that candidate tree. The
+  required CI matrix at the release commit and the `v1.0.0` tag remain operator
+  actions with explicit approval; R-75 stays open until they are recorded.
 
 ---
 

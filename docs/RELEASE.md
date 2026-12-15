@@ -240,11 +240,14 @@ network/filesystem boundaries.
 
 ## Release artifact checklist
 
-- [ ] `NO_COLOR=1 make verify` green on the release commit.
-- [ ] `make docs-tags` run and `doc/tags` included in the release artifact.
-- [ ] Required CI matrix green (Linux/macOS, Neovim 0.11/stable, Node 24).
+- [x] `NO_COLOR=1 make verify` green on the release commit (710/710, 55 specs; `git diff --check` clean — recorded in `TEST_PLAN.md`).
+- [x] `make docs-tags` run and `doc/tags` included in the release artifact (`make clean` first; regenerated file unchanged).
+- [ ] Required CI matrix green at the release commit (Linux/macOS, Neovim 0.11/stable, Node 24).
 - [ ] Opt-in `v1.0.0` gate items in `docs/ROADMAP.md` marked `Done` with evidence.
-- [ ] `CHANGELOG.md` contains a `v1.0.0` section with pins and known limitations.
+- [x] `CHANGELOG.md` contains a `v1.0.0` section with pins and known limitations.
 - [ ] Tag `v1.0.0` created only after the checklist is complete.
+
+Agent-side items were recorded on 2026-12-15. The CI run, remaining gate-item
+closure and tag are operator actions requiring explicit approval.
 
 Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.

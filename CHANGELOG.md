@@ -553,6 +553,52 @@ items are superseded by the image-only removal at the top of this section.
 - Health reporting resolves the configured `lsp.cmd` executable and reads the server version from package metadata instead of invoking `--version`, which the published server does not implement and which could start a stdio session that never exits.
 - WP10: accepted directories now authorize descendant files, `deny` mode refuses explicit acceptance, and symlinks resolve before trust comparison.
 
+## [1.0.0] - 2026-12-15
+
+Release candidate prepared from the v0.1.0 baseline. The tag and push are not
+created automatically; they need green CI at the release commit and explicit
+approval (ROADMAP R-75).
+
+### Added
+
+- Native `vim.ui.img` inline visuals for real `@strudel/draw` canvas frames on
+  Neovim 0.13+, with tmux DCS passthrough and no visible browser window. The
+  `image.nvim` renderer, pins and local patches are removed (ADR-0044).
+- A five-section tabbed sidebar (`patterns`, `sounds`, `reference`, `console`,
+  `settings`) with a folded workspace tree, local git and diagnostic markers,
+  non-focusing file previews, display-only network sample-map names, web-REPL
+  settings parity, optional devicons and bounded recent-eval lines. The full
+  S001–S030 operator checklist has passing verdicts (R-73/R-84/R-92).
+- The offline reference catalogue covers the seven implemented inline visual
+  widget methods; the reference picker falls back to a generated chain call for
+  methods without a documented example.
+- Optional local WAV/PNG/event exports, OSC/MIDI device configuration, named
+  sessions with opt-in persistence, onboarding tutorial and dashboard, statusline
+  helper, and bounded metrics.
+
+### Changed
+
+- Pins advanced to `strudel-lsp-server@1.5.0`, `tree-sitter-strudel@2.1.1`
+  (ABI 15), Node 24 in CI with Node 26 advisory, and the vendored
+  `@strudel`/Hydra helper assets. `config_version = 1` and the `strdl/1`
+  envelope are unchanged; no telemetry is emitted.
+- Sidebar resize now enforces the 36-column minimum on native drags, leaving
+  the sidebar closes an open sound float, file previews highlight wrapped source
+  without recolouring wrapped comment lines, and the fallback picker marks the
+  selected row and inserts with `<C-i>` before the query is committed.
+
+### Known limitations
+
+- Audible playback after `:StrdlEnableAudio` still needs a local Chromium and
+  working system audio; real audio output is not yet verified (R-76).
+- `vim.ui.img` requires Neovim 0.13+ and has no text fallback. Ghostty+tmux is
+  verified; Kitty, WezTerm and iTerm2 remain untested on this machine.
+- Windows stays best-effort/advisory, and some opt-in visual parity wizards
+  still lack human verdicts (R-78/R-86/R-88/R-89/R-90/R-91).
+- Performance figures are advisory only; no timing budget gates CI. Chromium is
+  discovered locally rather than pinned, and post-v1 LSP capabilities remain
+  unconsumed.
+
 ## [0.1.0] - 2026-11-30
 
 ### Added
