@@ -18,6 +18,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HELPER = join(ROOT, 'scripts', 'wizard-colors.mjs');
 const WIZARDS = [
   'sidebar-manual.mjs',
+  'external-io-manual.mjs',
   'visual-matrix.mjs',
   'pianoroll-parity.mjs',
   'punchcard-parity.mjs',

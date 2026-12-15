@@ -49,6 +49,9 @@ tests/fixtures/visual-matrix/results/
 # Local manual sidebar checklist response logs
 tests/fixtures/sidebar-manual/results/
 
+# Local external I/O checklist response logs
+tests/fixtures/external-io-manual/results/
+
 # Local progressive piano-roll parity response logs
 tests/fixtures/pianoroll-parity/results/
 

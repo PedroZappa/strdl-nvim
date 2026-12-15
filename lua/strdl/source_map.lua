@@ -17,8 +17,10 @@ local latest = nil
 --- Record an evaluation's source anchor.
 --
 -- Accepts data with a valid `bufnr`, a `range` table and an optional session
--- name, code string and range. The anchor is stored under its session and as
--- the global latest; invalid input changes nothing.
+-- name, code string and range. Fragment evaluations can prepend definition
+-- lines to the composed code, so the first composed line is located in the
+-- buffer and stored as the offset base. The anchor is stored under its session
+-- and as the global latest; invalid input changes nothing.
 -- @param table data Eval payload with `bufnr`, `range`, optional `session` and `code`.
 -- @return boolean True when the anchor was recorded.
 function M.note_eval(data)
@@ -26,9 +28,23 @@ function M.note_eval(data)
     or type(data.range) ~= 'table' or not vim.api.nvim_buf_is_valid(data.bufnr) then
     return false
   end
+  local code_start_row = type(data.range.start_row) == 'number' and data.range.start_row or 0
+  if type(data.code) == 'string' then
+    local first = data.code:match('^([^\r\n]*)')
+    if type(first) == 'string' and first ~= '' then
+      local lines = vim.api.nvim_buf_get_lines(data.bufnr, 0, -1, false)
+      for row = code_start_row, 0, -1 do
+        if lines[row + 1] == first then
+          code_start_row = row
+          break
+        end
+      end
+    end
+  end
   local anchor = {
     bufnr = data.bufnr,
     range = vim.deepcopy(data.range),
+    code_start_row = code_start_row,
     session = type(data.session) == 'string' and data.session or 'default',
     code = type(data.code) == 'string' and data.code or nil,
   }
@@ -97,8 +113,11 @@ function M.locate(anchor, start_offset, stop_offset)
     or start_offset < 0 or stop_offset < start_offset then
     return nil
   end
-  local base_row = type(anchor.range) == 'table' and type(anchor.range.start_row) == 'number'
-    and anchor.range.start_row or 0
+  -- Offsets are relative to the composed code, which can start above the
+  -- evaluated fragment when definitions were prepended.
+  local base_row = type(anchor.code_start_row) == 'number' and anchor.code_start_row
+    or (type(anchor.range) == 'table' and type(anchor.range.start_row) == 'number'
+      and anchor.range.start_row or 0)
   local lines = vim.api.nvim_buf_get_lines(anchor.bufnr, base_row, -1, false)
   local total = 0
   for _, line in ipairs(lines) do

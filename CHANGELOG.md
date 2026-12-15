@@ -7,6 +7,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- An opt-in `make external-io-manual` wizard walks the external I/O boundary through escalating tiers: local WAV and fake-peer checks, audible consent, OSC loopback and a real WebMIDI device or environment skip. It records human verdicts in a local JSONL log; `docs/EXTERNAL_IO_MANUAL.md` owns the procedure and the deterministic catalog checks live in `tests/helper/external-io-manual.test.mjs`.
 - Opt-in `make real-export-wav`, `make io-fake-peers` and `make real-audio-consent` checks cover real local WAV rendering, fake-peer OSC/MIDI/export gates, and an explicit session audio grant with a short audible set. None is part of the required gate. The consent check reports only that the set started; audible output remains an operator verdict. Results are recorded in `docs/TEST_PLAN.md`.
 - Human-facing terminal output is now coloured: the opt-in interactive wizards
   (case headings, checks, warnings, prompts and summaries), the opt-in
@@ -331,6 +332,7 @@ published on 2026-11-30 at release commit `e330338`.
 ### Fixed
 
 - A 2026-12-15 operator sidebar walk found four failures and four notes. The 36-column minimum is now enforced on the window itself from `WinResized`, so a native separator drag cannot leave the sidebar narrower than `M.resize` allows. The built-in reference picker marks the selected result with a dedicated reverse-video `StrdlPickerSelected` group after Enter, so navigation has visible feedback once the query is committed. File previews highlight Strudel captures on the actual wrapped float lines instead of the unwrapped source rows, and leaving the sidebar now closes an open sound float. Hover floats were confirmed to keep line numbers off, and a second save with clean git status now has coverage for clearing a stale marker. Regressions cover the clamp, selection mark, wrapped highlighting, float dismissal and both save transitions.
+- Current-note source highlighting now marks the mini-notation token that is actually sounding. Chained calls such as `.color()` add their own source ranges to a hap, and the hidden page used to take the first one; it now chooses the narrowest range, which is the mini-notation leaf. Fragment evaluations that prepend variable definitions now anchor source offsets to the first composed line, so mini notation stored in variables is no longer shifted left. Failures-first helper and visual specs cover both cases, and a real-engine check confirmed ranges land on the note digits instead of the colour argument.
 - The sidebar is closed for v1.0.0. R-73, R-84 and R-92 are marked `Done` with
   the 2026-12-15 operator walk in which every S001–S030 case has a passing
   human verdict; roadmap and sidebar plan statuses were reconciled and the

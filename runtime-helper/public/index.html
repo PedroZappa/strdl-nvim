@@ -35,6 +35,7 @@
 import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
     import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
+    import { selectMiniLocation } from './mini-location.mjs';
 
     const status = document.getElementById('status');
     const patternQueue = [];
@@ -586,14 +587,17 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                 event.active = true;
               }
               const locations = Array.isArray(hap.context?.locations) ? hap.context.locations : null;
-              if (locations && locations.length > 0 && Number.isFinite(locations[0].start)
-                && Number.isFinite(locations[0].end)) {
+              // A hap can carry locations from chained methods such as .color().
+              // Prefer the mini-notation range the transpiler emitted so the
+              // editor highlights the token that is actually sounding.
+              const location = selectMiniLocation(locations);
+              if (location) {
                 // Locations are relative to the generated stack() program for
                 // multi-line buffers; translate them back to buffer offsets.
                 const toSource = globalThis.__strdlSourceOffsetMap || ((value) => value);
                 event.source_range = {
-                  start: toSource(locations[0].start),
-                  end: toSource(locations[0].end),
+                  start: toSource(location.start),
+                  end: toSource(location.end),
                 };
               }
               if (Array.isArray(hap.context?.tags)) {

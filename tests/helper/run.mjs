@@ -37,6 +37,7 @@ import spectrumParityTests from './spectrum-parity.test.mjs';
 import spiralOptionsTests from './spiral-options.test.mjs';
 import spiralParityTests from './spiral-parity.test.mjs';
 import sourceOffsetMapTests from './source-offset-map.test.mjs';
+import miniLocationTests from './mini-location.test.mjs';
 import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
 import metricsTests from './metrics.test.mjs';
@@ -44,6 +45,7 @@ import ioTests from './io.test.mjs';
 import referenceTests from './reference.test.mjs';
 import visualMatrixTests from './visual-matrix.test.mjs';
 import sidebarManualTests from './sidebar-manual.test.mjs';
+import externalIoManualTests from './external-io-manual.test.mjs';
 import wizardColorsTests from './wizard-colors.test.mjs';
 import terminalColorsTests from './terminal-colors.test.mjs';
 
@@ -68,6 +70,7 @@ const suites = {
   'spiral-options': spiralOptionsTests,
   'spiral-parity': spiralParityTests,
   'source-offset-map': sourceOffsetMapTests,
+  'mini-location': miniLocationTests,
   events: eventsTests,
   visual: visualTests,
   metrics: metricsTests,
@@ -75,6 +78,7 @@ const suites = {
   reference: referenceTests,
   'visual-matrix': visualMatrixTests,
   'sidebar-manual': sidebarManualTests,
+  'external-io-manual': externalIoManualTests,
   'wizard-colors': wizardColorsTests,
   'terminal-colors': terminalColorsTests,
 };

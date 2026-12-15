@@ -224,6 +224,32 @@ test.run('real source map places a helper token range as an extmark', function()
   map.shutdown()
 end)
 
+--- Fragment evaluation prepends definitions; offsets must stay on those lines.
+test.run('fragment definitions keep source offsets on their own lines', function()
+  local bufnr = scratch({
+    'const notes = note("<0 2 1 3 2>*2")',
+    'stack(notes)',
+  })
+  local map = require('strdl.source_map')
+  local decorations = require('strdl.editor.decorations')
+  map.setup()
+  map.note_eval({
+    bufnr = bufnr, range = { start_row = 1 }, session = 'default',
+    code = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n'),
+  })
+  local session = { subscribe_events = function() return function() end end }
+  test.eq(highlight.setup({ enable = true, session = session }), true, 'real bridge setup')
+  test.eq(highlight.ingest({ events = { event(0, 21, true, '#ff0000') } }), 1,
+    'helper offset resolves to the variable mini-notation token')
+  local ns = decorations.namespace(highlight.PROVIDER)
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  test.eq(#marks, 1, 'one real extmark placed')
+  test.eq(marks[1][2], 0, 'the mark stays on the definition line')
+  test.eq(marks[1][3], 21, 'the mark starts on the mini notation digit, not the fragment row')
+  highlight.shutdown()
+  map.shutdown()
+end)
+
 --- Pattern events from fast events are deferred to the main loop.
 test.run('pattern events from fast events are deferred to the main loop', function()
   local bufnr = scratch()
