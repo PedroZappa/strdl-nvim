@@ -84,7 +84,7 @@ validated, allowlisted, and session-only (no config file write).
   `docs/TEST_PLAN.md`, `docs/USER_MANUAL.md`, `doc/strdl.txt`, `CHANGELOG.md`,
   and `docs/ROADMAP.md` (R-84).
 - `NO_COLOR=1 make verify`, `git diff --check`, and a headless session smoke.
-- Manual tab checklist executed and recorded before R-84 is marked Done.
+- Manual tab checklist executed and recorded on 2026-12-15; R-84 marked Done.
 
 ## Non-goals
 

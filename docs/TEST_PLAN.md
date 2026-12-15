@@ -649,19 +649,19 @@ Verify:
   columns, and that the session forwards those switches. `--list` prints
   ids, `--only` and `--resume` select or resume cases, and `--no-launch`
   records reviews without opening Neovim. The refreshed steps for S001,
-  S004, S007, S015, S024 and S025 have not been executed by an operator;
-  no pass/fail result is claimed for them. The historical operator runs below
+  S004, S007, S015, S024 and S025 were executed by an operator in the
+  2026-12-15 full walk recorded below. The historical operator runs below
   predate these additions. On 2026-12-12 a partial opt-in run
   recorded S001–S004 (3 pass, 0 fail, 0 skip, 2 note) in
   [`2026-12-12T10-44-40-086Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-12T10-44-40-086Z.jsonl);
   a second run covered all 22 cases (18 pass, 2 fail, 2 skip, 7 note) in
   [`2026-12-12T11-09-52-467Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-12T11-09-52-467Z.jsonl).
-  The two failures were fixed with regressions; open notes and skips keep R-73
-  and R-92 `In progress`.
+  The two failures were fixed with regressions; the open notes were addressed
+  in later 2026-12-15 passes and R-73/R-84/R-92 are closed below.
 - On 2026-12-10 `NO_COLOR=1 make verify` passed 385 checks across 51 specs with
   the new sidebar assertions; the new test was confirmed to fail against the
-  pre-change sidebar in a temporary overlay. The manual checklist above has not
-  been executed, so R-73 is not `Done`.
+  pre-change sidebar in a temporary overlay. The manual checklist above was
+  executed on 2026-12-15 with all cases passing, superseding this earlier status.
 - A later 2026-12-10 fix made `:StrdlVisual on` start the runtime image bridge
   that `visual.enable = false` leaves disabled at setup. The regression tests in
   `tests/visual/runtime_spec.lua` and `tests/visualization/editor_spec.lua` were
@@ -747,7 +747,8 @@ Verify:
   sound names are highlighted as keys, and custom maps can be added for the
   session. Regressions check the sidebar keeps its buffer, no scratch buffer is
   opened for maps, and custom maps clear on shutdown. S015 (mute explanation)
-  remains open, so R-92 is not Done. Regressions also cover cursor hover only on reference
+  was later resolved in the 2026-12-15 walk recorded below, where all S001–S030
+  cases passed and R-92 was closed. Regressions also cover cursor hover only on reference
   rows, `<` / `>` / `<S-Tab>` section cycling, `?` keybind help closing on q and
   cursor movement, `S` split opening, the default width fitting the tab row
   with a separator, and optional devicons with a local fallback.
@@ -847,7 +848,8 @@ Verify:
   was an expectation mismatch about playback/audio in a negative check that
   runs with `runtime.enable = false`; the `d`/`n` file-action note (S021) is
   left as a separate feature request. A fresh operator `make sidebar-manual`
-  pass/fail run is still required before R-73/R-84/R-92 can be marked `Done`.
+  pass/fail run was completed on 2026-12-15 with all cases passing, which closed
+  R-73/R-84/R-92.
 - On 2026-12-14 a second operator `make sidebar-manual` run recorded 11 pass,
   1 fail, 0 skip, 1 note, in
   [`2026-12-14T10-24-17-642Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T10-24-17-642Z.jsonl).
@@ -973,6 +975,67 @@ Verify:
   help token). `NO_COLOR=1 make verify` passed 691/691 checks across 55 specs,
   docs coverage passed 226 files, `git diff --check` was clean, and health was
   green. No operator walk is claimed by this audit.
+- On 2026-12-15 an operator ran `make sidebar-manual`: 26 pass, 4 fail, 0 skip,
+  4 note, in
+  [`2026-12-15T09-28-13-378Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-15T09-28-13-378Z.jsonl).
+  All S001–S030 cases were executed by a person; none was skipped or recorded
+  without launching Neovim. The failures were S017-resize (a native mouse drag
+  bypassed the 36-column clamp), S018-reference-picker (no visible selection
+  feedback after Enter) and S021-extras/S030-file-preview (one cause: captures
+  were placed on unwrapped source rows while the float displayed wrapped
+  lines). The notes covered hover-float relative numbers (already off), a stale
+  git marker after a later save (now covered by a regression), sound floats
+  staying open when leaving the sidebar, and the S018 feedback. `sync_width()`
+  now applies `clamp_width` to the window as well as state; the fallback picker
+  defines and uses `StrdlPickerSelected` for the selected row; `open_preview`
+  maps the source code row through wrapping and `M.highlight_code` reads the
+  display buffer; `WinLeave` closes the sound float. Failures-first regressions
+  were added in `tests/unit/sidebar_spec.lua` and
+  `tests/unit/reference_picker_spec.lua`, plus the clean-save transition in
+  `tests/unit/sidebar_save_spec.lua`. Focused specs passed 353/353 checks. The
+  four failed manual cases still need fresh operator verdicts; no new walk is
+  claimed by these code changes.
+- A follow-up operator pass re-ran five cases in separate logs: S017-resize and
+  S030-file-preview passed; S013-sounds passed with the new `WinLeave` dismissal;
+  S018-reference-picker still failed with "couldn't insert the selected reference
+  entry", and S021-extras still failed because wrapped `//` comment rows in a
+  preview picked up Strudel code captures. `<C-i>` is now mapped in insert mode
+  as well as normal mode, so the insert action no longer depends on committing
+  the query first. Wrapped rows that came from a comment source line are tracked
+  through `wrap_float_lines_indexed` and receive a `StrdlFloatComment` mark
+  instead of parser captures. Failures-first regressions were added in
+  `tests/unit/reference_picker_spec.lua` and `tests/unit/sidebar_spec.lua`.
+  Focused specs passed 355/355 checks. Fresh operator verdicts for
+  S018-reference-picker and S021-extras were recorded later on 2026-12-15; see
+  the final sidebar entry below.
+- On 2026-12-15 an operator re-ran S017-resize and S018-reference-picker in
+  [2026-12-15T11-05-51-828Z.jsonl](../tests/fixtures/sidebar-manual/results/2026-12-15T11-05-51-828Z.jsonl)
+  and [2026-12-15T11-06-31-955Z.jsonl](../tests/fixtures/sidebar-manual/results/2026-12-15T11-06-31-955Z.jsonl).
+  S017 passed; S018 failed with "I couldn't inssert the selected reference entry
+  from the picker". A pseudo-terminal reproduction showed that Enter commits the
+  query, `j`/`<Down>` move the selection, and `<C-i>` inserts an example when the
+  selected row has one, but the first `nt` result (`isControlName`) has no
+  example: `<C-i>` only emitted an INFO notice and changed no text. The picker
+  now falls back to the sidebar's generated chain call for entries without a
+  documented example, and its rows carry `params` so placeholders derive from
+  the argument types, matching the S005 `i` contract. Failures-first regressions
+  cover both row shapes, `M.load` and the fallback picker's `<C-i>` mapping, and
+  failed before the fix. A PTY check confirmed `<C-i>` now inserts
+  `.isControlName("")` on that row. `NO_COLOR=1 make verify` passed 710/710
+  checks across 55 specs, docs coverage passed 229 files, `git diff --check` was
+  clean, and health was green. A fresh operator verdict for S018 was recorded
+  later on 2026-12-15 (pass); see the final sidebar entry below.
+- On 2026-12-15 an operator re-ran the two remaining sidebar cases:
+  S018-reference-picker passed in
+  [`2026-12-15T11-27-32-336Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-15T11-27-32-336Z.jsonl)
+  and S021-extras passed in
+  [`2026-12-15T11-28-59-019Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-15T11-28-59-019Z.jsonl).
+  Together with the full 2026-12-15 walk and the five-case re-check, every case
+  S001–S030 now has a passing human verdict; no case is skipped or pending.
+  R-73, R-84 and R-92 are marked `Done` in [`ROADMAP.md`](ROADMAP.md). The
+  deterministic gate was green at each fix (`NO_COLOR=1 make verify` passed
+  710/710 checks across 55 specs, docs coverage 229 files, `git diff --check`
+  clean, health green). No new walk is claimed by this documentation closure.
 
 ---
 

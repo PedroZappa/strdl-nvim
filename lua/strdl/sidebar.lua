@@ -217,6 +217,19 @@ local function ensure_hover_highlight()
   end
 end
 
+--- Define the comment highlight used by wrapped code floats.
+--
+-- Wrapped comment rows no longer start with `//`, so parser captures alone
+-- would colour their continuations like code. `default = true` lets the user's
+-- theme win; safe to call repeatedly.
+-- @note Takes no parameters and returns nothing.
+-- @private
+local function ensure_comment_highlight()
+  if vim.fn.hlexists('StrdlFloatComment') == 0 then
+    vim.api.nvim_set_hl(0, 'StrdlFloatComment', { link = 'Comment', default = true })
+  end
+end
+
 --- Define all sidebar and float highlight groups when absent.
 --
 -- Covers headers, selected and unselected tabs, separators, folders, filters,
@@ -409,8 +422,9 @@ end
 -- @param string[] lines Rendered float lines.
 -- @param number|nil first First example line.
 -- @param number|nil last Last example line.
+-- @param table|nil comment_rows Set of wrapped rows belonging to comment lines; those rows stay comment-coloured.
 -- @private
-local function apply_example_highlights(bufnr, lines, first, last)
+local function apply_example_highlights(bufnr, lines, first, last, comment_rows)
   if not first or not last or first > last or first > #lines then
     return
   end
@@ -436,16 +450,31 @@ local function apply_example_highlights(bufnr, lines, first, last)
           if capture then
             local srow, scol, erow, ecol = node:range()
             if srow >= 0 and erow + first <= last + 1 then
-              pcall(vim.api.nvim_buf_set_extmark, bufnr, CODE_NS, srow + first - 1, scol, {
-                end_row = erow + first - 1,
-                end_col = ecol,
-                hl_group = '@' .. capture,
-                -- Outrank the float's markdown highlights; keep query priority.
-                priority = 200 + (tonumber(metadata and metadata.priority) or 0),
-              })
+              local row = srow + first - 1
+              -- A wrapped comment continuation has no `//`, so the parser can
+              -- mistake it for code. Keep those rows comment-coloured instead.
+              if not (comment_rows and comment_rows[row]) then
+                pcall(vim.api.nvim_buf_set_extmark, bufnr, CODE_NS, row, scol, {
+                  end_row = erow + first - 1,
+                  end_col = ecol,
+                  hl_group = '@' .. capture,
+                  -- Outrank the float's markdown highlights; keep query priority.
+                  priority = 200 + (tonumber(metadata and metadata.priority) or 0),
+                })
+              end
             end
           end
         end
+      end
+    end
+  end
+  if comment_rows and next(comment_rows) ~= nil then
+    ensure_comment_highlight()
+    for row in pairs(comment_rows) do
+      if row >= first - 1 and row <= last then
+        pcall(vim.api.nvim_buf_set_extmark, bufnr, CODE_NS, row, 0, {
+          end_col = #(lines[row + 1] or ''), hl_group = 'StrdlFloatComment', priority = 400,
+        })
       end
     end
   end
@@ -674,18 +703,21 @@ function M.highlight_examples(bufnr, lines)
   end
 end
 
---- Highlight a range of Strudel code lines in a documentation float.
+--- Highlight a range of Strudel code lines in a float buffer.
 --
 -- Replays pinned Tree-sitter captures as extmarks over the given 1-based line
--- range. Text stays plain when no parser or captures are available. Used by the
--- file preview so pattern source reads like a normal Strudel buffer.
+-- range. The lines are read from the buffer itself so a float that wrapped or
+-- merged its source rows cannot shift the marked range. Text stays plain when
+-- no parser or captures are available. Used by the file preview so pattern
+-- source reads like a normal Strudel buffer.
 -- @param bufnr number Float buffer to mark.
--- @param string[] lines Rendered float lines.
 -- @param number first First code line, 1-based.
 -- @param number last Last code line, 1-based.
+-- @param table|nil comment_rows Set of wrapped comment rows to keep plain.
 -- @see strdl.sidebar.highlight_examples
-function M.highlight_code(bufnr, lines, first, last)
-  apply_example_highlights(bufnr, lines, first, last)
+function M.highlight_code(bufnr, first, last, comment_rows)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  apply_example_highlights(bufnr, lines, first, last, comment_rows)
 end
 
 -- Guide floats are plain prose, so the shared float highlighter leaves their
@@ -3549,6 +3581,28 @@ local function wrap_float_lines(lines, width)
   return wrapped
 end
 
+--- Wrap float lines and record the source line behind each wrapped row.
+--
+-- Mirrors `wrap_float_lines` but also returns a 1-based row-to-source index
+-- map. The file preview uses it to keep wrapped comment rows comment-coloured.
+-- @param string[] lines Lines to wrap.
+-- @param number width Available width in bytes.
+-- @return string[] Wrapped lines.
+-- @return table<number,number> Wrapped row to source line index.
+-- @private
+local function wrap_float_lines_indexed(lines, width)
+  local wrapped, source_at = {}, {}
+  for index, line in ipairs(lines) do
+    for _, piece in ipairs(format_strudel_chain(line) or { line }) do
+      for _, part in ipairs(wrap_float_line(piece, width)) do
+        wrapped[#wrapped + 1] = part
+        source_at[#wrapped] = index
+      end
+    end
+  end
+  return wrapped, source_at
+end
+
 --- Open a read-only documentation float with shared highlighting.
 --
 -- Creates and names a scratch buffer, wraps lines, merges tags and applies
@@ -4515,8 +4569,8 @@ end
 -- has something to insert. Handles both bare and dot-prefixed method names.
 -- @param table entry Reference entry with optional `params`.
 -- @return string|nil Chain call, or nil for an empty name.
--- @private
-local function fallback_chain(entry)
+-- @see strdl.reference_picker
+function M.fallback_chain(entry)
   local name = tostring(entry.name or '')
   if name == '' then
     return nil
@@ -4583,7 +4637,7 @@ local function insert_example(word)
     vim.api.nvim_put(lines, 'l', true, true)
     return true
   end
-  local chain = fallback_chain(entry)
+  local chain = M.fallback_chain(entry)
   if not chain then
     return false
   end
@@ -4969,16 +5023,19 @@ end
 --
 -- Wraps and highlights the lines in a `nofile`, non-modifiable markdown buffer,
 -- then opens it with the supplied geometry. Wrapping grows the float upward so
--- its anchor stays put.
+-- its anchor stays put. A `code_first` source row highlights the wrapped source
+-- range from the buffer's own lines, so long or merged header rows cannot shift
+-- the Strudel captures onto prose.
 -- @param string[] lines Lines to display.
 -- @param table placement Editor-relative float configuration.
+-- @param number|nil code_first 1-based source line where Strudel code starts.
 -- @return number Window id of the preview.
 -- @private
-local function open_preview(lines, placement)
+local function open_preview(lines, placement, code_first)
   placement = vim.deepcopy(placement)
   local width = math.max(8, placement.width - 2)
   local header_lines, tags = merge_title_tags(lines, width)
-  local wrapped = wrap_float_lines(header_lines, width)
+  local wrapped, source_at = wrap_float_lines_indexed(header_lines, width)
   -- Wrapping can add screen lines; grow upward so the float keeps its anchor.
   local bottom = placement.row + placement.height
   placement.height = math.min(#wrapped, math.max(4, vim.o.lines - 2))
@@ -5000,6 +5057,22 @@ local function open_preview(lines, placement)
   skip[#skip + 1] = { first, last }
   apply_return_highlights(bufnr, wrapped)
   apply_key_value_highlights(bufnr, wrapped, skip)
+  if type(code_first) == 'number' and code_first > 1 and code_first <= #header_lines then
+    -- Count the wrapped header rows before the source begins: wrapping a long
+    -- path or merging a title shifts code down from its source row.
+    local header_wrapped = wrap_float_lines(vim.list_slice(header_lines, 1, code_first - 1), width)
+    local wrapped_first = #header_wrapped + 1
+    -- Track which wrapped rows came from comment source lines: wrapping drops
+    -- the `//` prefix from continuation rows, so they need a comment override.
+    local comment_rows = {}
+    for row = wrapped_first, #wrapped do
+      local source = header_lines[source_at[row]] or ''
+      if source:match('^%s*//') then
+        comment_rows[row - 1] = true
+      end
+    end
+    M.highlight_code(bufnr, wrapped_first, #wrapped, comment_rows)
+  end
   local winid = vim.api.nvim_open_win(bufnr, false, placement)
   vim.wo[winid].number = false
   vim.wo[winid].relativenumber = false
@@ -5240,7 +5313,9 @@ local function open_file_preview(path)
   close_preview()
   close_hover()
   local lines = file_preview_lines(path)
-  local winid = open_preview(lines, hover_placement(lines))
+  -- Source begins at line 6 of `file_preview_lines`; open_preview maps that
+  -- source row onto the wrapped float buffer before applying the captures.
+  local winid = open_preview(lines, hover_placement(lines), 6)
   if not winid then
     return false
   end
@@ -5248,7 +5323,6 @@ local function open_file_preview(path)
   state.preview_buf = vim.api.nvim_win_get_buf(winid)
   state.preview_path = path
   highlight_float_keys(state.preview_buf, { 'p/P', 'Enter' })
-  M.highlight_code(state.preview_buf, lines, 6, #lines)
   return true
 end
 
@@ -6264,8 +6338,8 @@ end
 
 --- Resize the open sidebar and reflow its content.
 --
--- Clamps the width to 20-100, applies it to the window and rebuilds so
--- wrapped notes and method columns reflow.
+-- Clamps the width to the readable minimum (36) and at most 100, applies it to
+-- the window and rebuilds so wrapped notes and method columns reflow.
 -- @param number width Requested width.
 -- @return boolean True when the sidebar was open and resized.
 function M.resize(width)
@@ -6281,23 +6355,31 @@ end
 
 --- Adopt an externally changed sidebar window width.
 --
--- Compares the window width to `state.width` and updates state when it differs,
--- so external `:vertical resize` and drags are reflected in the next rebuild.
--- @return boolean True when the stored width changed.
+-- Compares the window width to `state.width` and enforces the same clamp as
+-- `M.resize`, so a native separator drag or external `:vertical resize` cannot
+-- leave the window narrower than the readable minimum. Returns true whenever
+-- the stored width or the window itself changed, so the caller can reflow.
+-- @return boolean True when the stored width or window width changed.
 -- @private
 local function sync_width()
   if not M.is_open() then
     return false
   end
   local width = vim.api.nvim_win_get_width(state.winid)
-  if type(width) == 'number' then
-    local clamped = clamp_width(width)
-    if clamped ~= state.width then
-      state.width = clamped
-      return true
-    end
+  if type(width) ~= 'number' then
+    return false
   end
-  return false
+  local clamped = clamp_width(width)
+  if clamped ~= width then
+    -- Native mouse drags bypass the buffer-local <LeftDrag> mapping and can
+    -- set any width. Apply the clamp to the window, not just to state.
+    pcall(vim.api.nvim_win_set_width, state.winid, clamped)
+  end
+  if clamped ~= state.width then
+    state.width = clamped
+    return true
+  end
+  return clamped ~= width
 end
 
 -- open() deliberately leaves the cursor in the calling window. Commands that
@@ -6439,6 +6521,7 @@ function M.open(opts)
   vim.api.nvim_create_autocmd('WinLeave', {
     group = state.win_augroup, buffer = state.bufnr, callback = function()
       close_hover()
+      close_sound_float()
       close_preview()
     end,
   })

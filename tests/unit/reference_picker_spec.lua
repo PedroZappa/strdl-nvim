@@ -315,4 +315,116 @@ test.run('reference picker highlights example code in its preview', function()
   vim.api.nvim_buf_delete(code_buf, { force = true })
 end)
 
+test.run('fuzzy picker marks the selected result after committing the query', function()
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  test.eq(picker.fuzzy_pick({ bufnr = code_buf, filter = 'note' }), true, 'picker opens')
+  local picker_buf = vim.fn.bufnr('strdl://reference/picker')
+  test.ok(vim.api.nvim_buf_is_valid(picker_buf), 'picker buffer exists')
+
+  -- Enter leaves insert mode; navigation must still show which row is selected.
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
+    if mapping.lhs == '<CR>' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  local next_result
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'n')) do
+    if mapping.lhs == 'j' and type(mapping.callback) == 'function' then
+      next_result = mapping.callback
+      break
+    end
+  end
+  test.ok(next_result ~= nil, 'j moves the selection after commit')
+  next_result()
+
+  test.eq(vim.fn.hlexists('StrdlPickerSelected'), 1, 'selection highlight group is defined')
+  local ns = vim.api.nvim_get_namespaces()['strdl_reference_picker']
+  test.ok(ns ~= nil, 'picker namespace exists')
+  local selected
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(picker_buf, ns, 0, -1, { details = true })) do
+    if mark[4].hl_group == 'StrdlPickerSelected' then selected = mark break end
+  end
+  test.ok(selected ~= nil, 'selected row uses the visible picker group')
+  test.ok(type(selected[2]) == 'number' and selected[2] >= 1,
+    'a result row, not the prompt, is highlighted')
+
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'n')) do
+    if mapping.lhs == 'q' and type(mapping.callback) == 'function' then
+      mapping.callback()
+      break
+    end
+  end
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
+test.run('fuzzy picker inserts with <C-i> before the query is committed', function()
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, { 'note("c4")' })
+  test.eq(picker.fuzzy_pick({ bufnr = code_buf, filter = 'nt' }), true, 'picker opens')
+  local picker_buf = vim.fn.bufnr('strdl://reference/picker')
+  local insert
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'i')) do
+    if mapping.lhs:upper() == '<C-I>' and type(mapping.callback) == 'function' then
+      insert = mapping.callback
+      break
+    end
+  end
+  test.ok(insert ~= nil, '<C-i> is mapped while the prompt has focus')
+  insert()
+  local inserted = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
+  local found = false
+  for _, line in ipairs(inserted) do
+    if line:find('note("c a f e")', 1, true) then found = true end
+  end
+  test.eq(found, true, '<C-i> inserts the selected example without committing first')
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
+test.run('reference picker rows carry params for the chain fallback', function()
+  local row = picker.available({ filter = 'note' })[1]
+  test.ok(row ~= nil, 'note is in the catalogue')
+  test.ok(type(row.params) == 'table', 'available rows keep declared parameters')
+  local fuzzy = picker.fuzzy_entries('note')[1]
+  test.ok(fuzzy ~= nil, 'note is in the fuzzy catalogue')
+  test.ok(type(fuzzy.params) == 'table', 'fuzzy rows keep declared parameters')
+end)
+
+test.run('reference picker inserts a chain call when the entry has no example', function()
+  local bufnr = vim.api.nvim_create_buf(true, true)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'note("c4")' })
+  local entry = {
+    name = 'wtattack', examples = {},
+    params = { { name = 'time', type = 'number | Pattern' } },
+  }
+  test.eq(picker.load(entry, { action = 'insert_example', bufnr = bufnr }), true,
+    'a method without a documented example still inserts')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(lines[#lines], '.wtattack(1)', 'the generated chain is inserted')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('fuzzy picker <C-i> inserts a chain for a row without examples', function()
+  local code_buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(code_buf, 0, -1, false, { 'note("c4")' })
+  test.eq(picker.fuzzy_pick({ bufnr = code_buf, filter = 'gain' }), true, 'picker opens')
+  local picker_buf = vim.fn.bufnr('strdl://reference/picker')
+  local insert
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(picker_buf, 'n')) do
+    if mapping.lhs:upper() == '<C-I>' and type(mapping.callback) == 'function' then
+      insert = mapping.callback
+      break
+    end
+  end
+  test.ok(insert ~= nil, '<C-i> is mapped in normal mode')
+  insert()
+  local lines = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
+  local found = false
+  for _, line in ipairs(lines) do
+    if line:find('.gain()', 1, true) then found = true end
+  end
+  test.eq(found, true, '<C-i> inserts the generated chain at the code buffer')
+  vim.api.nvim_buf_delete(code_buf, { force = true })
+end)
+
 test.finish()

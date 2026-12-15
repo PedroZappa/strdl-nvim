@@ -1021,8 +1021,10 @@ see docs/COMMANDS.md.
                                    preview shows method detail with highlighted
                                    examples. Enter finishes filtering without
                                    closing the picker; j/k or <Up>/<Down> then
-                                   scroll the results, <CR> shows the entry and
-                                   <C-i> inserts its first example.
+                                   scroll the results with the selected row visibly highlighted,
+                                   <CR> shows the entry and
+                                   <C-i> inserts its first example, or a
+                                   generated chain call when it has none.
 :StrdlInfo                         Show session, LSP, parser, and runtime status in
                                     the read-only strdl://info scratch buffer with
                                     Dashboard-style highlights; q or <Esc> returns
@@ -1122,6 +1124,7 @@ statusline, history, and log view helpers:
   strdl.sidebar.expand_node(id)  -- expand a pattern folder or reference category
   strdl.sidebar.collapse_node(id) -- collapse a pattern folder or reference category
   strdl.sidebar.add_custom_map() -- prompt for a session-only custom sample map URL
+  strdl.sidebar.fallback_chain(entry) -- type-derived call for a method without an example
 
   strdl.export_wav({ path = nil, session = nil })
   strdl.export_png({ path = nil, source = 'draw', window = nil })

@@ -5,18 +5,19 @@
 authorized. This plan extends the native sidebar delivered by R-63/R-84; it
 does not reopen ADR-0040 or ADR-0043's rejection of a neo-tree custom source.
 
-**Status:** In progress (2026-12-12). Phases 1–3 are implemented and their
-deterministic checks pass; Phase 4 documentation is updated and the validation
+**Status:** Done (2026-12-15). Phases 1–3 are implemented with passing
+deterministic checks; Phase 4 documentation is updated and the validation
 results are recorded in [`TEST_PLAN.md`](TEST_PLAN.md). The manual sidebar
-checklist has not been executed, so R-92 is not Done.
+checklist was executed on 2026-12-15 with all S001–S030 cases passing, so R-92
+is Done.
 
 ## Mapping to the roadmap
 
 | Item | Role | State |
 | --- | --- | --- |
-| R-92 | Owns this work (tree, extras, window QoL) | In progress (phases 1–3 implemented; manual checklist pending) |
+| R-92 | Owns this work (tree, extras, window QoL) | Done (2026-12-15; manual checklist passed) |
 | ADR-0047 | Design authority and approval gate | Accepted (2026-12-12) |
-| R-73 / R-84 | Existing sidebar content and tab work | In progress |
+| R-73 / R-84 | Existing sidebar content and tab work | Done (2026-12-15) |
 | ADR-0040 / ADR-0043 | Native sidebar, no third-party dependency | Accepted dependencies |
 
 ## Phase 0 — Governance (exit: ADR + roadmap + plan exist)
@@ -96,8 +97,9 @@ stability, and state preservation across toggle.
   0 fail, 0 skip, 2 note); the second recorded all 22 cases (18 pass, 2 fail,
   2 skip, 7 note). S007's `E5101` timer error and S011's recursive mouse click
   were reproduced headlessly and fixed with failures-first regressions. Open
-  notes (S003/S005/S013/S014/S015/S016/S021) and skips (S005/S015) keep R-92
-  In progress.
+  notes (S003/S005/S013/S014/S015/S016/S021) and skips (S005/S015) were
+  resolved in later passes; the 2026-12-15 walk recorded in `TEST_PLAN.md`
+  closes R-92 with all cases passing.
 
 ## Deviations from ADR-0043
 

@@ -871,7 +871,8 @@ picker when Telescope is not installed: type a query to narrow results while
 the preview shows method detail with the same key-label highlighting as the
 sidebar floats. Enter finishes filtering without closing the picker;
 `j`/`k` or `<Up>`/`<Down>` then scroll the results, `<CR>` shows the entry,
-and `<C-i>` inserts its first example at the cursor. Snippet and sample pickers keep the
+and `<C-i>` inserts its first example at the cursor, or a generated chain call
+built from the argument types when the entry has no example. Snippet and sample pickers keep the
 `vim.ui.select` fallback. See ADR-0043 and
 `docs/SIDEBAR_TABS_PLAN.md`.
 

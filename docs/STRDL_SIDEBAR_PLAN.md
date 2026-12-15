@@ -24,7 +24,7 @@ change to the editor engine boundaries from ADR-0032.
 | Item | Role | State |
 | --- | --- | --- |
 | R-63 | Owned this work; phases below refine it | Done (archived 2026-12-09) |
-| R-73 | Release-readiness follow-up for sidebar content and UX | In progress |
+| R-73 | Release-readiness follow-up for sidebar content and UX | Done (2026-12-15) |
 | ADR-0040 | Design authority and approval gate | Accepted 2026-12-09 |
 | ADR-0032 | Editor engine boundaries remain unchanged | Accepted dependency |
 | ADR-0039 | Reference dataset source | Accepted dependency |

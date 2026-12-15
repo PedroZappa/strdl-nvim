@@ -78,7 +78,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make spectrum-parity` | Wizard ready; no human verdicts recorded | [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md), R-88 |
 | `make spiral-parity` | Wizard ready; no human verdicts recorded | [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md), R-89 |
 | `make visual-matrix` | 123 cases generated; no human verdicts recorded | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
-| `make sidebar-manual` | Wizard ready; no human verdicts recorded | R-73, R-84, R-86 |
+| `make sidebar-manual` | Passed 2026-12-15 (S001–S030 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-73, R-84, R-86 |
 
 | Widget | Deterministic coverage | Operator walk | Real settings check | Item |
 | --- | --- | --- | --- | --- |
@@ -156,13 +156,12 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-73 — Finish the native Strudel resource sidebar
 
-- [ ] **Status:** In progress (P0). This is the highest-priority feature gap
-  for v1.0.0. Code, tests, and docs are updated, including the Case003
-  refinements (no redundant detail window on `<CR>`, hover cleanup on sidebar
-  close/pattern open, editable settings, display-only network sample maps, and
-  `:StrdlVisual` gating), and the response wizard
-  `scripts/sidebar-manual.mjs` is prepared; the manual interaction checklist in
-  `TEST_PLAN.md` has not been executed, so the item is not Done.
+- [x] **Status:** Done (2026-12-15). Code, tests and docs are reconciled with
+  ADR-0040/0041/0043, including the Case003 refinements (no redundant detail
+  window on `<CR>`, hover cleanup on sidebar close/pattern open, editable
+  settings, display-only network sample maps, and `:StrdlVisual` gating). The
+  `make sidebar-manual` wizard was walked by an operator; all S001–S030 cases
+  now have passing human verdicts recorded in `TEST_PLAN.md`.
 - **Problem:** R-63 / [ADR-0040](adr/0040-strudel-resource-sidebar.md) delivered
   the sidebar (originally opt-in, now enabled by default per ADR-0043), but its
   shipped content was not reconciled with
@@ -171,8 +170,8 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   recommends native text, Kitty/Sixel/ueberzugpp, and tmux unicode
   placeholders. The Live set section shows only state/provider/consent, not the
   planned recent evals. `STRDL_SIDEBAR_PLAN.md` is already marked as a
-  historical implementation plan. A manual UX checklist is now recorded in
-  `TEST_PLAN.md` but has not been executed.
+  historical implementation plan. A manual UX checklist is recorded in
+  `TEST_PLAN.md` and was executed on 2026-12-15 with all cases passing.
 - **Outcome:** the sidebar matches ADR-0040, ADR-0041, and ADR-0043, keeps
   `reference.sidebar.enable = true` by default with no default mapping, and its
   sections, filter, doc/example actions, and teardown paths are verified.
@@ -194,10 +193,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   - `NO_COLOR=1 make verify` and `git diff --check` green.
 - **Evidence/owner:** [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua),
   [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0040.
-- Remaining sub-items:
-  - [ ] **Agent** — Confirm the reconciled sidebar content, docs, and bounded recent-eval lines pass `NO_COLOR=1 make verify` and `git diff --check` at the release commit.
-  - [ ] **Operator** — Execute `make sidebar-manual` (S001–S030) and record pass/fail/skip/note JSONL in [`TEST_PLAN.md`](TEST_PLAN.md); the latest runs left S001-open, S003-detail and S006-filter needing fresh verdicts, and S024–S030 have no verdict yet.
-  - [ ] **Agent** — Fix each reported failure with a failures-first regression, re-run `NO_COLOR=1 make verify`, then mark R-73 `Done` with the recorded evidence.
+- Completed sub-items:
+  - [x] **Agent** — Reconciled sidebar content, docs and bounded recent-eval lines; `NO_COLOR=1 make verify` and `git diff --check` green at the release candidate.
+  - [x] **Operator** — Executed `make sidebar-manual` (S001–S030) and recorded pass/fail/skip/note JSONL in [`TEST_PLAN.md`](TEST_PLAN.md); every case now has a passing verdict.
+  - [x] **Agent** — Fixed each reported failure with a failures-first regression, re-ran `NO_COLOR=1 make verify`, and marked R-73 `Done` with the recorded evidence.
 
 #### R-74 — Verify the current tooling pins with real LSP and ABI checks
 
@@ -377,11 +376,11 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-84 — Tabbed native sidebar with five sections
 
-- [ ] **Status:** In progress (P1). Design accepted in
+- [x] **Status:** Done (2026-12-15). Design accepted in
   [ADR-0043](adr/0043-tabbed-native-sidebar.md); phases in
-  [`SIDEBAR_TABS_PLAN.md`](SIDEBAR_TABS_PLAN.md). Phases 1–4 are implemented and
-  covered by the deterministic gate; the manual tab checklist is not executed,
-  so the item is not Done.
+  [`SIDEBAR_TABS_PLAN.md`](SIDEBAR_TABS_PLAN.md). Phases 1–5 are implemented and
+  covered by the deterministic gate; the operator tab checklist
+  (`make sidebar-manual`, S001–S030) was executed with all cases passing.
 - **Problem:** R-63 shipped a four-section sidebar (originally opt-in, now
   enabled by default per ADR-0043), but it has no neo-tree-like tab row and
   cannot reach local patterns, a sound bank, a runtime console, or a settings
@@ -416,10 +415,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
     recorded before the item is `Done`.
 - **Evidence/owner:** [`docs/SIDEBAR_TABS_PLAN.md`](SIDEBAR_TABS_PLAN.md),
   [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0043.
-- Remaining sub-items:
-  - [ ] **Agent** — Keep the failures-first tab, section, settings-edit and web-REPL-row specs in the deterministic gate; re-run `NO_COLOR=1 make verify` and `git diff --check` at the release candidate.
-  - [ ] **Operator** — Execute the manual tab checklist via `make sidebar-manual` (S001–S030, including `<Tab>` / `<S-Tab>`, `<CR>`, `<LeftMouse>`, counted `5j`/`3k` motions, and `:StrdlSidebar` leaving the cursor in the sidebar on open) and record verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Agent** — Resolve reported failures with regressions, then mark R-84 `Done` with the recorded verdicts.
+- Completed sub-items:
+  - [x] **Agent** — Kept the failures-first tab, section, settings-edit and web-REPL-row specs in the deterministic gate; `NO_COLOR=1 make verify` and `git diff --check` green at the release candidate.
+  - [x] **Operator** — Executed the manual tab checklist via `make sidebar-manual` (S001–S030, including `<Tab>` / `<S-Tab>`, `<CR>`, `<LeftMouse>`, counted `5j`/`3k` motions, and `:StrdlSidebar` leaving the cursor in the sidebar on open) and recorded verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] **Agent** — Resolved reported failures with regressions, then marked R-84 `Done` with the recorded verdicts.
 
 #### R-86 — Run and record the operator opt-in checks
 
@@ -701,9 +700,9 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 #### R-92 — Neo-tree-like native sidebar: tree, extras, window QoL
 
-- [ ] **Status:** In progress (P1). Implementation and deterministic tests are
-  complete (2026-12-12); the manual sidebar checklist has not been executed, so
-  the item is not Done.
+- [x] **Status:** Done (2026-12-15). Implementation and deterministic tests were
+  completed 2026-12-12; the manual sidebar checklist was executed on 2026-12-15
+  with all cases passing, so the item is Done.
 - **Problem:** the native sidebar (ADR-0040/0043) is a flat, bounded text surface.
   It lacks expand/collapse, explorer-style extras, and the window polish users
   expect from neo-tree. A neo-tree custom source was rejected twice because it
@@ -724,10 +723,10 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 - **Evidence/owner:** [`SIDEBAR_TREE_PLAN.md`](SIDEBAR_TREE_PLAN.md),
   [`ADR-0047`](adr/0047-neotree-like-native-sidebar.md),
   [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua).
-- Remaining sub-items:
-  - [ ] **Agent** — Keep the failures-first tree, extras and window-QoL specs in the gate; re-run `NO_COLOR=1 make verify` and `git diff --check` at the release candidate.
-  - [ ] **Operator** — Execute a fresh sidebar checklist via `make sidebar-manual` for S001-open, S003-detail, S006-filter, the open S015 note, and S024–S030; record verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Agent** — Resolve any reported failure with a regression and mark R-92 `Done` only with clean verdicts.
+- Completed sub-items:
+  - [x] **Agent** — Kept the failures-first tree, extras and window-QoL specs in the gate; `NO_COLOR=1 make verify` and `git diff --check` green at the release candidate.
+  - [x] **Operator** — Executed the fresh sidebar checklist via `make sidebar-manual` for S001-open, S003-detail, S006-filter, the S015 note and S024–S030, and recorded verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] **Agent** — Resolved every reported failure with a regression and marked R-92 `Done` with clean verdicts.
 
 #### R-93 — Reference entries for the remaining visual methods
 

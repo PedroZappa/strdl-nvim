@@ -56,6 +56,12 @@ test.run('saving a tracked pattern refreshes its local git marker', function()
   vim.api.nvim_exec_autocmds('BufWritePost', { buffer = buf })
   test.eq(marked(), true, 'a save refreshes the modified marker')
 
+  -- Git status is re-read on every save, so a later clean status must remove a
+  -- marker left by an earlier write rather than leaving stale git info.
+  dirty = false
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = buf })
+  test.eq(marked(), false, 'a subsequent save clears the stale marker')
+
   sidebar.close()
   vim.api.nvim_buf_delete(buf, { force = true })
   vim.fn.glob = original_glob

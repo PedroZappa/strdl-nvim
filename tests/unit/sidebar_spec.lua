@@ -1037,6 +1037,31 @@ test.run('examples in prose floats are highlighted with Strudel captures', funct
   reference.setup({ path = fixture })
 end)
 
+test.run('hover floats keep relative line numbers off', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  local original = vim.api.nvim_get_current_win()
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40 })
+  local winid = sidebar.open()
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if is_row(line, 'note') then row = index break end
+  end
+  test.ok(row ~= nil, 'reference row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  test.eq(sidebar.hover(), true, 'hover opens for the reference row')
+  local hover = new_float(before)
+  test.ok(hover ~= nil, 'hover float exists')
+  test.eq(vim.wo[hover].number, false, 'hover float has no absolute numbers')
+  test.eq(vim.wo[hover].relativenumber, false, 'hover float has no relative numbers')
+  vim.api.nvim_win_close(hover, true)
+  vim.api.nvim_set_current_win(original)
+  sidebar.close()
+end)
+
 --- Collect field extmarks on a 1-based row of a float.
 -- @param bufnr bufnr Float buffer whose marks are read.
 -- @param row number 1-based row to filter marks by.
@@ -1963,6 +1988,28 @@ test.run('dragging the sidebar left edge resizes it', function()
   test.eq(vim.api.nvim_win_get_width(winid), 50, 'a drag inside the body does not resize')
   vim.fn.getmousepos = original_mouse
   vim.fn.win_screenpos = original_screenpos
+  sidebar.close()
+end)
+
+test.run('an external window resize below the minimum is clamped', function()
+  sidebar.setup({ enable = true, width = 54 })
+  local winid = sidebar.open()
+  test.ok(winid ~= nil, 'sidebar opened for clamp test')
+  -- A native separator drag resizes the window without going through the
+  -- buffer-local <LeftDrag> mapping. Simulate one WinResized notification.
+  local original_width = vim.api.nvim_win_get_width
+  local simulated = true
+  vim.api.nvim_win_get_width = function(win)
+    if win == winid and simulated then
+      simulated = false
+      return 20
+    end
+    return original_width(win)
+  end
+  vim.api.nvim_exec_autocmds('WinResized', {})
+  vim.api.nvim_win_get_width = original_width
+  test.eq(vim.api.nvim_win_get_width(winid), 36, 'the window itself is clamped to the minimum')
+  test.eq(sidebar.status().width, 36, 'status tracks the clamped width')
   sidebar.close()
 end)
 
@@ -7030,16 +7077,43 @@ test.run('inserting a sound closes its hover float', function()
   sidebar.close()
 end)
 
-test.run('pattern file preview highlights its Strudel source', function()
+test.run('leaving the sidebar closes an open sound float', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
-  local path = fixture:gsub('reference.json$', 'sidebar/checklist.strudel')
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, default_section = 'sounds' })
+  local winid = sidebar.open()
+  local bufnr = vim.api.nvim_win_get_buf(winid)
+  local row = sound_row(bufnr, 'sine')
+  test.ok(row ~= nil, 'synth row is available')
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+  test.eq(sidebar.hover(), true, 'synth float opens')
+  local float = new_float(before)
+  test.ok(float ~= nil, 'sound float exists')
+  vim.api.nvim_exec_autocmds('WinLeave', { buffer = bufnr })
+  test.eq(vim.api.nvim_win_is_valid(float), false, 'leaving the sidebar closes the sound float')
+  sidebar.close()
+end)
+
+test.run('pattern file preview highlights its wrapped Strudel source', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  local base = vim.fn.tempname()
+  vim.fn.mkdir(base, 'p')
+  -- A long header path wraps, so the source no longer starts at its line 6.
+  local path = base .. '/' .. string.rep('a', 70) .. '.strudel'
+  local handle = io.open(path, 'w')
+  test.ok(handle ~= nil, 'long-named pattern file was created')
+  handle:write('note("c4 e4")\n')
+  handle:close()
   local workspace = require('strdl.workspace')
   local original_root = workspace.root
   local original_trusted = workspace.is_trusted
   local original_glob = vim.fn.glob
   local original_readable = vim.fn.filereadable
-  workspace.root = function() return vim.fs.dirname(path) end
+  workspace.root = function() return base end
   workspace.is_trusted = function() return true end
   vim.fn.glob = function() return { path } end
   vim.fn.filereadable = function(candidate) return candidate == path and 1 or 0 end
@@ -7049,21 +7123,94 @@ test.run('pattern file preview highlights its Strudel source', function()
   local winid = sidebar.open()
   local row
   for index, line in ipairs(sidebar.build()) do
-    if line:find('checklist.strudel', 1, true) then row = index break end
+    if line:find('checklist', 1, true) or line:find(string.rep('a', 8), 1, true) then row = index break end
   end
   test.ok(row ~= nil, 'a pattern file row is available')
-  local original = sidebar.highlight_code
-  local calls = {}
-  sidebar.highlight_code = function(target, lines, first, last)
-    calls[#calls + 1] = { target = target, first = first, last = last, lines = lines }
-  end
   vim.api.nvim_set_current_win(winid)
   vim.api.nvim_win_set_cursor(winid, { row, 0 })
-  test.eq(sidebar.preview(), true, 'file preview opens')
-  sidebar.highlight_code = original
-  test.ok(#calls > 0, 'preview highlights source lines')
-  test.eq(calls[1].first, 6, 'highlight starts at the first file line')
+
+  with_code_capture(function()
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.preview(), true, 'file preview opens')
+    local preview_win = new_float(before)
+    test.ok(preview_win ~= nil, 'file preview float exists')
+    local preview_buf = vim.api.nvim_win_get_buf(preview_win)
+    local lines = vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false)
+    local code_row
+    for index, line in ipairs(lines) do
+      if line:find('note(', 1, true) then code_row = index break end
+    end
+    test.ok(code_row ~= nil, 'source is visible in the preview')
+    test.ok(code_row > 6, 'the long header wrapped the source below its source row')
+    -- Extmark rows are zero-based; code_row is a one-based buffer line index.
+    local marks = code_marks_at(preview_buf, code_row - 1)
+    test.ok(#marks >= 1, 'Strudel capture lands on the wrapped source row')
+    test.eq(marks[1][4].hl_group, '@string', 'capture uses the Strudel query group')
+  end)
   sidebar.close()
+  os.remove(path)
+  vim.fn.glob = original_glob
+  vim.fn.filereadable = original_readable
+  workspace.is_trusted = original_trusted
+  workspace.root = original_root
+end)
+
+test.run('wrapped comment rows in a preview stay comment-coloured', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  local base = vim.fn.tempname()
+  vim.fn.mkdir(base, 'p')
+  local path = base .. '/comments.strudel'
+  local comment = '// ' .. string.rep('note gain ', 12)
+  local handle = io.open(path, 'w')
+  test.ok(handle ~= nil, 'comment-heavy pattern file was created')
+  handle:write(comment .. '\n' .. 'note("c4")\n')
+  handle:close()
+  local workspace = require('strdl.workspace')
+  local original_root = workspace.root
+  local original_trusted = workspace.is_trusted
+  local original_glob = vim.fn.glob
+  local original_readable = vim.fn.filereadable
+  workspace.root = function() return base end
+  workspace.is_trusted = function() return true end
+  vim.fn.glob = function() return { path } end
+  vim.fn.filereadable = function(candidate) return candidate == path and 1 or 0 end
+
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 56, default_section = 'patterns' })
+  local winid = sidebar.open()
+  local row
+  for index, line in ipairs(sidebar.build()) do
+    if line:find('comments.strudel', 1, true) then row = index break end
+  end
+  test.ok(row ~= nil, 'a pattern file row is available')
+  vim.api.nvim_set_current_win(winid)
+  vim.api.nvim_win_set_cursor(winid, { row, 0 })
+
+  with_code_capture(function()
+    local before = vim.api.nvim_tabpage_list_wins(0)
+    test.eq(sidebar.preview(), true, 'file preview opens')
+    local preview_buf = vim.api.nvim_win_get_buf(new_float(before))
+    local lines = vim.api.nvim_buf_get_lines(preview_buf, 0, -1, false)
+    local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_code']
+    local wrapped_rows = 0
+    for index, line in ipairs(lines) do
+      if line:find('note gain', 1, true) then
+        wrapped_rows = wrapped_rows + 1
+        local comment_mark, code_mark = false, false
+        for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(preview_buf, ns,
+          { index - 1, 0 }, { index, 0 }, { details = true })) do
+          if mark[4].hl_group == 'StrdlFloatComment' then comment_mark = true end
+          if mark[4].hl_group == '@string' then code_mark = true end
+        end
+        test.eq(comment_mark, true, 'wrapped comment row is comment-coloured')
+        test.eq(code_mark, false, 'wrapped comment row has no Strudel code capture')
+      end
+    end
+    test.ok(wrapped_rows > 1, 'the long comment wrapped into several rows')
+  end)
+  sidebar.close()
+  os.remove(path)
   vim.fn.glob = original_glob
   vim.fn.filereadable = original_readable
   workspace.is_trusted = original_trusted

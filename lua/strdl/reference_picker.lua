@@ -14,6 +14,21 @@ local notify = require('strdl.notify')
 
 local PICKER_NS = vim.api.nvim_create_namespace('strdl_reference_picker')
 
+--- Define the selection highlight for the built-in fallback picker.
+--
+-- A dedicated, reverse-video group makes the selected result visible after the
+-- query is committed, when the cursor stays on the prompt row. Uses
+-- `default = true` so a user theme can override it. Safe to call repeatedly.
+-- @note Takes no parameters and returns nothing.
+-- @private
+local function ensure_selection_highlight()
+  if vim.fn.hlexists('StrdlPickerSelected') == 0 then
+    vim.api.nvim_set_hl(0, 'StrdlPickerSelected', {
+      bold = true, reverse = true, fg = '#7ec8e3', default = true,
+    })
+  end
+end
+
 M.ACTIONS = {
   { action = 'show', key = '<CR>', label = 'Show reference detail' },
   { action = 'insert_example', key = '<C-i>', label = 'Insert the first example at the cursor' },
@@ -93,6 +108,7 @@ function M.available(opts)
         description = tostring(entry.description or ''),
         category = tostring(entry.category or 'Pattern'),
         examples = entry.examples or {},
+        params = entry.params or {},
         path = 'reference/' .. name,
       }
     end
@@ -138,7 +154,9 @@ end
 --- Insert an entry's first example into a buffer.
 --
 -- Splits the example on newlines and inserts it at the target buffer's cursor,
--- moving the cursor to the end of the inserted text. Missing examples emit an
+-- moving the cursor to the end of the inserted text. An entry without a
+-- documented example uses the sidebar's generated chain call, so `<C-i>` never
+-- silently does nothing. Entries with neither an example nor a name emit an
 -- INFO notice and fail; invalid buffers fail silently. This only edits text:
 -- nothing is evaluated and no audio is started.
 -- @param table|nil entry Picker row carrying an `examples` list.
@@ -148,6 +166,9 @@ end
 -- @private
 local function insert_example(entry, bufnr)
   local example = entry and type(entry.examples) == 'table' and entry.examples[1] or nil
+  if type(example) ~= 'string' or example == '' then
+    example = sidebar.fallback_chain(entry or {})
+  end
   if type(example) ~= 'string' or example == '' then
     notify.safe('strdl.nvim: no example is available for ' .. tostring(entry and entry.name),
       vim.log.levels.INFO, { title = 'strdl.nvim' })
@@ -228,6 +249,7 @@ function M.fuzzy_entries(query)
         description = tostring(entry.description or ''),
         category = tostring(entry.category or 'Pattern'),
         examples = entry.examples or {},
+        params = entry.params or {},
         path = 'reference/' .. tostring(entry.name),
       }
     end
@@ -343,9 +365,10 @@ function M.fuzzy_pick(opts)
     vim.api.nvim_buf_set_lines(picker_buf, 1, -1, false, lines)
     render_tick = vim.api.nvim_buf_get_changedtick(picker_buf)
     vim.api.nvim_buf_clear_namespace(picker_buf, PICKER_NS, 0, -1)
+    ensure_selection_highlight()
     if selected > 0 and lines[selected] then
       vim.api.nvim_buf_set_extmark(picker_buf, PICKER_NS, selected, 0, {
-        end_col = #lines[selected], hl_group = 'StrdlHoverTitle',
+        end_col = #lines[selected], hl_group = 'StrdlPickerSelected', priority = 100,
       })
     end
     local preview_lines = M.preview_lines(entries[selected]) or { 'No reference detail.' }
@@ -431,6 +454,10 @@ function M.fuzzy_pick(opts)
   vim.keymap.set('n', '<CR>', function() finish(opts.action or 'show') end,
     vim.tbl_extend('force', opts_map, { desc = 'Show the selected reference entry' }))
   vim.keymap.set('n', '<C-i>', function() finish('insert_example') end,
+    vim.tbl_extend('force', opts_map, { desc = 'Insert the selected example' }))
+  -- The insert action must not depend on having committed the filter first:
+  -- <C-i> works while the query prompt still has focus as well.
+  vim.keymap.set('i', '<C-i>', function() finish('insert_example') end,
     vim.tbl_extend('force', opts_map, { desc = 'Insert the selected example' }))
   vim.keymap.set('i', '<Esc>', function()
     close()

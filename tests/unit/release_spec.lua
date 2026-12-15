@@ -130,7 +130,7 @@ test.run('current-state docs agree on the image backend and release gate', funct
   test.ok(image_plan:find('Historical goal (R-64, pre-ADR-0044)', 1, true) ~= nil,
     'image-only plan marks its renderer historical')
   local tree_plan = read(root .. '/docs/SIDEBAR_TREE_PLAN.md')
-  test.ok(tree_plan:find('In progress (phases 1–3 implemented; manual checklist pending)', 1, true) ~= nil,
+  test.ok(tree_plan:find('Done (2026-12-15; manual checklist passed)', 1, true) ~= nil,
     'sidebar tree plan reports its actual status')
   local canvas_plan = read(root .. '/docs/REAL_CANVAS_INLINE_PLAN.md')
   test.ok(canvas_plan:find('Historical (pre-ADR-0044)', 1, true) ~= nil,
