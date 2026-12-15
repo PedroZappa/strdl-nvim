@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
-import { bold, cyan, dim, green, red, yellow } from './wizard-colors.mjs';
+import { blue, bold, cyan, dim, green, magenta, red, verdict_keys, verdict_prompt, yellow } from './wizard-colors.mjs';
 
 /**
  * Paths and protocol tag for this walk.
@@ -451,7 +451,7 @@ export function render_case_buffer(testCase) {
  */
 function print_case(testCase, index, total) {
   const tier = TIERS.find((item) => item.id === testCase.tier);
-  process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${yellow(`Tier ${testCase.tier} — ${tier.title}`)}: ${cyan(testCase.id)} — ${testCase.title}\n`);
+  process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${blue(`Tier ${testCase.tier} — ${tier.title}`)}: ${cyan(testCase.id)} — ${testCase.title}\n`);
   for (const step of testCase.steps) {
     process.stdout.write(`  ${step}\n`);
   }
@@ -622,7 +622,7 @@ export function select_cases(options, passed = new Set()) {
  * @private
  */
 function summarize(totals, failures, resultsFile) {
-  process.stdout.write(`\n${bold('Result:')} ${green(`${totals.pass} pass`)}, ${red(`${totals.fail} fail`)}, ${yellow(`${totals.skip} skip`)}, ${cyan(`${totals.note} note`)}\n`);
+  process.stdout.write(`\n${bold('Result:')} ${green(`${totals.pass} pass`)}, ${red(`${totals.fail} fail`)}, ${yellow(`${totals.skip} skip`)}, ${magenta(`${totals.note} note`)}\n`);
   if (failures.length > 0) process.stdout.write(`${red('Failures:')} ${failures.join(', ')}\n`);
   process.stdout.write(`${dim('Saved:')} ${resultsFile}\n`);
 }
@@ -671,7 +671,7 @@ async function wizard(options) {
   const failures = [];
   const work_dir = mkdtempSync(join(tmpdir(), 'strdl-spectrum-parity-'));
 
-  process.stdout.write(`Spectrum parity walk: ${cases.length} case(s)\n`);
+  process.stdout.write(`${blue('Spectrum parity walk:')} ${cases.length} case(s)\n`);
   process.stdout.write(`${cyan('Results:')} ${resultsFile}\n`);
   process.stdout.write('Tiers escalate from a baseline frame to stress. Do not skip ahead.\n');
   process.stdout.write('Bar cases need :StrdlEnableAudio; baseline cases do not.\n');
@@ -700,7 +700,7 @@ async function wizard(options) {
 
       let status = null;
       while (status === null) {
-        const answer = (await prompt.question(yellow('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: '))).trim().toLowerCase();
+        const answer = (await prompt.question(verdict_prompt())).trim().toLowerCase();
         if (answer === 'r' || answer === 'relaunch') {
           relaunch_case();
           continue;
@@ -710,7 +710,7 @@ async function wizard(options) {
           return summarize(totals, failures, resultsFile);
         }
         if (answer === 'n' || answer === 'note') {
-          const note = await prompt.question(cyan('  note: '));
+          const note = await prompt.question(magenta('  note: '));
           append_result(resultsFile, { case_id: testCase.id, status: 'note', note });
           totals.note += 1;
           continue;
@@ -719,7 +719,7 @@ async function wizard(options) {
           status = responses[answer];
           continue;
         }
-        process.stdout.write(yellow('  Enter p, f, s, n, r, or q.\n'));
+        process.stdout.write(verdict_keys());
       }
 
       const note = status === 'pass' ? '' : (await prompt.question(dim('  reason (optional): '))).trim();
@@ -755,7 +755,7 @@ export async function main(argv) {
   }
   if (options.list) {
     for (const tier of TIERS) {
-      process.stdout.write(`\n${bold(tier.id)} — ${bold(tier.title)} ${dim(`(${tier.focus})`)}\n`);
+      process.stdout.write(`\n${blue(tier.id)} — ${bold(tier.title)} ${dim(`(${tier.focus})`)}\n`);
       for (const testCase of CASES.filter((item) => item.tier === tier.id)) {
         process.stdout.write(`  ${cyan(testCase.id)}  ${testCase.title}\n`);
       }

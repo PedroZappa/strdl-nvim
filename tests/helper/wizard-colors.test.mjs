@@ -43,6 +43,31 @@ function paintInChild(env) {
   });
 }
 
+/**
+ * Render the structural colours and both verdict legends in a child module.
+ *
+ * Colour environment is cleared unless overridden so an inherited `NO_COLOR`
+ * from the test caller cannot make the assertions ambiguous.
+ *
+ * @param {Object<string, string>} env - Environment overrides for the child.
+ * @returns {object} Spawn result with captured stdout and status.
+ */
+function legendInChild(env) {
+  const script = `import { blue, magenta, verdict_keys, verdict_prompt } from ${JSON.stringify(HELPER)};`
+    + " process.stdout.write(blue('HEAD') + '|' + magenta('NOTE') + '|'"
+    + " + verdict_prompt() + '|' + verdict_keys());";
+  return spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    env: {
+      ...process.env,
+      FORCE_COLOR: '',
+      NO_COLOR: '',
+      STRDL_NO_COLOR: '',
+      ...env,
+    },
+    encoding: 'utf8',
+  });
+}
+
 export default [
   {
     name: 'wizard colors emit ANSI when forced',
@@ -64,12 +89,37 @@ export default [
     },
   },
   {
+    name: 'verdict legend colours each key when forced',
+    fn() {
+      const result = legendInChild({ FORCE_COLOR: '1' });
+      assert.equal(result.status, 0, 'child module loads');
+      assert.ok(result.stdout.includes('\u001b[34mHEAD\u001b[0m'), 'structure is blue');
+      assert.ok(result.stdout.includes('\u001b[35mNOTE\u001b[0m'), 'notes are magenta');
+      for (const [code, key] of [[32, '[p]'], [31, '[f]'], [33, '[s]'], [35, '[n]'], [36, '[r]'], [2, '[q]']]) {
+        assert.ok(result.stdout.includes(`\u001b[${code}m${key}\u001b[0m`), `${key} uses its outcome colour`);
+      }
+    },
+  },
+  {
+    name: 'verdict legend stays byte-identical when colour is off',
+    fn() {
+      const result = legendInChild({ NO_COLOR: '1' });
+      assert.equal(result.status, 0, 'child module loads');
+      assert.equal(result.stdout, 'HEAD|NOTE|  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: '
+        + '|  Enter p, f, s, n, r, or q.\n', 'plain legend keeps the original wording');
+    },
+  },
+  {
     name: 'every opt-in wizard uses the shared colour helpers',
     fn() {
       for (const file of WIZARDS) {
         const source = readFileSync(join(ROOT, 'scripts', file), 'utf8');
         assert.ok(source.includes("from './wizard-colors.mjs'"), `${file} imports shared colours`);
         assert.ok(/bold\(|cyan\(|dim\(|green\(|red\(|yellow\(/.test(source), `${file} paints output`);
+        assert.ok(source.includes('blue('), `${file} paints structure in blue`);
+        assert.ok(source.includes('magenta('), `${file} paints notes in magenta`);
+        assert.ok(source.includes('verdict_prompt()'), `${file} uses the shared verdict prompt`);
+        assert.ok(source.includes('verdict_keys()'), `${file} uses the shared key hint`);
       }
     },
   },

@@ -13,7 +13,9 @@ published on 2026-11-30 at release commit `e330338`.
   documentation check and the reference generator. Node scripts use
   `scripts/wizard-colors.mjs`; shell scripts use `scripts/terminal-colors.sh`.
   Colour is on when stdout is a TTY, `NO_COLOR` or `STRDL_NO_COLOR` disables
-  it, and `FORCE_COLOR=1` enables it for captured output. Catalogs, generated
+  it, and `FORCE_COLOR=1` enables it for captured output. The wizard palette is
+  semantic: blue for structure, cyan for identifiers, yellow for checks,
+  magenta for notes, and one colour per verdict key. Catalogs, generated
   buffers, generated Lua, paths captured by command substitution and JSONL
   verdicts stay plain.
 - Hovering or pressing `K` on a Console row now opens a markdown float beside

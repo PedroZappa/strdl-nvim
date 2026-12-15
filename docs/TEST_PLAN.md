@@ -585,9 +585,13 @@ Verify:
   checks, warnings, prompts and summaries; opt-in integration checks colour
   SKIP/INFO/PASS/FAIL labels; session launchers colour errors and status lines;
   the documentation check and reference generator colour their summaries.
-  Case catalogs, generated buffers, generated Lua and JSONL verdicts stay
-  plain, so deterministic specs remain byte-for-byte stable. Regression specs
-  live in the `wizard-colors` and `terminal-colors` helper suites.
+  The wizard palette is semantic: blue marks structure (walk headers, tiers and
+  case labels), cyan marks identifiers and paths, yellow marks checks and
+  warnings, magenta marks notes, dim marks secondary text, and the verdict
+  legend colours each key with its outcome colour. Case catalogs, generated
+  buffers, generated Lua and JSONL verdicts stay plain, so deterministic specs
+  remain byte-for-byte stable. Regression specs live in the `wizard-colors` and
+  `terminal-colors` helper suites.
 - Manual UX checklist (R-73, opt-in, not a gate):
   `node scripts/sidebar-manual.mjs --run` (`make sidebar-manual`) walks
   thirty cases. Each case opens an isolated Neovim through

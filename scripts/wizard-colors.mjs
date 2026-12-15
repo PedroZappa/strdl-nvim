@@ -9,6 +9,10 @@
  * records stay plain and remain byte-for-byte deterministic under captured
  * output. Shell scripts use the matching `scripts/terminal-colors.sh`.
  *
+ * Blue marks structure (walk headers, tiers, case labels), cyan marks
+ * identifiers and paths, yellow marks checks and warnings, magenta marks
+ * notes, and the verdict legend colours each key with its outcome colour.
+ *
  * @module scripts.wizard-colors
  */
 
@@ -100,11 +104,55 @@ export function yellow(text) {
 }
 
 /**
- * Render text cyan for identifiers, file paths and notes.
+ * Render text cyan for identifiers and file paths.
  *
  * @param {string} text - Text to wrap.
  * @returns {string} Styled text.
  */
 export function cyan(text) {
   return paint('cyan', text);
+}
+
+/**
+ * Render text blue for walk headers, tiers and case labels.
+ *
+ * @param {string} text - Text to wrap.
+ * @returns {string} Styled text.
+ */
+export function blue(text) {
+  return paint('blue', text);
+}
+
+/**
+ * Render text magenta for notes and the note count.
+ *
+ * @param {string} text - Text to wrap.
+ * @returns {string} Styled text.
+ */
+export function magenta(text) {
+  return paint('magenta', text);
+}
+
+/**
+ * Render the interactive verdict legend with one colour per key.
+ *
+ * Only the bracketed key is coloured, matching the outcome colours used in the
+ * summary: pass green, fail red, skip yellow, note magenta, relaunch cyan and
+ * quit dim. With colour off the result is byte-for-byte the original legend.
+ *
+ * @returns {string} Prompt ending in `: ` for `readline.question`.
+ */
+export function verdict_prompt() {
+  return `  ${green('[p]')}ass/${red('[f]')}ail/${yellow('[s]')}kip/`
+    + `${magenta('[n]')}ote/${cyan('[r]')}elaunch/${dim('[q]')}uit: `;
+}
+
+/**
+ * Render the follow-up key hint with the same colours as the verdict legend.
+ *
+ * @returns {string} Hint ending in a newline for direct stdout writing.
+ */
+export function verdict_keys() {
+  return `  Enter ${green('p')}, ${red('f')}, ${yellow('s')}, ${magenta('n')}, `
+    + `${cyan('r')}, or ${dim('q')}.\n`;
 }
