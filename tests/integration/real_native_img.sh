@@ -3,14 +3,15 @@
 set -eu
 
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+. "$repo/scripts/terminal-colors.sh"
 nvim_bin=${NVIM:-nvim}
 
 if [ "${STRDL_REAL_NATIVE_IMG:-}" != "1" ]; then
-  printf 'SKIP: real native image check disabled; set STRDL_REAL_NATIVE_IMG=1 to run it\n'
+  printf '%sSKIP%s: real native image check disabled; set STRDL_REAL_NATIVE_IMG=1 to run it\n' "$STRDL_YELLOW" "$STRDL_RESET"
   exit 0
 fi
 if ! command -v "$nvim_bin" >/dev/null 2>&1; then
-  printf 'SKIP: Neovim executable not found (%s)\n' "$nvim_bin"
+  printf '%sSKIP%s: Neovim executable not found (%s)\n' "$STRDL_YELLOW" "$STRDL_RESET" "$nvim_bin"
   exit 0
 fi
 
@@ -34,4 +35,4 @@ STRDL_NATIVE_IMG_PNG="$png" \
 STRDL_NATIVE_IMG_OUT="$output" \
   "$nvim_bin" --noplugin -u NONE -i NONE \
     -c "luafile $repo/tests/integration/real_native_img.lua" -c 'qa!' >/dev/null 2>&1 || true
-[ -f "$output" ] && cat "$output"
+[ -f "$output" ] && strdl_color_report < "$output"

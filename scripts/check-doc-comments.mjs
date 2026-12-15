@@ -15,6 +15,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cyan, green, red, yellow } from './wizard-colors.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -169,14 +170,14 @@ for (const file of files) {
 }
 
 if (failures.length > 0) {
-  console.error(`Documentation check failed for ${failures.length} of ${files.length} files:`);
+  console.error(`${red('Documentation check failed')} for ${failures.length} of ${files.length} files:`);
   for (const failure of failures) {
-    console.error(`\n${failure.file}`);
+    console.error(`\n${cyan(failure.file)}`);
     for (const problem of failure.problems) {
-      console.error(`  - ${problem}`);
+      console.error(`  ${yellow(`- ${problem}`)}`);
     }
   }
   process.exit(1);
 }
 
-console.log(`[docs-check] ${files.length} files have module and function doc blocks`);
+console.log(`${green('[docs-check]')} ${files.length} files have module and function doc blocks`);

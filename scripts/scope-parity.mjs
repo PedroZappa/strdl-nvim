@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
+import { bold, cyan, dim, green, red, yellow } from './wizard-colors.mjs';
 
 /**
  * Paths and protocol tag for this walk.
@@ -456,11 +457,11 @@ export function render_case_buffer(testCase) {
  */
 function print_case(testCase, index, total) {
   const tier = TIERS.find((item) => item.id === testCase.tier);
-  process.stdout.write(`\n[${index + 1}/${total}] Tier ${testCase.tier} — ${tier.title}: ${testCase.id} — ${testCase.title}\n`);
+  process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${yellow(`Tier ${testCase.tier} — ${tier.title}`)}: ${cyan(testCase.id)} — ${testCase.title}\n`);
   for (const step of testCase.steps) {
     process.stdout.write(`  ${step}\n`);
   }
-  process.stdout.write(`  CHECK: ${testCase.check}\n`);
+  process.stdout.write(`  ${yellow('CHECK:')} ${testCase.check}\n`);
 }
 
 /**
@@ -627,9 +628,9 @@ export function select_cases(options, passed = new Set()) {
  * @private
  */
 function summarize(totals, failures, resultsFile) {
-  process.stdout.write(`\nResult: ${totals.pass} pass, ${totals.fail} fail, ${totals.skip} skip, ${totals.note} note\n`);
-  if (failures.length > 0) process.stdout.write(`Failures: ${failures.join(', ')}\n`);
-  process.stdout.write(`Saved: ${resultsFile}\n`);
+  process.stdout.write(`\n${bold('Result:')} ${green(`${totals.pass} pass`)}, ${red(`${totals.fail} fail`)}, ${yellow(`${totals.skip} skip`)}, ${cyan(`${totals.note} note`)}\n`);
+  if (failures.length > 0) process.stdout.write(`${red('Failures:')} ${failures.join(', ')}\n`);
+  process.stdout.write(`${dim('Saved:')} ${resultsFile}\n`);
 }
 
 /**
@@ -677,7 +678,7 @@ async function wizard(options) {
   const work_dir = mkdtempSync(join(tmpdir(), 'strdl-scope-parity-'));
 
   process.stdout.write(`Scope parity walk: ${cases.length} case(s)\n`);
-  process.stdout.write(`Results: ${resultsFile}\n`);
+  process.stdout.write(`${cyan('Results:')} ${resultsFile}\n`);
   process.stdout.write('Tiers escalate from a baseline frame to stress. Do not skip ahead.\n');
   process.stdout.write('Waveform cases need :StrdlEnableAudio; baseline cases do not.\n');
   process.stdout.write('Case details print before Neovim opens, then repeat after it closes.\n');
@@ -690,13 +691,13 @@ async function wizard(options) {
       const relaunch_case = (initial = false) => {
         if (options.noLaunch) {
           if (!initial) {
-            process.stdout.write('  --no-launch: case details repeated instead of opening Neovim.\n');
+            process.stdout.write(dim('  --no-launch: case details repeated instead of opening Neovim.\n'));
             print_case(testCase, index, cases.length);
           }
           return;
         }
         const problem = launch_neovim(testCase, file);
-        if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the visual\n`);
+        if (problem) process.stdout.write(`  ${yellow('WARN:')}  ${problem}; record skip if unrelated to the visual\n`);
         // Neovim's alternate screen can erase the pre-launch print.
         print_case(testCase, index, cases.length);
       };
@@ -705,17 +706,17 @@ async function wizard(options) {
 
       let status = null;
       while (status === null) {
-        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: ')).trim().toLowerCase();
+        const answer = (await prompt.question(yellow('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: '))).trim().toLowerCase();
         if (answer === 'r' || answer === 'relaunch') {
           relaunch_case();
           continue;
         }
         if (answer === 'q' || answer === 'quit') {
-          process.stdout.write('Stopping early; results so far are saved.\n');
+          process.stdout.write(dim('Stopping early; results so far are saved.\n'));
           return summarize(totals, failures, resultsFile);
         }
         if (answer === 'n' || answer === 'note') {
-          const note = await prompt.question('  note: ');
+          const note = await prompt.question(cyan('  note: '));
           append_result(resultsFile, { case_id: testCase.id, status: 'note', note });
           totals.note += 1;
           continue;
@@ -724,10 +725,10 @@ async function wizard(options) {
           status = responses[answer];
           continue;
         }
-        process.stdout.write('  Enter p, f, s, n, r, or q.\n');
+        process.stdout.write(yellow('  Enter p, f, s, n, r, or q.\n'));
       }
 
-      const note = status === 'pass' ? '' : (await prompt.question('  reason (optional): ')).trim();
+      const note = status === 'pass' ? '' : (await prompt.question(dim('  reason (optional): '))).trim();
       append_result(resultsFile, {
         case_id: testCase.id, title: testCase.title, tier: testCase.tier, status,
         ...(note ? { note } : {}),
@@ -760,9 +761,9 @@ export async function main(argv) {
   }
   if (options.list) {
     for (const tier of TIERS) {
-      process.stdout.write(`\n${tier.id} — ${tier.title} (${tier.focus})\n`);
+      process.stdout.write(`\n${bold(tier.id)} — ${bold(tier.title)} ${dim(`(${tier.focus})`)}\n`);
       for (const testCase of CASES.filter((item) => item.tier === tier.id)) {
-        process.stdout.write(`  ${testCase.id}  ${testCase.title}\n`);
+        process.stdout.write(`  ${cyan(testCase.id)}  ${testCase.title}\n`);
       }
     }
     return;

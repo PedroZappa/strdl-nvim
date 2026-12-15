@@ -7,6 +7,15 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Human-facing terminal output is now coloured: the opt-in interactive wizards
+  (case headings, checks, warnings, prompts and summaries), the opt-in
+  integration checks (SKIP/INFO/PASS/FAIL labels), the session launchers, the
+  documentation check and the reference generator. Node scripts use
+  `scripts/wizard-colors.mjs`; shell scripts use `scripts/terminal-colors.sh`.
+  Colour is on when stdout is a TTY, `NO_COLOR` or `STRDL_NO_COLOR` disables
+  it, and `FORCE_COLOR=1` enables it for captured output. Catalogs, generated
+  buffers, generated Lua, paths captured by command substitution and JSONL
+  verdicts stay plain.
 - Hovering or pressing `K` on a Console row now opens a markdown float beside
   the sidebar explaining that status key, counter, log level or event schema,
   including the event's required and optional payload fields. Regressions cover

@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
+import { bold, cyan, dim, green, red, yellow } from './wizard-colors.mjs';
 
 /**
  * Paths and protocol tag for this checklist.
@@ -526,11 +527,11 @@ export function render_case_buffer(testCase) {
  * @private
  */
 function print_case(testCase, index, total, label) {
-  process.stdout.write(`\n[${index + 1}/${total}] ${label}: ${testCase.id} — ${testCase.title}\n`)
+  process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${yellow(label)}: ${cyan(testCase.id)} — ${testCase.title}\n`)
   for (const step of testCase.steps) {
     process.stdout.write(`  ${step}\n`)
   }
-  process.stdout.write(`  check: ${testCase.check}\n`)
+  process.stdout.write(`  ${yellow('check:')} ${testCase.check}\n`)
 }
 
 /**
@@ -669,9 +670,9 @@ export function appendResult(file, record) {
  * @private
  */
 function summarize(totals, failures, resultsFile) {
-  process.stdout.write(`\nResult: ${totals.pass} pass, ${totals.fail} fail, ${totals.skip} skip, ${totals.note} note\n`);
-  if (failures.length > 0) process.stdout.write(`Failures: ${failures.join(', ')}\n`);
-  process.stdout.write(`Saved: ${resultsFile}\n`);
+  process.stdout.write(`\n${bold('Result:')} ${green(`${totals.pass} pass`)}, ${red(`${totals.fail} fail`)}, ${yellow(`${totals.skip} skip`)}, ${cyan(`${totals.note} note`)}\n`);
+  if (failures.length > 0) process.stdout.write(`${red('Failures:')} ${failures.join(', ')}\n`);
+  process.stdout.write(`${dim('Saved:')} ${resultsFile}\n`);
 }
 
 /**
@@ -725,7 +726,7 @@ async function wizard(options) {
 
   const work_dir = mkdtempSync(join(tmpdir(), 'strdl-sidebar-manual-'));
   process.stdout.write(`Sidebar UX checklist: ${cases.length} case(s)\n`);
-  process.stdout.write(`Results: ${resultsFile}\n`);
+  process.stdout.write(`${cyan('Results:')} ${resultsFile}\n`);
   process.stdout.write('Next-case details print before Neovim opens, then repeat after it closes.\n');
   process.stdout.write('The opened buffer carries the commands for the current case.\n');
   process.stdout.write('Then record the result. Checklist: docs/TEST_PLAN.md\n\n');
@@ -737,13 +738,13 @@ async function wizard(options) {
       const relaunchCase = (initial = false) => {
         if (options.noLaunch) {
           if (!initial) {
-            process.stdout.write('  --no-launch: case details repeated instead of opening Neovim.\n');
+            process.stdout.write(dim('  --no-launch: case details repeated instead of opening Neovim.\n'));
             print_case(testCase, index, cases.length, 'TEST THIS CASE');
           }
           return;
         }
         const problem = launchNeovim(testCase, file);
-        if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the sidebar\n`);
+        if (problem) process.stdout.write(`  ${yellow('WARN:')}  ${problem}; record skip if unrelated to the sidebar\n`);
         // Neovim's alternate screen can erase the pre-launch print.
         print_case(testCase, index, cases.length, 'TEST THIS CASE');
       };
@@ -752,17 +753,17 @@ async function wizard(options) {
 
       let status = null;
       while (status === null) {
-        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: ')).trim().toLowerCase();
+        const answer = (await prompt.question(yellow('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: '))).trim().toLowerCase();
         if (answer === 'r' || answer === 'relaunch') {
           relaunchCase();
           continue;
         }
         if (answer === 'q' || answer === 'quit') {
-          process.stdout.write('Stopping early; results so far are saved.\n');
+          process.stdout.write(dim('Stopping early; results so far are saved.\n'));
           return summarize(totals, failures, resultsFile);
         }
         if (answer === 'n' || answer === 'note') {
-          const note = await prompt.question('  note: ');
+          const note = await prompt.question(cyan('  note: '));
           appendResult(resultsFile, { case_id: testCase.id, status: 'note', note });
           totals.note += 1;
           continue;
@@ -771,10 +772,10 @@ async function wizard(options) {
           status = responses[answer];
           continue;
         }
-        process.stdout.write('  Enter p, f, s, n, r, or q.\n');
+        process.stdout.write(yellow('  Enter p, f, s, n, r, or q.\n'));
       }
 
-      const note = status === 'pass' ? '' : (await prompt.question('  reason (optional): ')).trim();
+      const note = status === 'pass' ? '' : (await prompt.question(dim('  reason (optional): '))).trim();
       appendResult(resultsFile, { case_id: testCase.id, title: testCase.title, status, ...(note ? { note } : {}) });
       totals[status] += 1;
       if (status === 'fail') failures.push(testCase.id);
@@ -804,7 +805,7 @@ export async function main(argv) {
   }
   if (options.list) {
     for (const testCase of CASES) {
-      process.stdout.write(`${testCase.id}  ${testCase.title}\n`);
+      process.stdout.write(`${cyan(testCase.id)}  ${testCase.title}\n`);
     }
     return;
   }

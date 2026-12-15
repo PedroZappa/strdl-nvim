@@ -577,6 +577,17 @@ Verify:
 - On 2026-12-09 `NO_COLOR=1 make check` passed 382/382 across 53 specs and
   `NO_COLOR=1 make verify` passed. No plugin, dependency, browser, network, or
   image backend was installed or required.
+- All human-facing terminal output shares one colour policy. Node scripts use
+  [`scripts/wizard-colors.mjs`](../scripts/wizard-colors.mjs); shell scripts use
+  [`scripts/terminal-colors.sh`](../scripts/terminal-colors.sh). Colour is on
+  when stdout is a TTY, `NO_COLOR` or `STRDL_NO_COLOR` disables it, and
+  `FORCE_COLOR=1` enables it for captured output. Wizards colour case headings,
+  checks, warnings, prompts and summaries; opt-in integration checks colour
+  SKIP/INFO/PASS/FAIL labels; session launchers colour errors and status lines;
+  the documentation check and reference generator colour their summaries.
+  Case catalogs, generated buffers, generated Lua and JSONL verdicts stay
+  plain, so deterministic specs remain byte-for-byte stable. Regression specs
+  live in the `wizard-colors` and `terminal-colors` helper suites.
 - Manual UX checklist (R-73, opt-in, not a gate):
   `node scripts/sidebar-manual.mjs --run` (`make sidebar-manual`) walks
   thirty cases. Each case opens an isolated Neovim through

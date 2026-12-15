@@ -5,6 +5,7 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+. "$script_dir/terminal-colors.sh"
 output=
 
 usage() {
@@ -26,7 +27,7 @@ while [ "$#" -gt 0 ]; do
       exit 0
       ;;
     *)
-      printf 'unknown option: %s\n' "$1" >&2
+      printf '%sunknown option%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$1" >&2
       usage >&2
       exit 2
       ;;
@@ -36,7 +37,7 @@ done
 
 config_file="$plugin_root/lua/strdl/config.lua"
 if [ ! -f "$config_file" ]; then
-  printf 'config file not found: %s\n' "$config_file" >&2
+  printf '%sconfig file not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$config_file" >&2
   exit 1
 fi
 
@@ -49,7 +50,7 @@ pin_from() {
 lsp_pin=$(pin_from lsp)
 parser_pin=$(pin_from parser)
 if [ -z "$lsp_pin" ] || [ -z "$parser_pin" ]; then
-  printf 'could not read package pins from %s\n' "$config_file" >&2
+  printf '%scould not read package pins from%s %s\n' "$STRDL_RED" "$STRDL_RESET" "$config_file" >&2
   exit 1
 fi
 
@@ -85,7 +86,7 @@ emit() {
 
 if [ -n "$output" ]; then
   emit > "$output"
-  printf 'wrote %s\n' "$output" >&2
+  printf '%swrote%s %s\n' "$STRDL_GREEN" "$STRDL_RESET" "$output" >&2
 else
   emit
 fi

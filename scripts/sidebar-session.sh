@@ -6,6 +6,7 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+. "$script_dir/terminal-colors.sh"
 nvim_bin=${NVIM:-nvim}
 demo=${STRDL_SIDEBAR_FILE:-"$plugin_root/tests/fixtures/sidebar/checklist.strudel"}
 case_id=${STRDL_SIDEBAR_CASE:-manual}
@@ -41,11 +42,11 @@ if [ "${1:-}" = "--" ]; then
 fi
 
 if ! command -v "$nvim_bin" >/dev/null 2>&1; then
-  printf 'Neovim executable not found: %s\n' "$nvim_bin" >&2
+  printf '%sNeovim executable not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$nvim_bin" >&2
   exit 1
 fi
 if [ ! -f "$demo" ]; then
-  printf 'Demo pattern not found: %s\n' "$demo" >&2
+  printf '%sDemo pattern not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$demo" >&2
   exit 1
 fi
 
@@ -122,10 +123,10 @@ vim.api.nvim_create_autocmd('VimEnter', {
 })
 EOF
 
-printf 'Starting isolated sidebar session\n'
-printf '  plugin: %s\n' "$plugin_root"
-printf '  case:   %s\n' "$case_id"
-printf '  icons:  %s\n' "${devicons_path:-no nvim-web-devicons found; built-in glyphs}"
-printf '  config: %s (isolated)\n' "$XDG_CONFIG_HOME"
+printf '%sStarting isolated sidebar session%s\n' "$STRDL_BOLD" "$STRDL_RESET"
+printf '  %splugin%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$plugin_root"
+printf '  %scase%s:   %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$case_id"
+printf '  %sicons%s:  %s\n' "$STRDL_CYAN" "$STRDL_RESET" "${devicons_path:-no nvim-web-devicons found; built-in glyphs}"
+printf '  %sconfig%s: %s (isolated)\n' "$STRDL_CYAN" "$STRDL_RESET" "$XDG_CONFIG_HOME"
 
 exec "$nvim_bin" -u "$init" -i NONE "$demo" "$@"

@@ -6,6 +6,7 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+. "$script_dir/terminal-colors.sh"
 nvim_bin=${NVIM:-nvim}
 demo=${STRDL_VISUAL_FILE:-"$plugin_root/examples/visual-demo.strudel"}
 case_id=${STRDL_VISUAL_CASE:-}
@@ -36,11 +37,11 @@ if [ "${1:-}" = "--" ]; then
 fi
 
 if ! command -v "$nvim_bin" >/dev/null 2>&1; then
-  printf 'Neovim executable not found: %s\n' "$nvim_bin" >&2
+  printf '%sNeovim executable not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$nvim_bin" >&2
   exit 1
 fi
 if ! command -v node >/dev/null 2>&1; then
-  printf 'Node is required by the runtime helper; no install is attempted.\n' >&2
+  printf '%sNode is required by the runtime helper; no install is attempted.%s\n' "$STRDL_RED" "$STRDL_RESET" >&2
   exit 1
 fi
 
@@ -56,12 +57,13 @@ for rel in \
   fi
 done
 if [ -n "$missing" ]; then
-  printf 'Missing runtime or visual assets:%s\n\nRun: make install-runtime\n' "$missing" >&2
+  printf '%sMissing runtime or visual assets%s:%s\n\nRun: %smake install-runtime%s\n' \
+    "$STRDL_RED" "$STRDL_RESET" "$missing" "$STRDL_CYAN" "$STRDL_RESET" >&2
   exit 1
 fi
 
 if [ ! -f "$demo" ]; then
-  printf 'Demo pattern not found: %s\n' "$demo" >&2
+  printf '%sDemo pattern not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$demo" >&2
   exit 1
 fi
 
@@ -71,9 +73,10 @@ if [ -n "${CHROMIUM_PATH:-}" ]; then
   chromium_found=1
 fi
 if [ "$chromium_found" -eq 0 ]; then
-  printf 'WARNING: no Chromium executable found; set CHROMIUM_PATH before starting the runtime\n' >&2
+  printf '%sWARNING%s: no Chromium executable found; set CHROMIUM_PATH before starting the runtime\n' \
+    "$STRDL_YELLOW" "$STRDL_RESET" >&2
 else
-  printf 'Using Chromium: %s\n' "$CHROMIUM_PATH"
+  printf '%sUsing Chromium%s: %s\n' "$STRDL_GREEN" "$STRDL_RESET" "$CHROMIUM_PATH"
 fi
 
 workspace=$(mktemp -d "${TMPDIR:-/tmp}/strdl-visual.XXXXXX")
@@ -156,13 +159,13 @@ vim.api.nvim_create_autocmd('VimEnter', {
 })
 EOF
 
-printf 'Starting controlled strdl.nvim visual session\n'
-printf '  plugin: %s\n' "$plugin_root"
+printf '%sStarting controlled strdl.nvim visual session%s\n' "$STRDL_BOLD" "$STRDL_RESET"
+printf '  %splugin%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$plugin_root"
 if [ -n "$case_id" ]; then
-  printf '  case:   %s\n' "$case_id"
+  printf '  %scase%s:   %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$case_id"
 fi
-printf '  demo:   %s\n' "$demo"
-printf '  icons:  %s\n' "${devicons_path:-no nvim-web-devicons found; built-in glyphs}"
-printf '  config: %s (isolated)\n' "$XDG_CONFIG_HOME"
+printf '  %sdemo%s:   %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$demo"
+printf '  %sicons%s:  %s\n' "$STRDL_CYAN" "$STRDL_RESET" "${devicons_path:-no nvim-web-devicons found; built-in glyphs}"
+printf '  %sconfig%s: %s (isolated)\n' "$STRDL_CYAN" "$STRDL_RESET" "$XDG_CONFIG_HOME"
 
 exec "$nvim_bin" -u "$init" -i NONE "$demo" "$@"

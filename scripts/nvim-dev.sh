@@ -5,6 +5,7 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+. "$script_dir/terminal-colors.sh"
 # NVIM is Neovim's own RPC socket variable, so use NVIM_BIN for an executable
 # override (this script may be launched from inside another Neovim session).
 nvim_bin=${NVIM_BIN:-nvim}
@@ -35,11 +36,11 @@ if [ "${1:-}" = "--" ]; then
 fi
 
 if ! command -v "$nvim_bin" >/dev/null 2>&1; then
-  printf 'Neovim executable not found: %s\n' "$nvim_bin" >&2
+  printf '%sNeovim executable not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$nvim_bin" >&2
   exit 1
 fi
 if [ ! -f "$plugin_root/lua/strdl/init.lua" ]; then
-  printf 'strdl.nvim module not found in: %s\n' "$plugin_root" >&2
+  printf '%sstrdl.nvim module not found in%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$plugin_root" >&2
   exit 1
 fi
 
@@ -93,8 +94,8 @@ vim.api.nvim_create_autocmd('VimEnter', {
 })
 EOF
 
-printf 'Starting Neovim with the dev strdl.nvim checkout\n'
-printf '  plugin: %s\n' "$plugin_root"
-printf '  config: user config (unchanged)\n'
+printf '%sStarting Neovim with the dev strdl.nvim checkout%s\n' "$STRDL_BOLD" "$STRDL_RESET"
+printf '  %splugin%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$plugin_root"
+printf '  %sconfig%s: user config (unchanged)\n' "$STRDL_CYAN" "$STRDL_RESET"
 
 "$nvim_bin" --cmd "luafile $bootstrap" "$@"

@@ -4,31 +4,32 @@
 set -eu
 
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+. "$repo/scripts/terminal-colors.sh"
 helper="$repo/runtime-helper/index.mjs"
 NODE=${NODE:-node}
 
 if [ "${STRDL_REAL_ENGINE:-}" != "1" ]; then
-  printf 'SKIP: real headless engine smoke is disabled; set STRDL_REAL_ENGINE=1 to run it\n'
+  printf '%sSKIP%s: real headless engine smoke is disabled; set STRDL_REAL_ENGINE=1 to run it\n' "$STRDL_YELLOW" "$STRDL_RESET"
   exit 0
 fi
 
 if ! command -v "$NODE" >/dev/null 2>&1; then
-  printf 'SKIP: Node executable not found (%s)\n' "$NODE"
+  printf '%sSKIP%s: Node executable not found (%s)\n' "$STRDL_YELLOW" "$STRDL_RESET" "$NODE"
   exit 0
 fi
 
 if [ ! -f "$helper" ]; then
-  printf 'SKIP: runtime helper not found at %s\n' "$helper"
+  printf '%sSKIP%s: runtime helper not found at %s\n' "$STRDL_YELLOW" "$STRDL_RESET" "$helper"
   exit 0
 fi
 
 node_version=$("$NODE" -p 'process.versions.node' 2>/dev/null || true)
 if [ -z "$node_version" ]; then
-  printf 'SKIP: Node is not runnable\n'
+  printf '%sSKIP%s: Node is not runnable\n' "$STRDL_YELLOW" "$STRDL_RESET"
   exit 0
 fi
 
-printf 'INFO: real headless engine smoke (Node %s)\n' "$node_version"
+printf '%sINFO%s: real headless engine smoke (Node %s)\n' "$STRDL_CYAN" "$STRDL_RESET" "$node_version"
 
 NODE_BIN="$NODE" HELPER_PATH="$helper" "$NODE" - <<'JS'
 'use strict';
@@ -41,8 +42,26 @@ const helper = process.env.HELPER_PATH;
 const node = process.env.NODE_BIN || process.execPath;
 const helperDir = path.dirname(helper);
 
+// Colour labels come from the sourced terminal-colors.sh, so shell and Node
+// output follow the same NO_COLOR / TTY decision.
+const LABEL_COLORS = {
+  PASS: process.env.STRDL_GREEN || '',
+  FAIL: process.env.STRDL_RED || '',
+  SKIP: process.env.STRDL_YELLOW || '',
+  INFO: process.env.STRDL_CYAN || '',
+  RESET: process.env.STRDL_RESET || '',
+};
+
+function label(kind) {
+  return `${LABEL_COLORS[kind] || ''}${kind}${LABEL_COLORS.RESET}`;
+}
+
+function info(message) {
+  console.log(`${label('INFO')}: ${message}`);
+}
+
 function skip(reason) {
-  console.log(`SKIP: ${reason}`);
+  console.log(`${label('SKIP')}: ${reason}`);
   process.exit(0);
 }
 
@@ -107,7 +126,7 @@ function finish(kind, message) {
   finished = true;
   clearTimeout(overallTimer);
   clearTimeout(exitTimer);
-  console.log(`${kind}: ${message}`);
+  console.log(`${label(kind)}: ${message}`);
   if (!exitInfo) {
     try { child.kill(); } catch { /* already gone */ }
   }
@@ -209,10 +228,10 @@ async function main() {
   if (hello.protocol_version !== 'strdl/1') {
     fail(`hello reported unsupported protocol_version: ${hello.protocol_version}`);
   }
-  console.log(`INFO: handshake ${JSON.stringify(hello)}`);
+  info(`handshake ${JSON.stringify(hello)}`);
 
   const connected = expectOk(await request('connect', { provider: 'headless' }), 'connect');
-  console.log(`INFO: connect ${JSON.stringify(connected)}`);
+  info(`connect ${JSON.stringify(connected)}`);
 
   const evaluated = expectOk(await request('evaluate', {
     code: 'note("bd sd")',
@@ -226,7 +245,7 @@ async function main() {
     },
   }), 'evaluate');
   if (evaluated.ok !== true) fail(`evaluate did not succeed: ${JSON.stringify(evaluated)}`);
-  console.log(`INFO: evaluate ${JSON.stringify(evaluated)}`);
+  info(`evaluate ${JSON.stringify(evaluated)}`);
   if (events.some((entry) => entry.event === 'eval_error')) {
     fail('helper emitted an eval_error event during the smoke check');
   }
@@ -238,7 +257,7 @@ async function main() {
     fps: 4,
   }), 'start_visual');
   if (started.stream_id !== 'draw-1') fail(`unexpected draw stream: ${JSON.stringify(started)}`);
-  console.log(`INFO: start_visual ${JSON.stringify(started)}`);
+  info(`start_visual ${JSON.stringify(started)}`);
 
   const frameEvent = await waitForEvent((entry) => (
     entry.event === 'visual_frame' && entry.params?.source === 'draw'
@@ -258,16 +277,16 @@ async function main() {
     fail('visual_frame payload is not a PNG');
   }
   if (png.length !== frame.bytes) fail('visual_frame byte count does not match payload');
-  console.log(`INFO: visual_frame ${JSON.stringify({
+  info(`visual_frame ${JSON.stringify({
     seq: frame.seq, width: frame.width, height: frame.height, bytes: frame.bytes,
   })}`);
 
   const stopped = expectOk(await request('stop_visual', { source: 'draw' }), 'stop_visual');
   if (stopped.stopped !== true) fail(`draw visual did not stop: ${JSON.stringify(stopped)}`);
-  console.log(`INFO: stop_visual ${JSON.stringify(stopped)}`);
+  info(`stop_visual ${JSON.stringify(stopped)}`);
 
   const quit = expectOk(await request('quit', {}), 'quit');
-  console.log(`INFO: quit ${JSON.stringify(quit)}`);
+  info(`quit ${JSON.stringify(quit)}`);
 
   expectingExit = true;
   child.stdin.end();

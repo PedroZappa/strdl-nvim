@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
+import { bold, cyan, dim, green, red, yellow } from './wizard-colors.mjs';
 
 /**
  * Root paths, protocol tag and matrix size bounds.
@@ -571,12 +572,12 @@ function launchNeovim(testCase, file) {
  */
 function printCase(testCase, index, total, label, file) {
   const detail = testCase.methods.length ? testCase.methods.join(', ') : (testCase.description || 'no graphics call');
-  process.stdout.write(`\n[${index + 1}/${total}] ${label}: ${testCase.id} — ${detail}\n`);
-  process.stdout.write(`  file:  ${file}\n`);
+  process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${yellow(label)}: ${cyan(testCase.id)} — ${detail}\n`);
+  process.stdout.write(`  ${cyan('file:')}  ${file}\n`);
   for (const step of caseSteps(testCase)) {
     process.stdout.write(`  ${step}\n`);
   }
-  process.stdout.write(`  check: ${testCase.check}\n`);
+  process.stdout.write(`  ${yellow('check:')} ${testCase.check}\n`);
 }
 
 /**
@@ -634,7 +635,7 @@ async function wizard(options, loaded) {
   const workDir = mkdtempSync(join(tmpdir(), 'strdl-visual-matrix-'));
 
   process.stdout.write(`Visual widget matrix: ${cases.length} case(s), ${loaded.manifest.mode}\n`);
-  process.stdout.write(`Results: ${resultsFile}\n`);
+  process.stdout.write(`${cyan('Results:')} ${resultsFile}\n`);
   process.stdout.write('Next-case details print before Neovim opens, then repeat after it closes.\n');
   process.stdout.write('The opened buffer carries the commands for the current case.\n');
   process.stdout.write('Check criteria: docs/VISUAL_MATRIX.md\n\n');
@@ -646,13 +647,13 @@ async function wizard(options, loaded) {
       const relaunchCase = (initial = false) => {
         if (options.noLaunch) {
           if (!initial) {
-            process.stdout.write('  --no-launch: case details repeated instead of opening Neovim.\n');
+            process.stdout.write(dim('  --no-launch: case details repeated instead of opening Neovim.\n'));
             printCase(testCase, index, cases.length, 'TEST THIS CASE', file);
           }
           return;
         }
         const problem = launchNeovim(testCase, file);
-        if (problem) process.stdout.write(`  WARN:  ${problem}; record skip if unrelated to the visual\n`);
+        if (problem) process.stdout.write(`  ${yellow('WARN:')}  ${problem}; record skip if unrelated to the visual\n`);
         // Neovim's alternate screen can erase the pre-launch print.
         printCase(testCase, index, cases.length, 'TEST THIS CASE', file);
       };
@@ -661,17 +662,17 @@ async function wizard(options, loaded) {
 
       let status = null;
       while (status === null) {
-        const answer = (await prompt.question('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: ')).trim().toLowerCase();
+        const answer = (await prompt.question(yellow('  [p]ass/[f]ail/[s]kip/[n]ote/[r]elaunch/[q]uit: '))).trim().toLowerCase();
         if (answer === 'r' || answer === 'relaunch') {
           relaunchCase();
           continue;
         }
         if (answer === 'q' || answer === 'quit') {
-          process.stdout.write('Stopping early; results so far are saved.\n');
+          process.stdout.write(dim('Stopping early; results so far are saved.\n'));
           return summarize(totals, failures, resultsFile);
         }
         if (answer === 'n' || answer === 'note') {
-          const note = await prompt.question('  note: ');
+          const note = await prompt.question(cyan('  note: '));
           appendResult(resultsFile, { case_id: testCase.id, status: 'note', note });
           totals.note += 1;
           continue;
@@ -680,10 +681,10 @@ async function wizard(options, loaded) {
           status = responses[answer];
           continue;
         }
-        process.stdout.write('  Enter p, f, s, n, r, or q.\n');
+        process.stdout.write(yellow('  Enter p, f, s, n, r, or q.\n'));
       }
 
-      const note = status === 'pass' ? '' : (await prompt.question('  reason (optional): ')).trim();
+      const note = status === 'pass' ? '' : (await prompt.question(dim('  reason (optional): '))).trim();
       appendResult(resultsFile, {
         case_id: testCase.id,
         size: testCase.size,
@@ -711,9 +712,9 @@ async function wizard(options, loaded) {
  * @private
  */
 function summarize(totals, failures, resultsFile) {
-  process.stdout.write(`\nResult: ${totals.pass} pass, ${totals.fail} fail, ${totals.skip} skip, ${totals.note} note\n`);
-  if (failures.length > 0) process.stdout.write(`Failures: ${failures.join(', ')}\n`);
-  process.stdout.write(`Saved: ${resultsFile}\n`);
+  process.stdout.write(`\n${bold('Result:')} ${green(`${totals.pass} pass`)}, ${red(`${totals.fail} fail`)}, ${yellow(`${totals.skip} skip`)}, ${cyan(`${totals.note} note`)}\n`);
+  if (failures.length > 0) process.stdout.write(`${red('Failures:')} ${failures.join(', ')}\n`);
+  process.stdout.write(`${dim('Saved:')} ${resultsFile}\n`);
 }
 
 /**
@@ -747,7 +748,7 @@ export async function main(argv, { root = REPO_ROOT } = {}) {
   const loaded = loadCases({ ordered: options.ordered, root });
   if (options.list) {
     for (const testCase of loaded.cases) {
-      process.stdout.write(`${testCase.id}  ${testCase.methods.join(' ') || testCase.description || '(no widget)'}\n`);
+      process.stdout.write(`${cyan(testCase.id)}  ${testCase.methods.join(' ') || testCase.description || '(no widget)'}\n`);
     }
     return;
   }

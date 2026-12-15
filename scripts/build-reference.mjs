@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cyan, green } from './wizard-colors.mjs';
 
 /**
  * Absolute paths for this generator's input and output.
@@ -492,4 +493,4 @@ const result = {
 
 fs.mkdirSync(path.dirname(TARGET), { recursive: true });
 fs.writeFileSync(TARGET, JSON.stringify(result) + '\n', 'utf8');
-console.log(`Wrote ${filtered.length} reference entries to ${path.relative(ROOT, TARGET)}`);
+console.log(`${green('Wrote')} ${filtered.length} reference entries to ${cyan(path.relative(ROOT, TARGET))}`);

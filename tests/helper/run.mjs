@@ -44,6 +44,8 @@ import ioTests from './io.test.mjs';
 import referenceTests from './reference.test.mjs';
 import visualMatrixTests from './visual-matrix.test.mjs';
 import sidebarManualTests from './sidebar-manual.test.mjs';
+import wizardColorsTests from './wizard-colors.test.mjs';
+import terminalColorsTests from './terminal-colors.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
 const suites = {
@@ -73,6 +75,8 @@ const suites = {
   reference: referenceTests,
   'visual-matrix': visualMatrixTests,
   'sidebar-manual': sidebarManualTests,
+  'wizard-colors': wizardColorsTests,
+  'terminal-colors': terminalColorsTests,
 };
 
 /** Comma-separated suite names requested by the environment, or unset. */
