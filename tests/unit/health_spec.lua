@@ -4,7 +4,7 @@
 -- command reporting without probing a binary, editor-conflict detection,
 -- distinct autoplay consent states and the human-readable check output. The
 -- bootstrap LSP lookup is stubbed so no installed tool is required.
--- @module tests.unit.health_spec
+---@module 'tests.unit.health_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

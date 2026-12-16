@@ -4,7 +4,7 @@
 -- when the plugin is available, otherwise falls back to a minimal
 -- `vim.filetype.add` registration so `.strudel` and `.strdl` files still get
 -- the `strudel` filetype during startup or reduced installs.
--- @module ftdetect.strudel
+---@module 'ftdetect.strudel'
 
 local ok, filetype = pcall(require, 'strdl.filetype')
 if ok then

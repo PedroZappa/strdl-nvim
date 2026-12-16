@@ -5,7 +5,7 @@
 -- unsupported versions are ignored non-fatally and state opts out cleanly.
 -- Sample roots and state files resolve under temporary paths; no network,
 -- telemetry or executable project config is involved.
--- @module tests.workspace.config_spec
+---@module 'tests.workspace.config_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -25,7 +25,8 @@ local versioned_root = vim.fs.joinpath(fixtures, 'versioned')
 --- Reset workspace, snippet and sample modules between cases.
 --
 -- Clears in-memory state so each spec starts from plugin defaults.
--- @private
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function reset()
   workspace._reset()
   snippets._reset()
@@ -144,10 +145,10 @@ test.run('state opt-out keeps recents and favorites out of storage', function()
 end)
 
 --- Read a documentation file in full from the repository root.
--- @param path string Absolute path of the file to read.
--- @return string Complete file contents.
--- @throws Asserts with a clear message when the file is missing.
--- @private
+---@param path string Absolute path of the file to read.
+---@return string Complete file contents.
+---@throws Asserts with a clear message when the file is missing.
+---@private
 local function read(path)
   local file = assert(io.open(path, 'r'), 'missing document: ' .. path)
   local content = file:read('*a')

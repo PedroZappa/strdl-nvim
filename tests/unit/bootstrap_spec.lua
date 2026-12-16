@@ -6,7 +6,7 @@
 -- `bootstrap.run` calls with injected commands; `config.setup` only publishes
 -- configuration and never provisions tools. Deterministic and local: no real
 -- LSP, browser, network, or visible window is involved.
--- @module tests.unit.bootstrap_spec
+---@module 'tests.unit.bootstrap_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -22,16 +22,17 @@ local original_notify = vim.notify
 --
 -- Global stub replaced for the spec and restored at the end; arguments are
 -- discarded and no value is produced.
--- @note Anonymous stub with no declared parameters or return values.
--- @private
+---@note Anonymous stub with no declared parameters or return values.
+---@private
+---@return nil Nothing; the function acts through side effects.
 vim.notify = function() end
 
 --- Build a deterministic bootstrap plan with fake paths and pins.
 --
 -- Mirrors `bootstrap.plan()` using config pins under a fake user data prefix so
 -- install commands can be asserted without touching the filesystem.
--- @return table Plan with `lsp`, `parser` and `prerequisites` fields.
--- @private
+---@return table Plan with `lsp`, `parser` and `prerequisites` fields.
+---@private
 local function fake_plan()
   return {
     lsp = {

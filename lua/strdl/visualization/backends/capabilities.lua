@@ -5,7 +5,7 @@
 -- fallback, never to switch or implement a graphics protocol implicitly. The
 -- `noop` backend is reported only when visuals are explicitly disabled or the
 -- injected image API is unavailable.
--- @module strdl.visualization.backends.capabilities
+---@module 'strdl.visualization.backends.capabilities'
 
 local M = {}
 
@@ -19,10 +19,10 @@ M.SIXEL_TERMINALS = { foot = true, mlterm = true }
 --- Case-insensitive substring check on a string value.
 --
 -- Returns false for non-string input; the needle is matched literally.
--- @param text any Value to search; only strings are considered.
--- @param needle string Literal substring to find.
--- @return boolean True when `text` is a string containing `needle`.
--- @private
+---@param text any Value to search; only strings are considered.
+---@param needle string Literal substring to find.
+---@return boolean True when `text` is a string containing `needle`.
+---@private
 local function contains(text, needle)
   return type(text) == 'string' and text:lower():find(needle, 1, true) ~= nil
 end
@@ -34,11 +34,11 @@ end
 -- stays nil because confirming it requires an external tmux query, which would
 -- break local, deterministic gating. `hints.env_source` records whether `env`
 -- was injected (tests) or taken from the process.
--- @param opts table|nil Options: `env` injected environment table,
+---@param opts table|nil Options: `env` injected environment table,
 --   `kitty_method` selected Kitty presentation method.
--- @return table<string,any> Capability hints with boolean kitty/sixel/iterm2/tmux
+---@return table<string,any> Capability hints with boolean kitty/sixel/iterm2/tmux
 --   flags, `unicode_placeholders`, `kitty_method`, nil `tmux_passthrough` and `hints`.
--- @see strdl.visualization.backends.capabilities.select
+---@see strdl.visualization.backends.capabilities.select
 function M.detect(opts)
   opts = type(opts) == 'table' and opts or {}
   local env = type(opts.env) == 'table' and opts.env or vim.env
@@ -72,13 +72,13 @@ end
 -- are explicitly disabled (`backend == false` or `enable == false`) or the
 -- injected image API is reported unavailable. Otherwise the configured backend
 -- is preserved with its Kitty method and hints for diagnostics.
--- @param opts table|nil Options: `backend` (false disables), `enable` (false
+---@param opts table|nil Options: `backend` (false disables), `enable` (false
 --   disables), `api_available` (false forces noop), `kitty_method`, `env`.
--- @param capabilities table|nil Precomputed hints from `detect`; recomputed
+---@param capabilities table|nil Precomputed hints from `detect`; recomputed
 --   from `opts` when omitted.
--- @return table Result with `backend` and `reason`, plus `kitty_method` and
+---@return table Result with `backend` and `reason`, plus `kitty_method` and
 --   `hints` for the selected backend.
--- @see strdl.visualization.backends.capabilities.detect
+---@see strdl.visualization.backends.capabilities.detect
 function M.select(opts, capabilities)
   opts = type(opts) == 'table' and opts or {}
   local caps = capabilities or M.detect(opts)

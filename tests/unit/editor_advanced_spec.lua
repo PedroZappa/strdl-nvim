@@ -5,7 +5,7 @@
 -- validation, gating and shutdown reset. Deterministic and local: diagnostics
 -- are injected and no real LSP, browser, network, or visible window is
 -- involved.
--- @module tests.unit.editor_advanced_spec
+---@module 'tests.unit.editor_advanced_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -29,9 +29,9 @@ local original_diagnostics = vim.diagnostic.get
 --
 -- Creates an unlisted, unsaved buffer, sets its contents and makes it the
 -- current buffer. The buffer is tracked for cleanup at the end of the spec.
--- @param lines string[] Lines to place in the buffer.
--- @return bufnr The new buffer number.
--- @private
+---@param lines string[] Lines to place in the buffer.
+---@return bufnr The new buffer number.
+---@private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -42,10 +42,10 @@ end
 
 --- Read all extmarks in a provider's decoration namespace.
 --
--- @param bufnr bufnr Buffer to inspect.
--- @param provider string Provider name whose namespace is looked up.
--- @return table[] Extmark tuples `(id, row, col, details)`.
--- @private
+---@param bufnr bufnr Buffer to inspect.
+---@param provider string Provider name whose namespace is looked up.
+---@return table[] Extmark tuples `(id, row, col, details)`.
+---@private
 local function marks(bufnr, provider)
   return vim.api.nvim_buf_get_extmarks(bufnr, decorations.namespace(provider), 0, -1, {})
 end

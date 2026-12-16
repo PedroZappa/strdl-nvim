@@ -5,15 +5,15 @@
 -- modes. Mappings are opt-in and never override existing Neovim mappings.
 -- Detection is read-only; selecting a fragment only moves the cursor and
 -- enters visual mode.
--- @module strdl.textobjects
+---@module 'strdl.textobjects'
 
 local M = {}
 
 local config = require('strdl.config')
 
 --- Resolve the effective configuration table.
--- @return table The active configuration or plugin defaults.
--- @private
+---@return table The active configuration or plugin defaults.
+---@private
 local function cfg()
   return config.get() or config.defaults()
 end
@@ -25,10 +25,10 @@ end
 -- Returns nil for an invalid buffer and a zero-length range for an empty
 -- buffer; out-of-range cursor rows are clamped. The cursor is read from
 -- window 0 even when an explicit `bufnr` is supplied.
--- @param bufnr bufnr|nil Buffer to inspect; defaults to the current buffer.
--- @param around boolean True to include the surrounding blank lines.
--- @return table|nil Table with zero-based `start_row` and `end_row`, or nil.
--- @private
+---@param bufnr bufnr|nil Buffer to inspect; defaults to the current buffer.
+---@param around boolean True to include the surrounding blank lines.
+---@return table|nil Table with zero-based `start_row` and `end_row`, or nil.
+---@private
 local function fragment_bounds(bufnr, around)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   if not vim.api.nvim_buf_is_valid(bufnr) then
@@ -78,16 +78,16 @@ local function fragment_bounds(bufnr, around)
 end
 
 --- Return inner bounds of the fragment at the cursor.
--- @param bufnr bufnr|nil Buffer to inspect; defaults to the current buffer.
--- @return table|nil Zero-based `start_row`/`end_row` bounds, or nil.
--- @see strdl.textobjects.fragment_bounds
+---@param bufnr bufnr|nil Buffer to inspect; defaults to the current buffer.
+---@return table|nil Zero-based `start_row`/`end_row` bounds, or nil.
+---@see strdl.textobjects.fragment_bounds
 function M.inner(bufnr)
   return fragment_bounds(bufnr, false)
 end
 
 --- Return around bounds of the fragment at the cursor.
--- @param bufnr bufnr|nil Buffer to inspect; defaults to the current buffer.
--- @return table|nil Zero-based `start_row`/`end_row` bounds, or nil.
+---@param bufnr bufnr|nil Buffer to inspect; defaults to the current buffer.
+---@return table|nil Zero-based `start_row`/`end_row` bounds, or nil.
 function M.around(bufnr)
   return fragment_bounds(bufnr, true)
 end
@@ -98,10 +98,10 @@ end
 -- and extends the selection to the last line. Any `kind` other than
 -- `'around'` selects the inner fragment. Returns false without touching the
 -- cursor when bounds cannot be computed.
--- @param kind string `'inner'` or `'around'`.
--- @param bufnr bufnr|nil Buffer to inspect; defaults to the current buffer.
--- @return boolean True when a visual selection was made, false otherwise.
--- @note Mutates the cursor position and visual selection state.
+---@param kind string `'inner'` or `'around'`.
+---@param bufnr bufnr|nil Buffer to inspect; defaults to the current buffer.
+---@return boolean True when a visual selection was made, false otherwise.
+---@note Mutates the cursor position and visual selection state.
 function M.select(kind, bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   local bounds = kind == 'around' and M.around(bufnr) or M.inner(bufnr)
@@ -120,8 +120,8 @@ end
 -- `keymaps.textobjects` is true in the effective config. Maps `ic` and `ac`
 -- in visual and operator-pending modes to `M.select`. Existing mappings in
 -- either mode are left untouched.
--- @param opts table|nil Options: `enable` boolean override.
--- @return string[] List of lhs values that were created, empty when disabled.
+---@param opts table|nil Options: `enable` boolean override.
+---@return string[] List of lhs values that were created, empty when disabled.
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   local enabled = opts.enable
@@ -135,11 +135,11 @@ function M.setup(opts)
   --- Create one text-object mapping if neither mode already maps it.
   --
   -- The callback selects the fragment in the current buffer via `M.select`.
-  -- @param lhs string Left-hand side to map (`ic` or `ac`).
-  -- @param kind string Fragment kind passed to `M.select`.
-  -- @return nil No value is returned.
-  -- @note Skips an lhs already mapped in visual or operator-pending mode.
-  -- @private
+  ---@param lhs string Left-hand side to map (`ic` or `ac`).
+  ---@param kind string Fragment kind passed to `M.select`.
+  ---@return nil No value is returned.
+  ---@note Skips an lhs already mapped in visual or operator-pending mode.
+  ---@private
   local function map(lhs, kind)
     if vim.fn.maparg(lhs, 'x') ~= '' or vim.fn.maparg(lhs, 'o') ~= '' then
       return

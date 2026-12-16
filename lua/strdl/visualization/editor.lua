@@ -5,7 +5,7 @@
 -- shared source map onto mini-notation `steps` spans and asks `strdl.editor`
 -- to place native inline image decorations. This bridge never opens a visual
 -- window, writes text or installs an ASCII/native renderer.
--- @module strdl.visualization.editor
+---@module 'strdl.visualization.editor'
 
 local M = {}
 
@@ -44,9 +44,9 @@ local state = {
 --
 -- Concatenates the four boundary coordinates so two events resolving to the
 -- same mini-notation span produce one inline decoration.
--- @param entry table Decoration with `row`, `col`, `end_row` and `end_col`.
--- @return string Colon-separated boundary key.
--- @private
+---@param entry table Decoration with `row`, `col`, `end_row` and `end_col`.
+---@return string Colon-separated boundary key.
+---@private
 local function entry_key(entry)
   return table.concat({
     tostring(entry.row), tostring(entry.col),
@@ -61,10 +61,10 @@ end
 --
 -- Compares only `start_row`/`start_col`: an event must start inside a span to
 -- reuse that span's source `steps` range for highlighting.
--- @param spans table[] Source-map `steps` spans for the current buffer.
--- @param range table Mapped event range with `start_row` and `start_col`.
--- @return table|nil The containing span, or nil when none matches.
--- @private
+---@param spans table[] Source-map `steps` spans for the current buffer.
+---@param range table Mapped event range with `start_row` and `start_col`.
+---@return table|nil The containing span, or nil when none matches.
+---@private
 local function containing_span(spans, range)
   for _, span in ipairs(spans) do
     if span.start_row == range.start_row and range.start_col >= span.start_col
@@ -79,9 +79,9 @@ end
 --
 -- Uses the configured highlight group and falls back to the decorations
 -- module's overlay priority when no explicit priority was configured.
--- @param span table Mini-notation `steps` span with start/end row and column.
--- @return table Decoration spec accepted by `provider:apply`.
--- @private
+---@param span table Mini-notation `steps` span with start/end row and column.
+---@return table Decoration spec accepted by `provider:apply`.
+---@private
 local function decoration(span)
   return {
     row = span.start_row,
@@ -99,8 +99,8 @@ end
 -- call is protected so a provider failure never propagates to the caller.
 -- Tracked entries and the dropped count are reset regardless of provider
 -- state.
--- @param [bufnr] bufnr|nil Target buffer; defaults to the last anchored buffer.
--- @return boolean Always `true`.
+---@param bufnr bufnr|nil Target buffer; defaults to the last anchored buffer.
+---@return boolean Always `true`.
 function M.clear(bufnr)
   local target = bufnr or state.bufnr
   if target and vim.api.nvim_buf_is_valid(target) and state.provider then
@@ -115,8 +115,8 @@ end
 --
 -- Calls the stored unsubscribe function under `pcall` and forgets the session,
 -- so later helper events no longer reach `ingest`. Safe to call repeatedly.
--- @return boolean Always `true`.
--- @see strdl.visualization.editor.attach
+---@return boolean Always `true`.
+---@see strdl.visualization.editor.attach
 function M.detach()
   if state.unsubscribe then
     pcall(state.unsubscribe)
@@ -132,9 +132,9 @@ end
 -- `subscribe_events` method are accepted. The callback ignores non-pattern
 -- events and defers ingestion to Neovim's main loop when delivered from a
 -- fast event context, because source-map lookups use buffer APIs.
--- @param session table|nil Runtime session with `subscribe_events`.
--- @return boolean `true` when subscribed, `false` for an invalid session.
--- @see strdl.visualization.editor.detach
+---@param session table|nil Runtime session with `subscribe_events`.
+---@return boolean `true` when subscribed, `false` for an invalid session.
+---@see strdl.visualization.editor.detach
 function M.attach(session)
   M.detach()
   if type(session) ~= 'table' or type(session.subscribe_events) ~= 'function' then
@@ -167,8 +167,8 @@ end
 -- the editor provider, or the buffer is cleared when no decoration survives.
 -- Returns early when the bridge is disabled or unanchored. No buffer content
 -- is mutated and no second parsing or highlight engine is used.
--- @param batch table Helper `pattern_events` params containing raw events.
--- @return number Count of decorations applied; 0 when disabled or unanchored.
+---@param batch table Helper `pattern_events` params containing raw events.
+---@return number Count of decorations applied; 0 when disabled or unanchored.
 function M.ingest(batch)
   if not state.enabled or not state.provider then
     return 0
@@ -225,8 +225,9 @@ end
 -- attaches on `'ready'` and clears/detaches on stopped states, and
 -- `VimLeavePre` shuts the bridge down. Replaces any prior group with the same
 -- name so setup is idempotent.
--- @note Mutates Neovim autocmd state.
--- @private
+---@note Mutates Neovim autocmd state.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function install_autocmds()
   state.augroup = vim.api.nvim_create_augroup('strdl_visualization_editor', { clear = true })
   vim.api.nvim_create_autocmd('User', {
@@ -272,9 +273,9 @@ end
 -- highlight group, installs lifecycle autocmds and attaches to the session.
 -- Options are retained so `set_enabled` can restore the bridge after a
 -- runtime toggle.
--- @param opts table|nil Setup options: `enable`, `editor`, `decorations`,
+---@param opts table|nil Setup options: `enable`, `editor`, `decorations`,
 --   `editing`, `source_map`, `highlight`, `max_entries`, `priority`, `session`.
--- @return boolean `true` when the bridge is active, `false` otherwise.
+---@return boolean `true` when the bridge is active, `false` otherwise.
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   -- Preserve the configured editor provider and decorations across a runtime
@@ -318,8 +319,8 @@ end
 -- Disabling delegates to `shutdown`. Enabling reuses the retained setup
 -- options with `enable = true` and refreshes the session from the runtime
 -- before calling `setup`, so a runtime toggle can restore the bridge.
--- @param enabled boolean True to enable; any other value disables.
--- @return boolean The resulting active state.
+---@param enabled boolean True to enable; any other value disables.
+---@return boolean The resulting active state.
 function M.set_enabled(enabled)
   if enabled ~= true then
     return M.shutdown()
@@ -337,7 +338,7 @@ end
 --
 -- Read-only snapshot of the enabled flag, provider name, anchored buffer,
 -- decoration and drop counts, highlight group and subscription state.
--- @return table<string,any> Bridge status fields.
+---@return table<string,any> Bridge status fields.
 function M.status()
   return {
     enable = state.enabled,
@@ -355,7 +356,7 @@ end
 -- Deletes the autocmd group, detaches from the session, clears decorations,
 -- unregisters the provider and resets all tracked state. Each Neovim or
 -- provider call is protected so cleanup continues after partial failures.
--- @return boolean Always `true`.
+---@return boolean Always `true`.
 function M.shutdown()
   if state.augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)

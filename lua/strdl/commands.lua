@@ -4,7 +4,7 @@
 -- and proxies to the corresponding `strdl.api` function. Commands never
 -- duplicate API logic; failures and results are surfaced through
 -- `strdl.notify` non-modal notifications.
--- @module strdl.commands
+---@module 'strdl.commands'
 
 local M = {}
 
@@ -16,12 +16,12 @@ local SCOPES = { 'auto', 'buffer', 'node', 'line', 'selection' }
 --
 -- Guards with `nvim_get_commands` so an existing user or plugin command is
 -- never overwritten.
--- @param string name Command name, e.g. `StrdlEval`.
--- @param callback function Command implementation.
--- @param table opts nvim_create_user_command options (`nargs`, `desc`, `complete`).
--- @return nil
--- @note Existing commands are left untouched.
--- @private
+---@param name string Command name, e.g. `StrdlEval`.
+---@param callback function Command implementation.
+---@param opts table nvim_create_user_command options (`nargs`, `desc`, `complete`).
+---@return nil
+---@note Existing commands are left untouched.
+---@private
 local function define(name, callback, opts)
   if vim.api.nvim_get_commands({})[name] == nil then
     vim.api.nvim_create_user_command(name, callback, opts)
@@ -29,9 +29,9 @@ local function define(name, callback, opts)
 end
 
 --- Report an error table's message as a warning, when present.
--- @param table|nil err Error carrying an optional `message` field.
--- @return nil
--- @private
+---@param err table|nil Error carrying an optional `message` field.
+---@return nil
+---@private
 local function notify_error(err)
   if err and err.message then
     notify.safe(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
@@ -42,25 +42,25 @@ end
 --
 -- Renders budgets, counters, samples and observed state for `:StrdlPerf`.
 -- Missing counters fall back to zero.
--- @param table perf Snapshot from `strdl.api.perf()`.
--- @return string[] Lines suitable for `table.concat`.
--- @private
+---@param perf table Snapshot from `strdl.api.perf()`.
+---@return string[] Lines suitable for `table.concat`.
+---@private
 local function perf_lines(perf)
   local budgets = perf.budgets or {}
   local counters = perf.counters or {}
   --- Read a numeric counter or return a fallback.
-  -- @param string key Counter name.
-  -- @param any fallback Value returned when the counter is not a number.
-  -- @return number|any The counter value or `fallback`.
-  -- @private
+  ---@param key string Counter name.
+  ---@param fallback any Value returned when the counter is not a number.
+  ---@return number|any The counter value or `fallback`.
+  ---@private
   local function value(key, fallback)
     return type(counters[key]) == 'number' and counters[key] or fallback
   end
   --- Read a numeric field from a grouped counter table.
-  -- @param string group Counter group name.
-  -- @param string key Field name inside the group.
-  -- @return number The field value, or 0 when missing or non-numeric.
-  -- @private
+  ---@param group string Counter group name.
+  ---@param key string Field name inside the group.
+  ---@return number The field value, or 0 when missing or non-numeric.
+  ---@private
   local function nested(group, key)
     local entry = counters[group]
     return type(entry) == 'table' and type(entry[key]) == 'number' and entry[key] or 0
@@ -104,18 +104,18 @@ end
 -- parsing happens here while behaviour stays in the API. Some commands add
 -- completion for scopes, diagnostics actions, visual actions and export
 -- targets, and surface errors or results through `strdl.notify`.
--- @param table api The `strdl.api` module used for proxied calls.
--- @return nil
--- @note Re-running setup never overwrites existing commands.
+---@param api table The `strdl.api` module used for proxied calls.
+---@return nil
+---@note Re-running setup never overwrites existing commands.
 function M.setup(api)
   --- Show the command and API overview.
-  -- @note Proxies `api.overview()` with no arguments.
+  ---@note Proxies `api.overview()` with no arguments.
   define('Strdl', function()
     api.overview()
   end, { nargs = 0, desc = 'Show strdl.nvim command and API overview' })
 
   --- Show buffer, parser, LSP, runtime and visual state.
-  -- @note Proxies `api.show_info()` with no arguments.
+  ---@note Proxies `api.show_info()` with no arguments.
   define('StrdlInfo', function()
     api.show_info()
   end, { nargs = 0, desc = 'Show strdl.nvim buffer, parser, LSP, runtime, and visual state' })
@@ -124,7 +124,7 @@ function M.setup(api)
   --
   -- A recognized section opens and focuses that tab; other arguments are shown
   -- as a reference word; no argument toggles and focuses the sidebar.
-  -- @note Proxies `api.sidebar.open/set_section/focus/show_word/toggle`.
+  ---@note Proxies `api.sidebar.open/set_section/focus/show_word/toggle`.
   define('StrdlSidebar', function(args)
     local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true }
     if sections[args.args] then
@@ -139,7 +139,7 @@ function M.setup(api)
   end, { nargs = '?', desc = 'Toggle the sidebar, switch a section tab, or show a reference word popup' })
 
   --- Search Strudel reference entries.
-  -- @note Proxies `api.reference_pick({ filter = args or nil })`.
+  ---@note Proxies `api.reference_pick({ filter = args or nil })`.
   define('StrdlReference', function(args)
     api.reference_pick({ filter = args.args ~= '' and args.args or nil })
   end, { nargs = '?', desc = 'Search Strudel reference entries with Telescope or the fallback picker' })
@@ -148,7 +148,7 @@ function M.setup(api)
   --
   -- First argument is the scope (defaults to `buffer`); second is an explicit
   -- buffer number (defaults to the current buffer). Scope completion is offered.
-  -- @note Proxies `api.eval({ scope, bufnr }, callback)`; errors are notified.
+  ---@note Proxies `api.eval({ scope, bufnr }, callback)`; errors are notified.
   define('StrdlEval', function(args)
     local parts = vim.split(args.args, '%s+', { trim = true })
     local scope = parts[1] and parts[1] ~= '' and parts[1] or 'buffer'
@@ -165,49 +165,49 @@ function M.setup(api)
   })
 
   --- Stop the scheduler.
-  -- @note Proxies `api.stop()` with no arguments.
+  ---@note Proxies `api.stop()` with no arguments.
   define('StrdlStop', function()
     api.stop()
   end, { nargs = 0, desc = 'Stop the scheduler' })
 
   --- Pause while preserving phase where possible.
-  -- @note Proxies `api.pause()` with no arguments.
+  ---@note Proxies `api.pause()` with no arguments.
   define('StrdlPause', function()
     api.pause()
   end, { nargs = 0, desc = 'Pause while preserving phase where possible' })
 
   --- Clear named patterns and transforms.
-  -- @note Proxies `api.hush()` with no arguments.
+  ---@note Proxies `api.hush()` with no arguments.
   define('StrdlHush', function()
     api.hush()
   end, { nargs = 0, desc = 'Clear named patterns and transforms' })
 
   --- Stop, hush and mute immediately.
-  -- @note Proxies `api.panic()` with no arguments.
+  ---@note Proxies `api.panic()` with no arguments.
   define('StrdlPanic', function()
     api.panic()
   end, { nargs = 0, desc = 'Stop, hush, and mute immediately' })
 
   --- Set the tempo in beats per minute.
-  -- @note Proxies `api.tempo(args.args)`; invalid values are notified by the API.
+  ---@note Proxies `api.tempo(args.args)`; invalid values are notified by the API.
   define('StrdlTempo', function(args)
     api.tempo(args.args)
   end, { nargs = 1, desc = 'Set tempo in BPM' })
 
   --- Toggle the editor-side mute flag.
-  -- @note Proxies `api.mute(nil)`; a nil state toggles.
+  ---@note Proxies `api.mute(nil)`; a nil state toggles.
   define('StrdlMute', function()
     api.mute(nil)
   end, { nargs = 0, desc = 'Toggle mute' })
 
   --- Restart the Strudel language server.
-  -- @note Proxies `api.restart_lsp()` with no arguments.
+  ---@note Proxies `api.restart_lsp()` with no arguments.
   define('StrdlRestartLsp', function()
     api.restart_lsp()
   end, { nargs = 0, desc = 'Restart the strudel language server' })
 
   --- Mute, unmute or toggle Strudel diagnostic display.
-  -- @note Proxies `api.diagnostics(args.args)`; `mute`/`unmute`/`toggle` are completed.
+  ---@note Proxies `api.diagnostics(args.args)`; `mute`/`unmute`/`toggle` are completed.
   define('StrdlDiagnostics', function(args)
     api.diagnostics(args.args)
   end, {
@@ -219,25 +219,25 @@ function M.setup(api)
   })
 
   --- Start the hidden runtime without audio.
-  -- @note Proxies `api.start()` with no arguments.
+  ---@note Proxies `api.start()` with no arguments.
   define('StrdlStart', function()
     api.start()
   end, { nargs = 0, desc = 'Start the hidden strdl runtime without audio' })
 
   --- Stop and clean up the runtime.
-  -- @note Proxies `api.quit()` with no arguments.
+  ---@note Proxies `api.quit()` with no arguments.
   define('StrdlQuit', function()
     api.quit()
   end, { nargs = 0, desc = 'Stop and clean up the strdl runtime' })
 
   --- Attach the runtime transport.
-  -- @note Proxies `api.connect()` with no arguments.
+  ---@note Proxies `api.connect()` with no arguments.
   define('StrdlConnect', function()
     api.connect()
   end, { nargs = 0, desc = 'Attach the strdl runtime transport' })
 
   --- Detach the runtime transport without killing the helper.
-  -- @note Proxies `api.disconnect()` with no arguments.
+  ---@note Proxies `api.disconnect()` with no arguments.
   define('StrdlDisconnect', function()
     api.disconnect()
   end, { nargs = 0, desc = 'Detach the strdl runtime transport' })
@@ -246,7 +246,7 @@ function M.setup(api)
   --
   -- Notifies success only when the API reports `granted`; errors are notified
   -- as warnings.
-  -- @note Proxies `api.grant_autoplay(callback)`.
+  ---@note Proxies `api.grant_autoplay(callback)`.
   define('StrdlEnableAudio', function()
     api.grant_autoplay(function(err, result)
       if err then
@@ -265,7 +265,7 @@ function M.setup(api)
   --
   -- Success is notified only after the full chain completes; failures are
   -- notified as warnings by the callback.
-  -- @note Proxies `api.go(callback)`; the command is the explicit audio gesture.
+  ---@note Proxies `api.go(callback)`; the command is the explicit audio gesture.
   define('StrdlGo', function()
     api.go(function(err)
       if err then
@@ -279,7 +279,7 @@ function M.setup(api)
   end, { nargs = 0, desc = 'Start runtime, grant audio, enable visuals, and evaluate the buffer' })
 
   --- Toggle debounced auto-evaluation.
-  -- @note Proxies `api.toggle_auto_eval()`; the resulting state is notified.
+  ---@note Proxies `api.toggle_auto_eval()`; the resulting state is notified.
   define('StrdlToggleAutoEval', function()
     local enabled = api.toggle_auto_eval()
     notify.safe('strdl.nvim auto-eval ' .. (enabled and 'enabled' or 'disabled'), vim.log.levels.INFO, {
@@ -288,7 +288,7 @@ function M.setup(api)
   end, { nargs = 0, desc = 'Toggle debounced auto-eval' })
 
   --- Toggle evaluation on buffer save.
-  -- @note Proxies `api.toggle_save_eval()`; the resulting state is notified.
+  ---@note Proxies `api.toggle_save_eval()`; the resulting state is notified.
   define('StrdlToggleSaveEval', function()
     local enabled = api.toggle_save_eval()
     notify.safe('strdl.nvim save eval ' .. (enabled and 'enabled' or 'disabled'), vim.log.levels.INFO, {
@@ -297,32 +297,32 @@ function M.setup(api)
   end, { nargs = 0, desc = 'Toggle evaluation after saving a Strudel buffer' })
 
   --- Show bounded evaluation history.
-  -- @note Proxies `api.history({})` then `api.ui.show_history(entries)`.
+  ---@note Proxies `api.history({})` then `api.ui.show_history(entries)`.
   define('StrdlHistory', function()
     local entries = api.history({})
     api.ui.show_history(entries)
   end, { nargs = 0, desc = 'Show bounded evaluation history' })
 
   --- Open captured runtime logs and errors.
-  -- @note Proxies `api.logs({})` with no arguments.
+  ---@note Proxies `api.logs({})` with no arguments.
   define('StrdlLogs', function()
     api.logs({})
   end, { nargs = 0, desc = 'Open captured runtime logs and errors' })
 
   --- Show evaluation, frame, event and control budgets.
-  -- @note Proxies `api.perf()` and formats the snapshot with `perf_lines`.
+  ---@note Proxies `api.perf()` and formats the snapshot with `perf_lines`.
   define('StrdlPerf', function()
     notify.safe(table.concat(perf_lines(api.perf()), '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
   end, { nargs = 0, desc = 'Show evaluation and frame budgets' })
 
   --- Open the quick-start tutorial buffer.
-  -- @note Proxies `api.tutorial()` with no arguments.
+  ---@note Proxies `api.tutorial()` with no arguments.
   define('StrdlTutorial', function()
     api.tutorial()
   end, { nargs = 0, desc = 'Open the strdl.nvim quick-start buffer' })
 
   --- Run the Strudel health checks.
-  -- @note Proxies `api.health()` with no arguments.
+  ---@note Proxies `api.health()` with no arguments.
   define('StrdlHealth', function()
     api.health()
   end, { nargs = 0, desc = 'Run :checkhealth strdl' })
@@ -330,20 +330,20 @@ function M.setup(api)
   --- Provision pinned LSP and parser tooling into the data directory.
   --
   -- Installation is opt-in and requires confirmation inside the API.
-  -- @note Proxies `api.bootstrap()` with no arguments.
+  ---@note Proxies `api.bootstrap()` with no arguments.
   define('StrdlBootstrap', function()
     api.bootstrap()
   end, { nargs = 0, desc = 'Install pinned Strudel LSP and parser into the Neovim data directory' })
 
   --- Browse snippets with Telescope or the fallback picker.
-  -- @note Proxies `api.snippets.pick({ filter = args or nil })`.
+  ---@note Proxies `api.snippets.pick({ filter = args or nil })`.
   define('StrdlSnippets', function(args)
     local filter = args.args ~= '' and args.args or nil
     api.snippets.pick({ filter = filter })
   end, { nargs = '?', desc = 'Browse snippets with Telescope or the vim.ui.select fallback' })
 
   --- Browse local samples with Telescope or the fallback picker.
-  -- @note Proxies `api.samples('local:', { filter = args or nil })`.
+  ---@note Proxies `api.samples('local:', { filter = args or nil })`.
   define('StrdlSamples', function(args)
     local filter = args.args ~= '' and args.args or nil
     api.samples('local:', { filter = filter })
@@ -353,7 +353,7 @@ function M.setup(api)
   --
   -- `on`/`off` set an explicit state; any other argument toggles. Actions
   -- `on`/`off`/`toggle` are completed.
-  -- @note Proxies `api.set_visual(true|false)` or `api.toggle_visual()`.
+  ---@note Proxies `api.set_visual(true|false)` or `api.toggle_visual()`.
   define('StrdlVisual', function(args)
     local action = vim.split(args.args, '%s+', { trim = true })[1] or 'toggle'
     if action == 'on' then
@@ -375,7 +375,7 @@ function M.setup(api)
   --
   -- Defaults to source `all` when no argument is given; `draw`/`hydra`/
   -- `native`/`all` are completed.
-  -- @note Proxies `api.visual.stop({ source = args or 'all' })`.
+  ---@note Proxies `api.visual.stop({ source = args or 'all' })`.
   define('StrdlVisualStop', function(args)
     api.visual.stop({ source = args.args == '' and 'all' or args.args })
   end, {
@@ -387,7 +387,7 @@ function M.setup(api)
   })
 
   --- Print the textual Strudel visual summary.
-  -- @note Proxies `api.visual.summary({})`; errors are notified, text lines are printed.
+  ---@note Proxies `api.visual.summary({})`; errors are notified, text lines are printed.
   define('StrdlVisualSummary', function()
     local summary, err = api.visual.summary({})
     if err then
@@ -400,7 +400,7 @@ function M.setup(api)
   end, { nargs = 0, desc = 'Print the textual Strudel visual summary' })
 
   --- Save a PNG snapshot of the active Strudel visual.
-  -- @note Proxies `api.visual.snapshot({ path = args or nil })`; the saved path is notified.
+  ---@note Proxies `api.visual.snapshot({ path = args or nil })`; the saved path is notified.
   define('StrdlVisualSnapshot', function(args)
     local opts = {}
     if args.args ~= '' then
@@ -420,10 +420,10 @@ function M.setup(api)
   --
   -- The returned callback forwards an optional output path to the named API
   -- method and notifies the saved path on success or the error on failure.
-  -- @param string method Name of the `api` export method to proxy.
-  -- @param string label Human-readable label used in success notifications.
-  -- @return function Callback accepting the command `args` table.
-  -- @private
+  ---@param method string Name of the `api` export method to proxy.
+  ---@param label string Human-readable label used in success notifications.
+  ---@return function Callback accepting the command `args` table.
+  ---@private
   local function export_command(method, label)
     return function(args)
       local opts = { path = args.args ~= '' and args.args or nil }
@@ -440,17 +440,17 @@ function M.setup(api)
   end
 
   --- Export the active pattern to a local WAV file.
-  -- @note Proxies `api.export_wav({ path = args or nil }, callback)`.
+  ---@note Proxies `api.export_wav({ path = args or nil }, callback)`.
   define('StrdlExportWav', export_command('export_wav', 'WAV'), {
     nargs = '?', desc = 'Export the active pattern to a local WAV file',
   })
   --- Export an active visual source to a local PNG file.
-  -- @note Proxies `api.export_png({ path = args or nil }, callback)`.
+  ---@note Proxies `api.export_png({ path = args or nil }, callback)`.
   define('StrdlExportPng', export_command('export_png', 'PNG'), {
     nargs = '?', desc = 'Export an active visual source to a local PNG file',
   })
   --- Export redacted runtime events to a local JSONL file.
-  -- @note Proxies `api.export_events({ path = args or nil }, callback)`.
+  ---@note Proxies `api.export_events({ path = args or nil }, callback)`.
   define('StrdlExportEvents', export_command('export_events', 'event log'), {
     nargs = '?', desc = 'Export redacted runtime events to a local JSONL file',
   })
@@ -458,7 +458,7 @@ function M.setup(api)
   --- Opt in or out of local OSC output (off by default).
   --
   -- Parses `<on|off> <host> <port>` into options; `on`/`off` are completed.
-  -- @note Proxies `api.configure_osc({ enable, host, port }, callback)`.
+  ---@note Proxies `api.configure_osc({ enable, host, port }, callback)`.
   define('StrdlConfigureOsc', function(args)
     local parts = vim.split(args.args, '%s+', { trim = true })
     local opts = {}
@@ -485,7 +485,7 @@ function M.setup(api)
   --- Opt in or out of WebMIDI output (off by default).
   --
   -- Parses `on`/`off` into an `enable` flag; both values are completed.
-  -- @note Proxies `api.configure_midi({ enable }, callback)`.
+  ---@note Proxies `api.configure_midi({ enable }, callback)`.
   define('StrdlConfigureMidi', function(args)
     local opts = {}
     if args.args ~= '' then

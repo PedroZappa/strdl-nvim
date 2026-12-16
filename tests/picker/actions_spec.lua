@@ -6,7 +6,7 @@
 -- evaluate: `runtime.instance` is stubbed to raise if evaluation is attempted.
 -- The spec is deterministic and local, using in-memory picker stubs and no
 -- real Telescope or runtime helper.
--- @module tests.picker.actions_spec
+---@module 'tests.picker.actions_spec'
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -25,11 +25,11 @@ local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 --
 -- Used to install and unwind picker/runtime stubs around each case so later
 -- specs see the unmodified modules.
--- @param tbl table Table whose field is replaced.
--- @param key string Field name to stub.
--- @param value any Replacement value.
--- @return function One-shot restore closure for the field.
--- @private
+---@param tbl table Table whose field is replaced.
+---@param key string Field name to stub.
+---@param value any Replacement value.
+---@return function One-shot restore closure for the field.
+---@private
 local function replace(tbl, key, value)
   local original = tbl[key]
   tbl[key] = value
@@ -42,9 +42,9 @@ end
 --
 -- The stubbed session's `evaluate` raises, enforcing the invariant that
 -- snippet picks only insert, preview or open a buffer and never start a set.
--- @return function Restore closure for `runtime.instance`.
--- @note Raises from inside `evaluate` when a pick attempts to evaluate.
--- @private
+---@return function Restore closure for `runtime.instance`.
+---@note Raises from inside `evaluate` when a pick attempts to evaluate.
+---@private
 local function no_eval()
   return replace(runtime, 'instance', function()
     return { evaluate = function()

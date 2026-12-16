@@ -4,7 +4,7 @@
 -- and `strdl.lsp` helpers. Kept as a standalone file so the client can be
 -- declared outside the plugin's runtime setup while sharing the exact command,
 -- root markers, settings, capabilities and attach handler.
--- @module lsp.strudel_lsp
+---@module 'lsp.strudel_lsp'
 
 local config = require('strdl.config')
 local lsp = require('strdl.lsp')
@@ -23,9 +23,9 @@ return {
   -- Forwards the attach event to `strdl.lsp.on_attach`, which configures
   -- diagnostics, completion, folding, semantic tokens and keymaps for the
   -- buffer. See the delegated function for the full set of side effects.
-  -- @param client client The attaching LSP client.
-  -- @param bufnr bufnr The buffer the client attached to.
-  -- @see strdl.lsp.on_attach
+  ---@param client client The attaching LSP client.
+  ---@param bufnr bufnr The buffer the client attached to.
+  ---@see strdl.lsp.on_attach
   on_attach = function(client, bufnr)
     lsp.on_attach(client, bufnr)
   end,

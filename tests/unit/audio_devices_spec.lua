@@ -4,7 +4,7 @@
 -- the scheduled default runner, and the interactive device and fixed-choice
 -- pickers. Deterministic and local: command runners and their output are
 -- injected, so no real LSP, browser, network, or visible window is involved.
--- @module tests.unit.audio_devices_spec
+---@module 'tests.unit.audio_devices_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -17,10 +17,10 @@ local audio_devices = require('strdl.audio_devices')
 --
 -- Calls `audio_devices.available` synchronously through a callback and returns
 -- the captured list. The runner is a fake, so no process is executed.
--- @param runner function Fake command runner receiving `(cmd, callback)`.
--- @param platform string Platform key (`'linux'` or `'mac'`) for parser selection.
--- @return string[]|nil Device names delivered to the callback.
--- @private
+---@param runner function Fake command runner receiving `(cmd, callback)`.
+---@param platform string Platform key (`'linux'` or `'mac'`) for parser selection.
+---@return string[]|nil Device names delivered to the callback.
+---@private
 local function collect(runner, platform)
   local result
   audio_devices.available({ runner = runner, platform = platform }, function(items)
@@ -33,11 +33,11 @@ end
 --
 -- Invokes `audio_devices.pick` and asserts that a `strdl://audio/devices`
 -- buffer exists in the current tabpage. Fails the test when no float is found.
--- @param items string[] Device names to offer.
--- @param on_select function Callback receiving the chosen device name.
--- @return window|nil The picker window id, or nil when no float was found.
--- @return bufnr|nil The picker buffer number, or nil when no float was found.
--- @private
+---@param items string[] Device names to offer.
+---@param on_select function Callback receiving the chosen device name.
+---@return window|nil The picker window id, or nil when no float was found.
+---@return bufnr|nil The picker buffer number, or nil when no float was found.
+---@private
 local function open_picker(items, on_select)
   local opened = audio_devices.pick({ items = items }, on_select)
   test.eq(opened, true, 'picker opens')
@@ -55,11 +55,11 @@ end
 --
 -- Scans `nvim_buf_get_keymap` for an entry whose `lhs` matches and whose
 -- `callback` is a function. Returns nil when no such mapping exists.
--- @param bufnr bufnr Buffer to inspect.
--- @param mode string Neovim mode short name, e.g. `'n'` or `'i'`.
--- @param lhs string Exact left-hand side to match.
--- @return function|nil The mapped callback, or nil when absent.
--- @private
+---@param bufnr bufnr Buffer to inspect.
+---@param mode string Neovim mode short name, e.g. `'n'` or `'i'`.
+---@param lhs string Exact left-hand side to match.
+---@return function|nil The mapped callback, or nil when absent.
+---@private
 local function mapping(bufnr, mode, lhs)
   for _, entry in ipairs(vim.api.nvim_buf_get_keymap(bufnr, mode)) do
     if entry.lhs == lhs and type(entry.callback) == 'function' then
@@ -73,8 +73,9 @@ end
 --
 -- Replaces termcodes and feeds them with mode `'x'` so picker keymaps run
 -- immediately. Used to drive selection, scrolling and cancellation.
--- @param code string Key sequence such as `'j'`, `'<Down>'` or `'<CR>'`.
--- @private
+---@param code string Key sequence such as `'j'`, `'<Down>'` or `'<CR>'`.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function key(code)
   vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(code, true, false, true), 'x', true)
 end
@@ -83,9 +84,9 @@ end
 --
 -- Looks up the `strdl_audio_devices_picker` namespace and returns the row of
 -- the first extmark, or nil when none is present.
--- @param bufnr bufnr Picker buffer to inspect.
--- @return number|nil Zero-based row of the selection mark, or nil.
--- @private
+---@param bufnr bufnr Picker buffer to inspect.
+---@return number|nil Zero-based row of the selection mark, or nil.
+---@private
 local function selected_row(bufnr)
   local ns = vim.api.nvim_get_namespaces()['strdl_audio_devices_picker']
   local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})

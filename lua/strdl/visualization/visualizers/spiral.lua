@@ -6,13 +6,13 @@
 -- reproducing Strudel's native `drawSpiral` painter steps and a rotating
 -- playhead. Runs over the Drawer's final haps, so it is transformation-aware
 -- and reuses source data.
--- @module strdl.visualization.visualizers.spiral
+---@module 'strdl.visualization.visualizers.spiral'
 
 local M = {}
 
 --- Bounded segment budget and target angular step for one spiral span.
--- @field MAX_SEGMENTS Hard cap on line segments per hap or playhead.
--- @field INCREMENT Target turn increment used to compute the subdivision.
+---@field MAX_SEGMENTS Hard cap on line segments per hap or playhead.
+---@field INCREMENT Target turn increment used to compute the subdivision.
 local MAX_SEGMENTS = 240
 local INCREMENT = 1 / 60
 
@@ -20,10 +20,10 @@ local INCREMENT = 1 / 60
 --
 -- Rejects non-numbers, NaN and both infinities so malformed helper values
 -- never reach spiral geometry.
--- @param any value Candidate value.
--- @param any fallback Value returned when `value` is not finite.
--- @return any The finite value or `fallback`.
--- @private
+---@param value any Candidate value.
+---@param fallback any Value returned when `value` is not finite.
+---@return any The finite value or `fallback`.
+---@private
 local function number(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -33,11 +33,11 @@ local function number(value, fallback)
 end
 
 --- Clamp a number to an inclusive range.
--- @param number value Value to clamp.
--- @param number min Lower bound.
--- @param number max Upper bound.
--- @return number The clamped value.
--- @private
+---@param value number Value to clamp.
+---@param min number Lower bound.
+---@param max number Upper bound.
+---@return number The clamped value.
+---@private
 local function clamp(value, min, max)
   return math.max(min, math.min(max, value))
 end
@@ -45,12 +45,12 @@ end
 --- Convert a polar angle and radius to canvas coordinates.
 --
 -- Degrees are measured clockwise from straight up (angle 90 is the top).
--- @param number angle Angle in degrees.
--- @param number radius Distance from the center.
--- @param number cx Center x coordinate.
--- @param number cy Center y coordinate.
--- @return number x coordinate.
--- @return number y coordinate.
+---@param angle number Angle in degrees.
+---@param radius number Distance from the center.
+---@param cx number Center x coordinate.
+---@param cy number Center y coordinate.
+---@return number x coordinate.
+---@return number y coordinate.
 function M.from_polar(angle, radius, cx, cy)
   local radians = (angle - 90) * math.pi / 180
   return cx + math.cos(radians) * radius, cy + math.sin(radians) * radius
@@ -60,13 +60,13 @@ end
 --
 -- Converts `angle` turns into degrees, applies `rotate` and derives the
 -- radius from `margin * angle`, following upstream's spiral geometry.
--- @param number angle Spiral parameter in turns.
--- @param number margin Radial growth per turn.
--- @param number cx Center x coordinate.
--- @param number cy Center y coordinate.
--- @param number|nil rotate Rotation in turns.
--- @return number x coordinate.
--- @return number y coordinate.
+---@param angle number Spiral parameter in turns.
+---@param margin number Radial growth per turn.
+---@param cx number Center x coordinate.
+---@param cy number Center y coordinate.
+---@param rotate number|nil Rotation in turns.
+---@return number x coordinate.
+---@return number y coordinate.
 function M.xy_on_spiral(angle, margin, cx, cy, rotate)
   rotate = number(rotate, 0)
   return M.from_polar((angle + rotate) * 360, margin * angle, cx, cy)
@@ -77,15 +77,15 @@ end
 -- Subdivides `from..to` into at most `MAX_SEGMENTS` steps and appends `line`
 -- operations using `settings` (margin, center, thickness, cap). Spans where
 -- `to <= from` produce no operations.
--- @param table operations Operation list to append to.
--- @param table settings Spiral geometry: `margin`, `cx`, `cy`, `thickness`, `cap`.
--- @param number from Start of the span in turns.
--- @param number to End of the span in turns.
--- @param number rotate Rotation in turns.
--- @param string color Stroke color.
--- @param number alpha Stroke opacity.
--- @return number Number of segments appended.
--- @private
+---@param operations table Operation list to append to.
+---@param settings table Spiral geometry: `margin`, `cx`, `cy`, `thickness`, `cap`.
+---@param from number Start of the span in turns.
+---@param to number End of the span in turns.
+---@param rotate number Rotation in turns.
+---@param color string Stroke color.
+---@param alpha number Stroke opacity.
+---@return number Number of segments appended.
+---@private
 local function segment(operations, settings, from, to, rotate, color, alpha)
   if to <= from then
     return 0
@@ -119,8 +119,8 @@ end
 -- lookbehind and an optional `id` tag filter. A playhead segment marks the
 -- current time with `playheadLength`, `playheadThickness` and `playheadColor`.
 -- Returns backend-independent operations and metadata; no canvas is touched.
--- @param table|nil opts Frame options with the event list in `events`.
--- @return table Frame with `operations` and a `meta` summary.
+---@param opts table|nil Frame options with the event list in `events`.
+---@return table Frame with `operations` and a `meta` summary.
 function M.render(opts)
   opts = type(opts) == 'table' and opts or {}
   local events = type(opts.events) == 'table' and opts.events or {}

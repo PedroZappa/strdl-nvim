@@ -4,7 +4,7 @@
 -- commands, and the ordered `go` first-set chain using injected fakes.
 -- Deterministic and local: no real LSP server, browser, network, or visible
 -- window is involved.
--- @module tests.unit.api_spec
+---@module 'tests.unit.api_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -19,9 +19,9 @@ local calls = {}
 --
 -- Returns a closure that captures its arguments into the module-local `calls`
 -- table and returns `true`, so fake API methods can be asserted later.
--- @param name string Key under which arguments are stored in `calls`.
--- @return function Recorder closure suitable for a fake API method.
--- @private
+---@param name string Key under which arguments are stored in `calls`.
+---@return function Recorder closure suitable for a fake API method.
+---@private
 local function recorder(name)
   return function(...)
     calls[name] = { ... }

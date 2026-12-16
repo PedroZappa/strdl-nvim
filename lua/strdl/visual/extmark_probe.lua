@@ -4,7 +4,7 @@
 -- column span, the exact covered token text and its highlight group. The
 -- command is idempotent so a wizard can inject its own probe too. Editor-only:
 -- no buffer text is changed and no runtime, browser or image backend is needed.
--- @module strdl.visual.extmark_probe
+---@module 'strdl.visual.extmark_probe'
 
 local decorations = require('strdl.editor.decorations')
 local source_highlight = require('strdl.visual.source_highlight')
@@ -13,8 +13,9 @@ local M = {}
 
 --- Print the live source-highlight extmarks of the current buffer.
 --
--- @param opts table|nil Vim user-command arguments (ignored).
--- @returns void
+---@param opts table|nil Vim user-command arguments (ignored).
+---@returns void
+---@return nil Nothing; the function acts through side effects.
 function M.probe(opts)
   local bufnr = vim.api.nvim_get_current_buf()
   local namespace = decorations.namespace(source_highlight.PROVIDER)

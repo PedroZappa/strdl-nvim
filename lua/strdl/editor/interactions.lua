@@ -6,7 +6,7 @@
 -- protocol only; the plugin never parses source to build a second hover engine.
 -- This is an opt-in editor client, separate from the `strudel-lsp-server`
 -- contract, and never mutates buffer contents.
--- @module strdl.editor.interactions
+---@module 'strdl.editor.interactions'
 
 local M = {}
 
@@ -22,9 +22,10 @@ local state = {
 }
 
 --- Validate a context provider id.
--- @param id string Non-empty provider id.
--- @throws Error when `id` is not a non-empty string.
--- @private
+---@param id string Non-empty provider id.
+---@throws Error when `id` is not a non-empty string.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function check_id(id)
   if type(id) ~= 'string' or id == '' then
     error('strdl.editor: context provider id must be a non-empty string', 2)
@@ -35,10 +36,10 @@ end
 --
 -- Handlers receive `(bufnr, row, col)` and return lines, a string, or nil.
 -- Handler errors are caught when the handler is later invoked.
--- @param id string Non-empty provider id.
--- @param handler function Context handler.
--- @return boolean Always `true`.
--- @throws Error when `id` or `handler` is invalid.
+---@param id string Non-empty provider id.
+---@param handler function Context handler.
+---@return boolean Always `true`.
+---@throws Error when `id` or `handler` is invalid.
 function M.register(id, handler)
   check_id(id)
   if type(handler) ~= 'function' then
@@ -49,8 +50,8 @@ function M.register(id, handler)
 end
 
 --- Remove a context handler.
--- @param id string Non-empty provider id.
--- @return boolean `false` when no handler was registered.
+---@param id string Non-empty provider id.
+---@return boolean `false` when no handler was registered.
 function M.unregister(id)
   check_id(id)
   if not handlers[id] then
@@ -61,7 +62,7 @@ function M.unregister(id)
 end
 
 --- List ids with a registered context handler.
--- @return string[] Sorted provider ids.
+---@return string[] Sorted provider ids.
 function M.providers()
   local ids = vim.tbl_keys(handlers)
   table.sort(ids)
@@ -72,12 +73,12 @@ end
 --
 -- Catches handler errors, emits a non-modal warning and returns nil. A string
 -- result is split on newlines; a table passes through as a line list.
--- @param id string Provider id.
--- @param bufnr bufnr Source buffer.
--- @param row number Zero-based row.
--- @param col number Zero-based column.
--- @return string[]|nil Lines, or nil on failure or no content.
--- @private
+---@param id string Provider id.
+---@param bufnr bufnr Source buffer.
+---@param row number Zero-based row.
+---@param col number Zero-based column.
+---@return string[]|nil Lines, or nil on failure or no content.
+---@private
 local function provider_lines(id, bufnr, row, col)
   local ok, result = pcall(handlers[id], bufnr, row, col)
   if not ok then
@@ -95,9 +96,9 @@ local function provider_lines(id, bufnr, row, col)
 end
 
 --- Strip leading and trailing empty lines from a line list.
--- @param lines string[] Lines to trim.
--- @return string[] The trimmed slice as a new list.
--- @private
+---@param lines string[] Lines to trim.
+---@return string[] The trimmed slice as a new list.
+---@private
 local function trim_empty_lines(lines)
   local first, last = 1, #lines
   while first <= last and lines[first] == '' do
@@ -114,9 +115,9 @@ local function trim_empty_lines(lines)
 end
 
 --- Find an LSP client supporting `textDocument/hover` for a buffer.
--- @param bufnr bufnr Buffer to query.
--- @return client|nil The first supporting client, or nil.
--- @private
+---@param bufnr bufnr Buffer to query.
+---@return client|nil The first supporting client, or nil.
+---@private
 local function hover_client(bufnr)
   if type(vim.lsp.get_clients) ~= 'function' then
     return nil
@@ -135,11 +136,12 @@ end
 -- source or build a second hover engine. Calls `done` with markdown-converted,
 -- trimmed lines. Missing support, a failed request or an error result yields an
 -- empty list, and failures emit non-modal warnings.
--- @param bufnr bufnr Source buffer.
--- @param row number Zero-based row.
--- @param col number Zero-based column.
--- @param done function Callback receiving `string[]`.
--- @private
+---@param bufnr bufnr Source buffer.
+---@param row number Zero-based row.
+---@param col number Zero-based column.
+---@param done function Callback receiving `string[]`.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function lsp_lines(bufnr, row, col, done)
   if not hover_client(bufnr) or type(vim.lsp.buf_request) ~= 'function' then
     done({})
@@ -171,11 +173,12 @@ end
 -- Invokes the callback with `{ { title = string, lines = string[] }, ... }`.
 -- Provider sections are collected synchronously; the LSP section is appended
 -- when its asynchronous request completes, so aggregation may be delayed.
--- @param bufnr bufnr Source buffer.
--- @param row number Zero-based row.
--- @param col number Zero-based column.
--- @param callback function Receives the section list.
--- @throws Error when any argument is invalid.
+---@param bufnr bufnr Source buffer.
+---@param row number Zero-based row.
+---@param col number Zero-based column.
+---@param callback function Receives the section list.
+---@throws Error when any argument is invalid.
+---@return nil Nothing; the function acts through side effects.
 function M.collect(bufnr, row, col, callback)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     error('strdl.editor: bufnr must be a valid buffer', 2)
@@ -205,9 +208,9 @@ end
 --
 -- Each section becomes a title, an underline of dashes and its lines, with a
 -- blank line separating sections.
--- @param sections table[] Sections with `title` and `lines`.
--- @return string[] Display lines.
--- @private
+---@param sections table[] Sections with `title` and `lines`.
+---@return string[] Display lines.
+---@private
 local function flatten(sections)
   local lines = {}
   for index, section in ipairs(sections) do
@@ -227,8 +230,9 @@ end
 --
 -- State is cleared before closing because WinClosed/BufDelete autocmds can
 -- re-enter during cleanup. Safe to call when nothing is open.
--- @note Side effect: deletes the augroup, closes the window and wipes the
+---@note Side effect: deletes the augroup, closes the window and wipes the
 --   scratch buffer.
+---@return nil Nothing; the function acts through side effects.
 function M.close()
   -- Clear state first: WinClosed/BufDelete autocmds can re-enter during close.
   local augroup, winid, bufnr = state.augroup, state.winid, state.bufnr
@@ -248,9 +252,10 @@ end
 --
 -- Closes on CursorMoved, BufLeave, BufDelete and BufUnload of the origin
 -- buffer, and on WinClosed of the float itself.
--- @param origin_bufnr bufnr Buffer the hover belongs to.
--- @note Side effect: creates the `strdl_editor_interactions` augroup.
--- @private
+---@param origin_bufnr bufnr Buffer the hover belongs to.
+---@note Side effect: creates the `strdl_editor_interactions` augroup.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function watch(origin_bufnr)
   state.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   vim.api.nvim_create_autocmd({ 'CursorMoved', 'BufLeave', 'BufDelete', 'BufUnload' }, {
@@ -276,10 +281,10 @@ end
 -- Opens one managed float: a scratch `strdl://editor/hover` buffer and a
 -- cursor-relative, non-focusable rounded window that watches the origin buffer.
 -- Returns the window id, or false when there is nothing to display.
--- @param origin_bufnr bufnr Buffer the hover belongs to.
--- @param sections table[] Non-empty section list.
--- @return number|boolean The window id, or `false` when `sections` is empty.
--- @throws Error when `origin_bufnr` is invalid.
+---@param origin_bufnr bufnr Buffer the hover belongs to.
+---@param sections table[] Non-empty section list.
+---@return number|boolean The window id, or `false` when `sections` is empty.
+---@throws Error when `origin_bufnr` is invalid.
 function M.render(origin_bufnr, sections)
   if type(origin_bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(origin_bufnr) then
     error('strdl.editor: origin bufnr must be a valid buffer', 2)
@@ -323,19 +328,19 @@ function M.render(origin_bufnr, sections)
 end
 
 --- Report whether the hover float is open and its window is valid.
--- @return boolean True while the tracked window is valid.
+---@return boolean True while the tracked window is valid.
 function M.is_open()
   return state.winid ~= nil and vim.api.nvim_win_is_valid(state.winid)
 end
 
 --- Return the tracked hover window id.
--- @return number|nil The window id.
+---@return number|nil The window id.
 function M.window()
   return state.winid
 end
 
 --- Return the tracked hover scratch buffer number.
--- @return bufnr|nil The buffer number.
+---@return bufnr|nil The buffer number.
 function M.buffer()
   return state.bufnr
 end
@@ -344,9 +349,10 @@ end
 --
 -- Cursor-aware entry point. Aggregation may be asynchronous (LSP), so window
 -- work is deferred out of fast events.
--- @param bufnr bufnr|nil Source buffer; defaults to the current buffer.
--- @see strdl.editor.interactions.collect
--- @see strdl.editor.interactions.render
+---@param bufnr bufnr|nil Source buffer; defaults to the current buffer.
+---@see strdl.editor.interactions.collect
+---@see strdl.editor.interactions.render
+---@return nil Nothing; the function acts through side effects.
 function M.show(bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   local win = vim.api.nvim_get_current_win()
@@ -356,7 +362,7 @@ function M.show(bufnr)
     --
     -- Anonymous callback invoked by `collect`; it has no parameters or return
     -- values of its own.
-    -- @private
+    ---@private
     local render = function()
       M.render(bufnr, sections)
     end
@@ -369,7 +375,8 @@ function M.show(bufnr)
 end
 
 --- Close the hover float and forget all registered context handlers.
--- @note Side effect: closes the window and clears the handler registry.
+---@note Side effect: closes the window and clears the handler registry.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   M.close()
   handlers = {}

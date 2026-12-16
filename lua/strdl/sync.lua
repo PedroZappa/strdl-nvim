@@ -4,7 +4,7 @@
 -- advances a shared clock only from coordinator runtime events, and checks
 -- reported drift. Groups are cleaned up on `VimLeavePre` and can be torn down
 -- explicitly with `shutdown`.
--- @module strdl.sync
+---@module 'strdl.sync'
 
 local M = {}
 
@@ -19,18 +19,18 @@ local membership = {}
 local setup_done = false
 
 --- Read a session's name when it is a string.
--- @param any session Candidate session object.
--- @return string|nil The session name, or nil when unavailable.
--- @private
+---@param session any Candidate session object.
+---@return string|nil The session name, or nil when unavailable.
+---@private
 local function session_name(session)
   return type(session) == 'table' and type(session.name) == 'string' and session.name or nil
 end
 
 --- Emit a synchronisation warning to the log ring.
--- @param string message Warning text.
--- @param string|nil name Group name used as log context.
--- @return nil
--- @private
+---@param message string Warning text.
+---@param name string|nil Group name used as log context.
+---@return nil
+---@private
 local function report(message, name)
   log.emit('warn', message, { kind = 'sync_error', group = name }, { session = name })
 end
@@ -39,7 +39,7 @@ end
 --
 -- Creates the `strdl_sync` augroup and a `VimLeavePre` autocmd that shuts all
 -- groups down. Repeated calls return true without re-registering autocmds.
--- @return boolean `true` when setup is complete.
+---@return boolean `true` when setup is complete.
 function M.setup()
   if setup_done then
     return true
@@ -60,10 +60,10 @@ end
 --
 -- Rejects empty names, sessions without a string name and duplicate group
 -- names. The coordinator becomes a member of the new group.
--- @param string name Unique group name.
--- @param any session Coordinator session.
--- @return boolean True when the group was created.
--- @note A session may belong to only one group at a time.
+---@param name string Unique group name.
+---@param session any Coordinator session.
+---@return boolean True when the group was created.
+---@note A session may belong to only one group at a time.
 function M.create(name, session)
   local owner = session_name(session)
   if type(name) ~= 'string' or name == '' or not owner or groups[name] then
@@ -85,10 +85,10 @@ end
 -- Rejects sessions without a name, unknown or disabled groups, sessions already
 -- in any group, the coordinator itself and duplicate followers. Groups are
 -- capped at `MAX_FOLLOWERS`.
--- @param any session Follower session.
--- @param string name Target group name.
--- @return boolean True when the follower joined.
--- @note An over-capacity join is logged and rejected without changing state.
+---@param session any Follower session.
+---@param name string Target group name.
+---@return boolean True when the follower joined.
+---@note An over-capacity join is logged and rejected without changing state.
 function M.join(session, name)
   local follower = session_name(session)
   local group = type(name) == 'string' and groups[name] or nil
@@ -111,8 +111,8 @@ end
 --
 -- Removing the coordinator dissolves the whole group and clears every
 -- follower's membership. Removing a follower only drops that member.
--- @param any session Session to remove.
--- @return boolean True when a membership was removed.
+---@param session any Session to remove.
+---@return boolean True when a membership was removed.
 function M.leave(session)
   local name = session_name(session)
   if not name or not membership[name] then
@@ -142,10 +142,10 @@ end
 -- Only the coordinator may advance the clock. Requires a numeric
 -- `event.params.time`; `phase` falls back to the fractional part of `time`.
 -- Each accepted update increments the clock sequence and records the owner.
--- @param any session Coordinator session.
--- @param table|nil event Runtime event carrying `params.time`/`params.phase`.
--- @return boolean True when the clock was updated.
--- @note Followers cannot advance the clock.
+---@param session any Coordinator session.
+---@param event table|nil Runtime event carrying `params.time`/`params.phase`.
+---@return boolean True when the clock was updated.
+---@note Followers cannot advance the clock.
 function M.update(session, event)
   local name = session_name(session)
   if not name or not membership[name] then
@@ -175,8 +175,8 @@ function M.update(session, event)
 end
 
 --- Read the shared clock time for a member's group.
--- @param any session Member session.
--- @return number|nil The current clock time, or nil when no enabled clock exists.
+---@param session any Member session.
+---@return number|nil The current clock time, or nil when no enabled clock exists.
 function M.time(session)
   local name = session_name(session)
   local group = name and groups[membership[name]] or nil
@@ -187,8 +187,8 @@ function M.time(session)
 end
 
 --- Read the shared clock phase for a member's group.
--- @param any session Member session.
--- @return number|nil The current phase, or nil when no enabled clock exists.
+---@param session any Member session.
+---@return number|nil The current phase, or nil when no enabled clock exists.
 function M.phase(session)
   local name = session_name(session)
   local group = name and groups[membership[name]] or nil
@@ -204,10 +204,10 @@ end
 --
 -- Drift that is not a number or exceeds `MAX_DRIFT` logs a sync error and
 -- dissolves the group via `leave`, avoiding a visible phase jump.
--- @param any session Reporting session.
--- @param number drift Reported drift magnitude.
--- @return boolean False when drift is invalid or out of bounds.
--- @see strdl.sync.leave
+---@param session any Reporting session.
+---@param drift number Reported drift magnitude.
+---@return boolean False when drift is invalid or out of bounds.
+---@see strdl.sync.leave
 function M.correct(session, drift)
   if type(drift) ~= 'number' or math.abs(drift) > MAX_DRIFT then
     local name = session_name(session)
@@ -225,7 +225,7 @@ end
 --
 -- Each entry contains the coordinator name, sorted follower names, enabled flag
 -- and a deep copy of the clock when present. Read-only.
--- @return table<string,table> Group snapshots keyed by group name.
+---@return table<string,table> Group snapshots keyed by group name.
 function M.status()
   local result = {}
   for name, group in pairs(groups) do
@@ -244,7 +244,7 @@ end
 --
 -- Clears groups and memberships, deletes the augroup when it was installed and
 -- resets the setup guard. Called from `VimLeavePre` and safe to repeat.
--- @return nil
+---@return nil
 function M.shutdown()
   groups = {}
   membership = {}

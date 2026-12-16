@@ -199,7 +199,7 @@ function emit(envelope) {
  * Create the real hidden browser engine with event subscription.
  *
  * @param {object} resolved - Browser resolution from the dispatcher.
- * @param {object} options - Session context.
+ * @param {string} [options.session] - Session id in the session object.
  * @returns {Promise<object>} Engine with clean teardown.
  */
 const engineFactory = async (resolved, { session }) => {

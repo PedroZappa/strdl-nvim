@@ -4,7 +4,7 @@
 -- buffers/windows for informational views. Buffer and window operations are
 -- deferred with `vim.schedule` when called from a fast event context, where
 -- those APIs are forbidden (E5560). This module never evaluates Strudel code.
--- @module strdl.ui
+---@module 'strdl.ui'
 
 local M = {}
 
@@ -19,8 +19,8 @@ local EVAL_NS = vim.api.nvim_create_namespace('strdl_eval')
 local mark_timers = {}
 
 --- Resolve the effective configuration table.
--- @return table The active configuration or plugin defaults.
--- @private
+---@return table The active configuration or plugin defaults.
+---@private
 local function cfg()
   return config.get() or config.defaults()
 end
@@ -29,9 +29,9 @@ end
 -- Helper stdout callbacks run in a fast event context where buffer/window API
 -- calls are forbidden (E5560). Defer the whole UI operation in that case.
 -- Returns true when the operation ran immediately, false when it was queued.
--- @param fn function UI operation to run.
--- @return boolean True when `fn` ran immediately, false when scheduled.
--- @private
+---@param fn function UI operation to run.
+---@return boolean True when `fn` ran immediately, false when scheduled.
+---@private
 local function ui_call(fn)
   if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
     vim.schedule(fn)
@@ -42,10 +42,10 @@ local function ui_call(fn)
 end
 
 --- Validate a 0-based line range against a buffer.
--- @param bufnr bufnr Buffer whose line count is checked.
--- @param range table Range with numeric `start_row` and `end_row`.
--- @return boolean True when the range is a valid, ordered, in-bounds table.
--- @private
+---@param bufnr bufnr Buffer whose line count is checked.
+---@param range table Range with numeric `start_row` and `end_row`.
+---@return boolean True when the range is a valid, ordered, in-bounds table.
+---@private
 local function valid_range(bufnr, range)
   if type(range) ~= 'table' then
     return false
@@ -64,8 +64,8 @@ end
 -- placeholder) is used. The output includes runtime state, provider, LSP
 -- client presence, flags such as evaluating/pending/reconnecting/error,
 -- optional performance counters, audio consent, mute and visual state.
--- @param opts table|nil Options: `state`, `perf_snapshot` and `visual`.
--- @return string Space-separated statusline fragment.
+---@param opts table|nil Options: `state`, `perf_snapshot` and `visual`.
+---@return string Space-separated statusline fragment.
 function M.statusline(opts)
   opts = type(opts) == 'table' and opts or {}
   local current_cfg = cfg()
@@ -140,9 +140,9 @@ end
 --
 -- Defers the operation through `ui_call` when needed. Stops a tracked timer
 -- and clears the `strdl_eval` namespace when the buffer is still valid.
--- @param bufnr bufnr|nil Buffer to clear; invalid buffers are ignored.
--- @return nil No value is returned, including for deferred calls.
--- @note Mutates extmarks and timer state.
+---@param bufnr bufnr|nil Buffer to clear; invalid buffers are ignored.
+---@return nil No value is returned, including for deferred calls.
+---@note Mutates extmarks and timer state.
 function M.clear_eval(bufnr)
   ui_call(function()
     if mark_timers[bufnr] then
@@ -160,11 +160,11 @@ end
 -- Clears previous marks, sets a `Search` extmark over the validated range,
 -- preserves the current view and schedules a timer that clears the mark after
 -- `ui.eval_mark_ttl_ms`. Returns false for invalid buffers or ranges.
--- @param bufnr bufnr|nil Target buffer.
--- @param range table Range with `start_row`, `end_row` and optional columns.
--- @return boolean True when the extmark and clear timer were installed.
--- @note Mutates extmarks, the window view and `mark_timers`.
--- @private
+---@param bufnr bufnr|nil Target buffer.
+---@param range table Range with `start_row`, `end_row` and optional columns.
+---@return boolean True when the extmark and clear timer were installed.
+---@note Mutates extmarks, the window view and `mark_timers`.
+---@private
 local function do_mark_eval(bufnr, range)
   if not bufnr or not vim.api.nvim_buf_is_valid(bufnr) or not valid_range(bufnr, range) then
     return false
@@ -198,10 +198,10 @@ end
 -- Does nothing when `ui.eval_marks` is disabled. Delegates to
 -- `do_mark_eval` and returns true only when the call ran immediately and the
 -- mark succeeded; deferred calls return false.
--- @param bufnr bufnr|nil Target buffer.
--- @param range table Range with `start_row`, `end_row` and optional columns.
--- @return boolean True only for an immediate, successful mark.
--- @see strdl.ui.clear_eval
+---@param bufnr bufnr|nil Target buffer.
+---@param range table Range with `start_row`, `end_row` and optional columns.
+---@return boolean True only for an immediate, successful mark.
+---@see strdl.ui.clear_eval
 function M.mark_eval(bufnr, range)
   if cfg().ui.eval_marks == false then
     return false
@@ -217,7 +217,8 @@ end
 --
 -- Clears tracked timers and the `strdl_eval` namespace in every listed
 -- buffer, deferring the operation through `ui_call` when needed.
--- @note Mutates extmarks and timer state globally.
+---@note Mutates extmarks and timer state globally.
+---@return nil Nothing; the function acts through side effects.
 function M.clear_all()
   ui_call(function()
     for bufnr in pairs(mark_timers) do
@@ -234,12 +235,12 @@ end
 -- Reuses an existing buffer with the same name, otherwise creates an unlisted
 -- scratch buffer. Sets `nofile`/`hide`, replaces the content, leaves the
 -- buffer non-modifiable and applies the requested filetype when given.
--- @param name string Buffer name used for lookup and creation.
--- @param lines string[] Content written to the buffer.
--- @param filetype string|nil Filetype to apply, or nil to leave unchanged.
--- @return bufnr The scratch buffer number.
--- @note Mutates buffer options and content.
--- @private
+---@param name string Buffer name used for lookup and creation.
+---@param lines string[] Content written to the buffer.
+---@param filetype string|nil Filetype to apply, or nil to leave unchanged.
+---@return bufnr The scratch buffer number.
+---@note Mutates buffer options and content.
+---@private
 local function scratch_buffer(name, lines, filetype)
   local bufnr
   for _, candidate in ipairs(vim.api.nvim_list_bufs()) do
@@ -268,12 +269,12 @@ end
 --
 -- Creates or reuses the named scratch buffer and, when it has no window,
 -- shows it in the current window.
--- @param name string Scratch buffer name.
--- @param lines string[] Content to display.
--- @param filetype string|nil Filetype for the scratch buffer.
--- @return bufnr The displayed buffer number.
--- @note Mutates windows and buffers.
--- @private
+---@param name string Scratch buffer name.
+---@param lines string[] Content to display.
+---@param filetype string|nil Filetype for the scratch buffer.
+---@return bufnr The displayed buffer number.
+---@note Mutates windows and buffers.
+---@private
 local function do_open_buffer(name, lines, filetype)
   local bufnr = scratch_buffer(name, lines, filetype)
   local win = vim.fn.win_findbuf(bufnr)[1]
@@ -286,10 +287,10 @@ end
 --- Open a named scratch buffer in the current window.
 --
 -- Wraps `do_open_buffer` with fast-event deferral.
--- @param name string Scratch buffer name, for example `strdl://tutorial`.
--- @param lines string[] Content to display.
--- @param filetype string|nil Filetype for the scratch buffer.
--- @return bufnr|nil Buffer number when immediate, nil when the call was deferred.
+---@param name string Scratch buffer name, for example `strdl://tutorial`.
+---@param lines string[] Content to display.
+---@param filetype string|nil Filetype for the scratch buffer.
+---@return bufnr|nil Buffer number when immediate, nil when the call was deferred.
 function M.open_buffer(name, lines, filetype)
   local result
   local immediate = ui_call(function()
@@ -303,12 +304,12 @@ end
 -- When `ui.logs == 'quickfix'`, replaces the quickfix list with one item per
 -- line and returns the items. Otherwise opens a scratch buffer; an empty
 -- input renders the placeholder `'no entries'`.
--- @param name string Buffer name and quickfix filename.
--- @param lines string[] Lines to display.
--- @param filetype string|nil Filetype for the scratch buffer.
--- @return any Quickfix items array or the `M.open_buffer` result.
--- @note Mutates the quickfix list or creates a buffer.
--- @private
+---@param name string Buffer name and quickfix filename.
+---@param lines string[] Lines to display.
+---@param filetype string|nil Filetype for the scratch buffer.
+---@return any Quickfix items array or the `M.open_buffer` result.
+---@note Mutates the quickfix list or creates a buffer.
+---@private
 local function do_show_lines(name, lines, filetype)
   local entries = #lines > 0 and lines or { 'no entries' }
   local current_cfg = cfg()
@@ -327,10 +328,10 @@ end
 --- Show lines in the quickfix list or a named scratch buffer.
 --
 -- Wraps `do_show_lines` with fast-event deferral.
--- @param name string Buffer name and quickfix filename.
--- @param lines string[] Lines to display.
--- @param filetype string|nil Filetype for the scratch buffer.
--- @return any Render result when immediate, nil when the call was deferred.
+---@param name string Buffer name and quickfix filename.
+---@param lines string[] Lines to display.
+---@param filetype string|nil Filetype for the scratch buffer.
+---@return any Render result when immediate, nil when the call was deferred.
 function M.show_lines(name, lines, filetype)
   local result
   local immediate = ui_call(function()
@@ -344,8 +345,8 @@ end
 -- Renders each entry's `scope`, `resolved_scope`, `success`, `bufnr` and
 -- `latency_ms` fields and shows them in the `strdl://history` buffer with
 -- filetype `strdl-history`.
--- @param entries table[] Evaluation history entries; nil is treated as empty.
--- @return any The `M.show_lines` result.
+---@param entries table[] Evaluation history entries; nil is treated as empty.
+---@return any The `M.show_lines` result.
 function M.show_history(entries)
   local lines = {}
   for _, entry in ipairs(entries or {}) do

@@ -4,7 +4,7 @@
 -- health reports, and builds a normalized status object from configuration,
 -- an optional runtime session and editor-side flags. The report is advisory
 -- and read-only; it never changes runtime or editor state.
--- @module strdl.status
+---@module 'strdl.status'
 
 local M = {}
 
@@ -23,7 +23,7 @@ M.FIELDS = {
 --
 -- Includes the schema name, `SCHEMA_VERSION` and a copy of the required field
 -- list so callers cannot mutate `M.FIELDS` through the result.
--- @return table Schema with `name`, `version`, `required` and `optional` lists.
+---@return table Schema with `name`, `version`, `required` and `optional` lists.
 function M.schema()
   return {
     name = 'status',
@@ -38,10 +38,10 @@ end
 -- Merges a session's own `status()` result with configuration defaults and
 -- explicit editor flags. A failing or non-table session status is ignored and
 -- defaults are used, so this never raises on an unavailable runtime.
--- @param table|nil options Inputs: `config`, `session`, `auto_eval`, `muted`,
+---@param options table|nil Inputs: `config`, `session`, `auto_eval`, `muted`,
 --   `history_count`.
--- @return table Status object conforming to `M.schema()`.
--- @see strdl.status.schema
+---@return table Status object conforming to `M.schema()`.
+---@see strdl.status.schema
 function M.build(options)
   options = type(options) == 'table' and options or {}
   local cfg = options.config or config.get() or config.defaults()

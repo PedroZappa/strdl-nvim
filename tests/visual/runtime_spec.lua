@@ -6,7 +6,7 @@
 -- `strdl://visual/draw|hydra|native` with filetype `strdl-visual`, and native
 -- images go through `vim.ui.img` when available. No real runtime, browser or
 -- visible window is started.
--- @module tests.visual.runtime_spec
+---@module 'tests.visual.runtime_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -25,9 +25,9 @@ local buffers = {}
 --
 -- The buffer is registered for cleanup after the suite and filled with the
 -- supplied lines or a default `_pianoroll` call.
--- @param [lines] string[]|nil Buffer lines; defaults to one pianoroll call.
--- @return bufnr The new scratch buffer number.
--- @private
+---@param lines string[]|nil Buffer lines; defaults to one pianoroll call.
+---@return bufnr The new scratch buffer number.
+---@private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -40,8 +40,8 @@ end
 -- `subscribe_events` registers a handler and returns an unsubscribe closure;
 -- `emit` delivers an event to a copy of the handler list. No real helper is
 -- contacted, so cases stay deterministic and local.
--- @return table Fake session with `handlers`, `subscribe_events` and `emit`.
--- @private
+---@return table Fake session with `handlers`, `subscribe_events` and `emit`.
+---@private
 local function fake_session()
   return {
     name = 'default',
@@ -70,10 +70,10 @@ end
 -- `setup`, `clear` and `clear_all` are inert; `render` records the buffer, row
 -- and options, then returns `result` (default `true`) so failure paths can be
 -- forced without a real `vim.ui.img` backend.
--- @param calls table Accumulator for recorded render call tables.
--- @param [result] boolean|nil Result returned by `render`; defaults to true.
--- @return table Fake image renderer with a `status` reporting recorded calls.
--- @private
+---@param calls table Accumulator for recorded render call tables.
+---@param result boolean|nil Result returned by `render`; defaults to true.
+---@return table Fake image renderer with a `status` reporting recorded calls.
+---@private
 local function renderer(calls, result)
   return {
     setup = function() end,
@@ -90,9 +90,9 @@ end
 --- Count inline visual extmarks in a buffer.
 --
 -- Reads the `strdl_visual_inline` namespace only; buffer text is never mutated.
--- @param bufnr bufnr Buffer to inspect.
--- @return number Number of extmarks in the namespace.
--- @private
+---@param bufnr bufnr Buffer to inspect.
+---@return number Number of extmarks in the namespace.
+---@private
 local function extmark_count(bufnr)
   local ns = vim.api.nvim_create_namespace('strdl_visual_inline')
   return #vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})

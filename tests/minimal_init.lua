@@ -4,7 +4,7 @@
 -- path and to `package.path` so the plugin's `strdl.*` modules and the
 -- `tests.*` harness are importable without installing the plugin. Loaded with
 -- `nvim -u` before any spec; it performs no plugin setup itself.
--- @module tests.minimal_init
+---@module 'tests.minimal_init'
 
 local root = vim.env.STRDL_ROOT or vim.fn.getcwd()
 vim.opt.runtimepath:prepend(root)

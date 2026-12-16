@@ -5,7 +5,7 @@
 -- Chromium/Chrome through `scripts/chromium-env.sh`. Deterministic and local:
 -- only local scripts are read and run; no real LSP, browser, network, or
 -- visible window is involved.
--- @module tests.unit.dev_config_spec
+---@module 'tests.unit.dev_config_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

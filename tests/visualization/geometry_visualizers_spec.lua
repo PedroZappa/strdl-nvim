@@ -7,7 +7,7 @@
 -- these geometry contracts.
 -- Specs use deterministic local fakes only: no real browser, visible window,
 -- network or telemetry.
--- @module tests.visualization.geometry_visualizers
+---@module 'tests.visualization.geometry_visualizers_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -18,10 +18,10 @@ local viz = require('strdl.visualization')
 
 --- Normalize a minimal source event with optional field overrides.
 --
--- @param overrides table|nil Fields merged over the default event shape.
--- @return table A normalized event suitable for frame rendering.
--- @throws Error through `assert` when normalization rejects the event.
--- @private
+---@param overrides table|nil Fields merged over the default event shape.
+---@return table A normalized event suitable for frame rendering.
+---@throws Error through `assert` when normalization rejects the event.
+---@private
 local function event(overrides)
   local raw = { begin = 0.5, duration = 0.5, value = 'x' }
   for key, value in pairs(overrides or {}) do
@@ -32,10 +32,10 @@ end
 
 --- Count emitted operations of a given kind in a rendered frame.
 --
--- @param result table Rendered frame with an `operations` list.
--- @param name string Operation `op` name to count.
--- @return number Number of matching operations.
--- @private
+---@param result table Rendered frame with an `operations` list.
+---@param name string Operation `op` name to count.
+---@return number Number of matching operations.
+---@private
 local function count_ops(result, name)
   local count = 0
   for _, op in ipairs(result.operations) do

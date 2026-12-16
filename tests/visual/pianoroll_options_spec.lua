@@ -4,7 +4,7 @@
 -- boundaries, quoted values containing commas and parentheses, and the
 -- fixture corpus. Detection is text-based and local: no parser build, real
 -- browser, LSP server or evaluation is involved.
--- @module tests.visual.pianoroll_options_spec
+---@module 'tests.visual.pianoroll_options_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -17,10 +17,10 @@ local widgets = require('strdl.visual.widgets')
 --
 -- Tables match only when they carry the same key set and recursively equal
 -- values; non-tables compare with `==`. Used to assert exact parsed options.
--- @param a any First value.
--- @param b any Second value.
--- @return boolean True when both values are structurally equal.
--- @private
+---@param a any First value.
+---@param b any Second value.
+---@return boolean True when both values are structurally equal.
+---@private
 local function same(a, b)
   if type(a) ~= type(b) then
     return false
@@ -45,9 +45,9 @@ end
 --
 -- Wraps the detector around a synthetic call and asserts that exactly one
 -- call is found before returning its options.
--- @param settings string Source text of the options literal.
--- @return table Parsed options for the single detected widget.
--- @private
+---@param settings string Source text of the options literal.
+---@return table Parsed options for the single detected widget.
+---@private
 local function parsed(settings)
   local calls = widgets.text_detect('note("c4 e4 g4")._pianoroll(' .. settings .. ')')
   test.eq(#calls, 1, 'one call parsed for ' .. settings:sub(1, 32))

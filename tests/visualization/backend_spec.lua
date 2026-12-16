@@ -7,7 +7,7 @@
 -- open a `strdl://visual/draw|hydra|native` window.
 -- Specs use deterministic local fakes only: no real browser, visible window,
 -- network or telemetry.
--- @module tests.visualization.backend
+---@module 'tests.visualization.backend_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

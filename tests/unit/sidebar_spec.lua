@@ -6,7 +6,7 @@
 -- fixture and injected stubs. The spec is deterministic and local: it stubs
 -- file discovery, Tree-sitter and LSP in memory and opens only Neovim scratch
 -- buffers and floats, with no file, browser or network side effects.
--- @module tests.unit.sidebar_spec
+---@module 'tests.unit.sidebar_spec'
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -19,10 +19,10 @@ local sidebar = require('strdl.sidebar')
 local fixture = root .. '/tests/fixtures/reference.json'
 
 --- Report whether any line contains a literal substring.
--- @param lines table|nil Lines to scan; nil is treated as empty.
--- @param needle string Literal substring to find.
--- @return boolean True when a line contains `needle`.
--- @private
+---@param lines table|nil Lines to scan; nil is treated as empty.
+---@param needle string Literal substring to find.
+---@return boolean True when a line contains `needle`.
+---@private
 local function contains(lines, needle)
   for _, line in ipairs(lines or {}) do
     if line:find(needle, 1, true) then
@@ -38,10 +38,10 @@ end
 --
 -- Matches the left column form ("    <icon> <name>") and the padded right
 -- column form used when the sidebar is wide enough.
--- @param line any Candidate line; non-strings are rejected.
--- @param name string Method name to match literally.
--- @return boolean True when the line is a row for `name`.
--- @private
+---@param line any Candidate line; non-strings are rejected.
+---@param name string Method name to match literally.
+---@return boolean True when the line is a row for `name`.
+---@private
 local function is_row(line, name)
   if type(line) ~= 'string' then
     return false
@@ -55,10 +55,10 @@ local function is_row(line, name)
 end
 
 --- Report whether any rendered line is a method row for `name`.
--- @param lines table|nil Lines to scan; nil is treated as empty.
--- @param name string Method name to match.
--- @return boolean True when a matching row exists.
--- @private
+---@param lines table|nil Lines to scan; nil is treated as empty.
+---@param name string Method name to match.
+---@return boolean True when a matching row exists.
+---@private
 local function has_row(lines, name)
   for _, line in ipairs(lines or {}) do
     if is_row(line, name) then
@@ -69,9 +69,9 @@ local function has_row(lines, name)
 end
 
 --- Count method glyphs on a rendered row.
--- @param line string Row to inspect.
--- @return number The number of `🌀` icons in the row.
--- @private
+---@param line string Row to inspect.
+---@return number The number of `🌀` icons in the row.
+---@private
 local function method_icon_count(line)
   local glyph = '🌀'
   local count, from = 0, 1
@@ -91,10 +91,11 @@ end
 --
 -- Restores the lookup and closes the sidebar even when `fn` raises, keeping
 -- later cases independent of the stub.
--- @param example string Example text returned by the stub.
--- @param fn function Callback to run under the stub.
--- @throws Re-raises any error from `fn` at the caller's level.
--- @private
+---@param example string Example text returned by the stub.
+---@param fn function Callback to run under the stub.
+---@throws Re-raises any error from `fn` at the caller's level.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function with_example(example, fn)
   local original = reference.lookup
   reference.lookup = function(word)
@@ -291,9 +292,9 @@ test.run('/ opens a live filter prompt that updates the sidebar as text changes'
   --
   -- Compares against a baseline window list so the prompt is found without
   -- depending on window ids.
-  -- @param existing table[] Window ids captured before opening the prompt.
-  -- @return number|nil The new prompt window, or nil when none appeared.
-  -- @private
+  ---@param existing table[] Window ids captured before opening the prompt.
+  ---@return number|nil The new prompt window, or nil when none appeared.
+  ---@private
   local function open_prompt(existing)
     local windows = vim.api.nvim_tabpage_list_wins(0)
     local prompt
@@ -312,9 +313,9 @@ test.run('/ opens a live filter prompt that updates the sidebar as text changes'
   --
   -- Replaces the prompt line and fires `TextChangedI` so the live callback
   -- updates the sidebar immediately, as it does for real typing.
-  -- @param bufnr bufnr Prompt buffer.
-  -- @param query string New filter text.
-  -- @private
+  ---@param bufnr bufnr Prompt buffer.
+  ---@param query string New filter text.
+  ---@private
   local function type_query(bufnr, query)
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { query })
     vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
@@ -406,8 +407,8 @@ test.run('cancel after a clear restores the last applied filter', function()
   --
   -- Compares window ids before and after the mapping so the new float is found
   -- without depending on a particular id.
-  -- @return number Prompt window id.
-  -- @private
+  ---@return number Prompt window id.
+  ---@private
   local function open_prompt()
     local before = vim.api.nvim_tabpage_list_wins(0)
     local slash
@@ -429,18 +430,18 @@ test.run('cancel after a clear restores the last applied filter', function()
   end
 
   --- Replace the prompt line and fire the live TextChangedI callback.
-  -- @param bufnr bufnr Prompt buffer.
-  -- @param query string New filter text.
-  -- @private
+  ---@param bufnr bufnr Prompt buffer.
+  ---@param query string New filter text.
+  ---@private
   local function type_query(bufnr, query)
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { query })
     vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
   end
 
   --- Invoke an insert-mode mapping in the prompt buffer by its lhs.
-  -- @param bufnr bufnr Prompt buffer.
-  -- @param lhs string Mapping lhs to press.
-  -- @private
+  ---@param bufnr bufnr Prompt buffer.
+  ---@param lhs string Mapping lhs to press.
+  ---@private
   local function press(bufnr, lhs)
     -- Neovim normalizes control-key lhs values (`<C-c>` is returned as
     -- `<C-C>`), so compare case-insensitively as well as against the termcode.
@@ -737,9 +738,9 @@ test.run('sidebar tab row switches between five sections', function()
 end)
 
 --- Collect callable normal-mode mappings for a buffer by lhs.
--- @param bufnr bufnr Buffer whose keymaps are read.
--- @return table<string,function> Mapping callbacks keyed by lhs.
--- @private
+---@param bufnr bufnr Buffer whose keymaps are read.
+---@return table<string,function> Mapping callbacks keyed by lhs.
+---@private
 local function sidebar_keymap(bufnr)
   local result = {}
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
@@ -828,9 +829,9 @@ test.run('rules use the split edge colour and unselected tabs are subdued', func
 end)
 
 --- Return the first window that was not present before a float opened.
--- @param before table[] Window ids captured before opening a float.
--- @return number|nil The new window, or nil when no float opened.
--- @private
+---@param before table[] Window ids captured before opening a float.
+---@return number|nil The new window, or nil when no float opened.
+---@private
 local function new_float(before)
   for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     local seen = false
@@ -847,10 +848,10 @@ local function new_float(before)
 end
 
 --- Count title and sub-heading extmarks in a hover/detail float.
--- @param bufnr bufnr Float buffer whose marks are read.
--- @return table Counts under `title` (`StrdlHoverTitle`) and `sub`
+---@param bufnr bufnr Float buffer whose marks are read.
+---@return table Counts under `title` (`StrdlHoverTitle`) and `sub`
 --   (`StrdlFloatHeader`).
--- @private
+---@private
 local function float_header_marks(bufnr)
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_hover']
   test.ok(ns ~= nil, 'hover namespace exists')
@@ -926,9 +927,10 @@ end)
 -- Stubs `ts.start`, `get_parser` and `query.get` so examples inside a prose
 -- float are highlighted without a real parser in the deterministic gate.
 -- All three stubs are restored even when `fn` raises.
--- @param fn function Callback to run under the stubs.
--- @throws Re-raises any error from `fn` at the caller's level.
--- @private
+---@param fn function Callback to run under the stubs.
+---@throws Re-raises any error from `fn` at the caller's level.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function with_code_capture(fn)
   local ts = require('strdl.ts')
   local original_start = ts.start
@@ -967,10 +969,10 @@ local function with_code_capture(fn)
 end
 
 --- Collect code extmarks on a 1-based row of a float.
--- @param bufnr bufnr Float buffer whose marks are read.
--- @param row number 1-based row to filter marks by.
--- @return table[] Extmarks on that row.
--- @private
+---@param bufnr bufnr Float buffer whose marks are read.
+---@param row number 1-based row to filter marks by.
+---@return table[] Extmarks on that row.
+---@private
 local function code_marks_at(bufnr, row)
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_code']
   test.ok(ns ~= nil, 'code namespace exists')
@@ -1066,10 +1068,10 @@ test.run('hover floats keep relative line numbers off', function()
 end)
 
 --- Collect field extmarks on a 1-based row of a float.
--- @param bufnr bufnr Float buffer whose marks are read.
--- @param row number 1-based row to filter marks by.
--- @return table[] Extmarks on that row.
--- @private
+---@param bufnr bufnr Float buffer whose marks are read.
+---@param row number 1-based row to filter marks by.
+---@return table[] Extmarks on that row.
+---@private
 local function field_marks_at(bufnr, row)
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_fields']
   test.ok(ns ~= nil, 'field namespace exists')
@@ -1084,9 +1086,9 @@ end
 
 --- Collect title and token extmarks from a plain-text guide float.
 --
--- @param bufnr bufnr Guide float buffer whose marks are read.
--- @return table[] Marks as `{ row, text, group }` (zero-based row, exact text).
--- @private
+---@param bufnr bufnr Guide float buffer whose marks are read.
+---@return table[] Marks as `{ row, text, group }` (zero-based row, exact text).
+---@private
 local function guide_marks(bufnr)
   local found = {}
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
@@ -1112,9 +1114,10 @@ end
 -- Checks that each `StrdlFloatArgKey` / `StrdlFloatArgType` mark covers only
 -- its key or type text, that the type follows the key, and that no other field
 -- mark spills onto the argument row.
--- @param bufnr bufnr Float buffer whose marks are read.
--- @param lines string[] Rendered lines of the same float.
--- @private
+---@param bufnr bufnr Float buffer whose marks are read.
+---@param lines string[] Rendered lines of the same float.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function assert_argument_colours(bufnr, lines)
   local row
   for index, line in ipairs(lines) do
@@ -1266,11 +1269,11 @@ test.run('reference float labels use the sidebar key highlight', function()
   test.ok(ns ~= nil, 'field namespace exists')
 
   --- Return the first 1-based line that contains a literal label.
-  -- @param lines string[] Lines to scan.
-  -- @param needle string Literal label to find.
-  -- @return number|nil 1-based index, or nil when not found.
-  -- @return string|nil The matching line, or nil when not found.
-  -- @private
+  ---@param lines string[] Lines to scan.
+  ---@param needle string Literal label to find.
+  ---@return number|nil 1-based index, or nil when not found.
+  ---@return string|nil The matching line, or nil when not found.
+  ---@private
   local function labelled_line(lines, needle)
     for index, line in ipairs(lines) do
       if line:find(needle, 1, true) then
@@ -1281,10 +1284,10 @@ test.run('reference float labels use the sidebar key highlight', function()
   end
 
   --- Return field extmarks on a 1-based row of a float.
-  -- @param bufnr bufnr Float buffer whose marks are read.
-  -- @param row number 1-based row to read.
-  -- @return table[] Extmarks covering that row.
-  -- @private
+  ---@param bufnr bufnr Float buffer whose marks are read.
+  ---@param row number 1-based row to read.
+  ---@return table[] Extmarks covering that row.
+  ---@private
   local function marks_on(bufnr, row)
     return vim.api.nvim_buf_get_extmarks(bufnr, ns, { row - 1, 0 }, { row, 0 },
       { details = true })
@@ -1294,11 +1297,11 @@ test.run('reference float labels use the sidebar key highlight', function()
   --
   -- Verifies a `StrdlConsoleKey` mark exists on the row, spans exactly `key`,
   -- and leaves the following value unmarked when one is present.
-  -- @param bufnr bufnr Float buffer whose marks are read.
-  -- @param row number 1-based row containing the label.
-  -- @param key string Expected label text.
-  -- @param line string Rendered line at `row`.
-  -- @private
+  ---@param bufnr bufnr Float buffer whose marks are read.
+  ---@param row number 1-based row containing the label.
+  ---@param key string Expected label text.
+  ---@param line string Rendered line at `row`.
+  ---@private
   local function assert_label(bufnr, row, key, line)
     local found
     for _, mark in ipairs(marks_on(bufnr, row)) do
@@ -1588,9 +1591,9 @@ test.run('vertical motion skips layout rows in every sidebar section', function(
     --
     -- Captures the built sidebar lines so vertical-motion cases can assert
     -- that cursor movement never stops on a layout-only row.
-    -- @param row number 1-based row to classify.
-    -- @return boolean True when the row is blank or a section heading.
-    -- @private
+    ---@param row number 1-based row to classify.
+    ---@return boolean True when the row is blank or a section heading.
+    ---@private
     local function layout_row(row)
       local text = lines[row] or ''
       return text == '' or text:match('^## ') ~= nil
@@ -1760,13 +1763,13 @@ end)
 --
 -- Shared setup for the q-dismissal cases. Returns the pre-float window and
 -- cursor state so each case can exercise dismissal and reopening.
--- @return number Original window before opening the sidebar.
--- @return number Sidebar window id.
--- @return bufnr Sidebar buffer number.
--- @return number 1-based row of the hovered method.
--- @return table[] Window ids captured before the float appeared.
--- @return number Hover float window id.
--- @private
+---@return number Original window before opening the sidebar.
+---@return number Sidebar window id.
+---@return bufnr Sidebar buffer number.
+---@return number 1-based row of the hovered method.
+---@return table[] Window ids captured before the float appeared.
+---@return number Hover float window id.
+---@private
 local function open_hovered_sidebar()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
@@ -1792,9 +1795,10 @@ local function open_hovered_sidebar()
 end
 
 --- Invoke a named normal-mode mapping on the sidebar buffer.
--- @param bufnr bufnr Sidebar buffer.
--- @param lhs string Mapping key, e.g. `'q'` or `'<Down>'`.
--- @private
+---@param bufnr bufnr Sidebar buffer.
+---@param lhs string Mapping key, e.g. `'q'` or `'<Down>'`.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function sidebar_key(bufnr, lhs)
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
     if mapping.lhs == lhs and type(mapping.callback) == 'function' then
@@ -1876,8 +1880,8 @@ test.run('settings notes wrap to the sidebar width and reflow on resize', functi
   --
   -- Reads the live sidebar buffer, so reflowing after a resize yields a
   -- different set of rows for the same note.
-  -- @return string[] Consecutive note rows in display order.
-  -- @private
+  ---@return string[] Consecutive note rows in display order.
+  ---@private
   local function note_parts()
     local lines = sidebar.build()
     local start
@@ -2513,10 +2517,10 @@ test.run('<CR> opens the method in the fourth column under the cursor', function
 end)
 
 --- Return the 1-based row of the first line containing a sound name.
--- @param bufnr bufnr Sidebar buffer.
--- @param name string Sound or sample-map name to find.
--- @return number|nil Row index, or nil when the name is absent.
--- @private
+---@param bufnr bufnr Sidebar buffer.
+---@param name string Sound or sample-map name to find.
+---@return number|nil Row index, or nil when the name is absent.
+---@private
 local function sound_row(bufnr, name)
   for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
     if line:find(name, 1, true) then
@@ -2527,10 +2531,11 @@ local function sound_row(bufnr, name)
 end
 
 --- Position the cursor on a sound row and press Enter in the sidebar.
--- @param winid number Sidebar window.
--- @param bufnr bufnr Sidebar buffer.
--- @param name string Sound row to activate.
--- @private
+---@param winid number Sidebar window.
+---@param bufnr bufnr Sidebar buffer.
+---@param name string Sound row to activate.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function press_sound(winid, bufnr, name)
   local row = sound_row(bufnr, name)
   test.ok(row ~= nil, 'found sound row ' .. name)
@@ -2540,9 +2545,9 @@ local function press_sound(winid, bufnr, name)
 end
 
 --- Return the first loaded buffer with the given name.
--- @param name string Exact buffer name, e.g. `'strdl://sidebar/input'`.
--- @return bufnr|nil The matching buffer, or nil when none is loaded.
--- @private
+---@param name string Exact buffer name, e.g. `'strdl://sidebar/input'`.
+---@return bufnr|nil The matching buffer, or nil when none is loaded.
+---@private
 local function buffer_by_name(name)
   for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_get_name(bufnr) == name then
@@ -2553,8 +2558,9 @@ local function buffer_by_name(name)
 end
 
 --- Invoke a named insert-mode mapping on the input float.
--- @param key string Mapping key, e.g. `'<CR>'` or `'<Esc>'`.
--- @private
+---@param key string Mapping key, e.g. `'<CR>'` or `'<Esc>'`.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function press_input(key)
   local buf = buffer_by_name('strdl://sidebar/input')
   test.ok(buf ~= nil, 'input float is open')
@@ -2566,8 +2572,9 @@ local function press_input(key)
 end
 
 --- Set the input float to a value and confirm it with Enter.
--- @param value string Text to place in the input buffer.
--- @private
+---@param value string Text to place in the input buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function submit_input(value)
   local buf = buffer_by_name('strdl://sidebar/input')
   test.ok(buf ~= nil, 'input float is open')
@@ -2774,10 +2781,10 @@ test.run('sound and settings floats colour their key/value labels', function()
   test.ok(ns ~= nil, 'field namespace exists')
 
   --- Return field extmarks on a 1-based row of a float.
-  -- @param bufnr bufnr Float buffer whose marks are read.
-  -- @param row number 1-based row to read.
-  -- @return table[] Extmarks covering that row.
-  -- @private
+  ---@param bufnr bufnr Float buffer whose marks are read.
+  ---@param row number 1-based row to read.
+  ---@return table[] Extmarks covering that row.
+  ---@private
   local function marks_on(bufnr, row)
     return vim.api.nvim_buf_get_extmarks(bufnr, ns, { row - 1, 0 }, { row, 0 },
       { details = true })
@@ -2787,10 +2794,10 @@ test.run('sound and settings floats colour their key/value labels', function()
   --
   -- Locates the row by `needle`, then checks that a `StrdlConsoleKey` mark
   -- covers exactly `key` and does not colour the following value.
-  -- @param bufnr bufnr Float buffer whose marks are read.
-  -- @param needle string Substring identifying the label row.
-  -- @param key string Expected label text.
-  -- @private
+  ---@param bufnr bufnr Float buffer whose marks are read.
+  ---@param needle string Substring identifying the label row.
+  ---@param key string Expected label text.
+  ---@private
   local function assert_label(bufnr, needle, key)
     local row
     for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
@@ -3404,9 +3411,10 @@ test.run('sidebar settings toggle file icons without writing config', function()
 end)
 
 --- Find a rendered row by substring, focus it and press Enter.
--- @param winid number Sidebar window.
--- @param needle string Substring identifying the row.
--- @private
+---@param winid number Sidebar window.
+---@param needle string Substring identifying the row.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function cr_on_row(winid, needle)
   local bufnr = vim.api.nvim_win_get_buf(winid)
   local row
@@ -3580,9 +3588,9 @@ test.run('More Settings is a highlighted fold control', function()
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
 
   --- Return the index and text of the "More Settings" fold row.
-  -- @return number|nil 1-based row index, or nil when not found.
-  -- @return string|nil Rendered row text, or nil when not found.
-  -- @private
+  ---@return number|nil 1-based row index, or nil when not found.
+  ---@return string|nil Rendered row text, or nil when not found.
+  ---@private
   local function fold_row()
     for index, line in ipairs(sidebar.build()) do
       if line:find('More Settings', 1, true) then
@@ -3908,20 +3916,20 @@ test.run('settings rows show docs details in the cursor hover float', function()
   --
   -- Hover floats wrap into the space left of the split, so line breaks must
   -- not affect the comparison.
-  -- @param content any Text coerced with `tostring`.
-  -- @param needle any Substring coerced with `tostring`.
-  -- @return boolean True when the whitespace-free texts match.
-  -- @private
+  ---@param content any Text coerced with `tostring`.
+  ---@param needle any Substring coerced with `tostring`.
+  ---@return boolean True when the whitespace-free texts match.
+  ---@private
   local function has(content, needle)
     local flat = tostring(content):gsub('%s+', '')
     return flat:find(tostring(needle):gsub('%s+', ''), 1, true) ~= nil
   end
 
   --- Hover a rendered row and return the resulting float's lines.
-  -- @param needle string Row text, matched exactly or by substring.
-  -- @param exact boolean When true require an exact line match.
-  -- @return string[]|nil Float buffer lines, or nil when no row/float was found.
-  -- @private
+  ---@param needle string Row text, matched exactly or by substring.
+  ---@param exact boolean When true require an exact line match.
+  ---@return string[]|nil Float buffer lines, or nil when no row/float was found.
+  ---@private
   local function hover_on_row(needle, exact)
     local target
     for index, line in ipairs(sidebar.build()) do
@@ -4517,9 +4525,9 @@ test.run('sidebar floats colour key hints and owned prompt titles', function()
   vim.api.nvim_set_current_win(winid)
 
   --- Collect the `StrdlConsoleKey` texts of a float buffer.
-  -- @param bufnr bufnr Float buffer to inspect.
-  -- @return string[] Highlighted key labels.
-  -- @private
+  ---@param bufnr bufnr Float buffer to inspect.
+  ---@return string[] Highlighted key labels.
+  ---@private
   local function key_texts(bufnr)
     local found = {}
     for _, mark in ipairs(guide_marks(bufnr)) do
@@ -4731,8 +4739,8 @@ test.run('cursor hover opens only for reference rows', function()
   vim.api.nvim_set_current_win(winid)
 
   --- Assert that cursor movement on a row does not open a hover float.
-  -- @param row number 1-based row to move the cursor to.
-  -- @private
+  ---@param row number 1-based row to move the cursor to.
+  ---@private
   local function expect_no_hover(row)
     vim.api.nvim_win_set_cursor(winid, { row, 1 })
     local before = vim.api.nvim_tabpage_list_wins(0)
@@ -4770,9 +4778,9 @@ test.run('< and > move between sidebar sections', function()
   --
   -- Accepts `<lt>` as the canonical spelling of `<` so the section-switch
   -- mapping is found regardless of how Neovim records it.
-  -- @param lhs string Mapping key.
-  -- @return function|nil The callback, or nil when no mapping exists.
-  -- @private
+  ---@param lhs string Mapping key.
+  ---@return function|nil The callback, or nil when no mapping exists.
+  ---@private
   local function callback_for(lhs)
     local canonical = lhs == '<' and '<lt>' or lhs
     for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
@@ -5422,10 +5430,10 @@ test.run('pinned footer keeps the help hint at every sidebar height', function()
   local help = string.rep(' ', 35) .. ' Press ? for help'
 
   --- Find the pinned footer overlay and its rendered rows.
-  -- @return number|nil Footer window id.
-  -- @return number|nil Footer buffer id.
-  -- @return table|nil Footer rows.
-  -- @private
+  ---@return number|nil Footer window id.
+  ---@return number|nil Footer buffer id.
+  ---@return table|nil Footer rows.
+  ---@private
   local function pinned_footer()
     for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
       local candidate_buf = vim.api.nvim_win_get_buf(candidate)
@@ -5580,9 +5588,9 @@ test.run('pinned Current rows cannot wrap below the overlay', function()
 end)
 
 --- Return the first catalogue folder row after the `## Reference` heading.
--- @param string[] lines Rendered sidebar lines.
--- @return number|nil 1-based row of the first folder.
--- @private
+---@param lines string[] Rendered sidebar lines.
+---@return number|nil 1-based row of the first folder.
+---@private
 local function first_folder_row(lines)
   local heading
   for index, line in ipairs(lines) do
@@ -5887,19 +5895,19 @@ test.run('console rows explain their values in the hover float', function()
   --
   -- Hover floats wrap into the space left of the split, so line breaks must
   -- not affect the comparison.
-  -- @param content any Text coerced with `tostring`.
-  -- @param needle any Substring coerced with `tostring`.
-  -- @return boolean True when the whitespace-free texts match.
-  -- @private
+  ---@param content any Text coerced with `tostring`.
+  ---@param needle any Substring coerced with `tostring`.
+  ---@return boolean True when the whitespace-free texts match.
+  ---@private
   local function has(content, needle)
     local flat = tostring(content):gsub('%s+', '')
     return flat:find(tostring(needle):gsub('%s+', ''), 1, true) ~= nil
   end
 
   --- Hover a rendered row and return the resulting float's lines.
-  -- @param needle string Row text matched by substring.
-  -- @return string[]|nil Float buffer lines, or nil when no row/float was found.
-  -- @private
+  ---@param needle string Row text matched by substring.
+  ---@return string[]|nil Float buffer lines, or nil when no row/float was found.
+  ---@private
   local function hover_on_row(needle)
     local target
     for index, line in ipairs(sidebar.build()) do
@@ -6021,8 +6029,8 @@ test.run('resource and live set keys are coloured', function()
   local bufnr = vim.api.nvim_win_get_buf(winid)
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
   --- Return the label strings highlighted by `StrdlConsoleKey` in the sidebar.
-  -- @return string[] Highlighted label text in buffer order.
-  -- @private
+  ---@return string[] Highlighted label text in buffer order.
+  ---@private
   local function coloured_keys()
     local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
     local coloured = {}

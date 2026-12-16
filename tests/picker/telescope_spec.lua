@@ -4,7 +4,7 @@
 -- preview and secondary mappings. Telescope is optional: every call goes
 -- through a local stub, so no real Telescope, browser or network resource is
 -- used and the results stay deterministic.
--- @module tests.picker.telescope_spec
+---@module 'tests.picker.telescope_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -23,10 +23,10 @@ local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 -- Installs the stub, calls `fn` under `pcall` and always restores the stub
 -- before rethrowing an error, so a failed assertion cannot leak editor state
 -- into the next case. Assertions belong inside `fn`.
--- @param fn function Callback receiving the stub state table.
--- @return nil No value; results are asserted inside `fn`.
--- @throws any Rethrows the callback's error after the stub is restored.
--- @private
+---@param fn function Callback receiving the stub state table.
+---@return nil No value; results are asserted inside `fn`.
+---@throws any Rethrows the callback's error after the stub is restored.
+---@private
 local function with_stub(fn)
   local state = stub.install()
   local ok, err = pcall(fn, state)

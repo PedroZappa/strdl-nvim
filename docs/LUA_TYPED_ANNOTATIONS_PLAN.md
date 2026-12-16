@@ -1,18 +1,18 @@
 # Typed Lua annotations and CI Lua environment plan
 
-**Owner:** proposed roadmap items R-92 (typed function annotations) and R-93
-(explicit Lua environment). This document owns the phases, dependencies and
+**Owner:** proposed roadmap item R-98 (typed function annotations and explicit
+Lua environment). This document owns the phases, dependencies and
 exit criteria; `ROADMAP.md` owns priority and status. `DOCUMENTATION_STYLE.md`
 remains the source of truth for the annotation dialect; this plan records the
 decisions that change it.
 
-**Status (2026-12-16): Phases 0–2 wave 1 implemented and gated.** The operator
+**Status (2026-12-16): waves 1 and 2 implemented and gated.** The operator
 approved Level 1+2 tooling and a core-modules-first rollout. Phase 0 (dialect,
 `.luarc.json`, CI Lua version), Phase 1 (typed tag enforcement plus
-failures-first fixtures) and Phase 2 wave 1 (the twelve public contract modules)
-are in the tree. Wave 2 and Phase 3 remain outstanding. Adding a formatter,
-linter, LDoc or a LuaLS CI check is explicitly out of scope for v1.0.0 and is
-evaluated below for a later decision.
+failures-first fixtures), Phase 2 waves 1 and 2 (all non-vendored Lua files) and
+the JSDoc `@param` name check are in the tree. Phase 3 remains outstanding.
+Adding a formatter, linter, LDoc or a LuaLS CI check is explicitly out of scope
+for v1.0.0 and is evaluated below for a later decision.
 
 ## Decisions taken
 
@@ -151,14 +151,23 @@ Wave 1 (public contract, before the tag): `lua/strdl/init.lua`, `api.lua`,
 `health_report.lua`, `runtime/protocol.lua`, `runtime/init.lua`,
 `runtime/headless.lua`, `visual.lua`.
 
-Wave 2 (after the tag): remaining `lua/strdl/**` modules, then test, harness
-and script files, then JS/MJS tag validation.
+Wave 2 (executed after wave 1): the remaining 142 non-vendored `.lua` files,
+including test, harness, advisory and script files. Their legacy `-- @` tags
+were converted to `---@`, type-first `@param` tags were normalised to name-first
+order, `[name]` optional markers were replaced by `type|nil` unions where the
+type already allowed nil, module names were reconciled with their file paths,
+and 198 void helpers gained explicit `@return nil` tags. Typed enforcement now
+applies to every non-vendored Lua file. The JS/MJS part of the wave checks that
+documented `@param` names agree with function signatures as a set; 13 stale or
+destructuring-related tags were corrected across JSDoc blocks. JSDoc type-token
+validation remains out of scope.
 
 Each wave updates doc blocks in the same change as any signature change, per
 `AGENTS.md`, and records the `make docs-check` count.
 
-**Exit:** Wave 1 fully typed and gated; Wave 2 items recorded as outstanding
-work in `ROADMAP.md` with a new owner item rather than silently dropped.
+**Exit:** all non-vendored Lua files typed and gated; JSDoc `@param` name
+agreement checked; any deferred item recorded as outstanding work in
+`ROADMAP.md` under R-98.
 
 ## Phase 3 — Post-v1.0.0 advisory tooling (approval-gated)
 
@@ -210,3 +219,16 @@ operator approval.
   and normalised 41 legacy type-first `---@param` tags to name-first order.
 - `NO_COLOR=1 make verify` result and the CI run ID are recorded in
   [`TEST_PLAN.md`](TEST_PLAN.md) after the final gate run.
+
+### Recorded for wave 2 (2026-12-16)
+
+- The sweep converted tags in 142 Lua files, swapped 498 type-first `@param`
+  tags, normalised optional markers in 10 files, reconciled 10 test module
+  names, fixed 6 signature mismatches and inserted 198 `@return nil` tags.
+- A pure-source scan of all 142 files under typed rules reports zero problems
+  before the scope was widened; `node scripts/check-doc-comments.mjs` is green
+  over the full tree afterwards.
+- `make syntax` parses all 154 Lua files cleanly after the sweep.
+- The JSDoc name check was gated with four additional failures-first cases;
+  13 stale tags across `runtime-helper/protocol.mjs`, `scripts/visual-matrix.mjs`
+  and the opt-in integration scripts were reconciled with their signatures.

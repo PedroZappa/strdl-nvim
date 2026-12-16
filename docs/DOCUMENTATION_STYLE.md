@@ -94,10 +94,13 @@ token here before using it in an annotation; the checker rejects unknown ones.
 
 ### Enforced scope
 
-`make docs-check` enforces typed tags in the Lua modules listed in
-`TYPED_LUA_FILES` in `scripts/check-doc-comments.mjs`. Other files keep the
-structural presence check until their wave is opened. The scope is expanded
-explicitly, not by inference; see `docs/LUA_TYPED_ANNOTATIONS_PLAN.md`.
+`make docs-check` enforces typed tags in every non-vendored `.lua` file. For
+`.js` and `.mjs` files it checks module/function doc blocks and, when a function
+has `@param` tags, that the documented names match the signature as a set.
+Tag order is not constrained for JSDoc; dotted property tags (for example
+`@param {string} [options.root]`) and destructured parameters are ignored by
+that name comparison. Type tokens in JSDoc are not yet validated. See
+`docs/LUA_TYPED_ANNOTATIONS_PLAN.md`.
 
 ## 3. JavaScript / MJS (JSDoc)
 
@@ -165,8 +168,9 @@ non-vendored Lua/JS/MJS file lacks a module doc block or when a named function
 definition lacks a doc block immediately above it. In the typed Lua scope it
 also fails on legacy tag prefixes, parameter names that disagree with the
 signature, missing `@return` tags, unsupported type tokens and a `@module` name
-that does not match the file path. The target is part of `make check` and
-`make verify`.
+that does not match the file path. In JSDoc files it fails when documented
+`@param` names disagree with the function signature. The target is part of
+`make check` and `make verify`.
 
 Agents must add these comments **in the same change as the code**. A change that
 adds or modifies a function without updating its doc block is incomplete.

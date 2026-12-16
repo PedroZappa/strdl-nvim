@@ -10,10 +10,25 @@
  * @module tests.helper.doc-comments
  */
 import assert from 'node:assert/strict';
-import { checkLuaSource, expectedModule } from '../../scripts/check-doc-comments.mjs';
+import { checkJsSource, checkLuaSource, expectedModule } from '../../scripts/check-doc-comments.mjs';
 
 /** Repository-relative path used for every typed fixture in this suite. */
 const TYPED_PATH = 'lua/strdl/example.lua';
+
+/** A JSDoc module with one documented parameter used as a baseline. */
+const VALID_JS_SOURCE = `/** Example JS module.
+ * @module tests/example
+ */
+
+/**
+ * Echo a message.
+ * @param {string} message - Message to echo.
+ * @returns {string} The same message.
+ */
+${'export function echo(message) {'}
+  return message;
+}
+`;
 
 /** A correctly typed Lua module used as the baseline for negative cases. */
 const VALID_SOURCE = `--- Example module for annotation checks.
@@ -88,6 +103,37 @@ export default [
       );
       const problems = checkLuaSource(source, TYPED_PATH, false);
       assert.ok(problems.some((problem) => problem.includes('missing doc block')));
+    },
+  },
+  {
+    name: 'JSDoc checker accepts matching parameter names',
+    async fn() {
+      assert.deepEqual(checkJsSource(VALID_JS_SOURCE, true), []);
+    },
+  },
+  {
+    name: 'JSDoc checker rejects a parameter name absent from the signature',
+    async fn() {
+      const source = VALID_JS_SOURCE.replace('@param {string} message', '@param {string} wrong');
+      const problems = checkJsSource(source, true);
+      assert.ok(problems.some((problem) => problem.includes('do not match signature')));
+      assert.deepEqual(checkJsSource(source, false), []);
+    },
+  },
+  {
+    name: 'JSDoc checker ignores functions without parameter tags',
+    async fn() {
+      const source = VALID_JS_SOURCE.replace(' * @param {string} message - Message to echo.\n', '');
+      assert.deepEqual(checkJsSource(source, true), []);
+    },
+  },
+  {
+    name: 'JSDoc checker does not treat class constructor tags as function parameters',
+    async fn() {
+      const source = VALID_JS_SOURCE
+        .replace('@param {string} message - Message to echo.', '@param {string} code - Error code.')
+        .replace('export function echo(message) {', 'export class Example {');
+      assert.deepEqual(checkJsSource(source, true), []);
     },
   },
   {

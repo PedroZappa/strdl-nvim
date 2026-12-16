@@ -10,7 +10,7 @@
 -- validated and session-only, and no row evaluation happens automatically.
 -- Hover, preview and guide floats, debounce timers and autocmds are torn down
 -- on close and `VimLeavePre`.
--- @module strdl.sidebar
+---@module 'strdl.sidebar'
 
 local M = {}
 
@@ -60,9 +60,9 @@ end
 --
 -- Unknown names fall back to the first section so the tab highlight always
 -- points at a valid entry.
--- @param string name Section key from `SECTIONS`.
--- @return number 1-based index of `name`, or 1.
--- @private
+---@param name string Section key from `SECTIONS`.
+---@return number 1-based index of `name`, or 1.
+---@private
 local function section_index(name)
   for index, section in ipairs(SECTIONS) do
     if section == name then
@@ -177,8 +177,9 @@ local GIT_HL = { M = 'StrdlGitModified', A = 'StrdlGitAdded', ['?'] = 'StrdlGitU
 --
 -- Uses `vim.fn.hlexists` and `default = true` so user themes win. Mutates
 -- global highlight state only.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_git_highlight()
   for name, color in pairs({
     StrdlGitModified = '#e5c07b', StrdlGitAdded = '#98c379', StrdlGitUntracked = '#61afef',
@@ -193,9 +194,9 @@ end
 --
 -- Uses Unicode glyphs under UTF-8 and an ASCII fallback otherwise; an
 -- unknown name is returned verbatim.
--- @param string name Glyph key such as `dir_open` or `file`.
--- @return string Glyph suited to `vim.o.encoding`.
--- @private
+---@param name string Glyph key such as `dir_open` or `file`.
+---@return string Glyph suited to `vim.o.encoding`.
+---@private
 local function glyph(name)
   local unicode = vim.o.encoding == 'utf-8' and state.icons ~= false
   local set = unicode and GLYPHS or ASCII_GLYPHS
@@ -205,8 +206,9 @@ end
 --- Define the hover title highlight when absent.
 --
 -- Safe to call repeatedly; existing user highlights are preserved.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_hover_highlight()
   if vim.fn.hlexists('StrdlHoverTitle') == 0 then
     vim.api.nvim_set_hl(0, 'StrdlHoverTitle', {
@@ -222,8 +224,9 @@ end
 -- Wrapped comment rows no longer start with `//`, so parser captures alone
 -- would colour their continuations like code. `default = true` lets the user's
 -- theme win; safe to call repeatedly.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_comment_highlight()
   if vim.fn.hlexists('StrdlFloatComment') == 0 then
     vim.api.nvim_set_hl(0, 'StrdlFloatComment', { link = 'Comment', default = true })
@@ -235,8 +238,9 @@ end
 -- Covers headers, selected and unselected tabs, separators, folders, filters,
 -- fields, console keys, footer and float labels. Every group is created with
 -- `default = true` so themes win.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_ui_highlight()
   if vim.fn.hlexists('StrdlSidebarHeader') == 0 then
     vim.api.nvim_set_hl(0, 'StrdlSidebarHeader', {
@@ -361,9 +365,10 @@ end
 --
 -- Applies `StrdlHoverTitle` to `# ` lines and `StrdlFloatHeader` to `## `
 -- lines using extmarks. Ensures the highlight groups first.
--- @param bufnr bufnr Float buffer to mark.
--- @param string[] lines Lines currently displayed in the buffer.
--- @private
+---@param bufnr bufnr Float buffer to mark.
+---@param lines string[] Lines currently displayed in the buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function apply_float_highlights(bufnr, lines)
   ensure_ui_highlight()
   ensure_hover_highlight()
@@ -391,10 +396,10 @@ end
 -- For prose docs, returns the range after `## Examples`; for sound floats,
 -- only the lines up to the blank line after `## Example`. Returns nil when no
 -- example heading exists.
--- @param string[] lines Rendered float lines.
--- @return number|nil First example line, or nil.
--- @return number|nil Last example line, or nil.
--- @private
+---@param lines string[] Rendered float lines.
+---@return number|nil First example line, or nil.
+---@return number|nil Last example line, or nil.
+---@private
 local function example_line_range(lines)
   for index, line in ipairs(lines) do
     if line == '## Examples' then
@@ -418,12 +423,13 @@ end
 -- highlights queries, then replays captures as extmarks on the display buffer.
 -- A missing parser, query or parse result leaves the text plain; the scratch
 -- buffer is always deleted.
--- @param bufnr bufnr Float buffer to mark.
--- @param string[] lines Rendered float lines.
--- @param number|nil first First example line.
--- @param number|nil last Last example line.
--- @param table|nil comment_rows Set of wrapped rows belonging to comment lines; those rows stay comment-coloured.
--- @private
+---@param bufnr bufnr Float buffer to mark.
+---@param lines string[] Rendered float lines.
+---@param first number|nil First example line.
+---@param last number|nil Last example line.
+---@param comment_rows table|nil Set of wrapped rows belonging to comment lines; those rows stay comment-coloured.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function apply_example_highlights(bufnr, lines, first, last, comment_rows)
   if not first or not last or first > last or first > #lines then
     return
@@ -485,10 +491,10 @@ end
 --
 -- Starts after `## Arguments` and ends at the next heading or a `Returns`,
 -- `Synonyms:` or `source:` line. Returns nil when the heading is absent.
--- @param string[] lines Rendered float lines.
--- @return number|nil First argument line, or nil.
--- @return number|nil Last argument line, or nil.
--- @private
+---@param lines string[] Rendered float lines.
+---@return number|nil First argument line, or nil.
+---@return number|nil Last argument line, or nil.
+---@private
 local function argument_line_range(lines)
   local first
   for index, line in ipairs(lines) do
@@ -520,11 +526,12 @@ end
 --
 -- Matches indented `name : type - description` rows and colours only the key
 -- and type. Legacy `name: description` rows are deliberately left alone.
--- @param bufnr bufnr Float buffer to mark.
--- @param string[] lines Rendered float lines.
--- @param number|nil first First argument line.
--- @param number|nil last Last argument line.
--- @private
+---@param bufnr bufnr Float buffer to mark.
+---@param lines string[] Rendered float lines.
+---@param first number|nil First argument line.
+---@param last number|nil Last argument line.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function apply_argument_highlights(bufnr, lines, first, last)
   if not first or not last or first > last or first > #lines then
     return
@@ -558,11 +565,11 @@ end
 -- Keeps the original two lines when the title does not start with `# `, the
 -- tags are missing, or the combined line would exceed `width`. Otherwise
 -- returns a copy with the tags merged and the second line removed.
--- @param string[] lines Rendered float lines.
--- @param number width Available inner width in bytes.
--- @return string[] Lines with tags merged when possible.
--- @return string|nil The merged tag string, or nil when unchanged.
--- @private
+---@param lines string[] Rendered float lines.
+---@param width number Available inner width in bytes.
+---@return string[] Lines with tags merged when possible.
+---@return string|nil The merged tag string, or nil when unchanged.
+---@private
 local function merge_title_tags(lines, width)
   local name = (lines[1] or ''):match('^# (.+)$')
   if not name then
@@ -590,10 +597,11 @@ end
 --
 -- Applies `StrdlFloatTag` to the right-aligned tag string. A nil tag list or
 -- a missing substring is a no-op.
--- @param bufnr bufnr Float buffer to mark.
--- @param string[] lines Rendered float lines.
--- @param string|nil tags Tag string returned by `merge_title_tags`.
--- @private
+---@param bufnr bufnr Float buffer to mark.
+---@param lines string[] Rendered float lines.
+---@param tags string|nil Tag string returned by `merge_title_tags`.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function apply_tag_highlights(bufnr, lines, tags)
   if not tags then
     return
@@ -613,9 +621,10 @@ end
 --
 -- Colours the label with `StrdlFloatArgKey` and the value with
 -- `StrdlFloatArgType` on every matching line.
--- @param bufnr bufnr Float buffer to mark.
--- @param string[] lines Rendered float lines.
--- @private
+---@param bufnr bufnr Float buffer to mark.
+---@param lines string[] Rendered float lines.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function apply_return_highlights(bufnr, lines)
   ensure_ui_highlight()
   for index, line in ipairs(lines) do
@@ -646,10 +655,11 @@ end
 -- the key, so argument rows and command prose are untouched. Row ranges listed
 -- in `skip` are ignored to avoid double-marking typed fields and examples.
 -- Shared with the reference picker preview.
--- @param bufnr bufnr Float buffer to mark.
--- @param string[] lines Rendered float lines.
--- @param table[]|nil skip List of `{ first, last }` row ranges to skip.
--- @private
+---@param bufnr bufnr Float buffer to mark.
+---@param lines string[] Rendered float lines.
+---@param skip table[]|nil List of `{ first, last }` row ranges to skip.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function apply_key_value_highlights(bufnr, lines, skip)
   ensure_ui_highlight()
   for index, line in ipairs(lines) do
@@ -687,9 +697,10 @@ M.highlight_key_values = apply_key_value_highlights
 -- captures on the code lines below it. Text stays plain when no parser or
 -- captures are available. Shared with the reference picker preview so its
 -- examples match every other documentation float.
--- @param bufnr number Preview buffer to mark.
--- @param string[] lines Rendered preview lines.
--- @see strdl.reference_picker
+---@param bufnr number Preview buffer to mark.
+---@param lines string[] Rendered preview lines.
+---@see strdl.reference_picker
+---@return nil Nothing; the function acts through side effects.
 function M.highlight_examples(bufnr, lines)
   local first
   for index, line in ipairs(lines) do
@@ -710,11 +721,12 @@ end
 -- merged its source rows cannot shift the marked range. Text stays plain when
 -- no parser or captures are available. Used by the file preview so pattern
 -- source reads like a normal Strudel buffer.
--- @param bufnr number Float buffer to mark.
--- @param number first First code line, 1-based.
--- @param number last Last code line, 1-based.
--- @param table|nil comment_rows Set of wrapped comment rows to keep plain.
--- @see strdl.sidebar.highlight_examples
+---@param bufnr number Float buffer to mark.
+---@param first number First code line, 1-based.
+---@param last number Last code line, 1-based.
+---@param comment_rows table|nil Set of wrapped comment rows to keep plain.
+---@see strdl.sidebar.highlight_examples
+---@return nil Nothing; the function acts through side effects.
 function M.highlight_code(bufnr, first, last, comment_rows)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   apply_example_highlights(bufnr, lines, first, last, comment_rows)
@@ -731,13 +743,14 @@ end
 -- namespace. With `capture`, only the first parenthesised sub-match is marked
 -- (used for a step's number and the `q` in `Press q or <Esc>`); otherwise the
 -- whole match is marked.
--- @param bufnr bufnr Guide float buffer.
--- @param row number Zero-based buffer row.
--- @param line string Buffer line to scan.
--- @param pattern string Lua pattern whose match is highlighted.
--- @param group string Highlight group name.
--- @param boolean|nil capture Whether to mark the first sub-match only.
--- @private
+---@param bufnr bufnr Guide float buffer.
+---@param row number Zero-based buffer row.
+---@param line string Buffer line to scan.
+---@param pattern string Lua pattern whose match is highlighted.
+---@param group string Highlight group name.
+---@param capture boolean|nil Whether to mark the first sub-match only.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function mark_guide_pattern(bufnr, row, line, pattern, group, capture)
   local from = 1
   while from <= #line do
@@ -762,9 +775,10 @@ end
 -- step numbers and `:Command`/`_widget` tokens as keys, and dotted identifiers,
 -- whole `<leader>` shortcut sequences and quoted literals as values. Never
 -- changes buffer text; extmarks go into the hover and field namespaces.
--- @param bufnr bufnr Guide float buffer.
--- @note Side effect: sets buffer extmarks and may define default highlight groups.
--- @private
+---@param bufnr bufnr Guide float buffer.
+---@note Side effect: sets buffer extmarks and may define default highlight groups.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function highlight_guide(bufnr)
   ensure_ui_highlight()
   ensure_hover_highlight()
@@ -806,10 +820,11 @@ end
 -- Colours whole-token occurrences of the given keys with `StrdlConsoleKey`.
 -- Tokens must be bounded by non-word characters, so the `y` in `you` stays
 -- plain. Intended for floats whose text carries key hints rather than docs.
--- @param bufnr bufnr Float buffer to mark.
--- @param string[] tokens Exact key labels to colour, e.g. `{ 'q', '<Esc>' }`.
--- @note Side effect: sets extmarks in the field namespace.
--- @private
+---@param bufnr bufnr Float buffer to mark.
+---@param tokens string[] Exact key labels to colour, e.g. `{ 'q', '<Esc>' }`.
+---@note Side effect: sets extmarks in the field namespace.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function highlight_float_keys(bufnr, tokens)
   ensure_ui_highlight()
   for index, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
@@ -839,8 +854,9 @@ end
 -- Opens a read-only, syntax-coloured float beside the sidebar explaining
 -- Kitty-protocol and `vim.ui.img` requirements. No backend is installed,
 -- probed or changed.
--- @see strdl.sidebar.open_float
--- @private
+---@see strdl.sidebar.open_float
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function show_image_help()
   local winid = open_float({
     'strdl.nvim inline image backend',
@@ -869,7 +885,8 @@ end
 -- Opens a read-only, syntax-coloured float beside the sidebar listing supported
 -- graphics calls and noting there is no text fallback or visual window. Purely
 -- informational.
--- @private
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function show_visual_help()
   local winid = open_float({
     'strdl.nvim inline visuals',
@@ -897,8 +914,8 @@ end
 -- placement and highlighting as the other sidebar guides. Describes the code
 -- window's buffer rather than the sidebar, evaluates nothing and leaves the
 -- sidebar current so q returns to it.
--- @return boolean True when the guide float opened.
--- @private
+---@return boolean True when the guide float opened.
+---@private
 local function show_info_guide()
   local api = require('strdl.api')
   local info = api.info()
@@ -931,8 +948,8 @@ end
 -- same placement and highlighting as the other sidebar guides. Shows the same
 -- session and runtime state as `:Strdl`, emits no notification, evaluates
 -- nothing and leaves the sidebar current so q returns to it.
--- @return boolean True when the guide float opened.
--- @private
+---@return boolean True when the guide float opened.
+---@private
 local function show_dashboard_guide()
   local lines = vim.deepcopy(dashboard.lines())
   lines[#lines + 1] = ''
@@ -951,8 +968,8 @@ end
 -- same placement and highlighting as the other sidebar guides. Shows the same
 -- lessons as `:StrdlTutorial`, evaluates nothing and leaves the sidebar current
 -- so q returns to it.
--- @return boolean True when the guide float opened.
--- @private
+---@return boolean True when the guide float opened.
+---@private
 local function show_tutorial_guide()
   local tutorial = require('strdl.tutorial')
   local lines = vim.deepcopy(tutorial.lines())
@@ -1043,8 +1060,8 @@ state = {
 -- Uses the live number gutter when the window is open; before it exists, or
 -- when the screen position is unavailable, reserves the default four columns.
 -- Pinned header and footer floats have no gutter and keep the full width.
--- @return number Usable text columns, at least 1.
--- @private
+---@return number Usable text columns, at least 1.
+---@private
 function M.content_width()
   local width = math.max(1, state.width)
   local win = state.winid
@@ -1074,8 +1091,8 @@ end
 --
 -- Falls back to `vim.o.columns` when the window has no valid screen position,
 -- so placement helpers still produce usable geometry.
--- @return number 1-based screen column of the sidebar.
--- @private
+---@return number 1-based screen column of the sidebar.
+---@private
 local function sidebar_screen_col()
   local screen = vim.fn.win_screenpos(state.winid)
   return type(screen) == 'table' and type(screen[2]) == 'number'
@@ -1085,8 +1102,8 @@ end
 --- Return the usable width left of the sidebar for guide floats.
 --
 -- Caps at the code area beside the sidebar with a minimum of 20 columns.
--- @return number Available width in columns.
--- @private
+---@return number Available width in columns.
+---@private
 sidebar_available_width = function()
   return math.max(20, sidebar_screen_col() - 2)
 end
@@ -1095,10 +1112,10 @@ end
 --
 -- Clamps the requested width to the available space and centers the float
 -- vertically. Guides open here so the sidebar stays visible while focused.
--- @param number width Requested float width.
--- @param number height Requested float height.
--- @return table Editor-relative float configuration.
--- @private
+---@param width number Requested float width.
+---@param height number Requested float height.
+---@return table Editor-relative float configuration.
+---@private
 sidebar_left_placement = function(width, height)
   local sidebar_col = sidebar_screen_col()
   width = math.max(8, math.min(width, sidebar_available_width()))
@@ -1122,8 +1139,9 @@ local hover_reference_only
 --
 -- Validity checks and `pcall` make repeated closing safe. Clears the window,
 -- buffer and path fields without touching the sidebar itself.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function close_preview()
   if type(state.preview_win) == 'number' and vim.api.nvim_win_is_valid(state.preview_win) then
     pcall(vim.api.nvim_win_close, state.preview_win, true)
@@ -1139,13 +1157,13 @@ end
 --
 -- The plugin never installs devicons. Any lookup failure, missing module or
 -- disabled `state.icons` keeps the built-in fallback, so rendering stays local.
--- @param string name File or directory name.
--- @param string|nil extension File extension.
--- @param boolean default Whether devicons may use its generic default icon.
--- @param string fallback Built-in glyph when no override is found.
--- @return string Icon to display.
--- @return string|nil Highlight group for the icon.
--- @private
+---@param name string File or directory name.
+---@param extension string|nil File extension.
+---@param default boolean Whether devicons may use its generic default icon.
+---@param fallback string Built-in glyph when no override is found.
+---@return string Icon to display.
+---@return string|nil Highlight group for the icon.
+---@private
 local function devicon(name, extension, default, fallback)
   if state.icons == false then
     return fallback, nil
@@ -1168,11 +1186,11 @@ end
 --
 -- Disables devicons' generic default so the built-in swirl is not hidden by a
 -- generic file icon; a real user override still wins.
--- @param string name File name.
--- @param string|nil extension File extension.
--- @return string Icon glyph.
--- @return string|nil Icon highlight group.
--- @private
+---@param name string File name.
+---@param extension string|nil File extension.
+---@return string Icon glyph.
+---@return string|nil Icon highlight group.
+---@private
 local function file_icon(name, extension)
   -- Strict lookup: devicons has no strudel entry, so its generic default file
   -- icon would otherwise hide the built-in swirl. A real user override wins.
@@ -1184,9 +1202,9 @@ end
 --- Resolve a folder icon with a strict devicons lookup.
 --
 -- Falls back to the built-in folder glyph when no user override exists.
--- @return string Folder icon glyph.
--- @return string|nil Icon highlight group.
--- @private
+---@return string Folder icon glyph.
+---@return string|nil Icon highlight group.
+---@private
 local function folder_icon()
   return devicon('folder', nil, false, glyph('folder'))
 end
@@ -1194,8 +1212,8 @@ end
 --- Gate sidebar actions on the master enable flag.
 --
 -- Emits a WARN notice once per call when disabled instead of opening windows.
--- @return boolean True when the sidebar is enabled.
--- @private
+---@return boolean True when the sidebar is enabled.
+---@private
 local function ensure_enabled()
   if not state.enabled then
     vim.notify('strdl.nvim: enable reference.sidebar.enable to use the sidebar',
@@ -1210,9 +1228,9 @@ end
 --
 -- Accepts both numeric `vim.fn.timer` ids and the userdata handles returned by
 -- `vim.defer_fn`. All calls are protected so stale handles are harmless.
--- @param number|userdata|nil handle Timer handle to stop.
--- @return nil Always nil, suitable for clearing a state field.
--- @private
+---@param handle number|userdata|nil Timer handle to stop.
+---@return nil Always nil, suitable for clearing a state field.
+---@private
 local function stop_timer(handle)
   if type(handle) == 'number' then
     pcall(vim.fn.timer_stop, handle)
@@ -1228,10 +1246,10 @@ end
 --- Flatten a value to one display line with an ellipsis when too long.
 --
 -- Replaces newlines with spaces and truncates to `width` bytes.
--- @param any value Value to display.
--- @param number width Maximum line width.
--- @return string Single-line, truncated text.
--- @private
+---@param value any Value to display.
+---@param width number Maximum line width.
+---@return string Single-line, truncated text.
+---@private
 local function first_line(value, width)
   local text = tostring(value or ''):gsub('\n', ' ')
   return #text > width and (text:sub(1, width - 1) .. '…') or text
@@ -1241,9 +1259,9 @@ end
 --
 -- Columns are laid out from `METHOD_LEFT_COL` with a fixed minimum width and
 -- gap.
--- @param number index 1-based column index.
--- @return number Byte column for that column.
--- @private
+---@param index number 1-based column index.
+---@return number Byte column for that column.
+---@private
 local function method_col_display_col(index)
   return METHOD_LEFT_COL + (index - 1) * (MIN_METHOD_COL_WIDTH + METHOD_COL_GAP)
 end
@@ -1252,8 +1270,8 @@ end
 --
 -- Starts at one and grows up to `MAX_METHOD_COLS` while each column keeps its
 -- minimum readable width.
--- @return number Number of columns that fit.
--- @private
+---@return number Number of columns that fit.
+---@private
 local function method_column_count()
   local count = 1
   while count < MAX_METHOD_COLS
@@ -1265,9 +1283,9 @@ end
 
 --- Measure a value's displayed width using Neovim's cell rules.
 --
--- @param any text Value to measure.
--- @return number Display width in cells.
--- @private
+---@param text any Value to measure.
+---@return number Display width in cells.
+---@private
 local function display_width(text)
   return vim.fn.strdisplaywidth(tostring(text))
 end
@@ -1278,10 +1296,10 @@ end
 --
 -- Accounts for multi-byte and double-width characters and appends an ellipsis
 -- when truncation occurred.
--- @param any text Value to truncate.
--- @param number max_width Maximum display width.
--- @return string Text truncated to `max_width` cells.
--- @private
+---@param text any Value to truncate.
+---@param max_width number Maximum display width.
+---@return string Text truncated to `max_width` cells.
+---@private
 local function truncate_display(text, max_width)
   text = tostring(text)
   if display_width(text) <= max_width then
@@ -1305,10 +1323,10 @@ end
 --- Pad text with spaces until it reaches a display column.
 --
 -- Returns the original text unchanged when it is already at or past `col`.
--- @param any text Text to pad.
--- @param number col Target display column.
--- @return string Padded text.
--- @private
+---@param text any Text to pad.
+---@param col number Target display column.
+---@return string Padded text.
+---@private
 local function pad_to_display(text, col)
   local width = display_width(text)
   return width >= col and text or (text .. string.rep(' ', col - width))
@@ -1317,20 +1335,20 @@ end
 --- Build the display label for one section tab.
 --
 -- The active section is bracketed; inactive titles keep a space on each side.
--- @param string section Section key from `SECTIONS`.
--- @return string Tab label.
--- @private
+---@param section string Section key from `SECTIONS`.
+---@return string Tab label.
+---@private
 local function tab_label(section)
   local name = section:sub(1, 1):upper() .. section:sub(2)
   return section == state.section and ('[' .. name .. ']') or (' ' .. name .. ' ')
 end
 
 --- Join a consecutive slice of tab parts into one row's text.
--- @param table[] parts Tab parts with `label` and `section`.
--- @param number from First index in the slice.
--- @param number to Last index in the slice.
--- @return string Tab row text.
--- @private
+---@param parts table[] Tab parts with `label` and `section`.
+---@param from number First index in the slice.
+---@param to number Last index in the slice.
+---@return string Tab row text.
+---@private
 local function tab_row_text(parts, from, to)
   local chunks = {}
   for index = from, to do
@@ -1347,9 +1365,9 @@ end
 -- Splits only at separators, so a title is never broken. A two-row layout is
 -- used when the full row overflows; the split with the smallest widest row
 -- keeps both halves readable. An impossible split keeps the single row.
--- @param table[] parts Tab parts in section order.
--- @return table[][] One or two lists of tab parts.
--- @private
+---@param parts table[] Tab parts in section order.
+---@return table[][] One or two lists of tab parts.
+---@private
 local function tab_row_groups(parts)
   if display_width(tab_row_text(parts, 1, #parts)) <= state.width then
     return { parts }
@@ -1370,10 +1388,10 @@ local function tab_row_groups(parts)
     return { parts }
   end
   --- Copy a slice of the tab parts.
-  -- @param number from First index.
-  -- @param number to Last index.
-  -- @return table[] Part slice.
-  -- @private
+  ---@param from number First index.
+  ---@param to number Last index.
+  ---@return table[] Part slice.
+  ---@private
   local function slice(from, to)
     local out = {}
     for index = from, to do
@@ -1390,8 +1408,9 @@ end
 -- byte span and row are recorded in `state.tab_spans`; `state.tab_line` is the
 -- first row and `state.header_last` counts the pinned tab rows plus separator.
 -- Mutates both the supplied line list and sidebar state.
--- @param string[] lines Accumulator of rendered lines.
--- @private
+---@param lines string[] Accumulator of rendered lines.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function add_tab_row(lines)
   local parts = {}
   for _, section in ipairs(SECTIONS) do
@@ -1431,9 +1450,9 @@ local function add_tab_row(lines)
 end
 
 --- Report whether a buffer row is one of the tab rows.
--- @param number|nil line 1-based row to check.
--- @return boolean True on a tab row.
--- @private
+---@param line number|nil 1-based row to check.
+---@return boolean True on a tab row.
+---@private
 local function is_tab_row(line)
   for _, row in ipairs(state.tab_rows or {}) do
     if row == line then
@@ -1444,11 +1463,11 @@ local function is_tab_row(line)
 end
 
 --- Find the tab span under a row and column.
--- @param number|nil line 1-based row.
--- @param number|nil column Cursor column (zero-based when `zero_based`).
--- @param boolean|nil zero_based Whether `column` came from `nvim_win_get_cursor`.
--- @return table|nil Matching span with `section`, `start`, `stop` and `row`.
--- @private
+---@param line number|nil 1-based row.
+---@param column number|nil Cursor column (zero-based when `zero_based`).
+---@param zero_based boolean|nil Whether `column` came from `nvim_win_get_cursor`.
+---@return table|nil Matching span with `section`, `start`, `stop` and `row`.
+---@private
 local function tab_span_at(line, column, zero_based)
   if type(line) ~= 'number' or type(column) ~= 'number' then
     return nil
@@ -1466,8 +1485,8 @@ end
 --
 -- At least the width of `FOOTER_TEXT` and the current sidebar width, so the
 -- hint always fits on one row.
--- @return number Footer width in columns.
--- @private
+---@return number Footer width in columns.
+---@private
 local function footer_width()
   return math.max(state.width, #FOOTER_TEXT)
 end
@@ -1477,8 +1496,8 @@ end
 -- Keeps at least one content row visible and uses two rows when space allows.
 -- The help hint is always included as the window shrinks; the separator is the
 -- row that gets dropped.
--- @return number Footer height in rows, from 1 to 2.
--- @private
+---@return number Footer height in rows, from 1 to 2.
+---@private
 function footer_ui.row_count()
   local height = M.is_open() and vim.api.nvim_win_get_height(state.winid) or 3
   return math.max(1, math.min(2, height - 1))
@@ -1486,8 +1505,8 @@ end
 
 --- Build the right-aligned footer help text.
 --
--- @return string Padded help line ending in `FOOTER_TEXT`.
--- @private
+---@return string Padded help line ending in `FOOTER_TEXT`.
+---@private
 local function footer_text()
   return string.rep(' ', footer_width() - #FOOTER_TEXT) .. FOOTER_TEXT
 end
@@ -1496,8 +1515,8 @@ end
 --
 -- Returns the separator and help hint when the window is tall enough; narrower
 -- windows drop the separator but never the hint.
--- @return string[] Footer rows, top to bottom.
--- @private
+---@return string[] Footer rows, top to bottom.
+---@private
 function footer_ui.layout()
   if footer_ui.row_count() >= 2 then
     return {
@@ -1510,9 +1529,10 @@ end
 
 --- Highlight the separator and help hint in the footer.
 --
--- @param bufnr number Footer scratch buffer.
--- @param lines string[] Rendered footer rows.
--- @private
+---@param bufnr number Footer scratch buffer.
+---@param lines string[] Rendered footer rows.
+---@private
+---@return nil Nothing; the function acts through side effects.
 function footer_ui.highlight(bufnr, lines)
   ensure_ui_highlight()
   local help_row = #lines
@@ -1540,8 +1560,8 @@ end
 -- Every section pins the tab row and its separator. The reference section also
 -- pins the Current section and the separator that closes it, so only the
 -- catalogue below that separator scrolls.
--- @return number Pinned header height in rows.
--- @private
+---@return number Pinned header height in rows.
+---@private
 local function header_height()
   return type(state.header_last) == 'number' and state.header_last or 2
 end
@@ -1549,8 +1569,9 @@ end
 --- Close the pinned header overlay window.
 --
 -- Validity-checked and protected; clears `state.header_win`.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function close_header()
   if type(state.header_win) == 'number' and vim.api.nvim_win_is_valid(state.header_win) then
     pcall(vim.api.nvim_win_close, state.header_win, true)
@@ -1563,8 +1584,8 @@ end
 -- Returns nil when the sidebar has no valid screen position. Mouse events are
 -- disabled so clicks reach the real split beneath it. The height is capped so
 -- a short sidebar still shows scrollable rows above the pinned footer.
--- @return table|nil Editor-relative float configuration.
--- @private
+---@return table|nil Editor-relative float configuration.
+---@private
 local function header_float_config()
   local screen = vim.fn.win_screenpos(state.winid)
   if type(screen) ~= 'table' or type(screen[1]) ~= 'number'
@@ -1587,8 +1608,9 @@ end
 --
 -- Validity-checked and protected; clears both `state.footer_win` and
 -- `state.footer_buf`.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function close_footer()
   if type(state.footer_win) == 'number' and vim.api.nvim_win_is_valid(state.footer_win) then
     pcall(vim.api.nvim_win_close, state.footer_win, true)
@@ -1605,8 +1627,8 @@ end
 -- follows `footer_ui.row_count()`, so the help hint stays in view even when the
 -- window is too short for the separator.
 -- Returns nil when the sidebar has no valid screen position.
--- @return table|nil Editor-relative float configuration.
--- @private
+---@return table|nil Editor-relative float configuration.
+---@private
 local function footer_float_config()
   local screen = vim.fn.win_screenpos(state.winid)
   if type(screen) ~= 'table' or type(screen[1]) ~= 'number'
@@ -1630,8 +1652,9 @@ end
 -- repositions or repaints its scratch buffer and applies the separator and help
 -- highlights.
 -- Called by `sync_header` after each header update.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function sync_footer()
   if not M.is_open() then
     close_footer()
@@ -1687,8 +1710,9 @@ end
 -- Shares the sidebar buffer so the tab row never changes appearance while
 -- scrolling, and forwards to `sync_footer`. Closes both overlays when the
 -- sidebar is closed or has no valid geometry.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function sync_header()
   if not M.is_open() then
     close_header()
@@ -1727,16 +1751,17 @@ end
 -- Groups offline entries by category, honours the live filter and fold state,
 -- lays out as many method columns as fit, and records row-to-entry, node, icon
 -- and key metadata for cursor actions. Reports when nothing matches.
--- @param string[] lines Accumulator of rendered lines.
--- @param function add Appender used instead of writing `lines` directly.
--- @param function section Section-title callback.
--- @param table entry_at Row-to-entry map to populate.
--- @param table resource_at Row-to-resource map to populate.
--- @param table node_at Row-to-fold-node map to populate.
--- @param table icon_at Row-to-icon metadata map to populate.
--- @param table method_cells Row-to-column cells map to populate.
--- @param table key_at Row-to-key metadata map to populate.
--- @private
+---@param lines string[] Accumulator of rendered lines.
+---@param add function Appender used instead of writing `lines` directly.
+---@param section function Section-title callback.
+---@param entry_at table Row-to-entry map to populate.
+---@param resource_at table Row-to-resource map to populate.
+---@param node_at table Row-to-fold-node map to populate.
+---@param icon_at table Row-to-icon metadata map to populate.
+---@param method_cells table Row-to-column cells map to populate.
+---@param key_at table Row-to-key metadata map to populate.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function render_reference(lines, add, section, entry_at, resource_at, node_at, icon_at, method_cells, key_at)
   -- Current is the live companion to the catalogue: it shows the word the
   -- performer is editing, or a bounded hint when follow-cursor has no match.
@@ -1750,9 +1775,9 @@ local function render_reference(lines, add, section, entry_at, resource_at, node
   --
   -- Wraps at the current sidebar width and keeps at most three rows, with an
   -- ellipsis on the last one. Mutates `lines` through `add`.
-  -- @param string text Text to render, including its leading indent.
-  -- @param string|nil key_name Identifier to highlight on the first row.
-  -- @private
+  ---@param text string Text to render, including its leading indent.
+  ---@param key_name string|nil Identifier to highlight on the first row.
+  ---@private
   local function add_wrapped(text, key_name)
     local rows = wrap_note(text, state.width)
     if #rows > 3 then
@@ -1884,9 +1909,9 @@ end
 --
 -- Runs one `git status --porcelain -uall` subprocess for the workspace root.
 -- Any failure yields an empty map; nothing is written to the repository.
--- @param string root Workspace root passed to `git -C`.
--- @return table<string,string> Path-to-marker map, possibly empty.
--- @private
+---@param root string Workspace root passed to `git -C`.
+---@return table<string,string> Path-to-marker map, possibly empty.
+---@private
 local function git_status_map(root)
   local result = {}
   local ok, lines = pcall(vim.fn.systemlist, {
@@ -1920,9 +1945,9 @@ end
 --
 -- Only loaded buffers can have diagnostics. Returns `E`, `W`, `I` or `H` for
 -- the worst severity found, or nil when the file is not open or has none.
--- @param string path File path to match against open buffers.
--- @return string|nil One-character marker, or nil.
--- @private
+---@param path string File path to match against open buffers.
+---@return string|nil One-character marker, or nil.
+---@private
 local function diagnostic_marker(path)
   local normalized = vim.fs.normalize(path)
   for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
@@ -1955,10 +1980,10 @@ end
 --
 -- Directories sort before files and siblings alphabetically. Each file node
 -- keeps its absolute path; directory nodes carry children and a by-name lookup.
--- @param string root Workspace root used to relativize paths.
--- @param string[] paths Absolute file paths.
--- @return table[] Root-level tree nodes.
--- @private
+---@param root string Workspace root used to relativize paths.
+---@param paths string[] Absolute file paths.
+---@return table[] Root-level tree nodes.
+---@private
 local function build_tree(root, paths)
   local children = {}
   local root_lookup = {}
@@ -1988,8 +2013,8 @@ local function build_tree(root, paths)
   --- Sort tree nodes recursively, directories first.
   --
   -- Mutates the supplied node lists in place.
-  -- @param table[] nodes Sibling nodes to sort.
-  -- @private
+  ---@param nodes table[] Sibling nodes to sort.
+  ---@private
   local function sort_nodes(nodes)
     table.sort(nodes, function(a, b)
       if a.type ~= b.type then
@@ -2010,16 +2035,16 @@ end
 --- Count tree nodes visible under the current fold state.
 --
 -- Recurses into directories only when they are explicitly expanded.
--- @param table[] nodes Root-level tree nodes.
--- @return number Number of visible nodes.
--- @private
+---@param nodes table[] Root-level tree nodes.
+---@return number Number of visible nodes.
+---@private
 local function count_visible(nodes)
   local total = 0
   --- Accumulate one count per expanded node.
   --
   -- Mutates the enclosing `total` counter; recursion follows `state.expanded`.
-  -- @param table[] list Nodes to visit.
-  -- @private
+  ---@param list table[] Nodes to visit.
+  ---@private
   local function walk(list)
     for _, node in ipairs(list) do
       total = total + 1
@@ -2038,14 +2063,15 @@ end
 -- snippet directories, keeps only trusted readable paths, then builds and
 -- renders the tree with git and diagnostic markers. Output is bounded by
 -- `MAX_TREE_LINES` and row metadata is recorded for cursor actions.
--- @param string[] lines Accumulator of rendered lines.
--- @param function add Appender used instead of writing `lines` directly.
--- @param function section Section-title callback.
--- @param table file_at Row-to-file-path map to populate.
--- @param table node_at Row-to-tree-node map to populate.
--- @param table icon_at Row-to-icon metadata map to populate.
--- @param table marker_at Row-to-git-marker metadata map to populate.
--- @private
+---@param lines string[] Accumulator of rendered lines.
+---@param add function Appender used instead of writing `lines` directly.
+---@param section function Section-title callback.
+---@param file_at table Row-to-file-path map to populate.
+---@param node_at table Row-to-tree-node map to populate.
+---@param icon_at table Row-to-icon metadata map to populate.
+---@param marker_at table Row-to-git-marker metadata map to populate.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function render_patterns(lines, add, section, file_at, node_at, icon_at, marker_at)
   section('Patterns')
   local root = workspace.root() or vim.fn.getcwd()
@@ -2079,9 +2105,9 @@ local function render_patterns(lines, add, section, file_at, node_at, icon_at, m
   --
   -- Records file paths, icons, git markers and nodes against their row numbers,
   -- and recurses only into expanded directories.
-  -- @param table[] list Sibling nodes to render.
-  -- @param number depth Current indentation depth.
-  -- @private
+  ---@param list table[] Sibling nodes to render.
+  ---@param depth number Current indentation depth.
+  ---@private
   local function render_nodes(list, depth)
     for _, node in ipairs(list) do
       if visible >= MAX_TREE_LINES then
@@ -2155,14 +2181,15 @@ end
 -- voices and the display-only network maps, plus session-only custom maps and
 -- an add-map row. Rows carry sound metadata for hover, detail and insert
 -- actions. Nothing is fetched or evaluated here.
--- @param string[] lines Accumulator of rendered lines.
--- @param function add Appender used instead of writing `lines` directly.
--- @param function section Section-title callback.
--- @param table sound_at Row-to-sound-name map to populate.
--- @param table sound_meta_at Row-to-sound-metadata map to populate.
--- @param table key_at Row-to-key metadata map to populate.
--- @param table resource_at Row-to-resource map to populate.
--- @private
+---@param lines string[] Accumulator of rendered lines.
+---@param add function Appender used instead of writing `lines` directly.
+---@param section function Section-title callback.
+---@param sound_at table Row-to-sound-name map to populate.
+---@param sound_meta_at table Row-to-sound-metadata map to populate.
+---@param key_at table Row-to-key metadata map to populate.
+---@param resource_at table Row-to-resource map to populate.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_at, resource_at)
   section('Sounds')
   add('  local samples:')
@@ -2260,20 +2287,21 @@ local CONSOLE_DETAIL = {
 -- `unavailable` line instead of breaking the sidebar. All data is read-only;
 -- `R` refreshes this section. Every labelled row also receives a local
 -- explanation in `console_at` for the hover float.
--- @param string[] lines Accumulator of rendered lines.
--- @param function add Appender used instead of writing `lines` directly.
--- @param function section Section-title callback.
--- @param table key_at Row-to-key metadata map to populate.
--- @param table console_at Row-to-detail metadata map to populate.
--- @private
+---@param lines string[] Accumulator of rendered lines.
+---@param add function Appender used instead of writing `lines` directly.
+---@param section function Section-title callback.
+---@param key_at table Row-to-key metadata map to populate.
+---@param console_at table Row-to-detail metadata map to populate.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function render_console(lines, add, section, key_at, console_at)
   --- Append a labelled key/value console row.
   --
   -- Records the label span in `key_at` for highlighting and its explanation in
   -- `console_at` for hover.
-  -- @param string name Key label.
-  -- @param any value Display value.
-  -- @private
+  ---@param name string Key label.
+  ---@param value any Display value.
+  ---@private
   local function add_key(name, value)
     add('  ' .. name .. ': ' .. tostring(value))
     key_at[#lines] = { col = 2, len = #name }
@@ -2298,9 +2326,9 @@ local function render_console(lines, add, section, key_at, console_at)
   --
   -- Shows a trailing colon when the value is nil and records the label span
   -- and hover explanation.
-  -- @param string name Key label.
-  -- @param any value Display value.
-  -- @private
+  ---@param name string Key label.
+  ---@param value any Display value.
+  ---@private
   local function add_live_key(name, value)
     add('  ' .. name .. (value ~= nil and (': ' .. tostring(value)) or ':'))
     key_at[#lines] = { col = 2, len = #name }
@@ -2394,9 +2422,9 @@ end
 --
 -- Returns nil as soon as a segment is not a table or the key is absent. No
 -- configuration is modified.
--- @param string path Dot-separated configuration path.
--- @return any Value at `path`, or nil when missing.
--- @private
+---@param path string Dot-separated configuration path.
+---@return any Value at `path`, or nil when missing.
+---@private
 local function config_value(path)
   local node = config.get() or config.defaults()
   for _, key in ipairs(vim.split(path, '.', { plain = true })) do
@@ -2417,8 +2445,9 @@ end
 -- number columns with a `statuscolumn` expression that numbers only navigable
 -- rows via `strdl.sidebar.status_number`. Disabling the setting clears the
 -- custom column. Absolute `number` stays off either way. No buffer text changes.
--- @note Takes no parameters; changes only the sidebar window's options.
--- @private
+---@note Takes no parameters; changes only the sidebar window's options.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function apply_number_options()
   if type(state.winid) ~= 'number' or not vim.api.nvim_win_is_valid(state.winid) then
     return
@@ -2550,9 +2579,9 @@ end
 -- Reads sidebar UI fields as `on`/`off`, configuration paths through
 -- `config_value` with a `default` device display, and falls back to the
 -- setting's literal `value`.
--- @param table setting REPL setting descriptor.
--- @return string Display value.
--- @private
+---@param setting table REPL setting descriptor.
+---@return string Display value.
+---@private
 local function repl_value(setting)
   if setting.ui_field then
     return state[setting.ui_field] and 'on' or 'off'
@@ -2571,11 +2600,13 @@ end
 --
 -- Appends the label and value, marks read-only rows and stores a copy of the
 -- setting in `setting_at` with `repl = true` for hover and Enter actions.
--- @param string[] lines Accumulator of rendered lines.
--- @param function add Row callback accepting the line and label keys.
--- @param table setting_at Row-to-setting map to populate.
--- @param table setting REPL setting descriptor.
--- @private
+---@param lines string[] Accumulator of rendered lines.
+---@param add function Row callback accepting the line and label keys.
+---@param setting_at table Row-to-setting map to populate.
+---@param setting table REPL setting descriptor.
+---@param key_at table Row-to-key metadata map to populate.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function add_repl_setting(lines, add, setting_at, setting, key_at)
   local value = repl_value(setting)
   local line = '  ' .. setting.label .. ': ' .. value
@@ -2600,12 +2631,13 @@ end
 -- Shows advanced rows only when expanded and adds a `More Settings` fold row
 -- under Audio. Every row is either display-only or a validated session-only
 -- edit; no browser setting is fetched or persisted.
--- @param string[] lines Accumulator of rendered lines.
--- @param function add Row callback used by `add_repl_setting`.
--- @param function section Section-title callback.
--- @param table setting_at Row-to-setting map to populate.
--- @param table key_at Row-to-key metadata map to populate.
--- @private
+---@param lines string[] Accumulator of rendered lines.
+---@param add function Row callback used by `add_repl_setting`.
+---@param section function Section-title callback.
+---@param setting_at table Row-to-setting map to populate.
+---@param key_at table Row-to-key metadata map to populate.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function render_repl_settings(lines, add, section, setting_at, key_at)
   for _, group in ipairs(REPL_GROUPS) do
     local shown = false
@@ -2648,10 +2680,10 @@ end
 --
 -- Preserves the leading indentation on continuation lines and splits words
 -- wider than the available room by display width so notes reflow on resize.
--- @param string text Prose note, possibly indented.
--- @param number width Available sidebar width.
--- @return string[] Wrapped note lines.
--- @private
+---@param text string Prose note, possibly indented.
+---@param width number Available sidebar width.
+---@return string[] Wrapped note lines.
+---@private
 wrap_note = function(text, width)
   local indent = text:match('^(%s*)') or ''
   local room = math.max(1, width - #indent - 1)
@@ -2659,8 +2691,8 @@ wrap_note = function(text, width)
   --- Flush the current wrapped word into the output list.
   --
   -- Mutates the enclosing `out` and `current` locals.
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function push()
     if current then
       out[#out + 1] = indent .. current
@@ -2708,33 +2740,34 @@ end
 -- Zen mode hides the overview and actions; `repl_hide_actions` hides actions.
 -- Every row is either display-only or an existing safe toggle; no config file
 -- is written and no snippet is evaluated.
--- @param string[] lines Accumulator of rendered lines.
--- @param function add Row callback accepting the line and optional label keys.
--- @param function section Section-title callback.
--- @param table toggle_at Row-to-toggle map to populate.
--- @param table setting_at Row-to-setting map to populate.
--- @param table key_at Row-to-key metadata map to populate.
--- @private
+---@param lines string[] Accumulator of rendered lines.
+---@param add function Row callback accepting the line and optional label keys.
+---@param section function Section-title callback.
+---@param toggle_at table Row-to-toggle map to populate.
+---@param setting_at table Row-to-setting map to populate.
+---@param key_at table Row-to-key metadata map to populate.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function render_settings(lines, add, section, toggle_at, setting_at, key_at)
   --- Append a settings key/value row with optional hover metadata.
   --
   -- Records the key span for highlighting and, when `path` is given, a
   -- read-only setting descriptor for the hover float.
-  -- @param string indent Leading indentation.
-  -- @param string key Setting label.
-  -- @param any value Display value.
-  -- @param string|nil hl Optional highlight group.
-  -- @param string|nil path Configuration path for hover info.
-  -- @private
+  ---@param indent string Leading indentation.
+  ---@param key string Setting label.
+  ---@param value any Display value.
+  ---@param hl string|nil Optional highlight group.
+  ---@param path string|nil Configuration path for hover info.
+  ---@private
   --- Append a second highlight mark to a settings row.
   --
   -- Used for active choice values and actionable labels so the user can see
   -- which option is selected and which words can be applied with Enter.
-  -- @param number row One-based row in the rendered sidebar.
-  -- @param number col Zero-based byte column where the mark starts.
-  -- @param number len Byte length of the mark.
-  -- @param string hl Highlight group to apply.
-  -- @private
+  ---@param row number One-based row in the rendered sidebar.
+  ---@param col number Zero-based byte column where the mark starts.
+  ---@param len number Byte length of the mark.
+  ---@param hl string Highlight group to apply.
+  ---@private
   local function append_mark(row, col, len, hl)
     local existing = key_at[row] or {}
     local marks = type(existing[1]) == 'table' and vim.list_extend({}, existing) or { existing }
@@ -2756,9 +2789,9 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   --- Append a visual group label that navigation should skip.
   --
   -- Marks the row with `skip_nav` so `<Down>`/`<Up>` do not stop on it.
-  -- @param string indent Leading indentation.
-  -- @param string key Group label.
-  -- @private
+  ---@param indent string Leading indentation.
+  ---@param key string Group label.
+  ---@private
   local function add_group(indent, key)
     add(indent .. key .. ':')
     -- Group labels are visual separators, not stops for <Down>/<Up>.
@@ -2769,9 +2802,9 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   --- Append a REPL row and highlight each labelled key it contains.
   --
   -- Records one key range per label whose colon directly follows it.
-  -- @param string value Complete row text.
-  -- @param string[]|nil keys Labels to highlight.
-  -- @private
+  ---@param value string Complete row text.
+  ---@param keys string[]|nil Labels to highlight.
+  ---@private
   local function add_keyed(value, keys)
     add(value)
     local marks = {}
@@ -2790,8 +2823,8 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   --- Append the session-only Reset Settings action at the section bottom.
   --
   -- Colours it as a destructive action and registers a `reset` setting row.
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function add_reset_row()
     add('')
     local label = 'Reset Settings'
@@ -2881,9 +2914,9 @@ end
 -- Dispatches to the active section renderer then publishes all row maps into
 -- module state for cursor, mouse and hover actions. Pure rendering: no buffers
 -- or windows are created or focused.
--- @return string[] Rendered lines.
--- @return table Row-to-reference-entry map.
--- @return table Row-to-resource map.
+---@return string[] Rendered lines.
+---@return table Row-to-reference-entry map.
+---@return table Row-to-resource map.
 function M.build()
   -- Recomputed by add_tab_row (one or two tab rows plus separator); the
   -- reference renderer extends it to include the pinned Current block.
@@ -2906,8 +2939,8 @@ function M.build()
   --- Append a rendered line to the build accumulator.
   --
   -- Converts the value with `tostring`.
-  -- @param any value Line content.
-  -- @private
+  ---@param value any Line content.
+  ---@private
   local function add(value)
     lines[#lines + 1] = tostring(value)
   end
@@ -2915,9 +2948,9 @@ function M.build()
   --
   -- Adds a blank separator first unless the caller already placed one, as the
   -- pinned Reference header does with its closing separator row.
-  -- @param string title Section title.
-  -- @param boolean|nil adjacent Whether the heading follows a separator row.
-  -- @private
+  ---@param title string Section title.
+  ---@param adjacent boolean|nil Whether the heading follows a separator row.
+  ---@private
   local function section(title, adjacent)
     if not adjacent then
       add('')
@@ -2970,8 +3003,9 @@ end
 -- enabled, reapplies headers, selected/unselected tabs, separators, icons, git
 -- markers and keys as extmarks,
 -- then syncs the pinned header overlay. A missing or invalid buffer is a no-op.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function apply_lines()
   if type(state.bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(state.bufnr) then
     return
@@ -3053,7 +3087,7 @@ end
 --
 -- Safe to call when no buffer exists; still returns the freshly built lines.
 -- Used by status events, toggle actions and section or width changes.
--- @return string[] Current rendered lines.
+---@return string[] Current rendered lines.
 function M.refresh()
   apply_lines()
   return state.lines
@@ -3065,8 +3099,8 @@ end
 -- tab and refreshes. When open, the cursor moves to the tab row, except on the
 -- reference tab where it lands on the first catalogue folder below the pinned
 -- Current section.
--- @param string name One of `patterns`, `sounds`, `reference`, `console`, `settings`.
--- @return boolean True when the section was valid and applied.
+---@param name string One of `patterns`, `sounds`, `reference`, `console`, `settings`.
+---@return boolean True when the section was valid and applied.
 function M.set_section(name)
   if not SECTION_SET[name] then
     return false
@@ -3108,10 +3142,10 @@ local INPUT_NAME = 'strdl://sidebar/input'
 -- `default` is pre-filled and insert mode starts after it (end of line), so
 -- typing never lands inside it. The confirm callback receives the entered
 -- string, or nil on cancel.
--- @param table|nil opts Options: `title` and `default` string.
--- @param function on_confirm Called with the input string or nil.
--- @return number Window id of the opened input float.
--- @private
+---@param opts table|nil Options: `title` and `default` string.
+---@param on_confirm function Called with the input string or nil.
+---@return number Window id of the opened input float.
+---@private
 local function open_input_float(opts, on_confirm)
   opts = type(opts) == 'table' and opts or {}
   local title = tostring(opts.title or 'Input')
@@ -3148,8 +3182,8 @@ local function open_input_float(opts, on_confirm)
   -- sidebar as the current window and normal mode, then calls `on_confirm`.
   -- Normal mode is restored before the callback so a nested prompt can start
   -- insert mode again.
-  -- @param string|nil value Confirmed input, or nil on cancel.
-  -- @private
+  ---@param value string|nil Confirmed input, or nil on cancel.
+  ---@private
   local function finish(value)
     if closed then
       return
@@ -3174,15 +3208,15 @@ local function open_input_float(opts, on_confirm)
   end
   --- Confirm the current first line of the input buffer.
   --
-  -- @note Takes no parameters; delegates to `finish` with the line text.
-  -- @private
+  ---@note Takes no parameters; delegates to `finish` with the line text.
+  ---@private
   local function apply()
     finish(vim.api.nvim_buf_get_lines(bufnr, 0, 1, false)[1] or '')
   end
   --- Cancel the input without applying a value.
   --
-  -- @note Takes no parameters; delegates to `finish` with nil.
-  -- @private
+  ---@note Takes no parameters; delegates to `finish` with nil.
+  ---@private
   local function cancel()
     finish(nil)
   end
@@ -3222,7 +3256,7 @@ end
 -- `state.custom_maps` and refreshes. The map is never fetched or registered
 -- here, no config file is written, and the entry disappears on reload.
 -- Returns false when the per-session cap is hit.
--- @return boolean True when the prompt flow was started.
+---@return boolean True when the prompt flow was started.
 function M.add_custom_map()
   if #(state.custom_maps or {}) >= MAX_CUSTOM_MAPS then
     vim.notify('strdl.nvim: at most ' .. MAX_CUSTOM_MAPS .. ' custom sample maps per session',
@@ -3244,10 +3278,10 @@ function M.add_custom_map()
     end
     --- Check a custom map name or URL against built-in and custom maps.
     --
-    -- @param string name Proposed display name.
-    -- @param string candidate Proposed URL.
-    -- @return boolean True when either value is already listed.
-    -- @private
+    ---@param name string Proposed display name.
+    ---@param candidate string Proposed URL.
+    ---@return boolean True when either value is already listed.
+    ---@private
     local function known(name, candidate)
       for _, map in ipairs(SAMPLE_MAPS) do
         if map.name == name or map.url == candidate then
@@ -3293,8 +3327,8 @@ end
 --
 -- Pattern folders start collapsed (nil) and reference categories start
 -- expanded, so toggling explicitly stores the opposite boolean.
--- @param string id Fold node id.
--- @return string|boolean The new expanded state, or false for an invalid id.
+---@param id string Fold node id.
+---@return string|boolean The new expanded state, or false for an invalid id.
 function M.toggle_node(id)
   if type(id) ~= 'string' or id == '' then
     return false
@@ -3306,8 +3340,8 @@ end
 
 --- Expand a fold node and refresh.
 --
--- @param string id Fold node id.
--- @return boolean True when the id was valid.
+---@param id string Fold node id.
+---@return boolean True when the id was valid.
 function M.expand_node(id)
   if type(id) ~= 'string' or id == '' then
     return false
@@ -3321,8 +3355,8 @@ end
 --
 -- Stores an explicit `false` so collapsing a default-expanded reference
 -- category takes effect on the first press.
--- @param string id Fold node id.
--- @return boolean True when the id was valid.
+---@param id string Fold node id.
+---@return boolean True when the id was valid.
 function M.collapse_node(id)
   if type(id) ~= 'string' or id == '' then
     return false
@@ -3338,8 +3372,8 @@ end
 --
 -- A non-empty string pins the word; any other value clears the pin. Refreshes
 -- the sidebar and returns the stored pin.
--- @param string|nil word Word to pin, or nil to clear.
--- @return string|nil The resulting pinned word.
+---@param word string|nil Word to pin, or nil to clear.
+---@return string|nil The resulting pinned word.
 function M.pin(word)
   if type(word) == 'string' and word ~= '' then
     state.pinned = word
@@ -3356,9 +3390,9 @@ end
 --
 -- Scans for `.name(` at paren depth zero, skipping quoted strings and nested
 -- calls so dots inside arguments are never mistaken for chain boundaries.
--- @param string line Source line to scan.
--- @return number[] Byte positions of chain dots.
--- @private
+---@param line string Source line to scan.
+---@return number[] Byte positions of chain dots.
+---@private
 local function chain_points(line)
   local points = {}
   local depth, quote, index = 0, nil, 1
@@ -3398,9 +3432,9 @@ end
 --
 -- Preview only for documentation floats; never evaluates or edits a code
 -- buffer. Returns nil when fewer than two top-level chain points exist.
--- @param string line Source line to format.
--- @return string[]|nil Formatted lines, or nil for a short chain.
--- @private
+---@param line string Source line to format.
+---@return string[]|nil Formatted lines, or nil for a short chain.
+---@private
 local function format_strudel_chain(line)
   local prefix = line:match('^(%s*)') or ''
   local body = line:sub(#prefix + 1)
@@ -3425,9 +3459,9 @@ end
 --
 -- Parenthesized calls and quoted strings are consumed whole and marked as
 -- code so wrapping never lands inside a call or literal.
--- @param string line Line to split.
--- @return table[] Atoms with `text` and `code` fields.
--- @private
+---@param line string Line to split.
+---@return table[] Atoms with `text` and `code` fields.
+---@private
 local function split_float_atoms(line)
   local atoms = {}
   local index = 1
@@ -3488,10 +3522,10 @@ end
 -- window's wrap options when wider than the float. A short trailing row is
 -- rebalanced against its predecessor so a lone word never sits between two
 -- otherwise full rows.
--- @param string line Line to wrap.
--- @param number width Available width in bytes.
--- @return string[] Wrapped lines.
--- @private
+---@param line string Line to wrap.
+---@param width number Available width in bytes.
+---@return string[] Wrapped lines.
+---@private
 local function wrap_float_line(line, width)
   if #line <= width then
     return { line }
@@ -3503,8 +3537,8 @@ local function wrap_float_line(line, width)
   --- Flush the accumulated wrapped line and reset to the prefix.
   --
   -- Mutates the enclosing `out` and `current` locals.
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function push()
     if current ~= prefix then
       out[#out + 1] = current
@@ -3565,10 +3599,10 @@ end
 --- Wrap documentation float lines, formatting long chains first.
 --
 -- Applies `format_strudel_chain` then `wrap_float_line` to each input line.
--- @param string[] lines Lines to wrap.
--- @param number width Available width in bytes.
--- @return string[] Wrapped lines.
--- @private
+---@param lines string[] Lines to wrap.
+---@param width number Available width in bytes.
+---@return string[] Wrapped lines.
+---@private
 local function wrap_float_lines(lines, width)
   local wrapped = {}
   for _, line in ipairs(lines) do
@@ -3585,11 +3619,11 @@ end
 --
 -- Mirrors `wrap_float_lines` but also returns a 1-based row-to-source index
 -- map. The file preview uses it to keep wrapped comment rows comment-coloured.
--- @param string[] lines Lines to wrap.
--- @param number width Available width in bytes.
--- @return string[] Wrapped lines.
--- @return table<number,number> Wrapped row to source line index.
--- @private
+---@param lines string[] Lines to wrap.
+---@param width number Available width in bytes.
+---@return string[] Wrapped lines.
+---@return table<number,number> Wrapped row to source line index.
+---@private
 local function wrap_float_lines_indexed(lines, width)
   local wrapped, source_at = {}, {}
   for index, line in ipairs(lines) do
@@ -3610,13 +3644,13 @@ end
 -- pinned parser; prose floats still parse embedded example lines. Installs
 -- `q`/`<Esc>` close mappings and opens the window through `placement_for` or a
 -- cursor-relative default.
--- @param string[] lines Lines to display.
--- @param string|nil filetype Optional buffer filetype, e.g. `'strudel'`.
--- @param string name Buffer name such as `strdl://reference/detail`.
--- @param function|nil placement_for Geometry callback taking width and height.
--- @param number|nil max_width Upper width bound for the float.
--- @return number Window id of the opened float.
--- @private
+---@param lines string[] Lines to display.
+---@param filetype string|nil Optional buffer filetype, e.g. `'strudel'`.
+---@param name string Buffer name such as `strdl://reference/detail`.
+---@param placement_for function|nil Geometry callback taking width and height.
+---@param max_width number|nil Upper width bound for the float.
+---@return number Window id of the opened float.
+---@private
 open_float = function(lines, filetype, name, placement_for, max_width)
   local bufnr = vim.api.nvim_create_buf(false, true)
   pcall(vim.api.nvim_buf_set_name, bufnr, name)
@@ -3686,8 +3720,8 @@ end
 
 --- Build the aligned keybinding help lines.
 --
--- @return string[] Markdown-style help lines for the key float.
--- @private
+---@return string[] Markdown-style help lines for the key float.
+---@private
 local function key_help_lines()
   local width = 0
   for _, binding in ipairs(KEY_HELP) do
@@ -3708,8 +3742,9 @@ end
 -- Marks only the leading key token of each aligned `  <key>  <description>`
 -- row with `StrdlConsoleKey`. Wrapped continuation rows share the two-space
 -- indent but never start with a key token, so their description stays plain.
--- @param number bufnr Help float buffer.
--- @private
+---@param bufnr number Help float buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function highlight_key_help(bufnr)
   ensure_ui_highlight()
   local keys = {}
@@ -3731,7 +3766,7 @@ end
 -- Opens a read-only float and installs `q`/`<Esc>` and a `CursorMoved` autocmd
 -- that closes it, ignoring the initial cursor event emitted on entry. The
 -- leading key of each row is coloured so it stands out from its description.
--- @return boolean True when the float opened.
+---@return boolean True when the float opened.
 function M.show_keys()
   local winid = open_float(key_help_lines(), nil, 'strdl://sidebar/keys')
   if type(winid) ~= 'number' or not vim.api.nvim_win_is_valid(winid) then
@@ -3742,8 +3777,8 @@ function M.show_keys()
   local group = vim.api.nvim_create_augroup('strdl_sidebar_keys', { clear = true })
   --- Close the key help float and remove its augroup.
   --
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function close()
     pcall(vim.api.nvim_del_augroup_by_id, group)
     if vim.api.nvim_win_is_valid(winid) then
@@ -3777,8 +3812,8 @@ end
 --
 -- Falls back to `state.pinned` when no word is given. Returns false when the
 -- word has no offline reference entry.
--- @param string|nil word Word to describe.
--- @return boolean True when a detail float opened.
+---@param word string|nil Word to describe.
+---@return boolean True when a detail float opened.
 function M.detail(word)
   local lines = reference_detail_lines(word or state.pinned)
   if not lines then
@@ -3792,9 +3827,9 @@ end
 --
 -- Uses the word or the pinned word. The float is display-only; nothing is
 -- inserted into a code buffer or evaluated.
--- @param string|nil word Word whose example should be shown.
--- @return boolean True when an example float opened.
--- @note Snippet examples never evaluate automatically.
+---@param word string|nil Word whose example should be shown.
+---@return boolean True when an example float opened.
+---@note Snippet examples never evaluate automatically.
 function M.example(word)
   local entry = reference.lookup(word or state.pinned)
   if not entry or not entry.examples or #entry.examples == 0 then
@@ -3812,9 +3847,9 @@ end
 --
 -- Trims whitespace, strips leading dots and any call suffix so `gain(0.2)`
 -- normalizes to `gain` and the catalogue does not blank mid-query.
--- @param any value Raw filter text.
--- @return string Normalized filter.
--- @private
+---@param value any Raw filter text.
+---@return string Normalized filter.
+---@private
 local function normalize_filter(value)
   local text = type(value) == 'string' and value or ''
   text = text:gsub('^%s+', ''):gsub('%s+$', '')
@@ -3829,7 +3864,8 @@ end
 --
 -- Normalizes the value to a method name, repaints the catalogue and, when the
 -- hover is active, updates it for the new selection.
--- @param any value Raw filter text.
+---@param value any Raw filter text.
+---@return nil Nothing; the function acts through side effects.
 function M.filter(value)
   state.filter = normalize_filter(value)
   M.refresh()
@@ -3840,7 +3876,7 @@ end
 
 --- Report whether the filter prompt window is open.
 --
--- @return boolean True when `state.filter_win` holds a valid window.
+---@return boolean True when `state.filter_win` holds a valid window.
 function M.is_filter_open()
   return state.filter_win ~= nil and vim.api.nvim_win_is_valid(state.filter_win)
 end
@@ -3850,8 +3886,8 @@ end
 -- Removing the augroup, window and buffer is protected against re-entry.
 -- Without `apply` the previous filter is restored; applying an unedited
 -- prompt clears the filter. Enter without edits therefore clears it.
--- @param boolean apply True to keep the typed query, false to revert.
--- @return boolean True when a prompt was closed.
+---@param apply boolean True to keep the typed query, false to revert.
+---@return boolean True when a prompt was closed.
 function M.close_filter(apply)
   if state.filter_closing or not M.is_filter_open() then
     return false
@@ -3898,7 +3934,7 @@ end
 -- user types. Enter keeps the query, while `<Esc>`/`<C-c>` or leaving the
 -- window restores the previous one. After an unedited Enter clears the filter,
 -- cancelling the next prompt restores that last query.
--- @return number|boolean Window id, or false when unavailable.
+---@return number|boolean Window id, or false when unavailable.
 function M.open_filter()
   if not ensure_enabled() or not M.is_open() then
     return false
@@ -3976,17 +4012,17 @@ end
 --
 -- The content split and the pinned header and footer all share the sidebar
 -- buffer, so cursor actions work from any of them.
--- @param number winid Window id to test.
--- @return boolean True for the content, header or footer window.
--- @private
+---@param winid number Window id to test.
+---@return boolean True for the content, header or footer window.
+---@private
 local function sidebar_win(winid)
   return winid == state.winid or winid == state.header_win or winid == state.footer_win
 end
 
 --- Return the current window when it is a sidebar overlay.
 --
--- @return number|nil Current window id, or nil outside the sidebar.
--- @private
+---@return number|nil Current window id, or nil outside the sidebar.
+---@private
 local function active_sidebar_win()
   local winid = vim.api.nvim_get_current_win()
   return M.is_open() and sidebar_win(winid) and winid or nil
@@ -3994,8 +4030,8 @@ end
 
 --- Return the sidebar cursor's 1-based row.
 --
--- @return number|nil Row number, or nil when the sidebar is not focused.
--- @private
+---@return number|nil Row number, or nil when the sidebar is not focused.
+---@private
 local function current_line()
   local winid = active_sidebar_win()
   if not winid then
@@ -4009,8 +4045,8 @@ end
 -- Uses the directory under the cursor, the parent of a file row, or the
 -- workspace root. Returns nil outside the patterns section or for a path the
 -- workspace does not trust. No filesystem changes are made.
--- @return string|nil Absolute target directory.
--- @private
+---@return string|nil Absolute target directory.
+---@private
 function M.new_pattern_dir()
   if state.section ~= 'patterns' then
     return nil
@@ -4037,8 +4073,8 @@ end
 -- creates the entry in the trusted patterns folder and refreshes the tree. A
 -- file name without a Strudel extension gets `.strudel` appended. Nothing is
 -- evaluated or fetched.
--- @param boolean directory True to create a folder, false for a file.
--- @return boolean True when the prompt opened; the entry is created in the
+---@param directory boolean True to create a folder, false for a file.
+---@return boolean True when the prompt opened; the entry is created in the
 --   callback, which reports failures non-modally.
 function M.create_pattern_entry(directory)
   local dir = M.new_pattern_dir()
@@ -4087,9 +4123,9 @@ end
 --
 -- Multi-column method rows hold one entry per column, so the cursor's byte
 -- column selects the right cell; other rows use the simple row mapping.
--- @param number|nil line Row to inspect; uses the cursor row when omitted.
--- @return table|nil Entry under the cursor, or nil.
--- @private
+---@param line number|nil Row to inspect; uses the cursor row when omitted.
+---@return table|nil Entry under the cursor, or nil.
+---@private
 local function entry_at_cursor(line)
   local cells = line and state.method_cells and state.method_cells[line]
   if not cells then
@@ -4115,8 +4151,8 @@ end
 --- Read the last mouse position with `pcall`.
 --
 -- Headless or synthetic contexts may not provide one; those cases yield nil.
--- @return table|nil Mouse position table, or nil.
--- @private
+---@return table|nil Mouse position table, or nil.
+---@private
 local function mouse_position()
   -- Some contexts (headless, synthetic clicks) return no position fields.
   local ok, pos = pcall(vim.fn.getmousepos)
@@ -4132,9 +4168,9 @@ end
 --- Extract a 1-based row from a mouse position.
 --
 -- Accepts both Neovim's `line` field and the older test-stub `lnum` field.
--- @param table|nil pos Mouse position table.
--- @return number|nil Row, or nil when absent or non-numeric.
--- @private
+---@param pos table|nil Mouse position table.
+---@return number|nil Row, or nil when absent or non-numeric.
+---@private
 local function mouse_line(pos)
   if type(pos) ~= 'table' then
     return nil
@@ -4146,9 +4182,9 @@ end
 --- Extract a 1-based column from a mouse position.
 --
 -- Accepts both Neovim's `column` field and the older test-stub `col` field.
--- @param table|nil pos Mouse position table.
--- @return number|nil Column, or nil when absent or non-numeric.
--- @private
+---@param pos table|nil Mouse position table.
+---@return number|nil Column, or nil when absent or non-numeric.
+---@private
 local function mouse_column(pos)
   if type(pos) ~= 'table' then
     return nil
@@ -4161,9 +4197,9 @@ end
 --
 -- Requires an open sidebar and a click inside a recorded tab span in a sidebar
 -- overlay window; spans may sit on one or two rows.
--- @param table|nil pos Mouse position table.
--- @return string|nil Section name, or nil when the click was not on a tab.
--- @private
+---@param pos table|nil Mouse position table.
+---@return string|nil Section name, or nil when the click was not on a tab.
+---@private
 local function section_at(pos)
   if not M.is_open() or type(pos) ~= 'table' then
     return nil
@@ -4178,8 +4214,8 @@ end
 
 --- Resolve the current mouse position to a clicked tab section.
 --
--- @return string|nil Section name, or nil when no tab was clicked.
--- @private
+---@return string|nil Section name, or nil when no tab was clicked.
+---@private
 local function clicked_tab()
   return section_at(mouse_position())
 end
@@ -4188,8 +4224,8 @@ end
 --
 -- Prefers `state.origin_win` when it is valid and not a sidebar overlay, then
 -- falls back to the first non-overlay window in the current tabpage.
--- @return number|nil Focused window id, or nil when none exists.
--- @private
+---@return number|nil Focused window id, or nil when none exists.
+---@private
 local function focus_code_window()
   if state.origin_win and vim.api.nvim_win_is_valid(state.origin_win)
     and not sidebar_win(state.origin_win) then
@@ -4215,9 +4251,9 @@ end
 -- The buffer-local mapping fires for clicks in other windows while the sidebar
 -- holds the cursor. Moves focus and cursor to the clicked window; overlay
 -- windows and cross-tabpage clicks are ignored.
--- @param table|nil pos Mouse position table.
--- @return boolean True when the click was forwarded.
--- @private
+---@param pos table|nil Mouse position table.
+---@return boolean True when the click was forwarded.
+---@private
 local function forward_click_to_window(pos)
   if type(pos) ~= 'table' or type(pos.winid) ~= 'number' then
     return false
@@ -4248,18 +4284,19 @@ end
 -- carry a stale closure from an earlier window. Closing deletes `nofile`
 -- scratch buffers, restores the original buffer in the code window when one
 -- was recorded, and focuses the sidebar.
--- @param bufnr bufnr Buffer opened from the sidebar.
--- @param number|nil code_win Window that held the original buffer.
--- @param number|nil restore_buf Buffer to put back in the code window.
--- @private
+---@param bufnr bufnr Buffer opened from the sidebar.
+---@param code_win number|nil Window that held the original buffer.
+---@param restore_buf number|nil Buffer to put back in the code window.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function attach_sidebar_return(bufnr, code_win, restore_buf)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     return
   end
   --- Delete an opened `nofile` buffer and return focus to the sidebar.
   --
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function back_to_sidebar()
     -- Leave the nofile scratch buffer hidden (`bufhidden = hide`) so deleting
     -- it cannot close the code window; a later open reuses it by name.
@@ -4289,10 +4326,10 @@ end
 -- read-only installs. Attaches a return-to-sidebar mapping when the window's
 -- buffer changes. The caller supplies the window so a vertical split keeps its
 -- own buffer instead of being redirected to the origin window.
--- @param string command Ex command such as `help` or `vertical help`.
--- @param number|nil target Window to render in; defaults to the current one.
--- @return boolean True when a help file was opened.
--- @private
+---@param command string Ex command such as `help` or `vertical help`.
+---@param target number|nil Window to render in; defaults to the current one.
+---@return boolean True when a help file was opened.
+---@private
 local function render_help(command, target)
   local found = vim.api.nvim_get_runtime_file('doc/strdl.txt', false)
   local path = type(found) == 'table' and found[1] or nil
@@ -4322,8 +4359,8 @@ end
 --- Open the user manual in the focused code window.
 --
 -- Used by the Help reference resource's `<CR>` action; it never opens a split.
--- @return boolean True when a help file was opened.
--- @private
+---@return boolean True when a help file was opened.
+---@private
 show_help_reference = function()
   return render_help('help', focus_code_window())
 end
@@ -4334,9 +4371,9 @@ end
 -- difference from the sidebar. Capturing the sidebar width and giving the
 -- remaining columns to the code windows keeps `S` from resizing the sidebar.
 -- Errors from `fn` propagate.
--- @param fn function Split operation to run.
--- @return any The result of `fn`.
--- @private
+---@param fn function Split operation to run.
+---@return any The result of `fn`.
+---@private
 split_without_resizing_sidebar = function(fn)
   local sidebar_win = M.is_open() and state.winid or nil
   local width = sidebar_win and vim.api.nvim_win_is_valid(sidebar_win)
@@ -4369,8 +4406,8 @@ end
 --
 -- Focuses a code window and renders the help with `vertical help`, keeping the
 -- sidebar width fixed. The help window gets the usual return-to-sidebar keys.
--- @return boolean True when help opened in a new vertical split.
--- @private
+---@return boolean True when help opened in a new vertical split.
+---@private
 local function open_help_split()
   close_hover()
   if not focus_code_window() then
@@ -4388,10 +4425,10 @@ end
 -- modifier instead of surfacing the interactive E325 prompt, and notifies
 -- non-modally that the file was opened without swap protection. Other errors
 -- are reported and return false.
--- @param string command Ex command such as `edit` or `vsplit`.
--- @param string path Pattern file path.
--- @return boolean True when the file was opened.
--- @private
+---@param command string Ex command such as `edit` or `vsplit`.
+---@param path string Pattern file path.
+---@return boolean True when the file was opened.
+---@private
 local function edit_pattern(command, path)
   local escaped = vim.fn.fnameescape(path)
   local ok, err = pcall(vim.cmd, command .. ' ' .. escaped)
@@ -4417,12 +4454,12 @@ end
 --
 -- Closes hover, focuses a code window and runs `:edit` or the given command
 -- (for example `vsplit`) with the path escaped.
--- @param string path Pattern file path.
--- @param string|nil command Ex command; defaults to `edit`.
--- @return boolean True when the file was opened.
--- @note Enter on a pattern never evaluates it automatically. A `vsplit` never
+---@param path string Pattern file path.
+---@param command string|nil Ex command; defaults to `edit`.
+---@return boolean True when the file was opened.
+---@note Enter on a pattern never evaluates it automatically. A `vsplit` never
 --   resizes the sidebar; the code area is split as the user arranged it.
--- @private
+---@private
 local function open_pattern(path, command)
   if type(path) ~= 'string' or path == '' then
     return false
@@ -4476,9 +4513,9 @@ local SPLITTABLE_RESOURCES = {
 -- is already displayed elsewhere, it is moved into the new split so `S`
 -- always leaves the requested buffer under the cursor. The sidebar is never
 -- resized.
--- @param table resource Entry from `RESOURCES`.
--- @return boolean True when the resource opened in a new split.
--- @private
+---@param resource table Entry from `RESOURCES`.
+---@return boolean True when the resource opened in a new split.
+---@private
 local function open_resource_split(resource)
   if resource.command == 'HelpReference' then
     return open_help_split()
@@ -4525,9 +4562,9 @@ end
 --
 -- Uses the offline reference detail lines and attaches a return-to-sidebar
 -- mapping. Returns false when the word has no entry or no code window exists.
--- @param string word Word to describe.
--- @return boolean True when a detail buffer opened.
--- @private
+---@param word string Word to describe.
+---@return boolean True when a detail buffer opened.
+---@private
 local function open_reference_doc(word)
   local lines = reference_detail_lines(word)
   if not lines then
@@ -4567,9 +4604,9 @@ end
 --
 -- Derives placeholder arguments from declared parameter types so `i` always
 -- has something to insert. Handles both bare and dot-prefixed method names.
--- @param table entry Reference entry with optional `params`.
--- @return string|nil Chain call, or nil for an empty name.
--- @see strdl.reference_picker
+---@param entry table Reference entry with optional `params`.
+---@return string|nil Chain call, or nil for an empty name.
+---@see strdl.reference_picker
 function M.fallback_chain(entry)
   local name = tostring(entry.name or '')
   if name == '' then
@@ -4594,8 +4631,9 @@ end
 --
 -- Focuses the current buffer, appends `code` to the nearest source line and
 -- places the cursor after it. Edits text only; nothing is evaluated.
--- @param string code Chain call to append.
--- @private
+---@param code string Chain call to append.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function append_chain(code)
   local bufnr = vim.api.nvim_get_current_buf()
   local row = vim.api.nvim_win_get_cursor(0)[1] - 1
@@ -4618,10 +4656,10 @@ end
 -- Focuses a modifiable code window, puts the first documented example, or a
 -- fallback chain, at the cursor. Insertion is the only action; nothing is
 -- evaluated or played.
--- @param string word Reference word to insert for.
--- @return boolean True when text was inserted.
--- @note Snippet pick actions never evaluate automatically.
--- @private
+---@param word string Reference word to insert for.
+---@return boolean True when text was inserted.
+---@note Snippet pick actions never evaluate automatically.
+---@private
 local function insert_example(word)
   local entry = reference.lookup(word)
   if not entry then
@@ -4651,10 +4689,10 @@ end
 --
 -- Maps sample maps to `samples('<url>')`, local samples to `s('<name>')` and
 -- synths to their curated example or a default `s('<name>')`.
--- @param string value Sound name.
--- @param table|nil meta Sound metadata from `sound_meta_at`.
--- @return string[] Lines to insert.
--- @private
+---@param value string Sound name.
+---@param meta table|nil Sound metadata from `sound_meta_at`.
+---@return string[] Lines to insert.
+---@private
 local function sound_example_lines(value, meta)
   local kind = type(meta) == 'table' and meta.kind or 'synth'
   if kind == 'map' then
@@ -4671,11 +4709,11 @@ end
 --
 -- Focuses a modifiable code window and puts the lines from
 -- `sound_example_lines`. Nothing is evaluated.
--- @param string value Sound name.
--- @param table|nil meta Sound metadata.
--- @return boolean True when text was inserted.
--- @note Snippet pick actions never evaluate automatically.
--- @private
+---@param value string Sound name.
+---@param meta table|nil Sound metadata.
+---@return boolean True when text was inserted.
+---@note Snippet pick actions never evaluate automatically.
+---@private
 local function insert_sound_example(value, meta)
   close_hover()
   close_sound_float()
@@ -4693,10 +4731,10 @@ local SOUND_SCRATCH_HINT = '-- Nothing was evaluated. q returns to the sidebar; 
 -- Produces display lines for the sound scratch buffer, including the note that
 -- nothing was evaluated and how to evaluate the buffer explicitly. Network
 -- maps are never fetched by the sidebar.
--- @param string value Sound name.
--- @param table|nil meta Sound metadata.
--- @return string[] Snippet lines.
--- @private
+---@param value string Sound name.
+---@param meta table|nil Sound metadata.
+---@return string[] Snippet lines.
+---@private
 local function sound_snippet(value, meta)
   local name = tostring(value)
   if type(meta) == 'table' and meta.kind == 'map' then
@@ -4728,11 +4766,11 @@ end
 -- Closes hover and sound floats, focuses a code window and opens a
 -- `strdl://sidebar/sound` buffer with a return-to-sidebar mapping. The buffer
 -- is not evaluated automatically.
--- @param string value Sound name.
--- @param table|nil meta Sound metadata.
--- @return boolean True when the scratch buffer opened.
--- @note Snippet pick actions never evaluate automatically.
--- @private
+---@param value string Sound name.
+---@param meta table|nil Sound metadata.
+---@return boolean True when the scratch buffer opened.
+---@note Snippet pick actions never evaluate automatically.
+---@private
 local function insert_sound(value, meta)
   close_hover()
   close_sound_float()
@@ -4749,8 +4787,9 @@ end
 --- Cancel the hover timer and close the hover float.
 --
 -- Validity-checked and protected; clears `state.hover_win` and timer handle.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 close_hover = function()
   state.hover_timer = stop_timer(state.hover_timer)
   if type(state.hover_win) == 'number' and vim.api.nvim_win_is_valid(state.hover_win) then
@@ -4764,9 +4803,9 @@ end
 -- Promotes the title to `#`, maps `Arguments`, `Examples`, `params:` and
 -- aliases to `##` sections, and indents example bodies. Returns nil for an
 -- empty or unknown word. Pure formatting; no editor state changes.
--- @param string|nil word Word to describe.
--- @return string[]|nil Formatted lines, or nil when unknown.
--- @private
+---@param word string|nil Word to describe.
+---@return string[]|nil Formatted lines, or nil when unknown.
+---@private
 reference_detail_lines = function(word)
   if type(word) ~= 'string' or word == '' then
     return nil
@@ -4790,15 +4829,15 @@ reference_detail_lines = function(word)
   local section
   --- Append a formatted detail line to the accumulator.
   --
-  -- @param string value Line to append.
-  -- @private
+  ---@param value string Line to append.
+  ---@private
   local function push(value)
     formatted[#formatted + 1] = value
   end
   --- Insert a blank line between detail sections when needed.
   --
-  -- @note Takes no parameters; mutates the local formatted line list.
-  -- @private
+  ---@note Takes no parameters; mutates the local formatted line list.
+  ---@private
   local function separate()
     if #formatted > 0 and formatted[#formatted] ~= '' then
       push('')
@@ -4855,10 +4894,10 @@ end
 -- up to 12 source lines), sounds, toggles, settings and console rows. Falls
 -- back to the current section's description. Reading a pattern file is local
 -- and does not evaluate it.
--- @param number|nil line Row to describe.
--- @return string[]|nil Hover lines, or nil when there is nothing to show.
--- @return string|nil Category label for the hover title.
--- @private
+---@param line number|nil Row to describe.
+---@return string[]|nil Hover lines, or nil when there is nothing to show.
+---@return string|nil Category label for the hover title.
+---@private
 local function hover_lines_for(line)
   if type(line) ~= 'number' then
     return nil
@@ -4994,9 +5033,9 @@ end
 --
 -- Widths and heights are clamped to the screen and the float is anchored to
 -- the sidebar cursor row.
--- @param string[] lines Lines to size the float for.
--- @return table Editor-relative float configuration.
--- @private
+---@param lines string[] Lines to size the float for.
+---@return table Editor-relative float configuration.
+---@private
 local function hover_placement(lines)
   local screen = vim.fn.win_screenpos(state.winid)
   local sidebar_col = type(screen) == 'table' and type(screen[2]) == 'number' and screen[2] or 0
@@ -5026,11 +5065,11 @@ end
 -- its anchor stays put. A `code_first` source row highlights the wrapped source
 -- range from the buffer's own lines, so long or merged header rows cannot shift
 -- the Strudel captures onto prose.
--- @param string[] lines Lines to display.
--- @param table placement Editor-relative float configuration.
--- @param number|nil code_first 1-based source line where Strudel code starts.
--- @return number Window id of the preview.
--- @private
+---@param lines string[] Lines to display.
+---@param placement table Editor-relative float configuration.
+---@param code_first number|nil 1-based source line where Strudel code starts.
+---@return number Window id of the preview.
+---@private
 local function open_preview(lines, placement, code_first)
   placement = vim.deepcopy(placement)
   local width = math.max(8, placement.width - 2)
@@ -5084,9 +5123,9 @@ end
 
 --- Open documentation lines as a hover float beside the sidebar.
 --
--- @param string[] lines Lines to display.
--- @return number Window id of the hover float.
--- @private
+---@param lines string[] Lines to display.
+---@return number Window id of the hover float.
+---@private
 local function open_hover_float(lines)
   return open_preview(lines, hover_placement(lines))
 end
@@ -5095,9 +5134,9 @@ end
 --
 -- Closes any existing hover first. A nil line list closes the hover and
 -- returns false.
--- @param string[]|nil lines Lines to display, or nil to close.
--- @return boolean True when a hover float opened.
--- @private
+---@param lines string[]|nil Lines to display, or nil to close.
+---@return boolean True when a hover float opened.
+---@private
 local function open_hover(lines)
   if not lines then
     close_hover()
@@ -5114,7 +5153,7 @@ end
 -- other rows the shared hover float. Read-only; nothing is evaluated or
 -- fetched. Hover is viewport-neutral: it never scrolls to move a row out from
 -- under a pinned overlay, which used to fight wheel scrolling.
--- @return boolean True when a float opened.
+---@return boolean True when a float opened.
 function M.hover()
   -- K is the explicit signal to show a float dismissed with q again.
   state.float_dismissed = false
@@ -5135,8 +5174,9 @@ end
 --- Close the sound-copy float and clear its state.
 --
 -- Validity-checked and protected; clears `state.sound_win`.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 close_sound_float = function()
   if type(state.sound_win) == 'number' and vim.api.nvim_win_is_valid(state.sound_win) then
     pcall(vim.api.nvim_win_close, state.sound_win, true)
@@ -5153,12 +5193,12 @@ end
 -- sidebar and installs `q`/`<Esc>` close mappings. `y` writes `copy_value` to
 -- the clipboard registers with an unnamed-register fallback and notifies.
 -- Nothing is fetched or evaluated.
--- @param string[] lines Lines to display.
--- @param string copy_value Text placed in a register by `y`.
--- @param string kind Name used in the buffer name and mapping descriptions.
--- @param string desc Human-readable description used in notices.
--- @return boolean True when the float opened.
--- @private
+---@param lines string[] Lines to display.
+---@param copy_value string Text placed in a register by `y`.
+---@param kind string Name used in the buffer name and mapping descriptions.
+---@param desc string Human-readable description used in notices.
+---@return boolean True when the float opened.
+---@private
 local function open_copy_float(lines, copy_value, kind, desc)
   close_hover()
   close_sound_float()
@@ -5174,8 +5214,8 @@ local function open_copy_float(lines, copy_value, kind, desc)
   highlight_float_keys(bufnr, { 'q', '<Esc>', 'y' })
   --- Close the sound-copy float.
   --
-  -- @note Takes no parameters; delegates to `close_sound_float`.
-  -- @private
+  ---@note Takes no parameters; delegates to `close_sound_float`.
+  ---@private
   local function close()
     close_sound_float()
   end
@@ -5188,9 +5228,9 @@ local function open_copy_float(lines, copy_value, kind, desc)
     --
     -- Some headless builds report success but drop the value without a
     -- clipboard provider, so the register is read back before returning.
-    -- @param string register Register name such as `+` or `*`.
-    -- @return boolean True when the register holds the copied value.
-    -- @private
+    ---@param register string Register name such as `+` or `*`.
+    ---@return boolean True when the register holds the copied value.
+    ---@private
     local function to_register(register)
       local ok, result = pcall(vim.fn.setreg, register, copy_value)
       if not ok or result == -1 then
@@ -5217,11 +5257,11 @@ end
 -- Shows whether the map is built-in or session-only custom, a short example
 -- and copy/close instructions. The sidebar never fetches the map or evaluates
 -- the call.
--- @param string name Map display name.
--- @param string url Sample map URL.
--- @param boolean|nil custom True for a session-only custom map.
--- @return boolean True when the float opened.
--- @private
+---@param name string Map display name.
+---@param url string Sample map URL.
+---@param custom boolean|nil True for a session-only custom map.
+---@return boolean True when the float opened.
+---@private
 show_sound_float = function(name, url, custom)
   local call = "samples('" .. url .. "')"
   local lines = {
@@ -5243,10 +5283,10 @@ end
 --
 -- Shows waveform, alias and example from the curated synth table and notes
 -- that no sample file or network access is needed.
--- @param string name Synth voice name.
--- @param table info Curated waveform, alias and example fields.
--- @return boolean True when the float opened.
--- @private
+---@param name string Synth voice name.
+---@param info table Curated waveform, alias and example fields.
+---@return boolean True when the float opened.
+---@private
 show_synth_float = function(name, info)
   local lines = {
     '# ' .. name,
@@ -5273,9 +5313,9 @@ end
 -- Shows the path and a short header followed by up to `MAX_PREVIEW_LINES`
 -- source lines. Read failures and empty files are represented with a message
 -- rather than an error.
--- @param string path Pattern file path.
--- @return string[] Preview lines.
--- @private
+---@param path string Pattern file path.
+---@return string[] Preview lines.
+---@private
 local function file_preview_lines(path)
   local lines = {
     '# ' .. (vim.fs.basename(path) or path),
@@ -5306,9 +5346,9 @@ end
 --
 -- Replaces any existing preview and hover, records the window, buffer and path
 -- in module state and returns false when no float could be opened.
--- @param string path Pattern file path.
--- @return boolean True when the preview opened.
--- @private
+---@param path string Pattern file path.
+---@return boolean True when the preview opened.
+---@private
 local function open_file_preview(path)
   close_preview()
   close_hover()
@@ -5329,7 +5369,7 @@ end
 --- Toggle the pattern-file preview for the row under the cursor.
 --
 -- Re-previewing the same path closes it. Rows without a file path are a no-op.
--- @return boolean True when a preview opened; false when closed or unavailable.
+---@return boolean True when a preview opened; false when closed or unavailable.
 function M.preview()
   local line = current_line()
   local path = line and state.file_at[line] or nil
@@ -5351,8 +5391,8 @@ end
 -- closing any previous sound or reference hover when the row has no match.
 -- Read-only and viewport-neutral: it never re-centers the window, which made
 -- wheel scrolling loop over a few rows.
--- @return boolean True when a float opened.
--- @private
+---@return boolean True when a float opened.
+---@private
 hover_reference_only = function()
   local line = current_line()
   local meta = line and state.sound_meta_at[line] or nil
@@ -5387,16 +5427,16 @@ end
 --- Public hook for the cursor-driven hover path.
 --
 -- Delegates to `hover_reference_only`; also used by tests.
--- @return boolean True when a hover float opened.
+---@return boolean True when a hover float opened.
 function M.hover_cursor()
   return hover_reference_only()
 end
 
 --- Compute the bottom-right geometry for a compact word popup.
 --
--- @param string[] lines Lines to size the popup for.
--- @return table Editor-relative float configuration.
--- @private
+---@param lines string[] Lines to size the popup for.
+---@return table Editor-relative float configuration.
+---@private
 local function word_placement(lines)
   local width = math.min(50, math.max(24, vim.o.columns - 4))
   local height = math.min(#lines, 12, math.max(4, vim.o.lines - 4))
@@ -5421,8 +5461,9 @@ local WORD_CLOSE_KEYS = { 'q', '<Esc>', '<CR>' }
 -- Validity-checked and protected; safe to call when nothing was mapped or the
 -- caller buffer was wiped. Only mappings installed by this module are removed,
 -- so existing user mappings are preserved.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function unmap_word_close_keys()
   local bufnr = state.word_close_buf
   state.word_close_buf = nil
@@ -5439,7 +5480,8 @@ end
 --- Close the compact reference popup and remove its autocmd group.
 --
 -- Validity-checked and protected; safe to call when nothing is open.
--- @note Takes no parameters and returns nothing.
+---@note Takes no parameters and returns nothing.
+---@return nil Nothing; the function acts through side effects.
 function M.close_word()
   unmap_word_close_keys()
   if state.word_augroup then
@@ -5458,9 +5500,10 @@ end
 -- pressed there never reach the popup's own buffer-local mappings. Install
 -- temporary mappings on the calling buffer for keys without an existing
 -- mapping; `M.close_word` removes only the keys installed here.
--- @param number|nil bufnr Buffer that was current when the popup opened.
--- @note Takes no other parameters and returns nothing.
--- @private
+---@param bufnr number|nil Buffer that was current when the popup opened.
+---@note Takes no other parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function map_word_close_keys(bufnr)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     return
@@ -5489,8 +5532,8 @@ end
 -- previous popup, emits a WARN for unknown words, maps close keys on the
 -- calling buffer and installs one-shot `CursorMoved`/`WinLeave` autocmds to
 -- dismiss the popup.
--- @param string|nil word Word to describe.
--- @return boolean True when the popup opened.
+---@param word string|nil Word to describe.
+---@return boolean True when the popup opened.
 function M.show_word(word)
   local caller = vim.api.nvim_get_current_buf()
   M.close_word()
@@ -5524,10 +5567,10 @@ end
 --
 -- Uses the audio-device picker with no Default row, no typed values and the
 -- current value highlighted. Read-only settings show a display-only note.
--- @param table setting Setting descriptor with `choices` and optional `path`.
--- @param function|nil on_select Callback receiving the chosen value or nil.
--- @return any The underlying picker's result.
--- @private
+---@param setting table Setting descriptor with `choices` and optional `path`.
+---@param on_select function|nil Callback receiving the chosen value or nil.
+---@return any The underlying picker's result.
+---@private
 local function open_choice_picker(setting, on_select)
   return audio_devices.pick({
     items = setting.choices or {},
@@ -5547,9 +5590,10 @@ end
 -- input. Applies related live effects (visuals, source highlight, follow
 -- cursor, icons, relative numbers, width) and refreshes. Validation failures
 -- emit a WARN notice; nothing is written to a config file.
--- @param table setting Editable setting descriptor.
--- @note Edits are session-only; persistent changes belong in setup() or project config.
--- @private
+---@param setting table Editable setting descriptor.
+---@note Edits are session-only; persistent changes belong in setup() or project config.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function change_setting(setting)
   local value = config_value(setting.path)
   if setting.kind == 'boolean' then
@@ -5645,8 +5689,9 @@ end
 -- Resets only paths listed by `config.settable`, plus sidebar UI flags and
 -- width, through `config.set`. Project config and setup() still win on reload;
 -- no config file is written.
--- @note Takes no parameters; refreshes the sidebar on completion.
--- @private
+---@note Takes no parameters; refreshes the sidebar on completion.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function reset_session_settings()
   local defaults = config.defaults()
   for _, path in ipairs(config.settable()) do
@@ -5682,8 +5727,9 @@ end
 -- Toggles the advanced fold and UI display fields, resets session settings,
 -- opens choice pickers, delegates editable paths to `change_setting`, and
 -- explains browser-only rows in a local float without changing config.
--- @param table setting REPL setting descriptor.
--- @private
+---@param setting table REPL setting descriptor.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function change_repl_setting(setting)
   if setting.kind == 'expander' then
     state.repl_expanded = not state.repl_expanded
@@ -5724,8 +5770,8 @@ end
 --
 -- Used as a sensible landing cursor row when focusing the reference section;
 -- returns nil outside that section or when no folder is recorded.
--- @return number|nil 1-based row of the first category folder.
--- @private
+---@return number|nil 1-based row of the first category folder.
+---@private
 local function first_reference_folder()
   if state.section ~= 'reference' then
     return nil
@@ -5745,9 +5791,9 @@ end
 --
 -- Blank lines, separate headings, the header separator and rows flagged
 -- `skip_nav` are layout only; any row carrying action metadata is useful.
--- @param number row 1-based row number.
--- @return boolean True when `<Down>`/`<Up>` should stop there.
--- @private
+---@param row number 1-based row number.
+---@return boolean True when `<Down>`/`<Up>` should stop there.
+---@private
 function M.useful_row(row)
   if type(row) ~= 'number' or row < 1 then
     return false
@@ -5776,8 +5822,8 @@ end
 -- Layout-only rows are blank; the cursor row shows its navigable ordinal and
 -- other rows show their distance from it, so a counted `5j` lands on the row
 -- labelled 5. No editor state is changed.
--- @param number lnum 1-based buffer line being drawn.
--- @return string Number text, or an empty string for a layout row.
+---@param lnum number 1-based buffer line being drawn.
+---@return string Number text, or an empty string for a layout row.
 function M.status_number(lnum)
   if type(lnum) ~= 'number' or not state.useful_index then
     return ''
@@ -5814,9 +5860,10 @@ end
 --- Focus the sidebar and place the cursor on a row.
 --
 -- Centers rows near the bottom so the pinned footer overlay does not hide them.
--- @param number row 1-based row number.
--- @param number col 0-based byte column.
--- @private
+---@param row number 1-based row number.
+---@param col number 0-based byte column.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function reveal_row(row, col)
   if vim.api.nvim_get_current_win() ~= state.winid then
     vim.api.nvim_set_current_win(state.winid)
@@ -5841,9 +5888,9 @@ end
 -- tree rows get a sensible starting column. The magnitude is the number of
 -- useful rows to advance, so a typed count works with relative numbers.
 -- Returns false when no target exists.
--- @param number delta Useful rows to move; negative moves up.
--- @return boolean True when the cursor moved.
--- @private
+---@param delta number Useful rows to move; negative moves up.
+---@return boolean True when the cursor moved.
+---@private
 local function jump_useful_row(delta)
   if not M.is_open() or not vim.api.nvim_buf_is_valid(state.bufnr) or delta == 0 then
     return false
@@ -5881,8 +5928,8 @@ end
 -- the pinned footer would cover.
 --- Move the cursor to the last useful row above the footer.
 --
--- @return boolean True when the cursor moved.
--- @private
+---@return boolean True when the cursor moved.
+---@private
 local function jump_last_useful()
   if not M.is_open() or not vim.api.nvim_buf_is_valid(state.bufnr) then
     return false
@@ -5903,9 +5950,9 @@ end
 --
 -- `<CR>` later confirms the selection. Outside the tab row the arrows keep
 -- their usual motion; returns false in that case.
--- @param number delta Direction, +1 or -1.
--- @return boolean True when the tab highlight moved.
--- @private
+---@param delta number Direction, +1 or -1.
+---@return boolean True when the tab highlight moved.
+---@private
 local function select_tab(delta)
   if not M.is_open() or not is_tab_row(current_line()) then
     return false
@@ -5926,9 +5973,9 @@ end
 --
 -- On a single-column row or outside the reference section the arrows keep
 -- normal motion and this returns false.
--- @param number delta Direction, +1 or -1.
--- @return boolean True when the column selection changed.
--- @private
+---@param delta number Direction, +1 or -1.
+---@return boolean True when the column selection changed.
+---@private
 local function select_reference_column(delta)
   if state.section ~= 'reference' or not M.is_open()
     or vim.api.nvim_get_current_win() ~= state.winid then
@@ -5962,8 +6009,8 @@ end
 -- Checks hover, file preview, sound, word-popup and filter-prompt floats.
 -- Pinned header and footer overlays share the buffer and are deliberately not
 -- counted.
--- @return boolean True when at least one float is open.
--- @private
+---@return boolean True when at least one float is open.
+---@private
 local function sidebar_float_open()
   if M.is_filter_open() then
     return true
@@ -5985,8 +6032,9 @@ end
 --
 -- Sets `state.float_dismissed` so cursor movement from other keys does not
 -- immediately reopen the hover.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function dismiss_floats()
   close_hover()
   close_preview()
@@ -6001,8 +6049,9 @@ end
 -- Patterns open with `:vsplit`; resources open their named scratch buffer (or
 -- the user manual) in a split that never resizes the sidebar. `s` and `S` share
 -- this action so both spellings behave identically.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function open_row_split()
   local line = current_line()
   local path = line and state.file_at[line] or nil
@@ -6021,8 +6070,9 @@ end
 -- Maps section switching, navigation, folds, refresh, resize, hover, preview,
 -- filter, help, split-open and row activation. Activation dispatches by row
 -- metadata and never evaluates a pattern automatically.
--- @note Takes no parameters; does nothing for an invalid buffer.
--- @private
+---@note Takes no parameters; does nothing for an invalid buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function actions()
   if not vim.api.nvim_buf_is_valid(state.bufnr) then
     return
@@ -6083,8 +6133,8 @@ local function actions()
     { desc = 'Click a Strudel sidebar tab, directory or reference method' }))
   --- Switch to the next or previous section by wrapping `SECTIONS`.
   --
-  -- @param number delta Direction, +1 or -1.
-  -- @private
+  ---@param delta number Direction, +1 or -1.
+  ---@private
   local function cycle_section(delta)
     for index, section in ipairs(SECTIONS) do
       if section == state.section then
@@ -6109,10 +6159,10 @@ local function actions()
   --- Build a horizontal-arrow handler for tabs and method columns.
   --
   -- Falls back to a plain `h`/`l` motion when neither selection applied.
-  -- @param number delta Direction, +1 or -1.
-  -- @param string motion Fallback normal-mode motion.
-  -- @return function Buffer-local key handler.
-  -- @private
+  ---@param delta number Direction, +1 or -1.
+  ---@param motion string Fallback normal-mode motion.
+  ---@return function Buffer-local key handler.
+  ---@private
   local function arrow_tab(delta, motion)
     return function()
       if not select_tab(delta) and not select_reference_column(delta) then
@@ -6128,9 +6178,9 @@ local function actions()
   --
   -- A typed count multiplies the useful-row distance, so `5j` moves five
   -- useful rows and matches the sidebar's relative line numbers.
-  -- @param number delta Direction, +1 or -1.
-  -- @return function Buffer-local key handler.
-  -- @private
+  ---@param delta number Direction, +1 or -1.
+  ---@return function Buffer-local key handler.
+  ---@private
   local function arrow_vertical(delta)
     return function()
       -- Vertical motion only moves the cursor. A float dismissed with q is
@@ -6151,8 +6201,8 @@ local function actions()
   end, vim.tbl_extend('force', opts, { desc = 'Jump to the last useful sidebar row' }))
   --- Return the directory node under the cursor, if any.
   --
-  -- @return table|nil Directory node, or nil for a file or empty row.
-  -- @private
+  ---@return table|nil Directory node, or nil for a file or empty row.
+  ---@private
   local function tree_node_at_cursor()
     local line = current_line()
     local node = line and state.node_at[line] or nil
@@ -6322,16 +6372,16 @@ end
 --
 -- The lower bound keeps the tab titles readable in at most two rows and a
 -- single-column reference entry unwrapped; see `config.MIN_SIDEBAR_WIDTH`.
--- @param number width Requested width.
--- @return number Integer width between the readable minimum and 100 inclusive.
--- @private
+---@param width number Requested width.
+---@return number Integer width between the readable minimum and 100 inclusive.
+---@private
 local function clamp_width(width)
   return math.max(MIN_WIDTH, math.min(100, math.floor(width)))
 end
 
 --- Report whether the sidebar content window is open and valid.
 --
--- @return boolean True when `state.winid` holds a live window.
+---@return boolean True when `state.winid` holds a live window.
 function M.is_open()
   return state.winid ~= nil and vim.api.nvim_win_is_valid(state.winid)
 end
@@ -6340,8 +6390,8 @@ end
 --
 -- Clamps the width to the readable minimum (36) and at most 100, applies it to
 -- the window and rebuilds so wrapped notes and method columns reflow.
--- @param number width Requested width.
--- @return boolean True when the sidebar was open and resized.
+---@param width number Requested width.
+---@return boolean True when the sidebar was open and resized.
 function M.resize(width)
   if not M.is_open() or type(width) ~= 'number' then
     return false
@@ -6359,8 +6409,8 @@ end
 -- `M.resize`, so a native separator drag or external `:vertical resize` cannot
 -- leave the window narrower than the readable minimum. Returns true whenever
 -- the stored width or the window itself changed, so the caller can reflow.
--- @return boolean True when the stored width or window width changed.
--- @private
+---@return boolean True when the stored width or window width changed.
+---@private
 local function sync_width()
   if not M.is_open() then
     return false
@@ -6388,7 +6438,7 @@ end
 --
 -- Prefers the first reference category folder, then the active tab, then row
 -- one. `open()` deliberately leaves focus with the caller.
--- @return boolean True when the sidebar was focused.
+---@return boolean True when the sidebar was focused.
 function M.focus()
   if not M.is_open() then
     return false
@@ -6417,8 +6467,8 @@ end
 -- window autocmds for resize, scroll, tab enter and cursor-driven hover, and
 -- optionally follows the code cursor to pin a reference word. `opts.word`
 -- pins an initial word. No pattern is evaluated.
--- @param table|nil opts Options: `word` string to pin.
--- @return number|boolean Window id, or false when disabled.
+---@param opts table|nil Options: `word` string to pin.
+---@return number|boolean Window id, or false when disabled.
 function M.open(opts)
   if not ensure_enabled() then
     return false
@@ -6562,7 +6612,7 @@ end
 -- Closes the filter, hover, sound, preview, header and footer windows, stops
 -- debounce timers, deletes window augroups and the scratch buffer, then
 -- restores the originating window.
--- @return boolean Always true.
+---@return boolean Always true.
 function M.close()
   M.close_filter(false)
   close_hover()
@@ -6595,8 +6645,8 @@ end
 --- Toggle the sidebar open or closed.
 --
 -- With an optional word pins that reference when opening.
--- @param string|nil word Word to pin when opening.
--- @return boolean True when the sidebar is open after the call.
+---@param word string|nil Word to pin when opening.
+---@return boolean True when the sidebar is open after the call.
 function M.toggle(word)
   if M.is_open() then
     M.close()
@@ -6611,7 +6661,7 @@ end
 -- Flips the session-only `reference.sidebar.relative_numbers` setting and
 -- applies the window options immediately. Nothing is written to a config file;
 -- setup() or project config still controls the default on reload.
--- @return boolean True when relative numbers are enabled after the call, or
+---@return boolean True when relative numbers are enabled after the call, or
 --   false when the edit was rejected or config is not initialized.
 function M.toggle_relative_numbers()
   local enabled = config_value('reference.sidebar.relative_numbers') ~= true
@@ -6634,9 +6684,9 @@ end
 -- `StrdlStatusChanged` refresh/close, and trusted-pattern `BufWritePost`
 -- refresh autocmds. A stop state closes the sidebar; other states refresh the
 -- console panel.
--- @param table|nil opts Options: `enable`, `width`, `default_section`,
+---@param opts table|nil Options: `enable`, `width`, `default_section`,
 --   `follow_cursor`, `icons`.
--- @return boolean The resulting enabled state.
+---@return boolean The resulting enabled state.
 function M.setup(opts)
   M.shutdown()
   opts = type(opts) == 'table' and opts or {}
@@ -6695,7 +6745,7 @@ end
 -- Read-only snapshot of enable, open, section, tab, preview, dismissal, pin,
 -- filter, follow-cursor, icons, relative numbers, width, zen/expanded flags and
 -- method columns.
--- @return table<string,any> Sidebar status fields.
+---@return table<string,any> Sidebar status fields.
 function M.status()
   return {
     enable = state.enabled,
@@ -6722,7 +6772,8 @@ end
 --
 -- Removes setup autocmds, clears UI state, custom maps, folds, filter and
 -- session settings, and disables the module. Used on `VimLeavePre` and reload.
--- @note Takes no parameters and returns nothing.
+---@note Takes no parameters and returns nothing.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   M.close()
   M.close_word()

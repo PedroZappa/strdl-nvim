@@ -6,7 +6,7 @@
 -- a temporary data directory and sessions use the noop provider, so no helper,
 -- Chromium or network resource is started and every case is local and
 -- deterministic.
--- @module tests.session.session_spec
+---@module 'tests.session.session_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -27,10 +27,10 @@ local noop = require('strdl.runtime.noop')
 -- other kinds still delegate to the original function. The returned handle
 -- restores the original `stdpath`, keeping the real user data directory and
 -- other specs untouched. No filesystem cleanup is performed here.
--- @return table Handle carrying the temp directory and a restore function.
--- @field string dir Temporary data directory used for session files.
--- @field function restore Reinstate the original `vim.fn.stdpath`.
--- @private
+---@return table Handle carrying the temp directory and a restore function.
+---@field string dir Temporary data directory used for session files.
+---@field function restore Reinstate the original `vim.fn.stdpath`.
+---@private
 local function isolate_data()
   local original = vim.fn.stdpath
   local dir = vim.fn.tempname() .. '-strdl-session-data'

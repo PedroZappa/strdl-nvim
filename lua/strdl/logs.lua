@@ -4,7 +4,7 @@
 -- newest entries as formatted lines in a scratch buffer or the quickfix list.
 -- No network access or telemetry is involved; a missing session yields an
 -- empty view.
--- @module strdl.logs
+---@module 'strdl.logs'
 
 local M = {}
 
@@ -18,9 +18,9 @@ local LOG_NAME = 'strdl://logs'
 --
 -- Renders `[level] message` and appends a JSON-encoded `data` table when it is
 -- non-empty. Encoding failures silently drop the data suffix.
--- @param entry table A log entry with `level`, `message` and optional `data`.
--- @return string One line suitable for a log window.
--- @private
+---@param entry table A log entry with `level`, `message` and optional `data`.
+---@return string One line suitable for a log window.
+---@private
 local function format_entry(entry)
   local data = ''
   if type(entry.data) == 'table' and next(entry.data) ~= nil then
@@ -36,9 +36,9 @@ end
 -- when available; an empty list is returned when no session is active. The
 -- optional `limit` keeps only the most recent entries. This is a local read:
 -- no evaluation, network access or telemetry occurs.
--- @param opts table|nil Options: `limit` number caps the entries returned.
--- @return table[] Log entries, oldest first, up to `limit`.
--- @see strdl.logs.show
+---@param opts table|nil Options: `limit` number caps the entries returned.
+---@return table[] Log entries, oldest first, up to `limit`.
+---@see strdl.logs.show
 function M.entries(opts)
   opts = type(opts) == 'table' and opts or {}
   local session = runtime.instance()
@@ -58,9 +58,9 @@ end
 -- Formats the entries from `entries()` and opens them under the `strdl://logs`
 -- name with filetype `strdl-logs`. When `ui.logs` is `quickfix` and `opts.open`
 -- is not false, the quickfix list is opened as well so the logs stay visible.
--- @param opts table|nil Options: `limit` number and `open` boolean (false suppresses `copen`).
--- @return any The `ui.show_lines` result.
--- @see strdl.logs.entries
+---@param opts table|nil Options: `limit` number and `open` boolean (false suppresses `copen`).
+---@return any The `ui.show_lines` result.
+---@see strdl.logs.entries
 function M.show(opts)
   opts = type(opts) == 'table' and opts or {}
   local lines = {}

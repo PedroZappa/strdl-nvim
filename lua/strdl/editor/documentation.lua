@@ -5,7 +5,7 @@
 -- feature is opt-in via `config.editor.advanced.documentation`; no buffer
 -- contents are mutated and it stays separate from the `strudel-lsp-server`
 -- contract.
--- @module strdl.editor.documentation
+---@module 'strdl.editor.documentation'
 
 local M = {}
 
@@ -26,22 +26,23 @@ local SHORTCUTS = {
 }
 
 --- Enable or disable the documentation feature.
--- @param opts table|nil Options; `enable == true` activates the feature.
--- @return boolean The resulting enabled state.
+---@param opts table|nil Options; `enable == true` activates the feature.
+---@return boolean The resulting enabled state.
 function M.setup(opts)
   enabled = type(opts) == 'table' and opts.enable == true
   return enabled
 end
 
 --- Report whether the documentation feature is enabled.
--- @return boolean True while documentation is enabled.
+---@return boolean True while documentation is enabled.
 function M.is_enabled()
   return enabled
 end
 
 --- Guard that documentation has been enabled before showing it.
--- @throws Error when called before `setup` enabled the feature.
--- @private
+---@throws Error when called before `setup` enabled the feature.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_enabled()
   if not enabled then
     error('strdl.editor: enable documentation before using it', 2)
@@ -52,7 +53,7 @@ end
 --
 -- Returns a fresh deep copy so callers may append provider sections without
 -- mutating this module's defaults.
--- @return table[] One section with title `Live-set shortcuts` and the shortcut
+---@return table[] One section with title `Live-set shortcuts` and the shortcut
 --   lines.
 function M.sections()
   return { { title = 'Live-set shortcuts', lines = vim.deepcopy(SHORTCUTS) } }
@@ -65,10 +66,11 @@ end
 -- shortcut section is appended and the result rendered through
 -- `interactions.render`. Rendering is deferred out of fast events. No new
 -- window implementation is introduced.
--- @param bufnr bufnr|nil Source buffer; defaults to the current buffer.
--- @throws Error when documentation is disabled or `bufnr` is invalid.
--- @see strdl.editor.interactions.collect
--- @see strdl.editor.interactions.render
+---@param bufnr bufnr|nil Source buffer; defaults to the current buffer.
+---@throws Error when documentation is disabled or `bufnr` is invalid.
+---@see strdl.editor.interactions.collect
+---@see strdl.editor.interactions.render
+---@return nil Nothing; the function acts through side effects.
 function M.show(bufnr)
   ensure_enabled()
   bufnr = bufnr or vim.api.nvim_get_current_buf()
@@ -85,7 +87,7 @@ function M.show(bufnr)
     --
     -- Deferred callback used when `collect` completes in a fast event; it takes
     -- no arguments and returns nothing directly.
-    -- @private
+    ---@private
     local render = function()
       interactions.render(bufnr, sections)
     end
@@ -98,7 +100,8 @@ function M.show(bufnr)
 end
 
 --- Disable the documentation feature.
--- @note Side effect: clears the local enabled flag.
+---@note Side effect: clears the local enabled flag.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   enabled = false
 end

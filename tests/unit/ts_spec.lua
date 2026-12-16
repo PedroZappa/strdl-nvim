@@ -6,7 +6,7 @@
 -- defaults off). The spec is deterministic and local: it reads query files
 -- from disk and reports parser status without building or downloading a
 -- parser.
--- @module tests.unit.ts_spec
+---@module 'tests.unit.ts_spec'
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

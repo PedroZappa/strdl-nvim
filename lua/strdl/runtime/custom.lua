@@ -5,7 +5,7 @@
 -- validating the core control methods up front. Methods that cannot be faked
 -- (PNG snapshots and exports) report `method_not_found` to their callbacks
 -- instead of being silently stubbed.
--- @module strdl.runtime.custom
+---@module 'strdl.runtime.custom'
 
 local M = {}
 
@@ -38,7 +38,7 @@ local EXPORT_METHODS = {
 }
 
 --- Core control methods every custom adapter must implement.
--- @note `M.new` rejects the adapter when any of these methods is absent.
+---@note `M.new` rejects the adapter when any of these methods is absent.
 local REQUIRED_METHODS = {
   'hello',
   'consent',
@@ -61,9 +61,9 @@ local REQUIRED_METHODS = {
 -- `quit` to `disconnect` when absent, and installs fallback implementations for
 -- optional visual and I/O methods. The adapter is mutated in place and returned;
 -- callers should pass a table dedicated to this provider.
--- @param adapter table Adapter implementing the required control methods.
--- @return table The same adapter, extended with any missing provider methods.
--- @throws Error when `adapter` is not a table or a required method is absent.
+---@param adapter table Adapter implementing the required control methods.
+---@return table The same adapter, extended with any missing provider methods.
+---@throws Error when `adapter` is not a table or a required method is absent.
 function M.new(adapter)
   if type(adapter) ~= 'table' then
     error('custom runtime adapter must be a table', 2)
@@ -96,11 +96,11 @@ function M.new(adapter)
   -- configuration, visibility and OSC/MIDI configuration return benign success
   -- payloads; PNG snapshots and exports report a non-retryable
   -- `method_not_found` error.
-  -- @param method string Name of the missing provider method.
-  -- @param opts_or_callback table|function Options table or the callback.
-  -- @param [callback] function|nil Completion callback receiving `(err, result)`.
-  -- @return nil Nothing; results are delivered through the callback.
-  -- @private
+  ---@param method string Name of the missing provider method.
+  ---@param opts_or_callback table|function Options table or the callback.
+  ---@param callback function|nil Completion callback receiving `(err, result)`.
+  ---@return nil Nothing; results are delivered through the callback.
+  ---@private
   local function fallback(method, opts_or_callback, callback)
     local opts, cb = opts_or_callback, callback
     if type(opts) == 'function' then

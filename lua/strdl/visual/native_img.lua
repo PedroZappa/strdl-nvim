@@ -8,7 +8,7 @@
 -- wraps `nvim_ui_send` so APC sequences pass through and compensates for pane
 -- offsets. Nothing is drawn unless the backend is 'vim.ui.img', the API is
 -- available and the terminal state permits it.
--- @module strdl.visual.native_img
+---@module 'strdl.visual.native_img'
 
 local M = {}
 
@@ -41,11 +41,11 @@ local next_sequence = 0
 -- Prefers pixel dimensions, scaled down to fit at most 100 columns and 24
 -- rows; otherwise uses `opts.width`/`opts.height` (defaults 50x6). Results are
 -- always clamped to at least 1x1.
--- @param opts table Frame options with `pixel_width`/`pixel_height` or
+---@param opts table Frame options with `pixel_width`/`pixel_height` or
 --   `width`/`height`.
--- @return number Cell width (1-100).
--- @return number Cell height (1-24).
--- @private
+---@return number Cell width (1-100).
+---@return number Cell height (1-24).
+---@private
 local function image_size(opts)
   local pixel_width = tonumber(opts.pixel_width)
   local pixel_height = tonumber(opts.pixel_height)
@@ -66,10 +66,10 @@ local function image_size(opts)
 end
 
 --- Build the cache key for one image placement.
--- @param bufnr bufnr Target buffer.
--- @param widget_key string|nil Widget key; defaults to 'default'.
--- @return string `bufnr:widget_key` cache key.
--- @private
+---@param bufnr bufnr Target buffer.
+---@param widget_key string|nil Widget key; defaults to 'default'.
+---@return string `bufnr:widget_key` cache key.
+---@private
 local function image_key(bufnr, widget_key)
   return tostring(bufnr) .. ':' .. tostring(widget_key or 'default')
 end
@@ -81,16 +81,17 @@ end
 -- Recording is purely observational: it never changes rendering or retry
 -- behavior. Reasons are `placed`, `offscreen`, `no_buffer`, `set_failed` and
 -- `suspended`.
--- @param record table Image record being placed.
--- @param reason string Short outcome reason.
--- @private
+---@param record table Image record being placed.
+---@param reason string Short outcome reason.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function record_outcome(record, reason)
   state.outcomes[image_key(record.bufnr, record.widget_key)] = reason
 end
 
 --- Report whether Neovim is running inside a tmux pane.
--- @return boolean True when `$TMUX` is a non-empty string.
--- @private
+---@return boolean True when `$TMUX` is a non-empty string.
+---@private
 local function in_tmux()
   return type(vim.env.TMUX) == 'string' and vim.env.TMUX ~= ''
 end
@@ -106,9 +107,9 @@ local pane_offset = { left = 0, top = 0, at = 0 }
 --
 -- Wraps `vim.fn.systemlist` in `pcall` and returns an empty table on failure,
 -- so a missing or unexecutable tmux binary never breaks rendering.
--- @param command string[] Command and arguments to execute.
--- @return string[] Output lines, or an empty table on failure.
--- @private
+---@param command string[] Command and arguments to execute.
+---@return string[] Output lines, or an empty table on failure.
+---@private
 local function tmux_systemlist(command)
   local ok, lines = pcall(vim.fn.systemlist, command)
   return ok and type(lines) == 'table' and lines or {}
@@ -119,10 +120,10 @@ end
 -- adding a shift for a top pane-border-status, and caches the result. A failed
 -- query keeps the last known offset so images do not jump to column one;
 -- outside tmux the offset is 0,0.
--- @return number Pane left offset in columns.
--- @return number Pane top offset in rows.
--- @note Side effect: refreshes the cached `pane_offset` table.
--- @private
+---@return number Pane left offset in columns.
+---@return number Pane top offset in rows.
+---@note Side effect: refreshes the cached `pane_offset` table.
+---@private
 local function tmux_offset()
   if not in_tmux() then
     return 0, 0
@@ -154,8 +155,9 @@ end
 --
 -- Forces the next `tmux_offset` call to re-query tmux; used at setup and after
 -- a resize or scroll.
--- @note Side effect: resets the cache timestamp to zero.
--- @private
+---@note Side effect: resets the cache timestamp to zero.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function invalidate_pane_offset()
   pane_offset.at = 0
 end
@@ -163,9 +165,9 @@ end
 --- Read a PNG frame from disk as binary bytes.
 --
 -- Returns nil for an empty, missing or unreadable path; no error is raised.
--- @param path string|nil Filesystem path to the PNG file.
--- @return string|nil File contents, or nil when unreadable.
--- @private
+---@param path string|nil Filesystem path to the PNG file.
+---@return string|nil File contents, or nil when unreadable.
+---@private
 local function read_png(path)
   if type(path) ~= 'string' or path == '' then
     return nil
@@ -183,9 +185,9 @@ end
 --
 -- Falls back to the cached row when the extmark is gone, so placement never
 -- fails during teardown or a buffer wipe.
--- @param record table Cached image record.
--- @return number Zero-based buffer row of the frame's source line.
--- @private
+---@param record table Cached image record.
+---@return number Zero-based buffer row of the frame's source line.
+---@private
 local function current_row(record)
   if record.extmark and vim.api.nvim_buf_is_valid(record.bufnr) then
     local position = vim.api.nvim_buf_get_extmark_by_id(record.bufnr, NS, record.extmark, {})
@@ -201,9 +203,9 @@ end
 -- Earlier frames occupy their own reserved rows below the source line, so a
 -- later frame starts after their combined height instead of overlapping them.
 -- Arrival order (`seq`) mirrors the order of the graphics calls in the buffer.
--- @param record table Cached image record being placed.
--- @return number Number of screen rows to move the frame down.
--- @private
+---@param record table Cached image record being placed.
+---@return number Number of screen rows to move the frame down.
+---@private
 local function stack_offset(record)
   local row = current_row(record)
   local offset = 0
@@ -221,20 +223,20 @@ local function stack_offset(record)
 end
 
 --- Build the reflow group key for one buffer row.
--- @param bufnr bufnr Buffer owning the frames.
--- @param row number Zero-based source row.
--- @return string Group key.
--- @private
+---@param bufnr bufnr Buffer owning the frames.
+---@param row number Zero-based source row.
+---@return string Group key.
+---@private
 local function reflow_key(bufnr, row)
   return tostring(bufnr) .. ':' .. tostring(row)
 end
 
 --- Remove a reflow group's extmarks and restore window conceal settings.
--- @param bufnr bufnr Buffer owning the group.
--- @param row number Zero-based source row.
--- @return boolean True when a group was removed.
--- @note Side effect: deletes extmarks and restores `conceallevel`.
--- @private
+---@param bufnr bufnr Buffer owning the group.
+---@param row number Zero-based source row.
+---@return boolean True when a group was removed.
+---@note Side effect: deletes extmarks and restores `conceallevel`.
+---@private
 local function clear_reflow(bufnr, row)
   local key = reflow_key(bufnr, row)
   local reflow = state.reflows[key]
@@ -266,11 +268,11 @@ end
 --
 -- Uses the shared widget detector so occurrence indices match the helper's
 -- per-method `widget_key` suffixes. Pure apart from reading the buffer.
--- @param bufnr bufnr Buffer to scan.
--- @param row number Zero-based source row.
--- @return table[] Call descriptors with `method`, `index` and zero-based `dot`.
--- @return string Source line text.
--- @private
+---@param bufnr bufnr Buffer to scan.
+---@param row number Zero-based source row.
+---@return table[] Call descriptors with `method`, `index` and zero-based `dot`.
+---@return string Source line text.
+---@private
 local function call_columns(bufnr, row)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local code = table.concat(lines, '\n')
@@ -291,10 +293,10 @@ local function call_columns(bufnr, row)
 end
 
 --- Split a widget key into method name and occurrence index.
--- @param key string|nil Cached widget key.
--- @return string|nil Method name, or nil for an unindexed key.
--- @return number|nil Occurrence index, or nil for an unindexed key.
--- @private
+---@param key string|nil Cached widget key.
+---@return string|nil Method name, or nil for an unindexed key.
+---@return number|nil Occurrence index, or nil for an unindexed key.
+---@private
 local function parse_widget_key(key)
   local method, index = tostring(key or ''):match('^(%_%w+):(%d+)$')
   if method then
@@ -309,11 +311,11 @@ end
 -- separates this argument from the previous one, so the whole argument moves
 -- to the virtual line. Commas inside nested brackets and quoted strings are
 -- ignored.
--- @param line string Source line holding the call.
--- @param open number One-based column of the enclosing opening parenthesis.
--- @param dot number Zero-based column of the graphics call's dot.
--- @return number|nil Zero-based column after the separating comma, or nil.
--- @private
+---@param line string Source line holding the call.
+---@param open number One-based column of the enclosing opening parenthesis.
+---@param dot number Zero-based column of the graphics call's dot.
+---@return number|nil Zero-based column after the separating comma, or nil.
+---@private
 local function argument_dot(line, open, dot)
   local depth = 0
   local quote = nil
@@ -347,10 +349,10 @@ end
 -- such as `.add(...)` breaks at its dot, and a `stack(...)` call breaks after
 -- the comma before this argument. Other enclosing calls keep the nested
 -- call's own dot.
--- @param line string Source line holding the call.
--- @param dot number Zero-based column of the graphics call's dot.
--- @return number Zero-based column where the virtual line starts.
--- @private
+---@param line string Source line holding the call.
+---@param dot number Zero-based column of the graphics call's dot.
+---@return number Zero-based column where the virtual line starts.
+---@private
 local function display_dot(line, dot)
   local depth = 0
   for index = dot, 1, -1 do
@@ -383,9 +385,9 @@ end
 -- Used when a Tree-sitter parser is unavailable. Strings, numbers and dotted
 -- method names get the same capture-based groups as the highlighting query;
 -- everything else stays unhighlighted.
--- @param text string Source text to chunk.
--- @return table[] `virt_text` chunks of `{ text }` or `{ text, hl_group }`.
--- @private
+---@param text string Source text to chunk.
+---@return table[] `virt_text` chunks of `{ text }` or `{ text, hl_group }`.
+---@private
 local function plain_chunks(text)
   local chunks = {}
   local pos = 1
@@ -447,13 +449,13 @@ local function plain_chunks(text)
 end
 
 --- Build highlight chunks from the Strudel Tree-sitter query.
--- @param bufnr bufnr Buffer parsed by the query.
--- @param row number Zero-based source row.
--- @param from number First highlighted column, zero-based and inclusive.
--- @param to number Last highlighted column, zero-based and exclusive.
--- @param line string Source line text.
--- @return table[]|nil Chunks, or nil when the parser or query is unavailable.
--- @private
+---@param bufnr bufnr Buffer parsed by the query.
+---@param row number Zero-based source row.
+---@param from number First highlighted column, zero-based and inclusive.
+---@param to number Last highlighted column, zero-based and exclusive.
+---@param line string Source line text.
+---@return table[]|nil Chunks, or nil when the parser or query is unavailable.
+---@private
 local function ts_chunks(bufnr, row, from, to, line)
   local parser_ok, parser = pcall(vim.treesitter.get_parser, bufnr, 'strudel')
   if not parser_ok or not parser then
@@ -509,12 +511,12 @@ local function ts_chunks(bufnr, row, from, to, line)
 end
 
 --- Resolve highlighted virtual-text chunks for a source line segment.
--- @param bufnr bufnr Buffer holding the source line.
--- @param row number Zero-based source row.
--- @param from number First column, zero-based and inclusive.
--- @param to number Last column, zero-based and exclusive.
--- @return table[] `virt_text` chunks covering the whole segment.
--- @private
+---@param bufnr bufnr Buffer holding the source line.
+---@param row number Zero-based source row.
+---@param from number First column, zero-based and inclusive.
+---@param to number Last column, zero-based and exclusive.
+---@return table[] `virt_text` chunks covering the whole segment.
+---@private
 local function line_chunks(bufnr, row, from, to)
   local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
   local key = table.concat({ tostring(bufnr), tostring(row), tostring(from), tostring(to), line }, ':')
@@ -532,11 +534,11 @@ end
 -- Hides the source tail after the first call, renders each later call on a
 -- virtual code line, and reserves blank virtual rows for each frame between
 -- those lines. Records keep their own row offsets for Kitty placement.
--- @param bufnr bufnr Buffer owning the frames.
--- @param row number Zero-based source row.
--- @return table|nil Map of record tables to extra screen-row offsets, or nil.
--- @note Side effect: creates extmarks and window-local `conceallevel` overrides.
--- @private
+---@param bufnr bufnr Buffer owning the frames.
+---@param row number Zero-based source row.
+---@return table|nil Map of record tables to extra screen-row offsets, or nil.
+---@note Side effect: creates extmarks and window-local `conceallevel` overrides.
+---@private
 local function build_reflow(bufnr, row)
   local group = {}
   for _, record in pairs(state.images) do
@@ -628,9 +630,9 @@ local function build_reflow(bufnr, row)
 end
 
 --- Resolve the row offset for one frame, reflowing shared-row calls first.
--- @param record table Cached image record being placed.
--- @return number Extra screen rows for this frame.
--- @private
+---@param record table Cached image record being placed.
+---@return number Extra screen rows for this frame.
+---@private
 local function reflow_offset(record)
   if record.reflow_key and record.reflow_key ~= reflow_key(record.bufnr, current_row(record)) then
     local old_row = record.reflow_key:match(':(%d+)$')
@@ -651,14 +653,14 @@ end
 -- zero-based source row to a screen position and adds the tmux pane offset.
 -- Returns nil when there is no valid window or the row is off screen; the
 -- column includes the sign/number width.
--- @param bufnr bufnr Buffer that owns the image.
--- @param row number Zero-based source row.
--- @param width number Image width in cells.
--- @param height number Image height in cells.
--- @param [row_offset] number|nil Extra rows for earlier frames on this source row.
--- @return table|nil Placement with `row`, `col`, `width`, `height` and
+---@param bufnr bufnr Buffer that owns the image.
+---@param row number Zero-based source row.
+---@param width number Image width in cells.
+---@param height number Image height in cells.
+---@param row_offset number|nil Extra rows for earlier frames on this source row.
+---@return table|nil Placement with `row`, `col`, `width`, `height` and
 --   `zindex`, or nil when it cannot be computed.
--- @private
+---@private
 local function placement(bufnr, row, width, height, row_offset)
   local window = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
   if not window or vim.api.nvim_win_is_valid(window) ~= true then
@@ -695,8 +697,9 @@ end
 -- Rewrites bare Kitty APC sequences into tmux passthrough so they reach the
 -- outer terminal, including `vim.ui.img`'s own delete-all on VimLeavePre.
 -- Guarded so only one wrapper exists per session.
--- @note Side effect: replaces `vim.api.nvim_ui_send` for the session.
--- @private
+---@note Side effect: replaces `vim.api.nvim_ui_send` for the session.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function wrap_tmux_send()
   if state.send_wrapped then
     return
@@ -723,14 +726,14 @@ end
 -- position so edits above the pattern move the reservation with it. When a
 -- reflow group owns the row, its virtual lines already reserve frame space, so
 -- this extmark only tracks the row. Buffer text is never changed.
--- @param record table Mutable image record with `bufnr`, `row`, `height` and
+---@param record table Mutable image record with `bufnr`, `row`, `height` and
 --   an optional `extmark` id.
--- @param [add_lines] boolean|nil Whether to reserve blank lines; defaults true.
--- @return number|nil The zero-based source row used, or nil for an invalid
+---@param add_lines boolean|nil Whether to reserve blank lines; defaults true.
+---@return number|nil The zero-based source row used, or nil for an invalid
 --   buffer.
--- @note Side effect: creates/updates an extmark; mutates `record.row` and
+---@note Side effect: creates/updates an extmark; mutates `record.row` and
 --   `record.extmark`.
--- @private
+---@private
 local function reserve_rows(record, add_lines)
   if not vim.api.nvim_buf_is_valid(record.bufnr) then
     return nil
@@ -761,10 +764,11 @@ local function reserve_rows(record, add_lines)
 end
 
 --- Remove the virtual-row extmark for an image record.
--- @param record table Image record whose `extmark` is cleared.
--- @note Side effect: deletes the extmark when the buffer is still valid and
+---@param record table Image record whose `extmark` is cleared.
+---@note Side effect: deletes the extmark when the buffer is still valid and
 --   sets `record.extmark` to nil.
--- @private
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function release_rows(record)
   if record.extmark and vim.api.nvim_buf_is_valid(record.bufnr) then
     pcall(vim.api.nvim_buf_del_extmark, record.bufnr, NS, record.extmark)
@@ -778,12 +782,12 @@ end
 -- repositions an unchanged frame or transmits new bytes as a fresh image,
 -- deleting the previous placement. When the source row is off screen the
 -- placement is removed but the frame is kept for later restoration.
--- @param record table Mutable image record.
--- @return boolean True when the frame is current or intentionally withheld,
+---@param record table Mutable image record.
+---@return boolean True when the frame is current or intentionally withheld,
 --   false when the backend rejected it.
--- @note Side effects: extmarks, image placements and `record.id`/
+---@note Side effects: extmarks, image placements and `record.id`/
 --   `record.sent_bytes`.
--- @private
+---@private
 local function apply(record)
   if state.suspended then
     record_outcome(record, 'suspended')
@@ -840,11 +844,11 @@ end
 -- Enables the backend only when `opts.backend == 'vim.ui.img'`; when enabled it
 -- wraps tmux sends inside tmux and resolves the `vim.ui.img` API unless one is
 -- injected (useful for tests).
--- @param opts table|nil Options; `backend` selects the implementation.
--- @param api_module table|nil Optional `vim.ui.img`-shaped module exposing
+---@param opts table|nil Options; `backend` selects the implementation.
+---@param api_module table|nil Optional `vim.ui.img`-shaped module exposing
 --   `set` and `del`; overrides the required API.
--- @return boolean True when enabled and the API is usable.
--- @note Side effect: may install the tmux `nvim_ui_send` wrapper.
+---@return boolean True when enabled and the API is usable.
+---@note Side effect: may install the tmux `nvim_ui_send` wrapper.
 function M.setup(opts, api_module)
   opts = type(opts) == 'table' and opts or {}
   invalidate_pane_offset()
@@ -866,7 +870,7 @@ end
 --
 -- True only when the backend is enabled and the API exposes both `set` and
 -- `del`. Read-only.
--- @return boolean Whether frames can be rendered.
+---@return boolean Whether frames can be rendered.
 function M.available()
   return state.enabled and type(state.api) == 'table'
     and type(state.api.set) == 'function'
@@ -878,12 +882,12 @@ end
 -- Caches the record by buffer and widget key, reads the PNG, bounds its size
 -- and applies it. Invalid buffers, unreadable files and backend failures return
 -- false; a failed render drops the cache entry so a later frame can retry.
--- @param bufnr bufnr Target buffer.
--- @param row number Zero-based source row.
--- @param opts table Render options: `path`, `width`, `height`, `pixel_width`,
+---@param bufnr bufnr Target buffer.
+---@param row number Zero-based source row.
+---@param opts table Render options: `path`, `width`, `height`, `pixel_width`,
 --   `pixel_height`, `widget_key`, `widget_type`.
--- @return boolean True when the frame was applied.
--- @note Side effect: creates/updates extmarks and terminal image placements.
+---@return boolean True when the frame was applied.
+---@note Side effect: creates/updates extmarks and terminal image placements.
 function M.render(bufnr, row, opts)
   if not M.available() or type(bufnr) ~= 'number'
     or vim.api.nvim_buf_is_valid(bufnr) ~= true then
@@ -923,10 +927,10 @@ end
 --
 -- Releases its virtual rows, deletes the terminal image and drops the record.
 -- Safe to call when nothing is cached.
--- @param bufnr bufnr Buffer that owns the image.
--- @param widget_key string|nil Widget key; defaults to 'default'.
--- @return boolean True when a record existed and was removed.
--- @note Side effect: extmark and image deletion.
+---@param bufnr bufnr Buffer that owns the image.
+---@param widget_key string|nil Widget key; defaults to 'default'.
+---@return boolean True when a record existed and was removed.
+---@note Side effect: extmark and image deletion.
 function M.clear(bufnr, widget_key)
   local key = image_key(bufnr, widget_key)
   local record = state.images[key]
@@ -953,7 +957,8 @@ end
 --
 -- Releases all virtual rows and deletes all terminal placements, then empties
 -- the cache.
--- @note Side effect: extmark and image deletion for every cached frame.
+---@note Side effect: extmark and image deletion for every cached frame.
+---@return nil Nothing; the function acts through side effects.
 function M.clear_all()
   for _, record in pairs(state.images) do
     release_rows(record)
@@ -977,7 +982,8 @@ end
 -- Invalidates the tmux pane offset first so placements follow a resize, then
 -- reapplies each frame whose buffer is still valid. No-op when the backend is
 -- unavailable.
--- @note Side effect: repositions images and may update extmarks.
+---@note Side effect: repositions images and may update extmarks.
+---@return nil Nothing; the function acts through side effects.
 function M.refresh()
   if not M.available() then
     return
@@ -993,7 +999,8 @@ end
 --- Coalesce refresh requests onto the main loop.
 --
 -- Schedules at most one `refresh` per event burst while the backend is enabled.
--- @note Side effect: a `vim.schedule` callback.
+---@note Side effect: a `vim.schedule` callback.
+---@return nil Nothing; the function acts through side effects.
 function M.schedule_refresh()
   if state.refresh_pending or not state.enabled then
     return
@@ -1013,8 +1020,8 @@ end
 -- Deletes every placement but keeps the cached frames so `resume` can restore
 -- them. No-op outside tmux or when already suspended; needed because Kitty
 -- placements belong to the outer terminal, not the tmux pane.
--- @return boolean True when the backend was suspended.
--- @note Side effect: deletes terminal placements; relies on tmux focus events.
+---@return boolean True when the backend was suspended.
+---@note Side effect: deletes terminal placements; relies on tmux focus events.
 function M.suspend()
   if not in_tmux() or state.suspended then
     return false
@@ -1031,8 +1038,8 @@ function M.suspend()
 end
 
 --- Restore native images after the tmux window regains focus.
--- @return boolean True when a suspended backend was resumed.
--- @note Side effect: re-applies all cached frames.
+---@return boolean True when a suspended backend was resumed.
+---@note Side effect: re-applies all cached frames.
 function M.resume()
   if not state.suspended then
     return false
@@ -1051,7 +1058,8 @@ end
 -- Idempotent: does nothing when a group already exists. Watches scroll, resize,
 -- window close, buffer enter, text change and cursor movement for coalesced
 -- refreshes, plus FocusLost/FocusGained for suspend/resume.
--- @note Side effect: creates the `strdl_native_img` augroup and its autocmds.
+---@note Side effect: creates the `strdl_native_img` augroup and its autocmds.
+---@return nil Nothing; the function acts through side effects.
 function M.install_autocmds()
   if state.augroup then
     return
@@ -1080,7 +1088,8 @@ end
 --
 -- Clears all placements and extmarks, clears its autocmds, resets the API and
 -- disables the backend. The one-time tmux send wrapper stays installed.
--- @note Side effect: global autocmd and terminal state cleanup.
+---@note Side effect: global autocmd and terminal state cleanup.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   state.suspended = false
   M.clear_all()
@@ -1097,7 +1106,7 @@ end
 -- Includes `frames`, a map from `bufnr:widget_key` to the last placement
 -- outcome (`placed`, `offscreen`, `no_buffer`, `set_failed` or `suspended`), so
 -- a reserved frame with no visible PNG can be diagnosed. Read-only.
--- @return table Status with `enable`, `available`, `images` (cached count) and
+---@return table Status with `enable`, `available`, `images` (cached count) and
 --   `frames` (last outcome per cached frame).
 function M.status()
   local frames = {}

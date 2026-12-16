@@ -3,7 +3,7 @@
 -- Owns the lesson content and renders it into a scratch buffer through
 -- `strdl.ui`. The text states the hidden-runtime and explicit audio-consent
 -- contract; displaying it never evaluates Strudel code.
--- @module strdl.tutorial
+---@module 'strdl.tutorial'
 
 local M = {}
 
@@ -14,8 +14,8 @@ local ui = require('strdl.ui')
 -- Each entry has a `title` and a list of `lines` displayed in the tutorial
 -- buffer. The text covers the hidden runtime, audio consent, evaluation,
 -- stop/panic, visuals and the one-command `:StrdlGo` first set.
--- @field title string Lesson heading.
--- @field lines string[] Display lines for the lesson.
+---@field title string Lesson heading.
+---@field lines string[] Display lines for the lesson.
 M.lessons = {
   {
     title = 'Start the hidden runtime',
@@ -67,7 +67,7 @@ M.lessons = {
 --
 -- Prepends a title header, appends a help-reference footer and inserts a
 -- blank line after each lesson.
--- @return string[] Lines ready for display.
+---@return string[] Lines ready for display.
 function M.lines()
   local out = { 'strdl.nvim quick start', '' }
   for _, lesson in ipairs(M.lessons) do
@@ -85,9 +85,9 @@ end
 -- Creates or reuses the `strdl://tutorial` buffer with filetype
 -- `strdl-tutorial` through `strdl.ui.open_buffer` and displays it in the
 -- current window. `opts` is accepted for API compatibility but is unused.
--- @param opts table|nil Reserved options (currently unused).
--- @return bufnr|nil Tutorial buffer number, or nil when the UI call was deferred.
--- @see strdl.ui.open_buffer
+---@param opts table|nil Reserved options (currently unused).
+---@return bufnr|nil Tutorial buffer number, or nil when the UI call was deferred.
+---@see strdl.ui.open_buffer
 function M.open(opts)
   opts = type(opts) == 'table' and opts or {}
   local bufnr = ui.open_buffer('strdl://tutorial', M.lines(), 'strdl-tutorial')

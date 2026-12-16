@@ -3,7 +3,7 @@
 -- Tracks evaluation, visual frame, event and control activity in process-local
 -- counters with bounded sample lists. The snapshot is read-only and advisory:
 -- `telemetry` is always false and no measurement is transmitted.
--- @module strdl.perf
+---@module 'strdl.perf'
 
 local M = {}
 
@@ -15,8 +15,8 @@ local MAX_SAMPLES = 128
 --- Return a monotonic millisecond timestamp.
 --
 -- Prefers `vim.uv.now`, falls back to `vim.loop.now` and finally `os.clock`.
--- @return number Current time in milliseconds.
--- @private
+---@return number Current time in milliseconds.
+---@private
 local function now_ms()
   if vim.uv and vim.uv.now then
     return vim.uv.now()
@@ -28,9 +28,9 @@ local function now_ms()
 end
 
 --- Create a zeroed performance counter.
--- @param fields string[]|nil Extra named fields to initialise at zero.
--- @return table A counter with `count`, `total_ms`, `max_ms`, `budget_exceeded` and the extra fields.
--- @private
+---@param fields string[]|nil Extra named fields to initialise at zero.
+---@return table A counter with `count`, `total_ms`, `max_ms`, `budget_exceeded` and the extra fields.
+---@private
 local function new_counter(fields)
   local counter = { count = 0, total_ms = 0, max_ms = 0, budget_exceeded = 0 }
   for _, field in ipairs(fields or {}) do
@@ -52,11 +52,12 @@ local state = {
 -- Ignores non-numeric, NaN and negative durations. Appends the sample to a
 -- list bounded at `MAX_SAMPLES` and increments `budget_exceeded` when a budget
 -- is configured and the duration exceeds it.
--- @param counter table Counter to update in place.
--- @param samples table Bounded sample list for this counter.
--- @param duration number Elapsed milliseconds.
--- @param budget number|nil Budget in milliseconds; nil disables comparison.
--- @private
+---@param counter table Counter to update in place.
+---@param samples table Bounded sample list for this counter.
+---@param duration number Elapsed milliseconds.
+---@param budget number|nil Budget in milliseconds; nil disables comparison.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function record_duration(counter, samples, duration, budget)
   if type(duration) ~= 'number' or duration ~= duration or duration < 0 then
     return
@@ -79,9 +80,9 @@ end
 --
 -- Returns nil when `runtime.performance.track_metrics` is false so no budget
 -- comparisons are recorded.
--- @param name string Budget key, e.g. `eval_budget_ms`.
--- @return number|nil The configured budget, or nil when tracking is disabled.
--- @private
+---@param name string Budget key, e.g. `eval_budget_ms`.
+---@return number|nil The configured budget, or nil when tracking is disabled.
+---@private
 local function budget(name)
   local cfg = config.get() or config.defaults()
   local performance = cfg.runtime and cfg.runtime.performance or {}
@@ -92,14 +93,15 @@ local function budget(name)
 end
 
 --- Expose the monotonic millisecond clock.
--- @return number Current time in milliseconds.
--- @see strdl.perf.record_eval
+---@return number Current time in milliseconds.
+---@see strdl.perf.record_eval
 function M.now()
   return now_ms()
 end
 
 --- Count one evaluation trigger.
--- @see strdl.perf.record_eval
+---@see strdl.perf.record_eval
+---@return nil Nothing; the function acts through side effects.
 function M.record_eval_trigger()
   state.eval.triggered = state.eval.triggered + 1
 end
@@ -108,9 +110,10 @@ end
 --
 -- Increments the completion count, marks `superseded` / `eval_superseded`
 -- outcomes, and records the duration against the configured eval budget.
--- @param duration number Elapsed milliseconds; invalid values are ignored by the sampler.
--- @param outcome string|nil Outcome; superseded values are counted separately.
--- @see strdl.perf.record_duration
+---@param duration number Elapsed milliseconds; invalid values are ignored by the sampler.
+---@param outcome string|nil Outcome; superseded values are counted separately.
+---@see strdl.perf.record_duration
+---@return nil Nothing; the function acts through side effects.
 function M.record_eval(duration, outcome)
   state.eval.completed = state.eval.completed + 1
   if outcome == 'superseded' or outcome == 'eval_superseded' then
@@ -120,7 +123,8 @@ function M.record_eval(duration, outcome)
 end
 
 --- Count one cancelled evaluation.
--- @see strdl.perf.record_eval_trigger
+---@see strdl.perf.record_eval_trigger
+---@return nil Nothing; the function acts through side effects.
 function M.record_eval_cancel()
   state.eval.cancelled = state.eval.cancelled + 1
 end
@@ -129,9 +133,10 @@ end
 --
 -- Unknown outcomes are folded into `invalid`. Durations are sampled only for
 -- `queued` and `decoded` frames against the frame budget.
--- @param outcome string Frame outcome key from the frame counter.
--- @param duration number Elapsed milliseconds for queued or decoded frames.
--- @see strdl.perf.record_duration
+---@param outcome string Frame outcome key from the frame counter.
+---@param duration number Elapsed milliseconds for queued or decoded frames.
+---@see strdl.perf.record_duration
+---@return nil Nothing; the function acts through side effects.
 function M.record_frame(outcome, duration)
   local key = state.frame[outcome] ~= nil and outcome or 'invalid'
   state.frame[key] = state.frame[key] + 1
@@ -145,10 +150,11 @@ end
 -- Unknown actions are ignored. Dispatched frame-like events
 -- (`frame`, `visual_frame`, `pattern_events`) are sampled against the frame
 -- budget.
--- @param action string Event action key, e.g. `received` or `dispatched`.
--- @param duration number Elapsed milliseconds for dispatched frame events.
--- @param event_type string|nil Event type used to identify frame traffic.
--- @see strdl.perf.record_duration
+---@param action string Event action key, e.g. `received` or `dispatched`.
+---@param duration number Elapsed milliseconds for dispatched frame events.
+---@param event_type string|nil Event type used to identify frame traffic.
+---@see strdl.perf.record_duration
+---@return nil Nothing; the function acts through side effects.
 function M.record_event(action, duration, event_type)
   if state.events[action] == nil then
     return
@@ -163,7 +169,8 @@ end
 --- Count one control-queue action.
 --
 -- Unknown actions are ignored.
--- @param action string Control action key: `queued` or `executed`.
+---@param action string Control action key: `queued` or `executed`.
+---@return nil Nothing; the function acts through side effects.
 function M.record_control(action)
   if state.controls[action] ~= nil then
     state.controls[action] = state.controls[action] + 1
@@ -171,9 +178,9 @@ function M.record_control(action)
 end
 
 --- Copy a counter and add its mean duration.
--- @param counter table Counter with `count` and `total_ms` fields.
--- @return table A copy with an added `avg_ms` field (0 when count is zero).
--- @private
+---@param counter table Counter with `count` and `total_ms` fields.
+---@return table A copy with an added `avg_ms` field (0 when count is zero).
+---@private
 local function copy_counter(counter)
   local out = vim.deepcopy(counter)
   out.avg_ms = counter.count > 0 and (counter.total_ms / counter.count) or 0
@@ -186,9 +193,9 @@ end
 -- counts, log statistics, configured budgets and observed session queue depths,
 -- and includes caller-supplied history/log counts. Read-only: `telemetry` is
 -- always false and nothing is transmitted.
--- @param context table|nil Optional `session`, `history`, `logs` and `auto_eval` inputs.
--- @return table A snapshot with `budgets`, `counters`, `samples` and `observed`.
--- @see strdl.perf.reset
+---@param context table|nil Optional `session`, `history`, `logs` and `auto_eval` inputs.
+---@return table A snapshot with `budgets`, `counters`, `samples` and `observed`.
+---@see strdl.perf.reset
 function M.snapshot(context)
   context = type(context) == 'table' and context or {}
   local cfg = config.get() or config.defaults()
@@ -234,7 +241,8 @@ function M.snapshot(context)
 end
 
 --- Reset all counters and bounded sample lists.
--- @see strdl.perf.snapshot
+---@see strdl.perf.snapshot
+---@return nil Nothing; the function acts through side effects.
 function M.reset()
   state.eval = new_counter({ 'triggered', 'completed', 'cancelled', 'superseded' })
   state.frame = new_counter({ 'received', 'queued', 'dropped', 'invalid', 'oversize', 'paused', 'decoded' })

@@ -5,7 +5,7 @@
 -- modules cannot be loaded, pickers fall back to
 -- `strdl.snippets.fallback_pick`. Selecting an entry never evaluates Strudel
 -- code automatically.
--- @module strdl.telescope
+---@module 'strdl.telescope'
 
 local M = {}
 
@@ -17,8 +17,8 @@ local workspace = require('strdl.workspace')
 --
 -- Uses `pcall` so a missing or broken Telescope install is reported as
 -- unavailable rather than failing plugin setup.
--- @return table|nil The Telescope module table when available, otherwise nil.
--- @private
+---@return table|nil The Telescope module table when available, otherwise nil.
+---@private
 local function get_telescope()
   local ok, telescope = pcall(require, 'telescope')
   if ok and type(telescope) == 'table' then
@@ -28,7 +28,7 @@ local function get_telescope()
 end
 
 --- Report whether Telescope can be loaded.
--- @return boolean True when the Telescope module is available.
+---@return boolean True when the Telescope module is available.
 function M.available()
   return get_telescope() ~= nil
 end
@@ -39,8 +39,8 @@ end
 -- directories, and `exports` with the `snippets`, `samples` and `reference`
 -- pickers. Telescope invokes the exports lazily and none of them evaluates
 -- the selected entry.
--- @return table Telescope extension table with `setup` and `exports` fields.
--- @see strdl.telescope.pick
+---@return table Telescope extension table with `setup` and `exports` fields.
+---@see strdl.telescope.pick
 function M.extension()
   return {
     --- Register snippet directories supplied by Telescope extension setup.
@@ -48,8 +48,8 @@ function M.extension()
     -- Called by Telescope with the user's extension configuration. Only the
     -- `dirs` field is consumed and forwarded to
     -- `strdl.snippets.register_dirs`.
-    -- @param opts table|nil Extension options possibly containing `dirs`.
-    -- @return nil No value is returned.
+    ---@param opts table|nil Extension options possibly containing `dirs`.
+    ---@return nil No value is returned.
     setup = function(opts)
       if type(opts) == 'table' and opts.dirs then
         snippets.register_dirs(opts.dirs)
@@ -57,8 +57,8 @@ function M.extension()
     end,
     exports = {
       --- Open the snippet picker through the main `pick` implementation.
-      -- @param opts table|nil Picker options forwarded to `M.pick`.
-      -- @return any The `M.pick` result.
+      ---@param opts table|nil Picker options forwarded to `M.pick`.
+      ---@return any The `M.pick` result.
       snippets = function(opts)
         return M.pick(opts)
       end,
@@ -66,14 +66,14 @@ function M.extension()
       --
       -- Delegates to `strdl.samples.pick` with the `'local:'` prefix and the
       -- supplied options. Selection never evaluates code automatically.
-      -- @param opts table|nil Picker options forwarded to `strdl.samples.pick`.
-      -- @return any The sample picker result.
+      ---@param opts table|nil Picker options forwarded to `strdl.samples.pick`.
+      ---@return any The sample picker result.
       samples = function(opts)
         return require('strdl.samples').pick('local:', opts)
       end,
       --- Open the LSP reference picker wrapped as a Telescope picker.
-      -- @param opts table|nil Picker options forwarded to `M.reference_pick`.
-      -- @return any The `M.reference_pick` result.
+      ---@param opts table|nil Picker options forwarded to `M.reference_pick`.
+      ---@return any The `M.reference_pick` result.
       reference = function(opts)
         return M.reference_pick(opts)
       end,
@@ -86,8 +86,8 @@ end
 -- Returns false without side effects when Telescope is unavailable or does
 -- not expose `register_extension`. Otherwise registers configured snippet
 -- directories and then the extension built by `M.extension`.
--- @param ext_opts table|nil Extension options; `dirs` registers snippet dirs.
--- @return boolean True when the extension was registered, false otherwise.
+---@param ext_opts table|nil Extension options; `dirs` registers snippet dirs.
+---@return boolean True when the extension was registered, false otherwise.
 function M.register(ext_opts)
   local telescope = get_telescope()
   if not telescope or type(telescope.register_extension) ~= 'function' then
@@ -106,7 +106,7 @@ end
 --
 -- Returns false when Telescope is unavailable or has no `load_extension`.
 -- The load call is wrapped in `pcall` and its success boolean is returned.
--- @return boolean True when Telescope reported a successful load.
+---@return boolean True when Telescope reported a successful load.
 function M.load()
   local telescope = get_telescope()
   if not telescope or type(telescope.load_extension) ~= 'function' then
@@ -119,10 +119,10 @@ end
 --- Extract the value of the currently selected Telescope entry.
 --
 -- Returns nil when there is no selection or the entry has no `value` field.
--- @param action_state table Telescope action state exposing
+---@param action_state table Telescope action state exposing
 --   `get_selected_entry`.
--- @return any The selected entry's `value`, or nil.
--- @private
+---@return any The selected entry's `value`, or nil.
+---@private
 local function selected_entry(action_state)
   local entry = action_state.get_selected_entry()
   return entry and entry.value or nil
@@ -140,11 +140,11 @@ end
 -- evaluated automatically. The default action is `'new_buffer'`; `<C-i>`
 -- selects `'insert_at_cursor'` and `<C-p>` selects `'preview_only'`. Preview
 -- lines are rendered into the preview buffer with the configured filetype.
--- @param opts table|nil Picker options: `source`, `filter`, `action`, `bufnr`,
+---@param opts table|nil Picker options: `source`, `filter`, `action`, `bufnr`,
 --   `prompt`, `preview_filetype`, `record_recent` and `telescope`.
--- @return any The `picker:find()` result, the fallback picker result, or
+---@return any The `picker:find()` result, the fallback picker result, or
 --   false when the requested action is invalid.
--- @see strdl.snippets.fallback_pick
+---@see strdl.snippets.fallback_pick
 function M.pick(opts)
   opts = type(opts) == 'table' and opts or {}
   local telescope = get_telescope()
@@ -187,10 +187,10 @@ function M.pick(opts)
   -- Delegates to the source's `load` with the chosen action and the
   -- originating buffer number. Workspace recents are recorded only when the
   -- load did not return false and `opts.record_recent` is not false.
-  -- @param entry table Selected entry.
-  -- @param action string Action name passed to the source's `load`.
-  -- @return nil No value is returned.
-  -- @private
+  ---@param entry table Selected entry.
+  ---@param action string Action name passed to the source's `load`.
+  ---@return nil No value is returned.
+  ---@private
   local function pick_action(entry, action)
     local result = load(entry, { action = action, bufnr = source_bufnr })
     if result ~= false and opts.record_recent ~= false then
@@ -261,9 +261,9 @@ end
 -- prompt, a Markdown preview filetype and `record_recent = false`, and
 -- supplies an empty-message notice. Caller-supplied `opts` override these
 -- defaults. Selection does not evaluate code automatically.
--- @param opts table|nil Picker options forwarded to `M.pick`.
--- @return any The `M.pick` result.
--- @see strdl.reference_picker
+---@param opts table|nil Picker options forwarded to `M.pick`.
+---@return any The `M.pick` result.
+---@see strdl.reference_picker
 function M.reference_pick(opts)
   opts = type(opts) == 'table' and opts or {}
   return M.pick(vim.tbl_extend('force', {

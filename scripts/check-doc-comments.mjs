@@ -5,16 +5,17 @@
  *   - the file has no module-level doc block near the top, or
  *   - a named function definition has no doc block immediately above it.
  *
- * For Lua files listed in `TYPED_LUA_FILES` it additionally checks that:
+ * For every non-vendored Lua file it additionally checks that:
  *   - tags use the LuaLS `---@tag` prefix;
  *   - `@param` names match the function signature in order;
- *   - typed functions carry `@param`/`@return` tags with allowed type tokens;
+ *   - functions carry `@param`/`@return` tags with allowed type tokens;
  *   - `@module` names match the file's module path.
  *
- * The rules and tag vocabulary live in `docs/DOCUMENTATION_STYLE.md`; this
- * script only checks structural presence and declared contract agreement, not
- * prose quality. Anonymous callbacks passed inline to an API are intentionally
- * not checked.
+ * For JSDoc files it also checks that documented `@param` names agree with
+ * the function signature. The rules and tag vocabulary live in
+ * `docs/DOCUMENTATION_STYLE.md`; this script checks structural presence and
+ * declared contract agreement, not prose quality. Anonymous callbacks passed
+ * inline to an API are intentionally not checked.
  *
  * @module scripts/check-doc-comments
  */
@@ -30,27 +31,11 @@ const ROOT = resolve(HERE, '..');
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'vendor']);
 const SOURCE_EXTENSIONS = new Set(['.lua', '.js', '.mjs']);
 
-/** Lua files whose doc tags are enforced as typed LuaLS annotations. */
-const TYPED_LUA_FILES = new Set([
-  'lua/strdl/init.lua',
-  'lua/strdl/api.lua',
-  'lua/strdl/config.lua',
-  'lua/strdl/session.lua',
-  'lua/strdl/eval.lua',
-  'lua/strdl/events.lua',
-  'lua/strdl/health.lua',
-  'lua/strdl/health_report.lua',
-  'lua/strdl/runtime/protocol.lua',
-  'lua/strdl/runtime/init.lua',
-  'lua/strdl/runtime/headless.lua',
-  'lua/strdl/visual.lua',
-]);
-
 /** Base type tokens allowed in `@param` and `@return` annotations. */
 const BASE_TYPES = new Set([
   'nil', 'any', 'boolean', 'true', 'false', 'string', 'number', 'integer',
   'function', 'table', 'thread', 'userdata', 'lightuserdata',
-  'bufnr', 'client', 'callback',
+  'bufnr', 'client', 'callback', 'window',
 ]);
 
 const LUA_FUNCTION = /^(?:local\s+function\s+\w[\w.]*|function\s+\w[\w.:]*|\w[\w.]*\s*=\s*function\b)/;
@@ -188,9 +173,10 @@ function hasFunctionDoc(lines, index, kind) {
  * Split a comma-separated list while respecting nesting and quoted strings.
  *
  * @param {string} text - Content between parentheses.
+ * @param {string} [separator=','] - Delimiter to split on.
  * @returns {string[]} Trimmed top-level items.
  */
-function splitTopLevel(text) {
+function splitTopLevel(text, separator = ',') {
   const parts = [];
   let start = 0;
   let depth = 0;
@@ -207,11 +193,11 @@ function splitTopLevel(text) {
     }
     if (ch === "'" || ch === '"') {
       quote = ch;
-    } else if (ch === '(' || ch === '[' || ch === '{') {
+    } else if (ch === '(' || ch === '[' || ch === '{' || ch === '<') {
       depth += 1;
-    } else if (ch === ')' || ch === ']' || ch === '}') {
+    } else if (ch === ')' || ch === ']' || ch === '}' || ch === '>') {
       depth -= 1;
-    } else if (ch === ',' && depth === 0) {
+    } else if (ch === separator && depth === 0) {
       parts.push(text.slice(start, i).trim());
       start = i + 1;
     }
@@ -221,14 +207,13 @@ function splitTopLevel(text) {
 }
 
 /**
- * Extract declared parameter names from a function definition.
+ * Extract the raw parameter parts of a function signature.
  *
  * @param {string[]} lines - File lines.
  * @param {number} index - Zero-based index of the function definition.
- * @returns {string[]|null} Parameter names, including implicit `self` for colon
- *   methods, or null when the signature cannot be parsed.
+ * @returns {string[]|null} Trimmed parameter parts, or null when unparseable.
  */
-function parseFunctionParams(lines, index) {
+function extractParamParts(lines, index) {
   const text = lines.slice(index).join('\n');
   const open = text.indexOf('(');
   if (open === -1) {
@@ -262,15 +247,90 @@ function parseFunctionParams(lines, index) {
   if (close === -1) {
     return null;
   }
-  const names = splitTopLevel(text.slice(open + 1, close)).map((part) => {
-    const match = part.match(/^(\.\.\.|[A-Za-z_][\w.:]*)/);
-    return match ? match[1] : null;
-  });
+  return splitTopLevel(text.slice(open + 1, close));
+}
+
+/**
+ * Extract declared parameter names from a Lua function definition.
+ *
+ * @param {string[]} lines - File lines.
+ * @param {number} index - Zero-based index of the function definition.
+ * @returns {string[]|null} Parameter names, including implicit `self` for colon
+ *   methods, or null when the signature cannot be parsed.
+ */
+function parseFunctionParams(lines, index) {
+  const parts = extractParamParts(lines, index);
+  if (parts === null) {
+    return null;
+  }
+  const names = parts.map((part) => part.match(/^(\.\.\.|[A-Za-z_][\w.:]*)/)?.[1] ?? null);
   if (names.some((name) => name === null)) {
     return null;
   }
-  const colon = /^\s*(?:local\s+)?function\s+[\w.]*:[\w.]+\s*\(/.test(text);
+  const colon = /^\s*(?:local\s+)?function\s+[\w.]*:[\w.]+\s*\(/.test(lines[index]);
   return colon ? ['self', ...names] : names;
+}
+
+/**
+ * Extract declared parameter names from a JavaScript function definition.
+ *
+ * @param {string[]} lines - File lines.
+ * @param {number} index - Zero-based index of the function definition.
+ * @returns {string[]} Parameter names; destructured parameters are skipped.
+ */
+function parseJsParams(lines, index) {
+  const parts = extractParamParts(lines, index);
+  if (parts === null) {
+    return [];
+  }
+  return parts
+    .map((part) => part.match(/^(\.\.\.|[A-Za-z_$][\w$]*)/)?.[1] ?? null)
+    .filter((name) => name !== null);
+}
+
+/**
+ * Extract documented parameter names from a JSDoc block.
+ *
+ * @param {string[]} block - Contiguous comment lines above a definition.
+ * @returns {string[]} Parameter names; dotted property tags are skipped.
+ */
+function parseJsDocParams(block) {
+  const names = [];
+  for (const line of block) {
+    const text = line.trim();
+    if (!/^\*\s*@param\b/.test(text)) {
+      continue;
+    }
+    let rest = text.slice(text.indexOf('@param') + 6).trim();
+    if (rest.startsWith('{')) {
+      let depth = 0;
+      let end = -1;
+      for (let i = 0; i < rest.length; i += 1) {
+        if (rest[i] === '{') {
+          depth += 1;
+        } else if (rest[i] === '}') {
+          depth -= 1;
+          if (depth === 0) {
+            end = i;
+            break;
+          }
+        }
+      }
+      if (end === -1) {
+        continue;
+      }
+      rest = rest.slice(end + 1).trim();
+    }
+    const match = rest.match(/^(\[[^\]]+\]|[A-Za-z_$][\w$.]*)/);
+    if (!match) {
+      continue;
+    }
+    const name = match[1].replace(/^\[|\]$/g, '').split('=')[0].trim();
+    if (name !== '' && !name.includes('.')) {
+      names.push(name);
+    }
+  }
+  return names;
 }
 
 /**
@@ -310,7 +370,7 @@ function validType(expression) {
   if (cleaned === '') {
     return false;
   }
-  return cleaned.split('|').every((part) => {
+  return splitTopLevel(cleaned, '|').every((part) => {
     let token = part.trim();
     while (token.endsWith('[]')) {
       token = token.slice(0, -2).trim();
@@ -435,6 +495,51 @@ function checkLuaSource(source, relativePath, typed) {
 }
 
 /**
+ * Report all documentation gaps in a single JavaScript file.
+ *
+ * @param {string} source - File contents.
+ * @param {boolean} typed - Whether JSDoc parameter names are checked.
+ * @returns {string[]} Human-readable problems, empty when the file is clean.
+ */
+function checkJsSource(source, typed) {
+  const lines = source.split(/\r?\n/);
+  const problems = [];
+  if (!hasModuleDoc(lines, firstMeaningfulLine(lines) + 4, 'js')) {
+    problems.push('missing module doc block at top of file');
+  }
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!JS_FUNCTION.test(lines[i]) || hasFunctionDoc(lines, i, 'js')) {
+      continue;
+    }
+    problems.push(`line ${i + 1}: missing doc block before function definition`);
+  }
+  if (typed) {
+    for (let i = 0; i < lines.length; i += 1) {
+      if (!JS_FUNCTION.test(lines[i]) || /^\s*(?:export\s+)?(?:default\s+)?class\s/.test(lines[i])) {
+        continue;
+      }
+      const block = docBlockLines(lines, i, 'js');
+      if (!block.some((line) => line.trim().startsWith('/**'))) {
+        continue;
+      }
+      const names = parseJsDocParams(block);
+      const signature = parseJsParams(lines, i);
+      if (names.length === 0 || signature.length === 0) {
+        continue;
+      }
+      const documented = [...names].sort().join(',');
+      const declared = [...signature].sort().join(',');
+      if (documented !== declared) {
+        problems.push(
+          `line ${i + 1}: @param names (${names.join(', ')}) do not match signature (${signature.join(', ')})`,
+        );
+      }
+    }
+  }
+  return problems;
+}
+
+/**
  * Report all documentation gaps in a single file.
  *
  * @param {string} file - Absolute path to the file.
@@ -447,19 +552,9 @@ function checkFile(file, root) {
   const dot = file.lastIndexOf('.');
   const ext = file.slice(dot);
   if (ext !== '.lua') {
-    const lines = source.split(/\r?\n/);
-    const problems = [];
-    if (!hasModuleDoc(lines, firstMeaningfulLine(lines) + 4, 'js')) {
-      problems.push('missing module doc block at top of file');
-    }
-    for (let i = 0; i < lines.length; i += 1) {
-      if (JS_FUNCTION.test(lines[i]) && !hasFunctionDoc(lines, i, 'js')) {
-        problems.push(`line ${i + 1}: missing doc block before function definition`);
-      }
-    }
-    return problems;
+    return checkJsSource(source, true);
   }
-  return checkLuaSource(source, relativePath, TYPED_LUA_FILES.has(relativePath));
+  return checkLuaSource(source, relativePath, true);
 }
 
 /**
@@ -495,4 +590,4 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   main();
 }
 
-export { checkLuaSource, checkFile, collectFiles, expectedModule, validType, TYPED_LUA_FILES };
+export { checkLuaSource, checkJsSource, checkFile, collectFiles, expectedModule, validType };

@@ -4,7 +4,7 @@
 -- provider namespaces and decorations, `apply`/`set`/`remove`, autocmd-driven
 -- cleanup, bounded updates and owned highlight teardown. Deterministic and
 -- local: no real LSP, browser, network, or visible window is involved.
--- @module tests.unit.editor_spec
+---@module 'tests.unit.editor_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -21,9 +21,9 @@ local buffers = {}
 --
 -- Creates an unlisted, unsaved buffer, sets its contents and tracks it for
 -- cleanup. Defaults to three simple lines when `lines` is nil.
--- @param [lines] string[]|nil Lines to place in the buffer.
--- @return bufnr The new buffer number.
--- @private
+---@param lines string[]|nil Lines to place in the buffer.
+---@return bufnr The new buffer number.
+---@private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -33,10 +33,10 @@ end
 
 --- Read all extmarks in a decoration namespace.
 --
--- @param bufnr bufnr Buffer to inspect.
--- @param ns number Namespace id returned by `decorations.namespace`.
--- @return table[] Extmark tuples `(id, row, col, details)`.
--- @private
+---@param bufnr bufnr Buffer to inspect.
+---@param ns number Namespace id returned by `decorations.namespace`.
+---@return table[] Extmark tuples `(id, row, col, details)`.
+---@private
 local function marks(bufnr, ns)
   return vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, {})
 end

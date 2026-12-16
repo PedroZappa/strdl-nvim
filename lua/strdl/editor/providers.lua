@@ -6,7 +6,7 @@
 -- capability-gated LSP formatting. Providers stay separate from the
 -- `strudel-lsp-server` contract and never mutate buffer contents for editing
 -- setup.
--- @module strdl.editor.providers
+---@module 'strdl.editor.providers'
 
 local M = {}
 
@@ -24,9 +24,9 @@ local api = nil
 local registered = {}
 
 --- List LSP clients attached to a buffer.
--- @param bufnr bufnr Buffer to query.
--- @return client[] Attached clients, or an empty list.
--- @private
+---@param bufnr bufnr Buffer to query.
+---@return client[] Attached clients, or an empty list.
+---@private
 local function clients(bufnr)
   if type(vim.lsp.get_clients) ~= 'function' then
     return {}
@@ -35,10 +35,10 @@ local function clients(bufnr)
 end
 
 --- Build context lines for LSP clients and line-local diagnostics.
--- @param bufnr bufnr Source buffer.
--- @param row number Zero-based row whose diagnostics are counted.
--- @return string[] Context lines.
--- @private
+---@param bufnr bufnr Source buffer.
+---@param row number Zero-based row whose diagnostics are counted.
+---@return string[] Context lines.
+---@private
 local function lsp_context(bufnr, row)
   local names = {}
   for _, client in ipairs(clients(bufnr)) do
@@ -55,10 +55,10 @@ end
 --- Build context lines for the syntax node under the cursor.
 --
 -- Delegates to `eval.node_range` for the node text and zero-based range.
--- @param bufnr bufnr Source buffer.
--- @return string[] Context lines, including `syntax: unavailable` when no node
+---@param bufnr bufnr Source buffer.
+---@return string[] Context lines, including `syntax: unavailable` when no node
 --   range is found.
--- @private
+---@private
 local function treesitter_context(bufnr)
   local range = eval.node_range(bufnr)
   if not range then
@@ -74,10 +74,10 @@ end
 --
 -- Defines `StrdlEditorNode` and applies a content-priority extmark for the
 -- current node in the `treesitter` namespace.
--- @param bufnr bufnr Source buffer.
--- @return boolean `true` when a decoration was applied.
--- @note Side effect: creates extmarks; buffer lines are unchanged.
--- @private
+---@param bufnr bufnr Source buffer.
+---@return boolean `true` when a decoration was applied.
+---@note Side effect: creates extmarks; buffer lines are unchanged.
+---@private
 local function treesitter_decorate(bufnr)
   local range = eval.node_range(bufnr)
   if not range then
@@ -97,11 +97,11 @@ local function treesitter_decorate(bufnr)
 end
 
 --- Find the mini-notation span containing a position.
--- @param bufnr bufnr Source buffer.
--- @param row number Zero-based row.
--- @param col number Zero-based column.
--- @return table|nil The span, or nil.
--- @private
+---@param bufnr bufnr Source buffer.
+---@param row number Zero-based row.
+---@param col number Zero-based column.
+---@return table|nil The span, or nil.
+---@private
 local function mini_span_at(bufnr, row, col)
   for _, span in ipairs(editing.mini_spans(bufnr)) do
     if span.start_row == row and col >= span.start_col and col < span.end_col then
@@ -114,11 +114,11 @@ end
 --- Build Strudel-specific context from mini notation.
 --
 -- Derived from syntax and mini notation, not from a second semantic engine.
--- @param bufnr bufnr Source buffer.
--- @param row number Zero-based row.
--- @param col number Zero-based column.
--- @return string[]|nil Context lines, or nil when outside a mini string.
--- @private
+---@param bufnr bufnr Source buffer.
+---@param row number Zero-based row.
+---@param col number Zero-based column.
+---@return string[]|nil Context lines, or nil when outside a mini string.
+---@private
 local function inspector_context(bufnr, row, col)
   local span = mini_span_at(bufnr, row, col)
   if not span then
@@ -135,9 +135,9 @@ local function inspector_context(bufnr, row, col)
 end
 
 --- Build context describing LSP formatting availability.
--- @param bufnr bufnr Source buffer.
--- @return string[] A single context line.
--- @private
+---@param bufnr bufnr Source buffer.
+---@return string[] A single context line.
+---@private
 local function formatter_context(bufnr)
   for _, client in ipairs(clients(bufnr)) do
     if client:supports_method('textDocument/formatting') then
@@ -151,9 +151,9 @@ end
 --
 -- A thin adapter over `vim.lsp.buf.format` with `async = false`; a failure
 -- emits a non-modal warning. No local formatting logic is applied.
--- @param bufnr bufnr|nil Buffer to format; defaults to the current buffer.
--- @return boolean Whether the format call succeeded.
--- @private
+---@param bufnr bufnr|nil Buffer to format; defaults to the current buffer.
+---@return boolean Whether the format call succeeded.
+---@private
 local function format(bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   local supported = false
@@ -175,11 +175,11 @@ local function format(bufnr)
 end
 
 --- Context handler for each built-in provider.
--- @field function lsp LSP client and diagnostics context.
--- @field function treesitter Syntax-node context.
--- @field function inspector Mini-notation context.
--- @field function formatter Formatting-availability context.
--- @field function reference Reference context from `strdl.reference`.
+---@field function lsp LSP client and diagnostics context.
+---@field function treesitter Syntax-node context.
+---@field function inspector Mini-notation context.
+---@field function formatter Formatting-availability context.
+---@field function reference Reference context from `strdl.reference`.
 local HANDLERS = {
   lsp = function(bufnr, row) return lsp_context(bufnr, row) end,
   treesitter = function(bufnr) return treesitter_context(bufnr) end,
@@ -192,9 +192,9 @@ local HANDLERS = {
 --
 -- Tears down previous registrations first, then registers each provider whose
 -- name is exactly `true` in `opts` and binds its context handler.
--- @param editor_api table The `strdl.editor` facade with provider methods.
--- @param opts table|nil Map of provider names to enable flags.
--- @return string[] Sorted names of registered providers.
+---@param editor_api table The `strdl.editor` facade with provider methods.
+---@param opts table|nil Map of provider names to enable flags.
+---@return string[] Sorted names of registered providers.
 function M.setup(editor_api, opts)
   M.shutdown()
   api = editor_api
@@ -210,7 +210,7 @@ function M.setup(editor_api, opts)
 end
 
 --- List registered built-in provider names.
--- @return string[] Sorted provider names.
+---@return string[] Sorted provider names.
 function M.names()
   local names = {}
   for name in pairs(registered) do
@@ -221,15 +221,15 @@ function M.names()
 end
 
 --- Return a registered provider object by name.
--- @param name string Provider name.
--- @return table|nil The provider, or nil when not registered.
+---@param name string Provider name.
+---@return table|nil The provider, or nil when not registered.
 function M.get(name)
   return registered[name]
 end
 
 --- Unregister a built-in provider.
--- @param name string Provider name.
--- @return boolean `false` when the provider was not registered.
+---@param name string Provider name.
+---@return boolean `false` when the provider was not registered.
 function M.disable(name)
   if not registered[name] then
     return false
@@ -243,8 +243,8 @@ end
 --
 -- Does nothing when already registered, the editor facade is unavailable, or
 -- the name is unknown.
--- @param name string Provider name from `HANDLERS`.
--- @return boolean Whether the provider was newly registered.
+---@param name string Provider name from `HANDLERS`.
+---@return boolean Whether the provider was newly registered.
 function M.enable(name)
   if registered[name] or not api then
     return false
@@ -260,8 +260,8 @@ function M.enable(name)
 end
 
 --- Format a buffer when the formatter provider is enabled.
--- @param bufnr bufnr|nil Buffer to format.
--- @return boolean `false` when the formatter provider is not registered.
+---@param bufnr bufnr|nil Buffer to format.
+---@return boolean `false` when the formatter provider is not registered.
 function M.format(bufnr)
   if not registered.formatter then
     return false
@@ -270,8 +270,8 @@ function M.format(bufnr)
 end
 
 --- Decorate the current syntax node when the treesitter provider is enabled.
--- @param bufnr bufnr Source buffer.
--- @return boolean `false` when the treesitter provider is not registered.
+---@param bufnr bufnr Source buffer.
+---@return boolean `false` when the treesitter provider is not registered.
 function M.decorate_node(bufnr)
   if not registered.treesitter then
     return false
@@ -280,7 +280,8 @@ function M.decorate_node(bufnr)
 end
 
 --- Unregister all built-in providers and release the editor facade.
--- @note Side effect: clears the registry and the cached facade reference.
+---@note Side effect: clears the registry and the cached facade reference.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   if api then
     for name in pairs(registered) do

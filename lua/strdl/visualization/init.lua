@@ -3,7 +3,7 @@
 -- Re-exports the core primitives, backend interfaces, visualizer adapters and
 -- the native inline-image editor bridge under one namespace. `status` exposes
 -- a versioned, read-only capability snapshot for health checks and tests.
--- @module strdl.visualization
+---@module 'strdl.visualization'
 
 local M = {}
 
@@ -28,7 +28,7 @@ M.editor = require('strdl.visualization.editor')
 --
 -- Surfaces the schema version, development phase, registered backend
 -- operation count and normalized event ceiling from the re-exported modules.
--- @return table<string,any> Snapshot with `version`, `phase`, `operations` and
+---@return table<string,any> Snapshot with `version`, `phase`, `operations` and
 --   `max_events` fields.
 function M.status()
   return {

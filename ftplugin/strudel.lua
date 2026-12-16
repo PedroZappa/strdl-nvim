@@ -4,7 +4,7 @@
 -- editor setup to `strdl.on_filetype(0)` when the plugin is available;
 -- otherwise applies a minimal fallback that sets the buffer comment string and
 -- enables incremental selection for plain-text editing.
--- @module ftplugin.strudel
+---@module 'ftplugin.strudel'
 
 local ok, strdl = pcall(require, 'strdl')
 if ok then

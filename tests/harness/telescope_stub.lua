@@ -7,7 +7,7 @@
 -- finder, picker and previewer specs, mapped actions, selection and extension
 -- registration; `restore` reinstates the prior `package.loaded` entries so the
 -- gating suite never needs real Telescope.
--- @module tests.harness.telescope_stub
+---@module 'tests.harness.telescope_stub'
 
 local M = {}
 
@@ -28,12 +28,12 @@ local MODULES = {
 -- supplies fakes for the extension registry, picker, finder, config sorter,
 -- previewer, actions and selection state. The fake picker's `find` invokes
 -- `attach_mappings`, records each mapping and returns the state table.
--- @param entries any[] Candidate entries used by `get_selected_entry`;
+---@param entries any[] Candidate entries used by `get_selected_entry`;
 --   defaults to an empty list.
--- @return table State with `entries`, `selected`, `maps`, `extension`,
+---@return table State with `entries`, `selected`, `maps`, `extension`,
 --   `loaded`, `finder`, `picker`, `previewer`, `found`, `default`, `closed`
 --   and `previous` fields.
--- @note Mutates `package.loaded`; pair with `M.restore`.
+---@note Mutates `package.loaded`; pair with `M.restore`.
 function M.install(entries)
   local state = {
     entries = entries or {},
@@ -126,8 +126,9 @@ function M.install(entries)
 end
 
 --- Reinstate the `package.loaded` entries captured by `install`.
--- @param table|nil state State returned by `install`; nil is a no-op.
--- @note Mutates `package.loaded` for every module in `MODULES`.
+---@param state table|nil State returned by `install`; nil is a no-op.
+---@note Mutates `package.loaded` for every module in `MODULES`.
+---@return nil Nothing; the function acts through side effects.
 function M.restore(state)
   if not state then
     return

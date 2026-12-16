@@ -6,7 +6,7 @@
 -- browser or `strdl://visual/draw|hydra|native` window is involved.
 -- Specs use deterministic local fakes only: no real browser, visible window,
 -- network or telemetry.
--- @module tests.visualization.scheduler
+---@module 'tests.visualization.scheduler_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -19,11 +19,11 @@ local scheduler = require('strdl.visualization.core.scheduler')
 --
 -- Returns the scheduler state, the timer map and a probe closure exposing frame
 -- and error counts. `overrides` may replace any injected callback.
--- @param overrides table|nil Optional callbacks applied after the defaults.
--- @return table Scheduler state created by `scheduler.new`.
--- @return table Map of timer id to callback.
--- @return function Probe returning `(frames, errors)`.
--- @private
+---@param overrides table|nil Optional callbacks applied after the defaults.
+---@return table Scheduler state created by `scheduler.new`.
+---@return table Map of timer id to callback.
+---@return function Probe returning `(frames, errors)`.
+---@private
 local function harness(overrides)
   local timers = {}
   local next_id = 0
@@ -53,9 +53,9 @@ end
 
 --- Fire one queued scheduler timer and remove it from the map.
 --
--- @param timers table Map of timer id to callback.
--- @return boolean True when a callback was invoked, false when empty.
--- @private
+---@param timers table Map of timer id to callback.
+---@return boolean True when a callback was invoked, false when empty.
+---@private
 local function tick(timers)
   local id, callback = next(timers)
   if not id then

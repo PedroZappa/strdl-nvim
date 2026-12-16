@@ -245,7 +245,7 @@ function emit(envelope) {
  * event listeners before closing the engine and browser.
  *
  * @param {object} resolved - Resolved helper options forwarded to createBrowser().
- * @param {{session: string}} context - Session context holding the session id.
+ * @param {string} [options.session] - Session id in the session object.
  * @returns {Promise<object>} Engine with delayed evaluate and full teardown.
  */
 const engineFactory = async (resolved, { session }) => {

@@ -5,7 +5,7 @@
 -- installs the pinned server and builds the pinned parser. This module is the
 -- sole installer: `setup()` and the test gate never call it (ADR-0023). npm
 -- may contact the registry after confirmation; no plugin telemetry is sent.
--- @module strdl.bootstrap
+---@module 'strdl.bootstrap'
 
 local M = {}
 
@@ -13,9 +13,10 @@ local config = require('strdl.config')
 local ts = require('strdl.ts')
 
 --- Emit a prefixed, titled strdl notification.
--- @param message string Message text without the plugin prefix.
--- @param level number|nil Vim log level; defaults to INFO.
--- @private
+---@param message string Message text without the plugin prefix.
+---@param level number|nil Vim log level; defaults to INFO.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function notify(message, level)
   vim.notify('strdl.nvim: ' .. message, level or vim.log.levels.INFO, { title = 'strdl.nvim' })
 end
@@ -24,8 +25,8 @@ end
 --
 -- All paths live under `stdpath('data')/strdl`, with npm tooling in the `npm`
 -- subdirectory and the LSP executable in `node_modules/.bin`.
--- @return table With `data`, `npm_prefix` and `lsp_bin` absolute paths.
--- @see strdl.bootstrap.lsp_bin
+---@return table With `data`, `npm_prefix` and `lsp_bin` absolute paths.
+---@see strdl.bootstrap.lsp_bin
 function M.paths()
   local data = vim.fs.joinpath(vim.fn.stdpath('data'), 'strdl')
   local npm_prefix = vim.fs.joinpath(data, 'npm')
@@ -42,8 +43,8 @@ end
 --
 -- Returns nil unless the pinned binary is executable. The LSP client and
 -- health report use this without changing the user's config or PATH.
--- @return string|nil Absolute path to the executable, or nil.
--- @see strdl.bootstrap.paths
+---@return string|nil Absolute path to the executable, or nil.
+---@see strdl.bootstrap.paths
 function M.lsp_bin()
   local bin = M.paths().lsp_bin
   return vim.fn.executable(bin) == 1 and bin or nil
@@ -55,8 +56,8 @@ end
 --
 -- The published server has no `--version` flag, so `package.json` is read
 -- instead; probing the binary would start a stdio session that never exits.
--- @return string|nil The `version` field, or nil when absent or unreadable.
--- @see strdl.bootstrap.plan
+---@return string|nil The `version` field, or nil when absent or unreadable.
+---@see strdl.bootstrap.plan
 function M.installed_version()
   if not M.lsp_bin() then
     return nil
@@ -79,9 +80,9 @@ end
 -- Compares the installed LSP version and parser status with the configured
 -- pins and probes required executables. This is a read-only calculation:
 -- nothing is installed.
--- @param installed_version string|nil Override for the LSP version; otherwise read from disk.
--- @return table With `lsp`, `parser` and `prerequisites` sub-tables.
--- @see strdl.bootstrap.run
+---@param installed_version string|nil Override for the LSP version; otherwise read from disk.
+---@return table With `lsp`, `parser` and `prerequisites` sub-tables.
+---@see strdl.bootstrap.run
 function M.plan(installed_version)
   local cfg = config.get() or config.defaults()
   local paths = M.paths()
@@ -112,8 +113,8 @@ function M.plan(installed_version)
 end
 
 --- Describe the pending installation in one human-readable string.
--- @return string Multi-line summary shown in the confirmation prompt.
--- @see strdl.bootstrap.run
+---@return string Multi-line summary shown in the confirmation prompt.
+---@see strdl.bootstrap.run
 function M.summary()
   local plan = M.plan()
   local lines = {
@@ -129,11 +130,11 @@ end
 --
 -- Disables npm update notices, audit and funding output, then waits
 -- synchronously for the process.
--- @param cmd string[] Command and arguments to execute.
--- @return number Process exit code.
--- @return string Standard output.
--- @return string Standard error.
--- @private
+---@param cmd string[] Command and arguments to execute.
+---@return number Process exit code.
+---@return string Standard output.
+---@return string Standard error.
+---@private
 local function default_runner(cmd)
   local result = vim.system(cmd, {
     text = true,
@@ -147,9 +148,9 @@ local function default_runner(cmd)
 end
 
 --- Build the human-readable bootstrap result message.
--- @param result table Bootstrap result with `ok` and per-tool state.
--- @return string One line per tool with its pin and status.
--- @private
+---@param result table Bootstrap result with `ok` and per-tool state.
+---@return string One line per tool with its pin and status.
+---@private
 local function message_for(result)
   local lines = { result.ok and 'Bootstrap complete' or 'Bootstrap failed' }
   if result.lsp.installed then
@@ -174,10 +175,10 @@ end
 -- the LSP client on success. Every step is injectable for deterministic tests.
 -- Never called from `setup()` or the test gate (ADR-0023). Notifications are
 -- emitted and npm may contact the registry, but no plugin telemetry is sent.
--- @param opts table|nil Options: `assume_yes`, `plan`, `runner`, `parser_install`, `restart`, `verify_lsp`, `mkdir`.
--- @return table Result with `ok`, per-tool state and `message`, or `pending` when awaiting confirmation.
--- @see strdl.bootstrap.plan
--- @see strdl.bootstrap.summary
+---@param opts table|nil Options: `assume_yes`, `plan`, `runner`, `parser_install`, `restart`, `verify_lsp`, `mkdir`.
+---@return table Result with `ok`, per-tool state and `message`, or `pending` when awaiting confirmation.
+---@see strdl.bootstrap.plan
+---@see strdl.bootstrap.summary
 function M.run(opts)
   opts = opts or {}
   local plan = opts.plan or M.plan()
@@ -202,8 +203,8 @@ function M.run(opts)
   -- the installed binary, installs the parser, restarts the LSP on success and
   -- notifies the final outcome. Mutates the filesystem and may spawn npm and
   -- tree-sitter processes.
-  -- @return table Final result with `ok`, per-tool state and `message`.
-  -- @private
+  ---@return table Final result with `ok`, per-tool state and `message`.
+  ---@private
   local function execute()
     local missing = {}
     for name, present in pairs(plan.prerequisites) do

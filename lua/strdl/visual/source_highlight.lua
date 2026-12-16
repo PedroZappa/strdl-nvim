@@ -5,7 +5,7 @@
 -- text, opens a window, or requires the Editor Engine (ADR-0045). Active notes
 -- come from `pattern_events` ranges resolved through `strdl.source_map` and are
 -- applied as bounded decorations via `strdl.editor.decorations`.
--- @module strdl.visual.source_highlight
+---@module 'strdl.visual.source_highlight'
 
 local M = {}
 
@@ -62,9 +62,9 @@ local state = {
 }
 
 --- Build a deduplication key for a decoration entry.
--- @param entry table Entry with `row`, `col`, `end_row` and `end_col`.
--- @return string Colon-joined four-coordinate key.
--- @private
+---@param entry table Entry with `row`, `col`, `end_row` and `end_col`.
+---@return string Colon-joined four-coordinate key.
+---@private
 local function entry_key(entry)
   return table.concat({
     tostring(entry.row), tostring(entry.col),
@@ -76,9 +76,9 @@ end
 --
 -- Accepts hex (`#rgb`/`#rrggbb`) and plain alphabetic colour names up to 32
 -- characters; rejects empty, overlong and malformed values.
--- @param value any Candidate colour.
--- @return string|nil The accepted colour, or nil when invalid.
--- @private
+---@param value any Candidate colour.
+---@return string|nil The accepted colour, or nil when invalid.
+---@private
 local function valid_color(value)
   if type(value) ~= 'string' or value == '' or #value > MAX_COLOR_LENGTH then
     return nil
@@ -98,9 +98,9 @@ end
 -- Expands 3-digit hex, resolves named colours through `nvim_get_color_by_name`,
 -- computes relative luminance and chooses the contrasting foreground. Falls
 -- back to white for an unresolvable colour.
--- @param color string Hex or named background colour.
--- @return string '#000000' on light backgrounds, '#ffffff' otherwise.
--- @private
+---@param color string Hex or named background colour.
+---@return string '#000000' on light backgrounds, '#ffffff' otherwise.
+---@private
 local function foreground_for(color)
   local rgb
   local hex = color:match('^#(%x+)$')
@@ -120,9 +120,9 @@ local function foreground_for(color)
   --- Convert an 8-bit colour channel to linear sRGB.
   --
   -- Helper used by `foreground_for` for the luminance calculation.
-  -- @param value number Channel value in 0-255.
-  -- @return number Linearised channel value.
-  -- @private
+  ---@param value number Channel value in 0-255.
+  ---@return number Linearised channel value.
+  ---@private
   local function channel(value)
     local srgb = value / 255
     if srgb <= 0.03928 then
@@ -146,10 +146,10 @@ end
 -- Reuses a group already created for the same colour; creates a new, bounded
 -- `state.highlight`-prefixed group once per distinct colour. Falls back to the
 -- default group on invalid colours or when the 32-group cap is reached.
--- @param color string|nil Hap colour.
--- @return string Highlight group name safe for a decoration.
--- @note Side effect: may define a global highlight group via `nvim_set_hl`.
--- @private
+---@param color string|nil Hap colour.
+---@return string Highlight group name safe for a decoration.
+---@note Side effect: may define a global highlight group via `nvim_set_hl`.
+---@private
 local function group_for(color)
   local name = state.highlight
   local chosen = valid_color(color)
@@ -176,8 +176,9 @@ end
 --
 -- Uses `DEFAULT_BG` with a contrasting foreground and `default = true`, so a
 -- user's own `StrdlVisualSource` highlight takes precedence.
--- @note Side effect: defines the global `state.highlight` group.
--- @private
+---@note Side effect: defines the global `state.highlight` group.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_default_group()
   pcall(vim.api.nvim_set_hl, 0, state.highlight, {
     bg = DEFAULT_BG, fg = foreground_for(DEFAULT_BG), bold = true, default = true,
@@ -188,9 +189,9 @@ end
 --
 -- Clears decorations for the provider from the given buffer (or the tracked
 -- one) and empties the entry and dropped counters. Safe on invalid buffers.
--- @param bufnr bufnr|nil Buffer to clear; defaults to the tracked buffer.
--- @return boolean Always true.
--- @note Side effect: removes decorations; mutates `state.entries`/`dropped`.
+---@param bufnr bufnr|nil Buffer to clear; defaults to the tracked buffer.
+---@return boolean Always true.
+---@note Side effect: removes decorations; mutates `state.entries`/`dropped`.
 function M.clear(bufnr)
   if not bufnr then
     if state.scheduler then
@@ -212,8 +213,8 @@ function M.clear(bufnr)
 end
 
 --- Unsubscribe from the runtime session.
--- @return boolean Always true.
--- @note Side effect: calls the stored unsubscribe callback and clears it.
+---@return boolean Always true.
+---@note Side effect: calls the stored unsubscribe callback and clears it.
 function M.detach()
   if state.unsubscribe then
     pcall(state.unsubscribe)
@@ -228,9 +229,9 @@ end
 -- Detaches first, then subscribes and routes `pattern_events` to `ingest`.
 -- Helper callbacks can be fast events, so ingestion is deferred to the main
 -- loop when needed. Non-conforming sessions are ignored.
--- @param session table|nil Session exposing `subscribe_events`.
--- @return boolean True when a subscription was established.
--- @see strdl.visual.source_highlight.ingest
+---@param session table|nil Session exposing `subscribe_events`.
+---@return boolean True when a subscription was established.
+---@see strdl.visual.source_highlight.ingest
 function M.attach(session)
   M.detach()
   if type(session) ~= 'table' or type(session.subscribe_events) ~= 'function' then
@@ -257,10 +258,10 @@ end
 --
 -- Requires a valid tracked buffer, a single-row range and columns within that
 -- line. Used to reject stale or malformed ranges.
--- @param range table|nil Range with `start_row`, `end_row`, `start_col` and
+---@param range table|nil Range with `start_row`, `end_row`, `start_col` and
 --   `end_col`.
--- @return boolean True when the range can be decorated.
--- @private
+---@return boolean True when the range can be decorated.
+---@private
 local function in_buffer(range)
   if type(range) ~= 'table' or not vim.api.nvim_buf_is_valid(state.bufnr) then
     return false
@@ -284,9 +285,9 @@ end
 -- Compares the resolved specs with the last applied set so a token that keeps
 -- sounding is not cleared and recreated between updates. Empty sets still
 -- clear the provider namespace.
--- @param entries table[] Decoration specs to apply.
--- @return number Number of entries in the set.
--- @private
+---@param entries table[] Decoration specs to apply.
+---@return number Number of entries in the set.
+---@private
 local function apply_entries(entries)
   local unchanged = #entries > 0 and #entries == #state.entries
   if unchanged then
@@ -312,7 +313,8 @@ local function apply_entries(entries)
 end
 
 --- Start the bounded current-token update loop for timed batches.
--- @private
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function start_scheduler()
   if state.scheduler then return end
   state.scheduler = scheduler.new({
@@ -332,8 +334,8 @@ end
 -- shorter than the 12 fps event poll without any extra protocol traffic. The
 -- playhead is absolute in cycles and advances at a smoothed cycle rate; it is
 -- never rebased to a batch's relative phase, which used to make the mark jump.
--- @param now number|nil Millisecond clock; defaults to the injected clock.
--- @return number Number of decorations applied (one per simultaneous token).
+---@param now number|nil Millisecond clock; defaults to the injected clock.
+---@return number Number of decorations applied (one per simultaneous token).
 function M.tick(now)
   if not state.enabled or #state.cached_events == 0 then return 0 end
   if type(now) ~= 'number' then now = state.now() end
@@ -388,9 +390,9 @@ end
 -- resolved buffer, clearing them when nothing is active. An identical set of
 -- entries is not reapplied, so a token that keeps sounding does not flicker
 -- between polls.
--- @param batch table Batch of pattern events from the helper.
--- @return number Number of decoration entries applied.
--- @note Side effect: applies or clears decorations; mutates tracked entries
+---@param batch table Batch of pattern events from the helper.
+---@return number Number of decoration entries applied.
+---@note Side effect: applies or clears decorations; mutates tracked entries
 --   and the dropped counter.
 function M.ingest(batch)
   if not state.enabled then
@@ -479,8 +481,9 @@ end
 -- Watches `StrdlEvalPre` to record the evaluated buffer, `StrdlStatusChanged`
 -- to attach on ready and clear/detach on stop states, and `VimLeavePre` for
 -- cleanup. Idempotent through a cleared augroup.
--- @note Side effect: creates the `strdl_source_highlight` augroup.
--- @private
+---@note Side effect: creates the `strdl_source_highlight` augroup.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function install_autocmds()
   state.augroup = vim.api.nvim_create_augroup('strdl_source_highlight', { clear = true })
   vim.api.nvim_create_autocmd('User', {
@@ -521,11 +524,11 @@ end
 -- when `opts.enable == true`. Allows injection of decorations and source_map
 -- for tests, resolves the base highlight name and entry cap, defines the
 -- default group, installs autocmds and attaches to a session.
--- @param opts table|nil Options: `enable`, `decorations`, `source_map`,
+---@param opts table|nil Options: `enable`, `decorations`, `source_map`,
 --   `highlight`, `max_entries`, `session`, `fps`, and injectable `now`,
 --   `set_timer`, `clear_timer` and `fast_event` hooks for tests.
--- @return boolean Whether the subsystem was enabled.
--- @see strdl.visual.source_highlight.set_enabled
+---@return boolean Whether the subsystem was enabled.
+---@see strdl.visual.source_highlight.set_enabled
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   state.setup_opts = opts
@@ -561,8 +564,8 @@ end
 --
 -- Disabling shuts the subsystem down; enabling reuses saved setup options and
 -- the current runtime instance so it can be toggled after startup.
--- @param enabled boolean `true` enables the subsystem.
--- @return boolean The resulting enabled state.
+---@param enabled boolean `true` enables the subsystem.
+---@return boolean The resulting enabled state.
 function M.set_enabled(enabled)
   if enabled ~= true then
     return M.shutdown()
@@ -577,7 +580,7 @@ function M.set_enabled(enabled)
 end
 
 --- Report source-highlight state.
--- @return table Status with `enable`, `provider`, `bufnr`, `entries`,
+---@return table Status with `enable`, `provider`, `bufnr`, `entries`,
 --   `dropped`, `highlight` and `attached`.
 function M.status()
   return {
@@ -595,8 +598,8 @@ end
 --
 -- Deletes the augroup, detaches from the session and clears decorations and
 -- tracked state. Idempotent.
--- @return boolean Always true.
--- @note Side effect: removes autocmds and decorations.
+---@return boolean Always true.
+---@note Side effect: removes autocmds and decorations.
 function M.shutdown()
   if state.scheduler then
     scheduler.stop(state.scheduler)

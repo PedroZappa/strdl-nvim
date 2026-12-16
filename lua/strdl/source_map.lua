@@ -4,7 +4,7 @@
 -- converts Strudel source offsets into buffer positions for visual consumers.
 -- Owned by no single visual module. Anchors are cleared on `VimLeavePre` and
 -- can be dropped per session or globally.
--- @module strdl.source_map
+---@module 'strdl.source_map'
 
 local M = {}
 
@@ -22,10 +22,10 @@ local latest = nil
 -- anchor backed by an extmark keeps pointing at the evaluated code after edits.
 -- The row is clamped to the current buffer; placement failures return nil so
 -- callers fall back to the stored numeric row.
--- @param bufnr bufnr Buffer holding the evaluated code.
--- @param row number Zero-based row to mark.
--- @return number|nil Extmark id, or nil when placement fails.
--- @private
+---@param bufnr bufnr Buffer holding the evaluated code.
+---@param row number Zero-based row to mark.
+---@return number|nil Extmark id, or nil when placement fails.
+---@private
 local function place_anchor(bufnr, row)
   local count = vim.api.nvim_buf_line_count(bufnr)
   local target = math.max(0, math.min(math.floor(row), count - 1))
@@ -37,10 +37,10 @@ local function place_anchor(bufnr, row)
 end
 
 --- Remove an anchor's extmarks.
--- @param anchor table|nil Anchor whose code, range and per-line marks are removed.
--- @return boolean Always true.
--- @note Side effect: deletes extmarks from the anchor's buffer.
--- @private
+---@param anchor table|nil Anchor whose code, range and per-line marks are removed.
+---@return boolean Always true.
+---@note Side effect: deletes extmarks from the anchor's buffer.
+---@private
 local function drop_marks(anchor)
   if type(anchor) ~= 'table' then
     return true
@@ -66,11 +66,11 @@ local function drop_marks(anchor)
 end
 
 --- Read an extmark's current row.
--- @param bufnr bufnr Buffer holding the mark.
--- @param id number|nil Extmark id.
--- @param fallback number Row to use when the mark is gone.
--- @return number Current zero-based row, or `fallback`.
--- @private
+---@param bufnr bufnr Buffer holding the mark.
+---@param id number|nil Extmark id.
+---@param fallback number Row to use when the mark is gone.
+---@return number Current zero-based row, or `fallback`.
+---@private
 local function mark_row(bufnr, id, fallback)
   if type(id) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     return fallback
@@ -87,10 +87,10 @@ end
 -- Edits above the evaluated code move the extmarks but leave numeric rows
 -- behind. Both the code start and the evaluated range are refreshed in place
 -- so every consumer of `resolve` sees the current buffer positions.
--- @param anchor table|nil Anchor to refresh.
--- @return table|nil The same anchor, or nil when none was supplied.
--- @note Side effect: mutates `code_start_row`, `range.start_row` and `range.end_row`.
--- @private
+---@param anchor table|nil Anchor to refresh.
+---@return table|nil The same anchor, or nil when none was supplied.
+---@note Side effect: mutates `code_start_row`, `range.start_row` and `range.end_row`.
+---@private
 local function refresh_anchor(anchor)
   if type(anchor) ~= 'table' or not vim.api.nvim_buf_is_valid(anchor.bufnr) then
     return anchor
@@ -119,9 +119,9 @@ end
 -- keeps offsets attached to their original line when lines are inserted inside
 -- the evaluated range. The anchor is stored under its session and as the global
 -- latest; invalid input changes nothing.
--- @param table data Eval payload with `bufnr`, `range`, optional `session` and `code`.
--- @return boolean True when the anchor was recorded.
--- @note Side effect: replaces the session's row-following anchor extmarks.
+---@param data table Eval payload with `bufnr`, `range`, optional `session` and `code`.
+---@return boolean True when the anchor was recorded.
+---@note Side effect: replaces the session's row-following anchor extmarks.
 function M.note_eval(data)
   if type(data) ~= 'table' or type(data.bufnr) ~= 'number'
     or type(data.range) ~= 'table' or not vim.api.nvim_buf_is_valid(data.bufnr) then
@@ -179,8 +179,8 @@ end
 -- explicit `opts.bufnr`, is treated as unavailable.
 -- Rows are synchronised with the anchor's extmarks before returning, so edits
 -- above the evaluated code keep every consumer on the current buffer rows.
--- @param table|nil opts Options: `session` string and `bufnr` buffer filter.
--- @return table|nil The resolved anchor, or nil when none is valid.
+---@param opts table|nil Options: `session` string and `bufnr` buffer filter.
+---@return table|nil The resolved anchor, or nil when none is valid.
 function M.resolve(opts)
   opts = type(opts) == 'table' and opts or {}
   local anchor = opts.session and anchors[opts.session] or latest
@@ -198,9 +198,9 @@ end
 -- are byte indices, so non-ASCII text is converted rather than charged as one
 -- byte per unit. Offsets that do not resolve are rejected.
 --- Count a line's UTF-16 code units, matching the helper's source offsets.
--- @param string line Buffer line text.
--- @return number UTF-16 length, or the byte length when no Neovim helper exists.
--- @private
+---@param line string Buffer line text.
+---@return number UTF-16 length, or the byte length when no Neovim helper exists.
+---@private
 local function utf16_length(line)
   if type(vim.str_utfindex) == 'function' then
     local ok, length = pcall(vim.str_utfindex, line, #line, true)
@@ -212,10 +212,10 @@ local function utf16_length(line)
 end
 
 --- Convert a UTF-16 column within a line into a byte column for extmarks.
--- @param string line Buffer line text.
--- @param number column UTF-16 offset from the line start.
--- @return number Byte column clamped to the line length.
--- @private
+---@param line string Buffer line text.
+---@param column number UTF-16 offset from the line start.
+---@return number Byte column clamped to the line length.
+---@private
 local function byte_column(line, column)
   if type(vim.str_byteindex) == 'function' then
     local ok, byte = pcall(vim.str_byteindex, line, math.max(0, math.floor(column)), true)
@@ -231,11 +231,11 @@ end
 -- Uses the code text recorded at evaluation time, not the current buffer, so
 -- offsets stay attached to the right code line when lines are inserted inside
 -- the evaluated range. A trailing offset resolves to the end of its line.
--- @param string[] code_lines Original evaluated code lines.
--- @param number offset Source offset in UTF-16 units.
--- @return number|nil One-based code line index, or nil when unresolved.
--- @return number|nil UTF-16 column within that line, or nil when unresolved.
--- @private
+---@param code_lines string[] Original evaluated code lines.
+---@param offset number Source offset in UTF-16 units.
+---@return number|nil One-based code line index, or nil when unresolved.
+---@return number|nil UTF-16 column within that line, or nil when unresolved.
+---@private
 local function code_line_position(code_lines, offset)
   local consumed = 0
   for index, line in ipairs(code_lines) do
@@ -252,12 +252,12 @@ end
 --
 -- Walks lines from `base_row`, charging one UTF-16 unit per line break. Offsets
 -- that fall outside the supplied lines are rejected instead of guessed.
--- @param string[] lines Buffer lines starting at `base_row`.
--- @param number base_row Zero-based row of the first line.
--- @param number offset Source offset in UTF-16 units relative to the code.
--- @return number|nil Zero-based buffer row, or nil when unresolved.
--- @return number|nil Byte column in that row, or nil when unresolved.
--- @private
+---@param lines string[] Buffer lines starting at `base_row`.
+---@param base_row number Zero-based row of the first line.
+---@param offset number Source offset in UTF-16 units relative to the code.
+---@return number|nil Zero-based buffer row, or nil when unresolved.
+---@return number|nil Byte column in that row, or nil when unresolved.
+---@private
 local function offset_to_position(lines, base_row, offset)
   local consumed = 0
   for index, line in ipairs(lines) do
@@ -279,11 +279,11 @@ end
 -- has per-code-line marks, offsets are resolved against the recorded code and
 -- each line is placed at its current row, so insertions above or inside the
 -- evaluated code keep tokens on their own lines.
--- @param table anchor Source anchor from `resolve` or `note_eval`.
--- @param number start_offset Inclusive source start offset.
--- @param number stop_offset Source stop offset; must be >= start.
--- @return table|nil Range with `start_row`, `start_col`, `end_row`, `end_col`.
--- @see strdl.source_map.offset_to_position
+---@param anchor table Source anchor from `resolve` or `note_eval`.
+---@param start_offset number Inclusive source start offset.
+---@param stop_offset number Source stop offset; must be >= start.
+---@return table|nil Range with `start_row`, `start_col`, `end_row`, `end_col`.
+---@see strdl.source_map.offset_to_position
 function M.locate(anchor, start_offset, stop_offset)
   if type(anchor) ~= 'table' or not vim.api.nvim_buf_is_valid(anchor.bufnr) then
     return nil
@@ -356,9 +356,9 @@ end
 --
 -- Convenience wrapper over `locate` that reads `start` and `end` from a
 -- Strudel source range table.
--- @param table anchor Source anchor to locate against.
--- @param table|nil source_range Event range with `start` and `end` offsets.
--- @return table|nil Buffer range, or nil for invalid input.
+---@param anchor table Source anchor to locate against.
+---@param source_range table|nil Event range with `start` and `end` offsets.
+---@return table|nil Buffer range, or nil for invalid input.
 function M.event_range(anchor, source_range)
   if type(source_range) ~= 'table' then
     return nil
@@ -371,9 +371,9 @@ end
 -- With no argument clears all anchors and the latest pointer. With a session
 -- name removes only that session's anchor, clearing `latest` when it pointed
 -- at the removed one.
--- @param string|nil session Session whose anchor should be removed.
--- @return boolean Always true.
--- @note Side effect: deletes the removed anchors' extmarks.
+---@param session string|nil Session whose anchor should be removed.
+---@return boolean Always true.
+---@note Side effect: deletes the removed anchors' extmarks.
 function M.clear(session)
   if session == nil then
     for _, anchor in pairs(anchors) do
@@ -397,7 +397,7 @@ end
 --
 -- Creates a dedicated augroup, records anchors from `StrdlEvalPre` user events
 -- and clears all anchors on `VimLeavePre`. Re-running replaces the augroup.
--- @return table The module table `M`.
+---@return table The module table `M`.
 function M.setup()
   vim.api.nvim_create_augroup(AUGROUP, { clear = true })
   vim.api.nvim_create_autocmd('User', {
@@ -422,7 +422,8 @@ end
 --
 -- Deletes the module augroup with `pcall` and clears stored state. Safe to
 -- call even when `setup` never ran.
--- @note Takes no parameters and returns nothing.
+---@note Takes no parameters and returns nothing.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   pcall(vim.api.nvim_del_augroup_by_name, AUGROUP)
   M.clear()
@@ -431,7 +432,7 @@ end
 --- Report the number of stored anchors and the latest one.
 --
 -- Read-only snapshot: no buffers or autocmds are touched.
--- @return table Fields `anchors` (count) and `latest` (buffer and session, or nil).
+---@return table Fields `anchors` (count) and `latest` (buffer and session, or nil).
 function M.status()
   local count = 0
   for _ in pairs(anchors) do

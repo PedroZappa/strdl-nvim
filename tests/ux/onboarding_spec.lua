@@ -4,7 +4,7 @@
 -- rendering and the opt-in text objects. Lessons and notices are local and
 -- non-modal; the spec emits no telemetry and never contacts the network, so
 -- results are deterministic and isolated from the user's configuration.
--- @module tests.ux.onboarding_spec
+---@module 'tests.ux.onboarding_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

@@ -4,7 +4,7 @@
 -- integration script to assert exact dependency pins, preserved AGPL licenses,
 -- same-origin loading and network-free behaviour. No browser or network access
 -- is used.
--- @module tests.unit.hydra_spec
+---@module 'tests.unit.hydra_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -13,10 +13,10 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 local test = require('tests.testutil')
 
 --- Read a local file into a string, failing loudly when it is missing.
--- @param path string Absolute path of the file to read.
--- @return string Full file contents.
--- @throws Raises an assertion error when the file cannot be opened.
--- @private
+---@param path string Absolute path of the file to read.
+---@return string Full file contents.
+---@throws Raises an assertion error when the file cannot be opened.
+---@private
 local function read(path)
   local file = assert(io.open(path, 'r'), 'missing Hydra artifact: ' .. path)
   local content = file:read('*a')
@@ -28,9 +28,9 @@ end
 --
 -- Opens the file read-only and closes it immediately; nothing is created or
 -- modified.
--- @param relative string Path relative to the repository root.
--- @return boolean True when the file exists and can be opened.
--- @private
+---@param relative string Path relative to the repository root.
+---@return boolean True when the file exists and can be opened.
+---@private
 local function exists(relative)
   local file = io.open(root .. '/' .. relative, 'r')
   if not file then

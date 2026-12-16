@@ -5,7 +5,7 @@
 -- insert at the cursor or show a read-only preview. Directories outside trusted
 -- roots follow the configured `trust_external` policy. Pick actions never
 -- evaluate Strudel code automatically.
--- @module strdl.snippets
+---@module 'strdl.snippets'
 
 local M = {}
 
@@ -37,8 +37,8 @@ local preview_win = nil
 --- Resolve the effective configuration table.
 --
 -- Falls back to canonical defaults before setup has run.
--- @return table The active configuration or plugin defaults.
--- @private
+---@return table The active configuration or plugin defaults.
+---@private
 local function cfg()
   return config.get() or config.defaults()
 end
@@ -47,9 +47,9 @@ end
 --
 -- Uses `vim.fs.abspath` when available and `fnamemodify(':p')` otherwise.
 -- Empty or non-string input yields nil.
--- @param string|nil path Path to normalize.
--- @return string|nil Absolute normalized path, or nil for empty input.
--- @private
+---@param path string|nil Path to normalize.
+---@return string|nil Absolute normalized path, or nil for empty input.
+---@private
 local function normalize_path(path)
   if type(path) ~= 'string' or path == '' then
     return nil
@@ -64,9 +64,10 @@ end
 --
 -- Appends `{ path, message }` to the module error list and notifies the user.
 -- Mutates module state; called for untrusted, missing or malformed snippets.
--- @param string path Snippet path implicated in the failure.
--- @param string message Reason the snippet was skipped.
--- @private
+---@param path string Snippet path implicated in the failure.
+---@param message string Reason the snippet was skipped.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function record_error(path, message)
   last_errors[#last_errors + 1] = { path = path, message = message }
   vim.notify('strdl.nvim snippet skipped (' .. path .. '): ' .. message, vim.log.levels.WARN, {
@@ -77,9 +78,9 @@ end
 --- Parse a comma-separated metadata tag string.
 --
 -- Trims whitespace and drops empty tags.
--- @param string|nil value Raw comma-separated tags.
--- @return string[] Trimmed, non-empty tags.
--- @private
+---@param value string|nil Raw comma-separated tags.
+---@return string[] Trimmed, non-empty tags.
+---@private
 local function split_tags(value)
   local tags = {}
   for tag in (value or ''):gmatch('[^,]+') do
@@ -95,9 +96,9 @@ end
 --
 -- Uses a workspace-relative id when the path is under the workspace root,
 -- otherwise the absolute path.
--- @param string path Absolute snippet path.
--- @return string Stable `snippet:`-prefixed identifier.
--- @private
+---@param path string Absolute snippet path.
+---@return string Stable `snippet:`-prefixed identifier.
+---@private
 local function stable_id(path)
   local root = workspace.root()
   local relative = root and path:sub(1, #root + 1) == root .. '/' and path:sub(#root + 2) or nil
@@ -109,11 +110,11 @@ end
 -- Recognizes `// @strdl key: value` and `-- @strdl key: value` headers with
 -- `title`, `tags` and `description` keys. A malformed header fails the whole
 -- entry. The display name falls back to the filename without its extension.
--- @param string path Snippet file path.
--- @param string[] lines Lines read from the snippet file.
--- @return table|nil Snippet entry, or nil on malformed metadata.
--- @return string|nil Error message when parsing failed.
--- @private
+---@param path string Snippet file path.
+---@param lines string[] Lines read from the snippet file.
+---@return table|nil Snippet entry, or nil on malformed metadata.
+---@return string|nil Error message when parsing failed.
+---@private
 local function parse_lines(path, lines)
   local meta = {}
   for _, line in ipairs(lines) do
@@ -145,10 +146,10 @@ end
 -- Normalizes CRLF to LF and ensures a trailing newline so the line iterator
 -- yields every source line. Returns an error string for unreadable or empty
 -- content.
--- @param string path Snippet file path.
--- @return table|nil Parsed snippet entry, or nil on failure.
--- @return string|nil Error message when reading or parsing failed.
--- @private
+---@param path string Snippet file path.
+---@return table|nil Parsed snippet entry, or nil on failure.
+---@return string|nil Error message when reading or parsing failed.
+---@private
 local function read_entry(path)
   local file = io.open(path, 'r')
   if not file then
@@ -175,8 +176,8 @@ end
 --
 -- Combines runtime-registered directories with `snippets.dirs` from the active
 -- configuration, normalizing paths and removing duplicates.
--- @return string[] Absolute, unique snippet directories.
--- @private
+---@return string[] Absolute, unique snippet directories.
+---@private
 local function configured_dirs()
   local current_cfg = cfg()
   local dirs = {}
@@ -197,10 +198,10 @@ end
 --
 -- Matches case-insensitively against name, path, description and every tag.
 -- An empty filter matches all entries.
--- @param table entry Snippet entry to test.
--- @param string|nil filter Filter text.
--- @return boolean True when any field matches.
--- @private
+---@param entry table Snippet entry to test.
+---@param filter string|nil Filter text.
+---@return boolean True when any field matches.
+---@private
 local function matches_filter(entry, filter)
   if not filter or filter == '' then
     return true
@@ -224,7 +225,7 @@ end
 --
 -- Each error is `{ path = string, message = string }`; the copy protects
 -- module state from caller mutation.
--- @return table[] Recorded snippet errors, possibly empty.
+---@return table[] Recorded snippet errors, possibly empty.
 function M.errors()
   return vim.deepcopy(last_errors)
 end
@@ -235,10 +236,10 @@ end
 -- against workspace trust via `accept_external`, which enforces the
 -- `trust_external` policy. Trusted paths are appended to the in-memory
 -- registry; nothing is written to configuration. Invalid input fails atomically.
--- @param string|string[] dirs Directory path or list of paths.
--- @return boolean True when all directories were accepted.
--- @return table|nil Error with `code` and `message` on failure.
--- @note External directories follow `trust_external`: `warn`, `allow` or `deny`.
+---@param dirs string|string[] Directory path or list of paths.
+---@return boolean True when all directories were accepted.
+---@return table|nil Error with `code` and `message` on failure.
+---@note External directories follow `trust_external`: `warn`, `allow` or `deny`.
 function M.register_dirs(dirs)
   if type(dirs) == 'string' then
     dirs = { dirs }
@@ -281,9 +282,9 @@ end
 -- reads `.strudel` and `.strdl` files, parses metadata and applies an optional
 -- literal filter. Untrusted, missing, unreadable or malformed files are
 -- recorded and notified rather than raising.
--- @param table|nil opts Options: `filter` string.
--- @return table[] Snippet entries, sorted by path and possibly empty.
--- @see strdl.snippets.errors
+---@param opts table|nil Options: `filter` string.
+---@return table[] Snippet entries, sorted by path and possibly empty.
+---@see strdl.snippets.errors
 function M.available(opts)
   opts = type(opts) == 'table' and opts or {}
   last_errors = {}
@@ -344,9 +345,9 @@ end
 --
 -- Accepts aliases such as `insert` and `preview` and defaults to
 -- `'new_buffer'`. Unknown values yield an `invalid_action` error table.
--- @param string|nil action Action name, or nil for the default.
--- @return string|nil Canonical action name, or nil when invalid.
--- @return table|nil Error with `code` and `message` on invalid input.
+---@param action string|nil Action name, or nil for the default.
+---@return string|nil Canonical action name, or nil when invalid.
+---@return table|nil Error with `code` and `message` on invalid input.
 function M.normalize_action(action)
   local name = ACTION_NAMES[action or 'new_buffer']
   if name then
@@ -357,8 +358,8 @@ end
 
 --- Format a snippet picker row as its display name.
 --
--- @param table|nil entry Snippet picker row.
--- @return string Entry name, or an empty string for nil input.
+---@param entry table|nil Snippet picker row.
+---@return string Entry name, or an empty string for nil input.
 function M.format_item(entry)
   return entry and entry.name or ''
 end
@@ -367,8 +368,8 @@ end
 --
 -- Accepts an action name or an action table and renders its key and label.
 -- Unknown actions produce an empty string.
--- @param string|table|nil action Action name or row.
--- @return string Formatted picker label, or `''` when unknown.
+---@param action string|table|nil Action name or row.
+---@return string Formatted picker label, or `''` when unknown.
 function M.format_action(action)
   local value = type(action) == 'table' and action.action or action
   local name = M.normalize_action(value)
@@ -385,9 +386,9 @@ end
 -- Passes table entries with a string `path` through unchanged. A string is
 -- normalized to an entry with its path, basename name and no prepared lines.
 -- Other values yield nil.
--- @param string|table|nil value Picker selection.
--- @return table|nil Snippet entry, or nil when the value cannot be used.
--- @private
+---@param value string|table|nil Picker selection.
+---@return table|nil Snippet entry, or nil when the value cannot be used.
+---@private
 local function entry_from(value)
   if type(value) == 'table' and type(value.path) == 'string' then
     return value
@@ -406,10 +407,10 @@ end
 -- Revalidates workspace trust before reading. Uses prepared lines when the
 -- entry carries them, otherwise parses the file from disk. Returns an error
 -- table for untrusted or unreadable paths.
--- @param table entry Snippet entry carrying a `path`.
--- @return string[]|nil Lines, or nil on failure.
--- @return table|nil Error with `code` and `message` on failure.
--- @private
+---@param entry table Snippet entry carrying a `path`.
+---@return string[]|nil Lines, or nil on failure.
+---@return table|nil Error with `code` and `message` on failure.
+---@private
 local function entry_lines(entry)
   local readable, trust_err = workspace.ensure_readable(entry.path, 'snippet_load')
   if not readable then
@@ -429,8 +430,9 @@ end
 --
 -- Sets `vim.bo.filetype` to `filetype` from configuration, defaulting to
 -- `'strudel'`.
--- @param bufnr bufnr Target buffer.
--- @private
+---@param bufnr bufnr Target buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function set_filetype(bufnr)
   local current_cfg = cfg()
   vim.bo[bufnr].filetype = current_cfg.filetype or 'strudel'
@@ -441,8 +443,9 @@ end
 -- Uses `vim.lsp.get_clients`, filters clients by the configured Strudel
 -- filetype and attaches each with `pcall`. Missing LSP APIs or client lookup
 -- failures are no-ops so snippets work without an LSP.
--- @param bufnr bufnr Target buffer.
--- @private
+---@param bufnr bufnr Target buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function attach_lsp(bufnr)
   if type(vim.lsp.get_clients) ~= 'function' or type(vim.lsp.buf_attach_client) ~= 'function' then
     return
@@ -465,11 +468,11 @@ end
 -- Creates a listed buffer named after the snippet path, fills it, applies the
 -- Strudel filetype, runs filetype setup and attaches LSP clients. Does not
 -- evaluate the snippet.
--- @param table entry Snippet entry carrying a `path`.
--- @param string[] lines Source lines to insert.
--- @return bufnr The newly created buffer number.
--- @note Snippet pick actions never evaluate automatically.
--- @private
+---@param entry table Snippet entry carrying a `path`.
+---@param lines string[] Source lines to insert.
+---@return bufnr The newly created buffer number.
+---@note Snippet pick actions never evaluate automatically.
+---@private
 local function open_new_buffer(entry, lines)
   local bufnr = vim.api.nvim_create_buf(true, false)
   vim.api.nvim_buf_set_name(bufnr, entry.path)
@@ -485,12 +488,12 @@ end
 -- Requires a valid target buffer; otherwise returns an `invalid_bufnr` error.
 -- Places the lines at the cursor and moves it to the end of the inserted text.
 -- Only text is inserted; nothing is evaluated.
--- @param table entry Snippet entry (used for path metadata only).
--- @param string[] lines Source lines to insert.
--- @param bufnr bufnr Target buffer.
--- @return boolean True when text was inserted.
--- @return table|nil `invalid_bufnr` error on an invalid buffer.
--- @private
+---@param entry table Snippet entry (used for path metadata only).
+---@param lines string[] Source lines to insert.
+---@param bufnr bufnr Target buffer.
+---@return boolean True when text was inserted.
+---@return table|nil `invalid_bufnr` error on an invalid buffer.
+---@private
 local function insert_at_cursor(entry, lines, bufnr)
   if not bufnr or not vim.api.nvim_buf_is_valid(bufnr) then
     return false, { code = 'invalid_bufnr', message = 'insert requires a valid buffer' }
@@ -515,11 +518,11 @@ end
 -- Reuses a scratch buffer named after the snippet, marks it `nofile` and
 -- non-modifiable, and opens a non-focusing rounded float. A previous preview
 -- float is closed first. Nothing is evaluated.
--- @param table entry Snippet entry carrying a `path`.
--- @param string[] lines Source lines to display.
--- @return table Result with `bufnr` and `win` fields; `win` may be nil.
--- @note Snippet pick actions never evaluate automatically.
--- @private
+---@param entry table Snippet entry carrying a `path`.
+---@param lines string[] Source lines to display.
+---@return table Result with `bufnr` and `win` fields; `win` may be nil.
+---@note Snippet pick actions never evaluate automatically.
+---@private
 local function preview_only(entry, lines)
   local name = 'strdl://snippet-preview/' .. vim.fs.basename(entry.path)
   local bufnr
@@ -562,9 +565,9 @@ end
 --
 -- Coerces the selection into an entry, then resolves lines through
 -- `entry_lines`, rechecking trust and readability.
--- @param string|table|nil entry Picker selection or path.
--- @return string[]|nil Source lines, or nil on failure.
--- @return table|nil Error with `code` and `message` on failure.
+---@param entry string|table|nil Picker selection or path.
+---@return string[]|nil Source lines, or nil on failure.
+---@return table|nil Error with `code` and `message` on failure.
 function M.preview_lines(entry)
   local candidate = entry_from(entry)
   if not candidate then
@@ -578,11 +581,11 @@ end
 -- Validates the entry, action name and line list, then dispatches to the
 -- new-buffer, insert-at-cursor or preview-only implementation. No action
 -- evaluates the snippet.
--- @param string|table|nil entry Picker selection or path.
--- @param string[] lines Source lines to apply.
--- @param table|nil opts Options: `action` string, `bufnr` target buffer.
--- @return any Action result, or `false, err` on validation failure.
--- @note Snippet pick actions never evaluate automatically.
+---@param entry string|table|nil Picker selection or path.
+---@param lines string[] Source lines to apply.
+---@param opts table|nil Options: `action` string, `bufnr` target buffer.
+---@return any Action result, or `false, err` on validation failure.
+---@note Snippet pick actions never evaluate automatically.
 function M.apply_lines(entry, lines, opts)
   opts = type(opts) == 'table' and opts or {}
   local candidate = entry_from(entry)
@@ -610,10 +613,10 @@ end
 --
 -- Resolves lines through `preview_lines`, then delegates to `apply_lines`.
 -- Failures return `false` with an error table rather than raising.
--- @param string|table|nil entry Picker selection or path.
--- @param table|nil opts Options: `action` string, `bufnr` target buffer.
--- @return any Action result, or `false, err` when reading fails.
--- @note Snippet pick actions never evaluate automatically.
+---@param entry string|table|nil Picker selection or path.
+---@param opts table|nil Options: `action` string, `bufnr` target buffer.
+---@return any Action result, or `false, err` when reading fails.
+---@note Snippet pick actions never evaluate automatically.
 function M.load(entry, opts)
   local candidate = entry_from(entry)
   if not candidate then
@@ -633,10 +636,10 @@ end
 -- notice and returns false. When `opts.action` is absent the user chooses an
 -- action first. Successful loads record a recent workspace item unless
 -- `record_recent` is false.
--- @param table|nil opts Options: `source`, `prompt`, `filter`, `bufnr`,
+---@param opts table|nil Options: `source`, `prompt`, `filter`, `bufnr`,
 --   `action`, `empty_message`, `record_recent`.
--- @return boolean True when the picker was opened.
--- @see strdl.snippets.pick
+---@return boolean True when the picker was opened.
+---@see strdl.snippets.pick
 function M.fallback_pick(opts)
   opts = type(opts) == 'table' and opts or {}
   local source = opts.source or M
@@ -659,9 +662,9 @@ function M.fallback_pick(opts)
   --
   -- Delegates to the source module's `load` and records the entry only when
   -- loading did not return false and recording was not disabled.
-  -- @param table entry Selected picker row.
-  -- @param string action Action name to apply.
-  -- @private
+  ---@param entry table Selected picker row.
+  ---@param action string Action name to apply.
+  ---@private
   local function load_entry(entry, action)
     local result = source.load(entry, { action = action, bufnr = source_bufnr })
     if result ~= false and opts.record_recent ~= false then
@@ -673,8 +676,8 @@ function M.fallback_pick(opts)
   --
   -- Uses `vim.ui.select` with the source's `format_item`; a cancelled prompt
   -- does nothing.
-  -- @param string action Action name to apply to the chosen entry.
-  -- @private
+  ---@param action string Action name to apply to the chosen entry.
+  ---@private
   local function choose_entry(action)
     vim.ui.select(entries, {
       prompt = prompt,
@@ -710,9 +713,9 @@ end
 --
 -- Delegates to the Telescope integration when available, otherwise to the
 -- built-in `vim.ui.select` fallback. Options pass through unchanged.
--- @param table|nil opts Options forwarded to the chosen picker.
--- @return any The chosen picker's result.
--- @see strdl.snippets.fallback_pick
+---@param opts table|nil Options forwarded to the chosen picker.
+---@return any The chosen picker's result.
+---@see strdl.snippets.fallback_pick
 function M.pick(opts)
   opts = type(opts) == 'table' and opts or {}
   local telescope = require('strdl.telescope')
@@ -726,7 +729,8 @@ end
 --
 -- Only loads the optional Telescope integration so it can register its picker.
 -- No directories are read and nothing is installed.
--- @param any _ Unused; kept for setup signature compatibility.
+---@param _ any Unused; kept for setup signature compatibility.
+---@return nil Nothing; the function acts through side effects.
 function M.setup(_)
   local telescope = require('strdl.telescope')
   telescope.load()
@@ -736,8 +740,9 @@ end
 --
 -- Drops registered directories and recorded errors and closes any open
 -- preview float. No configuration file is written.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 function M._reset()
   registered_dirs = {}
   last_errors = {}

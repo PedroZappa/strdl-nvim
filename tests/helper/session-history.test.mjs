@@ -20,6 +20,19 @@ const SESSIONS = ['dev', 'visual', 'sidebar'];
 const SHADA_OPTS = `'0,<0,/0,@0,f0,:100,s10`;
 
 /**
+ * Compare paths without depending on the platform separator.
+ *
+ * The launchers combine a Windows-style XDG state path with `/` segments, so
+ * the recorded argv can mix backslashes and forward slashes.
+ *
+ * @param {string} path - Path to normalize for comparison.
+ * @returns {string} Path with `/` separators.
+ */
+function portablePath(path) {
+  return path.replace(/\\/g, '/');
+}
+
+/**
  * Run a session launcher with a fake Neovim and capture its init file and argv.
  *
  * The fake executable records the full argument vector and copies the `-u`
@@ -79,7 +92,8 @@ export default [
         const index = args.indexOf('-i');
         assert.ok(index >= 0, `${session} passes -i to Neovim`);
         const path = args[index + 1];
-        assert.equal(path, join(stateHome, 'strdl-nvim', 'wizard-shada'),
+        assert.equal(portablePath(path),
+          portablePath(join(stateHome, 'strdl-nvim', 'wizard-shada')),
           `${session} uses the shared state path`);
         assert.ok(init.includes(`vim.opt.shada = "${SHADA_OPTS}"`),
           `${session} keeps only Ex command history`);

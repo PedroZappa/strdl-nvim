@@ -5,7 +5,7 @@
 -- Strudel's native frequency-scope steps: normalized bars with `pos`, `scale`
 -- and `lean` geometry. Defaults use the plugin/helper `-80..0` dB range and
 -- are configurable per call.
--- @module strdl.visualization.visualizers.spectrum
+---@module 'strdl.visualization.visualizers.spectrum'
 
 local M = {}
 
@@ -15,12 +15,12 @@ local M = {}
 --
 -- The plugin and helper use -80..0 dB while upstream defaults to -150..0, so
 -- `min` and `max` are configurable.
--- @field string color Bar color.
--- @field number scale Bar height scale.
--- @field number pos Baseline position as a fraction of canvas height.
--- @field number lean Horizontal lean applied with bar height.
--- @field number min Minimum dB value.
--- @field number max Maximum dB value.
+---@field string color Bar color.
+---@field number scale Bar height scale.
+---@field number pos Baseline position as a fraction of canvas height.
+---@field number lean Horizontal lean applied with bar height.
+---@field number min Minimum dB value.
+---@field number max Maximum dB value.
 M.DEFAULTS = {
   color = '#75baff',
   scale = 0.25,
@@ -34,10 +34,10 @@ M.DEFAULTS = {
 --
 -- Rejects non-numbers, NaN and both infinities so malformed helper values
 -- never reach bar geometry.
--- @param any value Candidate value.
--- @param any fallback Value returned when `value` is not finite.
--- @return any The finite value or `fallback`.
--- @private
+---@param value any Candidate value.
+---@param fallback any Value returned when `value` is not finite.
+---@return any The finite value or `fallback`.
+---@private
 local function number(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -47,11 +47,11 @@ local function number(value, fallback)
 end
 
 --- Clamp a number to an inclusive range.
--- @param number value Value to clamp.
--- @param number min Lower bound.
--- @param number max Upper bound.
--- @return number The clamped value.
--- @private
+---@param value number Value to clamp.
+---@param min number Lower bound.
+---@param max number Upper bound.
+---@return number The clamped value.
+---@private
 local function clamp(value, min, max)
   return math.max(min, math.min(max, value))
 end
@@ -60,10 +60,10 @@ end
 --
 -- Returns 0 for an inverted or empty range and clamps otherwise so malformed
 -- analyser values never produce negative or oversized bars.
--- @param number sample Analyser dB value.
--- @param number min Range floor.
--- @param number max Range ceiling.
--- @return number Normalized value in 0..1.
+---@param sample number Analyser dB value.
+---@param min number Range floor.
+---@param max number Range ceiling.
+---@return number Normalized value in 0..1.
 function M.normalized(sample, min, max)
   if max <= min then
     return 0
@@ -79,10 +79,10 @@ end
 -- `pos`, `scale` and `lean` geometry and the raw `db`/normalized metadata.
 -- Honours `width`, `height`, `color` and `background` from `opts` and returns
 -- backend-independent operations; no canvas is touched here.
--- @param table|nil samples Bounded analyser dB samples for one `_spectrum` call.
--- @param table|nil opts Frame options: `width`, `height`, `pos`, `scale`,
+---@param samples table|nil Bounded analyser dB samples for one `_spectrum` call.
+---@param opts table|nil Frame options: `width`, `height`, `pos`, `scale`,
 --   `lean`, `min`, `max`, `color`, `background`.
--- @return table Frame with `operations` and a `meta` summary.
+---@return table Frame with `operations` and a `meta` summary.
 function M.frame(samples, opts)
   opts = type(opts) == 'table' and opts or {}
   samples = type(samples) == 'table' and samples or {}

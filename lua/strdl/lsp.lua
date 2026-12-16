@@ -6,7 +6,7 @@
 -- and emits `StrdlStatusChanged` User autocmds on state transitions. Only
 -- features available in strudel-lsp-server@1.5.0 are exposed: post-v1 additions
 -- such as pull diagnostics and semantic-token deltas are explicitly disabled.
--- @module strdl.lsp
+---@module 'strdl.lsp'
 
 local M = {}
 
@@ -97,8 +97,8 @@ local state = 'disabled'
 local diagnostic_namespaces = {}
 
 --- Return the active configuration or canonical defaults.
--- @return table The live config from `strdl.config.get()`, or its defaults.
--- @private
+---@return table The live config from `strdl.config.get()`, or its defaults.
+---@private
 local function current_config()
   return config.get() or config.defaults()
 end
@@ -108,10 +108,10 @@ end
 -- Guards against non-client values and a missing `supports_method`, returning
 -- false instead of raising. The check is strict: only an explicit `true` counts
 -- as support, so mappings can be gated safely via `client:supports_method()`.
--- @param client client|any The LSP client to query.
--- @param method string LSP method name, e.g. `'textDocument/completion'`.
--- @return boolean True only when the client confirms support.
--- @private
+---@param client client|any The LSP client to query.
+---@param method string LSP method name, e.g. `'textDocument/completion'`.
+---@return boolean True only when the client confirms support.
+---@private
 local function supports(client, method)
   return type(client) == 'table'
     and type(client.supports_method) == 'function'
@@ -122,9 +122,9 @@ end
 --
 -- Accepts real functions and values with a `__call` metamethod. Used to detect
 -- the optional `vim.lsp.config` API before registering the client.
--- @param value any Candidate value.
--- @return boolean True when `value` is callable.
--- @private
+---@param value any Candidate value.
+---@return boolean True when `value` is callable.
+---@private
 local function callable(value)
   if type(value) == 'function' then
     return true
@@ -140,9 +140,10 @@ end
 -- component `'lsp'`, the new and previous states and session `'default'`.
 -- Autocmd errors are caught and reported as a non-modal warning so a failing
 -- listener never breaks LSP setup or attach.
--- @param next_state string The new LSP state, e.g. `'enabled'` or `'ready'`.
--- @note Mutates module-local `state`; returns nothing.
--- @private
+---@param next_state string The new LSP state, e.g. `'enabled'` or `'ready'`.
+---@note Mutates module-local `state`; returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function emit_status(next_state)
   local previous = state
   state = next_state
@@ -166,7 +167,8 @@ end
 -- Defines each `@lsp.*.strudel` highlight group with `default = true`, so
 -- user-defined highlights take precedence. Operates on the global highlight
 -- namespace and returns nothing.
--- @note Source data is the module-local `SEMANTIC_HIGHLIGHTS` table.
+---@note Source data is the module-local `SEMANTIC_HIGHLIGHTS` table.
+---@return nil Nothing; the function acts through side effects.
 function M.define_semantic_highlights()
   for _, entry in ipairs(SEMANTIC_HIGHLIGHTS) do
     local hl = vim.tbl_extend('force', entry[2], { default = true })
@@ -182,7 +184,7 @@ end
 -- diagnostics, folding, hover, code actions and semantic tokens with the exact
 -- static shapes the pinned server supports, including the v1 token types and
 -- modifiers and a full, non-delta semantic-token request.
--- @return table A fresh capabilities table for the client config.
+---@return table A fresh capabilities table for the client config.
 function M.client_capabilities()
   local capabilities = vim.lsp.protocol.make_client_capabilities()
 
@@ -248,10 +250,10 @@ end
 -- bootstrapped server binary when `cmd[1]` is the bare `strudel-lsp-server`,
 -- and attaches current `lsp_settings`, `client_capabilities` and an
 -- `on_attach` that delegates to `M.on_attach`.
--- @return table Client config with `name`, `cmd`, `filetypes`, `root_markers`,
+---@return table Client config with `name`, `cmd`, `filetypes`, `root_markers`,
 --   `settings`, `capabilities` and `on_attach`.
--- @see strdl.lsp.client_capabilities
--- @see strdl.lsp.on_attach
+---@see strdl.lsp.client_capabilities
+---@see strdl.lsp.on_attach
 function M.config()
   local cfg = current_config()
   local cmd = vim.deepcopy(cfg.lsp.cmd)
@@ -281,8 +283,8 @@ end
 -- to the `nvim.lsp.<name>.<id>` and `vim.lsp.<name>.<id>` namespaces Neovim
 -- registers, looked up without creating a new namespace. Invalid clients
 -- return nil rather than raising.
--- @param client client|any Client whose namespace is needed.
--- @return number|nil The diagnostic namespace id, or nil when not found.
+---@param client client|any Client whose namespace is needed.
+---@return number|nil The diagnostic namespace id, or nil when not found.
 function M.namespace_for(client)
   if type(client) ~= 'table' or client.id == nil then
     return nil
@@ -324,9 +326,9 @@ end
 -- Maps `virtual_text = 'current_line'` to Neovim's table form, then calls
 -- `vim.diagnostic.config` scoped to the client's namespace. Returns nil without
 -- touching global config when no namespace can be resolved.
--- @param client client The LSP client.
--- @return number|nil The namespace id when configuration was applied.
--- @private
+---@param client client The LSP client.
+---@return number|nil The namespace id when configuration was applied.
+---@private
 local function configure_diagnostics(client)
   local cfg = current_config().diagnostics
   local virtual_text = cfg.virtual_text
@@ -353,9 +355,10 @@ end
 -- Appends `noselect`, or installs `menuone,noselect,popup` when the option is
 -- empty, unless it is already present. Failures to read or set the buffer-local
 -- option are ignored so completion setup cannot break client attach.
--- @param bufnr bufnr Target buffer.
--- @note Mutates the buffer-local `completeopt` option.
--- @private
+---@param bufnr bufnr Target buffer.
+---@note Mutates the buffer-local `completeopt` option.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_no_preselect(bufnr)
   local ok, current = pcall(vim.api.nvim_get_option_value, 'completeopt', { buf = bufnr })
   if not ok or tostring(current):find('noselect', 1, true) then
@@ -371,10 +374,11 @@ end
 -- `textDocument/completion` and `vim.lsp.completion.enable` is available.
 -- Ensures `noselect`, sets the buffer's `omnifunc` and enables autotrigger
 -- completion through Neovim's built-in completion engine.
--- @param client client The LSP client.
--- @param bufnr bufnr Target buffer.
--- @note Mutates buffer-local `completeopt` and `omnifunc`.
--- @private
+---@param client client The LSP client.
+---@param bufnr bufnr Target buffer.
+---@note Mutates buffer-local `completeopt` and `omnifunc`.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function configure_completion(client, bufnr)
   local cfg = current_config().lsp
   if not cfg.completion.autotrigger or not supports(client, 'textDocument/completion') then
@@ -393,10 +397,11 @@ end
 -- No-op unless `lsp.folding == 'lsp'`, the client supports folding ranges and
 -- `vim.lsp.foldexpr` exists. Sets a window-local `foldexpr` on every window
 -- displaying the buffer.
--- @param client client The LSP client.
--- @param bufnr bufnr Target buffer.
--- @note Mutates window-local `foldexpr` for each window showing the buffer.
--- @private
+---@param client client The LSP client.
+---@param bufnr bufnr Target buffer.
+---@note Mutates window-local `foldexpr` for each window showing the buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function configure_folding(client, bufnr)
   local cfg = current_config().lsp
   if cfg.folding ~= 'lsp' or not supports(client, 'textDocument/foldingRange') then
@@ -415,9 +420,10 @@ end
 -- No-op when `lsp.semantic_tokens` is enabled, the client does not support
 -- `textDocument/semanticTokens/full`, or `vim.lsp.semantic_tokens.stop` is
 -- unavailable. Stops any running token request for the client and buffer.
--- @param client client The LSP client.
--- @param bufnr bufnr Target buffer.
--- @private
+---@param client client The LSP client.
+---@param bufnr bufnr Target buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function configure_semantic_tokens(client, bufnr)
   if current_config().lsp.semantic_tokens then
     return
@@ -436,9 +442,10 @@ end
 -- installs keymaps gated on the client's supported methods, applies the current
 -- diagnostic visibility and emits the `'ready'` status event. Intended as the
 -- `on_attach` callback in the client config.
--- @param client client The attaching LSP client.
--- @param bufnr bufnr The buffer the client attached to.
--- @see strdl.lsp.config
+---@param client client The attaching LSP client.
+---@param bufnr bufnr The buffer the client attached to.
+---@see strdl.lsp.config
+---@return nil Nothing; the function acts through side effects.
 function M.on_attach(client, bufnr)
   configure_diagnostics(client)
   configure_completion(client, bufnr)
@@ -453,7 +460,7 @@ end
 --
 -- Returns an empty list when `vim.lsp.get_clients` is unavailable; otherwise
 -- lists clients filtered by `M.NAME`. Read-only.
--- @return client[] Active `strudel_lsp` clients, possibly empty.
+---@return client[] Active `strudel_lsp` clients, possibly empty.
 function M.clients()
   if type(vim.lsp.get_clients) ~= 'function' then
     return {}
@@ -466,7 +473,7 @@ end
 -- Sends a `workspace/didChangeConfiguration` notification carrying
 -- `config.lsp_settings()` to each attached, non-stopped client that exposes
 -- `notify`. Skips clients that are stopped or cannot be notified.
--- @return number Count of clients actually notified.
+---@return number Count of clients actually notified.
 function M.sync_settings()
   local settings = config.lsp_settings()
   local sent = 0
@@ -485,8 +492,8 @@ end
 -- Collects cached namespaces plus those of live clients, deduplicates them and
 -- enables or disables diagnostics globally per namespace according to the
 -- module-local mute flag. Called after attach and on visibility changes.
--- @return number Count of distinct namespaces updated.
--- @see strdl.lsp.diagnostics
+---@return number Count of distinct namespaces updated.
+---@see strdl.lsp.diagnostics
 function M.apply_diagnostic_visibility()
   local seen = {}
   local namespaces = {}
@@ -510,7 +517,7 @@ function M.apply_diagnostic_visibility()
 end
 
 --- Report the current diagnostic visibility.
--- @return string `'muted'` when diagnostics are muted, otherwise `'shown'`.
+---@return string `'muted'` when diagnostics are muted, otherwise `'shown'`.
 function M.diagnostics_state()
   return muted and 'muted' or 'shown'
 end
@@ -521,8 +528,8 @@ end
 -- Unknown actions emit a warning notification and return `false` without
 -- changing state. Valid actions reapply visibility and emit an LSP status
 -- event reflecting the new mute state.
--- @param action string|nil One of `'mute'`, `'unmute'`, `'toggle'`.
--- @return string|false `'muted'` or `'shown'` on success, `false` on bad input.
+---@param action string|nil One of `'mute'`, `'unmute'`, `'toggle'`.
+---@return string|false `'muted'` or `'shown'` on success, `false` on bad input.
 function M.diagnostics(action)
   action = action or 'toggle'
   if action == 'mute' then
@@ -545,7 +552,7 @@ end
 --
 -- Read-only; reports the client name, enable flag, pinned version, live client
 -- count, current diagnostic visibility and the settings sent to the server.
--- @return table<string,any> Structured LSP status fields.
+---@return table<string,any> Structured LSP status fields.
 function M.status()
   local cfg = current_config()
   return {
@@ -563,8 +570,8 @@ end
 -- Installs default semantic highlights, verifies the Neovim 0.11+ `vim.lsp`
 -- config API, registers the client config and enables or disables it according
 -- to `lsp.enable`, emitting the corresponding status event.
--- @return boolean Always `true` on success.
--- @throws Error when built-in `vim.lsp` config support is unavailable.
+---@return boolean Always `true` on success.
+---@throws Error when built-in `vim.lsp` config support is unavailable.
 function M.setup()
   local cfg = current_config()
 
@@ -589,7 +596,7 @@ end
 -- Emits a warning and returns `false` when LSP is disabled. Otherwise disables
 -- and re-enables the client through `vim.lsp`, emitting `'restarting'` and
 -- `'enabled'` status events around the operation.
--- @return boolean True when the restart was dispatched.
+---@return boolean True when the restart was dispatched.
 function M.restart()
   if not current_config().lsp.enable then
     vim.notify('strdl.nvim LSP is disabled; enable lsp to restart it', vim.log.levels.WARN, { title = 'strdl.nvim' })

@@ -4,7 +4,7 @@
 -- to assert exact token spans, earliest-onset colouring, bounded entries and
 -- fast-event deferral. Highlighting applies decorations only; it never mutates
 -- buffer text. No real runtime, browser, LSP server or window is involved.
--- @module tests.visual.source_highlight_spec
+---@module 'tests.visual.source_highlight_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -15,9 +15,9 @@ local highlight = require('strdl.visual.source_highlight')
 
 local buffers = {}
 --- Create a tracked scratch buffer for source-highlight fixtures.
--- @param [lines] string[]|nil Buffer lines; defaults to a mini-notation call.
--- @return bufnr The new scratch buffer number.
--- @private
+---@param lines string[]|nil Buffer lines; defaults to a mini-notation call.
+---@return bufnr The new scratch buffer number.
+---@private
 local function scratch(lines)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
@@ -30,12 +30,12 @@ end
 -- `decorations.apply` and `clear` record calls for the target buffer;
 -- `map.resolve` reports a fixed buffer and range, and `map.event_range`
 -- resolves a helper offset to a column span or nil when unmapped.
--- @param bufnr bufnr Buffer targeted by the fake decorations.
--- @param calls table Accumulator for decoration call tables.
--- @param spans table<string,number[]> Map of helper offsets to `{start, end}` columns.
--- @return table Fake decorations object.
--- @return table Fake source-map object.
--- @private
+---@param bufnr bufnr Buffer targeted by the fake decorations.
+---@param calls table Accumulator for decoration call tables.
+---@param spans table<string,number[]> Map of helper offsets to `{start, end}` columns.
+---@return table Fake decorations object.
+---@return table Fake source-map object.
+---@private
 local function harness(bufnr, calls, spans)
   local decorations = {
     PRIORITY = { overlay = 200 },
@@ -59,12 +59,12 @@ local function harness(bufnr, calls, spans)
 end
 
 --- Build one fake pattern event with a helper source range.
--- @param onset number Event onset used to pick the earliest active colour.
--- @param start_offset number Helper source offset for the event token.
--- @param active boolean Whether the event should be highlighted.
--- @param [color] string|nil Hap colour for the generated highlight group.
--- @return table Fake event with onset, active flag, colour and source range.
--- @private
+---@param onset number Event onset used to pick the earliest active colour.
+---@param start_offset number Helper source offset for the event token.
+---@param active boolean Whether the event should be highlighted.
+---@param color string|nil Hap colour for the generated highlight group.
+---@return table Fake event with onset, active flag, colour and source range.
+---@private
 local function event(onset, start_offset, active, color)
   return {
     begin = onset, duration = 1, onset = onset,
@@ -520,8 +520,8 @@ test.run('insertions inside evaluated code keep exact token rows', function()
   local ns = decorations.namespace(highlight.PROVIDER)
 
   --- Probe one event and assert the row and column of its single mark.
-  -- @param row number Expected 1-based buffer row.
-  -- @private
+  ---@param row number Expected 1-based buffer row.
+  ---@private
   local function expect_mark(row)
     test.eq(highlight.ingest({ events = { event(0, offset, true, '#ff0000') } }), 1,
       'one active token resolves')

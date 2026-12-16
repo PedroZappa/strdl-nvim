@@ -4,7 +4,7 @@
 -- compares its action list, snippet order and preview with the Telescope path.
 -- Telescope is optional: this spec installs a local stub and a local select
 -- harness, opens no real Telescope window and never uses the network.
--- @module tests.picker.fallback_spec
+---@module 'tests.picker.fallback_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -23,10 +23,10 @@ local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 --
 -- Applies `format` to every item in display order and concatenates the results
 -- with `|`, so action and snippet lists can be compared as a single string.
--- @param items table[] Items to format, in display order.
--- @param format function Called per item to produce its string label.
--- @return string Pipe-delimited labels in the original order.
--- @private
+---@param items table[] Items to format, in display order.
+---@param format function Called per item to produce its string label.
+---@return string Pipe-delimited labels in the original order.
+---@private
 local function labels(items, format)
   local out = {}
   for _, item in ipairs(items) do

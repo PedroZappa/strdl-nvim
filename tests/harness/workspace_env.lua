@@ -6,7 +6,7 @@
 -- changes into `root`, overrides `vim.fn.stdpath('data')` with a temporary
 -- directory and returns a `restore` closure that puts both back. No project or
 -- data file is created by the harness itself.
--- @module tests.harness.workspace_env
+---@module 'tests.harness.workspace_env'
 
 local M = {}
 
@@ -16,11 +16,11 @@ local M = {}
 -- `root` and overriding only the `'data'` kind; every other stdpath kind is
 -- delegated to the original function. The returned fixture's `restore` must be
 -- called to undo both global changes.
--- @param string root Directory to `chdir` into; must already exist.
--- @param string|nil data_dir Value returned for `stdpath('data')`; defaults to
+---@param root string Directory to `chdir` into; must already exist.
+---@param data_dir string|nil Value returned for `stdpath('data')`; defaults to
 --   a `vim.fn.tempname()` path suffixed with `-strdl-data`.
--- @return table Fixture with `data_dir` and a `restore` function.
--- @note Mutates the process cwd and the global `vim.fn.stdpath`.
+---@return table Fixture with `data_dir` and a `restore` function.
+---@note Mutates the process cwd and the global `vim.fn.stdpath`.
 function M.install(root, data_dir)
   local original_cwd = vim.fn.getcwd()
   local original_stdpath = vim.fn.stdpath

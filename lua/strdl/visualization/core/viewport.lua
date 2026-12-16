@@ -5,15 +5,15 @@
 -- draw-time window into cycles and playhead; `time_window` and `value_window`
 -- resolve the visible ranges. `axes` swaps width and height for vertical
 -- layouts. Pure geometry: no rendering or Neovim state.
--- @module strdl.visualization.core.viewport
+---@module 'strdl.visualization.core.viewport'
 
 local M = {}
 
 --- Coerce a finite number or fall back.
--- @param value any Candidate numeric value.
--- @param fallback any Value returned when `value` is not finite.
--- @return any `value` when finite, otherwise `fallback`.
--- @private
+---@param value any Candidate numeric value.
+---@param fallback any Value returned when `value` is not finite.
+---@return any `value` when finite, otherwise `fallback`.
+---@private
 local function finite(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -29,10 +29,10 @@ end
 -- Equivalent to upstream getDrawOptions: the absolute lookbehind becomes the
 -- playhead fraction of the total cycle count. Extra `options` fields are
 -- copied over the generated defaults.
--- @param draw_time table|nil Two-element `lookbehind`/`lookahead` array.
--- @param options table|nil Additional viewport fields to overlay.
--- @return table Fields `fold`, `cycles` and `playhead` plus any options.
--- @see strdl.visualization.core.timeline.playhead_ratio
+---@param draw_time table|nil Two-element `lookbehind`/`lookahead` array.
+---@param options table|nil Additional viewport fields to overlay.
+---@return table Fields `fold`, `cycles` and `playhead` plus any options.
+---@see strdl.visualization.core.timeline.playhead_ratio
 function M.from_draw_time(draw_time, options)
   options = type(options) == 'table' and options or {}
   local behind = type(draw_time) == 'table' and finite(draw_time[1], -2) or -2
@@ -50,9 +50,9 @@ end
 --
 -- Cycles are at least 1, playhead is clamped to 0-1 and pixel dimensions are
 -- at least 1x1. `vertical`, `fold` and `autorange` are opt-in booleans.
--- @param opts table|nil Options: `cycles`, `playhead`, `width`, `height`,
+---@param opts table|nil Options: `cycles`, `playhead`, `width`, `height`,
 --   `min_value`, `max_value`, `vertical`, `fold`, `autorange`.
--- @return table Viewport state.
+---@return table Viewport state.
 function M.new(opts)
   opts = type(opts) == 'table' and opts or {}
   local cycles = math.max(1, finite(opts.cycles, 4))
@@ -74,10 +74,10 @@ end
 --- Return the visible absolute time range around a current time.
 --
 -- With a playhead of 0.5 the range is `[time - cycles/2, time + cycles/2]`.
--- @param vp table Viewport state from `new`.
--- @param time number|nil Current time.
--- @return number Window start time.
--- @return number Window end time.
+---@param vp table Viewport state from `new`.
+---@param time number|nil Current time.
+---@return number Window start time.
+---@return number Window end time.
 function M.time_window(vp, time)
   time = finite(time, 0)
   local from = -vp.cycles * vp.playhead
@@ -86,10 +86,10 @@ function M.time_window(vp, time)
 end
 
 --- Update pixel dimensions, clamping each to at least one.
--- @param vp table Viewport state from `new`.
--- @param width number|nil New width; non-finite values keep the current width.
--- @param height number|nil New height; non-finite values keep the current height.
--- @return table The same viewport.
+---@param vp table Viewport state from `new`.
+---@param width number|nil New width; non-finite values keep the current width.
+---@param height number|nil New height; non-finite values keep the current height.
+---@return table The same viewport.
 function M.resize(vp, width, height)
   vp.width = math.max(1, math.floor(finite(width, vp.width)))
   vp.height = math.max(1, math.floor(finite(height, vp.height)))
@@ -101,10 +101,10 @@ end
 --
 -- When `autorange` is set and a non-empty numeric `values` list is supplied,
 -- returns the observed min/max; otherwise returns the configured bounds.
--- @param vp table Viewport state from `new`.
--- @param values number[]|nil Observed event values.
--- @return number Value axis lower bound.
--- @return number Value axis upper bound.
+---@param vp table Viewport state from `new`.
+---@param values number[]|nil Observed event values.
+---@return number Value axis lower bound.
+---@return number Value axis upper bound.
 function M.value_window(vp, values)
   if not vp.autorange or type(values) ~= 'table' or #values == 0 then
     return vp.min_value, vp.max_value
@@ -124,8 +124,8 @@ function M.value_window(vp, values)
 end
 
 --- Return drawable pixel dimensions, swapped for vertical layouts.
--- @param vp table Viewport state from `new`.
--- @return table `{ width, height }` in drawing orientation.
+---@param vp table Viewport state from `new`.
+---@return table `{ width, height }` in drawing orientation.
 function M.axes(vp)
   if vp.vertical then
     return { width = vp.height, height = vp.width }

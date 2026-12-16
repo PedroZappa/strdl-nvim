@@ -6,7 +6,7 @@
 -- failure. Colour honours `NO_COLOR` and `STRDL_NO_COLOR`. Counters and failure
 -- details live in module-local state and are flushed by `M.finish()`; a
 -- machine-readable `STRDL_TEST_RESULT` marker is always emitted for the runner.
--- @module tests.testutil
+---@module 'tests.testutil'
 
 local M = {}
 
@@ -14,9 +14,9 @@ local use_color = os.getenv('NO_COLOR') == nil and os.getenv('STRDL_NO_COLOR') =
 local esc = string.char(27)
 
 --- Build an ANSI SGR escape prefix, or an empty string when colour is off.
--- @param code string ANSI SGR code, for example `'31'` for red.
--- @return string The escape prefix when colour is enabled, otherwise `''`.
--- @private
+---@param code string ANSI SGR code, for example `'31'` for red.
+---@return string The escape prefix when colour is enabled, otherwise `''`.
+---@private
 local function ansi(code)
   return use_color and (esc .. '[' .. code .. 'm') or ''
 end
@@ -41,36 +41,38 @@ local finished = false
 --
 -- Flushing guarantees the runner's machine-readable markers are not lost when
 -- the process exits abruptly.
--- @param line any Value coerced with `tostring` before writing.
--- @private
+---@param line any Value coerced with `tostring` before writing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function emit(line)
   io.write(tostring(line) .. '\n')
   io.flush()
 end
 
 --- Wrap text in a colour prefix and the shared reset suffix.
--- @param text string Text to decorate.
--- @param color string ANSI prefix from `C`; empty when colour is disabled.
--- @return string The decorated text.
--- @private
+---@param text string Text to decorate.
+---@param color string ANSI prefix from `C`; empty when colour is disabled.
+---@return string The decorated text.
+---@private
 local function tag(text, color)
   return color .. text .. C.reset
 end
 
 --- Indent every line after the first in a multiline string.
--- @param text any Value coerced with `tostring` before splitting on newlines.
--- @param prefix string Indentation inserted after each newline.
--- @return string The text with each subsequent line prefixed.
--- @private
+---@param text any Value coerced with `tostring` before splitting on newlines.
+---@param prefix string Indentation inserted after each newline.
+---@return string The text with each subsequent line prefixed.
+---@private
 local function indent(text, prefix)
   return tostring(text):gsub('\r?\n', '\n' .. prefix)
 end
 
 --- Assert that two values are strictly equal.
--- @param actual any Observed value.
--- @param expected any Expected value.
--- @param message string|nil Custom failure prefix; defaults to `'values differ'`.
--- @throws Error at the caller's level when the values differ.
+---@param actual any Observed value.
+---@param expected any Expected value.
+---@param message string|nil Custom failure prefix; defaults to `'values differ'`.
+---@throws Error at the caller's level when the values differ.
+---@return nil Nothing; the function acts through side effects.
 function M.eq(actual, expected, message)
   if actual ~= expected then
     error((message or 'values differ') .. ': expected ' .. tostring(expected) .. ', got ' .. tostring(actual), 2)
@@ -78,9 +80,10 @@ function M.eq(actual, expected, message)
 end
 
 --- Assert that a condition is truthy.
--- @param condition any Value tested for truthiness.
--- @param message string|nil Failure text; defaults to `'assertion failed'`.
--- @throws Error at the caller's level when `condition` is false or nil.
+---@param condition any Value tested for truthiness.
+---@param message string|nil Failure text; defaults to `'assertion failed'`.
+---@throws Error at the caller's level when `condition` is false or nil.
+---@return nil Nothing; the function acts through side effects.
 function M.ok(condition, message)
   if not condition then
     error(message or 'assertion failed', 2)
@@ -88,9 +91,9 @@ function M.ok(condition, message)
 end
 
 --- Report whether a list contains a value by strict equality.
--- @param list table|nil Array to scan; nil is treated as an empty list.
--- @param value any Value to find.
--- @return boolean True when `value` occurs in `list`.
+---@param list table|nil Array to scan; nil is treated as an empty list.
+---@param value any Value to find.
+---@return boolean True when `value` occurs in `list`.
 function M.contains(list, value)
   for _, item in ipairs(list or {}) do
     if item == value then
@@ -105,9 +108,9 @@ end
 -- Runs `fn` under `pcall`, emits a colour-coded PASS/FAIL line and updates the
 -- module-local counters. On error it records the message and traceback and
 -- emits a machine-readable `STRDL_TEST_FAIL` marker for the runner.
--- @param name string Human-readable case name used in output and markers.
--- @param fn function Test body invoked with no arguments.
--- @return boolean True when the case passed, false when it raised.
+---@param name string Human-readable case name used in output and markers.
+---@param fn function Test body invoked with no arguments.
+---@return boolean True when the case passed, false when it raised.
 function M.run(name, fn)
   local ok, err = pcall(fn)
 
@@ -131,7 +134,7 @@ function M.run(name, fn)
 end
 
 --- Return a snapshot of the accumulated pass/fail counters.
--- @return table Counts with `passed`, `failed` and `total` number fields.
+---@return table Counts with `passed`, `failed` and `total` number fields.
 function M.stats()
   return { passed = passed, failed = failed, total = passed + failed }
 end
@@ -141,7 +144,8 @@ end
 -- Idempotent: later calls are no-ops once a summary has been printed. Always
 -- prints a `STRDL_TEST_RESULT` marker. When any case failed it also prints
 -- indented failure messages and tracebacks and calls `vim.cmd('cq 1')`.
--- @note Mutates Neovim's process exit state when at least one case failed.
+---@note Mutates Neovim's process exit state when at least one case failed.
+---@return nil Nothing; the function acts through side effects.
 function M.finish()
   if finished then
     return

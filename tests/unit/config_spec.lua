@@ -5,7 +5,7 @@
 -- consent rejection, LSP settings whitelisting and validated `config.set`
 -- session edits. Deterministic and local: notifications are captured in
 -- process and no real LSP, browser, network, or visible window is involved.
--- @module tests.unit.config_spec
+---@module 'tests.unit.config_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -20,11 +20,11 @@ local original_notify = vim.notify
 --
 -- Replaces `vim.notify` globally to record message, level and options in the
 -- module-local `notices` list; the original is restored after the spec.
--- @param message any Notification text, coerced with `tostring`.
--- @param level number|nil Vim log level.
--- @param opts table|nil Notification options.
--- @return nil Nothing; the notification is only recorded.
--- @private
+---@param message any Notification text, coerced with `tostring`.
+---@param level number|nil Vim log level.
+---@param opts table|nil Notification options.
+---@return nil Nothing; the notification is only recorded.
+---@private
 vim.notify = function(message, level, opts)
   notices[#notices + 1] = { message = tostring(message), level = level, opts = opts }
 end

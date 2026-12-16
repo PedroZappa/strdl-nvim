@@ -4,7 +4,7 @@
 -- consent prompts, configuration disablement and history output. All notices
 -- are local and non-modal, and no telemetry or network access is performed, so
 -- the spec stays deterministic and independent of the user's environment.
--- @module tests.ux.statusline_spec
+---@module 'tests.ux.statusline_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

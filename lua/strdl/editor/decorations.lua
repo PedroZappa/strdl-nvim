@@ -9,16 +9,16 @@
 -- while the command line is open, where Neovim otherwise leaves the buffer
 -- frozen. Editor decorations stay separate from the `strudel-lsp-server`
 -- contract.
--- @module strdl.editor.decorations
+---@module 'strdl.editor.decorations'
 
 local M = {}
 
 --- Advisory extmark priority layers.
 -- Advisory layering values passed to extmarks. Providers pick a layer rather
 -- than inventing priorities, but remain free to supply a numeric priority.
--- @field number background Passive layers such as diagnostics and mini spans.
--- @field number content Primary content layers such as the active node.
--- @field number overlay Highest-priority overlays.
+---@field number background Passive layers such as diagnostics and mini spans.
+---@field number content Primary content layers such as the active node.
+---@field number overlay Highest-priority overlays.
 M.PRIORITY = { background = 1, content = 100, overlay = 200 }
 
 local namespaces = {}
@@ -34,9 +34,10 @@ local ALLOWED = {
 }
 
 --- Validate a provider identifier.
--- @param provider string Non-empty provider id.
--- @throws Error when `provider` is not a non-empty string.
--- @private
+---@param provider string Non-empty provider id.
+---@throws Error when `provider` is not a non-empty string.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function check_provider(provider)
   if type(provider) ~= 'string' or provider == '' then
     error('strdl.editor: provider must be a non-empty string', 3)
@@ -44,9 +45,10 @@ local function check_provider(provider)
 end
 
 --- Validate a buffer handle before a buffer API call.
--- @param bufnr bufnr Valid, open buffer number.
--- @throws Error when `bufnr` is not a valid buffer.
--- @private
+---@param bufnr bufnr Valid, open buffer number.
+---@throws Error when `bufnr` is not a valid buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function check_buffer(bufnr)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     error('strdl.editor: bufnr must be a valid buffer', 3)
@@ -58,9 +60,10 @@ end
 -- Requires `row` and `col` to be non-negative numbers and checks the types of
 -- the optional `end_row`, `end_col`, `hl_group`, `priority`, `virt_text` and
 -- `virt_lines` fields.
--- @param spec table Decoration specification.
--- @throws Error on any invalid field.
--- @private
+---@param spec table Decoration specification.
+---@throws Error on any invalid field.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function check_spec(spec)
   if type(spec) ~= 'table' then
     error('strdl.editor: decoration spec must be a table', 3)
@@ -92,10 +95,11 @@ local function check_spec(spec)
 end
 
 --- Record a provider's mark id so it can be cleared in bulk later.
--- @param bufnr bufnr Buffer owning the mark.
--- @param provider string Provider id.
--- @param mark_id number Extmark id to track.
--- @private
+---@param bufnr bufnr Buffer owning the mark.
+---@param provider string Provider id.
+---@param mark_id number Extmark id to track.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function track(bufnr, provider, mark_id)
   tracked[bufnr] = tracked[bufnr] or {}
   tracked[bufnr][provider] = tracked[bufnr][provider] or {}
@@ -109,8 +113,9 @@ end
 -- until the command line closes. `redraw` flushes the pending changes from the
 -- main loop, where every decoration operation runs. Outside command-line mode
 -- API-driven extmark changes already repaint, so this is a no-op.
--- @note Side effect: forces a screen redraw in command-line mode.
--- @private
+---@note Side effect: forces a screen redraw in command-line mode.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function repaint_in_cmdline()
   local mode = vim.fn.mode()
   if type(mode) ~= 'string' or mode:sub(1, 1) ~= 'c' then
@@ -127,11 +132,11 @@ end
 -- `vim.schedule` and no extmark id can be returned synchronously. Either way
 -- the callback is followed by a command-line repaint so updated extmarks stay
 -- visible while typing an Ex command.
--- @param fn function Callback to run.
--- @return boolean `true` when `fn` ran immediately, `false` when it was
+---@param fn function Callback to run.
+---@return boolean `true` when `fn` ran immediately, `false` when it was
 --   scheduled.
--- @throws Error when `fn` is not a function.
--- @note Side effect: may force a redraw in command-line mode.
+---@throws Error when `fn` is not a function.
+---@note Side effect: may force a redraw in command-line mode.
 function M.call(fn)
   if type(fn) ~= 'function' then
     error('strdl.editor: callback must be a function', 2)
@@ -152,8 +157,8 @@ end
 --
 -- Namespaces are named `strdl_editor_<provider>` and created lazily, once per
 -- provider.
--- @param provider string Non-empty provider id.
--- @return number The namespace id for `provider`.
+---@param provider string Non-empty provider id.
+---@return number The namespace id for `provider`.
 function M.namespace(provider)
   check_provider(provider)
   if not namespaces[provider] then
@@ -163,7 +168,7 @@ function M.namespace(provider)
 end
 
 --- List provider ids that currently have a namespace.
--- @return string[] Sorted provider ids.
+---@return string[] Sorted provider ids.
 function M.providers()
   local ids = vim.tbl_keys(namespaces)
   table.sort(ids)
@@ -174,12 +179,12 @@ end
 --
 -- Only keys in `ALLOWED` are forwarded to `nvim_buf_set_extmark`; the created
 -- mark is tracked for later cleanup. Buffer lines are not changed.
--- @param bufnr bufnr Target buffer.
--- @param provider string Provider id.
--- @param spec table Validated decoration specification.
--- @return number|nil The extmark id, or nil when the call was scheduled from a
+---@param bufnr bufnr Target buffer.
+---@param provider string Provider id.
+---@param spec table Validated decoration specification.
+---@return number|nil The extmark id, or nil when the call was scheduled from a
 --   fast event.
--- @see strdl.editor.decorations.call
+---@see strdl.editor.decorations.call
 function M.set(bufnr, provider, spec)
   check_buffer(bufnr)
   check_provider(provider)
@@ -205,11 +210,11 @@ end
 --
 -- Clears the provider's namespace, then writes the entries in order. No buffer
 -- lines change. When scheduled from a fast event, no ids can be reported.
--- @param bufnr bufnr Target buffer.
--- @param provider string Provider id.
--- @param entries table[] Array of decoration specs.
--- @return number[] Extmark ids created for the entries.
--- @throws Error when `entries` is not a table or an entry is invalid.
+---@param bufnr bufnr Target buffer.
+---@param provider string Provider id.
+---@param entries table[] Array of decoration specs.
+---@return number[] Extmark ids created for the entries.
+---@throws Error when `entries` is not a table or an entry is invalid.
 function M.apply(bufnr, provider, entries)
   check_buffer(bufnr)
   check_provider(provider)
@@ -242,11 +247,11 @@ function M.apply(bufnr, provider, entries)
 end
 
 --- Delete one tracked extmark from a provider's namespace.
--- @param bufnr bufnr Buffer owning the mark.
--- @param provider string Provider id.
--- @param mark_id number Extmark id to delete.
--- @return boolean Whether the extmark existed and was removed.
--- @throws Error when `mark_id` is not a number.
+---@param bufnr bufnr Buffer owning the mark.
+---@param provider string Provider id.
+---@param mark_id number Extmark id to delete.
+---@return boolean Whether the extmark existed and was removed.
+---@throws Error when `mark_id` is not a number.
 function M.remove(bufnr, provider, mark_id)
   check_buffer(bufnr)
   check_provider(provider)
@@ -268,8 +273,9 @@ end
 --
 -- Removes every extmark in the provider's namespace for `bufnr` and forgets
 -- the tracked ids. Buffer content is untouched.
--- @param bufnr bufnr Target buffer.
--- @param provider string Provider id.
+---@param bufnr bufnr Target buffer.
+---@param provider string Provider id.
+---@return nil Nothing; the function acts through side effects.
 function M.clear(bufnr, provider)
   check_buffer(bufnr)
   check_provider(provider)
@@ -283,8 +289,8 @@ function M.clear(bufnr, provider)
 end
 
 --- Clear a provider's decorations across all buffers.
--- @param provider string Provider id.
--- @return boolean `false` when the provider has no namespace, `true`
+---@param provider string Provider id.
+---@return boolean `false` when the provider has no namespace, `true`
 --   otherwise.
 function M.clear_provider(provider)
   check_provider(provider)
@@ -306,8 +312,8 @@ function M.clear_provider(provider)
 end
 
 --- Clear every tracked provider's decorations on one buffer.
--- @param bufnr bufnr Buffer to clear.
--- @return boolean `false` when `bufnr` is not a number or has no tracked
+---@param bufnr bufnr Buffer to clear.
+---@return boolean `false` when `bufnr` is not a number or has no tracked
 --   decorations, `true` otherwise.
 function M.clear_buffer(bufnr)
   if type(bufnr) ~= 'number' then
@@ -330,7 +336,8 @@ function M.clear_buffer(bufnr)
 end
 
 --- Clear every tracked decoration on every buffer.
--- @note Side effect: empties the tracking table; namespaces are kept.
+---@note Side effect: empties the tracking table; namespaces are kept.
+---@return nil Nothing; the function acts through side effects.
 function M.clear_all()
   for bufnr, providers in pairs(tracked) do
     for provider in pairs(providers) do
@@ -347,9 +354,10 @@ end
 --
 -- Creates `name` with `default = true` forced on and records it as owned so
 -- `clear_highlights` can reset it later.
--- @param name string Non-empty highlight group name.
--- @param opts table Highlight definition options.
--- @throws Error when `name` or `opts` is invalid.
+---@param name string Non-empty highlight group name.
+---@param opts table Highlight definition options.
+---@throws Error when `name` or `opts` is invalid.
+---@return nil Nothing; the function acts through side effects.
 function M.highlight(name, opts)
   if type(name) ~= 'string' or name == '' then
     error('strdl.editor: highlight name must be a non-empty string', 2)
@@ -363,7 +371,8 @@ function M.highlight(name, opts)
 end
 
 --- Reset every plugin-owned highlight group.
--- @note Side effect: clears owned groups via `nvim_set_hl` and forgets them.
+---@note Side effect: clears owned groups via `nvim_set_hl` and forgets them.
+---@return nil Nothing; the function acts through side effects.
 function M.clear_highlights()
   for name in pairs(owned_highlights) do
     vim.api.nvim_set_hl(0, name, {})
@@ -372,7 +381,8 @@ function M.clear_highlights()
 end
 
 --- Reset all decoration state: marks, highlights, namespaces and tracking.
--- @see strdl.editor.decorations.clear_all
+---@see strdl.editor.decorations.clear_all
+---@return nil Nothing; the function acts through side effects.
 function M.reset()
   M.clear_all()
   M.clear_highlights()

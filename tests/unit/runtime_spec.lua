@@ -8,7 +8,7 @@
 -- deterministic and local: it uses in-memory fakes, no real helper, browser or
 -- network, and observes reason-bearing status events and structured logs only
 -- through Neovim autocmds.
--- @module tests.unit.runtime_spec
+---@module 'tests.unit.runtime_spec'
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -31,10 +31,10 @@ local HELLO = {
 --
 -- Merges non-`runtime` keys unchanged and fills a default `timeout_ms` so the
 -- fake transport never blocks. Fails the current case when setup is rejected.
--- @param overrides table|nil Partial config overrides.
--- @return table The validated config table from `config.setup`.
--- @throws Error from `test.ok` when configuration setup fails.
--- @private
+---@param overrides table|nil Partial config overrides.
+---@return table The validated config table from `config.setup`.
+---@throws Error from `test.ok` when configuration setup fails.
+---@private
 local function setup_config(overrides)
   local runtime_overrides = overrides and overrides.runtime or {}
   runtime_overrides.timeout_ms = runtime_overrides.timeout_ms or 1000
@@ -59,9 +59,9 @@ end
 -- Handles hello, connect, consent, evaluate, disconnect, quit and logs.
 -- Records consent in `state`, lets a forced hello version simulate a protocol
 -- mismatch, and refuses autostart evaluation until consent is granted.
--- @param state table Mutable state for consent, hello version and results.
--- @return function Responder invoked as `(envelope)` returning `(result, err)`.
--- @private
+---@param state table Mutable state for consent, hello version and results.
+---@return function Responder invoked as `(envelope)` returning `(result, err)`.
+---@private
 local function standard_responder(state)
   return function(envelope)
     local method = envelope.method
@@ -103,10 +103,10 @@ local function standard_responder(state)
 end
 
 --- Create a runtime session bound to the fake helper's transport.
--- @param helper table Fake helper exposing a `transport`.
--- @param cfg table Validated configuration.
--- @return table The session returned by `runtime.setup`.
--- @private
+---@param helper table Fake helper exposing a `transport`.
+---@param cfg table Validated configuration.
+---@return table The session returned by `runtime.setup`.
+---@private
 local function new_session(helper, cfg)
   return runtime.setup({
     config = cfg,
@@ -121,11 +121,11 @@ end
 -- Returns an array that is appended to in emission order and a cleanup
 -- closure. Autocmd creation errors are raised at the caller; cleanup is safe to
 -- call through `pcall` even if the autocmd was already deleted.
--- @param name string Autocmd pattern, e.g. `'StrdlStatusChanged'`.
--- @return table[] Collected `args.data` payloads.
--- @return function Cleanup closure that deletes the autocmd.
--- @throws Error when autocmd creation fails.
--- @private
+---@param name string Autocmd pattern, e.g. `'StrdlStatusChanged'`.
+---@return table[] Collected `args.data` payloads.
+---@return function Cleanup closure that deletes the autocmd.
+---@throws Error when autocmd creation fails.
+---@private
 local function capture(name)
   local entries = {}
   local ok, id = pcall(vim.api.nvim_create_autocmd, 'User', {
@@ -624,8 +624,8 @@ test.run('ensure_session replaces a closed session so it can start again', funct
   --
   -- Exposes only event subscription and quit so a session can be torn down
   -- and replaced without a helper.
-  -- @return table Provider stub with `subscribe_events` and `quit`.
-  -- @private
+  ---@return table Provider stub with `subscribe_events` and `quit`.
+  ---@private
   local function provider()
     return {
       subscribe_events = function() return function() end end,

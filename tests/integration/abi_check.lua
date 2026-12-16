@@ -7,7 +7,7 @@
 -- files parse, and confirms `highlights.scm` yields captures on active Strudel
 -- code. It is NEVER part of `make check` or `make verify`; run it only through
 -- the dedicated integration target with the pinned parser available.
--- @module tests.integration.abi_check
+---@module 'tests.integration.abi_check'
 
 local root = vim.env.STRDL_ROOT or vim.fn.getcwd()
 
@@ -16,9 +16,9 @@ local root = vim.env.STRDL_ROOT or vim.fn.getcwd()
 -- Always prints `KIND: MESSAGE`. Both `PASS` and `SKIP` exit cleanly with
 -- `qa!`; any other kind exits with an error via `cq`, so CI treats it as a
 -- failure.
--- @param kind string Result label: `'PASS'`, `'SKIP'`, or any failure kind.
--- @param message string Human-readable detail printed after the label.
--- @return nil This function only prints and issues a Neovim `:qa!` or `:cq`.
+---@param kind string Result label: `'PASS'`, `'SKIP'`, or any failure kind.
+---@param message string Human-readable detail printed after the label.
+---@return nil This function only prints and issues a Neovim `:qa!` or `:cq`.
 local function finish(kind, message)
   print(kind .. ': ' .. message)
   vim.cmd(kind == 'PASS' and 'qa!' or kind == 'SKIP' and 'qa!' or 'cq')
@@ -30,7 +30,7 @@ end
 -- older function and numeric forms of `vim.treesitter.language_version`.
 -- Returns nil when the build exposes no ABI information so the caller can
 -- skip this check rather than fail it.
--- @return number|nil The runtime Tree-sitter ABI, or nil when unavailable.
+---@return number|nil The runtime Tree-sitter ABI, or nil when unavailable.
 local function runtime_abi()
   local language = vim.treesitter.language
   if type(language) == 'table' and type(language.version) == 'function' then

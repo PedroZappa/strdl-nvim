@@ -5,7 +5,7 @@
 -- simple line scanning rather than a second parser and never mutates buffer
 -- lines. Editor navigation stays separate from the `strudel-lsp-server`
 -- contract.
--- @module strdl.editor.navigation
+---@module 'strdl.editor.navigation'
 
 local M = {}
 
@@ -14,22 +14,23 @@ local editing = require('strdl.editor.editing')
 local enabled = false
 
 --- Enable or disable structural navigation.
--- @param opts table|nil Options; `enable == true` activates navigation.
--- @return boolean The resulting enabled state.
+---@param opts table|nil Options; `enable == true` activates navigation.
+---@return boolean The resulting enabled state.
 function M.setup(opts)
   enabled = type(opts) == 'table' and opts.enable == true
   return enabled
 end
 
 --- Report whether navigation is enabled.
--- @return boolean True while navigation is enabled.
+---@return boolean True while navigation is enabled.
 function M.is_enabled()
   return enabled
 end
 
 --- Guard that navigation has been enabled before use.
--- @throws Error when called before `setup` enabled navigation.
--- @private
+---@throws Error when called before `setup` enabled navigation.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_enabled()
   if not enabled then
     error('strdl.editor: enable navigation before using it', 2)
@@ -37,9 +38,10 @@ local function ensure_enabled()
 end
 
 --- Validate a buffer handle before a buffer API call.
--- @param bufnr bufnr Valid, open buffer number.
--- @throws Error when `bufnr` is not a valid buffer.
--- @private
+---@param bufnr bufnr Valid, open buffer number.
+---@throws Error when `bufnr` is not a valid buffer.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function check_buffer(bufnr)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     error('strdl.editor: bufnr must be a valid buffer', 2)
@@ -50,9 +52,9 @@ end
 --
 -- Recognises `const`, `let`, `var`, `await`, `return`, assignments and simple
 -- calls by prefix matching.
--- @param line string The line to test.
--- @return boolean True when the line looks like a statement.
--- @private
+---@param line string The line to test.
+---@return boolean True when the line looks like a statement.
+---@private
 local function is_statement(line)
   return line:match('^%s*const%s') ~= nil or line:match('^%s*let%s') ~= nil
     or line:match('^%s*var%s') ~= nil or line:match('^%s*await%s') ~= nil
@@ -66,9 +68,9 @@ end
 -- top-level statement lines, and any other value yields logical blocks
 -- separated by blank lines. No new parser is used and buffer lines are not
 -- mutated.
--- @param bufnr bufnr Buffer to scan.
--- @param unit string `mini`, `node`, or a block selector.
--- @return table[] Units with zero-based `row`, `col` and `label`.
+---@param bufnr bufnr Buffer to scan.
+---@param unit string `mini`, `node`, or a block selector.
+---@return table[] Units with zero-based `row`, `col` and `label`.
 function M.units(bufnr, unit)
   ensure_enabled()
   check_buffer(bufnr)
@@ -101,11 +103,11 @@ end
 --
 -- Wraps around at the ends. A positive `direction` moves forward, otherwise
 -- backward.
--- @param bufnr bufnr Buffer to scan.
--- @param unit string Unit selector forwarded to `units`.
--- @param direction number Positive for next, non-positive for previous.
--- @return table|nil The resolved position, or nil when there are no units.
--- @note Side effect: moves the cursor.
+---@param bufnr bufnr Buffer to scan.
+---@param unit string Unit selector forwarded to `units`.
+---@param direction number Positive for next, non-positive for previous.
+---@return table|nil The resolved position, or nil when there are no units.
+---@note Side effect: moves the cursor.
 function M.jump(bufnr, unit, direction)
   ensure_enabled()
   check_buffer(bufnr)
@@ -140,25 +142,26 @@ function M.jump(bufnr, unit, direction)
 end
 
 --- Move to the next structural unit.
--- @param bufnr bufnr Buffer to scan.
--- @param unit string Unit selector.
--- @return table|nil The resolved position.
--- @see strdl.editor.navigation.jump
+---@param bufnr bufnr Buffer to scan.
+---@param unit string Unit selector.
+---@return table|nil The resolved position.
+---@see strdl.editor.navigation.jump
 function M.next(bufnr, unit)
   return M.jump(bufnr, unit, 1)
 end
 
 --- Move to the previous structural unit.
--- @param bufnr bufnr Buffer to scan.
--- @param unit string Unit selector.
--- @return table|nil The resolved position.
--- @see strdl.editor.navigation.jump
+---@param bufnr bufnr Buffer to scan.
+---@param unit string Unit selector.
+---@return table|nil The resolved position.
+---@see strdl.editor.navigation.jump
 function M.prev(bufnr, unit)
   return M.jump(bufnr, unit, -1)
 end
 
 --- Disable navigation.
--- @note Side effect: clears the local enabled flag.
+---@note Side effect: clears the local enabled flag.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   enabled = false
 end

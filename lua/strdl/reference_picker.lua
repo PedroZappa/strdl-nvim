@@ -4,7 +4,7 @@
 -- available and through a built-in fuzzy float picker otherwise. Preview and
 -- detail views are plain documentation; the insert action only places example
 -- text at the cursor and never evaluates it. Reference data is offline.
--- @module strdl.reference_picker
+---@module 'strdl.reference_picker'
 
 local M = {}
 
@@ -19,8 +19,9 @@ local PICKER_NS = vim.api.nvim_create_namespace('strdl_reference_picker')
 -- A dedicated, reverse-video group makes the selected result visible after the
 -- query is committed, when the cursor stays on the prompt row. Uses
 -- `default = true` so a user theme can override it. Safe to call repeatedly.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_selection_highlight()
   if vim.fn.hlexists('StrdlPickerSelected') == 0 then
     vim.api.nvim_set_hl(0, 'StrdlPickerSelected', {
@@ -41,9 +42,9 @@ local ACTION_SET = { show = true, insert_example = true }
 -- Strips a method-call suffix and a leading dot so `gain()`, `.gain()` and
 -- `gain` all match the same offline entry. The sidebar filter applies the same
 -- rule; both pickers must agree on what a typed query means.
--- @param any value Raw query text.
--- @return string Lowercase method name, or an empty string.
--- @private
+---@param value any Raw query text.
+---@return string Lowercase method name, or an empty string.
+---@private
 local function normalize_query(value)
   if type(value) ~= 'string' then
     return ''
@@ -56,9 +57,9 @@ end
 --
 -- Defaults to `'show'`; accepts only the actions declared in `M.ACTIONS`.
 -- Unknown values produce an `invalid_action` error table instead of raising.
--- @param string|nil action Action name, or nil for `'show'`.
--- @return string|nil Canonical action name, or nil when invalid.
--- @return table|nil Error with `code` and `message` on invalid input.
+---@param action string|nil Action name, or nil for `'show'`.
+---@return string|nil Canonical action name, or nil when invalid.
+---@return table|nil Error with `code` and `message` on invalid input.
 function M.normalize_action(action)
   local name = action or 'show'
   if ACTION_SET[name] then
@@ -71,8 +72,8 @@ end
 --
 -- Accepts either an action table carrying an `action` field or a bare name,
 -- and renders its key and label. Unknown actions yield an empty string.
--- @param string|table|nil action Action name or action row.
--- @return string Picker label such as `'<CR>  Show reference detail'`.
+---@param action string|table|nil Action name or action row.
+---@return string Picker label such as `'<CR>  Show reference detail'`.
 function M.format_action(action)
   local value = type(action) == 'table' and action.action or action
   local name = M.normalize_action(value)
@@ -89,9 +90,9 @@ end
 -- Filters entries by a literal, case-insensitive substring across name,
 -- synonyms and description. Each row carries a stable id, display fields,
 -- examples and a synthetic `reference/...` path.
--- @param table|nil opts Options: `filter` string.
--- @return table[] Picker items, one per matching reference entry.
--- @see strdl.reference.entries
+---@param opts table|nil Options: `filter` string.
+---@return table[] Picker items, one per matching reference entry.
+---@see strdl.reference.entries
 function M.available(opts)
   opts = type(opts) == 'table' and opts or {}
   local filter = normalize_query(opts.filter)
@@ -120,8 +121,8 @@ end
 --
 -- Pads the name to a fixed width followed by the category. A nil entry
 -- renders as an empty string.
--- @param table|nil entry Picker row from `available` or `fuzzy_entries`.
--- @return string Formatted picker line.
+---@param entry table|nil Picker row from `available` or `fuzzy_entries`.
+---@return string Formatted picker line.
 function M.format_item(entry)
   if not entry then
     return ''
@@ -135,9 +136,9 @@ end
 -- Uses the full offline reference detail, replacing its first line with the
 -- entry's long name. Falls back to the name, a blank line and the description
 -- when no detail exists. The preview is documentation, not Strudel code.
--- @param table|nil entry Picker row to preview.
--- @return string[]|nil Preview lines, or nil for a nil entry.
--- @see strdl.reference.detail
+---@param entry table|nil Picker row to preview.
+---@return string[]|nil Preview lines, or nil for a nil entry.
+---@see strdl.reference.detail
 function M.preview_lines(entry)
   if not entry then
     return nil
@@ -159,11 +160,11 @@ end
 -- silently does nothing. Entries with neither an example nor a name emit an
 -- INFO notice and fail; invalid buffers fail silently. This only edits text:
 -- nothing is evaluated and no audio is started.
--- @param table|nil entry Picker row carrying an `examples` list.
--- @param bufnr|nil bufnr Target buffer; defaults to the current buffer.
--- @return boolean True when text was inserted.
--- @note Snippet pick actions never evaluate automatically.
--- @private
+---@param entry table|nil Picker row carrying an `examples` list.
+---@param bufnr bufnr|nil Target buffer; defaults to the current buffer.
+---@return boolean True when text was inserted.
+---@note Snippet pick actions never evaluate automatically.
+---@private
 local function insert_example(entry, bufnr)
   local example = entry and type(entry.examples) == 'table' and entry.examples[1] or nil
   if type(example) ~= 'string' or example == '' then
@@ -195,10 +196,10 @@ end
 -- `'insert_example'` places example text in the target buffer; any other
 -- canonical action opens the entry in the sidebar detail view. Invalid actions
 -- emit a WARN notice and return false. No action evaluates Strudel code.
--- @param table|nil entry Selected picker row.
--- @param table|nil opts Options: `action` string, `bufnr` target buffer.
--- @return boolean True when the action was applied.
--- @note Snippet pick actions never evaluate automatically.
+---@param entry table|nil Selected picker row.
+---@param opts table|nil Options: `action` string, `bufnr` target buffer.
+---@return boolean True when the action was applied.
+---@note Snippet pick actions never evaluate automatically.
 function M.load(entry, opts)
   opts = type(opts) == 'table' and opts or {}
   local action, err = M.normalize_action(opts.action or 'show')
@@ -220,9 +221,9 @@ end
 --
 -- Shares the sidebar's filter contract: a subsequence match against names,
 -- synonyms and tags. An empty query matches every entry.
--- @param table entry Reference or picker row to test.
--- @param string|nil query Case-insensitive query.
--- @return boolean True when the entry matches.
+---@param entry table Reference or picker row to test.
+---@param query string|nil Case-insensitive query.
+---@return boolean True when the entry matches.
 function M.matches_query(entry, query)
   local needle = normalize_query(query)
   if needle == '' then
@@ -236,8 +237,8 @@ end
 --
 -- Maps matching offline reference entries to the same row shape used by
 -- `available`, so both pickers can share formatting and load actions.
--- @param string|nil query Case-insensitive fuzzy query.
--- @return table[] Matching picker rows, in dataset order.
+---@param query string|nil Case-insensitive fuzzy query.
+---@return table[] Matching picker rows, in dataset order.
 function M.fuzzy_entries(query)
   local out = {}
   for _, entry in ipairs(reference.entries() or {}) do
@@ -262,10 +263,11 @@ end
 -- All closes and deletions are protected with `pcall` and guarded by validity
 -- checks so repeated or partial teardown is safe. Mutates no plugin state
 -- beyond the supplied Neovim handles.
--- @param number[]|nil windows Window ids to close.
--- @param bufnr[]|nil buffers Buffer numbers to delete.
--- @param any|nil group Augroup id to remove.
--- @private
+---@param windows number[]|nil Window ids to close.
+---@param buffers bufnr[]|nil Buffer numbers to delete.
+---@param group any|nil Augroup id to remove.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function close_floats(windows, buffers, group)
   if group then
     pcall(vim.api.nvim_del_augroup_by_id, group)
@@ -289,11 +291,11 @@ end
 -- enters insert mode. The preview shows offline reference documentation.
 -- Selecting an entry applies `M.load`; `<Esc>` closes everything. With no
 -- matches an INFO notice is emitted and nothing is opened.
--- @param table|nil opts Options: `filter` initial query, `bufnr` source buffer,
+---@param opts table|nil Options: `filter` initial query, `bufnr` source buffer,
 --   `action` pick action (defaults to `'show'`).
--- @return boolean True when the picker opened.
--- @note Pick actions never evaluate Strudel code.
--- @see strdl.reference_picker.pick
+---@return boolean True when the picker opened.
+---@note Pick actions never evaluate Strudel code.
+---@see strdl.reference_picker.pick
 function M.fuzzy_pick(opts)
   opts = type(opts) == 'table' and opts or {}
   local query = type(opts.filter) == 'string' and opts.filter or ''
@@ -340,8 +342,8 @@ function M.fuzzy_pick(opts)
   --- Dismiss the fallback picker and leave insert mode.
   --
   -- Protected teardown of the two floats, their buffers and the augroup.
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function close()
     if vim.fn.mode():find('i') then
       vim.cmd('stopinsert')
@@ -354,8 +356,8 @@ function M.fuzzy_pick(opts)
   -- Rewrites the result rows below the prompt, marks the selected row,
   -- reapplies preview labels and highlights, and places the cursor at the end
   -- of the editable query line. The prompt row itself is never rewritten.
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function render()
     local lines = {}
     for _, entry in ipairs(entries) do
@@ -399,9 +401,9 @@ function M.fuzzy_pick(opts)
   --
   -- Always closes the floats first; an absent selection is a no-op returning
   -- false. Otherwise delegates to `M.load` with the source buffer.
-  -- @param string|nil action Action to apply, defaults to the configured one.
-  -- @return boolean True when the action succeeded.
-  -- @private
+  ---@param action string|nil Action to apply, defaults to the configured one.
+  ---@return boolean True when the action succeeded.
+  ---@private
   local function finish(action)
     local entry = entries[selected]
     close()
@@ -415,8 +417,8 @@ function M.fuzzy_pick(opts)
   --
   -- Leaves insert mode so the result list can be scrolled and an action applied
   -- from normal mode. Typing can still be resumed by editing the prompt line.
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function commit_query()
     if vim.fn.mode():find('i') then
       vim.cmd('stopinsert')
@@ -428,8 +430,8 @@ function M.fuzzy_pick(opts)
   --
   -- With no entries this is a no-op; otherwise selection wraps around the
   -- result list before `render` is called.
-  -- @param number delta Number of entries to move, positive or negative.
-  -- @private
+  ---@param delta number Number of entries to move, positive or negative.
+  ---@private
   local function move(delta)
     if #entries == 0 then
       return
@@ -497,9 +499,9 @@ end
 -- Delegates to the Telescope integration when it is available, otherwise to
 -- the built-in fuzzy float picker. Options pass through unchanged; results
 -- follow the chosen picker's contract.
--- @param table|nil opts Options: `filter`, `bufnr`, `action`.
--- @return any The chosen picker's result.
--- @see strdl.reference_picker.fuzzy_pick
+---@param opts table|nil Options: `filter`, `bufnr`, `action`.
+---@return any The chosen picker's result.
+---@see strdl.reference_picker.fuzzy_pick
 function M.pick(opts)
   opts = type(opts) == 'table' and opts or {}
   local telescope = require('strdl.telescope')

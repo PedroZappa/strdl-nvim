@@ -6,7 +6,7 @@
 -- `make check` / `make verify`: it uses fakes only, gates nothing and prints
 -- counters without composition text or PNG payloads. Sample counts, tick
 -- interval and seed come from `STRDL_PERF_*` environment variables.
--- @module tests.advisory.perf
+---@module 'tests.advisory.perf'
 
 -- Local advisory timing measurement. This script is intentionally outside
 -- tests/run.sh and make check/verify: it uses fakes only, never gates CI, and
@@ -39,20 +39,21 @@ local COMPOSITIONS = {
 }
 
 --- Abort the advisory run with a prefixed error.
--- @param message string Diagnostic text appended to the `[perf]` prefix.
--- @throws Error raised at level 0 so no source line is reported.
--- @private
+---@param message string Diagnostic text appended to the `[perf]` prefix.
+---@throws Error raised at level 0 so no source line is reported.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function fail(message)
   error('[perf] ' .. message, 0)
 end
 
 --- Read a clamped integer setting from a `STRDL_PERF_*` environment variable.
--- @param name string Variable name looked up in `vim.env`.
--- @param default number Value used when the variable is unset or empty.
--- @param minimum number Inclusive lower bound applied after flooring.
--- @param maximum number Inclusive upper bound applied after flooring.
--- @return number The floored and clamped configuration value.
--- @private
+---@param name string Variable name looked up in `vim.env`.
+---@param default number Value used when the variable is unset or empty.
+---@param minimum number Inclusive lower bound applied after flooring.
+---@param maximum number Inclusive upper bound applied after flooring.
+---@return number The floored and clamped configuration value.
+---@private
 local function env_int(name, default, minimum, maximum)
   local value = tonumber(vim.env[name])
   if value == nil then
@@ -71,8 +72,8 @@ end
 --- Return a high-resolution monotonic timestamp in nanoseconds.
 --
 -- Uses libuv `hrtime` when available and falls back to `os.clock`.
--- @return number Nanosecond timestamp used to derive duration samples.
--- @private
+---@return number Nanosecond timestamp used to derive duration samples.
+---@private
 local function now_ns()
   local uv = vim.uv or vim.loop
   if uv and uv.hrtime then
@@ -85,10 +86,10 @@ end
 --
 -- Sorts a copy of `values`, leaving the input untouched, and clamps the rank to
 -- the list bounds. Returns 0 for an empty sample list.
--- @param values number[] Duration samples in milliseconds.
--- @param fraction number Rank fraction in `[0, 1]`, for example `0.95`.
--- @return number The sampled value at the computed rank, or 0 when empty.
--- @private
+---@param values number[] Duration samples in milliseconds.
+---@param fraction number Rank fraction in `[0, 1]`, for example `0.95`.
+---@return number The sampled value at the computed rank, or 0 when empty.
+---@private
 local function percentile(values, fraction)
   if #values == 0 then
     return 0
@@ -108,10 +109,10 @@ local function percentile(values, fraction)
 end
 
 --- Count samples that exceed a latency budget.
--- @param values number[] Duration samples in milliseconds.
--- @param budget number Budget threshold in milliseconds.
--- @return number Count of samples strictly greater than `budget`.
--- @private
+---@param values number[] Duration samples in milliseconds.
+---@param budget number Budget threshold in milliseconds.
+---@return number Count of samples strictly greater than `budget`.
+---@private
 local function count_over(values, budget)
   local count = 0
   for _, value in ipairs(values) do
@@ -126,8 +127,8 @@ end
 --
 -- Reads `VmHWM` from `/proc/self/status` and falls back to `ps -o rss=`. This
 -- is local-only; no network or telemetry I/O is performed.
--- @return number|nil Peak RSS in KiB, or nil when neither source is available.
--- @private
+---@return number|nil Peak RSS in KiB, or nil when neither source is available.
+---@private
 local function peak_rss_kib()
   local file = io.open('/proc/self/status', 'r')
   if file then
@@ -152,10 +153,10 @@ local function peak_rss_kib()
 end
 
 --- Collect host and tool version strings for the advisory report.
--- @return string Host OS name and release reported by libuv `os_uname`.
--- @return string Neovim version as `major.minor.patch`.
--- @return string Node `--version` output, or `'n/a'` when Node is absent.
--- @private
+---@return string Host OS name and release reported by libuv `os_uname`.
+---@return string Neovim version as `major.minor.patch`.
+---@return string Node `--version` output, or `'n/a'` when Node is absent.
+---@private
 local function tool_versions()
   local uv = vim.uv or vim.loop
   local uname = uv and uv.os_uname and uv.os_uname() or {}
@@ -278,9 +279,10 @@ local rendered_before = 0
 -- matching the `visual_image` contract used by the hidden helper. An unhandled
 -- event is recorded as an `eval_errors` entry; measured handling times are
 -- appended to `frame_samples` only while `record_frame_sample` is enabled.
--- @param index number Sequence number used for `widget_key` and error tags.
--- @note Reads and writes module-local advisory sample state.
--- @private
+---@param index number Sequence number used for `widget_key` and error tags.
+---@note Reads and writes module-local advisory sample state.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function queue_frame(index)
   local event = {
     type = 'visual_image',
@@ -309,8 +311,9 @@ end
 --
 -- Calls `eval_module.eval` with the scratch buffer and adapter options set up
 -- by the harness; callback errors are appended to module-local `eval_errors`.
--- @param index number Sample index used in error identifiers.
--- @private
+---@param index number Sample index used in error identifiers.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function run_eval(index)
   local err
   eval_module.eval({
@@ -330,18 +333,19 @@ end
 --
 -- Schedules each chunk with `vim.defer_fn` so the advisory run does not block
 -- Neovim's main loop, then calls `done` once the final chunk completes.
--- @param total number Total number of actions to invoke.
--- @param chunk_size number Maximum actions executed per scheduled step.
--- @param action function Invoked once per sample with its 1-based index.
--- @param done function Invoked after the final chunk completes.
--- @private
+---@param total number Total number of actions to invoke.
+---@param chunk_size number Maximum actions executed per scheduled step.
+---@param action function Invoked once per sample with its 1-based index.
+---@param done function Invoked after the final chunk completes.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function run_chunks(total, chunk_size, action, done)
   local processed = 0
   --- Process the next chunk and reschedule or signal completion.
   --
   -- Closes over `run_chunks`' `processed` counter and the caller's `done`
   -- callback; takes no parameters and returns nothing.
-  -- @private
+  ---@private
   local function step()
     local count = math.min(chunk_size, total - processed)
     for offset = 1, count do
@@ -365,10 +369,11 @@ local finished = false
 -- host/tool versions, sample counts, median/p95 durations, budget overruns,
 -- throughput, tick health, peak RSS and a markdown row. A recorded
 -- correctness error aborts the run through `fail`.
--- @param tick_count number|nil Observed libuv timer ticks; defaults to 0.
--- @param elapsed_ms number|nil Wall-clock duration in milliseconds.
--- @throws Error when any correctness error was recorded during the run.
--- @private
+---@param tick_count number|nil Observed libuv timer ticks; defaults to 0.
+---@param elapsed_ms number|nil Wall-clock duration in milliseconds.
+---@throws Error when any correctness error was recorded during the run.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function finish(tick_count, elapsed_ms)
   tick_count = tick_count or 0
   local uv = vim.uv or vim.loop

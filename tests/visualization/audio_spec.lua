@@ -7,7 +7,7 @@
 -- `float|split|buffer|focus` layouts.
 -- Specs use deterministic local fakes only: no real browser, visible window,
 -- network or telemetry.
--- @module tests.visualization.audio
+---@module 'tests.visualization.audio_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -20,11 +20,12 @@ local spectrum = viz.visualizers.spectrum
 
 --- Assert that a numeric analyser value is within floating-point tolerance.
 --
--- @param actual any Value produced by sample normalization or frame geometry.
--- @param expected number Expected numeric value.
--- @param label string Assertion message.
--- @throws Error through `test.ok` when the values differ beyond tolerance.
--- @private
+---@param actual any Value produced by sample normalization or frame geometry.
+---@param expected number Expected numeric value.
+---@param label string Assertion message.
+---@throws Error through `test.ok` when the values differ beyond tolerance.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function close(actual, expected, label)
   test.ok(type(actual) == 'number' and math.abs(actual - expected) < 1e-9, label)
 end

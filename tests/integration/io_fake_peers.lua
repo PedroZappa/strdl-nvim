@@ -3,7 +3,7 @@
 -- Not a `*_spec.lua` file: `tests/run.sh` never loads it. Run only through the
 -- `io-fake-peers` Makefile target with `STRDL_IO_PEERS=1`. Uses the in-memory
 -- fake helper, so no real socket, device, file, network or browser is touched.
--- @module tests.integration.io_fake_peers
+---@module 'tests.integration.io_fake_peers'
 
 if (os.getenv('STRDL_IO_PEERS') or '') ~= '1' then
   print('SKIP: fake I/O peer smoke is disabled; set STRDL_IO_PEERS=1')
@@ -28,20 +28,21 @@ local HELLO = {
 }
 
 --- Assert a condition with a labelled PASS line.
--- @param boolean condition Truthy value to check.
--- @param string label Human-readable assertion name.
--- @throws Error when the condition is false.
--- @private
+---@param condition boolean Truthy value to check.
+---@param label string Human-readable assertion name.
+---@throws Error when the condition is false.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function check(condition, label)
   assert(condition, label)
   print('PASS: ' .. label)
 end
 
 --- Build a validated configuration with a short fake-helper timeout.
--- @param table|nil overrides Partial config overrides.
--- @return boolean Whether validation succeeded.
--- @return table Validated config, or a list of errors.
--- @private
+---@param overrides table|nil Partial config overrides.
+---@return boolean Whether validation succeeded.
+---@return table Validated config, or a list of errors.
+---@private
 local function setup_config(overrides)
   overrides = overrides or {}
   local runtime_overrides = overrides.runtime or {}
@@ -56,9 +57,9 @@ local function setup_config(overrides)
 end
 
 --- Answer fake-helper envelopes without contacting any real peer.
--- @param table envelope Decoded request envelope.
--- @return table Canned result for the requested method.
--- @private
+---@param envelope table Decoded request envelope.
+---@return table Canned result for the requested method.
+---@private
 local function responder(envelope)
   if envelope.method == 'hello' then
     return vim.deepcopy(HELLO)
@@ -80,10 +81,10 @@ local function responder(envelope)
 end
 
 --- Create a runtime session bound to the fake helper transport.
--- @param table helper Fake helper exposing a transport.
--- @param table cfg Validated configuration.
--- @return table The session returned by `runtime.setup`.
--- @private
+---@param helper table Fake helper exposing a transport.
+---@param cfg table Validated configuration.
+---@return table The session returned by `runtime.setup`.
+---@private
 local function new_session(helper, cfg)
   return runtime.setup({
     config = cfg,

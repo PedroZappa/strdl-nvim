@@ -4,13 +4,24 @@
 -- plugin manager, then asserts that the dev checkout wins over a published
 -- plugin and that the load guard prevents default setup. Uses only local
 -- scripts and temporary files.
--- @module tests.unit.nvim_dev_spec
+---@module 'tests.unit.nvim_dev_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 
 local test = require('tests.testutil')
+
+--- Normalize path separators for cross-platform assertions.
+--
+-- Neovim prints source paths with the platform separator, while the test root
+-- comes from the shell runner. Only the separator is compared here.
+---@param path string Path printed by Neovim or computed by the test.
+---@return string Path with forward slashes.
+---@private
+local function portable_path(path)
+  return (path:gsub('\\', '/'))
+end
 
 local init_file = vim.fn.tempname() .. '.lua'
 local check = table.concat({
@@ -37,10 +48,12 @@ test.run('nvim-dev overrides the published plugin after a manager-style rtp rese
   local output = result.stdout .. result.stderr
 
   test.eq(result.code, 0, 'dev Neovim launch succeeds')
-  test.ok(output:find('DEV_SOURCE=@' .. root .. '/lua/strdl/init.lua', 1, true) ~= nil,
-    'setup comes from the dev checkout, not the published plugin')
-  test.ok(output:find('DEV_ROOT=' .. root, 1, true) ~= nil,
-    'plugin root resolves to the dev checkout')
+  local printed = portable_path(output)
+  local expected_root = portable_path(root)
+  test.ok(printed:find('DEV_SOURCE=@' .. expected_root .. '/lua/strdl/init.lua', 1, true) ~= nil,
+    'setup comes from the dev checkout, not the published plugin: ' .. output)
+  test.ok(printed:find('DEV_ROOT=' .. expected_root, 1, true) ~= nil,
+    'plugin root resolves to the dev checkout: ' .. output)
   test.ok(output:find('LOADED_GUARD=1', 1, true) ~= nil,
     'published plugin/strdl.lua cannot set up with defaults first')
 end)

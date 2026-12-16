@@ -4,7 +4,7 @@
 -- fixture corpus: chained and bare graphics methods, option literals,
 -- multi-line calls, per-occurrence rows and keys. Detection is syntax-only and
 -- local; no real browser, LSP server or evaluation is involved.
--- @module tests.visual.widgets_spec
+---@module 'tests.visual.widgets_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -97,13 +97,13 @@ end)
 --- The parser path uses call expressions and member properties.
 test.run('parser path uses call expressions and member properties', function()
   --- Build a fake Tree-sitter node for the parser-path test.
-  -- @param kind string Node type name.
-  -- @param text string Node text returned by `get_node_text`.
-  -- @param [fields] table<string,any>|nil Named child fields.
-  -- @param [range] number[]|nil Four-element node range.
-  -- @param [children] table[]|nil Child nodes used by `iter_children`.
-  -- @return table Fake node with `type`, `field`, `range` and `iter_children`.
-  -- @private
+  ---@param kind string Node type name.
+  ---@param text string Node text returned by `get_node_text`.
+  ---@param fields table<string,any>|nil Named child fields.
+  ---@param range number[]|nil Four-element node range.
+  ---@param children table[]|nil Child nodes used by `iter_children`.
+  ---@return table Fake node with `type`, `field`, `range` and `iter_children`.
+  ---@private
   local function fake_node(kind, text, fields, range, children)
     return {
       _kind = kind, _text = text, _fields = fields or {}, _range = range or { 0, 0, 0, 1 },
@@ -206,9 +206,9 @@ end)
 test.run('multi-widget corpus keeps source rows and occurrence keys distinct', function()
   local directory = root .. '/tests/fixtures/inline/'
   --- Detect widgets in a named inline fixture file.
-  -- @param name string Fixture file name under the inline directory.
-  -- @return table[] Detected widget call descriptors.
-  -- @private
+  ---@param name string Fixture file name under the inline directory.
+  ---@return table[] Detected widget call descriptors.
+  ---@private
   local function detect(name)
     local file = assert(io.open(directory .. name, 'r'))
     local code = file:read('*a')
@@ -255,9 +255,9 @@ end)
 test.run('stress fixtures layer several widgets on separate rows', function()
   local directory = root .. '/tests/fixtures/inline/widgets/'
   --- Detect widgets in a named widget fixture file.
-  -- @param name string Fixture file name under the widgets directory.
-  -- @return table[] Detected widget call descriptors.
-  -- @private
+  ---@param name string Fixture file name under the widgets directory.
+  ---@return table[] Detected widget call descriptors.
+  ---@private
   local function calls_of(name)
     local file = assert(io.open(directory .. name, 'r'), 'missing ' .. name)
     local code = file:read('*a')

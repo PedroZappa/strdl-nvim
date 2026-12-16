@@ -4,7 +4,7 @@
 -- explicit trust for external and symlinked snippet roots, deny/allow policy,
 -- and data-path persistence of recents and favorites. Snippet roots use
 -- temporary paths and picks never evaluate; no network, LSP or browser is used.
--- @module tests.workspace.snippets_spec
+---@module 'tests.workspace.snippets_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -25,10 +25,11 @@ local escaping_root = vim.fs.joinpath(fixtures, 'escaping')
 local external_path = vim.fs.joinpath(fixtures, 'project_b/external_snippets/outside.strudel')
 
 --- Write content to a file, creating the fixture on disk.
--- @param path string Destination file path.
--- @param content string Text to write.
--- @throws Asserts when the file cannot be opened.
--- @private
+---@param path string Destination file path.
+---@param content string Text to write.
+---@throws Asserts when the file cannot be opened.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function write_file(path, content)
   local file = assert(io.open(path, 'w'))
   file:write(content)
@@ -36,7 +37,8 @@ local function write_file(path, content)
 end
 
 --- Reset workspace, snippet and sample modules between cases.
--- @private
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function reset()
   workspace._reset()
   snippets._reset()
@@ -44,11 +46,12 @@ local function reset()
 end
 
 --- Replace a table field and register a closure that restores it.
--- @param tbl table Table whose field is replaced.
--- @param key string Field name to stub.
--- @param value any Replacement value.
--- @param restores table[] Accumulator for restore closures.
--- @private
+---@param tbl table Table whose field is replaced.
+---@param key string Field name to stub.
+---@param value any Replacement value.
+---@param restores table[] Accumulator for restore closures.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function stub(tbl, key, value, restores)
   local original = tbl[key]
   restores[#restores + 1] = function()

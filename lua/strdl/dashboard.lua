@@ -4,7 +4,7 @@
 -- common commands in a scratch buffer, using default-only highlight groups so
 -- user and colorscheme definitions win. Opening the dashboard never mutates
 -- source buffers or runtime state, and emits no telemetry.
--- @module strdl.dashboard
+---@module 'strdl.dashboard'
 
 local M = {}
 
@@ -56,8 +56,9 @@ local CONSENT_GROUPS = {
 --
 -- Only groups that do not already exist are set, and each definition is
 -- marked `default = true` so colorschemes and user highlights take precedence.
--- @see strdl.dashboard.apply_highlights
--- @private
+---@see strdl.dashboard.apply_highlights
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_highlights()
   for name, spec in pairs(PALETTE) do
     if vim.fn.hlexists(name) == 0 then
@@ -69,8 +70,8 @@ local function ensure_highlights()
 end
 
 --- Resolve the effective configuration table.
--- @return table The active config or the canonical defaults.
--- @private
+---@return table The active config or the canonical defaults.
+---@private
 local function cfg()
   return config.get() or config.defaults()
 end
@@ -80,8 +81,8 @@ end
 -- Delegates to `strdl.status.build` with the active config and session,
 -- holding auto-eval and mute at false because the dashboard reports runtime
 -- state only. Read-only.
--- @return table A status object describing session and runtime state.
--- @see strdl.status.build
+---@return table A status object describing session and runtime state.
+---@see strdl.status.build
 function M.state()
   local current_cfg = cfg()
   local session = runtime.instance and runtime.instance() or nil
@@ -90,8 +91,8 @@ function M.state()
 end
 
 --- Render the dashboard text lines.
--- @return string[] Title, state summary, common actions and help footer lines.
--- @see strdl.dashboard.state
+---@return string[] Title, state summary, common actions and help footer lines.
+---@see strdl.dashboard.state
 function M.lines()
   local st = M.state()
   local lines = {
@@ -125,9 +126,9 @@ end
 --
 -- Maps known session states and consent values to good/warn/off/bad groups,
 -- then falls back to boolean-like, error-like and neutral text heuristics.
--- @param key string Lowercase field name, e.g. `state` or `consent`.
--- @param value any Value to classify.
--- @return string Name of a `StrdlDashboard*` highlight group.
+---@param key string Lowercase field name, e.g. `state` or `consent`.
+---@param value any Value to classify.
+---@return string Name of a `StrdlDashboard*` highlight group.
 function M.value_group(key, value)
   local text = tostring(value):lower()
   if key == 'state' and STATE_GROUPS[text] then
@@ -149,12 +150,13 @@ function M.value_group(key, value)
 end
 
 --- Add a single dashboard highlight extmark.
--- @param bufnr bufnr Valid target buffer.
--- @param row number Zero-based line index.
--- @param start_col number Zero-based start column.
--- @param end_col number Zero-based end column.
--- @param group string Highlight group name.
--- @private
+---@param bufnr bufnr Valid target buffer.
+---@param row number Zero-based line index.
+---@param start_col number Zero-based start column.
+---@param end_col number Zero-based end column.
+---@param group string Highlight group name.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function mark(bufnr, row, start_col, end_col, group)
   vim.api.nvim_buf_set_extmark(bufnr, M.NS, row, start_col, {
     end_col = end_col,
@@ -168,11 +170,11 @@ end
 -- dashboard namespace and marks the title, section, footer note, indented or
 -- flush-left key/value pairs and `:Strdl*` commands. Callers rendering another
 -- read-only report, such as `strdl.api.show_info`, can pass their own title.
--- @param bufnr bufnr|nil Target buffer.
--- @param lines string[] Rendered lines to highlight.
--- @param string|nil title Title line; defaults to the dashboard title.
--- @return boolean True when highlights were applied, false for an invalid buffer.
--- @see strdl.dashboard.lines
+---@param bufnr bufnr|nil Target buffer.
+---@param lines string[] Rendered lines to highlight.
+---@param title string|nil Title line; defaults to the dashboard title.
+---@return boolean True when highlights were applied, false for an invalid buffer.
+---@see strdl.dashboard.lines
 function M.apply_highlights(bufnr, lines, title)
   if not bufnr or not vim.api.nvim_buf_is_valid(bufnr) then
     return false
@@ -217,9 +219,9 @@ end
 -- Opens `strdl://dashboard` through `ui.open_buffer`. If that fails from a
 -- fast event context, highlighting is scheduled for the main loop once the
 -- buffer exists.
--- @param opts table|nil Reserved open options.
--- @return bufnr|nil The dashboard buffer number, or nil when it could not open.
--- @see strdl.dashboard.apply_highlights
+---@param opts table|nil Reserved open options.
+---@return bufnr|nil The dashboard buffer number, or nil when it could not open.
+---@see strdl.dashboard.apply_highlights
 function M.open(opts)
   opts = type(opts) == 'table' and opts or {}
   local lines = M.lines()

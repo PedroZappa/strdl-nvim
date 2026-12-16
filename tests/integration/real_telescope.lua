@@ -7,7 +7,7 @@
 -- actions and a preview resolve. It is NEVER part of `make check` or `make
 -- verify`; run it only through the dedicated integration target with a real
 -- Telescope install. Interactive key mappings still need manual confirmation.
--- @module tests.integration.real_telescope
+---@module 'tests.integration.real_telescope'
 
 local root = vim.env.STRDL_ROOT or vim.fn.getcwd()
 
@@ -15,9 +15,9 @@ local root = vim.env.STRDL_ROOT or vim.fn.getcwd()
 --
 -- Prints `KIND: MESSAGE`, then exits cleanly with `qa!` on `PASS` or with an
 -- error via `cq` on any other kind.
--- @param kind string Result label: `'PASS'` or a failure kind.
--- @param message string Human-readable detail printed after the label.
--- @return nil This function only prints and issues a Neovim quit command.
+---@param kind string Result label: `'PASS'` or a failure kind.
+---@param message string Human-readable detail printed after the label.
+---@return nil This function only prints and issues a Neovim quit command.
 local function finish(kind, message)
   print(kind .. ': ' .. message)
   vim.cmd(kind == 'PASS' and 'qa!' or 'cq')

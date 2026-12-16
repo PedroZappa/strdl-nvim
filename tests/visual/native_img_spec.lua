@@ -4,7 +4,7 @@
 -- API: create/update/delete calls, pixel-to-cell geometry, tmux pane offsets,
 -- focus suspend/resume, scrolling and off-screen tracking. Native images are
 -- placed only when the backend is available; no real browser or window opens.
--- @module tests.visual.native_img_spec
+---@module 'tests.visual.native_img_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -22,9 +22,9 @@ vim.env.TMUX = nil
 -- `set` with a string allocates a fresh id for a created image; with a number
 -- it records an in-place update. `del` records a delete. This mirrors the
 -- contract the native renderer relies on without touching a real UI.
--- @param calls table Accumulator for recorded call tables.
--- @return table Fake API exposing `set` and `del`.
--- @private
+---@param calls table Accumulator for recorded call tables.
+---@return table Fake API exposing `set` and `del`.
+---@private
 local function fake_api(calls)
   local next_id = 100
   return {
@@ -46,9 +46,9 @@ local function fake_api(calls)
 end
 
 --- Write a tiny PNG file to a temporary path for renderer fixtures.
--- @param [seed] string|nil Byte repeated as the fake payload; defaults to `x`.
--- @return string Path to the created temporary `.png` file.
--- @private
+---@param seed string|nil Byte repeated as the fake payload; defaults to `x`.
+---@return string Path to the created temporary `.png` file.
+---@private
 local function png(seed)
   local path = vim.fn.tempname() .. '.png'
   local file = assert(io.open(path, 'wb'))
@@ -62,11 +62,12 @@ end
 -- `spec` may be a fixed row or a function mapping a source line to a row;
 -- `col` sets the reported screen column. The original function is restored
 -- even when `fn` raises, after which the error is rethrown to the caller.
--- @param spec number|function Screen row or a line-to-row function.
--- @param fn function Body to execute while `screenpos` is stubbed.
--- @param [col] number|nil Reported screen column; defaults to 1.
--- @throws Re-raises any error from `fn` after restoring `screenpos`.
--- @private
+---@param spec number|function Screen row or a line-to-row function.
+---@param fn function Body to execute while `screenpos` is stubbed.
+---@param col number|nil Reported screen column; defaults to 1.
+---@throws Re-raises any error from `fn` after restoring `screenpos`.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function with_screenpos(spec, fn, col)
   local original = vim.fn.screenpos
   vim.fn.screenpos = function(_, line)

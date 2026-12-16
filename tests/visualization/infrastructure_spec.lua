@@ -6,7 +6,7 @@
 -- payload shapes without any real rendering or visual window.
 -- Specs use deterministic local fakes only: no real browser, visible window,
 -- network or telemetry.
--- @module tests.visualization.infrastructure
+---@module 'tests.visualization.infrastructure_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

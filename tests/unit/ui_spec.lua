@@ -4,7 +4,7 @@
 -- and visuals, plus disconnected and error states. The spec is deterministic
 -- and local: `ui.statusline` is a pure formatter and no helper, browser or
 -- network is involved.
--- @module tests.unit.ui_spec
+---@module 'tests.unit.ui_spec'
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path

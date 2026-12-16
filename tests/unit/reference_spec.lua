@@ -3,7 +3,7 @@
 -- Covers lazy loading, name/synonym/tag matching, read-only entries and
 -- category counts, bounded detail and hover context, missing-data safety and
 -- the opt-in editor hover provider. Uses a local JSON fixture.
--- @module tests.unit.reference_spec
+---@module 'tests.unit.reference_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -18,9 +18,9 @@ local fixture = root .. '/tests/fixtures/reference.json'
 local buffers = {}
 
 --- Create a scratch buffer holding one line and track it for later cleanup.
--- @param line string Single line to place in the new buffer.
--- @return bufnr The new buffer number.
--- @private
+---@param line string Single line to place in the new buffer.
+---@return bufnr The new buffer number.
+---@private
 local function scratch(line)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr

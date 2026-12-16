@@ -7,7 +7,7 @@
 -- windows without performing any rendering themselves.
 -- Specs use deterministic local fakes only: no real browser, visible window,
 -- network or telemetry.
--- @module tests.visualization.core
+---@module 'tests.visualization.core_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

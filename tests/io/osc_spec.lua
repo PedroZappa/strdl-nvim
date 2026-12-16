@@ -5,7 +5,7 @@
 -- refused before reaching the helper, and that noop/custom providers ignore
 -- configuration safely. The spec is deterministic and local: it uses a fake
 -- helper and opens no real socket, browser or network connection.
--- @module tests.io.osc_spec
+---@module 'tests.io.osc_spec'
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -27,10 +27,10 @@ local HELLO = {
 --
 -- Fills a default `runtime.timeout_ms` so the fake transport never blocks, and
 -- merges all non-`runtime` keys unchanged.
--- @param overrides table|nil Partial config overrides.
--- @return boolean Whether validation succeeded.
--- @return table The validated config on success, or a list of errors.
--- @private
+---@param overrides table|nil Partial config overrides.
+---@return boolean Whether validation succeeded.
+---@return table The validated config on success, or a list of errors.
+---@private
 local function setup_config(overrides)
   overrides = overrides or {}
   local runtime_overrides = overrides.runtime or {}
@@ -48,9 +48,9 @@ end
 --
 -- Returns canned results for hello, connect and configure methods and an empty
 -- table for anything else; no real OSC endpoint is ever contacted.
--- @param envelope table Decoded request envelope.
--- @return table The canned result for the requested method.
--- @private
+---@param envelope table Decoded request envelope.
+---@return table The canned result for the requested method.
+---@private
 local function responder(envelope)
   if envelope.method == 'hello' then
     return vim.deepcopy(HELLO)
@@ -71,10 +71,10 @@ local function responder(envelope)
 end
 
 --- Create a runtime session bound to the fake helper's transport.
--- @param helper table Fake helper exposing a `transport`.
--- @param cfg table Validated configuration.
--- @return table The session returned by `runtime.setup`.
--- @private
+---@param helper table Fake helper exposing a `transport`.
+---@param cfg table Validated configuration.
+---@return table The session returned by `runtime.setup`.
+---@private
 local function new_session(helper, cfg)
   return runtime.setup({
     config = cfg,
@@ -85,9 +85,9 @@ local function new_session(helper, cfg)
 end
 
 --- Load `strdl.export` or fail the current case.
--- @return table The `strdl.export` module.
--- @throws Error at the caller's level when the module cannot be required.
--- @private
+---@return table The `strdl.export` module.
+---@throws Error at the caller's level when the module cannot be required.
+---@private
 local function export_module()
   local ok, module = pcall(require, 'strdl.export')
   if not ok then

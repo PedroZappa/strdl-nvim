@@ -5,12 +5,12 @@
 -- descending priority, then registration order, then id, giving deterministic
 -- draw order. The registry holds only data and callbacks: it performs no
 -- rendering and touches no Neovim state.
--- @module strdl.visualization.core.painters
+---@module 'strdl.visualization.core.painters'
 
 local M = {}
 
 --- Create an empty painter registry.
--- @return table Registry state with `entries` and a zeroed `order` counter.
+---@return table Registry state with `entries` and a zeroed `order` counter.
 function M.new()
   return { entries = {}, order = 0 }
 end
@@ -21,12 +21,12 @@ end
 -- `opts.priority` sets draw priority (default 0) and `opts.enabled == false`
 -- registers the painter disabled. Registration order is recorded for stable
 -- tie-breaking.
--- @param state table Registry state from `new`.
--- @param id string Non-empty painter identifier.
--- @param callback function Called with the shared frame payload.
--- @param opts table|nil Options: `priority`, `enabled`.
--- @return boolean True when registered, false otherwise.
--- @return string|nil Error reason: `invalid_painter` or `duplicate_painter`.
+---@param state table Registry state from `new`.
+---@param id string Non-empty painter identifier.
+---@param callback function Called with the shared frame payload.
+---@param opts table|nil Options: `priority`, `enabled`.
+---@return boolean True when registered, false otherwise.
+---@return string|nil Error reason: `invalid_painter` or `duplicate_painter`.
 function M.register(state, id, callback, opts)
   if type(id) ~= 'string' or id == '' or type(callback) ~= 'function' then
     return false, 'invalid_painter'
@@ -47,9 +47,9 @@ function M.register(state, id, callback, opts)
 end
 
 --- Remove a painter by id.
--- @param state table Registry state from `new`.
--- @param id string Painter identifier.
--- @return boolean True when a painter was removed, false for an unknown id.
+---@param state table Registry state from `new`.
+---@param id string Painter identifier.
+---@return boolean True when a painter was removed, false for an unknown id.
 function M.unregister(state, id)
   if not state.entries[id] then
     return false
@@ -61,10 +61,10 @@ end
 --- Enable or disable a registered painter.
 --
 -- Any value other than `false` enables the painter; unknown ids are ignored.
--- @param state table Registry state from `new`.
--- @param id string Painter identifier.
--- @param enabled any False disables, anything else enables.
--- @return boolean True when the painter exists, false otherwise.
+---@param state table Registry state from `new`.
+---@param id string Painter identifier.
+---@param enabled any False disables, anything else enables.
+---@return boolean True when the painter exists, false otherwise.
 function M.enable(state, id, enabled)
   local entry = state.entries[id]
   if not entry then
@@ -78,8 +78,8 @@ end
 --
 -- Sorts by descending `priority`, then ascending registration order, then
 -- ascending `id`, so iteration order never leaks into frame output.
--- @param state table Registry state from `new`.
--- @return table[] Enabled entries with `id`, `callback`, `priority`, `enabled`
+---@param state table Registry state from `new`.
+---@return table[] Enabled entries with `id`, `callback`, `priority`, `enabled`
 --   and `order`.
 function M.collect(state)
   local out = {}
@@ -101,8 +101,8 @@ function M.collect(state)
 end
 
 --- Remove all painters and reset the registration counter.
--- @param state table Registry state from `new`.
--- @return table The same registry state.
+---@param state table Registry state from `new`.
+---@return table The same registry state.
 function M.clear(state)
   state.entries = {}
   state.order = 0
@@ -110,8 +110,8 @@ function M.clear(state)
 end
 
 --- Return a read-only diagnostic snapshot of the registry.
--- @param state table Registry state from `new`.
--- @return table Status with `registered` and `enabled` counts.
+---@param state table Registry state from `new`.
+---@return table Status with `registered` and `enabled` counts.
 function M.status(state)
   local enabled = 0
   for _, entry in pairs(state.entries) do

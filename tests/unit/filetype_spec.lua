@@ -4,7 +4,7 @@
 -- core buffer keymaps without an LSP client, and command registration. Uses a
 -- local, helper-free configuration with runtime disabled and asserts that
 -- attaching the filetype never mutates buffer contents.
--- @module tests.unit.filetype_spec
+---@module 'tests.unit.filetype_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

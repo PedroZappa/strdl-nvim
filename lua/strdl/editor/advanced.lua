@@ -5,7 +5,7 @@
 -- by `config.editor.advanced.*`; buffer contents are never mutated for editing
 -- setup, folds or highlighting. These editor clients stay separate from the
 -- `strudel-lsp-server` contract.
--- @module strdl.editor.advanced
+---@module 'strdl.editor.advanced'
 
 local M = {}
 
@@ -26,9 +26,9 @@ M.panels = panels
 -- Enables each subsystem only when its matching flag is exactly `true`:
 -- `navigation`, `documentation`, `semantic_highlights` and `panels`. No buffer
 -- lines are changed.
--- @param opts table|nil Options carrying the per-feature enable flags.
--- @return boolean Always `true` after setup.
--- @see strdl.editor.navigation.setup
+---@param opts table|nil Options carrying the per-feature enable flags.
+---@return boolean Always `true` after setup.
+---@see strdl.editor.navigation.setup
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   navigation.setup({ enable = opts.navigation == true })
@@ -39,7 +39,7 @@ function M.setup(opts)
 end
 
 --- Report the enabled state of each advanced feature.
--- @return table<string,boolean> Map of `navigation`, `documentation`,
+---@return table<string,boolean> Map of `navigation`, `documentation`,
 --   `semantic_highlights` and `panels` to their enabled flags.
 function M.status()
   return {
@@ -51,8 +51,9 @@ function M.status()
 end
 
 --- Tear down all advanced features in reverse setup order.
--- @note Side effect: closes the panel, clears semantic decorations and
+---@note Side effect: closes the panel, clears semantic decorations and
 --   highlights, and disables documentation and navigation.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   panels.shutdown()
   semantic.shutdown()

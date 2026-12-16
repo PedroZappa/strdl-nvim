@@ -5,7 +5,7 @@
 -- hap/source-range data as mini-notation highlighting. Derives its time window
 -- from `draw_time` through the viewport helper and delegates bar geometry to
 -- `roll.render`, matching Strudel's native punchcard steps.
--- @module strdl.visualization.visualizers.punchcard
+---@module 'strdl.visualization.visualizers.punchcard'
 
 local M = {}
 
@@ -22,10 +22,10 @@ local viewport = require('strdl.visualization.core.viewport')
 -- `fold`, forwards all other roll options unchanged and marks the result as
 -- transformation-aware and source-data-reusing. Explicit `cycles`/`playhead`
 -- values are intentionally overridden by the derived window.
--- @param table|nil opts Roll options plus `draw_time` and the event list in `events`.
--- @return table Roll frame with `operations` and a `meta` summary including
+---@param opts table|nil Roll options plus `draw_time` and the event list in `events`.
+---@return table Roll frame with `operations` and a `meta` summary including
 --   the derived `draw_time`.
--- @see strdl.visualization.visualizers.roll.render
+---@see strdl.visualization.visualizers.roll.render
 function M.render(opts)
   opts = type(opts) == 'table' and opts or {}
   local draw_time = type(opts.draw_time) == 'table' and opts.draw_time or { -2, 2 }

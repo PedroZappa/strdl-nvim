@@ -724,7 +724,6 @@ function summarize(totals, failures, resultsFile) {
  * fixture root instead of the repository.
  *
  * @param {string[]} argv - Arguments after the script name.
- * @param {object} [options={}] - Injection options.
  * @param {string} [options.root=REPO_ROOT] - Repository root used for generation/loading.
  * @returns {Promise<void>}
  */

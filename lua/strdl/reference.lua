@@ -4,7 +4,7 @@
 -- lookup, and renders short hover context or full detail panels. The LSP stays
 -- authoritative; this provider only appends documentation when opted in. Data
 -- loads are lazy, bounded and failures are reported once via a WARN notice.
--- @module strdl.reference
+---@module 'strdl.reference'
 
 local M = {}
 
@@ -30,8 +30,8 @@ local state = {
 --
 -- Uses `nvim_get_runtime_file` for the canonical data path so plugin managers
 -- and custom runtime paths resolve identically. No file is opened here.
--- @return string|nil First matching path, or nil when not on the runtime path.
--- @private
+---@return string|nil First matching path, or nil when not on the runtime path.
+---@private
 local function default_path()
   local found = vim.api.nvim_get_runtime_file(DEFAULT_PATH, false)
   return found[1]
@@ -41,9 +41,10 @@ end
 --
 -- Sets the module's notified flag so repeated load failures do not spam the
 -- user. The message is prefixed with the plugin name.
--- @param string message Reason the data could not be loaded.
--- @note Side effect: one `vim.notify` WARN and a module state mutation.
--- @private
+---@param message string Reason the data could not be loaded.
+---@note Side effect: one `vim.notify` WARN and a module state mutation.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function notify_once(message)
   if state.notified then
     return
@@ -57,9 +58,10 @@ end
 --
 -- Empty or non-string keys are ignored. The first entry registered for a key
 -- wins, so canonical names and synonyms cannot overwrite earlier entries.
--- @param string key Name or synonym to index.
--- @param table entry Reference entry stored under the key.
--- @private
+---@param key string Name or synonym to index.
+---@param entry table Reference entry stored under the key.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function add_index(key, entry)
   if type(key) ~= 'string' or key == '' then
     return
@@ -75,9 +77,9 @@ end
 -- Accepts an optional explicit data path; passing nil reverts to the bundled
 -- file on the runtime path. All cached data, index, error and notice state is
 -- reset so a later `load()` re-reads from the new source.
--- @param table|nil opts Options: `path` string overrides the data file.
--- @return boolean Always true.
--- @see strdl.reference.load
+---@param opts table|nil Options: `path` string overrides the data file.
+---@return boolean Always true.
+---@see strdl.reference.load
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   state.path = type(opts.path) == 'string' and opts.path or nil
@@ -93,8 +95,8 @@ end
 -- Reads the configured or bundled JSON file once, accepts versions 1 and 2
 -- with an `entries` array, and builds a lowercase index of names and synonyms.
 -- Missing, unopenable or invalid data sets a sticky error and emits one WARN.
--- @return boolean True when data is available, false after a failure.
--- @note Side effect: populates module state and may notify once.
+---@return boolean True when data is available, false after a failure.
+---@note Side effect: populates module state and may notify once.
 function M.load()
   if state.data then
     return true
@@ -140,9 +142,9 @@ end
 --
 -- Matching is case-insensitive after trimming to a non-empty string. Loading
 -- is implicit; an unavailable dataset yields nil without further notices.
--- @param string word Word to look up.
--- @return table|nil Matching reference entry, or nil when absent.
--- @see strdl.reference.load
+---@param word string Word to look up.
+---@return table|nil Matching reference entry, or nil when absent.
+---@see strdl.reference.load
 function M.lookup(word)
   if type(word) ~= 'string' or word == '' or not M.load() then
     return nil
@@ -154,7 +156,7 @@ end
 --
 -- Produces a shallow list copy of the dataset entries in their source order.
 -- Triggers a lazy load; returns an empty list when data is unavailable.
--- @return table[] Reference entries, possibly empty.
+---@return table[] Reference entries, possibly empty.
 function M.entries()
   if not M.load() then
     return {}
@@ -170,7 +172,7 @@ end
 --
 -- Entries without a string category are grouped under `'Pattern'`. The result
 -- is sorted by category name and derived entirely from the offline dataset.
--- @return table[] Rows shaped `{ name = string, count = number }`.
+---@return table[] Rows shaped `{ name = string, count = number }`.
 function M.categories()
   local counts = {}
   for _, entry in ipairs(M.entries()) do
@@ -192,10 +194,10 @@ end
 --
 -- Case is ignored; every query character must appear in order in the text.
 -- An empty query matches everything. Used against names, synonyms and tags.
--- @param any text Value to search, converted with `tostring`.
--- @param string query Lowercased query characters.
--- @return boolean True when the query is a subsequence of `text`.
--- @private
+---@param text any Value to search, converted with `tostring`.
+---@param query string Lowercased query characters.
+---@return boolean True when the query is a subsequence of `text`.
+---@private
 local function fuzzy_match(text, query)
   if query == '' then
     return true
@@ -216,9 +218,9 @@ end
 --
 -- Applies the same subsequence match to the entry name, each synonym and each
 -- tag. A non-table entry never matches; an empty query matches all entries.
--- @param table entry Reference entry to test.
--- @param string|nil query Case-insensitive filter, empty means no filter.
--- @return boolean True when any searchable field matches.
+---@param entry table Reference entry to test.
+---@param query string|nil Case-insensitive filter, empty means no filter.
+---@return boolean True when any searchable field matches.
 function M.matches(entry, query)
   if type(entry) ~= 'table' then
     return false
@@ -252,10 +254,10 @@ end
 -- Reads one line without modifying the buffer. Word characters are letters,
 -- digits and underscore; the column is clamped to the line bounds. Invalid
 -- buffers or non-numeric rows yield nil.
--- @param bufnr bufnr Buffer to read.
--- @param number row Zero-based line index.
--- @param number col Zero-based byte column, as returned by `nvim_win_get_cursor`.
--- @return string|nil The identifier at the position, or nil when empty.
+---@param bufnr bufnr Buffer to read.
+---@param row number Zero-based line index.
+---@param col number Zero-based byte column, as returned by `nvim_win_get_cursor`.
+---@return string|nil The identifier at the position, or nil when empty.
 function M.word_at(bufnr, row, col)
   if not vim.api.nvim_buf_is_valid(bufnr) or type(row) ~= 'number' then
     return nil
@@ -269,9 +271,9 @@ function M.word_at(bufnr, row, col)
   local position = math.max(1, math.min(#line, math.floor(tonumber(col) or 0) + 1))
   --- Test whether a one-based byte offset holds an identifier character.
   --
-  -- @param number index One-based byte offset in the line.
-  -- @return boolean True for letters, digits and underscores in range.
-  -- @private
+  ---@param index number One-based byte offset in the line.
+  ---@return boolean True for letters, digits and underscores in range.
+  ---@private
   local function is_word(index)
     if index < 1 or index > #line then
       return false
@@ -317,10 +319,10 @@ end
 -- Each input line is wrapped independently so paragraph and list breaks in the
 -- generated dataset remain visible; blank input lines become blank output
 -- lines. Width is measured in bytes for these ASCII-oriented documents.
--- @param any text Text to wrap; nil becomes an empty string.
--- @param number width Maximum characters per output line.
--- @return string[] Wrapped lines, empty when the text is empty.
--- @private
+---@param text any Text to wrap; nil becomes an empty string.
+---@param width number Maximum characters per output line.
+---@return string[] Wrapped lines, empty when the text is empty.
+---@private
 local function wrap(text, width)
   local lines = {}
   local value = tostring(text or '')
@@ -359,9 +361,9 @@ end
 -- The generated dataset already carries paragraph and list breaks as newlines.
 -- Re-wrapping here would add a second, arbitrary break at 72 columns that the
 -- float then wraps again at its own width, orphaning words between lines.
--- @param any text Description text; nil becomes an empty string.
--- @return string[] Source lines with blank lines preserved.
--- @private
+---@param text any Description text; nil becomes an empty string.
+---@return string[] Source lines with blank lines preserved.
+---@private
 local function description_lines(text)
   local value = tostring(text or '')
   if value == '' then
@@ -374,9 +376,10 @@ end
 --
 -- Silently drops lines once the list reaches `MAX_LINES` so hover output stays
 -- short. Mutates the supplied list in place.
--- @param string[] lines Accumulator of hover lines.
--- @param string value Line to append when room remains.
--- @private
+---@param lines string[] Accumulator of hover lines.
+---@param value string Line to append when room remains.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function push(lines, value)
   if #lines < MAX_LINES then
     lines[#lines + 1] = value
@@ -391,11 +394,11 @@ end
 -- authoritative and are never replaced. Output is capped at `MAX_LINES` and
 -- includes a title, wrapped description, bounded parameters, tags, aliases
 -- and the first example.
--- @param bufnr bufnr Buffer containing the word.
--- @param number row Zero-based line index.
--- @param number col Byte column within the line.
--- @return string[]|nil Formatted hover lines, or nil for an unknown word.
--- @see strdl.reference.word_at
+---@param bufnr bufnr Buffer containing the word.
+---@param row number Zero-based line index.
+---@param col number Byte column within the line.
+---@return string[]|nil Formatted hover lines, or nil for an unknown word.
+---@see strdl.reference.word_at
 function M.context(bufnr, row, col)
   local word = M.word_at(bufnr, row, col)
   local entry = M.lookup(word)
@@ -435,9 +438,9 @@ end
 -- Renders the legacy v1 layout for version-1 datasets and a web-REPL-style
 -- panel for v2. Output is bounded by `MAX_DETAIL_LINES` and caps parameters,
 -- returns and examples. No editor state is changed.
--- @param string word Name or synonym to describe.
--- @return string[]|nil Detail lines, or nil for an unknown word.
--- @see strdl.reference.lookup
+---@param word string Name or synonym to describe.
+---@return string[]|nil Detail lines, or nil for an unknown word.
+---@see strdl.reference.lookup
 function M.detail(word)
   local entry = M.lookup(word)
   if not entry then
@@ -448,8 +451,8 @@ function M.detail(word)
   --
   -- Stops adding once `MAX_DETAIL_LINES` is reached. Mutates the local `lines`
   -- table; no other state is touched.
-  -- @param string value Line to append when room remains.
-  -- @private
+  ---@param value string Line to append when room remains.
+  ---@private
   local function add(value)
     if #lines < MAX_DETAIL_LINES then
       lines[#lines + 1] = value
@@ -458,8 +461,8 @@ function M.detail(word)
   --- Append a blank separator after non-empty detail content.
   --
   -- Avoids leading and duplicate blank lines between detail sections.
-  -- @note Takes no parameters; mutates the local detail line list.
-  -- @private
+  ---@note Takes no parameters; mutates the local detail line list.
+  ---@private
   local function separate()
     if #lines > 0 and lines[#lines] ~= '' then
       add('')
@@ -544,7 +547,7 @@ end
 --
 -- Describes whether data is loaded, its entry count, the number of indexed
 -- keys and the last load error, without triggering a load or mutating state.
--- @return table<string,any> Fields `loaded`, `entries`, `indexed` and `error`.
+---@return table<string,any> Fields `loaded`, `entries`, `indexed` and `error`.
 function M.status()
   return {
     loaded = state.data ~= nil,
@@ -558,7 +561,8 @@ end
 --
 -- Re-runs `setup` with empty options, clearing cached data, index, custom path
 -- and the one-shot notice flag. Used on plugin teardown and reload.
--- @see strdl.reference.setup
+---@see strdl.reference.setup
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   M.setup({})
 end

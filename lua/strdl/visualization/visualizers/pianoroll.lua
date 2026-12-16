@@ -6,7 +6,7 @@
 -- `cycles`, `playhead`, `overscan` and `fold` define the window. Transformations
 -- added later in the chain are deliberately outside this event set, and the
 -- source `steps` are reused only to place the inline frame.
--- @module strdl.visualization.visualizers.pianoroll
+---@module 'strdl.visualization.visualizers.pianoroll'
 
 local M = {}
 
@@ -21,9 +21,9 @@ local roll = require('strdl.visualization.visualizers.roll')
 -- the result as a direct, non-transformation-aware view that does not reuse
 -- source data. Rollover options (`cycles`, `playhead`, `overscan`, `fold`) and
 -- label/color/tag settings are forwarded unchanged.
--- @param table|nil opts Roll options with the event list in `events`.
--- @return table Roll frame with `operations` and a `meta` summary.
--- @see strdl.visualization.visualizers.roll.render
+---@param opts table|nil Roll options with the event list in `events`.
+---@return table Roll frame with `operations` and a `meta` summary.
+---@see strdl.visualization.visualizers.roll.render
 function M.render(opts)
   local result = roll.render(opts)
   result.meta.direct = true

@@ -5,7 +5,7 @@
 -- `config.editor.advanced.panels`; the panel closes on q/Escape, WinClosed and
 -- VimLeavePre. No editor buffer contents are mutated and the panel stays
 -- separate from the `strudel-lsp-server` contract.
--- @module strdl.editor.panels
+---@module 'strdl.editor.panels'
 
 local M = {}
 
@@ -19,22 +19,23 @@ local enabled = false
 local state = { winid = nil, bufnr = nil, augroup = nil }
 
 --- Enable or disable the live-set panel.
--- @param opts table|nil Options; `enable == true` activates panels.
--- @return boolean The resulting enabled state.
+---@param opts table|nil Options; `enable == true` activates panels.
+---@return boolean The resulting enabled state.
 function M.setup(opts)
   enabled = type(opts) == 'table' and opts.enable == true
   return enabled
 end
 
 --- Report whether the panel feature is enabled.
--- @return boolean True while panels are enabled.
+---@return boolean True while panels are enabled.
 function M.is_enabled()
   return enabled
 end
 
 --- Guard that panels have been enabled before opening one.
--- @throws Error when called before `setup` enabled panels.
--- @private
+---@throws Error when called before `setup` enabled panels.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function ensure_enabled()
   if not enabled then
     error('strdl.editor: enable panels before using them', 2)
@@ -44,8 +45,9 @@ end
 --- Close the panel and clear its state, keymaps and autocmds.
 --
 -- Safe to call when nothing is open.
--- @note Side effect: deletes the augroup, closes the window and wipes the
+---@note Side effect: deletes the augroup, closes the window and wipes the
 --   scratch buffer.
+---@return nil Nothing; the function acts through side effects.
 function M.close()
   local augroup, winid, bufnr = state.augroup, state.winid, state.bufnr
   state.augroup, state.winid, state.bufnr = nil, nil, nil
@@ -65,9 +67,9 @@ end
 -- Creates a read-only `strdl://editor/panel` scratch buffer and an
 -- editor-relative rounded window, plus local q/Escape close keymaps and
 -- WinClosed/VimLeavePre autocmds. Returns `false` when there are no lines.
--- @param opts table|nil Options: `lines` string list.
--- @return number|boolean The window id, or `false` when `lines` is empty.
--- @throws Error when the panel feature is disabled.
+---@param opts table|nil Options: `lines` string list.
+---@return number|boolean The window id, or `false` when `lines` is empty.
+---@throws Error when the panel feature is disabled.
 function M.open(opts)
   ensure_enabled()
   opts = type(opts) == 'table' and opts or {}
@@ -128,9 +130,9 @@ end
 --
 -- Displays the active session state, provider and consent, plus up to five
 -- recent evaluations from `eval_module.history`.
--- @return number|boolean The window id, or `false` when the panel could not
+---@return number|boolean The window id, or `false` when the panel could not
 --   open.
--- @see strdl.editor.panels.open
+---@see strdl.editor.panels.open
 function M.live()
   ensure_enabled()
   local session = runtime.instance()
@@ -155,25 +157,26 @@ function M.live()
 end
 
 --- Report whether the panel is open and its window is valid.
--- @return boolean True while the tracked window is valid.
+---@return boolean True while the tracked window is valid.
 function M.is_open()
   return state.winid ~= nil and vim.api.nvim_win_is_valid(state.winid)
 end
 
 --- Return the tracked panel window id.
--- @return number|nil The window id.
+---@return number|nil The window id.
 function M.window()
   return state.winid
 end
 
 --- Return the tracked panel scratch buffer number.
--- @return bufnr|nil The buffer number.
+---@return bufnr|nil The buffer number.
 function M.buffer()
   return state.bufnr
 end
 
 --- Close the panel and disable the feature.
--- @note Side effect: clears the window and the local enabled flag.
+---@note Side effect: clears the window and the local enabled flag.
+---@return nil Nothing; the function acts through side effects.
 function M.shutdown()
   M.close()
   enabled = false

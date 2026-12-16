@@ -333,7 +333,7 @@ function emit(envelope) {
  * browser so no callbacks outlive the run.
  *
  * @param {object} resolved - Resolved helper options forwarded to createBrowser().
- * @param {{session: string}} context - Session context holding the session id.
+ * @param {string} [options.session] - Session id in the session object.
  * @returns {Promise<object>} Engine whose close() tears down all resources.
  */
 const engineFactory = async (resolved, { session }) => {

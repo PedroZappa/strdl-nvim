@@ -6,7 +6,7 @@
 -- `insert_at_cursor` (one undo block) and `preview_only` are checked with
 -- stubbed LSP and runtime methods. The spec is deterministic and local: it
 -- reads only fixture and shipped files and uses in-memory stubs.
--- @module tests.unit.snippets_spec
+---@module 'tests.unit.snippets_spec'
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -23,11 +23,12 @@ local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 --
 -- Pushes the restore closure onto `restores` so callers can unwind stacked
 -- stubs in reverse order, even after a failed assertion.
--- @param tbl table Table whose field is replaced.
--- @param key string Field name to stub.
--- @param value any Replacement value.
--- @param restores function[] Accumulator receiving the restore closure.
--- @private
+---@param tbl table Table whose field is replaced.
+---@param key string Field name to stub.
+---@param value any Replacement value.
+---@param restores function[] Accumulator receiving the restore closure.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function stub(tbl, key, value, restores)
   local original = tbl[key]
   restores[#restores + 1] = function()

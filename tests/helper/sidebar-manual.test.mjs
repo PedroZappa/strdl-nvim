@@ -19,6 +19,19 @@ import { join } from 'node:path';
 
 import { CASES, REPO_ROOT, render_case_buffer } from '../../scripts/sidebar-manual.mjs';
 
+/**
+ * Compare paths without depending on the platform separator.
+ *
+ * On Windows a shell helper inherits a drive-qualified XDG path and appends
+ * `/` segments, so its output can mix backslashes and forward slashes.
+ *
+ * @param {string} path - Path to normalize for comparison.
+ * @returns {string} Path with `/` separators.
+ */
+function portablePath(path) {
+  return path.replace(/\\/g, '/');
+}
+
 export default [
   {
     name: 'sidebar checklist case buffer contains that case commands',
@@ -151,7 +164,7 @@ export default [
           env: { ...process.env, STRDL_DEVICONS_PATH: override, XDG_DATA_HOME: join(root, 'unused') },
         });
         assert.equal(explicit.status, 0, 'explicit lookup succeeds');
-        assert.equal(explicit.stdout.trim(), override, 'explicit path is printed');
+        assert.equal(portablePath(explicit.stdout.trim()), portablePath(override), 'explicit path is printed');
 
         const dataHome = join(root, 'data');
         const installed = join(dataHome, 'nvim', 'lazy', 'nvim-web-devicons');
@@ -161,7 +174,7 @@ export default [
           env: { ...process.env, STRDL_DEVICONS_PATH: '', XDG_DATA_HOME: dataHome },
         });
         assert.equal(auto.status, 0, 'auto lookup succeeds');
-        assert.equal(auto.stdout.trim(), installed, 'installed plugin path is printed');
+        assert.equal(portablePath(auto.stdout.trim()), portablePath(installed), 'installed plugin path is printed');
 
         const missing = spawnSync('sh', [script], {
           encoding: 'utf8',

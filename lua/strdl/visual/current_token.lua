@@ -5,7 +5,7 @@
 -- to land inside a note's short duration. Ties (chords) choose the earliest
 -- source range so the result is deterministic. Pure: no buffer, timer, runtime
 -- or window access.
--- @module strdl.visual.current_token
+---@module 'strdl.visual.current_token'
 
 local M = {}
 

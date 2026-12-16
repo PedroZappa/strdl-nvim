@@ -6,7 +6,7 @@
 -- Strudel's native roll steps: duration bars on a time axis and values on a
 -- pitch or sample axis. Returns backend-independent `clear`, `rect`, `text`
 -- and `line` operations. Wrapper visualizers choose the event set and window.
--- @module strdl.visualization.visualizers.roll
+---@module 'strdl.visualization.visualizers.roll'
 
 local M = {}
 
@@ -16,10 +16,10 @@ local coordinates = require('strdl.visualization.core.coordinates')
 --
 -- Rejects non-numbers, NaN and both infinities so malformed helper values
 -- never reach roll geometry.
--- @param any value Candidate value.
--- @param any fallback Value returned when `value` is not finite.
--- @return any The finite value or `fallback`.
--- @private
+---@param value any Candidate value.
+---@param fallback any Value returned when `value` is not finite.
+---@return any The finite value or `fallback`.
+---@private
 local function number(value, fallback)
   if type(value) ~= 'number' or value ~= value
     or value == math.huge or value == -math.huge then
@@ -29,11 +29,11 @@ local function number(value, fallback)
 end
 
 --- Clamp a number to an inclusive range.
--- @param number value Value to clamp.
--- @param number min Lower bound.
--- @param number max Upper bound.
--- @return number The clamped value.
--- @private
+---@param value number Value to clamp.
+---@param min number Lower bound.
+---@param max number Upper bound.
+---@return number The clamped value.
+---@private
 local function clamp(value, min, max)
   return math.max(min, math.min(max, value))
 end
@@ -42,9 +42,9 @@ end
 --
 -- Numeric values sort ascending; mixed tables put all numbers first and
 -- compare remaining values as strings. Sorts the input list in place.
--- @param any[] values Values to sort.
--- @return any[] The sorted list.
--- @private
+---@param values any[] Values to sort.
+---@return any[] The sorted list.
+---@private
 local function sorted_values(values)
   table.sort(values, function(a, b)
     local a_num, b_num = type(a) == 'number', type(b) == 'number'
@@ -63,9 +63,9 @@ end
 --
 -- Uses `coordinates.event_value` and `sorted_values`, so note, frequency,
 -- sample and literal values mix deterministically.
--- @param table[] events Visible roll events.
--- @return any[] Sorted, deduplicated values.
--- @private
+---@param events table[] Visible roll events.
+---@return any[] Sorted, deduplicated values.
+---@private
 local function unique_values(events)
   local seen = {}
   local values = {}
@@ -80,10 +80,10 @@ local function unique_values(events)
 end
 
 --- Find the 1-based position of a value in a list.
--- @param any[] values List to search.
--- @param any value Value to locate.
--- @return number|nil Position, or nil when absent.
--- @private
+---@param values any[] List to search.
+---@param value any Value to locate.
+---@return number|nil Position, or nil when absent.
+---@private
 local function index_of(values, value)
   for index, item in ipairs(values) do
     if item == value then
@@ -97,10 +97,10 @@ end
 --
 -- Prefers a custom `active_label`/`label` for active haps, then a note
 -- qualified by its sample `s`, the sample name or the raw value.
--- @param table event Roll event.
--- @param boolean is_active Whether the event is under the playhead.
--- @return string Label text.
--- @private
+---@param event table Roll event.
+---@param is_active boolean Whether the event is under the playhead.
+---@return string Label text.
+---@private
 local function default_label(event, is_active)
   local custom = is_active and (event.active_label or event.label) or event.label
   if custom then
@@ -128,8 +128,8 @@ end
 -- with `autorange`, `smear`, `background`, `playheadColor` and `labels`.
 -- No canvas or window is touched; a presentation layer maps the operations
 -- to a backend.
--- @param table|nil opts Frame options with the event list in `events`.
--- @return table Frame with `operations` and a `meta` summary.
+---@param opts table|nil Frame options with the event list in `events`.
+---@return table Frame with `operations` and a `meta` summary.
 function M.render(opts)
   opts = type(opts) == 'table' and opts or {}
   local events = type(opts.events) == 'table' and opts.events or {}

@@ -3,7 +3,7 @@
 -- Verifies that writing a trusted Strudel file refreshes the patterns tree so
 -- git status markers appear without a manual refresh. Git output is faked and
 -- no network, real LSP server or visible window is used.
--- @module tests.unit.sidebar_save_spec
+---@module 'tests.unit.sidebar_save_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -38,8 +38,8 @@ test.run('saving a tracked pattern refreshes its local git marker', function()
   test.ok(win ~= nil, 'sidebar opened')
 
   --- Report whether the rendered pattern row carries a modified marker.
-  -- @return boolean True when top.strudel shows [M].
-  -- @private
+  ---@return boolean True when top.strudel shows [M].
+  ---@private
   local function marked()
     for _, line in ipairs(sidebar.build()) do
       if line:find('top.strudel', 1, true) and line:find('[M]', 1, true) then
