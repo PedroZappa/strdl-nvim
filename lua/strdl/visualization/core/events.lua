@@ -222,13 +222,14 @@ end
 -- @see strdl.visualization.core.events.normalize
 function M.normalize_batch(raw)
   local out = { events = {}, dropped = 0, cycle = nil, time = nil, phase = nil,
-    analyzer = nil }
+    playing = nil, analyzer = nil }
   if type(raw) ~= 'table' then
     return out
   end
   out.cycle = bounded(raw.cycle, MAX_ABS_TIME)
   out.time = bounded(raw.time, MAX_ABS_TIME)
   out.phase = bounded(raw.phase, MAX_ABS_TIME)
+  if type(raw.playing) == 'boolean' then out.playing = raw.playing end
   out.analyzer = M.normalize_analyzer(raw.analyzer)
   local events = type(raw.events) == 'table' and raw.events or {}
   for index, item in ipairs(events) do

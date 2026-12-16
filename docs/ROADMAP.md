@@ -74,7 +74,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make real-animate-lifecycle` | Passed 2026-12-13 (frames, shared key, cleanup; pixels identical) | [`TEST_PLAN.md`](TEST_PLAN.md), R-91 |
 | `make pianoroll-parity` | Passed 2026-12-16 (27 pass, 0 fail, 0 skip, 1 note); P050 event-cap case fixed, focused rerun pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make punchcard-parity` | Passed 2026-12-11 (27/27 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
-| `make scope-parity` | Wizard ready; no human verdicts recorded | [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md), R-86 |
+| `make scope-parity` | Partial 2026-12-16 runs: S010 flat waveform from analyser environment; S002 mark in a stopped set fixed, rerun pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make spectrum-parity` | Partial 2026-12-11: four walks with failures fixed; no clean full re-walk recorded | [`TEST_PLAN.md`](TEST_PLAN.md), R-88 |
 | `make spiral-parity` | Wizard ready; no human verdicts recorded | [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md), R-89 |
 | `make pitchwheel-parity` | Wizard ready; no human verdicts recorded | [`PITCHWHEEL_PARITY_MANUAL.md`](PITCHWHEEL_PARITY_MANUAL.md), R-90 |
@@ -88,7 +88,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | Widget | Deterministic coverage | Operator walk | Real settings check | Item |
 | --- | --- | --- | --- | --- |
 | `_pianoroll` | Pure window helper, contract, options spec | `pianoroll-parity` | `real-pianoroll-matrix` | Verdicts recorded 2026-12-16 (P050 rerun pending) |
-| `_scope` | Pure frame helper, contract, catalog spec | `scope-parity` | `real-scope-matrix`, `real-scope-waveform` | Operator walk pending (R-86) |
+| `_scope` | Pure frame helper, contract, catalog spec | `scope-parity` | `real-scope-matrix`, `real-scope-waveform` | Partial operator walk (R-86); live analyser blocked by environment |
 | `_punchcard` | Pure option helper, contract, catalog spec | `punchcard-parity` | `real-punchcard-matrix` | Complete (2026-12-11) |
 | `_spectrum` | Pure frame helper, no-op contract, catalog spec | `spectrum-parity` | `real-spectrum-matrix`, `real-spectrum-bars` | R-88 (operator verdicts pending) |
 | `_spiral` | Pure options helper, geometry and catalog specs | `spiral-parity` | `real-spiral-matrix` | R-89 (operator verdicts pending) |
@@ -108,7 +108,7 @@ these commands is added to `make check`, `make verify`, or CI.
 
 - [ ] `make visual-matrix` — complete walk over 119 combinations plus 4 extras. Only partial 2026-12-15 runs exist; C005-scope failed twice. C005 has a documented analyser/audio-backend limitation and should be recorded as `skip` with that reason unless a working analyser is available. A separate C001 mark-placement regression was fixed and needs confirmation in the full walk. Use `--ordered` only for a suspected ordering defect. Owner: R-78.
 - [x] `make pianoroll-parity` — full walk recorded 2026-12-16 with 27 pass, 0 fail, 0 skip and 1 note (`tests/fixtures/pianoroll-parity/results/2026-12-16T08-08-27-540Z.jsonl`). The P050 note is tracked as a focused rerun below. Owner: R-86.
-- [ ] `make scope-parity` — first full human walk; no verdicts recorded. Owner: R-86.
+- [ ] `make scope-parity` — finish the full walk. A 2026-12-16 run failed S010-color because the waveform stayed flat with audio playing; `make real-scope-waveform` reproduced the analyser-environment failure, so live waveform cases should be `skip`. A later partial run noted a source mark in the no-audio S002 baseline; stopped sets now clear marks, and the operator also saw marks jump when `_scope()` was present — numeric analyser-id ranges are now skipped, with a fresh S002 verdict pending. Owner: R-86.
 - [ ] `make spectrum-parity` — clean full re-walk. Four 2026-12-11 walks found and fixed distinct failures; the last fix was verified by focused probes and the real matrix, not a full wizard walk. Owner: R-88.
 - [ ] `make spiral-parity` — first full human walk; no verdicts recorded. Owner: R-89.
 - [ ] `make pitchwheel-parity` — first full human walk; no verdicts recorded. Owner: R-90.
@@ -476,10 +476,10 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   audio, or multi-widget visual behavior. `punchcard-parity`,
   `sidebar-manual` and `pianoroll-parity` have complete verdicts (the last on
   2026-12-16 with one note whose P050 fix needs a focused rerun);
-  `spectrum-parity` has partial pre-fix runs. `scope-parity`, `spiral-parity`,
-  `pitchwheel-parity`, `animate-parity`, `visual-matrix`, the new
-  `chord-audio-parity` and the focused `extmarks-wizard` rerun have no complete
-  recorded walk. Several real-engine checks are historical, and the newest
+  `spectrum-parity` and `scope-parity` have partial runs (the latter blocked
+  by the analyser environment). `spiral-parity`, `pitchwheel-parity`,
+  `animate-parity`, `visual-matrix`, the new `chord-audio-parity` and the
+  focused `extmarks-wizard` rerun have no complete recorded walk. Several real-engine checks are historical, and the newest
   scope checks were run only on the day they were added, not at a release
   candidate. The checklist above tracks the current per-command state; this
   item stays open until that list is clear.

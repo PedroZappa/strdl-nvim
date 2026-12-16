@@ -46,8 +46,10 @@ function key_for(range) {
  * and `options.label` let the caller prefer the range spelling the hap's note
  * or sample over a nearby repeat count or `.s("...")` argument. Without them,
  * a narrowest-width fallback is used; ties choose the earliest range, mirroring
- * the REPL's smallest-whole.begin rule. Returns null when the hap has no usable
- * location. Does not mutate any input.
+ * the REPL's smallest-whole.begin rule. Bare numeric ranges (repeat counts and
+ * injected analyser ids such as `_scope(1)`) are skipped when a named token is
+ * available. Returns null when the hap has no usable location. Does not mutate
+ * any input.
  *
  * @param {Array<{start: number, end: number}>|null} locations - Hap source locations.
  * @param {Array<number[]>|null} miniLocations - Transpiler mini-notation ranges.
@@ -68,6 +70,13 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
     const text = hints.source.slice(range.start, range.end);
     return text === hints.label || text.includes(hints.label);
   };
+  const text_of = (range) => typeof hints.source === 'string'
+    ? hints.source.slice(range.start, range.end) : '';
+  // Bare numbers are repeat counts or injected analyser ids (for example the
+  // `1` added to `_scope()`), never the sounding note token. Prefer a token
+  // whose text is not numeric before falling back to the narrowest range.
+  const numeric = (range) => /^-?\d+(?:\.\d+)?$/.test(text_of(range).trim());
+  const named = (pool) => pool.find((range) => text_of(range) !== '' && !numeric(range));
   const narrowest = (pool) => pool.reduce((best, range) => {
     const width = range.end - range.start;
     const bestWidth = best.end - best.start;
@@ -75,7 +84,7 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
       ? range : best;
   }, pool[0]);
   if (!Array.isArray(miniLocations) || miniLocations.length === 0) {
-    return candidates.find(labelled) || narrowest(candidates);
+    return candidates.find(labelled) || named(candidates) || narrowest(candidates);
   }
   const mini = new Set();
   for (const range of miniLocations.slice(0, MAX_MINI_LOCATIONS)) {
@@ -83,5 +92,5 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
     if (key !== null) mini.add(key);
   }
   const inMini = candidates.filter((range) => mini.has(key_for(range)));
-  return inMini.find(labelled) || inMini[0] || narrowest(candidates);
+  return inMini.find(labelled) || named(inMini) || inMini[0] || narrowest(candidates);
 }

@@ -35,4 +35,29 @@ function M.select(events, phase)
   return best
 end
 
+--- Choose the event whose absolute onset is the latest at or before `time`.
+--
+-- Uses the helper's absolute `begin` values, so a playhead can advance across
+-- cycle boundaries without rebasing to each batch's relative phase.
+--
+---@param events table[]|nil Normalized pattern events.
+---@param time number|nil Absolute cycle time.
+---@return table|nil The chosen event, or nil when none has started.
+function M.select_at(events, time)
+  if type(events) ~= 'table' or type(time) ~= 'number' then
+    return nil
+  end
+  local best = nil
+  for _, event in ipairs(events) do
+    if type(event) == 'table' and type(event.begin) == 'number'
+      and event.begin <= time and event.source_start and event.source_end then
+      if not best or event.begin > best.begin
+        or (event.begin == best.begin and event.source_start < best.source_start) then
+        best = event
+      end
+    end
+  end
+  return best
+end
+
 return M

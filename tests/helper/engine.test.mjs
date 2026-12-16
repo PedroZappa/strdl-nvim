@@ -224,6 +224,10 @@ export default [
       assert.ok(html.includes('if (time !== null) result.time = time;')
         && html.includes('if (phase !== null) result.phase = phase;'),
       'the mirror result keeps the timing fields the editor needs');
+      assert.ok(html.includes('batch.playing = Boolean(globalThis.__strdlRepl?.state?.started)'),
+        'the page reports whether a set is playing');
+      assert.ok(html.includes('if (playing !== null) result.playing = playing;'),
+        'the mirror forwards the playing flag');
     },
   },
   {

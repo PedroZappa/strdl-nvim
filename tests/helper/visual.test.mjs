@@ -730,6 +730,20 @@ export default [
     },
   },
   {
+    name: 'pattern batches preserve the playing flag for source highlighting',
+    fn() {
+      const base = { cycle: 3, events: [{ onset: 0, duration: 0.25, value: 'bd' }] };
+      const stopped = normalizePatternBatch({ ...base, playing: false },
+        { stream_id: 'native-1', seq: 1 });
+      const playing = normalizePatternBatch({ ...base, playing: true },
+        { stream_id: 'native-1', seq: 2 });
+      assert.equal(stopped.playing, false, 'a stopped set is forwarded');
+      assert.equal(playing.playing, true, 'a playing set is forwarded');
+      assert.equal(normalizePatternBatch(base, { stream_id: 'native-1', seq: 3 }).playing,
+        undefined, 'older batches without the flag are unchanged');
+    },
+  },
+  {
     name: 'pattern batches preserve additive time and absolute bounds',
     async fn() {
       const normalized = normalizePatternBatch({

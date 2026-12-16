@@ -118,6 +118,27 @@ test.run('earliest onset wins per token and entries stay bounded', function()
   highlight.shutdown()
 end)
 
+--- A refresh-only batch with no playing set clears the current-note mark.
+test.run('refresh-only batches leave no current-note mark', function()
+  local bufnr = scratch({ string.rep('x', 64) })
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 } })
+  local clock = 0
+  test.eq(highlight.setup({
+    enable = true, decorations = decorations, source_map = map,
+    fps = 30, now = function() return clock end,
+  }), true, 'highlight setup for a stopped set')
+  local note = { onset = 0, begin = 0, duration = 0.05, value = 'x',
+    active = true, source_range = { start = 6, ['end'] = 8 } }
+  test.eq(highlight.ingest({ events = { note } }), 1, 'an anchored batch marks the note first')
+  local before = #calls
+  test.eq(highlight.ingest({ events = { note }, time = 4, phase = 0, playing = false }), 0,
+    'no note is highlighted while the set is stopped')
+  test.eq(#calls, before + 1, 'one decoration call')
+  test.eq(calls[#calls].kind, 'clear', 'stale decorations are removed')
+  highlight.shutdown()
+end)
+
 --- Timed batches light one token and a 30 fps tick advances to the next.
 test.run('timed batches highlight one token and ticks follow the pattern', function()
   local bufnr = scratch({ string.rep('x', 64) })
@@ -128,9 +149,9 @@ test.run('timed batches highlight one token and ticks follow the pattern', funct
     enable = true, decorations = decorations, source_map = map,
     fps = 30, now = function() return clock end,
   }), true, 'timed highlight setup')
-  local first = { onset = 0, begin = 0, duration = 0.05, value = 'x',
+  local first = { onset = 0, begin = 4, duration = 0.05, value = 'x',
     source_range = { start = 6, ['end'] = 8 } }
-  local second = { onset = 0.05, begin = 0.05, duration = 0.05, value = 'x',
+  local second = { onset = 0.05, begin = 4.05, duration = 0.05, value = 'x',
     source_range = { start = 10, ['end'] = 12 } }
   test.eq(highlight.ingest({ events = { first, second }, time = 4, phase = 0 }), 1,
     'only the token at the batch phase is lit')

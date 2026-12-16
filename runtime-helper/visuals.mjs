@@ -658,6 +658,9 @@ export function normalizePatternBatch(raw, options = {}) {
   if (phase !== undefined) {
     batch.phase = phase;
   }
+  if (typeof raw?.playing === 'boolean') {
+    batch.playing = raw.playing;
+  }
   const analyzer = normalizeAnalyzer(raw.analyzer);
   if (analyzer !== undefined) {
     batch.analyzer = analyzer;

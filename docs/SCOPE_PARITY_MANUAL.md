@@ -119,9 +119,17 @@ human verdict as a pass condition.
 - **No image at all:** check the backend notice and `:checkhealth strdl`;
   record `skip` for an environment issue, `fail` for a missing frame with a
   healthy backend.
-- **Flat line with audio granted and audible sound:** the analyser key or
-  consent path is wrong. Confirm audio is granted in this session (not an opted
-  out baseline case) and report the case id.
+- **Flat line with audio granted and audible sound:** first run
+  `make real-scope-waveform`. If it prints `frame never changed` while the audio
+  context is running, the browser's Strudel analyser returns all-zero samples;
+  record `skip` with that reason rather than `fail` (see `TEST_PLAN.md`, 2026-12-15
+  and 2026-12-16). Only treat it as a plugin failure when the canonical check
+  passes and this case alone stays flat — then the per-occurrence analyser id or
+  option forwarding regressed; report the case id.
+- **Source mark in a no-audio baseline case:** expected to be absent. If one
+  appears, check that the batch carries `playing = false`; stopped sets clear the
+  current-note mark. Report the case id and the `:StrdlExtmarkProbe` line if it
+  persists.
 - **Two scopes show the same trace:** per-occurrence analyser id plumbing regressed;
   attach both frames to the result note.
 - **Options ignored:** capture the HTML contract failure from

@@ -56,6 +56,8 @@ local state = {
   batch_phase = nil,
   batch_time = nil,
   batch_at = nil,
+  playhead = nil,
+  playhead_at = nil,
   cps = 0.5,
 }
 
@@ -197,6 +199,8 @@ function M.clear(bufnr)
     end
     state.cached_events = {}
     state.batch_at = nil
+    state.playhead = nil
+    state.playhead_at = nil
   end
   local target = bufnr or state.bufnr
   if target and vim.api.nvim_buf_is_valid(target) then
@@ -322,19 +326,25 @@ local function start_scheduler()
   scheduler.start(state.scheduler)
 end
 
---- Apply one decoration for the token sounding at the interpolated phase.
+--- Apply one decoration for the token sounding at the interpolated playhead.
 --
 -- Uses the cached full event batch, so a 30 fps update loop can follow notes
 -- shorter than the 12 fps event poll without any extra protocol traffic. The
--- cycle rate is estimated from consecutive batch times and defaults to 0.5.
+-- playhead is absolute in cycles and advances at a smoothed cycle rate; it is
+-- never rebased to a batch's relative phase, which used to make the mark jump.
 -- @param now number|nil Millisecond clock; defaults to the injected clock.
 -- @return number Number of decorations applied (0 or 1).
 function M.tick(now)
   if not state.enabled or #state.cached_events == 0 then return 0 end
   if type(now) ~= 'number' then now = state.now() end
-  local elapsed = state.batch_at and now > state.batch_at
-    and ((now - state.batch_at) / 1000) * state.cps or 0
-  local chosen = current_token.select(state.cached_events, (state.batch_phase or 0) + elapsed)
+  if type(state.playhead) ~= 'number' then return 0 end
+  local delta = state.playhead_at and now > state.playhead_at
+    and (now - state.playhead_at) / 1000 or 0
+  if delta > 0 and delta < 1 then
+    state.playhead = state.playhead + delta * state.cps
+  end
+  state.playhead_at = now
+  local chosen = current_token.select_at(state.cached_events, state.playhead)
   local entries = {}
   if chosen then
     local anchor = state.source_map.resolve({ bufnr = state.bufnr })
@@ -378,15 +388,28 @@ function M.ingest(batch)
   local normalized = events.normalize_batch(batch)
   if type(normalized.phase) == 'number' and type(normalized.time) == 'number'
     and #normalized.events > 0 then
+    if normalized.playing == false then
+      M.clear()
+      return 0
+    end
     local now = state.now()
-    if state.batch_time and state.batch_at and now > state.batch_at then
+    if type(state.playhead) == 'number' and state.batch_time and state.batch_at
+      and now > state.batch_at then
       local measured = (normalized.time - state.batch_time) / ((now - state.batch_at) / 1000)
-      if measured > 0.1 and measured < 4 then state.cps = measured end
+      if measured > 0.1 and measured < 4 then
+        state.cps = state.cps * 0.8 + measured * 0.2
+      end
+      local correction = normalized.time - state.playhead
+      if math.abs(correction) < 2 then
+        state.playhead = state.playhead + correction * 0.25
+      end
+    else
+      state.playhead = normalized.time
     end
     state.cached_events = normalized.events
-    state.batch_phase = normalized.phase
     state.batch_time = normalized.time
     state.batch_at = now
+    state.playhead_at = now
     start_scheduler()
     return M.tick(now)
   end
@@ -514,6 +537,8 @@ function M.setup(opts)
   state.cached_events = {}
   state.cps = 0.5
   state.batch_at = nil
+  state.playhead = nil
+  state.playhead_at = nil
   ensure_default_group()
   state.enabled = true
   install_autocmds()

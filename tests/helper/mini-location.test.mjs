@@ -52,8 +52,23 @@ export default [
       const miniLocations = [[619, 621], [622, 624], [625, 627], [628, 630], [632, 633]];
       assert.deepEqual(selectMiniLocation(locations, miniLocations), { start: 619, end: 621 },
         'the transpiler range identifies the sounding note');
-      assert.deepEqual(selectMiniLocation(locations), { start: 632, end: 633 },
-        'the narrowest fallback alone cannot distinguish a repeat count from a note');
+      const source = ' '.repeat(619) + 'c4' + ' '.repeat(11) + '2';
+      assert.deepEqual(selectMiniLocation(locations, null, { source }), { start: 619, end: 621 },
+        'a bare repeat count loses to the named note token');
+    },
+  },
+  {
+    name: 'mini-location selection skips an injected analyser id',
+    fn() {
+      const source = 'note("c4 e4")._scope(1)';
+      const note = source.indexOf('c4');
+      const id = source.indexOf('_scope(') + 7;
+      const locations = [{ start: id, end: id + 1 }, { start: note, end: note + 2 }];
+      const miniLocations = [[id, id + 1], [note, note + 2]];
+      assert.deepEqual(selectMiniLocation(locations, miniLocations, { source }),
+        { start: note, end: note + 2 }, 'the numeric analyser id never takes the mark');
+      assert.deepEqual(selectMiniLocation(locations, null, { source }),
+        { start: note, end: note + 2 }, 'the fallback also prefers the named note');
     },
   },
   {

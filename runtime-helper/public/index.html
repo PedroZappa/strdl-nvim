@@ -229,6 +229,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       let cycle = null;
       let time = null;
       let phase = null;
+      let playing = null;
       const append = (value) => {
         const values = Array.isArray(value) ? value
           : (value && Array.isArray(value.events) ? value.events : [value]);
@@ -241,6 +242,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           // forces it back to the multi-onset fallback that lights two notes.
           if (Number.isFinite(value.time)) time = value.time;
           if (Number.isFinite(value.phase)) phase = value.phase;
+          if (typeof value.playing === 'boolean') playing = value.playing;
         }
         for (const entry of values) {
           if (!entry || typeof entry !== 'object') {
@@ -269,6 +271,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       };
       if (time !== null) result.time = time;
       if (phase !== null) result.phase = phase;
+      if (playing !== null) result.playing = playing;
       const analyzer = typeof globalThis.__strdlAnalyzer === 'function'
         ? globalThis.__strdlAnalyzer() : null;
       if (analyzer) {
@@ -848,6 +851,9 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             }
             const batch = { cycle, phase, events };
             batch.time = time;
+            // The editor clears the current-note mark when no set is playing;
+            // a refresh-only evaluation still sends events for static frames.
+            batch.playing = Boolean(globalThis.__strdlRepl?.state?.started);
             return batch;
           } catch {
             return null;
