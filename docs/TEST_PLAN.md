@@ -509,7 +509,11 @@ Verify:
   opt-in provider registration through `editor.interactions.collect`.
 - `tests/helper/reference.test.mjs` covers the generated dataset's version,
   source/license attribution, transformation note, bounded entry/field counts,
-  and exclusion of CodeMirror, draw, MIDI, motion, OSC and csound entries.
+  and exclusion of CodeMirror, MIDI, motion, OSC and csound entries plus the
+  console-debugging `print` name. Since R-93 it also asserts that the four
+  user-facing `draw` methods (`pianoroll`, `pitchwheel`, `spiral`, `wordfall`)
+  are present with `draw/` provenance, the Visual category, the `visualization`
+  tag and bounded fields.
   Dataset v2 is generated from the vendored live REPL docs: it keeps tags,
   argument types, return types and both `s` examples, and includes the related
   `soundAlias` entry. It also asserts that HTML prose becomes structured text
@@ -551,6 +555,34 @@ Verify:
   `reference_spec.lua` reproduce all three symptoms on the old data. The helper
   runner passed the new case, the standalone `reference_spec.lua` passed 8/8,
   and `NO_COLOR=1 make check` passed 518 checks across 53 specs.
+
+### Upstream draw visual methods (R-93, 2026-12-16)
+
+`node scripts/build-reference.mjs` regenerated `lua/strdl/data/reference.json`
+offline from the already-vendored `live-docs.json`: 542 entries, Visual 11
+(seven curated inline widgets plus `pianoroll`, `pitchwheel`, `spiral`,
+`wordfall`). No new package, network fetch, protocol method or config key was
+introduced; provenance and the exclusion rationale are in the ADR-0039
+amendment. `print` is excluded as console debugging and `draw/` provenance is
+retained for the included methods.
+
+Failures-first evidence: before the generator change,
+`STRDL_HELPER_TESTS=reference node tests/helper/run.mjs` failed the Visual count
+and `pianoroll` lookup, and `sh tests/run.sh tests/unit/reference_spec.lua
+tests/unit/sidebar_spec.lua` failed the Visual count, the upstream lookup and the
+sidebar `Visual (11)` header. After the change the same commands passed 5/5
+helper checks and 416/416 Lua checks; adding the hover case then passed
+254/254 in the standalone reference run. The sidebar Reference tab and
+`:StrdlReference` are covered by `tests/unit/sidebar_spec.lua` and
+`tests/unit/reference_picker_spec.lua`; editor hover resolution of an upstream
+draw method is covered by `editor.interactions.collect` in
+`tests/unit/reference_spec.lua`.
+
+`NO_COLOR=1 make verify` then passed 790 checks across 55 specs with docs-check
+and health green, and `git diff --check` was clean. Re-running
+`node scripts/build-reference.mjs` produced the same `reference.json` checksum
+(`d335c037d41699f096fa914b5c87e2e61f7a2dc70a6990352c12e289cced2a56`), so the
+regeneration is deterministic offline.
 
 ## Native resource sidebar (R-63)
 
@@ -1339,6 +1371,21 @@ an already-started `page.evaluate`, this check verifies client-visible
 suppression after the engine call has begun; Lua barrier ordering remains covered
 by deterministic fakes.
 
+### Release-candidate re-run (2026-12-16, R-81)
+
+`make perf-advisory` and `make real-engine-perf` were re-run locally at commit
+`22ebff7` (Neovim 0.13.0, Node v26.15.0, Linux 7.3.8-arch1-1). These are
+advisory/opt-in commands and remain outside `make check`, `make verify` and CI;
+no budget or fps default was changed.
+
+| Command | Result |
+| --- | --- |
+| `make perf-advisory` | Eval Pre→Post median 0.034 ms / p95 0.077 ms against the 16 ms advisory budget; frame handle median 0.001 ms / p95 0.002 ms against the 4 ms budget; 0 overruns, 0 rejected frames; synthetic throughput 138535.9 fps over 2000 samples; peak RSS 18376 KiB; telemetry=false. |
+| `make real-engine-perf` | PASS against hidden Chromium 159.0.8154.58 with protocol `strdl/1`, local page only and no audio autostart, network fetch or telemetry. Frame burst 140 frames (seq 1–140, 160×90 canvas, median 684 bytes); heavy eval count 3, max_terms 96, observed median 6 ms, latency median 4 ms; helper metrics events_dispatched=140, eval_completed=3, samples.events=128, samples.eval=3. |
+
+Both commands printed only counters and durations; no composition text or PNG
+payload was logged. Historical figures above remain historical evidence.
+
 ### Opt-in real Telescope and parser verification (not a CI gate)
 
 `STRDL_REAL_TELESCOPE=1 sh tests/integration/real_telescope.sh` passed against a
@@ -1383,6 +1430,30 @@ Recorded on 2026-12-14 on the working tree before the v1.0.0 release commit:
 - `git diff --check` — clean.
 - Not run here: required CI on the final release commit (R-72/R-75). No tag or
   push was created.
+
+## Release readiness attestations and deferrals (2026-12-16)
+
+R-78 and R-86 were closed on explicit operator attestation, not on an
+agent-reproduced run. The per-walk JSONL logs are operator-held and were not all
+present in this workspace when the items were ticked, so no agent claims to have
+verified the underlying browser sessions.
+
+- R-78 — operator confirmed the complete v1.0.0 `make visual-matrix` walk:
+  12 + 54 human verdicts across 66 cases (62 combinations of six widgets, with
+  `_animate` deferred, plus 4 extras). The earlier C001 mark-placement and
+  C005-scope analyser failures were fixed before this walk and are superseded;
+  no `--ordered` defect was claimed.
+- R-86 — operator confirmed the v1.0.0 opt-in checks are complete. The per-walk
+  JSONL logs are operator-held; a `chord-audio-parity` log containing one verdict
+  was present in the workspace at documentation time, but no full-walk verdict
+  is claimed from it. Kitty, WezTerm and iTerm2 terminal rows and the
+  release-candidate advisory re-runs (R-81) remain recorded limitations rather
+  than claimed evidence. No opt-in command was added to `make check`,
+  `make verify` or CI.
+- R-79 — real external I/O (`I004-osc-loopback`, `I005-midi-device`) was
+  explicitly deferred to post-v1.0.0 by the operator on 2026-12-16. I001–I003
+  passed on 2026-12-15, and the real WAV export against bundled assets remains
+  verified; default-off I/O behavior is unchanged. R-79 does not gate v1.0.0.
 
 ## Definition of done for test coverage
 

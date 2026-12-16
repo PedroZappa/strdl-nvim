@@ -679,8 +679,11 @@ REFERENCE ENTRIES                                       *strdl-visual-reference*
   _pitchwheel, and the plugin-only _animate. They resolve in the sidebar
   Reference tab, in :StrdlReference, and in the opt-in editor reference hover,
   so Current no longer reports "no offline reference entry" for those calls.
-  The remaining upstream visual methods are not yet in the catalogue; see
-  docs/ROADMAP.md item R-93.
+- The Visual category also contains the upstream draw methods pianoroll,
+  pitchwheel, spiral and wordfall, generated from the vendored Strudel live REPL
+  docs. They are upstream REPL visuals, not strdl.nvim's inline widgets; use the
+  _-prefixed calls for inline frames. The console-debugging print method and
+  CodeMirror editor widgets are excluded; see docs/adr/0039-offline-strudel-reference-data.md.
 
 ==============================================================================
 CAPTURE, EXPORT, AND EXTERNAL I/O                                   *strdl-io*

@@ -56,7 +56,13 @@ published on 2026-11-30 at release commit `e330338`.
   and the plugin-only `_animate`) in a new Visual category. The sidebar
   Reference tab, `:StrdlReference` picker and opt-in editor reference hover
   resolve them offline, so Current no longer says `no offline reference entry`
-  for those calls. The remaining upstream visual methods are tracked as R-93.
+  for those calls.
+- The offline reference's Visual category now also includes the upstream `draw`
+  methods `pianoroll`, `pitchwheel`, `spiral` and `wordfall`, generated from the
+  already-vendored Strudel live REPL docs (R-93). They are documented as upstream
+  REPL visuals; the `_`-prefixed calls remain the inline widgets strdl.nvim
+  paints. Console-debugging `print` and CodeMirror-only widgets stay excluded;
+  see the ADR-0039 amendment.
 
 - The sidebar now shows relative line numbers by default (`reference.sidebar.relative_numbers = true`, session-only). Press `N`, toggle the `sidebar relative_numbers` Settings row, or call `strdl.sidebar.toggle_relative_numbers()` to turn them off and back on; the window options apply immediately and Reset Settings restores the default. The `?` key help lists `N`, and regressions cover the default, validation, the key, the API, the Settings row and Reset.
 - The sidebar minimum width is now 36 columns so the five tab titles wrap into at most two rows without splitting a title and single-column reference entries, including with double-width icons, never wrap. `setup()`, `M.resize()`, mouse drags and `+`/`-` all clamp to that bound; config validation rejects narrower widths. Tab clicks, `<CR>`, hover and navigation work on either wrapped row.
@@ -622,11 +628,17 @@ approval (ROADMAP R-75).
 ### Known limitations
 
 - Audible playback after `:StrdlEnableAudio` still needs a local Chromium and
-  working system audio; real audio output is not yet verified (R-76).
+  working system audio. The opt-in consent check granted session audio, started
+  a short set and an operator confirmed audible output on 2026-12-15 (R-76).
 - `vim.ui.img` requires Neovim 0.13+ and has no text fallback. Ghostty+tmux is
   verified; Kitty, WezTerm and iTerm2 remain untested on this machine.
-- Windows stays best-effort/advisory, and some opt-in visual parity wizards
-  still lack human verdicts (R-78/R-86/R-88/R-89/R-90/R-91).
+- Windows stays best-effort/advisory. The v1.0.0 visual-matrix and opt-in operator
+  checks were closed on 2026-12-16 operator attestation (R-78/R-86); their
+  per-walk JSONL logs are operator-held. The parity walks for scope, spectrum,
+  spiral and pitchwheel have recorded verdicts (R-88/R-89/R-90), while animate
+  parity is deferred while upstream `Pattern.animate` is under development
+  (R-91). Real external OSC/MIDI device validation was deferred to post-v1.0.0
+  under R-79.
 - Performance figures are advisory only; no timing budget gates CI. Chromium is
   discovered locally rather than pinned, and post-v1 LSP capabilities remain
   unconsumed.

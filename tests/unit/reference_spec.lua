@@ -117,7 +117,8 @@ test.run('offline reference documents the inline visual widget methods', functio
   for _, category in ipairs(reference.categories()) do
     if category.name == 'Visual' then
       visual_found = true
-      test.eq(category.count, #names, 'Visual category lists every inline widget')
+      test.eq(category.count, #names + 4,
+        'Visual category lists the widgets and four upstream draw methods')
     end
   end
   test.eq(visual_found, true, 'Visual category exists')
@@ -130,6 +131,23 @@ test.run('offline reference documents the inline visual widget methods', functio
     test.eq(reference.matches(entry, 'visualization'), true,
       name .. ' matches the visualization tag')
   end
+  reference.setup({ path = fixture })
+end)
+
+test.run('offline reference documents upstream draw visual methods', function()
+  reference.setup({})
+  local names = { 'pianoroll', 'pitchwheel', 'spiral', 'wordfall' }
+  for _, name in ipairs(names) do
+    local entry = reference.lookup(name)
+    test.ok(entry ~= nil, name .. ' resolves offline')
+    test.eq(entry.category, 'Visual', name .. ' is in the Visual category')
+    test.ok(entry.source:match('^draw/') ~= nil, name .. ' keeps draw provenance')
+    test.eq(reference.matches(entry, 'visualization'), true,
+      name .. ' matches the visualization tag')
+    local detail = reference.detail(name)
+    test.ok(detail ~= nil and #detail > 1, name .. ' has detail')
+  end
+  test.eq(reference.lookup('print'), nil, 'console-debugging print is excluded')
   reference.setup({ path = fixture })
 end)
 
@@ -217,6 +235,26 @@ test.run('reference provider is opt-in and appends to hover context', function()
   test.eq(found, true, 'reference section is present when enabled')
   editor.shutdown()
   reference.shutdown()
+end)
+
+test.run('reference hover resolves an upstream draw method', function()
+  reference.setup({})
+  editor.shutdown()
+  editor.setup({ enable = true, providers = { lsp = false, treesitter = false, reference = true } })
+  local bufnr = scratch('pianoroll()')
+  local sections
+  editor.interactions.collect(bufnr, 0, 2, function(value) sections = value end)
+  local found = false
+  for _, section in ipairs(sections or {}) do
+    if section.title == 'reference' then
+      found = true
+      test.ok(#section.lines > 1, 'draw method detail reaches hover')
+    end
+  end
+  test.eq(found, true, 'reference section is present for pianoroll')
+  editor.shutdown()
+  reference.shutdown()
+  reference.setup({ path = fixture })
 end)
 
 for _, bufnr in ipairs(buffers) do

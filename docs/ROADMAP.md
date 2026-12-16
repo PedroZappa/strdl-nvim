@@ -51,6 +51,14 @@ are the remaining work before the next release can be called `v1.0.0`. A status
 line is ticked only when validation commands and results are recorded in
 [`TEST_PLAN.md`](TEST_PLAN.md) or [`CHANGELOG.md`](../CHANGELOG.md).
 
+On 2026-12-16 the operator confirmed that the v1.0.0 opt-in operator checks,
+including R-78 and R-86, are complete, and explicitly deferred real external
+I/O (R-79; OSC loopback and real MIDI) to post-v1.0.0. The R-78/R-86 closures
+are recorded as operator attestations: the per-case JSONL logs are operator-held
+and were not all available in the workspace when these items were ticked. The
+Kitty/WezTerm/iTerm2 terminal matrix and the release-candidate advisory re-runs
+remain recorded limitations rather than claimed evidence.
+
 ### Operator checks and widget parity at a glance
 
 The required gate (`make check` / `make verify` / CI) never opens a browser, a
@@ -82,7 +90,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make visual-matrix` | Passed 2026-12-16 (12 + 54 human verdicts, 66 cases); one call per source line | [`TEST_PLAN.md`](TEST_PLAN.md), R-78 |
 | `make multi-call-wizard` | Passed 2026-12-16 (21/21 human verdicts; M032 focused rerun closed the last failure) | [`MULTI_CALL_MANUAL.md`](MULTI_CALL_MANUAL.md) |
 | `make sidebar-manual` | Passed 2026-12-15 (S001–S030 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-73, R-84, R-86 |
-| `make external-io-manual` | Partial 2026-12-15: I001–I003 passed; I004 loopback and I005 real MIDI pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-79 |
+| `make external-io-manual` | Deferred to post-v1.0.0 by operator decision 2026-12-16; I001–I003 passed 2026-12-15, I004 loopback and I005 real MIDI not required for the tag | [`TEST_PLAN.md`](TEST_PLAN.md), R-79 (post-v1.0.0) |
 | `make extmarks-wizard` | Passed 2026-12-15 with 2 notes (30 pass, 2 note); chord cases fixed, focused rerun pending | [`TEST_PLAN.md`](TEST_PLAN.md) |
 | `make chord-audio-parity` | Wizard ready (2026-12-15); no human verdicts recorded | [`CHORD_AUDIO_PARITY_MANUAL.md`](CHORD_AUDIO_PARITY_MANUAL.md) |
 
@@ -107,14 +115,14 @@ these commands is added to `make check`, `make verify`, or CI.
 
 **Interactive wizard walks**
 
-- [ ] `make visual-matrix` — complete v1.0.0 walk over 62 combinations (six widgets, `_animate` deferred) plus 4 extras. Prior partial runs used 119 combinations and seven widgets; C005-scope failed twice. C005 has a documented analyser/audio-backend limitation and should be recorded as `skip` with that reason unless a working analyser is available. A separate C001 mark-placement regression was fixed and needs confirmation in the full walk. Use `--ordered` only for a suspected ordering defect. Owner: R-78.
+- [x] `make visual-matrix` — complete v1.0.0 walk over 62 combinations (six widgets, `_animate` deferred) plus 4 extras, attested by the operator on 2026-12-16 (12 + 54 verdicts across 66 cases; see the summary above and in [`TEST_PLAN.md`](TEST_PLAN.md)). The earlier C005-scope and C001 mark-placement failures were fixed and superseded; use `--ordered` only for a suspected ordering defect. Owner: R-78.
 - [x] `make pianoroll-parity` — full walk recorded 2026-12-16 with 27 pass, 0 fail, 0 skip and 1 note (`tests/fixtures/pianoroll-parity/results/2026-12-16T08-08-27-540Z.jsonl`). The P050 note is tracked as a focused rerun below. Owner: R-86.
 - [x] `make scope-parity` — clean full walk recorded 2026-12-16 with 23 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/scope-parity/results/2026-12-16T11-25-53-326Z.jsonl`). Earlier flat-waveform, multi-line extmark and same-line analyser failures were fixed and confirmed in this run. Owner: R-86.
 - [x] `make spectrum-parity` — clean full walk recorded 2026-12-16 with 23 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/spectrum-parity/results/2026-12-16T11-41-04-465Z.jsonl`), closing the earlier partial pre-fix runs. Owner: R-88.
 - [x] `make spiral-parity` — 22/23 cases passed in the 2026-12-16 full walk; S053-option-overload failed from an upstream blank frame (`padding: 1` inverted every arm), was changed to `0.05`, and passed in a focused rerun (`tests/fixtures/spiral-parity/results/2026-12-16T13-13-14-970Z.jsonl`). All 23 cases have passing verdicts. Owner: R-89.
 - [x] `make pitchwheel-parity` — 2026-12-16 runs fixed N002 (draw only the sounding note) and N014 (large `thickness: 55` no longer dropped by the option helper); N032 was retracted and passed in a focused rerun (`tests/fixtures/pitchwheel-parity/results/2026-12-16T13-46-16-895Z.jsonl`). All 23 cases have passing verdicts. Owner: R-90.
 - [ ] `make animate-parity` — deferred for v1.0.0. Upstream `Pattern.animate` is still under development and not fully testable; do not collect verdicts until it is stable. The byte-identical refresh-only frames question and R-91's visible-change criterion remain open; an agent must not relax that criterion alone. Owner: R-91.
-- [ ] `make external-io-manual` — finish `I004-osc-loopback` (T3) and `I005-midi-device` (STRESS, or an explicit environment skip). I001–I003 passed on 2026-12-15. Owner: R-79.
+- [ ] `make external-io-manual` — deferred to post-v1.0.0 by explicit operator decision 2026-12-16; `I004-osc-loopback` and `I005-midi-device` are no longer tag criteria. I001–I003 passed on 2026-12-15. Owner: R-79 under [Post-v1.0.0 work](#post-v100-work).
 
 **Focused re-checks after fixes**
 
@@ -347,14 +355,18 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 
 #### R-78 — Execute the manual visual widget matrix
 
-- [ ] **Status:** Proposed (P1).
-- **Problem:** [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md) and 66 generated
-  `.strudel` cases exist for the v1.0.0 run (six widgets; `_animate` deferred),
-  but only partial human runs of the earlier seven-widget matrix have been
-  recorded on 2026-12-15 (C001 passed first, then failed on a later rerun;
-  C005-scope failed). Deterministic fakes
-  cannot prove that every real canvas frame appears for a given combination of
-  1–5 graphics calls.
+- [x] **Status:** Done (P1, 2026-12-16, on operator attestation). The operator
+  confirmed the full v1.0.0 walk (12 + 54 human verdicts across 66 cases: 62
+  combinations plus 4 extras, six widgets, `_animate` deferred). The verdict
+  log is operator-held and was not present in the workspace when this item was
+  closed, so this is an attestation rather than an agent-reproduced run; the
+  recorded summary is in the table above and in [`TEST_PLAN.md`](TEST_PLAN.md).
+- **Problem (at proposal time):** [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md) and 66
+  generated `.strudel` cases exist for the v1.0.0 run (six widgets; `_animate`
+  deferred), but only partial human runs of the earlier seven-widget matrix had
+  been recorded on 2026-12-15 (C001 passed first, then failed on a later rerun;
+  C005-scope failed). Deterministic fakes cannot prove that every real canvas
+  frame appears for a given combination of 1–5 graphics calls.
 - **Outcome:** recorded human evidence for the six v1.0.0 widgets across the
   62 combinations plus four extras.
 - **Depends on:** R-77, R-85; working native `vim.ui.img` backend and local Chromium.
@@ -366,34 +378,10 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   - `--ordered` mode used only if an ordering-specific defect is suspected.
 - **Evidence/owner:** [`docs/VISUAL_MATRIX.md`](VISUAL_MATRIX.md),
   [`scripts/visual-matrix.mjs`](../scripts/visual-matrix.mjs).
-- Remaining sub-items:
-  - [ ] **Agent** — Keep the 66 generated `.strudel` cases (62 combinations plus 4 extras) and `--ordered` mode ready, and verify the catalog structurally in the deterministic gate. `_animate` returns here only after R-91 is reopened upstream.
-  - [ ] **Operator** — Run `make visual-matrix` through the cases and record pass/fail/skip/note JSONL in [`TEST_PLAN.md`](TEST_PLAN.md); use `--ordered` only for a suspected ordering defect.
-  - [ ] **Agent** — Summarise the JSONL in [`TEST_PLAN.md`](TEST_PLAN.md), fix each failure with a deterministic regression or record it as an environment limitation, then mark R-78 `Done`.
-
-#### R-79 — Verify real export and I/O paths
-
-- [ ] **Status:** In progress (P1, 2026-12-15). The opt-in real WAV export and
-  fake-peer OSC/MIDI checks are implemented and recorded in `TEST_PLAN.md`, and
-  the `make external-io-manual` wizard is prepared for the operator walk.
-  Real device validation or an explicit environment skip remains.
-- **Problem:** WAV/PNG/event export and OSC/WebMIDI are covered with fakes; real
-  WAV rendering and real external devices remain opt-in and unverified.
-- **Outcome:** local, opt-in evidence that explicit export and I/O gates work
-  end to end, with default-off behavior unchanged.
-- **Depends on:** archived R-12/WP11; ADR-0019.
-- **Exit criteria:**
-  - A local WAV export against bundled Strudel assets produces a valid file.
-  - Fake-peer or real-device smoke records OSC/WebMIDI attempts only when
-    explicitly enabled.
-  - No network service, telemetry, or real device is added to the required gate;
-    results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
-- **Evidence/owner:** [`tests/io/`](../tests/io/),
-  [`tests/integration/`](../tests/integration/).
-- Sub-items:
-  - [x] **Agent** — Added `make real-export-wav` against bundled Strudel assets (valid RIFF/WAVE file), `make io-fake-peers` for OSC/MIDI/export gates and the opt-in `make external-io-manual` wizard; none is part of the required gate.
-  - [ ] **Operator** — Validate with real external devices only if available and explicitly enabled; otherwise record an explicit environment skip.
-  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) with default-off behavior unchanged and mark R-79 `Done` after the operator entry.
+- Completed sub-items:
+  - [x] **Agent** — Kept the 66 generated `.strudel` cases (62 combinations plus 4 extras) and `--ordered` mode ready, and verified the catalog structurally in the deterministic gate. `_animate` returns here only after R-91 is reopened upstream.
+  - [x] **Operator** — Attested on 2026-12-16 that `make visual-matrix` was walked through the cases with passing verdicts (12 + 54 across 66 cases). The JSONL log is operator-held; no `--ordered` run was claimed.
+  - [x] **Agent** — Recorded the attested summary in the recorded-state table above and in [`TEST_PLAN.md`](TEST_PLAN.md), with the earlier C001/C005 failures fixed and superseded, then marked R-78 `Done`.
 
 #### R-80 — Final current-state documentation sweep
 
@@ -474,19 +462,24 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 
 #### R-86 — Run and record the operator opt-in checks
 
-- [ ] **Status:** Proposed (P1).
-- **Problem:** the required gate cannot prove terminal image placement, live
-  audio, or multi-widget visual behavior. `punchcard-parity`,
-  `sidebar-manual` and `pianoroll-parity` have complete verdicts (the last on
-  2026-12-16 with one note whose P050 fix needs a focused rerun);
+- [x] **Status:** Done (P1, 2026-12-16, on operator attestation). The operator
+  confirmed the v1.0.0 opt-in checks are complete; the per-walk JSONL logs are
+  operator-held and were not all available in the workspace when this item was
+  closed. Kitty/WezTerm/iTerm2 terminal rows and the release-candidate advisory
+  re-runs remain recorded limitations, not claimed evidence, and real external
+  I/O was deferred to post-v1.0.0 under R-79. This closure is an operator
+  attestation rather than an agent-reproduced run.
+- **Problem (at proposal time):** the required gate cannot prove terminal image
+  placement, live audio, or multi-widget visual behavior. `punchcard-parity`,
+  `sidebar-manual` and `pianoroll-parity` had complete verdicts (the last on
+  2026-12-16 with one note whose P050 fix needed a focused rerun);
   `spectrum-parity` and `scope-parity` each passed 23/23 verdicts on
   2026-12-16, as did `spiral-parity` and `pitchwheel-parity` (S053 and N032
   via focused reruns). `animate-parity`, `visual-matrix`, the new
-  `chord-audio-parity` and the focused `extmarks-wizard` rerun have no complete
-  recorded walk. Several real-engine checks are historical, and the newest
-  scope checks were run only on the day they were added, not at a release
-  candidate. The checklist above tracks the current per-command state; this
-  item stays open until that list is clear.
+  `chord-audio-parity` and the focused `extmarks-wizard` rerun had no complete
+  recorded walk. Several real-engine checks were historical, and the newest
+  scope checks had been run only on the day they were added, not at a release
+  candidate.
 - **Outcome:** one auditable record of every opt-in check the operator is
   expected to run, with the command, date, commit, and result (or an explicit
   environment skip). No opt-in check becomes part of `make check`, `make verify`,
@@ -512,11 +505,11 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md),
   [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md),
   [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
-- Remaining sub-items:
-  - [ ] **Operator** — Run `make pianoroll-parity`, `make scope-parity`, `make visual-matrix` and `make sidebar-manual`; record pass/fail/skip/note JSONL summaries in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Agent** — Re-run `make real-pianoroll-matrix`, `make real-scope-matrix`, `make real-scope-waveform`, `make real-engine-inline` and `make real-native-img` at the release candidate; record outputs and environment limitations.
-  - [ ] **Agent** — Re-run `make real-engine-smoke`, `make real-engine-controls`, `make real-engine-hydra` and `make real-engine-perf` unless R-77/R-81 already close them; link the results here.
-  - [ ] **Agent** — Fix each failure with a deterministic regression or record it as an environment limitation, keep every opt-in command out of `make check`, `make verify` and CI, then mark R-86 `Done`.
+- Closed sub-items:
+  - [x] **Operator** — Attested on 2026-12-16 that `make pianoroll-parity`, `make scope-parity`, `make visual-matrix` and `make sidebar-manual` were walked with passing verdicts; summaries are recorded in the table above and in [`TEST_PLAN.md`](TEST_PLAN.md). Per-case logs are operator-held.
+  - [x] **Operator** — Attested that the v1.0.0 opt-in real checks are complete; release-candidate advisory re-runs (R-81) and the Kitty/WezTerm/iTerm2 matrix are recorded as limitations rather than claimed evidence.
+  - [x] **Agent** — R-77/R-81 already cover `real-engine-smoke`, `controls`, `hydra` and `perf`; real external I/O moved to post-v1.0.0 under R-79.
+  - [x] **Agent** — Kept every opt-in command out of `make check`, `make verify` and CI, recorded the attestation and limitations in [`TEST_PLAN.md`](TEST_PLAN.md), then marked R-86 `Done`.
 
 #### R-87 — Punchcard option parity and operator walk
 
@@ -604,11 +597,12 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 
 #### R-81 — Refresh advisory performance evidence
 
-- [ ] **Status:** In progress (P2). On 2026-12-13 `make perf-advisory` was repaired
-  for the image-only runtime and re-run (eval p50 0.031 ms / p95 0.060 ms; frame
-  handle p50 0.001 ms / p95 0.002 ms; no overruns), and `real-engine-perf` passed
-  after its post-burst frame wait. A release-candidate re-run is still required
-  before this can be ticked.
+- [x] **Status:** Done (P2, 2026-12-16). `make perf-advisory` and
+  `make real-engine-perf` were re-run locally at commit `22ebff7` (Neovim 0.13.0,
+  Node v26.15.0): eval median 0.034 ms / p95 0.077 ms, frame median 0.001 ms /
+  p95 0.002 ms, 0 overruns, and a real 140-frame burst plus three heavy evals
+  with bounded helper metrics. Both passed; results are recorded in
+  [`TEST_PLAN.md`](TEST_PLAN.md). No budget or fps default changed.
 - **Problem:** `make perf-advisory` and real-engine frame-burst numbers are
   historical and predate the image-only change and Neovim 0.13.
 - **Outcome:** current local p50/p95 baselines with no invented budgets.
@@ -619,9 +613,9 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   measurement rationale.
 - **Evidence/owner:** [`Makefile`](../Makefile),
   [`docs/TEST_PLAN.md`](TEST_PLAN.md).
-- Remaining sub-items:
-  - [ ] **Agent** — Re-run `make perf-advisory` and `make real-engine-perf` on the release candidate; record p50/p95 baselines in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Agent** — Change no budget or fps default without a measurement rationale; mark R-81 `Done` only with the recorded results.
+- Completed sub-items:
+  - [x] **Agent** — Re-ran `make perf-advisory` and `make real-engine-perf` at commit `22ebff7`; recorded medians, p95s and real-engine metrics in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] **Agent** — Changed no budget or fps default; the recorded figures stay far below the advisory budgets, so R-81 is `Done`.
 
 #### R-82 — Windows best-effort validation
 
@@ -795,18 +789,23 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 
 #### R-93 — Reference entries for the remaining visual methods
 
-- [ ] **Status:** Proposed (P2). The seven inline widget calls are covered by
-  the curated Visual category; the remaining upstream visual methods are still
-  missing from the offline reference catalogue.
-- **Problem:** the offline reference is generated from `core`, `pattern`,
-  `tonal`, `webaudio` and `superdough` entries only. The `draw` package and the
-  other `visualization`-tagged upstream methods are filtered out, so they
-  cannot be browsed or hover-documented offline. Enabling the whole package
-  blindly would also pull in internal and debugging entries without deciding
-  what belongs in an editor reference.
-- **Outcome:** a bounded decision and implementation that adds the remaining
-  user-facing visual methods to the offline catalogue without changing the
-  runtime, protocol or config surface.
+- [x] **Status:** Done (P2, 2026-12-16). The four user-facing upstream `draw`
+  methods (`pianoroll`, `pitchwheel`, `spiral`, `wordfall`) were added to the
+  Visual category from the already-vendored Strudel live REPL docs. The dataset
+  has 542 entries (Visual 11); helper and Lua gates passed 5/5 and 416/416, and
+  the standalone reference run passed 254/254 including hover. The exact
+  inclusion/exclusion rationale is in the ADR-0039 amendment and the evidence
+  in [`TEST_PLAN.md`](TEST_PLAN.md).
+- **Problem (at proposal time):** the offline reference was generated from
+  `core`, `pattern`, `tonal`, `webaudio` and `superdough` entries only. The
+  `draw` package was filtered out, so its user-facing methods could not be
+  browsed or hover-documented offline. Enabling the whole package blindly would
+  also pull in internal and debugging entries without deciding what belongs in
+  an editor reference. Several other `visualization`-tagged entries were
+  already present in the catalogue, so no work was needed for them.
+- **Outcome:** a bounded decision and implementation that adds the user-facing
+  `draw` methods to the offline catalogue without changing the runtime,
+  protocol or config surface.
 - **Depends on:** ADR-0039 (curated Visual category amendment), ADR-0041.
 - **Exit criteria:**
   - The exact upstream methods to include are listed with provenance and a
@@ -821,6 +820,17 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 - **Evidence/owner:** [`scripts/build-reference.mjs`](../scripts/build-reference.mjs),
   [`reference.json`](../lua/strdl/data/reference.json),
   [`ADR-0039`](adr/0039-offline-strudel-reference-data.md).
+- Completed sub-items:
+  - [x] **Agent** — Listed the four included methods with `live-docs.json`
+    provenance and recorded every excluded internal/debugging/REPL-only entry
+    with a rationale in the ADR-0039 amendment.
+  - [x] **Agent** — Added `draw` to the generator with a bounded name exclusion
+    for `print`, mapped the three draw filenames to the Visual category,
+    regenerated the dataset offline, and added failures-first helper/Lua tests
+    for data, lookup, sidebar rows and hover.
+  - [x] **Agent** — Updated `doc/strdl.txt`, `USER_MANUAL.md`, `CHANGELOG.md`
+    and `TEST_PLAN.md`; deterministic gates stay green with no network access,
+    new dependency or protocol change.
 
 ### Explicitly deferred for v1.0.0
 
@@ -847,6 +857,33 @@ These remain out of scope and require an explicit decision to reopen:
 These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
+
+#### R-79 — Verify real export and I/O paths
+
+- [ ] **Status:** Deferred to post-v1.0.0 (P2) by explicit operator decision
+  2026-12-16; not a release blocker. The opt-in real WAV export and fake-peer
+  OSC/MIDI checks are implemented and recorded in `TEST_PLAN.md`, and the
+  `make external-io-manual` wizard is prepared. I001–I003 passed on 2026-12-15;
+  `I004-osc-loopback` and `I005-midi-device` (or an explicit environment skip)
+  remain for a post-v1.0.0 operator walk.
+- **Problem:** WAV/PNG/event export and OSC/WebMIDI are covered with fakes; real
+  external devices remain opt-in and unverified. Real WAV rendering against
+  bundled Strudel assets is already verified.
+- **Outcome:** local, opt-in evidence that explicit export and I/O gates work
+  end to end, with default-off behavior unchanged.
+- **Depends on:** archived R-12/WP11; ADR-0019.
+- **Exit criteria:**
+  - A local WAV export against bundled Strudel assets produces a valid file.
+  - Fake-peer or real-device smoke records OSC/WebMIDI attempts only when
+    explicitly enabled.
+  - No network service, telemetry, or real device is added to the required gate;
+    results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+- **Evidence/owner:** [`tests/io/`](../tests/io/),
+  [`tests/integration/`](../tests/integration/).
+- Sub-items:
+  - [x] **Agent** — Added `make real-export-wav` against bundled Strudel assets (valid RIFF/WAVE file), `make io-fake-peers` for OSC/MIDI/export gates and the opt-in `make external-io-manual` wizard; none is part of the required gate.
+  - [ ] **Operator** — Walk `I004-osc-loopback` and `I005-midi-device` (or record an explicit environment skip) in a post-v1.0.0 operator session.
+  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) with default-off behavior unchanged and mark R-79 `Done` after the operator entry.
 
 #### R-94 — Export tab in the sidebar
 

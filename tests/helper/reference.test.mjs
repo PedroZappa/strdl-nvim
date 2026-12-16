@@ -29,7 +29,8 @@ export default [
       assert.ok(Array.isArray(data.entries) && data.entries.length > 100
         && data.entries.length < 1000, 'entry count is bounded');
 
-      const excluded = ['codemirror', 'draw', 'midi', 'motion', 'osc', 'csound'];
+      const excluded = ['codemirror', 'midi', 'motion', 'osc', 'csound'];
+      const excludedNames = ['print'];
       const categories = ['Controls', 'Pattern', 'Signal', 'Tonal', 'Visual', 'Web Audio', 'Samples'];
       for (const entry of data.entries) {
         assert.ok(typeof entry.name === 'string' && entry.name.length > 0
@@ -39,6 +40,7 @@ export default [
         assert.ok(categories.includes(entry.category), 'entry has a known category');
         const packageName = entry.source.split('/')[0];
         assert.ok(!excluded.includes(packageName), `excluded package ${packageName}`);
+        assert.ok(!excludedNames.includes(entry.name), `excluded entry ${entry.name}`);
         assert.ok(!/superdirtonly/i.test(entry.description), 'superdirt-only entries removed');
         assert.ok(entry.params.length <= 8, 'params are bounded');
         assert.ok(entry.examples.length <= 4, 'examples are bounded');
@@ -68,7 +70,8 @@ export default [
         '_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum', '_pitchwheel', '_animate',
       ];
       const visual = data.entries.filter((entry) => entry.category === 'Visual');
-      assert.equal(visual.length, widgets.length, 'one Visual entry per inline widget');
+      assert.ok(visual.length >= widgets.length + 4,
+        'Visual holds the inline widgets plus four upstream draw methods');
       for (const name of widgets) {
         const entry = visual.find((item) => item.name === name);
         assert.ok(entry, `${name} has a reference entry`);
@@ -80,6 +83,26 @@ export default [
           `${name} example uses the method`);
         assert.deepEqual(entry.returns, ['Pattern'], `${name} returns a Pattern`);
       }
+    },
+  },
+  {
+    name: 'generated reference documents upstream draw visual methods',
+    async fn() {
+      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const names = ['pianoroll', 'pitchwheel', 'spiral', 'wordfall'];
+      for (const name of names) {
+        const entry = data.entries.find((item) => item.name === name);
+        assert.ok(entry, `${name} has a reference entry`);
+        assert.equal(entry.category, 'Visual', `${name} is in the Visual category`);
+        assert.ok(entry.source.startsWith('draw/'), `${name} keeps draw provenance`);
+        assert.ok(entry.tags.includes('visualization'), `${name} is findable by its tag`);
+        assert.ok(entry.description.length > 0 && entry.description.length <= 600,
+          `${name} has bounded prose`);
+        assert.ok(entry.params.length <= 8 && entry.examples.length <= 4,
+          `${name} keeps bounded params and examples`);
+      }
+      assert.equal(data.entries.some((entry) => entry.name === 'print'), false,
+        'console-debugging print is excluded');
     },
   },
   {

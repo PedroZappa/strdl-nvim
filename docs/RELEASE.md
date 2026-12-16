@@ -163,7 +163,9 @@ service.
   and stopped cleanly; on 2026-12-15 an operator confirmed audible output from
   that check, closing R-76. A real local WAV export produced a valid RIFF/WAVE
   file, so offline rendering is
-  verified; external OSC/MIDI devices remain opt-in and unverified (R-79). WP9's
+  verified; real external OSC/MIDI devices remain opt-in and unverified, and
+  R-79 was explicitly deferred to post-v1.0.0 by the operator on 2026-12-16.
+  WP9's
   opt-in `make real-engine-hydra` verified a real local Hydra PNG frame without
   network access; WebGL capability still depends on the local Chromium. The real
   control check verifies client-visible suppression; an already-started
@@ -194,6 +196,12 @@ service.
   the ABI check passed against the rebuilt `2.1.1` parser. Upstream records
   additive-only changes and the deterministic gate asserts the new pins and
   official query.
+- R-78 and R-86 were closed on 2026-12-16 operator attestation; their per-walk
+  JSONL logs are operator-held rather than committed, so no agent claims to have
+  reproduced the browser sessions. The Kitty, WezTerm and iTerm2 rows of the
+  native-image matrix remain untested, and the release-candidate advisory re-runs
+  are tracked under R-81. None of these adds an opt-in command to the required
+  gate. See the recorded summaries in [`TEST_PLAN.md`](TEST_PLAN.md).
 - WP5 is DONE, and WP12 completed the offline tutorial lessons, dashboard,
   text objects, statusline helper, and docs entries. `:StrdlPerf` reports the
   implemented WP8 counters. Future onboarding polish is tracked in
@@ -248,7 +256,7 @@ network/filesystem boundaries.
 - [x] `NO_COLOR=1 make verify` green on the release commit (710/710, 55 specs; `git diff --check` clean — recorded in `TEST_PLAN.md`).
 - [x] `make docs-tags` run and `doc/tags` included in the release artifact (`make clean` first; regenerated file unchanged).
 - [ ] Required CI matrix green at the release commit (Linux/macOS, Neovim 0.11/stable, Node 24).
-- [ ] Opt-in `v1.0.0` gate items in `docs/ROADMAP.md` marked `Done` with evidence.
+- [x] Opt-in `v1.0.0` gate items in `docs/ROADMAP.md` marked `Done`: R-78 and R-86 on operator attestation recorded in `TEST_PLAN.md` (per-walk JSONL logs operator-held), with R-79 explicitly deferred to post-v1.0.0.
 - [x] `CHANGELOG.md` contains a `v1.0.0` section with pins and known limitations.
 - [ ] Tag `v1.0.0` created only after the checklist is complete.
 

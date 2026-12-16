@@ -49,8 +49,16 @@ if (!Array.isArray(entries)) {
  * See ADR-0039 and vendor/@strudel/reference/PROVENANCE.md for the rationale.
  */
 const ALLOWED_PACKAGES = new Set([
-  'core', 'pattern', 'tonal', 'webaudio', 'superdough',
+  'core', 'pattern', 'tonal', 'webaudio', 'superdough', 'draw',
 ]);
+/**
+ * Upstream names excluded by scope rather than by tag.
+ *
+ * `print` is a console-debugging helper: its documented examples use `_print`,
+ * which strdl.nvim does not detect or paint. Including it would advertise an
+ * unsupported visual widget; see the R-93 decision record in ADR-0039.
+ */
+const EXCLUDED_NAMES = new Set(['print']);
 /**
  * Bounds applied while normalising each docs entry.
  *
@@ -77,6 +85,9 @@ const CATEGORIES = {
   'webaudio.mjs': 'Web Audio',
   'superdough.mjs': 'Samples',
   'sampler.mjs': 'Samples',
+  'pianoroll.mjs': 'Visual',
+  'pitchwheel.mjs': 'Visual',
+  'spiral.mjs': 'Visual',
 };
 
 /**
@@ -435,7 +446,7 @@ for (const entry of entries) {
     continue;
   }
   const name = typeof entry.name === 'string' ? entry.name : '';
-  if (name === '' || name.length > 64) {
+  if (name === '' || name.length > 64 || EXCLUDED_NAMES.has(name)) {
     continue;
   }
   const item = {
@@ -487,7 +498,7 @@ const result = {
   version: 2,
   source: 'strudel.cc live REPL docs (Strudel 1.2.5), fetched 2026-12-13',
   license: 'AGPL-3.0-or-later',
-  transformation: 'core/pattern/tonal/webaudio/superdough entries; noAutocomplete, superdirtOnly and CodeMirror entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose)',
+  transformation: 'core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose)',
   entries: filtered,
 };
 

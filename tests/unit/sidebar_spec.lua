@@ -189,9 +189,12 @@ test.run('sidebar lists inline visual widget methods in the Visual category', fu
   reference.setup({})
   sidebar.setup({ enable = true, width = 40 })
   local lines = sidebar.build()
-  test.eq(contains(lines, 'Visual (7)'), true, 'Visual category header is rendered')
+  test.eq(contains(lines, 'Visual (11)'), true,
+    'Visual header counts seven widgets and four upstream draw methods')
   test.eq(has_row(lines, '_pianoroll'), true, '_pianoroll row is rendered')
   test.eq(has_row(lines, '_animate'), true, '_animate row is rendered')
+  test.eq(has_row(lines, 'wordfall'), true, 'upstream wordfall row is rendered')
+  test.eq(has_row(lines, 'pitchwheel'), true, 'upstream pitchwheel row is rendered')
   test.eq(reference.lookup('_pianoroll') ~= nil, true, 'row maps to an offline entry')
   sidebar.close()
   reference.setup({ path = fixture })

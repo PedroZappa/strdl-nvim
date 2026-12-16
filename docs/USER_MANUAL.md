@@ -755,8 +755,10 @@ five sections:
   synth list, and the network sample maps registered by the hidden page (the
   sidebar displays them but never fetches them).
 - `reference` — Current, Reference, and Resources. Current stays pinned at the top with the tab row, closed off by a separator before the scrollable catalogue. Every Controls,
-  Pattern, Samples, Signal, Tonal and Web Audio method is listed; nothing is
-  omitted. Categories are foldable (expanded by default), prefixed by a folder
+  Pattern, Samples, Signal, Tonal, Visual and Web Audio method is listed; nothing
+  is omitted. Visual covers the seven inline graphics calls plus the upstream
+  `draw` methods `pianoroll`, `pitchwheel`, `spiral` and `wordfall`; those are
+  REPL visuals, so use the `_`-prefixed calls for inline frames. Categories are foldable (expanded by default), prefixed by a folder
   icon, and use the same `<CR>`/`o`, `h`, and `l` keys as pattern folders. Method
   rows show an icon and the name. Hovering previews the full method doc in a float; `<CR>` opens
   that doc in the code window, `i` inserts its first example at the code cursor
