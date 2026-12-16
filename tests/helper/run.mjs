@@ -47,6 +47,7 @@ import visualMatrixTests from './visual-matrix.test.mjs';
 import sidebarManualTests from './sidebar-manual.test.mjs';
 import externalIoManualTests from './external-io-manual.test.mjs';
 import extmarksWizardTests from './extmarks-wizard.test.mjs';
+import multiCallWizardTests from './multi-call-wizard.test.mjs';
 import wizardColorsTests from './wizard-colors.test.mjs';
 import terminalColorsTests from './terminal-colors.test.mjs';
 import visualSessionAudioTests from './visual-session-audio.test.mjs';
@@ -85,6 +86,7 @@ const suites = {
   'sidebar-manual': sidebarManualTests,
   'external-io-manual': externalIoManualTests,
   'extmarks-wizard': extmarksWizardTests,
+  'multi-call-wizard': multiCallWizardTests,
   'wizard-colors': wizardColorsTests,
   'terminal-colors': terminalColorsTests,
   'visual-session-audio': visualSessionAudioTests,

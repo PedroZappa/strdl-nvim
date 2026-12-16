@@ -1,7 +1,8 @@
 --- Native inline image backend built on `vim.ui.img` (Neovim 0.13+).
 --
 -- Renders PNG frames from visual events as terminal images anchored to buffer
--- rows via virtual-line extmarks. Uses Kitty image placements; under tmux it
+-- rows via virtual-line extmarks. Several calls on one source row stack in
+-- call order instead of overlapping. Uses Kitty image placements; under tmux it
 -- wraps `nvim_ui_send` so APC sequences pass through and compensates for pane
 -- offsets. Nothing is drawn unless the backend is 'vim.ui.img', the API is
 -- available and the terminal state permits it.
@@ -25,6 +26,8 @@ local state = {
   send_wrapped = false,
   suspended = false,
 }
+-- Frames are stacked in arrival order on a shared source row.
+local next_sequence = 0
 
 --- Resolve a bounded cell width and height for an image frame.
 --
@@ -155,6 +158,47 @@ local function read_png(path)
   return content
 end
 
+--- Read a frame's current buffer row from its reserved-row extmark.
+--
+-- Falls back to the cached row when the extmark is gone, so placement never
+-- fails during teardown or a buffer wipe.
+-- @param record table Cached image record.
+-- @return number Zero-based buffer row of the frame's source line.
+-- @private
+local function current_row(record)
+  if record.extmark and vim.api.nvim_buf_is_valid(record.bufnr) then
+    local position = vim.api.nvim_buf_get_extmark_by_id(record.bufnr, NS, record.extmark, {})
+    if position and type(position[1]) == 'number' then
+      return position[1]
+    end
+  end
+  return record.row
+end
+
+--- Compute the vertical offset for one of several frames on a source row.
+--
+-- Earlier frames occupy their own reserved rows below the source line, so a
+-- later frame starts after their combined height instead of overlapping them.
+-- Arrival order (`seq`) mirrors the order of the graphics calls in the buffer.
+-- @param record table Cached image record being placed.
+-- @return number Number of screen rows to move the frame down.
+-- @private
+local function stack_offset(record)
+  local row = current_row(record)
+  local offset = 0
+  if type(record.seq) ~= 'number' then
+    return offset
+  end
+  for _, other in pairs(state.images) do
+    if other ~= record and other.bufnr == record.bufnr
+      and type(other.seq) == 'number' and other.seq < record.seq
+      and current_row(other) == row then
+      offset = offset + (tonumber(other.height) or 0)
+    end
+  end
+  return offset
+end
+
 --- Resolve the on-screen geometry for a buffer-anchored image.
 --
 -- Uses the first window displaying the buffer (or the current window), maps the
@@ -165,10 +209,11 @@ end
 -- @param row number Zero-based source row.
 -- @param width number Image width in cells.
 -- @param height number Image height in cells.
+-- @param [row_offset] number|nil Extra rows for earlier frames on this source row.
 -- @return table|nil Placement with `row`, `col`, `width`, `height` and
 --   `zindex`, or nil when it cannot be computed.
 -- @private
-local function placement(bufnr, row, width, height)
+local function placement(bufnr, row, width, height, row_offset)
   local window = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
   if not window or vim.api.nvim_win_is_valid(window) ~= true then
     return nil
@@ -185,7 +230,7 @@ local function placement(bufnr, row, width, height)
   end
   local pane_left, pane_top = tmux_offset()
   return {
-    row = screen_row + 1 + pane_top,
+    row = screen_row + 1 + (tonumber(row_offset) or 0) + pane_top,
     -- screenpos includes the sign/number columns; column one would put the
     -- image several cells left of the pattern in a numbered buffer.
     col = screen_col + pane_left,
@@ -297,7 +342,8 @@ local function apply(record)
   if not source_row then
     return false
   end
-  local geometry = placement(record.bufnr, source_row, record.width, record.height)
+  local geometry = placement(record.bufnr, source_row, record.width, record.height,
+    stack_offset(record))
   if not geometry then
     -- The source line is scrolled out of the window. Remove any placement that
     -- is still on screen, but keep the frame so a later scroll can restore it.
@@ -401,6 +447,10 @@ function M.render(bufnr, row, opts)
     state.images[key] = record
   else
     record.bytes = bytes
+  end
+  if type(record.seq) ~= 'number' then
+    record.seq = next_sequence
+    next_sequence = next_sequence + 1
   end
   record.row = math.max(0, math.floor(tonumber(row) or 0))
   record.width = width

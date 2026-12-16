@@ -505,8 +505,10 @@ no draw/hydra/native source pickers, and no ASCII or native text renderer.
    No pixel bytes or remote URLs cross the `strdl/1` protocol.
 4. `vim.ui.img` places the PNG below the evaluated source line. Matching
    virtual rows are reserved under that line, so another graphics call on a
-   later line gets its own space instead of being covered. The composition
-   buffer text is never modified and no window is opened.
+   later line gets its own space instead of being covered. Several graphics
+   calls on the same line stack in call order below that line rather than
+   overlapping; each keeps its own per-occurrence key. The composition buffer
+   text is never modified and no window is opened.
 
 `editor.runtime_visual` is the image-only inline switch. `visual.image.fps`
 and `visual.image.max_frame_bytes` bound capture and transport cost.

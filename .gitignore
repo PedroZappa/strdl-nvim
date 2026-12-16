@@ -72,3 +72,6 @@ tests/fixtures/pitchwheel-parity/
 
 # Local current-note extmark walk response logs
 tests/fixtures/extmarks-wizard/results/
+
+# Local multi-call-per-line visual walk response logs
+tests/fixtures/multi-call-wizard/results/

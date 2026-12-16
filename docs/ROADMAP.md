@@ -79,7 +79,8 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make spiral-parity` | Passed 2026-12-16 (22/23 in full run, S053 pass in focused rerun) | [`TEST_PLAN.md`](TEST_PLAN.md), R-89 |
 | `make pitchwheel-parity` | Passed 2026-12-16 (22/23 in full run, N032 pass in focused rerun) | [`TEST_PLAN.md`](TEST_PLAN.md), R-90 |
 | `make animate-parity` | Deferred for v1.0.0: upstream `Pattern.animate` still under development; do not collect verdicts until stable | [`ANIMATE_PARITY_MANUAL.md`](ANIMATE_PARITY_MANUAL.md), R-91 |
-| `make visual-matrix` | Next v1.0.0 run uses 62 combinations (six widgets) plus 4 extras; `_animate` deferred. Prior partial runs used seven widgets | [`TEST_PLAN.md`](TEST_PLAN.md), R-78 |
+| `make visual-matrix` | Passed 2026-12-16 (12 + 54 human verdicts, 66 cases); one call per source line | [`TEST_PLAN.md`](TEST_PLAN.md), R-78 |
+| `make multi-call-wizard` | Wizard ready (21 cases); no human verdicts recorded | [`MULTI_CALL_MANUAL.md`](MULTI_CALL_MANUAL.md) |
 | `make sidebar-manual` | Passed 2026-12-15 (S001–S030 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-73, R-84, R-86 |
 | `make external-io-manual` | Partial 2026-12-15: I001–I003 passed; I004 loopback and I005 real MIDI pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-79 |
 | `make extmarks-wizard` | Passed 2026-12-15 with 2 notes (30 pass, 2 note); chord cases fixed, focused rerun pending | [`TEST_PLAN.md`](TEST_PLAN.md) |
@@ -120,6 +121,7 @@ these commands is added to `make check`, `make verify`, or CI.
 - [ ] Walk a 36-note pattern and confirm every note lights up once at a time, with no double marks or stutter (operator reports). Timed batches now drive one token per update at `visual.source_highlight.fps = 30`; no committed wizard case has 36 notes, so use a temporary `.strudel` buffer through `make visual-session` with `STRDL_VISUAL_FILE`.
 - [ ] `node scripts/pianoroll-parity.mjs --only P050 --run` — confirm all 18 notes carry source-highlight marks and are visible. The 2026-12-16 walk noted marks stopped after 16 notes; the event and decoration caps were raised to 256 and the 18-note case was kept to prove the fix.
 - [ ] `node scripts/extmarks-wizard.mjs --only E021 --run` and `--only E034 --run` — confirm the fixed chord symbols are audible and still marked; the other 30 cases passed on 2026-12-15. Adjacent T3/T4 cases can be walked with `--tier T3` / `--tier T4`.
+- [ ] `make multi-call-wizard` — first run failed M001: both frames shared one screen row. `native_img` now stacks shared-row frames in call order with a failures-first spec; re-walk with `node scripts/multi-call-wizard.mjs --only M001 --run`, then `--resume --run` for the rest.
 - [ ] `make chord-audio-parity` — first full walk of the new 11-case sound-and-mark wizard; no human verdict has been recorded for it.
 
 **Human-in-the-loop terminal checks**

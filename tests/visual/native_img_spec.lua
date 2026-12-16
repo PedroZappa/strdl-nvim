@@ -153,6 +153,44 @@ test.run('one buffer keeps several widgets on their own source lines', function(
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Several calls on one source line stack in call order instead of overlapping.
+test.run('several frames on one source row stack without overlap', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'one line with two calls', 'next line' })
+  with_screenpos(4, function()
+    test.eq(native.render(bufnr, 0, {
+      path = png('a'), pixel_width = 500, pixel_height = 60, widget_key = '_pianoroll:0',
+    }), true, 'first call renders')
+    test.eq(native.render(bufnr, 0, {
+      path = png('b'), pixel_width = 500, pixel_height = 60, widget_key = '_pianoroll:1',
+    }), true, 'second call renders')
+  end)
+  test.eq(calls[1].opts.row, 5, 'first frame sits below the source line')
+  test.eq(calls[1].opts.height, 3, 'first frame is three rows tall')
+  test.eq(calls[2].opts.row, 8, 'second frame starts after the first frame')
+  test.eq(native.status().images, 2, 'both calls are tracked separately')
+
+  -- Repositioning after a refresh must keep the same stacked rows.
+  with_screenpos(4, function()
+    native.refresh()
+  end)
+  local rows = {}
+  for _, call in ipairs(calls) do
+    if call.kind == 'update' then
+      rows[call.opts.row] = true
+    end
+  end
+  test.eq(rows[5], true, 'refresh keeps the first frame on its row')
+  test.eq(rows[8], true, 'refresh keeps the second frame below it')
+
+  native.clear_all()
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 --- A changed frame transmits new pixels and deletes the previous image.
 test.run('a changed frame transmits new pixels and removes the old image', function()
   native.shutdown()

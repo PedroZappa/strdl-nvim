@@ -43,7 +43,7 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual extmarks-wizard \
-	pianoroll-parity \
+	multi-call-wizard pianoroll-parity \
 	pitchwheel-parity animate-parity \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
@@ -141,6 +141,9 @@ external-io-manual: ## Opt-in interactive external I/O checklist wizard; never p
 
 extmarks-wizard: ## Opt-in progressive current-note extmark walk, ending in stress; never part of check or verify
 	@node scripts/extmarks-wizard.mjs --run
+
+multi-call-wizard: ## Opt-in progressive multi-call-per-line visual walk, ending in stress; never part of check or verify
+	@node scripts/multi-call-wizard.mjs --run
 
 chord-audio-parity: ## Opt-in chord-sound and extmark parity walk; never part of check or verify
 	@node scripts/chord-audio-parity.mjs --run

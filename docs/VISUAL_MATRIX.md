@@ -204,7 +204,9 @@ Failure triage:
   outside this matrix and its parity walk until upstream support is stable; see
   [`ROADMAP.md`](ROADMAP.md) R-91.
 - This procedure: human-visible correctness across the full widget-combination
-  space. A failure here should be reduced to a deterministic regression test in
+  space, with one call per source line. Cases with several calls on one line are
+  owned by [`MULTI_CALL_MANUAL.md`](MULTI_CALL_MANUAL.md) so this matrix stays
+  small. A failure here should be reduced to a deterministic regression test in
   `tests/visual/` or `tests/helper/` before being fixed.
 
 No script in this procedure installs dependencies, contacts a network service,
