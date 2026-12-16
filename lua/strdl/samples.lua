@@ -4,7 +4,7 @@
 -- entries only for files that pass workspace trust and readability checks.
 -- Trust failures are recorded and emitted as WARN notices. Sample pick actions
 -- insert a playable snippet into a buffer; they never evaluate automatically.
--- @module strdl.samples
+---@module 'strdl.samples'
 
 local M = {}
 
@@ -20,8 +20,8 @@ local last_errors = {}
 --- Resolve the effective configuration table.
 --
 -- Falls back to canonical defaults before setup has run.
--- @return table The active configuration or plugin defaults.
--- @private
+---@return table The active configuration or plugin defaults.
+---@private
 local function cfg()
   return config.get() or config.defaults()
 end
@@ -29,17 +29,20 @@ end
 --- Normalize a path, resolving it against an optional base directory.
 --
 -- Absolute paths are kept as-is; relative paths are joined onto `base`.
--- The result is made absolute and normalized when `vim.fs.abspath` exists,
--- otherwise `fnamemodify(':p')` is used.
--- @param string|nil path Path to normalize.
--- @param string|nil base Base directory for relative paths.
--- @return string|nil Absolute normalized path, or nil for empty input.
--- @private
+-- A leading slash or Windows drive letter marks an absolute path, so a drive
+-- path is never appended to the workspace root. The result is made absolute
+-- and normalized when `vim.fs.abspath` exists, otherwise `fnamemodify(':p')`
+-- is used.
+---@param path string|nil Path to normalize.
+---@param base string|nil Base directory for relative paths.
+---@return string|nil Absolute normalized path, or nil for empty input.
+---@private
 local function normalize(path, base)
   if type(path) ~= 'string' or path == '' then
     return nil
   end
-  local target = base and not path:match('^[/]') and vim.fs.joinpath(base, path) or path
+  local absolute = path:match('^[/\\]') or path:match('^%a:[/\\]')
+  local target = base and not absolute and vim.fs.joinpath(base, path) or path
   if vim.fs.abspath then
     return vim.fs.normalize(vim.fs.abspath(target))
   end
@@ -50,9 +53,10 @@ end
 --
 -- Appends `{ path, message }` to the module's bounded-by-caller error list and
 -- notifies once per skipped file. Mutates module state.
--- @param string path Sample or directory implicated in the failure.
--- @param string message Reason the sample was skipped.
--- @private
+---@param path string Sample or directory implicated in the failure.
+---@param message string Reason the sample was skipped.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function record_error(path, message)
   last_errors[#last_errors + 1] = { path = path, message = message }
   vim.notify('strdl.nvim sample skipped (' .. path .. '): ' .. message, vim.log.levels.WARN, {
@@ -63,9 +67,9 @@ end
 --- Extract the lowercase file extension of a path.
 --
 -- Looks only at the basename and returns the extension including its dot.
--- @param string path File path to inspect.
--- @return string Lowercase extension, or `''` when absent.
--- @private
+---@param path string File path to inspect.
+---@return string Lowercase extension, or `''` when absent.
+---@private
 local function extension(path)
   return vim.fs.basename(path):lower():match('%.[^%.]+$') or ''
 end
@@ -74,9 +78,9 @@ end
 --
 -- Supported formats are WAV, WAVE, FLAC, MP3, OGG, AIFF and AIF, compared
 -- case-insensitively.
--- @param string path File path to test.
--- @return boolean True for a recognized audio file extension.
--- @private
+---@param path string File path to test.
+---@return boolean True for a recognized audio file extension.
+---@private
 local function is_sample(path)
   local ext = extension(path)
   for _, candidate in ipairs(EXTENSIONS) do
@@ -90,10 +94,10 @@ end
 --- Express a sample path relative to a root when possible.
 --
 -- Falls back to the basename when the path is not directly under `root`.
--- @param string|nil root Workspace root for display purposes.
--- @param string path Absolute sample path.
--- @return string Relative display path or basename.
--- @private
+---@param root string|nil Workspace root for display purposes.
+---@param path string Absolute sample path.
+---@return string Relative display path or basename.
+---@private
 local function relative_path(root, path)
   if root and path:sub(1, #root + 1) == root .. '/' then
     return path:sub(#root + 2)
@@ -106,10 +110,10 @@ end
 -- Produces a row with a stable id, absolute path, display name, description,
 -- a single preview line and a `sample` source marker. The `trusted` flag is
 -- set because callers only invoke this after trust checks pass.
--- @param string|nil root Workspace root used for the display path.
--- @param string path Absolute sample path.
--- @return table Picker entry describing the sample.
--- @private
+---@param root string|nil Workspace root used for the display path.
+---@param path string Absolute sample path.
+---@return table Picker entry describing the sample.
+---@private
 local function entry_for(root, path)
   local relative = relative_path(root, path)
   return {
@@ -129,10 +133,10 @@ end
 -- Uses `opts.root` or `workspace.sample_root`, resolved against the workspace
 -- root, then requires `workspace.ensure_readable`. Invalid or untrusted roots
 -- produce an error table rather than a path.
--- @param table opts Picker options possibly carrying `root`.
--- @return string|nil Absolute trusted root, or nil on failure.
--- @return table|nil Error with `code` and `message` on failure.
--- @private
+---@param opts table Picker options possibly carrying `root`.
+---@return string|nil Absolute trusted root, or nil on failure.
+---@return table|nil Error with `code` and `message` on failure.
+---@private
 local function resolve_root(opts)
   local root = workspace.root()
   local requested = opts.root or cfg().workspace.sample_root
@@ -154,7 +158,7 @@ end
 --
 -- Each error is `{ path = string, message = string }`. The copy prevents
 -- callers from mutating module state.
--- @return table[] Recorded sample errors, possibly empty.
+---@return table[] Recorded sample errors, possibly empty.
 function M.errors()
   return vim.deepcopy(last_errors)
 end
@@ -165,9 +169,9 @@ end
 -- sorts results, and skips files that are not audio, are outside trusted
 -- roots, or are unreadable. Skips are recorded and notified. An optional
 -- literal filter narrows results by name, path or description.
--- @param table|nil opts Options: `root` string override, `filter` string.
--- @return table[] Sample picker entries, possibly empty.
--- @see strdl.samples.errors
+---@param opts table|nil Options: `root` string override, `filter` string.
+---@return table[] Sample picker entries, possibly empty.
+---@see strdl.samples.errors
 function M.available(opts)
   opts = type(opts) == 'table' and opts or {}
   last_errors = {}
@@ -221,17 +225,17 @@ end
 --
 -- Delegates to `strdl.snippets.normalize_action`, so samples share the same
 -- action vocabulary as snippets.
--- @param string|nil action Action name, or nil for the default.
--- @return string|nil Canonical action name, or nil when invalid.
--- @return table|nil `invalid_action` error on invalid input.
+---@param action string|nil Action name, or nil for the default.
+---@return string|nil Canonical action name, or nil when invalid.
+---@return table|nil `invalid_action` error on invalid input.
 function M.normalize_action(action)
   return snippets.normalize_action(action)
 end
 
 --- Format a sample picker row as its display name.
 --
--- @param table|nil entry Sample picker row.
--- @return string Entry name, or an empty string for nil input.
+---@param entry table|nil Sample picker row.
+---@return string Entry name, or an empty string for nil input.
 function M.format_item(entry)
   return entry and entry.name or ''
 end
@@ -240,8 +244,8 @@ end
 --
 -- Delegates to `strdl.snippets.format_action` for consistent key and label
 -- rendering across snippet and sample pickers.
--- @param string|table|nil action Action name or action row.
--- @return string Formatted picker label, or `''` when unknown.
+---@param action string|table|nil Action name or action row.
+---@return string Formatted picker label, or `''` when unknown.
 function M.format_action(action)
   return snippets.format_action(action)
 end
@@ -251,9 +255,9 @@ end
 -- Revalidates workspace trust and readability for the sample path. Uses the
 -- entry's prepared lines when present, otherwise falls back to its relative
 -- display path. Trust and readability failures return an error table.
--- @param table|nil entry Sample picker row carrying a `path`.
--- @return string[]|nil Preview lines, or nil on failure.
--- @return table|nil Error with `code` and `message` on failure.
+---@param entry table|nil Sample picker row carrying a `path`.
+---@return string[]|nil Preview lines, or nil on failure.
+---@return table|nil Error with `code` and `message` on failure.
 function M.preview_lines(entry)
   if type(entry) ~= 'table' or type(entry.path) ~= 'string' then
     return nil, { code = 'invalid_entry', message = 'sample entry is missing a path' }
@@ -276,10 +280,10 @@ end
 -- Validates via `preview_lines`, then delegates to snippet line application so
 -- the same new-buffer, insert-at-cursor and preview-only actions are used.
 -- Only text is placed; the snippet is never evaluated automatically.
--- @param table|nil entry Selected sample picker row.
--- @param table|nil opts Action options such as `action` and `bufnr`.
--- @return any The snippet application result, or `false, err` on failure.
--- @note Snippet pick actions never evaluate automatically.
+---@param entry table|nil Selected sample picker row.
+---@param opts table|nil Action options such as `action` and `bufnr`.
+---@return any The snippet application result, or `false, err` on failure.
+---@note Snippet pick actions never evaluate automatically.
 function M.load(entry, opts)
   local lines, err = M.preview_lines(entry)
   if not lines then
@@ -293,12 +297,12 @@ end
 -- Accepts the literal `'local:'` source string or an options table, merges
 -- caller options, and defaults the prompt and empty message. Sets the picker's
 -- `source` to this module so its own availability and load functions are used.
--- @param string|table|nil spec Picker source spec; only `'local:'` is supported.
--- @param table|nil opts Additional picker options.
--- @return table|nil Normalized picker options, or nil on invalid spec.
--- @return table|nil Error on unsupported or invalid input.
--- @return table The original options table for diagnostics.
--- @private
+---@param spec string|table|nil Picker source spec; only `'local:'` is supported.
+---@param opts table|nil Additional picker options.
+---@return table|nil Normalized picker options, or nil on invalid spec.
+---@return table|nil Error on unsupported or invalid input.
+---@return table The original options table for diagnostics.
+---@private
 local function normalize_spec(spec, opts)
   opts = type(opts) == 'table' and vim.deepcopy(opts) or {}
   if type(spec) == 'string' then
@@ -323,9 +327,9 @@ end
 --
 -- Normalizes the spec, reports invalid input with a WARN notice, then uses
 -- Telescope when available and the snippet fallback picker otherwise.
--- @param string|table|nil spec Picker source spec; only `'local:'` is supported.
--- @param table|nil opts Additional picker options such as `filter` or `action`.
--- @return any The chosen picker's result, or `false, err` on invalid spec.
+---@param spec string|table|nil Picker source spec; only `'local:'` is supported.
+---@param opts table|nil Additional picker options such as `filter` or `action`.
+---@return any The chosen picker's result, or `false, err` on invalid spec.
 function M.pick(spec, opts)
   local pick_opts, err = normalize_spec(spec, opts)
   if not pick_opts then
@@ -343,8 +347,9 @@ end
 --
 -- Empties recorded errors only; no buffers, windows or configuration are
 -- modified.
--- @note Takes no parameters and returns nothing.
--- @private
+---@note Takes no parameters and returns nothing.
+---@private
+---@return nil Nothing; the function acts through side effects.
 function M._reset()
   last_errors = {}
 end

@@ -18,9 +18,9 @@ third-party checks and LuaLS telemetry, and is not installed or invoked by
 `make check`, `make verify` or CI. Export `VIMRUNTIME` from
 `nvim --headless -c 'echo $VIMRUNTIME' -c 'qa!'` if the editor does not set it.
 
-`make docs-check` now enforces typed LuaLS annotations in the twelve public
-contract modules listed in `TYPED_LUA_FILES` (`scripts/check-doc-comments.mjs`);
-other files keep the structural presence check until their wave is opened.
+`make docs-check` now enforces typed LuaLS annotations in every non-vendored
+Lua file and checks JSDoc `@param` names against signatures in `.js`/`.mjs`
+files (`scripts/check-doc-comments.mjs`).
 `tests/helper/doc-comments.test.mjs` gates the new rules with inline fixtures
 that are accepted by the structural check and rejected by the typed check. The
 dialect and type vocabulary are owned by `docs/DOCUMENTATION_STYLE.md`; the
@@ -1328,8 +1328,30 @@ sets `NO_COLOR=1` in Node's environment and spawns `make` with the forwarded
 target. The advisory Windows job also uses `shell: bash` so make's POSIX recipe
 toolchain is available under Git for Windows. `tests/unit/release_spec.lua`
 asserts that no `NO_COLOR=1 make` step remains and that the Windows job selects
-bash. This change produces no Windows test verdict yet; a fresh advisory
-dispatch with `advisory=true` still requires operator approval.
+bash.
+
+A second dispatch, GitHub Actions run `49884022309` at commit `dff6b3a`, was made
+with `advisory=true` on branch `dev`. The Windows job (`153727021183`) started
+`node scripts/ci-make.mjs verify` under Git Bash and reached the deterministic
+gate: Lua syntax parsed 154 files, 51 of 55 specs passed, and the runner
+reported 781 passed / 10 failed / 791 total checks. `make test` failed before
+docs-check and health could run. The ten failures split into four path-separator
+assertions (devicons lookup, shared shada path, `nvim-dev` source path, accepted
+external sample root), four Node child-process failures in `wizard-colors`
+(ESM cannot import a bare `D:\...` specifier), and two export containment
+failures (WAV and PNG) caused by comparing `/`-normalized paths against a `\`
+prefix on Windows. In the same run the required macOS 0.11 job
+(`153727022227`) was cancelled after about 15 minutes with no logs; Ubuntu
+0.11/stable, macOS stable, nightly and Node 26 passed.
+
+All ten failures were fixed locally before this record: `samples.normalize`
+now recognises drive-qualified absolute paths; `export.is_inside` and the test
+sink compare with the `/` separator emitted by `vim.fs.normalize`; the Node
+child tests import through `pathToFileURL`; and the three path assertions
+normalise separators before comparison. `NO_COLOR=1 make verify` afterwards
+passed 805 checks across 55 specs with docs-check and health green. No Windows
+verdict exists for these follow-up fixes yet; a confirming advisory dispatch
+with `advisory=true` still requires operator approval.
 
 ## Performance measurement procedure (advisory — not a hard CI gate)
 

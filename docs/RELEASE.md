@@ -38,7 +38,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | Linux x64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | CI runs 46315070324, 46315665788, 46380252373 |
 | macOS arm64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | Same CI runs |
 | Node 26 / Neovim nightly | Advisory / opt-in | Kept non-gating: Node 24 is the published server's baseline CI version and nightly Neovim can change APIs between runs. Both run via `workflow_dispatch` with `advisory=true`. |
-| Windows | Best-effort, advisory | Opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not validated enough to gate `v1.0.0` (ADR-0017). Advisory dispatch run `49879615761` at `22ebff7` failed before the gate because PowerShell cannot parse `NO_COLOR=1 make verify`. CI now calls `node scripts/ci-make.mjs verify` with `shell: bash`; a fresh advisory dispatch is pending operator approval. |
+| Windows | Best-effort, advisory | Opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not validated enough to gate `v1.0.0` (ADR-0017). Run `49879615761` at `22ebff7` failed before the gate because PowerShell cannot parse `NO_COLOR=1 make verify`. Run `49884022309` at `dff6b3a` used `node scripts/ci-make.mjs verify` with `shell: bash` and reached the gate: 781/791 checks passed; 10 Windows-specific path, ESM and export failures were fixed afterwards. A confirming dispatch is pending operator approval. |
 | Chromium for the hidden engine | Locally discovered, version reported in handshake | No exact release pin; opt-in real smoke passed on this machine |
 | `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
 | `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived |
@@ -205,8 +205,16 @@ service.
   was produced. This was a CI shell-syntax limitation, not a plugin failure. CI
   now uses `node scripts/ci-make.mjs verify` with `shell: bash` on that job, so
   the variable is set in Node's environment and make recipes keep a POSIX
-  toolchain. Windows stays best-effort with `continue-on-error`, the required
-  matrix is unchanged, and a fresh advisory dispatch awaits operator approval.
+  toolchain. Windows stays best-effort with `continue-on-error` and the required
+  matrix is unchanged. A second advisory dispatch, run `49884022309` at
+  `dff6b3a`, confirmed the shell fix: the Windows job ran the whole gate and
+  reported 781 passed / 10 failed across 51 of 55 specs. The ten failures were
+  platform assumptions in path assertions, ESM child imports and export
+  containment; they were fixed afterwards and have not yet been re-dispatched.
+  In that run the required macOS 0.11 job was cancelled after about 15 minutes
+  with no logs, so the required matrix was not fully green; the other required
+  jobs and the nightly/Node 26 advisory jobs passed. A confirming advisory
+  dispatch still awaits operator approval.
 - R-78 and R-86 were closed on 2026-12-16 operator attestation; their per-walk
   JSONL logs are operator-held rather than committed, so no agent claims to have
   reproduced the browser sessions. The Kitty, WezTerm and iTerm2 rows of the

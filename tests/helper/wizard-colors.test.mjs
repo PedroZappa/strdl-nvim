@@ -12,10 +12,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HELPER = join(ROOT, 'scripts', 'wizard-colors.mjs');
+// ESM import specifiers are URLs. A bare Windows path such as `D:\repo\file.mjs`
+// would be parsed as scheme `d:` and fail to load in the child process.
+const HELPER_URL = JSON.stringify(pathToFileURL(HELPER).href);
 const WIZARDS = [
   'sidebar-manual.mjs',
   'external-io-manual.mjs',
@@ -38,7 +41,7 @@ const WIZARDS = [
  * @returns {object} Spawn result with captured stdout and status.
  */
 function paintInChild(env) {
-  const script = `import { bold, paint } from ${JSON.stringify(HELPER)};`
+  const script = `import { bold, paint } from ${HELPER_URL};`
     + " process.stdout.write(bold('HEAD') + '|' + paint('nope', 'PLAIN'));";
   return spawnSync(process.execPath, ['--input-type=module', '-e', script], {
     env: { ...process.env, ...env },
@@ -56,7 +59,7 @@ function paintInChild(env) {
  * @returns {object} Spawn result with captured stdout and status.
  */
 function legendInChild(env) {
-  const script = `import { blue, magenta, verdict_keys, verdict_prompt } from ${JSON.stringify(HELPER)};`
+  const script = `import { blue, magenta, verdict_keys, verdict_prompt } from ${HELPER_URL};`
     + " process.stdout.write(blue('HEAD') + '|' + magenta('NOTE') + '|'"
     + " + verdict_prompt() + '|' + verdict_keys());";
   return spawnSync(process.execPath, ['--input-type=module', '-e', script], {

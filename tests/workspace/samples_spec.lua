@@ -4,7 +4,7 @@
 -- stub to assert stable relative sample ids, external-root trust, picker
 -- delegation and previews. Sample roots are temporary paths, picks never
 -- evaluate and local browsing makes no process or network calls.
--- @module tests.workspace.samples_spec
+---@module 'tests.workspace.samples_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
@@ -27,7 +27,8 @@ local project_root = vim.fs.joinpath(fixtures, 'project_a')
 local external_root = vim.fs.joinpath(fixtures, 'project_b/external_samples')
 
 --- Reset workspace, snippet and sample modules between cases.
--- @private
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function reset()
   workspace._reset()
   snippets._reset()
@@ -35,11 +36,12 @@ local function reset()
 end
 
 --- Replace a table field and register a closure that restores it.
--- @param tbl table Table whose field is replaced.
--- @param key string Field name to stub.
--- @param value any Replacement value.
--- @param restores table[] Accumulator for restore closures.
--- @private
+---@param tbl table Table whose field is replaced.
+---@param key string Field name to stub.
+---@param value any Replacement value.
+---@param restores table[] Accumulator for restore closures.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function stub(tbl, key, value, restores)
   local original = tbl[key]
   restores[#restores + 1] = function()
@@ -76,6 +78,42 @@ test.run('accepted external sample root authorizes file previews', function()
   test.ok(lines ~= nil, 'accepted directory authorizes loading its sample files')
   test.eq(err, nil, 'accepted sample preview has no trust error')
 
+  env.restore()
+  reset()
+end)
+
+--- An absolute Windows root must not be joined onto the workspace root.
+test.run('an absolute drive path is never joined onto the workspace root', function()
+  reset()
+  local env = env_harness.install(project_root)
+  test.eq(workspace.setup({ config_version = 1 }), true, 'workspace setup succeeds')
+  local original_joinpath = vim.fs.joinpath
+  local original_abspath = vim.fs.abspath
+  local original_normalize = vim.fs.normalize
+  local joined = {}
+  vim.fs.joinpath = function(base, path, ...)
+    joined[#joined + 1] = { base = base, path = path }
+    return original_joinpath(base, path, ...)
+  end
+  -- Keep the stub focused on samples' own joins: abspath and normalize on a
+  -- non-Windows host would otherwise join the drive path with the cwd.
+  vim.fs.abspath = function(path)
+    return path
+  end
+  vim.fs.normalize = function(path)
+    return path
+  end
+  local ok, err = pcall(function()
+    samples.available({ root = 'C:/external-samples' })
+  end)
+  vim.fs.joinpath = original_joinpath
+  vim.fs.abspath = original_abspath
+  vim.fs.normalize = original_normalize
+  assert(ok, err)
+  for _, call in ipairs(joined) do
+    test.ok(not (call.base == project_root and call.path == 'C:/external-samples'),
+      'the drive path is not treated as a relative sample root')
+  end
   env.restore()
   reset()
 end)

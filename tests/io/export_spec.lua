@@ -6,7 +6,7 @@
 -- forwarding of audio knobs in the handshake and connect envelopes. The spec
 -- is deterministic and local: it uses a fake helper and temp-path sinks, with
 -- no real export, browser, network or file side effects outside those paths.
--- @module tests.io.export_spec
+---@module 'tests.io.export_spec'
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
@@ -29,10 +29,10 @@ local HELLO = {
 --
 -- Fills a default `runtime.timeout_ms` so the fake transport never blocks, and
 -- merges all non-`runtime` keys unchanged.
--- @param overrides table|nil Partial config overrides.
--- @return boolean Whether validation succeeded.
--- @return table The validated config on success, or a list of errors.
--- @private
+---@param overrides table|nil Partial config overrides.
+---@return boolean Whether validation succeeded.
+---@return table The validated config on success, or a list of errors.
+---@private
 local function setup_config(overrides)
   overrides = overrides or {}
   local runtime_overrides = overrides.runtime or {}
@@ -51,9 +51,9 @@ end
 -- Handles handshake, consent and export/IO methods; WAV bytes are written only
 -- into the configured in-memory sink, so no file outside a temp path is
 -- touched. Evaluation autostart is refused until consent is granted.
--- @param state table Mutable state tracking consent, export counts and the sink.
--- @return function Responder invoked as `(envelope, helper)`.
--- @private
+---@param state table Mutable state tracking consent, export counts and the sink.
+---@return function Responder invoked as `(envelope, helper)`.
+---@private
 local function standard_responder(state)
   return function(envelope, helper)
     local method = envelope.method
@@ -98,10 +98,10 @@ local function standard_responder(state)
 end
 
 --- Create a runtime session bound to the fake helper's transport.
--- @param helper table Fake helper exposing a `transport`.
--- @param cfg table Validated configuration.
--- @return table The session returned by `runtime.setup`.
--- @private
+---@param helper table Fake helper exposing a `transport`.
+---@param cfg table Validated configuration.
+---@return table The session returned by `runtime.setup`.
+---@private
 local function new_session(helper, cfg)
   return runtime.setup({
     config = cfg,
@@ -112,9 +112,9 @@ local function new_session(helper, cfg)
 end
 
 --- Load `strdl.export` or fail the current case.
--- @return table The `strdl.export` module.
--- @throws Error at the caller's level when the module cannot be required.
--- @private
+---@return table The `strdl.export` module.
+---@throws Error at the caller's level when the module cannot be required.
+---@private
 local function export_module()
   local ok, module = pcall(require, 'strdl.export')
   if not ok then
@@ -195,6 +195,31 @@ test.run('WAV export stays local and reports audio reinitialization', function()
   test.ok(outside_err ~= nil, 'an outside path is refused')
   test.eq(outside_err.code, 'path_outside_export_dir', 'the refusal names the boundary')
   test.eq(helper:count('export.wav'), 1, 'the refused export never reached the helper')
+  sink:close()
+end)
+
+--- Containment must follow normalized paths, not the platform separator.
+test.run('export containment uses canonical separators on every platform', function()
+  local original = package.config
+  local sink = export_sink.new()
+  local ok_setup, cfg = setup_config({ runtime = { io = { export = { dir = sink.root, wav = true } } } })
+  test.eq(ok_setup, true, 'config setup succeeds')
+  local helper = fake_runtime.new({ auto_responder = standard_responder({ sink = sink, write_wav = true }) })
+  new_session(helper, cfg)
+  local export = export_module()
+
+  -- vim.fs.normalize emits '/' even on Windows, so reporting '\' as the
+  -- platform separator must not reject a path inside the export root.
+  package.config = '\\' .. original:sub(2)
+  local call_err
+  local ok = pcall(function()
+    export.wav({ path = sink:path('separator.wav') }, function(err)
+      call_err = err
+    end)
+  end)
+  package.config = original
+  assert(ok, 'export call must not throw')
+  test.eq(call_err, nil, 'a normalized child path is accepted with a Windows separator report')
   sink:close()
 end)
 
