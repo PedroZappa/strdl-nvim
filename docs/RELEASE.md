@@ -38,7 +38,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | Linux x64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | CI runs 46315070324, 46315665788, 46380252373 |
 | macOS arm64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | Same CI runs |
 | Node 26 / Neovim nightly | Advisory / opt-in | Kept non-gating: Node 24 is the published server's baseline CI version and nightly Neovim can change APIs between runs. Both run via `workflow_dispatch` with `advisory=true`. |
-| Windows | Best-effort, advisory | Opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not validated enough to gate `v1.0.0` (ADR-0017). Run `49879615761` at `22ebff7` failed before the gate because PowerShell cannot parse `NO_COLOR=1 make verify`. Run `49884022309` at `dff6b3a` used `node scripts/ci-make.mjs verify` with `shell: bash` and reached the gate: 781/791 checks passed; 10 Windows-specific path, ESM and export failures were fixed afterwards. A confirming dispatch is pending operator approval. |
+| Windows | Best-effort, advisory | Opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not validated enough to gate `v1.0.0` (ADR-0017). Run `49879615761` at `22ebff7` failed before the gate because PowerShell cannot parse `NO_COLOR=1 make verify`. Run `49884022309` at `dff6b3a` reached the gate with 781/791 checks passing; ten Windows-specific failures were fixed. Run `49890215585` at `fe446b4` left one failure: `nvim-dev.sh` passed Git Bash MSYS paths to native Neovim. That conversion is fixed; a final confirming dispatch is pending operator approval. |
 | Chromium for the hidden engine | Locally discovered, version reported in handshake | No exact release pin; opt-in real smoke passed on this machine |
 | `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
 | `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived |
@@ -213,8 +213,14 @@ service.
   containment; they were fixed afterwards and have not yet been re-dispatched.
   In that run the required macOS 0.11 job was cancelled after about 15 minutes
   with no logs, so the required matrix was not fully green; the other required
-  jobs and the nightly/Node 26 advisory jobs passed. A confirming advisory
-  dispatch still awaits operator approval.
+  jobs and the nightly/Node 26 advisory jobs passed. A third advisory dispatch,
+  run `49890215585` at `fe446b4`, had all four required jobs and both other
+  advisory jobs green; the Windows job had a single remaining failure,
+  `nvim-dev overrides the published plugin after a manager-style rtp reset`.
+  Its log showed Git Bash paths (`/d/a/...`, `/tmp/...`) handed to native
+  Windows Neovim. `scripts/nvim-dev.sh` now converts those through `cygpath`
+  when available and keeps POSIX paths unchanged otherwise. Windows stays
+  best-effort; a final confirming advisory dispatch awaits operator approval.
 - R-78 and R-86 were closed on 2026-12-16 operator attestation; their per-walk
   JSONL logs are operator-held rather than committed, so no agent claims to have
   reproduced the browser sessions. The Kitty, WezTerm and iTerm2 rows of the

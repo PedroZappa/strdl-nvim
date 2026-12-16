@@ -626,10 +626,12 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   and the required matrix is unchanged. The cross-platform env-syntax fix is in
   place: CI calls `node scripts/ci-make.mjs verify` with `shell: bash` on the
   Windows job. Run `49884022309` at `dff6b3a` confirmed that the gate executes on
-  Windows (781/791 checks passed); the ten remaining platform-specific failures
-  were fixed afterwards. A confirming advisory dispatch remains pending operator
-  approval. Evidence is in [`TEST_PLAN.md`](TEST_PLAN.md) and
-  [`RELEASE.md`](RELEASE.md).
+  Windows (781/791 checks passed); the ten platform-specific failures were fixed
+  afterwards. Run `49890215585` at `fe446b4` had all required jobs green and one
+  remaining Windows failure, caused by Git Bash paths passed to native Neovim;
+  `scripts/nvim-dev.sh` now converts them with `cygpath`. A final confirming
+  advisory dispatch remains pending operator approval. Evidence is in
+  [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
 - **Problem:** Windows is an advisory `continue-on-error` CI job; audio and
   graphics behavior has not been validated enough to gate v1.0.0 (ADR-0017).
 - **Outcome:** documented advisory result on `windows-latest`, or a recorded
@@ -642,7 +644,7 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   [`.github/workflows/test.yml`](../.github/workflows/test.yml).
 - Closed sub-items:
   - [x] **Operator** — Approved and dispatched the advisory job with `workflow_dispatch advisory=true` (run `49879615761`, commit `22ebff7`).
-  - [x] **Agent** — Recorded the outcome and PowerShell limitation in [`RELEASE.md`](RELEASE.md) and [`TEST_PLAN.md`](TEST_PLAN.md) with the required matrix unchanged, then marked R-82 `Done` as a best-effort result. Replaced the inline env assignment with `scripts/ci-make.mjs`, added `shell: bash` to the Windows job, and fixed the path/ESM/export failures found by run `49884022309`; a confirming advisory dispatch is operator work, not a v1.0.0 gate.
+  - [x] **Agent** — Recorded the outcomes and PowerShell limitation in [`RELEASE.md`](RELEASE.md) and [`TEST_PLAN.md`](TEST_PLAN.md) with the required matrix unchanged, then marked R-82 `Done` as a best-effort result. Replaced the inline env assignment with `scripts/ci-make.mjs`, added `shell: bash` to the Windows job, and fixed the path/ESM/export failures from run `49884022309` plus the MSYS-path failure from run `49890215585`; a final confirming dispatch is operator work, not a v1.0.0 gate.
 
 #### R-83 — Evaluate the `vim.ui.img` backend on Neovim 0.13+
 

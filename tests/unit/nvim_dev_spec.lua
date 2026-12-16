@@ -23,12 +23,37 @@ local function portable_path(path)
   return (path:gsub('\\', '/'))
 end
 
+--- Read a local repository file into a string.
+---@param path string Absolute path of the file to read.
+---@return string File contents.
+---@throws Raises an assertion error when the file cannot be opened.
+---@private
+local function read(path)
+  local file = assert(io.open(path, 'r'), 'missing launcher: ' .. path)
+  local content = file:read('*a')
+  file:close()
+  return content
+end
+
 local init_file = vim.fn.tempname() .. '.lua'
 local check = table.concat({
   "lua print('DEV_SOURCE=' .. tostring(debug.getinfo(require('strdl').setup).source));",
   "print('DEV_ROOT=' .. require('strdl.ts').plugin_root());",
   "print('LOADED_GUARD=' .. tostring(vim.g.loaded_strdl))",
 }, '')
+
+--- Native Windows Neovim needs drive-qualified paths, not Git Bash MSYS paths.
+test.run('nvim-dev translates MSYS paths for native Neovim', function()
+  local launcher = read(root .. '/scripts/nvim-dev.sh')
+  test.ok(launcher:find('command -v cygpath', 1, true) ~= nil,
+    'the launcher detects the path converter')
+  test.ok(launcher:find('cygpath -m', 1, true) ~= nil,
+    'MSYS paths become drive-qualified paths')
+  test.ok(launcher:find('native_path "$plugin_root"', 1, true) ~= nil,
+    'the Lua bootstrap receives a native plugin root')
+  test.ok(launcher:find('native_path "$bootstrap"', 1, true) ~= nil,
+    'Neovim receives a native bootstrap path')
+end)
 
 test.run('nvim-dev overrides the published plugin after a manager-style rtp reset', function()
   local init = assert(io.open(init_file, 'w'))

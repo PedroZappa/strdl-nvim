@@ -1350,8 +1350,18 @@ sink compare with the `/` separator emitted by `vim.fs.normalize`; the Node
 child tests import through `pathToFileURL`; and the three path assertions
 normalise separators before comparison. `NO_COLOR=1 make verify` afterwards
 passed 805 checks across 55 specs with docs-check and health green. No Windows
-verdict exists for these follow-up fixes yet; a confirming advisory dispatch
-with `advisory=true` still requires operator approval.
+A third dispatch, GitHub Actions run `49890215585` at commit `fe446b4`, had all
+four required jobs and the nightly/Node 26 advisory jobs green. The Windows job
+(`153748904379`) ran the gate in 58 seconds with 790 of 791 checks passing; the
+only failure was `nvim-dev overrides the published plugin after a manager-style
+rtp reset`. Its log showed the launcher handing MSYS paths (`/d/a/...` and
+`/tmp/...`) to native Windows Neovim, which could not open them. `scripts/nvim-dev.sh`
+now uses `cygpath -m` when available for both the Lua bootstrap root and the
+bootstrap file, and leaves POSIX paths untouched. A failures-first spec asserts
+the conversion is wired into the launcher; `NO_COLOR=1 make verify` passed 806
+checks across 55 specs locally afterwards. A final Windows verdict for this last
+fix does not exist yet; another advisory dispatch with `advisory=true` requires
+operator approval.
 
 ## Performance measurement procedure (advisory — not a hard CI gate)
 
