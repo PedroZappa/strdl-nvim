@@ -6,6 +6,26 @@ Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake
 
 **Current pins (ADR-0049):** `strudel-lsp-server@1.5.0` and `tree-sitter-strudel@2.1.1`. The deterministic gate asserts these pins and the official 2.1.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI checks were re-run against the installed artifacts and both passed; see the opt-in integration section below. On 2026-12-13, after an approved opt-in bootstrap, both checks passed again against installed `1.5.0` and rebuilt `2.1.1`. Earlier installed-artifact results remain point-in-time evidence for the versions current when they ran.
 
+## Lua annotation environment (2026-12-16)
+
+The required gate tests Lua through the Lua embedded in the supported Neovim
+versions; there is no standalone Lua interpreter or language server in CI. The
+"Show tool versions" step prints both `nvim --version` and the embedded Lua
+version (`jit.version` / `_VERSION`) so each run records its actual runtime.
+Contributors can use the repository's `.luarc.json` for editor diagnostics: it
+sets `workspace.library` to `${env:VIMRUNTIME}` plus the project root, disables
+third-party checks and LuaLS telemetry, and is not installed or invoked by
+`make check`, `make verify` or CI. Export `VIMRUNTIME` from
+`nvim --headless -c 'echo $VIMRUNTIME' -c 'qa!'` if the editor does not set it.
+
+`make docs-check` now enforces typed LuaLS annotations in the twelve public
+contract modules listed in `TYPED_LUA_FILES` (`scripts/check-doc-comments.mjs`);
+other files keep the structural presence check until their wave is opened.
+`tests/helper/doc-comments.test.mjs` gates the new rules with inline fixtures
+that are accepted by the structural check and rejected by the typed check. The
+dialect and type vocabulary are owned by `docs/DOCUMENTATION_STYLE.md`; the
+phases and exit criteria are in `docs/LUA_TYPED_ANNOTATIONS_PLAN.md`.
+
 ## Test principles
 
 - Test observable behavior (states, emitted events, buffer/window contents, protocol messages), not internal implementation details.

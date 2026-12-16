@@ -6,7 +6,7 @@
 -- `strdl.lsp`) and relay their `(err, result)` callbacks unchanged. The module
 -- owns the local mute flag and re-exports several submodules, and refreshes the
 -- sidebar on state changes that do not emit a runtime status event.
--- @module strdl.api
+---@module 'strdl.api'
 
 local M = {}
 
@@ -54,8 +54,9 @@ local muted = false
 -- Wraps `sidebar_mod.refresh` in `pcall` so a UI failure never breaks the API
 -- call that triggered it. Used for visuals, auto-eval and mute changes, which
 -- do not emit a runtime status event.
--- @note Errors raised by the sidebar are swallowed deliberately.
--- @private
+---@note Errors raised by the sidebar are swallowed deliberately.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function refresh_sidebar()
   pcall(sidebar_mod.refresh)
 end
@@ -64,8 +65,8 @@ end
 --
 -- Returns the live config from `strdl.config.get()`, or the canonical defaults
 -- when no configuration has been set yet.
--- @return table The active configuration or the plugin defaults.
--- @private
+---@return table The active configuration or the plugin defaults.
+---@private
 local function cfg()
   return config.get() or config.defaults()
 end
@@ -74,10 +75,10 @@ end
 --
 -- A table carrying a `session` key selects that named session; otherwise the
 -- current/default session is returned.
--- @param opts table|nil Options possibly containing a `session` name.
--- @return any The resolved session object, or nil when none exists.
--- @see strdl.runtime.instance
--- @private
+---@param opts table|nil Options possibly containing a `session` name.
+---@return any The resolved session object, or nil when none exists.
+---@see strdl.runtime.instance
+---@private
 local function resolve_session(opts)
   if type(opts) == 'table' and opts.session ~= nil then
     return runtime.instance(opts.session)
@@ -91,10 +92,10 @@ end
 -- session and invokes `session[method]` with the original argument list.
 -- Returns `false` when no session exists or the method is not implemented;
 -- otherwise the method's return values pass through unchanged.
--- @param method string Name of the session method to invoke.
--- @param ... any Arguments forwarded to the session method.
--- @return any The session method's results, or `false` when unavailable.
--- @private
+---@param method string Name of the session method to invoke.
+---@param ... any Arguments forwarded to the session method.
+---@return any The session method's results, or `false` when unavailable.
+---@private
 local function with_runtime(method, ...)
   local args = { ... }
   local session_opts = nil
@@ -124,8 +125,9 @@ end
 -- ring, then forwards the configuration to the evaluation and snippet
 -- subsystems. Evaluation setup recreates its Neovim autocmd group and may
 -- register auto-eval or save-eval triggers. Call once during plugin setup.
--- @param current_cfg table|nil Resolved plugin configuration.
--- @see strdl.eval.setup
+---@param current_cfg table|nil Resolved plugin configuration.
+---@see strdl.eval.setup
+---@return nil Nothing; the function acts through side effects.
 function M.setup(current_cfg)
   muted = false
   perf.reset()
@@ -139,11 +141,11 @@ end
 -- Delegates to `strdl.eval.eval`; the callback follows the `(err, result)`
 -- convention. With no `bufnr` the current buffer is used, and omitting an
 -- explicit scope evaluates the whole `buffer`.
--- @param opts table|nil Evaluation options such as `bufnr`, `scope` and `session`.
--- @param callback function|nil Called as `(err, result)` when the run finishes.
--- @return boolean|nil `true` when a request was dispatched; `nil` on validation failure.
--- @return table|nil An error table on validation failure, otherwise nil.
--- @see strdl.eval.eval
+---@param opts table|nil Evaluation options such as `bufnr`, `scope` and `session`.
+---@param callback function|nil Called as `(err, result)` when the run finishes.
+---@return boolean|nil `true` when a request was dispatched; `nil` on validation failure.
+---@return table|nil An error table on validation failure, otherwise nil.
+---@see strdl.eval.eval
 function M.eval(opts, callback)
   return eval_module.eval(opts, callback)
 end
@@ -153,10 +155,10 @@ end
 -- Accepts `(opts, callback)` or `(callback)`. Ensures a session exists with the
 -- active configuration, then calls `session:start(callback)`. Returns `false`
 -- when no session can be created or the `start` method is unavailable.
--- @param opts table|nil Options; `session` selects a named session.
--- @param callback function|nil Called as `(err, status)` on completion.
--- @return any The session `start` result, or `false` on failure.
--- @see strdl.runtime.ensure_session
+---@param opts table|nil Options; `session` selects a named session.
+---@param callback function|nil Called as `(err, status)` on completion.
+---@return any The session `start` result, or `false` on failure.
+---@see strdl.runtime.ensure_session
 function M.start(opts, callback)
   if type(opts) == 'function' then
     callback = opts
@@ -175,8 +177,8 @@ end
 -- Cancels pending auto-evaluation with reason `'quit'`, dispatches `quit` to
 -- the active session, cleans up visual state and clears all strdl UI windows.
 -- Cleanup runs even when no session is available.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session `quit` result, or `false` when unavailable.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session `quit` result, or `false` when unavailable.
 function M.quit(callback)
   eval_module.cancel_auto_eval('quit')
   local result = with_runtime('quit', callback)
@@ -189,8 +191,8 @@ end
 --
 -- Delegates to `session:connect(callback)`. Unlike `disconnect`, this leaves
 -- auto-evaluation and visual state untouched.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session `connect` result, or `false` when unavailable.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session `connect` result, or `false` when unavailable.
 function M.connect(callback)
   return with_runtime('connect', callback)
 end
@@ -200,8 +202,8 @@ end
 -- Cancels pending auto-evaluation with reason `'disconnect'`, dispatches
 -- `disconnect` and cleans up visual state. The helper stays alive and can be
 -- reattached with `connect`.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session `disconnect` result, or `false` when unavailable.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session `disconnect` result, or `false` when unavailable.
 function M.disconnect(callback)
   eval_module.cancel_auto_eval('disconnect')
   local result = with_runtime('disconnect', callback)
@@ -213,8 +215,8 @@ end
 --
 -- Cancels pending auto-evaluation with reason `'stop'`, then delegates to
 -- `session:stop(callback)`.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session `stop` result, or `false` when unavailable.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session `stop` result, or `false` when unavailable.
 function M.stop(callback)
   eval_module.cancel_auto_eval('stop')
   return with_runtime('stop', callback)
@@ -223,8 +225,8 @@ end
 --- Pause pattern playback.
 --
 -- Delegates to `session:pause(callback)`; auto-evaluation is not cancelled.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session `pause` result, or `false` when unavailable.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session `pause` result, or `false` when unavailable.
 function M.pause(callback)
   return with_runtime('pause', callback)
 end
@@ -232,8 +234,8 @@ end
 --- Hush all active sounds without changing transport state.
 --
 -- Delegates to `session:hush(callback)`.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session `hush` result, or `false` when unavailable.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session `hush` result, or `false` when unavailable.
 function M.hush(callback)
   return with_runtime('hush', callback)
 end
@@ -243,10 +245,10 @@ end
 -- A nil `state` toggles the flag; otherwise it is set to `state == true`. The
 -- sidebar is refreshed to reflect the change before the resulting boolean is
 -- sent to the session.
--- @param state boolean|nil Explicit mute state, or nil to toggle.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session `mute` result, or `false` when unavailable.
--- @see strdl.api.muted
+---@param state boolean|nil Explicit mute state, or nil to toggle.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session `mute` result, or `false` when unavailable.
+---@see strdl.api.muted
 function M.mute(state, callback)
   if state == nil then
     muted = not muted
@@ -261,7 +263,7 @@ end
 --
 -- Reflects the last value set by `mute` or `panic`; it does not query the
 -- runtime session.
--- @return boolean True while strdl is muted.
+---@return boolean True while strdl is muted.
 function M.muted()
   return muted
 end
@@ -272,8 +274,8 @@ end
 -- callback receives `(false, { stopped = false, reason =
 -- 'runtime_unavailable' })` and the function returns `false`. Otherwise the
 -- mute flag is set and the session's coordinated panic is started.
--- @param callback function|nil Called as `(ok, results)` on completion.
--- @return any The session `panic` result, or `false` when unavailable.
+---@param callback function|nil Called as `(ok, results)` on completion.
+---@return any The session `panic` result, or `false` when unavailable.
 function M.panic(callback)
   callback = callback or function() end
   eval_module.cancel_auto_eval('panic')
@@ -293,11 +295,11 @@ end
 -- Converts `bpm` with `tonumber` and rejects non-numeric, zero or negative
 -- values: a warning notification is emitted and an `invalid_tempo` error table
 -- is passed to the callback. Valid values are forwarded to the session.
--- @param bpm number|string Beats per minute; must convert to a positive number.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return number|nil The accepted BPM when forwarded, or nil when invalid.
--- @return table|nil An `invalid_tempo` error table on validation failure.
--- @note Invalid input also emits a non-modal `vim.notify` warning.
+---@param bpm number|string Beats per minute; must convert to a positive number.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return number|nil The accepted BPM when forwarded, or nil when invalid.
+---@return table|nil An `invalid_tempo` error table on validation failure.
+---@note Invalid input also emits a non-modal `vim.notify` warning.
 function M.tempo(bpm, callback)
   local value = tonumber(bpm)
   if not value or value <= 0 then
@@ -315,8 +317,8 @@ end
 --
 -- Delegates to `session:grant_autoplay(callback)`. The session must already be
 -- ready; otherwise it reports a `session_not_ready` error to the callback.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session `grant_autoplay` result, or `false` when unavailable.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session `grant_autoplay` result, or `false` when unavailable.
 function M.grant_autoplay(callback)
   return with_runtime('grant_autoplay', callback)
 end
@@ -332,12 +334,13 @@ end
 -- one because a grant needs a ready session and evaluation needs a consented
 -- runtime; a failure stops the chain and is reported once. The buffer read is
 -- deferred to the main loop when callbacks arrive from a fast event context.
--- @param opts table|nil Options: `bufnr` (defaults to the current buffer) and
+---@param opts table|nil Options: `bufnr` (defaults to the current buffer) and
 --   `scope` (defaults to `'buffer'`).
--- @param callback function|nil Called as `(err, result)` with the eval result.
--- @see strdl.api.start
--- @see strdl.api.grant_autoplay
--- @see strdl.api.eval
+---@param callback function|nil Called as `(err, result)` with the eval result.
+---@see strdl.api.start
+---@see strdl.api.grant_autoplay
+---@see strdl.api.eval
+---@return nil Nothing; the function acts through side effects.
 function M.go(opts, callback)
   if type(opts) == 'function' then
     callback = opts
@@ -367,8 +370,8 @@ function M.go(opts, callback)
       -- Deferred closure that calls `M.eval` with `eval_opts` and the caller's
       -- callback. Scheduling matters because Neovim buffer APIs are forbidden
       -- in a fast event context, where control callbacks may arrive.
-      -- @note Takes no parameters and returns nothing directly.
-      -- @private
+      ---@note Takes no parameters and returns nothing directly.
+      ---@private
       local function run_eval()
         M.eval(eval_opts, callback)
       end
@@ -385,10 +388,10 @@ end
 --
 -- Delegates to `strdl.export.wav`. The default filename is `pattern.wav`;
 -- `opts.path` overrides it and `opts.source` selects a specific pattern.
--- @param opts table|nil Export options: `path`, `source`, `window`, `session`.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session control result, or `false` when unavailable.
--- @see strdl.export.wav
+---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session control result, or `false` when unavailable.
+---@see strdl.export.wav
 function M.export_wav(opts, callback)
   return export_module.wav(opts, callback)
 end
@@ -397,10 +400,10 @@ end
 --
 -- Delegates to `strdl.export.png`. The default filename is `visual.png`;
 -- `opts.path` overrides it and `opts.window` selects the capture window.
--- @param opts table|nil Export options: `path`, `source`, `window`, `session`.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session control result, or `false` when unavailable.
--- @see strdl.export.png
+---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session control result, or `false` when unavailable.
+---@see strdl.export.png
 function M.export_png(opts, callback)
   return export_module.png(opts, callback)
 end
@@ -409,10 +412,10 @@ end
 --
 -- Delegates to `strdl.export.events`. The default filename is `events.jsonl`;
 -- `opts.path` overrides it.
--- @param opts table|nil Export options: `path`, `source`, `window`, `session`.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The session control result, or `false` when unavailable.
--- @see strdl.export.events
+---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The session control result, or `false` when unavailable.
+---@see strdl.export.events
 function M.export_events(opts, callback)
   return export_module.events(opts, callback)
 end
@@ -422,10 +425,10 @@ end
 -- Delegates to `strdl.export.configure_osc`. `enable` must be boolean, `host`
 -- a non-empty string and `port` an integer in 1-65535; invalid values are
 -- reported to the callback with an `invalid_params` error.
--- @param opts table|nil Configuration: `enable`, `host`, `port`.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The configure result, or `false` on invalid input or no session.
--- @see strdl.export.configure_osc
+---@param opts table|nil Configuration: `enable`, `host`, `port`.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The configure result, or `false` on invalid input or no session.
+---@see strdl.export.configure_osc
 function M.configure_osc(opts, callback)
   return export_module.configure_osc(opts, callback)
 end
@@ -434,10 +437,10 @@ end
 --
 -- Delegates to `strdl.export.configure_midi`. `enable` must be boolean;
 -- invalid values are reported to the callback with an `invalid_params` error.
--- @param opts table|nil Configuration: `enable` boolean.
--- @param callback function|nil Called as `(err, result)` on completion.
--- @return any The configure result, or `false` on invalid input or no session.
--- @see strdl.export.configure_midi
+---@param opts table|nil Configuration: `enable` boolean.
+---@param callback function|nil Called as `(err, result)` on completion.
+---@return any The configure result, or `false` on invalid input or no session.
+---@see strdl.export.configure_midi
 function M.configure_midi(opts, callback)
   return export_module.configure_midi(opts, callback)
 end
@@ -446,7 +449,7 @@ end
 --
 -- Delegates to `strdl.eval.toggle_auto_eval` and refreshes the sidebar so its
 -- Live set reflects the new state.
--- @return boolean The resulting auto-eval enabled state.
+---@return boolean The resulting auto-eval enabled state.
 function M.toggle_auto_eval()
   local enabled = eval_module.toggle_auto_eval()
   refresh_sidebar()
@@ -454,7 +457,7 @@ function M.toggle_auto_eval()
 end
 
 --- Report whether automatic evaluation is enabled.
--- @return boolean True while auto-eval is active.
+---@return boolean True while auto-eval is active.
 function M.auto_eval_enabled()
   return eval_module.auto_eval_enabled()
 end
@@ -463,20 +466,20 @@ end
 --
 -- Delegates to `strdl.eval.set_save_eval`; enabling also ensures the save
 -- autocmd is registered.
--- @param enabled boolean True to enable save-triggered evaluation.
--- @return boolean The resulting save-eval state.
+---@param enabled boolean True to enable save-triggered evaluation.
+---@return boolean The resulting save-eval state.
 function M.set_save_eval(enabled)
   return eval_module.set_save_eval(enabled)
 end
 
 --- Toggle evaluation on buffer save.
--- @return boolean The resulting save-eval state.
+---@return boolean The resulting save-eval state.
 function M.toggle_save_eval()
   return eval_module.toggle_save_eval()
 end
 
 --- Report whether evaluation on save is enabled.
--- @return boolean True while save-eval is active.
+---@return boolean True while save-eval is active.
 function M.save_eval_enabled()
   return eval_module.save_eval_enabled()
 end
@@ -486,10 +489,10 @@ end
 -- Delegates to `strdl.eval.history`. `opts.limit` clamps the number of returned
 -- entries and `opts.session` filters by session name. Code text is omitted
 -- unless the debug config allows it; `code_length` is always present.
--- @param opts table|nil Options: `limit` number, `session` string,
+---@param opts table|nil Options: `limit` number, `session` string,
 --   `include_code` boolean.
--- @return table[] The most recent matching entries.
--- @see strdl.eval.history
+---@return table[] The most recent matching entries.
+---@see strdl.eval.history
 function M.history(opts)
   return eval_module.history(opts)
 end
@@ -498,10 +501,10 @@ end
 --
 -- Delegates to `strdl.logs.show`, which formats session log entries and opens
 -- them in a scratch buffer, or the quickfix list when configured.
--- @param opts table|nil Options: `limit` number, `open` boolean (false
+---@param opts table|nil Options: `limit` number, `open` boolean (false
 --   suppresses the quickfix `copen`).
--- @return any The `ui.show_lines` result.
--- @see strdl.logs.show
+---@return any The `ui.show_lines` result.
+---@see strdl.logs.show
 function M.logs(opts)
   return logs_module.show(opts)
 end
@@ -510,8 +513,8 @@ end
 --
 -- Gathers the active config, current session, auto-eval and mute flags and the
 -- history count, then delegates to `strdl.status.build`.
--- @return table A status object describing runtime state and the editor flags.
--- @see strdl.status.build
+---@return table A status object describing runtime state and the editor flags.
+---@see strdl.status.build
 function M.status()
   return status_module.build({
     config = cfg(),
@@ -525,8 +528,8 @@ end
 --- List the names of all known runtime sessions.
 --
 -- Delegates to `strdl.runtime.sessions`, which returns a sorted name list.
--- @return string[] Sorted session names.
--- @see strdl.runtime.sessions
+---@return string[] Sorted session names.
+---@see strdl.runtime.sessions
 function M.sessions()
   return runtime.sessions()
 end
@@ -536,8 +539,8 @@ end
 -- Delegates to `strdl.perf.snapshot` with the current session, evaluation
 -- history, log entries and auto-eval state. The report is advisory only and
 -- never enables telemetry.
--- @return table A snapshot with budgets, counters, samples and observed state.
--- @see strdl.perf.snapshot
+---@return table A snapshot with budgets, counters, samples and observed state.
+---@see strdl.perf.snapshot
 function M.perf()
   return perf.snapshot({
     session = runtime.instance(),
@@ -551,9 +554,9 @@ end
 --
 -- Returns the `backend` field as a string, or `'false'` when it is absent.
 -- Used only to render the human-readable info report.
--- @param info table Visual status table.
--- @return string The backend name or the string `'false'`.
--- @private
+---@param info table Visual status table.
+---@return string The backend name or the string `'false'`.
+---@private
 local function visual_source(info)
   return tostring(info.backend or false)
 end
@@ -564,8 +567,8 @@ end
 -- parser and LSP status, runtime session status (or an absent-session
 -- placeholder), visual status, the auto-eval flag and the local mute flag.
 -- Read-only: no runtime or editor state is changed.
--- @return table<string,any> Structured info fields.
--- @see strdl.api.show_info
+---@return table<string,any> Structured info fields.
+---@see strdl.api.show_info
 function M.info()
   local current_cfg = cfg()
   local session = runtime.instance()
@@ -595,10 +598,10 @@ end
 -- Uses the same layout as `show_info` so the sidebar guide and the scratch
 -- report stay in sync. Read-only: opens no window or buffer and changes no
 -- plugin state.
--- @param table|nil info Structured info; defaults to a fresh `info()` snapshot.
--- @return string[] Report lines beginning with the title.
--- @see strdl.api.info
--- @see strdl.api.show_info
+---@param info table|nil Structured info; defaults to a fresh `info()` snapshot.
+---@return string[] Report lines beginning with the title.
+---@see strdl.api.info
+---@see strdl.api.show_info
 function M.info_lines(info)
   info = info or M.info()
   return {
@@ -624,9 +627,10 @@ end
 -- current before the report opened. Re-running the report refreshes the
 -- mapping, so a reused named buffer always returns to the latest caller.
 -- Edits only buffer-local keymaps; no runtime or window state changes.
--- @param bufnr number Scratch buffer to map.
--- @param number|nil restore_buf Buffer to show again on return.
--- @private
+---@param bufnr number Scratch buffer to map.
+---@param restore_buf number|nil Buffer to show again on return.
+---@private
+---@return nil Nothing; the function acts through side effects.
 local function attach_report_return(bufnr, restore_buf)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr)
     or type(restore_buf) ~= 'number' or not vim.api.nvim_buf_is_valid(restore_buf) then
@@ -635,8 +639,8 @@ local function attach_report_return(bufnr, restore_buf)
   --- Restore the buffer that the report replaced.
   --
   -- Validity-checked so a buffer wiped while the report was open is ignored.
-  -- @note Takes no parameters and returns nothing.
-  -- @private
+  ---@note Takes no parameters and returns nothing.
+  ---@private
   local function back()
     if vim.api.nvim_buf_is_valid(restore_buf) then
       pcall(vim.api.nvim_set_current_buf, restore_buf)
@@ -655,10 +659,10 @@ end
 -- was current before the call. It never touches the quickfix list or emits a
 -- notification, so the `ui.logs` preference does not affect it. Returns the
 -- info table for callers.
--- @return table The same structured info object produced by `info()`.
--- @see strdl.api.info
--- @see strdl.api.info_lines
--- @see strdl.dashboard.apply_highlights
+---@return table The same structured info object produced by `info()`.
+---@see strdl.api.info
+---@see strdl.api.info_lines
+---@see strdl.dashboard.apply_highlights
 function M.show_info()
   local restore_buf = vim.api.nvim_get_current_buf()
   local info = M.info()
@@ -677,8 +681,8 @@ end
 --- Show the overview dashboard.
 --
 -- Alias for `dashboard()` retained for command and API compatibility.
--- @return table The dashboard result with `info`, `status` and `bufnr` fields.
--- @see strdl.api.dashboard
+---@return table The dashboard result with `info`, `status` and `bufnr` fields.
+---@see strdl.api.dashboard
 function M.overview()
   return M.dashboard()
 end
@@ -687,9 +691,9 @@ end
 --
 -- Collects `info()`, opens the `strdl://dashboard` buffer and emits an
 -- informational notification with the session state, provider and consent.
--- @return table Result with `info`, `status` and `bufnr`; `bufnr` may be nil
+---@return table Result with `info`, `status` and `bufnr`; `bufnr` may be nil
 --   when the buffer could not be opened.
--- @see strdl.dashboard.open
+---@see strdl.dashboard.open
 function M.dashboard()
   local info = M.info()
   local bufnr = dashboard_mod.open({})
@@ -703,8 +707,8 @@ function M.dashboard()
 end
 
 --- Open the in-editor tutorial buffer.
--- @return bufnr|nil The tutorial buffer number, or nil when it could not open.
--- @see strdl.tutorial.open
+---@return bufnr|nil The tutorial buffer number, or nil when it could not open.
+---@see strdl.tutorial.open
 function M.tutorial()
   return tutorial_mod.open({})
 end
@@ -713,8 +717,8 @@ end
 --
 -- Delegates to `strdl.visual.set_enabled` and refreshes the sidebar so its
 -- Live set reflects the change.
--- @param enabled boolean True to enable visuals, false to disable them.
--- @return boolean The resulting visual enabled state.
+---@param enabled boolean True to enable visuals, false to disable them.
+---@return boolean The resulting visual enabled state.
 function M.set_visual(enabled)
   local result = visual.set_enabled(enabled)
   refresh_sidebar()
@@ -722,7 +726,7 @@ function M.set_visual(enabled)
 end
 
 --- Toggle inline visuals from their current status.
--- @return boolean The resulting visual enabled state.
+---@return boolean The resulting visual enabled state.
 function M.toggle_visual()
   local result = visual.set_enabled(not visual.status().enable)
   refresh_sidebar()
@@ -733,8 +737,8 @@ end
 --
 -- Delegates to `strdl.lsp.restart`, which emits a status event and re-enables
 -- the client through `vim.lsp`. Returns `false` when LSP is disabled.
--- @return any The `strdl.lsp.restart` result.
--- @see strdl.lsp.restart
+---@return any The `strdl.lsp.restart` result.
+---@see strdl.lsp.restart
 function M.restart_lsp()
   return lsp.restart()
 end
@@ -743,16 +747,16 @@ end
 --
 -- Delegates to `strdl.lsp.diagnostics`, accepting `'mute'`, `'unmute'` and
 -- `'toggle'`. Any other value emits a warning notification and returns `false`.
--- @param action string|nil One of `'mute'`, `'unmute'`, `'toggle'` (default).
--- @return string|boolean `'muted'` or `'shown'` on success; `false` otherwise.
--- @see strdl.lsp.diagnostics
+---@param action string|nil One of `'mute'`, `'unmute'`, `'toggle'` (default).
+---@return string|boolean `'muted'` or `'shown'` on success; `false` otherwise.
+---@see strdl.lsp.diagnostics
 function M.diagnostics(action)
   return lsp.diagnostics(action)
 end
 
 --- Run the plugin health checks.
--- @return any The `strdl.health.check` result.
--- @see strdl.health.check
+---@return any The `strdl.health.check` result.
+---@see strdl.health.check
 function M.health()
   return health.check()
 end
@@ -761,24 +765,24 @@ end
 --
 -- Delegates to `strdl.bootstrap.run`. Downloading and building are opt-in and
 -- require confirmation; this function never installs anything implicitly.
--- @param opts table|nil Bootstrap options such as `assume_yes`.
--- @return table A result describing success and per-tool installation state.
--- @see strdl.bootstrap.run
+---@param opts table|nil Bootstrap options such as `assume_yes`.
+---@return table A result describing success and per-tool installation state.
+---@see strdl.bootstrap.run
 function M.bootstrap(opts)
   return bootstrap.run(opts)
 end
 
 --- Produce a machine-readable health report.
--- @return string|nil Encoded JSON report, or nil on encoding failure.
--- @return any The encoding error when the first return value is nil.
--- @see strdl.health_report.json
+---@return string|nil Encoded JSON report, or nil on encoding failure.
+---@return any The encoding error when the first return value is nil.
+---@see strdl.health_report.json
 function M.health_report()
   return health_report.json()
 end
 
 --- Alias for `health()` used by the `:checkhealth` integration.
--- @return any The `strdl.health.check` result.
--- @see strdl.api.health
+---@return any The `strdl.health.check` result.
+---@see strdl.api.health
 function M.checkhealth()
   return M.health()
 end
@@ -787,9 +791,9 @@ end
 --
 -- Delegates to `strdl.filetype.on_attach`, using buffer 0 (the current buffer)
 -- when no buffer number is supplied.
--- @param bufnr bufnr|nil Target buffer; defaults to the current buffer.
--- @return any The `strdl.filetype.on_attach` result.
--- @see strdl.filetype.on_attach
+---@param bufnr bufnr|nil Target buffer; defaults to the current buffer.
+---@return any The `strdl.filetype.on_attach` result.
+---@see strdl.filetype.on_attach
 function M.on_filetype(bufnr)
   return filetype.on_attach(bufnr or 0)
 end

@@ -4,7 +4,7 @@
 -- module builds request, response and event envelopes, validates and decodes
 -- helper lines, and provides a `Client` that correlates replies by id, enforces
 -- optional timeouts and publishes unsolicited helper events.
--- @module strdl.runtime.protocol
+---@module 'strdl.runtime.protocol'
 
 local M = {}
 
@@ -16,9 +16,9 @@ local empty_dict_meta = getmetatable(vim.empty_dict())
 
 --- Coerce a value into a table that encodes as a JSON object.
 -- Non-tables become an empty object; tables reuse `vim.empty_dict`'s metatable.
--- @param value any Candidate payload for a `params` or `result` field.
--- @return table Value suitable for JSON envelope fields.
--- @private
+---@param value any Candidate payload for a `params` or `result` field.
+---@return table Value suitable for JSON envelope fields.
+---@private
 local function as_object(value)
   if type(value) ~= 'table' then
     return {}
@@ -28,9 +28,9 @@ end
 
 --- Stop and optionally close a timer without raising on stale handles.
 -- Accepts numeric `vim.fn.timer_*` ids and userdata timers with `stop`/`close`.
--- @param timer number|userdata|nil Timer handle, or nil for a no-op.
--- @return nil Nothing.
--- @private
+---@param timer number|userdata|nil Timer handle, or nil for a no-op.
+---@return nil Nothing.
+---@private
 local function stop_timer(timer)
   if timer == nil then
     return
@@ -50,11 +50,11 @@ local function stop_timer(timer)
 end
 
 --- Build the standard protocol error table.
--- @param code string Machine-readable error code.
--- @param message string Human-readable description.
--- @param retryable boolean|nil Whether the caller may retry; defaults to false.
--- @return table Error with `code`, `message` and `retryable` fields.
--- @private
+---@param code string Machine-readable error code.
+---@param message string Human-readable description.
+---@param retryable boolean|nil Whether the caller may retry; defaults to false.
+---@return table Error with `code`, `message` and `retryable` fields.
+---@private
 local function protocol_error(code, message, retryable)
   return {
     code = code,
@@ -64,11 +64,11 @@ local function protocol_error(code, message, retryable)
 end
 
 --- Build a request envelope for the helper.
--- @param id number Request identifier; must be a number.
--- @param method string Non-empty protocol method name.
--- @param params table|nil JSON-serialisable parameters.
--- @return table Envelope with `version`, `id`, `method` and `params`.
--- @throws Error when `id` is not a number or `method` is empty.
+---@param id number Request identifier; must be a number.
+---@param method string Non-empty protocol method name.
+---@param params table|nil JSON-serialisable parameters.
+---@return table Envelope with `version`, `id`, `method` and `params`.
+---@throws Error when `id` is not a number or `method` is empty.
 function M.request(id, method, params)
   if type(id) ~= 'number' then
     error('protocol request id must be a number', 2)
@@ -85,9 +85,9 @@ function M.request(id, method, params)
 end
 
 --- Build a successful response envelope.
--- @param id number Identifier of the request being answered.
--- @param result any|nil Result payload; tables encode as JSON objects.
--- @return table Envelope with `version`, `id`, `ok = true` and `result`.
+---@param id number Identifier of the request being answered.
+---@param result any|nil Result payload; tables encode as JSON objects.
+---@return table Envelope with `version`, `id`, `ok = true` and `result`.
 function M.success(id, result)
   return {
     version = M.VERSION,
@@ -98,11 +98,11 @@ function M.success(id, result)
 end
 
 --- Build a failed response envelope.
--- @param id number Identifier of the request being answered.
--- @param code string Machine-readable error code.
--- @param message string Human-readable error description.
--- @param retryable boolean|nil Whether the caller may retry; defaults to false.
--- @return table Envelope with `ok = false` and a normalised `error` field.
+---@param id number Identifier of the request being answered.
+---@param code string Machine-readable error code.
+---@param message string Human-readable error description.
+---@param retryable boolean|nil Whether the caller may retry; defaults to false.
+---@return table Envelope with `ok = false` and a normalised `error` field.
 function M.failure(id, code, message, retryable)
   return {
     version = M.VERSION,
@@ -113,10 +113,10 @@ function M.failure(id, code, message, retryable)
 end
 
 --- Build an event envelope from the helper or the editor side.
--- @param name string Non-empty event name.
--- @param params table|nil Event parameters.
--- @return table Envelope with `version`, `event` and `params`.
--- @throws Error when `name` is not a non-empty string.
+---@param name string Non-empty event name.
+---@param params table|nil Event parameters.
+---@return table Envelope with `version`, `event` and `params`.
+---@throws Error when `name` is not a non-empty string.
 function M.event(name, params)
   if type(name) ~= 'string' or name == '' then
     error('protocol event name must be a non-empty string', 2)
@@ -129,10 +129,10 @@ function M.event(name, params)
 end
 
 --- Encode an envelope as a single newline-free JSON line.
--- @param message table Envelope to encode.
--- @return string|nil Encoded line, or nil on failure.
--- @return table|nil `encode_failed` error when the first return is nil.
--- @note A newline in the encoding is rejected so stdio framing stays unambiguous.
+---@param message table Envelope to encode.
+---@return string|nil Encoded line, or nil on failure.
+---@return table|nil `encode_failed` error when the first return is nil.
+---@note A newline in the encoding is rejected so stdio framing stays unambiguous.
 function M.encode(message)
   local ok, encoded = pcall(vim.json.encode, message)
   if not ok then
@@ -145,9 +145,9 @@ function M.encode(message)
 end
 
 --- Decode and validate one JSON line received from the helper.
--- @param line string Non-empty JSON line.
--- @return table|nil Decoded envelope, or nil on failure.
--- @return table|nil `malformed_message` or `protocol_version_mismatch` error
+---@param line string Non-empty JSON line.
+---@return table|nil Decoded envelope, or nil on failure.
+---@return table|nil `malformed_message` or `protocol_version_mismatch` error
 --   when the first return is nil.
 function M.decode(line)
   if type(line) ~= 'string' or line == '' then
@@ -165,9 +165,9 @@ end
 
 --- Coerce a decoded error field into the standard error shape.
 -- Accepts a raw string or a table with `code`, `message` and `retryable` fields.
--- @param value string|table|nil Decoded error payload.
--- @return table Normalised error with a default `protocol_error` code.
--- @private
+---@param value string|table|nil Decoded error payload.
+---@return table Normalised error with a default `protocol_error` code.
+---@private
 local function normalize_error(value)
   if type(value) == 'string' then
     return protocol_error('protocol_error', value, false)
@@ -194,10 +194,10 @@ Client.__index = Client
 -- Registers `transport.on_line` when available so incoming lines are routed to
 -- `Client:receive`. The transport must provide `write(line)`; `close()` and
 -- `on_line(fn)` are optional.
--- @param transport table Transport with `write(line)` plus optional `on_line` and `close`.
--- @param opts table|nil Options: `timeout_ms` number and `on_malformed` callback.
--- @return table A new `Client` instance.
--- @throws Error when `transport.write` is missing.
+---@param transport table Transport with `write(line)` plus optional `on_line` and `close`.
+---@param opts table|nil Options: `timeout_ms` number and `on_malformed` callback.
+---@return table A new `Client` instance.
+---@throws Error when `transport.write` is missing.
 function M.new_client(transport, opts)
   if type(transport) ~= 'table' or type(transport.write) ~= 'function' then
     error('protocol client requires a transport with write(line)', 2)
@@ -224,10 +224,10 @@ function M.new_client(transport, opts)
 end
 
 --- Register a protocol-event subscriber and return an idempotent unsubscribe.
--- @param self table The client instance.
--- @param handler function Callback receiving a normalised event table.
--- @return function Unsubscribe closure; repeated calls are no-ops.
--- @throws Error when `handler` is not a function.
+---@param self table The client instance.
+---@param handler function Callback receiving a normalised event table.
+---@return function Unsubscribe closure; repeated calls are no-ops.
+---@throws Error when `handler` is not a function.
 function Client:subscribe(handler)
   if type(handler) ~= 'function' then
     error('event handler must be a function', 2)
@@ -249,10 +249,10 @@ function Client:subscribe(handler)
 end
 
 --- Deliver an event to all subscribers, reporting handler failures.
--- @param self table The client instance.
--- @param event table Event delivered to each subscriber.
--- @return nil Nothing; handler errors are forwarded to `on_malformed` if set.
--- @private
+---@param self table The client instance.
+---@param event table Event delivered to each subscriber.
+---@return nil Nothing; handler errors are forwarded to `on_malformed` if set.
+---@private
 function Client:publish(event)
   for _, handler in ipairs(vim.deepcopy(self.subscribers)) do
     local ok, err = pcall(handler, event)
@@ -265,9 +265,9 @@ end
 --- Process one raw line: publish an event or settle a pending request.
 -- Malformed lines and replies with unknown ids become `protocol_error` events.
 -- A request's timeout timer is stopped before its callback is invoked.
--- @param self table The client instance.
--- @param line string Raw JSON line from the helper.
--- @return nil Nothing; side effects are callbacks and published events.
+---@param self table The client instance.
+---@param line string Raw JSON line from the helper.
+---@return nil Nothing; side effects are callbacks and published events.
 function Client:receive(line)
   if self.closed then
     return
@@ -313,11 +313,11 @@ end
 -- Ids are allocated monotonically. When `timeout_ms > 0`, a retryable `timeout`
 -- error is delivered if no reply arrives in time. Write failures drop the
 -- pending entry and report `transport_write_failed`.
--- @param self table The client instance.
--- @param method string Protocol method name.
--- @param params table|nil Request parameters.
--- @param callback function|nil Called as `(err, result)` on reply, timeout or error.
--- @return number|nil Request id when sent, or nil when closed, on encode failure
+---@param self table The client instance.
+---@param method string Protocol method name.
+---@param params table|nil Request parameters.
+---@param callback function|nil Called as `(err, result)` on reply, timeout or error.
+---@return number|nil Request id when sent, or nil when closed, on encode failure
 --   or on a transport write failure.
 function Client:request(method, params, callback)
   if self.closed then
@@ -369,9 +369,9 @@ end
 -- A reason of `'connection_lost'` yields retryable `connection_lost` errors;
 -- any other reason yields non-retryable `transport_closed` errors. Closing is
 -- idempotent and always invokes pending callbacks.
--- @param self table The client instance.
--- @param [reason] string|nil Optional reason; `'connection_lost'` is special.
--- @return nil Nothing.
+---@param self table The client instance.
+---@param reason string|nil Optional reason; `'connection_lost'` is special.
+---@return nil Nothing.
 function Client:close(reason)
   if self.closed then
     return

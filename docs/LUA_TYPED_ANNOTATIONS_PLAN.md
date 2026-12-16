@@ -6,8 +6,11 @@ exit criteria; `ROADMAP.md` owns priority and status. `DOCUMENTATION_STYLE.md`
 remains the source of truth for the annotation dialect; this plan records the
 decisions that change it.
 
-**Status (2026-12-16): Proposed.** The operator approved Level 1+2 tooling and a
-core-modules-first rollout. No code is implemented yet. Adding a formatter,
+**Status (2026-12-16): Phases 0–2 wave 1 implemented and gated.** The operator
+approved Level 1+2 tooling and a core-modules-first rollout. Phase 0 (dialect,
+`.luarc.json`, CI Lua version), Phase 1 (typed tag enforcement plus
+failures-first fixtures) and Phase 2 wave 1 (the twelve public contract modules)
+are in the tree. Wave 2 and Phase 3 remain outstanding. Adding a formatter,
 linter, LDoc or a LuaLS CI check is explicitly out of scope for v1.0.0 and is
 evaluated below for a later decision.
 
@@ -87,7 +90,7 @@ Rules to add to `DOCUMENTATION_STYLE.md` in the same change:
   parameters keep the codebase's existing `type|nil` union form rather than
   introducing a second marker.
 - `---@return type Description`, one per returned value, in order.
-- `---@field type name Description` for documented table shapes; `---@class`
+- `---@field name type Description` for documented table shapes; `---@class`
   only where a shape is reused.
 - Type tokens come from the vocabulary below; unions use `|`, arrays use
   `type[]`, maps use `table<key,value>`.
@@ -177,6 +180,10 @@ operator approval.
 - Signature parsing in plain JavaScript cannot match every Lua construct
   (varargs `...`, multiple returns, metatables). The checker validates structural
   agreement, not semantic truth; LuaLS in Phase 3 is the deeper check.
+- Like the pre-existing checker, only top-level function definitions match the
+  detection pattern; indented local helpers inside other functions are not
+  inspected. Their tags were converted by the wave-1 sweep, but future nested
+  helpers need editor or Phase 3 tooling for enforcement.
 - `.luarc.json` affects contributor editors only. A clean editor experience is
   not evidence that CI type-checks anything.
 - Local Lua version and `VIMRUNTIME` observations are machine-specific; only
@@ -190,3 +197,16 @@ operator approval.
 - The failures-first fixture output showing the stricter checker rejects the
   bad cases.
 - Any deferred tool decision and its ADR.
+
+### Recorded for phases 0–2 wave 1 (2026-12-16)
+
+- `STRDL_HELPER_TESTS=doc-comments node tests/helper/run.mjs` — 8 passed, 0
+  failed. Each negative fixture is accepted with `typed=false` and rejected with
+  `typed=true`, demonstrating that the new rules cause the failure.
+- `node scripts/check-doc-comments.mjs` — green over 250 files after the twelve
+  wave-1 modules were converted to `---@tag` form and their signatures and type
+  tokens were reconciled.
+- The wave-1 conversion added 16 explicit `---@return nil` tags to void helpers
+  and normalised 41 legacy type-first `---@param` tags to name-first order.
+- `NO_COLOR=1 make verify` result and the CI run ID are recorded in
+  [`TEST_PLAN.md`](TEST_PLAN.md) after the final gate run.

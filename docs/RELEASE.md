@@ -9,6 +9,7 @@ were published after that green run.
 | Item | Pin |
 | --- | --- |
 | Neovim | Neovim 0.11+; `vim.ui.img` backend requires 0.13+ |
+| Lua | Lua embedded in the tested Neovim versions (LuaJIT on the required matrix); CI prints `jit.version` / `_VERSION`; no standalone Lua toolchain in the gate |
 | Tree-sitter | ABI 15 |
 | Parser | `tree-sitter-strudel@2.1.1`, language `strudel`, scope `source.strdl` |
 | LSP server | `strudel-lsp-server@1.5.0` over stdio |

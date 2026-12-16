@@ -5,16 +5,23 @@
  *   - the file has no module-level doc block near the top, or
  *   - a named function definition has no doc block immediately above it.
  *
+ * For Lua files listed in `TYPED_LUA_FILES` it additionally checks that:
+ *   - tags use the LuaLS `---@tag` prefix;
+ *   - `@param` names match the function signature in order;
+ *   - typed functions carry `@param`/`@return` tags with allowed type tokens;
+ *   - `@module` names match the file's module path.
+ *
  * The rules and tag vocabulary live in `docs/DOCUMENTATION_STYLE.md`; this
- * script only checks structural presence, not prose quality. Anonymous
- * callbacks passed inline to an API are intentionally not checked.
+ * script only checks structural presence and declared contract agreement, not
+ * prose quality. Anonymous callbacks passed inline to an API are intentionally
+ * not checked.
  *
  * @module scripts/check-doc-comments
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cyan, green, red, yellow } from './wizard-colors.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -22,6 +29,41 @@ const ROOT = resolve(HERE, '..');
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'vendor']);
 const SOURCE_EXTENSIONS = new Set(['.lua', '.js', '.mjs']);
+
+/** Lua files whose doc tags are enforced as typed LuaLS annotations. */
+const TYPED_LUA_FILES = new Set([
+  'lua/strdl/init.lua',
+  'lua/strdl/api.lua',
+  'lua/strdl/config.lua',
+  'lua/strdl/session.lua',
+  'lua/strdl/eval.lua',
+  'lua/strdl/events.lua',
+  'lua/strdl/health.lua',
+  'lua/strdl/health_report.lua',
+  'lua/strdl/runtime/protocol.lua',
+  'lua/strdl/runtime/init.lua',
+  'lua/strdl/runtime/headless.lua',
+  'lua/strdl/visual.lua',
+]);
+
+/** Base type tokens allowed in `@param` and `@return` annotations. */
+const BASE_TYPES = new Set([
+  'nil', 'any', 'boolean', 'true', 'false', 'string', 'number', 'integer',
+  'function', 'table', 'thread', 'userdata', 'lightuserdata',
+  'bufnr', 'client', 'callback',
+]);
+
+const LUA_FUNCTION = /^(?:local\s+function\s+\w[\w.]*|function\s+\w[\w.:]*|\w[\w.]*\s*=\s*function\b)/;
+const JS_FUNCTION = new RegExp([
+  '^(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s+\\w+',
+  '^(?:export\\s+)?(?:default\\s+)?class\\s+\\w+',
+  '^(?:export\\s+)?(?:const|let|var)\\s+\\w+\\s*=\\s*(?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|\\w+\\s*=>)',
+].join('|'));
+
+/** LuaLS annotation tag line; the leading `---@` makes it machine-readable. */
+const TAG_LINE = /^\s*---@(\w+)\s*(.*)$/;
+/** Legacy documentation tag with two dashes; not consumed by LuaLS. */
+const OLD_TAG_LINE = /^\s*--\s+@(\w+)\s*(.*)$/;
 
 /**
  * Recursively collect source files that must carry documentation.
@@ -86,6 +128,29 @@ function hasModuleDoc(lines, limit, kind) {
 }
 
 /**
+ * Collect the contiguous comment block immediately above a definition.
+ *
+ * @param {string[]} lines - File lines.
+ * @param {number} index - Zero-based index of the definition.
+ * @param {'lua'|'js'} kind - Documentation dialect.
+ * @returns {string[]} Comment lines, outermost first; empty when none.
+ */
+function docBlockLines(lines, index, kind) {
+  const block = [];
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const text = lines[i].trim();
+    const isComment = kind === 'lua'
+      ? text.startsWith('--')
+      : text.startsWith('*') || text.startsWith('*/') || text.startsWith('/**');
+    if (!isComment) {
+      break;
+    }
+    block.unshift(lines[i]);
+  }
+  return block;
+}
+
+/**
  * Check that a function definition is immediately preceded by a doc block.
  *
  * @param {string[]} lines - File lines.
@@ -106,14 +171,9 @@ function hasFunctionDoc(lines, index, kind) {
     return false;
   }
 
-  for (let i = index - 1; i >= 0; i -= 1) {
-    const text = lines[i].trim();
-    const isComment = kind === 'lua'
-      ? text.startsWith('--')
-      : text.startsWith('*') || text.startsWith('*/') || text.startsWith('/**');
-    if (!isComment) {
-      return false;
-    }
+  const block = docBlockLines(lines, index, kind);
+  for (const line of block) {
+    const text = line.trim();
     if (kind === 'lua' && text.startsWith('---')) {
       return true;
     }
@@ -124,60 +184,315 @@ function hasFunctionDoc(lines, index, kind) {
   return false;
 }
 
-const LUA_FUNCTION = /^(?:local\s+function\s+\w[\w.]*|function\s+\w[\w.:]*|\w[\w.]*\s*=\s*function\b)/;
-const JS_FUNCTION = new RegExp([
-  '^(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s+\\w+',
-  '^(?:export\\s+)?(?:default\\s+)?class\\s+\\w+',
-  '^(?:export\\s+)?(?:const|let|var)\\s+\\w+\\s*=\\s*(?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|\\w+\\s*=>)',
-].join('|'));
+/**
+ * Split a comma-separated list while respecting nesting and quoted strings.
+ *
+ * @param {string} text - Content between parentheses.
+ * @returns {string[]} Trimmed top-level items.
+ */
+function splitTopLevel(text) {
+  const parts = [];
+  let start = 0;
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === '(' || ch === '[' || ch === '{') {
+      depth += 1;
+    } else if (ch === ')' || ch === ']' || ch === '}') {
+      depth -= 1;
+    } else if (ch === ',' && depth === 0) {
+      parts.push(text.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(text.slice(start).trim());
+  return parts.filter((part) => part.length > 0);
+}
+
+/**
+ * Extract declared parameter names from a function definition.
+ *
+ * @param {string[]} lines - File lines.
+ * @param {number} index - Zero-based index of the function definition.
+ * @returns {string[]|null} Parameter names, including implicit `self` for colon
+ *   methods, or null when the signature cannot be parsed.
+ */
+function parseFunctionParams(lines, index) {
+  const text = lines.slice(index).join('\n');
+  const open = text.indexOf('(');
+  if (open === -1) {
+    return null;
+  }
+  let depth = 0;
+  let quote = null;
+  let close = -1;
+  for (let i = open; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === '(') {
+      depth += 1;
+    } else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) {
+        close = i;
+        break;
+      }
+    }
+  }
+  if (close === -1) {
+    return null;
+  }
+  const names = splitTopLevel(text.slice(open + 1, close)).map((part) => {
+    const match = part.match(/^(\.\.\.|[A-Za-z_][\w.:]*)/);
+    return match ? match[1] : null;
+  });
+  if (names.some((name) => name === null)) {
+    return null;
+  }
+  const colon = /^\s*(?:local\s+)?function\s+[\w.]*:[\w.]+\s*\(/.test(text);
+  return colon ? ['self', ...names] : names;
+}
+
+/**
+ * Parse the annotation tags of a documentation block.
+ *
+ * @param {string[]} block - Contiguous comment lines above a definition.
+ * @returns {{tags: object[], legacy: string[]}} Parsed tags and legacy prefixes.
+ */
+function parseTags(block) {
+  const tags = [];
+  const legacy = [];
+  for (const line of block) {
+    const old = OLD_TAG_LINE.exec(line);
+    if (old) {
+      legacy.push(old[1]);
+      continue;
+    }
+    const match = TAG_LINE.exec(line);
+    if (!match) {
+      continue;
+    }
+    const [, tag, rest] = match;
+    const words = rest.trim().split(/\s+/).filter(Boolean);
+    tags.push({ tag, words });
+  }
+  return { tags, legacy };
+}
+
+/**
+ * Validate a LuaLS type expression against the documented vocabulary.
+ *
+ * @param {string} expression - Type text from an annotation.
+ * @returns {boolean} True when every token is an allowed type.
+ */
+function validType(expression) {
+  const cleaned = expression.trim().replace(/^\?/, '').replace(/\?$/, '');
+  if (cleaned === '') {
+    return false;
+  }
+  return cleaned.split('|').every((part) => {
+    let token = part.trim();
+    while (token.endsWith('[]')) {
+      token = token.slice(0, -2).trim();
+    }
+    if (token.startsWith('table<') && token.endsWith('>')) {
+      const inner = token.slice(6, -1);
+      return splitTopLevel(inner).every(validType);
+    }
+    if (token.startsWith('fun(') || token.startsWith('{')) {
+      return true;
+    }
+    return BASE_TYPES.has(token);
+  });
+}
+
+/**
+ * Derive the require path of a Lua file from its repository-relative path.
+ *
+ * @param {string} relativePath - POSIX-style path relative to the repository.
+ * @returns {string} Expected `@module` name.
+ */
+function expectedModule(relativePath) {
+  let name = relativePath.replace(/^lua\//, '').replace(/\.lua$/, '').split('/').join('.');
+  if (name.endsWith('.init')) {
+    name = name.slice(0, -5);
+  }
+  return name;
+}
+
+/**
+ * Apply the typed annotation rules to one Lua file report.
+ *
+ * @param {string[]} lines - File lines.
+ * @param {string} relativePath - POSIX-style path relative to the repository.
+ * @param {string[]} problems - Accumulator of human-readable problems.
+ * @returns {void}
+ */
+function checkTypedLua(lines, relativePath, problems) {
+  const start = firstMeaningfulLine(lines);
+  const moduleBlock = [];
+  for (let i = start; i < lines.length; i += 1) {
+    const text = lines[i].trim();
+    if (text === '' || text.startsWith('--')) {
+      moduleBlock.push(lines[i]);
+      continue;
+    }
+    break;
+  }
+  const moduleTags = parseTags(moduleBlock).tags.filter((item) => item.tag === 'module');
+  if (moduleTags.length === 0) {
+    problems.push("missing ---@module '<name>' annotation at top of file");
+  } else {
+    const name = moduleTags[0].words[0];
+    if (name !== `'${expectedModule(relativePath)}'`) {
+      problems.push(`@module ${name} does not match ${expectedModule(relativePath)}`);
+    }
+  }
+
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!LUA_FUNCTION.test(lines[i])) {
+      continue;
+    }
+    const block = docBlockLines(lines, i, 'lua');
+    const { tags, legacy } = parseTags(block);
+    if (legacy.length > 0) {
+      problems.push(`line ${i + 1}: @${legacy[0]} uses legacy '-- @' prefix; use '---@'`);
+      continue;
+    }
+    const params = tags.filter((item) => item.tag === 'param');
+    const returns = tags.filter((item) => item.tag === 'return');
+    const signature = parseFunctionParams(lines, i);
+    if (signature === null) {
+      problems.push(`line ${i + 1}: cannot parse function signature`);
+      continue;
+    }
+    if (signature.length > 0) {
+      const names = params.map((item) => item.words[0]);
+      if (names.length !== signature.length || names.some((name, index) => name !== signature[index])) {
+        problems.push(
+          `line ${i + 1}: @param names (${names.join(', ') || 'none'}) do not match signature (${signature.join(', ')})`,
+        );
+      }
+    }
+    if (returns.length === 0) {
+      problems.push(`line ${i + 1}: missing @return tag for typed function`);
+    }
+    for (const item of [...params, ...returns]) {
+      const type = item.words[item.tag === 'param' ? 1 : 0];
+      if (!type || !validType(type)) {
+        problems.push(`line ${i + 1}: @${item.tag} has unsupported type '${type || ''}'`);
+      }
+    }
+  }
+}
+
+/**
+ * Report all documentation gaps in a single Lua file.
+ *
+ * @param {string} source - File contents.
+ * @param {string} relativePath - POSIX-style path relative to the repository.
+ * @param {boolean} typed - Whether full annotation rules apply.
+ * @returns {string[]} Human-readable problems, empty when the file is clean.
+ */
+function checkLuaSource(source, relativePath, typed) {
+  const lines = source.split(/\r?\n/);
+  const problems = [];
+  if (!hasModuleDoc(lines, firstMeaningfulLine(lines) + 4, 'lua')) {
+    problems.push('missing module doc block at top of file');
+  }
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!LUA_FUNCTION.test(lines[i])) {
+      continue;
+    }
+    if (!hasFunctionDoc(lines, i, 'lua')) {
+      problems.push(`line ${i + 1}: missing doc block before function definition`);
+    }
+  }
+  if (typed) {
+    checkTypedLua(lines, relativePath, problems);
+  }
+  return problems;
+}
 
 /**
  * Report all documentation gaps in a single file.
  *
  * @param {string} file - Absolute path to the file.
+ * @param {string} root - Absolute repository root.
  * @returns {string[]} Human-readable problems, empty when the file is clean.
  */
-function checkFile(file) {
-  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+function checkFile(file, root) {
+  const source = readFileSync(file, 'utf8');
+  const relativePath = relative(root, file).split(sep).join('/');
   const dot = file.lastIndexOf('.');
   const ext = file.slice(dot);
-  const kind = ext === '.lua' ? 'lua' : 'js';
-  const problems = [];
-
-  if (!hasModuleDoc(lines, firstMeaningfulLine(lines) + 4, kind)) {
-    problems.push('missing module doc block at top of file');
-  }
-
-  const pattern = kind === 'lua' ? LUA_FUNCTION : JS_FUNCTION;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (!pattern.test(lines[i])) {
-      continue;
+  if (ext !== '.lua') {
+    const lines = source.split(/\r?\n/);
+    const problems = [];
+    if (!hasModuleDoc(lines, firstMeaningfulLine(lines) + 4, 'js')) {
+      problems.push('missing module doc block at top of file');
     }
-    if (!hasFunctionDoc(lines, i, kind)) {
-      problems.push(`line ${i + 1}: missing doc block before function definition`);
+    for (let i = 0; i < lines.length; i += 1) {
+      if (JS_FUNCTION.test(lines[i]) && !hasFunctionDoc(lines, i, 'js')) {
+        problems.push(`line ${i + 1}: missing doc block before function definition`);
+      }
     }
+    return problems;
   }
-  return problems;
+  return checkLuaSource(source, relativePath, TYPED_LUA_FILES.has(relativePath));
 }
 
-const files = collectFiles(ROOT, []).sort();
-const failures = [];
-for (const file of files) {
-  const problems = checkFile(file);
-  if (problems.length > 0) {
-    failures.push({ file: relative(ROOT, file).split(sep).join('/'), problems });
-  }
-}
-
-if (failures.length > 0) {
-  console.error(`${red('Documentation check failed')} for ${failures.length} of ${files.length} files:`);
-  for (const failure of failures) {
-    console.error(`\n${cyan(failure.file)}`);
-    for (const problem of failure.problems) {
-      console.error(`  ${yellow(`- ${problem}`)}`);
+/**
+ * Scan the repository and print all documentation problems.
+ *
+ * @returns {void}
+ */
+function main() {
+  const files = collectFiles(ROOT, []).sort();
+  const failures = [];
+  for (const file of files) {
+    const problems = checkFile(file, ROOT);
+    if (problems.length > 0) {
+      failures.push({ file: relative(ROOT, file).split(sep).join('/'), problems });
     }
   }
-  process.exit(1);
+
+  if (failures.length > 0) {
+    console.error(`${red('Documentation check failed')} for ${failures.length} of ${files.length} files:`);
+    for (const failure of failures) {
+      console.error(`\n${cyan(failure.file)}`);
+      for (const problem of failure.problems) {
+        console.error(`  ${yellow(`- ${problem}`)}`);
+      }
+    }
+    process.exit(1);
+  }
+
+  console.log(`${green('[docs-check]')} ${files.length} files have module and function doc blocks`);
 }
 
-console.log(`${green('[docs-check]')} ${files.length} files have module and function doc blocks`);
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  main();
+}
+
+export { checkLuaSource, checkFile, collectFiles, expectedModule, validType, TYPED_LUA_FILES };

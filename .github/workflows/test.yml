@@ -42,6 +42,7 @@ jobs:
       - name: Show tool versions
         run: |
           nvim --version | head -n 2
+          nvim --headless -c 'lua print("Lua: " .. (jit and jit.version or _VERSION))' -c 'qa!'
           node --version
       - name: Run deterministic gate
         run: node scripts/ci-make.mjs verify

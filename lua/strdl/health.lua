@@ -4,7 +4,7 @@
 -- protocol, LSP, Node, runtime, visuals, conflicts and I/O settings, and
 -- renders it through `vim.health`. No installs are performed and no telemetry
 -- is emitted; the report only observes current state.
--- @module strdl.health
+---@module 'strdl.health'
 
 local M = {}
 
@@ -15,9 +15,9 @@ local runtime = require('strdl.runtime')
 local bootstrap = require('strdl.bootstrap')
 
 --- Strip leading and trailing whitespace from a value.
--- @param value any Value converted to a string before trimming.
--- @return string The trimmed text.
--- @private
+---@param value any Value converted to a string before trimming.
+---@return string The trimmed text.
+---@private
 local function trim(value)
   return (tostring(value or ''):gsub('^%s+', ''):gsub('%s+$', ''))
 end
@@ -26,10 +26,10 @@ end
 --
 -- Returns nil when the command is not executable or exits non-zero, so a
 -- missing tool is reported without raising.
--- @param cmd string Executable name.
--- @param args string[]|nil Arguments to pass to the command.
--- @return string|nil Trimmed standard output, or nil on failure.
--- @private
+---@param cmd string Executable name.
+---@param args string[]|nil Arguments to pass to the command.
+---@return string|nil Trimmed standard output, or nil on failure.
+---@private
 local function command_version(cmd, args)
   if vim.fn.executable(cmd) ~= 1 then
     return nil
@@ -43,9 +43,9 @@ local function command_version(cmd, args)
 end
 
 --- Resolve a command name to an absolute executable path.
--- @param cmd string Executable name to look up.
--- @return string|nil The resolved path, or nil when not found.
--- @private
+---@param cmd string Executable name to look up.
+---@return string|nil The resolved path, or nil when not found.
+---@private
 local function executable_info(cmd)
   local path = vim.fn.exepath(cmd)
   return path ~= '' and path or nil
@@ -59,9 +59,9 @@ end
 -- Walks up to eight parent directories from the given path. This avoids
 -- probing the server binary, which would start a stdio session that never
 -- exits.
--- @param path string|nil Starting executable or script path.
--- @return string|nil The `version` field of `strudel-lsp-server`, or nil.
--- @private
+---@param path string|nil Starting executable or script path.
+---@return string|nil The `version` field of `strudel-lsp-server`, or nil.
+---@private
 local function package_version_from_path(path)
   if not path or path == '' then
     return nil
@@ -91,10 +91,10 @@ end
 --
 -- Handles both a bare executable and a command whose second element is a
 -- readable script path. Returns two nils for an invalid command table.
--- @param cmd table Configured LSP command.
--- @return string|nil Absolute executable path.
--- @return string|nil Installed package version, or nil.
--- @private
+---@param cmd table Configured LSP command.
+---@return string|nil Absolute executable path.
+---@return string|nil Installed package version, or nil.
+---@private
 local function lsp_command_info(cmd)
   local first = type(cmd) == 'table' and cmd[1] or nil
   if type(first) ~= 'string' or first == '' then
@@ -112,8 +112,8 @@ end
 --- Find the first available hidden-Chromium executable.
 --
 -- Probes common Chromium command names in order without launching a browser.
--- @return string|nil Path to the first executable found, or nil.
--- @private
+---@return string|nil Path to the first executable found, or nil.
+---@private
 local function find_chromium()
   for _, name in ipairs({ 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable' }) do
     local path = executable_info(name)
@@ -125,8 +125,8 @@ local function find_chromium()
 end
 
 --- Check whether Neovim's native image API is usable.
--- @return boolean True when `vim.ui.img` exposes both `set` and `del`.
--- @private
+---@return boolean True when `vim.ui.img` exposes both `set` and `del`.
+---@private
 local function native_img_available()
   local ok, img = pcall(require, 'vim.ui.img')
   return ok and type(img) == 'table' and type(img.set) == 'function'
@@ -138,8 +138,8 @@ end
 -- Returns an empty table when the renderer or its status is unavailable. The
 -- map keys are `bufnr:widget_key` and values are short reasons such as
 -- `placed`, `offscreen` or `set_failed`. Read-only; no rendering is triggered.
--- @return table Frame outcome map.
--- @private
+---@return table Frame outcome map.
+---@private
 local function native_img_outcomes()
   local ok, status = pcall(function()
     return require('strdl.visual.native_img').status()
@@ -151,9 +151,9 @@ local function native_img_outcomes()
 end
 
 --- List available inline image backends.
--- @return string[] Backend names, empty when none is available.
--- @see strdl.health.image_backend_guidance
--- @private
+---@return string[] Backend names, empty when none is available.
+---@see strdl.health.image_backend_guidance
+---@private
 local function image_backends()
   if native_img_available() then
     return { 'vim.ui.img' }
@@ -166,9 +166,9 @@ end
 -- Reports what is configured, what is available and a short guidance string.
 -- Neovim versions without `vim.ui.img` get a notice that audio and editing
 -- still work; no text fallback is rendered for inline visuals.
--- @param cfg table Active plugin configuration.
--- @return table With `configured`, `available` and `guidance` fields.
--- @private
+---@param cfg table Active plugin configuration.
+---@return table With `configured`, `available` and `guidance` fields.
+---@private
 local function image_backend_guidance(cfg)
   local configured = (cfg.visual.inline or {}).image_backend or false
   local available = native_img_available()
@@ -187,9 +187,9 @@ end
 --
 -- Considers an active granted session, a global autoplay grant and the
 -- configured `autoplay_gesture` prompt before defaulting to not granted.
--- @param cfg table Active plugin configuration.
--- @return string One of `granted`, `prompt configured` or `not granted`.
--- @private
+---@param cfg table Active plugin configuration.
+---@return string One of `granted`, `prompt configured` or `not granted`.
+---@private
 local function consent_state(cfg)
   local session = runtime.instance()
   if session and session.consent == 'granted' then
@@ -208,8 +208,8 @@ end
 --
 -- Inspects `package.loaded` and current keymaps only; nothing is changed or
 -- auto-fixed.
--- @return table With `completion`, `diagnostics`, `image`, `telescope`, `mappings` lists and an `omnifunc` string.
--- @private
+---@return table With `completion`, `diagnostics`, `image`, `telescope`, `mappings` lists and an `omnifunc` string.
+---@private
 local function plugin_conflicts()
   local found = {
     completion = {},
@@ -265,8 +265,8 @@ end
 -- status and consent, visual backends and last frame outcomes, editor conflicts
 -- and I/O settings. A bootstrapped server path replaces the default command for inspection only;
 -- configuration and PATH are not modified. No telemetry is emitted.
--- @return table A report consumed by `check()` and the health-report module.
--- @see strdl.health.check
+---@return table A report consumed by `check()` and the health-report module.
+---@see strdl.health.check
 function M.report()
   local cfg = config.get() or config.defaults()
   local parser = ts.status()
@@ -345,9 +345,9 @@ function M.report()
 end
 
 --- Normalise a health value for display.
--- @param value any Value to render; nil and false become `missing`.
--- @return string A display-safe representation.
--- @private
+---@param value any Value to render; nil and false become `missing`.
+---@return string A display-safe representation.
+---@private
 local function health_value(value)
   if value == nil or value == false then
     return 'missing'
@@ -356,9 +356,9 @@ local function health_value(value)
 end
 
 --- Check whether a reported version is unresolved.
--- @param value any Version value to inspect.
--- @return boolean True when the value is missing, empty, unknown or unavailable.
--- @private
+---@param value any Version value to inspect.
+---@return boolean True when the value is missing, empty, unknown or unavailable.
+---@private
 local function unresolved_version(value)
   local text = health_value(value)
   return text == 'missing' or text == '' or text == 'unknown' or text == 'unavailable'
@@ -368,9 +368,9 @@ end
 --
 -- Arrays render as a bracketed list of health values; other tables render as
 -- a sorted list of `key=value` pairs.
--- @param value any Capability value from the runtime handshake.
--- @return string A compact human-readable representation.
--- @private
+---@param value any Capability value from the runtime handshake.
+---@return string A compact human-readable representation.
+---@private
 local function format_capability(value)
   if type(value) ~= 'table' then
     return health_value(value)
@@ -396,7 +396,8 @@ end
 -- editor conflicts, runtime helper and Chromium, handshake versions and
 -- capabilities, visual backends and last frame outcomes, and enabled I/O.
 -- Purely observational: no installation, state mutation or telemetry occurs.
--- @see strdl.health.report
+---@see strdl.health.report
+---@return nil Nothing; the function acts through side effects.
 function M.check()
   local report = M.report()
   local vim_health = vim.health

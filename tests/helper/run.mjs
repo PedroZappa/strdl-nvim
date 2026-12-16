@@ -54,6 +54,7 @@ import visualSessionAudioTests from './visual-session-audio.test.mjs';
 import sessionHistoryTests from './session-history.test.mjs';
 import chordAudioParityTests from './chord-audio-parity.test.mjs';
 import activeOnsetTests from './active-onset.test.mjs';
+import docCommentsTests from './doc-comments.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
 const suites = {
@@ -93,6 +94,7 @@ const suites = {
   'session-history': sessionHistoryTests,
   'chord-audio-parity': chordAudioParityTests,
   'active-onset': activeOnsetTests,
+  'doc-comments': docCommentsTests,
 };
 
 /** Comma-separated suite names requested by the environment, or unset. */

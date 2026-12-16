@@ -7,7 +7,7 @@
 -- `StrdlEvalPre`/`StrdlEvalPost` events and visual eval marks. There is no
 -- hidden synced buffer: callers pass a `bufnr`, and an omitted scope evaluates
 -- the whole `buffer`.
--- @module strdl.eval
+---@module 'strdl.eval'
 
 local M = {}
 
@@ -48,8 +48,8 @@ local autocmds_ready = false
 --
 -- Returns the live config from `strdl.config.get()`, or canonical defaults
 -- when no configuration has been set yet.
--- @return table The active configuration or the plugin defaults.
--- @private
+---@return table The active configuration or the plugin defaults.
+---@private
 local function cfg()
   return config.get() or config.defaults()
 end
@@ -58,11 +58,11 @@ end
 --
 -- Produces the `(code, message, retryable)` table relayed through eval
 -- callbacks, emitted in events and recorded in history.
--- @param string code Machine-readable error code.
--- @param string message Human-readable message for notifications and logs.
--- @param boolean|nil retryable Whether the caller may retry; defaults to false.
--- @return table An error table with a boolean `retryable` field.
--- @private
+---@param code string Machine-readable error code.
+---@param message string Human-readable message for notifications and logs.
+---@param retryable boolean|nil Whether the caller may retry; defaults to false.
+---@return table An error table with a boolean `retryable` field.
+---@private
 local function eval_error(code, message, retryable)
   return { code = code, message = message, retryable = retryable == true }
 end
@@ -71,10 +71,10 @@ end
 --
 -- Forwards to `strdl.events.emit` and records a `user_emitted` performance
 -- event; the emitted data is returned unchanged.
--- @param string name Event name.
--- @param table|nil payload Event payload.
--- @return any The emitted event data.
--- @private
+---@param name string Event name.
+---@param payload table|nil Event payload.
+---@return any The emitted event data.
+---@private
 local function emit(name, payload)
   local data = events.emit(name, payload)
   perf.record_event('user_emitted')
@@ -84,12 +84,12 @@ end
 --- Log an evaluation message to a runtime session when available.
 --
 -- No-op when the session is nil or does not implement `log`.
--- @param any session Runtime session, may be nil.
--- @param string level Log level consumed by the session.
--- @param string message Log message.
--- @param table|nil data Structured context attached to the log entry.
--- @return nil
--- @private
+---@param session any Runtime session, may be nil.
+---@param level string Log level consumed by the session.
+---@param message string Log message.
+---@param data table|nil Structured context attached to the log entry.
+---@return nil
+---@private
 local function log(session, level, message, data)
   if session and type(session.log) == 'function' then
     session:log(level, message, data)
@@ -97,10 +97,10 @@ local function log(session, level, message, data)
 end
 
 --- Show a non-modal Strudel warning notification.
--- @param string message Warning text.
--- @return nil
--- @note Emits a `vim.notify` warning titled `strdl.nvim`.
--- @private
+---@param message string Warning text.
+---@return nil
+---@note Emits a `vim.notify` warning titled `strdl.nvim`.
+---@private
 local function notify(message)
   vim.notify(message, vim.log.levels.WARN, { title = 'strdl.nvim' })
 end
@@ -108,17 +108,17 @@ end
 --- Return a millisecond timestamp for latency measurement.
 --
 -- Uses `vim.loop.now()` when available, falling back to `os.clock() * 1000`.
--- @return number Timestamp in milliseconds.
--- @private
+---@return number Timestamp in milliseconds.
+---@private
 local function now_ms()
   return vim.loop and vim.loop.now() or (os.clock() * 1000)
 end
 
 --- Validate that a buffer number refers to a live buffer.
--- @param bufnr|nil bufnr Candidate buffer number; nil and invalid buffers are rejected.
--- @return bufnr|nil The validated buffer number on success.
--- @return table|nil An `invalid_bufnr` error table on failure.
--- @private
+---@param bufnr bufnr|nil Candidate buffer number; nil and invalid buffers are rejected.
+---@return bufnr|nil The validated buffer number on success.
+---@return table|nil An `invalid_bufnr` error table on failure.
+---@private
 local function validate_bufnr(bufnr)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     return nil, eval_error('invalid_bufnr', 'eval requires a valid bufnr', false)
@@ -127,9 +127,9 @@ local function validate_bufnr(bufnr)
 end
 
 --- Build a zero-based range covering the entire buffer.
--- @param bufnr bufnr Valid buffer number.
--- @return table A range starting at row/col 0 and ending at the line count.
--- @private
+---@param bufnr bufnr Valid buffer number.
+---@return table A range starting at row/col 0 and ending at the line count.
+---@private
 local function whole_range(bufnr)
   return {
     start_row = 0,
@@ -143,9 +143,9 @@ end
 --
 -- Uses the first window displaying the buffer, or row 0 when no window shows
 -- it. Evaluates the full line, from column 0 to the line length.
--- @param bufnr bufnr Valid buffer number.
--- @return table A single-line range; `end_col` is the line length.
--- @private
+---@param bufnr bufnr Valid buffer number.
+---@return table A single-line range; `end_col` is the line length.
+---@private
 local function line_range(bufnr)
   local row
   local win = vim.fn.win_findbuf(bufnr)[1]
@@ -162,9 +162,9 @@ end
 --
 -- Returns nil when marks are missing, degenerate, out of order, or beyond the
 -- buffer length.
--- @param bufnr bufnr Valid buffer number.
--- @return table|nil The selection range, or nil when no valid selection exists.
--- @private
+---@param bufnr bufnr Valid buffer number.
+---@return table|nil The selection range, or nil when no valid selection exists.
+---@private
 local function selection_range(bufnr)
   local start_mark = vim.api.nvim_buf_get_mark(bufnr, '<')
   local end_mark = vim.api.nvim_buf_get_mark(bufnr, '>')
@@ -195,9 +195,9 @@ end
 --- Safely read a Treesitter node's type name.
 --
 -- Guards against non-node values and errors from `node:type()`.
--- @param any node Candidate Treesitter node.
--- @return string|nil The node type, or nil when unavailable.
--- @private
+---@param node any Candidate Treesitter node.
+---@return string|nil The node type, or nil when unavailable.
+---@private
 local function node_info(node)
   if type(node) ~= 'table' or type(node.type) ~= 'function' then
     return nil
@@ -212,9 +212,9 @@ end
 --- Safely read a Treesitter node's parent.
 --
 -- Guards against missing `parent` methods and errors from `node:parent()`.
--- @param any node Candidate Treesitter node.
--- @return any|nil The parent node, or nil when unavailable.
--- @private
+---@param node any Candidate Treesitter node.
+---@return any|nil The parent node, or nil when unavailable.
+---@private
 local function parent_node(node)
   if type(node.parent) ~= 'function' then
     return nil
@@ -232,10 +232,10 @@ end
 -- expression (up to 32 levels), extends to an enclosing `$label:` statement,
 -- and reads the node text. Exported as `M.node_range` for shared use by the
 -- editor engine.
--- @param bufnr bufnr Valid buffer number.
--- @return table|nil A range with `text`, or nil when no node/range is available.
--- @see strdl.eval.node_range
--- @private
+---@param bufnr bufnr Valid buffer number.
+---@return table|nil A range with `text`, or nil when no node/range is available.
+---@see strdl.eval.node_range
+---@private
 local function node_range(bufnr)
   local node = ts.node_at_cursor(bufnr)
   if not node then
@@ -309,10 +309,10 @@ M.node_range = node_range
 --
 -- Handles single-line, adjacent-line and multi-line ranges, trimming the start
 -- and end columns. Returns an empty string when the range selects no lines.
--- @param bufnr bufnr Valid buffer number.
--- @param table range Range with `start_row`, `start_col`, `end_row`, `end_col`.
--- @return string The code text for the range.
--- @private
+---@param bufnr bufnr Valid buffer number.
+---@param range table Range with `start_row`, `start_col`, `end_row`, `end_col`.
+---@return string The code text for the range.
+---@private
 local function code_from_range(bufnr, range)
   local fetch_end = range.end_row == range.start_row and range.end_row + 1 or range.end_row
   local lines = vim.api.nvim_buf_get_lines(bufnr, range.start_row, fetch_end, true)
@@ -345,13 +345,13 @@ end
 -- `line` when no selection or node is available; `auto` prefers a selection,
 -- then a node, then the cursor line. Unknown scopes produce an `invalid_scope`
 -- error rather than evaluating.
--- @param table opts Evaluation options; `scope` selects the mode.
--- @param bufnr bufnr Valid buffer number.
--- @return string|nil Resolved concrete scope (`auto` resolves to a concrete scope).
--- @return table|nil Resolved source range.
--- @return table|nil An `invalid_scope` error table.
--- @note With no explicit scope, the whole `buffer` is evaluated.
--- @private
+---@param opts table Evaluation options; `scope` selects the mode.
+---@param bufnr bufnr Valid buffer number.
+---@return string|nil Resolved concrete scope (`auto` resolves to a concrete scope).
+---@return table|nil Resolved source range.
+---@return table|nil An `invalid_scope` error table.
+---@note With no explicit scope, the whole `buffer` is evaluated.
+---@private
 local function resolve_scope(opts, bufnr)
   local scope = opts.scope or 'buffer'
   if not SCOPES[scope] then
@@ -394,9 +394,9 @@ end
 --
 -- Matches unindented `import`, `const`, `let`, `var` and named `function`
 -- declarations used as fragment context.
--- @param string line A single buffer line.
--- @return boolean True when the line looks like a definitions line.
--- @private
+---@param line string A single buffer line.
+---@return boolean True when the line looks like a definitions line.
+---@private
 local function definition_line(line)
   if line:match('^%s') then
     return false
@@ -409,9 +409,9 @@ local function definition_line(line)
 end
 
 --- Detect a Strudel `$label:` pattern line.
--- @param string line A single buffer line.
--- @return boolean True when the line starts with a `$name:` label.
--- @private
+---@param line string A single buffer line.
+---@return boolean True when the line starts with a `$name:` label.
+---@private
 local function is_label_line(line)
   return line:match('^%s*[$][%w_$]*:') ~= nil
 end
@@ -420,13 +420,13 @@ end
 --
 -- Uses `seen` to deduplicate. A labelled fragment also includes the preceding
 -- `$label:` line so the fragment stays consistent when replayed.
--- @param string[] parts Accumulator of code lines.
--- @param table<string,boolean> seen Set of lines already appended.
--- @param string[] lines Full buffer lines, used to find a preceding label.
--- @param string target Code to append; empty targets are ignored.
--- @param table|nil range Source range of the target.
--- @return nil
--- @private
+---@param parts string[] Accumulator of code lines.
+---@param seen table<string,boolean> Set of lines already appended.
+---@param lines string[] Full buffer lines, used to find a preceding label.
+---@param target string Code to append; empty targets are ignored.
+---@param range table|nil Source range of the target.
+---@return nil
+---@private
 local function append_target(parts, seen, lines, target, range)
   if target == '' then
     return
@@ -452,14 +452,14 @@ end
 -- `fragment_context`: `none` sends only the target, `definitions` prepends
 -- top-level declarations, and `full` prepends every buffer line. Unknown
 -- contexts fall back to `definitions`.
--- @param table opts Options; `fragment_context` overrides configuration.
--- @param bufnr bufnr Valid buffer number.
--- @param string scope Resolved scope name.
--- @param table range Resolved source range.
--- @param string|nil direct_text Pre-read text for a node, when available.
--- @return string The composed code.
--- @return string Either `buffer` or `fragment`, describing the composition.
--- @private
+---@param opts table Options; `fragment_context` overrides configuration.
+---@param bufnr bufnr Valid buffer number.
+---@param scope string Resolved scope name.
+---@param range table Resolved source range.
+---@param direct_text string|nil Pre-read text for a node, when available.
+---@return string The composed code.
+---@return string Either `buffer` or `fragment`, describing the composition.
+---@private
 local function compose(opts, bufnr, scope, range, direct_text)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
   if scope == 'buffer' then
@@ -504,9 +504,9 @@ end
 --
 -- Scans for unterminated strings/templates, unterminated block comments and
 -- mismatched brackets without invoking a full parser.
--- @param string code Code to inspect.
--- @return boolean False when the code is structurally unbalanced.
--- @private
+---@param code string Code to inspect.
+---@return boolean False when the code is structurally unbalanced.
+---@private
 local function structurally_safe(code)
   local stack = {}
   local quote = nil
@@ -562,10 +562,10 @@ end
 -- Runs `structurally_safe` first, then a best-effort Treesitter parse when a
 -- `strudel` string parser is available. Returns true when no parser can be
 -- created, so the gate fails open instead of blocking evaluation.
--- @param string code Code to inspect.
--- @return boolean True when no parse error was found or no parser was available.
--- @note This is a safety hint only; semantic behaviour comes from the LSP.
--- @private
+---@param code string Code to inspect.
+---@return boolean True when no parse error was found or no parser was available.
+---@note This is a safety hint only; semantic behaviour comes from the LSP.
+---@private
 local function parse_ok(code)
   if not structurally_safe(code) then
     return false
@@ -596,10 +596,10 @@ end
 --
 -- Rejects code exceeding `runtime.safety.max_code_bytes` and, when required,
 -- code that fails the parse check.
--- @param string code Code to validate.
--- @param table current_cfg Active configuration carrying `runtime.safety`.
--- @return table|nil A `code_too_large` or `parse_unsafe` error table.
--- @private
+---@param code string Code to validate.
+---@param current_cfg table Active configuration carrying `runtime.safety`.
+---@return table|nil A `code_too_large` or `parse_unsafe` error table.
+---@private
 local function safety_error(code, current_cfg)
   local safety = current_cfg.runtime.safety
   if #code > safety.max_code_bytes then
@@ -615,10 +615,10 @@ end
 --
 -- Trims the oldest entries so the history never exceeds
 -- `runtime.history.max_entries`.
--- @param table entry Completed evaluation record.
--- @return nil
--- @note History is intentionally bounded.
--- @private
+---@param entry table Completed evaluation record.
+---@return nil
+---@note History is intentionally bounded.
+---@private
 local function record(entry)
   local max_entries = cfg().runtime.history.max_entries
   history[#history + 1] = entry
@@ -628,8 +628,8 @@ local function record(entry)
 end
 
 --- Cancel and clear the pending auto-eval debounce timer, if any.
--- @return nil
--- @private
+---@return nil
+---@private
 local function stop_auto_timer()
   if auto_timer == nil then
     return
@@ -642,10 +642,10 @@ end
 --
 -- Stops the debounce timer and forwards `cancel_eval` to the current runtime
 -- session when it implements that method.
--- @param string|nil reason Cancellation reason forwarded to the session.
--- @param bufnr|nil bufnr Buffer whose evaluation should be cancelled.
--- @return nil
--- @note Only evaluation work is cancelled; the helper is not killed.
+---@param reason string|nil Cancellation reason forwarded to the session.
+---@param bufnr bufnr|nil Buffer whose evaluation should be cancelled.
+---@return nil
+---@note Only evaluation work is cancelled; the helper is not killed.
 function M.cancel_auto_eval(reason, bufnr)
   stop_auto_timer()
   local session = runtime.instance()
@@ -661,19 +661,19 @@ end
 -- `StrdlEvalPre`/`StrdlEvalPost`, marks the evaluated range and delegates to
 -- the runtime session's `evaluate` transport. Results are recorded in bounded
 -- history and relayed through the callback as `(err, result)`.
--- @param table|nil opts Options: `bufnr`, `scope`, `session`, `auto_eval`,
+---@param opts table|nil Options: `bufnr`, `scope`, `session`, `auto_eval`,
 --   `autostart`, `override_safety`, `fragment_context`.
--- @param callback|nil callback Called as `(err, result)` when the run settles.
--- @return boolean|nil `true` when the request was dispatched, nil on validation
+---@param callback callback|nil Called as `(err, result)` when the run settles.
+---@return boolean|nil `true` when the request was dispatched, nil on validation
 --   or safety failure.
--- @return table|nil An error table on validation or safety failure, else nil.
--- @note No argument means the whole `buffer`; `bufnr` defaults to the current
+---@return table|nil An error table on validation or safety failure, else nil.
+---@note No argument means the whole `buffer`; `bufnr` defaults to the current
 --   buffer. Evaluation never mutates buffer contents.
--- @note `auto_eval` runs are refresh-only and cannot start a set; an explicit
+---@note `auto_eval` runs are refresh-only and cannot start a set; an explicit
 --   `autostart` is downgraded when audio consent is not granted.
--- @note Auto-eval debouncing is latest-wins: a new change cancels the previously
+---@note Auto-eval debouncing is latest-wins: a new change cancels the previously
 --   scheduled run.
--- @see strdl.runtime.instance
+---@see strdl.runtime.instance
 function M.eval(opts, callback)
   if type(opts) ~= 'table' then
     opts = {}
@@ -771,11 +771,11 @@ function M.eval(opts, callback)
   -- Clears the visual eval mark, emits `StrdlEvalPost`, records performance and
   -- bounded history, then invokes the caller's callback. Only the first call
   -- for a given run has any effect.
-  -- @param table|nil err Evaluation error, if any.
-  -- @param table|nil result Evaluation result from the session.
-  -- @param string|nil reason Reason code used for performance accounting.
-  -- @return nil
-  -- @private
+  ---@param err table|nil Evaluation error, if any.
+  ---@param result table|nil Evaluation result from the session.
+  ---@param reason string|nil Reason code used for performance accounting.
+  ---@return nil
+  ---@private
   local function finish(err, result, reason)
     if settled then
       return
@@ -878,10 +878,10 @@ end
 -- Applies a session filter and a limit clamped to the configured maximum. Code
 -- text is omitted unless both the request and the debug config allow it;
 -- `code_length` is always included.
--- @param table|nil opts Options: `limit` number, `session` string,
+---@param opts table|nil Options: `limit` number, `session` string,
 --   `include_code` boolean.
--- @return table[] The most recent matching entries, oldest first.
--- @see strdl.eval.eval
+---@return table[] The most recent matching entries, oldest first.
+---@see strdl.eval.eval
 function M.history(opts)
   opts = type(opts) == 'table' and opts or {}
   local max_entries = cfg().runtime.history.max_entries
@@ -918,8 +918,8 @@ end
 --
 -- Resolves `strdl.sidebar` lazily and defers to the main loop when invoked from
 -- a fast event context. Sidebar failures are swallowed deliberately.
--- @return nil
--- @private
+---@return nil
+---@private
 local function refresh_sidebar_after_eval()
   local ok, sidebar = pcall(require, 'strdl.sidebar')
   if not ok or type(sidebar.refresh) ~= 'function' then
@@ -938,9 +938,9 @@ end
 -- `TextChanged`/`TextChangedI` (debounced auto-eval), `BufWritePost`
 -- (save-eval), `BufLeave`, `FocusLost` and `User StrdlRuntimeError`
 -- (cancellation). Guarded by `autocmds_ready` so repeated setup is a no-op.
--- @return nil
--- @note Auto-eval is latest-wins: each change restarts the debounce timer.
--- @private
+---@return nil
+---@note Auto-eval is latest-wins: each change restarts the debounce timer.
+---@private
 local function ensure_autocmds()
   if autocmds_ready then
     return
@@ -1022,8 +1022,8 @@ end
 --
 -- Enabling registers the evaluation autocmds; disabling stops any pending
 -- debounce timer. Auto-eval runs are refresh-only and never start a set.
--- @param boolean|nil enabled True to enable; any other value disables.
--- @return boolean The resulting auto-eval state.
+---@param enabled boolean|nil True to enable; any other value disables.
+---@return boolean The resulting auto-eval state.
 function M.set_auto_eval(enabled)
   auto_eval_enabled = enabled == true
   if auto_eval_enabled then
@@ -1035,14 +1035,14 @@ function M.set_auto_eval(enabled)
 end
 
 --- Toggle debounced auto-evaluation.
--- @return boolean The resulting auto-eval state.
--- @see strdl.eval.set_auto_eval
+---@return boolean The resulting auto-eval state.
+---@see strdl.eval.set_auto_eval
 function M.toggle_auto_eval()
   return M.set_auto_eval(not auto_eval_enabled)
 end
 
 --- Report whether debounced auto-evaluation is enabled.
--- @return boolean True while auto-eval is active.
+---@return boolean True while auto-eval is active.
 function M.auto_eval_enabled()
   return auto_eval_enabled
 end
@@ -1051,8 +1051,8 @@ end
 --
 -- Enabling registers the evaluation autocmds so `BufWritePost` can evaluate the
 -- whole buffer in a manual-style run that honours consent and autostart.
--- @param boolean|nil enabled True to enable; any other value disables.
--- @return boolean The resulting save-eval state.
+---@param enabled boolean|nil True to enable; any other value disables.
+---@return boolean The resulting save-eval state.
 function M.set_save_eval(enabled)
   save_eval_enabled = enabled == true
   if save_eval_enabled then
@@ -1062,14 +1062,14 @@ function M.set_save_eval(enabled)
 end
 
 --- Toggle evaluation on buffer save.
--- @return boolean The resulting save-eval state.
--- @see strdl.eval.set_save_eval
+---@return boolean The resulting save-eval state.
+---@see strdl.eval.set_save_eval
 function M.toggle_save_eval()
   return M.set_save_eval(not save_eval_enabled)
 end
 
 --- Report whether evaluation on buffer save is enabled.
--- @return boolean True while save-eval is active.
+---@return boolean True while save-eval is active.
 function M.save_eval_enabled()
   return save_eval_enabled
 end
@@ -1079,9 +1079,9 @@ end
 -- Clears history and timers, derives flags from `runtime.auto_eval` and
 -- `runtime.eval.on_save`, recreates the augroup and registers autocmds when
 -- either mode is enabled. Call once during plugin setup.
--- @param table|nil current_cfg Resolved plugin configuration.
--- @return nil
--- @see strdl.eval.ensure_autocmds
+---@param current_cfg table|nil Resolved plugin configuration.
+---@return nil
+---@see strdl.eval.ensure_autocmds
 function M.setup(current_cfg)
   history = {}
   auto_eval_enabled = current_cfg and current_cfg.runtime and current_cfg.runtime.auto_eval == true
@@ -1099,8 +1099,8 @@ end
 --
 -- Clears history, stops the debounce timer and disables both auto-eval and
 -- save-eval without touching Neovim autocmds.
--- @return nil
--- @private
+---@return nil
+---@private
 function M._reset()
   history = {}
   stop_auto_timer()

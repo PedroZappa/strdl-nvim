@@ -6,7 +6,7 @@
 -- failures are reported via `vim.notify` and returned as `false` rather than
 -- raised. Re-exported names are aliases of `strdl.api` functions and subsystem
 -- modules.
--- @module strdl
+---@module 'strdl'
 
 local M = {}
 
@@ -63,8 +63,8 @@ local setup_complete = false
 --
 -- Neovim 0.11 or newer is required: any major version above zero passes,
 -- otherwise the minor version must be at least 11. Read-only.
--- @return boolean True when the version requirement is satisfied.
--- @private
+---@return boolean True when the version requirement is satisfied.
+---@private
 local function version_supported()
   local v = vim.version()
   return v.major > 0 or v.minor >= 11
@@ -80,10 +80,10 @@ end
 -- failure is a non-modal warning, while config, LSP and runtime failures are
 -- reported and abort setup with `false`. On success the internal completion
 -- flag is set (see `M.is_setup`) and the module table is returned.
--- @param opts table|nil Explicit setup options; override project-file config.
--- @return table|false The module `M` on success, `false` on a required-stage failure.
--- @see strdl.workspace.setup
--- @see strdl.lsp.setup
+---@param opts table|nil Explicit setup options; override project-file config.
+---@return table|false The module `M` on success, `false` on a required-stage failure.
+---@see strdl.workspace.setup
+---@see strdl.lsp.setup
 function M.setup(opts)
   if not version_supported() then
     vim.notify('strdl.nvim requires Neovim 0.11 or newer', vim.log.levels.ERROR, { title = 'strdl.nvim' })
@@ -157,8 +157,8 @@ function M.setup(opts)
 end
 
 --- Report whether `M.setup` has completed successfully.
--- @return boolean True after a successful `setup`, false otherwise.
--- @see strdl.init.setup
+---@return boolean True after a successful `setup`, false otherwise.
+---@see strdl.init.setup
 function M.is_setup()
   return setup_complete
 end
