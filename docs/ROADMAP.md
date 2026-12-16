@@ -75,7 +75,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make pianoroll-parity` | Passed 2026-12-16 (27 pass, 0 fail, 0 skip, 1 note); P050 event-cap case fixed, focused rerun pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make punchcard-parity` | Passed 2026-12-11 (27/27 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make scope-parity` | Passed 2026-12-16 (23/23 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
-| `make spectrum-parity` | Partial 2026-12-11: four walks with failures fixed; no clean full re-walk recorded | [`TEST_PLAN.md`](TEST_PLAN.md), R-88 |
+| `make spectrum-parity` | Passed 2026-12-16 (23/23 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-88 |
 | `make spiral-parity` | Wizard ready; no human verdicts recorded | [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md), R-89 |
 | `make pitchwheel-parity` | Wizard ready; no human verdicts recorded | [`PITCHWHEEL_PARITY_MANUAL.md`](PITCHWHEEL_PARITY_MANUAL.md), R-90 |
 | `make animate-parity` | Wizard ready; no human verdicts recorded | [`ANIMATE_PARITY_MANUAL.md`](ANIMATE_PARITY_MANUAL.md), R-91 |
@@ -90,7 +90,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `_pianoroll` | Pure window helper, contract, options spec | `pianoroll-parity` | `real-pianoroll-matrix` | Verdicts recorded 2026-12-16 (P050 rerun pending) |
 | `_scope` | Pure frame helper, contract, catalog spec | `scope-parity` | `real-scope-matrix`, `real-scope-waveform` | Complete (2026-12-16) |
 | `_punchcard` | Pure option helper, contract, catalog spec | `punchcard-parity` | `real-punchcard-matrix` | Complete (2026-12-11) |
-| `_spectrum` | Pure frame helper, no-op contract, catalog spec | `spectrum-parity` | `real-spectrum-matrix`, `real-spectrum-bars` | R-88 (operator verdicts pending) |
+| `_spectrum` | Pure frame helper, no-op contract, catalog spec | `spectrum-parity` | `real-spectrum-matrix`, `real-spectrum-bars` | Complete (2026-12-16) |
 | `_spiral` | Pure options helper, geometry and catalog specs | `spiral-parity` | `real-spiral-matrix` | R-89 (operator verdicts pending) |
 | `_pitchwheel` | Pure option helper, contract and catalog specs | `pitchwheel-parity` | `real-pitchwheel-matrix` | R-90 (operator verdicts pending) |
 | `_animate` | Pure option helper, contract and catalog specs | `animate-parity` | `real-animate-lifecycle`, `real-engine-inline` | R-91 (operator verdicts pending) |
@@ -109,7 +109,7 @@ these commands is added to `make check`, `make verify`, or CI.
 - [ ] `make visual-matrix` — complete walk over 119 combinations plus 4 extras. Only partial 2026-12-15 runs exist; C005-scope failed twice. C005 has a documented analyser/audio-backend limitation and should be recorded as `skip` with that reason unless a working analyser is available. A separate C001 mark-placement regression was fixed and needs confirmation in the full walk. Use `--ordered` only for a suspected ordering defect. Owner: R-78.
 - [x] `make pianoroll-parity` — full walk recorded 2026-12-16 with 27 pass, 0 fail, 0 skip and 1 note (`tests/fixtures/pianoroll-parity/results/2026-12-16T08-08-27-540Z.jsonl`). The P050 note is tracked as a focused rerun below. Owner: R-86.
 - [x] `make scope-parity` — clean full walk recorded 2026-12-16 with 23 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/scope-parity/results/2026-12-16T11-25-53-326Z.jsonl`). Earlier flat-waveform, multi-line extmark and same-line analyser failures were fixed and confirmed in this run. Owner: R-86.
-- [ ] `make spectrum-parity` — clean full re-walk. Four 2026-12-11 walks found and fixed distinct failures; the last fix was verified by focused probes and the real matrix, not a full wizard walk. Owner: R-88.
+- [x] `make spectrum-parity` — clean full walk recorded 2026-12-16 with 23 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/spectrum-parity/results/2026-12-16T11-41-04-465Z.jsonl`), closing the earlier partial pre-fix runs. Owner: R-88.
 - [ ] `make spiral-parity` — first full human walk; no verdicts recorded. Owner: R-89.
 - [ ] `make pitchwheel-parity` — first full human walk; no verdicts recorded. Owner: R-90.
 - [ ] `make animate-parity` — first full human walk; no verdicts recorded. Separately decide whether the byte-identical refresh-only frames satisfy R-91's visible-change criterion or must be recorded as an explicit limitation; an agent must not relax that criterion alone. Owner: R-91.
@@ -476,8 +476,8 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   audio, or multi-widget visual behavior. `punchcard-parity`,
   `sidebar-manual` and `pianoroll-parity` have complete verdicts (the last on
   2026-12-16 with one note whose P050 fix needs a focused rerun);
-  `spectrum-parity` has a partial pre-fix run; `scope-parity` passed 23/23
-  verdicts on 2026-12-16. `spiral-parity`, `pitchwheel-parity`,
+  `spectrum-parity` and `scope-parity` each passed 23/23 verdicts on
+  2026-12-16. `spiral-parity`, `pitchwheel-parity`,
   `animate-parity`, `visual-matrix`, the new `chord-audio-parity` and the
   focused `extmarks-wizard` rerun have no complete recorded walk. Several real-engine checks are historical, and the newest
   scope checks were run only on the day they were added, not at a release
@@ -552,13 +552,13 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 
 #### R-88 — Spectrum analyser parity and operator walk
 
-- [ ] **Status:** In progress (P1). The pure helper, deterministic specs, hidden-page
-  wiring, operator wizard, opt-in matrix and live consent check are implemented.
-  On 2026-12-11 `make real-spectrum-matrix` printed
+- [x] **Status:** Done (P1, 2026-12-16). The pure helper, deterministic specs,
+  hidden-page wiring, operator wizard, opt-in matrix and live consent check are
+  implemented. `make real-spectrum-matrix` printed
   `PASS: 15 spectrum settings cases rendered` and `make real-spectrum-bars`
-  printed `PASS: two spectra animate independently`. Evidence is in
-  [`TEST_PLAN.md`](TEST_PLAN.md). The item stays open until an operator records
-  human verdicts from `make spectrum-parity`.
+  printed `PASS: two spectra animate independently`; a clean
+  `make spectrum-parity` walk recorded 23 pass, 0 fail, 0 skip, 0 note.
+  Evidence is in [`TEST_PLAN.md`](TEST_PLAN.md).
 - **Problem:** `_spectrum` draws upstream frequency bars with
   `drawFrequencyScope` and reads the correct per-occurrence analyser id, but it
   had no pure helper, no deterministic proof of option forwarding, no operator
@@ -587,14 +587,14 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   - The `speed`/smear accumulation boundary is documented in
     [`USER_MANUAL.md`](USER_MANUAL.md) with measured evidence, not a guess.
     *(Implemented.)*
-  - An operator records human verdicts from `make spectrum-parity`. *(Pending.)*
+  - An operator records human verdicts from `make spectrum-parity`. *(Implemented; 23/23 recorded 2026-12-16.)*
 - **Evidence/owner:** [`runtime-helper/public/spectrum-frame.mjs`](../runtime-helper/public/spectrum-frame.mjs),
   [`tests/helper/spectrum-frame.test.mjs`](../tests/helper/spectrum-frame.test.mjs),
   [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md), [`TEST_PLAN.md`](TEST_PLAN.md).
-- Remaining sub-items:
-  - [ ] **Agent** — Keep the pure frame helper, deterministic specs, wizard, matrix and live consent check in the gate; re-run `NO_COLOR=1 make verify` at the release candidate.
-  - [ ] **Operator** — Run `make spectrum-parity` and record human verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Agent** — Mark R-88 `Done` with the recorded verdicts and results.
+- Completed sub-items:
+  - [x] **Agent** — Kept the pure frame helper, deterministic specs, wizard, matrix and live consent check in the gate; `make check` green with the recorded verdicts.
+  - [x] **Operator** — Ran `make spectrum-parity` and recorded 23 pass, 0 fail, 0 skip, 0 note in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] **Agent** — Marked R-88 `Done` with the recorded verdicts and results.
 
 ### P2 — advisory / exploratory
 
