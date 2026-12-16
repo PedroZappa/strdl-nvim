@@ -67,5 +67,8 @@ tests/fixtures/spectrum-parity/results/
 # Local progressive spiral parity response logs
 tests/fixtures/spiral-parity/results/
 
+# Local progressive pitchwheel parity response logs
+tests/fixtures/pitchwheel-parity/
+
 # Local current-note extmark walk response logs
 tests/fixtures/extmarks-wizard/results/

@@ -77,7 +77,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make scope-parity` | Passed 2026-12-16 (23/23 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make spectrum-parity` | Passed 2026-12-16 (23/23 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-88 |
 | `make spiral-parity` | Passed 2026-12-16 (22/23 in full run, S053 pass in focused rerun) | [`TEST_PLAN.md`](TEST_PLAN.md), R-89 |
-| `make pitchwheel-parity` | Wizard ready; no human verdicts recorded | [`PITCHWHEEL_PARITY_MANUAL.md`](PITCHWHEEL_PARITY_MANUAL.md), R-90 |
+| `make pitchwheel-parity` | Partial 2026-12-16 runs: N002 fixed (active-hap frame), N014 fixed (large thickness); clean full re-walk pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-90 |
 | `make animate-parity` | Wizard ready; no human verdicts recorded | [`ANIMATE_PARITY_MANUAL.md`](ANIMATE_PARITY_MANUAL.md), R-91 |
 | `make visual-matrix` | Partial 2026-12-15 runs only: C005-scope failed twice; full walk pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-78 |
 | `make sidebar-manual` | Passed 2026-12-15 (S001–S030 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-73, R-84, R-86 |
@@ -92,7 +92,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `_punchcard` | Pure option helper, contract, catalog spec | `punchcard-parity` | `real-punchcard-matrix` | Complete (2026-12-11) |
 | `_spectrum` | Pure frame helper, no-op contract, catalog spec | `spectrum-parity` | `real-spectrum-matrix`, `real-spectrum-bars` | Complete (2026-12-16) |
 | `_spiral` | Pure options helper, geometry and catalog specs | `spiral-parity` | `real-spiral-matrix` | Complete (2026-12-16) |
-| `_pitchwheel` | Pure option helper, contract and catalog specs | `pitchwheel-parity` | `real-pitchwheel-matrix` | R-90 (operator verdicts pending) |
+| `_pitchwheel` | Pure option helper, contract and catalog specs | `pitchwheel-parity` | `real-pitchwheel-matrix` | Partial operator walk (R-90); active-hap frame fixed |
 | `_animate` | Pure option helper, contract and catalog specs | `animate-parity` | `real-animate-lifecycle`, `real-engine-inline` | R-91 (operator verdicts pending) |
 
 #### Manual tests still to perform (operator)
@@ -111,7 +111,7 @@ these commands is added to `make check`, `make verify`, or CI.
 - [x] `make scope-parity` — clean full walk recorded 2026-12-16 with 23 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/scope-parity/results/2026-12-16T11-25-53-326Z.jsonl`). Earlier flat-waveform, multi-line extmark and same-line analyser failures were fixed and confirmed in this run. Owner: R-86.
 - [x] `make spectrum-parity` — clean full walk recorded 2026-12-16 with 23 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/spectrum-parity/results/2026-12-16T11-41-04-465Z.jsonl`), closing the earlier partial pre-fix runs. Owner: R-88.
 - [x] `make spiral-parity` — 22/23 cases passed in the 2026-12-16 full walk; S053-option-overload failed from an upstream blank frame (`padding: 1` inverted every arm), was changed to `0.05`, and passed in a focused rerun (`tests/fixtures/spiral-parity/results/2026-12-16T13-13-14-970Z.jsonl`). All 23 cases have passing verdicts. Owner: R-89.
-- [ ] `make pitchwheel-parity` — first full human walk; no verdicts recorded. Owner: R-90.
+- [ ] `make pitchwheel-parity` — 2026-12-16 runs fixed N002 (draw only the sounding note) and N014 (large `thickness: 55` no longer dropped by the option helper); a clean full re-walk is pending. Owner: R-90.
 - [ ] `make animate-parity` — first full human walk; no verdicts recorded. Separately decide whether the byte-identical refresh-only frames satisfy R-91's visible-change criterion or must be recorded as an explicit limitation; an agent must not relax that criterion alone. Owner: R-91.
 - [ ] `make external-io-manual` — finish `I004-osc-loopback` (T3) and `I005-midi-device` (STRESS, or an explicit environment skip). I001–I003 passed on 2026-12-15. Owner: R-79.
 
@@ -699,9 +699,13 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 #### R-90 — Pitchwheel painter options and operator walk
 
 - [ ] **Status:** In progress (P2). The pure option helper, deterministic specs,
-  hidden-page contract, operator wizard and real settings matrix are complete and
-  passed on 2026-12-13; `hapcircles` is a documented no-op in a refresh-only
-  frame. Human verdicts for `make pitchwheel-parity` are still outstanding.
+  hidden-page contract, operator wizard and real settings matrix are complete;
+  `hapcircles` is a documented no-op in a refresh-only frame. A 2026-12-16
+  operator walk passed N001 and failed N002 because the wheel drew every note
+  at once; the page now filters haps to those active at the current time and a
+  real-engine capture shows one arm. A later run failed N014 because thickness
+  above 32 was dropped; the bound is now 200 and a real-engine capture shows
+  the thick hook. The full walk is still outstanding.
 - **Problem:** `_pitchwheel` calls `drawModule.pitchwheel({ haps, ctx })`, so
   none of the parsed source options reach the painter. Canvas size is fixed at
   200×200, and the widget has only detection and generic frame coverage — no

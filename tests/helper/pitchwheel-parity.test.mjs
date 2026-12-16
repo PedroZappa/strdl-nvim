@@ -16,6 +16,7 @@ import {
   result_files,
   select_cases,
 } from '../../scripts/pitchwheel-parity.mjs';
+import { pitchwheelOptions } from '../../runtime-helper/public/pitchwheel-options.mjs';
 
 // How to test the buffers these cases render:
 //   shell: make pitchwheel-parity
@@ -31,6 +32,21 @@ import {
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/PITCHWHEEL_PARITY_MANUAL.md (opt-in; never part of make check/verify).
 export default [
+  {
+    name: 'pitchwheel-parity thickness case uses a large web-REPL width',
+    fn() {
+      const testCase = CASES.find((item) => item.id === 'N014-thickness');
+      assert.ok(testCase, 'N014 exists');
+      const options = JSON.parse(testCase.lines[0]
+        .match(/\._pitchwheel\((\{.*\})\)/)?.[1]
+        .replace(/([A-Za-z_]\w*)\s*:/g, '"$1":'));
+      assert.equal(options.thickness, 55, 'the case exercises a large stroke width');
+      assert.equal(pitchwheelOptions(options).thickness, 55,
+        'the helper forwards that width to the pinned painter');
+      assert.ok(testCase.steps.some((step) => /web REPL/.test(step)),
+        'the case asks the operator to compare with the web REPL');
+    },
+  },
   {
     name: 'pitchwheel-parity catalog escalates through tiers and ends in stress',
     fn() {

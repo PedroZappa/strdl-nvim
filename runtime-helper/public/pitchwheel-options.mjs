@@ -96,7 +96,10 @@ export function pitchwheelOptions(options) {
   if (root !== undefined) {
     out.root = root;
   }
-  const thickness = numberIn(options.thickness, 1, 32);
+  // The pinned painter uses thickness as a canvas lineWidth with no upper
+  // limit; 55 is valid there and in the web REPL. Bound it to the 200px canvas
+  // size so absurd values stay finite without changing visible behaviour.
+  const thickness = numberIn(options.thickness, 1, 200);
   if (thickness !== undefined) {
     out.thickness = thickness;
   }

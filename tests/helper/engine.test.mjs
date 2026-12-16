@@ -319,8 +319,10 @@ export default [
         'pitchwheel forwards bounded user options to the painter');
       assert.ok(html.includes("emitCanvasFrame('_pitchwheel', widgetKey, 200, 200,"),
         'pitchwheel emits a bounded 200x200 canvas frame');
-      assert.ok(html.includes('haps: widgetHaps, ctx,'),
-        'pitchwheel passes its own captured haps to the painter');
+      assert.ok(html.includes('pitchHaps'),
+        'pitchwheel filters captured haps to the current time');
+      assert.ok(html.includes("haps: pitchHaps, ctx,"),
+        'pitchwheel passes only sounding haps to the painter');
       assert.ok(html.includes("import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';"),
         'animate imports the pure option helpers');
       assert.ok(html.includes('const smear = parseSmear(code);'),

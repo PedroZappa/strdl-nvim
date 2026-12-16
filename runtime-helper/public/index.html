@@ -735,11 +735,15 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                   }), widgetOptionsForFrame);
                 }
                 if ((!widgetType || widgetType === '_pitchwheel')
-                  && typeof drawModule.pitchwheel === 'function'
-                  && widgetHaps.length > 0) {
+                  && typeof drawModule.pitchwheel === 'function') {
+                  // Upstream pitchwheel() filters haps with isActive(time) at
+                  // paint time. The raw painter does not, so passing the whole
+                  // four-cycle window drew every note at once with no movement.
+                  const pitchHaps = widgetHaps.filter((hap) => typeof hap.isActive === 'function'
+                    ? hap.isActive(time) : false);
                   emitCanvasFrame('_pitchwheel', widgetKey, 200, 200, (ctx) => drawModule.pitchwheel({
                     ...pitchwheelOptions(widgetOptionsForFrame),
-                    haps: widgetHaps, ctx,
+                    haps: pitchHaps, ctx,
                   }), widgetOptionsForFrame);
                 }
                 if ((!widgetType || widgetType === '_punchcard')

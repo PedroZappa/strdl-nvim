@@ -40,8 +40,10 @@ export default [
       assert.deepEqual(pitchwheelOptions({ edo: 0, root: -1, thickness: 0, hapRadius: 0, margin: -5 }),
         {}, 'out-of-range low values fall back to painter defaults');
       assert.deepEqual(pitchwheelOptions({ edo: 99, root: 200, thickness: 99, hapRadius: 99, margin: 200 }),
-        {}, 'out-of-range high values fall back to painter defaults');
+        { thickness: 99 }, 'only thickness accepts large canvas-sized values');
       assert.equal(pitchwheelOptions({ edo: 12.7 }).edo, 13, 'edo is an integer count');
+      assert.equal(pitchwheelOptions({ thickness: 55 }).thickness, 55,
+        'a large stroke width reaches the pinned painter as it does in the web REPL');
     },
   },
   {

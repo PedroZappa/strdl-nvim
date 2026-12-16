@@ -118,9 +118,10 @@ export const CASES = Object.freeze([
   {
     id: 'N014-thickness', tier: 'T2', step: 5, complexity: 7,
     title: 'thickness changes strokes',
-    lines: [quiet('c4 e4 g4') + call('{ thickness: 8 }')],
+    lines: [quiet('c4 e4 g4') + call('{ thickness: 55 }')],
     steps: [
       'Evaluate and confirm the ring strokes are visibly heavier than N002',
+      'Confirm the large 55px width renders as it does in the web REPL',
       'Confirm no error notice is reported',
     ],
     check: 'thickness reaches the canvas lineWidth',

@@ -209,7 +209,7 @@ const VISUAL_WIDGET_ENTRIES = [
       { name: 'mode', type: 'string', description: 'flake or polygon.' },
       { name: 'root', type: 'number', description: 'Root note in [0, 127].' },
       { name: 'edo', type: 'number', description: 'Notes per octave in [1, 24].' },
-      { name: 'thickness', type: 'number', description: 'Wheel thickness in [1, 32].' },
+      { name: 'thickness', type: 'number', description: 'Wheel thickness in [1, 200].' },
       { name: 'hapRadius', type: 'number', description: 'Hap marker radius in [1, 64].' },
       { name: 'margin', type: 'number', description: 'Canvas margin in [0, 100].' },
       { name: 'hapcircles', type: 'boolean', description: 'No-op in a refresh-only frame.' },
