@@ -54,6 +54,7 @@ function session_run(session, extraEnv = {}) {
       OUT: output,
       ARGS: argv,
       XDG_STATE_HOME: stateHome,
+      STRDL_SESSION_SKIP_PREREQS: '1',
       ...extraEnv,
     },
     encoding: 'utf8',
@@ -129,6 +130,8 @@ export default [
         assert.ok(source.includes('prepare_session_history'), `${session} prepares the state dir`);
         assert.ok(source.includes('-i "$session_shada"'), `${session} forwards the shada path`);
         assert.ok(!source.includes('-i NONE'), `${session} no longer hardcodes -i NONE`);
+        assert.ok(source.includes('STRDL_SESSION_SKIP_PREREQS'),
+          `${session} supports the deterministic test-only prereq bypass`);
       }
     },
   },

@@ -11,6 +11,9 @@ plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
 nvim_bin=${NVIM:-nvim}
 demo=${STRDL_SIDEBAR_FILE:-"$plugin_root/tests/fixtures/sidebar/checklist.strudel"}
 case_id=${STRDL_SIDEBAR_CASE:-manual}
+# Test-only: deterministic specs generate the init with a fake Neovim and do
+# not install runtime assets. Production sessions keep every prereq check.
+skip_prereqs=${STRDL_SESSION_SKIP_PREREQS:-0}
 
 usage() {
   printf '%s\n' \
@@ -48,7 +51,7 @@ if ! command -v "$nvim_bin" >/dev/null 2>&1; then
   printf '%sNeovim executable not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$nvim_bin" >&2
   exit 1
 fi
-if [ ! -f "$demo" ]; then
+if [ "$skip_prereqs" != 1 ] && [ ! -f "$demo" ]; then
   printf '%sDemo pattern not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$demo" >&2
   exit 1
 fi

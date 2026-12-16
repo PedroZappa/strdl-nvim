@@ -56,6 +56,7 @@ function generated_init(audio) {
       NVIM: fakeNvim,
       OUT: output,
       XDG_STATE_HOME: join(dir, 'state'),
+      STRDL_SESSION_SKIP_PREREQS: '1',
       STRDL_VISUAL_AUDIO: audio,
     },
     encoding: 'utf8',

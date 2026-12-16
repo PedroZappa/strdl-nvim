@@ -12,6 +12,9 @@ nvim_bin=${NVIM:-nvim}
 demo=${STRDL_VISUAL_FILE:-"$plugin_root/examples/visual-demo.strudel"}
 case_id=${STRDL_VISUAL_CASE:-}
 audio=${STRDL_VISUAL_AUDIO:-1}
+# Test-only: deterministic specs generate the init with a fake Neovim and do
+# not install runtime assets. Production sessions keep every prereq check.
+skip_prereqs=${STRDL_SESSION_SKIP_PREREQS:-0}
 
 usage() {
   printf '%s\n' \
@@ -51,26 +54,28 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-missing=
-for rel in \
-  runtime-helper/node_modules/playwright-core/package.json \
-  runtime-helper/public/vendor/@strudel/web/dist/index.mjs \
-  runtime-helper/public/vendor/@strudel/repl/dist/index.mjs \
-  runtime-helper/public/vendor/@strudel/draw/dist/index.mjs; do
-  if [ ! -f "$plugin_root/$rel" ]; then
-    missing="$missing
+if [ "$skip_prereqs" != 1 ]; then
+  missing=
+  for rel in \
+    runtime-helper/node_modules/playwright-core/package.json \
+    runtime-helper/public/vendor/@strudel/web/dist/index.mjs \
+    runtime-helper/public/vendor/@strudel/repl/dist/index.mjs \
+    runtime-helper/public/vendor/@strudel/draw/dist/index.mjs; do
+    if [ ! -f "$plugin_root/$rel" ]; then
+      missing="$missing
   - $rel"
+    fi
+  done
+  if [ -n "$missing" ]; then
+    printf '%sMissing runtime or visual assets%s:%s\n\nRun: %smake install-runtime%s\n' \
+      "$STRDL_RED" "$STRDL_RESET" "$missing" "$STRDL_CYAN" "$STRDL_RESET" >&2
+    exit 1
   fi
-done
-if [ -n "$missing" ]; then
-  printf '%sMissing runtime or visual assets%s:%s\n\nRun: %smake install-runtime%s\n' \
-    "$STRDL_RED" "$STRDL_RESET" "$missing" "$STRDL_CYAN" "$STRDL_RESET" >&2
-  exit 1
-fi
 
-if [ ! -f "$demo" ]; then
-  printf '%sDemo pattern not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$demo" >&2
-  exit 1
+  if [ ! -f "$demo" ]; then
+    printf '%sDemo pattern not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$demo" >&2
+    exit 1
+  fi
 fi
 
 . "$script_dir/chromium-env.sh"
