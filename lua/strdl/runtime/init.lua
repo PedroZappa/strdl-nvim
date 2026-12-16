@@ -67,7 +67,7 @@ local function default_reconnect_delay(attempt)
 end
 
 --- Run work immediately when there is no delay, otherwise defer it.
----@param fn function Work to schedule.
+---@param fn callback Work to schedule.
 ---@param delay number Delay in milliseconds; zero or less runs immediately.
 ---@return any Timer handle from `vim.defer_fn`, or nil when `fn` ran immediately.
 ---@private
@@ -105,7 +105,7 @@ end
 --- Ask the user for per-session audio consent through `vim.ui.select`.
 -- Grants only when the first choice is selected. When no UI is available the
 -- callback receives `false` so audio never starts implicitly.
----@param callback function Called as `(granted)` with a boolean.
+---@param callback callback Called as `(granted)` with a boolean.
 ---@return nil Nothing; the answer is delivered through `callback`.
 ---@private
 local function default_autoplay_prompt(callback)
@@ -195,8 +195,8 @@ end
 
 --- Subscribe to session events and return an idempotent unsubscribe closure.
 ---@param self table The session instance.
----@param handler function Callback receiving an event table.
----@return function Unsubscribe closure; repeated calls are no-ops.
+---@param handler callback Callback receiving an event table.
+---@return callback Unsubscribe closure; repeated calls are no-ops.
 ---@throws Error when `handler` is not a function.
 function Session:subscribe_events(handler)
   if type(handler) ~= 'function' then
@@ -564,7 +564,7 @@ end
 ---@param self table The session instance.
 ---@param method string Provider method name.
 ---@param args table|nil Positional arguments forwarded to the provider.
----@param callback function|nil Called as `(err, result)` when the call finishes.
+---@param callback callback|nil Called as `(err, result)` when the call finishes.
 ---@param options table|nil Optional `priority` override; lower values run first.
 ---@return nil Nothing; results arrive through `callback`.
 ---@private
@@ -665,7 +665,7 @@ end
 -- `runtime.auto_connect == false` it stops at `ready`; otherwise it delegates
 -- to `connect`. Already-ready sessions report their status without restarting.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, status)`.
+---@param callback callback|nil Called as `(err, status)`.
 ---@return nil Nothing; state changes and `User` events are emitted.
 function Session:start(callback)
   callback = callback or function() end
@@ -721,7 +721,7 @@ end
 -- `ready` on success and combines handshake and connect payloads for the
 -- callback. Falls back to `status()` when both payloads are empty.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, info)`.
+---@param callback callback|nil Called as `(err, info)`.
 ---@param handshake_info table|nil Result of a prior `hello` request.
 ---@return nil Nothing.
 function Session:connect(callback, handshake_info)
@@ -757,7 +757,7 @@ end
 -- report their state immediately; otherwise a `disconnect` call is issued
 -- before the session moves to `disconnected`.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, result)`.
+---@param callback callback|nil Called as `(err, result)`.
 ---@return nil Nothing.
 ---@note The helper stays alive and can be reattached with `connect` or `start`.
 function Session:disconnect(callback)
@@ -789,7 +789,7 @@ end
 -- subscriber state, closes the session and transitions to `absent`. Cleanup
 -- runs even when the helper reports an error.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, result)` after cleanup.
+---@param callback callback|nil Called as `(err, result)` after cleanup.
 ---@return nil Nothing.
 ---@see strdl.runtime.setup
 function Session:quit(callback)
@@ -872,7 +872,7 @@ end
 
 --- Cancel evaluation and request a high-priority playback stop.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, result)` when the control call finishes.
+---@param callback callback|nil Called as `(err, result)` when the control call finishes.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:stop(callback)
   self:cancel_eval('stop')
@@ -881,7 +881,7 @@ end
 
 --- Cancel evaluation and request a high-priority playback pause.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, result)` when the control call finishes.
+---@param callback callback|nil Called as `(err, result)` when the control call finishes.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:pause(callback)
   self:cancel_eval('pause')
@@ -890,7 +890,7 @@ end
 
 --- Cancel evaluation and request a high-priority hush of all sounds.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, result)` when the control call finishes.
+---@param callback callback|nil Called as `(err, result)` when the control call finishes.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:hush(callback)
   self:cancel_eval('hush')
@@ -902,7 +902,7 @@ end
 -- once with `(all_ok, results)` after the last one completes. The immediate
 -- return value is always false because completion is asynchronous.
 ---@param self table The session instance.
----@param callback function|nil Called as `(ok, results)` when all calls finish.
+---@param callback callback|nil Called as `(ok, results)` when all calls finish.
 ---@return boolean Always false; the outcome is delivered to `callback`.
 function Session:panic(callback)
   callback = callback or function() end
@@ -941,7 +941,7 @@ end
 --- Forward a tempo change to the provider.
 ---@param self table The session instance.
 ---@param bpm number Beats per minute.
----@param callback function|nil Called as `(err, result)`.
+---@param callback callback|nil Called as `(err, result)`.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:tempo(bpm, callback)
   self:control('tempo', { bpm }, callback)
@@ -951,7 +951,7 @@ end
 -- Only boolean true mutes; every other value unmutes.
 ---@param self table The session instance.
 ---@param state boolean True to mute.
----@param callback function|nil Called as `(err, result)`.
+---@param callback callback|nil Called as `(err, result)`.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:mute(state, callback)
   self:control('mute', { state == true }, callback)
@@ -959,7 +959,7 @@ end
 
 --- Retrieve helper log entries, unwrapping the provider's `entries` field.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, entries)`; an empty list is
+---@param callback callback|nil Called as `(err, entries)`; an empty list is
 --   supplied when the provider returns no entries.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:logs(callback)
@@ -979,7 +979,7 @@ end
 -- with reason `consent_granted` is emitted. No audio starts without this call
 -- or the documented prompt flow.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, result)`.
+---@param callback callback|nil Called as `(err, result)`.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:grant_autoplay(callback)
   callback = callback or function() end
@@ -1022,7 +1022,7 @@ end
 -- a retryable `autoplay_consent_required` error is reported. Concurrent
 -- requests share one prompt through a waiter list; a denial never starts audio.
 ---@param self table The session instance.
----@param callback function|nil Called as `(err, granted)`.
+---@param callback callback|nil Called as `(err, granted)`.
 ---@return nil Nothing; the outcome arrives through `callback`.
 ---@note `autoplay_gesture` is restricted to false or `'prompt'`.
 function Session:prompt_for_autoplay(callback)
@@ -1111,7 +1111,7 @@ end
 ---@param self table The session instance.
 ---@param code string Strudel source to evaluate.
 ---@param meta table|nil Metadata including `bufnr`, `range`, `scope` and `autostart`.
----@param callback function|nil Called as `(err, result)`; superseded calls get
+---@param callback callback|nil Called as `(err, result)`; superseded calls get
 --   a retryable `eval_superseded` error.
 ---@return nil Nothing; every outcome is delivered through a callback.
 function Session:evaluate(code, meta, callback)

@@ -17,7 +17,7 @@ local audio_devices = require('strdl.audio_devices')
 --
 -- Calls `audio_devices.available` synchronously through a callback and returns
 -- the captured list. The runner is a fake, so no process is executed.
----@param runner function Fake command runner receiving `(cmd, callback)`.
+---@param runner callback Fake command runner receiving `(cmd, callback)`.
 ---@param platform string Platform key (`'linux'` or `'mac'`) for parser selection.
 ---@return string[]|nil Device names delivered to the callback.
 ---@private
@@ -34,7 +34,7 @@ end
 -- Invokes `audio_devices.pick` and asserts that a `strdl://audio/devices`
 -- buffer exists in the current tabpage. Fails the test when no float is found.
 ---@param items string[] Device names to offer.
----@param on_select function Callback receiving the chosen device name.
+---@param on_select callback Callback receiving the chosen device name.
 ---@return window|nil The picker window id, or nil when no float was found.
 ---@return bufnr|nil The picker buffer number, or nil when no float was found.
 ---@private
@@ -58,7 +58,7 @@ end
 ---@param bufnr bufnr Buffer to inspect.
 ---@param mode string Neovim mode short name, e.g. `'n'` or `'i'`.
 ---@param lhs string Exact left-hand side to match.
----@return function|nil The mapped callback, or nil when absent.
+---@return callback|nil The mapped callback, or nil when absent.
 ---@private
 local function mapping(bufnr, mode, lhs)
   for _, entry in ipairs(vim.api.nvim_buf_get_keymap(bufnr, mode)) do

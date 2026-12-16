@@ -70,7 +70,7 @@ end
 -- through the callback and returns false when no session or method exists.
 ---@param method string Control method name.
 ---@param params table Payload forwarded as `{ params }`.
----@param callback function|nil Called as `(err, result)`; defaults to a no-op.
+---@param callback callback|nil Called as `(err, result)`; defaults to a no-op.
 ---@return boolean True when the call was dispatched without a Lua error.
 ---@note Side effect: sends one control request to the runtime session.
 ---@private

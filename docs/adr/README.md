@@ -51,3 +51,4 @@
 | [0047](0047-neotree-like-native-sidebar.md) | Neo-tree-like native sidebar: tree, explorer extras, window QoL | Accepted (2026-12-12) |
 | [0048](0048-optional-devicons-sidebar-icons.md) | Optional nvim-web-devicons file icons in the native sidebar | Accepted (2026-12-12); amends 0047 icons |
 | [0049](0049-upgrade-lsp-pin-to-1.5.0.md) | Upgrade LSP compatibility pin to `1.5.0` | Accepted (2026-12-13) |
+| [0050](0050-typed-lua-tooling.md) | Use LuaLS CLI for type checking; keep formatter and linter out | Accepted (2026-12-16); advisory job only |

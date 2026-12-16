@@ -10,7 +10,7 @@
 local M = {}
 
 --- Replace `vim.ui.select` with a handler-driven fake.
----@param handler function Called as `(items, opts, call_count)` and expected
+---@param handler callback Called as `(items, opts, call_count)` and expected
 --   to return the chosen item passed to `on_choice`.
 ---@return table State with a `calls` record list and the `original` function.
 ---@note Mutates the global `vim.ui.select`; pair with `M.restore`.

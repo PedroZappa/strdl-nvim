@@ -86,11 +86,15 @@ The parameter name comes first, then the type. A legacy `-- @param type name`
 or `-- @param name type` tag is not an annotation and fails the typed gate.
 
 Allowed base types: `string`, `number`, `integer`, `boolean`, `true`, `false`,
-`table`, `function`, `nil`, `any`, `userdata`, `lightuserdata`, `thread`,
-`bufnr`, `client`, `callback`. Type expressions may use `|` unions such as
-`string|false`, arrays such as `string[]`, maps such as `table<string,any>`,
-function types (`fun(...)`) and table literals (`{ ... }`). Add a new base
-token here before using it in an annotation; the checker rejects unknown ones.
+`table`, `nil`, `any`, `userdata`, `lightuserdata`, `thread`, `bufnr`, `client`,
+`callback`, `window`. Callable values use `callback` (a LuaLS alias from
+`types/strdl.lua`) or an explicit `fun(...)` type; bare `function` is not in the
+project vocabulary because LuaLS infers it as a zero-argument function. Type
+expressions may use `|` unions such as `string|false`, arrays such as
+`string[]`, maps such as `table<string,any>`, function types (`fun(...)`) and
+table literals (`{ ... }`). Add a new base token, and its `---@alias` in
+`types/strdl.lua`, before using it in an annotation; the checker rejects unknown
+ones.
 
 ### Enforced scope
 

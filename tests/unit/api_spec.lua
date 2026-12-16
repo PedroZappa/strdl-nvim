@@ -20,7 +20,7 @@ local calls = {}
 -- Returns a closure that captures its arguments into the module-local `calls`
 -- table and returns `true`, so fake API methods can be asserted later.
 ---@param name string Key under which arguments are stored in `calls`.
----@return function Recorder closure suitable for a fake API method.
+---@return callback Recorder closure suitable for a fake API method.
 ---@private
 local function recorder(name)
   return function(...)

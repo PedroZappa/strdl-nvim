@@ -29,7 +29,7 @@ end
 -- Helper stdout callbacks run in a fast event context where buffer/window API
 -- calls are forbidden (E5560). Defer the whole UI operation in that case.
 -- Returns true when the operation ran immediately, false when it was queued.
----@param fn function UI operation to run.
+---@param fn callback UI operation to run.
 ---@return boolean True when `fn` ran immediately, false when scheduled.
 ---@private
 local function ui_call(fn)

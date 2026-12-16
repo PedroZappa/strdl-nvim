@@ -35,7 +35,7 @@ end
 -- Returns nil when `vim.defer_fn` is unavailable; frame loops still run on
 -- subsequent ticks driven by whichever hook was injected.
 ---@param interval number Delay in milliseconds.
----@param callback function Callback to schedule.
+---@param callback callback Callback to schedule.
 ---@return any Timer handle from `vim.defer_fn`, or nil.
 ---@private
 local function default_set_timer(interval, callback)
@@ -97,7 +97,7 @@ end
 -- In fast context the callback is scheduled with `vim.schedule` when available;
 -- otherwise it runs immediately.
 ---@param state table Scheduler state from `new`.
----@param callback function Work to run.
+---@param callback callback Work to run.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function defer(state, callback)

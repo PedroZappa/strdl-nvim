@@ -159,7 +159,7 @@ function M.register_provider(id)
     return M.unregister_provider(id)
   end
   --- Register a context handler for this provider.
-  ---@param handler function Called as `(bufnr, row, col)` in interactions.
+  ---@param handler callback Called as `(bufnr, row, col)` in interactions.
   ---@return boolean Whether registration succeeded.
   ---@see strdl.editor.interactions.register
   function provider:on_context(handler)

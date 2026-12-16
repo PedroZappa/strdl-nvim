@@ -29,15 +29,39 @@ local function data_dir()
   return vim.fn.stdpath('data') .. '/strdl/sessions'
 end
 
+--- Validate a session name used as a persistence storage key.
+--
+-- Accepts one safe filename segment made of letters, digits, `_`, `-` and `.`,
+-- excluding the `.` and `..` directory entries. Path separators, absolute
+-- paths and traversal attempts are rejected so a name cannot escape the
+-- sessions directory. Nil is valid and selects the default name.
+---@param name string|nil Candidate session name; nil selects `'default'`.
+---@return boolean True when the name is a safe storage key.
+---@private
+local function valid_name(name)
+  if name == nil then
+    return true
+  end
+  return type(name) == 'string'
+    and name ~= ''
+    and name ~= '.'
+    and name ~= '..'
+    and name:match('^[%w_%-%.]+$') ~= nil
+end
+
 --- Resolve the JSON file path for a named session.
 --
 -- Defaults to `'default'` when `name` is nil. The path is derived from the
--- data directory; no file is created or checked.
+-- data directory; no file is created or checked. Unsafe names yield nil.
 ---@param name string|nil Session name; defaults to `'default'`.
----@return string Absolute path of the session JSON file.
+---@return string|nil Absolute path of the session JSON file, or nil when the
+--   name is not a safe storage key.
 function M.path(name)
+  if not valid_name(name) then
+    return nil
+  end
   name = name or 'default'
-  return data_dir() .. '/' .. tostring(name) .. '.json'
+  return data_dir() .. '/' .. name .. '.json'
 end
 
 --- Report whether session persistence is enabled.
@@ -54,8 +78,8 @@ end
 --
 -- Creates the sessions directory if needed and writes the state as JSON to the
 -- named session file. The state is annotated in place with `config_version`
--- and `session` before encoding. Disabled persistence, a failed mkdir or an
--- unwritable file is reported to the caller rather than raised.
+-- and `session` before encoding. Disabled persistence, an unsafe name, a failed
+-- mkdir or an unwritable file is reported to the caller rather than raised.
 ---@param name string|nil Session name; defaults to `'default'`.
 ---@param state table|nil State to encode; nil becomes an empty table.
 ---@return boolean True when the file was written.
@@ -64,6 +88,9 @@ end
 function M.save(name, state)
   if not M.enabled() then
     return false, 'persistence disabled'
+  end
+  if not valid_name(name) then
+    return false, 'invalid_session_name'
   end
   name = name or 'default'
   state = type(state) == 'table' and state or {}
@@ -86,11 +113,15 @@ end
 
 --- Load a persisted session state from JSON.
 --
--- Reads and decodes the named session file. Missing, unopenable or non-table
--- content yields nil so callers can fall back to fresh state without error.
+-- Reads and decodes the named session file. Missing, unopenable, unsafe-name or
+-- non-table content yields nil so callers can fall back to fresh state without
+-- error.
 ---@param name string|nil Session name; defaults to `'default'`.
 ---@return table|nil Decoded state, or nil when unavailable or malformed.
 function M.load(name)
+  if not valid_name(name) then
+    return nil
+  end
   name = name or 'default'
   local path = M.path(name)
   if vim.fn.filereadable(path) ~= 1 then
@@ -114,10 +145,15 @@ end
 --- Delete a persisted session file.
 --
 -- Removes the named file when it exists and is readable. Absent files are not
--- an error; no other files or directories are touched.
+-- an error; unsafe names are refused. No other files or directories are touched.
 ---@param name string|nil Session name; defaults to `'default'`.
----@return boolean Always true, even when nothing was deleted.
+---@return boolean True when nothing was deleted or when the file was removed;
+--   false when the name is not a safe storage key.
+---@return string|nil Error reason when the name was refused.
 function M.delete(name)
+  if not valid_name(name) then
+    return false, 'invalid_session_name'
+  end
   name = name or 'default'
   local path = M.path(name)
   if vim.fn.filereadable(path) == 1 then

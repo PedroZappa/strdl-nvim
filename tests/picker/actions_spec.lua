@@ -28,7 +28,7 @@ local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 ---@param tbl table Table whose field is replaced.
 ---@param key string Field name to stub.
 ---@param value any Replacement value.
----@return function One-shot restore closure for the field.
+---@return callback One-shot restore closure for the field.
 ---@private
 local function replace(tbl, key, value)
   local original = tbl[key]
@@ -42,7 +42,7 @@ end
 --
 -- The stubbed session's `evaluate` raises, enforcing the invariant that
 -- snippet picks only insert, preview or open a buffer and never start a set.
----@return function Restore closure for `runtime.instance`.
+---@return callback Restore closure for `runtime.instance`.
 ---@note Raises from inside `evaluate` when a pick attempts to evaluate.
 ---@private
 local function no_eval()

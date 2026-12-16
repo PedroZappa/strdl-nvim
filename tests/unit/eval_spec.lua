@@ -133,7 +133,7 @@ end
 -- later mutations cannot affect the captured snapshot.
 ---@param names string[] Event names to observe, e.g. `StrdlEvalPre`.
 ---@return table Map of event name to captured payload arrays.
----@return function Cleanup closure that deletes all registered autocmds.
+---@return callback Cleanup closure that deletes all registered autocmds.
 ---@private
 local function capture_events(names)
   local captured = {}
@@ -175,7 +175,7 @@ end
 -- Replaces `vim.notify` for the duration of `fn`, restores the original even on
 -- error and re-raises any error after restoring, so tests can assert non-modal
 -- notices without printing them.
----@param fn function Body to execute with notifications captured.
+---@param fn callback Body to execute with notifications captured.
 ---@return string[] Messages passed to `vim.notify`, in order.
 ---@throws Re-raises any error from `fn` after restoring `vim.notify`.
 ---@private
@@ -200,7 +200,7 @@ end
 -- finishes or raises. This tests node-scope evaluation without a real parser or
 -- buffer cursor.
 ---@param text string Text returned for the parent node.
----@param fn function Body to execute with the fake nodes in place.
+---@param fn callback Body to execute with the fake nodes in place.
 ---@param opts table|nil Node text, parent type and start/end row/column overrides.
 ---@throws Re-raises any error from `fn` after restoring every stub.
 ---@private

@@ -16,9 +16,10 @@ local M = {}
 --- Advisory extmark priority layers.
 -- Advisory layering values passed to extmarks. Providers pick a layer rather
 -- than inventing priorities, but remain free to supply a numeric priority.
----@field number background Passive layers such as diagnostics and mini spans.
----@field number content Primary content layers such as the active node.
----@field number overlay Highest-priority overlays.
+---@class strdl.editor.PriorityLayers
+---@field background number Passive layers such as diagnostics and mini spans.
+---@field content number Primary content layers such as the active node.
+---@field overlay number Highest-priority overlays.
 M.PRIORITY = { background = 1, content = 100, overlay = 200 }
 
 local namespaces = {}
@@ -132,7 +133,7 @@ end
 -- `vim.schedule` and no extmark id can be returned synchronously. Either way
 -- the callback is followed by a command-line repaint so updated extmarks stay
 -- visible while typing an Ex command.
----@param fn function Callback to run.
+---@param fn callback Callback to run.
 ---@return boolean `true` when `fn` ran immediately, `false` when it was
 --   scheduled.
 ---@throws Error when `fn` is not a function.

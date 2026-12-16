@@ -10,12 +10,13 @@
 local M = {}
 
 --- Upstream-aligned defaults for the time-scope painter.
----@field boolean align Align the waveform to the first falling trigger.
----@field string color Stroke color.
----@field number thickness Stroke width in pixels.
----@field number scale Vertical amplitude scale.
----@field number pos Vertical center as a fraction of canvas height.
----@field number trigger Falling-crossing threshold.
+---@class strdl.visualization.scope.Defaults
+---@field align boolean Align the waveform to the first falling trigger.
+---@field color string Stroke color.
+---@field thickness number Stroke width in pixels.
+---@field scale number Vertical amplitude scale.
+---@field pos number Vertical center as a fraction of canvas height.
+---@field trigger number Falling-crossing threshold.
 M.DEFAULTS = {
   align = true,
   color = '#75baff',

@@ -97,8 +97,8 @@ function M.new(adapter)
   -- payloads; PNG snapshots and exports report a non-retryable
   -- `method_not_found` error.
   ---@param method string Name of the missing provider method.
-  ---@param opts_or_callback table|function Options table or the callback.
-  ---@param callback function|nil Completion callback receiving `(err, result)`.
+  ---@param opts_or_callback table|callback Options table or the callback.
+  ---@param callback callback|nil Completion callback receiving `(err, result)`.
   ---@return nil Nothing; results are delivered through the callback.
   ---@private
   local function fallback(method, opts_or_callback, callback)

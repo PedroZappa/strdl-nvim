@@ -55,10 +55,11 @@ M.capabilities = {
 -- `initialized` to a `workspace/configuration` server request and dispatches
 -- `on_exit` for `exit`.
 ---@param record table|nil Recording table; a fresh one is made when omitted.
+---@class strdl.harness.Recording
 ---@field requests table[] Captured `{ method, params }` requests.
 ---@field notifications table[] Captured `{ method, params }` notifications.
 ---@field configuration table|nil Result and error of the configuration request.
----@return function Server factory accepting `(dispatchers, client_config)`.
+---@return callback Server factory accepting `(dispatchers, client_config)`.
 function M.server(record)
   record = record or {}
   record.requests = {}
@@ -77,7 +78,7 @@ function M.server(record)
     --- Record an inbound LSP request and answer handled methods.
     ---@param method string LSP method name.
     ---@param params table Request parameters.
-    ---@param callback function Called as `(err, result)` for `initialize` and
+    ---@param callback callback Called as `(err, result)` for `initialize` and
     --   `shutdown`; other methods are recorded without a callback.
     ---@return boolean Always `true` to signal acceptance.
     ---@return number Monotonic request identifier assigned to this request.

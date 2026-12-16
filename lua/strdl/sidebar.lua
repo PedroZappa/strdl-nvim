@@ -1752,8 +1752,8 @@ end
 -- lays out as many method columns as fit, and records row-to-entry, node, icon
 -- and key metadata for cursor actions. Reports when nothing matches.
 ---@param lines string[] Accumulator of rendered lines.
----@param add function Appender used instead of writing `lines` directly.
----@param section function Section-title callback.
+---@param add callback Appender used instead of writing `lines` directly.
+---@param section callback Section-title callback.
 ---@param entry_at table Row-to-entry map to populate.
 ---@param resource_at table Row-to-resource map to populate.
 ---@param node_at table Row-to-fold-node map to populate.
@@ -2064,8 +2064,8 @@ end
 -- renders the tree with git and diagnostic markers. Output is bounded by
 -- `MAX_TREE_LINES` and row metadata is recorded for cursor actions.
 ---@param lines string[] Accumulator of rendered lines.
----@param add function Appender used instead of writing `lines` directly.
----@param section function Section-title callback.
+---@param add callback Appender used instead of writing `lines` directly.
+---@param section callback Section-title callback.
 ---@param file_at table Row-to-file-path map to populate.
 ---@param node_at table Row-to-tree-node map to populate.
 ---@param icon_at table Row-to-icon metadata map to populate.
@@ -2182,8 +2182,8 @@ end
 -- an add-map row. Rows carry sound metadata for hover, detail and insert
 -- actions. Nothing is fetched or evaluated here.
 ---@param lines string[] Accumulator of rendered lines.
----@param add function Appender used instead of writing `lines` directly.
----@param section function Section-title callback.
+---@param add callback Appender used instead of writing `lines` directly.
+---@param section callback Section-title callback.
 ---@param sound_at table Row-to-sound-name map to populate.
 ---@param sound_meta_at table Row-to-sound-metadata map to populate.
 ---@param key_at table Row-to-key metadata map to populate.
@@ -2288,8 +2288,8 @@ local CONSOLE_DETAIL = {
 -- `R` refreshes this section. Every labelled row also receives a local
 -- explanation in `console_at` for the hover float.
 ---@param lines string[] Accumulator of rendered lines.
----@param add function Appender used instead of writing `lines` directly.
----@param section function Section-title callback.
+---@param add callback Appender used instead of writing `lines` directly.
+---@param section callback Section-title callback.
 ---@param key_at table Row-to-key metadata map to populate.
 ---@param console_at table Row-to-detail metadata map to populate.
 ---@private
@@ -2601,7 +2601,7 @@ end
 -- Appends the label and value, marks read-only rows and stores a copy of the
 -- setting in `setting_at` with `repl = true` for hover and Enter actions.
 ---@param lines string[] Accumulator of rendered lines.
----@param add function Row callback accepting the line and label keys.
+---@param add callback Row callback accepting the line and label keys.
 ---@param setting_at table Row-to-setting map to populate.
 ---@param setting table REPL setting descriptor.
 ---@param key_at table Row-to-key metadata map to populate.
@@ -2632,8 +2632,8 @@ end
 -- under Audio. Every row is either display-only or a validated session-only
 -- edit; no browser setting is fetched or persisted.
 ---@param lines string[] Accumulator of rendered lines.
----@param add function Row callback used by `add_repl_setting`.
----@param section function Section-title callback.
+---@param add callback Row callback used by `add_repl_setting`.
+---@param section callback Section-title callback.
 ---@param setting_at table Row-to-setting map to populate.
 ---@param key_at table Row-to-key metadata map to populate.
 ---@private
@@ -2741,8 +2741,8 @@ end
 -- Every row is either display-only or an existing safe toggle; no config file
 -- is written and no snippet is evaluated.
 ---@param lines string[] Accumulator of rendered lines.
----@param add function Row callback accepting the line and optional label keys.
----@param section function Section-title callback.
+---@param add callback Row callback accepting the line and optional label keys.
+---@param section callback Section-title callback.
 ---@param toggle_at table Row-to-toggle map to populate.
 ---@param setting_at table Row-to-setting map to populate.
 ---@param key_at table Row-to-key metadata map to populate.
@@ -3143,7 +3143,7 @@ local INPUT_NAME = 'strdl://sidebar/input'
 -- typing never lands inside it. The confirm callback receives the entered
 -- string, or nil on cancel.
 ---@param opts table|nil Options: `title` and `default` string.
----@param on_confirm function Called with the input string or nil.
+---@param on_confirm callback Called with the input string or nil.
 ---@return number Window id of the opened input float.
 ---@private
 local function open_input_float(opts, on_confirm)
@@ -3647,7 +3647,7 @@ end
 ---@param lines string[] Lines to display.
 ---@param filetype string|nil Optional buffer filetype, e.g. `'strudel'`.
 ---@param name string Buffer name such as `strdl://reference/detail`.
----@param placement_for function|nil Geometry callback taking width and height.
+---@param placement_for callback|nil Geometry callback taking width and height.
 ---@param max_width number|nil Upper width bound for the float.
 ---@return number Window id of the opened float.
 ---@private
@@ -4371,7 +4371,7 @@ end
 -- difference from the sidebar. Capturing the sidebar width and giving the
 -- remaining columns to the code windows keeps `S` from resizing the sidebar.
 -- Errors from `fn` propagate.
----@param fn function Split operation to run.
+---@param fn callback Split operation to run.
 ---@return any The result of `fn`.
 ---@private
 split_without_resizing_sidebar = function(fn)
@@ -5568,7 +5568,7 @@ end
 -- Uses the audio-device picker with no Default row, no typed values and the
 -- current value highlighted. Read-only settings show a display-only note.
 ---@param setting table Setting descriptor with `choices` and optional `path`.
----@param on_select function|nil Callback receiving the chosen value or nil.
+---@param on_select callback|nil Callback receiving the chosen value or nil.
 ---@return any The underlying picker's result.
 ---@private
 local function open_choice_picker(setting, on_select)
@@ -6161,7 +6161,7 @@ local function actions()
   -- Falls back to a plain `h`/`l` motion when neither selection applied.
   ---@param delta number Direction, +1 or -1.
   ---@param motion string Fallback normal-mode motion.
-  ---@return function Buffer-local key handler.
+  ---@return callback Buffer-local key handler.
   ---@private
   local function arrow_tab(delta, motion)
     return function()
@@ -6179,7 +6179,7 @@ local function actions()
   -- A typed count multiplies the useful-row distance, so `5j` moves five
   -- useful rows and matches the sidebar's relative line numbers.
   ---@param delta number Direction, +1 or -1.
-  ---@return function Buffer-local key handler.
+  ---@return callback Buffer-local key handler.
   ---@private
   local function arrow_vertical(delta)
     return function()

@@ -14,6 +14,7 @@ local ui = require('strdl.ui')
 -- Each entry has a `title` and a list of `lines` displayed in the tutorial
 -- buffer. The text covers the hidden runtime, audio consent, evaluation,
 -- stop/panic, visuals and the one-command `:StrdlGo` first set.
+---@class strdl.tutorial.Lesson
 ---@field title string Lesson heading.
 ---@field lines string[] Display lines for the lesson.
 M.lessons = {

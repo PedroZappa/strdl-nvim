@@ -175,11 +175,12 @@ local function format(bufnr)
 end
 
 --- Context handler for each built-in provider.
----@field function lsp LSP client and diagnostics context.
----@field function treesitter Syntax-node context.
----@field function inspector Mini-notation context.
----@field function formatter Formatting-availability context.
----@field function reference Reference context from `strdl.reference`.
+---@class strdl.editor.ProviderHandlers
+---@field lsp callback LSP client and diagnostics context.
+---@field treesitter callback Syntax-node context.
+---@field inspector callback Mini-notation context.
+---@field formatter callback Formatting-availability context.
+---@field reference callback Reference context from `strdl.reference`.
 local HANDLERS = {
   lsp = function(bufnr, row) return lsp_context(bufnr, row) end,
   treesitter = function(bufnr) return treesitter_context(bufnr) end,

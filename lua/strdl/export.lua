@@ -23,7 +23,7 @@ end
 --
 -- Calls back with a `runtime_unavailable` error and returns nil when no
 -- session is active.
----@param callback function Called as `(err, nil)` on failure.
+---@param callback callback Called as `(err, nil)` on failure.
 ---@return table|nil The active session, or nil.
 ---@private
 local function session_for(callback)
@@ -71,11 +71,41 @@ local function is_inside(root, candidate)
   return candidate:find(root .. '/', 1, true) == 1
 end
 
+--- Resolve symlinks in the deepest existing ancestor of an absolute path.
+--
+-- Missing trailing components are reattached to the real path of the nearest
+-- existing ancestor, so containment can be checked before the file exists.
+-- A path with no existing ancestor is returned unchanged.
+---@param path string Absolute path to resolve.
+---@return string Absolute path with existing symlinks resolved.
+---@private
+local function realpath_with_missing(path)
+  local normalized = vim.fs.normalize(path)
+  local missing = {}
+  local current = normalized
+  while true do
+    local real = vim.uv.fs_realpath(current)
+    if real then
+      for index = #missing, 1, -1 do
+        real = vim.fs.joinpath(real, missing[index])
+      end
+      return vim.fs.normalize(real)
+    end
+    local parent = vim.fs.dirname(current)
+    if not parent or parent == current or parent == '' then
+      return normalized
+    end
+    missing[#missing + 1] = vim.fs.basename(current)
+    current = parent
+  end
+end
+
 --- Resolve and validate an export destination.
 --
 -- Defaults to `default_name` inside the export root when `path` is nil.
--- Empty or non-string paths yield `invalid_params`; paths outside the root
--- yield `path_outside_export_dir`, both returned as the second value.
+-- Empty or non-string paths yield `invalid_params`; paths outside the root,
+-- including paths that leave it through a symlink, yield
+-- `path_outside_export_dir`, returned as the second value.
 ---@param session table Active runtime session.
 ---@param path string|nil Caller-supplied destination path.
 ---@param default_name string Filename used when `path` is nil.
@@ -90,8 +120,12 @@ local function resolve_path(session, path, default_name)
     return nil, failure('invalid_params', 'Export path must be a non-empty string.')
   end
   local normalized = vim.fs.normalize(vim.fs.abspath(path))
-  if not is_inside(export_root(session), normalized) then
+  local root = export_root(session)
+  if not is_inside(root, normalized) then
     return nil, failure('path_outside_export_dir', 'Export path escaped runtime.io.export.dir.')
+  end
+  if not is_inside(realpath_with_missing(root), realpath_with_missing(normalized)) then
+    return nil, failure('path_outside_export_dir', 'Export path escaped runtime.io.export.dir through a symlink.')
   end
   return normalized
 end
@@ -102,7 +136,7 @@ end
 -- `runtime.io.export.<kind>` is not exactly true.
 ---@param session table Active runtime session.
 ---@param kind string Export kind: `wav`, `png` or `events`.
----@param callback function Called as `(err, nil)` when disabled.
+---@param callback callback Called as `(err, nil)` when disabled.
 ---@return boolean True when the export is permitted.
 ---@private
 local function gate(session, kind, callback)
@@ -122,7 +156,7 @@ end
 ---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
 ---@param kind string Export kind used for the configuration gate.
 ---@param default_name string Default filename when no path is supplied.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or false on validation failure.
 ---@private
 local function request_export(method, opts, kind, default_name, callback)
@@ -158,7 +192,7 @@ end
 -- The default destination is `pattern.wav` inside the configured export
 -- directory. Writing is performed by the runtime helper, not here.
 ---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or false on validation failure.
 ---@see strdl.export.request_export
 function M.wav(opts, callback)
@@ -170,7 +204,7 @@ end
 -- The default destination is `visual.png` inside the configured export
 -- directory. Writing is performed by the runtime helper, not here.
 ---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or false on validation failure.
 ---@see strdl.export.request_export
 function M.png(opts, callback)
@@ -182,7 +216,7 @@ end
 -- The default destination is `events.jsonl` inside the configured export
 -- directory. Writing is performed by the runtime helper, not here.
 ---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or false on validation failure.
 ---@see strdl.export.request_export
 function M.events(opts, callback)
@@ -196,7 +230,7 @@ end
 -- callback and returns nil on failure.
 ---@param opts any Configuration value to validate.
 ---@param kind string `osc` or `midi`.
----@param callback function Called as `(err, nil)` on failure.
+---@param callback callback Called as `(err, nil)` on failure.
 ---@return table|nil The validated options, or nil.
 ---@private
 local function validate_configure(opts, kind, callback)
@@ -230,7 +264,7 @@ end
 -- to the active session, passing through its `(err, result)` callback.
 ---@param kind string `osc` or `midi`.
 ---@param opts table|nil Configuration options.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The control result, or false on validation failure.
 ---@private
 local function configure(kind, opts, callback)
@@ -258,7 +292,7 @@ end
 -- Validates that `enable` is boolean, `host` a non-empty string and `port` an
 -- integer between 1 and 65535 before forwarding the request.
 ---@param opts table|nil Configuration: `enable`, `host`, `port`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The control result, or false on invalid input or no session.
 ---@see strdl.export.configure
 function M.configure_osc(opts, callback)
@@ -269,7 +303,7 @@ end
 --
 -- Validates that `enable` is boolean before forwarding the request.
 ---@param opts table|nil Configuration with `enable` boolean.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The control result, or false on invalid input or no session.
 ---@see strdl.export.configure
 function M.configure_midi(opts, callback)

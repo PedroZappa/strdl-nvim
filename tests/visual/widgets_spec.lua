@@ -235,6 +235,29 @@ test.run('multi-widget corpus keeps source rows and occurrence keys distinct', f
   test.ok(spaced[2].row - spaced[1].row >= 2, 'source rows include skipped lines')
 end)
 
+--- Text detection keeps exact source positions after a long prefix.
+test.run('text detection keeps source positions on large buffers', function()
+  local lines = {}
+  for index = 1, 300 do
+    lines[index] = 'let filler' .. index .. ' = 1;'
+  end
+  lines[101] = 'note("c4")._pianoroll({ steps: 8 })'
+  lines[250] = 'note("e4").gain(0.5)._scope({})'
+  lines[260] = 'note("g4")'
+  lines[261] = '  .gain(0.5)'
+  lines[262] = '  ._punchcard({})'
+  local calls = widgets.text_detect(table.concat(lines, '\n'))
+
+  test.eq(#calls, 3, 'all three calls are found after long prefixes')
+  test.eq(calls[1].row, 100, 'first call keeps its zero-based row')
+  test.eq(calls[2].row, 249, 'chained call keeps its zero-based row')
+  test.eq(calls[3].row, 261, 'multi-line chained call keeps its zero-based row')
+  test.eq(calls[1].text, 'c4', 'first call keeps its quoted pattern')
+  test.eq(calls[2].text, 'e4', 'chained call keeps its quoted pattern')
+  test.eq(calls[3].text, 'g4', 'multi-line chain recovers the earlier quoted pattern')
+  test.ok(calls[1].col > 0, 'column is measured from the call line start')
+end)
+
 --- Single-widget fixtures cover every graphics method.
 test.run('single-widget fixtures cover every graphics method', function()
   local directory = root .. '/tests/fixtures/inline/widgets/'

@@ -28,8 +28,9 @@ local noop = require('strdl.runtime.noop')
 -- restores the original `stdpath`, keeping the real user data directory and
 -- other specs untouched. No filesystem cleanup is performed here.
 ---@return table Handle carrying the temp directory and a restore function.
----@field string dir Temporary data directory used for session files.
----@field function restore Reinstate the original `vim.fn.stdpath`.
+---@class tests.session.DataIsolation
+---@field dir string Temporary data directory used for session files.
+---@field restore callback Reinstate the original `vim.fn.stdpath`.
 ---@private
 local function isolate_data()
   local original = vim.fn.stdpath
@@ -96,6 +97,31 @@ test.run('persistence deletes only the named session file', function()
   test.eq(before, 1, 'state file was written')
   test.eq(deleted, true, 'delete reports success')
   test.eq(after, 0, 'state file is removed')
+end)
+
+--- Unsafe session names cannot write, read or delete outside the sessions dir.
+test.run('persistence refuses traversal in session names', function()
+  test.eq(config.setup({ config_version = 1, session = { persist = true } }), true, 'opt-in config succeeds')
+  local env = isolate_data()
+  local results = {}
+  for _, name in ipairs({ '../escape', 'nested/escape', '..', '.', '' }) do
+    local ok, err = persistence.save(name, { secret = true })
+    results[#results + 1] = { ok = ok, err = err, path = persistence.path(name) }
+  end
+  local escaped_readable = vim.fn.filereadable(vim.fs.joinpath(env.dir, 'strdl', 'escape.json'))
+  local loaded = persistence.load('../escape')
+  local deleted, delete_err = persistence.delete('../escape')
+  env.restore()
+
+  for _, result in ipairs(results) do
+    test.eq(result.ok, false, 'unsafe name is refused')
+    test.eq(result.err, 'invalid_session_name', 'refusal names the invalid storage key')
+    test.eq(result.path, nil, 'unsafe name has no storage path')
+  end
+  test.eq(escaped_readable, 0, 'nothing was written outside the sessions directory')
+  test.eq(loaded, nil, 'unsafe names cannot load state')
+  test.eq(deleted, false, 'unsafe names cannot delete files')
+  test.eq(delete_err, 'invalid_session_name', 'delete refusal names the invalid storage key')
 end)
 
 --- The session facade forwards save and load to persistence.

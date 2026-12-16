@@ -6,13 +6,16 @@ exit criteria; `ROADMAP.md` owns priority and status. `DOCUMENTATION_STYLE.md`
 remains the source of truth for the annotation dialect; this plan records the
 decisions that change it.
 
-**Status (2026-12-16): waves 1 and 2 implemented and gated.** The operator
-approved Level 1+2 tooling and a core-modules-first rollout. Phase 0 (dialect,
-`.luarc.json`, CI Lua version), Phase 1 (typed tag enforcement plus
+**Status (2026-12-16): waves 1 and 2 implemented and gated; phase 3 proposed.**
+The operator approved Level 1+2 tooling and a core-modules-first rollout. Phase
+0 (dialect, `.luarc.json`, CI Lua version), Phase 1 (typed tag enforcement plus
 failures-first fixtures), Phase 2 waves 1 and 2 (all non-vendored Lua files) and
-the JSDoc `@param` name check are in the tree. Phase 3 remains outstanding.
-Adding a formatter, linter, LDoc or a LuaLS CI check is explicitly out of scope
-for v1.0.0 and is evaluated below for a later decision.
+the JSDoc `@param` name check are in the tree. Phase 3 is recorded in
+[ADR-0050](adr/0050-typed-lua-tooling.md): LuaLS was provisioned for
+measurement, the vocabulary was cleaned up, and an advisory-only
+`advisory-types` CI job was added (Accepted for advisory use). No tool has
+entered `make check`, `make verify` or the required matrix; gating still needs
+explicit approval and a triaged baseline.
 
 ## Decisions taken
 
@@ -171,9 +174,11 @@ agreement checked; any deferred item recorded as outstanding work in
 
 ## Phase 3 — Post-v1.0.0 advisory tooling (approval-gated)
 
-- Write an ADR evaluating LuaLS CLI `--check`, one linter and one formatter
-  against necessity, licence, compatibility, security posture and maintenance
-  cost.
+- **Done (documentation only):** [ADR-0050](adr/0050-typed-lua-tooling.md)
+  evaluates LuaLS CLI `--check`, StyLua, Selene and Luacheck against necessity,
+  licence, compatibility, security posture and maintenance cost. It recommends
+  LuaLS `3.19.4` (MIT) as a future advisory job and defers the others, with
+  StyLua and Selene rejected for v1.0.0 on MPL-2.0 licence and churn grounds.
 - Run LuaLS in an opt-in `continue-on-error` CI job and measure the initial
   diagnostic count. Do not gate on it until findings are triaged and approved.
 - Decide whether generated HTML API docs add value beyond `doc/strdl.txt`.
@@ -232,3 +237,11 @@ operator approval.
 - The JSDoc name check was gated with four additional failures-first cases;
   13 stale tags across `runtime-helper/protocol.mjs`, `scripts/visual-matrix.mjs`
   and the opt-in integration scripts were reconciled with their signatures.
+- Phase 3 measurement: pinned LuaLS `3.19.4` was provisioned in
+  `/tmp/opencode/luals` with sha256 verification after approval.
+  `--checklevel=Error` found no problems (exit `0`); `--checklevel=Warning`
+  initially found 1818 problems in 95 files (exit `1`). Defining aliases in
+  `types/strdl.lua` and migrating callback annotations to `callback`/`fun(...)`
+  reduced this to 1106, then 1043 after `---@class` fixes, in 78 files. Full
+  triage and the decision not to add a job yet are in
+  [ADR-0050](adr/0050-typed-lua-tooling.md).

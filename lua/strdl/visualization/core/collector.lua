@@ -61,7 +61,7 @@ end
 -- order. Invalid or duplicate ids are rejected by the registry.
 ---@param state table Collector state from `new`.
 ---@param id string Non-empty painter identifier.
----@param callback function Called with the shared frame payload.
+---@param callback callback Called with the shared frame payload.
 ---@param opts table|nil Registration options: `priority`, `enabled`.
 ---@return boolean True when registered, false otherwise.
 ---@return string|nil Error reason: `invalid_painter` or `duplicate_painter`.

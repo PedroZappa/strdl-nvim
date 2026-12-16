@@ -23,7 +23,7 @@ local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 -- Installs the stub, calls `fn` under `pcall` and always restores the stub
 -- before rethrowing an error, so a failed assertion cannot leak editor state
 -- into the next case. Assertions belong inside `fn`.
----@param fn function Callback receiving the stub state table.
+---@param fn callback Callback receiving the stub state table.
 ---@return nil No value; results are asserted inside `fn`.
 ---@throws any Rethrows the callback's error after the stub is restored.
 ---@private

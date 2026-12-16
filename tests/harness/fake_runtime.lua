@@ -32,7 +32,7 @@ function M.new(options)
   }
 
   --- Register the callback that receives encoded response lines.
-  ---@param handler function Invoked with each line delivered by the helper.
+  ---@param handler callback Invoked with each line delivered by the helper.
   ---@note Replaces any previously registered handler.
   function transport.on_line(handler)
     deliver = handler

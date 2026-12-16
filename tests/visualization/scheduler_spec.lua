@@ -22,7 +22,7 @@ local scheduler = require('strdl.visualization.core.scheduler')
 ---@param overrides table|nil Optional callbacks applied after the defaults.
 ---@return table Scheduler state created by `scheduler.new`.
 ---@return table Map of timer id to callback.
----@return function Probe returning `(frames, errors)`.
+---@return callback Probe returning `(frames, errors)`.
 ---@private
 local function harness(overrides)
   local timers = {}

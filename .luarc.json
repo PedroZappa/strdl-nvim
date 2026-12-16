@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sumneko/vscode-lua/master/setting/schema.json",
   "Lua.runtime.version": "LuaJIT",
-  "Lua.workspace.library": ["${env:VIMRUNTIME}", "lua"],
+  "Lua.workspace.library": ["${env:VIMRUNTIME}", "lua", "types"],
   "Lua.workspace.checkThirdParty": false,
   "Lua.diagnostics.libraryFiles": "Disable",
   "Lua.telemetry.enable": false

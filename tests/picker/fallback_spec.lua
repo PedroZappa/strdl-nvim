@@ -24,7 +24,7 @@ local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 -- Applies `format` to every item in display order and concatenates the results
 -- with `|`, so action and snippet lists can be compared as a single string.
 ---@param items table[] Items to format, in display order.
----@param format function Called per item to produce its string label.
+---@param format callback Called per item to produce its string label.
 ---@return string Pipe-delimited labels in the original order.
 ---@private
 local function labels(items, format)

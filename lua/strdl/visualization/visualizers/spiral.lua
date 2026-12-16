@@ -11,8 +11,9 @@
 local M = {}
 
 --- Bounded segment budget and target angular step for one spiral span.
----@field MAX_SEGMENTS Hard cap on line segments per hap or playhead.
----@field INCREMENT Target turn increment used to compute the subdivision.
+---@class strdl.visualization.spiral.Constants
+---@field MAX_SEGMENTS number Hard cap on line segments per hap or playhead.
+---@field INCREMENT number Target turn increment used to compute the subdivision.
 local MAX_SEGMENTS = 240
 local INCREMENT = 1 / 60
 

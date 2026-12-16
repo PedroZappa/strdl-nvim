@@ -17,8 +17,9 @@ M.TIME_SCALE = 1000
 M.DEFAULT_FILL = 'darkseagreen'
 M.DEFAULT_SMEAR = 0.5
 --- Animation payload keys and native shape steps accepted by this visualizer.
----@field table PARAMS Keys carried by an `_animate` hap value.
----@field table SHAPES Supported native shape steps; `s` falls back to `rect`.
+---@class strdl.visualization.animate.Constants
+---@field PARAMS table Keys carried by an `_animate` hap value.
+---@field SHAPES table Supported native shape steps; `s` falls back to `rect`.
 M.PARAMS = { x = true, y = true, w = true, h = true, angle = true, r = true, fill = true, smear = true }
 M.SHAPES = { rect = true, ellipse = true }
 
@@ -102,7 +103,7 @@ end
 -- Produces a new list; non-table entries are skipped and the original events
 -- are never mutated, so transformation helpers stay side-effect free.
 ---@param events table[] Source event list.
----@param transform function Called with each copied event table.
+---@param transform callback Called with each copied event table.
 ---@return table[] Transformed event copies.
 ---@private
 local function map_events(events, transform)

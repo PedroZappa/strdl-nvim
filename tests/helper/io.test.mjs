@@ -11,7 +11,7 @@
  * @module tests.helper.io
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createDispatcher, handleLine } from '../../runtime-helper/index.mjs';
@@ -327,6 +327,41 @@ export default [
       } finally {
         await dispatcher.close();
         await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'export paths cannot escape through a symlink inside the root',
+    fn: async () => {
+      // Windows needs elevated privileges for symlinks; first-release targets
+      // are Linux and macOS, so the case is skipped there only.
+      if (process.platform === 'win32') {
+        return;
+      }
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp11-symlink-'));
+      const outside = await mkdtemp(path.join(os.tmpdir(), 'strdl-outside-'));
+      const dispatcher = dispatcherFor({
+        engine: makeEngine(),
+        io: { export: { dir: root, wav: true }, osc: { enable: false }, midi: { enable: false } },
+      });
+      try {
+        await ready(dispatcher);
+        await symlink(outside, path.join(root, 'link'));
+        const escaped = await call(dispatcher, 3, 'export.wav', { path: path.join(root, 'link', 'escape.wav') });
+        assert.equal(escaped.ok, false);
+        assert.equal(escaped.error.code, 'path_outside_export_dir');
+        await assert.rejects(() => access(path.join(outside, 'escape.wav')));
+
+        const inner = path.join(root, 'inner');
+        await mkdir(inner);
+        await symlink(inner, path.join(root, 'inner-link'));
+        const allowed = await call(dispatcher, 4, 'export.wav', { path: path.join(root, 'inner-link', 'ok.wav') });
+        assert.equal(allowed.ok, true);
+        await access(path.join(inner, 'ok.wav'));
+      } finally {
+        await dispatcher.close();
+        await rm(root, { recursive: true, force: true });
+        await rm(outside, { recursive: true, force: true });
       }
     },
   },

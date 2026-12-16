@@ -40,6 +40,34 @@ test.run('history deduplicates prunes and invalidates events', function()
   test.eq(#state.events, 0, 'cleanup empties history')
 end)
 
+test.run('history evicts oldest events in batches without losing dedup', function()
+  local state = viz.history.new({ max = 4 })
+  local batch = { events = {} }
+  for index = 1, 6 do
+    batch.events[index] = { begin = index * 0.1, duration = 0.05, value = tostring(index) }
+  end
+  viz.history.ingest(state, batch, 0.35, -1, 1)
+
+  test.eq(#state.events, 4, 'cap is enforced after a batch')
+  test.eq(state.events[1].value, '3', 'the oldest two events were evicted')
+  test.eq(state.events[4].value, '6', 'the newest event is retained')
+  test.eq(state.dropped, 2, 'evictions are counted')
+
+  local duplicate = viz.history.ingest(state, { events = {
+    { begin = 0.3, duration = 0.05, value = '3' },
+  } }, 0.35, -1, 1)
+  test.eq(#state.events, 4, 'a repeated retained event is deduplicated')
+  test.eq(duplicate.dropped, 1, 'the duplicate is counted in the ingest result')
+  test.eq(state.dropped, 2, 'history drops still count evictions only')
+
+  viz.history.ingest(state, { events = {
+    { begin = 0.7, duration = 0.05, value = '7' },
+  } }, 0.35, -1, 1)
+  test.eq(#state.events, 4, 'cap holds after a later batch')
+  test.eq(state.events[1].value, '4', 'later eviction removes the new oldest event')
+  test.eq(state.dropped, 3, 'the later eviction is counted')
+end)
+
 test.run('painter registry is deterministic and lifecycle explicit', function()
   local state = viz.painters.new()
   local calls = {}

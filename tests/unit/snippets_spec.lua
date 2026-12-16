@@ -26,7 +26,7 @@ local fixture_dir = vim.fs.joinpath(root, 'tests/fixtures/snippets')
 ---@param tbl table Table whose field is replaced.
 ---@param key string Field name to stub.
 ---@param value any Replacement value.
----@param restores function[] Accumulator receiving the restore closure.
+---@param restores callback[] Accumulator receiving the restore closure.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function stub(tbl, key, value, restores)

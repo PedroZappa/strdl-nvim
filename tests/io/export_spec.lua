@@ -52,7 +52,7 @@ end
 -- into the configured in-memory sink, so no file outside a temp path is
 -- touched. Evaluation autostart is refused until consent is granted.
 ---@param state table Mutable state tracking consent, export counts and the sink.
----@return function Responder invoked as `(envelope, helper)`.
+---@return callback Responder invoked as `(envelope, helper)`.
 ---@private
 local function standard_responder(state)
   return function(envelope, helper)
@@ -220,6 +220,50 @@ test.run('export containment uses canonical separators on every platform', funct
   package.config = original
   assert(ok, 'export call must not throw')
   test.eq(call_err, nil, 'a normalized child path is accepted with a Windows separator report')
+  sink:close()
+end)
+
+--- Symlinks inside the export root cannot redirect a write outside it.
+test.run('export containment follows symlinks inside the root', function()
+  local sink = export_sink.new()
+  local outside = vim.fn.tempname() .. '-outside'
+  vim.fn.mkdir(outside, 'p')
+  local link = sink:path('link')
+  local linked = vim.uv.fs_symlink(outside, link)
+  if not linked then
+    vim.fn.delete(outside, 'rf')
+    sink:close()
+    return
+  end
+  local ok, cfg = setup_config({ runtime = { io = { export = { dir = sink.root, wav = true } } } })
+  test.eq(ok, true, 'config setup succeeds')
+  local helper = fake_runtime.new({ auto_responder = standard_responder({ sink = sink, write_wav = true }) })
+  new_session(helper, cfg)
+  local export = export_module()
+
+  local escaped
+  export.wav({ path = vim.fs.joinpath(link, 'escaped.wav') }, function(err)
+    escaped = err
+  end)
+  test.ok(escaped ~= nil, 'a symlink out of the root is refused')
+  test.eq(escaped.code, 'path_outside_export_dir', 'the refusal names the boundary')
+  test.eq(helper:count('export.wav'), 0, 'the refused export never reached the helper')
+  test.eq(vim.fn.filereadable(vim.fs.joinpath(outside, 'escaped.wav')), 0, 'nothing was written outside the root')
+
+  local inner = sink:path('inner')
+  vim.fn.mkdir(inner, 'p')
+  local inner_link = sink:path('inner-link')
+  local inner_linked = vim.uv.fs_symlink(inner, inner_link)
+  test.ok(inner_linked, 'an in-root symlink was created')
+  local allowed_err
+  export.wav({ path = vim.fs.joinpath(inner_link, 'allowed.wav') }, function(err)
+    allowed_err = err
+  end)
+  test.eq(allowed_err, nil, 'an in-root symlink still permits an export')
+
+  vim.fn.delete(link)
+  vim.fn.delete(inner_link)
+  vim.fn.delete(outside, 'rf')
   sink:close()
 end)
 

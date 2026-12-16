@@ -62,8 +62,8 @@ end
 -- `spec` may be a fixed row or a function mapping a source line to a row;
 -- `col` sets the reported screen column. The original function is restored
 -- even when `fn` raises, after which the error is rethrown to the caller.
----@param spec number|function Screen row or a line-to-row function.
----@param fn function Body to execute while `screenpos` is stubbed.
+---@param spec number|callback Screen row or a line-to-row function.
+---@param fn callback Body to execute while `screenpos` is stubbed.
 ---@param col number|nil Reported screen column; defaults to 1.
 ---@throws Re-raises any error from `fn` after restoring `screenpos`.
 ---@private

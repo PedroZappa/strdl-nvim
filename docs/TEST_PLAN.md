@@ -26,6 +26,21 @@ that are accepted by the structural check and rejected by the typed check. The
 dialect and type vocabulary are owned by `docs/DOCUMENTATION_STYLE.md`; the
 phases and exit criteria are in `docs/LUA_TYPED_ANNOTATIONS_PLAN.md`.
 
+A headless type checker is not part of any gate. [ADR-0050](adr/0050-typed-lua-tooling.md)
+records the approved, measurement-only provisioning of pinned LuaLS `3.19.4`
+(sha256 verified) in `/tmp/opencode/luals`. With the repository `.luarc.json`
+and `VIMRUNTIME` set from Neovim, `--checklevel=Error` reported no problems and
+exited `0`; `--checklevel=Warning` initially reported **1818 problems in 95
+files** and exited `1`. Adding `types/strdl.lua` aliases, migrating callback
+annotations and adding `---@class` declarations reduced that to **1043 problems
+in 78 files**. The remainder was triaged as test-double and nil-narrowing
+artifacts with no diagnostics suppressed. ADR-0050 is Accepted for an
+**advisory-only** LuaLS job: `.github/workflows/test.yml` now has an
+`advisory-types` job behind `workflow_dispatch advisory=true` with
+`continue-on-error`, pinned LuaLS `3.19.4` and sha256 verification. It is not
+part of `make check`, `make verify` or the required matrix, and has not been
+dispatched here; the local 1043-finding baseline is recorded in ADR-0050.
+
 ## Test principles
 
 - Test observable behavior (states, emitted events, buffer/window contents, protocol messages), not internal implementation details.

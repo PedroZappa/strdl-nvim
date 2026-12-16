@@ -182,9 +182,6 @@ local ok, cfg = config.setup({
     performance = { eval_budget_ms = 16, frame_budget_ms = 4, track_metrics = true },
   },
   debug = { enable = false, level = 'info', include_code = false },
-  visual = {
-    image = { pause_when_hidden = false },
-  },
 })
 if not ok then
   fail('config setup failed: ' .. table.concat(config.errors(), '; '))
@@ -335,8 +332,8 @@ end
 -- Neovim's main loop, then calls `done` once the final chunk completes.
 ---@param total number Total number of actions to invoke.
 ---@param chunk_size number Maximum actions executed per scheduled step.
----@param action function Invoked once per sample with its 1-based index.
----@param done function Invoked after the final chunk completes.
+---@param action callback Invoked once per sample with its 1-based index.
+---@param done callback Invoked after the final chunk completes.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function run_chunks(total, chunk_size, action, done)

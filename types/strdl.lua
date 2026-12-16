@@ -1,0 +1,12 @@
+--- Shared type aliases for strdl.nvim documentation.
+--
+-- Loaded as a LuaLS library through `.luarc.json` and never required at
+-- runtime. These names are part of the documented annotation vocabulary in
+-- `docs/DOCUMENTATION_STYLE.md`.
+---@module 'types.strdl'
+---@meta
+
+---@alias bufnr integer
+---@alias window integer
+---@alias client table
+---@alias callback fun(...): any

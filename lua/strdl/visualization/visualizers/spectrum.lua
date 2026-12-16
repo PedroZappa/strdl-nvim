@@ -15,12 +15,13 @@ local M = {}
 --
 -- The plugin and helper use -80..0 dB while upstream defaults to -150..0, so
 -- `min` and `max` are configurable.
----@field string color Bar color.
----@field number scale Bar height scale.
----@field number pos Baseline position as a fraction of canvas height.
----@field number lean Horizontal lean applied with bar height.
----@field number min Minimum dB value.
----@field number max Maximum dB value.
+---@class strdl.visualization.spectrum.Defaults
+---@field color string Bar color.
+---@field scale number Bar height scale.
+---@field pos number Baseline position as a fraction of canvas height.
+---@field lean number Horizontal lean applied with bar height.
+---@field min number Minimum dB value.
+---@field max number Maximum dB value.
 M.DEFAULTS = {
   color = '#75baff',
   scale = 0.25,

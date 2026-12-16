@@ -60,7 +60,7 @@ end
 -- Records consent in `state`, lets a forced hello version simulate a protocol
 -- mismatch, and refuses autostart evaluation until consent is granted.
 ---@param state table Mutable state for consent, hello version and results.
----@return function Responder invoked as `(envelope)` returning `(result, err)`.
+---@return callback Responder invoked as `(envelope)` returning `(result, err)`.
 ---@private
 local function standard_responder(state)
   return function(envelope)
@@ -123,7 +123,7 @@ end
 -- call through `pcall` even if the autocmd was already deleted.
 ---@param name string Autocmd pattern, e.g. `'StrdlStatusChanged'`.
 ---@return table[] Collected `args.data` payloads.
----@return function Cleanup closure that deletes the autocmd.
+---@return callback Cleanup closure that deletes the autocmd.
 ---@throws Error when autocmd creation fails.
 ---@private
 local function capture(name)

@@ -101,9 +101,9 @@ end
 --- Add events from a batch, deduplicate, cap and prune.
 --
 -- Normalizes through `events.normalize_batch`, skips events already in `seen`,
--- evicts oldest events past `max`, rebuilds the duplicate index and prunes to
--- the visible window. The normalization result is returned so drops from both
--- layers remain visible to callers.
+-- evicts oldest events past `max` and prunes to the visible window. Pruning
+-- rebuilds the duplicate index, so no separate rebuild is needed here. The
+-- normalization result is returned so drops from both layers remain visible.
 ---@param state table History state from `new`.
 ---@param batch table|nil Raw event batch.
 ---@param time number|nil Current timeline time.
@@ -122,11 +122,15 @@ function M.ingest(state, batch, time, lookbehind, lookahead)
       state.events[#state.events + 1] = event
     end
   end
-  while #state.events > state.max do
-    table.remove(state.events, 1)
-    state.dropped = state.dropped + 1
+  local count = #state.events
+  local excess = count - state.max
+  if excess > 0 then
+    table.move(state.events, excess + 1, count, 1, state.events)
+    for index = state.max + 1, count do
+      state.events[index] = nil
+    end
+    state.dropped = state.dropped + excess
   end
-  rebuild_seen(state)
   M.prune(state, time, lookbehind, lookahead)
   return normalized
 end

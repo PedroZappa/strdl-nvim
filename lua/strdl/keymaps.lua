@@ -104,7 +104,7 @@ end
 ---@param created table[] Accumulator of `{ mode, lhs, desc }` records.
 ---@param mode string Neovim mode.
 ---@param lhs string Left-hand side.
----@param rhs function|string Mapping target.
+---@param rhs callback|string Mapping target.
 ---@param desc string Mapping description.
 ---@return boolean True when the mapping was installed.
 ---@private

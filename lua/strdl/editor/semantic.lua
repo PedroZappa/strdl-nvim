@@ -19,9 +19,10 @@ local MAX_ENTRIES = 64
 local enabled = false
 
 --- Highlight groups defined for the semantic layers.
----@field table StrdlEditorMini Linked to `Comment` for mini spans.
----@field table StrdlEditorActive Linked to `Search` for the active source.
----@field table StrdlEditorDiagnostic Linked to `DiagnosticWarn`.
+---@class strdl.editor.SemanticHighlights
+---@field StrdlEditorMini table Linked to `Comment` for mini spans.
+---@field StrdlEditorActive table Linked to `Search` for the active source.
+---@field StrdlEditorDiagnostic table Linked to `DiagnosticWarn`.
 local HIGHLIGHTS = {
   StrdlEditorMini = { link = 'Comment', default = true },
   StrdlEditorActive = { link = 'Search', default = true },

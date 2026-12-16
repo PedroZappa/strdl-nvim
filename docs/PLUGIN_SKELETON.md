@@ -992,7 +992,7 @@ pump; it carries no window or layout semantics and no text is rendered from it:
 PNG export is a separate, explicit local export path (`:StrdlExportPng`), not a
 visual snapshot; it remains governed by `runtime.io.export.png`.
 
-The following WP11 examples are explicit requests; exports write only within the configured local export directory and OSC/MIDI stay disconnected unless enabled.
+The following WP11 examples are explicit requests; exports write only within the configured local export directory, checked both on the normalized path and after resolving symlinks in the nearest existing ancestor, and OSC/MIDI stay disconnected unless enabled.
 
 ```json
 {"version":"strdl/1","id":9,"method":"export.events","params":{"path":".strdl/export/events.jsonl","session":"default"}}
@@ -1284,7 +1284,7 @@ Recents (capped at 20) and favorites (capped at 100) are workspace-scoped, versi
 
 ### 11.3 Session persistence
 
-`session.persist = false` by default. When enabled, `strdl.session.save(name, state)` writes the supplied non-secret state under `vim.fn.stdpath('data') .. '/strdl/sessions/<id>.json'`, and `strdl.session.load(name)` reads it back. Nothing is saved or restored automatically at startup or shutdown. Autoplay consent is never persisted; any saved session still requires `:StrdlEnableAudio` / `strdl.grant_autoplay()`.
+`session.persist = false` by default. When enabled, `strdl.session.save(name, state)` writes the supplied non-secret state under `vim.fn.stdpath('data') .. '/strdl/sessions/<id>.json'`, and `strdl.session.load(name)` reads it back. A name must be one safe filename segment (`[%w_%-%.]+`, excluding `.` and `..`); `path`, `save`, `load` and `delete` refuse traversal names rather than resolving outside the sessions directory. Nothing is saved or restored automatically at startup or shutdown. Autoplay consent is never persisted; any saved session still requires `:StrdlEnableAudio` / `strdl.grant_autoplay()`.
 
 ### 11.4 Capture, OSC/MIDI, and audio knobs
 

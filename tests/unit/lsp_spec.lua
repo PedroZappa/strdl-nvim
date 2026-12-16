@@ -26,7 +26,7 @@ local fake_lsp = require('tests.harness.fake_lsp')
 -- Passes a `stub(tbl, key, value)` helper to `fn`; every stub is recorded and
 -- unwound in reverse order. Original fields are restored even when `fn` raises,
 -- after which the error is rethrown to the caller.
----@param fn function Body receiving the `stub` helper.
+---@param fn callback Body receiving the `stub` helper.
 ---@throws Re-raises any error from `fn` after all stubs are restored.
 ---@private
 ---@return nil Nothing; the function acts through side effects.

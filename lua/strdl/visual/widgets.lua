@@ -149,18 +149,39 @@ local function parse_options(text)
   return options
 end
 
---- Find the start of the line containing a position.
+--- Build the sorted byte offsets of every line start in source text.
 ---@param code string Source text.
----@param position number One-based byte position in `code`.
----@return number One-based byte index of the line start.
+---@return number[] One-based byte offsets, one per line.
 ---@private
-local function line_start_at(code, position)
-  for index = position - 1, 1, -1 do
-    if code:sub(index, index) == '\n' then
-      return index + 1
+local function line_starts(code)
+  local starts = { 1 }
+  for index = 1, #code do
+    if code:byte(index) == 10 then
+      starts[#starts + 1] = index + 1
     end
   end
-  return 1
+  return starts
+end
+
+--- Find the index of the line containing a byte position.
+--
+-- Binary search keeps repeated lookups logarithmic instead of rescanning the
+-- source for every detected call.
+---@param starts number[] Line starts from `line_starts`.
+---@param position number One-based byte position in the source.
+---@return number One-based index into `starts`.
+---@private
+local function line_index_at(starts, position)
+  local low, high = 1, #starts
+  while low < high do
+    local middle = math.floor((low + high + 1) / 2)
+    if starts[middle] <= position then
+      low = middle
+    else
+      high = middle - 1
+    end
+  end
+  return low
 end
 
 -- A formatter can split one chained call across lines. Walk back over chained
@@ -172,16 +193,17 @@ end
 -- still be found.
 ---@param code string Source text.
 ---@param position number Byte position of the graphics method.
+---@param starts number[] Line starts from `line_starts`.
 ---@return string Text from the recovered statement start to `position`.
 ---@private
-local function statement_prefix(code, position)
-  local start = line_start_at(code, position)
+local function statement_prefix(code, position, starts)
+  local start = starts[line_index_at(starts, position)]
   while start > 1 do
     local segment = code:sub(start, position - 1):match('^%s*(.-)%s*$')
     if not segment:match('^%.') then
       break
     end
-    local previous = line_start_at(code, start - 1)
+    local previous = starts[line_index_at(starts, start - 1)]
     local line = code:sub(previous, start - 2):match('^%s*(.-)%s*$')
     if line == '' or line:sub(1, 2) == '//' or line:sub(1, 2) == '--' then
       break
@@ -205,6 +227,7 @@ end
 --   `options` and `source = 'text'`.
 function M.text_detect(code)
   local source = tostring(code or '')
+  local starts = line_starts(source)
   local calls = {}
   local search = 1
   while true do
@@ -221,10 +244,12 @@ function M.text_detect(code)
     if source:sub(open, open) == '(' then
       body, after = balanced(source, open, '(', ')')
     end
-    local before = source:sub(line_start_at(source, start), start - 1)
+    local line_index = line_index_at(starts, start)
+    local line_start = starts[line_index]
+    local before = source:sub(line_start, start - 1)
     local commented = before:find('//', 1, true) or before:find('--', 1, true)
     if M.GRAPHIC_METHODS[name] and body and not commented then
-      local prefix = statement_prefix(source, start)
+      local prefix = statement_prefix(source, start, starts)
       local text = quoted_value(body) or quoted_value(prefix)
       if not text or text == '' then
         -- A variable-backed or chained call has no quoted pattern; the base
@@ -237,12 +262,11 @@ function M.text_detect(code)
         text = 'animate'
       end
       if text and text ~= '' then
-        local _, rows = source:sub(1, start - 1):gsub('\n', '\n')
         calls[#calls + 1] = {
           name = name,
           text = text,
-          row = rows,
-          col = math.max(0, start - line_start_at(source, start)),
+          row = line_index - 1,
+          col = math.max(0, start - line_start),
           options = parse_options(body),
           source = 'text',
         }

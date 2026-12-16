@@ -36,7 +36,7 @@ end
 -- `vim.system`'s exit callback is a fast event, so delivery is deferred to the
 -- main loop to avoid E5560 when the caller opens a float.
 ---@param cmd string[] Command and arguments to execute.
----@param callback function Called as `(stdout|nil)` on the main loop.
+---@param callback callback Called as `(stdout|nil)` on the main loop.
 ---@see strdl.audio_devices.available
 ---@private
 ---@return nil Nothing; the function acts through side effects.
@@ -70,7 +70,7 @@ end
 
 --- Extract sink descriptions from `pactl list sinks` output.
 ---@param output string|nil Command output; nil is treated as empty.
----@param add function Callback invoked once per description found.
+---@param add callback Callback invoked once per description found.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function parse_pactl(output, add)
@@ -86,7 +86,7 @@ end
 --
 -- Used as a fallback on systems without PulseAudio/PipeWire.
 ---@param output string|nil Command output; nil is treated as empty.
----@param add function Callback invoked once per device name found.
+---@param add callback Callback invoked once per device name found.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function parse_aplay(output, add)
@@ -102,7 +102,7 @@ end
 --
 -- Detects output-capable devices from indented labels and output markers.
 ---@param output string|nil Command output; nil is treated as empty.
----@param add function Callback invoked once per output device found.
+---@param add callback Callback invoked once per output device found.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function parse_macos(output, add)
@@ -141,7 +141,7 @@ end
 -- so the deterministic gate never probes real hardware. No network, browser,
 -- runtime session or telemetry is involved.
 ---@param opts table|nil Options: `runner` function and `platform` string (`mac` or `linux`).
----@param callback function|nil Called as `(string[])` with the sorted names.
+---@param callback callback|nil Called as `(string[])` with the sorted names.
 ---@see strdl.audio_devices.default_runner
 ---@return nil Nothing; the function acts through side effects.
 function M.available(opts, callback)
@@ -265,7 +265,7 @@ end
 -- source window. No evaluation, runtime session or telemetry is involved.
 ---@param opts table|nil Options: `items` string[], `current` value, `include_default`,
 --   `allow_typed`, `note`, `empty_text`, `title` and `name`.
----@param callback function|nil Called as `(value|nil)` on selection or cancel.
+---@param callback callback|nil Called as `(value|nil)` on selection or cancel.
 ---@return boolean `true` once the picker has been opened.
 ---@see strdl.audio_devices.available
 function M.pick(opts, callback)

@@ -92,7 +92,7 @@ end
 -- Restores the lookup and closes the sidebar even when `fn` raises, keeping
 -- later cases independent of the stub.
 ---@param example string Example text returned by the stub.
----@param fn function Callback to run under the stub.
+---@param fn callback Callback to run under the stub.
 ---@throws Re-raises any error from `fn` at the caller's level.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
@@ -739,7 +739,7 @@ end)
 
 --- Collect callable normal-mode mappings for a buffer by lhs.
 ---@param bufnr bufnr Buffer whose keymaps are read.
----@return table<string,function> Mapping callbacks keyed by lhs.
+---@return table<string,callback> Mapping callbacks keyed by lhs.
 ---@private
 local function sidebar_keymap(bufnr)
   local result = {}
@@ -927,7 +927,7 @@ end)
 -- Stubs `ts.start`, `get_parser` and `query.get` so examples inside a prose
 -- float are highlighted without a real parser in the deterministic gate.
 -- All three stubs are restored even when `fn` raises.
----@param fn function Callback to run under the stubs.
+---@param fn callback Callback to run under the stubs.
 ---@throws Re-raises any error from `fn` at the caller's level.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
@@ -4779,7 +4779,7 @@ test.run('< and > move between sidebar sections', function()
   -- Accepts `<lt>` as the canonical spelling of `<` so the section-switch
   -- mapping is found regardless of how Neovim records it.
   ---@param lhs string Mapping key.
-  ---@return function|nil The callback, or nil when no mapping exists.
+  ---@return callback|nil The callback, or nil when no mapping exists.
   ---@private
   local function callback_for(lhs)
     local canonical = lhs == '<' and '<lt>' or lhs

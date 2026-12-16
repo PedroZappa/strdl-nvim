@@ -11,6 +11,7 @@
  * @module strdl-helper/export
  */
 
+import { realpathSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ProtocolError } from './protocol.mjs';
@@ -52,6 +53,40 @@ const SAFE_EVENT_FIELDS = [
  */
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Resolve symlinks in the deepest existing ancestor of an absolute path.
+ *
+ * Missing trailing components are reattached to the real path of the nearest
+ * existing ancestor, so containment can be checked before the file exists.
+ * A path with no existing ancestor is returned unchanged. Errors other than
+ * ENOENT are propagated rather than treated as a missing path.
+ *
+ * @param {string} target - Absolute path to resolve.
+ * @returns {string} Absolute path with existing symlinks resolved.
+ * @private
+ */
+function realpathWithMissing(target) {
+  const absolute = path.resolve(target);
+  const missing = [];
+  let current = absolute;
+  for (;;) {
+    try {
+      const real = realpathSync(current);
+      return path.resolve(real, ...missing.reverse());
+    } catch (error) {
+      if (error.code !== 'ENOENT') {
+        throw error;
+      }
+    }
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return absolute;
+    }
+    missing.push(path.basename(current));
+    current = parent;
+  }
 }
 
 /**
@@ -255,7 +290,8 @@ export function createExporter(options = {}) {
    *
    * An absent caller path uses `defaultName` under root(); any other non-string
    * or empty value is rejected. The resolved path must be the export root or a
-   * descendant of it, otherwise a `path_outside_export_dir` error is raised.
+   * descendant of it, both lexically and after resolving symlinks in the
+   * nearest existing ancestor, otherwise `path_outside_export_dir` is raised.
    *
    * @param {string|undefined} candidate - Caller-supplied path.
    * @param {string} defaultName - Filename used when `candidate` is undefined.
@@ -267,10 +303,15 @@ export function createExporter(options = {}) {
     if (candidate !== undefined && (typeof candidate !== 'string' || candidate.length === 0)) {
       throw invalid('Export path must be a non-empty string.');
     }
-    const target = path.resolve(candidate || path.join(root(), defaultName));
     const base = root();
+    const target = path.resolve(candidate || path.join(base, defaultName));
     if (target !== base && !target.startsWith(`${base}${path.sep}`)) {
       throw invalid('Export path escaped runtime.io.export.dir.', 'path_outside_export_dir');
+    }
+    const realBase = realpathWithMissing(base);
+    const realTarget = realpathWithMissing(target);
+    if (realTarget !== realBase && !realTarget.startsWith(`${realBase}${path.sep}`)) {
+      throw invalid('Export path escaped runtime.io.export.dir through a symlink.', 'path_outside_export_dir');
     }
     return target;
   }

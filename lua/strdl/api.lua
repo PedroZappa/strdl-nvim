@@ -142,7 +142,7 @@ end
 -- convention. With no `bufnr` the current buffer is used, and omitting an
 -- explicit scope evaluates the whole `buffer`.
 ---@param opts table|nil Evaluation options such as `bufnr`, `scope` and `session`.
----@param callback function|nil Called as `(err, result)` when the run finishes.
+---@param callback callback|nil Called as `(err, result)` when the run finishes.
 ---@return boolean|nil `true` when a request was dispatched; `nil` on validation failure.
 ---@return table|nil An error table on validation failure, otherwise nil.
 ---@see strdl.eval.eval
@@ -156,7 +156,7 @@ end
 -- active configuration, then calls `session:start(callback)`. Returns `false`
 -- when no session can be created or the `start` method is unavailable.
 ---@param opts table|nil Options; `session` selects a named session.
----@param callback function|nil Called as `(err, status)` on completion.
+---@param callback callback|nil Called as `(err, status)` on completion.
 ---@return any The session `start` result, or `false` on failure.
 ---@see strdl.runtime.ensure_session
 function M.start(opts, callback)
@@ -177,7 +177,7 @@ end
 -- Cancels pending auto-evaluation with reason `'quit'`, dispatches `quit` to
 -- the active session, cleans up visual state and clears all strdl UI windows.
 -- Cleanup runs even when no session is available.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `quit` result, or `false` when unavailable.
 function M.quit(callback)
   eval_module.cancel_auto_eval('quit')
@@ -191,7 +191,7 @@ end
 --
 -- Delegates to `session:connect(callback)`. Unlike `disconnect`, this leaves
 -- auto-evaluation and visual state untouched.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `connect` result, or `false` when unavailable.
 function M.connect(callback)
   return with_runtime('connect', callback)
@@ -202,7 +202,7 @@ end
 -- Cancels pending auto-evaluation with reason `'disconnect'`, dispatches
 -- `disconnect` and cleans up visual state. The helper stays alive and can be
 -- reattached with `connect`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `disconnect` result, or `false` when unavailable.
 function M.disconnect(callback)
   eval_module.cancel_auto_eval('disconnect')
@@ -215,7 +215,7 @@ end
 --
 -- Cancels pending auto-evaluation with reason `'stop'`, then delegates to
 -- `session:stop(callback)`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `stop` result, or `false` when unavailable.
 function M.stop(callback)
   eval_module.cancel_auto_eval('stop')
@@ -225,7 +225,7 @@ end
 --- Pause pattern playback.
 --
 -- Delegates to `session:pause(callback)`; auto-evaluation is not cancelled.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `pause` result, or `false` when unavailable.
 function M.pause(callback)
   return with_runtime('pause', callback)
@@ -234,7 +234,7 @@ end
 --- Hush all active sounds without changing transport state.
 --
 -- Delegates to `session:hush(callback)`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `hush` result, or `false` when unavailable.
 function M.hush(callback)
   return with_runtime('hush', callback)
@@ -246,7 +246,7 @@ end
 -- sidebar is refreshed to reflect the change before the resulting boolean is
 -- sent to the session.
 ---@param state boolean|nil Explicit mute state, or nil to toggle.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `mute` result, or `false` when unavailable.
 ---@see strdl.api.muted
 function M.mute(state, callback)
@@ -274,7 +274,7 @@ end
 -- callback receives `(false, { stopped = false, reason =
 -- 'runtime_unavailable' })` and the function returns `false`. Otherwise the
 -- mute flag is set and the session's coordinated panic is started.
----@param callback function|nil Called as `(ok, results)` on completion.
+---@param callback callback|nil Called as `(ok, results)` on completion.
 ---@return any The session `panic` result, or `false` when unavailable.
 function M.panic(callback)
   callback = callback or function() end
@@ -296,7 +296,7 @@ end
 -- values: a warning notification is emitted and an `invalid_tempo` error table
 -- is passed to the callback. Valid values are forwarded to the session.
 ---@param bpm number|string Beats per minute; must convert to a positive number.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return number|nil The accepted BPM when forwarded, or nil when invalid.
 ---@return table|nil An `invalid_tempo` error table on validation failure.
 ---@note Invalid input also emits a non-modal `vim.notify` warning.
@@ -317,7 +317,7 @@ end
 --
 -- Delegates to `session:grant_autoplay(callback)`. The session must already be
 -- ready; otherwise it reports a `session_not_ready` error to the callback.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `grant_autoplay` result, or `false` when unavailable.
 function M.grant_autoplay(callback)
   return with_runtime('grant_autoplay', callback)
@@ -336,7 +336,7 @@ end
 -- deferred to the main loop when callbacks arrive from a fast event context.
 ---@param opts table|nil Options: `bufnr` (defaults to the current buffer) and
 --   `scope` (defaults to `'buffer'`).
----@param callback function|nil Called as `(err, result)` with the eval result.
+---@param callback callback|nil Called as `(err, result)` with the eval result.
 ---@see strdl.api.start
 ---@see strdl.api.grant_autoplay
 ---@see strdl.api.eval
@@ -389,7 +389,7 @@ end
 -- Delegates to `strdl.export.wav`. The default filename is `pattern.wav`;
 -- `opts.path` overrides it and `opts.source` selects a specific pattern.
 ---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or `false` when unavailable.
 ---@see strdl.export.wav
 function M.export_wav(opts, callback)
@@ -401,7 +401,7 @@ end
 -- Delegates to `strdl.export.png`. The default filename is `visual.png`;
 -- `opts.path` overrides it and `opts.window` selects the capture window.
 ---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or `false` when unavailable.
 ---@see strdl.export.png
 function M.export_png(opts, callback)
@@ -413,7 +413,7 @@ end
 -- Delegates to `strdl.export.events`. The default filename is `events.jsonl`;
 -- `opts.path` overrides it.
 ---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or `false` when unavailable.
 ---@see strdl.export.events
 function M.export_events(opts, callback)
@@ -426,7 +426,7 @@ end
 -- a non-empty string and `port` an integer in 1-65535; invalid values are
 -- reported to the callback with an `invalid_params` error.
 ---@param opts table|nil Configuration: `enable`, `host`, `port`.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The configure result, or `false` on invalid input or no session.
 ---@see strdl.export.configure_osc
 function M.configure_osc(opts, callback)
@@ -438,7 +438,7 @@ end
 -- Delegates to `strdl.export.configure_midi`. `enable` must be boolean;
 -- invalid values are reported to the callback with an `invalid_params` error.
 ---@param opts table|nil Configuration: `enable` boolean.
----@param callback function|nil Called as `(err, result)` on completion.
+---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The configure result, or `false` on invalid input or no session.
 ---@see strdl.export.configure_midi
 function M.configure_midi(opts, callback)

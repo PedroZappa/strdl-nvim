@@ -17,7 +17,7 @@ local SCOPES = { 'auto', 'buffer', 'node', 'line', 'selection' }
 -- Guards with `nvim_get_commands` so an existing user or plugin command is
 -- never overwritten.
 ---@param name string Command name, e.g. `StrdlEval`.
----@param callback function Command implementation.
+---@param callback callback Command implementation.
 ---@param opts table nvim_create_user_command options (`nargs`, `desc`, `complete`).
 ---@return nil
 ---@note Existing commands are left untouched.
@@ -422,7 +422,7 @@ function M.setup(api)
   -- method and notifies the saved path on success or the error on failure.
   ---@param method string Name of the `api` export method to proxy.
   ---@param label string Human-readable label used in success notifications.
-  ---@return function Callback accepting the command `args` table.
+  ---@return callback Callback accepting the command `args` table.
   ---@private
   local function export_command(method, label)
     return function(args)

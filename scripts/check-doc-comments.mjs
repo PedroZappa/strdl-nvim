@@ -34,7 +34,7 @@ const SOURCE_EXTENSIONS = new Set(['.lua', '.js', '.mjs']);
 /** Base type tokens allowed in `@param` and `@return` annotations. */
 const BASE_TYPES = new Set([
   'nil', 'any', 'boolean', 'true', 'false', 'string', 'number', 'integer',
-  'function', 'table', 'thread', 'userdata', 'lightuserdata',
+  'table', 'thread', 'userdata', 'lightuserdata',
   'bufnr', 'client', 'callback', 'window',
 ]);
 

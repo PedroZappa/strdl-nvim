@@ -18,6 +18,7 @@ local config = require('strdl.config')
 -- Tracks the active language, scope, ABI and pin, whether a parser is ready,
 -- its path and detected version, mismatch/error information, whether the
 -- plugin installed the parser, and the status of each checked query.
+---@class strdl.ts.Status
 ---@field language string Grammar language name.
 ---@field scope string Query scope.
 ---@field abi number Expected parser ABI.

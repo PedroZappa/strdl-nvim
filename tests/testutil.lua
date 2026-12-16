@@ -109,7 +109,7 @@ end
 -- module-local counters. On error it records the message and traceback and
 -- emits a machine-readable `STRDL_TEST_FAIL` marker for the runner.
 ---@param name string Human-readable case name used in output and markers.
----@param fn function Test body invoked with no arguments.
+---@param fn callback Test body invoked with no arguments.
 ---@return boolean True when the case passed, false when it raised.
 function M.run(name, fn)
   local ok, err = pcall(fn)

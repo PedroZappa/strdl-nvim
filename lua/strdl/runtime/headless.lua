@@ -20,7 +20,7 @@ M.NAME = 'headless'
 --- Deliver an event to subscribers without letting one handler abort the rest.
 -- Each handler runs inside `pcall` over a deep copy of the handler list;
 -- failures are reported as warnings through `strdl.notify`.
----@param handlers function[] Event handlers invoked in registration order.
+---@param handlers callback[] Event handlers invoked in registration order.
 ---@param event table Event envelope with `type` and `params` fields.
 ---@return nil Nothing; handlers receive the event.
 ---@private
@@ -235,7 +235,7 @@ function M.new(options)
   -- calls rely on the client's own reply and timeout handling.
   ---@param method string Protocol method name.
   ---@param params table Parameters sent with the request.
-  ---@param callback function|nil Called as `(err, result)` when the helper replies.
+  ---@param callback callback|nil Called as `(err, result)` when the helper replies.
   ---@return nil Nothing; the result is delivered through `callback`.
   ---@private
   local function request(method, params, callback)
@@ -252,7 +252,7 @@ function M.new(options)
   --- Close the client and kill the helper, marking the provider closed.
   -- Suppresses exit events from the intentional kill, stops timers held by the
   -- client, resets the stdout buffer and reports an `absent` state.
-  ---@param callback function|nil Called as `(nil, { state = 'absent' })`.
+  ---@param callback callback|nil Called as `(nil, { state = 'absent' })`.
   ---@return nil Nothing.
   ---@private
   local function shutdown(callback)
@@ -307,7 +307,7 @@ function M.new(options)
     name = M.NAME,
 
     --- Query helper capabilities and versions with the `hello` handshake.
-    ---@param callback function|nil Called as `(err, info)` with handshake details.
+    ---@param callback callback|nil Called as `(err, info)` with handshake details.
     ---@return nil Nothing; completion is delivered through `callback`.
     hello = function(callback)
       request('hello', { engine = engine_config(), io = io_config() }, callback)
@@ -315,7 +315,7 @@ function M.new(options)
 
     --- Grant per-session audio consent on the helper when `autoplay` is true.
     ---@param opts table Consent options; `autoplay` must be boolean true to grant.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     consent = function(opts, callback)
       request('consent', { autoplay = opts.autoplay == true }, callback)
@@ -325,7 +325,7 @@ function M.new(options)
     -- Sends the provider name plus hidden-engine and I/O configuration; `opts`
     -- is accepted only for interface symmetry.
     ---@param opts table|nil Unused connect options.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     connect = function(opts, callback)
       opts = opts or {}
@@ -339,7 +339,7 @@ function M.new(options)
     --- Detach the transport without killing the helper process.
     -- With no client it reports `disconnected` immediately; otherwise it sends
     -- `disconnect` and leaves the process available for a later `connect`.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     disconnect = function(callback)
       if not client then
@@ -354,28 +354,28 @@ function M.new(options)
     --- Send Strudel source and its metadata to the hidden engine.
     ---@param code string Source code to evaluate.
     ---@param meta table Buffer and range metadata attached to the request.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     evaluate = function(code, meta, callback)
       request('evaluate', { code = code, meta = meta }, callback)
     end,
 
     --- Ask the helper to stop the currently playing pattern.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     stop = function(callback)
       request('stop', {}, callback)
     end,
 
     --- Ask the helper to pause pattern playback.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     pause = function(callback)
       request('pause', {}, callback)
     end,
 
     --- Ask the helper to silence all sounds without changing transport state.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     hush = function(callback)
       request('hush', {}, callback)
@@ -383,7 +383,7 @@ function M.new(options)
 
     --- Set the helper's tempo in beats per minute.
     ---@param bpm number Beats per minute.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     tempo = function(bpm, callback)
       request('tempo', { bpm = bpm }, callback)
@@ -391,14 +391,14 @@ function M.new(options)
 
     --- Set the helper's mute state.
     ---@param state boolean True to mute, false to unmute.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     mute = function(state, callback)
       request('mute', { state = state }, callback)
     end,
 
     --- Fetch recent helper log entries.
-    ---@param callback function|nil Called as `(err, result)` with an `entries` list.
+    ---@param callback callback|nil Called as `(err, result)` with an `entries` list.
     ---@return nil Nothing; completion is delivered through `callback`.
     logs = function(callback)
       request('logs', {}, callback)
@@ -406,7 +406,7 @@ function M.new(options)
 
     --- Forward visual configuration to the helper.
     ---@param opts table Visual source configuration.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     configure_visual = function(opts, callback)
       request('configure_visual', opts, callback)
@@ -414,7 +414,7 @@ function M.new(options)
 
     --- Start a visual source stream in the helper.
     ---@param opts table Source selection and layout options.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     start_visual = function(opts, callback)
       request('start_visual', opts, callback)
@@ -422,7 +422,7 @@ function M.new(options)
 
     --- Stop a visual source stream in the helper.
     ---@param opts table Source selection options.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     stop_visual = function(opts, callback)
       request('stop_visual', opts, callback)
@@ -430,7 +430,7 @@ function M.new(options)
 
     --- Show or hide a visual source stream in the helper.
     ---@param opts table Visibility options: `source`, `visible` and `window`.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     ['visual.visibility'] = function(opts, callback)
       request('visual.visibility', opts, callback)
@@ -438,7 +438,7 @@ function M.new(options)
 
     --- Alias for `visual.visibility` using an identifier-friendly key.
     ---@param opts table Visibility options.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     visual_visibility = function(opts, callback)
       request('visual.visibility', opts, callback)
@@ -446,7 +446,7 @@ function M.new(options)
 
     --- Query active visual streams from the helper.
     ---@param _ any Unused argument kept for interface symmetry.
-    ---@param callback function|nil Called as `(err, result)` with a `streams` list.
+    ---@param callback callback|nil Called as `(err, result)` with a `streams` list.
     ---@return nil Nothing; completion is delivered through `callback`.
     visual_status = function(_, callback)
       request('visual_status', {}, callback)
@@ -454,7 +454,7 @@ function M.new(options)
 
     --- Capture a PNG snapshot of a visual window through the helper.
     ---@param opts table Capture options including the target window.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     ['visual.snapshot'] = function(opts, callback)
       request('visual.snapshot', opts, callback)
@@ -462,7 +462,7 @@ function M.new(options)
 
     --- Export the current pattern to a WAV file via the helper.
     ---@param opts table Export options including the destination path.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     ['export.wav'] = function(opts, callback)
       request('export.wav', opts, callback)
@@ -470,7 +470,7 @@ function M.new(options)
 
     --- Export the current visuals to a PNG file via the helper.
     ---@param opts table Export options including the destination path.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     ['export.png'] = function(opts, callback)
       request('export.png', opts, callback)
@@ -478,7 +478,7 @@ function M.new(options)
 
     --- Export pattern events as JSON Lines via the helper.
     ---@param opts table Export options including the destination path.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     ['export.events'] = function(opts, callback)
       request('export.events', opts, callback)
@@ -486,7 +486,7 @@ function M.new(options)
 
     --- Configure OSC output on the helper.
     ---@param opts table OSC `enable`, `host` and `port` options.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     ['osc.configure'] = function(opts, callback)
       request('osc.configure', opts, callback)
@@ -494,7 +494,7 @@ function M.new(options)
 
     --- Configure MIDI output on the helper.
     ---@param opts table MIDI `enable` option.
-    ---@param callback function|nil Called as `(err, result)`.
+    ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
     ['midi.configure'] = function(opts, callback)
       request('midi.configure', opts, callback)
@@ -514,8 +514,8 @@ function M.new(options)
     end,
 
     --- Register a helper-event subscriber and return an idempotent unsubscribe.
-    ---@param handler function Callback receiving an event table.
-    ---@return function Unsubscribe closure; calling it twice is a no-op.
+    ---@param handler callback Callback receiving an event table.
+    ---@return callback Unsubscribe closure; calling it twice is a no-op.
     subscribe_events = function(handler)
       handlers[#handlers + 1] = handler
       local active = true
@@ -536,7 +536,7 @@ function M.new(options)
     --- Request helper shutdown, then close the provider regardless of errors.
     -- Sends `quit` when a client exists and always calls `shutdown`, which kills
     -- the process and marks the provider permanently closed.
-    ---@param callback function|nil Called as `(err, { state = 'absent' })`.
+    ---@param callback callback|nil Called as `(err, { state = 'absent' })`.
     ---@return nil Nothing; completion is delivered through `callback`.
     quit = function(callback)
       if not client then

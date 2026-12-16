@@ -225,8 +225,8 @@ end
 
 --- Register a protocol-event subscriber and return an idempotent unsubscribe.
 ---@param self table The client instance.
----@param handler function Callback receiving a normalised event table.
----@return function Unsubscribe closure; repeated calls are no-ops.
+---@param handler callback Callback receiving a normalised event table.
+---@return callback Unsubscribe closure; repeated calls are no-ops.
 ---@throws Error when `handler` is not a function.
 function Client:subscribe(handler)
   if type(handler) ~= 'function' then
@@ -316,7 +316,7 @@ end
 ---@param self table The client instance.
 ---@param method string Protocol method name.
 ---@param params table|nil Request parameters.
----@param callback function|nil Called as `(err, result)` on reply, timeout or error.
+---@param callback callback|nil Called as `(err, result)` on reply, timeout or error.
 ---@return number|nil Request id when sent, or nil when closed, on encode failure
 --   or on a transport write failure.
 function Client:request(method, params, callback)

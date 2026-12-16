@@ -37,7 +37,7 @@ end
 -- Handlers receive `(bufnr, row, col)` and return lines, a string, or nil.
 -- Handler errors are caught when the handler is later invoked.
 ---@param id string Non-empty provider id.
----@param handler function Context handler.
+---@param handler callback Context handler.
 ---@return boolean Always `true`.
 ---@throws Error when `id` or `handler` is invalid.
 function M.register(id, handler)
@@ -139,7 +139,7 @@ end
 ---@param bufnr bufnr Source buffer.
 ---@param row number Zero-based row.
 ---@param col number Zero-based column.
----@param done function Callback receiving `string[]`.
+---@param done callback Callback receiving `string[]`.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function lsp_lines(bufnr, row, col, done)
@@ -176,7 +176,7 @@ end
 ---@param bufnr bufnr Source buffer.
 ---@param row number Zero-based row.
 ---@param col number Zero-based column.
----@param callback function Receives the section list.
+---@param callback callback Receives the section list.
 ---@throws Error when any argument is invalid.
 ---@return nil Nothing; the function acts through side effects.
 function M.collect(bufnr, row, col, callback)
