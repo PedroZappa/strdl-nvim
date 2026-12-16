@@ -98,10 +98,10 @@ export const CASES = Object.freeze([
     keys: ['_pianoroll:0', '_pianoroll:1'],
     steps: [
       'Evaluate and wait for the hidden runtime ready notice',
-      'Confirm two distinct frames below the single source line, not two source rows',
+      'Confirm the second call appears on its own virtual line and its frame renders below that line',
       'Confirm both frames persist through several refreshes and neither covers the next line',
     ],
-    check: 'two same-kind calls keep distinct occurrence keys on one row',
+    check: 'two same-kind calls get separate virtual call lines and frames',
   },
   {
     id: 'M002-two-punchcard', tier: 'T1', step: 2, complexity: 2,

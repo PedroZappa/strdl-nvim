@@ -159,21 +159,42 @@ test.run('several frames on one source row stack without overlap', function()
   local calls = {}
   native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
   local bufnr = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'one line with two calls', 'next line' })
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+    'note("c4 e4").gain(0.02)._pianoroll()._punchcard()', 'next line',
+  })
   with_screenpos(4, function()
     test.eq(native.render(bufnr, 0, {
       path = png('a'), pixel_width = 500, pixel_height = 60, widget_key = '_pianoroll:0',
     }), true, 'first call renders')
     test.eq(native.render(bufnr, 0, {
-      path = png('b'), pixel_width = 500, pixel_height = 60, widget_key = '_pianoroll:1',
+      path = png('b'), pixel_width = 500, pixel_height = 60, widget_key = '_punchcard:0',
     }), true, 'second call renders')
   end)
   test.eq(calls[1].opts.row, 5, 'first frame sits below the source line')
   test.eq(calls[1].opts.height, 3, 'first frame is three rows tall')
-  test.eq(calls[2].opts.row, 8, 'second frame starts after the first frame')
+  test.eq(calls[2].opts.row, 9, 'second frame sits below its virtual call line')
   test.eq(native.status().images, 2, 'both calls are tracked separately')
 
-  -- Repositioning after a refresh must keep the same stacked rows.
+  -- A display-only reflow inserts virtual code lines without editing the buffer.
+  test.eq(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)[1],
+    'note("c4 e4").gain(0.02)._pianoroll()._punchcard()', 'the source buffer is unchanged')
+  local ns = vim.api.nvim_get_namespaces().strdl_native_img
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  local reflow = nil
+  for _, mark in ipairs(marks) do
+    for _, virtual in ipairs(mark[4].virt_lines or {}) do
+      if virtual[1] and virtual[1][1] ~= '' then
+        reflow = mark
+      end
+    end
+  end
+  test.ok(reflow ~= nil, 'a reflow extmark renders the later call on a virtual line')
+  test.eq(reflow[2], 0, 'the reflow anchors to the source row')
+  test.eq(#reflow[4].virt_lines, 7, 'three frame rows, one call line, three frame rows')
+  local call_text = reflow[4].virt_lines[4][1][1]
+  test.ok(call_text:find('_punchcard', 1, true) ~= nil, 'the second call renders on its own virtual line')
+
+  -- Repositioning after a refresh must keep the same layout.
   with_screenpos(4, function()
     native.refresh()
   end)
@@ -184,8 +205,11 @@ test.run('several frames on one source row stack without overlap', function()
     end
   end
   test.eq(rows[5], true, 'refresh keeps the first frame on its row')
-  test.eq(rows[8], true, 'refresh keeps the second frame below it')
+  test.eq(rows[9], true, 'refresh keeps the second frame below its call line')
 
+  native.clear(bufnr, '_punchcard:0')
+  test.eq(#vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true }), 1,
+    'clearing one call removes the reflow extmarks')
   native.clear_all()
   native.shutdown()
   vim.api.nvim_buf_delete(bufnr, { force = true })

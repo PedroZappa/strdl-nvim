@@ -16,9 +16,11 @@ mix two different boundaries in one walk. This wizard owns the denser cases.
 
 A real hidden-engine probe confirmed that chained, nested and stacked calls on
 one source line each produce a distinct `widget_key` such as `_pianoroll:0` and
-`_punchcard:0`. What a deterministic probe cannot prove is what the operator
-sees: whether both frames appear at all, whether they stay visually distinct,
-whether their reserved virtual rows overlap the next source line, and whether
+`_punchcard:0`. The editor renders each later call on its own display-only
+virtual line and places that call's frame below it; the source buffer is never
+edited. What a deterministic probe cannot prove is what the operator sees:
+whether both frames appear at all, whether the virtual line break and frame
+stay visually distinct, whether they overlap the next source line, and whether
 edits or scrolling move every frame with the row. This walk checks that boundary
 one step at a time.
 
@@ -117,9 +119,12 @@ human verdict as a pass condition.
 - **Only one frame appears:** per-occurrence keying collapsed the calls on one
   row. Report the case id and how many frames were visible.
 - **Frames overlap or cover the next line:** the first operator M001 run found
-  both piano rolls at the same screen row. `native_img` now stacks shared-row
-  frames in call order, so re-walk M001 with `--only M001`; if it still overlaps,
-  note the source row and the covered line.
+  both piano rolls at the same screen row. `native_img` now puts each later call
+  on a virtual line and its frame below that line, so re-walk M001 with
+  `--only M001`; if it still overlaps, note the source row and the covered line.
+- **Later calls still appear on the source row:** the virtual break uses a
+  window-local conceal override that is restored when frames clear. Report the
+  case id and whether `:set conceallevel?` changed during evaluation.
 - **One frame keeps the previous case's pattern:** stale cache by widget key;
   note which frame was wrong after re-evaluation.
 - **Two identical calls show different patterns:** captured patterns were

@@ -1,14 +1,18 @@
 --- Native inline image backend built on `vim.ui.img` (Neovim 0.13+).
 --
 -- Renders PNG frames from visual events as terminal images anchored to buffer
--- rows via virtual-line extmarks. Several calls on one source row stack in
--- call order instead of overlapping. Uses Kitty image placements; under tmux it
+-- rows via virtual-line extmarks. Several calls on one source row are reflowed
+-- into virtual code lines: a display-only line break precedes each later call,
+-- its frame renders below that virtual line, and the buffer text is untouched.
+-- Uses Kitty image placements; under tmux it
 -- wraps `nvim_ui_send` so APC sequences pass through and compensates for pane
 -- offsets. Nothing is drawn unless the backend is 'vim.ui.img', the API is
 -- available and the terminal state permits it.
 -- @module strdl.visual.native_img
 
 local M = {}
+
+local widgets = require('strdl.visual.widgets')
 
 local MAX_WIDTH = 100
 local MAX_HEIGHT = 24
@@ -21,6 +25,7 @@ local state = {
   enabled = false,
   api = nil,
   images = {},
+  reflows = {},
   refresh_pending = false,
   augroup = nil,
   send_wrapped = false,
@@ -199,6 +204,205 @@ local function stack_offset(record)
   return offset
 end
 
+--- Build the reflow group key for one buffer row.
+-- @param bufnr bufnr Buffer owning the frames.
+-- @param row number Zero-based source row.
+-- @return string Group key.
+-- @private
+local function reflow_key(bufnr, row)
+  return tostring(bufnr) .. ':' .. tostring(row)
+end
+
+--- Remove a reflow group's extmarks and restore window conceal settings.
+-- @param bufnr bufnr Buffer owning the group.
+-- @param row number Zero-based source row.
+-- @return boolean True when a group was removed.
+-- @note Side effect: deletes extmarks and restores `conceallevel`.
+-- @private
+local function clear_reflow(bufnr, row)
+  local key = reflow_key(bufnr, row)
+  local reflow = state.reflows[key]
+  if not reflow then
+    return false
+  end
+  if vim.api.nvim_buf_is_valid(bufnr) then
+    for _, id in ipairs({ reflow.virt_mark, reflow.conceal_mark }) do
+      if id then
+        pcall(vim.api.nvim_buf_del_extmark, bufnr, NS, id)
+      end
+    end
+  end
+  for winid, level in pairs(reflow.conceal or {}) do
+    if vim.api.nvim_win_is_valid(winid) then
+      pcall(vim.api.nvim_win_set_option, winid, 'conceallevel', level)
+    end
+  end
+  for _, record in pairs(state.images) do
+    if record.reflow_key == key then
+      record.reflow_key = nil
+    end
+  end
+  state.reflows[key] = nil
+  return true
+end
+
+--- Locate graphics calls on one source row and parse their widget keys.
+--
+-- Uses the shared widget detector so occurrence indices match the helper's
+-- per-method `widget_key` suffixes. Pure apart from reading the buffer.
+-- @param bufnr bufnr Buffer to scan.
+-- @param row number Zero-based source row.
+-- @return table[] Call descriptors with `method`, `index` and zero-based `dot`.
+-- @return string Source line text.
+-- @private
+local function call_columns(bufnr, row)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local code = table.concat(lines, '\n')
+  local counts = {}
+  local found = {}
+  for _, call in ipairs(widgets.text_detect(code)) do
+    counts[call.name] = (counts[call.name] or 0) + 1
+    if call.row == row then
+      found[#found + 1] = {
+        method = call.name,
+        index = counts[call.name] - 1,
+        dot = math.max(0, call.col - 1),
+      }
+    end
+  end
+  table.sort(found, function(a, b) return a.dot < b.dot end)
+  return found, lines[row + 1] or ''
+end
+
+--- Split a widget key into method name and occurrence index.
+-- @param key string|nil Cached widget key.
+-- @return string|nil Method name, or nil for an unindexed key.
+-- @return number|nil Occurrence index, or nil for an unindexed key.
+-- @private
+local function parse_widget_key(key)
+  local method, index = tostring(key or ''):match('^(%_%w+):(%d+)$')
+  if method then
+    return method, tonumber(index)
+  end
+  return nil, nil
+end
+
+--- Build the display reflow for all frames on one source row.
+--
+-- Hides the source tail after the first call, renders each later call on a
+-- virtual code line, and reserves blank virtual rows for each frame between
+-- those lines. Records keep their own row offsets for Kitty placement.
+-- @param bufnr bufnr Buffer owning the frames.
+-- @param row number Zero-based source row.
+-- @return table|nil Map of record tables to extra screen-row offsets, or nil.
+-- @note Side effect: creates extmarks and window-local `conceallevel` overrides.
+-- @private
+local function build_reflow(bufnr, row)
+  local group = {}
+  for _, record in pairs(state.images) do
+    if record.bufnr == bufnr and current_row(record) == row and type(record.seq) == 'number' then
+      group[#group + 1] = record
+    end
+  end
+  if #group < 2 then
+    clear_reflow(bufnr, row)
+    return nil
+  end
+  table.sort(group, function(a, b) return a.seq < b.seq end)
+  local calls, line = call_columns(bufnr, row)
+  if #calls < #group then
+    clear_reflow(bufnr, row)
+    return nil
+  end
+
+  local matched = {}
+  for _, record in ipairs(group) do
+    local method, index = parse_widget_key(record.widget_key)
+    local call = nil
+    for _, candidate in ipairs(calls) do
+      if candidate.method == method and candidate.index == index then
+        call = candidate
+        break
+      end
+    end
+    if not call then
+      clear_reflow(bufnr, row)
+      return nil
+    end
+    matched[#matched + 1] = { record = record, call = call }
+  end
+  table.sort(matched, function(a, b) return a.call.dot < b.call.dot end)
+
+  local virt_lines = {}
+  local offsets = {}
+  for index, item in ipairs(matched) do
+    offsets[item.record] = index == 1 and 0
+      or (offsets[matched[index - 1].record] or 0) + (matched[index - 1].record.height or 0) + 1
+    for _ = 1, item.record.height or 0 do
+      virt_lines[#virt_lines + 1] = { { '', 'None' } }
+    end
+    if index < #matched then
+      local next_item = matched[index + 1]
+      local following = matched[index + 2]
+      local stop = following and following.call.dot or #line
+      virt_lines[#virt_lines + 1] = {
+        { line:sub(next_item.call.dot + 1, stop), 'None' },
+      }
+    end
+  end
+
+  if not vim.api.nvim_buf_is_valid(bufnr) then
+    return nil
+  end
+  local key = reflow_key(bufnr, row)
+  local reflow = state.reflows[key] or { conceal = {} }
+  reflow.virt_mark = vim.api.nvim_buf_set_extmark(bufnr, NS, row, 0, {
+    id = reflow.virt_mark,
+    virt_lines = virt_lines,
+    virt_lines_above = false,
+    priority = 200,
+  })
+  reflow.conceal_mark = vim.api.nvim_buf_set_extmark(bufnr, NS, row, matched[2].call.dot, {
+    id = reflow.conceal_mark,
+    end_col = #line,
+    conceal = ' ',
+    hl_group = 'Conceal',
+    priority = 200,
+  })
+  for _, winid in ipairs(vim.fn.win_findbuf(bufnr)) do
+    if reflow.conceal[winid] == nil then
+      local ok, level = pcall(vim.api.nvim_win_get_option, winid, 'conceallevel')
+      if ok then
+        reflow.conceal[winid] = level
+        pcall(vim.api.nvim_win_set_option, winid, 'conceallevel', 2)
+      end
+    end
+  end
+  state.reflows[key] = reflow
+  for _, record in ipairs(group) do
+    record.reflow_key = key
+  end
+  return offsets
+end
+
+--- Resolve the row offset for one frame, reflowing shared-row calls first.
+-- @param record table Cached image record being placed.
+-- @return number Extra screen rows for this frame.
+-- @private
+local function reflow_offset(record)
+  if record.reflow_key and record.reflow_key ~= reflow_key(record.bufnr, current_row(record)) then
+    local old_row = record.reflow_key:match(':(%d+)$')
+    if old_row then
+      clear_reflow(record.bufnr, tonumber(old_row))
+    end
+  end
+  local offsets = build_reflow(record.bufnr, current_row(record))
+  if offsets and offsets[record] then
+    return offsets[record]
+  end
+  return stack_offset(record)
+end
+
 --- Resolve the on-screen geometry for a buffer-anchored image.
 --
 -- Uses the first window displaying the buffer (or the current window), maps the
@@ -274,16 +478,18 @@ end
 --
 -- Sets or updates an extmark in the module namespace with `record.height`
 -- blank virtual lines below the source row, reusing the extmark's current
--- position so edits above the pattern move the reservation with it. Buffer
--- text is never changed.
+-- position so edits above the pattern move the reservation with it. When a
+-- reflow group owns the row, its virtual lines already reserve frame space, so
+-- this extmark only tracks the row. Buffer text is never changed.
 -- @param record table Mutable image record with `bufnr`, `row`, `height` and
 --   an optional `extmark` id.
+-- @param [add_lines] boolean|nil Whether to reserve blank lines; defaults true.
 -- @return number|nil The zero-based source row used, or nil for an invalid
 --   buffer.
 -- @note Side effect: creates/updates an extmark; mutates `record.row` and
 --   `record.extmark`.
 -- @private
-local function reserve_rows(record)
+local function reserve_rows(record, add_lines)
   if not vim.api.nvim_buf_is_valid(record.bufnr) then
     return nil
   end
@@ -298,8 +504,10 @@ local function reserve_rows(record)
   end
   line = math.min(math.max(0, line), math.max(0, vim.api.nvim_buf_line_count(record.bufnr) - 1))
   local lines = {}
-  for _ = 1, record.height do
-    lines[#lines + 1] = { { '', 'None' } }
+  if add_lines ~= false then
+    for _ = 1, record.height do
+      lines[#lines + 1] = { { '', 'None' } }
+    end
   end
   record.extmark = vim.api.nvim_buf_set_extmark(record.bufnr, NS, line, 0, {
     id = record.extmark,
@@ -338,12 +546,12 @@ local function apply(record)
   if state.suspended then
     return true
   end
-  local source_row = reserve_rows(record)
+  local offset = reflow_offset(record)
+  local source_row = reserve_rows(record, record.reflow_key == nil)
   if not source_row then
     return false
   end
-  local geometry = placement(record.bufnr, source_row, record.width, record.height,
-    stack_offset(record))
+  local geometry = placement(record.bufnr, source_row, record.width, record.height, offset)
   if not geometry then
     -- The source line is scrolled out of the window. Remove any placement that
     -- is still on screen, but keep the frame so a later scroll can restore it.
@@ -473,12 +681,20 @@ end
 function M.clear(bufnr, widget_key)
   local key = image_key(bufnr, widget_key)
   local record = state.images[key]
+  local reflow_row = record and current_row(record) or nil
+  local had_reflow = reflow_row ~= nil and state.reflows[reflow_key(record.bufnr, reflow_row)] ~= nil
   state.images[key] = nil
   if record then
     release_rows(record)
     if record.id and M.available() then
       pcall(state.api.del, record.id)
     end
+    if reflow_row then
+      clear_reflow(record.bufnr, reflow_row)
+    end
+  end
+  if had_reflow then
+    M.refresh()
   end
   return record ~= nil
 end
@@ -493,6 +709,12 @@ function M.clear_all()
     release_rows(record)
     if record.id and M.available() then
       pcall(state.api.del, record.id)
+    end
+  end
+  for entry in pairs(state.reflows) do
+    local bufnr_text, row_text = entry:match('^(.-):(%d+)$')
+    if bufnr_text and row_text then
+      clear_reflow(tonumber(bufnr_text), tonumber(row_text))
     end
   end
   state.images = {}
