@@ -7,6 +7,7 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
 . "$script_dir/terminal-colors.sh"
+. "$script_dir/session-history.sh"
 nvim_bin=${NVIM:-nvim}
 demo=${STRDL_SIDEBAR_FILE:-"$plugin_root/tests/fixtures/sidebar/checklist.strudel"}
 case_id=${STRDL_SIDEBAR_CASE:-manual}
@@ -25,6 +26,8 @@ usage() {
     'STRDL_SIDEBAR_ICONS (1|0), STRDL_SIDEBAR_CASE, and STRDL_DEVICONS_PATH.' \
     'An installed nvim-web-devicons is auto-detected from the data directory;' \
     'STRDL_DEVICONS_PATH overrides the lookup. Nothing is installed.' \
+    'Ex command history is shared across controlled sessions; set' \
+    'STRDL_SESSION_SHADA=NONE to disable, or a path to use another file.' \
     'Extra arguments are passed to Neovim.'
 }
 
@@ -53,6 +56,7 @@ fi
 workspace=$(mktemp -d "${TMPDIR:-/tmp}/strdl-sidebar.XXXXXX")
 trap 'rm -rf "$workspace"' EXIT HUP INT TERM
 mkdir -p "$workspace/xdg"
+prepare_session_history
 
 # Isolate the editor config so user plugins and mappings cannot affect the
 # result. No data-directory override is needed: the sidebar uses bundled data.
@@ -78,6 +82,8 @@ cat > "$init" <<EOF
 vim.opt.runtimepath:prepend($(lua_string "$plugin_root"))
 $devicons_runtime
 vim.cmd.filetype('plugin indent on')
+-- Recall Ex commands from earlier test sessions; keep nothing else in shada.
+vim.opt.shada = $(lua_string "$SESSION_SHADA_OPTS")
 vim.opt.mouse = 'a'
 local checklist_columns = tonumber($(lua_string "${STRDL_SIDEBAR_COLUMNS:-}"))
 if checklist_columns then
@@ -127,6 +133,7 @@ printf '%sStarting isolated sidebar session%s\n' "$STRDL_BOLD" "$STRDL_RESET"
 printf '  %splugin%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$plugin_root"
 printf '  %scase%s:   %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$case_id"
 printf '  %sicons%s:  %s\n' "$STRDL_CYAN" "$STRDL_RESET" "${devicons_path:-no nvim-web-devicons found; built-in glyphs}"
+printf '  %shistory%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$session_shada"
 printf '  %sconfig%s: %s (isolated)\n' "$STRDL_CYAN" "$STRDL_RESET" "$XDG_CONFIG_HOME"
 
-exec "$nvim_bin" -u "$init" -i NONE "$demo" "$@"
+exec "$nvim_bin" -u "$init" -i "$session_shada" "$demo" "$@"

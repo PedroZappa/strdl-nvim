@@ -248,6 +248,20 @@ The earlier virtual-line/native-renderer workflow was retired by
 calculations survive as the renderer-free core under
 [ADR-0042](adr/0042-layered-visualization-engine.md).
 
+### Ex command history in controlled sessions
+
+The dev, visual and sidebar sessions share one local shada file at
+`${XDG_STATE_HOME:-$HOME/.local/state}/strdl-nvim/wizard-shada`, so pressing
+`<Up>` at Neovim's command line recalls Ex commands typed in earlier wizard
+cases and runs (for example `:StrdlEval`). Each generated init sets
+`vim.opt.shada` to `'0,<0,/0,@0,f0,:100,s10`: up to 100 command lines are kept,
+while registers, search patterns, input-line history, marks, global variables
+and the buffer list are not. The operator's own viminfo is never read, so the
+isolated config stays isolated. Set `STRDL_SESSION_SHADA=NONE` to keep the
+previous `-i NONE` behavior, or set it to another path to use a different file.
+Concurrent sessions can overwrite each other's history on exit; this is a
+manual convenience, not durable test state.
+
 ## Verification
 
 ```sh

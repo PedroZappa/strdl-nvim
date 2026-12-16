@@ -55,6 +55,7 @@ function generated_init(audio) {
       ...process.env,
       NVIM: fakeNvim,
       OUT: output,
+      XDG_STATE_HOME: join(dir, 'state'),
       STRDL_VISUAL_AUDIO: audio,
     },
     encoding: 'utf8',

@@ -7,6 +7,7 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
 . "$script_dir/terminal-colors.sh"
+. "$script_dir/session-history.sh"
 nvim_bin=${NVIM:-nvim}
 demo=${STRDL_VISUAL_FILE:-"$plugin_root/examples/visual-demo.strudel"}
 case_id=${STRDL_VISUAL_CASE:-}
@@ -22,6 +23,8 @@ usage() {
     'Set STRDL_VISUAL_CASE to label the session with a matrix case id.' \
     'Audio consent is granted by default; set STRDL_VISUAL_AUDIO=0 to opt out' \
     '(used by baseline cases that must evaluate without a set playing).' \
+    'Ex command history is shared across controlled sessions; set' \
+    'STRDL_SESSION_SHADA=NONE to disable, or a path to use another file.' \
     'Extra arguments are passed to Neovim.' \
     'Run "make install-runtime" once before using this script.'
 }
@@ -85,6 +88,7 @@ fi
 workspace=$(mktemp -d "${TMPDIR:-/tmp}/strdl-visual.XXXXXX")
 trap 'rm -rf "$workspace"' EXIT HUP INT TERM
 mkdir -p "$workspace/xdg"
+prepare_session_history
 
 # Isolate the editor config so user plugins and mappings cannot change the
 # result. XDG_DATA_HOME is intentionally left alone so bootstrapped LSP and
@@ -119,6 +123,7 @@ $devicons_runtime
 -- and ftplugin loading explicitly; LSP attach and Tree-sitter depend on the
 -- FileType event.
 vim.cmd.filetype('plugin indent on')
+vim.opt.shada = $(lua_string "$SESSION_SHADA_OPTS")
 -- Keep long option objects on one display row; a soft-wrapped source line
 -- would be covered by the inline frame placed below its first display row.
 vim.opt.wrap = false
@@ -195,6 +200,7 @@ fi
 printf '  %sdemo%s:   %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$demo"
 printf '  %sicons%s:  %s\n' "$STRDL_CYAN" "$STRDL_RESET" "${devicons_path:-no nvim-web-devicons found; built-in glyphs}"
 printf '  %saudio%s:  %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$audio"
+printf '  %shistory%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$session_shada"
 printf '  %sconfig%s: %s (isolated)\n' "$STRDL_CYAN" "$STRDL_RESET" "$XDG_CONFIG_HOME"
 
-exec "$nvim_bin" -u "$init" -i NONE "$demo" "$@"
+exec "$nvim_bin" -u "$init" -i "$session_shada" "$demo" "$@"

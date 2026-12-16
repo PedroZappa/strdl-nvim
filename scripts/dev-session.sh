@@ -7,6 +7,7 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
 . "$script_dir/terminal-colors.sh"
+. "$script_dir/session-history.sh"
 nvim_bin=${NVIM:-nvim}
 demo="$plugin_root/examples/visual-demo.strudel"
 
@@ -16,6 +17,8 @@ usage() {
     '' \
     'Open an isolated interactive Neovim session with strdl.nvim loaded and a' \
     'local Hydra/draw demo buffer. Extra arguments are passed to Neovim.' \
+    'Ex command history is shared across controlled sessions; set' \
+    'STRDL_SESSION_SHADA=NONE to disable, or a path to use another file.' \
     'Run "make install-runtime" once before using this script.'
 }
 
@@ -79,6 +82,7 @@ fi
 workspace=$(mktemp -d "${TMPDIR:-/tmp}/strdl-dev.XXXXXX")
 trap 'rm -rf "$workspace"' EXIT HUP INT TERM
 mkdir -p "$workspace/xdg"
+prepare_session_history
 
 # Isolate the editor config so user plugins and mappings cannot change the
 # result. XDG_DATA_HOME is intentionally left alone so bootstrapped LSP and
@@ -106,6 +110,8 @@ $devicons_runtime
 -- and ftplugin loading explicitly; both LSP attach and Tree-sitter depend on
 -- the FileType event.
 vim.cmd.filetype('plugin indent on')
+-- Recall Ex commands from earlier test sessions; keep nothing else in shada.
+vim.opt.shada = $(lua_string "$SESSION_SHADA_OPTS")
 vim.g.loaded_strdl = 1
 require('strdl').setup({
   config_version = 1,
@@ -157,6 +163,7 @@ printf '%sStarting controlled strdl.nvim session%s\n' "$STRDL_BOLD" "$STRDL_RESE
 printf '  %splugin%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$plugin_root"
 printf '  %sdemo%s:   %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$demo"
 printf '  %sicons%s:  %s\n' "$STRDL_CYAN" "$STRDL_RESET" "${devicons_path:-no nvim-web-devicons found; built-in glyphs}"
+printf '  %shistory%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$session_shada"
 printf '  %sconfig%s: %s (isolated)\n' "$STRDL_CYAN" "$STRDL_RESET" "$XDG_CONFIG_HOME"
 
-exec "$nvim_bin" -u "$init" -i NONE "$demo" "$@"
+exec "$nvim_bin" -u "$init" -i "$session_shada" "$demo" "$@"

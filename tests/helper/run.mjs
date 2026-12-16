@@ -50,6 +50,7 @@ import extmarksWizardTests from './extmarks-wizard.test.mjs';
 import wizardColorsTests from './wizard-colors.test.mjs';
 import terminalColorsTests from './terminal-colors.test.mjs';
 import visualSessionAudioTests from './visual-session-audio.test.mjs';
+import sessionHistoryTests from './session-history.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
 const suites = {
@@ -85,6 +86,7 @@ const suites = {
   'wizard-colors': wizardColorsTests,
   'terminal-colors': terminalColorsTests,
   'visual-session-audio': visualSessionAudioTests,
+  'session-history': sessionHistoryTests,
 };
 
 /** Comma-separated suite names requested by the environment, or unset. */
