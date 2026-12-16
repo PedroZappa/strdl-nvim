@@ -134,7 +134,7 @@ const CASES = [
     code: spiral('{ inset: 1, playheadLength: 0.2, playheadThickness: 9, playheadColor: "#0000ff" }'),
     compare: 'inset-one',
   },
-  { id: 'padding', code: spiral('{ padding: 2 }') },
+  { id: 'padding', code: spiral('{ padding: 0.05 }') },
   { id: 'colorize-inactive', code: spiral('{ colorizeInactive: true, inactiveColor: "#ff0000" }') },
   {
     id: 'two-spirals',
@@ -148,7 +148,7 @@ const CASES = [
   },
   {
     id: 'option-overload',
-    code: spiral('{ size: 300, inset: 4, stretch: 1.5, thickness: 14, cap: "round", padding: 1, steady: 0.96, fade: false, activeColor: "#ffdd00", inactiveColor: "#884400", colorizeInactive: true, playheadLength: 0.1, playheadThickness: 8, playheadColor: "#00ff00" }'),
+    code: spiral('{ size: 300, inset: 4, stretch: 1.5, thickness: 14, cap: "round", padding: 0.05, steady: 0.96, fade: false, activeColor: "#ffdd00", inactiveColor: "#884400", colorizeInactive: true, playheadLength: 0.1, playheadThickness: 8, playheadColor: "#00ff00" }'),
   },
   { id: 'invalid-values', code: spiral('{ stretch: -1, inset: NaN, cap: "diamond", size: 0 }') },
 ];

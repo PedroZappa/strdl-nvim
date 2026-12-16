@@ -23,6 +23,7 @@ import {
   result_files,
   select_cases,
 } from '../../scripts/spiral-parity.mjs';
+import { spiralOptions, spiralSegments } from '../../runtime-helper/public/spiral-options.mjs';
 
 // How to test the buffers these cases render:
 //   shell: make spiral-parity
@@ -38,6 +39,28 @@ import {
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/SPIRAL_PARITY_MANUAL.md (opt-in; never part of make check/verify).
 export default [
+  {
+    name: 'spiral-parity option-overload keeps every arm visible',
+    fn() {
+      const testCase = CASES.find((item) => item.id === 'S053-option-overload');
+      assert.ok(testCase, 'S053 exists');
+      const body = testCase.lines[0].match(/\._spiral\((\{.*\})\)/)?.[1];
+      assert.ok(body, 'S053 has an option object');
+      const options = JSON.parse(body.replace(/([A-Za-z_]\w*)\s*:/g, '"$1":').replace(/'/g, '"'));
+      const settings = spiralOptions(options);
+      // The pinned painter uses `to = endClipped - time + inset - padding`.
+      // A padding larger than a note's cycle fraction inverts every segment
+      // and produces a fully transparent PNG (confirmed in the web REPL).
+      assert.ok(settings.padding < 1 / 3, 'padding stays below one third of a cycle');
+      const haps = [0, 1 / 3, 2 / 3].map((begin) => ({
+        whole: { begin }, endClipped: begin + 1 / 3, value: { note: 60 },
+      }));
+      const frame = spiralSegments(haps, { ...settings, time: 0.1, drawTime: [-2, 2] });
+      assert.ok(frame.segments.length > 0, 'the case produces arms');
+      assert.ok(frame.segments.every((segment) => segment.to > segment.from),
+        'every arm has positive length');
+    },
+  },
   {
     name: 'spiral-parity catalog escalates through tiers and ends in stress',
     fn() {

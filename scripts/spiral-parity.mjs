@@ -365,7 +365,7 @@ export const CASES = Object.freeze([
   {
     id: 'S053-option-overload', tier: 'STRESS', step: 4, complexity: 23,
     title: 'every documented option at once',
-    lines: [quiet('c4 e4 g4') + spiral('{ size: 300, inset: 4, stretch: 1.5, thickness: 14, cap: "round", padding: 1, steady: 0.96, fade: false, activeColor: "#ffdd00", inactiveColor: "#884400", colorizeInactive: true, playheadLength: 0.1, playheadThickness: 8, playheadColor: "#00ff00" }')],
+    lines: [quiet('c4 e4 g4') + spiral('{ size: 300, inset: 4, stretch: 1.5, thickness: 14, cap: "round", padding: 0.05, steady: 0.96, fade: false, activeColor: "#ffdd00", inactiveColor: "#884400", colorizeInactive: true, playheadLength: 0.1, playheadThickness: 8, playheadColor: "#00ff00" }')],
     steps: [
       'Evaluate and confirm one valid 300x300 frame using all settings',
       'Confirm the playhead is green and the arms are yellow',
