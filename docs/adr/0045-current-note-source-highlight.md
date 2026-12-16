@@ -61,9 +61,18 @@ decoration layered on the source, so it does not contradict that decision.
   the 2px outline itself is represented as underline + bold. Users wanting a
   different colour scheme can override `StrdlVisualSource` and the generated
   per-colour groups.
-- The helper now emits active non-onset haps as well as onsets, bounded by the
-  existing 64-event cap, so sustained notes stay highlighted after their onset
-  leaves the query window.
+- The helper now emits active non-onset haps as well as onsets, bounded by a
+  four-cycle event cap, so sustained notes stay highlighted after their onset
+  leaves the query window. The cap was 64 when this decision was accepted; on
+  2026-12-16 it was raised to 256 events (64 notes per cycle) so long note
+  patterns get marks on every token. The bounded-window principle is unchanged.
+  On the same date the active-token rule was widened: a hap whose onset happened
+  since the previous `pattern_events` poll is also highlighted, so notes shorter
+  than the 12 fps poll interval still get a frame. A fast pattern may therefore
+  show two adjacent tokens briefly instead of exactly one. That overlap was
+  then removed on the editor side: timed batches cache all onsets and resolve
+  one token from the batch phase at 30 fps (`visual.source_highlight.fps`).
+  The page's `active` hint remains additive for other consumers.
 - Helper source locations for multi-line buffers refer to the generated
   `stack(...)` program. `runtime-helper/public/source-offset-map.mjs` translates
   them back to original buffer offsets before events are emitted; without it the

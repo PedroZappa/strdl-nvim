@@ -36,10 +36,15 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
     import { selectMiniLocation } from './mini-location.mjs';
+    import { isSourceCurrent } from './active-onset.mjs';
 
     const status = document.getElementById('status');
     const patternQueue = [];
     const PATTERN_QUEUE_LIMIT = 512;
+    // Source highlighting needs every sounding token in the four-cycle window,
+    // not just 16 per cycle. 256 matches Lua's pattern-event normalizer cap and
+    // stays below the helper's 512-event batch limit (visuals.mjs).
+    const PATTERN_EVENT_LIMIT = 256;
     let patternCycle = 0;
     let patternDrops = 0;
     let patternGeometrySeq = 0;
@@ -47,6 +52,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     const INLINE_CANVAS_MAX_DIMENSION = 1024;
     let repl = null;
     let audioConfig = {};
+    let lastPatternEventTime = null;
 
     function findVisualCanvas(source, view) {
       const canvases = Array.from(document.querySelectorAll('canvas'));
@@ -221,14 +227,20 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     function patternEvents() {
       const hook = window.__strdlPatternEvents;
       let cycle = null;
+      let time = null;
+      let phase = null;
       const append = (value) => {
         const values = Array.isArray(value) ? value
           : (value && Array.isArray(value.events) ? value.events : [value]);
         if (value === null || (typeof value !== 'object' && !Array.isArray(value))) {
           return;
         }
-        if (value && !Array.isArray(value) && Number.isFinite(value.cycle)) {
-          cycle = value.cycle;
+        if (value && !Array.isArray(value)) {
+          if (Number.isFinite(value.cycle)) cycle = value.cycle;
+          // The editor derives the current token from these; dropping them here
+          // forces it back to the multi-onset fallback that lights two notes.
+          if (Number.isFinite(value.time)) time = value.time;
+          if (Number.isFinite(value.phase)) phase = value.phase;
         }
         for (const entry of values) {
           if (!entry || typeof entry !== 'object') {
@@ -255,6 +267,8 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         events: patternQueue.splice(0),
         dropped: patternDrops,
       };
+      if (time !== null) result.time = time;
+      if (phase !== null) result.phase = phase;
       const analyzer = typeof globalThis.__strdlAnalyzer === 'function'
         ? globalThis.__strdlAnalyzer() : null;
       if (analyzer) {
@@ -537,24 +551,27 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             const haps = pattern.queryArc(cycle - 2, cycle + 2) || [];
             const events = [];
             for (const hap of haps) {
-              if (events.length >= 64) {
+              if (events.length >= PATTERN_EVENT_LIMIT) {
                 break;
               }
-              const active = Number.isFinite(time) && typeof hap.isActive === 'function'
-                ? hap.isActive(time) : false;
-              // Onsets feed the widgets; active sustained haps must also be
-              // emitted so the source highlight follows a note that is still
-              // sounding after its onset left the query window.
-              if (typeof hap.hasOnset === 'function' && !hap.hasOnset() && !active) {
-                continue;
-              }
-              const value = hap.value || {};
               // Strudel fractions stringify through valueOf; coerce explicitly
               // so the helper receives finite numbers, not object wrappers.
               const rawBegin = hap.whole?.begin?.valueOf?.() ?? hap.part?.begin?.valueOf?.() ?? 0;
               const rawDuration = hap.duration?.valueOf?.() ?? 0;
               const begin = Number(rawBegin);
               const duration = Number(rawDuration);
+              const hasOnset = typeof hap.hasOnset === 'function' && hap.hasOnset();
+              const active = Number.isFinite(time) && typeof hap.isActive === 'function'
+                ? hap.isActive(time) : false;
+              // Notes shorter than one poll still get a highlight frame when
+              // their onset happened since the previous poll, even if the note
+              // has already ended. Widgets still receive every onset.
+              const current = isSourceCurrent({ begin, end: begin + duration, active, hasOnset },
+                time, lastPatternEventTime);
+              if (!hasOnset && !current) {
+                continue;
+              }
+              const value = hap.value || {};
               const note = Number.isFinite(value.note) ? Math.round(value.note) : null;
               const s = typeof value.s === 'string' && value.s !== '' ? value.s : null;
               const label = s ?? (note !== null ? String(note) : null);
@@ -583,7 +600,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               if (typeof value.activeLabel === 'string' && value.activeLabel !== '') {
                 event.activeLabel = value.activeLabel;
               }
-              if (active) {
+              if (current) {
                 event.active = true;
               }
               const locations = Array.isArray(hap.context?.locations) ? hap.context.locations : null;
@@ -620,6 +637,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               }
               events.push(event);
             }
+            lastPatternEventTime = time;
             if (events.length === 0) {
               return null;
             }
@@ -865,6 +883,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           const evalCode = combinePatternLines(visualCode);
           globalThis.__strdlEvalCode = evalCode;
           globalThis.__strdlSourceOffsetMap = buildSourceOffsetMap(code, evalCode);
+          lastPatternEventTime = null;
           const meta = payload.meta ?? {};
           const autostart = meta.autostart !== false;
           const shouldHush = meta.should_hush === true;

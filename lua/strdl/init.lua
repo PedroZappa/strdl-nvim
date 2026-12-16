@@ -149,6 +149,7 @@ function M.setup(opts)
     session = runtime.instance(),
     highlight = cfg.visual.source_highlight.highlight,
     max_entries = cfg.visual.source_highlight.max_entries,
+    fps = cfg.visual.source_highlight.fps,
   })
   commands.setup(M)
   setup_complete = true

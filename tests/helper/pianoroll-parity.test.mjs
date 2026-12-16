@@ -105,6 +105,27 @@ export default [
     },
   },
   {
+    name: 'pianoroll-parity cases fit the helper four-cycle event cap',
+    fn() {
+      // The hidden page emits at most 256 events across its four-cycle query
+      // window, so up to 64 notes per cycle keep both their frame and their
+      // source-highlight extmarks. P050 must actually exceed the old 16-note
+      // boundary so a future cap regression is caught by the operator walk.
+      for (const testCase of CASES) {
+        const match = testCase.lines.join('\n').match(/note\("([^"]*)"\)/);
+        if (!match) continue;
+        const notes = match[1].split(/\s+/).filter((token) => /^[a-gA-G][#b]?-?\d+$/.test(token));
+        assert.ok(notes.length <= 64,
+          `${testCase.id} has ${notes.length} notes inside the 64-per-cycle cap`);
+      }
+      const dense = CASES.find((item) => item.id === 'P050-many-notes');
+      const denseNotes = dense.lines[0].match(/note\("([^"]*)"\)/)[1].split(/\s+/).length;
+      assert.ok(denseNotes > 16, 'P050 exceeds the old 16-note boundary');
+      assert.ok(dense.steps.some((step) => /18 notes/.test(step)),
+        'P050 asks for marks on all 18 notes');
+    },
+  },
+  {
     name: 'pianoroll-parity buffers show the case, steps, check and exact pattern',
     fn() {
       for (const testCase of CASES) {

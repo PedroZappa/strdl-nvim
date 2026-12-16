@@ -132,7 +132,8 @@ local defaults = {
     source_highlight = {
       enable = true,
       highlight = 'StrdlVisualSource',
-      max_entries = 64,
+      max_entries = 256,
+      fps = 30,
     },
   },
 
@@ -782,6 +783,9 @@ local function validate(cfg)
     end
     if not positive_number(cfg.visual.source_highlight.max_entries) then
       last_errors[#last_errors + 1] = 'visual.source_highlight.max_entries must be positive'
+    end
+    if not positive_number(cfg.visual.source_highlight.fps) then
+      last_errors[#last_errors + 1] = 'visual.source_highlight.fps must be positive'
     end
   end
 

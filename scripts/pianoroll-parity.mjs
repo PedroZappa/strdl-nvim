@@ -442,11 +442,12 @@ const RAW_CASES = [
     title: 'many distinct notes in one frame',
     lines: [quiet('c2 d2 e2 f2 g2 a2 b2 c3 d3 e3 f3 g3 a3 b3 c4 e4 g4 b4').concat('._pianoroll({ labels: 1 })')],
     steps: [
-      'Confirm all 18 note rows are visible and labelled without clipping',
+      'Confirm all 18 notes are visible and labelled without clipping',
       'Confirm the canvas grows tall enough and does not cover the next line',
       'Confirm the frame keeps animating without errors',
+      'Confirm all 18 notes carry source-highlight marks; the event window supports up to 64 notes per cycle',
     ],
-    check: 'tall canvas, every note visible, no clipping or overlap',
+    check: 'tall canvas, 18 notes marked and visible, no clipping or overlap',
   },
   {
     id: 'P051-many-widgets', tier: 'STRESS', step: 2, complexity: 25,

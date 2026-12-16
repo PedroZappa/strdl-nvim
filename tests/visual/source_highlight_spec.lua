@@ -118,6 +118,66 @@ test.run('earliest onset wins per token and entries stay bounded', function()
   highlight.shutdown()
 end)
 
+--- Timed batches light one token and a 30 fps tick advances to the next.
+test.run('timed batches highlight one token and ticks follow the pattern', function()
+  local bufnr = scratch({ string.rep('x', 64) })
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 }, [10] = { 10, 12 } })
+  local clock = 0
+  test.eq(highlight.setup({
+    enable = true, decorations = decorations, source_map = map,
+    fps = 30, now = function() return clock end,
+  }), true, 'timed highlight setup')
+  local first = { onset = 0, begin = 0, duration = 0.05, value = 'x',
+    source_range = { start = 6, ['end'] = 8 } }
+  local second = { onset = 0.05, begin = 0.05, duration = 0.05, value = 'x',
+    source_range = { start = 10, ['end'] = 12 } }
+  test.eq(highlight.ingest({ events = { first, second }, time = 4, phase = 0 }), 1,
+    'only the token at the batch phase is lit')
+  test.eq(calls[#calls].entries[1].col, 6, 'first note is marked')
+  test.eq(#calls[#calls].entries, 1, 'no overlapping marks')
+
+  clock = 100
+  test.eq(highlight.tick(clock), 1, 'a 30 fps tick still applies one mark')
+  test.eq(calls[#calls].entries[1].col, 10, 'the next note takes over')
+  test.eq(#calls[#calls].entries, 1, 'still exactly one mark')
+  highlight.shutdown()
+end)
+
+--- An unchanged token keeps its existing marks instead of being cleared.
+test.run('identical batches do not clear and reapply decorations', function()
+  local bufnr = scratch()
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 } })
+  highlight.setup({ enable = true, decorations = decorations, source_map = map })
+  local batch = { events = { event(0, 6, true) } }
+  test.eq(highlight.ingest(batch), 1, 'first batch applies one mark')
+  test.eq(#calls, 1, 'one decoration call for the first batch')
+  test.eq(highlight.ingest(batch), 1, 'identical batch still reports the mark')
+  test.eq(#calls, 1, 'unchanged marks are not cleared and reapplied')
+  highlight.shutdown()
+end)
+
+--- Source highlights are not limited to 64 tokens in a long pattern.
+test.run('source highlighting marks more than 64 distinct notes by default', function()
+  local bufnr = scratch({ string.rep('x', 512) })
+  local calls = {}
+  local spans = {}
+  local events_list = {}
+  for i = 1, 100 do
+    local offset = i * 4
+    spans[offset] = { offset, offset + 2 }
+    events_list[i] = event(i / 100, offset, true)
+  end
+  local decorations, map = harness(bufnr, calls, spans)
+  test.eq(highlight.setup({ enable = true, decorations = decorations, source_map = map }), true,
+    'default setup uses the raised entry cap')
+  test.eq(highlight.ingest({ events = events_list }), 100, 'all 100 active notes are highlighted')
+  test.eq(#calls[#calls].entries, 100, 'decorations receive all 100 marks')
+  test.eq(highlight.status().dropped, 0, 'no note is dropped by the entry cap')
+  highlight.shutdown()
+end)
+
 --- Hap colours become bounded background groups; invalid colours fall back.
 test.run('hap colour becomes a bounded background group, invalid colours fall back', function()
   local bufnr = scratch()

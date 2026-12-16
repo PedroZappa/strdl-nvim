@@ -46,11 +46,23 @@ local function default_set_timer(interval, callback)
 end
 
 --- Cancel a previously scheduled timer, ignoring errors.
+--
+--- Neovim 0.13's `vim.defer_fn` returns a uv_timer_t handle, while older
+--- versions return a numeric `timer_start` id. Both shapes are accepted so
+--- stopping a frame loop never passes userdata to `timer_stop`.
 -- @param timer any Timer handle returned by `set_timer`; nil is a no-op.
 -- @private
 local function default_clear_timer(timer)
-  if timer and type(vim.fn.timer_stop) == 'function' then
-    pcall(vim.fn.timer_stop, timer)
+  if not timer then return end
+  if type(timer) == 'number' then
+    if type(vim.fn.timer_stop) == 'function' then
+      pcall(vim.fn.timer_stop, timer)
+    end
+  elseif type(timer) == 'userdata' and type(timer.stop) == 'function' then
+    pcall(timer.stop, timer)
+    if type(timer.close) == 'function' then
+      pcall(timer.close, timer)
+    end
   end
 end
 

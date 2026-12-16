@@ -123,6 +123,7 @@ $devicons_runtime
 -- and ftplugin loading explicitly; LSP attach and Tree-sitter depend on the
 -- FileType event.
 vim.cmd.filetype('plugin indent on')
+-- Recall Ex commands from earlier test sessions; keep nothing else in shada.
 vim.opt.shada = $(lua_string "$SESSION_SHADA_OPTS")
 -- Keep long option objects on one display row; a soft-wrapped source line
 -- would be covered by the inline frame placed below its first display row.
@@ -140,6 +141,7 @@ require('strdl').setup({
 
 local grant_audio = $(lua_string "$audio") == "1"
 local strdl = require('strdl')
+require('strdl.visual.extmark_probe')
 local safe_notify = require('strdl.notify').safe
 local function message(text, level)
   safe_notify(text, level or vim.log.levels.INFO, { title = 'strdl.nvim' })
@@ -153,6 +155,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
       ':StrdlEval                 re-evaluate the demo pattern; draw frames render inline',
       'No ASCII fallback and no visual windows: without vim.ui.img, audio only',
       $audio_help,
+      ':StrdlExtmarkProbe    print current source-highlight marks',
       ':checkhealth strdl         inspect runtime, LSP, and image backend',
     }, '\\n'))
 

@@ -177,8 +177,8 @@ export default [
       assert.ok(html.includes('sampleRegistration'), 'evaluation waits for sample registration');
       assert.ok(!html.includes('fillActive: true'),
         'pianoroll keeps the pinned painter default so the active note is outlined');
-      assert.ok(html.includes('!hap.hasOnset() && !active'),
-        'active sustained haps are emitted for the source highlight');
+      assert.ok(html.includes('!hasOnset && !current'),
+        'current sustained haps are emitted for the source highlight');
       assert.ok(html.includes("import { buildSourceOffsetMap } from './source-offset-map.mjs';"),
         'offset translator is loaded by the hidden page');
       assert.ok(html.includes('globalThis.__strdlSourceOffsetMap = buildSourceOffsetMap(code, evalCode);'),
@@ -198,6 +198,32 @@ export default [
       assert.ok(html.indexOf('repl.evaluate(evalCode, autostart, shouldHush)')
         < html.indexOf('editor.repl.evaluate(evalCode, autostart, shouldHush)'),
       'the web playback instance is preferred over the editor instance');
+    },
+  },
+  {
+    name: 'hidden engine emits enough pattern events for long note patterns',
+    async fn() {
+      const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
+      const visuals = readFileSync(new URL('../../runtime-helper/visuals.mjs', import.meta.url), 'utf8');
+      assert.ok(html.includes('PATTERN_EVENT_LIMIT = 256'),
+        'the page bounds pattern events at the Lua normalizer limit');
+      assert.ok(!html.includes('events.length >= 64'),
+        'the old 16-notes-per-cycle cap is gone');
+      assert.ok(visuals.includes('DEFAULT_MAX_EVENTS = 512'),
+        'the helper accepts the batch the page emits');
+      assert.ok(html.includes("import { isSourceCurrent } from './active-onset.mjs';"),
+        'the page uses the shared current-onset rule');
+      assert.ok(html.includes('lastPatternEventTime = time'),
+        'the poll remembers its previous time');
+      assert.ok(html.includes('lastPatternEventTime = null'),
+        'a fresh evaluation clears the previous poll time');
+      assert.ok(html.includes('if (Number.isFinite(value.time)) time = value.time;'),
+        'the mirror forwards batch time to the helper');
+      assert.ok(html.includes('if (Number.isFinite(value.phase)) phase = value.phase;'),
+        'the mirror forwards batch phase to the helper');
+      assert.ok(html.includes('if (time !== null) result.time = time;')
+        && html.includes('if (phase !== null) result.phase = phase;'),
+      'the mirror result keeps the timing fields the editor needs');
     },
   },
   {

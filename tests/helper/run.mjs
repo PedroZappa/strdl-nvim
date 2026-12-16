@@ -52,6 +52,7 @@ import terminalColorsTests from './terminal-colors.test.mjs';
 import visualSessionAudioTests from './visual-session-audio.test.mjs';
 import sessionHistoryTests from './session-history.test.mjs';
 import chordAudioParityTests from './chord-audio-parity.test.mjs';
+import activeOnsetTests from './active-onset.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
 const suites = {
@@ -89,6 +90,7 @@ const suites = {
   'visual-session-audio': visualSessionAudioTests,
   'session-history': sessionHistoryTests,
   'chord-audio-parity': chordAudioParityTests,
+  'active-onset': activeOnsetTests,
 };
 
 /** Comma-separated suite names requested by the environment, or unset. */

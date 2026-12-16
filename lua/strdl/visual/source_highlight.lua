@@ -18,10 +18,13 @@ local events = require('strdl.visualization.core.events')
 local runtime = require('strdl.runtime')
 local source_map = require('strdl.source_map')
 local decorations = require('strdl.editor.decorations')
+local current_token = require('strdl.visual.current_token')
+local scheduler = require('strdl.visualization.core.scheduler')
 
 M.PROVIDER = 'strdl_source_highlight'
 M.HIGHLIGHT = 'StrdlVisualSource'
-M.MAX_ENTRIES = 64
+M.MAX_ENTRIES = 256
+M.FPS = 30
 
 local MAX_COLOR_GROUPS = 32
 local MAX_COLOR_LENGTH = 32
@@ -43,6 +46,17 @@ local state = {
   setup_opts = nil,
   decorations = decorations,
   source_map = source_map,
+  fps = 30,
+  now = nil,
+  set_timer = nil,
+  clear_timer = nil,
+  fast_event = nil,
+  scheduler = nil,
+  cached_events = {},
+  batch_phase = nil,
+  batch_time = nil,
+  batch_at = nil,
+  cps = 0.5,
 }
 
 --- Build a deduplication key for a decoration entry.
@@ -176,6 +190,14 @@ end
 -- @return boolean Always true.
 -- @note Side effect: removes decorations; mutates `state.entries`/`dropped`.
 function M.clear(bufnr)
+  if not bufnr then
+    if state.scheduler then
+      scheduler.stop(state.scheduler)
+      state.scheduler = nil
+    end
+    state.cached_events = {}
+    state.batch_at = nil
+  end
   local target = bufnr or state.bufnr
   if target and vim.api.nvim_buf_is_valid(target) then
     pcall(function() state.decorations.clear(target, M.PROVIDER) end)
@@ -253,12 +275,98 @@ end
 -- supplies precise per-note source ranges and an `active` flag, so no guessing
 -- or whole-string snapping is needed. Ties choose the earliest onset, like the
 -- REPL's smallest-whole.begin rule.
+--- Apply one set of decoration specs, skipping an unchanged set.
+--
+-- Compares the resolved specs with the last applied set so a token that keeps
+-- sounding is not cleared and recreated between updates. Empty sets still
+-- clear the provider namespace.
+-- @param entries table[] Decoration specs to apply.
+-- @return number Number of entries in the set.
+-- @private
+local function apply_entries(entries)
+  local unchanged = #entries > 0 and #entries == #state.entries
+  if unchanged then
+    for index, spec in ipairs(entries) do
+      for _, key in ipairs({ 'row', 'col', 'end_row', 'end_col', 'hl_group', 'priority' }) do
+        if spec[key] ~= state.entries[index][key] then
+          unchanged = false
+          break
+        end
+      end
+      if not unchanged then break end
+    end
+  end
+  state.entries = entries
+  if not unchanged then
+    if #entries == 0 then
+      pcall(function() state.decorations.clear(state.bufnr, M.PROVIDER) end)
+    else
+      pcall(function() state.decorations.apply(state.bufnr, M.PROVIDER, entries) end)
+    end
+  end
+  return #entries
+end
+
+--- Start the bounded current-token update loop for timed batches.
+-- @private
+local function start_scheduler()
+  if state.scheduler then return end
+  state.scheduler = scheduler.new({
+    interval = math.max(1, math.floor(1000 / state.fps)),
+    now = state.now,
+    set_timer = state.set_timer,
+    clear_timer = state.clear_timer,
+    in_fast_event = state.fast_event,
+    on_frame = function(now_ms) M.tick(now_ms) end,
+  })
+  scheduler.start(state.scheduler)
+end
+
+--- Apply one decoration for the token sounding at the interpolated phase.
+--
+-- Uses the cached full event batch, so a 30 fps update loop can follow notes
+-- shorter than the 12 fps event poll without any extra protocol traffic. The
+-- cycle rate is estimated from consecutive batch times and defaults to 0.5.
+-- @param now number|nil Millisecond clock; defaults to the injected clock.
+-- @return number Number of decorations applied (0 or 1).
+function M.tick(now)
+  if not state.enabled or #state.cached_events == 0 then return 0 end
+  if type(now) ~= 'number' then now = state.now() end
+  local elapsed = state.batch_at and now > state.batch_at
+    and ((now - state.batch_at) / 1000) * state.cps or 0
+  local chosen = current_token.select(state.cached_events, (state.batch_phase or 0) + elapsed)
+  local entries = {}
+  if chosen then
+    local anchor = state.source_map.resolve({ bufnr = state.bufnr })
+    if anchor and vim.api.nvim_buf_is_valid(anchor.bufnr) then
+      state.bufnr = anchor.bufnr
+      local range = state.source_map.event_range(anchor, {
+        start = chosen.source_start, ['end'] = chosen.source_end,
+      })
+      if range and in_buffer(range) then
+        entries[1] = {
+          row = range.start_row,
+          col = range.start_col,
+          end_row = range.end_row,
+          end_col = range.end_col,
+          hl_group = group_for(chosen.color),
+          priority = state.decorations.PRIORITY and state.decorations.PRIORITY.overlay or nil,
+        }
+      end
+    end
+  end
+  state.dropped = 0
+  return apply_entries(entries)
+end
+
 --- Apply a batch of pattern events as source decorations.
 --
 -- Filters to active notes with resolvable ranges, maps each to the sounding
 -- mini-notation token through `source_map`, chooses the earliest onset on ties
 -- and caps entries at `max_entries`. Replaces the provider's decorations in the
--- resolved buffer, clearing them when nothing is active.
+-- resolved buffer, clearing them when nothing is active. An identical set of
+-- entries is not reapplied, so a token that keeps sounding does not flicker
+-- between polls.
 -- @param batch table Batch of pattern events from the helper.
 -- @return number Number of decoration entries applied.
 -- @note Side effect: applies or clears decorations; mutates tracked entries
@@ -267,6 +375,21 @@ function M.ingest(batch)
   if not state.enabled then
     return 0
   end
+  local normalized = events.normalize_batch(batch)
+  if type(normalized.phase) == 'number' and type(normalized.time) == 'number'
+    and #normalized.events > 0 then
+    local now = state.now()
+    if state.batch_time and state.batch_at and now > state.batch_at then
+      local measured = (normalized.time - state.batch_time) / ((now - state.batch_at) / 1000)
+      if measured > 0.1 and measured < 4 then state.cps = measured end
+    end
+    state.cached_events = normalized.events
+    state.batch_phase = normalized.phase
+    state.batch_time = normalized.time
+    state.batch_at = now
+    start_scheduler()
+    return M.tick(now)
+  end
   local anchor = state.source_map.resolve({ bufnr = state.bufnr })
   if not anchor or not vim.api.nvim_buf_is_valid(anchor.bufnr) then
     M.clear()
@@ -274,7 +397,6 @@ function M.ingest(batch)
   end
   state.bufnr = anchor.bufnr
 
-  local normalized = events.normalize_batch(batch)
   local by_key = {}
   local dropped = 0
   for _, event in ipairs(normalized.events) do
@@ -314,14 +436,8 @@ function M.ingest(batch)
       entries[#entries + 1] = item.spec
     end
   end
-  state.entries = entries
   state.dropped = dropped
-  if #entries == 0 then
-    pcall(function() state.decorations.clear(anchor.bufnr, M.PROVIDER) end)
-  else
-    pcall(function() state.decorations.apply(anchor.bufnr, M.PROVIDER, entries) end)
-  end
-  return #entries
+  return apply_entries(entries)
 end
 
 --- Install lifecycle autocmds for source highlighting.
@@ -372,7 +488,8 @@ end
 -- for tests, resolves the base highlight name and entry cap, defines the
 -- default group, installs autocmds and attaches to a session.
 -- @param opts table|nil Options: `enable`, `decorations`, `source_map`,
---   `highlight`, `max_entries`, `session`.
+--   `highlight`, `max_entries`, `session`, `fps`, and injectable `now`,
+--   `set_timer`, `clear_timer` and `fast_event` hooks for tests.
 -- @return boolean Whether the subsystem was enabled.
 -- @see strdl.visual.source_highlight.set_enabled
 function M.setup(opts)
@@ -386,6 +503,17 @@ function M.setup(opts)
   state.source_map = opts.source_map or source_map
   state.highlight = type(opts.highlight) == 'string' and opts.highlight or M.HIGHLIGHT
   state.max_entries = math.max(1, math.floor(tonumber(opts.max_entries) or M.MAX_ENTRIES))
+  state.fps = math.max(1, math.floor(tonumber(opts.fps) or M.FPS))
+  state.now = opts.now or function()
+    local uv = vim.uv or vim.loop
+    return uv and type(uv.now) == 'function' and uv.now() or os.clock() * 1000
+  end
+  state.set_timer = opts.set_timer
+  state.clear_timer = opts.clear_timer
+  state.fast_event = opts.fast_event
+  state.cached_events = {}
+  state.cps = 0.5
+  state.batch_at = nil
   ensure_default_group()
   state.enabled = true
   install_autocmds()
@@ -434,6 +562,12 @@ end
 -- @return boolean Always true.
 -- @note Side effect: removes autocmds and decorations.
 function M.shutdown()
+  if state.scheduler then
+    scheduler.stop(state.scheduler)
+    state.scheduler = nil
+  end
+  state.cached_events = {}
+  state.batch_at = nil
   if state.augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil
