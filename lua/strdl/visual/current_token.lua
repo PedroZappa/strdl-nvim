@@ -60,4 +60,34 @@ function M.select_at(events, time)
   return best
 end
 
+--- Choose every event that starts together at the latest onset at or before time.
+--
+-- Sequential notes yield one event, so a fast single line still advances one
+-- token at a time. Simultaneous haps from chords or stacked source lines all
+-- light their own token; the earlier single-winner tie-break always favoured
+-- the first line and left later lines unmarked.
+--
+---@param events table[]|nil Normalized pattern events.
+---@param time number|nil Absolute cycle time.
+---@return table[] Events sharing the latest onset, in source order.
+function M.select_all_at(events, time)
+  local best = M.select_at(events, time)
+  if not best then return {} end
+  local chosen = {}
+  for _, event in ipairs(events or {}) do
+    if type(event) == 'table' and type(event.begin) == 'number'
+      and math.abs(event.begin - best.begin) < 1e-9
+      and event.source_start and event.source_end then
+      chosen[#chosen + 1] = event
+    end
+  end
+  table.sort(chosen, (function(a, b)
+    if a.source_start == b.source_start then
+      return (a.begin or 0) < (b.begin or 0)
+    end
+    return a.source_start < b.source_start
+  end))
+  return chosen
+end
+
 return M

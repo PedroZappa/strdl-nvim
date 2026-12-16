@@ -333,7 +333,7 @@ end
 -- playhead is absolute in cycles and advances at a smoothed cycle rate; it is
 -- never rebased to a batch's relative phase, which used to make the mark jump.
 -- @param now number|nil Millisecond clock; defaults to the injected clock.
--- @return number Number of decorations applied (0 or 1).
+-- @return number Number of decorations applied (one per simultaneous token).
 function M.tick(now)
   if not state.enabled or #state.cached_events == 0 then return 0 end
   if type(now) ~= 'number' then now = state.now() end
@@ -344,28 +344,39 @@ function M.tick(now)
     state.playhead = state.playhead + delta * state.cps
   end
   state.playhead_at = now
-  local chosen = current_token.select_at(state.cached_events, state.playhead)
+  local chosen = current_token.select_all_at(state.cached_events, state.playhead)
   local entries = {}
-  if chosen then
-    local anchor = state.source_map.resolve({ bufnr = state.bufnr })
-    if anchor and vim.api.nvim_buf_is_valid(anchor.bufnr) then
-      state.bufnr = anchor.bufnr
+  local seen = {}
+  local dropped = 0
+  local anchor = state.source_map.resolve({ bufnr = state.bufnr })
+  if anchor and vim.api.nvim_buf_is_valid(anchor.bufnr) then
+    state.bufnr = anchor.bufnr
+    for _, event in ipairs(chosen) do
       local range = state.source_map.event_range(anchor, {
-        start = chosen.source_start, ['end'] = chosen.source_end,
+        start = event.source_start, ['end'] = event.source_end,
       })
-      if range and in_buffer(range) then
-        entries[1] = {
+      if not range or not in_buffer(range) then
+        dropped = dropped + 1
+      else
+        local spec = {
           row = range.start_row,
           col = range.start_col,
           end_row = range.end_row,
           end_col = range.end_col,
-          hl_group = group_for(chosen.color),
+          hl_group = group_for(event.color),
           priority = state.decorations.PRIORITY and state.decorations.PRIORITY.overlay or nil,
         }
+        local key = entry_key(spec)
+        if seen[key] or #entries >= state.max_entries then
+          dropped = dropped + 1
+        else
+          seen[key] = true
+          entries[#entries + 1] = spec
+        end
       end
     end
   end
-  state.dropped = 0
+  state.dropped = dropped
   return apply_entries(entries)
 end
 

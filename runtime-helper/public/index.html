@@ -402,6 +402,10 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       const GRAPHIC_METHODS = [
         '_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum', '_pitchwheel', '_animate',
       ];
+      // Chaining two analyser calls on one line overwrites the earlier
+      // `analyze` control, so the first analyser never receives signal. Capture
+      // each analyser expression up to its own call site instead.
+      const ANALYSER_METHODS = ['_scope', '_spectrum'];
       const widgetOptions = (args) => {
         const options = {};
         const open = args.indexOf('{');
@@ -482,7 +486,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             ? (call.start > call.statementStart
               ? call.statement.slice(0, call.start - call.statementStart)
               : call.statement.slice(0, call.end - call.statementStart))
-            : call.name === '_pianoroll'
+            : call.name === '_pianoroll' || ANALYSER_METHODS.includes(call.name)
               ? call.statement.slice(0, call.end - call.statementStart)
               : call.statement;
           const expression = upToCall.trim().replace(/[,;\s]+$/, '');
@@ -781,13 +785,15 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               const occurrence = Number(String(widgetKey || '').match(/:(\d+)$/)?.[1] ?? 0) + 1;
               const explicitId = Number(widgetOptionsForFrame.id);
               const analyserId = Number.isInteger(explicitId) && explicitId > 0 ? explicitId : occurrence;
-              const analyserSilent = (id) => {
+              // Silence is decided by the imported pure helper on real samples.
+              // Reading time-domain data works for both scope and spectrum: the
+              // spectrum geometry handles its own silent baseline.
+              const timeSamples = (id) => {
                 try {
-                  const data = typeof web.getAnalyzerData === 'function'
+                  return typeof web.getAnalyzerData === 'function'
                     ? web.getAnalyzerData('time', id) : null;
-                  return analyserSilent(data);
                 } catch {
-                  return true;
+                  return null;
                 }
               };
               const drawBaseline = (ctx, options = {}) => {
@@ -802,12 +808,9 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               };
               if (!widgetType || widgetType === '_scope') {
                 let samples = [];
-                if (!analyserSilent(analyserId)) {
-                  try {
-                    samples = web.getAnalyzerData('time', analyserId) || [];
-                  } catch {
-                    samples = [];
-                  }
+                const timeData = timeSamples(analyserId);
+                if (!analyserSilent(timeData)) {
+                  samples = timeData || [];
                 }
                 const geometry = scopeGeometry(samples, {
                   ...widgetOptionsForFrame, width: 500, height: 60,
@@ -817,7 +820,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               }
               if (!widgetType || widgetType === '_spectrum') {
                 let samples = [];
-                if (!analyserSilent(analyserId)) {
+                if (!analyserSilent(timeSamples(analyserId))) {
                   try {
                     samples = typeof web.getAnalyzerData === 'function'
                       ? web.getAnalyzerData('frequency', analyserId) || [] : [];

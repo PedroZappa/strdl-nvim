@@ -118,6 +118,40 @@ test.run('earliest onset wins per token and entries stay bounded', function()
   highlight.shutdown()
 end)
 
+--- Simultaneous notes on separate source lines all receive a mark.
+test.run('simultaneous notes on separate lines are all highlighted', function()
+  local bufnr = scratch({ string.rep('x', 32), string.rep('y', 32) })
+  local calls = {}
+  local decorations = {
+    PRIORITY = { overlay = 200 },
+    apply = function(_, _, entries) calls[#calls + 1] = { kind = 'apply', entries = entries } end,
+    clear = function() calls[#calls + 1] = { kind = 'clear' } end,
+  }
+  local map = {
+    resolve = function() return { bufnr = bufnr, range = { start_row = 0 }, session = 'x' } end,
+    event_range = function(_, range)
+      if range.start == 6 then
+        return { start_row = 0, start_col = 6, end_row = 0, end_col = 8 }
+      elseif range.start == 40 then
+        return { start_row = 1, start_col = 4, end_row = 1, end_col = 6 }
+      end
+      return nil
+    end,
+  }
+  local clock = 0
+  highlight.setup({ enable = true, decorations = decorations, source_map = map,
+    fps = 30, now = function() return clock end })
+  local first = { onset = 0, begin = 4, duration = 0.25, value = 'x',
+    source_range = { start = 6, ['end'] = 8 } }
+  local second = { onset = 0, begin = 4, duration = 0.25, value = 'x',
+    source_range = { start = 40, ['end'] = 42 } }
+  test.eq(highlight.ingest({ events = { first, second }, time = 4, phase = 0, playing = true }), 2,
+    'both simultaneous tokens are marked')
+  test.eq(calls[#calls].entries[1].row, 0, 'first line is marked')
+  test.eq(calls[#calls].entries[2].row, 1, 'second line is marked')
+  highlight.shutdown()
+end)
+
 --- A refresh-only batch with no playing set clears the current-note mark.
 test.run('refresh-only batches leave no current-note mark', function()
   local bufnr = scratch({ string.rep('x', 64) })

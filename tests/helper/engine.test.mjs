@@ -228,6 +228,11 @@ export default [
         'the page reports whether a set is playing');
       assert.ok(html.includes('if (playing !== null) result.playing = playing;'),
         'the mirror forwards the playing flag');
+      assert.ok(!html.includes('const analyserSilent = (id)'),
+        'the page does not shadow the imported silence helper');
+      assert.ok(html.includes('analyserSilent(timeData)')
+        && html.includes('analyserSilent(timeSamples(analyserId))'),
+      'analyser samples are checked with the imported pure helper');
     },
   },
   {
@@ -344,8 +349,8 @@ export default [
         'spectrum no longer overwrites user min/max with hardcoded values');
       assert.ok(html.includes("import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';"),
         'scope imports the pure frame helpers');
-      assert.ok(html.includes("web.getAnalyzerData('time', analyserId)"),
-        'scope paints real analyser samples for its own key');
+      assert.ok(html.includes("web.getAnalyzerData('time', id)"),
+        'scope reads analyser samples for its own id');
       assert.ok(html.includes('scopeGeometry(samples, {'),
         'scope derives canvas geometry from those samples');
       assert.ok(html.includes('paintScope(ctx, geometry, widgetOptionsForFrame)'),
@@ -364,8 +369,11 @@ export default [
         'per-widget capture keeps the settings object');
       assert.ok(html.includes("import { analyserSilent } from './analyser-silence.mjs';"),
         'silent analyser detection uses the pure helper');
-      assert.ok(html.includes('return analyserSilent(data);'),
+      assert.ok(html.includes('if (!analyserSilent(timeData))'),
         'silent analyser data produces a baseline instead of a stale waveform');
+      assert.ok(html.includes("const ANALYSER_METHODS = ['_scope', '_spectrum'];")
+        && html.includes('ANALYSER_METHODS.includes(call.name)'),
+      'each analyser widget is captured up to its own call site');
     },
   },
   {
