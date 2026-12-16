@@ -151,7 +151,7 @@ pianoroll-parity: ## Opt-in progressive piano-roll parity walk, ending in stress
 pitchwheel-parity: ## Opt-in progressive pitchwheel parity walk, ending in stress; never part of check or verify
 	@node scripts/pitchwheel-parity.mjs --run
 
-animate-parity: ## Opt-in progressive animate parity walk, ending in stress; never part of check or verify
+animate-parity: ## Deferred: opt-in animate parity walk held until upstream Pattern.animate is stable; not for v1.0.0
 	@node scripts/animate-parity.mjs --run
 
 punchcard-parity: ## Opt-in progressive punchcard parity walk, ending in stress; never part of check or verify

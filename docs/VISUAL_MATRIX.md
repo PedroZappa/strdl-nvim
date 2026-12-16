@@ -3,7 +3,10 @@
 **Status:** opt-in manual testing procedure. This document owns the matrix
 definition, response protocol, and coverage contract. It is **not** a required
 gate: `tests/run.sh`, `make check`, `make verify`, and CI never run it. The
-renderer contracts it exercises are owned by
+The v1.0.0 run covers six of the seven implemented visuals; `_animate` stays
+detected by the plugin but is deferred from this walk while upstream
+`Pattern.animate` is still under development. The renderer contracts the matrix
+does exercise are owned by
 [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §4/§6 and
 [`USER_MANUAL.md`](USER_MANUAL.md) §8; real-browser coverage remains the opt-in
 `make real-engine-inline` check in [`TEST_PLAN.md`](TEST_PLAN.md).
@@ -18,9 +21,11 @@ that human-visible boundary: every combination of 1–5 inline visuals in a
 person with a working terminal image backend.
 
 The "instruments" in this matrix are the **graphics calls**, not drum voices.
-The seven implemented calls are listed in `lua/strdl/visual/widgets.lua` and in
-the hidden page's `GRAPHIC_METHODS`. `draw`, `hydra`, `.color()`, and `note()`
-are not visual triggers and are deliberately absent.
+The six v1.0.0 calls are listed below; the hidden page's `GRAPHIC_METHODS` also
+contains `_animate`, which is deferred from this matrix and its parity walk
+until upstream `Pattern.animate` is fully implemented and testable. `draw`,
+`hydra`, `.color()`, and `note()` are not visual triggers and are deliberately
+absent.
 
 | Widget call | Case pattern | Frame data |
 | --- | --- | --- |
@@ -30,7 +35,6 @@ are not visual triggers and are deliberately absent.
 | `_pitchwheel` | `note("<c4 e4 g4>*2").gain(0.02)._pitchwheel()` | frequency/note haps |
 | `_scope` | `note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._scope()` | analyser time samples |
 | `_spectrum` | `note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._spectrum()` | analyser frequency samples |
-| `_animate` | `note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._animate({ smear: 0.5 })` | upstream `Pattern.animate` (plugin-specific) |
 
 Every call is on its own source line, so each widget gets an independent image
 anchored below that line. Gains are intentionally quiet: audio never starts
@@ -45,14 +49,14 @@ the catalog or rendering contract changes.
 
 | Layer | Cases | What it proves |
 | --- | --- | --- |
-| 1 widget | 7 | every implemented visual renders on its own |
-| 2 widgets | 21 | every pair coexists with distinct anchors |
-| 3 widgets | 35 | multi-image placement at three source rows |
-| 4 widgets | 35 | no cross-widget interference at four rows |
-| 5 widgets | 21 | maximum supported stack in one buffer |
+| 1 widget | 6 | every v1.0.0 visual renders on its own |
+| 2 widgets | 15 | every pair coexists with distinct anchors |
+| 3 widgets | 20 | multi-image placement at three source rows |
+| 4 widgets | 15 | no cross-widget interference at four rows |
+| 5 widgets | 6 | maximum supported stack in one buffer |
 | Extra cases | 4 | repeated widget, no-widget negative, options, painter ordering |
 
-Default total: **123 cases** (119 combinations + 4 extras).
+Default total: **66 cases** (62 combinations + 4 extras).
 
 Extra cases:
 
@@ -61,15 +65,15 @@ Extra cases:
 - `E002-no-widget` — no graphics call; proves zero images and **no**
   unavailable-backend notice.
 - `E003-options` — `_pianoroll({ cycles, playhead, vertical, labels })` and
-  `_animate({ smear: -0.5 })`; proves source options are detected without
+  `_spiral({ size: 220 })`; proves source options are detected without
   mutating the pattern. `_pianoroll` forwards its painter options and applies
   the wrapper-level query window and `hideNegative` filter; the opt-in
   `make real-pianoroll-matrix` covers the full option set.
 - `E004-transform` — `.color("red")` chained after `_punchcard` and after
   `_pianoroll`; proves the punchcard/pianoroll transformation distinction.
 
-`--ordered` expands the seven widgets into **all ordered permutations** of sizes
-1–5 (7 + 42 + 210 + 840 + 2520 = 3619, plus the 4 extras = 3623) and writes
+`--ordered` expands the six widgets into **all ordered permutations** of sizes
+1–5 (6 + 30 + 120 + 360 + 720 = 1236, plus the 4 extras = 1240) and writes
 them to the gitignored `tests/fixtures/visual-matrix/ordered/` directory. Use it
 only for exhaustive ordering checks: line order changes image rows, not which
 widgets render, so the default deduplicated combinations are the normal
@@ -114,7 +118,7 @@ auto-starts the hidden runtime and evaluates the buffer once. In Neovim:
 
 1. Wait for the "hidden runtime ready" notice and confirm the inline frames
    under each graphics line. Re-run `:StrdlEval` if a frame is missing.
-2. For `_scope` / `_spectrum` / `_animate`, audio consent is already granted;
+2. For `_scope` / `_spectrum`, audio consent is already granted;
    run `:StrdlEval` to start a set and see real analyser data. The opening
    refresh-only evaluation shows a baseline, which is **not** a failure.
 3. Use `:checkhealth strdl` if the backend or runtime looks wrong.
@@ -145,7 +149,7 @@ node scripts/visual-matrix.mjs --only C001-pianoroll --run
 node scripts/visual-matrix.mjs --no-launch --run       # record responses only
 node scripts/visual-matrix.mjs --resume --run          # skip cases already passed
 node scripts/visual-matrix.mjs --results /tmp/my.jsonl --run
-node scripts/visual-matrix.mjs --ordered --generate    # 3623 exhaustive cases
+node scripts/visual-matrix.mjs --ordered --generate    # 1240 exhaustive cases
 ```
 
 `--only` matches a case id substring (for example `C001` or `E004`). To resume,
@@ -196,7 +200,9 @@ Failure triage:
 - Deterministic layer: `tests/visual/` (fake `visual_image` placement) and
   `tests/visualization/` (renderer-free geometry). Always run with `make test`.
 - Real helper smoke: `make real-engine-inline` verifies real canvas PNG paths,
-  including `_animate` and `_pitchwheel`, without a human.
+  including `_animate` and `_pitchwheel`, without a human. `_animate` remains
+  outside this matrix and its parity walk until upstream support is stable; see
+  [`ROADMAP.md`](ROADMAP.md) R-91.
 - This procedure: human-visible correctness across the full widget-combination
   space. A failure here should be reduced to a deterministic regression test in
   `tests/visual/` or `tests/helper/` before being fixed.

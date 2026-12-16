@@ -1,7 +1,10 @@
 # Progressive inline animate parity walk (manual)
 
-**Status:** opt-in, human-executed procedure. The catalog and wizard are
-committed; visual verdicts are recorded locally by the person running them.
+**Status:** deferred for v1.0.0. The catalog and wizard remain committed, but
+upstream `Pattern.animate` is still under development, so no human verdicts
+should be collected from this walk until it is fully implemented and testable.
+See [`ROADMAP.md`](ROADMAP.md) R-91. This was an opt-in, human-executed procedure;
+visual verdicts are recorded locally by the person running them.
 This document owns the tier definition, response protocol and result contract.
 It is **not** a gate: `tests/run.sh`, `make check`, `make verify` and CI never
 open Neovim or run the wizard. Deterministic structure checks live in

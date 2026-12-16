@@ -1,7 +1,7 @@
 // @strdl title: Visual matrix C004-pitchwheel
 // @strdl tags: test, visual-matrix, size-1
-// @strdl description: layer 1 of 7 inline graphics calls
-// CASE C004-pitchwheel — layer 1 of 7 inline graphics calls
+// @strdl description: layer 1 of 6 inline graphics calls
+// CASE C004-pitchwheel — layer 1 of 6 inline graphics calls
 // Manual test sequence:
 //   1. Confirm one inline PNG below each graphics call: _pitchwheel
 //   2. Run :StrdlEval if a frame is missing; the source buffer must not change

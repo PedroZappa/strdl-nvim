@@ -65,14 +65,15 @@ export const MAX_SIZE = 5;
  * @property {string} pattern - Ready-to-use Strudel expression for the widget.
  * @property {string} data - What the painter captures, for documentation.
  */
-// The seven user-triggerable inline visuals. Both this list and the hidden
-// page's GRAPHIC_METHODS must stay in sync (docs/PLUGIN_SKELETON.md section 4).
+// The six v1.0.0 matrix visuals. `_animate` stays implemented and detected by
+// the hidden page's GRAPHIC_METHODS, but is deferred from this walk while
+// upstream Pattern.animate is still under development.
 /**
- * Frozen catalog of the seven inline visuals the matrix combines.
+ * Frozen catalog of the six inline visuals the v1.0.0 matrix combines.
  *
  * Must stay in sync with the hidden page's `GRAPHIC_METHODS` (see
- * docs/PLUGIN_SKELETON.md section 4). Each entry supplies both an id and a
- * ready-to-use Strudel pattern.
+ * docs/PLUGIN_SKELETON.md section 4), apart from the deliberately deferred
+ * `_animate`. Each entry supplies both an id and a ready-to-use Strudel pattern.
  */
 export const WIDGETS = Object.freeze([
   {
@@ -110,12 +111,6 @@ export const WIDGETS = Object.freeze([
     method: '_spectrum',
     pattern: 'note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._spectrum()',
     data: 'analyser frequency samples',
-  },
-  {
-    id: 'animate',
-    method: '_animate',
-    pattern: 'note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._animate({ smear: 0.5 })',
-    data: 'upstream Pattern.animate (plugin-specific)',
   },
 ]);
 
@@ -156,9 +151,9 @@ export const EXTRAS = Object.freeze([
     id: 'E003-options',
     lines: [
       'note("c4 e4").gain(0.02)._pianoroll({ cycles: 2, playhead: true, vertical: false, labels: true })',
-      'note("g4 b4").s("sawtooth").gain(0.02)._animate({ smear: -0.5 })',
+      'note("g4 b4").gain(0.02)._spiral({ size: 220 })',
     ],
-    description: 'widget option literals; only _animate smear is read today',
+    description: 'widget option literals; pianoroll and spiral forward options',
     check: 'both widgets render; options are detected without changing the buffer',
   },
   {
@@ -284,7 +279,7 @@ export function buildCases({ ordered = false, minSize = MIN_SIZE, maxSize = MAX_
  *
  * Detects whether the case contains a graphics call, collects the method names
  * from `methods` or by matching call syntax in `lines`, and adds prompts for
- * audio consent when analyser or animate widgets are present. Consent is
+ * audio consent when analyser widgets are present. Consent is
  * followed by a re-evaluation step because the session's opening eval is
  * refresh-only and cannot start a set. Pure: returns a string array without
  * printing or writing.
@@ -304,8 +299,8 @@ export function caseSteps(testCase) {
     steps.push(`Confirm one inline PNG below each graphics call${methods ? `: ${methods}` : ''}`);
   }
   steps.push('Run :StrdlEval if a frame is missing; the source buffer must not change');
-  if (testCase.methods.some((method) => ['_scope', '_spectrum', '_animate'].includes(method))
-    || /\._(scope|spectrum|animate)\(/.test(testCase.lines.join(' '))) {
+  if (testCase.methods.some((method) => ['_scope', '_spectrum'].includes(method))
+    || /\._(scope|spectrum)\(/.test(testCase.lines.join(' '))) {
     steps.push('Audio is granted by default; :StrdlEnableAudio is not needed (a baseline frame without a set is not a failure)');
     steps.push('Run :StrdlEval again to start the set; the opening frame is refresh-only');
   }
@@ -522,8 +517,8 @@ function usage() {
     '  --generate          write case snippets + manifest and exit',
     '  --list              list case ids and graphics methods',
     '  --run               interactive wizard: launch Neovim, then ask for a result',
-    '  --ordered           use all ordered permutations (3619 + extras) instead of',
-    '                      the default deduplicated combinations (119 + extras)',
+    '  --ordered           use all ordered permutations (1236 + extras) instead of',
+    '                      the default deduplicated combinations (62 + extras)',
     '  --no-launch         review cases/record responses without opening Neovim',
     '  --resume            skip cases already passed in the latest result log',
     '  --only <id>         restrict the wizard to one case id (or id substring)',

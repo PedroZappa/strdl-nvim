@@ -1,8 +1,9 @@
 /**
  * Deterministic gating specs for the generated visual-matrix checklist.
  *
- * Validates that `scripts/visual-matrix.mjs` enumerates every inline graphics
- * call across the 1-5 layer combinations, renders complete case buffers and
+ * Validates that `scripts/visual-matrix.mjs` enumerates the six v1.0.0 inline
+ * graphics calls across the 1-5 layer combinations, renders complete case
+ * buffers and
  * writes stable, versioned files that describe the hidden-engine visual
  * contract. Generation uses temporary directories and local fakes only —
  * never a real browser capture, LSP server, network or visible window.
@@ -29,18 +30,20 @@ import {
 } from '../../scripts/visual-matrix.mjs';
 
 /**
- * Canonical set of inline graphics methods the matrix catalogue must cover.
+ * Canonical set of v1.0.0 inline graphics methods the matrix must cover.
  *
  * An explicit list keeps the gate honest: adding a widget without extending
  * the generated combinations and case buffers fails the coverage assertion.
+ * `_animate` is deliberately absent while upstream Pattern.animate is under
+ * development; a guard below fails if it returns to the matrix early.
  */
 const EXPECTED_METHODS = [
-  '_pianoroll', '_punchcard', '_spiral', '_pitchwheel', '_scope', '_spectrum', '_animate',
+  '_pianoroll', '_punchcard', '_spiral', '_pitchwheel', '_scope', '_spectrum',
 ];
 
 export default [
   {
-    name: 'visual-matrix catalog covers all seven implemented inline graphics calls',
+    name: 'visual-matrix catalog covers the six v1.0.0 inline graphics calls',
     fn() {
       assert.deepEqual(WIDGETS.map((widget) => widget.method), EXPECTED_METHODS);
       assert.equal(new Set(WIDGETS.map((widget) => widget.id)).size, WIDGETS.length);
@@ -49,21 +52,27 @@ export default [
         assert.ok(widget.data.length > 0, widget.id);
       }
       assert.equal(EXTRAS.length, 4);
+      assert.ok(!WIDGETS.some((widget) => widget.method === '_animate'),
+        '_animate stays out of the v1.0.0 matrix');
+      assert.ok(!EXTRAS.some((extra) => extra.lines.join('\n').includes('_animate(')),
+        'no extra case uses _animate');
     },
   },
   {
     name: 'visual-matrix combinations cover every 1-5 widget layer exactly once',
     fn() {
       const cases = buildCases();
-      assert.equal(cases.length, 123);
+      assert.equal(cases.length, 66);
       const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
       for (const testCase of cases.filter((item) => item.kind === 'combination')) {
         counts[testCase.size] += 1;
         assert.equal(testCase.lines.length, testCase.size, testCase.id);
         assert.equal(testCase.methods.length, testCase.size, testCase.id);
       }
-      assert.deepEqual(counts, { 1: 7, 2: 21, 3: 35, 4: 35, 5: 21 });
+      assert.deepEqual(counts, { 1: 6, 2: 15, 3: 20, 4: 15, 5: 6 });
       assert.equal(new Set(cases.map((item) => item.id)).size, cases.length);
+      assert.ok(!cases.some((item) => item.lines.join('\n').includes('_animate(')),
+        'no generated case uses _animate');
       for (const widget of WIDGETS) {
         assert.ok(cases.some((item) => item.kind === 'combination' && item.size === 1 && item.widgets[0] === widget.id), widget.id);
       }
@@ -73,11 +82,11 @@ export default [
     name: 'visual-matrix ordered mode expands to literal permutations',
     fn() {
       const cases = buildCases({ ordered: true });
-      assert.equal(cases.length, 3623);
+      assert.equal(cases.length, 1240);
       const pairs = cases.filter((item) => item.kind === 'combination' && item.size === 2);
-      assert.equal(pairs.length, 42);
-      assert.ok(pairs.some((item) => item.id === 'P008-pianoroll-punchcard'));
-      assert.ok(pairs.some((item) => item.id === 'P009-punchcard-pianoroll'));
+      assert.equal(pairs.length, 30);
+      assert.ok(pairs.some((item) => item.id === 'P007-pianoroll-punchcard'));
+      assert.ok(pairs.some((item) => item.id === 'P008-punchcard-pianoroll'));
       assert.equal(new Set(cases.map((item) => item.id)).size, cases.length);
     },
   },

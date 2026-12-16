@@ -78,8 +78,8 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make spectrum-parity` | Passed 2026-12-16 (23/23 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-88 |
 | `make spiral-parity` | Passed 2026-12-16 (22/23 in full run, S053 pass in focused rerun) | [`TEST_PLAN.md`](TEST_PLAN.md), R-89 |
 | `make pitchwheel-parity` | Passed 2026-12-16 (22/23 in full run, N032 pass in focused rerun) | [`TEST_PLAN.md`](TEST_PLAN.md), R-90 |
-| `make animate-parity` | Wizard ready; no human verdicts recorded | [`ANIMATE_PARITY_MANUAL.md`](ANIMATE_PARITY_MANUAL.md), R-91 |
-| `make visual-matrix` | Partial 2026-12-15 runs only: C005-scope failed twice; full walk pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-78 |
+| `make animate-parity` | Deferred for v1.0.0: upstream `Pattern.animate` still under development; do not collect verdicts until stable | [`ANIMATE_PARITY_MANUAL.md`](ANIMATE_PARITY_MANUAL.md), R-91 |
+| `make visual-matrix` | Next v1.0.0 run uses 62 combinations (six widgets) plus 4 extras; `_animate` deferred. Prior partial runs used seven widgets | [`TEST_PLAN.md`](TEST_PLAN.md), R-78 |
 | `make sidebar-manual` | Passed 2026-12-15 (S001–S030 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-73, R-84, R-86 |
 | `make external-io-manual` | Partial 2026-12-15: I001–I003 passed; I004 loopback and I005 real MIDI pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-79 |
 | `make extmarks-wizard` | Passed 2026-12-15 with 2 notes (30 pass, 2 note); chord cases fixed, focused rerun pending | [`TEST_PLAN.md`](TEST_PLAN.md) |
@@ -93,7 +93,7 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `_spectrum` | Pure frame helper, no-op contract, catalog spec | `spectrum-parity` | `real-spectrum-matrix`, `real-spectrum-bars` | Complete (2026-12-16) |
 | `_spiral` | Pure options helper, geometry and catalog specs | `spiral-parity` | `real-spiral-matrix` | Complete (2026-12-16) |
 | `_pitchwheel` | Pure option helper, contract and catalog specs | `pitchwheel-parity` | `real-pitchwheel-matrix` | Complete (2026-12-16) |
-| `_animate` | Pure option helper, contract and catalog specs | `animate-parity` | `real-animate-lifecycle`, `real-engine-inline` | R-91 (operator verdicts pending) |
+| `_animate` | Pure option helper, contract and catalog specs | deferred: `animate-parity` not for v1.0.0 | `real-animate-lifecycle`, `real-engine-inline` | R-91 (upstream feature under development) |
 
 #### Manual tests still to perform (operator)
 
@@ -106,13 +106,13 @@ these commands is added to `make check`, `make verify`, or CI.
 
 **Interactive wizard walks**
 
-- [ ] `make visual-matrix` — complete walk over 119 combinations plus 4 extras. Only partial 2026-12-15 runs exist; C005-scope failed twice. C005 has a documented analyser/audio-backend limitation and should be recorded as `skip` with that reason unless a working analyser is available. A separate C001 mark-placement regression was fixed and needs confirmation in the full walk. Use `--ordered` only for a suspected ordering defect. Owner: R-78.
+- [ ] `make visual-matrix` — complete v1.0.0 walk over 62 combinations (six widgets, `_animate` deferred) plus 4 extras. Prior partial runs used 119 combinations and seven widgets; C005-scope failed twice. C005 has a documented analyser/audio-backend limitation and should be recorded as `skip` with that reason unless a working analyser is available. A separate C001 mark-placement regression was fixed and needs confirmation in the full walk. Use `--ordered` only for a suspected ordering defect. Owner: R-78.
 - [x] `make pianoroll-parity` — full walk recorded 2026-12-16 with 27 pass, 0 fail, 0 skip and 1 note (`tests/fixtures/pianoroll-parity/results/2026-12-16T08-08-27-540Z.jsonl`). The P050 note is tracked as a focused rerun below. Owner: R-86.
 - [x] `make scope-parity` — clean full walk recorded 2026-12-16 with 23 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/scope-parity/results/2026-12-16T11-25-53-326Z.jsonl`). Earlier flat-waveform, multi-line extmark and same-line analyser failures were fixed and confirmed in this run. Owner: R-86.
 - [x] `make spectrum-parity` — clean full walk recorded 2026-12-16 with 23 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/spectrum-parity/results/2026-12-16T11-41-04-465Z.jsonl`), closing the earlier partial pre-fix runs. Owner: R-88.
 - [x] `make spiral-parity` — 22/23 cases passed in the 2026-12-16 full walk; S053-option-overload failed from an upstream blank frame (`padding: 1` inverted every arm), was changed to `0.05`, and passed in a focused rerun (`tests/fixtures/spiral-parity/results/2026-12-16T13-13-14-970Z.jsonl`). All 23 cases have passing verdicts. Owner: R-89.
 - [x] `make pitchwheel-parity` — 2026-12-16 runs fixed N002 (draw only the sounding note) and N014 (large `thickness: 55` no longer dropped by the option helper); N032 was retracted and passed in a focused rerun (`tests/fixtures/pitchwheel-parity/results/2026-12-16T13-46-16-895Z.jsonl`). All 23 cases have passing verdicts. Owner: R-90.
-- [ ] `make animate-parity` — first full human walk; no verdicts recorded. Separately decide whether the byte-identical refresh-only frames satisfy R-91's visible-change criterion or must be recorded as an explicit limitation; an agent must not relax that criterion alone. Owner: R-91.
+- [ ] `make animate-parity` — deferred for v1.0.0. Upstream `Pattern.animate` is still under development and not fully testable; do not collect verdicts until it is stable. The byte-identical refresh-only frames question and R-91's visible-change criterion remain open; an agent must not relax that criterion alone. Owner: R-91.
 - [ ] `make external-io-manual` — finish `I004-osc-loopback` (T3) and `I005-midi-device` (STRESS, or an explicit environment skip). I001–I003 passed on 2026-12-15. Owner: R-79.
 
 **Focused re-checks after fixes**
@@ -346,14 +346,15 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 #### R-78 — Execute the manual visual widget matrix
 
 - [ ] **Status:** Proposed (P1).
-- **Problem:** [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md) and 123 generated
-  `.strudel` cases exist, but only partial human runs have been recorded on
-  2026-12-15 (C001 passed first, then failed on a later rerun; C005-scope
-  failed). Deterministic fakes
+- **Problem:** [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md) and 66 generated
+  `.strudel` cases exist for the v1.0.0 run (six widgets; `_animate` deferred),
+  but only partial human runs of the earlier seven-widget matrix have been
+  recorded on 2026-12-15 (C001 passed first, then failed on a later rerun;
+  C005-scope failed). Deterministic fakes
   cannot prove that every real canvas frame appears for a given combination of
   1–5 graphics calls.
-- **Outcome:** recorded human evidence for all seven implemented widgets across
-  the 119 combinations plus four extras.
+- **Outcome:** recorded human evidence for the six v1.0.0 widgets across the
+  62 combinations plus four extras.
 - **Depends on:** R-77, R-85; working native `vim.ui.img` backend and local Chromium.
 - **Exit criteria:**
   - `make visual-matrix` run through the cases; JSONL result log summarised in
@@ -364,7 +365,7 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 - **Evidence/owner:** [`docs/VISUAL_MATRIX.md`](VISUAL_MATRIX.md),
   [`scripts/visual-matrix.mjs`](../scripts/visual-matrix.mjs).
 - Remaining sub-items:
-  - [ ] **Agent** — Keep the 123 generated `.strudel` cases and `--ordered` mode ready, and verify the catalog structurally in the deterministic gate.
+  - [ ] **Agent** — Keep the 66 generated `.strudel` cases (62 combinations plus 4 extras) and `--ordered` mode ready, and verify the catalog structurally in the deterministic gate. `_animate` returns here only after R-91 is reopened upstream.
   - [ ] **Operator** — Run `make visual-matrix` through the cases and record pass/fail/skip/note JSONL in [`TEST_PLAN.md`](TEST_PLAN.md); use `--ordered` only for a suspected ordering defect.
   - [ ] **Agent** — Summarise the JSONL in [`TEST_PLAN.md`](TEST_PLAN.md), fix each failure with a deterministic regression or record it as an environment limitation, then mark R-78 `Done`.
 
@@ -730,8 +731,10 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 
 #### R-91 — Animate lifecycle parity and operator walk
 
-- [ ] **Status:** In progress (P2). The pure option helper, deterministic specs,
-  operator wizard and real lifecycle check are complete and passed on
+- [ ] **Status:** Deferred for v1.0.0 (P2). Upstream `Pattern.animate` is still
+  under development, so the operator wizard and matrix coverage are held until
+  it is fully implemented and testable. The pure option helper, deterministic
+  specs, wizard catalog and real lifecycle check are complete and passed on
   2026-12-13; frames are emitted and cleaned up with one shared `_animate:0` key.
   The pinned shim still emits byte-identical refresh-only frames (ADR-0038), so
   the visible-change criterion and human parity verdicts remain outstanding.
@@ -754,7 +757,7 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
 - Remaining sub-items:
   - [ ] **Agent** — Keep the option-parse and lifecycle spec plus the wizard catalog green in the deterministic gate; re-run `make real-animate-lifecycle` at the release candidate.
-  - [ ] **Operator** — Run `make animate-parity` and record human verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Operator** — Deferred: run `make animate-parity` only after upstream `Pattern.animate` is fully implemented and testable, then record human verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
   - [ ] **Operator** — Decide whether the byte-identical refresh-only frames (ADR-0038) satisfy the visible-change exit criterion or must be recorded as an explicit limitation; an agent must not relax that criterion alone.
   - [ ] **Agent** — Record the decision, results and any terminal/upstream limitation, then mark R-91 `Done` only if the exit criteria are met.
 

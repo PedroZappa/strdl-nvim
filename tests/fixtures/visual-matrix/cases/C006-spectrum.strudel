@@ -1,12 +1,12 @@
 // @strdl title: Visual matrix C006-spectrum
 // @strdl tags: test, visual-matrix, size-1
-// @strdl description: layer 1 of 7 inline graphics calls
-// CASE C006-spectrum — layer 1 of 7 inline graphics calls
+// @strdl description: layer 1 of 6 inline graphics calls
+// CASE C006-spectrum — layer 1 of 6 inline graphics calls
 // Manual test sequence:
 //   1. Confirm one inline PNG below each graphics call: _spectrum
 //   2. Run :StrdlEval if a frame is missing; the source buffer must not change
-//   3. Run :StrdlEnableAudio for real analyser data (a baseline frame without audio is not a failure)
-//   4. After :StrdlEnableAudio, run :StrdlEval again to start the set; the first frame is refresh-only
+//   3. Audio is granted by default; :StrdlEnableAudio is not needed (a baseline frame without a set is not a failure)
+//   4. Run :StrdlEval again to start the set; the opening frame is refresh-only
 //   5. Run :checkhealth strdl if the backend or runtime looks wrong
 //   6. Return with :q, then record the result in the wizard
 // Check: one inline PNG below each of the 1 graphics call(s)
