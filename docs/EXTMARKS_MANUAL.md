@@ -27,6 +27,14 @@ and the tokens that must never be marked (`Must never mark`). The generated
 span, covered token text and highlight group, so a verdict is auditable rather
 than a vague "looks right".
 
+A 2026-12-15 operator run found two sound issues that were not extmark
+failures: E021 fed chord symbols to `note()`, which Strudel reads as the very
+high note `G7` plus three invalid notes, and E034 did the same through a
+variable with a low gain, so no chord sounded. Both cases now use
+`.voicing().s("sawtooth")` with an audible gain. The opt-in
+[`CHORD_AUDIO_PARITY_MANUAL.md`](CHORD_AUDIO_PARITY_MANUAL.md) walk covers those cases
+and their adjacent T3/T4 cases with sound checks as well as marks.
+
 ## 2. Tiers
 
 | Tier | Name | Cases | What it adds |

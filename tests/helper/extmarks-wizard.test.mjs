@@ -183,6 +183,30 @@ export default [
     },
   },
   {
+    name: 'extmarks-wizard chord-symbol cases voice chords and stay audible',
+    fn() {
+      const e021 = CASES.find((item) => item.id === 'E021-chord-symbols');
+      const e034 = CASES.find((item) => item.id === 'E034-variable-chain');
+      assert.ok(e021 && e034, 'both chord-symbol cases exist');
+      const direct = e021.lines.join('\n');
+      const chained = e034.lines.join('\n');
+      // Strudel's note() regex treats G7 as note G in octave 7 and rejects
+      // Cmaj7/Am7 outright, so chord symbols must go through voicing().
+      assert.ok(!/\bnote\s*\(\s*["']/.test(direct),
+        'E021 does not pass chord symbols to note()');
+      assert.match(direct, /\.voicing\(\)/, 'E021 voices its chord symbols');
+      assert.match(direct, /\.s\(/, 'E021 has an audible sound');
+      assert.ok(!/\bnote\s*\(\s*[A-Za-z_]/.test(chained),
+        'E034 does not pass its chord variable to note()');
+      assert.match(chained, /\.voicing\(\)/, 'E034 voices its chord variable');
+      assert.ok(!chained.includes('.gain(0.02)'), 'E034 gain is audible');
+      assert.ok(e021.steps.some((step) => /audib/i.test(step)),
+        'E021 asks the operator to confirm sound');
+      assert.ok(e034.steps.some((step) => /audib/i.test(step)),
+        'E034 asks the operator to confirm sound');
+    },
+  },
+  {
     name: 'extmarks-wizard probe dumps exact source-highlight extmark spans',
     fn() {
       const probe = render_probe_script();

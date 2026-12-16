@@ -142,6 +142,9 @@ external-io-manual: ## Opt-in interactive external I/O checklist wizard; never p
 extmarks-wizard: ## Opt-in progressive current-note extmark walk, ending in stress; never part of check or verify
 	@node scripts/extmarks-wizard.mjs --run
 
+chord-audio-parity: ## Opt-in chord-sound and extmark parity walk; never part of check or verify
+	@node scripts/chord-audio-parity.mjs --run
+
 pianoroll-parity: ## Opt-in progressive piano-roll parity walk, ending in stress; never part of check or verify
 	@node scripts/pianoroll-parity.mjs --run
 
