@@ -178,6 +178,17 @@ test.run('real LSP smoke blocks until the server responds', function()
   test.ok(script:find("client:request('textDocument/documentSymbol'", 1, true) ~= nil, 'LSP smoke exercises documentSymbol')
 end)
 
+test.run('cross-platform make wrapper sets NO_COLOR without a POSIX shell', function()
+  local script = read(root .. '/scripts/ci-make.mjs')
+  test.ok(script:find("import { spawnSync } from 'node:child_process';", 1, true) ~= nil,
+    'wrapper spawns make from Node instead of a shell env assignment')
+  test.ok(script:find("NO_COLOR: '1'", 1, true) ~= nil, 'wrapper sets NO_COLOR in the child environment')
+  test.ok(script:find("spawnSync('make', args", 1, true) ~= nil,
+    'wrapper delegates to make with forwarded arguments')
+  test.ok(script:find('process.exit(result.status ?? 1)', 1, true) ~= nil,
+    'wrapper propagates make failure status')
+end)
+
 test.run('CI workflow pins the required matrix and stays deterministic', function()
   local workflow = read(root .. '/.github/workflows/test.yml')
 
@@ -214,8 +225,14 @@ test.run('CI workflow pins the required matrix and stays deterministic', functio
   test.ok(required:find("nvim: ['v0.11.0', stable]", 1, true) ~= nil, 'required Neovim matrix')
   test.ok(required:find("node-version: '24'", 1, true) ~= nil, 'required Node 24 pin')
   test.ok(node26:find("node-version: '26'", 1, true) ~= nil, 'Node 26 is advisory')
-  test.ok(required:find('run: NO_COLOR=1 make verify', 1, true) ~= nil, 'required gate runs make verify')
-  test.ok(node26:find('LAYER=runtime', 1, true) ~= nil, 'advisory Node 26 runs the runtime layer')
+  test.ok(required:find('run: node scripts/ci-make.mjs verify', 1, true) ~= nil,
+    'required gate runs make verify via the cross-platform wrapper')
+  test.ok(node26:find('run: node scripts/ci-make.mjs test-layer LAYER=runtime', 1, true) ~= nil,
+    'advisory Node 26 runs the runtime layer via the wrapper')
+  test.eq(workflow:find('NO_COLOR=1 make', 1, true), nil,
+    'CI has no inline env assignment that PowerShell cannot parse')
+  test.ok(windows:find('shell: bash', 1, true) ~= nil,
+    'advisory Windows job uses the POSIX toolchain for make recipes')
 
   test.ok(required:find('continue-on-error: true', 1, true) == nil, 'required jobs cannot be advisory')
   test.ok(required:find("github.event.inputs.advisory == 'true'", 1, true) == nil, 'required jobs are always on')

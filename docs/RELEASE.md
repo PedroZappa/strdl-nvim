@@ -37,7 +37,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | Linux x64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | CI runs 46315070324, 46315665788, 46380252373 |
 | macOS arm64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | Same CI runs |
 | Node 26 / Neovim nightly | Advisory / opt-in | Kept non-gating: Node 24 is the published server's baseline CI version and nightly Neovim can change APIs between runs. Both run via `workflow_dispatch` with `advisory=true`. |
-| Windows | Best-effort, advisory | Added as an opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not yet validated enough to gate `v1.0.0` (ADR-0017). |
+| Windows | Best-effort, advisory | Opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not validated enough to gate `v1.0.0` (ADR-0017). Advisory dispatch run `49879615761` at `22ebff7` failed before the gate because PowerShell cannot parse `NO_COLOR=1 make verify`. CI now calls `node scripts/ci-make.mjs verify` with `shell: bash`; a fresh advisory dispatch is pending operator approval. |
 | Chromium for the hidden engine | Locally discovered, version reported in handshake | No exact release pin; opt-in real smoke passed on this machine |
 | `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
 | `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived |
@@ -82,7 +82,9 @@ git diff --check
 
 `NO_COLOR=1 make verify` runs Lua syntax parsing, all deterministic Lua and
 Node helper specs, and the structured health report. It never starts a real
-browser, real server, real Telescope, network operation, or parser install.
+browser, real server, real Telescope, network operation, or parser install. CI
+uses the equivalent `node scripts/ci-make.mjs verify`, which sets `NO_COLOR=1`
+in Node's environment and works in PowerShell as well as POSIX shells.
 
 Named deterministic layers are available through `make test-layer LAYER=<name>`
 for `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, `observability`,
@@ -196,6 +198,14 @@ service.
   the ABI check passed against the rebuilt `2.1.1` parser. Upstream records
   additive-only changes and the deterministic gate asserts the new pins and
   official query.
+- The advisory Windows job in dispatch run `49879615761` (commit `22ebff7`,
+  2026-12-16) failed in its first step: PowerShell treats `NO_COLOR=1` as a
+  command name, so `NO_COLOR=1 make verify` never ran and no Windows test result
+  was produced. This was a CI shell-syntax limitation, not a plugin failure. CI
+  now uses `node scripts/ci-make.mjs verify` with `shell: bash` on that job, so
+  the variable is set in Node's environment and make recipes keep a POSIX
+  toolchain. Windows stays best-effort with `continue-on-error`, the required
+  matrix is unchanged, and a fresh advisory dispatch awaits operator approval.
 - R-78 and R-86 were closed on 2026-12-16 operator attestation; their per-walk
   JSONL logs are operator-held rather than committed, so no agent claims to have
   reproduced the browser sessions. The Kitty, WezTerm and iTerm2 rows of the

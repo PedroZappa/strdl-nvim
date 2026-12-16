@@ -44,7 +44,7 @@ jobs:
           nvim --version | head -n 2
           node --version
       - name: Run deterministic gate
-        run: NO_COLOR=1 make verify
+        run: node scripts/ci-make.mjs verify
       - name: Validate generated docs and shell scripts
         run: |
           make docs-tags
@@ -68,7 +68,7 @@ jobs:
           neovim: true
           version: nightly
       - name: Run deterministic gate
-        run: NO_COLOR=1 make verify
+        run: node scripts/ci-make.mjs verify
 
   advisory-node26:
     name: advisory (stable nvim, node 26)
@@ -85,13 +85,16 @@ jobs:
           neovim: true
           version: stable
       - name: Run helper and protocol tests
-        run: NO_COLOR=1 make test-layer LAYER=runtime
+        run: node scripts/ci-make.mjs test-layer LAYER=runtime
 
   # Windows remains best-effort (ADR-0017) and cannot gate v1.0.0.
   advisory-windows:
     name: advisory (windows, stable nvim, node 24)
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.advisory == 'true'
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -103,4 +106,4 @@ jobs:
           neovim: true
           version: stable
       - name: Run deterministic gate
-        run: NO_COLOR=1 make verify
+        run: node scripts/ci-make.mjs verify

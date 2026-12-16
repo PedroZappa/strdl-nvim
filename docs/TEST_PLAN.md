@@ -1289,6 +1289,28 @@ Notes:
 - Node 24 is the required baseline for the helper and LSP server checks; Node 26 is opt-in.
 - The performance procedure below is advisory; no timing gate blocks a required job.
 
+## Windows advisory validation (R-82, 2026-12-16)
+
+GitHub Actions run `49879615761` was dispatched with `advisory=true` on branch
+`dev` at commit `22ebff7` after explicit operator approval. All required jobs
+remained in place: Ubuntu 0.11/stable and macOS stable passed; macOS 0.11 was
+still queued at the time of recording. The advisory nightly and Node 26 jobs
+passed. The advisory Windows job (`153711519854`) failed in 20 seconds at its
+`Run NO_COLOR=1 make verify` step with PowerShell error `The term 'NO_COLOR=1'
+is not recognized as a name of a cmdlet, function, script file, or executable
+program` and exit code 1. No deterministic check ran on Windows, so this is not
+evidence about plugin behavior on that platform. The job is `continue-on-error`
+and the required matrix is unchanged; Windows remains best-effort per ADR-0017.
+
+The env-syntax failure was subsequently fixed in CI: every `run:` step that
+used an inline `NO_COLOR=1` assignment now calls `scripts/ci-make.mjs`, which
+sets `NO_COLOR=1` in Node's environment and spawns `make` with the forwarded
+target. The advisory Windows job also uses `shell: bash` so make's POSIX recipe
+toolchain is available under Git for Windows. `tests/unit/release_spec.lua`
+asserts that no `NO_COLOR=1 make` step remains and that the Windows job selects
+bash. This change produces no Windows test verdict yet; a fresh advisory
+dispatch with `advisory=true` still requires operator approval.
+
 ## Performance measurement procedure (advisory — not a hard CI gate)
 
 Configuration under test: `runtime.performance = { eval_budget_ms = 16, frame_budget_ms = 4, track_metrics = true }` and `debug = { enable = false, level = 'info', include_code = false }`. The 16 ms eval and 4 ms frame figures are **advisory budgets**, not pass/fail thresholds.

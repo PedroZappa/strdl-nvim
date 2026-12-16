@@ -619,7 +619,14 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 
 #### R-82 — Windows best-effort validation
 
-- [ ] **Status:** Proposed (P2).
+- [x] **Status:** Done (P2, 2026-12-16, as a documented best-effort result).
+  Advisory dispatch run `49879615761` at `22ebff7` ran the Windows job, which
+  failed before any check because PowerShell cannot parse `NO_COLOR=1 make
+  verify`. No Windows behavior was validated; the job stays `continue-on-error`
+  and the required matrix is unchanged. The cross-platform env-syntax fix is in
+  place: CI calls `node scripts/ci-make.mjs verify` with `shell: bash` on the
+  Windows job. A fresh advisory dispatch remains pending operator approval.
+  Evidence is in [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
 - **Problem:** Windows is an advisory `continue-on-error` CI job; audio and
   graphics behavior has not been validated enough to gate v1.0.0 (ADR-0017).
 - **Outcome:** documented advisory result on `windows-latest`, or a recorded
@@ -630,9 +637,9 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   [`RELEASE.md`](RELEASE.md); required matrix unchanged.
 - **Evidence/owner:** ADR-0017,
   [`.github/workflows/test.yml`](../.github/workflows/test.yml).
-- Remaining sub-items:
-  - [ ] **Operator** — Dispatch the advisory `windows-latest` job with `workflow_dispatch advisory=true`; the dispatch needs explicit approval.
-  - [ ] **Agent** — Record the outcome and limitations in [`RELEASE.md`](RELEASE.md) with the required matrix unchanged, then mark R-82 `Done`.
+- Closed sub-items:
+  - [x] **Operator** — Approved and dispatched the advisory job with `workflow_dispatch advisory=true` (run `49879615761`, commit `22ebff7`).
+  - [x] **Agent** — Recorded the outcome and PowerShell limitation in [`RELEASE.md`](RELEASE.md) and [`TEST_PLAN.md`](TEST_PLAN.md) with the required matrix unchanged, then marked R-82 `Done` as a best-effort result. Replaced the inline env assignment with `scripts/ci-make.mjs` and added `shell: bash` to the Windows job; a fresh advisory dispatch is operator work, not a v1.0.0 gate.
 
 #### R-83 — Evaluate the `vim.ui.img` backend on Neovim 0.13+
 

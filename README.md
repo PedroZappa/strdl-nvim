@@ -277,8 +277,10 @@ window, real LSP server, real Telescope, network access, or telemetry. Integrati
 `make parser-install` is explicitly opt-in because it may download and build a
 parser; it is never part of `check` or `verify`.
 
-Required CI runs `NO_COLOR=1 make verify` on Linux and macOS with Neovim 0.11
-and stable using Node 24; nightly Neovim, Node 26, and Windows are advisory.
+Required CI runs `node scripts/ci-make.mjs verify` on Linux and macOS with
+Neovim 0.11 and stable using Node 24; nightly Neovim, Node 26, and Windows are
+advisory. The wrapper sets `NO_COLOR=1` in Node's environment instead of using
+shell-specific env-assignment syntax, so the same command works in PowerShell.
 Test output is colorized by default; set `NO_COLOR=1` or `STRDL_NO_COLOR=1` to
 disable ANSI color. Contributor and agent workflow rules are in
 [`AGENTS.md`](AGENTS.md).
