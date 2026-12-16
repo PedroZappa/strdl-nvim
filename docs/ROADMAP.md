@@ -72,24 +72,62 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 | `make real-engine-smoke` / `controls` / `hydra` / `perf` | Re-run 2026-12-13 on Node 26 / Chromium 159; all passed | [`TEST_PLAN.md`](TEST_PLAN.md), R-77, R-81 |
 | `make real-pitchwheel-matrix` | Passed 2026-12-13 (15 settings cases, 11 visible changes) | [`TEST_PLAN.md`](TEST_PLAN.md), R-90 |
 | `make real-animate-lifecycle` | Passed 2026-12-13 (frames, shared key, cleanup; pixels identical) | [`TEST_PLAN.md`](TEST_PLAN.md), R-91 |
-| `make pianoroll-parity` | Wizard ready; no human verdicts recorded | [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md), R-86 |
+| `make pianoroll-parity` | Passed 2026-12-16 (27 pass, 0 fail, 0 skip, 1 note); P050 event-cap case fixed, focused rerun pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make punchcard-parity` | Passed 2026-12-11 (27/27 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-86 |
 | `make scope-parity` | Wizard ready; no human verdicts recorded | [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md), R-86 |
-| `make spectrum-parity` | Wizard ready; no human verdicts recorded | [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md), R-88 |
+| `make spectrum-parity` | Partial 2026-12-11: four walks with failures fixed; no clean full re-walk recorded | [`TEST_PLAN.md`](TEST_PLAN.md), R-88 |
 | `make spiral-parity` | Wizard ready; no human verdicts recorded | [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md), R-89 |
-| `make visual-matrix` | Partial runs 2026-12-15: C001 and C005 failed; full walk pending | [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md), R-78 |
+| `make pitchwheel-parity` | Wizard ready; no human verdicts recorded | [`PITCHWHEEL_PARITY_MANUAL.md`](PITCHWHEEL_PARITY_MANUAL.md), R-90 |
+| `make animate-parity` | Wizard ready; no human verdicts recorded | [`ANIMATE_PARITY_MANUAL.md`](ANIMATE_PARITY_MANUAL.md), R-91 |
+| `make visual-matrix` | Partial 2026-12-15 runs only: C005-scope failed twice; full walk pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-78 |
 | `make sidebar-manual` | Passed 2026-12-15 (S001–S030 human verdicts) | [`TEST_PLAN.md`](TEST_PLAN.md), R-73, R-84, R-86 |
-| `make external-io-manual` | Wizard ready; no human verdicts recorded | [`EXTERNAL_IO_MANUAL.md`](EXTERNAL_IO_MANUAL.md), R-79 |
+| `make external-io-manual` | Partial 2026-12-15: I001–I003 passed; I004 loopback and I005 real MIDI pending | [`TEST_PLAN.md`](TEST_PLAN.md), R-79 |
+| `make extmarks-wizard` | Passed 2026-12-15 with 2 notes (30 pass, 2 note); chord cases fixed, focused rerun pending | [`TEST_PLAN.md`](TEST_PLAN.md) |
+| `make chord-audio-parity` | Wizard ready (2026-12-15); no human verdicts recorded | [`CHORD_AUDIO_PARITY_MANUAL.md`](CHORD_AUDIO_PARITY_MANUAL.md) |
 
 | Widget | Deterministic coverage | Operator walk | Real settings check | Item |
 | --- | --- | --- | --- | --- |
-| `_pianoroll` | Pure window helper, contract, options spec | `pianoroll-parity` | `real-pianoroll-matrix` | Complete (2026-12-11) |
-| `_scope` | Pure frame helper, contract, catalog spec | `scope-parity` | `real-scope-matrix`, `real-scope-waveform` | Complete (2026-12-11) |
+| `_pianoroll` | Pure window helper, contract, options spec | `pianoroll-parity` | `real-pianoroll-matrix` | Verdicts recorded 2026-12-16 (P050 rerun pending) |
+| `_scope` | Pure frame helper, contract, catalog spec | `scope-parity` | `real-scope-matrix`, `real-scope-waveform` | Operator walk pending (R-86) |
 | `_punchcard` | Pure option helper, contract, catalog spec | `punchcard-parity` | `real-punchcard-matrix` | Complete (2026-12-11) |
 | `_spectrum` | Pure frame helper, no-op contract, catalog spec | `spectrum-parity` | `real-spectrum-matrix`, `real-spectrum-bars` | R-88 (operator verdicts pending) |
 | `_spiral` | Pure options helper, geometry and catalog specs | `spiral-parity` | `real-spiral-matrix` | R-89 (operator verdicts pending) |
 | `_pitchwheel` | Pure option helper, contract and catalog specs | `pitchwheel-parity` | `real-pitchwheel-matrix` | R-90 (operator verdicts pending) |
 | `_animate` | Pure option helper, contract and catalog specs | `animate-parity` | `real-animate-lifecycle`, `real-engine-inline` | R-91 (operator verdicts pending) |
+
+#### Manual tests still to perform (operator)
+
+This is the current list of human-executed opt-in checks without a complete
+recorded verdict. Tick a box only after its JSONL log exists and the
+pass/fail/skip/note summary is recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+"No verdicts" means the wizard is deterministic-gated but no operator has
+walked it; "partial" means a human walked a subset or a pre-fix build. None of
+these commands is added to `make check`, `make verify`, or CI.
+
+**Interactive wizard walks**
+
+- [ ] `make visual-matrix` — complete walk over 119 combinations plus 4 extras. Only partial 2026-12-15 runs exist; C005-scope failed twice. C005 has a documented analyser/audio-backend limitation and should be recorded as `skip` with that reason unless a working analyser is available. A separate C001 mark-placement regression was fixed and needs confirmation in the full walk. Use `--ordered` only for a suspected ordering defect. Owner: R-78.
+- [x] `make pianoroll-parity` — full walk recorded 2026-12-16 with 27 pass, 0 fail, 0 skip and 1 note (`tests/fixtures/pianoroll-parity/results/2026-12-16T08-08-27-540Z.jsonl`). The P050 note is tracked as a focused rerun below. Owner: R-86.
+- [ ] `make scope-parity` — first full human walk; no verdicts recorded. Owner: R-86.
+- [ ] `make spectrum-parity` — clean full re-walk. Four 2026-12-11 walks found and fixed distinct failures; the last fix was verified by focused probes and the real matrix, not a full wizard walk. Owner: R-88.
+- [ ] `make spiral-parity` — first full human walk; no verdicts recorded. Owner: R-89.
+- [ ] `make pitchwheel-parity` — first full human walk; no verdicts recorded. Owner: R-90.
+- [ ] `make animate-parity` — first full human walk; no verdicts recorded. Separately decide whether the byte-identical refresh-only frames satisfy R-91's visible-change criterion or must be recorded as an explicit limitation; an agent must not relax that criterion alone. Owner: R-91.
+- [ ] `make external-io-manual` — finish `I004-osc-loopback` (T3) and `I005-midi-device` (STRESS, or an explicit environment skip). I001–I003 passed on 2026-12-15. Owner: R-79.
+
+**Focused re-checks after fixes**
+
+- [ ] Walk a 36-note pattern and confirm every note lights up once at a time, with no double marks or stutter (operator reports). Timed batches now drive one token per update at `visual.source_highlight.fps = 30`; no committed wizard case has 36 notes, so use a temporary `.strudel` buffer through `make visual-session` with `STRDL_VISUAL_FILE`.
+- [ ] `node scripts/pianoroll-parity.mjs --only P050 --run` — confirm all 18 notes carry source-highlight marks and are visible. The 2026-12-16 walk noted marks stopped after 16 notes; the event and decoration caps were raised to 256 and the 18-note case was kept to prove the fix.
+- [ ] `node scripts/extmarks-wizard.mjs --only E021 --run` and `--only E034 --run` — confirm the fixed chord symbols are audible and still marked; the other 30 cases passed on 2026-12-15. Adjacent T3/T4 cases can be walked with `--tier T3` / `--tier T4`.
+- [ ] `make chord-audio-parity` — first full walk of the new 11-case sound-and-mark wizard; no human verdict has been recorded for it.
+
+**Human-in-the-loop terminal checks**
+
+- [ ] `make real-native-img` on Kitty, WezTerm and iTerm2. Ghostty+tmux passed on 2026-12-10; those three rows and Neovim 0.11 remain untested rather than assumed. Owner: R-85.
+- [ ] Release-candidate opt-in re-runs are still listed in R-86 (`real-pianoroll-matrix`, `real-scope-matrix`, `real-scope-waveform`, `real-engine-inline`, `real-native-img`) and R-81 (`perf-advisory`, `real-engine-perf`). They are command/evidence tasks rather than human-verdict walks; keep them out of the required gate.
+
+Already complete — re-run only if the relevant code changes: `make punchcard-parity` (27/27, 2026-12-11), `make sidebar-manual` (S001–S030, 2026-12-15), `make real-audio-consent` (2026-12-15), the real settings matrices (pianoroll, punchcard, scope, spectrum, spiral, pitchwheel) plus `make real-animate-lifecycle`, and the 2026-12-13 real-engine smoke/controls/hydra/perf pass.
 
 ### P0 — release blockers
 
@@ -435,11 +473,16 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
 
 - [ ] **Status:** Proposed (P1).
 - **Problem:** the required gate cannot prove terminal image placement, live
-  audio, or multi-widget visual behavior. Four interactive wizards
-  (`pianoroll-parity`, `scope-parity`, `visual-matrix`, `sidebar-manual`) are
-  prepared but have no recorded human verdicts. Several real-engine checks are
-  historical, and the newest scope checks were run only on the day they were
-  added, not at a release candidate.
+  audio, or multi-widget visual behavior. `punchcard-parity`,
+  `sidebar-manual` and `pianoroll-parity` have complete verdicts (the last on
+  2026-12-16 with one note whose P050 fix needs a focused rerun);
+  `spectrum-parity` has partial pre-fix runs. `scope-parity`, `spiral-parity`,
+  `pitchwheel-parity`, `animate-parity`, `visual-matrix`, the new
+  `chord-audio-parity` and the focused `extmarks-wizard` rerun have no complete
+  recorded walk. Several real-engine checks are historical, and the newest
+  scope checks were run only on the day they were added, not at a release
+  candidate. The checklist above tracks the current per-command state; this
+  item stays open until that list is clear.
 - **Outcome:** one auditable record of every opt-in check the operator is
   expected to run, with the command, date, commit, and result (or an explicit
   environment skip). No opt-in check becomes part of `make check`, `make verify`,
@@ -459,6 +502,8 @@ run commands live in [`TEST_PLAN.md`](TEST_PLAN.md) and the per-walk manuals.
   - Every failure is either fixed with a deterministic regression test or
     recorded as an environment limitation; no opt-in command is added to the
     required gate.
+  - Every unchecked item in the manual-test checklist above has a verdict log
+    and a `TEST_PLAN.md` summary before this item is `Done`.
 - **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md),
   [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md),
   [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md),
