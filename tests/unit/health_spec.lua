@@ -36,6 +36,7 @@ test.run('health report has stable fields', function()
   test.ok(type(report.visual.image.guidance) == 'string'
     and report.visual.image.guidance:find('text fallback', 1, true) ~= nil,
   'health explains image-only behavior')
+  test.eq(type(report.visual.frames), 'table', 'last frame outcomes are reported')
 end)
 
 test.run('health reports the configured LSP command without probing --version', function()

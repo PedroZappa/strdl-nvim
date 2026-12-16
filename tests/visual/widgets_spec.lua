@@ -33,6 +33,21 @@ test.run('text detection finds chained and bare graphics methods', function()
   test.eq(calls[1].source, 'text', 'text detection is labeled')
 end)
 
+--- Variable-backed graphics calls keep an anchor from their receiver name.
+test.run('variable receivers are detected as graphics calls', function()
+  local calls = widgets.text_detect(table.concat({
+    'const p = note("c4 e4").gain(0.02);',
+    'p._pianoroll()._punchcard()',
+  }, '\n'))
+  test.eq(#calls, 2, 'both chained variable calls are detected')
+  test.eq(calls[1].name, '_pianoroll', 'first method name')
+  test.eq(calls[1].text, 'p', 'variable receiver is the label')
+  test.eq(calls[1].row, 1, 'first call sits on the chained line')
+  test.eq(calls[2].name, '_punchcard', 'second method name')
+  test.eq(calls[2].text, 'p', 'chained variable receiver is the label')
+  test.eq(calls[2].row, 1, 'second call sits on the same line')
+end)
+
 --- Option literals are parsed without a Tree-sitter parser.
 test.run('option literals are parsed without a parser', function()
   local calls = widgets.text_detect(

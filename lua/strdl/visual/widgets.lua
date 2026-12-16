@@ -197,8 +197,9 @@ end
 --- Detect graphics calls by scanning the whole source text.
 --
 -- Parser-independent fallback: finds allowlisted `_`-prefixed methods with a
--- balanced call body and a quoted pattern, skipping commented lines. Reports
--- zero-based rows and columns; `_animate` with no text defaults to 'animate'.
+-- balanced call body and a quoted pattern or a variable receiver, skipping
+-- commented lines. Reports zero-based rows and columns; `_animate` with no
+-- text defaults to 'animate'.
 -- @param code string|nil Source text to scan.
 -- @return table[] Call descriptors with `name`, `text`, `row`, `col`,
 --   `options` and `source = 'text'`.
@@ -223,7 +224,15 @@ function M.text_detect(code)
     local before = source:sub(line_start_at(source, start), start - 1)
     local commented = before:find('//', 1, true) or before:find('--', 1, true)
     if M.GRAPHIC_METHODS[name] and body and not commented then
-      local text = quoted_value(body) or quoted_value(statement_prefix(source, start))
+      local prefix = statement_prefix(source, start)
+      local text = quoted_value(body) or quoted_value(prefix)
+      if not text or text == '' then
+        -- A variable-backed or chained call has no quoted pattern; the base
+        -- identifier still identifies it so it can receive its own frame.
+        text = prefix:match('^%s*([%w_]+)%s*%.')
+          or prefix:match('([%w_]+)%s*%.%s*$')
+          or prefix:match('^%s*([%w_]+)')
+      end
       if name == '_animate' and (not text or text == '') then
         text = 'animate'
       end
@@ -303,8 +312,8 @@ function M.parser_detect(code)
   --- Recursively collect graphics call descriptors from parse tree nodes.
   --
   -- Visits every child of `node` and emits a descriptor for allowlisted
-  -- graphics methods whose callee has a quoted receiver or argument, anchored
-  -- at the call's end row where REPL block widgets sit.
+  -- graphics methods whose callee has a quoted receiver/argument or a variable
+  -- receiver, anchored at the call's end row where REPL block widgets sit.
   -- @param node userdata Tree-sitter node to walk.
   -- @note Side effect: appends descriptors to the enclosing `calls` table.
   -- @private
@@ -316,7 +325,7 @@ function M.parser_detect(code)
         local name = node_text(property, code)
         if M.GRAPHIC_METHODS[name] then
           local receiver = node_text(callee:field('object')[1], code)
-          local text = quoted_value(receiver) or quoted_value(node_text(node, code))
+          local text = quoted_value(receiver) or quoted_value(node_text(node, code)) or receiver
           if name == '_animate' and (not text or text == '') then
             text = 'animate'
           end

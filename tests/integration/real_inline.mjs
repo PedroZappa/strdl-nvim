@@ -368,6 +368,89 @@ async function main() {
     && image.width === 200 && image.height === 200), 'real-canvas _pitchwheel image', TIMEOUT_MS);
   console.log('PASS: real-canvas frames for _animate and _pitchwheel');
 
+  // Regression: a spiral chained after another widget used to capture the
+  // preceding wrapper, leaving our painter with no visible haps. Its PNG was
+  // emitted but fully blank. Both call orders must produce the same non-blank
+  // spiral frame.
+  const spiralSizes = [];
+  for (const code of [
+    'note("c4 e4").gain(0.02)._spiral()._punchcard()',
+    'note("c4 e4").gain(0.02)._punchcard()._spiral()',
+  ]) {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const before = images.length;
+    expectOk(await dispatch('evaluate', {
+      code,
+      meta: {
+        bufnr: 1, scope: 'buffer', autostart: false, should_hush: true,
+        fragment_context: 'buffer', session: 'default',
+      },
+    }), 'evaluate spiral order');
+    await waitFor(() => images.slice(before).some((image) => image.widget_type === '_spiral'
+      && image.source === 'canvas' && typeof image.path === 'string'), 'spiral frame', TIMEOUT_MS);
+    const spiral = images.slice(before).find((image) => image.widget_type === '_spiral');
+    spiralSizes.push(fs.statSync(spiral.path).size);
+  }
+  if (spiralSizes[0] <= 4096 || spiralSizes[1] <= 4096) {
+    throw new Error(`blank spiral frame: ${spiralSizes.join(', ')} bytes`);
+  }
+  if (spiralSizes[0] !== spiralSizes[1]) {
+    throw new Error(`spiral call order changed the frame: ${spiralSizes.join(', ')} bytes`);
+  }
+  console.log('PASS: spiral frame is non-blank in both call orders');
+
+  // Regression: a graphics call nested in stack(...) was truncated at its own
+  // call site, leaving the wrapper unclosed; its capture failed and no frame
+  // was emitted. Both nested calls must produce their own non-blank frame.
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  const stackCode = 'stack(note("c4 e4").gain(0.02)._pianoroll(), note("g4 b4").gain(0.02)._punchcard())';
+  const beforeStack = images.length;
+  expectOk(await dispatch('evaluate', {
+    code: stackCode,
+    meta: {
+      bufnr: 1, scope: 'buffer', autostart: false, should_hush: true,
+      fragment_context: 'buffer', session: 'default',
+    },
+  }), 'evaluate stack');
+  await waitFor(() => ['_pianoroll', '_punchcard'].every((type) => images.slice(beforeStack)
+    .some((image) => image.widget_type === type && image.source === 'canvas'
+      && typeof image.path === 'string')), 'two nested stack frames', TIMEOUT_MS);
+  const stackFrames = images.slice(beforeStack).filter((image) => image.source === 'canvas');
+  const stackTypes = new Set(stackFrames.map((image) => image.widget_type));
+  if (!stackTypes.has('_pianoroll') || !stackTypes.has('_punchcard')) {
+    throw new Error(`stack capture dropped a frame: ${[...stackTypes].join(', ')}`);
+  }
+  for (const frame of stackFrames) {
+    if (fs.statSync(frame.path).size <= 512) {
+      throw new Error(`blank ${frame.widget_type} frame from stack: ${fs.statSync(frame.path).size} bytes`);
+    }
+  }
+  console.log('PASS: both nested stack calls emit distinct non-blank frames');
+
+  // Regression: declarations are block-scoped in the REPL, so an isolated
+  // capture of `p._pianoroll()` failed with "p is not defined" and no keyed
+  // frame was emitted. The buffer's declarations must travel with each capture.
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  const varCode = 'const p = note("c4 e4").gain(0.02);\np._pianoroll()._punchcard()';
+  const beforeVar = images.length;
+  expectOk(await dispatch('evaluate', {
+    code: varCode,
+    meta: {
+      bufnr: 1, scope: 'buffer', autostart: false, should_hush: true,
+      fragment_context: 'buffer', session: 'default',
+    },
+  }), 'evaluate variable calls');
+  await waitFor(() => ['_pianoroll:0', '_punchcard:0'].every((key) => images.slice(beforeVar)
+    .some((image) => image.widget_key === key && image.source === 'canvas'
+      && typeof image.path === 'string')), 'two keyed variable frames', TIMEOUT_MS);
+  for (const key of ['_pianoroll:0', '_punchcard:0']) {
+    const frame = images.slice(beforeVar).find((image) => image.widget_key === key);
+    if (fs.statSync(frame.path).size <= 512) {
+      throw new Error(`blank ${key} frame from variable capture: ${fs.statSync(frame.path).size} bytes`);
+    }
+  }
+  console.log('PASS: variable-backed calls emit distinct non-blank keyed frames');
+
   if (evalErrors.length > 0) {
     throw new Error(`eval_error emitted: ${evalErrors.join(', ')}`);
   }

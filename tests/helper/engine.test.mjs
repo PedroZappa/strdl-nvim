@@ -257,15 +257,18 @@ export default [
         'the hidden page uses logical statement and call scanning');
       assert.ok(html.includes('const statements = logicalStatements(code);'),
         'combining uses logical statements, not physical lines');
-      assert.ok(html.includes('for (const call of findCalls(code, GRAPHIC_METHODS))'),
-        'widget capture scans whole-code call spans');
+      assert.ok(html.includes('const graphicCalls = findCalls(code, GRAPHIC_METHODS);')
+        && html.includes('for (const call of graphicCalls)'),
+      'widget capture scans whole-code call spans');
       assert.ok(html.includes('captureWidgetPatterns(visualCode)'),
         'visuals are captured from original lines with analyser ids, not the stacked code');
       assert.ok(html.includes('even when evaluation is refresh-only'),
         'per-widget patterns are also captured without an audio grant');
       assert.ok(!html.includes('} else {\n              globalThis.__strdlWidgetPatterns = {};'),
         'the refresh-only branch no longer discards per-widget patterns');
-      assert.ok(html.includes('const evaluated = await repl.evaluate(expression, false, false);'),
+      assert.ok(html.includes('repl.evaluate(captureExpression, false, false)'),
+        'captures carry buffer declarations into the isolated REPL block');
+      assert.ok(html.includes('const evaluated = await repl.evaluate(captureExpression, false, false);'),
         'capture uses the pattern returned by the evaluate call');
       assert.ok(html.includes("import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';"),
         'pianoroll imports the wrapper-parity helpers');

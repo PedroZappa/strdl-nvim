@@ -465,6 +465,67 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         }
         return options;
       };
+      /**
+       * Remove graphics-call wrappers from a captured expression.
+       *
+       * The hidden page paints its own widgets, so a captured pattern must be
+       * the bare pattern under the graphics calls. A wrapper left in the
+       * expression tags the haps for that widget and leaves the painter we
+       * attach for another widget with nothing visible to draw.
+       *
+       * @param {string} text Captured expression text.
+       * @param {number} textStart Absolute source offset where `text` begins.
+       * @param {object[]} calls Graphics calls inside `text`, in source order.
+       * @returns {string} Expression with the given calls removed.
+       */
+      const stripGraphicCalls = (text, textStart, calls) => {
+        let result = text;
+        for (const item of [...calls].reverse()) {
+          const from = item.start - textStart;
+          const to = item.end - textStart;
+          if (from >= 0 && to <= result.length) {
+            result = result.slice(0, from) + result.slice(to);
+          }
+        }
+        return result;
+      };
+      /**
+       * Close any delimiters left open by truncating a nested graphics call.
+       *
+       * Truncating at a call's own end keeps later transformations out of its
+       * capture, but a call inside `stack(...)` or another wrapper leaves that
+       * wrapper unclosed. Appending the missing closers makes the expression
+       * evaluable without changing the captured pattern.
+       *
+       * @param {string} text Captured expression text.
+       * @returns {string} Expression with unclosed delimiters balanced.
+       */
+      const balanceExpression = (text) => {
+        const openers = { ')': '(', ']': '[', '}': '{' };
+        const closers = { '(': ')', '[': ']', '{': '}' };
+        const stack = [];
+        let quote = null;
+        for (let index = 0; index < text.length; index++) {
+          const ch = text[index];
+          if (quote) {
+            if (ch === '\\') index++;
+            else if (ch === quote) quote = null;
+            continue;
+          }
+          if (ch === '"' || ch === "'") {
+            quote = ch;
+          } else if (closers[ch]) {
+            stack.push(ch);
+          } else if (openers[ch] && stack[stack.length - 1] === openers[ch]) {
+            stack.pop();
+          }
+        }
+        let result = text;
+        for (let index = stack.length - 1; index >= 0; index--) {
+          result += closers[stack[index]];
+        }
+        return result;
+      };
       const captureWidgetPatterns = async (code) => {
         const patterns = {};
         if (!repl || typeof repl.evaluate !== 'function') {
@@ -473,7 +534,15 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         const counts = {};
         // Calls can span several physical lines after LSP formatting, so scan
         // logical statements over the whole code instead of line by line.
-        for (const call of findCalls(code, GRAPHIC_METHODS)) {
+        const graphicCalls = findCalls(code, GRAPHIC_METHODS);
+        // The REPL evaluates each capture in its own block, so declarations
+        // from the buffer are not in scope. Carry them into every capture so
+        // variable-backed graphics calls can be evaluated.
+        const preamble = logicalStatements(code)
+          .map((statement) => statement.text.trim())
+          .filter((text) => /^(const|let|var|function|class)\b/.test(text))
+          .join('\n');
+        for (const call of graphicCalls) {
           const index = counts[call.name] || 0;
           counts[call.name] = index + 1;
           // The piano-roll reads call-site options, so a later `.color()` would
@@ -482,17 +551,29 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           // own tag, so evaluate only the pattern before the call and attach
           // our own painter below. Punchcard keeps later transformations
           // because its haps need them.
-          const upToCall = call.name === '_spiral'
+          const truncated = call.name === '_spiral'
             ? (call.start > call.statementStart
               ? call.statement.slice(0, call.start - call.statementStart)
               : call.statement.slice(0, call.end - call.statementStart))
             : call.name === '_pianoroll' || ANALYSER_METHODS.includes(call.name)
               ? call.statement.slice(0, call.end - call.statementStart)
               : call.statement;
-          const expression = upToCall.trim().replace(/[,;\s]+$/, '');
+          // A preceding widget wrapper tags haps for that widget, so the
+          // spiral painter would receive no visible haps. Drop any graphics
+          // call before the spiral; non-graphics transformations stay.
+          const statementLead = call.statement.length - call.statement.trimStart().length;
+          const earlier = call.name === '_spiral'
+            ? graphicCalls.filter((item) => item.statementStart === call.statementStart
+              && item.start < call.start)
+            : [];
+          const upToCall = earlier.length > 0
+            ? stripGraphicCalls(truncated, call.statementStart - statementLead, earlier)
+            : truncated;
+          const expression = balanceExpression(upToCall.trim().replace(/[,;\s]+$/, ''));
           const options = widgetOptions(call.args);
+          const captureExpression = preamble ? preamble + '\n' + expression : expression;
           try {
-            const evaluated = await repl.evaluate(expression, false, false);
+            const evaluated = await repl.evaluate(captureExpression, false, false);
             const pattern = evaluated || globalThis.__strdlPattern || repl.state?.pattern;
             if (pattern && typeof pattern.queryArc === 'function') {
               patterns[call.name + ':' + index] = { pattern, options };

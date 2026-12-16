@@ -133,6 +133,23 @@ local function native_img_available()
     and type(img.del) == 'function'
 end
 
+--- Read the native renderer's last placement outcome per frame.
+--
+-- Returns an empty table when the renderer or its status is unavailable. The
+-- map keys are `bufnr:widget_key` and values are short reasons such as
+-- `placed`, `offscreen` or `set_failed`. Read-only; no rendering is triggered.
+-- @return table Frame outcome map.
+-- @private
+local function native_img_outcomes()
+  local ok, status = pcall(function()
+    return require('strdl.visual.native_img').status()
+  end)
+  if not ok or type(status) ~= 'table' or type(status.frames) ~= 'table' then
+    return {}
+  end
+  return status.frames
+end
+
 --- List available inline image backends.
 -- @return string[] Backend names, empty when none is available.
 -- @see strdl.health.image_backend_guidance
@@ -245,8 +262,8 @@ end
 --
 -- Gathers Neovim version, ABI and parser state, configuration validity,
 -- protocol version, LSP command and version, Node/npm executables, runtime
--- status and consent, visual backends, editor conflicts and I/O settings. A
--- bootstrapped server path replaces the default command for inspection only;
+-- status and consent, visual backends and last frame outcomes, editor conflicts
+-- and I/O settings. A bootstrapped server path replaces the default command for inspection only;
 -- configuration and PATH are not modified. No telemetry is emitted.
 -- @return table A report consumed by `check()` and the health-report module.
 -- @see strdl.health.check
@@ -315,6 +332,7 @@ function M.report()
       enable = cfg.visual.enable,
       backends = image_backends(),
       image = image_backend_guidance(cfg),
+      frames = native_img_outcomes(),
     },
     conflicts = plugin_conflicts(),
     io = {
@@ -376,8 +394,8 @@ end
 -- Renders the report from `report()` through `vim.health`, covering Neovim
 -- support, config validity, ABI and parser queries, Node/npm, LSP and pin,
 -- editor conflicts, runtime helper and Chromium, handshake versions and
--- capabilities, visual backends and enabled I/O. Purely observational: no
--- installation, state mutation or telemetry occurs.
+-- capabilities, visual backends and last frame outcomes, and enabled I/O.
+-- Purely observational: no installation, state mutation or telemetry occurs.
 -- @see strdl.health.report
 function M.check()
   local report = M.report()
@@ -541,6 +559,16 @@ function M.check()
   vim_health.info('Image backends: ' .. table.concat(report.visual.backends, ', '))
   vim_health.info('Inline image backend: ' .. tostring(report.visual.image.configured)
     .. ' — ' .. report.visual.image.guidance)
+  local frame_notes = {}
+  for key, reason in pairs(report.visual.frames or {}) do
+    if reason ~= 'placed' then
+      frame_notes[#frame_notes + 1] = key .. '=' .. tostring(reason)
+    end
+  end
+  table.sort(frame_notes)
+  if #frame_notes > 0 then
+    vim_health.warn('Inline frames not placed: ' .. table.concat(frame_notes, ', '))
+  end
   vim_health.info('Visual mode: image-only inline; no text fallback and no visual windows')
   local enabled_exports = {}
   for _, kind in ipairs({ 'wav', 'png', 'events' }) do

@@ -17,8 +17,10 @@ mix two different boundaries in one walk. This wizard owns the denser cases.
 A real hidden-engine probe confirmed that chained, nested and stacked calls on
 one source line each produce a distinct `widget_key` such as `_pianoroll:0` and
 `_punchcard:0`. The editor renders each later call on its own display-only
-virtual line and places that call's frame below it; the source buffer is never
-edited. What a deterministic probe cannot prove is what the operator sees:
+virtual line, with Strudel syntax highlighting from the capture query (or a
+token-scan fallback), and places that call's frame below it; the source buffer
+is never edited. What a deterministic probe cannot prove is what the operator
+sees:
 whether both frames appear at all, whether the virtual line break and frame
 stay visually distinct, whether they overlap the next source line, and whether
 edits or scrolling move every frame with the row. This walk checks that boundary
@@ -118,6 +120,12 @@ human verdict as a pass condition.
 
 - **Only one frame appears:** per-occurrence keying collapsed the calls on one
   row. Report the case id and how many frames were visible.
+- **Space is reserved but no PNG appears:** run `:checkhealth strdl` and report
+  the `Inline frames not placed` line. `offscreen`, `no_buffer`, `set_failed`
+  and `suspended` are renderer-side causes. If the frame is reported as
+  `placed`, the PNG itself is blank: compare the emitted frame payloads for
+  the same pattern with the calls in the opposite order, and include the call
+  order in the report.
 - **Frames overlap or cover the next line:** the first operator M001 run found
   both piano rolls at the same screen row. `native_img` now puts each later call
   on a virtual line and its frame below that line, so re-walk M001 with
@@ -125,6 +133,11 @@ human verdict as a pass condition.
 - **Later calls still appear on the source row:** the virtual break uses a
   window-local conceal override that is restored when frames clear. Report the
   case id and whether `:set conceallevel?` changed during evaluation.
+- **A nested call breaks inside its container:** for a call inside `.add(...)`,
+  the virtual line must start at the enclosing call so the whole chained
+  segment moves together. Inside `stack(...)`, the break belongs just after the
+  comma separating the arguments, so the whole second argument moves to the new
+  line. Report the case id and the exact text shown on the virtual line.
 - **One frame keeps the previous case's pattern:** stale cache by widget key;
   note which frame was wrong after re-evaluation.
 - **Two identical calls show different patterns:** captured patterns were

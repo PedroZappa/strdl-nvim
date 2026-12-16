@@ -26,6 +26,8 @@ local state = {
   api = nil,
   images = {},
   reflows = {},
+  chunk_cache = {},
+  outcomes = {},
   refresh_pending = false,
   augroup = nil,
   send_wrapped = false,
@@ -70,6 +72,20 @@ end
 -- @private
 local function image_key(bufnr, widget_key)
   return tostring(bufnr) .. ':' .. tostring(widget_key or 'default')
+end
+
+--- Remember why a frame was or was not placed on screen.
+--
+-- Keeps a diagnostic reason per buffer and widget key so `:checkhealth strdl`
+-- can explain a frame whose space is reserved but whose PNG never appeared.
+-- Recording is purely observational: it never changes rendering or retry
+-- behavior. Reasons are `placed`, `offscreen`, `no_buffer`, `set_failed` and
+-- `suspended`.
+-- @param record table Image record being placed.
+-- @param reason string Short outcome reason.
+-- @private
+local function record_outcome(record, reason)
+  state.outcomes[image_key(record.bufnr, record.widget_key)] = reason
 end
 
 --- Report whether Neovim is running inside a tmux pane.
@@ -287,6 +303,230 @@ local function parse_widget_key(key)
   return nil, nil
 end
 
+--- Find the start column of the argument containing a call inside `stack(...)`.
+--
+-- For a `stack(...)` call, the display break belongs just after the comma that
+-- separates this argument from the previous one, so the whole argument moves
+-- to the virtual line. Commas inside nested brackets and quoted strings are
+-- ignored.
+-- @param line string Source line holding the call.
+-- @param open number One-based column of the enclosing opening parenthesis.
+-- @param dot number Zero-based column of the graphics call's dot.
+-- @return number|nil Zero-based column after the separating comma, or nil.
+-- @private
+local function argument_dot(line, open, dot)
+  local depth = 0
+  local quote = nil
+  local comma = nil
+  for pos = open + 1, dot do
+    local char = line:sub(pos, pos)
+    if quote then
+      if char == quote then
+        quote = nil
+      end
+    elseif char == '"' or char == "'" then
+      quote = char
+    elseif char == '(' or char == '[' or char == '{' then
+      depth = depth + 1
+    elseif char == ')' or char == ']' or char == '}' then
+      depth = depth - 1
+    elseif char == ',' and depth == 0 then
+      comma = pos
+    end
+  end
+  -- `pos` is one-based, so the character after the comma has zero-based
+  -- column equal to the comma's one-based index.
+  return comma
+end
+
+--- Find the display column where a graphics call's virtual line starts.
+--
+-- A graphics call nested in another call's arguments must move the whole
+-- enclosing segment to the new display line, not only the call itself. Scans
+-- left from the call's dot for the innermost unmatched `(`: a chained method
+-- such as `.add(...)` breaks at its dot, and a `stack(...)` call breaks after
+-- the comma before this argument. Other enclosing calls keep the nested
+-- call's own dot.
+-- @param line string Source line holding the call.
+-- @param dot number Zero-based column of the graphics call's dot.
+-- @return number Zero-based column where the virtual line starts.
+-- @private
+local function display_dot(line, dot)
+  local depth = 0
+  for index = dot, 1, -1 do
+    local char = line:sub(index, index)
+    if char == ')' then
+      depth = depth + 1
+    elseif char == '(' then
+      if depth > 0 then
+        depth = depth - 1
+      else
+        local name_end = index - 1
+        while name_end >= 1 and line:sub(name_end, name_end):match('[%w_]') do
+          name_end = name_end - 1
+        end
+        if line:sub(name_end, name_end) == '.' then
+          return name_end - 1
+        end
+        if line:sub(name_end + 1, index - 1) == 'stack' then
+          return argument_dot(line, index, dot) or dot
+        end
+        return dot
+      end
+    end
+  end
+  return dot
+end
+
+--- Build highlight chunks with a lightweight Strudel token scan.
+--
+-- Used when a Tree-sitter parser is unavailable. Strings, numbers and dotted
+-- method names get the same capture-based groups as the highlighting query;
+-- everything else stays unhighlighted.
+-- @param text string Source text to chunk.
+-- @return table[] `virt_text` chunks of `{ text }` or `{ text, hl_group }`.
+-- @private
+local function plain_chunks(text)
+  local chunks = {}
+  local pos = 1
+  while pos <= #text do
+    local quote = text:find('["\']', pos)
+    local digit = text:find('%d', pos)
+    local dotted = text:find('%.[%a_]', pos)
+    local start = nil
+    local kind = nil
+    if quote and (not start or quote < start) then
+      start, kind = quote, 'string'
+    end
+    if digit and (not start or digit < start) then
+      start, kind = digit, 'number'
+    end
+    if dotted and (not start or dotted < start) then
+      start, kind = dotted, 'method'
+    end
+    if not start then
+      chunks[#chunks + 1] = { text:sub(pos) }
+      break
+    end
+    if start > pos then
+      chunks[#chunks + 1] = { text:sub(pos, start - 1) }
+    end
+    if kind == 'string' then
+      local mark = text:sub(start, start)
+      local stop = start + 1
+      while stop <= #text do
+        if text:sub(stop, stop) == '\\' then
+          stop = stop + 2
+        elseif text:sub(stop, stop) == mark then
+          stop = stop + 1
+          break
+        else
+          stop = stop + 1
+        end
+      end
+      chunks[#chunks + 1] = { text:sub(start, stop - 1), '@string' }
+      pos = stop
+    elseif kind == 'number' then
+      local stop = start
+      while stop + 1 <= #text and text:sub(stop + 1, stop + 1):match('[%d%.]') do
+        stop = stop + 1
+      end
+      chunks[#chunks + 1] = { text:sub(start, stop), '@number' }
+      pos = stop + 1
+    else
+      local stop = start + 1
+      while stop + 1 <= #text and text:sub(stop + 1, stop + 1):match('[%w_]') do
+        stop = stop + 1
+      end
+      chunks[#chunks + 1] = { text:sub(start, start) }
+      chunks[#chunks + 1] = { text:sub(start + 1, stop), '@function.method' }
+      pos = stop + 1
+    end
+  end
+  return chunks
+end
+
+--- Build highlight chunks from the Strudel Tree-sitter query.
+-- @param bufnr bufnr Buffer parsed by the query.
+-- @param row number Zero-based source row.
+-- @param from number First highlighted column, zero-based and inclusive.
+-- @param to number Last highlighted column, zero-based and exclusive.
+-- @param line string Source line text.
+-- @return table[]|nil Chunks, or nil when the parser or query is unavailable.
+-- @private
+local function ts_chunks(bufnr, row, from, to, line)
+  local parser_ok, parser = pcall(vim.treesitter.get_parser, bufnr, 'strudel')
+  if not parser_ok or not parser then
+    return nil
+  end
+  local query_ok, query = pcall(vim.treesitter.query.get, 'strudel', 'highlights')
+  if not query_ok or not query then
+    return nil
+  end
+  local tree_ok, trees = pcall(function() return parser:parse() end)
+  local tree = tree_ok and trees and trees[1] or nil
+  if not tree then
+    return nil
+  end
+  local iter_ok, iterator = pcall(query.iter_captures, query, tree:root(), bufnr, 0, -1)
+  if not iter_ok then
+    return nil
+  end
+  local width = to - from
+  local groups = {}
+  local priorities = {}
+  for index = 1, width do
+    groups[index] = nil
+    priorities[index] = 0
+  end
+  for match_id, node, metadata in iterator do
+    local capture = query.captures[match_id]
+    local srow, scol, erow, ecol = node:range()
+    if capture and srow == row and erow == row then
+      local priority = tonumber(metadata and metadata.priority) or 0
+      for col = math.max(scol, from), math.min(ecol, to) - 1 do
+        local index = col - from + 1
+        if index >= 1 and index <= width and priority >= priorities[index] then
+          groups[index] = '@' .. capture
+          priorities[index] = priority
+        end
+      end
+    end
+  end
+  local chunks = {}
+  local index = 1
+  while index <= width do
+    local group = groups[index]
+    local stop = index
+    while stop + 1 <= width and groups[stop + 1] == group do
+      stop = stop + 1
+    end
+    local text = line:sub(from + index, from + stop)
+    chunks[#chunks + 1] = group and { text, group } or { text }
+    index = stop + 1
+  end
+  return chunks
+end
+
+--- Resolve highlighted virtual-text chunks for a source line segment.
+-- @param bufnr bufnr Buffer holding the source line.
+-- @param row number Zero-based source row.
+-- @param from number First column, zero-based and inclusive.
+-- @param to number Last column, zero-based and exclusive.
+-- @return table[] `virt_text` chunks covering the whole segment.
+-- @private
+local function line_chunks(bufnr, row, from, to)
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+  local key = table.concat({ tostring(bufnr), tostring(row), tostring(from), tostring(to), line }, ':')
+  if state.chunk_cache[key] then
+    return state.chunk_cache[key]
+  end
+  local chunks = ts_chunks(bufnr, row, from, to, line)
+    or plain_chunks(line:sub(from + 1, to))
+  state.chunk_cache[key] = chunks
+  return chunks
+end
+
 --- Build the display reflow for all frames on one source row.
 --
 -- Hides the source tail after the first call, renders each later call on a
@@ -332,6 +572,10 @@ local function build_reflow(bufnr, row)
     matched[#matched + 1] = { record = record, call = call }
   end
   table.sort(matched, function(a, b) return a.call.dot < b.call.dot end)
+  local dots = {}
+  for _, item in ipairs(matched) do
+    dots[item] = display_dot(line, item.call.dot)
+  end
 
   local virt_lines = {}
   local offsets = {}
@@ -344,10 +588,8 @@ local function build_reflow(bufnr, row)
     if index < #matched then
       local next_item = matched[index + 1]
       local following = matched[index + 2]
-      local stop = following and following.call.dot or #line
-      virt_lines[#virt_lines + 1] = {
-        { line:sub(next_item.call.dot + 1, stop), 'None' },
-      }
+      local stop = following and dots[following] or #line
+      virt_lines[#virt_lines + 1] = line_chunks(bufnr, row, dots[next_item], stop)
     end
   end
 
@@ -362,7 +604,7 @@ local function build_reflow(bufnr, row)
     virt_lines_above = false,
     priority = 200,
   })
-  reflow.conceal_mark = vim.api.nvim_buf_set_extmark(bufnr, NS, row, matched[2].call.dot, {
+  reflow.conceal_mark = vim.api.nvim_buf_set_extmark(bufnr, NS, row, dots[matched[2]], {
     id = reflow.conceal_mark,
     end_col = #line,
     conceal = ' ',
@@ -544,17 +786,20 @@ end
 -- @private
 local function apply(record)
   if state.suspended then
+    record_outcome(record, 'suspended')
     return true
   end
   local offset = reflow_offset(record)
   local source_row = reserve_rows(record, record.reflow_key == nil)
   if not source_row then
+    record_outcome(record, 'no_buffer')
     return false
   end
   local geometry = placement(record.bufnr, source_row, record.width, record.height, offset)
   if not geometry then
     -- The source line is scrolled out of the window. Remove any placement that
     -- is still on screen, but keep the frame so a later scroll can restore it.
+    record_outcome(record, 'offscreen')
     if record.id and M.available() then
       pcall(state.api.del, record.id)
     end
@@ -567,19 +812,23 @@ local function apply(record)
   -- the previous one deleted. Unchanged frames only need a reposition.
   if record.id and record.sent_bytes == record.bytes then
     if pcall(state.api.set, record.id, geometry) then
+      record_outcome(record, 'placed')
       return true
     end
+    record_outcome(record, 'set_failed')
     release_rows(record)
     return false
   end
   local ok, id = pcall(state.api.set, record.bytes, geometry)
   if not ok or type(id) ~= 'number' then
+    record_outcome(record, 'set_failed')
     release_rows(record)
     return false
   end
   local previous = record.id
   record.id = id
   record.sent_bytes = record.bytes
+  record_outcome(record, 'placed')
   if previous then
     pcall(state.api.del, previous)
   end
@@ -684,6 +933,7 @@ function M.clear(bufnr, widget_key)
   local reflow_row = record and current_row(record) or nil
   local had_reflow = reflow_row ~= nil and state.reflows[reflow_key(record.bufnr, reflow_row)] ~= nil
   state.images[key] = nil
+  state.outcomes[key] = nil
   if record then
     release_rows(record)
     if record.id and M.available() then
@@ -718,6 +968,8 @@ function M.clear_all()
     end
   end
   state.images = {}
+  state.outcomes = {}
+  state.chunk_cache = {}
 end
 
 --- Re-apply every valid cached frame.
@@ -841,12 +1093,22 @@ function M.shutdown()
 end
 
 --- Report native image backend state.
--- @return table Status with `enable`, `available` and `images` (cached count).
+--
+-- Includes `frames`, a map from `bufnr:widget_key` to the last placement
+-- outcome (`placed`, `offscreen`, `no_buffer`, `set_failed` or `suspended`), so
+-- a reserved frame with no visible PNG can be diagnosed. Read-only.
+-- @return table Status with `enable`, `available`, `images` (cached count) and
+--   `frames` (last outcome per cached frame).
 function M.status()
+  local frames = {}
+  for key, reason in pairs(state.outcomes) do
+    frames[key] = reason
+  end
   return {
     enable = state.enabled,
     available = M.available(),
     images = vim.tbl_count(state.images),
+    frames = frames,
   }
 end
 

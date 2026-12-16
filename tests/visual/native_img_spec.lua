@@ -117,6 +117,8 @@ test.run('native render places, updates and clears an inline image', function()
   test.eq(calls[1].opts.height, 3, '60px maps to 3 cells')
   test.eq(calls[2].kind, 'update', 'later frame updates the same image in place')
   test.eq(native.status().images, 1, 'one image tracked')
+  test.eq(native.status().frames[tostring(bufnr) .. ':_pianoroll:0'], 'placed',
+    'placed frame outcome is reported')
   test.eq(native.clear(bufnr, '_pianoroll:0'), true, 'image cleared')
   test.eq(calls[3].kind, 'delete', 'clear deletes the native image')
   test.eq(native.status().images, 0, 'no images remain')
@@ -191,8 +193,18 @@ test.run('several frames on one source row stack without overlap', function()
   test.ok(reflow ~= nil, 'a reflow extmark renders the later call on a virtual line')
   test.eq(reflow[2], 0, 'the reflow anchors to the source row')
   test.eq(#reflow[4].virt_lines, 7, 'three frame rows, one call line, three frame rows')
-  local call_text = reflow[4].virt_lines[4][1][1]
-  test.ok(call_text:find('_punchcard', 1, true) ~= nil, 'the second call renders on its own virtual line')
+  local call_line = reflow[4].virt_lines[4]
+  local call_text = ''
+  local has_method_highlight = false
+  for _, chunk in ipairs(call_line) do
+    call_text = call_text .. (chunk[1] or '')
+    test.ok(chunk[2] ~= 'None', 'virtual code chunks never use the placeholder highlight')
+    if chunk[2] == '@function.method' then
+      has_method_highlight = true
+    end
+  end
+  test.eq(call_text, '._punchcard()', 'the second call renders on its own virtual line')
+  test.ok(has_method_highlight, 'the virtual call name keeps syntax highlighting')
 
   -- Repositioning after a refresh must keep the same layout.
   with_screenpos(4, function()
@@ -210,6 +222,100 @@ test.run('several frames on one source row stack without overlap', function()
   native.clear(bufnr, '_punchcard:0')
   test.eq(#vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true }), 1,
     'clearing one call removes the reflow extmarks')
+  native.clear_all()
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- A nested graphics call starts its virtual line at the enclosing call.
+test.run('a nested call keeps its enclosing chain on the virtual line', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local source = 'note("c4 e4").gain(0.02)._pianoroll().add(note("g4 b4").gain(0.02)._pianoroll())'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { source, 'next line' })
+  with_screenpos(4, function()
+    test.eq(native.render(bufnr, 0, {
+      path = png('a'), pixel_width = 500, pixel_height = 60, widget_key = '_pianoroll:0',
+    }), true, 'first call renders')
+    test.eq(native.render(bufnr, 0, {
+      path = png('b'), pixel_width = 500, pixel_height = 60, widget_key = '_pianoroll:1',
+    }), true, 'nested call renders')
+  end)
+  test.eq(calls[1].opts.row, 5, 'first frame sits below the source line')
+  test.eq(calls[2].opts.row, 9, 'second frame sits below the virtual call line')
+  local ns = vim.api.nvim_get_namespaces().strdl_native_img
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  local call_text = nil
+  local conceal_col = nil
+  for _, mark in ipairs(marks) do
+    if mark[4].conceal == ' ' then
+      conceal_col = mark[3]
+    end
+    for _, virtual in ipairs(mark[4].virt_lines or {}) do
+      local text = ''
+      for _, chunk in ipairs(virtual) do
+        text = text .. (chunk[1] or '')
+      end
+      if text:find('.add(', 1, true) then
+        call_text = text
+      end
+    end
+  end
+  test.eq(call_text, '.add(note("g4 b4").gain(0.02)._pianoroll())',
+    'the whole enclosing call moves to the virtual line')
+  local add_dot = source:find('.add(', 1, true) - 1
+  test.eq(conceal_col, add_dot, 'the source tail conceals from the enclosing call')
+  test.eq(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)[1], source,
+    'the source buffer is unchanged')
+  native.clear_all()
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- A stack argument starts its virtual line right after the separating comma.
+test.run('a stack argument breaks after its separating comma', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local source = 'stack(note("c4 e4").gain(0.02)._pianoroll(), note("g4 b4").gain(0.02)._punchcard())'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { source, 'next line' })
+  with_screenpos(4, function()
+    test.eq(native.render(bufnr, 0, {
+      path = png('a'), pixel_width = 500, pixel_height = 60, widget_key = '_pianoroll:0',
+    }), true, 'first stack call renders')
+    test.eq(native.render(bufnr, 0, {
+      path = png('b'), pixel_width = 500, pixel_height = 60, widget_key = '_punchcard:0',
+    }), true, 'second stack call renders')
+  end)
+  test.eq(calls[1].opts.row, 5, 'first frame sits below the source line')
+  test.eq(calls[2].opts.row, 9, 'second frame sits below its virtual argument line')
+  local ns = vim.api.nvim_get_namespaces().strdl_native_img
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+  local call_text = nil
+  local conceal_col = nil
+  for _, mark in ipairs(marks) do
+    if mark[4].conceal == ' ' then
+      conceal_col = mark[3]
+    end
+    for _, virtual in ipairs(mark[4].virt_lines or {}) do
+      local text = ''
+      for _, chunk in ipairs(virtual) do
+        text = text .. (chunk[1] or '')
+      end
+      if text:find('_punchcard()', 1, true) then
+        call_text = text
+      end
+    end
+  end
+  test.eq(call_text, ' note("g4 b4").gain(0.02)._punchcard())',
+    'the second argument moves to the virtual line after the comma')
+  test.eq(conceal_col, source:find(', note(', 1, true),
+    'the source tail conceals from the comma onwards')
+  test.eq(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)[1], source,
+    'the source buffer is unchanged')
   native.clear_all()
   native.shutdown()
   vim.api.nvim_buf_delete(bufnr, { force = true })
@@ -374,11 +480,15 @@ test.run('off-screen widgets stay tracked and place after scrolling', function()
   end)
   test.eq(#calls, 0, 'no image send while the source line is off-screen')
   test.eq(native.status().images, 1, 'off-screen frame remains tracked')
+  test.eq(native.status().frames[tostring(bufnr) .. ':offscreen'], 'offscreen',
+    'withheld frame outcome is reported')
   with_screenpos(5, function()
     native.refresh()
   end)
   test.eq(#calls, 1, 'scroll refresh places the tracked frame')
   test.eq(calls[1].kind, 'create', 'the frame is transmitted when it becomes visible')
+  test.eq(native.status().frames[tostring(bufnr) .. ':offscreen'], 'placed',
+    'frame outcome becomes placed when it scrolls into view')
   with_screenpos(0, function()
     native.refresh()
   end)
@@ -388,6 +498,33 @@ test.run('off-screen widgets stay tracked and place after scrolling', function()
   end)
   test.eq(calls[3].kind, 'create', 'scrolling back restores the frame')
   native.clear_all()
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- A rejected backend call records a set_failed outcome without changing retry behavior.
+test.run('a failed image send records a set_failed outcome', function()
+  native.shutdown()
+  local attempts = 0
+  local failing_api = {
+    set = function()
+      attempts = attempts + 1
+      error('vim:E599: image placement rejected')
+    end,
+    del = function() return true end,
+  }
+  native.setup({ backend = 'vim.ui.img' }, failing_api)
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local key = tostring(bufnr) .. ':rejected'
+  with_screenpos(4, function()
+    test.eq(native.render(bufnr, 0, { path = png(), widget_key = 'rejected' }), false,
+      'a failed send still reports a render failure')
+  end)
+  test.eq(attempts, 1, 'one send was attempted')
+  test.eq(native.status().frames[key], 'set_failed', 'send failure outcome is reported')
+  test.eq(native.status().images, 0, 'failed frame is not cached')
+  test.eq(native.clear(bufnr, 'rejected'), false, 'clearing an uncached frame is safe')
+  test.eq(native.status().frames[key], nil, 'clearing removes the outcome')
   native.shutdown()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
