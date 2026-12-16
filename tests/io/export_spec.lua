@@ -229,7 +229,9 @@ test.run('export containment follows symlinks inside the root', function()
   local outside = vim.fn.tempname() .. '-outside'
   vim.fn.mkdir(outside, 'p')
   local link = sink:path('link')
-  local linked = vim.uv.fs_symlink(outside, link)
+  -- A directory target needs the `dir` flag on Windows; without it libuv
+  -- creates a file symlink whose realpath does not resolve the escape.
+  local linked = vim.uv.fs_symlink(outside, link, { dir = true })
   if not linked then
     vim.fn.delete(outside, 'rf')
     sink:close()
@@ -253,7 +255,7 @@ test.run('export containment follows symlinks inside the root', function()
   local inner = sink:path('inner')
   vim.fn.mkdir(inner, 'p')
   local inner_link = sink:path('inner-link')
-  local inner_linked = vim.uv.fs_symlink(inner, inner_link)
+  local inner_linked = vim.uv.fs_symlink(inner, inner_link, { dir = true })
   test.ok(inner_linked, 'an in-root symlink was created')
   local allowed_err
   export.wav({ path = vim.fs.joinpath(inner_link, 'allowed.wav') }, function(err)

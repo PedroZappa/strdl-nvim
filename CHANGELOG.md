@@ -340,6 +340,8 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- The advisory Windows symlink test now creates directory links with libuv's `dir` flag, so its realpath resolves outside the export root on Windows and the containment check refuses the escape. Run `49897561478` records the failure; `docs/TEST_PLAN.md` records the fix.
+- The advisory LuaLS job now prints `VIMRUNTIME` with `lua io.write(vim.env.VIMRUNTIME or "")` instead of headless `:echo`, which produced an empty value and made LuaLS fail to start. A release spec guards the command form.
 - `scripts/nvim-dev.sh` now converts Git Bash MSYS paths with `cygpath` before handing them to native Windows Neovim. Run `49890215585` had all required jobs green and one Windows failure: the dev launcher passed `/d/a/...` and `/tmp/...` paths that Neovim could not open. The POSIX path passes through unchanged; a failures-first spec guards the conversion and `docs/TEST_PLAN.md` records the dispatch.
 - Persistence names are now confined to the sessions directory. `strdl.persistence.path/save/load/delete` reject names containing separators, `..` segments or characters outside `[%w_%-%.]`, so an explicit `strdl.session.save(name, state)` cannot write or remove a JSON file outside `stdpath('data')/strdl/sessions`. A failures-first session spec covers write, read, delete and path refusal.
 - Exports now stay inside `runtime.io.export.dir` through symlinks as well as lexical paths. Both the Lua gate and the helper resolve symlinks in the nearest existing ancestor before the containment check; a symlink planted inside the export directory can no longer redirect a WAV/PNG/events write outside it, while an in-root symlink still works. Failures-first Lua and Node specs cover both cases.

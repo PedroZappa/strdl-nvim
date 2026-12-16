@@ -233,6 +233,10 @@ test.run('CI workflow pins the required matrix and stays deterministic', functio
     'CI has no inline env assignment that PowerShell cannot parse')
   test.ok(windows:find('shell: bash', 1, true) ~= nil,
     'advisory Windows job uses the POSIX toolchain for make recipes')
+  test.ok(workflow:find('lua io.write(vim.env.VIMRUNTIME', 1, true) ~= nil,
+    'LuaLS job writes the Neovim runtime to stdout')
+  test.eq(workflow:find('echo $VIMRUNTIME', 1, true), nil,
+    'LuaLS job does not treat headless echo messages as stdout')
 
   test.ok(required:find('continue-on-error: true', 1, true) == nil, 'required jobs cannot be advisory')
   test.ok(required:find("github.event.inputs.advisory == 'true'", 1, true) == nil, 'required jobs are always on')

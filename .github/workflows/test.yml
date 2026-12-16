@@ -134,7 +134,7 @@ jobs:
       - name: Diagnose with LuaLS
         run: |
           set -u
-          runtime=$(nvim --headless -c 'echo $VIMRUNTIME' -c 'qa!' 2>/dev/null | tail -n 1)
+          runtime=$(nvim --headless --clean -c 'lua io.write(vim.env.VIMRUNTIME or "")' -c 'qa!' 2>/dev/null | tail -n 1)
           echo "Using VIMRUNTIME=$runtime"
           VIMRUNTIME="$runtime" "$RUNNER_TEMP/luals/bin/lua-language-server" \
             --check . --checklevel=Warning --logpath="$RUNNER_TEMP/luals/log" \

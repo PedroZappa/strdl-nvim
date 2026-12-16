@@ -1365,6 +1365,8 @@ sink compare with the `/` separator emitted by `vim.fs.normalize`; the Node
 child tests import through `pathToFileURL`; and the three path assertions
 normalise separators before comparison. `NO_COLOR=1 make verify` afterwards
 passed 805 checks across 55 specs with docs-check and health green. No Windows
+verdict for those fixes existed at that point.
+
 A third dispatch, GitHub Actions run `49890215585` at commit `fe446b4`, had all
 four required jobs and the nightly/Node 26 advisory jobs green. The Windows job
 (`153748904379`) ran the gate in 58 seconds with 790 of 791 checks passing; the
@@ -1377,6 +1379,20 @@ the conversion is wired into the launcher; `NO_COLOR=1 make verify` passed 806
 checks across 55 specs locally afterwards. A final Windows verdict for this last
 fix does not exist yet; another advisory dispatch with `advisory=true` requires
 operator approval.
+
+A fourth dispatch, run `49897561478` at commit `be8283a`, had all four required
+jobs and the nightly/Node 26 advisory jobs green. Two advisory jobs failed. The
+Windows job (`153775111736`) ran the full gate with one failure,
+`export containment follows symlinks inside the root`: the fixture created a
+directory symlink without libuv's `dir` flag, so Windows made a file symlink
+whose realpath did not resolve outside the export root. Both symlink fixtures
+now pass `{ dir = true }`. The new LuaLS job (`153775111830`) failed at
+`Diagnose with LuaLS` with `Using VIMRUNTIME=` empty: `:echo $VIMRUNTIME` writes
+headless messages, not stdout. It now reads stdout through
+`lua io.write(vim.env.VIMRUNTIME or "")`, and `tests/unit/release_spec.lua`
+asserts the form. Neither advisory job gates the required matrix. Both fixes
+are local so far; a fresh advisory dispatch is needed for a new Windows and
+LuaLS verdict.
 
 ## Performance measurement procedure (advisory — not a hard CI gate)
 
