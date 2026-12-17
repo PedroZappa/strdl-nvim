@@ -104,6 +104,8 @@ With lazy.nvim:
     'PedroZappa/strdl-nvim',
     -- ftdetect must run before FileType; avoid lazy-loading on FileType.
     lazy = false,
+    -- Helper deps are gitignored; lazy runs build on install and update.
+    build = 'npm ci --prefix runtime-helper',
     opts = {},
   }
 <
@@ -119,6 +121,13 @@ Install the language server separately:
 >sh
   npm install --global strudel-lsp-server@1.5.0
 <
+
+The hidden runtime needs its own Node dependencies. The lazy spec above
+installs them with build; otherwise run npm ci --prefix runtime-helper from
+the plugin directory, or make install-runtime in a source checkout.
+:StrdlBootstrap installs only the language server and parser. A local Chromium
+on PATH is also required for the hidden engine; editing, Tree-sitter, LSP and
+the sidebar work without it.
 
 Run :StrdlHealth (an alias of ":checkhealth strdl") after setup. Helper
 startup is lazy: opening a buffer attaches Tree-sitter and LSP without
@@ -1288,8 +1297,9 @@ Run :StrdlHealth, or ":checkhealth strdl".
 
 Checks include Neovim version, Tree-sitter ABI, parser path/version, query
 availability, Node/npm versions, server executable/version, LSP attach state,
-local helper presence and hidden-Chromium executable candidates, runtime state
-and the full negotiated handshake when available, autoplay consent state,
+local helper presence, helper dependency presence for the headless runtime,
+and hidden-Chromium executable candidates, runtime state and the full
+negotiated handshake when available, autoplay consent state,
 vim.ui.img availability and setup guidance (no text fallback or visual
 windows), Telescope availability, snippet directories,
 project config validity, and plugin conflicts.

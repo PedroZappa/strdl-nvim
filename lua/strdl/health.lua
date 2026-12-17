@@ -124,6 +124,25 @@ local function find_chromium()
   return nil
 end
 
+--- List helper Node packages that are absent from the plugin checkout.
+--
+-- Reads package manifests without loading modules, spawning processes or
+-- contacting the network. Only `playwright-core` is needed by the Node helper;
+-- the Strudel and Hydra packages are vendored under `public/vendor/` and travel
+-- with the repository.
+---@param plugin_root string Directory containing `runtime-helper/`.
+---@return string[] Names of missing helper packages.
+---@private
+local function missing_helper_deps(plugin_root)
+  local missing = {}
+  local manifest = vim.fs.joinpath(plugin_root, 'runtime-helper', 'node_modules',
+    'playwright-core', 'package.json')
+  if vim.fn.filereadable(manifest) ~= 1 then
+    missing[#missing + 1] = 'playwright-core'
+  end
+  return missing
+end
+
 --- Check whether Neovim's native image API is usable.
 ---@return boolean True when `vim.ui.img` exposes both `set` and `del`.
 ---@private
@@ -262,9 +281,10 @@ end
 --
 -- Gathers Neovim version, ABI and parser state, configuration validity,
 -- protocol version, LSP command and version, Node/npm executables, runtime
--- status and consent, visual backends and last frame outcomes, editor conflicts
--- and I/O settings. A bootstrapped server path replaces the default command for inspection only;
--- configuration and PATH are not modified. No telemetry is emitted.
+-- status, helper dependency presence, consent, visual backends and last frame
+-- outcomes, editor conflicts and I/O settings. A bootstrapped server path
+-- replaces the default command for inspection only; configuration and PATH are
+-- not modified. No telemetry is emitted.
 ---@return table A report consumed by `check()` and the health-report module.
 ---@see strdl.health.check
 function M.report()
@@ -272,7 +292,9 @@ function M.report()
   local parser = ts.status()
   local session = runtime.instance()
   local session_status = session and session:status() or nil
-  local helper_path = vim.fs.joinpath(ts.plugin_root(), 'runtime-helper', 'index.mjs')
+  local plugin_root = ts.plugin_root()
+  local helper_path = vim.fs.joinpath(plugin_root, 'runtime-helper', 'index.mjs')
+  local helper_deps_missing = missing_helper_deps(plugin_root)
   local lsp_cmd = vim.deepcopy(cfg.lsp.cmd)
   if lsp_cmd[1] == 'strudel-lsp-server' then
     local bootstrapped = bootstrap.lsp_bin()
@@ -325,6 +347,8 @@ function M.report()
       last_error = session_status and session_status.last_error or nil,
       helper_path = helper_path,
       helper_present = vim.fn.filereadable(helper_path) == 1,
+      helper_deps_missing = helper_deps_missing,
+      helper_deps_ready = #helper_deps_missing == 0,
       hidden_chromium = find_chromium(),
       consent = consent_state(cfg),
     },
@@ -393,8 +417,9 @@ end
 --
 -- Renders the report from `report()` through `vim.health`, covering Neovim
 -- support, config validity, ABI and parser queries, Node/npm, LSP and pin,
--- editor conflicts, runtime helper and Chromium, handshake versions and
--- capabilities, visual backends and last frame outcomes, and enabled I/O.
+-- editor conflicts, runtime helper, helper dependencies and Chromium, handshake
+-- versions and capabilities, visual backends and last frame outcomes, and
+-- enabled I/O.
 -- Purely observational: no installation, state mutation or telemetry occurs.
 ---@see strdl.health.report
 ---@return nil Nothing; the function acts through side effects.
@@ -503,6 +528,16 @@ function M.check()
     vim_health.ok('Local runtime helper file is present')
   else
     vim_health.warn('Local runtime helper is missing')
+  end
+  if report.runtime.enable and report.runtime.provider == 'headless' then
+    if report.runtime.helper_deps_ready then
+      vim_health.ok('Hidden runtime helper dependencies are installed')
+    else
+      vim_health.warn('Missing hidden runtime helper dependencies: '
+        .. table.concat(report.runtime.helper_deps_missing, ', ')
+        .. '. Run "npm ci --prefix runtime-helper" (or "make install-runtime")'
+        .. ' in the plugin directory')
+    end
   end
   if report.runtime.hidden_chromium then
     vim_health.ok('Hidden Chromium candidate: ' .. report.runtime.hidden_chromium)

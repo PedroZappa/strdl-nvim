@@ -81,6 +81,9 @@ With lazy.nvim:
   'PedroZappa/strdl-nvim',
   -- ftdetect must run before FileType; do not lazy-load on FileType alone.
   lazy = false,
+  -- lazy runs build on install and update. Helper deps are gitignored, so a
+  -- plain clone cannot start the hidden Chromium runtime.
+  build = 'npm ci --prefix runtime-helper',
   opts = { config_version = 1 },
 }
 ```
@@ -90,6 +93,7 @@ With packer.nvim:
 ```lua
 use({
   'PedroZappa/strdl-nvim',
+  run = 'npm ci --prefix runtime-helper',
   config = function()
     require('strdl').setup({ config_version = 1 })
   end,
@@ -107,6 +111,15 @@ touching global npm. An existing ABI 15 parser is detected automatically; to
 build the pinned one set `parser.auto_install = true` or call
 `require('strdl.ts').install()`. Nothing is downloaded or built during
 `setup()`, and audio still needs `:StrdlEnableAudio` each session.
+
+The `build` / `run` steps above install the hidden-runtime Node dependencies
+from `runtime-helper/package-lock.json` on install and update. Without them,
+run one command from the plugin directory: `npm ci --prefix runtime-helper`
+(or `make install-runtime` in a source checkout). `:StrdlBootstrap` covers only
+the language server and parser; it never installs helper dependencies. The
+hidden runtime also needs a local Chromium on `PATH`. Editing, Tree-sitter,
+LSP, the sidebar, and the offline reference work without any of it. Run
+`:checkhealth strdl` to see missing helper dependencies before the first set.
 
 Installing from a source checkout (helper dependencies, vendored assets, help
 tags) and running the test suite are covered in

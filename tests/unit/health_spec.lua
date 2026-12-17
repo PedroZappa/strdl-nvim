@@ -39,6 +39,31 @@ test.run('health report has stable fields', function()
   test.eq(type(report.visual.frames), 'table', 'last frame outcomes are reported')
 end)
 
+test.run('health report detects missing helper dependencies', function()
+  local ts = require('strdl.ts')
+  local original_root = ts.plugin_root
+
+  local installed_root = vim.fn.tempname() .. '-strdl-deps-installed'
+  local package_dir = installed_root .. '/runtime-helper/node_modules/playwright-core'
+  vim.fn.mkdir(package_dir, 'p')
+  local manifest = io.open(package_dir .. '/package.json', 'w')
+  manifest:write('{}')
+  manifest:close()
+  rawset(ts, 'plugin_root', function() return installed_root end)
+  local installed = health.report()
+  rawset(ts, 'plugin_root', original_root)
+  test.eq(installed.runtime.helper_deps_ready, true, 'installed deps are ready')
+  test.eq(#installed.runtime.helper_deps_missing, 0, 'nothing is missing')
+
+  local empty_root = vim.fn.tempname() .. '-strdl-deps-empty'
+  vim.fn.mkdir(empty_root .. '/runtime-helper', 'p')
+  rawset(ts, 'plugin_root', function() return empty_root end)
+  local missing = health.report()
+  rawset(ts, 'plugin_root', original_root)
+  test.eq(missing.runtime.helper_deps_ready, false, 'missing deps are reported')
+  test.eq(missing.runtime.helper_deps_missing[1], 'playwright-core', 'missing package is named')
+end)
+
 test.run('health reports the configured LSP command without probing --version', function()
   local fixture = root .. '/tests/fixtures/lsp/dev-server/server.js'
   require('strdl.config').setup({
@@ -160,6 +185,62 @@ test.run('health flags version mismatches with recovery guidance', function()
   local text = table.concat(messages, '\n')
   test.ok(checked, 'health.check should not throw')
   test.ok(text:find('re%-run :StrdlBootstrap', 1, false) ~= nil, 'recovery guidance is printed')
+end)
+
+test.run('checkhealth warns about missing helper dependencies', function()
+  local original_report = health.report
+  rawset(health, 'report', function()
+    local report = original_report()
+    report.runtime.enable = true
+    report.runtime.provider = 'headless'
+    report.runtime.helper_deps_ready = false
+    report.runtime.helper_deps_missing = { 'playwright-core' }
+    return report
+  end)
+  local messages = {}
+  local original_health = vim.health
+  vim.health = {
+    start = function() end,
+    ok = function() end,
+    warn = function(message) messages[#messages + 1] = message end,
+    error = function() end,
+    info = function() end,
+  }
+  local checked, err = pcall(health.check)
+  vim.health = original_health
+  rawset(health, 'report', original_report)
+  test.ok(checked, 'health.check should not throw: ' .. tostring(err))
+  local text = table.concat(messages, '\n')
+  test.ok(text:find('Missing hidden runtime helper dependencies: playwright-core', 1, true) ~= nil,
+    'missing deps are named')
+  test.ok(text:find('npm ci %-%-prefix runtime%-helper', 1, false) ~= nil,
+    'install command is printed')
+end)
+
+test.run('checkhealth ignores helper deps when the runtime is disabled', function()
+  local original_report = health.report
+  rawset(health, 'report', function()
+    local report = original_report()
+    report.runtime.enable = false
+    report.runtime.helper_deps_ready = false
+    report.runtime.helper_deps_missing = { 'playwright-core' }
+    return report
+  end)
+  local messages = {}
+  local original_health = vim.health
+  vim.health = {
+    start = function() end,
+    ok = function() end,
+    warn = function(message) messages[#messages + 1] = message end,
+    error = function() end,
+    info = function() end,
+  }
+  local checked, err = pcall(health.check)
+  vim.health = original_health
+  rawset(health, 'report', original_report)
+  test.ok(checked, 'health.check should not throw: ' .. tostring(err))
+  test.eq(table.concat(messages, '\n'):find('Missing hidden runtime helper dependencies', 1, true),
+    nil, 'editing-only users are not warned')
 end)
 
 test.run('health flags unresolved handshake versions', function()

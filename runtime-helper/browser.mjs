@@ -345,7 +345,8 @@ export async function createBrowser(options = {}) {
  *
  * @returns {Callable} An async launcher accepting Playwright launch options and
  *   resolving to a browser handle.
- * @throws {Error} If `playwright-core` cannot be imported.
+ * @throws {Error} If `playwright-core` cannot be imported; the message names the
+ *   command that installs the helper dependencies.
  * @private
  */
 function defaultChromiumFactory() {
@@ -360,7 +361,8 @@ function defaultChromiumFactory() {
     try {
       playwright = await import('playwright-core');
     } catch {
-      throw new Error('playwright-core is not installed');
+      throw new Error('playwright-core is not installed; run "npm ci --prefix runtime-helper" '
+        + '(or "make install-runtime") in the plugin directory to install helper dependencies');
     }
     return /** @type {Promise<BrowserHandle>} */ (
       /** @type {unknown} */ (playwright.chromium.launch(launchOptions)));

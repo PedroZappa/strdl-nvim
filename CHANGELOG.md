@@ -3,6 +3,16 @@
 All notable changes to `strdl.nvim` are recorded here. `v0.1.0` was tagged and
 published on 2026-11-30 at release commit `e330338`.
 
+## [1.0.1] - 2026-12-17
+
+### Fixed
+
+- A fresh install can now tell why the hidden runtime cannot start: a missing
+  `playwright-core` names the install command, `:checkhealth strdl` reports
+  missing helper dependencies before the first set, and the lazy and packer
+  recipes install them on install and update. `:StrdlBootstrap` and `setup()`
+  are unchanged; helper provisioning stays opt-in.
+
 ## Unreleased
 
 > **Scope note:** these entries were accumulated during the v1.0.0 development

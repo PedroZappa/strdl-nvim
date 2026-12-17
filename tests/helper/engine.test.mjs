@@ -3,10 +3,12 @@
  *
  * Static assertions check that the hidden page reports Strudel evaluation
  * errors, registers upstream sample maps and implements per-widget visual
- * capture with option-derived windows and analyser ids. Runtime specs inject
- * fake engines, pages and Chromium factories into `makeDispatcher()` and
- * `makeBrowser()` so consent, session state, request coalescing, control
- * validation, I/O gating and headless launch options are verified without a
+ * capture with option-derived windows and analyser ids, and that a missing
+ * Playwright install names the command that installs helper dependencies.
+ * Runtime specs inject fake engines, pages and Chromium factories into
+ * `makeDispatcher()` and `makeBrowser()` so consent, session state, request
+ * coalescing, control validation, I/O gating and headless launch options are
+ * verified without a
  * visible window, real LSP server or external network. The sole HTTP request
  * here targets the loopback server the browser helper starts and stops itself.
  *
@@ -352,6 +354,19 @@ async function flush() {
 }
 
 export default [
+  {
+    name: 'missing Playwright names the helper install command',
+    async fn() {
+      const source = readFileSync(
+        new URL('../../runtime-helper/browser.mjs', import.meta.url), 'utf8');
+      assert.ok(source.includes("throw new Error('playwright-core is not installed; run"),
+        'reports the missing dependency without an opaque import error');
+      assert.ok(source.includes('npm ci --prefix runtime-helper'),
+        'names the command that installs helper dependencies');
+      assert.ok(source.includes('make install-runtime'),
+        'names the source-checkout alternative');
+    },
+  },
   {
     name: 'hidden page source reports Strudel evaluation errors',
     async fn() {
