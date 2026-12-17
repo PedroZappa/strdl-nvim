@@ -1,10 +1,10 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.1.0` is the current release (tag `a9dc84d`). `v1.0.1` is tagged
-at `13af3af` and published as a GitHub release. v0.1.0 is published and v0.2.0
-is tagged. The local gate and required CI matrix were green at the release
-commit (run `50118389859`). No tag, push or publication was automatic; each was
-an explicit operator approval.
+**Status:** `v1.1.1` is the current release (patch off `v1.1.0`). `v1.1.0` is
+tagged at `a9dc84d`; `v1.0.1` is tagged at `13af3af`; v0.1.0 is published and
+v0.2.0 is tagged. The local gate and required CI matrix must be green at each
+release commit before tagging. No tag, push or publication is automatic; each
+is an explicit operator approval.
 
 `v1.0.1` is tagged at release commit `13af3af` and published as a GitHub
 release. Required CI at that commit passed in run `50051505024` (all four
@@ -17,6 +17,13 @@ release. Required CI at that commit passed in run `50118389859` (all four
 Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped). The
 deterministic local gate passed 859/859 checks across 59 specs. No tag, push
 or publication was automatic; each was an explicit operator approval.
+
+`v1.1.1` ships the hidden-runtime browser discovery fix with no stable-surface
+change (see `VERSIONING.md` for the recorded deviation from the planned
+`v1.0.2`). The deterministic local gate passed 860/860 checks across 59 specs,
+with documentation coverage, JavaScript types and Markdown width clean. The
+required CI run at the release commit is recorded below once green. No tag,
+push or publication is automatic; each is an explicit operator approval.
 
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
@@ -58,7 +65,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | macOS arm64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | Same CI runs |
 | Node 26 / Neovim nightly | Advisory / opt-in | Kept non-gating: Node 24 is the published server's baseline CI version and nightly Neovim can change APIs between runs. Both run via `workflow_dispatch` with `advisory=true`. |
 | Windows | Best-effort, advisory | Opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not validated enough to gate `v1.0.0` (ADR-0017). Run `49879615761` at `22ebff7` failed before the gate because PowerShell cannot parse `NO_COLOR=1 make verify`. Run `49884022309` at `dff6b3a` reached the gate with 781/791 checks passing; ten Windows-specific failures were fixed. Run `49890215585` at `fe446b4` left one failure: `nvim-dev.sh` passed Git Bash MSYS paths to native Neovim. That conversion is fixed. Run `49897561478` at `be8283a` found a Windows symlink fixture and an empty LuaLS runtime, both fixed. Run `49898874612` at `8bc5e45` had the Windows gate green; the LuaLS advisory job then exposed the full annotation baseline, now fixed locally to zero Warning findings. A fresh advisory dispatch is pending operator approval. |
-| Chromium for the hidden engine | Locally discovered, version reported in handshake | No exact release pin; opt-in real smoke passed on this machine |
+| Chromium for the hidden engine | Auto-detected from macOS app paths or PATH when no path is configured; an explicit path or `CHROMIUM_PATH` wins; version reported in handshake | No exact release pin; opt-in real smoke passed on this machine (see `TEST_PLAN.md`) |
 | `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
 | `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived |
 
@@ -351,3 +358,20 @@ release-commit run and the gate-item closure. The tag, its push and the GitHub
 release were operator actions, each with explicit approval.
 
 Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
+
+### `v1.1.1` release artifacts
+
+- [x] `NO_COLOR=1 make verify` green at the release candidate: 860/860 checks
+      across 59 specs, 261 documented files, JavaScript types and Markdown
+      width clean, structured health green, `git diff --check` clean. Recorded
+      in [`TEST_PLAN.md`](TEST_PLAN.md).
+- [x] `make docs-tags` and `make clean` verified; `doc/tags` is generated,
+      gitignored and not a tracked release artifact.
+- [ ] Required CI matrix green at the release commit (Linux and macOS, Neovim
+      0.11 and stable, Node 24; advisory skipped). Run ID recorded in
+      [`TEST_PLAN.md`](TEST_PLAN.md) after the run completes.
+- [x] `CHANGELOG.md` has a `v1.1.1` section with the fix; `VERSIONING.md`
+      records the deviation from the planned `v1.0.2`.
+- [ ] Tag `v1.1.1` created at the release commit on `main` and published as a
+      GitHub release only after CI is green. Each step is an explicit operator
+      approval.

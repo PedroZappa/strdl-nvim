@@ -2867,6 +2867,28 @@ Recorded agent verification:
   The operator check of this precedence in a real Strudel buffer is still
   outstanding.
 
+## `v1.1.1` hidden Chromium auto-detection (2026-12-17)
+
+PR #1 merged into `dev` at merge commit `580b032`. Recorded agent verification:
+
+- `make check`: 860 passed, 0 failed across 860 checks and 59/59 specs;
+  documentation coverage (261 files), JavaScript types, Markdown width and
+  whitespace checks clean.
+- `STRDL_HELPER_TESTS=engine node tests/helper/run.mjs`: 18 passed, 0 failed.
+- Regression proof: with the old `executablePath` expression temporarily
+  restored, the engine suite reported 17 passed and 1 failed; the failure was
+  `auto-detects a system browser when no executable is configured`. The file
+  was restored before re-running the suite green.
+- Real discovery with no configured path and `CHROMIUM_PATH` unset:
+  `createBrowser` resolved `/usr/bin/chromium`.
+- Real headless Neovim runs reached `state=ready` with
+  `chromium=Chromium 159.0.8154.58 Omarchy` and `last_error=nil`, both with an
+  explicit path in user config and with the auto-detect default.
+
+Not run here: required CI at the release commit. Its run ID is recorded after
+the workflow completes. No tag, push or release was published by this
+verification.
+
 ## Definition of done for test coverage
 
 Checked items are covered by local deterministic gates in the current tree.
