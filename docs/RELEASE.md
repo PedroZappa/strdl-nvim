@@ -54,8 +54,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | Combination | Status | Evidence |
 | --- | --- | --- |
 | Linux x64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | CI runs 46315070324, 46315665788, 46380252373 |
-| macOS x64 (`macos-13`), Neovim 0.11 / stable, Node 24, npm 11 | Required from v1.1.0 | Replaces the arm64 required job; see the note below |
-| macOS arm64, Neovim 0.11 / stable, Node 24, npm 11 | Required through v1.0.1; advisory from v1.1.0 | Historical runs: 46315070324, 46315665788, 46380252373, 50039003366, 50051505024. Hosted arm64 runners repeatedly failed to acquire from v1.1.0, so the job now runs only via `workflow_dispatch` with `advisory=true`. |
+| macOS arm64, Neovim 0.11 / stable, Node 24, npm 11 | Required and passed | Same CI runs |
 | Node 26 / Neovim nightly | Advisory / opt-in | Kept non-gating: Node 24 is the published server's baseline CI version and nightly Neovim can change APIs between runs. Both run via `workflow_dispatch` with `advisory=true`. |
 | Windows | Best-effort, advisory | Opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not validated enough to gate `v1.0.0` (ADR-0017). Run `49879615761` at `22ebff7` failed before the gate because PowerShell cannot parse `NO_COLOR=1 make verify`. Run `49884022309` at `dff6b3a` reached the gate with 781/791 checks passing; ten Windows-specific failures were fixed. Run `49890215585` at `fe446b4` left one failure: `nvim-dev.sh` passed Git Bash MSYS paths to native Neovim. That conversion is fixed. Run `49897561478` at `be8283a` found a Windows symlink fixture and an empty LuaLS runtime, both fixed. Run `49898874612` at `8bc5e45` had the Windows gate green; the LuaLS advisory job then exposed the full annotation baseline, now fixed locally to zero Warning findings. A fresh advisory dispatch is pending operator approval. |
 | Chromium for the hidden engine | Locally discovered, version reported in handshake | No exact release pin; opt-in real smoke passed on this machine |
@@ -124,13 +123,10 @@ only.
 
 ## Required CI
 
-From v1.1.0 the workflow in `.github/workflows/test.yml` defines required jobs
-on Linux and macOS x64 (`macos-13`) with Neovim 0.11 and current stable, using
-Node 24. macOS arm64 is retained as an opt-in advisory job after hosted arm64
-runners repeatedly failed to acquire; releases through v1.0.1 used it as a
-required target and their runs remain valid for those versions. Nightly Neovim
-and Node 26 are advisory/opt-in. Windows, real Chromium, real Telescope, real
-LSP, real image protocols, network access, and telemetry are excluded.
+The workflow in `.github/workflows/test.yml` defines required jobs on Linux and
+macOS with Neovim 0.11 and current stable, using Node 24. Nightly Neovim and
+Node 26 are advisory/opt-in. Windows, real Chromium, real Telescope, real LSP,
+real image protocols, network access, and telemetry are excluded.
 
 CI must be run and green on the release commit before tagging. The local
 checks above do not substitute for a workflow run. Required run 46315070324

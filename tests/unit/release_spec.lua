@@ -247,23 +247,17 @@ test.run('CI workflow source pins the required matrix and stays deterministic', 
 
   local required = job_block('required', 'advisory-nightly')
   local nightly = job_block('advisory-nightly', 'advisory-node26')
-  local node26 = job_block('advisory-node26', 'advisory-macos-arm64')
-  local arm64 = job_block('advisory-macos-arm64', 'advisory-windows')
+  local node26 = job_block('advisory-node26', 'advisory-windows')
   local windows = job_block('advisory-windows', nil)
 
   for _, entry in ipairs({
     { required, 'required' }, { nightly, 'nightly' }, { node26, 'node26' },
-    { arm64, 'arm64' }, { windows, 'windows' },
+    { windows, 'windows' },
   }) do
     test.ok(entry[1]:find('neovim: true', 1, true) ~= nil, entry[2] .. ' installs Neovim')
   end
 
-  test.ok(required:find('os: [ubuntu-latest, macos-13]', 1, true) ~= nil,
-    'required OS matrix uses Intel macOS')
-  test.eq(required:find('macos-latest', 1, true), nil,
-    'required matrix excludes arm64 macOS')
-  test.ok(arm64:find('runs-on: macos-latest', 1, true) ~= nil,
-    'arm64 macOS remains as an advisory job')
+  test.ok(required:find('os: [ubuntu-latest, macos-latest]', 1, true) ~= nil, 'required OS matrix')
   test.ok(required:find("nvim: ['v0.11.0', stable]", 1, true) ~= nil, 'required Neovim matrix')
   test.ok(required:find("node-version: '24'", 1, true) ~= nil, 'required Node 24 pin')
   test.ok(node26:find("node-version: '26'", 1, true) ~= nil, 'Node 26 is advisory')
@@ -282,10 +276,7 @@ test.run('CI workflow source pins the required matrix and stays deterministic', 
 
   test.ok(required:find('continue-on-error: true', 1, true) == nil, 'required jobs cannot be advisory')
   test.ok(required:find("github.event.inputs.advisory == 'true'", 1, true) == nil, 'required jobs are always on')
-  for _, entry in ipairs({
-    { nightly, 'nightly' }, { node26, 'node26' }, { arm64, 'arm64' },
-    { windows, 'windows' },
-  }) do
+  for _, entry in ipairs({ { nightly, 'nightly' }, { node26, 'node26' }, { windows, 'windows' } }) do
     test.ok(entry[1]:find('continue-on-error: true', 1, true) ~= nil, entry[2] .. ' cannot gate')
     test.ok(entry[1]:find("github.event.inputs.advisory == 'true'", 1, true) ~= nil, entry[2] .. ' is opt-in')
   end
