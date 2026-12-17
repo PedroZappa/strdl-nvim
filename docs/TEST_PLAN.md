@@ -1179,7 +1179,8 @@ regeneration is deterministic offline.
   [`2026-12-15T11-28-59-019Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-15T11-28-59-019Z.jsonl).
   Together with the full 2026-12-15 walk and the five-case re-check, every case
   S001–S030 now has a passing human verdict; no case is skipped or pending.
-  R-73, R-84 and R-92 are marked `Done` in [`ROADMAP.md`](ROADMAP.md). The
+  R-73, R-84 and R-92 are marked `Done` in
+  [`ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md). The
   deterministic gate was green at each fix (`NO_COLOR=1 make verify` passed
   710/710 checks across 55 specs, docs coverage 229 files, `git diff --check`
   clean, health green). No new walk is claimed by this documentation closure.

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
-- **Relates to:** [ADR-0041](0041-image-only-inline-visuals.md), [ADR-0042](0042-layered-visualization-engine.md), [R-85](../ROADMAP.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
+- **Relates to:** [ADR-0041](0041-image-only-inline-visuals.md), [ADR-0042](0042-layered-visualization-engine.md), [R-85 (archived)](../archive/ROADMAP-2026-12-17.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
 
 ## Context
 

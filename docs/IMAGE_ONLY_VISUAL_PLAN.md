@@ -1,6 +1,6 @@
 # R-64 — image-only inline visuals: implementation plan
 
-**Owner:** R-64 in [`ROADMAP.md`](ROADMAP.md); design authority
+**Owner:** R-64 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md); design authority
 [ADR-0041](adr/0041-image-only-inline-visuals.md). **Completed 2026-12-09:**
 all phases passed their exit criteria; evidence is in
 [`TEST_PLAN.md`](TEST_PLAN.md) and the archived roadmap record in

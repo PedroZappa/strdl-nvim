@@ -1,6 +1,6 @@
 # R-61 — real-canvas inline frames: implementation plan
 
-**Owner:** R-61 in [`ROADMAP.md`](ROADMAP.md); design authority
+**Owner:** R-61 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md); design authority
 [ADR-0038](adr/0038-real-canvas-inline-frames.md). Accepted for development on
 2026-12-09. Phases are sequential: do not start a phase until the previous
 phase's exit criteria are verified and recorded.

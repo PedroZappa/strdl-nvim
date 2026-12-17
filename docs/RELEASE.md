@@ -300,7 +300,7 @@ network/filesystem boundaries.
   `git diff --check` clean — recorded in `TEST_PLAN.md`).
 - [x] `make docs-tags` run to verify help-tag generation, then `make clean`; `doc/tags` is generated, gitignored and not shipped as a tracked release artifact (Neovim refreshes tags on demand).
 - [ ] Required CI matrix green at the release commit (Linux/macOS, Neovim 0.11/stable, Node 24).
-- [x] Opt-in `v1.0.0` gate items in `docs/ROADMAP.md` marked `Done`: R-78 and R-86 on operator attestation recorded in `TEST_PLAN.md` (per-walk JSONL logs operator-held), with R-79 explicitly deferred to post-v1.0.0.
+- [x] Opt-in `v1.0.0` gate items R-78 and R-86 marked `Done` in `docs/archive/ROADMAP-2026-12-17.md` on operator attestation recorded in `TEST_PLAN.md` (per-walk JSONL logs operator-held), with R-79 explicitly deferred to post-v1.0.0 in `docs/ROADMAP.md`.
 - [x] `CHANGELOG.md` contains a `v1.0.0` section with pins and known limitations.
 - [ ] Tag `v1.0.0` created only after the checklist is complete.
 
