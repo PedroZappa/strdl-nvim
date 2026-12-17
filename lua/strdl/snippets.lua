@@ -1,16 +1,18 @@
 --- Snippet discovery, metadata parsing and picker actions.
 --
 -- Scans the plugin-shipped snippet directory and trusted snippet directories
--- for `.strudel` and `.strdl` files, parses optional `@strdl` metadata and
--- exposes picker actions that open a new buffer, insert at the cursor or show a
--- read-only preview. Shipped snippets are plugin data and need no trust grant;
--- directories outside trusted roots follow the configured `trust_external`
--- policy. Pick actions never evaluate Strudel code automatically.
+-- for `.strudel` and `.strdl` files, then appends virtual entries built from
+-- the bundled offline Strudel reference examples. Parses optional `@strdl`
+-- metadata and exposes picker actions that open a new buffer, insert at the
+-- cursor or show a read-only preview. Shipped and virtual snippets are plugin
+-- data and need no trust grant; directories outside trusted roots follow the
+-- configured `trust_external` policy. Pick actions never evaluate code.
 ---@module 'strdl.snippets'
 
 local M = {}
 
 local config = require('strdl.config')
+local examples = require('strdl.snippets_examples')
 local filetype = require('strdl.filetype')
 local workspace = require('strdl.workspace')
 
@@ -322,13 +324,14 @@ function M.register_dirs(dirs)
   return true, nil
 end
 
---- Discover available snippets from the shipped and configured directories.
+--- Discover available snippets from shipped, virtual and configured sources.
 --
--- Resets recorded errors, includes the shipped directory unless disabled,
--- validates external directories' trust and readability, reads `.strudel` and
--- `.strdl` files, parses metadata and applies an optional literal filter.
--- Untrusted, missing, unreadable or malformed files are recorded and notified
--- rather than raising.
+-- Resets recorded errors, includes the shipped directory and offline reference
+-- examples unless disabled, validates external directories' trust and
+-- readability, reads `.strudel` and `.strdl` files, parses metadata and applies
+-- an optional literal filter. File rows come first, then reference rows sorted
+-- by id. Untrusted, missing, unreadable or malformed files are recorded and
+-- notified rather than raising.
 ---@param opts table|nil Options: `filter` string.
 ---@return table[] Snippet entries, sorted by path and possibly empty.
 ---@see strdl.snippets.errors
@@ -386,6 +389,12 @@ function M.available(opts)
   local out = {}
   for _, entry in ipairs(entries) do
     if matches_filter(entry, opts.filter) then
+      out[#out + 1] = entry
+    end
+  end
+  local current_cfg = cfg()
+  if not current_cfg.snippets or current_cfg.snippets.builtin ~= false then
+    for _, entry in ipairs(examples.available({ filter = opts.filter })) do
       out[#out + 1] = entry
     end
   end
@@ -455,16 +464,16 @@ end
 
 --- Resolve the source lines for a snippet entry.
 --
--- Revalidates workspace trust before reading external paths; shipped snippets
--- are plugin data and need no grant. Uses prepared lines when the entry carries
--- them, otherwise parses the file from disk. Returns an error table for
--- untrusted or unreadable paths.
+-- Revalidates workspace trust before reading external paths; shipped and
+-- virtual snippets are plugin data and need no grant. Uses prepared lines when
+-- the entry carries them, otherwise parses the file from disk. Returns an
+-- error table for untrusted or unreadable paths.
 ---@param entry table Snippet entry carrying a `path`.
 ---@return string[]|nil Lines or nil on failure.
 ---@return table|nil Error with `code` and `message` on failure.
 ---@private
 local function entry_lines(entry)
-  if not is_builtin(entry.path) then
+  if not entry.virtual and not is_builtin(entry.path) then
     local readable, trust_err = workspace.ensure_readable(entry.path, 'snippet_load')
     if not readable then
       return nil, trust_err

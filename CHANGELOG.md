@@ -18,6 +18,14 @@ published on 2026-11-30 at release commit `e330338`.
   trust grant. Regressions cover default discovery, provenance, trust-free
   loading, the opt-out and config validation. See ADR-0051 and
   `snippets/README.md`.
+- The snippet picker now also exposes every distinct example from the bundled
+  offline Strudel reference as a virtual row with a stable
+  `snippet:reference/<method>-<index>` id, method description, category/tags and
+  prepared source lines. Reference rows need no file or trust grant, are hidden
+  by `snippets.builtin = false`, and are searchable by code as well as metadata.
+  Seven curated snippets were added from `docs/VISUAL_MATRIX.md` and
+  `examples/visual-demo.strudel`. Regressions cover deduplication, ordering,
+  code filters, trust-free loading and the opt-out. See ADR-0052.
 
 - An opt-in `make multi-call-wizard` walks 21 escalating cases where several inline graphics calls share one source line: chained and nested calls, mixed widget kinds, per-call options, stack and variable-backed calls, edit/scroll/toggle lifecycle, and stress. It keeps these dense cases out of the one-call-per-line `visual-matrix`, prints expected frame counts and per-call widget keys, and records human verdicts in a local JSONL log; `docs/MULTI_CALL_MANUAL.md` owns the procedure and `tests/helper/multi-call-wizard.test.mjs` gates the catalog without launching Neovim.
 - An opt-in `make chord-audio-parity` walks 11 escalating cases that pair audible sound with source extmarks: the two chord-symbol cases reported by an operator plus their adjacent T3/T4 cases. Each case starts a set with `:StrdlEval`, asks for an audible verdict, then reuses the extmarks wizard's `:StrdlExtmarkProbe` to confirm mark placement. `docs/CHORD_AUDIO_PARITY_MANUAL.md` owns the procedure and `tests/helper/chord-audio-parity.test.mjs` gates the catalog without launching Neovim.

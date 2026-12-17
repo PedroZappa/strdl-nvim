@@ -1,0 +1,5 @@
+// @strdl title: Inline punch card
+// @strdl tags: visual, punchcard, drums
+// @strdl description: Quiet punch-card frame example from the visual matrix docs; needs vim.ui.img when evaluated.
+// Source: docs/VISUAL_MATRIX.md
+s("bd sd hh*2 cp").gain(0.02)._punchcard()

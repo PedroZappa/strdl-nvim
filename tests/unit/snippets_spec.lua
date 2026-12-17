@@ -161,12 +161,17 @@ test.run('built-in snippets from the official docs are discovered by default', f
 
   local entries = snippets.available({})
   test.ok(#entries >= 16, 'shipped snippets are listed without extra dirs')
-  local by_name = {}
+  local by_name, files = {}, 0
   for _, entry in ipairs(entries) do
     by_name[entry.name] = entry
-    test.ok(vim.startswith(entry.id, 'snippet:builtin/'), 'built-in id is portable and namespaced')
+    test.ok(vim.startswith(entry.id, 'snippet:builtin/') or vim.startswith(entry.id, 'snippet:reference/'),
+      'built-in id is portable and namespaced')
     test.ok(#entry.lines > 0, 'built-in entry carries source lines')
+    if vim.startswith(entry.id, 'snippet:builtin/') then
+      files = files + 1
+    end
   end
+  test.ok(files >= 16, 'shipped file snippets are listed by default')
 
   local first = by_name['Getting Started - first beat']
   test.ok(first ~= nil, 'the official getting-started snippet is available')

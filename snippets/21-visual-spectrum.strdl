@@ -1,0 +1,5 @@
+// @strdl title: Inline spectrum
+// @strdl tags: visual, spectrum, synth
+// @strdl description: Quiet spectrum frame example from the visual matrix docs; needs vim.ui.img when evaluated.
+// Source: docs/VISUAL_MATRIX.md
+note("<c4 e4 g4>*2").s("sawtooth").gain(0.02)._spectrum()

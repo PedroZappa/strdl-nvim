@@ -53,3 +53,4 @@
 | [0049](0049-upgrade-lsp-pin-to-1.5.0.md) | Upgrade LSP compatibility pin to `1.5.0` | Accepted (2026-12-13) |
 | [0050](0050-typed-lua-tooling.md) | Use LuaLS CLI for type checking; keep formatter and linter out | Accepted (2026-12-16); advisory job only |
 | [0051](0051-builtin-official-docs-snippets.md) | Built-in snippet library sourced from official Strudel docs | Accepted (2026-12-17) |
+| [0052](0052-reference-examples-in-snippet-picker.md) | Offline reference examples as virtual snippet picker rows | Accepted (2026-12-17) |

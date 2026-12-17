@@ -1,29 +1,29 @@
 # Bundled snippets
 
-These `.strudel` / `.strdl` files are plugin data. They are discovered by
-`:StrdlSnippets` out of the box, so the picker is useful without configuring any
-directories. Set `snippets = { builtin = false }` in `require('strdl').setup()`
-to hide them.
+The snippet picker has two built-in sections:
 
-Each file uses the optional display metadata:
+1. **Curated files** in this directory — `.strudel` / `.strdl` files discovered
+   out of the box. They carry `// @strdl` metadata and stable
+   `snippet:builtin/<relative-path>` ids.
+2. **Offline reference examples** — every distinct example from
+   `lua/strdl/data/reference.json` becomes a virtual picker row with a stable
+   `snippet:reference/<method>-<index>` id, the method's description, category
+   and tags, and prepared source lines. Nothing is written to disk.
 
-```js
-// @strdl title: ...
-// @strdl tags: ...
-// @strdl description: ...
-```
+Both are plugin data and need no trust grant. Set
+`snippets = { builtin = false }` in `require('strdl').setup()` to hide both
+sections. Picking never evaluates or fetches anything.
 
-`-- @strdl` is accepted as a compatibility alias. Metadata affects display and
-filtering only; entries use stable `snippet:builtin/<relative-path>` ids and
-picking never evaluates a file.
+Filters are literal and case-insensitive. They search names, descriptions and
+tags, and for reference rows also the example code itself, so
+`:StrdlSnippets gain` finds both the `gain` method and patterns using it.
 
-## Provenance
+## Curated file provenance
 
-The patterns are short examples adapted from the official Strudel documentation
-at <https://strudel.cc/>. Each file carries a `// Source:` comment with the page
-it came from. Strudel is AGPL-3.0-or-later; this repository is AGPL-3.0, and the
-original source and attribution are preserved in each file. Contributed
-showcase tracks are deliberately not copied.
+Each file carries a `// Source:` comment naming the page it came from. Strudel
+is AGPL-3.0-or-later; this repository is AGPL-3.0, and the original source and
+attribution are preserved in each file. Contributed showcase tracks are
+deliberately not copied.
 
 | File group | Official source |
 | --- | --- |
@@ -32,11 +32,22 @@ showcase tracks are deliberately not copied.
 | `09`–`11` | [First effects](https://strudel.cc/workshop/first-effects/) |
 | `12` | [Pattern effects](https://strudel.cc/workshop/pattern-effects/) |
 | `13`–`15` | [Samples](https://strudel.cc/learn/samples/) |
+| `16`–`21` | [`docs/VISUAL_MATRIX.md`](../docs/VISUAL_MATRIX.md) |
+| `22` | [`examples/visual-demo.strudel`](../examples/visual-demo.strudel) |
 
 The `13` and `14` entries load official sample maps from URLs. They are tagged
-`network` and their descriptions say so: **picking does not fetch or evaluate
-anything**, but evaluating those patterns needs network access. All other
+`network` and their descriptions say so: evaluating those patterns needs
+network access. The visual entries need `vim.ui.img` to render frames. All other
 entries use preloaded sounds and work offline.
+
+## Reference example provenance
+
+`lua/strdl/data/reference.json` is an offline copy of the Strudel REPL docs
+(version 1.2.5, fetched 2026-12-13, source `strudel.cc live REPL docs`,
+license AGPL-3.0-or-later). See [ADR-0039](../docs/adr/0039-offline-strudel-reference-data.md)
+for how it is generated and [ADR-0052](../docs/adr/0052-reference-examples-in-snippet-picker.md)
+for why its examples are exposed here. Repeated example text is deduplicated,
+and rows are sorted by id for deterministic browsing.
 
 Add your own directories with `snippets.dirs` or
 `strdl.snippets.register_dirs(dirs)`; those follow the workspace trust policy

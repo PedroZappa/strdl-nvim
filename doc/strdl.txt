@@ -731,6 +731,13 @@ patterns adapted from the official Strudel docs at https://strudel.cc/; each
 file carries a Source comment with its page. These files are plugin data and
 need no trust grant. Set snippets = { builtin = false } to hide them.
 
+The picker also exposes the examples from the bundled offline Strudel reference
+(lua/strdl/data/reference.json). Each distinct example becomes a virtual row
+with a stable snippet:reference/<method>-<index> id, the method description,
+category and tags, and ready source lines. No file is written and no trust
+grant is needed. Filters search names, metadata and the example code itself.
+Both built-in sections are hidden by snippets = { builtin = false }.
+
 Additional snippets are discovered under snippets.dirs and directories added
 with strdl.snippets.register_dirs(). By default only .strudel and .strdl files
 are listed. Discovery is sorted by path. Shipped entries use stable

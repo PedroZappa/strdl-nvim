@@ -677,6 +677,15 @@ with the plugin and appears in the picker by default. Each file has a `Source:`
 comment pointing to its page. These are plugin data and need no trust grant;
 set `snippets = { builtin = false }` to hide them.
 
+The picker also includes the examples from the bundled offline Strudel
+reference (`lua/strdl/data/reference.json`): every distinct example becomes a
+virtual row with a stable `snippet:reference/<method>-<index>` id, the method's
+description, category and tags, and prepared source lines. No files are written
+and no trust grant is needed. Filters are literal and search names, metadata
+and the example code, so `:StrdlSnippets gain` finds both a method named `gain`
+and patterns that call it. The same `snippets.builtin = false` opt-out hides
+these rows. See [ADR-0052](adr/0052-reference-examples-in-snippet-picker.md).
+
 Additional snippets come from `snippets.dirs` plus directories registered with
 `strdl.snippets.register_dirs(dirs)`. Only `.strudel` and `.strdl` files are
 listed, sorted by path. Shipped entries have stable
