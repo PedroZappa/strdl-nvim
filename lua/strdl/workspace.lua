@@ -72,6 +72,10 @@ local function cfg()
 end
 
 --- Normalise a path, resolving relative paths against a base directory.
+--
+--- URI-style identifiers such as `strdl://sample-map/...` are returned
+--- unchanged: they are not filesystem paths and must never inherit the
+--- trust of the cwd they happen to be read from.
 ---@param path string|nil Path to normalise.
 ---@param base string|nil Base directory used when `path` is relative.
 ---@return string|nil Normalised absolute path, or nil for an empty/non-string path.
@@ -79,6 +83,12 @@ end
 local function normalize(path, base)
   if type(path) ~= 'string' or path == '' then
     return nil
+  end
+  -- Neovim 0.11's vim.fs.abspath joins cwd for any non-absolute path, including
+  -- URLs. Without this guard a virtual `strdl://` path can resolve under the
+  -- trusted project root and be reported as trusted.
+  if path:match('^%a[%w+%.%-]*://') then
+    return path
   end
   local target = path
   if base and not path:match('^[/]') then

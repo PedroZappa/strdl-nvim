@@ -41,6 +41,20 @@ local function by_id(entries, id)
   return nil
 end
 
+--- Emulate Neovim 0.11's `vim.fs.abspath`, which joins the cwd for URLs.
+---
+--- The helper makes the version difference deterministic so this spec guards
+--- virtual URIs on every supported Neovim version, not just 0.11.
+---@param path string Path to resolve.
+---@return string Absolute path joined with cwd when the input is relative.
+---@private
+local function legacy_abspath(path)
+  if path:sub(1, 1) == '/' then
+    return path
+  end
+  return vim.fn.getcwd() .. '/' .. path
+end
+
 --- All available sources merge in a stable order with usable rows.
 test.run('all sample sources merge into one deterministic picker list', function()
   reset()
@@ -86,6 +100,27 @@ test.run('network sample map rows load without trust or network access', functio
   test.ok(result ~= false, 'map row loads without an external path')
   test.eq(err, nil, 'map load has no error')
 
+  env.restore()
+  reset()
+end)
+
+--- Virtual URIs need no trust grant even where abspath treats them as relative.
+test.run('virtual sample URIs stay untrusted with legacy abspath', function()
+  reset()
+  local env = env_harness.install(project_root)
+  test.eq(workspace.setup({ config_version = 1 }), true, 'workspace setup succeeds')
+  local original_abspath = vim.fs.abspath
+  local ok, err = pcall(function()
+    vim.fs.abspath = legacy_abspath
+    test.eq(workspace.is_trusted('strdl://sample-map/uzu-drumkit'), false,
+      'a network map URI needs no trust grant')
+    test.eq(workspace.is_trusted('strdl://sample-snippet/kick'), false,
+      'a virtual snippet URI needs no trust grant')
+  end)
+  vim.fs.abspath = original_abspath
+  if not ok then
+    error(err)
+  end
   env.restore()
   reset()
 end)
