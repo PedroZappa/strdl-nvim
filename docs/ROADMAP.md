@@ -59,10 +59,9 @@ from this cycle are in
 
 - [x] **Status:** Done (P0, 2026-12-17). The `v1.0.0` changelog section, helptag
   regeneration, deterministic gate (841/841 checks across 58 specs) and green
-  required CI at candidate code commit `4637d1c` (run `50034124982`) are
+  required CI at release commit `9ac5298` (run `50039003366`, attempt 2) are
   recorded in [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
-  The tag is the final operator action; no tag or push happens without explicit
-  per-command approval.
+  The tag and GitHub release are published; no tag or push was automatic.
 - **Problem (at proposal time):** the release artifact checklist in
   [`RELEASE.md`](RELEASE.md) was entirely unchecked, there was no `v1.0.0`
   section in [`CHANGELOG.md`](../CHANGELOG.md), and `doc/tags` generation had
@@ -100,8 +99,9 @@ from this cycle are in
   - [x] **Agent** — Ticked the remaining [`RELEASE.md`](RELEASE.md) checklist
         entries and closed the v1.0.0 gate items after the CI run and operator
         checks were recorded.
-  - [ ] **Operator** — Create the `v1.0.0` tag only after the checklist is
-        complete; no tag or push without explicit per-command approval.
+  - [x] **Operator** — Created the `v1.0.0` tag at release commit `9ac5298` and
+        published it as a GitHub release after the checklist was complete; no
+        tag or push without explicit per-command approval.
 #### R-102 — `:StrdlMetadata` command and `<leader>sM` shortcut
 
 - [ ] **Status:** In progress (P1). Requested by the operator on 2026-12-17 for

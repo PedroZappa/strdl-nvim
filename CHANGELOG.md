@@ -1779,9 +1779,9 @@ items are superseded by the image-only removal at the top of this section.
 
 ## [1.0.0] - 2026-12-15
 
-Release candidate prepared from the v0.1.0 baseline. The tag and push are not
-created automatically; they need green CI at the release commit and explicit
-approval (ROADMAP R-75).
+Published on 2026-12-17 at release commit `9ac5298` (run `50039003366`) after
+green required CI and explicit approval (ROADMAP R-75). Prepared from the
+v0.1.0 baseline; no tag, push or publication was automatic.
 
 ### Added
 

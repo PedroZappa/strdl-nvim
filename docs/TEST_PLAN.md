@@ -2166,9 +2166,11 @@ regeneration is deterministic offline.
   width clean, health green and `git diff --check` clean. Required run
   `50034124982` at the same commit passed all four Linux/macOS, Neovim
   0.11/stable and Node 24 jobs with advisory jobs skipped. R-75 is closed on
-  this evidence; the release-commit run, the `v1.0.0` tag and publication are
-  operator actions with explicit approval, the tag being the final release
-  step.
+  this evidence. The release commit `9ac5298` passed the same four required
+  jobs in run `50039003366` (attempt 2); the first attempt's macOS stable job
+  was cancelled after about 15 minutes with no logs, so the full matrix was
+  re-run. The `v1.0.0` tag and GitHub release were then published with explicit
+  operator approval, closing R-75.
 
 ---
 

@@ -1,10 +1,10 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** v0.1.0 is published and v0.2.0 is tagged. `v1.0.0` is prepared as a
-release candidate: the deterministic local gate and the required CI matrix are
-green at the candidate code commit `4637d1c` (run `50034124982`). The
-release-commit run, the tag and publication remain explicit operator actions;
-no tag or push is automatic.
+**Status:** `v1.0.0` is tagged at release commit `9ac5298` and published as a
+GitHub release. v0.1.0 is published and v0.2.0 is tagged. The deterministic
+local gate and the required CI matrix were green at the release commit (run
+`50039003366`, attempt 2). No tag, push or publication was automatic; each was
+an explicit operator approval.
 
 ## Compatibility pins
 
@@ -91,11 +91,12 @@ browser, real server, real Telescope, network operation, or parser install. CI
 uses the equivalent `node scripts/ci-make.mjs verify`, which sets `NO_COLOR=1`
 in Node's environment and works in PowerShell as well as POSIX shells.
 
-For v1.0.0 the required matrix passed at the candidate code commit `4637d1c` in
-run `50034124982`: all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs were
-green and the advisory jobs were skipped. The release-commit run is an
-operator action recorded in [`TEST_PLAN.md`](TEST_PLAN.md); the `v1.0.0` tag
-must wait for it and for explicit approval.
+For v1.0.0 the required matrix first passed at candidate code commit `4637d1c`
+in run `50034124982`. The release commit `9ac5298` passed the same four
+Linux/macOS, Neovim 0.11/stable, Node 24 jobs in run `50039003366` (attempt 2);
+the first attempt's macOS stable job was cancelled after about 15 minutes with
+no logs, so the full matrix was re-run at that commit. Advisory jobs were
+skipped in both runs. The tag waited for the green release-commit run.
 
 Named deterministic layers are available through `make test-layer LAYER=<name>`
 for `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, `observability`,
@@ -325,11 +326,12 @@ network/filesystem boundaries.
       deferred to post-v1.0.0 in `docs/ROADMAP.md`.
 - [x] `CHANGELOG.md` contains a `v1.0.0` section with pins and known
       limitations.
-- [ ] Tag `v1.0.0` created only after the checklist is complete.
+- [x] Tag `v1.0.0` created at release commit `9ac5298` and published as a
+      GitHub release only after the checklist was complete (run `50039003366`).
 
 Agent-side items were recorded on 2026-12-15 and refreshed on 2026-12-17 with
-the green candidate code commit, the deterministic gate and the gate-item
-closure. The release-commit CI run, the tag and publication remain operator
-actions requiring explicit approval.
+the green candidate code commit, the deterministic gate, the green
+release-commit run and the gate-item closure. The tag, its push and the GitHub
+release were operator actions, each with explicit approval.
 
 Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
