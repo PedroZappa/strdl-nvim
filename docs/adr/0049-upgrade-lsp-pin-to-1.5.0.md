@@ -2,8 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-13
-- **Relates to:** [ADR-0007](0007-published-lsp-v1-contract.md), [ADR-0022](0022-upgrade-package-pins.md), [ADR-0027](0027-language-tooling-evolution-decisions.md), [ADR-0029](0029-upgrade-language-tooling-pins.md)
-- **Supersedes in part:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (LSP pin only; parser pin stays `2.1.1`)
+- **Relates to:** [ADR-0007](0007-published-lsp-v1-contract.md),
+  [ADR-0022](0022-upgrade-package-pins.md),
+  [ADR-0027](0027-language-tooling-evolution-decisions.md),
+  [ADR-0029](0029-upgrade-language-tooling-pins.md)
+- **Supersedes in part:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (LSP
+  pin only; parser pin stays `2.1.1`)
 
 ## Context
 
@@ -17,7 +21,8 @@ Registry state on 2026-12-13 (`npm view strudel-lsp-server version dist-tags`):
 
 Upstream's `1.5.0` changelog describes an additive MINOR over published `1.4.0`:
 the advertised capability matrix, configuration keys and defaults, diagnostic
-codes and severities, protocol fields and supported platform floor are unchanged.
+codes and severities, protocol fields and supported platform floor are
+unchanged.
 The release expands the generated language database to the full pinned Strudel
 1.2.6 Pattern method inventory across all fifteen method-registering packages,
 adds hover documentation for inline visualizer variants, and rebalances
@@ -55,7 +60,7 @@ no new runtime dependency enters the plugin.
 
 ## Alternatives considered
 
-- **Keep `1.4.0`:** rejected because the user asked for the latest published
+- **Keep `1.4.0` :** rejected because the user asked for the latest published
   server and `1.5.0` preserves the plugin's frozen contract.
 - **Enable post-v1 capabilities:** rejected per ADR-0007 and ADR-0027; additive
   negotiated features do not have a stable editor contract here.

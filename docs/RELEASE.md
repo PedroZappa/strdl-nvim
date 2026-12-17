@@ -51,7 +51,8 @@ experimental surface tiers.
 ## Release notes summary
 
 This first release provides editing and runtime integration for Strudel:
-filetype and Tree-sitter support for `.strudel`/`.strdl`; published-v1 stdio LSP
+filetype and Tree-sitter support for `.strudel` /`.strdl`; published-v1 stdio
+LSP
 support with conservative, capability-gated UX; an optional hidden/headless Node
 and Chromium runtime with explicit per-session audio consent; bounded
 visual-frame and pattern-event pipelines; whole-buffer-default
@@ -141,14 +142,15 @@ service.
   (Linux and macOS, Neovim 0.11 and stable/0.13, Node 24) after the LSP
   diagnostics namespace fix; the advisory jobs were skipped. This closes
   roadmap R-72; see [`TEST_PLAN.md`](TEST_PLAN.md).
-- Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart evaluation,
+- Real hidden-Chromium startup, draw-canvas PNG capture, no-autostart
+  evaluation,
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets. WP9 adds verified opt-in real Hydra PNG capture
   from the same local origin with no network fetch.
 - The opt-in real LSP smoke passed against the currently pinned **installed
-  `1.5.0`** server: client attach, exact settings keys, and a
+  `1.5.0` ** server: client attach, exact settings keys, and a
   `textDocument/documentSymbol` response; the ABI check passed against the
-  rebuilt `2.1.1` parser. Earlier historical runs used `1.2.0`/`1.2.1`; those
+  rebuilt `2.1.1` parser. Earlier historical runs used `1.2.0` /`1.2.1`; those
   results are point-in-time and do not establish the current pin. Real Telescope
   registration and action verification passed locally. See
   [`Known limitations`](#known-limitations) for the dated evidence.
@@ -199,7 +201,8 @@ service.
   2026-12-10 the opt-in real LSP smoke passed against the installed `1.4.0`
   binary (exact settings keys and `documentSymbol`) and the ABI check passed
   against the installed `2.1.1` parser with both official queries; evidence is
-  in [`TEST_PLAN.md`](TEST_PLAN.md). On 2026-12-13 the opt-in real LSP smoke also
+  in [`TEST_PLAN.md`](TEST_PLAN.md). On 2026-12-13 the opt-in real LSP smoke
+  also
   passed against the installed `1.5.0` binary after an approved bootstrap, and
   the ABI check passed against the rebuilt `2.1.1` parser. Upstream records
   additive-only changes and the deterministic gate asserts the new pins and
@@ -229,7 +232,8 @@ service.
   all required jobs green and two advisory failures: a Windows symlink fixture
   created a directory link without libuv's `dir` flag, and the LuaLS job read
   headless `:echo` messages instead of stdout for `VIMRUNTIME`. Both are fixed.
-  A fifth advisory dispatch, run `49898874612` at `8bc5e45`, had the Windows gate
+  A fifth advisory dispatch, run `49898874612` at `8bc5e45`, had the Windows
+  gate
   green and the required matrix green except a macOS stable job cancelled by the
   runner. The LuaLS job then reported the full Warning-level baseline: 91
   editor-visible annotation/API defects and 408 test-double and nil-check
@@ -241,7 +245,8 @@ service.
 - R-78 and R-86 were closed on 2026-12-16 operator attestation; their per-walk
   JSONL logs are operator-held rather than committed, so no agent claims to have
   reproduced the browser sessions. The Kitty, WezTerm and iTerm2 rows of the
-  native-image matrix remain untested, and the release-candidate advisory re-runs
+  native-image matrix remain untested, and the release-candidate advisory
+  re-runs
   are tracked under R-81. None of these adds an opt-in command to the required
   gate. See the recorded summaries in [`TEST_PLAN.md`](TEST_PLAN.md).
 - WP5 is DONE, and WP12 completed the offline tutorial lessons, dashboard,
@@ -252,7 +257,8 @@ service.
 ## `v0.1.0` → `v1.0.0` upgrade guide
 
 - **Config:** `config_version = 1` remains current. Legacy `parser.name`,
-  `parser.install`, and `parser.filetypes` keys are still migrated in memory with
+  `parser.install`, and `parser.filetypes` keys are still migrated in memory
+  with
   a warning. No new root config key is required by the pin upgrade or bootstrap.
 - **Pins:** update installs to `strudel-lsp-server@1.5.0` and
   `tree-sitter-strudel@2.1.1`. Existing bootstrapped installs can be refreshed
@@ -275,7 +281,8 @@ service.
 `stdpath('data')/strdl/npm` and `tree-sitter-strudel@2.1.1` into
 `stdpath('data')/strdl/parser`. npm resolves transitive dependencies; the plugin
 does not vendor a consumer lockfile. The helper's own dependencies remain pinned
-by `runtime-helper/package-lock.json`; `make helper-refresh` reinstalls them from
+by `runtime-helper/package-lock.json`; `make helper-refresh` reinstalls them
+from
 that lockfile and re-vendors the Strudel assets. It is explicitly opt-in and is
 never part of `check`, `verify`, or CI.
 
@@ -298,10 +305,17 @@ network/filesystem boundaries.
 - [x] `NO_COLOR=1 make verify` green on the release commit (historical count
   710/710 across 55 specs; the current gate is 836/836 across 58 specs;
   `git diff --check` clean — recorded in `TEST_PLAN.md`).
-- [x] `make docs-tags` run to verify help-tag generation, then `make clean`; `doc/tags` is generated, gitignored and not shipped as a tracked release artifact (Neovim refreshes tags on demand).
-- [ ] Required CI matrix green at the release commit (Linux/macOS, Neovim 0.11/stable, Node 24).
-- [x] Opt-in `v1.0.0` gate items R-78 and R-86 marked `Done` in `docs/archive/ROADMAP-2026-12-17.md` on operator attestation recorded in `TEST_PLAN.md` (per-walk JSONL logs operator-held), with R-79 explicitly deferred to post-v1.0.0 in `docs/ROADMAP.md`.
-- [x] `CHANGELOG.md` contains a `v1.0.0` section with pins and known limitations.
+- [x] `make docs-tags` run to verify help-tag generation, then `make clean`;
+      `doc/tags` is generated, gitignored and not shipped as a tracked release
+      artifact (Neovim refreshes tags on demand).
+- [ ] Required CI matrix green at the release commit (Linux/macOS, Neovim
+      0.11/stable, Node 24).
+- [x] Opt-in `v1.0.0` gate items R-78 and R-86 marked `Done` in
+      `docs/archive/ROADMAP-2026-12-17.md` on operator attestation recorded in
+      `TEST_PLAN.md` (per-walk JSONL logs operator-held), with R-79 explicitly
+      deferred to post-v1.0.0 in `docs/ROADMAP.md`.
+- [x] `CHANGELOG.md` contains a `v1.0.0` section with pins and known
+      limitations.
 - [ ] Tag `v1.0.0` created only after the checklist is complete.
 
 Agent-side items were recorded on 2026-12-15. The CI run, remaining gate-item

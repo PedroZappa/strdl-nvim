@@ -49,7 +49,7 @@ the required test gate stay offline and deterministic (ADR-0023).
   a performance tool and contrary to the offline test gate.
 - **Copy full showcase tracks:** rejected because the docs warn that
   contributed examples and tracks carry separate licenses.
-- **Leave built-ins opt-in via `snippets.dirs`:** rejected because it preserves
+- **Leave built-ins opt-in via `snippets.dirs` :** rejected because it preserves
   the empty-picker bug.
 
 ## Related decisions

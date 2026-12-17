@@ -42,4 +42,5 @@ Node line with a controlled opt-in for the next line.
 
 - [ADR-0002](0002-neovim-011-and-builtin-lsp.md) — Neovim floor.
 - [ADR-0010](0010-auto-detected-image-backend.md) — terminal backend matrix.
-- [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) — native fallback.
+- [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) — native
+  fallback.

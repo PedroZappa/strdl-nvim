@@ -47,4 +47,5 @@ complicate buffer ownership.
 - [ADR-0008](0008-hidden-headless-engine.md) — hidden engine ownership.
 - [ADR-0012](0012-explicit-autoplay-consent.md) — session-scoped grant.
 - [ADR-0015](0015-evaluation-policy-and-api-parity.md) — `bufnr` in eval.
-- [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) — visual cleanup.
+- [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) — visual
+  cleanup.

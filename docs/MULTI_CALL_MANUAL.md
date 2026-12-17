@@ -53,7 +53,8 @@ Each case's printed steps are also embedded as comments in the temporary
 
 1. Neovim 0.11+ with the plugin on the runtime path. `:checkhealth strdl`
    confirms the runtime and visual state.
-2. Local helper dependencies and vendored Strudel assets. `scripts/visual-session.sh`
+2. Local helper dependencies and vendored Strudel assets.
+   `scripts/visual-session.sh`
    refuses to start when they are missing; run `make install-runtime` only with
    explicit approval, because it modifies the checkout and may use the network.
 3. A local Chromium executable discoverable by `scripts/chromium-env.sh`, or
@@ -111,8 +112,10 @@ the results already recorded and `--resume --run` continues from the newest log.
 Each verdict is appended as one JSON line under
 `tests/fixtures/multi-call-wizard/results/` (gitignored). Every record carries
 `version: "strdl/multi-call-wizard/1"`, an ISO timestamp, `case_id`, `status`,
-and optional `note` / `title` / `tier` fields. Use `--results <path>` to write to
-a specific file and `--resume` to continue from the latest log. The deterministic
+and optional `note` / `title` / `tier` fields. Use `--results <path>` to write
+to
+a specific file and `--resume` to continue from the latest log. The
+deterministic
 test only checks that the result-log helpers are exported; it never reads a
 human verdict as a pass condition.
 
@@ -150,7 +153,8 @@ human verdict as a pass condition.
 
 ## 7. Relationship to other checks
 
-- `make visual-matrix`: the six-widget, one-call-per-line v1.0.0 walk. Keep dense
+- `make visual-matrix`: the six-widget, one-call-per-line v1.0.0 walk. Keep
+  dense
   per-line cases here instead of expanding that matrix.
 - `make scope-parity`: case S032 already covers two `_scope` calls on one line;
   this wizard widens that to every widget kind and combination.

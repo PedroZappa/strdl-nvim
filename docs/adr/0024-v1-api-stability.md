@@ -2,7 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Relates to:** [ADR-0002](0002-neovim-011-and-builtin-lsp.md), [ADR-0007](0007-published-lsp-v1-contract.md), [ADR-0022](0022-upgrade-package-pins.md)
+- **Relates to:** [ADR-0002](0002-neovim-011-and-builtin-lsp.md),
+  [ADR-0007](0007-published-lsp-v1-contract.md),
+  [ADR-0022](0022-upgrade-package-pins.md)
 
 ## Context
 

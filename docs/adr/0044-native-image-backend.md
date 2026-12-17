@@ -2,12 +2,15 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
-- **Relates to:** [ADR-0041](0041-image-only-inline-visuals.md), [ADR-0042](0042-layered-visualization-engine.md), [R-85 (archived)](../archive/ROADMAP-2026-12-17.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
+- **Relates to:** [ADR-0041](0041-image-only-inline-visuals.md),
+  [ADR-0042](0042-layered-visualization-engine.md),
+  [R-85 (archived)](../archive/ROADMAP-2026-12-17.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
 
 ## Context
 
 ADR-0041 made `image.nvim` the only inline renderer when the supported floor was
-Neovim 0.12.6 and `vim.ui.img` did not exist. Neovim 0.13 shipped `vim.ui.img` as
+Neovim 0.12.6 and `vim.ui.img` did not exist. Neovim 0.13 shipped `vim.ui.img`
+as
 an experimental built-in API. Verified from the official 0.13 runtime source:
 
 - `vim.ui.img.set(bytes, opts)` displays PNG bytes and returns a placement id;
@@ -22,7 +25,8 @@ an experimental built-in API. Verified from the official 0.13 runtime source:
 - All images are deleted on `VimLeavePre`.
 
 Locally, `vim.ui.img` is present in Neovim 0.13.0. `image.nvim` requires an
-external plugin and, on this machine, several local patches to avoid cursor jumps
+external plugin and, on this machine, several local patches to avoid cursor
+jumps
 and virtual-line flicker. That external dependency and patch burden is no longer
 justified.
 
@@ -55,7 +59,8 @@ justified.
 - The ADR-0041 premise is superseded only for the renderer choice; its
   image-only, no-text-fallback, no-window contract is retained.
 - Upstream API changes are a risk while `vim.ui.img` is experimental; the
-  renderer must fail loudly and non-modally rather than guess a changed contract.
+  renderer must fail loudly and non-modally rather than guess a changed
+  contract.
 
 ## Alternatives considered
 

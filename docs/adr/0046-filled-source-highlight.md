@@ -2,7 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
-- **Amends:** [ADR-0045](0045-current-note-source-highlight.md) (presentation only)
+- **Amends:** [ADR-0045](0045-current-note-source-highlight.md) (presentation
+  only)
 
 ## Context
 
@@ -50,7 +51,7 @@ highlight is an outline; exact outline parity is not achievable in an extmark.
 
 - **Keep underline + bold:** rejected because the user explicitly asked for a
   filled background.
-- **Configurable `style` option (`underline` / `bg`):** rejected as unnecessary
+- **Configurable `style` option (`underline` / `bg` ):** rejected as unnecessary
   configuration; highlight groups are already overridable.
 - **Semi-transparent background:** rejected because Neovim highlight groups
   have no alpha channel.

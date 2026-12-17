@@ -13,8 +13,10 @@
 ## Context
 
 The plugin's editor offers LSP-backed `K` hover and completion through
-`vim.lsp`, plus provider-based context hooks in `lua/strdl/editor/interactions.lua`
-(ADR-0032). The LSP server is consumed at published v1 and the plugin deliberately
+`vim.lsp`, plus provider-based context hooks in
+`lua/strdl/editor/interactions.lua`
+(ADR-0032). The LSP server is consumed at published v1 and the plugin
+deliberately
 avoids post-v1 capabilities (ADR-0029). `@strudel/reference@1.2.2` is a static,
 headless dataset of Strudel functions with descriptions, parameters, synonyms,
 examples, and source locations. It is AGPL-3.0-or-later and ships a `LICENSE`.
@@ -85,21 +87,23 @@ for these calls does not exist to derive from. No other upstream package is
 enabled, no protocol or config key changes, and regeneration stays opt-in.
 
 The remaining upstream visual methods (the `draw` package and the
-`visualization`-tagged core entries) were intentionally out of scope here and
+`visualization` -tagged core entries) were intentionally out of scope here and
 tracked as R-93 in `docs/ROADMAP.md`.
 
 ## Amendment — upstream draw visual methods (2026-12-16, R-93)
 
 R-93 adds four user-facing `draw` methods to the Visual category from the
-already-vendored `live-docs.json` (Strudel 1.2.5 docs, `@strudel/reference@1.2.2`,
+already-vendored `live-docs.json` (Strudel 1.2.5 docs,
+`@strudel/reference@1.2.2`,
 AGPL-3.0-or-later; see `PROVENANCE.md`): `pianoroll` (`pianoroll.mjs`, synonym
 `punchcard`), `pitchwheel` (`pitchwheel.mjs`), `spiral` (`spiral.mjs`) and
 `wordfall` (`pianoroll.mjs`, no documented example). Names, prose, params,
 examples, synonyms, tags and returns are taken verbatim from that local source
 and pass through the existing bounds; no entry text is hand-written and no new
 package, network fetch, protocol method or config key is introduced. The
-`draw/…` source string records provenance. `pianoroll`, `pitchwheel` and `spiral`
-describe upstream full-screen/background REPL visuals, not the `_`-prefixed
+`draw/…` source string records provenance. `pianoroll`, `pitchwheel` and
+`spiral`
+describe upstream full-screen/background REPL visuals, not the `_` -prefixed
 inline widgets strdl.nvim paints; the user docs state that distinction.
 
 Excluded entries and rationale: `print` (`draw/print.mjs`) is console debugging
@@ -108,7 +112,8 @@ paint; advertising it would misrepresent support. `markcss` and `slider`
 (`codemirror`) remain excluded as REPL editor widgets. `drawLine` is tagged
 `internal` and describes a debugging aid; `log`, `logValues` and `Hap` are
 console/internal helpers already present in earlier packages and are left
-unchanged rather than pruned by this amendment. The other `visualization`-tagged
+unchanged rather than pruned by this amendment. The other `visualization`
+-tagged
 entries (`color`, `hsl`, `hsla`, `label`, `fscope`, `scope`, `spectrum`) were
 already present in the catalogue. Non-visual packages (`midi`, `motion`, `osc`,
 `csound`, and others) remain excluded. Version skew is explicit: the docs are
@@ -121,7 +126,7 @@ parity is claimed.
   missing; rejected as the user selected this module for investigation.
 - **Fetch documentation at runtime:** rejected — violates the no-network and
   deterministic-gate constraints.
-- **Look up data in the hidden page over `strdl/1`:** rejected — adds protocol
+- **Look up data in the hidden page over `strdl/1` :** rejected — adds protocol
   surface and hover latency for static data.
 - **Hand-write docs in Lua:** rejected — drifts from upstream formulas and
   duplicates an authoritative published dataset.

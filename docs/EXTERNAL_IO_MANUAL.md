@@ -3,7 +3,8 @@
 **Status:** opt-in, human-executed procedure. The catalog and wizard are
 committed; verdicts are recorded locally by the person running them. This
 document owns the tier definition, prerequisites, response protocol, result
-contract and triage. It is **not** a required gate: `tests/run.sh`, `make check`,
+contract and triage. It is **not** a required gate: `tests/run.sh`,
+`make check`,
 `make verify` and CI never run the wizard. The deterministic structure checks
 live in `tests/helper/external-io-manual.test.mjs`.
 

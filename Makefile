@@ -41,7 +41,7 @@ _INFO    = [$(BLU)INFO$(D)]
 #                                  RULES                                       #
 #==============================================================================#
 
-.PHONY: help test test-layer syntax shell-check check verify health perf-advisory \
+.PHONY: help test test-layer syntax shell-check md-width-check check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual extmarks-wizard \
 	multi-call-wizard pianoroll-parity \
@@ -94,7 +94,12 @@ shell-check: ## Lint every tracked shell script with the pinned ShellCheck (warn
 	@$(SHELLCHECK) -S warning $$(git ls-files '*.sh')
 	@echo "$(YEL)* $(_SUCCESS) Shell scripts clean$(D)"
 
-check: syntax test docs-check types-check ## Run Lua syntax, headless tests, doc and type coverage
+md-width-check: ## Check that tracked Markdown prose stays within 80 columns
+	@echo "$(YEL)Checking Markdown prose width...$(D)"
+	@node scripts/md-width.mjs --check
+	@echo "$(YEL)* $(_SUCCESS) Markdown prose is within 80 columns$(D)"
+
+check: syntax test docs-check types-check md-width-check ## Run Lua syntax, headless tests, doc, type and width coverage
 	@echo "$(YEL)Checking tracked-file whitespace...$(D)"
 	@git diff --check
 	@echo "$(YEL)* $(_SUCCESS) Correctness checks passed$(D)"

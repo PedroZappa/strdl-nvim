@@ -13,7 +13,7 @@
 
 Every non-vendored Lua file carries typed LuaLS annotations, and the Lua
 side uses a zero-dependency checker plus an advisory LuaLS job. The 96
-non-vendored `.js`/`.mjs` files already have module and function doc blocks,
+non-vendored `.js` /`.mjs` files already have module and function doc blocks,
 but JSDoc type tokens were not validated and common tokens such as `object`,
 `*`, `Function` and bare `function` carry little type information. Static
 typing at the protocol and consent boundaries is valuable because those
@@ -83,9 +83,9 @@ at trust boundaries instead of hiding them.
 ## Alternatives considered
 
 - **Gate on `tsc` immediately:** rejected because the 2283-finding baseline is
-  dominated by `object`-shaped test doubles and inference artifacts; an
+  dominated by `object` -shaped test doubles and inference artifacts; an
   untriaged gate risks rushed suppressions.
-- **Per-file `// @ts-check`:** rejected in favour of one project config, which
+- **Per-file `// @ts-check` :** rejected in favour of one project config, which
   avoids 96 near-identical header edits.
 - **ESLint or a formatter:** deferred; new dependencies and overlapping or
   cosmetic churn with no correctness gain at this stage.

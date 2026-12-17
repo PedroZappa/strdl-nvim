@@ -65,8 +65,10 @@ Each case's printed steps are also embedded as comments in the temporary
 3. A local Chromium executable discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
 4. **Audio consent is granted by default** in every wizard session, so you do
-   not need to run `:StrdlEnableAudio` for bar cases (T2 onward). The T1 baseline
-   case (`X002-baseline`) opts out automatically because its check requires audio
+   not need to run `:StrdlEnableAudio` for bar cases (T2 onward). The T1
+   baseline
+   case (`X002-baseline`) opts out automatically because its check requires
+   audio
    *not* to be granted; that is the documented no-consent fallback. You can also
    opt any session out with `STRDL_VISUAL_AUDIO=0`.
 
@@ -135,11 +137,14 @@ human verdict as a pass condition.
   regressed; attach both frames to the result note.
 - **Bars look scrolled or faded:** `speed` or `smear` unexpectedly acquired
   frame history; this walk requires a fresh snapshot, not a waterfall.
-- **Silent baseline sits mid-canvas despite `pos`:** the baseline drawing lost
-  the `pos` setting; it must use `spectrumOptions(options).pos` so it agrees with
+- **Silent baseline sits mid-canvas despite `pos` :** the baseline drawing lost
+  the `pos` setting; it must use `spectrumOptions(options).pos` so it agrees
+  with
   the bar reference.
-- **Options-only call shows only a baseline with audio granted:** the analyser id
-  rewrite regressed. The REPL wrapper needs `(id, options)`, so an options object
+- **Options-only call shows only a baseline with audio granted:** the analyser
+  id
+  rewrite regressed. The REPL wrapper needs `(id, options)`, so an options
+  object
   must not occupy the first argument; capture the case id and the rewritten
   source from `assignAnalyserIds`.
 - **Options ignored:** capture the HTML contract failure from
@@ -162,4 +167,5 @@ human verdict as a pass condition.
   boundary; the wizard above is the human-visible verdict.
 - `make visual-matrix`: broad 7-widget coverage, including baseline spectrum;
   this walk is the deeper spectrum-specific follow-up.
-- `make real-engine-inline`: includes the no-consent baseline analyser assertion.
+- `make real-engine-inline`: includes the no-consent baseline analyser
+  assertion.

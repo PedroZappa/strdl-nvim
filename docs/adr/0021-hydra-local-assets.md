@@ -2,7 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
-- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md), [ADR-0020](0020-local-strudel-assets.md)
+- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md),
+  [ADR-0020](0020-local-strudel-assets.md)
 
 ## Context
 

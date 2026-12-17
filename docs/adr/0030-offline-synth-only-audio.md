@@ -2,8 +2,11 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md), [ADR-0020](0020-local-strudel-assets.md), [ADR-0026](0026-privacy-and-security-boundaries.md)
-- **Superseded by:** [ADR-0031](0031-network-sample-maps.md) (full sample support via network sample maps)
+- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md),
+  [ADR-0020](0020-local-strudel-assets.md),
+  [ADR-0026](0026-privacy-and-security-boundaries.md)
+- **Superseded by:** [ADR-0031](0031-network-sample-maps.md) (full sample
+  support via network sample maps)
 
 ## Context
 
@@ -13,7 +16,8 @@ sample files. Sample-based patterns such as `s("bd")` therefore evaluate without
 an error but produce silence (`sound bd not found` inside the hidden page).
 
 Synth oscillator sounds need no sample assets. Verified locally: `s("sine")`,
-`note("c4 e4 g4").s("sine")`, and `note("c4 e4 g4").s("saw")` all render WAV with
+`note("c4 e4 g4").s("sine")`, and `note("c4 e4 g4").s("saw")` all render WAV
+with
 non-zero samples. The browser `AudioContext` is running and audio consent is
 granted by `:StrdlEnableAudio`; those parts of the runtime are healthy.
 

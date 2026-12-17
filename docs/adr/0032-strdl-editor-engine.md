@@ -116,5 +116,6 @@ against their source code in future visualizations.
 - [ADR-0023](0023-opt-in-tooling-bootstrap.md) — opt-in provisioning.
 - [ADR-0024](0024-v1-api-stability.md) — API stability tiers.
 - [ADR-0026](0026-privacy-and-security-boundaries.md) — privacy boundaries.
-- [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory budgets.
+- [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory
+  budgets.
 - [`../ROADMAP.md`](../ROADMAP.md) — R-31, R-32, R-39–R-44, and R-45–R-50.

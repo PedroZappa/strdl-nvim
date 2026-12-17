@@ -13,7 +13,8 @@
 made the CI step dependent on a preinstalled runner tool and left local users
 with an implicit, unpinned prerequisite. The repo already pins its other dev
 tools (`typescript`, `@types/node`) as `devDependencies` of `runtime-helper`,
-installed from `package-lock.json` with `npm ci --ignore-scripts --omit=optional`.
+installed from `package-lock.json` with
+`npm ci --ignore-scripts --omit=optional`.
 The engineering rules require explicit approval and auditable provenance for a
 new dependency, and the required gate must stay local and deterministic.
 
@@ -35,7 +36,8 @@ surface for a lint tool, so that dependency was removed again.
 
 Other options were checked. `shellcheck-binaries@0.8.0` ships old binaries and
 unpacks to roughly 152 MB. Platform-only packages such as
-`@meru2802/shellcheck-linux-x64@0.10.0` have `os`/`cpu` constraints that require
+`@meru2802/shellcheck-linux-x64@0.10.0` have `os` /`cpu` constraints that
+require
 `optionalDependencies`, which the CI install deliberately omits.
 `@kjanat/rshellcheck` is a Rust reimplementation whose findings are not
 identical to upstream ShellCheck.

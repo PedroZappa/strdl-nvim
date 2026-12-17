@@ -1,13 +1,16 @@
-# ADR-0029: Upgrade compatibility pins to `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`
+# ADR-0029: Upgrade compatibility pins
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Relates to:** [ADR-0003](0003-abi15-parser-and-query-ownership.md), [ADR-0007](0007-published-lsp-v1-contract.md), [ADR-0022](0022-upgrade-package-pins.md), [ADR-0027](0027-language-tooling-evolution-decisions.md)
+- **Relates to:** [ADR-0003](0003-abi15-parser-and-query-ownership.md),
+  [ADR-0007](0007-published-lsp-v1-contract.md),
+  [ADR-0022](0022-upgrade-package-pins.md),
+  [ADR-0027](0027-language-tooling-evolution-decisions.md)
 
 ## Context
 
 ADR-0022 pinned `strudel-lsp-server@1.2.1` and `tree-sitter-strudel@2.1.0`.
-Registry state on 2026-12-07 (`npm view ... version dist-tags`):
+Registry state on 2026-12-07 (`npm view... version dist-tags`):
 
 | Package | Previous pin | Published latest |
 | --- | --- | --- |
@@ -68,9 +71,9 @@ additive and compatible with the plugin's frozen contract:
 
 ## Alternatives considered
 
-- **Keep `1.2.1` / `2.1.0`:** rejected because the user requested the latest
+- **Keep `1.2.1` / `2.1.0` :** rejected because the user requested the latest
   published artifacts and the newer LSP releases remove real false positives.
-- **Upgrade the LSP only and keep parser `2.1.0`:** rejected by the user; the
+- **Upgrade the LSP only and keep parser `2.1.0` :** rejected by the user; the
   server now bundles `2.1.1` internally, and the shipped official query and
   CST are matched to the editor parser pin.
 - **Enable post-v1 LSP capabilities:** rejected per ADR-0027; additive

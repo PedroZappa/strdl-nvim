@@ -115,9 +115,10 @@ pass/fail/skip/note summary and the log path when it ends.
 - **T1** — a graphics call is required for a frame; a single piano-roll is
   placed below its own line with the expected notes and centered playhead.
 - **T2** — each option changes the frame in the way its name implies. In
-  particular `cycles`/`playhead`/`overscan` change the query window and
+  particular `cycles` /`playhead`/`overscan` change the query window and
   `hideNegative` drops pre-cycle-zero haps in a fresh session.
-- **T3** — options compose; the all-keys call (including deprecated `timeframe`) renders without a parser or
+- **T3** — options compose; the all-keys call (including deprecated `timeframe`)
+  renders without a parser or
   evaluation error.
 - **T4** — per-widget patterns win over the stacked buffer; repeated calls get
   their own anchors; declarations do not create widgets; `.color()` after

@@ -1,6 +1,7 @@
 # R-62 — offline Strudel reference data: implementation plan
 
-**Owner:** R-62 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md); design authority
+**Owner:** R-62 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+design authority
 [ADR-0039](adr/0039-offline-strudel-reference-data.md). **Historical
 implementation plan; all phases completed 2026-12-09 and amended 2026-12-13.**
 No package is installed by `setup()` or the test gate.

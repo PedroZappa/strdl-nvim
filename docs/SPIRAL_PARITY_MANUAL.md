@@ -120,14 +120,14 @@ human verdict as a pass condition.
 - **Frame is blank or shows only the playhead:** the haps were filtered out.
   The REPL `id` tag must not reach the painter; capture the rewritten source and
   the case id.
-- **Frame is always 275×275 despite `size`:** the wrapper-derived canvas size
+- **Frame is always 275×275 despite `size` :** the wrapper-derived canvas size
   was lost; check that `spiralCanvasSize` is used for `emitCanvasFrame`.
 - **Options ignored:** the hidden page must call `.spiral(spiralOptions(...))`
   and paint with the last appended painter; capture the HTML contract failure
   from `tests/helper/engine.test.mjs` and the case id.
 - **Two lines show the same spiral:** per-widget capture regressed; attach both
   frames to the result note.
-- **Arms do not rotate with `steady`:** confirm a set is running for S013; the
+- **Arms do not rotate with `steady` :** confirm a set is running for S013; the
   rotation comes from the live clock, not a refresh-only snapshot.
 - **Stale frame after edit or toggle:** lifecycle cleanup regressed; note how
   many frames remained and on which source row.

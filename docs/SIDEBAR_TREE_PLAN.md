@@ -30,13 +30,13 @@ is Done.
 
 **Files:** `lua/strdl/sidebar.lua`, `tests/unit/sidebar_spec.lua`.
 
-1. Build a bounded node tree from the discovered `.strudel`/`.strdl` paths:
+1. Build a bounded node tree from the discovered `.strudel` /`.strdl` paths:
    `{ id, name, type = 'directory'|'file', children, expanded }`.
 2. Keep expansion state in module state, keyed by node id, preserved across
    `R` refresh and section switches.
 3. Render depth-first with indent and a disclosure glyph; map `node_at[line]`
    for directories and `file_at[line]` for files.
-4. `<CR>`/`o` toggle a directory; `h`/`l` collapse/expand; `<Tab>` stays the
+4. `<CR>` /`o` toggle a directory; `h` /`l` collapse/expand; `<Tab>` stays the
    section-switch key; file rows still open in the code buffer and never
    evaluate.
 5. Cap visible rows and show a bounded "... N more" row.
@@ -51,7 +51,7 @@ expansion persistence, bounded output, and no-evaluation.
 1. Text icons from a small built-in type/extension table with ASCII fallback;
    no icon plugin or font assumption.
 2. Git status through one fakeable local adapter (`git status --porcelain
-   -uall`), `pcall`-wrapped, empty on failure or non-repository, never network.
+   -uall`), `pcall` -wrapped, empty on failure or non-repository, never network.
 3. Diagnostics markers via `vim.diagnostic.get(bufnr)` for open buffers only;
    document that unopened files have no diagnostics.
 4. Preview reuses the existing hover float for pattern rows.

@@ -1,20 +1,50 @@
 # Plugin Skeleton and Interface Contracts
 
-**Status: design contract for the implemented plugin.** All work packages WP0–WP13 are complete. WP10 implements data-only project config, stable snippet/sample ids, session-scoped trust, bounded versioned state under `stdpath('data')`, and local sample browsing through the shared picker. Visuals are image-only inline per [ADR-0041](adr/0041-image-only-inline-visuals.md): text renderers, managed windows/layouts, and backend fallbacks are removed. This document owns the canonical configuration schema, API/command surface, protocol envelopes, and visual/session contracts; [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) is the completed work-package record, [`docs/USER_MANUAL.md`](USER_MANUAL.md) is the guided user reference, and [`doc/strdl.txt`](../doc/strdl.txt) is the in-editor reference. Real-browser, real-server, real-Telescope, device I/O, and timing measurements are opt-in and are reported in [`docs/TEST_PLAN.md`](TEST_PLAN.md); no required gate uses them.
+**Status: design contract for the implemented plugin.** All work packages
+WP0–WP13 are complete. WP10 implements data-only project config, stable
+snippet/sample ids, session-scoped trust, bounded versioned state under
+`stdpath('data')`, and local sample browsing through the shared picker. Visuals
+are image-only inline per [ADR-0041](adr/0041-image-only-inline-visuals.md):
+text renderers, managed windows/layouts, and backend fallbacks are removed. This
+document owns the canonical configuration schema, API/command surface, protocol
+envelopes, and visual/session contracts;
+[`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) is the completed
+work-package record, [`docs/USER_MANUAL.md`](USER_MANUAL.md) is the guided user
+reference, and [`doc/strdl.txt`](../doc/strdl.txt) is the in-editor reference.
+Real-browser, real-server, real-Telescope, device I/O, and timing measurements
+are opt-in and are reported in [`docs/TEST_PLAN.md`](TEST_PLAN.md); no required
+gate uses them.
 
-This file supersedes older browser-attach-first wording elsewhere in the repository. The current default runtime is **headless**: a local Node helper owns a hidden/headless Chromium instance. Attaching to a visible browser remains a deferred, advanced-only path.
+This file supersedes older browser-attach-first wording elsewhere in the
+repository. The current default runtime is **headless**: a local Node helper
+owns a hidden/headless Chromium instance. Attaching to a visible browser remains
+a deferred, advanced-only path.
 
 ## Locked baseline for this skeleton
 
 - Neovim **0.11+** with built-in `vim.lsp`; no required `nvim-lspconfig`.
-- LSP target: published **`strudel-lsp-server@1.5.0`**, **stdio only**. Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled` are forwarded.
-- Tree-sitter: **ABI 15**, parser pin **`2.1.1`**, language `strudel`, scope `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
-- Runtime default: **`headless`** provider. A local Node helper owns a hidden/headless Chromium instance; no visible browser window is required. `custom` and `noop` remain first-class extension/degraded modes. The old browser-attach provider is deferred/advanced only.
-- Visuals are first-class but image-only: real `@strudel/draw` canvas PNG frames arrive as `visual_image` events and are placed inline by `vim.ui.img`. There is no native/ASCII renderer, no Hydra visual stream, no managed window/layout, and no backend fallback (ADR-0041).
-- Evaluation default: whole-buffer canonical eval. Fragments are explicit and composed with top-level declarations/imports; `should_hush = false` for fragments, `true` for whole-buffer replacement.
-- Autoplay is never implicit: `runtime.engine.autoplay_gesture` defaults to `false`; consent is per session and is never persisted.
-- **No telemetry** is emitted by the plugin or helper. First release targets **Linux and macOS** only.
-- Config contract: `config_version = 1`; fields and methods below are contractual, and the status above identifies the implemented subset.
+- LSP target: published **`strudel-lsp-server@1.5.0`**, **stdio only**. Only
+  `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and
+  `strudelLsp.inlayHints.enabled` are forwarded.
+- Tree-sitter: **ABI 15**, parser pin **`2.1.1`**, language `strudel`, scope
+  `source.strdl`; query ownership limited to `highlights.scm` and `locals.scm`.
+- Runtime default: **`headless`** provider. A local Node helper owns a
+  hidden/headless Chromium instance; no visible browser window is required.
+  `custom` and `noop` remain first-class extension/degraded modes. The old
+  browser-attach provider is deferred/advanced only.
+- Visuals are first-class but image-only: real `@strudel/draw` canvas PNG frames
+  arrive as `visual_image` events and are placed inline by `vim.ui.img`. There
+  is no native/ASCII renderer, no Hydra visual stream, no managed window/layout,
+  and no backend fallback (ADR-0041).
+- Evaluation default: whole-buffer canonical eval. Fragments are explicit and
+  composed with top-level declarations/imports; `should_hush = false` for
+  fragments, `true` for whole-buffer replacement.
+- Autoplay is never implicit: `runtime.engine.autoplay_gesture` defaults to
+  `false`; consent is per session and is never persisted.
+- **No telemetry** is emitted by the plugin or helper. First release targets
+  **Linux and macOS** only.
+- Config contract: `config_version = 1`; fields and methods below are
+  contractual, and the status above identifies the implemented subset.
 
 ---
 
@@ -189,15 +219,28 @@ strdl.nvim/
         └── visuals.test.mjs (planned)
 ```
 
-WP3 implemented the runtime files above. The helper lockfile and `visuals.mjs` now exist; the test splits listed here as planned were folded into `tests/unit/runtime_spec.lua` and `tests/helper/`. The hardening increment adds reconnect/backoff, reason-bearing events/logs, handshake health output, and helper-side reattach; `tests/integration/real_headless_engine.sh` is opt-in and excluded from the required suite.
+WP3 implemented the runtime files above. The helper lockfile and `visuals.mjs`
+now exist; the test splits listed here as planned were folded into
+`tests/unit/runtime_spec.lua` and `tests/helper/`. The hardening increment adds
+reconnect/backoff, reason-bearing events/logs, handshake health output, and
+helper-side reattach; `tests/integration/real_headless_engine.sh` is opt-in and
+excluded from the required suite.
 
 Notes on the file tree:
 
-- `queries/strudel/` intentionally contains only `highlights.scm` and `locals.scm`; no `injections.scm`, `tags.scm`, `folds.scm`, or `indents.scm` are planned.
-- `lsp/strudel_lsp.lua` is a config module loaded through `runtimepath`; it does not implement a language server.
-- `runtime-helper/browser.mjs` would own the hidden Chromium instance for the `headless` provider. It is not a user-facing browser-attach bridge.
-- No file for the old visible-browser attach provider is planned in the initial skeleton; that mode is deferred/advanced only.
-- `lua/strdl/session.lua` implements the named-session contract from section 11 (WP13); `lua/strdl/export.lua` implements the section 11.4 gates, and `lua/strdl/workspace.lua` implements the data-only project-config, trust, and state contract.
+- `queries/strudel/` intentionally contains only `highlights.scm` and
+  `locals.scm`; no `injections.scm`, `tags.scm`, `folds.scm`, or `indents.scm`
+  are planned.
+- `lsp/strudel_lsp.lua` is a config module loaded through `runtimepath`; it does
+  not implement a language server.
+- `runtime-helper/browser.mjs` would own the hidden Chromium instance for the
+  `headless` provider. It is not a user-facing browser-attach bridge.
+- No file for the old visible-browser attach provider is planned in the initial
+  skeleton; that mode is deferred/advanced only.
+- `lua/strdl/session.lua` implements the named-session contract from section 11
+  (WP13); `lua/strdl/export.lua` implements the section 11.4 gates, and
+  `lua/strdl/workspace.lua` implements the data-only project-config, trust, and
+  state contract.
 
 ---
 
@@ -313,13 +356,16 @@ return {
 }
 ```
 
-Only those three `strudelLsp` keys are sent. Unknown keys are ignored by the plugin rather than forwarded.
+Only those three `strudelLsp` keys are sent. Unknown keys are ignored by the
+plugin rather than forwarded.
 
 ---
 
 ## 3. Config schema and migration
 
-The schema is enforced at runtime. `setup(opts)` validates explicit options and the data-only project config against defaults with `config_version = 1`; precedence is **explicit setup > project config > defaults** (WP10).
+The schema is enforced at runtime. `setup(opts)` validates explicit options and
+the data-only project config against defaults with `config_version = 1`;
+precedence is **explicit setup > project config > defaults** (WP10).
 
 ```lua
 ---@class strdl.Config
@@ -478,16 +524,33 @@ local defaults = {
 }
 ```
 
-Planned migration notes (implemented in `lua/strdl/config.lua`, not in user files):
+Planned migration notes (implemented in `lua/strdl/config.lua`, not in user
+files):
 
-- `config_version` is mandatory as `1` for this contract; an omitted field is treated as `1` with a non-modal note. Other versions are rejected before any subsystem starts.
-- A legacy `runtime.engine.autoplay_gesture = true` is rejected: use `false` or `'prompt'` plus an explicit per-session grant. `'prompt'` may ask, but must never auto-grant.
-- Legacy visual keys (`native_view`, `visual.native.*`, `visual.image.target`, `visual.targets`, `visual.sources`, `visual.default_source`, `visual.layout`, `visual.eval_inline`, `visual.image.backend`, `visual.inline.max_lines`, `show_header`, and all `visual.accessible.*` flags) are ignored with warnings. None is migrated into a removed renderer/layout setting (ADR-0041).
-- Legacy `runtime.auto_eval_debounce_ms` maps to `runtime.eval.debounce_ms`; legacy `runtime.eval.max_entries` and `runtime.eval.history.max_entries` map to `runtime.history.max_entries`.
-- Legacy `parser.name` maps to `parser.language`, `parser.filetypes` maps to root `extensions`, and `parser.install = 'auto'` maps to `parser.auto_install = true` (other values map to `false`).
-- A legacy bare `gr` keymap is ignored; references use the Neovim 0.11 built-in `grr`.
-- Unknown keys are warned about and dropped. They are never forwarded to `strudel-lsp-server` or the helper, and no telemetry is emitted about them.
-- Project `.strdl/config.json` is data-only and validated; `snippets.trust_external` governs external snippet/sample roots reached through it, and explicit `setup()` still wins.
+- `config_version` is mandatory as `1` for this contract; an omitted field is
+  treated as `1` with a non-modal note. Other versions are rejected before any
+  subsystem starts.
+- A legacy `runtime.engine.autoplay_gesture = true` is rejected: use `false` or
+  `'prompt'` plus an explicit per-session grant. `'prompt'` may ask, but must
+  never auto-grant.
+- Legacy visual keys (`native_view`, `visual.native.*`, `visual.image.target`,
+  `visual.targets`, `visual.sources`, `visual.default_source`, `visual.layout`,
+  `visual.eval_inline`, `visual.image.backend`, `visual.inline.max_lines`,
+  `show_header`, and all `visual.accessible.*` flags) are ignored with warnings.
+  None is migrated into a removed renderer/layout setting (ADR-0041).
+- Legacy `runtime.auto_eval_debounce_ms` maps to `runtime.eval.debounce_ms`;
+  legacy `runtime.eval.max_entries` and `runtime.eval.history.max_entries` map
+  to `runtime.history.max_entries`.
+- Legacy `parser.name` maps to `parser.language`, `parser.filetypes` maps to
+  root `extensions`, and `parser.install = 'auto'` maps to
+  `parser.auto_install = true` (other values map to `false`).
+- A legacy bare `gr` keymap is ignored; references use the Neovim 0.11 built-in
+  `grr`.
+- Unknown keys are warned about and dropped. They are never forwarded to
+  `strudel-lsp-server` or the helper, and no telemetry is emitted about them.
+- Project `.strdl/config.json` is data-only and validated;
+  `snippets.trust_external` governs external snippet/sample roots reached
+  through it, and explicit `setup()` still wins.
 - Migration is in-memory only. No user or project file is rewritten.
 
 ---
@@ -622,9 +685,44 @@ function M.metadata(opts, callback) end
 return M
 ```
 
-`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.set_save_eval(bool)`, `M.toggle_save_eval()`, and `M.save_eval_enabled()` control the opt-in save-triggered eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids, including virtual rows from the offline Strudel reference; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('all:', opts)` lists trusted local files, network sample maps, sample snippets and sample-tagged reference examples with stable `sample:` ids; `M.samples('local:', opts)` keeps the files-only view and `M.samples_available(opts)` lists only local files. All share that picker/fallback contract. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate. `M.metadata(opts, callback)` inserts or updates the bounded `// @strdl title|tags|description` header in one undo step; it reuses the snippet parser dialect, omits empty optional keys, refuses unsafe or non-Strudel buffers, cancels without mutation, and never evaluates.
+`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used
+by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in
+auto-eval gate; `M.set_save_eval(bool)`, `M.toggle_save_eval()`, and
+`M.save_eval_enabled()` control the opt-in save-triggered eval gate;
+`M.history(opts)` returns at most 200 entries; `M.info()` returns the combined
+session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns
+`{ enable, backend, session, image }` for the inline image path.
+`M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility
+no-ops: they print or return guidance and create no window, file, or text
+summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the
+fallback; `M.snippets.available(opts)` returns deterministic entries with
+optional `@strdl` metadata and stable `snippet:` ids, including virtual rows
+from the offline Strudel reference; `M.snippets.register_dirs(dirs)` adds
+discovery roots. `M.samples('all:', opts)` lists trusted local files, network
+sample maps, sample snippets and sample-tagged reference examples with stable
+`sample:` ids; `M.samples('local:', opts)` keeps the files-only view and
+`M.samples_available(opts)` lists only local files. All share that
+picker/fallback contract. `M.workspace.setup/reload`, `accept_external` (aliased
+as `trust`), `state`, `recents`, and `favorites` expose data-only project
+config, session-scoped external trust, and bounded versioned state. Picker
+actions never evaluate. `M.metadata(opts, callback)` inserts or updates the
+bounded `// @strdl title|tags|description` header in one undo step; it reuses
+the snippet parser dialect, omits empty optional keys, refuses unsafe or
+non-Strudel buffers, cancels without mutation, and never evaluates.
 
-Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.info_lines(info)`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the `M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `focus`, `close`, `status`, `fallback_chain`); `fallback_chain(entry)` builds the type-derived chain call used when a reference method has no example, and is shared with the reference picker's insert action. Its section contract is in [ADR-0043](adr/0043-tabbed-native-sidebar.md). `M.reference_pick(opts)` backs `:StrdlReference` with the shared Telescope/fallback picker. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
+Additional exported helpers not shown as stubs above: `M.muted()`,
+`M.auto_eval_enabled()`, `M.info_lines(info)`, `M.show_info()`, `M.overview()`,
+`M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`,
+`M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`,
+and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the
+`M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `focus`,
+`close`, `status`, `fallback_chain`); `fallback_chain(entry)` builds the
+type-derived chain call used when a reference method has no example, and is
+shared with the reference picker's insert action. Its section contract is in
+[ADR-0043](adr/0043-tabbed-native-sidebar.md). `M.reference_pick(opts)` backs
+`:StrdlReference` with the shared Telescope/fallback picker. Named sessions are
+available through `M.session.list/get/start/quit/save/load`; `M.sessions()`
+remains an experimental listing.
 
 All five user autocommands are implemented in the deterministic core. Their
 schemas are registered in `lua/strdl/events.lua`; every payload includes
@@ -656,7 +754,8 @@ status transition has a matching structured `StrdlLog` entry with the same
 reason in `data.reason`;
 protocol errors report code/message only and never include payload data. Safety
 refusals (`parse_unsafe`) and consent denials (`autoplay_consent_required`) are
-also structured entries in `StrdlLog` / the log buffer. They do **not** introduce
+also structured entries in `StrdlLog` / the log buffer. They do **not**
+introduce
 new autocommands. `visual_image` is the only visual event delivered via
 provider callbacks, not user autocommands. The helper still keeps the `native`
 stream and visual control methods as a transport-only event pump; its
@@ -676,7 +775,11 @@ notice and zero visuals — never text and never a window. See
 
 ## 5. Command registry and eval policy
 
-Implemented commands are thin wrappers over the public Lua API, including `:StrdlSnippets`, `:StrdlSamples`, and the optional `Telescope strdl snippets`/`samples` entries. For a consolidated list of each command's role and necessity assessment, see [`docs/COMMANDS.md`](COMMANDS.md); this section remains the canonical surface contract.
+Implemented commands are thin wrappers over the public Lua API, including
+`:StrdlSnippets`, `:StrdlSamples`, and the optional `Telescope strdl snippets`
+/`samples` entries. For a consolidated list of each command's role and necessity
+assessment, see [`docs/COMMANDS.md`](COMMANDS.md); this section remains the
+canonical surface contract.
 
 ```text
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection in bufnr (default current).
@@ -776,25 +879,57 @@ objects keep their own non-clobbering policy:
 | Normal (capability-gated) | `<leader>sci`, `<leader>sco` | Incoming/outgoing calls |
 | Normal | `grr`, `grn`, `gra`, `gO` | Neovim 0.11 built-in LSP references, rename, code action, document symbols; no bare `gr` mapping |
 
-`:StrdlStart` starts the helper-owned hidden Chromium session for the default `headless` provider and waits for `hello` plus `ready`; real hidden-Chromium startup remains an opt-in verification. A visible-browser attach flow would only be available as an explicitly configured advanced mode and is not part of the initial contract.
+`:StrdlStart` starts the helper-owned hidden Chromium session for the default
+`headless` provider and waits for `hello` plus `ready`; real hidden-Chromium
+startup remains an opt-in verification. A visible-browser attach flow would only
+be available as an explicitly configured advanced mode and is not part of the
+initial contract.
 
 Implemented evaluation contract and policy (WP5 deterministic core):
 
-- No-arg `strdl.eval()` and `:StrdlEval` default to `scope = 'buffer'`, the current `bufnr`, the canonical whole-document path, and `should_hush = true`. `:StrdlEval [scope] [bufnr]` accepts explicit targets.
-- `<leader>se` is the opt-in `auto` scope: it resolves the visual selection, otherwise the smallest meaningful node, otherwise the line. It composes top-level declarations/imports and uses `should_hush = false`.
-- `auto_eval_mode = 'refresh_only'` (default) may refresh already-running output, but **cannot start a set** in either mode. A skipped start emits a non-modal notice plus a structured log entry, never a modal prompt. Manual eval honors `runtime.eval.autostart`. Save-triggered eval is separate and on by default (`runtime.eval.on_save`): it runs whole-buffer eval with manual semantics after `BufWritePost` on Strudel files, so consented playback updates on save. Once that eval settles, the sidebar is refreshed the same way pressing `R` inside it is.
-- `in_flight = 'latest'` is the only v1 value: eval requests coalesce, newest wins, and evals are never concurrent. Control requests are serialized separately (section 7).
-- Auto-eval is cancelled on `BufLeave`, `FocusLost`, `stop`, `panic`, `quit`, `disconnect`, and eval error. No pending timer or request survives those events.
-- History is bounded at `runtime.history.max_entries = 200`; older entries are dropped rather than paged from disk. `debug.include_code` must be explicitly enabled to expose code in `strdl.history()`.
-- The `should_hush` policy is preserved: buffer replacement `true`, fragments `false`. If fragment composition is unsafe, evaluation falls back to the whole buffer with a non-modal warning and a structured refusal log.
-- Every attempt is checked for parse errors and `max_code_bytes` unless explicitly overridden, then recorded in history and reported through versioned `StrdlEvalPre` / `StrdlEvalPost`. The 16 ms budget is exposed by `runtime.performance`, not enforced as a measured gate in WP5.
-- Safety refusals and consent denials are structured log entries, not new autocommands or modal dialogs. Evaluation never mutates the source buffer.
+- No-arg `strdl.eval()` and `:StrdlEval` default to `scope = 'buffer'`, the
+  current `bufnr`, the canonical whole-document path, and `should_hush = true`.
+  `:StrdlEval [scope] [bufnr]` accepts explicit targets.
+- `<leader>se` is the opt-in `auto` scope: it resolves the visual selection,
+  otherwise the smallest meaningful node, otherwise the line. It composes
+  top-level declarations/imports and uses `should_hush = false`.
+- `auto_eval_mode = 'refresh_only'` (default) may refresh already-running
+  output, but **cannot start a set** in either mode. A skipped start emits a
+  non-modal notice plus a structured log entry, never a modal prompt. Manual
+  eval honors `runtime.eval.autostart`. Save-triggered eval is separate and on
+  by default (`runtime.eval.on_save`): it runs whole-buffer eval with manual
+  semantics after `BufWritePost` on Strudel files, so consented playback updates
+  on save. Once that eval settles, the sidebar is refreshed the same way
+  pressing `R` inside it is.
+- `in_flight = 'latest'` is the only v1 value: eval requests coalesce, newest
+  wins, and evals are never concurrent. Control requests are serialized
+  separately (section 7).
+- Auto-eval is cancelled on `BufLeave`, `FocusLost`, `stop`, `panic`, `quit`,
+  `disconnect`, and eval error. No pending timer or request survives those
+  events.
+- History is bounded at `runtime.history.max_entries = 200`; older entries are
+  dropped rather than paged from disk. `debug.include_code` must be explicitly
+  enabled to expose code in `strdl.history()`.
+- The `should_hush` policy is preserved: buffer replacement `true`, fragments
+  `false`. If fragment composition is unsafe, evaluation falls back to the whole
+  buffer with a non-modal warning and a structured refusal log.
+- Every attempt is checked for parse errors and `max_code_bytes` unless
+  explicitly overridden, then recorded in history and reported through versioned
+  `StrdlEvalPre` / `StrdlEvalPost`. The 16 ms budget is exposed by
+  `runtime.performance`, not enforced as a measured gate in WP5.
+- Safety refusals and consent denials are structured log entries, not new
+  autocommands or modal dialogs. Evaluation never mutates the source buffer.
 
 ---
 
 ## 6. Runtime provider interface (WP3 core implemented)
 
-The provider contract is asynchronous. Methods must not block Neovim, and callbacks are invoked with `err` first. Provider methods are plain functions that receive their arguments followed by a callback; there is no `self`. The only visual callback is `visual_image`; the helper's remaining visual methods are a transport-only event pump (ADR-0041). Export and I/O methods are explicit opt-ins.
+The provider contract is asynchronous. Methods must not block Neovim, and
+callbacks are invoked with `err` first. Provider methods are plain functions
+that receive their arguments followed by a callback; there is no `self`. The
+only visual callback is `visual_image`; the helper's remaining visual methods
+are a transport-only event pump (ADR-0041). Export and I/O methods are explicit
+opt-ins.
 
 ```lua
 ---@class strdl.RuntimeCallbacks
@@ -852,7 +987,15 @@ The provider contract is asynchronous. Methods must not block Neovim, and callba
 ---@field status fun(): table
 ```
 
-The core subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`, and `status`, with bounded reconnect/backoff and helper-side reattach. The helper also retains `configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`/`visual_visibility`, `visual_status`, and `visual.snapshot` internally for the native event pump and export support; they are not a user-facing visual surface (ADR-0041). `export.wav`, `export.png`, `export.events`, `osc.configure`, and `midi.configure` remain explicit default-off gates.
+The core subset is `hello`, `consent`, `connect`, `disconnect`, `evaluate`,
+`stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `subscribe_events`, `quit`,
+and `status`, with bounded reconnect/backoff and helper-side reattach. The
+helper also retains `configure_visual`, `start_visual`, `stop_visual`,
+`visual.visibility` /`visual_visibility`, `visual_status`, and `visual.snapshot`
+internally for the native event pump and export support; they are not a
+user-facing visual surface (ADR-0041). `export.wav`, `export.png`,
+`export.events`, `osc.configure`, and `midi.configure` remain explicit
+default-off gates.
 
 Planned `meta` examples:
 
@@ -883,18 +1026,31 @@ Planned `meta` examples:
 Event callback contract:
 
 - Event objects are plain Lua tables with a `type` field.
-- User-visible types: `status`, `log`, `eval_error`, `eval_post`, and `visual_image`. The helper may also emit internal `pattern_events`, `visual_status`, and `visual_visibility` on the transport-only native stream; no text is rendered from them.
-- `subscribe_events()` returns an unsubscribe function. It is the event fanout used by the session; `connect()` only attaches the transport.
-- `visual_image` carries a `strdl.VisualImage`; `seq` gaps mean a frame was dropped by transport backpressure.
-- No frame queue or window visibility state exists in the Lua visual layer; images are placed only when a renderer is available.
-- No reverse echo into buffers: the helper never writes evaluated code back to Neovim. There is no hidden synced buffer and no `get_code`/`set_code` mirror path; `meta.bufnr` identifies the authoritative source buffer.
-- `configure_visual`, `start_visual`, `stop_visual`, and `visual.visibility` (alias `visual_visibility`) drive the hidden engine's transport-only event pump; they do not open a window or render text (ADR-0041).
+- User-visible types: `status`, `log`, `eval_error`, `eval_post`, and
+  `visual_image`. The helper may also emit internal `pattern_events`,
+  `visual_status`, and `visual_visibility` on the transport-only native stream;
+  no text is rendered from them.
+- `subscribe_events()` returns an unsubscribe function. It is the event fanout
+  used by the session; `connect()` only attaches the transport.
+- `visual_image` carries a `strdl.VisualImage`; `seq` gaps mean a frame was
+  dropped by transport backpressure.
+- No frame queue or window visibility state exists in the Lua visual layer;
+  images are placed only when a renderer is available.
+- No reverse echo into buffers: the helper never writes evaluated code back to
+  Neovim. There is no hidden synced buffer and no `get_code` /`set_code` mirror
+  path; `meta.bufnr` identifies the authoritative source buffer.
+- `configure_visual`, `start_visual`, `stop_visual`, and `visual.visibility`
+  (alias `visual_visibility`) drive the hidden engine's transport-only event
+  pump; they do not open a window or render text (ADR-0041).
 
 ---
 
 ## 7. Node helper JSON-lines protocol (WP3 core implemented)
 
-Transport: one JSON object per line on stdin/stdout. stderr is reserved for human-readable diagnostics only. Every envelope carries `version = 'strdl/1'`. Request IDs are monotonic integers and are echoed in responses. Events have no `id`. No telemetry is emitted.
+Transport: one JSON object per line on stdin/stdout. stderr is reserved for
+human-readable diagnostics only. Every envelope carries `version = 'strdl/1'`.
+Request IDs are monotonic integers and are echoed in responses. Events have no
+`id`. No telemetry is emitted.
 
 Request envelope:
 
@@ -926,10 +1082,33 @@ Event envelope:
 
 Handshake and consent:
 
-- The first request on every connection must be `hello`. The headless provider sends `{ engine, io }`; the helper applies validated audio and I/O settings and returns `helper_version`, `protocol_version`, `strudel_packages`, `chromium_version`, `capabilities`, and `audio`. Placeholder `<resolved>` values above are discovered at handshake time from local package metadata and the configured/discovered Chromium executable; they are not asserted by this design. Unresolvable values remain `unavailable`/`unknown` and health warns rather than inventing them. `audio.applied` and `audio.ignored` mirror the knobs accepted for the reported `@strudel/web` version; a version below 1.3.0 or an unresolvable version leaves the engine config unchanged and emits an `audio_knobs_ignored` warning. `capabilities.export` lists only locally enabled kinds, and `capabilities.osc`/`capabilities.midi` reflect explicit opt-in. `connect` repeats the same configuration so a reattached helper agrees with the client. After a successful start, `:checkhealth strdl` prints all five handshake fields with capability values and `health_report()` includes them alongside perf counters and versioned status/event schemas.
-- `protocol_version` must equal `strdl/1`; otherwise the helper returns `protocol_version_mismatch` and the connection is not used. Protocol errors surface a code/message with a reason in status and logs; envelope payload data is never copied into them.
-- `connect` only attaches the transport and no longer carries an `autoplay_consent` flag. It never performs a gesture.
-- Gesture-dependent requests require a successful `consent` with `{ "autoplay": true }` in the same session. This is driven by `:StrdlEnableAudio` / `strdl.grant_autoplay()`. `runtime.engine.autoplay_gesture = false` never grants; `'prompt'` may ask but never auto-grants. Consent is per session and is never persisted.
+- The first request on every connection must be `hello`. The headless provider
+  sends `{ engine, io }`; the helper applies validated audio and I/O settings
+  and returns `helper_version`, `protocol_version`, `strudel_packages`,
+  `chromium_version`, `capabilities`, and `audio`. Placeholder `<resolved>`
+  values above are discovered at handshake time from local package metadata and
+  the configured/discovered Chromium executable; they are not asserted by this
+  design. Unresolvable values remain `unavailable` /`unknown` and health warns
+  rather than inventing them. `audio.applied` and `audio.ignored` mirror the
+  knobs accepted for the reported `@strudel/web` version; a version below 1.3.0
+  or an unresolvable version leaves the engine config unchanged and emits an
+  `audio_knobs_ignored` warning. `capabilities.export` lists only locally
+  enabled kinds, and `capabilities.osc` /`capabilities.midi` reflect explicit
+  opt-in. `connect` repeats the same configuration so a reattached helper agrees
+  with the client. After a successful start, `:checkhealth strdl` prints all
+  five handshake fields with capability values and `health_report()` includes
+  them alongside perf counters and versioned status/event schemas.
+- `protocol_version` must equal `strdl/1`; otherwise the helper returns
+  `protocol_version_mismatch` and the connection is not used. Protocol errors
+  surface a code/message with a reason in status and logs; envelope payload data
+  is never copied into them.
+- `connect` only attaches the transport and no longer carries an
+  `autoplay_consent` flag. It never performs a gesture.
+- Gesture-dependent requests require a successful `consent` with
+  `{ "autoplay": true }` in the same session. This is driven by
+  `:StrdlEnableAudio` / `strdl.grant_autoplay()`.
+  `runtime.engine.autoplay_gesture = false` never grants; `'prompt'` may ask but
+  never auto-grants. Consent is per session and is never persisted.
 
 Methods:
 
@@ -960,9 +1139,15 @@ Methods:
 | `midi.configure` | `{ enable? }` | `{ applied }` |
 | `status` | `{}` | `{ state, provider, session, engine, consent }` |
 
-The helper implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`, `stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus bounded reconnect after unexpected exit and helper-side reattach after disconnect. The visual rows above are transport/export internals, not a user-facing renderer (ADR-0041). Export and I/O rows are explicit default-off gates.
+The helper implements `hello`, `consent`, `connect`, `disconnect`, `evaluate`,
+`stop`, `pause`, `hush`, `tempo`, `mute`, `logs`, `status`, and `quit`, plus
+bounded reconnect after unexpected exit and helper-side reattach after
+disconnect. The visual rows above are transport/export internals, not a
+user-facing renderer (ADR-0041). Export and I/O rows are explicit default-off
+gates.
 
-Error codes (lower snake_case strings; visual frame and I/O codes are implemented):
+Error codes (lower snake_case strings; visual frame and I/O codes are
+implemented):
 
 | Code | Meaning |
 | --- | --- |
@@ -1010,7 +1195,10 @@ pump; it carries no window or layout semantics and no text is rendered from it:
 PNG export is a separate, explicit local export path (`:StrdlExportPng`), not a
 visual snapshot; it remains governed by `runtime.io.export.png`.
 
-The following WP11 examples are explicit requests; exports write only within the configured local export directory, checked both on the normalized path and after resolving symlinks in the nearest existing ancestor, and OSC/MIDI stay disconnected unless enabled.
+The following WP11 examples are explicit requests; exports write only within the
+configured local export directory, checked both on the normalized path and after
+resolving symlinks in the nearest existing ancestor, and OSC/MIDI stay
+disconnected unless enabled.
 
 ```json
 {"version":"strdl/1","id":9,"method":"export.events","params":{"path":".strdl/export/events.jsonl","session":"default"}}
@@ -1074,17 +1262,34 @@ Log/error/status events:
 
 Request ordering and backpressure:
 
-- **Strict control-request serialization:** one control request at a time — `hello`, `consent`, `connect`, `disconnect`, `stop`, `pause`, `hush`, `tempo`, `mute`, the internal visual pump methods (`configure_visual`, `start_visual`, `stop_visual`, `visual.visibility`), `visual.snapshot` for export, `export.*`, `osc.configure`, `midi.configure`. Later control requests queue in order; none are dropped.
-- **Latest-only eval coalescing:** `evaluate` is not queued behind older evals. Only the newest pending eval is kept, evals never run concurrently, and `runtime.eval.in_flight = 'latest'` is the only v1 value.
-- **Backpressure:** inline image emission is rate-limited and bounded by helper byte/dimension/widget caps; monotonic `seq` gaps make drops visible. `runtime.performance.frame_budget_ms = 4` remains an advisory metric, not a text-renderer budget.
-- **No reverse echo into buffers:** there are no `get_code`/`set_code` protocol methods in v1. Neovim buffers are authoritative; `evaluate` receives explicit code plus `meta.bufnr`; the helper never writes code back into buffers.
-- The helper rejects unknown methods with `method_not_found`, oversized frames with `frame_oversize`, and gesture-dependent evaluation without consent with `autoplay_consent_required`. Composition safety is checked by the Lua eval layer (`parse_unsafe`), not by the helper; see section 5.
+- **Strict control-request serialization:** one control request at a time —
+  `hello`, `consent`, `connect`, `disconnect`, `stop`, `pause`, `hush`, `tempo`,
+  `mute`, the internal visual pump methods (`configure_visual`, `start_visual`,
+  `stop_visual`, `visual.visibility`), `visual.snapshot` for export, `export.*`,
+  `osc.configure`, `midi.configure`. Later control requests queue in order; none
+  are dropped.
+- **Latest-only eval coalescing:** `evaluate` is not queued behind older evals.
+  Only the newest pending eval is kept, evals never run concurrently, and
+  `runtime.eval.in_flight = 'latest'` is the only v1 value.
+- **Backpressure:** inline image emission is rate-limited and bounded by helper
+  byte/dimension/widget caps; monotonic `seq` gaps make drops visible.
+  `runtime.performance.frame_budget_ms = 4` remains an advisory metric, not a
+  text-renderer budget.
+- **No reverse echo into buffers:** there are no `get_code` /`set_code` protocol
+  methods in v1. Neovim buffers are authoritative; `evaluate` receives explicit
+  code plus `meta.bufnr`; the helper never writes code back into buffers.
+- The helper rejects unknown methods with `method_not_found`, oversized frames
+  with `frame_oversize`, and gesture-dependent evaluation without consent with
+  `autoplay_consent_required`. Composition safety is checked by the Lua eval
+  layer (`parse_unsafe`), not by the helper; see section 5.
 
 ---
 
 ## 8. Planned headless engine evaluation details
 
-The helper would own a hidden/headless Chromium instance and bootstrap Strudel inside it through `@strudel/web` or `@strudel/repl`, with Web Audio via superdough. No visible browser window is required.
+The helper would own a hidden/headless Chromium instance and bootstrap Strudel
+inside it through `@strudel/web` or `@strudel/repl`, with Web Audio via
+superdough. No visible browser window is required.
 
 Planned page bootstrap responsibilities:
 
@@ -1104,7 +1309,9 @@ window.strudelMirror = {
 };
 ```
 
-Evaluation should pass code and options as structured `page.evaluate` arguments, using `JSON.stringify`/serialized payloads rather than interpolating user code into generated JavaScript. The planned dispatch is:
+Evaluation should pass code and options as structured `page.evaluate` arguments,
+using `JSON.stringify` /serialized payloads rather than interpolating user code
+into generated JavaScript. The planned dispatch is:
 
 ```js
 // Sketch only; not implemented.
@@ -1128,13 +1335,34 @@ await page.evaluate(async (payload) => {
 
 Additional planned details:
 
-- Always go through the page’s configured Strudel transpiler/eval path. The plugin and helper must not call raw `Function()` on user code.
-- `should_hush = true` is planned for whole-buffer replacement; `should_hush = false` is planned for fragments so named `$:` patterns are not wiped.
-- Log capture is implemented from structured `strudel.log` DOM custom events, bridged into the helper through an exposed page binding installed before navigation. Refusals and consent denials are structured log entries rather than new autocommands.
-- Canvas capture is planned through `canvas.toDataURL('image/png')` for `@strudel/draw` and Hydra/WebGL canvases, with CDP `Page.captureScreenshot` as an alternative fallback.
-- Before emission, data URLs are normalized to `{ encoding: 'base64-png', data, bytes, width, height, window }`, checked against `max_frame_bytes` (`frame_oversize` on failure), and throttled to the configured `fps`.
-- Pattern events are planned from scheduler callbacks/haps exposed by the pinned `@strudel` packages, normalized to `{ onset, duration, value, note, velocity, label, cycle }`, and batched per frame tick. The exact callback hook must be validated against the pinned package versions during implementation.
-- Autoplay remains gated: with `runtime.engine.autoplay_gesture = false` (default), the helper never performs a gesture workaround. `'prompt'` only asks. A gesture requires a successful `consent` request in the current session originating from `:StrdlEnableAudio` / `strdl.grant_autoplay()`; otherwise gesture-dependent `evaluate` requests with `meta.autostart = true` fail with `autoplay_consent_required`. `connect` never checks consent or performs a gesture.
+- Always go through the page’s configured Strudel transpiler/eval path. The
+  plugin and helper must not call raw `Function()` on user code.
+- `should_hush = true` is planned for whole-buffer replacement;
+  `should_hush = false` is planned for fragments so named `$:` patterns are not
+  wiped.
+- Log capture is implemented from structured `strudel.log` DOM custom events,
+  bridged into the helper through an exposed page binding installed before
+  navigation. Refusals and consent denials are structured log entries rather
+  than new autocommands.
+- Canvas capture is planned through `canvas.toDataURL('image/png')` for
+  `@strudel/draw` and Hydra/WebGL canvases, with CDP `Page.captureScreenshot` as
+  an alternative fallback.
+- Before emission, data URLs are normalized to
+  `{ encoding: 'base64-png', data, bytes, width, height, window }`, checked
+  against `max_frame_bytes` (`frame_oversize` on failure), and throttled to the
+  configured `fps`.
+- Pattern events are planned from scheduler callbacks/haps exposed by the pinned
+  `@strudel` packages, normalized to
+  `{ onset, duration, value, note, velocity, label, cycle }`, and batched per
+  frame tick. The exact callback hook must be validated against the pinned
+  package versions during implementation.
+- Autoplay remains gated: with `runtime.engine.autoplay_gesture = false`
+  (default), the helper never performs a gesture workaround. `'prompt'` only
+  asks. A gesture requires a successful `consent` request in the current session
+  originating from `:StrdlEnableAudio` / `strdl.grant_autoplay()`; otherwise
+  gesture-dependent `evaluate` requests with `meta.autostart = true` fail with
+  `autoplay_consent_required`. `connect` never checks consent or performs a
+  gesture.
 
 ---
 
@@ -1143,7 +1371,8 @@ Additional planned details:
 ### 9.1 Events and widget detection
 
 There are no source selectors, view registries, managed windows, layouts, or
-`strdl-visual` buffers. The only visual event is `visual_image`, carrying a local
+`strdl-visual` buffers. The only visual event is `visual_image`, carrying a
+local
 PNG path, `widget_type`, optional `seq`, `width`, `height`, and `source =
 'canvas'`. The hidden page calls the pinned `@strudel/draw` painters on real
 offscreen canvases and draws `_scope` waveforms from bounded analyser samples
@@ -1202,9 +1431,13 @@ export remains a separate explicit path (`:StrdlExportPng` under
 
 ---
 
-## 10. Implemented Telescope extension registration, fallback parity, and picker contract
+## 10. Telescope extension, fallback parity and picker contract
 
-Telescope is optional. `:StrdlSnippets` and `:StrdlSamples` check for Telescope and fall back to `vim.ui.select` when it is absent. Picking never auto-evaluates, in either path. `strdl.snippets.available(opts)` and `strdl.samples.available(opts)` supply entries for both paths; `strdl.snippets.register_dirs(dirs)` adds trusted directories to discovery.
+Telescope is optional. `:StrdlSnippets` and `:StrdlSamples` check for Telescope
+and fall back to `vim.ui.select` when it is absent. Picking never
+auto-evaluates, in either path. `strdl.snippets.available(opts)` and
+`strdl.samples.available(opts)` supply entries for both paths;
+`strdl.snippets.register_dirs(dirs)` adds trusted directories to discovery.
 
 Implemented extension shape:
 
@@ -1223,7 +1456,10 @@ M.load() -- calls telescope.load_extension('strdl')
 M.pick(opts) -- builds the picker, or delegates to snippets.fallback_pick
 ```
 
-The picker uses `snippets.available()` for entries, `snippets.preview_lines()` for preview content, and `snippets.load()` for all three actions. Preview buffers use the configured `filetype` (`strudel` by default). Telescope is never a hard dependency; without it, only the fallback path runs.
+The picker uses `snippets.available()` for entries, `snippets.preview_lines()`
+for preview content, and `snippets.load()` for all three actions. Preview
+buffers use the configured `filetype` (`strudel` by default). Telescope is never
+a hard dependency; without it, only the fallback path runs.
 
 Actions and parity (Telescope and fallback expose the same three actions):
 
@@ -1240,7 +1476,12 @@ Implemented fallback flow for `:StrdlSnippets` when Telescope is unavailable:
 snippets.fallback_pick({ filter, bufnr, action })
 ```
 
-The fallback first offers the canonical actions (`new_buffer`, `insert_at_cursor`, `preview_only`) via `snippets.ACTIONS` and `snippets.format_action`, then offers `snippets.available({ filter = filter })` via `snippets.format_item`. An explicit `opts.action` skips the action prompt. Exact key capture depends on the active `vim.ui.select` implementation; the Lua action method is identical in both paths.
+The fallback first offers the canonical actions (`new_buffer`,
+`insert_at_cursor`, `preview_only`) via `snippets.ACTIONS` and
+`snippets.format_action`, then offers `snippets.available({ filter = filter })`
+via `snippets.format_item`. An explicit `opts.action` skips the action prompt.
+Exact key capture depends on the active `vim.ui.select` implementation; the Lua
+action method is identical in both paths.
 
 ---
 
@@ -1248,13 +1489,27 @@ The fallback first offers the canonical actions (`new_buffer`, `insert_at_cursor
 
 ### 11.1 Session lifecycle
 
-- The default session id is `default`; every API call and protocol request carries a `session`, defaulting to `default`.
-- `start()` owns the Node helper and hidden Chromium and waits until `hello` succeeds and state is `ready`. It does not start audio and performs no gesture.
-- `quit()` stops the scheduler, clears inline image placements, detaches the transport, and kills the helper plus Chromium.
-- `connect()` attaches the transport to an existing session. If no helper process exists, the headless provider launches and owns one; it never performs a gesture.
-- `disconnect()` detaches the transport but leaves the helper/Chromium alive; the helper reattaches its engine on the next `connect()`. A distinct unexpected helper exit is the only event that starts bounded internal reconnect/backoff, including a fresh handshake. Inline image cleanup runs on disconnect, as well as stop, quit, and `VimLeavePre`.
-- There is **no hidden synced buffer**: Neovim buffers are the only source of code. `evaluate` receives explicit code plus `meta.bufnr`; no `get_code`/`set_code` mirroring exists.
-- `VimLeavePre` reaps helper/Chromium, clears inline image placements, and drops consent state. Session persistence is never flushed automatically; it is written only by an explicit `strdl.session.save()` call.
+- The default session id is `default`; every API call and protocol request
+  carries a `session`, defaulting to `default`.
+- `start()` owns the Node helper and hidden Chromium and waits until `hello`
+  succeeds and state is `ready`. It does not start audio and performs no
+  gesture.
+- `quit()` stops the scheduler, clears inline image placements, detaches the
+  transport, and kills the helper plus Chromium.
+- `connect()` attaches the transport to an existing session. If no helper
+  process exists, the headless provider launches and owns one; it never performs
+  a gesture.
+- `disconnect()` detaches the transport but leaves the helper/Chromium alive;
+  the helper reattaches its engine on the next `connect()`. A distinct
+  unexpected helper exit is the only event that starts bounded internal
+  reconnect/backoff, including a fresh handshake. Inline image cleanup runs on
+  disconnect, as well as stop, quit, and `VimLeavePre`.
+- There is **no hidden synced buffer**: Neovim buffers are the only source of
+  code. `evaluate` receives explicit code plus `meta.bufnr`; no `get_code`
+  /`set_code` mirroring exists.
+- `VimLeavePre` reaps helper/Chromium, clears inline image placements, and drops
+  consent state. Session persistence is never flushed automatically; it is
+  written only by an explicit `strdl.session.save()` call.
 - `sessions()` is experimental until P2; before then, use `status().session`.
 
 ```lua
@@ -1269,7 +1524,19 @@ The fallback first offers the canonical actions (`new_buffer`, `insert_at_cursor
 
 ### 11.2 Workspace and project config
 
-Precedence is **explicit `setup(opts)` > project `.strdl/config.json` > defaults**. The project file named by `workspace.config_file` is data-only: no callbacks, no code evaluation, no auto-eval. Only `config_version`, `snippet_dirs`, `sample_root`, and numeric `audio.gain`/`audio.output_latency_ms` are accepted; executable-style or unknown keys are rejected with structured `StrdlLog` entries, and unsupported versions are ignored non-fatally. Project-supplied roots do not grant trust implicitly: paths outside explicit setup roots and the project root require `workspace.accept_external(path)` (aliased as `workspace.trust(path)`) for the current session under `snippets.trust_external = 'warn'|'allow'|'deny'`. Accepting a directory also accepts files beneath it; symlinks resolve before trust comparison. `deny` refuses new external paths and new acceptances; roots accepted earlier in the session remain trusted until it ends.
+Precedence is **explicit `setup(opts)` > project `.strdl/config.json` >
+defaults**. The project file named by `workspace.config_file` is data-only: no
+callbacks, no code evaluation, no auto-eval. Only `config_version`,
+`snippet_dirs`, `sample_root`, and numeric `audio.gain`
+/`audio.output_latency_ms` are accepted; executable-style or unknown keys are
+rejected with structured `StrdlLog` entries, and unsupported versions are
+ignored non-fatally. Project-supplied roots do not grant trust implicitly: paths
+outside explicit setup roots and the project root require
+`workspace.accept_external(path)` (aliased as `workspace.trust(path)`) for the
+current session under `snippets.trust_external = 'warn'|'allow'|'deny'`.
+Accepting a directory also accepts files beneath it; symlinks resolve before
+trust comparison. `deny` refuses new external paths and new acceptances; roots
+accepted earlier in the session remain trusted until it ends.
 
 ```json
 {
@@ -1289,24 +1556,45 @@ Snippet/pattern files may carry optional metadata comments:
 note("bd sd").slow(2)
 ```
 
-`-- @strdl` is accepted as a compatibility alias. `title`, `tags`, and `description` are metadata only and are never evaluated as pattern code. Snippet entries use stable `snippet:<workspace-relative>` ids; sample entries use `sample:<workspace-relative>` ids.
+`-- @strdl` is accepted as a compatibility alias. `title`, `tags`, and
+`description` are metadata only and are never evaluated as pattern code. Snippet
+entries use stable `snippet:<workspace-relative>` ids; sample entries use
+`sample:<workspace-relative>` ids.
 
 Insert and undo semantics:
 
-- `new_buffer` opens the snippet in a new `strudel` buffer, leaving the caller untouched.
-- `insert_at_cursor` inserts snippet lines into the calling buffer at the cursor, in a single undo block (contiguous inserts joined), preserving marks and not touching other buffers.
+- `new_buffer` opens the snippet in a new `strudel` buffer, leaving the caller
+  untouched.
+- `insert_at_cursor` inserts snippet lines into the calling buffer at the
+  cursor, in a single undo block (contiguous inserts joined), preserving marks
+  and not touching other buffers.
 - `preview_only` changes no buffer.
 - No action evaluates the snippet.
 
-Recents (capped at 20) and favorites (capped at 100) are workspace-scoped, versioned, and written under `stdpath('data')/strdl/workspace/`; `workspace.store_state = false` disables storage. `workspace.sample_root` (default `samples`) is a local sample directory resolved relative to the project root. `:StrdlSamples [filter]`, `strdl.samples('local:', opts)`, and the `strdl` Telescope `samples` export browse it recursively through the shared picker/fallback. No remote sample fetch or auto-evaluation occurs.
+Recents (capped at 20) and favorites (capped at 100) are workspace-scoped,
+versioned, and written under `stdpath('data')/strdl/workspace/`;
+`workspace.store_state = false` disables storage. `workspace.sample_root`
+(default `samples`) is a local sample directory resolved relative to the project
+root. `:StrdlSamples [filter]`, `strdl.samples('local:', opts)`, and the `strdl`
+Telescope `samples` export browse it recursively through the shared
+picker/fallback. No remote sample fetch or auto-evaluation occurs.
 
 ### 11.3 Session persistence
 
-`session.persist = false` by default. When enabled, `strdl.session.save(name, state)` writes the supplied non-secret state under `vim.fn.stdpath('data') .. '/strdl/sessions/<id>.json'`, and `strdl.session.load(name)` reads it back. A name must be one safe filename segment (`[%w_%-%.]+`, excluding `.` and `..`); `path`, `save`, `load` and `delete` refuse traversal names rather than resolving outside the sessions directory. Nothing is saved or restored automatically at startup or shutdown. Autoplay consent is never persisted; any saved session still requires `:StrdlEnableAudio` / `strdl.grant_autoplay()`.
+`session.persist = false` by default. When enabled,
+`strdl.session.save(name, state)` writes the supplied non-secret state under
+`vim.fn.stdpath('data') .. '/strdl/sessions/<id>.json'`, and
+`strdl.session.load(name)` reads it back. A name must be one safe filename
+segment (`[%w_%-%.]+`, excluding `.` and `..`); `path`, `save`, `load` and
+`delete` refuse traversal names rather than resolving outside the sessions
+directory. Nothing is saved or restored automatically at startup or shutdown.
+Autoplay consent is never persisted; any saved session still requires
+`:StrdlEnableAudio` / `strdl.grant_autoplay()`.
 
 ### 11.4 Capture, OSC/MIDI, and audio knobs
 
-`lua/strdl/export.lua` implements the `runtime.io.export`, `runtime.io.osc`, and `runtime.io.midi` gates:
+`lua/strdl/export.lua` implements the `runtime.io.export`, `runtime.io.osc`, and
+`runtime.io.midi` gates:
 
 ```lua
 -- Explicit local exports; paths are resolved inside runtime.io.export.dir.
@@ -1319,13 +1607,40 @@ strdl.export.configure_osc({ enable?, host?, port? }, callback)
 strdl.export.configure_midi({ enable? }, callback)
 ```
 
-The public facade exposes the same operations as `strdl.export_wav`, `strdl.export_png`, `strdl.export_events`, `strdl.configure_osc`, and `strdl.configure_midi`. The matching commands are `:StrdlExportWav [path]`, `:StrdlExportPng [path]`, `:StrdlExportEvents [path]`, `:StrdlConfigureOsc on|off [host] [port]`, and `:StrdlConfigureMidi on|off`.
+The public facade exposes the same operations as `strdl.export_wav`,
+`strdl.export_png`, `strdl.export_events`, `strdl.configure_osc`, and
+`strdl.configure_midi`. The matching commands are `:StrdlExportWav [path]`,
+`:StrdlExportPng [path]`, `:StrdlExportEvents [path]`,
+`:StrdlConfigureOsc on|off [host] [port]`, and `:StrdlConfigureMidi on|off`.
 
-- All export methods default to disabled (`runtime.io.export.wav/png/events = false`) and write only under `runtime.io.export.dir` (default `.strdl/export`). Client and helper both enforce the boundary.
-- WAV export renders the active pattern with offline `renderPatternAudio()`, writes validated RIFF/WAVE bytes, and calls `initAudio()` afterward; the result reports `audio_reinitialized`. PNG export uses the helper's local PNG capture path and is unrelated to the retired visual snapshot command. Event export writes bounded JSONL containing only redacted structured fields.
-- OSC defaults to `enable = false`, `host = '127.0.0.1'`, `port = 8080`; MIDI defaults to `enable = false`. No socket or MIDI access is requested unless explicitly enabled through `configure_osc`/`configure_midi`.
-- `runtime.audio` defaults are `max_polyphony = 16`, `multi_channel_orbits = false`, `audio_device_name = false`, and `disable_worklets = false`. They are validated at setup, sent as `{ engine, io }` in `hello`/`connect`, and mapped to Strudel camelCase knobs by the helper. `max_polyphony`, `multi_channel_orbits` and `audio_device_name` are also session-only `config.set` paths used by the sidebar's web REPL Audio rows; a change reaches the engine on the next `hello`/`connect`, never an already connected session. `disable_worklets`, `gain`, `output_latency_ms` and web REPL editor/UI settings are not settable. Web REPL rows without a live target are labelled read-only in the sidebar and document the Neovim equivalent instead. The helper gates the four audio knobs on the handshake-reported `@strudel/web` version (minimum 1.3.0), reports `audio.applied` / `audio.ignored`, and leaves the engine config unchanged with an `audio_knobs_ignored` warning on an unresolvable or unsupported version. `custom`/`noop` providers ignore unsupported audio safely.
-- No export or I/O action starts during evaluation. Audio still requires the existing per-session `:StrdlEnableAudio` grant before a pattern starts.
+- All export methods default to disabled (`runtime.io.export.wav/png/events =
+  false`) and write only under `runtime.io.export.dir` (default
+  `.strdl/export`). Client and helper both enforce the boundary.
+- WAV export renders the active pattern with offline `renderPatternAudio()`,
+  writes validated RIFF/WAVE bytes, and calls `initAudio()` afterward; the
+  result reports `audio_reinitialized`. PNG export uses the helper's local PNG
+  capture path and is unrelated to the retired visual snapshot command. Event
+  export writes bounded JSONL containing only redacted structured fields.
+- OSC defaults to `enable = false`, `host = '127.0.0.1'`, `port = 8080`; MIDI
+  defaults to `enable = false`. No socket or MIDI access is requested unless
+  explicitly enabled through `configure_osc` /`configure_midi`.
+- `runtime.audio` defaults are `max_polyphony = 16`,
+  `multi_channel_orbits = false`, `audio_device_name = false`, and
+  `disable_worklets = false`. They are validated at setup, sent as
+  `{ engine, io }` in `hello` /`connect`, and mapped to Strudel camelCase knobs
+  by the helper. `max_polyphony`, `multi_channel_orbits` and `audio_device_name`
+  are also session-only `config.set` paths used by the sidebar's web REPL Audio
+  rows; a change reaches the engine on the next `hello` /`connect`, never an
+  already connected session. `disable_worklets`, `gain`, `output_latency_ms` and
+  web REPL editor/UI settings are not settable. Web REPL rows without a live
+  target are labelled read-only in the sidebar and document the Neovim
+  equivalent instead. The helper gates the four audio knobs on the
+  handshake-reported `@strudel/web` version (minimum 1.3.0), reports
+  `audio.applied` / `audio.ignored`, and leaves the engine config unchanged with
+  an `audio_knobs_ignored` warning on an unresolvable or unsupported version.
+  `custom` /`noop` providers ignore unsupported audio safely.
+- No export or I/O action starts during evaluation. Audio still requires the
+  existing per-session `:StrdlEnableAudio` grant before a pattern starts.
 
 ---
 
@@ -1368,4 +1683,9 @@ plugin/strdl.lua
               └── subscribe to status/log/error/visual_image and internal transport callbacks
 ```
 
-Initialization must not start the Node helper when `runtime.enable = false` or `provider = 'noop'`, must not open a visible browser window for the default provider, and must not start audio, visuals, OSC, MIDI, or exports without the explicit consent/config gates. All subsystems degrade independently: editing, Tree-sitter, LSP, runtime evaluation, and visuals have separate failure boundaries, so a failure in one does not disable the others.
+Initialization must not start the Node helper when `runtime.enable = false` or
+`provider = 'noop'`, must not open a visible browser window for the default
+provider, and must not start audio, visuals, OSC, MIDI, or exports without the
+explicit consent/config gates. All subsystems degrade independently: editing,
+Tree-sitter, LSP, runtime evaluation, and visuals have separate failure
+boundaries, so a failure in one does not disable the others.

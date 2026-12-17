@@ -49,7 +49,7 @@ change to the editor engine boundaries from ADR-0032.
    `signal.mjs` → Signal, `tonal.mjs` → Tonal, `webaudio.mjs` → Web Audio).
 2. Regenerate the dataset with the existing opt-in make target.
 3. Add `M.entries()` and `M.categories()` to `strdl.reference` — bounded,
-   read-only accessors; no change to `lookup`/`context`.
+   read-only accessors; no change to `lookup` /`context`.
 
 **Exit:** data regeneration is deterministic; helper and Lua tests cover the
 new field and accessors.
@@ -67,7 +67,7 @@ new field and accessors.
 3. Render four sections from live data: Current, Reference (grouped by
    category, with counts), Resources (thin command wrappers), and Live set
    (status/recent evals). Cap section height and wrap description lines.
-4. Config `reference.sidebar = { enable = false, width = 40,
+4. Config `reference.sidebar = {enable = false, width = 40,
    follow_cursor = false }` (original R-63 decision); ADR-0043 supersedes the
    default to `enable = true` on 2026-12-10. Validate through existing config
    conventions. Add `:StrdlReference [word]` as the only user-facing entry

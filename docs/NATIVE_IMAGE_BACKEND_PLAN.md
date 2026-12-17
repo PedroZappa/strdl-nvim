@@ -1,12 +1,14 @@
 # Native image backend migration plan
 
-**Owner:** [R-85 (archived)](archive/ROADMAP-2026-12-17.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
+**Owner:**
+[R-85 (archived)](archive/ROADMAP-2026-12-17.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
 and [ADR-0044](adr/0044-native-image-backend.md). This document owns the phases,
 dependencies and exit criteria; `ROADMAP.md` owns the priority and status.
 
 **Status (2026-12-10):** All six phases (0–5) are complete. Neovim 0.13.0 is
 installed locally. `vim.ui.img` sends bare Kitty APC, which tmux consumes even
-with `allow-passthrough on`, so the renderer DCS-wraps its own sends when `$TMUX`
+with `allow-passthrough on`, so the renderer DCS-wraps its own sends when
+`$TMUX`
 is set, targets Neovim's own pane with `-t "$TMUX_PANE"`, adds the pane and
 top-title-row offsets, and reserves virtual rows so later source lines are not
 covered. Changed frames retransmit new pixels; unchanged frames only reposition.
@@ -19,7 +21,8 @@ matrix were not available and remain untested.
 
 - Neovim 0.13.0 is installed locally and `vim.ui.img.set/get/del` exist.
 - Official runtime source: `vim/ui/img.lua` documents an experimental,
-  PNG/Kitty-only API with `row`/`col` (1-indexed), `width`/`height` (cells) and
+  PNG/Kitty-only API with `row` /`col` (1-indexed), `width` /`height` (cells)
+  and
   `zindex`; `set(id, opts)` updates in place; `del(math.huge)` clears all; all
   images are deleted on `VimLeavePre`; `_supported()` blocks up to a timeout.
 - There is no buffer/window binding. The plugin must recompute screen placement
@@ -64,12 +67,14 @@ terminal.
 - `:StrdlVisual` and `strdl.visual.status()` report native image state. No text
   fallback and no managed window are introduced.
 
-**Exit:** config/health/visual specs updated; `make verify` green; no `image.nvim`
+**Exit:** config/health/visual specs updated; `make verify` green; no
+`image.nvim`
 key or module path remains in `lua/`.
 
 ## Phase 3 — Real 0.13 validation (opt-in)
 
-- Add `tests/integration/real_native_img.sh` (or `.mjs`) that checks Neovim 0.13,
+- Add `tests/integration/real_native_img.sh` (or `.mjs`) that checks Neovim
+  0.13,
   `vim.ui.img._supported`, a local PNG, placement, update and cleanup.
 - Record a manual matrix in `TEST_PLAN.md`: Ghostty+tmux, Kitty, WezTerm, iTerm2
   (expected unsupported), Neovim 0.11 (expected notice).

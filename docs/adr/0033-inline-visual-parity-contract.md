@@ -2,12 +2,19 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
-- **Implementation:** Historical and superseded by [ADR-0041](0041-image-only-inline-visuals.md). The `visual.layout` / `visual.eval_inline` keys and the native-text renderer described here no longer exist; inline graphics are now real `@strudel/draw` canvas PNG frames placed by `vim.ui.img` under [ADR-0044](0044-native-image-backend.md). The parity goals below remain useful as a description of what the inline widgets depict.
+- **Implementation:** Historical and superseded by
+  [ADR-0041](0041-image-only-inline-visuals.md). The `visual.layout` /
+  `visual.eval_inline` keys and the native-text renderer described here no
+  longer exist; inline graphics are now real `@strudel/draw` canvas PNG frames
+  placed by `vim.ui.img` under [ADR-0044](0044-native-image-backend.md). The
+  parity goals below remain useful as a description of what the inline widgets
+  depict.
 
 ## Verified inline graphics methods
 
 The vendored Strudel REPL bundle registers exactly six inline graphics widget
-methods (`runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:46347-46387`):
+methods
+(`runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:46347-46387`):
 
 `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`
 
@@ -24,7 +31,8 @@ and renders nothing for other code.
 `visual.layout = 'inline'` renders a code-derived text widget as virtual lines
 below the evaluated line (`lua/strdl/visual/inline.lua`). It opens no window and
 never changes the composition buffer. User docs currently call it "the Neovim
-equivalent" of Strudel's `_pianoroll()` / `_punchcard()` widgets, which overstates
+equivalent" of Strudel's `_pianoroll()` / `_punchcard()` widgets, which
+overstates
 what exists: there is no widget-call detection, no option parsing, no playhead,
 no color mapping, and no active-step highlighting. The helper's normalized
 `pattern_events` carry `onset`, `duration`, `value`, `note`, `velocity`, and

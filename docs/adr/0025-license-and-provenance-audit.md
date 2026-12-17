@@ -2,8 +2,14 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Relates to:** [ADR-0020](0020-local-strudel-assets.md), [ADR-0021](0021-hydra-local-assets.md), [ADR-0022](0022-upgrade-package-pins.md)
-- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (pins advanced to `1.4.0` / `2.1.1`), [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser `2.1.1`; both keep AGPL-3.0-only per npm metadata, so license provenance is unchanged)
+- **Relates to:** [ADR-0020](0020-local-strudel-assets.md),
+  [ADR-0021](0021-hydra-local-assets.md),
+  [ADR-0022](0022-upgrade-package-pins.md)
+- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md)
+  (pins advanced to `1.4.0` / `2.1.1`),
+  [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser
+  `2.1.1`; both keep AGPL-3.0-only per npm metadata, so license provenance is
+  unchanged)
 
 ## Context
 
@@ -48,7 +54,8 @@ scripts/build-reference.mjs` (ADR-0039). The original published
 `@strudel/reference@1.2.2` ESM artifact and its `LICENSE` remain vendored. No
 source is copied into Lua.
 
-`strudel-atlas` remains excluded from distribution until its license is resolved.
+`strudel-atlas` remains excluded from distribution until its license is
+resolved.
 No atlas data is copied into this repository, and hover/completion continue to
 come from the LSP.
 

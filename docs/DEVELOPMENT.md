@@ -29,8 +29,9 @@ make syntax                        # parse every Lua file
 make install-dev-deps              # opt-in: pinned dev tools incl. ShellCheck
 make shell-check                   # lint tracked shell scripts with pinned ShellCheck
 make docs-check                    # in-code documentation coverage
+make md-width-check                # prose in tracked .md files is <= 80 columns
 make types-check                   # type-check non-vendored JavaScript
-make check                         # syntax, tests, docs and type checks, whitespace
+make check                         # syntax, tests, docs, type, width, whitespace
 make verify                        # check plus a structured :checkhealth strdl report
 make health                        # health report alone
 make docs-tags                     # generate doc/tags locally
@@ -46,7 +47,8 @@ make perf-advisory                 # local advisory timing (never a CI gate)
 
 `make install-runtime` installs the helper dependencies from the lockfile and
 re-vendors the local Strudel/Hydra bundles; it is equivalent to
-`make helper-refresh` with a clearer name. Run it once before `make dev-session`,
+`make helper-refresh` with a clearer name. Run it once before
+`make dev-session`,
 which starts Neovim with an isolated config directory, the plugin loaded, and a
 local Hydra/draw demo pattern. It exports `CHROMIUM_PATH` when a system browser
 is found, starts the hidden runtime automatically, and checks prerequisites but
@@ -56,12 +58,21 @@ never installs anything itself. Run `:StrdlEnableAudio` for sound, then
 `make bootstrap` is the non-interactive shell equivalent of `:StrdlBootstrap`;
 neither installs anything from `setup()` or from the required test gate.
 An existing ABI 15 parser is detected automatically. To build the pinned parser
-manually, set `parser.auto_install = true`, call `require('strdl.ts').install()`,
+manually, set `parser.auto_install = true`, call
+`require('strdl.ts').install()`,
 or run `make parser-install`. From a source checkout, install the helper with
 `npm ci --prefix runtime-helper` and then `make vendor-strudel`; helper and
 `@strudel` versions are pinned in `runtime-helper/package-lock.json`, and local
 ESM bundles with their licenses live under
 `runtime-helper/public/vendor/@strudel/`.
+
+All tracked `.md` files keep prose within 80 columns. `make md-width-check`
+enforces this in `make check`, `make verify` and CI; run
+`node scripts/md-width.mjs --fix` to reflow prose after editing. Markdown
+tables,
+fenced code blocks and single tokens that cannot fit (long links, inline code or
+bare URLs) are exempt because wrapping them changes structure or meaning.
+Headings are edited by hand rather than wrapped.
 
 ## Test layers and gating
 

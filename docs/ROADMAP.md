@@ -21,7 +21,8 @@ detail in `SPEC.md`. Completed items go to `CHANGELOG.md` and
 
 ## Status and priorities
 
-- `P0`: release blocker. `P1`: high value. `P2`: exploratory / upstream-dependent.
+- `P0`: release blocker. `P1`: high value. `P2`: exploratory /
+  upstream-dependent.
 - Status: `Proposed` (default), `In progress`, `Blocked`, or `Done`.
 - `- [ ]` means outstanding; `- [x]` means exit criteria are met and evidence
   is recorded.
@@ -59,7 +60,8 @@ from this cycle are in
 - [ ] **Status:** In progress (P0, 2026-12-15). The `v1.0.0` changelog section,
   helptag regeneration and local verification are recorded in
   [`TEST_PLAN.md`](TEST_PLAN.md); the required CI matrix at the release commit,
-  gate-item closure and tag remain. A tag must not be created before these exist.
+  gate-item closure and tag remain. A tag must not be created before these
+  exist.
 - **Problem (at proposal time):** the release artifact checklist in
   [`RELEASE.md`](RELEASE.md) was entirely unchecked, there was no `v1.0.0`
   section in [`CHANGELOG.md`](../CHANGELOG.md), and `doc/tags` generation had
@@ -80,17 +82,29 @@ from this cycle are in
 - **Evidence/owner:** [`RELEASE.md`](RELEASE.md), [`Makefile`](../Makefile),
   [`CHANGELOG.md`](../CHANGELOG.md).
 - Sub-items:
-  - [x] **Agent** — Added a `v1.0.0` section to [`CHANGELOG.md`](../CHANGELOG.md) with pins and known limitations.
-  - [x] **Agent** — Ran `make clean` then `make docs-tags`; at that time the tracked `doc/tags` was present and unchanged. On 2026-12-17 it was removed from version control and gitignored; [`RELEASE.md`](RELEASE.md) owns the current artifact contract.
-  - [x] **Agent** — Ran `NO_COLOR=1 make verify` (historical count 710/710 checks, 55 specs, docs 229 files, health green) and `git diff --check`; recorded in [`TEST_PLAN.md`](TEST_PLAN.md). The current gate is 836/836 checks across 58 specs.
-  - [ ] **Operator** — Ensure the required CI matrix is green at that commit (R-72 evidence); the release commit and push need explicit approval.
-  - [ ] **Agent** — Tick the remaining [`RELEASE.md`](RELEASE.md) checklist entries and mark the v1.0.0 gate items here `Done` only after the CI run and operator checks have recorded evidence.
-  - [ ] **Operator** — Create the `v1.0.0` tag only after the checklist is complete; no tag or push without explicit per-command approval.
+  - [x] **Agent** — Added a `v1.0.0` section to
+        [`CHANGELOG.md`](../CHANGELOG.md) with pins and known limitations.
+  - [x] **Agent** — Ran `make clean` then `make docs-tags`; at that time the
+        tracked `doc/tags` was present and unchanged. On 2026-12-17 it was
+        removed from version control and gitignored; [`RELEASE.md`](RELEASE.md)
+        owns the current artifact contract.
+  - [x] **Agent** — Ran `NO_COLOR=1 make verify` (historical count 710/710
+        checks, 55 specs, docs 229 files, health green) and `git diff --check`;
+        recorded in [`TEST_PLAN.md`](TEST_PLAN.md). The current gate is 836/836
+        checks across 58 specs.
+  - [ ] **Operator** — Ensure the required CI matrix is green at that commit
+        (R-72 evidence); the release commit and push need explicit approval.
+  - [ ] **Agent** — Tick the remaining [`RELEASE.md`](RELEASE.md) checklist
+        entries and mark the v1.0.0 gate items here `Done` only after the CI run
+        and operator checks have recorded evidence.
+  - [ ] **Operator** — Create the `v1.0.0` tag only after the checklist is
+        complete; no tag or push without explicit per-command approval.
 #### R-102 — `:StrdlMetadata` command and `<leader>sM` shortcut
 
 - [ ] **Status:** In progress (P1). Requested by the operator on 2026-12-17 for
   v1.0.0 readiness. The agent-side implementation and deterministic evidence
-  are complete and recorded in [`TEST_PLAN.md`](TEST_PLAN.md#r-102-metadata-command-2026-12-17);
+  are complete and recorded in
+  [`TEST_PLAN.md`](TEST_PLAN.md#r-102-metadata-command-2026-12-17);
   the operator buffer walk remains. This is an editor command over existing
   data; it does not touch the runtime, protocol, consent or evaluation policy.
 - **Problem:** `.strudel` / `.strdl` files can carry the `title`, `tags` and
@@ -131,7 +145,8 @@ from this cycle are in
     browser, server, network or install step enters the required gate.
 - **Evidence/owner:** [`lua/strdl/snippets.lua`](../lua/strdl/snippets.lua),
   [`lua/strdl/commands.lua`](../lua/strdl/commands.lua),
-  [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua), [`COMMANDS.md`](COMMANDS.md).
+  [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua),
+  [`COMMANDS.md`](COMMANDS.md).
 - Sub-items:
   - [x] **Agent** — Added `strdl.metadata(opts)`, the command wrapper, the
     `<leader>sM` mapping (skipped when taken) and failures-first specs. Fixed
@@ -157,7 +172,8 @@ decision can pick them up without rediscovery.
   under development, so the operator wizard and matrix coverage are held until
   it is fully implemented and testable. The pure option helper, deterministic
   specs, wizard catalog and real lifecycle check are complete and passed on
-  2026-12-13; frames are emitted and cleaned up with one shared `_animate:0` key.
+  2026-12-13; frames are emitted and cleaned up with one shared `_animate:0`
+  key.
   The pinned shim still emits byte-identical refresh-only frames (ADR-0038), so
   the visible-change criterion and human parity verdicts remain outstanding.
 - **Problem:** `_animate` is plugin-specific and currently verified by a single
@@ -175,13 +191,21 @@ decision can pick them up without rediscovery.
     per call, and cleanup on stop/disconnect/quit.
   - Results and any terminal or upstream limitations recorded in
     [`TEST_PLAN.md`](TEST_PLAN.md).
-- **Evidence/owner:** [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
+- **Evidence/owner:**
+  [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
   [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
 - Remaining sub-items:
-  - [ ] **Agent** — Keep the option-parse and lifecycle spec plus the wizard catalog green in the deterministic gate; re-run `make real-animate-lifecycle` at the release candidate.
-  - [ ] **Operator** — Deferred: run `make animate-parity` only after upstream `Pattern.animate` is fully implemented and testable, then record human verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Operator** — Decide whether the byte-identical refresh-only frames (ADR-0038) satisfy the visible-change exit criterion or must be recorded as an explicit limitation; an agent must not relax that criterion alone.
-  - [ ] **Agent** — Record the decision, results and any terminal/upstream limitation, then mark R-91 `Done` only if the exit criteria are met.
+  - [ ] **Agent** — Keep the option-parse and lifecycle spec plus the wizard
+        catalog green in the deterministic gate; re-run
+        `make real-animate-lifecycle` at the release candidate.
+  - [ ] **Operator** — Deferred: run `make animate-parity` only after upstream
+        `Pattern.animate` is fully implemented and testable, then record human
+        verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Operator** — Decide whether the byte-identical refresh-only frames
+        (ADR-0038) satisfy the visible-change exit criterion or must be recorded
+        as an explicit limitation; an agent must not relax that criterion alone.
+  - [ ] **Agent** — Record the decision, results and any terminal/upstream
+        limitation, then mark R-91 `Done` only if the exit criteria are met.
 
 ### Explicitly deferred
 
@@ -201,7 +225,8 @@ These remain out of scope and require an explicit decision to reopen:
   ADR and explicit decision recorded there.
 - Vendoring Strudel samples — network sample maps are accepted under
   [ADR-0031](adr/0031-network-sample-maps.md); `strudel-atlas` stays excluded
-  until its license is resolved ([ADR-0025](adr/0025-license-and-provenance-audit.md)).
+  until its license is resolved
+  ([ADR-0025](adr/0025-license-and-provenance-audit.md)).
 
 ## Post-v1.0.0 work
 
@@ -232,9 +257,15 @@ work above.
 - **Evidence/owner:** [`tests/io/`](../tests/io/),
   [`tests/integration/`](../tests/integration/).
 - Sub-items:
-  - [x] **Agent** — Added `make real-export-wav` against bundled Strudel assets (valid RIFF/WAVE file), `make io-fake-peers` for OSC/MIDI/export gates and the opt-in `make external-io-manual` wizard; none is part of the required gate.
-  - [ ] **Operator** — Walk `I004-osc-loopback` and `I005-midi-device` (or record an explicit environment skip) in a post-v1.0.0 operator session.
-  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) with default-off behavior unchanged and mark R-79 `Done` after the operator entry.
+  - [x] **Agent** — Added `make real-export-wav` against bundled Strudel assets
+        (valid RIFF/WAVE file), `make io-fake-peers` for OSC/MIDI/export gates
+        and the opt-in `make external-io-manual` wizard; none is part of the
+        required gate.
+  - [ ] **Operator** — Walk `I004-osc-loopback` and `I005-midi-device` (or
+        record an explicit environment skip) in a post-v1.0.0 operator session.
+  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) with
+        default-off behavior unchanged and mark R-79 `Done` after the operator
+        entry.
 
 #### R-94 — Export tab in the sidebar
 
@@ -279,7 +310,8 @@ work above.
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
 - **Problem:** Hydra runs in the hidden engine with locally vendored AGPL assets
-  ([ADR-0021](adr/0021-hydra-local-assets.md)) and the hidden page tags its WebGL
+  ([ADR-0021](adr/0021-hydra-local-assets.md)) and the hidden page tags its
+  WebGL
   canvas `data-strdl-source=hydra` / `data-strdl-view=hydra`; the opt-in
   `make real-engine-hydra` check captures a real PNG. But ADR-0041 removed the
   `hydra` visual stream and all managed windows, leaving only inline
@@ -324,7 +356,8 @@ work above.
     stay green with the pins unchanged.
 - **Evidence/owner:** [`lua/strdl/visual.lua`](../lua/strdl/visual.lua),
   [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
-  [ADR-0021](adr/0021-hydra-local-assets.md), [ADR-0041](adr/0041-image-only-inline-visuals.md),
+  [ADR-0021](adr/0021-hydra-local-assets.md),
+  [ADR-0041](adr/0041-image-only-inline-visuals.md),
   [ADR-0044](adr/0044-native-image-backend.md).
 
 #### R-96 — Send Strudel audio to a DAW or external input
@@ -391,7 +424,7 @@ work above.
   limitations. If the headless path is not viable, document that limitation
   rather than claiming support.
 - **Depends on:** R-96 (output/device routing), R-79, R-93/ADR-0039
-  (offline reference already carries `K`/`audioin`), pinned
+  (offline reference already carries `K` /`audioin`), pinned
   `@strudel/web@1.3.0`; [ADR-0008](adr/0008-hidden-headless-engine.md),
   ADR-0012 (consent). A capture-consent decision needs an explicit operator
   decision and a new ADR; no completed ADR is silently rewritten.
@@ -438,7 +471,7 @@ work above.
   `:StrdlConfigureMidi`), and R-79 owns their real-device verification. But
   Strudel's wider send surface is undocumented and unverified here: upstream
   documents `.midi()` with `midiport`, `midichan`, `midicmd` (MIDI clock and
-  transport), `control`/`ccn`/`ccv`, `midimaps`, `progNum`, `sysex`, `midibend`
+  transport), `control` /`ccn`/`ccv`, `midimaps`, `progNum`, `sysex`, `midibend`
   and `miditouch`, plus pattern `.osc()` for SuperDirt/OSC peers; several of
   these appear in the shipped offline reference. The two OSC paths (helper
   WebSocket vs Strudel's `.osc()`) are easily confused, and it is not recorded
@@ -470,7 +503,8 @@ work above.
   - `NO_COLOR=1 make verify` and `git diff --check` stay green; no opt-in
     command enters the gate.
 - **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md),
-  [`TEST_PLAN.md`](TEST_PLAN.md), [`reference.json`](../lua/strdl/data/reference.json),
+  [`TEST_PLAN.md`](TEST_PLAN.md),
+  [`reference.json`](../lua/strdl/data/reference.json),
   [Strudel MIDI/OSC/MQTT docs](https://strudel.cc/learn/input-output/),
   ADR-0019.
 - Sub-items:
@@ -541,7 +575,7 @@ work above.
 - **Problem:** The request covers "any other useful data for live coding", but
   support differs sharply by source and version. Upstream documents gamepads
   (`gamepad()`), device motion and MQTT send-only; Kabelsalat exposes
-  `mouseX`/`mouseY` and `clock(bpm)`/`cc` controls; MIDI clock and transport
+  `mouseX` /`mouseY` and `clock(bpm)` /`cc` controls; MIDI clock and transport
   are documented as **output** (`midicmd`) with no documented slave mode.
   Crucially, upstream documents no OSC receive path, and the plugin's
   [`osc.mjs`](../runtime-helper/osc.mjs) controller is output-only. An OSC
@@ -642,7 +676,8 @@ work above.
 - **Evidence/owner:** [`reference.json`](../lua/strdl/data/reference.json)
   (`arrange`), [`lua/strdl/eval.lua`](../lua/strdl/eval.lua) (fragment
   composition), [`lua/strdl/commands.lua`](../lua/strdl/commands.lua),
-  [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua), [`TEST_PLAN.md`](TEST_PLAN.md).
+  [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua),
+  [`TEST_PLAN.md`](TEST_PLAN.md).
 - Sub-items:
   - [ ] **Agent** — Record the template shape and its parse/safety proof, then
     add the API, command and `<leader>sC` mapping with failures-first specs;
@@ -654,17 +689,58 @@ work above.
     limitation in [`TEST_PLAN.md`](TEST_PLAN.md).
   - [ ] **Agent** — Mark R-103 `Done` only after that evidence exists.
 
+#### R-106 — Joint-pianoroll colour and source-mark parity
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
+- **Problem:** `examples/visual-demo.strudel` stacks a coloured `notes` voice
+  with `drums` under one `_pianoroll()`. An operator reports that the joint
+  roll's colours do not match the web REPL and that the mini notation inside
+  the `notes` variable gets no extmarks. The placement half was corrected in
+  `ee88967` (offset translation for indented chained lines and the numeric-note
+  label hint); the reported colour difference and an end-to-end editor walk
+  remain unverified.
+- **Outcome:** a joint `stack(...)._pianoroll(...)` shows per-voice colours that
+  match the pinned web REPL, and the sounding mini-notation token in each
+  variable carries its hap-coloured extmark.
+- **Depends on:** ADR-0041, ADR-0044 (image-only inline visuals), ADR-0045
+  (source highlight); the pinned `@strudel/draw` painter in
+  `runtime-helper/public/vendor/@strudel/draw/`.
+- **Exit criteria:**
+  - A real hidden-engine capture of the example and a side-by-side web REPL
+    render agree on the colour of the `notes` and `drums` bars.
+  - `:StrdlExtmarkProbe` in a real Neovim session shows marks on the `0`, `2`,
+    `1`, `3` digits with their cyan/magenta groups, and none on `saw`, `cyan`
+    or the closing parenthesis of `note(...)`.
+  - Deterministic regressions cover the painter's hap set/order and the source
+    ranges. No new dependency, visible window, layout or text renderer is
+    introduced.
+  - An operator verdict is recorded in [`TEST_PLAN.md`](TEST_PLAN.md); mark
+    R-106 `Done` only after that evidence exists.
+- **Evidence/owner:**
+  [`examples/visual-demo.strudel`](../examples/visual-demo.strudel),
+  [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
+  [`lua/strdl/visual/source_highlight.lua`](../lua/strdl/visual/source_highlight.lua),
+  [`docs/EXTMARKS_MANUAL.md`](EXTMARKS_MANUAL.md).
+- Sub-items:
+  - [ ] **Agent** — capture both renders, compare per-hap colours, and add
+        failures-first coverage for any remaining painter discrepancy.
+  - [ ] **Operator** — run the opt-in real-engine session and walk the example
+        with `:StrdlExtmarkProbe`; record the verdict or an explicit limitation.
+  - [ ] **Agent** — record results in [`TEST_PLAN.md`](TEST_PLAN.md) and mark
+        R-106 `Done` only afterwards.
+
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
-are preserved in [`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md).
+are preserved in
+[`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md).
 Earlier records (R-01–R-60) are in
 [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
 Nothing in either archive is reopened by this document.
 
 ## How to add an item
 
-1. Give it an ID (`R-NN`, starting after R-105), priority, status, problem,
+1. Give it an ID (`R-NN`, starting after R-106), priority, status, problem,
    outcome, dependencies, and exit criteria, with `- [ ]` on the status line.
 2. Link the ADR or test evidence that justifies it; keep detail in the owning
    document instead of duplicating it here.

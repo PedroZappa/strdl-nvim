@@ -1,10 +1,43 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Status:** Required gates are deterministic and local. All deterministic specs run through `tests/run.sh` with local fakes only: config/API/eval/health for WP1/WP5, runtime for WP3, LSP for WP2, image-only inline visuals for the current visual layer (ADR-0041), a renderer-free visualization core (ADR-0042), picker for WP6, observability for WP8, workspace for WP10, and I/O for WP11. Named layers, the first-release CI workflow in `.github/workflows/test.yml`, opt-in real LSP/Telescope/ABI/engine scripts, and release notes in [`docs/RELEASE.md`](RELEASE.md) are in place. Required CI passed all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs at the v0.1.0 release commit, and the v0.1.0 tag and GitHub release are published. After the Neovim 0.13 LSP namespace fix, required run `48486240634` passed all four jobs at commit `867f376` (ubuntu/macos × v0.11.0/stable, Node 24), closing roadmap R-72; advisory jobs were skipped. WP12 onboarding (tutorial, dashboard, text objects, statusline) and WP13 named sessions/persistence now have dedicated `ux` and `session` layers: 10 checks across 2 UX specs and 7 checks in 1 session spec. At the WP11 increment `NO_COLOR=1 tests/run.sh io` passed 21 checks across 4 specs and `NO_COLOR=1 make verify` passed 211 checks and 0 failures across 30 specs. Before the image-only visual change, `NO_COLOR=1 sh tests/run.sh` passed 251 checks across 36 specs; that count is historical, not a claim about the current tree. No export or I/O test contacts a network service, device, or telemetry endpoint. Advisory timing and real-browser/real-server checks are opt-in and never gate CI.
+**Status:** Required gates are deterministic and local. All deterministic specs
+run through `tests/run.sh` with local fakes only: config/API/eval/health for
+WP1/WP5, runtime for WP3, LSP for WP2, image-only inline visuals for the current
+visual layer (ADR-0041), a renderer-free visualization core (ADR-0042), picker
+for WP6, observability for WP8, workspace for WP10, and I/O for WP11. Named
+layers, the first-release CI workflow in `.github/workflows/test.yml`, opt-in
+real LSP/Telescope/ABI/engine scripts, and release notes in
+[`docs/RELEASE.md`](RELEASE.md) are in place. Required CI passed all four
+Linux/macOS, Neovim 0.11/stable, Node 24 jobs at the v0.1.0 release commit, and
+the v0.1.0 tag and GitHub release are published. After the Neovim 0.13 LSP
+namespace fix, required run `48486240634` passed all four jobs at commit
+`867f376` (ubuntu/macos × v0.11.0/stable, Node 24), closing roadmap R-72;
+advisory jobs were skipped. WP12 onboarding (tutorial, dashboard, text objects,
+statusline) and WP13 named sessions/persistence now have dedicated `ux` and
+`session` layers: 10 checks across 2 UX specs and 7 checks in 1 session spec. At
+the WP11 increment `NO_COLOR=1 tests/run.sh io` passed 21 checks across 4 specs
+and `NO_COLOR=1 make verify` passed 211 checks and 0 failures across 30 specs.
+Before the image-only visual change, `NO_COLOR=1 sh tests/run.sh` passed 251
+checks across 36 specs; that count is historical, not a claim about the current
+tree. No export or I/O test contacts a network service, device, or telemetry
+endpoint. Advisory timing and real-browser/real-server checks are opt-in and
+never gate CI.
 
-Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake `visual_image` source. **No real browser, visible window, real Telescope install, real server, network access, or telemetry is required for any gating check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real external-I/O checks are opt-in integrations. Windows is excluded from required CI.
+Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake
+`visual_image` source. **No real browser, visible window, real Telescope
+install, real server, network access, or telemetry is required for any gating
+check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real
+external-I/O checks are opt-in integrations. Windows is excluded from required
+CI.
 
-**Current pins (ADR-0049):** `strudel-lsp-server@1.5.0` and `tree-sitter-strudel@2.1.1`. The deterministic gate asserts these pins and the official 2.1.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI checks were re-run against the installed artifacts and both passed; see the opt-in integration section below. On 2026-12-13, after an approved opt-in bootstrap, both checks passed again against installed `1.5.0` and rebuilt `2.1.1`. Earlier installed-artifact results remain point-in-time evidence for the versions current when they ran.
+**Current pins (ADR-0049):** `strudel-lsp-server@1.5.0` and
+`tree-sitter-strudel@2.1.1`. The deterministic gate asserts these pins and the
+official 2.1.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI
+checks were re-run against the installed artifacts and both passed; see the
+opt-in integration section below. On 2026-12-13, after an approved opt-in
+bootstrap, both checks passed again against installed `1.5.0` and rebuilt
+`2.1.1`. Earlier installed-artifact results remain point-in-time evidence for
+the versions current when they ran.
 
 ## Lua annotation environment (2026-12-16)
 
@@ -19,14 +52,15 @@ third-party checks and LuaLS telemetry, and is not installed or invoked by
 `nvim --headless -c 'echo $VIMRUNTIME' -c 'qa!'` if the editor does not set it.
 
 `make docs-check` now enforces typed LuaLS annotations in every non-vendored
-Lua file and checks JSDoc `@param` names against signatures in `.js`/`.mjs`
+Lua file and checks JSDoc `@param` names against signatures in `.js` /`.mjs`
 files (`scripts/check-doc-comments.mjs`).
 `tests/helper/doc-comments.test.mjs` gates the new rules with inline fixtures
 that are accepted by the structural check and rejected by the typed check. The
 dialect and type vocabulary are owned by `docs/DOCUMENTATION_STYLE.md`; the
 phases and exit criteria are in `docs/LUA_TYPED_ANNOTATIONS_PLAN.md`.
 
-A headless type checker is not part of any gate. [ADR-0050](adr/0050-typed-lua-tooling.md)
+A headless type checker is not part of any gate.
+[ADR-0050](adr/0050-typed-lua-tooling.md)
 records the approved, measurement-only provisioning of pinned LuaLS `3.19.4`
 (sha256 verified) in `/tmp/opencode/luals`. With the repository `.luarc.json`
 and `VIMRUNTIME` set from Neovim, `--checklevel=Error` reported no problems and
@@ -47,9 +81,10 @@ dispatched here; the local 1043-finding baseline is recorded in ADR-0050.
 `.mjs` file: `@param` names and presence, `@returns`, type tokens from the
 `DOCUMENTATION_STYLE.md` vocabulary, and `@module` agreement with the file
 path. Named helpers nested inside other functions are covered too; only
-anonymous callbacks passed inline remain exempt. `tests/helper/doc-comments.test.mjs` gates those rules with inline
+anonymous callbacks passed inline remain exempt.
+`tests/helper/doc-comments.test.mjs` gates those rules with inline
 failures-first fixtures. The annotation sweep normalised `*` to `unknown`,
-`Function`/`function` to the `Callable` alias declared in
+`Function` /`function` to the `Callable` alias declared in
 `types/js-strdl.d.ts`, and `Object<K,V>` to `Record<K,V>`; see
 `docs/JS_TYPED_ANNOTATIONS_PLAN.md`.
 
@@ -59,7 +94,8 @@ baseline reached **zero findings** across all 96 non-vendored JavaScript
 files. `make types-check` is now a prerequisite of `make check` and therefore
 of `make verify` and the required CI matrix; the required job installs the
 pinned type tools from the helper lockfile with
-`npm ci --ignore-scripts --omit=optional` (ADR-0054 amendment). The pinned tools are `typescript@6.0.3` (Apache-2.0, integrity
+`npm ci --ignore-scripts --omit=optional` (ADR-0054 amendment). The pinned tools
+are `typescript@6.0.3` (Apache-2.0, integrity
 `sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==`)
 and `@types/node@22.20.1` (MIT, integrity
 `sha512-EANqOCF9QFyra+4pfxUcX9STKJpCLjMbObVzljIJomAWSnuSIEAvyzEU53GaajbXJEgdh0iEcPL+DGvpUd4k1Q==`),
@@ -89,11 +125,22 @@ pre-existing non-gating jobs; the advisory Node 26 and TypeScript jobs passed.
 
 ## Test principles
 
-- Test observable behavior (states, emitted events, buffer/window contents, protocol messages), not internal implementation details.
-- Every layer must have a helper-absent path; `runtime.enable = false` and `provider = 'noop'` are tested explicitly.
-- Fakes are deterministic and local. Composition text is never sent to an external service. There is no telemetry.
-- Fakes mirror only the contracts in the locked decisions: published-v1 LSP settings/capabilities, JSON-lines helper protocol, the `visual_image` inline event, and the snippet pick actions.
-- Timing and resource measurements are advisory unless explicitly called out as gating.
+- Test observable behavior (states, emitted events, buffer/window contents,
+  protocol messages), not internal implementation details.
+- Every layer must have a helper-absent path; `runtime.enable = false` and
+  `provider = 'noop'` are tested explicitly.
+- Fakes are deterministic and local. Composition text is never sent to an
+  external service. There is no telemetry.
+- Fakes mirror only the contracts in the locked decisions: published-v1 LSP
+  settings/capabilities, JSON-lines helper protocol, the `visual_image` inline
+  event, and the snippet pick actions.
+- Timing and resource measurements are advisory unless explicitly called out as
+  gating.
+- Tracked Markdown prose stays within 80 columns. `make md-width-check` gates
+  `make check`, `make verify` and required CI; `node scripts/md-width.mjs --fix`
+  reflows prose. Tables, fenced code and atomic tokens too long to fit are
+  exempt; headings are edited by hand. `tests/unit/release_spec.lua` guards the
+  target and its gate membership.
 
 ## Current harness (WP1–WP13)
 
@@ -194,12 +241,32 @@ installed Telescope.
 Planned files: `tests/unit/config_spec.lua`, `tests/unit/api_spec.lua`.
 
 Verify:
-- Default config shape includes `provider = 'headless'`, `config_version = 1`, `runtime.engine.autoplay_gesture = false` (and accepts `'prompt'`, never an implicit `true`), `runtime.eval.auto_eval_mode = 'refresh_only'`, `runtime.eval.in_flight = 'latest'`, `runtime.eval.fragment_context = 'definitions'`, `runtime.eval.should_hush = { buffer = true, fragment = false }`, `runtime.history.max_entries = 200`, `keymaps.enable = true`, `ui.statusline`/`ui.eval_marks`/`ui.eval_mark_ttl_ms`/`ui.logs`, image-only visual settings (`visual.enable`, `visual.inline.image_backend`, `visual.image.fps`, `visual.image.max_frame_bytes`), the WP8 `runtime.performance` / `debug` defaults, and configurable snippet dirs.
-- Only the three allowed LSP settings keys survive config validation; unknown keys are not forwarded.
-- `setup()` is idempotent; provider `custom`, `noop`, and disabled runtime are accepted.
-- Public API presence and argument validation against the full canonical set in WP5, including `start`/`quit`/`connect`/`disconnect`/`grant_autoplay`, `visual.*`, `snippets.*`, `perf`, `health_report`, and `sessions`; commands are thin wrappers with no duplicated logic.
-- `config_version` migration and reload: older and unknown versions migrate deterministically to `1` with a non-modal notice, repeated `setup()`/reload does not compound migration, and unknown future versions are rejected without silently accepting a downgrade.
-- Invalid fps, frame size, severity, auto-eval mode, in-flight policy, consent value, and snippet dir inputs are rejected or normalized predictably; legacy visual keys are ignored with warnings.
+- Default config shape includes `provider = 'headless'`, `config_version = 1`,
+  `runtime.engine.autoplay_gesture = false` (and accepts `'prompt'`, never an
+  implicit `true`), `runtime.eval.auto_eval_mode = 'refresh_only'`,
+  `runtime.eval.in_flight = 'latest'`,
+  `runtime.eval.fragment_context = 'definitions'`,
+  `runtime.eval.should_hush = { buffer = true, fragment = false }`,
+  `runtime.history.max_entries = 200`, `keymaps.enable = true`, `ui.statusline`
+  /`ui.eval_marks`/`ui.eval_mark_ttl_ms`/`ui.logs`, image-only visual settings
+  (`visual.enable`, `visual.inline.image_backend`, `visual.image.fps`,
+  `visual.image.max_frame_bytes`), the WP8 `runtime.performance` / `debug`
+  defaults, and configurable snippet dirs.
+- Only the three allowed LSP settings keys survive config validation; unknown
+  keys are not forwarded.
+- `setup()` is idempotent; provider `custom`, `noop`, and disabled runtime are
+  accepted.
+- Public API presence and argument validation against the full canonical set in
+  WP5, including `start` /`quit`/`connect`/`disconnect`/`grant_autoplay`,
+  `visual.*`, `snippets.*`, `perf`, `health_report`, and `sessions`; commands
+  are thin wrappers with no duplicated logic.
+- `config_version` migration and reload: older and unknown versions migrate
+  deterministically to `1` with a non-modal notice, repeated `setup()` /reload
+  does not compound migration, and unknown future versions are rejected without
+  silently accepting a downgrade.
+- Invalid fps, frame size, severity, auto-eval mode, in-flight policy, consent
+  value, and snippet dir inputs are rejected or normalized predictably; legacy
+  visual keys are ignored with warnings.
 
 ### 2. Filetype and Tree-sitter tests
 
@@ -207,55 +274,118 @@ Planned files: `tests/unit/filetype_spec.lua`, `tests/unit/ts_spec.lua`.
 
 Verify:
 - `.strudel` and `.strdl` map to filetype `strudel`.
-- ABI 15 language registration is detected; an ABI mismatch is reported as an error, not silently ignored.
-- Only `highlights.scm` and `locals.scm` are loaded; expected captures resolve; overlapping `@function.method` priorities are deterministic.
-- `commentstring`, folds, and incremental selection options are set without buffer mutation.
-- `has_error()` handling on the recovery corpus; known grammar gaps are treated as graceful-degradation cases.
+- ABI 15 language registration is detected; an ABI mismatch is reported as an
+  error, not silently ignored.
+- Only `highlights.scm` and `locals.scm` are loaded; expected captures resolve;
+  overlapping `@function.method` priorities are deterministic.
+- `commentstring`, folds, and incremental selection options are set without
+  buffer mutation.
+- `has_error()` handling on the recovery corpus; known grammar gaps are treated
+  as graceful-degradation cases.
 - Parser pin `2.1.1` is reflected in health/config reporting.
 
 ### 3. LSP tests with a fake server
 
-Planned files: `tests/lsp/capabilities_spec.lua`, `tests/lsp/settings_spec.lua`, `tests/lsp/diagnostics_spec.lua`; fixture `tests/fixtures/fake_lsp.mjs`. WP2 currently covers this layer through `tests/unit/lsp_spec.lua` and `tests/harness/fake_lsp.lua`.
+Planned files: `tests/lsp/capabilities_spec.lua`, `tests/lsp/settings_spec.lua`,
+`tests/lsp/diagnostics_spec.lua`; fixture `tests/fixtures/fake_lsp.mjs`. WP2
+currently covers this layer through `tests/unit/lsp_spec.lua` and
+`tests/harness/fake_lsp.lua`.
 
 Verify:
-- Built-in `vim.lsp` config attaches only to `strudel` buffers; `nvim-lspconfig` is neither required nor probed.
-- The fake server's pinned v1 capability surface is respected: mappings/requests appear only where `client:supports_method()` allows.
-- Configuration payload contains exactly `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`.
+- Built-in `vim.lsp` config attaches only to `strudel` buffers; `nvim-lspconfig`
+  is neither required nor probed.
+- The fake server's pinned v1 capability surface is respected: mappings/requests
+  appear only where `client:supports_method()` allows.
+- Configuration payload contains exactly `strudelLsp.diagnostics.enabled`,
+  `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`.
 - Configuration changes republish `workspace/didChangeConfiguration`.
-- Diagnostics remain quiet on incomplete fixtures; disabling diagnostics or setting severity `off` suppresses diagnostics and derived quick fixes.
-- Completion, hover, signature help, symbols, rename, code actions, folding, selection ranges, document highlights, call hierarchy, and semantic tokens are routed through the fake server without post-v1 assumptions.
+- Diagnostics remain quiet on incomplete fixtures; disabling diagnostics or
+  setting severity `off` suppresses diagnostics and derived quick fixes.
+- Completion, hover, signature help, symbols, rename, code actions, folding,
+  selection ranges, document highlights, call hierarchy, and semantic tokens are
+  routed through the fake server without post-v1 assumptions.
 - No request is issued for unadvertised methods.
-- Diagnostic namespace resolution is guarded: a failed `vim.lsp.diagnostic` load (Neovim 0.13 iterates stubbed clients during module load) falls back to the registered `nvim.lsp.*` / `vim.lsp.*` namespace, and the fake v1 client now includes the fields that load touches. `NO_COLOR=1 make verify` passed 371 checks across 51 specs on 2026-12-10.
+- Diagnostic namespace resolution is guarded: a failed `vim.lsp.diagnostic` load
+  (Neovim 0.13 iterates stubbed clients during module load) falls back to the
+  registered `nvim.lsp.*` / `vim.lsp.*` namespace, and the fake v1 client now
+  includes the fields that load touches. `NO_COLOR=1 make verify` passed 371
+  checks across 51 specs on 2026-12-10.
 
 ### 4. Headless runtime helper and provider tests
 
-Current files: `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`, and `tests/helper/{harness,protocol.test,engine.test,visual.test,metrics.test,run}.mjs`. These run through `tests/run.sh`; no real browser, visible window, installed helper dependencies, network, or telemetry is involved.
+Current files: `tests/unit/runtime_spec.lua`, `tests/harness/fake_runtime.lua`,
+and
+`tests/helper/{harness,protocol.test,engine.test,visual.test,metrics.test,run}.mjs`.
+These run through `tests/run.sh`; no real browser, visible window, installed
+helper dependencies, network, or telemetry is involved.
 
 Verified now:
-- Lua and Node protocol helpers build and decode versioned JSON-lines envelopes; malformed lines and unknown versions produce structured diagnostics/failures rather than being treated as compatible.
-- The fake helper handshake reaches `ready` without audio; an unknown `protocol_version` leaves the Lua session in `error` without issuing `connect`. Health and status expose the handshake and consent state.
-- The default `headless` provider reaches `ready` against a fake transport, and the Node dispatcher reports versions/capabilities without starting a browser.
-- Explicit consent is enforced on both sides: with no grant, a manual eval that would start audio is downgraded to refresh-only in Lua before reaching the engine, so visuals still animate; the helper still refuses any gesture-dependent request that reaches it. `:StrdlEnableAudio`/`strdl.grant_autoplay()` grants per session. With `'prompt'`, an injected prompt is shown once on the first audio start, and a declined prompt refuses evaluation. `tests/unit/eval_spec.lua` asserts the downgrade and that granted sessions still autostart.
-- `start`, `disconnect`, `quit`, and simulated `VimLeavePre` preserve or close the fake helper as documented; each tested transition emits `StrdlStatusChanged`.
-- Evaluation carries an explicit `bufnr` and metadata. Latest-wins coalescing is covered in both Lua and Node, including the three-eval burst case where each superseded callback fires exactly once and stale callbacks are ignored.
-- One `evalError` event produces exactly one `StrdlRuntimeError` plus one structured `StrdlLog`; helper-side eval failures emit one structured `eval_error` event.
-- `custom` provider adapters and `runtime.enable = false`/`provider = 'noop'` are first-class, helper-absent modes.
+- Lua and Node protocol helpers build and decode versioned JSON-lines envelopes;
+  malformed lines and unknown versions produce structured diagnostics/failures
+  rather than being treated as compatible.
+- The fake helper handshake reaches `ready` without audio; an unknown
+  `protocol_version` leaves the Lua session in `error` without issuing
+  `connect`. Health and status expose the handshake and consent state.
+- The default `headless` provider reaches `ready` against a fake transport, and
+  the Node dispatcher reports versions/capabilities without starting a browser.
+- Explicit consent is enforced on both sides: with no grant, a manual eval that
+  would start audio is downgraded to refresh-only in Lua before reaching the
+  engine, so visuals still animate; the helper still refuses any
+  gesture-dependent request that reaches it. `:StrdlEnableAudio`
+  /`strdl.grant_autoplay()` grants per session. With `'prompt'`, an injected
+  prompt is shown once on the first audio start, and a declined prompt refuses
+  evaluation. `tests/unit/eval_spec.lua` asserts the downgrade and that granted
+  sessions still autostart.
+- `start`, `disconnect`, `quit`, and simulated `VimLeavePre` preserve or close
+  the fake helper as documented; each tested transition emits
+  `StrdlStatusChanged`.
+- Evaluation carries an explicit `bufnr` and metadata. Latest-wins coalescing is
+  covered in both Lua and Node, including the three-eval burst case where each
+  superseded callback fires exactly once and stale callbacks are ignored.
+- One `evalError` event produces exactly one `StrdlRuntimeError` plus one
+  structured `StrdlLog`; helper-side eval failures emit one structured
+  `eval_error` event.
+- `custom` provider adapters and `runtime.enable = false` /`provider = 'noop'`
+  are first-class, helper-absent modes.
 
 Hardening coverage for this increment (fake-based, no browser):
-- Unexpected helper exit with `runtime.reconnect = true`: bounded exponential retries that re-handshake and reattach the engine, with no retry after explicit `disconnect`, `quit`, or `VimLeavePre`.
-- Reason-bearing `StrdlStatusChanged` payloads (`helper_exit`, `reconnect_attempt`, `reconnected`, `reconnect_retry`, `reconnect_exhausted`, `handshake_failed`, `protocol_version_mismatch`, `connect_failed`, `protocol_error`, `consent_granted`, `consent_denied`, `eval_rejected`) with matching structured `StrdlLog` entries and `version = 'strdl/1'`; protocol errors carry no payload data.
-- `:checkhealth` / `health_report()` print the full negotiated handshake after start, and `connect` after `disconnect` reattaches the helper-side engine instead of relaunching Chromium.
-- A hidden page with only an unavailable mirror fails `connect` with `engine_unavailable`; browser/page hooks are installed before navigation so early `strudel.log` events are not lost.
-- Structured `strudel.log` DOM events become versioned `StrdlLog` envelopes, the hidden page emits those events from its bounded log buffer, and health warns when handshake package or Chromium versions remain unresolved while still printing capability values.
-- The hidden page sets the mirror code before calling Strudel's evaluator, so an explicit `evaluate` request uses the supplied code rather than the empty editor default.
+- Unexpected helper exit with `runtime.reconnect = true`: bounded exponential
+  retries that re-handshake and reattach the engine, with no retry after
+  explicit `disconnect`, `quit`, or `VimLeavePre`.
+- Reason-bearing `StrdlStatusChanged` payloads (`helper_exit`,
+  `reconnect_attempt`, `reconnected`, `reconnect_retry`, `reconnect_exhausted`,
+  `handshake_failed`, `protocol_version_mismatch`, `connect_failed`,
+  `protocol_error`, `consent_granted`, `consent_denied`, `eval_rejected`) with
+  matching structured `StrdlLog` entries and `version = 'strdl/1'`; protocol
+  errors carry no payload data.
+- `:checkhealth` / `health_report()` print the full negotiated handshake after
+  start, and `connect` after `disconnect` reattaches the helper-side engine
+  instead of relaunching Chromium.
+- A hidden page with only an unavailable mirror fails `connect` with
+  `engine_unavailable`; browser/page hooks are installed before navigation so
+  early `strudel.log` events are not lost.
+- Structured `strudel.log` DOM events become versioned `StrdlLog` envelopes, the
+  hidden page emits those events from its bounded log buffer, and health warns
+  when handshake package or Chromium versions remain unresolved while still
+  printing capability values.
+- The hidden page sets the mirror code before calling Strudel's evaluator, so an
+  explicit `evaluate` request uses the supplied code rather than the empty
+  editor default.
 
 Verified for WP3 DONE:
-- Real hidden-Chromium/Strudel engine startup with installed optional dependencies and locally vendored assets passed the opt-in `STRDL_REAL_ENGINE=1` smoke: `hello` → `connect` → `evaluate` (no audio autostart) → `quit`, with no `eval_error` event.
+- Real hidden-Chromium/Strudel engine startup with installed optional
+  dependencies and locally vendored assets passed the opt-in
+  `STRDL_REAL_ENGINE=1` smoke: `hello` → `connect` → `evaluate` (no audio
+  autostart) → `quit`, with no `eval_error` event.
 
 Out of WP3 DONE scope:
-- Fragment/whole-buffer composition metadata belongs to WP5. Helper visual/snapshot/capture methods belong to WP4/WP9 and OSC/MIDI/I-O to WP11; none are WP3 DONE criteria.
+- Fragment/whole-buffer composition metadata belongs to WP5. Helper
+  visual/snapshot/capture methods belong to WP4/WP9 and OSC/MIDI/I-O to WP11;
+  none are WP3 DONE criteria.
 
-The planned `get_code`/`set_code` mirror path is intentionally omitted: the locked no-hidden-buffer decision makes each eval supply its code and authoritative source `bufnr`.
+The planned `get_code` /`set_code` mirror path is intentionally omitted: the
+locked no-hidden-buffer decision makes each eval supply its code and
+authoritative source `bufnr`.
 
 ### 5. Image-only inline visual tests
 
@@ -264,95 +394,227 @@ text renderer, managed windows/layouts, backend chain, geometry feed, snapshot,
 summary, and accessibility glyph options; no required test expects text pattern
 output.
 
-- `tests/helper/events.test.mjs` runs through the authoritative `tests/run.sh` entry point and covers bounded `visual_image` forwarding (`widget_type`, local path, optional `seq`/`width`/`height`/`source = 'canvas'`), byte/dimension/widget/fps caps, and failure-isolated local PNG writes.
-- `tests/visual/widgets_spec.lua`, `tests/visual/runtime_spec.lua`, and `tests/visual/native_img_spec.lua` run by default through `tests/run.sh`. They cover graphics-call detection, `visual_image` fast-event scheduling, successful inline image placement, zero text extmarks, failed render or unavailable `vim.ui.img` producing one notice and no visual, and per-widget cleanup. Regression coverage drives the native renderer through the event path with an injected fake `vim.ui.img` API, so a renderer method-signature mismatch cannot pass via a fake that happens to match. `native_img_spec.lua` verifies create/update/delete, bounded geometry, placement, and per-widget cleanup. On 2026-12-09 the visual layer passed 20 checks across 3 specs and the full gate passed 326 checks across 46 specs.
-- `tests/visualization/` is the renderer-free core layer for ADR-0042/R-65. `core_spec.lua` verifies normalized events, timeline windows/playhead, viewport math, coordinate conversions, and color parsing; `scheduler_spec.lua` verifies single-start, deterministic stop, error reporting, and fast-event deferral; `backend_spec.lua` verifies the minimal backend contract and a recording fake; `visualizers_spec.lua` verifies roll geometry, piano-roll call-site behavior, punchcard draw-time windows, and the post-painter transformation/source-range distinction; `infrastructure_spec.lua` verifies bounded event history, deterministic painter ordering, shared event views, dirty-frame invalidation, and painter error handling; `geometry_visualizers_spec.lua` verifies spiral polar/pitch angle conversions, bounded fades, EDO labels, and polygon mode; `animate_spec.lua` verifies upstream smear encoding, rect/ellipse geometry, linear and radial placement, pure parameter transforms, and explicit session start/stop/cancellation; `audio_spec.lua` verifies bounded analyser normalization, trigger alignment, waveform segments, baseline fallback, and dB bar geometry; `editor_spec.lua` verifies that `pattern_events` source ranges map through `source_map` to reused mini-notation spans, with dedupe, entry caps, session subscription, stop-state teardown, and a disabled-engine guard; `capabilities_spec.lua` verifies injected terminal hints, explicit placeholder configuration, and noop/unavailable fallback without switching protocols. No renderer, image backend, or Neovim window is involved. On 2026-12-09 this layer passed 45 checks across 10 specs, and the full gate passed 345 checks across 50 specs.
-- `STRDL_TEST_DIR` remains available for harness self-checks and focused alternate spec directories.
+- `tests/helper/events.test.mjs` runs through the authoritative `tests/run.sh`
+  entry point and covers bounded `visual_image` forwarding (`widget_type`, local
+  path, optional `seq` /`width`/`height`/`source = 'canvas'`),
+  byte/dimension/widget/fps caps, and failure-isolated local PNG writes.
+- `tests/visual/widgets_spec.lua`, `tests/visual/runtime_spec.lua`, and
+  `tests/visual/native_img_spec.lua` run by default through `tests/run.sh`. They
+  cover graphics-call detection, `visual_image` fast-event scheduling,
+  successful inline image placement, zero text extmarks, failed render or
+  unavailable `vim.ui.img` producing one notice and no visual, and per-widget
+  cleanup. Regression coverage drives the native renderer through the event path
+  with an injected fake `vim.ui.img` API, so a renderer method-signature
+  mismatch cannot pass via a fake that happens to match. `native_img_spec.lua`
+  verifies create/update/delete, bounded geometry, placement, and per-widget
+  cleanup. On 2026-12-09 the visual layer passed 20 checks across 3 specs and
+  the full gate passed 326 checks across 46 specs.
+- `tests/visualization/` is the renderer-free core layer for ADR-0042/R-65.
+  `core_spec.lua` verifies normalized events, timeline windows/playhead,
+  viewport math, coordinate conversions, and color parsing; `scheduler_spec.lua`
+  verifies single-start, deterministic stop, error reporting, and fast-event
+  deferral; `backend_spec.lua` verifies the minimal backend contract and a
+  recording fake; `visualizers_spec.lua` verifies roll geometry, piano-roll
+  call-site behavior, punchcard draw-time windows, and the post-painter
+  transformation/source-range distinction; `infrastructure_spec.lua` verifies
+  bounded event history, deterministic painter ordering, shared event views,
+  dirty-frame invalidation, and painter error handling;
+  `geometry_visualizers_spec.lua` verifies spiral polar/pitch angle conversions,
+  bounded fades, EDO labels, and polygon mode; `animate_spec.lua` verifies
+  upstream smear encoding, rect/ellipse geometry, linear and radial placement,
+  pure parameter transforms, and explicit session start/stop/cancellation;
+  `audio_spec.lua` verifies bounded analyser normalization, trigger alignment,
+  waveform segments, baseline fallback, and dB bar geometry; `editor_spec.lua`
+  verifies that `pattern_events` source ranges map through `source_map` to
+  reused mini-notation spans, with dedupe, entry caps, session subscription,
+  stop-state teardown, and a disabled-engine guard; `capabilities_spec.lua`
+  verifies injected terminal hints, explicit placeholder configuration, and
+  noop/unavailable fallback without switching protocols. No renderer, image
+  backend, or Neovim window is involved. On 2026-12-09 this layer passed 45
+  checks across 10 specs, and the full gate passed 345 checks across 50 specs.
+- `STRDL_TEST_DIR` remains available for harness self-checks and focused
+  alternate spec directories.
 
 Verify transport and rendering (image-only):
-- PNG paths are local and bounded; no pixel bytes enter `strdl/1`. The helper's native stream is only an event pump.
-- `visual_image` events received in a fast event context are scheduled before any buffer/window work.
-- A successful render places an image for the matching widget and writes no text extmarks; a failed render clears that widget and emits one notice per session.
-- With `visual.inline.image_backend = false` or no vim.ui.img module, zero visuals are rendered and audio evaluation is unchanged.
-- Stop, disconnect, quit, and `VimLeavePre` clear placements; no window/buffer cleanup is needed.
+- PNG paths are local and bounded; no pixel bytes enter `strdl/1`. The helper's
+  native stream is only an event pump.
+- `visual_image` events received in a fast event context are scheduled before
+  any buffer/window work.
+- A successful render places an image for the matching widget and writes no text
+  extmarks; a failed render clears that widget and emits one notice per session.
+- With `visual.inline.image_backend = false` or no vim.ui.img module, zero
+  visuals are rendered and audio evaluation is unchanged.
+- Stop, disconnect, quit, and `VimLeavePre` clear placements; no window/buffer
+  cleanup is needed.
 
 Historical opt-in evidence (superseded visual decisions recorded for context):
-- `STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh` remains the real engine hello/connect/evaluate/quit smoke; it no longer asserts a visual window frame.
-- Hydra assets remain vendored locally for the hidden engine; there is no Hydra visual surface in Neovim. See [ADR-0021](adr/0021-hydra-local-assets.md).
-- The opt-in `make real-engine-inline` now checks real canvas PNG emission including `_animate` and `_pitchwheel`; see the layer-10 note and the opt-in integration list below.
+- `STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh` remains the
+  real engine hello/connect/evaluate/quit smoke; it no longer asserts a visual
+  window frame.
+- Hydra assets remain vendored locally for the hidden engine; there is no Hydra
+  visual surface in Neovim. See [ADR-0021](adr/0021-hydra-local-assets.md).
+- The opt-in `make real-engine-inline` now checks real canvas PNG emission
+  including `_animate` and `_pitchwheel`; see the layer-10 note and the opt-in
+  integration list below.
 
 ### 6. Telescope extension, fallback picker, and snippet action tests
 
-Implemented files: `tests/picker/telescope_spec.lua`, `tests/picker/fallback_spec.lua`, `tests/picker/actions_spec.lua`, `tests/unit/snippets_spec.lua`; fixtures `tests/harness/telescope_stub.lua`, `tests/harness/ui_select.lua`, `tests/fixtures/snippets/`.
+Implemented files: `tests/picker/telescope_spec.lua`,
+`tests/picker/fallback_spec.lua`, `tests/picker/actions_spec.lua`,
+`tests/unit/snippets_spec.lua`; fixtures `tests/harness/telescope_stub.lua`,
+`tests/harness/ui_select.lua`, `tests/fixtures/snippets/`.
 
 The implemented local specs verify:
-- With the Telescope stub installed, the `strdl` extension registers and its export lists snippets from configured dirs in sorted order.
-- Without Telescope, `vim.ui.select` offers the same snippet set and canonical action labels with identical ordering and preview content — both paths are recorded against the same fixtures (action-parity matrix).
-- Preview content uses the `strudel` filetype and matches `snippets.preview_lines()`.
-- The default action opens a new buffer with `filetype=strudel`, runs filetype attach, and attaches matching fake LSP clients.
-- Secondary actions insert at the cursor and show a preview only; insert is one undo block and preview-only leaves `b:changedtick` unchanged.
-- **No pick action triggers evaluation.** The provider is replaced with an evaluator that fails the test if called.
-- `snippets.pick`, `snippets.available`, and `snippets.register_dirs` are exposed on the canonical API; both picker paths call the shared snippet implementation.
-- Configurable snippet dirs are honored; unreadable or malformed snippet files produce clear, non-fatal errors.
+- With the Telescope stub installed, the `strdl` extension registers and its
+  export lists snippets from configured dirs in sorted order.
+- Without Telescope, `vim.ui.select` offers the same snippet set and canonical
+  action labels with identical ordering and preview content — both paths are
+  recorded against the same fixtures (action-parity matrix).
+- Preview content uses the `strudel` filetype and matches
+  `snippets.preview_lines()`.
+- The default action opens a new buffer with `filetype=strudel`, runs filetype
+  attach, and attaches matching fake LSP clients.
+- Secondary actions insert at the cursor and show a preview only; insert is one
+  undo block and preview-only leaves `b:changedtick` unchanged.
+- **No pick action triggers evaluation.** The provider is replaced with an
+  evaluator that fails the test if called.
+- `snippets.pick`, `snippets.available`, and `snippets.register_dirs` are
+  exposed on the canonical API; both picker paths call the shared snippet
+  implementation.
+- Configurable snippet dirs are honored; unreadable or malformed snippet files
+  produce clear, non-fatal errors.
 
-The stub implements only the registration and picker hooks the extension calls; no real Telescope APIs beyond those hooks are assumed by gating tests. Real Telescope installation and active highlighting with the pinned parser are opt-in verification and passed locally; see the result below.
+The stub implements only the registration and picker hooks the extension calls;
+no real Telescope APIs beyond those hooks are assumed by gating tests. Real
+Telescope installation and active highlighting with the pinned parser are opt-in
+verification and passed locally; see the result below.
 
 ### 7. Evaluation composition and history tests
 
-Implemented WP5 files: `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`, and the opt-in `tests/integration/real_engine_controls.mjs` described below. Deterministic specs cover the Lua boundary; the opt-in script covers the real hidden-Chromium evaluation/control boundary.
+Implemented WP5 files: `tests/unit/eval_spec.lua`, `tests/unit/api_spec.lua`,
+and the opt-in `tests/integration/real_engine_controls.mjs` described below.
+Deterministic specs cover the Lua boundary; the opt-in script covers the real
+hidden-Chromium evaluation/control boundary.
 
 The implemented local specs cover scope resolution:
-- A no-argument `eval()` resolves to `buffer`; explicit `buffer`, `node`, `line`, `selection`, and `auto` fallback are asserted, with `<leader>se` mapped to `auto` and `<leader>sE` to `buffer`.
-- Every eval request carries an explicit `bufnr`, including fragment and auto-eval paths; there is no hidden synced buffer.
+- A no-argument `eval()` resolves to `buffer`; explicit `buffer`, `node`,
+  `line`, `selection`, and `auto` fallback are asserted, with `<leader>se`
+  mapped to `auto` and `<leader>sE` to `buffer`.
+- Every eval request carries an explicit `bufnr`, including fragment and
+  auto-eval paths; there is no hidden synced buffer.
 
 Composition coverage:
-- Fragments include top-level declarations/imports exactly once; `$:` labels are preserved.
+- Fragments include top-level declarations/imports exactly once; `$:` labels are
+  preserved.
 - `should_hush = false` for fragments; `true` for whole buffer.
-- Unsafe composition falls back to whole-buffer evaluation with a non-modal notice.
-- Parse-error and size-limit refusal, explicit override path, and no buffer mutation.
-- History entries capture timestamp, `bufnr`, range, scope, provider, code, success, latency, and error; the buffer is bounded at `max_entries = 200` (oldest dropped first) and `:StrdlHistory` reflects it.
+- Unsafe composition falls back to whole-buffer evaluation with a non-modal
+  notice.
+- Parse-error and size-limit refusal, explicit override path, and no buffer
+  mutation.
+- History entries capture timestamp, `bufnr`, range, scope, provider, code,
+  success, latency, and error; the buffer is bounded at `max_entries = 200`
+  (oldest dropped first) and `:StrdlHistory` reflects it.
 
 Auto-eval and concurrency coverage:
-- `runtime.eval.auto_eval_mode = 'refresh_only'` (default) refreshes visuals without starting audio and emits a non-modal skip notice; `'autostart'` still **cannot start a set** — assert no set/audio-start call in either mode.
-- `runtime.eval.in_flight = 'latest'`: under a burst of fake edits, superseded evals are cancelled and exactly one latest eval is in flight at any time; no concurrent eval is observed.
-- Auto-eval is cancelled on `BufLeave`, `FocusLost`, panic, `stop`, and error; each cancellation leaves no pending eval and emits the expected status.
-- Tempo mapping prefills the command line without evaluating or starting playback.
+- `runtime.eval.auto_eval_mode = 'refresh_only'` (default) refreshes visuals
+  without starting audio and emits a non-modal skip notice; `'autostart'` still
+  **cannot start a set** — assert no set/audio-start call in either mode.
+- `runtime.eval.in_flight = 'latest'`: under a burst of fake edits, superseded
+  evals are cancelled and exactly one latest eval is in flight at any time; no
+  concurrent eval is observed.
+- Auto-eval is cancelled on `BufLeave`, `FocusLost`, panic, `stop`, and error;
+  each cancellation leaves no pending eval and emits the expected status.
+- Tempo mapping prefills the command line without evaluating or starting
+  playback.
 
 Feedback coverage:
-- `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, and `StrdlStatusChanged` fire with documented, versioned payloads (schema assertions live in layer 9).
-- Each `evalError` yields exactly one `StrdlRuntimeError` and one structured log entry, shared with the runtime layer.
-- Eval extmarks appear/disappear; statusline handles disconnected and error states; logs open in the configured destination.
+- `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, and
+  `StrdlStatusChanged` fire with documented, versioned payloads (schema
+  assertions live in layer 9).
+- Each `evalError` yields exactly one `StrdlRuntimeError` and one structured log
+  entry, shared with the runtime layer.
+- Eval extmarks appear/disappear; statusline handles disconnected and error
+  states; logs open in the configured destination.
 
-WP5 coverage is complete: deterministic specs cover eval/command/feedback behavior, `make perf-advisory` records latency and frame-throughput measurements, and the opt-in panic-ordering and real hidden-Chromium evaluation/control checks are described below. Full dashboard/glossary/troubleshooting UX is WP12 and does not gate WP5.
+WP5 coverage is complete: deterministic specs cover eval/command/feedback
+behavior, `make perf-advisory` records latency and frame-throughput
+measurements, and the opt-in panic-ordering and real hidden-Chromium
+evaluation/control checks are described below. Full
+dashboard/glossary/troubleshooting UX is WP12 and does not gate WP5.
 
 ### 8. Health tests
 
 Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
-- Missing parser, missing queries, ABI mismatch, missing Node/npm, missing `strudel-lsp-server@1.5.0`, missing helper, and missing hidden Chromium are reported distinctly.
-- Image backend status is reported as vim.ui.img availability/configured backend with guidance; a missing/unusable backend produces one notice and no text fallback claim.
-- Health explicitly states that **no visible browser window is expected** for the default headless provider.
-- Health reports `config_version`, `protocol_version`, handshake versions/capabilities, and current autoplay consent state; a mismatched version or denied consent is surfaced distinctly rather than shown as ready.
-- `:StrdlHealth` produces the same output as `:checkhealth strdl`, and `strdl.health_report()` returns local JSON with schema `strdl/health_report/1`.
-- Good state reports all components ready; disabling runtime/LSP suppresses their process-start checks without hiding their status.
+- Missing parser, missing queries, ABI mismatch, missing Node/npm, missing
+  `strudel-lsp-server@1.5.0`, missing helper, and missing hidden Chromium are
+  reported distinctly.
+- Image backend status is reported as vim.ui.img availability/configured backend
+  with guidance; a missing/unusable backend produces one notice and no text
+  fallback claim.
+- Health explicitly states that **no visible browser window is expected** for
+  the default headless provider.
+- Health reports `config_version`, `protocol_version`, handshake
+  versions/capabilities, and current autoplay consent state; a mismatched
+  version or denied consent is surfaced distinctly rather than shown as ready.
+- `:StrdlHealth` produces the same output as `:checkhealth strdl`, and
+  `strdl.health_report()` returns local JSON with schema
+  `strdl/health_report/1`.
+- Good state reports all components ready; disabling runtime/LSP suppresses
+  their process-start checks without hiding their status.
 
 ### 9. Performance, observability, and structured logging (WP8)
 
-Implemented files: `tests/unit/observability_spec.lua` and `tests/helper/metrics.test.mjs`, selected by `make test-layer LAYER=observability` / `tests/run.sh observability`. `tests/advisory/perf.lua` is the local timing tool selected by `make perf-advisory`; it is not a gate.
+Implemented files: `tests/unit/observability_spec.lua` and
+`tests/helper/metrics.test.mjs`, selected by
+`make test-layer LAYER=observability` / `tests/run.sh observability`.
+`tests/advisory/perf.lua` is the local timing tool selected by
+`make perf-advisory`; it is not a gate.
 
 Verify:
-- Stable, versioned payload schemas for all five `User` autocommands (`StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`, `StrdlStatusChanged`): assert exact field names/types from the fake events, with schema version aligned to `config_version` and protocol `strdl/1`.
-- A documented status schema feeds statusline output; disconnected, error, and consent-denied states are represented without inventing fields.
-- Log levels `debug|info|warn|error`: `debug.enable = false` suppresses debug records, `debug.level` filters as documented, and `debug.include_code = false` redacts composition text and base64 frame payloads. With `include_code = true`, a one-time warning is emitted.
-- `strdl.perf()` / `:StrdlPerf` report collected counters and durations in the documented shape; budget overruns are recorded as advisory data, never treated as a hard CI failure.
-- Strict control ordering: `stop`/`pause`/`hush`/`panic` are applied before any queued eval, no eval runs after `panic`/`stop`, the helper cancel epoch clears a coalesced pending evaluate and skips a not-yet-started evaluate, and an already-started engine result is suppressed rather than reported as a set.
-- Backpressure counters stay bounded under a synthetic high-rate event stream; frames are dropped rather than accumulating unbounded memory.
-- `strdl.health_report()` emits a structured local JSON report; no test opens a socket or sends data externally.
+- Stable, versioned payload schemas for all five `User` autocommands
+  (`StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`, `StrdlLog`,
+  `StrdlStatusChanged`): assert exact field names/types from the fake events,
+  with schema version aligned to `config_version` and protocol `strdl/1`.
+- A documented status schema feeds statusline output; disconnected, error, and
+  consent-denied states are represented without inventing fields.
+- Log levels `debug|info|warn|error`: `debug.enable = false` suppresses debug
+  records, `debug.level` filters as documented, and `debug.include_code = false`
+  redacts composition text and base64 frame payloads. With
+  `include_code = true`, a one-time warning is emitted.
+- `strdl.perf()` / `:StrdlPerf` report collected counters and durations in the
+  documented shape; budget overruns are recorded as advisory data, never treated
+  as a hard CI failure.
+- Strict control ordering: `stop` /`pause`/`hush`/`panic` are applied before any
+  queued eval, no eval runs after `panic` /`stop`, the helper cancel epoch
+  clears a coalesced pending evaluate and skips a not-yet-started evaluate, and
+  an already-started engine result is suppressed rather than reported as a set.
+- Backpressure counters stay bounded under a synthetic high-rate event stream;
+  frames are dropped rather than accumulating unbounded memory.
+- `strdl.health_report()` emits a structured local JSON report; no test opens a
+  socket or sends data externally.
 
 ### 10. Image-only inline visual coverage
 
-Implemented files: `tests/visual/widgets_spec.lua`, `tests/visual/pianoroll_options_spec.lua`, `tests/visual/runtime_spec.lua`, `tests/visual/native_img_spec.lua`, `tests/visual/source_highlight_spec.lua`, plus `tests/helper/events.test.mjs`, `tests/helper/pianoroll-window.test.mjs`, `tests/helper/punchcard-options.test.mjs`, `tests/helper/punchcard-parity.test.mjs`, `tests/helper/scope-frame.test.mjs`, `tests/helper/scope-parity.test.mjs`, `tests/helper/spectrum-frame.test.mjs`, `tests/helper/spectrum-parity.test.mjs`, `runtime-helper/public/spectrum-frame.mjs`, `tests/integration/real_spectrum_matrix.mjs`, `tests/integration/real_spectrum_bars.mjs`, `tests/helper/spiral-options.test.mjs`, `tests/helper/spiral-parity.test.mjs`, `runtime-helper/public/spiral-options.mjs`, `tests/integration/real_spiral_matrix.mjs`, and the hidden-page contract assertions in `tests/helper/engine.test.mjs`. Fixtures use local temporary PNG paths, not inline base64 payloads. The old view/focus/accessibility/snapshot/animation/native files were removed with ADR-0041.
+Implemented files: `tests/visual/widgets_spec.lua`,
+`tests/visual/pianoroll_options_spec.lua`, `tests/visual/runtime_spec.lua`,
+`tests/visual/native_img_spec.lua`, `tests/visual/source_highlight_spec.lua`,
+plus `tests/helper/events.test.mjs`, `tests/helper/pianoroll-window.test.mjs`,
+`tests/helper/punchcard-options.test.mjs`,
+`tests/helper/punchcard-parity.test.mjs`, `tests/helper/scope-frame.test.mjs`,
+`tests/helper/scope-parity.test.mjs`, `tests/helper/spectrum-frame.test.mjs`,
+`tests/helper/spectrum-parity.test.mjs`,
+`runtime-helper/public/spectrum-frame.mjs`,
+`tests/integration/real_spectrum_matrix.mjs`,
+`tests/integration/real_spectrum_bars.mjs`,
+`tests/helper/spiral-options.test.mjs`, `tests/helper/spiral-parity.test.mjs`,
+`runtime-helper/public/spiral-options.mjs`,
+`tests/integration/real_spiral_matrix.mjs`, and the hidden-page contract
+assertions in `tests/helper/engine.test.mjs`. Fixtures use local temporary PNG
+paths, not inline base64 payloads. The old
+view/focus/accessibility/snapshot/animation/native files were removed with
+ADR-0041.
 
 Verified:
 - On 2026-12-13 the two widgets without dedicated parity walks gained
@@ -376,113 +638,762 @@ Verified:
   post-burst frame wait (140 frames, median observed eval 6 ms, no eval errors).
   `make real-pitchwheel-matrix` passed 15 settings cases with 11 visibly changed
   frames; `hapcircles` is a documented no-op in a refresh-only frame and invalid
-  values match the baseline. `make real-animate-lifecycle` passed frame emission,
+  values match the baseline. `make real-animate-lifecycle` passed frame
+  emission,
   one shared `_animate:0` key for multiple markers, and cleanup on
-  `stop_visual`/`quit`; all captured PNGs were byte-identical, which is the pinned
+  `stop_visual` /`quit`; all captured PNGs were byte-identical, which is the
+  pinned
   shim limitation recorded in ADR-0038, so visible animation is not claimed.
   `make perf-advisory` was repaired for the image-only runtime and re-run:
   eval p50 0.031 ms / p95 0.060 ms, frame-handle p50 0.001 ms / p95 0.002 ms,
   zero overruns, peak RSS 18268 KiB. No budgets or defaults were changed.
-- Graphics-call detection covers `_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, and `_animate` for source rows; other code produces no widget. `tests/helper/logical-source.test.mjs` and `tests/visual/widgets_spec.lua` check that LSP-formatted chained calls spanning several physical lines stay one logical statement, keep all options, and report the graphics-call row; `tests/helper/engine.test.mjs` checks the hidden page uses logical statement/call scanning.
-- `visual_image` events are scheduled out of fast event contexts before buffer work; successful renders place a matching inline PNG and write zero text extmarks.
-- A failed render or unavailable `vim.ui.img` yields one notice, zero visuals, and unchanged audio state; no window or alternate backend is opened.
+- Graphics-call detection covers `_pianoroll`, `_punchcard`, `_spiral`,
+  `_scope`, `_pitchwheel`, `_spectrum`, and `_animate` for source rows; other
+  code produces no widget. `tests/helper/logical-source.test.mjs` and
+  `tests/visual/widgets_spec.lua` check that LSP-formatted chained calls
+  spanning several physical lines stay one logical statement, keep all options,
+  and report the graphics-call row; `tests/helper/engine.test.mjs` checks the
+  hidden page uses logical statement/call scanning.
+- `visual_image` events are scheduled out of fast event contexts before buffer
+  work; successful renders place a matching inline PNG and write zero text
+  extmarks.
+- A failed render or unavailable `vim.ui.img` yields one notice, zero visuals,
+  and unchanged audio state; no window or alternate backend is opened.
 - Disconnect, stop, quit, and `VimLeavePre` clear images per widget/buffer.
-- `:StrdlVisual on|off|toggle` is checked for gating inline frames; the retired `:StrdlVisualStop`/`Summary`/`Snapshot` commands and `strdl.visual.show/stop/summary/snapshot/visibility` APIs are checked as guidance-only no-ops.
-- Current-note source highlight (ADR-0045): `tests/visual/source_highlight_spec.lua` checks that only `active` events decorate, exact per-token `source_range` columns are used instead of whole quoted strings, the earliest onset wins per token, valid hap colours produce bounded background groups with contrast-aware text while invalid colours fall back, unmapped ranges clear, fast-event ingestion is deferred to the main loop, plugin setup installs the `source_map` listener, session subscription and stop-state teardown work, and a real helper offset (`6..8` from `note("c4 e4 g4 b4")`) maps through `source_map` to actual extmark columns. `tests/helper/source-offset-map.test.mjs` guards the single-line identity path, two-line `stack(...)` translation, and `tests/fixtures/inline/multiple.strudel` with comment lines. On 2026-12-11 a real hidden-engine + Neovim run of that fixture placed seven marks on `c4`, `d3`, `bd`, `hh`, `a4`, `e3`, `d3` at their exact source columns. The hidden page now emits active non-onset haps and leaves `fillActive` at the painter default so the sounding canvas note is stroked; `tests/helper/engine.test.mjs` guards both. On 2026-12-15 a real-engine run of `examples/visual-demo.strudel` showed that chained `.color()`/`.gain()` locations could precede the mini-notation range in `hap.context.locations`, so `locations[0]` highlighted the colour argument (or the closing `)` of `note(...)`) instead of the sounding note. `runtime-helper/public/mini-location.mjs` now selects the narrowest range when transpiler mini ranges are unavailable, which is the mini-notation leaf, and the hidden page uses it for every `pattern_events` source range. `tests/helper/mini-location.test.mjs` covers the preference, ties and malformed/capped inputs. A real hidden-engine re-run now reports ranges on the mini-notation digits (`0`, `2`, `1`, `3`) rather than the colour token. A follow-up found that fragment evaluations with `fragment_context = 'definitions'` prepend variable declarations to the composed code, while `source_map` still offset from the evaluated fragment row; mini notation stored in variables therefore appeared a few columns to the left. `source_map.note_eval` now records the first composed line's buffer row as `code_start_row` and `locate` offsets from it. `tests/visual/source_highlight_spec.lua` adds a failures-first case that fails on the pre-change map and passes now. On 2026-12-15 an operator reported that `snippets/sine.strdl` with two identical `_pianoroll()` lines highlighted only the first line: `buildSourceOffsetMap` matched both generated `stack(...)` statements to the first identical source line. It now prefers the first unused line on an equal-length prefix match, falls back to the best used match when no unused prefix matches, and `tests/helper/source-offset-map.test.mjs` adds a failures-first case mapping the second occurrence to the second source line. A second operator run of C001 on 2026-12-15 highlighted the `2` in `note("<c4 e4 g4 b4>*2").gain(0.02)._pianoroll()` instead of the sounding note: the hidden page called `selectMiniLocation(locations)` without the available `repl.state.miniLocations`, so the narrowest-range fallback chose the width-one repeat range. A real hidden-engine probe confirmed the hap locations `619..621` (note) and `632..633` (repeat count), with transpiler mini ranges covering both. The hidden page now passes the REPL mini ranges; `tests/helper/engine.test.mjs` guards the call and `tests/helper/mini-location.test.mjs` covers the repeat-count boundary. Two more operator reports on 2026-12-15 completed the placement work: the generated C001 buffer has an em dash in a comment, so `source_map.locate` compared helper UTF-16 offsets against Lua byte columns and placed marks two columns early; it now converts code-unit offsets to byte columns with `vim.str_utfindex` / `vim.str_byteindex`. In `snippets/sine.strdl`, haps from `.s("saw")` carried the sample-name range before the note token, so the highlight followed `saw` instead of the mini notation; the hidden page now retains the generated program and passes the hap's note or sample label to `selectMiniLocation`, which prefers the range spelling that label. A real hidden-engine probe now reports note tokens on the correct rows in both buffers, and failures-first cases cover the UTF-8 columns, sample-name ordering and repeat-count boundary. A 2026-12-17 real-engine probe of the joint `stack(notes, drums)._pianoroll()` in `examples/visual-demo.strudel` found two more placement faults: `buildSourceOffsetMap` left leading indentation in each generated line, so the chained `.sound("saw")` / `.color("cyan magenta")` lines had no prefix match and their ranges collapsed onto the `)` of `note(...)`; and the `s("saw")` hint outranked a numeric `note`, so the sample name stole the mark from the sounding digit. The translator now trims both ends, and the hidden page prefers a numeric note as the label hint while sample-only haps keep their sample token; failures-first cases in `source-offset-map.test.mjs` and `engine.test.mjs` cover both. A post-fix real hidden-engine run then reported ranges on the exact digits `0` (`943..944`, cyan), `2` (`945..946`, cyan; `951..952`, magenta), `1` (`947..948`, magenta) and `3` (`949..950`, cyan), plus `bd`/`sd`/`hh`/`cp` on their sample names.
-- Current-note extmark wizard: `scripts/extmarks-wizard.mjs` is an opt-in, tiered human walk over mini notation placed directly in calls and in variables (T1 single forms, T2 combinations, T3 chained-method traps, T4 variables, T5 lifecycle, STRESS). It reuses `scripts/visual-session.sh` and injects a generated `:StrdlExtmarkProbe` that prints each source-highlight extmark as row, columns, covered token and group; verdicts are appended as JSONL under `tests/fixtures/extmarks-wizard/results/` (gitignored). `tests/helper/extmarks-wizard.test.mjs` gates the catalog structure, escalation, rendered buffers, syntax balance, probe contract, filters and CLI output; it never launches Neovim. The procedure and triage live in `docs/EXTMARKS_MANUAL.md`, and `make extmarks-wizard` is never part of `check` or `verify`.
-- Operator extmarks walk and chord findings (2026-12-15): `make extmarks-wizard` recorded 30 pass, 0 fail, 0 skip and 2 note (`tests/fixtures/extmarks-wizard/results/2026-12-15T17-49-38-182Z.jsonl`). The notes were sound issues, not extmark failures: E021 played `G7` from `note("<Cmaj7 Am7 Dm7 G7>")` as a single very high note, and E034 made no sound from `note(chords).gain(0.02)`. Both cases now voice chord symbols with `.voicing().s("sawtooth")` and use an audible gain; a focused rerun of E021/E034 is still outstanding. The new `make chord-audio-parity` (owned by [`CHORD_AUDIO_PARITY_MANUAL.md`](CHORD_AUDIO_PARITY_MANUAL.md)) is an 11-case sound-and-mark wizard covering those cases and their adjacent T3/T4 patterns, gated deterministically by `tests/helper/chord-audio-parity.test.mjs`. No human verdict has been recorded for that new wizard.
-- Operator extmark walk (2026-12-15): 27 cases passed; three failed. E041 and E042 showed that `source_map` stored numeric code and range rows at evaluation time, so lines inserted above the pattern left new marks on the old row until `:StrdlEval`. Anchors now carry row-following extmarks that `resolve` and `locate` read on every event; `tests/visual/source_highlight_spec.lua` adds failures-first cases for both the decoration row and the resolved range (including a deletion). E052 used `note("c4*7 e4*9 [g4 b4]*5")`, which a real hidden-engine probe showed emits exactly 64 events per batch, so g4/b4 were dropped by the helper's four-cycle cap before placement. The case now uses `note("c4*3 e4*3 [g4 b4]*2")` (40 events per batch, all four notes present), and the deterministic catalog test guards the repeat-sum bound so a future case cannot silently exceed the cap again. E052 then passed, but a second operator run still failed E041/E042: line marks that follow the buffer row are not enough when a line is inserted *inside* the evaluated code, because offsets are charged against current lines rather than the code text the helper saw. Anchors now also hold up to 256 per-code-line extmarks; `locate` resolves offsets against the recorded code line and reads that line's current row from its mark. `tests/visual/source_highlight_spec.lua` adds a repeated insert/delete case that fails without the per-line mapping (mark on row 2 instead of 3) and passes with it.
-- `_pianoroll` wrapper parity: `runtime-helper/public/pianoroll-window.mjs` mirrors the pinned wrapper's `cycles`/`playhead`/`overscan` query window and `hideNegative` onset filter, which the raw painter does not apply. `tests/helper/pianoroll-window.test.mjs` checks defaults, each option, interactions, non-finite fallbacks, bounded spans, and onset filtering with Fraction-like `valueOf`; `tests/helper/engine.test.mjs` checks that the hidden page uses the module. The `id` tag filter stays deliberately unapplied because captured per-widget haps carry no matching tag.
-- `_punchcard` option parity: `runtime-helper/public/punchcard-options.mjs` drops the REPL `id` tag before creating `getPunchcardPainter` (captured haps carry no tag, so forwarding it filtered out every note) and keeps the pinned `[-2, 2]` timeframe. `tests/helper/punchcard-options.test.mjs` checks the fold default, tag removal, option preservation, and invalid input; `tests/helper/engine.test.mjs` checks the hidden page uses the helper and fixed timeframe. `cycles`/`playhead` remain in the options but are overridden by the painter timeframe and are documented as no-ops.
-- `_scope` waveform parity: `runtime-helper/public/scope-frame.mjs` mirrors the pinned REPL widget defaults (`pos: 0.5`, `scale: 1`) and the upstream time-scope geometry, assigns a numeric analyser id per occurrence (`assignAnalyserIds`), reads bounded analyser samples with that id, and paints a flat baseline when samples are absent or non-finite. `tests/helper/scope-frame.test.mjs` checks id assignment for empty/option-bearing/explicit-id calls, option bounds, trigger alignment, baseline fallback, Float32Array samples, canvas coordinates, capped samples, and a fake-canvas paint call; `tests/helper/engine.test.mjs` checks that the hidden page uses the module instead of the rAF `draw()` loop. The `web.initStrudel()` transpiler does not generate widget tags, so the plugin's numeric ids are required: without them every analyser widget reads analyser 1.
-- Clean full `make scope-parity` run (2026-12-16, gitignored `tests/fixtures/scope-parity/results/2026-12-16T11-25-53-326Z.jsonl`): 23 pass, 0 fail, 0 skip, 0 note, including S002, S010, S030, S031 and S032. This confirms the analyser silence-helper fix, the shadowed `analyserSilent` removal, simultaneous-token marking on stacked source lines, and per-call analyser capture for two scope widgets on one line.
-- Full `make scope-parity` run (2026-12-16, gitignored `tests/fixtures/scope-parity/results/2026-12-16T10-23-14-224Z.jsonl`): 22 pass, 1 fail, 0 skip, 2 note after the analyser fix. S030 and S031 were recorded as notes because source extmarks appeared only under the first of two source lines while both frames rendered correctly: simultaneous haps from stacked lines tie on onset and the old selector always chose the first source range. `current_token.select_all_at` now marks every token sharing the latest onset, with dedupe and the entry cap; a failures-first Lua spec asserts marks on both rows. S032-same-line failed because the first of two `_scope()` calls on one source line stayed flat: both calls were captured as the full chained expression, so the later `analyze` control overwrote the earlier one. `captureWidgetPatterns` now truncates `_scope`/`_spectrum` expressions at their own call site; a page-contract spec guards it, and `make real-scope-waveform` still passes. A fresh full re-walk is pending.
-- Scope analyser diagnosis corrected (2026-12-16): the earlier conclusion that this browser's Strudel analyser returns all-zero buffers was wrong. The hidden page defined a local `analyserSilent` that shadowed the imported pure helper and recursively called itself with the sample buffer, so every analyser was classified silent and every frame stayed a flat baseline. `runtime-helper/public/index.html` now reads time-domain samples with `timeSamples(id)` and passes them to the imported `analyserSilent`; page-contract specs guard against shadowing. `make real-scope-waveform` now prints `PASS: two scopes animate independently ({"_scope:0":26,"_scope:1":26} unique frames)`. The visual-matrix C005 and scope-parity S010 "environment limitation" notes below are superseded; those cases should be re-walked, not recorded as skips.
-- Partial `make scope-parity` run (2026-12-16, gitignored `tests/fixtures/scope-parity/results/2026-12-16T09-38-55-648Z.jsonl`): S001-empty and S002-baseline passed; S010-color failed with "the waveform didn't movew, it stays a straght line even when audio was playing". A same-day re-run of `make real-scope-waveform` printed `FAIL: _scope:0: frame never changed; analyser id or audio consent is wrong`, reproducing the 2026-12-15 finding that this browser's Strudel analyser returns all-zero buffers while a minimal oscillator-to-analyser graph produces a full signal. This is an environment/audio-backend limitation, not a scope colour or option regression: S010 and other live waveform cases should be recorded as `skip` with that reason until a browser with working Strudel analyser output is used. **Superseded 2026-12-16:** the flat waveform came from a shadowed silence helper in the hidden page, not the browser; `make real-scope-waveform` now passes. `docs/SCOPE_PARITY_MANUAL.md` triage now directs operators to the canonical check before calling such a case a failure.
-- Source marks jumping with `_scope()` (operator report, 2026-12-16): the mark moved back and forth when a scope call was in the buffer, while the scope still produced no waveform (the known analyser-environment limit). `assignAnalyserIds` rewrites `_scope()` to `_scope(1)`, and the injected bare-number range could win `selectMiniLocation` when no note label matched. `runtime-helper/public/mini-location.mjs` now prefers a non-numeric named token over numeric ranges; `tests/helper/mini-location.test.mjs` gained a failures-first spec for injected ids and another for repeat counts. A fresh scope run is needed to confirm the marks stay on note tokens.
-- Highlight timing fluctuation (operator report, 2026-12-16): the mark's position varied erratically between batches. A headless simulation with an ideal 12 fps batch stream advanced monotonically, so the instability came from real jitter: the per-batch cycle-rate estimate and rebasing to each batch's relative phase. `source_highlight` now keeps an absolute playhead, smooths the rate with an exponential average, and corrects gently toward each batch time; `current_token.select_at` compares absolute haps instead of relative phases. `tests/visual/source_highlight_spec.lua` now uses absolute onsets and fails against the old selector.
-- Second partial `make scope-parity` run (2026-12-16, gitignored `tests/fixtures/scope-parity/results/2026-12-16T09-48-08-499Z.jsonl`): S001-empty passed. S002-baseline was recorded as a note: "the ext marks when the _scope() method is in place are doing some strange things, it seems to be the scope's fault. the scope doesnt react to sound still". The flat scope is the already-confirmed analyser-environment limitation. The operator's follow-up probe showed one mark on the final note (`L1 c15..17 "b4"`) that jumped between positions instead of sweeping, while the case has `no_audio: true` and no set is playing. The hidden page now reports `playing` from the REPL state and the helper forwards it; `source_highlight.ingest` clears the current-note mark and stops the update loop for a stopped set. A failures-first Lua spec and page/helper contract specs cover the flag. A fresh S002 run is still needed to confirm the mark is gone.
-- `_spectrum` frequency-bar parity: `runtime-helper/public/spectrum-frame.mjs` mirrors the pinned `drawFrequencyScope` painter from `@strudel/webaudio@1.3.0` (reached through vendored `@strudel/web`): `min: -80`, `max: 0`, `scale: 0.25`, `pos: 0.75`, `lean: 0.5`, `color: 'white'`, bounded dB normalization, `max(sliceWidth, 1)` bars, and a no-bar baseline frame for silence or non-finite data. `tests/helper/spectrum-frame.test.mjs` checks defaults and invalid-value bounds, dB→bar geometry, user `min`/`max`/`scale`/`pos`/`lean`, Float32Array samples, a 1024-bin cap, baseline reasons, colour painting, and that `thickness`, `speed` and `smear` change neither geometry nor painted pixels. `tests/helper/engine.test.mjs` checks the hidden page uses the helper for its own analyser id and no longer hardcodes `min: -80, max: 0`; the silent baseline uses the configured colour, white by default. This widget renders the pinned fscope snapshot, not the upstream scrolling `drawSpectrum()` waterfall, so a fresh canvas cannot implement `speed` shifting or `smear` fading.
-- Required CI failure (runs 49808090889, 49798708128, 49792256953): five helper specs failed on macOS with "Missing runtime or Hydra assets" / "Missing runtime or visual assets". `session-history` and `visual-session-audio` generate an init by running the real session launchers, which require `runtime-helper/node_modules` assets absent from a fresh checkout. The launchers now honour test-only `STRDL_SESSION_SKIP_PREREQS=1`, set by both specs, to skip asset and demo checks while still generating the init. Reproduced with a copy of the working tree without `runtime-helper/node_modules`: `NO_COLOR=1 make verify` passed all checks, and the workflow's docs-tags/clean and shell-syntax steps passed. Production prerequisite checks are unchanged.
-- Clean closure of `make pitchwheel-parity` (2026-12-16): the 22-pass run above covers every case except N032, and the focused N032 rerun recorded 1 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/pitchwheel-parity/results/2026-12-16T13-46-16-895Z.jsonl`). All 23 pitchwheel cases now have passing human verdicts across the run and focused reruns.
-- Partial `make pitchwheel-parity` run (2026-12-16, gitignored `tests/fixtures/pitchwheel-parity/results/2026-12-16T13-36-02-257Z.jsonl`): 22 pass, 1 fail, 0 skip, 0 note. N032-repeated was recorded as a failure with "when I add another note to the first line the ext marks on the second get messed up". The operator subsequently retracted it: the loops were working correctly, just at a slower pace in the line with fewer haps. No code change was made for this entry; a focused pass verdict is still needed for a fully clean record.
-- Second partial `make pitchwheel-parity` run (2026-12-16, gitignored `tests/fixtures/pitchwheel-parity/results/2026-12-16T13-24-09-889Z.jsonl`): 6 pass, 1 fail, 0 skip, 0 note. N014-thickness failed with "for large thickness values like 55 the pitchwheel doesnt render like in the web REPL". `pitchwheelOptions` silently dropped `thickness > 32`, so 55 fell back to the default stroke; the bound is now 200 (the canvas size), N014 uses 55, and the generated offline reference entry was refreshed to `[1, 200]`. Failures-first specs in `pitchwheel-options.test.mjs` and `pitchwheel-parity.test.mjs` cover the large value, `make real-pitchwheel-matrix` still passes 15 cases, and a real-engine PNG capture shows the thick hook. A fresh full walk is pending.
-- Partial `make pitchwheel-parity` run (2026-12-16, gitignored `tests/fixtures/pitchwheel-parity/results/2026-12-16T13-14-27-762Z.jsonl`): N001-empty passed; N002-baseline failed with "the pitchwheel should render only a line towards the note that is being played not render all the notes in the mini notation simultaneously. As it is there is no animation." Upstream `Pattern#pitchwheel` filters haps with `isActive(time)` at paint time, but the hidden page called the raw painter with the whole four-cycle `widgetHaps` array. It now filters to active haps first; a page-contract spec guards it, `make real-pitchwheel-matrix` passes 15 settings cases, and a real-engine PNG capture shows one arm toward a single note. A fresh N002 verdict is pending.
-- Full `make spiral-parity` run (2026-12-16, gitignored `tests/fixtures/spiral-parity/results/2026-12-16T12-28-28-564Z.jsonl`): 22 pass, 1 fail, 0 skip, 0 note. S053-option-overload failed with "no visuals render though there was space made for them", and a focused rerun reproduced it. `require('strdl.visual.runtime').status()` reported `images = 1`, `widgets = 1`, `notices = 0`, so placement succeeded. A real-engine PNG capture was **fully transparent**: the pinned painter computes `to = endClipped - time + inset - padding`, and `padding: 1` exceeded each note's ~0.33-cycle duration, inverting every arm. The operator confirmed the same line renders nothing in the web REPL, so this is upstream behaviour for an out-of-range value, not a plugin defect. S053 and the real-matrix padding case now use `padding: 0.05`; `tests/helper/spiral-parity.test.mjs` asserts all arms have positive length, and would fail with the old value. A focused rerun recorded 1 pass, 0 fail, 0 skip, 0 note (`tests/fixtures/spiral-parity/results/2026-12-16T13-13-14-970Z.jsonl`), so all 23 spiral cases now have passing verdicts across the full run and the focused rerun.
-- Clean full `make spectrum-parity` run (2026-12-16, gitignored `tests/fixtures/spectrum-parity/results/2026-12-16T11-41-04-465Z.jsonl`): 23 pass, 0 fail, 0 skip, 0 note across T1 through STRESS. This closes the earlier partial pre-fix runs below and confirms real analyser bars, option forwarding, no-op keys, per-widget analyser ids and lifecycle behaviour after the scope analyser fix.
-- Operator regression (2026-12-11): the first `make spectrum-parity` run (gitignored `tests/fixtures/spectrum-parity/results/2026-12-11T19-25-45-086Z.jsonl`) passed X001/X002 but failed X010-color ("red horizontal line but it does not move") and X011-min-max ("if the spectrum() call takes options it renders nothing"). The pinned REPL widget wrapper takes `(id, options, pattern)`; `assignAnalyserIds` injected `id` into an options object still occupying argument one, so upstream used that object as the analyser id and attached no analyser. `tests/helper/scope-frame.test.mjs` now asserts exact two-argument rewrites such as `_spectrum(1, { color: "red" })` and an explicit object id becoming `_scope(9, { id: 9, pos: 0.2 })`; these assertions fail against the old rewrite. A fresh-session live probe with `:StrdlEnableAudio` confirmed that both colour and `min`/`max` cases now produce changing frames with analyser data, and both opt-in real checks were re-run green (`PASS: 15 spectrum settings cases rendered`; `PASS: two spectra animate independently`).
-- Second operator run (2026-12-11): `make spectrum-parity` recorded 21 pass, 2 fail in gitignored `tests/fixtures/spectrum-parity/results/2026-12-11T19-37-10-929Z.jsonl`. X022-invalid-values reported "nothing shows in the widget": `scale: -1` was clamped to zero, producing zero-height bars and only a baseline. X050-dense-signal reported "not rendering multiple notes like the web repl would": the original `<[...]*4>` pattern and check described note-event history, while this widget renders an instantaneous frequency snapshot. Invalid/out-of-range `scale`, `pos`, `lean`, `min` and `max` now fall back to defaults instead of collapsing the frame; `tests/helper/spectrum-frame.test.mjs` asserts that the exact X022 options produce the same bars as defaults. X050 now uses two explicit dense chords separated by rests with `.s("sawtooth")`, and its steps require two distinct bar groups plus the shared empty baseline rather than a waterfall. A fresh-session live probe with audio consent emitted a baseline and seven distinct frames for both cases; both opt-in real checks remained green.
-- Third operator run (2026-12-11): `make spectrum-parity` recorded 3 pass, 1 fail in gitignored `tests/fixtures/spectrum-parity/results/2026-12-11T20-07-03-323Z.jsonl`. X011-min-max reported "what changes is the amount of repetition horizontally, the height of the bars stays the same". Measurement showed the case's `-60..-20` dB window sat above the signal (peak around -58 dB), so it produced zero active bars rather than taller ones. The case now uses `-120..-60`: a fresh-session live probe with the exact case pattern produced 22 active bars with a tallest height of 50px, versus 3 active bars and 19px for the default window. `tests/helper/spectrum-frame.test.mjs` adds a regression asserting that a lowered window increases bar height and reveals more bins, while a window above the signal yields no bars.
-- Fourth operator run (2026-12-11): `make spectrum-parity` recorded 5 pass, 1 fail in gitignored `tests/fixtures/spectrum-parity/results/2026-12-11T20-14-50-661Z.jsonl`. X013-pos reported "the baseline was roughly in the middle of the widget, when audio started playing the spectrogram rendered on the upper portion". The silent baseline was still drawn at mid-canvas while bar geometry used the configured `pos`, so the two references disagreed. `runtime-helper/public/index.html` now draws the silent baseline at `spectrumOptions(options).pos` height; the default is 0.75, matching the fscope bar reference. `tests/helper/engine.test.mjs` asserts the new baseline formula, and `real-spectrum-matrix` now expects `pos` to differ from the default baseline hash (it printed `PASS: 15 spectrum settings cases rendered` after the change).
-- `_spiral` option parity: `runtime-helper/public/spiral-options.mjs` mirrors the pinned `Ye`/`me` painter in `@strudel/draw@1.2.6` and the REPL `_spiral` wrapper: `size` becomes the canvas dimension (275 by default) and the painter receives `size / 5`; numeric settings are bounded, invalid values are omitted so upstream defaults apply, and the `id` tag filter is dropped for isolated captured haps. `tests/helper/spiral-options.test.mjs` checks defaults, option bounds and invalid-value fallbacks, polar point geometry, segment inset/padding/colour/fade/steady setup, and malformed input. `tests/helper/engine.test.mjs` checks the hidden page evaluates the plain pattern before the `_spiral()` call, attaches its own bounded painter, and derives the frame size from `size`. A deterministic first run of the real matrix failed on `inset` and `playheadColor` before that wiring; the option-driven hashes in the real check now prove the settings reach the painted frame.
-- Opt-in real check: `make real-engine-inline` (`STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs`) evaluates a widget fixture against the hidden local engine and requires real `visual_image` paths, including a real-canvas `_animate` frame. It also asserts that a refresh-only multi-widget buffer emits one canvas frame per graphics line with per-line widget keys, so every painter uses its own pattern rather than the stacked buffer. The helper contract test separately asserts that pianoroll haps are shifted into the current cycle so the active note is visible in every widget; the real check cannot inspect pixel contents. It prints `SKIP` without the flag/Chromium/assets and is never part of `make check`, `make verify`, or CI. Historical runs recorded real canvas PNG frames; those counts are point-in-time, not a current gate result.
+- `:StrdlVisual on|off|toggle` is checked for gating inline frames; the retired
+  `:StrdlVisualStop` /`Summary`/`Snapshot` commands and
+  `strdl.visual.show/stop/summary/snapshot/visibility` APIs are checked as
+  guidance-only no-ops.
+- Current-note source highlight (ADR-0045):
+  `tests/visual/source_highlight_spec.lua` checks that only `active` events
+  decorate, exact per-token `source_range` columns are used instead of whole
+  quoted strings, the earliest onset wins per token, valid hap colours produce
+  bounded background groups with contrast-aware text while invalid colours fall
+  back, unmapped ranges clear, fast-event ingestion is deferred to the main
+  loop, plugin setup installs the `source_map` listener, session subscription
+  and stop-state teardown work, and a real helper offset (`6..8` from
+  `note("c4 e4 g4 b4")`) maps through `source_map` to actual extmark columns.
+  `tests/helper/source-offset-map.test.mjs` guards the single-line identity
+  path, two-line `stack(...)` translation, and
+  `tests/fixtures/inline/multiple.strudel` with comment lines. On 2026-12-11 a
+  real hidden-engine + Neovim run of that fixture placed seven marks on `c4`,
+  `d3`, `bd`, `hh`, `a4`, `e3`, `d3` at their exact source columns. The hidden
+  page now emits active non-onset haps and leaves `fillActive` at the painter
+  default so the sounding canvas note is stroked; `tests/helper/engine.test.mjs`
+  guards both. On 2026-12-15 a real-engine run of `examples/visual-demo.strudel`
+  showed that chained `.color()` /`.gain()` locations could precede the
+  mini-notation range in `hap.context.locations`, so `locations[0]` highlighted
+  the colour argument (or the closing `)` of `note(...)`) instead of the
+  sounding note. `runtime-helper/public/mini-location.mjs` now selects the
+  narrowest range when transpiler mini ranges are unavailable, which is the
+  mini-notation leaf, and the hidden page uses it for every `pattern_events`
+  source range. `tests/helper/mini-location.test.mjs` covers the preference,
+  ties and malformed/capped inputs. A real hidden-engine re-run now reports
+  ranges on the mini-notation digits (`0`, `2`, `1`, `3`) rather than the colour
+  token. A follow-up found that fragment evaluations with
+  `fragment_context = 'definitions'` prepend variable declarations to the
+  composed code, while `source_map` still offset from the evaluated fragment
+  row; mini notation stored in variables therefore appeared a few columns to the
+  left. `source_map.note_eval` now records the first composed line's buffer row
+  as `code_start_row` and `locate` offsets from it.
+  `tests/visual/source_highlight_spec.lua` adds a failures-first case that fails
+  on the pre-change map and passes now. On 2026-12-15 an operator reported that
+  `snippets/sine.strdl` with two identical `_pianoroll()` lines highlighted only
+  the first line: `buildSourceOffsetMap` matched both generated `stack(...)`
+  statements to the first identical source line. It now prefers the first unused
+  line on an equal-length prefix match, falls back to the best used match when
+  no unused prefix matches, and `tests/helper/source-offset-map.test.mjs` adds a
+  failures-first case mapping the second occurrence to the second source line. A
+  second operator run of C001 on 2026-12-15 highlighted the `2` in
+  `note("<c4 e4 g4 b4>*2").gain(0.02)._pianoroll()` instead of the sounding
+  note: the hidden page called `selectMiniLocation(locations)` without the
+  available `repl.state.miniLocations`, so the narrowest-range fallback chose
+  the width-one repeat range. A real hidden-engine probe confirmed the hap
+  locations `619..621` (note) and `632..633` (repeat count), with transpiler
+  mini ranges covering both. The hidden page now passes the REPL mini ranges;
+  `tests/helper/engine.test.mjs` guards the call and
+  `tests/helper/mini-location.test.mjs` covers the repeat-count boundary. Two
+  more operator reports on 2026-12-15 completed the placement work: the
+  generated C001 buffer has an em dash in a comment, so `source_map.locate`
+  compared helper UTF-16 offsets against Lua byte columns and placed marks two
+  columns early; it now converts code-unit offsets to byte columns with
+  `vim.str_utfindex` / `vim.str_byteindex`. In `snippets/sine.strdl`, haps from
+  `.s("saw")` carried the sample-name range before the note token, so the
+  highlight followed `saw` instead of the mini notation; the hidden page now
+  retains the generated program and passes the hap's note or sample label to
+  `selectMiniLocation`, which prefers the range spelling that label. A real
+  hidden-engine probe now reports note tokens on the correct rows in both
+  buffers, and failures-first cases cover the UTF-8 columns, sample-name
+  ordering and repeat-count boundary. A 2026-12-17 real-engine probe of the
+  joint `stack(notes, drums)._pianoroll()` in `examples/visual-demo.strudel`
+  found two more placement faults: `buildSourceOffsetMap` left leading
+  indentation in each generated line, so the chained `.sound("saw")` /
+  `.color("cyan magenta")` lines had no prefix match and their ranges collapsed
+  onto the `)` of `note(...)`; and the `s("saw")` hint outranked a numeric
+  `note`, so the sample name stole the mark from the sounding digit. The
+  translator now trims both ends, and the hidden page prefers a numeric note as
+  the label hint while sample-only haps keep their sample token; failures-first
+  cases in `source-offset-map.test.mjs` and `engine.test.mjs` cover both. A
+  post-fix real hidden-engine run then reported ranges on the exact digits `0`
+  (`943..944`, cyan), `2` (`945..946`, cyan; `951..952`, magenta), `1`
+  (`947..948`, magenta) and `3` (`949..950`, cyan), plus `bd` /`sd`/`hh`/`cp` on
+  their sample names.
+- Current-note extmark wizard: `scripts/extmarks-wizard.mjs` is an opt-in,
+  tiered human walk over mini notation placed directly in calls and in variables
+  (T1 single forms, T2 combinations, T3 chained-method traps, T4 variables, T5
+  lifecycle, STRESS). It reuses `scripts/visual-session.sh` and injects a
+  generated `:StrdlExtmarkProbe` that prints each source-highlight extmark as
+  row, columns, covered token and group; verdicts are appended as JSONL under
+  `tests/fixtures/extmarks-wizard/results/` (gitignored).
+  `tests/helper/extmarks-wizard.test.mjs` gates the catalog structure,
+  escalation, rendered buffers, syntax balance, probe contract, filters and CLI
+  output; it never launches Neovim. The procedure and triage live in
+  `docs/EXTMARKS_MANUAL.md`, and `make extmarks-wizard` is never part of `check`
+  or `verify`.
+- Operator extmarks walk and chord findings (2026-12-15): `make extmarks-wizard`
+  recorded 30 pass, 0 fail, 0 skip and 2 note
+  (`tests/fixtures/extmarks-wizard/results/2026-12-15T17-49-38-182Z.jsonl`). The
+  notes were sound issues, not extmark failures: E021 played `G7` from
+  `note("<Cmaj7 Am7 Dm7 G7>")` as a single very high note, and E034 made no
+  sound from `note(chords).gain(0.02)`. Both cases now voice chord symbols with
+  `.voicing().s("sawtooth")` and use an audible gain; a focused rerun of
+  E021/E034 is still outstanding. The new `make chord-audio-parity` (owned by
+  [`CHORD_AUDIO_PARITY_MANUAL.md`](CHORD_AUDIO_PARITY_MANUAL.md)) is an 11-case
+  sound-and-mark wizard covering those cases and their adjacent T3/T4 patterns,
+  gated deterministically by `tests/helper/chord-audio-parity.test.mjs`. No
+  human verdict has been recorded for that new wizard.
+- Operator extmark walk (2026-12-15): 27 cases passed; three failed. E041 and
+  E042 showed that `source_map` stored numeric code and range rows at evaluation
+  time, so lines inserted above the pattern left new marks on the old row until
+  `:StrdlEval`. Anchors now carry row-following extmarks that `resolve` and
+  `locate` read on every event; `tests/visual/source_highlight_spec.lua` adds
+  failures-first cases for both the decoration row and the resolved range
+  (including a deletion). E052 used `note("c4*7 e4*9 [g4 b4]*5")`, which a real
+  hidden-engine probe showed emits exactly 64 events per batch, so g4/b4 were
+  dropped by the helper's four-cycle cap before placement. The case now uses
+  `note("c4*3 e4*3 [g4 b4]*2")` (40 events per batch, all four notes present),
+  and the deterministic catalog test guards the repeat-sum bound so a future
+  case cannot silently exceed the cap again. E052 then passed, but a second
+  operator run still failed E041/E042: line marks that follow the buffer row are
+  not enough when a line is inserted *inside* the evaluated code, because
+  offsets are charged against current lines rather than the code text the helper
+  saw. Anchors now also hold up to 256 per-code-line extmarks; `locate` resolves
+  offsets against the recorded code line and reads that line's current row from
+  its mark. `tests/visual/source_highlight_spec.lua` adds a repeated
+  insert/delete case that fails without the per-line mapping (mark on row 2
+  instead of 3) and passes with it.
+- `_pianoroll` wrapper parity: `runtime-helper/public/pianoroll-window.mjs`
+  mirrors the pinned wrapper's `cycles` /`playhead`/`overscan` query window and
+  `hideNegative` onset filter, which the raw painter does not apply.
+  `tests/helper/pianoroll-window.test.mjs` checks defaults, each option,
+  interactions, non-finite fallbacks, bounded spans, and onset filtering with
+  Fraction-like `valueOf`; `tests/helper/engine.test.mjs` checks that the hidden
+  page uses the module. The `id` tag filter stays deliberately unapplied because
+  captured per-widget haps carry no matching tag.
+- `_punchcard` option parity: `runtime-helper/public/punchcard-options.mjs`
+  drops the REPL `id` tag before creating `getPunchcardPainter` (captured haps
+  carry no tag, so forwarding it filtered out every note) and keeps the pinned
+  `[-2, 2]` timeframe. `tests/helper/punchcard-options.test.mjs` checks the fold
+  default, tag removal, option preservation, and invalid input;
+  `tests/helper/engine.test.mjs` checks the hidden page uses the helper and
+  fixed timeframe. `cycles` /`playhead` remain in the options but are overridden
+  by the painter timeframe and are documented as no-ops.
+- `_scope` waveform parity: `runtime-helper/public/scope-frame.mjs` mirrors the
+  pinned REPL widget defaults (`pos: 0.5`, `scale: 1`) and the upstream
+  time-scope geometry, assigns a numeric analyser id per occurrence
+  (`assignAnalyserIds`), reads bounded analyser samples with that id, and paints
+  a flat baseline when samples are absent or non-finite.
+  `tests/helper/scope-frame.test.mjs` checks id assignment for
+  empty/option-bearing/explicit-id calls, option bounds, trigger alignment,
+  baseline fallback, Float32Array samples, canvas coordinates, capped samples,
+  and a fake-canvas paint call; `tests/helper/engine.test.mjs` checks that the
+  hidden page uses the module instead of the rAF `draw()` loop. The
+  `web.initStrudel()` transpiler does not generate widget tags, so the plugin's
+  numeric ids are required: without them every analyser widget reads analyser 1.
+- Clean full `make scope-parity` run (2026-12-16, gitignored
+  `tests/fixtures/scope-parity/results/2026-12-16T11-25-53-326Z.jsonl`): 23
+  pass, 0 fail, 0 skip, 0 note, including S002, S010, S030, S031 and S032. This
+  confirms the analyser silence-helper fix, the shadowed `analyserSilent`
+  removal, simultaneous-token marking on stacked source lines, and per-call
+  analyser capture for two scope widgets on one line.
+- Full `make scope-parity` run (2026-12-16, gitignored
+  `tests/fixtures/scope-parity/results/2026-12-16T10-23-14-224Z.jsonl`): 22
+  pass, 1 fail, 0 skip, 2 note after the analyser fix. S030 and S031 were
+  recorded as notes because source extmarks appeared only under the first of two
+  source lines while both frames rendered correctly: simultaneous haps from
+  stacked lines tie on onset and the old selector always chose the first source
+  range. `current_token.select_all_at` now marks every token sharing the latest
+  onset, with dedupe and the entry cap; a failures-first Lua spec asserts marks
+  on both rows. S032-same-line failed because the first of two `_scope()` calls
+  on one source line stayed flat: both calls were captured as the full chained
+  expression, so the later `analyze` control overwrote the earlier one.
+  `captureWidgetPatterns` now truncates `_scope` /`_spectrum` expressions at
+  their own call site; a page-contract spec guards it, and
+  `make real-scope-waveform` still passes. A fresh full re-walk is pending.
+- Scope analyser diagnosis corrected (2026-12-16): the earlier conclusion that
+  this browser's Strudel analyser returns all-zero buffers was wrong. The hidden
+  page defined a local `analyserSilent` that shadowed the imported pure helper
+  and recursively called itself with the sample buffer, so every analyser was
+  classified silent and every frame stayed a flat baseline.
+  `runtime-helper/public/index.html` now reads time-domain samples with
+  `timeSamples(id)` and passes them to the imported `analyserSilent`;
+  page-contract specs guard against shadowing. `make real-scope-waveform` now
+  prints
+  `PASS: two scopes animate independently ({"_scope:0":26,"_scope:1":26} unique frames)`.
+  The visual-matrix C005 and scope-parity S010 "environment limitation" notes
+  below are superseded; those cases should be re-walked, not recorded as skips.
+- Partial `make scope-parity` run (2026-12-16, gitignored
+  `tests/fixtures/scope-parity/results/2026-12-16T09-38-55-648Z.jsonl`):
+  S001-empty and S002-baseline passed; S010-color failed with "the waveform
+  didn't movew, it stays a straght line even when audio was playing". A same-day
+  re-run of `make real-scope-waveform` printed
+  `FAIL: _scope:0: frame never changed; analyser id or audio consent is wrong`,
+  reproducing the 2026-12-15 finding that this browser's Strudel analyser
+  returns all-zero buffers while a minimal oscillator-to-analyser graph produces
+  a full signal. This is an environment/audio-backend limitation, not a scope
+  colour or option regression: S010 and other live waveform cases should be
+  recorded as `skip` with that reason until a browser with working Strudel
+  analyser output is used. **Superseded 2026-12-16:** the flat waveform came
+  from a shadowed silence helper in the hidden page, not the browser;
+  `make real-scope-waveform` now passes. `docs/SCOPE_PARITY_MANUAL.md` triage
+  now directs operators to the canonical check before calling such a case a
+  failure.
+- Source marks jumping with `_scope()` (operator report, 2026-12-16): the mark
+  moved back and forth when a scope call was in the buffer, while the scope
+  still produced no waveform (the known analyser-environment limit).
+  `assignAnalyserIds` rewrites `_scope()` to `_scope(1)`, and the injected
+  bare-number range could win `selectMiniLocation` when no note label matched.
+  `runtime-helper/public/mini-location.mjs` now prefers a non-numeric named
+  token over numeric ranges; `tests/helper/mini-location.test.mjs` gained a
+  failures-first spec for injected ids and another for repeat counts. A fresh
+  scope run is needed to confirm the marks stay on note tokens.
+- Highlight timing fluctuation (operator report, 2026-12-16): the mark's
+  position varied erratically between batches. A headless simulation with an
+  ideal 12 fps batch stream advanced monotonically, so the instability came from
+  real jitter: the per-batch cycle-rate estimate and rebasing to each batch's
+  relative phase. `source_highlight` now keeps an absolute playhead, smooths the
+  rate with an exponential average, and corrects gently toward each batch time;
+  `current_token.select_at` compares absolute haps instead of relative phases.
+  `tests/visual/source_highlight_spec.lua` now uses absolute onsets and fails
+  against the old selector.
+- Second partial `make scope-parity` run (2026-12-16, gitignored
+  `tests/fixtures/scope-parity/results/2026-12-16T09-48-08-499Z.jsonl`):
+  S001-empty passed. S002-baseline was recorded as a note: "the ext marks when
+  the _scope() method is in place are doing some strange things, it seems to be
+  the scope's fault. the scope doesnt react to sound still". The flat scope is
+  the already-confirmed analyser-environment limitation. The operator's
+  follow-up probe showed one mark on the final note (`L1 c15..17 "b4"`) that
+  jumped between positions instead of sweeping, while the case has
+  `no_audio: true` and no set is playing. The hidden page now reports `playing`
+  from the REPL state and the helper forwards it; `source_highlight.ingest`
+  clears the current-note mark and stops the update loop for a stopped set. A
+  failures-first Lua spec and page/helper contract specs cover the flag. A fresh
+  S002 run is still needed to confirm the mark is gone.
+- `_spectrum` frequency-bar parity: `runtime-helper/public/spectrum-frame.mjs`
+  mirrors the pinned `drawFrequencyScope` painter from `@strudel/webaudio@1.3.0`
+  (reached through vendored `@strudel/web`): `min: -80`, `max: 0`,
+  `scale: 0.25`, `pos: 0.75`, `lean: 0.5`, `color: 'white'`, bounded dB
+  normalization, `max(sliceWidth, 1)` bars, and a no-bar baseline frame for
+  silence or non-finite data. `tests/helper/spectrum-frame.test.mjs` checks
+  defaults and invalid-value bounds, dB→bar geometry, user `min`
+  /`max`/`scale`/`pos`/`lean`, Float32Array samples, a 1024-bin cap, baseline
+  reasons, colour painting, and that `thickness`, `speed` and `smear` change
+  neither geometry nor painted pixels. `tests/helper/engine.test.mjs` checks the
+  hidden page uses the helper for its own analyser id and no longer hardcodes
+  `min: -80, max: 0`; the silent baseline uses the configured colour, white by
+  default. This widget renders the pinned fscope snapshot, not the upstream
+  scrolling `drawSpectrum()` waterfall, so a fresh canvas cannot implement
+  `speed` shifting or `smear` fading.
+- Required CI failure (runs 49808090889, 49798708128, 49792256953): five helper
+  specs failed on macOS with "Missing runtime or Hydra assets" / "Missing
+  runtime or visual assets". `session-history` and `visual-session-audio`
+  generate an init by running the real session launchers, which require
+  `runtime-helper/node_modules` assets absent from a fresh checkout. The
+  launchers now honour test-only `STRDL_SESSION_SKIP_PREREQS=1`, set by both
+  specs, to skip asset and demo checks while still generating the init.
+  Reproduced with a copy of the working tree without
+  `runtime-helper/node_modules`: `NO_COLOR=1 make verify` passed all checks, and
+  the workflow's docs-tags/clean and shell-syntax steps passed. Production
+  prerequisite checks are unchanged.
+- Clean closure of `make pitchwheel-parity` (2026-12-16): the 22-pass run above
+  covers every case except N032, and the focused N032 rerun recorded 1 pass, 0
+  fail, 0 skip, 0 note
+  (`tests/fixtures/pitchwheel-parity/results/2026-12-16T13-46-16-895Z.jsonl`).
+  All 23 pitchwheel cases now have passing human verdicts across the run and
+  focused reruns.
+- Partial `make pitchwheel-parity` run (2026-12-16, gitignored
+  `tests/fixtures/pitchwheel-parity/results/2026-12-16T13-36-02-257Z.jsonl`): 22
+  pass, 1 fail, 0 skip, 0 note. N032-repeated was recorded as a failure with
+  "when I add another note to the first line the ext marks on the second get
+  messed up". The operator subsequently retracted it: the loops were working
+  correctly, just at a slower pace in the line with fewer haps. No code change
+  was made for this entry; a focused pass verdict is still needed for a fully
+  clean record.
+- Second partial `make pitchwheel-parity` run (2026-12-16, gitignored
+  `tests/fixtures/pitchwheel-parity/results/2026-12-16T13-24-09-889Z.jsonl`): 6
+  pass, 1 fail, 0 skip, 0 note. N014-thickness failed with "for large thickness
+  values like 55 the pitchwheel doesnt render like in the web REPL".
+  `pitchwheelOptions` silently dropped `thickness > 32`, so 55 fell back to the
+  default stroke; the bound is now 200 (the canvas size), N014 uses 55, and the
+  generated offline reference entry was refreshed to `[1, 200]`. Failures-first
+  specs in `pitchwheel-options.test.mjs` and `pitchwheel-parity.test.mjs` cover
+  the large value, `make real-pitchwheel-matrix` still passes 15 cases, and a
+  real-engine PNG capture shows the thick hook. A fresh full walk is pending.
+- Partial `make pitchwheel-parity` run (2026-12-16, gitignored
+  `tests/fixtures/pitchwheel-parity/results/2026-12-16T13-14-27-762Z.jsonl`):
+  N001-empty passed; N002-baseline failed with "the pitchwheel should render
+  only a line towards the note that is being played not render all the notes in
+  the mini notation simultaneously. As it is there is no animation." Upstream
+  `Pattern#pitchwheel` filters haps with `isActive(time)` at paint time, but the
+  hidden page called the raw painter with the whole four-cycle `widgetHaps`
+  array. It now filters to active haps first; a page-contract spec guards it,
+  `make real-pitchwheel-matrix` passes 15 settings cases, and a real-engine PNG
+  capture shows one arm toward a single note. A fresh N002 verdict is pending.
+- Full `make spiral-parity` run (2026-12-16, gitignored
+  `tests/fixtures/spiral-parity/results/2026-12-16T12-28-28-564Z.jsonl`): 22
+  pass, 1 fail, 0 skip, 0 note. S053-option-overload failed with "no visuals
+  render though there was space made for them", and a focused rerun reproduced
+  it. `require('strdl.visual.runtime').status()` reported `images = 1`,
+  `widgets = 1`, `notices = 0`, so placement succeeded. A real-engine PNG
+  capture was **fully transparent**: the pinned painter computes
+  `to = endClipped - time + inset - padding`, and `padding: 1` exceeded each
+  note's ~0.33-cycle duration, inverting every arm. The operator confirmed the
+  same line renders nothing in the web REPL, so this is upstream behaviour for
+  an out-of-range value, not a plugin defect. S053 and the real-matrix padding
+  case now use `padding: 0.05`; `tests/helper/spiral-parity.test.mjs` asserts
+  all arms have positive length, and would fail with the old value. A focused
+  rerun recorded 1 pass, 0 fail, 0 skip, 0 note
+  (`tests/fixtures/spiral-parity/results/2026-12-16T13-13-14-970Z.jsonl`), so
+  all 23 spiral cases now have passing verdicts across the full run and the
+  focused rerun.
+- Clean full `make spectrum-parity` run (2026-12-16, gitignored
+  `tests/fixtures/spectrum-parity/results/2026-12-16T11-41-04-465Z.jsonl`): 23
+  pass, 0 fail, 0 skip, 0 note across T1 through STRESS. This closes the earlier
+  partial pre-fix runs below and confirms real analyser bars, option forwarding,
+  no-op keys, per-widget analyser ids and lifecycle behaviour after the scope
+  analyser fix.
+- Operator regression (2026-12-11): the first `make spectrum-parity` run
+  (gitignored
+  `tests/fixtures/spectrum-parity/results/2026-12-11T19-25-45-086Z.jsonl`)
+  passed X001/X002 but failed X010-color ("red horizontal line but it does not
+  move") and X011-min-max ("if the spectrum() call takes options it renders
+  nothing"). The pinned REPL widget wrapper takes `(id, options, pattern)`;
+  `assignAnalyserIds` injected `id` into an options object still occupying
+  argument one, so upstream used that object as the analyser id and attached no
+  analyser. `tests/helper/scope-frame.test.mjs` now asserts exact two-argument
+  rewrites such as `_spectrum(1, { color: "red" })` and an explicit object id
+  becoming `_scope(9, { id: 9, pos: 0.2 })`; these assertions fail against the
+  old rewrite. A fresh-session live probe with `:StrdlEnableAudio` confirmed
+  that both colour and `min` /`max` cases now produce changing frames with
+  analyser data, and both opt-in real checks were re-run green (`PASS: 15
+  spectrum settings cases rendered`; `PASS: two spectra animate independently`).
+- Second operator run (2026-12-11): `make spectrum-parity` recorded 21 pass, 2
+  fail in gitignored
+  `tests/fixtures/spectrum-parity/results/2026-12-11T19-37-10-929Z.jsonl`.
+  X022-invalid-values reported "nothing shows in the widget": `scale: -1` was
+  clamped to zero, producing zero-height bars and only a baseline.
+  X050-dense-signal reported "not rendering multiple notes like the web repl
+  would": the original `<[...]*4>` pattern and check described note-event
+  history, while this widget renders an instantaneous frequency snapshot.
+  Invalid/out-of-range `scale`, `pos`, `lean`, `min` and `max` now fall back to
+  defaults instead of collapsing the frame;
+  `tests/helper/spectrum-frame.test.mjs` asserts that the exact X022 options
+  produce the same bars as defaults. X050 now uses two explicit dense chords
+  separated by rests with `.s("sawtooth")`, and its steps require two distinct
+  bar groups plus the shared empty baseline rather than a waterfall. A
+  fresh-session live probe with audio consent emitted a baseline and seven
+  distinct frames for both cases; both opt-in real checks remained green.
+- Third operator run (2026-12-11): `make spectrum-parity` recorded 3 pass, 1
+  fail in gitignored
+  `tests/fixtures/spectrum-parity/results/2026-12-11T20-07-03-323Z.jsonl`.
+  X011-min-max reported "what changes is the amount of repetition horizontally,
+  the height of the bars stays the same". Measurement showed the case's
+  `-60..-20` dB window sat above the signal (peak around -58 dB), so it produced
+  zero active bars rather than taller ones. The case now uses `-120..-60`: a
+  fresh-session live probe with the exact case pattern produced 22 active bars
+  with a tallest height of 50px, versus 3 active bars and 19px for the default
+  window. `tests/helper/spectrum-frame.test.mjs` adds a regression asserting
+  that a lowered window increases bar height and reveals more bins, while a
+  window above the signal yields no bars.
+- Fourth operator run (2026-12-11): `make spectrum-parity` recorded 5 pass, 1
+  fail in gitignored
+  `tests/fixtures/spectrum-parity/results/2026-12-11T20-14-50-661Z.jsonl`.
+  X013-pos reported "the baseline was roughly in the middle of the widget, when
+  audio started playing the spectrogram rendered on the upper portion". The
+  silent baseline was still drawn at mid-canvas while bar geometry used the
+  configured `pos`, so the two references disagreed.
+  `runtime-helper/public/index.html` now draws the silent baseline at
+  `spectrumOptions(options).pos` height; the default is 0.75, matching the
+  fscope bar reference. `tests/helper/engine.test.mjs` asserts the new baseline
+  formula, and `real-spectrum-matrix` now expects `pos` to differ from the
+  default baseline hash (it printed `PASS: 15 spectrum settings cases rendered`
+  after the change).
+- `_spiral` option parity: `runtime-helper/public/spiral-options.mjs` mirrors
+  the pinned `Ye` /`me` painter in `@strudel/draw@1.2.6` and the REPL `_spiral`
+  wrapper: `size` becomes the canvas dimension (275 by default) and the painter
+  receives `size / 5`; numeric settings are bounded, invalid values are omitted
+  so upstream defaults apply, and the `id` tag filter is dropped for isolated
+  captured haps. `tests/helper/spiral-options.test.mjs` checks defaults, option
+  bounds and invalid-value fallbacks, polar point geometry, segment
+  inset/padding/colour/fade/steady setup, and malformed input.
+  `tests/helper/engine.test.mjs` checks the hidden page evaluates the plain
+  pattern before the `_spiral()` call, attaches its own bounded painter, and
+  derives the frame size from `size`. A deterministic first run of the real
+  matrix failed on `inset` and `playheadColor` before that wiring; the
+  option-driven hashes in the real check now prove the settings reach the
+  painted frame.
+- Opt-in real check: `make real-engine-inline` (`STRDL_REAL_ENGINE=1 node
+  tests/integration/real_inline.mjs`) evaluates a widget fixture against the
+  hidden local engine and requires real `visual_image` paths, including a
+  real-canvas `_animate` frame. It also asserts that a refresh-only multi-widget
+  buffer emits one canvas frame per graphics line with per-line widget keys, so
+  every painter uses its own pattern rather than the stacked buffer. The helper
+  contract test separately asserts that pianoroll haps are shifted into the
+  current cycle so the active note is visible in every widget; the real check
+  cannot inspect pixel contents. It prints `SKIP` without the
+  flag/Chromium/assets and is never part of `make check`, `make verify`, or CI.
+  Historical runs recorded real canvas PNG frames; those counts are
+  point-in-time, not a current gate result.
 
 Still gated/out of scope:
-- No text renderer, window layout, visual snapshot, geometry feed, or accessibility glyph option exists to test.
+- No text renderer, window layout, visual snapshot, geometry feed, or
+  accessibility glyph option exists to test.
 
-Manual visual widget matrix (opt-in, owned by [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md)):
-- `node scripts/visual-matrix.mjs --generate` writes 62 committed `.strudel` fixtures for every combination of 1–5 of the six v1.0.0 graphics calls, plus 4 extras (repeated widget, no-widget negative, options, painter ordering). `_animate` is deferred while upstream `Pattern.animate` is under development; `--ordered --generate` writes 1236 ordered permutations into a gitignored directory.
-- `make visual-matrix` runs a terminal wizard that opens each case with `scripts/visual-session.sh` (`STRDL_VISUAL_FILE`) and records human `pass`/`fail`/`skip`/`note` responses to a gitignored JSONL log. It is a human-visible boundary check, never a gate; it needs real Chromium and `vim.ui.img`, both opt-in and outside CI.
-- `tests/helper/visual-matrix.test.mjs` is part of the ordinary helper suite and gates only the generator's catalog, counts, uniqueness, rendered source lines, and byte-for-byte determinism.
-Manual multi-call-per-line walk (opt-in, owned by [`MULTI_CALL_MANUAL.md`](MULTI_CALL_MANUAL.md)):
+Manual visual widget matrix (opt-in, owned by
+[`VISUAL_MATRIX.md`](VISUAL_MATRIX.md)):
+- `node scripts/visual-matrix.mjs --generate` writes 62 committed `.strudel`
+  fixtures for every combination of 1–5 of the six v1.0.0 graphics calls, plus 4
+  extras (repeated widget, no-widget negative, options, painter ordering).
+  `_animate` is deferred while upstream `Pattern.animate` is under development;
+  `--ordered --generate` writes 1236 ordered permutations into a gitignored
+  directory.
+- `make visual-matrix` runs a terminal wizard that opens each case with
+  `scripts/visual-session.sh` (`STRDL_VISUAL_FILE`) and records human `pass`
+  /`fail`/`skip`/`note` responses to a gitignored JSONL log. It is a
+  human-visible boundary check, never a gate; it needs real Chromium and
+  `vim.ui.img`, both opt-in and outside CI.
+- `tests/helper/visual-matrix.test.mjs` is part of the ordinary helper suite and
+  gates only the generator's catalog, counts, uniqueness, rendered source lines,
+  and byte-for-byte determinism.
+Manual multi-call-per-line walk (opt-in, owned by
+[`MULTI_CALL_MANUAL.md`](MULTI_CALL_MANUAL.md)):
 
-- Operator M001 verdict (2026-12-16): both piano rolls on one line rendered at the same screen row. `native_img` now gives each later call a display-only virtual line below the source row, hiding the source tail with a restored window-local conceal override and placing that call's frame below its virtual line. `tests/visual/native_img_spec.lua` adds a failures-first case proving the virtual call line, the frame rows, the unchanged buffer text, and the layout after `refresh()`.
-- `make multi-call-wizard` walks 21 escalating cases with two to five graphics calls on one source line, keeping them out of the one-call-per-line matrix. Each case prints its expected frame count and helper `widget_key` values; those keys were confirmed with a real hidden-engine probe before the catalog was committed. `scripts/visual-session.sh` evaluates a temporary buffer, and verdicts go to a gitignored JSONL log under `tests/fixtures/multi-call-wizard/results/`. `tests/helper/multi-call-wizard.test.mjs` gates the catalog structure and buffers in the ordinary helper suite without launching Neovim. No operator verdict is claimed here.
-- Closure run (2026-12-16): the full 21-case walk passed 20 cases, and the focused M032 rerun passed (`tests/fixtures/multi-call-wizard/results/2026-12-16T18-46-38-529Z.jsonl`). All 21 cases now have passing human verdicts; earlier results for M001, M012, M023 and M030 are superseded by the fixed runs. The deterministic gate still claims no visual verdict.
-- Operator M032 verdict (2026-12-16): `const p = note(...); p._pianoroll()._punchcard()` rendered no frames. `captureWidgetPatterns` evaluated each call in an isolated REPL block where `p` was out of scope, and both widget detectors required a quoted receiver so no anchors were registered. Captures now carry buffer declarations into each evaluation, and detectors accept variable receivers. `make real-engine-inline` asserts both keyed frames are non-blank, and `tests/visual/widgets_spec.lua` asserts both anchors.
-- Operator M030 verdict (2026-12-16): `stack(note(...)._pianoroll(), note(...)._punchcard())` emitted only the punchcard frame, and the operator clarified that the second argument's virtual line should begin just after the comma inside `stack(`. Truncating the nested pianoroll at its own call end left `stack(` unclosed, so its capture failed to evaluate. `captureWidgetPatterns` now balances unclosed delimiters and `make real-engine-inline` asserts distinct, non-blank frames. `native_img.display_dot` applies the after-comma break only to `stack(...)`; other enclosing calls keep the old behavior. A failures-first spec asserts the virtual argument text and conceal column.
-- Operator M023 verdict (2026-12-16): a graphics call nested inside `.add(...)` broke the virtual line at the inner call, so only `._pianoroll())` moved to the new line. `native_img.display_dot` now walks left to the innermost unmatched `(` and uses the enclosing method's dot for the virtual code line, its segment boundary and the conceal mark; `tests/visual/native_img_spec.lua` asserts the full `.add(note(...)._pianoroll())` text and an unchanged source buffer.
-- Operator M012 verdicts (2026-12-16): the spiral frame had reserved space but no visible PNG, and worked when `._spiral()` preceded `._punchcard()`. A real-engine payload comparison showed a 2,627-byte fully transparent PNG in the failing order versus 8,976 bytes with 35 colours in the working order. `captureWidgetPatterns` now strips earlier graphics wrappers from the spiral capture, and `make real-engine-inline` asserts a non-blank spiral frame in both orders. The renderer never rejected these frames, so blank-PNG detection belongs to the real-engine check, not the deterministic gate. `strdl.visual.status().frames` and `:checkhealth strdl` now report renderer-side outcomes (`placed`, `offscreen`, `no_buffer`, `set_failed`, `suspended`) with Lua specs for the withheld and failed paths.
+- Operator M001 verdict (2026-12-16): both piano rolls on one line rendered at
+  the same screen row. `native_img` now gives each later call a display-only
+  virtual line below the source row, hiding the source tail with a restored
+  window-local conceal override and placing that call's frame below its virtual
+  line. `tests/visual/native_img_spec.lua` adds a failures-first case proving
+  the virtual call line, the frame rows, the unchanged buffer text, and the
+  layout after `refresh()`.
+- `make multi-call-wizard` walks 21 escalating cases with two to five graphics
+  calls on one source line, keeping them out of the one-call-per-line matrix.
+  Each case prints its expected frame count and helper `widget_key` values;
+  those keys were confirmed with a real hidden-engine probe before the catalog
+  was committed. `scripts/visual-session.sh` evaluates a temporary buffer, and
+  verdicts go to a gitignored JSONL log under
+  `tests/fixtures/multi-call-wizard/results/`.
+  `tests/helper/multi-call-wizard.test.mjs` gates the catalog structure and
+  buffers in the ordinary helper suite without launching Neovim. No operator
+  verdict is claimed here.
+- Closure run (2026-12-16): the full 21-case walk passed 20 cases, and the
+  focused M032 rerun passed
+  (`tests/fixtures/multi-call-wizard/results/2026-12-16T18-46-38-529Z.jsonl`).
+  All 21 cases now have passing human verdicts; earlier results for M001, M012,
+  M023 and M030 are superseded by the fixed runs. The deterministic gate still
+  claims no visual verdict.
+- Operator M032 verdict (2026-12-16):
+  `const p = note(...); p._pianoroll()._punchcard()` rendered no frames.
+  `captureWidgetPatterns` evaluated each call in an isolated REPL block where
+  `p` was out of scope, and both widget detectors required a quoted receiver so
+  no anchors were registered. Captures now carry buffer declarations into each
+  evaluation, and detectors accept variable receivers. `make real-engine-inline`
+  asserts both keyed frames are non-blank, and `tests/visual/widgets_spec.lua`
+  asserts both anchors.
+- Operator M030 verdict (2026-12-16):
+  `stack(note(...)._pianoroll(), note(...)._punchcard())` emitted only the
+  punchcard frame, and the operator clarified that the second argument's virtual
+  line should begin just after the comma inside `stack(`. Truncating the nested
+  pianoroll at its own call end left `stack(` unclosed, so its capture failed to
+  evaluate. `captureWidgetPatterns` now balances unclosed delimiters and
+  `make real-engine-inline` asserts distinct, non-blank frames.
+  `native_img.display_dot` applies the after-comma break only to `stack(...)`;
+  other enclosing calls keep the old behavior. A failures-first spec asserts the
+  virtual argument text and conceal column.
+- Operator M023 verdict (2026-12-16): a graphics call nested inside `.add(...)`
+  broke the virtual line at the inner call, so only `._pianoroll())` moved to
+  the new line. `native_img.display_dot` now walks left to the innermost
+  unmatched `(` and uses the enclosing method's dot for the virtual code line,
+  its segment boundary and the conceal mark; `tests/visual/native_img_spec.lua`
+  asserts the full `.add(note(...)._pianoroll())` text and an unchanged source
+  buffer.
+- Operator M012 verdicts (2026-12-16): the spiral frame had reserved space but
+  no visible PNG, and worked when `._spiral()` preceded `._punchcard()`. A
+  real-engine payload comparison showed a 2,627-byte fully transparent PNG in
+  the failing order versus 8,976 bytes with 35 colours in the working order.
+  `captureWidgetPatterns` now strips earlier graphics wrappers from the spiral
+  capture, and `make real-engine-inline` asserts a non-blank spiral frame in
+  both orders. The renderer never rejected these frames, so blank-PNG detection
+  belongs to the real-engine check, not the deterministic gate.
+  `strdl.visual.status().frames` and `:checkhealth strdl` now report
+  renderer-side outcomes (`placed`, `offscreen`, `no_buffer`, `set_failed`,
+  `suspended`) with Lua specs for the withheld and failed paths.
 
-- First partial operator run (2026-12-15, gitignored `tests/fixtures/visual-matrix/results/2026-12-15T13-12-16-746Z.jsonl`): C001–C004 passed, C005-scope failed with "when audio was sounding the scope didn't move at all"; no skips or notes were recorded and 118 cases remain. Triage found no environment skip: the session's opening eval is refresh-only, so granting audio alone does not start the analyser's set. The wizard steps and generated case buffers now require a second `:StrdlEval` after `:StrdlEnableAudio`. The matrix gains are also intentionally quiet (`0.02`), so live traces are small; `make real-scope-waveform` owns live fidelity. This was a human-executed verdict; no agent reproduced it in a browser. A later run (2026-12-15, `tests/fixtures/visual-matrix/results/2026-12-15T13-50-46-720Z.jsonl`) again passed C001–C004 and failed C005 with "after :StrdlEnableAudio the scope baseline did not animate". A temporary `gain(0.5)` change to the analyser patterns was reverted: a real hidden-engine probe showed `web.getAnalyzerData('time', 1)` and `('time', 2)` returning 4096-sample buffers whose maximum absolute value is 0, even though the audio context is running and the hap controls carry `analyze: 1`/`analyze: 2`. The canonical `make real-scope-waveform` check also failed with "frame never changed" under the same browser, while a minimal oscillator-to-analyser graph in that browser produced a full-amplitude signal. This is an environment/audio-backend limitation, not a matrix pattern or renderer defect; C005 should be recorded as a skip with that reason until a browser with working Strudel analyser output is used. **Superseded 2026-12-16:** the flat frames were caused by a shadowed silence helper in the hidden page, not the browser; see the scope analyser diagnosis above.
-- First `make punchcard-parity` run (2026-12-11, `tests/fixtures/punchcard-parity/results/2026-12-11T17-20-20-782Z.jsonl`): 23 pass, 3 fail, 1 skip. Failures: C015 (no visible white stroke), C016 (all notes filled), C018 (negative-onset haps still shown); C019 failed because smear showed no trail. Fixed by applying `hideNegativeHaps` in the punchcard capture, giving fill/stroke cases explicit bright colours that match the painter's actual stroke-colour semantics, and keeping a persistent per-widget canvas for `smear` (cleared on each evaluation). The parity walk is refresh-only, so its clock does not advance and C019 now explicitly expects no visible trail; a probe confirmed that repeated refresh-only frames are byte-identical even with smear. Real engine captures were inspected for C015/C016.
-- Closure run of `make punchcard-parity` on 2026-12-11, after the fixes in `c30d417` (`tests/fixtures/punchcard-parity/results/2026-12-11T18-33-58-481Z.jsonl`): 27 pass, 0 fail, 0 skip, 0 note across T1 (2), T2 (12), T3 (3), T4 (3), T5 (3) and STRESS (4). This includes C015-fill, C016-fill-active, C018-hide-negative and C019-smear, which failed or were skipped in the first run. Focused reruns of those four cases are in separate gitignored logs; this full run is the operator verdict record for R-87. The log is local-only, and the required gate still claims no visual verdict. After recording this evidence, `NO_COLOR=1 make verify` passed 454 checks across 53 specs (148 Lua files parsed, tracked-file whitespace clean) and `git diff --check` was clean.
-- First full `make pianoroll-parity` run (2026-12-11, 27 recorded verdicts): 22 pass, 2 fail and 3 skip. Failures were P034 (piano-roll recoloured by a trailing `.color()`) and P051 (frames piled up when scrolling instead of disappearing with their source lines); skips were P013 (no restart after `:StrdlQuit`), P023 (frame covered a soft-wrapped option line) and P053 (Strudel parse error from a quoted rgba value). All four root causes were fixed: per-widget capture truncates at the graphics call, off-screen placements are deleted and restored on scroll, the parity session disables soft wrap, quit/start creates a fresh provider, and the stress case uses a Strudel-valid quoted colour. P032's two eval timeouts were transient (the case passed on retry) and are not claimed as fixed. Of the six focused reruns, P013, P023, P051 and P053 passed. P034 then showed that the punchcard must keep trailing `.color()` while the piano-roll must not, so truncation is now pianoroll-specific (verified by a real capture: blue pianoroll, red punchcard). P042 showed that inserting lines above the pattern left the frame at the old row; reserved-row extmarks now report their current position and `apply()` uses it for placement. Re-run evidence is recorded in the gitignored result log under `tests/fixtures/pianoroll-parity/results/`.
-- Two highlighted tokens on a 36-note pattern (operator probe, 2026-12-16): `:StrdlExtmarkProbe` reported two adjacent marks in the `strdl_source_highlight` namespace (`g2` at c72..74 and `a2` at c75..77). Root cause was the mirror wrapper `patternEvents()` in `runtime-helper/public/index.html`: it kept `cycle`, `events` and `dropped` but discarded the hook's `time` and `phase`, so `source_highlight.ingest` never saw a timed batch and always used the multi-active fallback. The wrapper now forwards both timing fields, guarded by page-contract assertions in `tests/helper/engine.test.mjs`. The probe command is now defined by every controlled session (`lua/strdl/visual/extmark_probe.lua`) and listed in session help, so any wizard can inspect marks.
-- Fast-pattern highlight policy (operator report, 2026-12-16): with many notes, option 1 lit two adjacent tokens at once and the mark stuttered. The full 12 fps batch already contains all onsets for the four-cycle query window, so source highlighting now caches it and resolves one current token from the batch phase. A 30 fps update loop (`visual.source_highlight.fps`, default 30) advances the mark using a cycle rate estimated from consecutive batch times; no new protocol method, stream or event traffic is involved. Empty or unchanged sets still clear/skip as before. `tests/visual/source_highlight_spec.lua` checks one mark per batch and the hand-over on a tick. The shared frame scheduler's default timer cancellation was also fixed for Neovim 0.13's uv timer handles, which surfaced as E5101 when the new loop stopped.
-- Repeated-batch flicker (operator report, 2026-12-16): with many notes the highlight sometimes stuttered. Every poll used to clear the provider namespace and recreate the same marks; `source_highlight.ingest` now skips the decoration call when the resolved entries are identical to the last applied set, while empty batches still clear stale marks. `tests/visual/source_highlight_spec.lua` gained a failures-first spec that failed before the change.
-- Intermittent highlight on long patterns (operator report, 2026-12-16): with a 36-note pattern the last note lit up only sometimes. At the default `cps = 0.5` a note lasts ~56 ms while `pattern_events` are polled at 12 fps (~83 ms), so sampling `hap.isActive(time)` missed notes whose whole interval fell between polls. `runtime-helper/public/active-onset.mjs` now treats a hap as current when it is sounding at the poll or its onset lies in `(previous poll, current poll]`; the page stores `lastPatternEventTime` and clears it on evaluation. No extra polling, event traffic or config was added. `tests/helper/active-onset.test.mjs` and the page-contract assertions in `tests/helper/engine.test.mjs` were written first and failed before the change. A human check with the 36-note pattern is outstanding.
-- Full `make pianoroll-parity` run (2026-12-16, gitignored `tests/fixtures/pianoroll-parity/results/2026-12-16T08-08-27-540Z.jsonl`): 27 pass, 0 fail, 0 skip and 1 note. The note on P050-many-notes said source highlights stop at 16 notes in a mini-notation pattern. Root cause was the hidden page's `events.length >= 64` break in its four-cycle query: 18 notes per cycle dropped the last two haps before both the frame and the extmarks were built. The limit was raised rather than the case shrunk: `runtime-helper/public/index.html` now uses `PATTERN_EVENT_LIMIT = 256` (matching Lua's `events.MAX_EVENTS = 256`, below the helper's 512-event batch limit), and `visual.source_highlight.max_entries` plus `source_highlight.M.MAX_ENTRIES` are now 256. P050 keeps its original 18-note pattern and asks for marks on all 18. Failures-first specs in `tests/helper/engine.test.mjs` (old 64-event cap), `tests/helper/pianoroll-parity.test.mjs` (P050 must exceed 16 notes) and `tests/visual/source_highlight_spec.lua` (100 distinct tokens highlighted by default) each failed before the change and pass now. A focused P050 rerun with the raised cap is still outstanding; the other 26 verdicts and the rest of this run are passing.
-- Human run on 2026-12-11: after the parity visibility fix the user caught images leaking into another tmux window on window switch. `FocusLost`/`FocusGained` suspension was added and the user confirmed clean switching (images vanish in the other window and return on focus). `tests/visual/native_img_spec.lua` covers the delete/retransmit cycle.
-- Human run on 2026-12-11: the first two non-negative parity cases failed with "visuals didn't render" and frames offset left of the source line. Three causes were fixed: the renderer used column one instead of `screenpos().col`; the generated case buffers put instructions before the pattern, pushing it off-screen in a short pane; and the catalog's `gain(0.02)` became `globalAlpha = 0.02` in the painter, making notes effectively invisible. Parity patterns no longer use `gain()` (refresh-only evaluation starts no audio), and a shared outline config fills notes in high-contrast colours with a bright stroked active note. After the first two fixes the user re-ran `P002-baseline` and `P010-cycles` and both passed; the visibility fix was verified by a real hidden-engine capture. `tests/helper/*-parity.test.mjs` asserts the command comments, pattern-first buffers, no gain modifier, and the outline config.
-- Progressive piano-roll parity walk (opt-in, owned by [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md)): `make pianoroll-parity` runs `scripts/pianoroll-parity.mjs --run`, a 27-case wizard whose tiers escalate from a single frame through single options, combinations, multiple widgets, and edit/lifecycle checks to a final stress tier. The human records `p`/`f`/`s`/`n` verdicts in a gitignored JSONL log under `tests/fixtures/pianoroll-parity/results/`. `tests/helper/pianoroll-parity.test.mjs` gates the deterministic half: tier order, strict complexity increase, unique ids, per-case steps/check/pattern, filtering, and deterministic `--list` output. No visual verdict is claimed by the required gate; a human must execute the wizard.
-- Progressive scope parity walk (opt-in, owned by [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md)): `make scope-parity` runs `scripts/scope-parity.mjs --run`, a 23-case wizard with the same tier structure. Baseline cases run without audio grant; waveform cases need `:StrdlEnableAudio`. `tests/helper/scope-parity.test.mjs` gates the catalog, buffers, syntax balance, filters, and stable `--list` output. Human verdicts go to gitignored `tests/fixtures/scope-parity/results/`; the required gate claims no visual verdict.
-- Progressive spectrum parity walk (opt-in, owned by [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md)): `make spectrum-parity` runs `scripts/spectrum-parity.mjs --run`, a 23-case wizard covering baseline, `min`/`max`/`scale`/`pos`/`lean`, colour, the three no-op keys, explicit ids, mixed widgets, edits/lifecycle, and stress. `tests/helper/spectrum-parity.test.mjs` gates tier order, strict complexity, buffers, syntax balance, filters, and stable `--list` output. Human verdicts go to gitignored `tests/fixtures/spectrum-parity/results/`; the required gate claims no visual verdict.
-- Progressive spiral parity walk (opt-in, owned by [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md)): `make spiral-parity` runs `scripts/spiral-parity.mjs --run`, a 23-case wizard covering baseline, `size`/`inset`/`stretch`/`steady`/`fade`/`cap`/`thickness`/colours, combinations, explicit ids, mixed widgets, edits/lifecycle, and stress. `tests/helper/spiral-parity.test.mjs` gates tier order, strict complexity, buffers, syntax balance, filters, and stable `--list` output. Human verdicts go to gitignored `tests/fixtures/spiral-parity/results/`; the required gate claims no visual verdict.
-- Progressive punchcard parity walk (opt-in, owned by [`PUNCHCARD_PARITY_MANUAL.md`](PUNCHCARD_PARITY_MANUAL.md)): `make punchcard-parity` runs `scripts/punchcard-parity.mjs --run`, a 27-case wizard covering fold, layout, colours, fill/stroke, negative haps, the `id`/window no-ops, multiple widgets, edits, and stress. `tests/helper/punchcard-parity.test.mjs` gates tier order, complexity, buffers, syntax balance, filters, and stable `--list` output. Human verdicts go to gitignored `tests/fixtures/punchcard-parity/results/`; the required gate claims no visual verdict.
+- First partial operator run (2026-12-15, gitignored
+  `tests/fixtures/visual-matrix/results/2026-12-15T13-12-16-746Z.jsonl`):
+  C001–C004 passed, C005-scope failed with "when audio was sounding the scope
+  didn't move at all"; no skips or notes were recorded and 118 cases remain.
+  Triage found no environment skip: the session's opening eval is refresh-only,
+  so granting audio alone does not start the analyser's set. The wizard steps
+  and generated case buffers now require a second `:StrdlEval` after
+  `:StrdlEnableAudio`. The matrix gains are also intentionally quiet (`0.02`),
+  so live traces are small; `make real-scope-waveform` owns live fidelity. This
+  was a human-executed verdict; no agent reproduced it in a browser. A later run
+  (2026-12-15,
+  `tests/fixtures/visual-matrix/results/2026-12-15T13-50-46-720Z.jsonl`) again
+  passed C001–C004 and failed C005 with "after :StrdlEnableAudio the scope
+  baseline did not animate". A temporary `gain(0.5)` change to the analyser
+  patterns was reverted: a real hidden-engine probe showed
+  `web.getAnalyzerData('time', 1)` and `('time', 2)` returning 4096-sample
+  buffers whose maximum absolute value is 0, even though the audio context is
+  running and the hap controls carry `analyze: 1` /`analyze: 2`. The canonical
+  `make real-scope-waveform` check also failed with "frame never changed" under
+  the same browser, while a minimal oscillator-to-analyser graph in that browser
+  produced a full-amplitude signal. This is an environment/audio-backend
+  limitation, not a matrix pattern or renderer defect; C005 should be recorded
+  as a skip with that reason until a browser with working Strudel analyser
+  output is used. **Superseded 2026-12-16:** the flat frames were caused by a
+  shadowed silence helper in the hidden page, not the browser; see the scope
+  analyser diagnosis above.
+- First `make punchcard-parity` run (2026-12-11,
+  `tests/fixtures/punchcard-parity/results/2026-12-11T17-20-20-782Z.jsonl`): 23
+  pass, 3 fail, 1 skip. Failures: C015 (no visible white stroke), C016 (all
+  notes filled), C018 (negative-onset haps still shown); C019 failed because
+  smear showed no trail. Fixed by applying `hideNegativeHaps` in the punchcard
+  capture, giving fill/stroke cases explicit bright colours that match the
+  painter's actual stroke-colour semantics, and keeping a persistent per-widget
+  canvas for `smear` (cleared on each evaluation). The parity walk is
+  refresh-only, so its clock does not advance and C019 now explicitly expects no
+  visible trail; a probe confirmed that repeated refresh-only frames are
+  byte-identical even with smear. Real engine captures were inspected for
+  C015/C016.
+- Closure run of `make punchcard-parity` on 2026-12-11, after the fixes in
+  `c30d417`
+  (`tests/fixtures/punchcard-parity/results/2026-12-11T18-33-58-481Z.jsonl`): 27
+  pass, 0 fail, 0 skip, 0 note across T1 (2), T2 (12), T3 (3), T4 (3), T5 (3)
+  and STRESS (4). This includes C015-fill, C016-fill-active, C018-hide-negative
+  and C019-smear, which failed or were skipped in the first run. Focused reruns
+  of those four cases are in separate gitignored logs; this full run is the
+  operator verdict record for R-87. The log is local-only, and the required gate
+  still claims no visual verdict. After recording this evidence,
+  `NO_COLOR=1 make verify` passed 454 checks across 53 specs (148 Lua files
+  parsed, tracked-file whitespace clean) and `git diff --check` was clean.
+- First full `make pianoroll-parity` run (2026-12-11, 27 recorded verdicts): 22
+  pass, 2 fail and 3 skip. Failures were P034 (piano-roll recoloured by a
+  trailing `.color()`) and P051 (frames piled up when scrolling instead of
+  disappearing with their source lines); skips were P013 (no restart after
+  `:StrdlQuit`), P023 (frame covered a soft-wrapped option line) and P053
+  (Strudel parse error from a quoted rgba value). All four root causes were
+  fixed: per-widget capture truncates at the graphics call, off-screen
+  placements are deleted and restored on scroll, the parity session disables
+  soft wrap, quit/start creates a fresh provider, and the stress case uses a
+  Strudel-valid quoted colour. P032's two eval timeouts were transient (the case
+  passed on retry) and are not claimed as fixed. Of the six focused reruns,
+  P013, P023, P051 and P053 passed. P034 then showed that the punchcard must
+  keep trailing `.color()` while the piano-roll must not, so truncation is now
+  pianoroll-specific (verified by a real capture: blue pianoroll, red
+  punchcard). P042 showed that inserting lines above the pattern left the frame
+  at the old row; reserved-row extmarks now report their current position and
+  `apply()` uses it for placement. Re-run evidence is recorded in the gitignored
+  result log under `tests/fixtures/pianoroll-parity/results/`.
+- Two highlighted tokens on a 36-note pattern (operator probe, 2026-12-16):
+  `:StrdlExtmarkProbe` reported two adjacent marks in the
+  `strdl_source_highlight` namespace (`g2` at c72..74 and `a2` at c75..77). Root
+  cause was the mirror wrapper `patternEvents()` in
+  `runtime-helper/public/index.html`: it kept `cycle`, `events` and `dropped`
+  but discarded the hook's `time` and `phase`, so `source_highlight.ingest`
+  never saw a timed batch and always used the multi-active fallback. The wrapper
+  now forwards both timing fields, guarded by page-contract assertions in
+  `tests/helper/engine.test.mjs`. The probe command is now defined by every
+  controlled session (`lua/strdl/visual/extmark_probe.lua`) and listed in
+  session help, so any wizard can inspect marks.
+- Fast-pattern highlight policy (operator report, 2026-12-16): with many notes,
+  option 1 lit two adjacent tokens at once and the mark stuttered. The full 12
+  fps batch already contains all onsets for the four-cycle query window, so
+  source highlighting now caches it and resolves one current token from the
+  batch phase. A 30 fps update loop (`visual.source_highlight.fps`, default 30)
+  advances the mark using a cycle rate estimated from consecutive batch times;
+  no new protocol method, stream or event traffic is involved. Empty or
+  unchanged sets still clear/skip as before.
+  `tests/visual/source_highlight_spec.lua` checks one mark per batch and the
+  hand-over on a tick. The shared frame scheduler's default timer cancellation
+  was also fixed for Neovim 0.13's uv timer handles, which surfaced as E5101
+  when the new loop stopped.
+- Repeated-batch flicker (operator report, 2026-12-16): with many notes the
+  highlight sometimes stuttered. Every poll used to clear the provider namespace
+  and recreate the same marks; `source_highlight.ingest` now skips the
+  decoration call when the resolved entries are identical to the last applied
+  set, while empty batches still clear stale marks.
+  `tests/visual/source_highlight_spec.lua` gained a failures-first spec that
+  failed before the change.
+- Intermittent highlight on long patterns (operator report, 2026-12-16): with a
+  36-note pattern the last note lit up only sometimes. At the default
+  `cps = 0.5` a note lasts ~56 ms while `pattern_events` are polled at 12 fps
+  (~83 ms), so sampling `hap.isActive(time)` missed notes whose whole interval
+  fell between polls. `runtime-helper/public/active-onset.mjs` now treats a hap
+  as current when it is sounding at the poll or its onset lies in
+  `(previous poll, current poll]`; the page stores `lastPatternEventTime` and
+  clears it on evaluation. No extra polling, event traffic or config was added.
+  `tests/helper/active-onset.test.mjs` and the page-contract assertions in
+  `tests/helper/engine.test.mjs` were written first and failed before the
+  change. A human check with the 36-note pattern is outstanding.
+- Full `make pianoroll-parity` run (2026-12-16, gitignored
+  `tests/fixtures/pianoroll-parity/results/2026-12-16T08-08-27-540Z.jsonl`): 27
+  pass, 0 fail, 0 skip and 1 note. The note on P050-many-notes said source
+  highlights stop at 16 notes in a mini-notation pattern. Root cause was the
+  hidden page's `events.length >= 64` break in its four-cycle query: 18 notes
+  per cycle dropped the last two haps before both the frame and the extmarks
+  were built. The limit was raised rather than the case shrunk:
+  `runtime-helper/public/index.html` now uses `PATTERN_EVENT_LIMIT = 256`
+  (matching Lua's `events.MAX_EVENTS = 256`, below the helper's 512-event batch
+  limit), and `visual.source_highlight.max_entries` plus
+  `source_highlight.M.MAX_ENTRIES` are now 256. P050 keeps its original 18-note
+  pattern and asks for marks on all 18. Failures-first specs in
+  `tests/helper/engine.test.mjs` (old 64-event cap),
+  `tests/helper/pianoroll-parity.test.mjs` (P050 must exceed 16 notes) and
+  `tests/visual/source_highlight_spec.lua` (100 distinct tokens highlighted by
+  default) each failed before the change and pass now. A focused P050 rerun with
+  the raised cap is still outstanding; the other 26 verdicts and the rest of
+  this run are passing.
+- Human run on 2026-12-11: after the parity visibility fix the user caught
+  images leaking into another tmux window on window switch. `FocusLost`
+  /`FocusGained` suspension was added and the user confirmed clean switching
+  (images vanish in the other window and return on focus).
+  `tests/visual/native_img_spec.lua` covers the delete/retransmit cycle.
+- Human run on 2026-12-11: the first two non-negative parity cases failed with
+  "visuals didn't render" and frames offset left of the source line. Three
+  causes were fixed: the renderer used column one instead of `screenpos().col`;
+  the generated case buffers put instructions before the pattern, pushing it
+  off-screen in a short pane; and the catalog's `gain(0.02)` became
+  `globalAlpha = 0.02` in the painter, making notes effectively invisible.
+  Parity patterns no longer use `gain()` (refresh-only evaluation starts no
+  audio), and a shared outline config fills notes in high-contrast colours with
+  a bright stroked active note. After the first two fixes the user re-ran
+  `P002-baseline` and `P010-cycles` and both passed; the visibility fix was
+  verified by a real hidden-engine capture. `tests/helper/*-parity.test.mjs`
+  asserts the command comments, pattern-first buffers, no gain modifier, and the
+  outline config.
+- Progressive piano-roll parity walk (opt-in, owned by
+  [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md)):
+  `make pianoroll-parity` runs `scripts/pianoroll-parity.mjs --run`, a 27-case
+  wizard whose tiers escalate from a single frame through single options,
+  combinations, multiple widgets, and edit/lifecycle checks to a final stress
+  tier. The human records `p` /`f`/`s`/`n` verdicts in a gitignored JSONL log
+  under `tests/fixtures/pianoroll-parity/results/`.
+  `tests/helper/pianoroll-parity.test.mjs` gates the deterministic half: tier
+  order, strict complexity increase, unique ids, per-case steps/check/pattern,
+  filtering, and deterministic `--list` output. No visual verdict is claimed by
+  the required gate; a human must execute the wizard.
+- Progressive scope parity walk (opt-in, owned by
+  [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md)): `make scope-parity` runs
+  `scripts/scope-parity.mjs --run`, a 23-case wizard with the same tier
+  structure. Baseline cases run without audio grant; waveform cases need
+  `:StrdlEnableAudio`. `tests/helper/scope-parity.test.mjs` gates the catalog,
+  buffers, syntax balance, filters, and stable `--list` output. Human verdicts
+  go to gitignored `tests/fixtures/scope-parity/results/`; the required gate
+  claims no visual verdict.
+- Progressive spectrum parity walk (opt-in, owned by
+  [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md)):
+  `make spectrum-parity` runs `scripts/spectrum-parity.mjs --run`, a 23-case
+  wizard covering baseline, `min` /`max`/`scale`/`pos`/`lean`, colour, the three
+  no-op keys, explicit ids, mixed widgets, edits/lifecycle, and stress.
+  `tests/helper/spectrum-parity.test.mjs` gates tier order, strict complexity,
+  buffers, syntax balance, filters, and stable `--list` output. Human verdicts
+  go to gitignored `tests/fixtures/spectrum-parity/results/`; the required gate
+  claims no visual verdict.
+- Progressive spiral parity walk (opt-in, owned by
+  [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md)): `make spiral-parity`
+  runs `scripts/spiral-parity.mjs --run`, a 23-case wizard covering baseline,
+  `size` /`inset`/`stretch`/`steady`/`fade`/`cap`/`thickness`/colours,
+  combinations, explicit ids, mixed widgets, edits/lifecycle, and stress.
+  `tests/helper/spiral-parity.test.mjs` gates tier order, strict complexity,
+  buffers, syntax balance, filters, and stable `--list` output. Human verdicts
+  go to gitignored `tests/fixtures/spiral-parity/results/`; the required gate
+  claims no visual verdict.
+- Progressive punchcard parity walk (opt-in, owned by
+  [`PUNCHCARD_PARITY_MANUAL.md`](PUNCHCARD_PARITY_MANUAL.md)):
+  `make punchcard-parity` runs `scripts/punchcard-parity.mjs --run`, a 27-case
+  wizard covering fold, layout, colours, fill/stroke, negative haps, the `id`
+  /window no-ops, multiple widgets, edits, and stress.
+  `tests/helper/punchcard-parity.test.mjs` gates tier order, complexity,
+  buffers, syntax balance, filters, and stable `--list` output. Human verdicts
+  go to gitignored `tests/fixtures/punchcard-parity/results/`; the required gate
+  claims no visual verdict.
 
 ### 11. Workspace, snippets, and samples (WP10)
 
-Implemented files: `tests/workspace/config_spec.lua`, `tests/workspace/snippets_spec.lua`, `tests/workspace/samples_spec.lua`; harness `tests/harness/workspace_env.lua`; fixtures `tests/fixtures/workspaces/`, `tests/fixtures/snippets/`.
+Implemented files: `tests/workspace/config_spec.lua`,
+`tests/workspace/snippets_spec.lua`, `tests/workspace/samples_spec.lua`; harness
+`tests/harness/workspace_env.lua`; fixtures `tests/fixtures/workspaces/`,
+`tests/fixtures/snippets/`.
 
 Verify:
-- Precedence is explicit `setup()` > project-local `.strdl/config.json` > defaults, including after reload; project config is data-only and executes no code.
-- Deterministic snippet discovery (sorted, stable ids) with optional `// @strdl title|tags|description` metadata; malformed files yield clear non-fatal errors.
-- Trust warning appears for snippets outside configured/local dirs and requires explicit acceptance before loading.
-- Recents/favorites are stored under `stdpath('data')` and disappear when opted out.
-- Insert/undo semantics match layer 6: one undo block, no unrelated buffer mutation; preview-only never changes `b:changedtick`.
-- `samples('local:')` resolves a local sample root and populates the same picker/fallback path; no network request is recorded while browsing.
+- Precedence is explicit `setup()` > project-local `.strdl/config.json` >
+  defaults, including after reload; project config is data-only and executes no
+  code.
+- Deterministic snippet discovery (sorted, stable ids) with optional
+  `// @strdl title|tags|description` metadata; malformed files yield clear
+  non-fatal errors.
+- Trust warning appears for snippets outside configured/local dirs and requires
+  explicit acceptance before loading.
+- Recents/favorites are stored under `stdpath('data')` and disappear when opted
+  out.
+- Insert/undo semantics match layer 6: one undo block, no unrelated buffer
+  mutation; preview-only never changes `b:changedtick`.
+- `samples('local:')` resolves a local sample root and populates the same
+  picker/fallback path; no network request is recorded while browsing.
 
-**Verification:** `NO_COLOR=1 tests/run.sh workspace` passes 18 checks across 3 specs for precedence/version rejection/structured logging/reload/opt-out, stable snippet ids/metadata/trust, accepted-root loading, strict deny, symlink escape rejection, recents/favorites persistence, local sample discovery, Telescope/fallback parity, command delegation, and status documentation. Existing layer-6 assertions cover insert-undo and no-auto-eval; opt-in real Telescope and real LSP checks were not re-run for this increment.
+**Verification:** `NO_COLOR=1 tests/run.sh workspace` passes 18 checks across 3
+specs for precedence/version rejection/structured logging/reload/opt-out, stable
+snippet ids/metadata/trust, accepted-root loading, strict deny, symlink escape
+rejection, recents/favorites persistence, local sample discovery,
+Telescope/fallback parity, command delegation, and status documentation.
+Existing layer-6 assertions cover insert-undo and no-auto-eval; opt-in real
+Telescope and real LSP checks were not re-run for this increment.
 
 ### 12. Export and external I/O (WP11)
 
-Layer files: `tests/io/export_spec.lua`, `tests/io/osc_spec.lua`, `tests/io/midi_spec.lua`; harness `tests/harness/export_sink.lua`, `tests/harness/osc_peer.mjs`, `tests/harness/midi_peer.lua`; Node suite `tests/helper/io.test.mjs`.
+Layer files: `tests/io/export_spec.lua`, `tests/io/osc_spec.lua`,
+`tests/io/midi_spec.lua`; harness `tests/harness/export_sink.lua`,
+`tests/harness/osc_peer.mjs`, `tests/harness/midi_peer.lua`; Node suite
+`tests/helper/io.test.mjs`.
 
 Verified:
-- WAV export produces valid local bytes via the fake `renderPatternAudio()` path and reinitializes audio afterward; playback state is usable in the fake engine.
-- PNG snapshot reuse (layer 10) and event-log JSON export contain only structured, redacted event fields.
-- OSC is off by default: the fake `osc_peer.mjs` records zero connection attempts until explicitly enabled; when enabled, configured host/port are honored.
-- WebMIDI is off by default: the fake `midi_peer.lua` records zero access requests until explicitly enabled.
-- Audio knobs `maxPolyphony`, `multiChannelOrbits`, `audioDeviceName`, and `disableWorklets` are forwarded in `hello`/`connect` and ignored safely by `noop`/`custom`.
-- Runtime `io` settings reach the helper in `hello` and `connect`, so the Lua gate and helper capability/gate agree for a real headless session.
+- WAV export produces valid local bytes via the fake `renderPatternAudio()` path
+  and reinitializes audio afterward; playback state is usable in the fake
+  engine.
+- PNG snapshot reuse (layer 10) and event-log JSON export contain only
+  structured, redacted event fields.
+- OSC is off by default: the fake `osc_peer.mjs` records zero connection
+  attempts until explicitly enabled; when enabled, configured host/port are
+  honored.
+- WebMIDI is off by default: the fake `midi_peer.lua` records zero access
+  requests until explicitly enabled.
+- Audio knobs `maxPolyphony`, `multiChannelOrbits`, `audioDeviceName`, and
+  `disableWorklets` are forwarded in `hello` /`connect` and ignored safely by
+  `noop` /`custom`.
+- Runtime `io` settings reach the helper in `hello` and `connect`, so the Lua
+  gate and helper capability/gate agree for a real headless session.
 - No export or I/O test contacts a network service, device, or emits telemetry.
 
-**Verification:** `NO_COLOR=1 tests/run.sh io` passes 21 checks across 4 specs (6 Lua export, 4 Lua MIDI, 3 Lua OSC, 8 Node helper). `NO_COLOR=1 make verify` passes 211 checks and 0 failures across 30 specs. Real WAV rendering and real OSC/WebMIDI devices are opt-in and outside the required gate.
+**Verification:** `NO_COLOR=1 tests/run.sh io` passes 21 checks across 4 specs
+(6 Lua export, 4 Lua MIDI, 3 Lua OSC, 8 Node helper). `NO_COLOR=1 make verify`
+passes 211 checks and 0 failures across 30 specs. Real WAV rendering and real
+OSC/WebMIDI devices are opt-in and outside the required gate.
 
 ### 13. Onboarding and editor UX (WP12)
 
-Layer files: `tests/ux/onboarding_spec.lua`, `tests/ux/statusline_spec.lua`. Both
+Layer files: `tests/ux/onboarding_spec.lua`, `tests/ux/statusline_spec.lua`.
+Both
 run headlessly with local buffers and no audio, consent grant, helper, or
 Telescope install.
 
@@ -539,10 +1450,14 @@ parser installers, verification callbacks, and `vim.ui.select`, so no npm
 install, parser build, or network access occurs.
 
 Verify:
-- The plan derives both exact pins from `config.lua` and targets the user data prefix.
-- A confirmed run invokes one npm install command, builds the parser once, and restarts the LSP only after success.
-- Missing prerequisites, npm failures, and cancellation stop the run with explicit reasons and no install command.
-- `lsp.config()` uses the bootstrapped binary when present, while default-path specs stub `lsp_bin()` so machine state cannot change their outcome.
+- The plan derives both exact pins from `config.lua` and targets the user data
+  prefix.
+- A confirmed run invokes one npm install command, builds the parser once, and
+  restarts the LSP only after success.
+- Missing prerequisites, npm failures, and cancellation stop the run with
+  explicit reasons and no install command.
+- `lsp.config()` uses the bootstrapped binary when present, while default-path
+  specs stub `lsp_bin()` so machine state cannot change their outcome.
 - `make bootstrap` is opt-in and excluded from `check`, `verify`, and CI.
 
 ---
@@ -554,33 +1469,49 @@ Verify:
 - Small representative `.strudel` patterns.
 - Method chains and mini-notation strings.
 - Explicit relative imports and `$:` labels.
-- Template strings with `${...}` and all grammar-accepted comment forms (`//`, `/* */`, `--`).
+- Template strings with `${...}` and all grammar-accepted comment forms (`//`,
+  `/* */`, `--`).
 
 ### Syntax-gap and recovery corpora
 
-- Object shorthand/destructuring, rest/spread arguments, `&&`/`||`/`??`, and default imports are expected to produce parse errors under the pinned grammar; tests verify graceful handling, not successful parsing.
-- Unfinished calls, unterminated strings, missing delimiters, incomplete arrow functions, and errors adjacent to valid declarations.
+- Object shorthand/destructuring, rest/spread arguments, `&&` /`||`/`??`, and
+  default imports are expected to produce parse errors under the pinned grammar;
+  tests verify graceful handling, not successful parsing.
+- Unfinished calls, unterminated strings, missing delimiters, incomplete arrow
+  functions, and errors adjacent to valid declarations.
 
 ### Synthetic visual fixtures
 
-- Bounded `visual_image` events with local temporary PNG paths, `widget_type`, optional `seq`, `width`, `height`, and `source = 'canvas'`.
-- Injected image renderer that records successful placements and failures; no real image protocol or browser is used.
-- High-rate inline image bursts to exercise helper caps and backpressure without a browser.
+- Bounded `visual_image` events with local temporary PNG paths, `widget_type`,
+  optional `seq`, `width`, `height`, and `source = 'canvas'`.
+- Injected image renderer that records successful placements and failures; no
+  real image protocol or browser is used.
+- High-rate inline image bursts to exercise helper caps and backpressure without
+  a browser.
 - Graphics-call fixture code covering the seven recognized widget names.
 
 ### Workspace, config, and export fixtures
 
-- Project-local `.strdl/config.json` cases: valid, legacy `config_version`, unknown version, malformed, and code-bearing content that must be ignored as data only.
-- Snippet files with and without `// @strdl title|tags|description` metadata, plus one untrusted directory case for the trust warning.
+- Project-local `.strdl/config.json` cases: valid, legacy `config_version`,
+  unknown version, malformed, and code-bearing content that must be ignored as
+  data only.
+- Snippet files with and without `// @strdl title|tags|description` metadata,
+  plus one untrusted directory case for the trust warning.
 - Local sample-root tree for `samples('local:')` resolution and browsing.
-- Export sink outputs: expected WAV bytes, PNG snapshot, and event-log JSON with redacted fields.
+- Export sink outputs: expected WAV bytes, PNG snapshot, and event-log JSON with
+  redacted fields.
 
 ### Fake contracts
 
-- `fake_lsp.mjs`: pinned v1 capability surface, exact settings assertions, deterministic diagnostics.
-- `fake_headless_engine.mjs`: versioned JSON-lines subset for handshake, connect/evaluate/control/log/error/status, gesture-consent recording, and per-session `start`/`quit`/`connect`/`disconnect` ownership tracking.
-- Fake inline image source: bounded `visual_image` events with local PNG paths for widget detection, placement, and failure paths.
-- `osc_peer.mjs` / `midi_peer.lua`: opt-in fakes that record zero attempts until explicitly enabled.
+- `fake_lsp.mjs`: pinned v1 capability surface, exact settings assertions,
+  deterministic diagnostics.
+- `fake_headless_engine.mjs`: versioned JSON-lines subset for handshake,
+  connect/evaluate/control/log/error/status, gesture-consent recording, and
+  per-session `start` /`quit`/`connect`/`disconnect` ownership tracking.
+- Fake inline image source: bounded `visual_image` events with local PNG paths
+  for widget detection, placement, and failure paths.
+- `osc_peer.mjs` / `midi_peer.lua`: opt-in fakes that record zero attempts until
+  explicitly enabled.
 
 ---
 
@@ -629,7 +1560,7 @@ Verify:
   across 53 specs, `make verify` passed, and `git diff --check` was clean.
 - On 2026-12-13 malformed v2 descriptions and examples were fixed. The old
   generator collapsed every whitespace run, inserted spaces where `<code>` tags
-  were removed (`c , bb`), stripped Strudel's `<...>` pattern syntax from code
+  were removed (`c, bb`), stripped Strudel's `<...>` pattern syntax from code
   examples (`.n("<0 1>")` became `.n(" ")`), and left entities such as `&lt;`
   undecoded. The prose converter now preserves paragraph and list breaks and
   decodes entities, examples are passed through verbatim, and `reference.wrap`
@@ -651,7 +1582,8 @@ retained for the included methods.
 Failures-first evidence: before the generator change,
 `STRDL_HELPER_TESTS=reference node tests/helper/run.mjs` failed the Visual count
 and `pianoroll` lookup, and `sh tests/run.sh tests/unit/reference_spec.lua
-tests/unit/sidebar_spec.lua` failed the Visual count, the upstream lookup and the
+tests/unit/sidebar_spec.lua` failed the Visual count, the upstream lookup and
+the
 sidebar `Visual (11)` header. After the change the same commands passed 5/5
 helper checks and 416/416 Lua checks; adding the hover case then passed
 254/254 in the standalone reference run. The sidebar Reference tab and
@@ -681,7 +1613,8 @@ regeneration is deterministic offline.
   rows, and that the `o` mapping folds it once. Pattern folders carry the same
   folder icon, and reference method rows use the optional devicons path with
   the built-in fallback. `NO_COLOR=1 make check` passed 525 checks across 53
-  specs after the change. On the same date the top row gained `<Left>`/`<Right>`
+  specs after the change. On the same date the top row gained `<Left>`
+  /`<Right>`
   tab selection with `<CR>` confirmation, and `##` headers gained a bold accent
   highlight. `sidebar_spec.lua` asserts the header and tab extmarks, that arrows
   move the selection without changing the section and wrap, that `<CR>` confirms
@@ -690,13 +1623,14 @@ regeneration is deterministic offline.
   call `strdl.ts.start` on their buffer; the deterministic gate stubs that call
   because its isolated `XDG_DATA_HOME` has no parser, while a local run with the
   pinned parser confirmed `ts_highlight` is active. The default width is 54,
-  asserted to equal the rendered tab row length. `p`/`P` file previews are
+  asserted to equal the rendered tab row length. `p` /`P` file previews are
   covered with stubbed workspace files: a non-focusable float opens on the file
   row, follows the cursor to the next file, leaves focus in the sidebar so arrow
   keys still move, and toggles closed on a second press. A manual wizard run on
   2026-12-13 recorded 17 pass / 6 fail; the six failures were traced and fixed:
   real `getmousepos()` keys for tab clicks, `/ <CR>` clearing the filter plus
-  immediate hover refresh and insert-mode cleanup, resources as floats, left-edge
+  immediate hover refresh and insert-mode cleanup, resources as floats,
+  left-edge
   mouse-drag resize, a generated chain call for methods without examples, and a
   built-in fuzzy picker when Telescope is absent. The final gate passed 538
   checks across 53 specs. The pinned header is covered by a regression that
@@ -706,7 +1640,8 @@ regeneration is deterministic offline.
   with the sidebar.
 - On 2026-12-13 float documentation gained generic key-label highlighting.
   `tests/unit/sidebar_spec.lua` asserts that `source:` and `Synonyms:` in detail
-  floats, `Waveform:`/`Alias:` in sound floats and `Config path:`/`Current:` in
+  floats, `Waveform:` /`Alias:` in sound floats and `Config path:` /`Current:`
+  in
   settings hover floats carry `StrdlConsoleKey` extmarks on the label only, that
   values stay plain, and that typed `## Arguments` keys keep their own float
   groups. A narrow-float regression covers a label wrapped alone on its line;
@@ -751,7 +1686,8 @@ regeneration is deterministic offline.
   `STRDL_SIDEBAR_ICONS=0` keeps icons off. `STRDL_SIDEBAR_WIDTH` and
   `STRDL_SIDEBAR_COLUMNS` let a case set the sidebar and screen width; the
   four-column case uses 98 and 120. Then the wizard asks for
-  `pass`/`fail`/`skip`/`note`; responses go to a gitignored JSONL log. All interactive wizards also accept
+  `pass` /`fail`/`skip`/`note`; responses go to a gitignored JSONL log. All
+  interactive wizards also accept
    `r` / `relaunch` to reopen the current case without recording a verdict or
    advancing; `--no-launch` repeats the case details instead. The
   next case and its commands print before Neovim opens and again after it
@@ -761,13 +1697,16 @@ regeneration is deterministic offline.
   [`tests/fixtures/sidebar/checklist.strudel`](../tests/fixtures/sidebar/checklist.strudel).
   S001–S010 cover: right-hand open without focus change; a word-argument popup
   that does not open the full sidebar;
-  hover detail with `<CR>` opening the doc in the code window; resource guides with
-  no retired command, including the Info and health, Dashboard and Tutorial report
+  hover detail with `<CR>` opening the doc in the code window; resource guides
+  with
+  no retired command, including the Info and health, Dashboard and Tutorial
+  report
   floats, their `S` scratch splits, whole `<leader>` shortcut highlighting and
   the full-window Help reference; `i` example inserted at the code cursor
-  without evaluation; `/` filter; `follow_cursor`; `q`/`WinClosed`;
+  without evaluation; `/` filter; `follow_cursor`; `q` /`WinClosed`;
   stop-status/`VimLeavePre`; and the disabled-mode refusal. S011–S015 cover tab
-  switching by `<Tab>`/`<`/`>`/click (digits now count for `j`/`k`), opening a pattern without evaluating, the local
+  switching by `<Tab>` /`<`/`>`/click (digits now count for `j` /`k`), opening a
+  pattern without evaluating, the local
   sound bank plus display-only network map names, the read-only console, and
   validated session-only settings edits with safe actions, including the
   `sidebar relative_numbers` row and the `n` toggle. S016 checks the
@@ -781,13 +1720,14 @@ regeneration is deterministic offline.
   opening; S023 exercises optional devicons file rows, the built-in glyph
   fallback, and icon-row activation without evaluation. S024 checks the
   pinned tab row, separator, a single Current block and footer while content
-  scrolls; S025 checks `j`/`k`/`G`
-  useful-row navigation, skipped group labels and the pinned Current rows; S026 checks two-step float
-  dismissal with `q` and `K`-only reopen; S027 checks the width-driven
-  one-to-four method-column layout, column-aware `<Left>`/`<Right>`, `<CR>`,
+  scrolls; S025 checks `j` /`k`/`G`
+  useful-row navigation, skipped group labels and the pinned Current rows; S026
+  checks two-step float
+  dismissal with `q` and `K` -only reopen; S027 checks the width-driven
+  one-to-four method-column layout, column-aware `<Left>` /`<Right>`, `<CR>`,
   `K`, `i` and resize reflow; S028 checks grouped settings, `More Settings`
   folding, hover, validation, `Zen Mode` and `Reset Settings`; S029 checks the
-  local audio-device picker; S030 checks `p`/`P` file preview. S001–S023
+  local audio-device picker; S030 checks `p` /`P` file preview. S001–S023
   were also refreshed to match implemented behaviour (detail opens in the
   code window, `i` inserts at the cursor, filtering by tag and method call,
   full hover documentation, Live set rows, tree arrows and tab-row arrows).
@@ -808,7 +1748,8 @@ regeneration is deterministic offline.
 - On 2026-12-10 `NO_COLOR=1 make verify` passed 385 checks across 51 specs with
   the new sidebar assertions; the new test was confirmed to fail against the
   pre-change sidebar in a temporary overlay. The manual checklist above was
-  executed on 2026-12-15 with all cases passing, superseding this earlier status.
+  executed on 2026-12-15 with all cases passing, superseding this earlier
+  status.
 - A later 2026-12-10 fix made `:StrdlVisual on` start the runtime image bridge
   that `visual.enable = false` leaves disabled at setup. The regression tests in
   `tests/visual/runtime_spec.lua` and `tests/visualization/editor_spec.lua` were
@@ -821,9 +1762,12 @@ regeneration is deterministic offline.
   edited frames in place using the frame sequence instead of recreating a
   cached image.nvim object, then reduced per-frame flicker by invalidating the
   backend transmit cache in place instead of deleting the placement; those
-  regression tests failed against the pre-fix checkout. `tests/unit/eval_spec.lua`
-  now covers save-triggered eval enabled by default: one whole-buffer manual-style
-  eval after `BufWritePost`, no eval after disabling, and no eval for non-Strudel
+  regression tests failed against the pre-fix checkout.
+  `tests/unit/eval_spec.lua`
+  now covers save-triggered eval enabled by default: one whole-buffer
+  manual-style
+  eval after `BufWritePost`, no eval after disabling, and no eval for
+  non-Strudel
   buffers; the config-driven gate, command, and API delegation are covered in
   `eval_spec.lua` and `api_spec.lua`. The
   The curated `tests/fixtures/inline/widgets/` set adds single-widget, simple
@@ -857,11 +1801,24 @@ regeneration is deterministic offline.
    passed 310/310 checks across 3 specs; `NO_COLOR=1 make check` passed
    659/659 checks across 54 specs with docs coverage on 225 files. No
    dependency, install, network, helper protocol or config file is involved.
-- Web REPL settings parity (R-84, ADR-0043 amendment): `tests/unit/sidebar_spec.lua` adds three failures-first cases for grouped row rendering with advanced rows folded, `More Settings`/`Hide action buttons`/`Zen Mode` toggles, validated audio edits (boolean toggle, number prompt with rejection of `0`, device name set and empty-input clear), `Reset Settings`, and `(read-only)` markers on browser-only rows. `tests/unit/config_spec.lua` asserts the three audio paths are session-settable, validation rejects `0` polyphony without mutating config, and unmapped audio keys stay read-only. Before implementation the same specs reported 3 failed (audio group not rendered, orbits row missing, `config.set` refusing the audio path); afterwards they reported 234 passed / 0 failed via `NO_COLOR=1 sh tests/run.sh tests/unit/sidebar_spec.lua tests/unit/config_spec.lua`. No dependency, install, network, helper protocol or hidden-page setting is involved.
+- Web REPL settings parity (R-84, ADR-0043 amendment):
+  `tests/unit/sidebar_spec.lua` adds three failures-first cases for grouped row
+  rendering with advanced rows folded, `More Settings` /`Hide action
+  buttons`/`Zen Mode` toggles, validated audio edits (boolean toggle, number
+  prompt with rejection of `0`, device name set and empty-input clear),
+  `Reset Settings`, and `(read-only)` markers on browser-only rows.
+  `tests/unit/config_spec.lua` asserts the three audio paths are
+  session-settable, validation rejects `0` polyphony without mutating config,
+  and unmapped audio keys stay read-only. Before implementation the same specs
+  reported 3 failed (audio group not rendered, orbits row missing, `config.set`
+  refusing the audio path); afterwards they reported 234 passed / 0 failed via
+  `NO_COLOR=1 sh tests/run.sh tests/unit/sidebar_spec.lua tests/unit/config_spec.lua`.
+  No dependency, install, network, helper protocol or hidden-page setting is
+  involved.
 - Neo-tree-like native sidebar (R-92, ADR-0047): `tests/unit/sidebar_spec.lua`
   adds three failures-first cases for the directory tree (expansion survives a
   section switch, nested folders stay collapsed, bounded output), local extras
-  (exactly one fakeable `git status` call, `M`/`?` markers, open-buffer
+  (exactly one fakeable `git status` call, `M` /`?` markers, open-buffer
   diagnostic markers that clear with the buffer, text icons, and a soft failure
   when git is unavailable), and window QoL (`winfixwidth`, focus restoration on
   close, and `<CR>` opening a file in the code window rather than the sidebar).
@@ -895,7 +1852,8 @@ regeneration is deterministic offline.
   session. Regressions check the sidebar keeps its buffer, no scratch buffer is
   opened for maps, and custom maps clear on shutdown. S015 (mute explanation)
   was later resolved in the 2026-12-15 walk recorded below, where all S001–S030
-  cases passed and R-92 was closed. Regressions also cover cursor hover only on reference
+  cases passed and R-92 was closed. Regressions also cover cursor hover only on
+  reference
   rows, `<` / `>` / `<S-Tab>` section cycling, `?` keybind help closing on q and
   cursor movement, `S` split opening, the default width fitting the tab row
   with a separator, and optional devicons with a local fallback.
@@ -929,7 +1887,7 @@ regeneration is deterministic offline.
 - On 2026-12-13 the sidebar filter was extended so a function's synonyms are
   search keys and matching is case-insensitive fuzzy (in-order characters).
   `/` now opens a one-line `strdl://sidebar/filter` float whose
-  `TextChanged`/`TextChangedI` autocmd refreshes the catalogue on every change;
+  `TextChanged` /`TextChangedI` autocmd refreshes the catalogue on every change;
   Enter applies and Esc or `<C-c>` restores the pre-prompt filter.
   `tests/unit/reference_spec.lua` covers name, synonym, case, fuzzy and empty
   queries; `tests/unit/sidebar_spec.lua` covers live narrowing, apply and
@@ -964,18 +1922,20 @@ regeneration is deterministic offline.
   wrapped sidebar line), S018-reference-picker (fallback select and `i` insert
   after filtering), S023-devicons (icons toggle does not reach nerd-font rows),
   S026-float-dismissal (`p` preview and arrow-triggered reopen), and
-  S029-audio-device (`i` filter input). The notes also request `d`/`n` file
+  S029-audio-device (`i` filter input). The notes also request `d` /`n` file
   actions in the patterns tree. These are outstanding operator findings; no
   fix or verdict is claimed here.
 - On 2026-12-14 the ten in-scope findings were fixed with failures-first
-  regressions in `tests/unit/sidebar_spec.lua`, `tests/unit/audio_devices_spec.lua`
+  regressions in `tests/unit/sidebar_spec.lua`,
+  `tests/unit/audio_devices_spec.lua`
   and `tests/unit/reference_picker_spec.lua`: S003 detail buffers now open as
   highlighted markdown and `q` restores the original code buffer; mouse clicks
   on reference method rows open the doc; S006 ignores the deferred `TextChanged`
   from the filter prompt's own prefill; S007 renders a bounded `Current` section
   for the pinned word; S013 finds sound and word floats even when hover is nil
   (the old `ipairs` over window ids stopped at the first nil); S015 marks action
-  words and active choice values with `StrdlSidebarAction`; S016 keeps a two-column
+  words and active choice values with `StrdlSidebarAction`; S016 keeps a
+  two-column
   gap between hover floats and the sidebar; S018 normalizes call-form queries,
   keeps the prompt cursor at the end, and selects after filtering; S023 uses
   ASCII glyphs when `reference.sidebar.icons = false`; S026 reopens dismissed
@@ -985,15 +1945,17 @@ regeneration is deterministic offline.
   viewport where the wheel left it; and pattern opens retry with `:noswapfile`
   on E325 instead of raising an error.
   `scripts/sidebar-manual.mjs` now states the S012 negative
-  scope and the `K`-only dismissal rule, and its helper keywords were updated.
+  scope and the `K` -only dismissal rule, and its helper keywords were updated.
   `reference.sidebar.follow_cursor` now defaults to `true`, so the Current row
-  follows the code cursor after the existing debounce in a normal `:StrdlSidebar`
+  follows the code cursor after the existing debounce in a normal
+  `:StrdlSidebar`
   session as well as in S007; a headless isolated-session reproduction printed
-  `FT=strudel`, `PIN=note`, and the rendered Current row. `NO_COLOR=1 make verify`
+  `FT=strudel`, `PIN=note`, and the rendered Current row.
+  `NO_COLOR=1 make verify`
   passed 647/647 checks across 54 specs, docs coverage passed 225 files,
   `git diff --check` was clean, and health was green. The earlier S012 verdict
   was an expectation mismatch about playback/audio in a negative check that
-  runs with `runtime.enable = false`; the `d`/`n` file-action note (S021) is
+  runs with `runtime.enable = false`; the `d` /`n` file-action note (S021) is
   left as a separate feature request. A fresh operator `make sidebar-manual`
   pass/fail run was completed on 2026-12-15 with all cases passing, which closed
   R-73/R-84/R-92.
@@ -1016,7 +1978,7 @@ regeneration is deterministic offline.
   that empty filter as the cancel restore point. `open_filter()` now keeps the
   cleared query as the restore point while the catalogue is unfiltered, and
   `setup()` / `shutdown()` reset that value. A failures-first regression in
-  `tests/unit/sidebar_spec.lua` covers apply, clear, then `<C-c>`/`<Esc>`
+  `tests/unit/sidebar_spec.lua` covers apply, clear, then `<C-c>` /`<Esc>`
   restore and was confirmed to fail against the pre-fix code with the active
   filter empty rather than the expected query. `NO_COLOR=1 make verify` passed
   651/651 checks across
@@ -1056,14 +2018,14 @@ regeneration is deterministic offline.
   parse reset the query when the first keystroke landed before the prefix. The
   fallback picker now writes the prompt once, redraws only the result rows,
   guards the autocmd with the buffer changed tick, and accepts unspaced
-  queries; a pseudo-terminal reproduction confirmed `n`/`nt` narrow the list.
+  queries; a pseudo-terminal reproduction confirmed `n` /`nt` narrow the list.
   Its preview now replays pinned Tree-sitter captures on example lines through
   the shared `sidebar.highlight_examples`, matching the other floats.
   S019-visual-gate replaced the code buffer with `strdl://info` and offered no
-  way back: `api.show_info()` now maps `q`/`<Esc>` in the report to restore the
+  way back: `api.show_info()` now maps `q` /`<Esc>` in the report to restore the
   buffer that was current before the call. S021-extras showed no new git marker
   after a save because the sidebar never listened for writes: a trusted
-  `BufWritePost` on `.strudel`/`.strdl` now refreshes the patterns tree.
+  `BufWritePost` on `.strudel` /`.strdl` now refreshes the patterns tree.
   Failures-first regressions in `tests/unit/reference_picker_spec.lua`,
   `tests/unit/api_spec.lua` and `tests/unit/sidebar_save_spec.lua` failed before
   each fix. `NO_COLOR=1 make verify` passed 682/682 checks across 55 specs,
@@ -1083,24 +2045,25 @@ regeneration is deterministic offline.
   `NO_COLOR=1 make verify` passed 683/683 checks across 55 specs, docs coverage
   passed 226 files, `git diff --check` was clean, and health was green.
 - On 2026-12-14 a second operator `make sidebar-manual` run recorded 28 pass,
-  2 fail, 0 skip, 5 note, in `2026-12-14T16-40-28-921Z.jsonl` (operator-held; not
+  2 fail, 0 skip, 5 note, in `2026-12-14T16-40-28-921Z.jsonl` (operator-held;
+  not
   in the workspace).
   S018-reference-picker could fuzzy search but not select: insert-mode
   `<C-i>` typed a literal `i` and the prompt kept focus. Enter now commits the
-  filter and leaves the picker open, with normal-mode `j`/`k`, `<CR>` and
+  filter and leaves the picker open, with normal-mode `j` /`k`, `<CR>` and
   `<C-i>` for navigation and actions. S020-tree lost the code window when a
   pattern opened from the tree was closed, leaving the sidebar full width; the
   opened buffer now maps `q` back to the buffer it replaced. The five notes
-  were addressed: the filter row is skipped by `j`/`k`, `h`/`l` step between
+  were addressed: the filter row is skipped by `j` /`k`, `h` /`l` step between
   reference method columns instead of folding (`o` remains the fold key),
-  inserting a sound closes its hover or sound float, `n`/`d` create a pattern
+  inserting a sound closes its hover or sound float, `n` /`d` create a pattern
   file or folder (the relative-numbers toggle moved to `N`), and file previews
   highlight Strudel source. Failures-first regressions in
   `tests/unit/reference_picker_spec.lua` and `tests/unit/sidebar_spec.lua`
   failed before each fix. Focused Lua specs (`sidebar`, `reference_picker`,
   `api`, `sidebar_save`) passed 347/347 checks.
 - For S011 the sidebar now numbers only navigable rows. `M.build()` caches the
-  rows that `j`/`k` can stop on, and a `statuscolumn` expression renders the
+  rows that `j` /`k` can stop on, and a `statuscolumn` expression renders the
   cursor row's ordinal and each other stop's distance from it; layout rows get
   no number. `relativenumber` stays enabled so Neovim invalidates the custom
   column on cursor movement, while the expression replaces the built-in digits.
@@ -1109,9 +2072,9 @@ regeneration is deterministic offline.
   updates after cursor moves. Focused Lua specs passed 347/347 checks.
 - On 2026-12-15 a full capability audit compared `lua/strdl/sidebar.lua` with
   all 30 wizard cases. Stale expectations were corrected: `N` (not `n`) toggles
-  relative numbers, `o`/`<CR>` folds but `h`/`l` only step method columns, and
+  relative numbers, `o` /`<CR>` folds but `h` /`l` only step method columns, and
   digits are motion counts rather than tab shortcuts. Coverage was extended to
-  the Snippets/Samples resource rows, `s`/`S` splits, the Help-reference split,
+  the Snippets/Samples resource rows, `s` /`S` splits, the Help-reference split,
   all three Settings action rows, prompt cancellation, save-refresh of the
   patterns tree, reference-row devicons, navigable-row statuscolumn numbering,
   the `strdl://sidebar/sound` scratch buffer, and the `strdl.sidebar`
@@ -1143,8 +2106,10 @@ regeneration is deterministic offline.
   four failed manual cases still need fresh operator verdicts; no new walk is
   claimed by these code changes.
 - A follow-up operator pass re-ran five cases in separate logs: S017-resize and
-  S030-file-preview passed; S013-sounds passed with the new `WinLeave` dismissal;
-  S018-reference-picker still failed with "couldn't insert the selected reference
+  S030-file-preview passed; S013-sounds passed with the new `WinLeave`
+  dismissal;
+  S018-reference-picker still failed with "couldn't insert the selected
+  reference
   entry", and S021-extras still failed because wrapped `//` comment rows in a
   preview picked up Strudel code captures. `<C-i>` is now mapped in insert mode
   as well as normal mode, so the insert action no longer depends on committing
@@ -1157,10 +2122,12 @@ regeneration is deterministic offline.
   the final sidebar entry below.
 - On 2026-12-15 an operator re-ran S017-resize and S018-reference-picker in
   [2026-12-15T11-05-51-828Z.jsonl](../tests/fixtures/sidebar-manual/results/2026-12-15T11-05-51-828Z.jsonl)
-  and [2026-12-15T11-06-31-955Z.jsonl](../tests/fixtures/sidebar-manual/results/2026-12-15T11-06-31-955Z.jsonl).
+  and
+  [2026-12-15T11-06-31-955Z.jsonl](../tests/fixtures/sidebar-manual/results/2026-12-15T11-06-31-955Z.jsonl).
   S017 passed; S018 failed with "I couldn't inssert the selected reference entry
   from the picker". A pseudo-terminal reproduction showed that Enter commits the
-  query, `j`/`<Down>` move the selection, and `<C-i>` inserts an example when the
+  query, `j` /`<Down>` move the selection, and `<C-i>` inserts an example when
+  the
   selected row has one, but the first `nt` result (`isControlName`) has no
   example: `<C-i>` only emitted an INFO notice and changed no text. The picker
   now falls back to the sidebar's generated chain call for entries without a
@@ -1205,22 +2172,57 @@ or contacts a network service. Interactive manual sessions (`make dev-session`
 and `make visual-session`) are also outside the gate: `visual-session` is an
 interactive image-only inline check for observation, not assertion.
 
-- `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned `strudel-lsp-server` (currently `@1.5.0`); open a local fixture; assert client attach, exact settings keys, and a `textDocument/documentSymbol` response. Full completion/diagnostics UX remains covered by the deterministic fake. Historically this check passed against pinned `1.0.0` and, advisory only, `1.1.0`. An advisory run against the local `1.2.0` checkout (the same contract as `1.2.1`) attached with the exact three settings keys and answered `documentSymbol`. On 2026-12-03 the opt-in check also passed against the **installed `strudel-lsp-server@1.2.1`** binary under `stdpath('data')/strdl/npm/node_modules/.bin/`: PASS, exact settings and `documentSymbol`. On 2026-12-04 it passed against the **installed `strudel-lsp-server@1.3.0`** binary at the same path after the opt-in bootstrap refresh: `PASS: published-v1 server attached with exact settings and answered documentSymbol`. On 2026-12-10 it passed against the **installed `strudel-lsp-server@1.4.0`** binary at `stdpath('data')/strdl/npm/node_modules/.bin/strudel-lsp-server`: `PASS: published-v1 server attached with exact settings and answered documentSymbol`. On 2026-12-13 it passed against the **installed `strudel-lsp-server@1.5.0`** binary at the same path after an approved opt-in bootstrap: `PASS: published-v1 server attached with exact settings and answered documentSymbol`. This closes roadmap R-74.
-- `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into `stdpath('data')/strdl/parser`. On 2026-12-03 a real run completed with no global npm mutation; health then reported the resolved LSP command, version `1.2.1`, and parser pin `2.1.0` verified. Required gates never invoke it. On 2026-12-04, with explicit approval, the stale `stdpath('data')/strdl/npm` and `.../parser` directories were removed and `make bootstrap` installed `1.3.0` / built `2.1.1` without global npm mutation; health then reported LSP version `1.3.0` and parser pin `2.1.1` verified. On 2026-12-13, with explicit approval, `make bootstrap` installed `1.5.0` and rebuilt `2.1.1` without global npm mutation; health then reported LSP version `1.5.0` matching the pin.
+- `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned
+  `strudel-lsp-server` (currently `@1.5.0`); open a local fixture; assert client
+  attach, exact settings keys, and a `textDocument/documentSymbol` response.
+  Full completion/diagnostics UX remains covered by the deterministic fake.
+  Historically this check passed against pinned `1.0.0` and, advisory only,
+  `1.1.0`. An advisory run against the local `1.2.0` checkout (the same contract
+  as `1.2.1`) attached with the exact three settings keys and answered
+  `documentSymbol`. On 2026-12-03 the opt-in check also passed against the
+  **installed `strudel-lsp-server@1.2.1` ** binary under
+  `stdpath('data')/strdl/npm/node_modules/.bin/`: PASS, exact settings and
+  `documentSymbol`. On 2026-12-04 it passed against the **installed
+  `strudel-lsp-server@1.3.0` ** binary at the same path after the opt-in
+  bootstrap refresh:
+  `PASS: published-v1 server attached with exact settings and answered documentSymbol`.
+  On 2026-12-10 it passed against the **installed `strudel-lsp-server@1.4.0` **
+  binary at `stdpath('data')/strdl/npm/node_modules/.bin/strudel-lsp-server`:
+  `PASS: published-v1 server attached with exact settings and answered documentSymbol`.
+  On 2026-12-13 it passed against the **installed `strudel-lsp-server@1.5.0` **
+  binary at the same path after an approved opt-in bootstrap:
+  `PASS: published-v1 server attached with exact settings and answered documentSymbol`.
+  This closes roadmap R-74.
+- `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned
+  LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into
+  `stdpath('data')/strdl/parser`. On 2026-12-03 a real run completed with no
+  global npm mutation; health then reported the resolved LSP command, version
+  `1.2.1`, and parser pin `2.1.0` verified. Required gates never invoke it. On
+  2026-12-04, with explicit approval, the stale `stdpath('data')/strdl/npm` and
+  `.../parser` directories were removed and `make bootstrap` installed `1.3.0` /
+  built `2.1.1` without global npm mutation; health then reported LSP version
+  `1.3.0` and parser pin `2.1.1` verified. On 2026-12-13, with explicit
+  approval, `make bootstrap` installed `1.5.0` and rebuilt `2.1.1` without
+  global npm mutation; health then reported LSP version `1.5.0` matching the
+  pin.
 - `tests/integration/real_native_img.sh` (`make real-native-img`,
-  `STRDL_REAL_NATIVE_IMG=1`): opt-in Neovim 0.13 `vim.ui.img` check. It runs in a
+  `STRDL_REAL_NATIVE_IMG=1`): opt-in Neovim 0.13 `vim.ui.img` check. It runs in
+  a
   real TUI (not `--headless`) because `_supported()` needs `stdout_tty`. Outside
-  tmux it verifies `set`/`get`/update/`del` against a local 1x1 PNG and prints
+  tmux it verifies `set` /`get`/update/`del` against a local 1x1 PNG and prints
   `SKIP` when the terminal does not answer the Kitty query. Inside tmux the
-  query is consumed by tmux, so the check instead verifies that `allow-passthrough`
+  query is consumed by tmux, so the check instead verifies that
+  `allow-passthrough`
   is on and that strdl's renderer emitted DCS-wrapped Kitty sends with pane
   offsets applied. On 2026-12-10 it printed `PASS: native backend rendered via
-  tmux DCS passthrough on Neovim 0.13 (3 sends wrapped)` in this tmux harness. That is a protocol and
+  tmux DCS passthrough on Neovim 0.13 (3 sends wrapped)` in this tmux harness.
+  That is a protocol and
   Lua-contract result; visible placement was confirmed separately by the manual
   matrix below. It is never part of `make check`, `make verify`, or CI.
 
 - `make real-pianoroll-matrix` (`STRDL_REAL_PIANOROLL=1 node
-  tests/integration/real_pianoroll_matrix.mjs`): opt-in systematic `_pianoroll()`
+  tests/integration/real_pianoroll_matrix.mjs`): opt-in systematic
+  `_pianoroll()`
   settings check. It evaluates 42 cases through the real hidden engine: every
   documented painter option with a non-default value, numeric boundaries,
   interactions, quoted-value parser edges, an all-25-options call, and a
@@ -1236,7 +2238,8 @@ interactive image-only inline check for observation, not assertion.
   its notes are visible on a dark terminal. It is never part of `make check`,
   `make verify`, or CI.
 - `make real-punchcard-matrix` (`STRDL_REAL_PUNCHCARD=1 node
-  tests/integration/real_punchcard_matrix.mjs`): opt-in systematic `_punchcard()`
+  tests/integration/real_punchcard_matrix.mjs`): opt-in systematic
+  `_punchcard()`
   check over 28 settings cases. Every case emits a real canvas frame with a
   bounded 500×width canvas; 19 settings must hash differently from baseline,
   while `cycles`, `playhead`, `id`, `colorizeInactive`, `hideNegative`, `smear`
@@ -1263,12 +2266,14 @@ interactive image-only inline check for observation, not assertion.
   tests/integration/real_scope_waveform.mjs`): opt-in live two-scope check.
   It grants session audio consent, evaluates the self-contained
   `tests/fixtures/inline/widgets/widget-scope.strudel` (two chord-based synth
-  lines with explicit `~` rests, no sample maps or network) with autostart, and requires
+  lines with explicit `~` rests, no sample maps or network) with autostart, and
+  requires
   both widget keys to return to the shared flat baseline during silence and
   produce at least one frame unique to each analyser while sounding. Hashes are
   captured when each `visual_image` event arrives because the helper rewrites
   one PNG path per widget. On 2026-12-11 it printed
-  `PASS: two scopes animate independently ({"_scope:0":26,"_scope:1":26} unique frames)`. It skips without the flag, `playwright-core`, bundled assets
+  `PASS: two scopes animate independently ({"_scope:0":26,"_scope:1":26} unique frames)`.
+  It skips without the flag, `playwright-core`, bundled assets
   or Chromium and is never part of `make check`, `make verify`, or CI.
 - `make real-spectrum-matrix` (`STRDL_REAL_SPECTRUM=1 node
   tests/integration/real_spectrum_matrix.mjs`): opt-in systematic `_spectrum()`
@@ -1277,7 +2282,8 @@ interactive image-only inline check for observation, not assertion.
   colour and `pos` cases must hash differently from the baseline while bar
   geometry cases and the three no-op cases stay hash-identical in silence. On
   2026-12-11 it printed `PASS: 15 spectrum settings cases rendered`: default
-  baseline `a9568a21ec58` repeated for `min`/`max`, `scale`, `lean`, `thickness`,
+  baseline `a9568a21ec58` repeated for `min` /`max`, `scale`, `lean`,
+  `thickness`,
   `speed`, `smear` and invalid-value cases, while `pos` (`4f544d080dec`),
   `color-red` (`6cf05917ca13`), `color-green` (`daecac43e75b`) and the combined
   yellow cases (`b8e4e4ba57a7`) differed. This
@@ -1318,25 +2324,126 @@ interactive image-only inline check for observation, not assertion.
   with `CHROMIUM_PATH` set to the locally installed Google Chrome executable.
   No install or download was performed.
 - Manual native-image matrix (2026-12-10, recorded for R-85 Phase 3):
-  - **Ghostty + tmux, Neovim 0.13, `allow-passthrough on`, `pane-border-status top`, `status-position top`:** user confirmed two `_pianoroll()` frames on separate lines both render below their own source lines, animate frame to frame, stay inside Neovim's pane when another pane is selected, and leave no ghosts after exit. Fixture: `tests/fixtures/inline/pianoroll-two.strudel`.
+  - **Ghostty + tmux, Neovim 0.13, `allow-passthrough on`,
+    `pane-border-status top`, `status-position top` :** user confirmed two
+    `_pianoroll()` frames on separate lines both render below their own source
+    lines, animate frame to frame, stay inside Neovim's pane when another pane
+    is selected, and leave no ghosts after exit. Fixture:
+    `tests/fixtures/inline/pianoroll-two.strudel`.
   - **Kitty direct:** not available in this environment; untested.
   - **WezTerm:** not available; untested.
-  - **iTerm2 / Sixel:** unsupported by the native backend by design; one notice, no visual. Not exercised on hardware.
-  - **Neovim 0.11/0.12:** config/health is covered deterministically; no manual run. Audio and editing are unaffected.
-  These rows are evidence of what was actually checked, not claims about untested terminals.
-- `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`): opt-in real hidden/headless Chromium smoke. It checks Node, `playwright-core`, and local bundled-page prerequisites, then drives `hello` → `connect` → `evaluate` (no audio autostart) → `quit` over helper stdio against the bundled local page only, and scans emitted events for `eval_error`. The page registers upstream sample maps over HTTP GETs (no composition data is sent); those requests are outside the required gate. It prints `SKIP` when disabled or when prerequisites are absent, and is never called by `tests/run.sh` or `make test`. Consent/log/control behavior is covered by deterministic fakes; inline image verification is the separate opt-in `make real-engine-inline` check, not part of this smoke.
-- `tests/integration/real_inline.mjs` (`make real-engine-inline`, `STRDL_REAL_ENGINE=1`): opt-in real inline image verification. It evaluates a graphics-call fixture in the hidden local engine, uses the native stream only as a transport pump, and requires real `visual_image` events with local PNG paths and dimensions, including a real-canvas `_animate` frame. It also checks that refresh-only evaluation of a multi-widget buffer emits per-line widget keys, which keeps each widget's frame and canvas height tied to its own source line, and that the scope fixture emits a baseline frame without audio consent; helper contract tests cover the numeric per-occurrence analyser ids and silence detection. It prints `SKIP` without the opt-in flag, `playwright-core`, bundled assets, or a local Chromium, and is never part of `make check` or `make verify`. No audio consent, visible window, network, or telemetry is added. On 2026-12-10 it recorded `PASS: 4 refresh-only frames keyed per widget line`, `PASS: baseline scope frame without audio consent`, `PASS: repeated widget lines keep distinct occurrence keys`, `PASS: 4 pattern batches from the real hidden engine`, and `PASS: 16 inline images, including real-canvas _animate frames`; those counts are point-in-time evidence, not a claim about the current gate.
-- `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-perf`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It captures a real draw PNG frame burst as transport/export evidence (not a Neovim visual surface), runs heavier no-autostart evaluations while frames continue, checks frame ordering/payload metadata, and reads advisory helper counters directly without adding a protocol method. It prints counters and durations only, never composition text or base64 frames, and is excluded from required gates.
-- `tests/integration/real_engine_controls.mjs` (`STRDL_REAL_ENGINE=1`, also `make real-engine-controls`): opt-in in-process helper drive against the same local hidden Chromium and bundled assets. It verifies a real no-autostart evaluation, client-visible cancellation of a delayed in-flight evaluation by `stop`, and the Lua panic control sequence (`mute`, `stop`, `hush`) against the real mirror. It adds a short local delay only to `evaluate` so cancellation is deterministic; engine work that already started may still finish in the page but its result is suppressed as `skipped`/`control_cancelled`. It prints counters and outcomes only, never composition text or base64 payloads, and is excluded from required gates.
-- `tests/integration/real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`): run with an actual `telescope.nvim` install; assert `:Telescope`, extension registration, snippet entries, preview lines, and all three shared action names. Interactive preview highlighting and key mappings are printed as a manual check.
-- `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI compatibility with the running Neovim across the 0.11 function API and 0.12 numeric field, confirm the pinned parser version, parse both official query files, and assert an active highlighter with real `highlights.scm` captures. On 2026-12-10 under Neovim 0.12.6 it passed: `PASS: ABI 15, pinned parser 2.1.1, both official queries parse, and 14 highlight captures are active`. On 2026-12-13 it passed again against the parser rebuilt by the approved bootstrap: the same `PASS: ABI 15, pinned parser 2.1.1, both official queries parse, and 14 highlight captures are active`. This closes roadmap R-74.
-- `tests/integration/real_export_wav.mjs` (`make real-export-wav`, `STRDL_REAL_EXPORT_WAV=1`): opt-in real WAV export. It handshakes and connects the hidden Chromium engine with bundled assets, evaluates a short pattern without audio autostart, renders a WAV into a temporary export directory, and checks the returned path and byte count against the actual RIFF/WAVE file before removing the directory. On 2026-12-15 it printed `PASS: real local WAV export produced a valid RIFF/WAVE file` (705644 bytes); no network, visible window or telemetry is involved.
-- `tests/integration/io_fake_peers.lua` (`make io-fake-peers`, `STRDL_IO_PEERS=1`): opt-in fake-peer OSC/MIDI/export gate smoke. It uses the in-memory fake helper, so no socket, device, file or browser is touched. It asserts that empty OSC/MIDI configuration and disabled WAV export send nothing to the helper, that explicitly enabled OSC/MIDI reach the fake peer with the requested host/port/enable, and that enabled WAV export reaches the helper with a confined path. On 2026-12-15 all checks passed.
-- `tests/integration/real_audio_consent.mjs` (`make real-audio-consent`, `STRDL_REAL_AUDIO=1`): opt-in real audio-consent check. It grants session consent with `consent { autoplay: true }`, evaluates a short audible set with autostart, and stops and quits cleanly. It prints `PASS` only for the consent grant and error-free set start: audible output is explicitly an operator verdict, not a script result. On 2026-12-15 the local run printed `PASS: consent granted and audible set started without an eval error` and `NOTE: audibility is an operator verdict`. Also on 2026-12-15 an operator re-ran `make real-audio-consent` and confirmed that it produced sound successfully; that closes the audible-output verdict for R-76. Consent is never persisted and no device is added to the required gate.
-- `make external-io-manual` (`scripts/external-io-manual.mjs`): opt-in human-executed walk over the same I/O boundary. T1 runs `make real-export-wav` and `make io-fake-peers`, T2 runs `make real-audio-consent`, T3 asks the operator to watch a loopback UDP listener while `:StrdlConfigureOsc on 127.0.0.1 57120` is active, and STRESS checks a real WebMIDI output or records an environment skip. Case details and repeatable commands are embedded in generated `.strudel` buffers and printed before and after each launch. Verdicts go to gitignored JSONL under `tests/fixtures/external-io-manual/results/` with the documented response protocol. `docs/EXTERNAL_IO_MANUAL.md` owns tiers, prerequisites, triage and the result contract; the deterministic catalog checks live in `tests/helper/external-io-manual.test.mjs`. No human verdict is claimed yet.
-- `tests/integration/node26.sh` (planned): repeat the helper/protocol layers on Node 26 as an opt-in compatibility check.
+  - **iTerm2 / Sixel:** unsupported by the native backend by design; one notice,
+    no visual. Not exercised on hardware.
+  - **Neovim 0.11/0.12:** config/health is covered deterministically; no manual
+    run. Audio and editing are unaffected.
+  These rows are evidence of what was actually checked, not claims about
+  untested terminals.
+- `tests/integration/real_headless_engine.sh` (`STRDL_REAL_ENGINE=1`): opt-in
+  real hidden/headless Chromium smoke. It checks Node, `playwright-core`, and
+  local bundled-page prerequisites, then drives `hello` → `connect` → `evaluate`
+  (no audio autostart) → `quit` over helper stdio against the bundled local page
+  only, and scans emitted events for `eval_error`. The page registers upstream
+  sample maps over HTTP GETs (no composition data is sent); those requests are
+  outside the required gate. It prints `SKIP` when disabled or when
+  prerequisites are absent, and is never called by `tests/run.sh` or
+  `make test`. Consent/log/control behavior is covered by deterministic fakes;
+  inline image verification is the separate opt-in `make real-engine-inline`
+  check, not part of this smoke.
+- `tests/integration/real_inline.mjs` (`make real-engine-inline`,
+  `STRDL_REAL_ENGINE=1`): opt-in real inline image verification. It evaluates a
+  graphics-call fixture in the hidden local engine, uses the native stream only
+  as a transport pump, and requires real `visual_image` events with local PNG
+  paths and dimensions, including a real-canvas `_animate` frame. It also checks
+  that refresh-only evaluation of a multi-widget buffer emits per-line widget
+  keys, which keeps each widget's frame and canvas height tied to its own source
+  line, and that the scope fixture emits a baseline frame without audio consent;
+  helper contract tests cover the numeric per-occurrence analyser ids and
+  silence detection. It prints `SKIP` without the opt-in flag,
+  `playwright-core`, bundled assets, or a local Chromium, and is never part of
+  `make check` or `make verify`. No audio consent, visible window, network, or
+  telemetry is added. On 2026-12-10 it recorded
+  `PASS: 4 refresh-only frames keyed per widget line`,
+  `PASS: baseline scope frame without audio consent`,
+  `PASS: repeated widget lines keep distinct occurrence keys`,
+  `PASS: 4 pattern batches from the real hidden engine`, and
+  `PASS: 16 inline images, including real-canvas _animate frames`; those counts
+  are point-in-time evidence, not a claim about the current gate.
+- `tests/integration/real_engine_perf.mjs` (`STRDL_REAL_ENGINE=1`, also
+  `make real-engine-perf`): opt-in in-process helper drive against the same
+  local hidden Chromium and bundled assets. It captures a real draw PNG frame
+  burst as transport/export evidence (not a Neovim visual surface), runs heavier
+  no-autostart evaluations while frames continue, checks frame ordering/payload
+  metadata, and reads advisory helper counters directly without adding a
+  protocol method. It prints counters and durations only, never composition text
+  or base64 frames, and is excluded from required gates.
+- `tests/integration/real_engine_controls.mjs` (`STRDL_REAL_ENGINE=1`, also
+  `make real-engine-controls`): opt-in in-process helper drive against the same
+  local hidden Chromium and bundled assets. It verifies a real no-autostart
+  evaluation, client-visible cancellation of a delayed in-flight evaluation by
+  `stop`, and the Lua panic control sequence (`mute`, `stop`, `hush`) against
+  the real mirror. It adds a short local delay only to `evaluate` so
+  cancellation is deterministic; engine work that already started may still
+  finish in the page but its result is suppressed as `skipped`
+  /`control_cancelled`. It prints counters and outcomes only, never composition
+  text or base64 payloads, and is excluded from required gates.
+- `tests/integration/real_telescope.sh` (`STRDL_REAL_TELESCOPE=1`): run with an
+  actual `telescope.nvim` install; assert `:Telescope`, extension registration,
+  snippet entries, preview lines, and all three shared action names. Interactive
+  preview highlighting and key mappings are printed as a manual check.
+- `tests/integration/abi_check.sh` (`STRDL_ABI_CHECK=1`): verify parser ABI
+  compatibility with the running Neovim across the 0.11 function API and 0.12
+  numeric field, confirm the pinned parser version, parse both official query
+  files, and assert an active highlighter with real `highlights.scm` captures.
+  On 2026-12-10 under Neovim 0.12.6 it passed:
+  `PASS: ABI 15, pinned parser 2.1.1, both official queries parse, and 14 highlight captures are active`.
+  On 2026-12-13 it passed again against the parser rebuilt by the approved
+  bootstrap: the same
+  `PASS: ABI 15, pinned parser 2.1.1, both official queries parse, and 14 highlight captures are active`.
+  This closes roadmap R-74.
+- `tests/integration/real_export_wav.mjs` (`make real-export-wav`,
+  `STRDL_REAL_EXPORT_WAV=1`): opt-in real WAV export. It handshakes and connects
+  the hidden Chromium engine with bundled assets, evaluates a short pattern
+  without audio autostart, renders a WAV into a temporary export directory, and
+  checks the returned path and byte count against the actual RIFF/WAVE file
+  before removing the directory. On 2026-12-15 it printed
+  `PASS: real local WAV export produced a valid RIFF/WAVE file` (705644 bytes);
+  no network, visible window or telemetry is involved.
+- `tests/integration/io_fake_peers.lua` (`make io-fake-peers`,
+  `STRDL_IO_PEERS=1`): opt-in fake-peer OSC/MIDI/export gate smoke. It uses the
+  in-memory fake helper, so no socket, device, file or browser is touched. It
+  asserts that empty OSC/MIDI configuration and disabled WAV export send nothing
+  to the helper, that explicitly enabled OSC/MIDI reach the fake peer with the
+  requested host/port/enable, and that enabled WAV export reaches the helper
+  with a confined path. On 2026-12-15 all checks passed.
+- `tests/integration/real_audio_consent.mjs` (`make real-audio-consent`,
+  `STRDL_REAL_AUDIO=1`): opt-in real audio-consent check. It grants session
+  consent with `consent { autoplay: true }`, evaluates a short audible set with
+  autostart, and stops and quits cleanly. It prints `PASS` only for the consent
+  grant and error-free set start: audible output is explicitly an operator
+  verdict, not a script result. On 2026-12-15 the local run printed
+  `PASS: consent granted and audible set started without an eval error` and
+  `NOTE: audibility is an operator verdict`. Also on 2026-12-15 an operator
+  re-ran `make real-audio-consent` and confirmed that it produced sound
+  successfully; that closes the audible-output verdict for R-76. Consent is
+  never persisted and no device is added to the required gate.
+- `make external-io-manual` (`scripts/external-io-manual.mjs`): opt-in
+  human-executed walk over the same I/O boundary. T1 runs `make real-export-wav`
+  and `make io-fake-peers`, T2 runs `make real-audio-consent`, T3 asks the
+  operator to watch a loopback UDP listener while
+  `:StrdlConfigureOsc on 127.0.0.1 57120` is active, and STRESS checks a real
+  WebMIDI output or records an environment skip. Case details and repeatable
+  commands are embedded in generated `.strudel` buffers and printed before and
+  after each launch. Verdicts go to gitignored JSONL under
+  `tests/fixtures/external-io-manual/results/` with the documented response
+  protocol. `docs/EXTERNAL_IO_MANUAL.md` owns tiers, prerequisites, triage and
+  the result contract; the deterministic catalog checks live in
+  `tests/helper/external-io-manual.test.mjs`. No human verdict is claimed yet.
+- `tests/integration/node26.sh` (planned): repeat the helper/protocol layers on
+  Node 26 as an opt-in compatibility check.
 
-Real checks must be safe, local-only, and must not publish composition text or logs externally. Windows checks, if added later, are best-effort and excluded from required CI.
+Real checks must be safe, local-only, and must not publish composition text or
+logs externally. Windows checks, if added later, are best-effort and excluded
+from required CI.
 
 ## CI matrix
 
@@ -1383,14 +2490,21 @@ skipped. No tag or release was published by this verification.
 
 Excluded from required CI:
 
-- **Windows** — later/best-effort only; present as an opt-in advisory job, never gating.
-- Real browser/Chromium, real Telescope installation, real `strudel-lsp-server`, real image protocols, network access, and telemetry.
+- **Windows** — later/best-effort only; present as an opt-in advisory job, never
+  gating.
+- Real browser/Chromium, real Telescope installation, real `strudel-lsp-server`,
+  real image protocols, network access, and telemetry.
 
 Notes:
-- Required visual checks use an injected image renderer and fake `visual_image` events, so no terminal image protocol or real backend is needed in CI.
-- Required jobs never require Chromium, a visible browser, a real server install, real Telescope, network access, or telemetry; all external I/O uses local fakes.
-- Node 24 is the required baseline for the helper and LSP server checks; Node 26 is opt-in.
-- The performance procedure below is advisory; no timing gate blocks a required job.
+- Required visual checks use an injected image renderer and fake `visual_image`
+  events, so no terminal image protocol or real backend is needed in CI.
+- Required jobs never require Chromium, a visible browser, a real server
+  install, real Telescope, network access, or telemetry; all external I/O uses
+  local fakes.
+- Node 24 is the required baseline for the helper and LSP server checks; Node 26
+  is opt-in.
+- The performance procedure below is advisory; no timing gate blocks a required
+  job.
 
 ## Windows advisory validation (R-82, 2026-12-16)
 
@@ -1413,7 +2527,8 @@ toolchain is available under Git for Windows. `tests/unit/release_spec.lua`
 asserts that no `NO_COLOR=1 make` step remains and that the Windows job selects
 bash.
 
-A second dispatch, GitHub Actions run `49884022309` at commit `dff6b3a`, was made
+A second dispatch, GitHub Actions run `49884022309` at commit `dff6b3a`, was
+made
 with `advisory=true` on branch `dev`. The Windows job (`153727021183`) started
 `node scripts/ci-make.mjs verify` under Git Bash and reached the deterministic
 gate: Lua syntax parsed 154 files, 51 of 55 specs passed, and the runner
@@ -1422,7 +2537,7 @@ docs-check and health could run. The ten failures split into four path-separator
 assertions (devicons lookup, shared shada path, `nvim-dev` source path, accepted
 external sample root), four Node child-process failures in `wizard-colors`
 (ESM cannot import a bare `D:\...` specifier), and two export containment
-failures (WAV and PNG) caused by comparing `/`-normalized paths against a `\`
+failures (WAV and PNG) caused by comparing `/` -normalized paths against a `\`
 prefix on Windows. In the same run the required macOS 0.11 job
 (`153727022227`) was cancelled after about 15 minutes with no logs; Ubuntu
 0.11/stable, macOS stable, nightly and Node 26 passed.
@@ -1440,7 +2555,8 @@ four required jobs and the nightly/Node 26 advisory jobs green. The Windows job
 (`153748904379`) ran the gate in 58 seconds with 790 of 791 checks passing; the
 only failure was `nvim-dev overrides the published plugin after a manager-style
 rtp reset`. Its log showed the launcher handing MSYS paths (`/d/a/...` and
-`/tmp/...`) to native Windows Neovim, which could not open them. `scripts/nvim-dev.sh`
+`/tmp/...`) to native Windows Neovim, which could not open them.
+`scripts/nvim-dev.sh`
 now uses `cygpath -m` when available for both the Lua bootstrap root and the
 bootstrap file, and leaves POSIX paths untouched. A failures-first spec asserts
 the conversion is wired into the launcher; `NO_COLOR=1 make verify` passed 806
@@ -1469,8 +2585,8 @@ except macOS stable, which was cancelled after about 15 minutes with no logs
 with `VIMRUNTIME` populated it reported the full Warning-level baseline rather
 than the editor's narrowed set. The 91 editor-visible findings were annotation
 and API-contract defects (comma-separated prose parsed as extra return types,
-`or`/`state`/`truncated` read as type names, mismatched return and parameter
-tags, and deprecated `nvim_*_option`, `nvim_win_set_width`/`height` and
+`or` /`state`/`truncated` read as type names, mismatched return and parameter
+tags, and deprecated `nvim_*_option`, `nvim_win_set_width` /`height` and
 `semantic_tokens.stop` calls), all corrected with precise doc blocks and current
 APIs. The remaining 408 findings were test doubles and guarded nil checks:
 deliberate field patches now use `rawset`, and nil-able fixture values are
@@ -1482,32 +2598,54 @@ advisory dispatch is needed for a CI verdict on this zero-finding state.
 
 ## Performance measurement procedure (advisory — not a hard CI gate)
 
-Configuration under test: `runtime.performance = { eval_budget_ms = 16, frame_budget_ms = 4, track_metrics = true }` and `debug = { enable = false, level = 'info', include_code = false }`. The 16 ms eval and 4 ms frame figures are **advisory budgets**, not pass/fail thresholds.
+Configuration under test:
+`runtime.performance = { eval_budget_ms = 16, frame_budget_ms = 4, track_metrics = true }`
+and `debug = { enable = false, level = 'info', include_code = false }`. The 16
+ms eval and 4 ms frame figures are **advisory budgets**, not pass/fail
+thresholds.
 
 Environment:
-- Required-equivalent host: `ubuntu-latest` or `macos-latest`, Neovim 0.11 and current stable, Node 24.
-- Fake LSP, fake headless engine, and fake frame source only — no visible browser, real server, image protocol, network, or telemetry.
-- Run in a dedicated advisory/nightly job or a local script; after a warm-up, repeat each scenario enough times to report a median and p95. Real-browser or real-server runs are opt-in only.
+- Required-equivalent host: `ubuntu-latest` or `macos-latest`, Neovim 0.11 and
+  current stable, Node 24.
+- Fake LSP, fake headless engine, and fake frame source only — no visible
+  browser, real server, image protocol, network, or telemetry.
+- Run in a dedicated advisory/nightly job or a local script; after a warm-up,
+  repeat each scenario enough times to report a median and p95. Real-browser or
+  real-server runs are opt-in only.
 
 How to measure:
-1. Eval trigger path: instrument `StrdlEvalPre` → `StrdlEvalPost` and record synchronous main-loop time (e.g. `vim.loop.hrtime()` deltas) on the composition corpus; report median/p95 against the ~16 ms advisory budget.
-2. Frame path: emit the fixed high-rate synthetic stream and record decode + queue time per frame plus dropped-frame counts; report median/p95 against the ~4 ms advisory budget.
-3. Asynchrony: keep a timer tick running during eval/frame bursts. A missed tick is a **correctness failure** covered by required layers, not a performance warning.
-4. Memory/soak: run a fixed-duration synthetic stream and eval burst; record peak RSS as advisory data. No RSS gate is planned.
-5. Control ordering: record event order for `stop`/`pause`/`hush`/`panic` plus queued evals; ordering assertions are gating in layer 9, timing is not.
+1. Eval trigger path: instrument `StrdlEvalPre` → `StrdlEvalPost` and record
+   synchronous main-loop time (e.g. `vim.loop.hrtime()` deltas) on the
+   composition corpus; report median/p95 against the ~16 ms advisory budget.
+2. Frame path: emit the fixed high-rate synthetic stream and record decode +
+   queue time per frame plus dropped-frame counts; report median/p95 against the
+   ~4 ms advisory budget.
+3. Asynchrony: keep a timer tick running during eval/frame bursts. A missed tick
+   is a **correctness failure** covered by required layers, not a performance
+   warning.
+4. Memory/soak: run a fixed-duration synthetic stream and eval burst; record
+   peak RSS as advisory data. No RSS gate is planned.
+5. Control ordering: record event order for `stop` /`pause`/`hush`/`panic` plus
+   queued evals; ordering assertions are gating in layer 9, timing is not.
 
 How to report:
-- Publish a small table per OS / Neovim / Node with median and p95 milliseconds, drop counts, peak RSS, fixture name, and fake seed.
-- Compare results to the advisory budgets and record regressions as follow-up work for WP8; **never fail a required CI job on a budget miss**.
-- Include only counters and durations — no composition text and no base64 frame payloads in reports or logs.
+- Publish a small table per OS / Neovim / Node with median and p95 milliseconds,
+  drop counts, peak RSS, fixture name, and fake seed.
+- Compare results to the advisory budgets and record regressions as follow-up
+  work for WP8; **never fail a required CI job on a budget miss**.
+- Include only counters and durations — no composition text and no base64 frame
+  payloads in reports or logs.
 
 ### Local advisory result (not a CI gate)
 
-`NO_COLOR=1 make perf-advisory` was run locally with fake LSP/engine/frame sources
+`NO_COLOR=1 make perf-advisory` was run locally with fake LSP/engine/frame
+sources
 only. Defaults were used: 120 eval samples after a 10-eval warm-up, 2000 frames
 after a 200-frame warm-up, queue limit 4, 5 ms timer tick, and fake seed
-`20261129`. The timer recorded 4 ticks over 18.5 ms; no tick was missed. Peak RSS
-was read from `/proc/self/status` (`VmHWM`). The frame rate is observed fake-frame
+`20261129`. The timer recorded 4 ticks over 18.5 ms; no tick was missed. Peak
+RSS
+was read from `/proc/self/status` (`VmHWM`). The frame rate is observed
+fake-frame
 throughput over the measurement window, not a configured visual stream fps. No
 browser, real server, real Telescope, network, telemetry, composition text, or
 PNG payload was involved.
@@ -1515,7 +2653,8 @@ PNG payload was involved.
 A historical advisory run on 2026-12-03 (Linux, Neovim 0.12.6, Node 26.14.0,
 fixture `composition_corpus_v1`, seed `20261129`) recorded eval median/p95
 0.025/0.050 ms against a 16 ms advisory budget, frame median/p95 0.002/0.005 ms
-against a 4 ms budget, 0 overruns, 2000 dropped frames under the synthetic burst,
+against a 4 ms budget, 0 overruns, 2000 dropped frames under the synthetic
+burst,
 and 17,424 KiB peak RSS. Real Kitty/WezTerm/iTerm2/tmux terminal throughput was
 not measured. That run predates ADR-0041; its text-renderer and backend-fallback
 results are recorded only as historical context and describe no current visual
@@ -1537,7 +2676,8 @@ budgets in this local run. No timing budget failed anything.
 `NO_COLOR=1 make real-engine-perf` passed locally against hidden Chromium
 158.0.8127.88 and vendored `@strudel` assets, with protocol `strdl/1` and no
 audio autostart, network fetch, visible window, or telemetry. It captured 140
-real `draw`/`pianoroll` PNG frames (seq 1–140, 160×90 canvas, median 684 bytes),
+real `draw` /`pianoroll` PNG frames (seq 1–140, 160×90 canvas, median 684
+bytes),
 then completed three heavier no-autostart evaluations with 32/64/96 voices
 (observed median 13 ms, helper-reported median 10 ms) while frames continued. No
 `eval_error` event was emitted. Helper metrics reported
@@ -1551,7 +2691,8 @@ autostart, network, visible window, or telemetry. A real no-autostart evaluation
 completed, then the script started a second evaluation, waited for a new
 `evaluating` status and entry into the 250 ms delayed engine wrapper, and only
 then sent `stop`. That exercises the post-start cancellation path: the
-client-visible response was `skipped`/`control_cancelled`, the helper returned to
+client-visible response was `skipped` /`control_cancelled`, the helper returned
+to
 `ready`, and no `eval_error` was emitted. The panic sequence `mute`, `stop`,
 `hush` completed against the real mirror, followed by `mute(false)` to restore
 state. The script observed `delayed_calls=2` and helper metrics reported
@@ -1559,7 +2700,8 @@ state. The script observed `delayed_calls=2` and helper metrics reported
 `eval_errors=0`. It printed only counters and outcomes: no composition text or
 base64 payload. Because the helper cannot abort
 an already-started `page.evaluate`, this check verifies client-visible
-suppression after the engine call has begun; Lua barrier ordering remains covered
+suppression after the engine call has begun; Lua barrier ordering remains
+covered
 by deterministic fakes.
 
 ### Release-candidate re-run (2026-12-16, R-81)
@@ -1583,7 +2725,8 @@ payload was logged. Historical figures above remain historical evidence.
 local `telescope.nvim` checkout with Plenary available on `runtimepath`. It
 registered `:Telescope`, loaded the `strdl` extension, exported `snippets()`,
 listed the configured fixture snippets, produced preview lines, and confirmed
-`new_buffer`, `insert_at_cursor`, and `preview_only` actions. Interactive preview
+`new_buffer`, `insert_at_cursor`, and `preview_only` actions. Interactive
+preview
 highlighting and key mappings remain a printed manual check.
 
 `STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh` passed under Neovim 0.12.6
@@ -1635,7 +2778,8 @@ verified the underlying browser sessions.
   C005-scope analyser failures were fixed before this walk and are superseded;
   no `--ordered` defect was claimed.
 - R-86 — operator confirmed the v1.0.0 opt-in checks are complete. The per-walk
-  JSONL logs are operator-held; a `chord-audio-parity` log containing one verdict
+  JSONL logs are operator-held; a `chord-audio-parity` log containing one
+  verdict
   was present in the workspace at documentation time, but no full-walk verdict
   is claimed from it. Kitty, WezTerm and iTerm2 terminal rows and the
   release-candidate advisory re-runs (R-81) remain recorded limitations rather
@@ -1660,10 +2804,25 @@ and no mutation. Cancelling any prompt is a no-op. The whole edit is one
 Recorded agent verification:
 
 - `node scripts/check-doc-comments.mjs` — 255 files clean.
-- `NO_COLOR=1 sh tests/run.sh tests/unit/metadata_spec.lua tests/unit/api_spec.lua tests/unit/lsp_spec.lua tests/unit/filetype_spec.lua` — 288 passed, 0 failed, 5/5 specs (including helper tests). The new `metadata_spec.lua` passes 8/8: insert accepted by the snippet parser, in-place update, cancel no-op, prompt defaults, refusals, one-step undo with no eval event, the command/keymap surface, and a pre-existing `<leader>sM` mapping surviving setup. `api_spec.lua` asserts the command and re-export reach the API; `lsp_spec.lua` expects 18 core mappings including `<leader>sM`. The occupied-mapping case failed before the fix: `has_buffer_map` compared the raw `<leader>...` string against the expanded name from `nvim_buf_get_keymap`, so it now uses `vim.fn.maparg` with the buffer.
-- Headless command enumeration — `STRDL_COMMAND_COUNT=39`, matching `docs/COMMANDS.md`.
-- Final `NO_COLOR=1 make verify` on 2026-12-17: 830 passed, 0 failed across 830 checks and 58/58 specs. Two intermediate runs during concurrent unrelated work failed (a `samples_spec.lua` source mismatch and two `sidebar_spec.lua` tutorial-cheatsheet expectations); both were resolved in that concurrent work. No R-102 spec failed in any run.
-- `node scripts/check-doc-comments.mjs` — 257 files clean. `git diff --check` clean.
+- `NO_COLOR=1 sh tests/run.sh tests/unit/metadata_spec.lua tests/unit/api_spec.lua tests/unit/lsp_spec.lua tests/unit/filetype_spec.lua`
+  — 288 passed, 0 failed, 5/5 specs (including helper tests). The new
+  `metadata_spec.lua` passes 8/8: insert accepted by the snippet parser,
+  in-place update, cancel no-op, prompt defaults, refusals, one-step undo with
+  no eval event, the command/keymap surface, and a pre-existing `<leader>sM`
+  mapping surviving setup. `api_spec.lua` asserts the command and re-export
+  reach the API; `lsp_spec.lua` expects 18 core mappings including `<leader>sM`.
+  The occupied-mapping case failed before the fix: `has_buffer_map` compared the
+  raw `<leader>...` string against the expanded name from `nvim_buf_get_keymap`,
+  so it now uses `vim.fn.maparg` with the buffer.
+- Headless command enumeration — `STRDL_COMMAND_COUNT=39`, matching
+  `docs/COMMANDS.md`.
+- Final `NO_COLOR=1 make verify` on 2026-12-17: 830 passed, 0 failed across 830
+  checks and 58/58 specs. Two intermediate runs during concurrent unrelated work
+  failed (a `samples_spec.lua` source mismatch and two `sidebar_spec.lua`
+  tutorial-cheatsheet expectations); both were resolved in that concurrent work.
+  No R-102 spec failed in any run.
+- `node scripts/check-doc-comments.mjs` — 257 files clean. `git diff --check`
+  clean.
 
 No opt-in browser, LSP server, network or install step entered `make check`,
 `make verify` or CI. The operator buffer walk in R-102 is still outstanding;
@@ -1677,14 +2836,26 @@ occupied `<leader>sM` is now replaced in a Strudel buffer.
 buffer-local mapping, so it overrides conflicting global and buffer-local
 mappings while the Strudel buffer is active. `<leader>sg` is always the first
 set; there is no `<leader>sG` fallback. Capability-gated LSP mappings stay
-gated, and opt-in `ic`/`ac` text objects keep their non-clobbering policy.
+gated, and opt-in `ic` /`ac` text objects keep their non-clobbering policy.
 
 Recorded agent verification:
 
-- `NO_COLOR=1 tests/run.sh tests/unit/lsp_spec.lua tests/unit/metadata_spec.lua tests/ux/onboarding_spec.lua tests/unit/sidebar_spec.lua` — 446 passed, 1 failed in an intermediate run; the failure was an assertion comparing a raw `<leader>sM` record with the expanded left-hand side, not the override behavior. After the assertion fix, `NO_COLOR=1 tests/run.sh tests/unit/metadata_spec.lua tests/unit/lsp_spec.lua` passed 275/275.
-- The new `lsp_spec.lua` case proves an occupied `<leader>sg`, an occupied `<leader>se`, and a global `<leader>sg` are all overridden in the buffer and that no `<leader>sG` mapping is installed. The `metadata_spec.lua` case proves an occupied `<leader>sM` is replaced by the Strudel mapping.
-- `NO_COLOR=1 make verify` on 2026-12-17: 830 passed, 0 failed across 830 checks and 58/58 specs; Lua syntax, documentation coverage, health, and `git diff --check` all green.
-- No opt-in browser, server, network or install step entered the required gate. The operator check of this precedence in a real Strudel buffer is still outstanding.
+- `NO_COLOR=1 tests/run.sh tests/unit/lsp_spec.lua tests/unit/metadata_spec.lua tests/ux/onboarding_spec.lua tests/unit/sidebar_spec.lua`
+  — 446 passed, 1 failed in an intermediate run; the failure was an assertion
+  comparing a raw `<leader>sM` record with the expanded left-hand side, not the
+  override behavior. After the assertion fix,
+  `NO_COLOR=1 tests/run.sh tests/unit/metadata_spec.lua tests/unit/lsp_spec.lua`
+  passed 275/275.
+- The new `lsp_spec.lua` case proves an occupied `<leader>sg`, an occupied
+  `<leader>se`, and a global `<leader>sg` are all overridden in the buffer and
+  that no `<leader>sG` mapping is installed. The `metadata_spec.lua` case proves
+  an occupied `<leader>sM` is replaced by the Strudel mapping.
+- `NO_COLOR=1 make verify` on 2026-12-17: 830 passed, 0 failed across 830 checks
+  and 58/58 specs; Lua syntax, documentation coverage, health, and
+  `git diff --check` all green.
+- No opt-in browser, server, network or install step entered the required gate.
+  The operator check of this precedence in a real Strudel buffer is still
+  outstanding.
 
 ## Definition of done for test coverage
 
@@ -1692,28 +2863,72 @@ Checked items are covered by local deterministic gates in the current tree.
 Unchecked items require an external opt-in run or cover behavior that is
 documented but outside the deterministic harness.
 
-- [x] All required CI jobs pass on Linux and macOS with Neovim 0.11 and stable, Node 24; run 46315070324 passed at candidate commit `670e07a`, while Node 26 is opt-in and Windows is excluded.
+- [x] All required CI jobs pass on Linux and macOS with Neovim 0.11 and stable,
+      Node 24; run 46315070324 passed at candidate commit `670e07a`, while Node
+      26 is opt-in and Windows is excluded.
 - [x] Fake LSP pins the published-v1 contract and exact three settings keys.
-- [x] Config `config_version` migration/reload and protocol `strdl/1` handshake, version reporting, and unknown-version rejection are covered.
-- [x] Fake headless engine covers consent denial with no gesture before grant, `start`/`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup, bounded reconnect with reason-bearing status/log payloads, full handshake health output, helper-side reattach, unavailable-engine failure, `strudel.log` bridging, latest-wins eval, and error/log events without a browser; visual/I-O methods remain out of WP3 scope.
-- [x] Image-only visuals are covered by default-run fake-based Lua and helper specs: widget detection, fast-event `visual_image` handling, successful inline placement, zero text extmarks, one notice and zero visuals on failure, and cleanup. The helper's native stream is a transport-only pump.
-- [x] The opt-in `make real-engine-inline` check verifies real canvas PNG paths including `_animate`; `:StrdlVisual on|off|toggle` is checked for visual gating, and the retired `:StrdlVisualStop`/`Summary`/`Snapshot` commands are checked as guidance-only no-ops. No window, layout, backend fallback, text summary, or snapshot path exists to test.
+- [x] Config `config_version` migration/reload and protocol `strdl/1` handshake,
+      version reporting, and unknown-version rejection are covered.
+- [x] Fake headless engine covers consent denial with no gesture before grant,
+      `start` /`quit`/`connect`/`disconnect` transitions, `VimLeavePre` cleanup,
+      bounded reconnect with reason-bearing status/log payloads, full handshake
+      health output, helper-side reattach, unavailable-engine failure,
+      `strudel.log` bridging, latest-wins eval, and error/log events without a
+      browser; visual/I-O methods remain out of WP3 scope.
+- [x] Image-only visuals are covered by default-run fake-based Lua and helper
+      specs: widget detection, fast-event `visual_image` handling, successful
+      inline placement, zero text extmarks, one notice and zero visuals on
+      failure, and cleanup. The helper's native stream is a transport-only pump.
+- [x] The opt-in `make real-engine-inline` check verifies real canvas PNG paths
+      including `_animate`; `:StrdlVisual on|off|toggle` is checked for visual
+      gating, and the retired `:StrdlVisualStop` /`Summary`/`Snapshot` commands
+      are checked as guidance-only no-ops. No window, layout, backend fallback,
+      text summary, or snapshot path exists to test.
 - On 2026-12-09, after the image-only removal, `NO_COLOR=1 make check` passed
   293/293 across 40 specs, `NO_COLOR=1 make verify` passed, helper tests passed
   56 checks, and `make real-engine-inline` recorded `PASS: 1 pattern batches
   from the real hidden engine` plus `PASS: 9 inline images, including
   real-canvas _animate frames`. No `visual_geometry` events remain.
-- [x] Telescope extension is tested with a stub and the `vim.ui.select` fallback is tested separately with identical default/insert/preview actions.
-- [x] Snippet discovery metadata, session-scoped trust warnings and explicit acceptance, local sample roots, and insert/undo semantics are covered, including assertions that picking never auto-evaluates.
-- [x] Project config precedence (`setup()` > project config > defaults), data-only enforcement, unsupported-version handling, and recents/favorites opt-out are covered.
-- [x] Eval composition, safety, `bufnr` targeting, bounded history, `refresh_only` skip notice, auto-eval cancellation, and all five versioned `User` autocommands are covered.
-- [x] Opt-in real hidden-Chromium verification covers no-autostart evaluation, client-visible stop cancellation, and the panic mute/stop/hush sequence; Lua barrier ordering remains covered by deterministic fakes. This closes WP5's integration boundary.
-- [x] Opt-in real Telescope verification and pinned-parser active highlighting pass locally; interactive key mappings remain a manual check. This closes WP6's integration boundary.
-- [x] Log levels/redaction, strict control ordering, backpressure, status schema, `perf`, and `health_report` are covered.
-- [x] WAV/PNG/event export and opt-in fake OSC/MIDI are covered with no network access.
-- [x] Tutorial, dashboard, optional text objects, statusline format, and history presentation are covered by the dedicated `ux` layer (`tests/ux/onboarding_spec.lua`, `statusline_spec.lua`). Glossary/troubleshooting prose and `commentstring = '//'` after snippet insertion remain covered by documentation-consistency and workspace specs.
-- [x] Session persistence under `stdpath('data')` with opt-in `session.persist`, explicit `strdl.session.save()`, named-session isolation, no browser-profile persistence, and simulated `VimLeavePre` cleanup are covered by the dedicated `session` layer with a stubbed data directory and the noop provider.
-- [x] Health distinguishes missing components, reports versions/consent, and states that no visible browser window is expected.
-- [x] Performance budgets are measured with the local advisory procedure and reported without gating required CI; an opt-in real-engine frame burst/heavy-eval/metrics check also passed.
-- [x] Real server, real hidden browser, real Telescope, and hidden-engine performance/control/Hydra checks are documented as opt-in and excluded from required CI. Real WAV export and fake-peer I/O checks are implemented and recorded above; audible output remains an operator verdict. Node 26 has an advisory CI job, not a required one.
+- [x] Telescope extension is tested with a stub and the `vim.ui.select` fallback
+      is tested separately with identical default/insert/preview actions.
+- [x] Snippet discovery metadata, session-scoped trust warnings and explicit
+      acceptance, local sample roots, and insert/undo semantics are covered,
+      including assertions that picking never auto-evaluates.
+- [x] Project config precedence (`setup()` > project config > defaults),
+      data-only enforcement, unsupported-version handling, and recents/favorites
+      opt-out are covered.
+- [x] Eval composition, safety, `bufnr` targeting, bounded history,
+      `refresh_only` skip notice, auto-eval cancellation, and all five versioned
+      `User` autocommands are covered.
+- [x] Opt-in real hidden-Chromium verification covers no-autostart evaluation,
+      client-visible stop cancellation, and the panic mute/stop/hush sequence;
+      Lua barrier ordering remains covered by deterministic fakes. This closes
+      WP5's integration boundary.
+- [x] Opt-in real Telescope verification and pinned-parser active highlighting
+      pass locally; interactive key mappings remain a manual check. This closes
+      WP6's integration boundary.
+- [x] Log levels/redaction, strict control ordering, backpressure, status
+      schema, `perf`, and `health_report` are covered.
+- [x] WAV/PNG/event export and opt-in fake OSC/MIDI are covered with no network
+      access.
+- [x] Tutorial, dashboard, optional text objects, statusline format, and history
+      presentation are covered by the dedicated `ux` layer
+      (`tests/ux/onboarding_spec.lua`, `statusline_spec.lua`).
+      Glossary/troubleshooting prose and `commentstring = '//'` after snippet
+      insertion remain covered by documentation-consistency and workspace specs.
+- [x] Session persistence under `stdpath('data')` with opt-in `session.persist`,
+      explicit `strdl.session.save()`, named-session isolation, no
+      browser-profile persistence, and simulated `VimLeavePre` cleanup are
+      covered by the dedicated `session` layer with a stubbed data directory and
+      the noop provider.
+- [x] Health distinguishes missing components, reports versions/consent, and
+      states that no visible browser window is expected.
+- [x] Performance budgets are measured with the local advisory procedure and
+      reported without gating required CI; an opt-in real-engine frame
+      burst/heavy-eval/metrics check also passed.
+- [x] Real server, real hidden browser, real Telescope, and hidden-engine
+      performance/control/Hydra checks are documented as opt-in and excluded
+      from required CI. Real WAV export and fake-peer I/O checks are implemented
+      and recorded above; audible output remains an operator verdict. Node 26
+      has an advisory CI job, not a required one.
 - [x] No test sends data to an external service and no telemetry is emitted.

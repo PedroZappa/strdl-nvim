@@ -12,7 +12,8 @@
 - **Canonical command contract:**
   [`docs/PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5 (command registry and eval
   policy) and the API mapping table in that section.
-- **In-editor reference:** [`doc/strdl.txt`](../doc/strdl.txt) `*strdl-commands*`.
+- **In-editor reference:** [`doc/strdl.txt`](../doc/strdl.txt)
+  `*strdl-commands*`.
 - **Guided usage:** [`docs/USER_MANUAL.md`](USER_MANUAL.md) and
   [`README.md`](../README.md).
 - **Not counted here:** `:Telescope strdl snippets` / `:Telescope strdl samples`
@@ -86,7 +87,8 @@ surface exactly.
 
 ### 3.5 Visual output
 
-Visuals are image-only inline per ADR-0044 (superseding ADR-0041's renderer choice): `vim.ui.img` renders real
+Visuals are image-only inline per ADR-0044 (superseding ADR-0041's renderer
+choice): `vim.ui.img` renders real
 `@strudel/draw` canvas PNG frames emitted during evaluation of code with
 graphics calls. There are no windows, layouts, source pickers, text renderers,
 or fallbacks. Inline visuals are off by default, so evaluation is audio-only
@@ -147,15 +149,15 @@ code with graphics calls.
 
 The apparent overlaps, and why they are not redundant:
 
-- **`:Strdl` / `:StrdlInfo` / `:StrdlTutorial`** are three different read-only
+- **`:Strdl` / `:StrdlInfo` / `:StrdlTutorial` ** are three different read-only
   products: a navigable dashboard, a one-shot state snapshot, and a guided
   lesson buffer. Their content overlaps but their jobs do not.
-- **`:StrdlStart` vs `:StrdlConnect`** are different state transitions: Start
+- **`:StrdlStart` vs `:StrdlConnect` ** are different state transitions: Start
   owns and initializes a fresh helper/Chromium; Connect attaches to a running
   session and owns one only if none exists. **`:StrdlQuit` vs
-  `:StrdlDisconnect`** are likewise different: Quit kills owned processes;
+  `:StrdlDisconnect` ** are likewise different: Quit kills owned processes;
   Disconnect detaches and keeps the helper for reattachment.
-- **`:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic`** are not four
+- **`:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` ** are not four
   spellings of "stop": they differ in phase preservation, pattern cleanup, and
   whether mute and pending-work cancellation are part of the operation. Panic
   is the documented safety barrier.
@@ -179,11 +181,13 @@ documented muscle memory, not runtime capability.
 
 ## 5. Verification
 
-- Source: all 39 `define('Strdl…')` entries and their `opts.desc` values read from
+- Source: all 39 `define('Strdl…')` entries and their `opts.desc` values read
+  from
   `lua/strdl/commands.lua`; API targets checked in `lua/strdl/api.lua`.
 - Runtime: a headless Neovim session with `tests/minimal_init.lua`
   enumerated exactly 39 `Strdl*` commands, matching the source definitions.
-- Keymap/API separation checked in `lua/strdl/keymaps.lua` and `lua/strdl/init.lua`.
+- Keymap/API separation checked in `lua/strdl/keymaps.lua` and
+  `lua/strdl/init.lua`.
 - `make check` passed: at the time 148 Lua files parsed cleanly and 451/451
   checks passed across 53 specs; the current gate parses 161 Lua files and runs
   836/836 checks across 58 specs. Tracked-file whitespace was clean.

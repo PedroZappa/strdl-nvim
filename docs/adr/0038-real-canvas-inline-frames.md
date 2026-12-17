@@ -2,7 +2,8 @@
 
 - **Status:** Accepted (2026-12-09). Default changed later the same day by the
   ADR-0036 amendment: `image.nvim` is enabled by default when available, and a
-  rendered pixel frame suppresses the ASCII frame for that widget. Supersedes only the geometry-only /
+  rendered pixel frame suppresses the ASCII frame for that widget. Supersedes
+  only the geometry-only /
   no-canvas-capture constraint of ADR-0036; the ADR-0036 backend decision
   (`image.nvim`) is unchanged. Implementation phases are tracked in
   [`../REAL_CANVAS_INLINE_PLAN.md`](../REAL_CANVAS_INLINE_PLAN.md).
@@ -38,7 +39,7 @@ Two gaps remain:
 The user approved on 2026-12-09: (a) pursuing real-canvas inline frames, (b)
 keeping `image.nvim` as the only opt-in backend, and (c) adding `_animate` as
 the new draw-backed widget. The locally installed Neovim is 0.12.6 and reports
-`vim.ui.img = false`, so a `vim.ui.img`/Kitty backend is not available here and
+`vim.ui.img = false`, so a `vim.ui.img` /Kitty backend is not available here and
 remains deferred.
 
 **[Inference, not executed]** calling upstream painters on a hidden offscreen
@@ -84,7 +85,7 @@ real hidden-engine check before any parity claim.
 
 - **Keep geometry replay only:** no new code and no backend requirement, but
   `animate` is impossible and pixel parity stays incomplete (ADR-0033/0035).
-- **Capture Strudel's shared DOM canvas via `captureFrame()`:** rejected as in
+- **Capture Strudel's shared DOM canvas via `captureFrame()` :** rejected as in
   ADR-0035 — it composites all widgets and cannot select one deterministically.
 - **`vim.ui.img` / Kitty inline placements:** rejected for now — unavailable on
   the installed Neovim 0.12.6, deferred by ADR-0036, and a separate ADR.
@@ -126,8 +127,10 @@ real hidden-engine check before any parity claim.
 ## Related decisions
 
 - [ADR-0013](0013-versioned-helper-protocol.md) — `strdl/1` envelopes.
-- [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory budgets.
+- [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory
+  budgets.
 - [ADR-0033](0033-inline-visual-parity-contract.md) — native-text baseline.
 - [ADR-0035](0035-upstream-geometry-feed.md) — bounded geometry feed.
 - [ADR-0036](0036-image-backed-inline-widgets.md) — image.nvim opt-in backend.
-- [`../INLINE_LOOK_PARITY_PLAN.md`](../INLINE_LOOK_PARITY_PLAN.md) — widget contract.
+- [`../INLINE_LOOK_PARITY_PLAN.md`](../INLINE_LOOK_PARITY_PLAN.md) — widget
+  contract.

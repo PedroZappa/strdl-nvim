@@ -32,7 +32,8 @@ failures: E021 fed chord symbols to `note()`, which Strudel reads as the very
 high note `G7` plus three invalid notes, and E034 did the same through a
 variable with a low gain, so no chord sounded. Both cases now use
 `.voicing().s("sawtooth")` with an audible gain. The opt-in
-[`CHORD_AUDIO_PARITY_MANUAL.md`](CHORD_AUDIO_PARITY_MANUAL.md) walk covers those cases
+[`CHORD_AUDIO_PARITY_MANUAL.md`](CHORD_AUDIO_PARITY_MANUAL.md) walk covers those
+cases
 and their adjacent T3/T4 cases with sound checks as well as marks.
 
 ## 2. Tiers
@@ -59,14 +60,16 @@ Each case's printed steps are also embedded as comments in the temporary
 
 1. Neovim 0.11+ with the plugin on the runtime path. `:checkhealth strdl`
    confirms the runtime and visual state.
-2. Local helper dependencies and vendored Strudel assets. `scripts/visual-session.sh`
+2. Local helper dependencies and vendored Strudel assets.
+   `scripts/visual-session.sh`
    refuses to start when they are missing; run `make install-runtime` only with
    explicit approval, because it modifies the checkout and may use the network.
 3. A local Chromium executable discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
 4. Audio consent is granted by default and the opening evaluation is
    refresh-only; it still feeds `pattern_events`, so marks move. If a case shows
-   no marks at all, run `:StrdlEval` once to start a set before recording `skip`.
+   no marks at all, run `:StrdlEval` once to start a set before recording
+   `skip`.
 
 A missing backend gives one non-modal notice and no images; it does not block
 source extmarks. Record an environment limitation as `skip`, not `fail`.
@@ -132,8 +135,10 @@ human verdict as a pass condition.
 
 ## 6. Triage
 
-- **No marks at all:** run `:StrdlEval` to start a set (audio is already granted),
-  then probe again. Empty still means the native stream or the `StrdlEvalPre` anchor
+- **No marks at all:** run `:StrdlEval` to start a set (audio is already
+  granted),
+  then probe again. Empty still means the native stream or the `StrdlEvalPre`
+  anchor
   is missing; record `skip` for an environment issue, `fail` for a healthy
   runtime that emits no events.
 - **Mark on a repeat count, divisor or sample argument:** `selectMiniLocation`
@@ -155,7 +160,8 @@ human verdict as a pass condition.
   bound; an out-of-cap pattern is a case design issue, not a placement bug.
 - **Marks drift after edit or scroll without an insertion:** lifecycle or
   extmark anchoring regressed; note the reported rows before and after.
-- **Stale marks after `:StrdlVisual off`:** the gate did not clear the provider;
+- **Stale marks after `:StrdlVisual off` :** the gate did not clear the
+  provider;
   note the probe count while visuals were off.
 
 ## 7. Relationship to other checks

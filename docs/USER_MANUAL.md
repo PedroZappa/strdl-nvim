@@ -1,6 +1,7 @@
 # strdl.nvim User Manual
 
-A practical guide to using `strdl.nvim` for [Strudel](https://codeberg.org/uzu/strudel)
+A practical guide to using `strdl.nvim` for
+[Strudel](https://codeberg.org/uzu/strudel)
 live coding in Neovim. This manual explains how the pieces fit together and how
 to use them in a real set. For the authoritative in-editor reference, see
 [`:help strdl.txt`](../doc/strdl.txt) and the
@@ -47,7 +48,8 @@ layers work together:
 The layers degrade independently. If the runtime cannot start, editing,
 highlighting, and LSP still work. If `vim.ui.img` cannot render, one notice is
 shown, no visual is drawn, and audio still works. If Telescope is not installed,
-the built-in fallback picker is used. There is no visible browser window in the normal workflow, and
+the built-in fallback picker is used. There is no visible browser window in the
+normal workflow, and
 there is no hidden "synced composition buffer": every evaluation carries an
 explicit buffer number.
 
@@ -171,7 +173,8 @@ Hydra assets are vendored locally as well.
 
 Health reports Neovim and ABI versions, parser/query status, Node/npm and
 server versions, LSP attach state, helper and Chromium candidates, runtime
-state, consent state, vim.ui.img availability and setup guidance, Telescope availability, snippet
+state, consent state, vim.ui.img availability and setup guidance, Telescope
+availability, snippet
 directories, project config validity, and plugin conflicts. After a successful
 `:StrdlStart`, it also prints the entire negotiated `strdl/1` handshake:
 helper version, protocol version, bundled `@strudel` package versions,
@@ -248,11 +251,13 @@ strdl` and its sub-tags resolve.
 
 Open `:StrdlTutorial` any time for the built-in command and shortcut
 cheatsheet, which covers every `:Strdl` command, the default `<leader>s*`
-mappings and the opt-in `ic`/`ac` text objects. Sidebar keys are not duplicated
-there; `?` in the sidebar shows the full sidebar key list. The one-command `:StrdlGo` first
+mappings and the opt-in `ic` /`ac` text objects. Sidebar keys are not duplicated
+there; `?` in the sidebar shows the full sidebar key list. The one-command
+`:StrdlGo` first
 set is mapped to `<leader>sg`. The sidebar's
 Tutorial row opens the same cheatsheet in a float. Run bare `:Strdl` for a
-dashboard of the current session, consent, and visual state. The dashboard color-codes headings, field labels, commands, and status
+dashboard of the current session, consent, and visual state. The dashboard
+color-codes headings, field labels, commands, and status
 values (`StrdlDashboard*` highlight groups); override any group to match your
 colorscheme.
 
@@ -296,7 +301,7 @@ formatting, monikers, or pull diagnostics from the server. Completion uses
 Neovim's built-in omnifunc (`<C-x><C-o>`); `<C-s>` invokes signature help. The
 published server advertises only `.` as a completion trigger character, so
 built-in autocompletion appears after a dot (for example `note("bd").`), not on
-every keystroke. There is no bundled `nvim-cmp`/`blink` engine; install one in
+every keystroke. There is no bundled `nvim-cmp` /`blink` engine; install one in
 your own config if you want fuzzy completion-on-typing.
 Conventional LSP bindings are used where possible. The plugin adds buffer-local,
 capability-gated mappings for `K` (hover) and `gd` (definition). Neovim 0.11+
@@ -379,7 +384,7 @@ Strudel's own editor evaluates the whole document, so `buffer` is the safe
 default and uses `should_hush = true`: it replaces current patterns and clears
 named `$:` patterns. Fragments (`node`, `line`, `selection`, `auto`) use
 `should_hush = false` so named patterns are not wiped. With
-`runtime.eval.fragment_context = 'definitions'`, top-level `const`/`let`/
+`runtime.eval.fragment_context = 'definitions'`, top-level `const` /`let`/
 `function` and `import` declarations are prepended to the fragment so
 identifiers resolve. If composing a fragment is unsafe, evaluation falls back
 to whole-buffer evaluation with a non-modal warning.
@@ -491,7 +496,8 @@ keypress after `:StrdlStart` reaches ready; they do not fabricate a gesture.
 
 ## 8. Visuals inside Neovim
 
-Visuals are image-only and inline under [ADR-0041](adr/0041-image-only-inline-visuals.md).
+Visuals are image-only and inline under
+[ADR-0041](adr/0041-image-only-inline-visuals.md).
 There are no `strdl://visual/*` windows, no `strdl-visual` buffers, no layouts,
 no draw/hydra/native source pickers, and no ASCII or native text renderer.
 
@@ -534,7 +540,8 @@ own image sends in tmux DCS passthrough and adds the pane's `#{pane_left}` /
 `#{pane_top}` offset so placements land inside the Neovim pane. Neovim's own
 support probe cannot see through tmux, so `make real-native-img` validates the
 wrapped path there instead. If a stale image from an earlier session remains in
-the outer terminal, restart the tmux pane or run `:lua vim.ui.img.del(math.huge)`
+the outer terminal, restart the tmux pane or run
+`:lua vim.ui.img.del(math.huge)`
 once; the latter also clears images belonging to other programs.
 
 If Neovim is older than 0.13, the terminal is unsupported, visuals are disabled,
@@ -555,7 +562,8 @@ no Hydra visual surface in Neovim.
   no PNG, and produce no text summary.
 - `strdl.visual.show/stop/summary/snapshot/visibility` are retired the same way.
 - `strdl.visual.status()` reports `{ enable, backend, session, image }`.
-- Inline images are cleared on stop, disconnect, `:StrdlQuit`, and `VimLeavePre`.
+- Inline images are cleared on stop, disconnect, `:StrdlQuit`, and
+  `VimLeavePre`.
 - `:StrdlExportPng [path]` remains a separate explicit export under
   `runtime.io.export.png`; it is not a visual snapshot.
 
@@ -600,10 +608,12 @@ signal. An explicit
 `id` in the call is respected. `thickness`, `speed` and `smear` are accepted but
 are no-ops: the widget renders a fresh 200×200 snapshot on each frame, so it
 cannot shift old bars left by `speed` pixels or fade them with `smear` the way
-upstream's waterfall and fscope trail do. The silent baseline uses the configured
-colour and `pos` (white at 0.75 by default). On 2026-12-11 `make real-spectrum-matrix`
+upstream's waterfall and fscope trail do. The silent baseline uses the
+configured
+colour and `pos` (white at 0.75 by default). On 2026-12-11
+`make real-spectrum-matrix`
 printed `PASS: 15 spectrum settings cases rendered`: the default baseline hash
-`a9568a21ec58` was identical for `min`/`max`, `scale`, `lean`, `thickness`,
+`a9568a21ec58` was identical for `min` /`max`, `scale`, `lean`, `thickness`,
 `speed`, `smear` and invalid-value cases, while `pos` (`4f544d080dec`) and the
 colour cases differed (`6cf05917ca13` red, `daecac43e75b` green,
 `b8e4e4ba57a7` combined yellow); that is measured evidence that the baseline
@@ -627,7 +637,8 @@ because each call already has its own captured pattern. On 2026-12-12
 `make real-spiral-matrix` printed `PASS: 18 spiral settings cases rendered`,
 with option-driven PNG differences for geometry, colours and combined settings
 and an identical frame for `steady`; `make spiral-parity` is a progressive
-human walk; see [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md). For a progressive human walk
+human walk; see [`SPIRAL_PARITY_MANUAL.md`](SPIRAL_PARITY_MANUAL.md). For a
+progressive human walk
 that escalates from one frame to stress, use `make pianoroll-parity`; see
 [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md). For an exhaustive
 human check of every 1–5 widget combination, use `make visual-matrix`; see
@@ -769,37 +780,65 @@ disable writing them.
 
 The sidebar is enabled by default. Run `:StrdlSidebar` to open the right-hand
 `strdl://sidebar` as a normal vertical split; set
-`reference.sidebar.enable = false` in `setup()` if you want to disable it. It is resizable with `:vertical resize 52`, `<C-w>>`/`<C-w><`, dragging the split border or the sidebar's own left edge, mouse
-drags, or `+`/`-` while the cursor is in the sidebar. Widths below 36 columns are clamped so tab titles stay whole in at most two rows and single-column reference entries never wrap; the same bound applies to `setup()` and live resizing. `:StrdlSidebar` leaves the cursor in the sidebar when it opens: the Reference section starts on its first category folder, skipping the tab row and headings, while other sections keep the cursor on the active tab. The `strdl.sidebar.open()` API still keeps focus in the calling window, and `strdl.sidebar.focus()` moves it explicitly. Hover and preview floats never take focus. Clicking another window while the
+`reference.sidebar.enable = false` in `setup()` if you want to disable it. It is
+resizable with `:vertical resize 52`, `<C-w>>` /`<C-w><`, dragging the split
+border or the sidebar's own left edge, mouse
+drags, or `+` /`-` while the cursor is in the sidebar. Widths below 36 columns
+are clamped so tab titles stay whole in at most two rows and single-column
+reference entries never wrap; the same bound applies to `setup()` and live
+resizing. `:StrdlSidebar` leaves the cursor in the sidebar when it opens: the
+Reference section starts on its first category folder, skipping the tab row and
+headings, while other sections keep the cursor on the active tab. The
+`strdl.sidebar.open()` API still keeps focus in the calling window, and
+`strdl.sidebar.focus()` moves it explicitly. Hover and preview floats never take
+focus. Clicking another window while the
 sidebar holds the cursor still moves focus and the cursor to the clicked line,
-as it does anywhere else in Neovim. It needs no third-party plugin. When nvim-web-devicons is already installed, Patterns file rows and Reference method rows use its icons and highlight colours; otherwise the built-in text icons are shown. Folder rows use a folder icon (a devicons `folder` override when present, otherwise the built-in glyph). The default width is 54 columns so the
-whole tab row fits on one line; narrower widths wrap the five titles into at most two rows, splitting only between titles, and a separator line divides the header from the section content. On the Reference tab the `## Current` row and a second separator stay pinned with the tab rows, so only the catalogue below that separator scrolls. `<Down>`/`j` and `<Up>`/`k` jump to the next or previous useful row in every
-section, skipping blank lines, the header separator, `##` titles, and the Settings group labels (`runtime:`, `visual:`); in
-Reference the first stop below the header is the Controls folder (the pinned Current row is skipped), and `k` from
+as it does anywhere else in Neovim. It needs no third-party plugin. When
+nvim-web-devicons is already installed, Patterns file rows and Reference method
+rows use its icons and highlight colours; otherwise the built-in text icons are
+shown. Folder rows use a folder icon (a devicons `folder` override when present,
+otherwise the built-in glyph). The default width is 54 columns so the
+whole tab row fits on one line; narrower widths wrap the five titles into at
+most two rows, splitting only between titles, and a separator line divides the
+header from the section content. On the Reference tab the `## Current` row and a
+second separator stay pinned with the tab rows, so only the catalogue below that
+separator scrolls. `<Down>` /`j` and `<Up>` /`k` jump to the next or previous
+useful row in every
+section, skipping blank lines, the header separator, `##` titles, and the
+Settings group labels (`runtime:`, `visual:`); in
+Reference the first stop below the header is the Controls folder (the pinned
+Current row is skipped), and `k` from
 there returns to the header. `G` jumps to the last useful row instead of the
 buffer end; a row near the bottom is centred so it stays above the pinned
 footer, which keeps the `Press ? for help` hint visible at any
 sidebar height. Switching
-sections (by tab click, `1`-`5`, `<Tab>`/`<S-Tab>` or `<`/`>`) starts the cursor
+sections (by tab click, `1` -`5`, `<Tab>` /`<S-Tab>` or `<` /`>`) starts the
+cursor
 at the tab row of the newly opened tab, in both directions, except Reference
 which starts on its first category folder. A clickable tab row switches between
 five sections:
 
-- `patterns` — trusted `.strudel`/`.strdl` files under the workspace root and
+- `patterns` — trusted `.strudel` /`.strdl` files under the workspace root and
   configured snippet roots; folders are prefixed by a folder icon and fold with
-  `<CR>`/`o`, `h`, and `l`. `<CR>` on a file opens it without evaluating it.
+  `<CR>` /`o`, `h`, and `l`. `<CR>` on a file opens it without evaluating it.
   `p` or `P` previews the file under the cursor in a non-focusing float that
   follows the cursor as you move with the arrow keys; press it again to close.
 - `sounds` — local sample files from `workspace.sample_root`, a small offline
   synth list, and the network sample maps registered by the hidden page (the
   sidebar displays them but never fetches them).
-- `reference` — Current, Reference, and Resources. Current stays pinned at the top with the tab row, closed off by a separator before the scrollable catalogue. Every Controls,
-  Pattern, Samples, Signal, Tonal, Visual and Web Audio method is listed; nothing
+- `reference` — Current, Reference, and Resources. Current stays pinned at the
+  top with the tab row, closed off by a separator before the scrollable
+  catalogue. Every Controls,
+  Pattern, Samples, Signal, Tonal, Visual and Web Audio method is listed;
+  nothing
   is omitted. Visual covers the seven inline graphics calls plus the upstream
   `draw` methods `pianoroll`, `pitchwheel`, `spiral` and `wordfall`; those are
-  REPL visuals, so use the `_`-prefixed calls for inline frames. Categories start closed, are prefixed by a folder
-  icon, and use the same `<CR>`/`o`, `h`, and `l` keys as pattern folders. Method
-  rows show an icon and the name. Hovering previews the full method doc in a float; `<CR>` opens
+  REPL visuals, so use the `_` -prefixed calls for inline frames. Categories
+  start closed, are prefixed by a folder
+  icon, and use the same `<CR>` /`o`, `h`, and `l` keys as pattern folders.
+  Method
+  rows show an icon and the name. Hovering previews the full method doc in a
+  float; `<CR>` opens
   that doc in the code window, `i` inserts its first example at the code cursor
   as one undo block (no evaluation); for a method with no example it appends a
   minimal chain call built from the argument types. Local resource guides
@@ -810,22 +849,39 @@ five sections:
   names and synonyms with case-insensitive fuzzy (in-order character) matching;
   categories with matches open while the filter is active and close again when
   it is cleared, leaving stored folds unchanged;
-  the active filter row is skipped by `j`/`k`; Enter keeps the query, Enter without edits clears it, and Esc or `<C-c>`
+  the active filter row is skipped by `j` /`k`; Enter keeps the query, Enter
+  without edits clears it, and Esc or `<C-c>`
   cancels it, restoring the query active before the prompt or, after a clear,
-  the last query cleared by an unedited Enter. Float text wraps to fit; titles and `##` sub headings are coloured. Entry tags are coloured and right-aligned on the title line when they fit, `Synonyms:` is followed by a blank line, and in `## Arguments` keys and value types are coloured while descriptions stay plain, with another blank line before `Returns`. Example floats and the `## Examples` sections of detail, hover, and popup floats use the pinned Strudel Tree-sitter parser for syntax highlighting when it is available and stay plain text when it is not. Strudel examples with several chained methods are formatted one method per line and never split inside a call or a quoted string. Labelled fields in every float (`Config path:`, `Type:`, `Current:`, `Synonyms:`, `source:`, `Waveform:`, `Alias:`, `Path:`, `Command:`) colour only the label with the same overridable `StrdlConsoleKey` group used by sidebar key rows; values stay plain, typed arguments keep their own key/type groups, and a label wrapped alone on its line is still coloured. The local guides
+  the last query cleared by an unedited Enter. Float text wraps to fit; titles
+  and `##` sub headings are coloured. Entry tags are coloured and right-aligned
+  on the title line when they fit, `Synonyms:` is followed by a blank line, and
+  in `## Arguments` keys and value types are coloured while descriptions stay
+  plain, with another blank line before `Returns`. Example floats and the
+  `## Examples` sections of detail, hover, and popup floats use the pinned
+  Strudel Tree-sitter parser for syntax highlighting when it is available and
+  stay plain text when it is not. Strudel examples with several chained methods
+  are formatted one method per line and never split inside a call or a quoted
+  string. Labelled fields in every float (`Config path:`, `Type:`, `Current:`,
+  `Synonyms:`, `source:`, `Waveform:`, `Alias:`, `Path:`, `Command:`) colour
+  only the label with the same overridable `StrdlConsoleKey` group used by
+  sidebar key rows; values stay plain, typed arguments keep their own key/type
+  groups, and a label wrapped alone on its line is still coloured. The local
+  guides
   colour their title, numbered steps, commands, widget calls, dotted config keys
   and quoted literals so the technical tokens are easy to pick out from prose;
   `<leader>` shortcuts are coloured as whole sequences such as `<leader>sE`,
   not just the prefix. The info and dashboard guides colour their titles, field
   labels and key hints.
-  Map, synth and file-preview floats colour their key hints, the filter and value
+  Map, synth and file-preview floats colour their key hints, the filter and
+  value
   prompts colour their border titles, and the audio/choice picker colours its
   key legend.
 - `console` — status, the Live set (state, provider, consent, session, attached,
   evaluating, auto-eval, visuals, muted and bounded recent evaluations), recent
   logs, advisory counters, and event schemas; keys in each subsection are
   coloured and event schemas appear one per line. The Live set refreshes itself
-  on runtime status changes, on a save-triggered eval and when auto-eval, visuals
+  on runtime status changes, on a save-triggered eval and when auto-eval,
+  visuals
   or mute are toggled. `R` refreshes it.
 - `settings` — a config summary, the web REPL settings mirrored in three groups
   (`Audio`, `Editor`, `Behaviour`), plugin-only editable settings,
@@ -845,16 +901,17 @@ five sections:
   default_section, auto-eval mode and the read-only audio engine target — open
   the same float picker with the current choice highlighted; only the three
   editable ones change config. The audio device row opens a float picker
-  of detected system outputs instead: `j`/`k`, arrows and the mouse move and
+  of detected system outputs instead: `j` /`k`, arrows and the mouse move and
   scroll the selection, `i` opens a filter row for incremental typing, `<CR>`
-  selects, and `Esc`/`q` cancel. `Default` clears the override, and an unmatched
+  selects, and `Esc` /`q` cancel. `Default` clears the override, and an
+  unmatched
   typed name is used verbatim. Outputs are
   discovered with local read-only commands (`pactl list sinks`, then `aplay -l`
   on Linux, `system_profiler SPAudioDataType` on macOS); no browser or network
   is involved, so the picker works with `runtime.enable = false`.
   Audio output device, maximum polyphony and multi-channel orbits are
   session-only `config.set` edits; the hidden engine receives them on the next
-  `hello`/`connect`, so a connected session keeps its current values until it
+  `hello` /`connect`, so a connected session keeps its current values until it
   reconnects. Event highlight, auto-completion, eval flash and auto-eval mode
   map to their existing plugin settings (auto-eval can only refresh a running
   set, never start one). Browser-only settings are labelled `(read-only)` and
@@ -884,27 +941,61 @@ five sections:
    shrunk by other windows. Resource guides open in the code window; `q` or
    `<Esc>` in a guide closes it and returns focus to the sidebar.
 
-Section headings (`## ...`) are highlighted; horizontal rules follow the sidebar's split-edge colour through the overridable `StrdlSidebarSeparator` group, and unselected tab titles use the muted, overridable `StrdlSidebarTabInactive` group while the active tab keeps `StrdlSidebarTab`. Switch tabs with `<Tab>` / `<S-Tab>`
-or `<` / `>` for next / previous section, or a mouse click on the tab row. Digits
+Section headings (`## ...`) are highlighted; horizontal rules follow the
+sidebar's split-edge colour through the overridable `StrdlSidebarSeparator`
+group, and unselected tab titles use the muted, overridable
+`StrdlSidebarTabInactive` group while the active tab keeps `StrdlSidebarTab`.
+Switch tabs with `<Tab>` / `<S-Tab>`
+or `<` / `>` for next / previous section, or a mouse click on the tab row.
+Digits
 are deliberately not tab shortcuts: with relative line numbers on, `5j` or `3k`
-jumps that many useful rows. On the top row, `<Left>` / `<Right>` select one tab at a time
+jumps that many useful rows. On the top row, `<Left>` / `<Right>` select one tab
+at a time
 (wrapping) without changing sections, and `<CR>` confirms the selection;
-elsewhere the arrows still move one character. Moving the cursor onto a reference method row opens an immediate LSP-style
+elsewhere the arrows still move one character. Moving the cursor onto a
+reference method row opens an immediate LSP-style
 markdown hover placed beside the left edge of the sidebar, not over it. For
 other rows press `K` to show their details:
 reference methods show their full description, parameters, aliases, and
 examples; patterns, sounds, resources, toggles, and settings show their own
 details. The hover never takes focus and closes when you leave the sidebar
 window or close the sidebar. `q` dismisses an open hover or preview float first;
-only a second `q` with no float open (or `<Esc>`) closes the sidebar. A dismissed
-float stays hidden through ordinary cursor movement, including `<Up>`/`<Down>`
-and `j`/`k`; press `K` to bring it back. `reference.sidebar.default_section`
-(default `reference`), `width`, `follow_cursor`, and `icons` are validated config keys. `follow_cursor` defaults to `true`: the Current row follows the word under the code cursor after a short debounce; set it to `false` to pin only through the API. Set `reference.sidebar.icons = false` to keep the built-in ASCII fallback glyphs even when nvim-web-devicons is installed; the toggle is also available in the settings section and applies on the next refresh. `relative_numbers` is a validated boolean key too, on by default: the sidebar shows relative line numbers that count only rows `j`/`k` visits, so a counted jump lands on the row with that number; layout rows show no number. `N` toggles them for the session. In a wide Reference layout `h` and `l` step between method columns; folder folding is `o` only, and `n` / `d` create a new file or folder in the current Patterns folder. The same toggle is an editable Settings row, and `strdl.sidebar.toggle_relative_numbers()` exposes it in Lua; none of these write a config file. The content split does not wrap rows, so the pinned header covers exactly the pinned buffer rows instead of letting Current appear again below it.
-`:StrdlSidebar <section>` opens the sidebar, switches tabs, and leaves the cursor
-in it. A small footer pinned to the bottom of the sidebar keeps `Press ? for help` in view in yellow above a separator like the header; on a short window the separator is dropped before the hint. Press `?` in the
-sidebar for a floating list of every implemented keybind with the keys highlighted;
-`q`, `<Esc>`, or a cursor move closes it. On a pattern row, `s` or `S` opens that file in a vertical split, while `<CR>`
-opens it in the code window; `q` there restores the buffer that was open, so closing a pattern never leaves the sidebar as the only split. On the Dashboard, Info and health, or Tutorial resource row, `s` or `S` opens that named scratch buffer in a vertical split. On Help reference, `s` or `S` opens the user manual in a vertical help split, while `<CR>` opens it without splitting. `<CR>` on Info and health, Dashboard or Tutorial opens that report in a guide float instead; `s` or `S` still opens the split. Neither key changes the sidebar width: the code area is split as you arranged it.
+only a second `q` with no float open (or `<Esc>`) closes the sidebar. A
+dismissed
+float stays hidden through ordinary cursor movement, including `<Up>` /`<Down>`
+and `j` /`k`; press `K` to bring it back. `reference.sidebar.default_section`
+(default `reference`), `width`, `follow_cursor`, and `icons` are validated
+config keys. `follow_cursor` defaults to `true`: the Current row follows the
+word under the code cursor after a short debounce; set it to `false` to pin only
+through the API. Set `reference.sidebar.icons = false` to keep the built-in
+ASCII fallback glyphs even when nvim-web-devicons is installed; the toggle is
+also available in the settings section and applies on the next refresh.
+`relative_numbers` is a validated boolean key too, on by default: the sidebar
+shows relative line numbers that count only rows `j` /`k` visits, so a counted
+jump lands on the row with that number; layout rows show no number. `N` toggles
+them for the session. In a wide Reference layout `h` and `l` step between method
+columns; folder folding is `o` only, and `n` / `d` create a new file or folder
+in the current Patterns folder. The same toggle is an editable Settings row, and
+`strdl.sidebar.toggle_relative_numbers()` exposes it in Lua; none of these write
+a config file. The content split does not wrap rows, so the pinned header covers
+exactly the pinned buffer rows instead of letting Current appear again below it.
+`:StrdlSidebar <section>` opens the sidebar, switches tabs, and leaves the
+cursor
+in it. A small footer pinned to the bottom of the sidebar keeps
+`Press ? for help` in view in yellow above a separator like the header; on a
+short window the separator is dropped before the hint. Press `?` in the
+sidebar for a floating list of every implemented keybind with the keys
+highlighted;
+`q`, `<Esc>`, or a cursor move closes it. On a pattern row, `s` or `S` opens
+that file in a vertical split, while `<CR>`
+opens it in the code window; `q` there restores the buffer that was open, so
+closing a pattern never leaves the sidebar as the only split. On the Dashboard,
+Info and health, or Tutorial resource row, `s` or `S` opens that named scratch
+buffer in a vertical split. On Help reference, `s` or `S` opens the user manual
+in a vertical help split, while `<CR>` opens it without splitting. `<CR>` on
+Info and health, Dashboard or Tutorial opens that report in a guide float
+instead; `s` or `S` still opens the split. Neither key changes the sidebar
+width: the code area is split as you arranged it.
 `:StrdlSidebar <word>` shows only a compact bottom-right popup with that
 word's reference detail; the full sidebar stays closed and the popup closes on
 cursor movement or `q` / `<Esc>` / `<CR>`. Use `strdl.sidebar.pin(word)` to set
@@ -916,9 +1007,10 @@ reference catalogue with Telescope, or with a built-in incremental fuzzy float
 picker when Telescope is not installed: type a query to narrow results while
 the preview shows method detail with the same key-label highlighting as the
 sidebar floats. Enter finishes filtering without closing the picker;
-`j`/`k` or `<Up>`/`<Down>` then scroll the results, `<CR>` shows the entry,
+`j` /`k` or `<Up>` /`<Down>` then scroll the results, `<CR>` shows the entry,
 and `<C-i>` inserts its first example at the cursor, or a generated chain call
-built from the argument types when the entry has no example. Snippet and sample pickers keep the
+built from the argument types when the entry has no example. Snippet and sample
+pickers keep the
 `vim.ui.select` fallback. See ADR-0043 and
 `docs/SIDEBAR_TABS_PLAN.md`.
 
@@ -957,7 +1049,7 @@ used. Quit/close releases configured peers.
 
 Validated audio knobs — `runtime.audio.max_polyphony` (16),
 `multi_channel_orbits` (`false`), `audio_device_name` (`false`), and
-`disable_worklets` (`false`) — are forwarded in `hello`/`connect` and applied
+`disable_worklets` (`false`) — are forwarded in `hello` /`connect` and applied
 only when the handshake reports `@strudel/web` 1.3.0 or newer. Older or
 unresolvable versions leave the engine configuration unchanged and emit an
 `audio_knobs_ignored` warning. `custom` and `noop` providers ignore them safely.
@@ -1109,7 +1201,7 @@ The complete, authoritative default schema and migration notes are in
 The LSP-related rows (`<leader>sh` through `<leader>sco`) are created only when
 the server advertises the corresponding method. Set `keymaps.enable = false` to
 suppress all default mappings, and `keymaps.textobjects = true` to enable the
-optional `ic`/`ac` comment text objects. Neovim's built-in `gd`, `grr`, and
+optional `ic` /`ac` comment text objects. Neovim's built-in `gd`, `grr`, and
 other `gr*` mappings are not overridden.
 
 ### 12.3 Lua API
@@ -1189,7 +1281,7 @@ with fields such as `state`, `session`, `provider`, `consent`, `attached`,
 `strdl/health_report/1`.
 
 `visual_image` is delivered through provider callbacks, not extra user
-autocommands. Helper-internal `pattern_events`/`visual_status`/
+autocommands. Helper-internal `pattern_events` /`visual_status`/
 `visual_visibility` events remain on the transport-only native stream and are
 not rendered.
 
@@ -1256,7 +1348,8 @@ pattern in `examples/hydra-demo.strudel`. The session exports `CHROMIUM_PATH`
 when a system browser is found and starts the hidden runtime automatically; it
 checks prerequisites but never installs or builds anything itself. Inside that
 session, run `:StrdlEnableAudio` for sound, then `:StrdlEval` on a pattern with
-a graphics call to see the inline image. If the runtime failed to start, the session
+a graphics call to see the inline image. If the runtime failed to start, the
+session
 prints the error instead of silently leaving evaluation unavailable.
 
 `tests/run.sh` is the authoritative test gate. Named layers are `all`, `unit`,
@@ -1308,13 +1401,16 @@ setup.
 
 - [README](../README.md) — overview, quick start, and command summary
 - [Vim help reference](../doc/strdl.txt) — authoritative in-editor reference
-- [Product and technical specification](../SPEC.md) — requirements and locked decisions
-- [Plugin skeleton and interface contracts](PLUGIN_SKELETON.md) — config schema, API, protocol
+- [Product and technical specification](../SPEC.md) — requirements and locked
+  decisions
+- [Plugin skeleton and interface contracts](PLUGIN_SKELETON.md) — config schema,
+  API, protocol
 - [Implementation plan](IMPLEMENTATION_PLAN.md) — completed work-package record
 - [Roadmap](ROADMAP.md) — future improvements and deferred work
 - [Test and CI plan](TEST_PLAN.md) — test architecture and gating policy
 - [Release notes and checklist](RELEASE.md) — release gates and compatibility
 - [Local development](LOCAL_DEVELOPMENT.md) — portable development setup
-- [Architecture decision records](adr/README.md) — design decisions and rationale
+- [Architecture decision records](adr/README.md) — design decisions and
+  rationale
 - [Changelog](../CHANGELOG.md) — user-visible changes
 - [Contributor and agent rules](../AGENTS.md) — repository workflow

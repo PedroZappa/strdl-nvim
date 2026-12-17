@@ -1,6 +1,7 @@
 # R-61 — real-canvas inline frames: implementation plan
 
-**Owner:** R-61 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md); design authority
+**Owner:** R-61 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+design authority
 [ADR-0038](adr/0038-real-canvas-inline-frames.md). Accepted for development on
 2026-12-09. Phases are sequential: do not start a phase until the previous
 phase's exit criteria are verified and recorded.
@@ -14,7 +15,7 @@ roadmap record is in
 R-61 design at the time; the current renderer is `vim.ui.img`.
 
 **Non-goals:** no visible browser, no new dependency, no pixel bytes in
-`strdl/1`, no change to the native-text default, no `vim.ui.img`/Kitty backend
+`strdl/1`, no change to the native-text default, no `vim.ui.img` /Kitty backend
 (ADR-0036 deferral), and no change to the managed `draw` window path.
 
 ## Mapping to the roadmap
@@ -34,7 +35,8 @@ R-61 design at the time; the current renderer is `vim.ui.img`.
 
 ## Phase 0 — Record the gate
 
-1. Mark ADR-0038 accepted and remove R-61's ADR-approval blocker; link this plan.
+1. Mark ADR-0038 accepted and remove R-61's ADR-approval blocker; link this
+   plan.
 
 **Exit:** status records updated; no implementation code written.
 
@@ -65,7 +67,7 @@ protocol change.
 **Files:** `lua/strdl/visual/runtime.lua`, `lua/strdl/visual/inline_image.lua`.
 No new config keys: reuse `visual.inline.image_backend` and `visual.image.fps`.
 
-1. `render_image` reads additive `width`/`height`/`source` and passes them to
+1. `render_image` reads additive `width` /`height`/`source` and passes them to
    `inline_image.render`, with aspect handling and the existing caps.
 2. Keep `image.nvim api.from_file(..., { inline = true })` bound to the source
    buffer/window; clear and replace per buffer; no buffer-line mutation.
@@ -86,7 +88,7 @@ inline-only, not a managed draw view.
    option-only call (no quoted pattern) while still producing a descriptor with
    label, options (notably `smear`), and `source_range`.
 2. In the hidden page, scope `document.querySelector('#test-canvas')` and
-   `requestAnimationFrame`/`cancelAnimationFrame` while invoking the pinned
+   `requestAnimationFrame` /`cancelAnimationFrame` while invoking the pinned
    `Pattern.animate`. Capture its frame callback instead of scheduling it; use
    a dedicated hidden canvas; drive the callback at `visual.image.fps` with
    `t = Math.round(time * 1000)` from the R-54 scheduler time so
@@ -94,7 +96,7 @@ inline-only, not a managed draw view.
    smear by reusing the canvas; restore all globals afterwards. Never touch
    playback state or the shared Strudel canvas.
 3. Add a bounded native `_animate` frame in `animation.lua` derived from
-   `x`/`y`/`w`/`h`/`angle`/`fill` event fields so the no-backend and
+   `x` /`y`/`w`/`h`/`angle`/`fill` event fields so the no-backend and
    `reduce_motion` paths still render something; do not claim pixel fidelity.
 4. Clear the canvas and image on eval, stop, disconnect, and `VimLeavePre`.
 
@@ -119,11 +121,12 @@ document claims unimplemented parity.
 
 ## Phase 5 — Verification and closure
 
-1. Deterministic: `NO_COLOR=1 make check`, helper runner (`tests/helper/run.mjs`).
+1. Deterministic: `NO_COLOR=1 make check`, helper runner
+   (`tests/helper/run.mjs`).
 2. Opt-in only: `make real-engine-inline` /
    `STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs` against local
    hidden Chromium and vendored assets; record the result in
-   `docs/TEST_PLAN.md`. Never add it to `check`/`verify`/CI.
+   `docs/TEST_PLAN.md`. Never add it to `check` /`verify`/CI.
 3. Advisory: `make perf-advisory` before changing any fps or budget; keep
    budgets advisory (ADR-0028, ADR-0035).
 4. Preserve vendored AGPL notices; no source copied into Lua.

@@ -175,7 +175,8 @@ test.run('workspace status sources describe the implemented layer', function()
   test.ok(adr:find('Precedence is built-in defaults < project config < explicit', 1, true) ~= nil,
     'ADR-0018 no longer marks the decision as planned')
   local spec = read(root .. '/SPEC.md')
-  test.ok(spec:find('WP10 is implemented', 1, true) ~= nil, 'the spec marks WP10 implemented')
+  test.ok(spec:gsub('%s+', ' '):find('WP10 is implemented', 1, true) ~= nil,
+    'the spec marks WP10 implemented')
   local changelog = read(root .. '/CHANGELOG.md')
   test.ok(changelog:find('- WP10:', 1, true) ~= nil, 'the changelog records WP10')
 

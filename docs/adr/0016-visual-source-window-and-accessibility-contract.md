@@ -2,7 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Implementation:** Historical. "Planned" below is decision-time wording, not outstanding work. The visual windows, layouts, and native-text fallback described here were removed by [ADR-0041](0041-image-only-inline-visuals.md); visuals are now real canvas frames placed inline by `vim.ui.img` under [ADR-0044](0044-native-image-backend.md). The source-naming and non-blocking error-reporting parts remain relevant as transport internals.
+- **Implementation:** Historical. "Planned" below is decision-time wording, not
+  outstanding work. The visual windows, layouts, and native-text fallback
+  described here were removed by [ADR-0041](0041-image-only-inline-visuals.md);
+  visuals are now real canvas frames placed inline by `vim.ui.img` under
+  [ADR-0044](0044-native-image-backend.md). The source-naming and non-blocking
+  error-reporting parts remain relevant as transport internals.
 
 ## Context
 

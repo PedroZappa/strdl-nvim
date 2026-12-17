@@ -3,7 +3,8 @@
 **Status:** Historical implementation record, not a proposed next phase. The
 R-39–R-44 and R-51–R-53 steps below were completed; their evidence is archived
 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md), and none of those
-items is reopened. The native virtual-line renderer and virtual-text presentation
+items is reopened. The native virtual-line renderer and virtual-text
+presentation
 were retired by [ADR-0041](adr/0041-image-only-inline-visuals.md); the event,
 clock, and detection work survives as the renderer-free core under
 [ADR-0042](adr/0042-layered-visualization-engine.md). Current visuals and
@@ -44,8 +45,8 @@ Two animation paths:
   Used by **punchcard**, **spiral**, **pitchwheel**.
 
 Hap data consumed: `whole.begin`, `endClipped`, `duration`, `isActive(t)`,
-`hasTag(id)`, and `value.color`, `note`/`n`/`freq`/`s`, `velocity`, `gain`,
-`label`/`activeLabel` (`repl/dist/index-1NNF4L0p.js:923-950, 38296-38317`;
+`hasTag(id)`, and `value.color`, `note` /`n`/`freq`/`s`, `velocity`, `gain`,
+`label` /`activeLabel` (`repl/dist/index-1NNF4L0p.js:923-950, 38296-38317`;
 `draw/dist/index.mjs:320-333`).
 
 ### Animation inventory
@@ -66,12 +67,12 @@ the current event contract.
 ## 3. Current gaps (verified)
 
 1. **Payload (partly addressed in R-40/R-51):** the six legacy event fields
-   remain, and bounded optional `time`, `begin`/`end`, `color`, `active`,
+   remain, and bounded optional `time`, `begin` /`end`, `color`, `active`,
    `gain`, `freq`, `s`, `activeLabel`, `source_range`, and `tags` are now
    emitted and preserved. Widget id/type and option descriptors are still
    derived from source code in R-41 rather than from the helper.
 2. **Time base (fixed in R-51):** the helper still sends cycle-relative
-   `onset ∈ [0,1)`, but payloads now add absolute `begin`/`end` and optional
+   `onset ∈ [0,1)`, but payloads now add absolute `begin` /`end` and optional
    scheduler `time`; runtime active-event selection uses absolute time when
    present rather than comparing relative `onset` as absolute.
 3. **Clock:** `inlineCycle` increments per poll, not scheduler time
@@ -107,10 +108,10 @@ additions, not replacements.
 ### Step 1 — Complete the additive event contract (R-40, implemented 2026-12-08)
 
 - Helper/browser emit optional bounded fields: `begin`, `end`, `active`,
-  `color`, `gain`, `freq`/`s`, `activeLabel`, `widget_id`, `widget_type`,
-  `options`, `time`/`cycle_time`, `source_range`.
+  `color`, `gain`, `freq` /`s`, `activeLabel`, `widget_id`, `widget_type`,
+  `options`, `time` /`cycle_time`, `source_range`.
 - Keep `strdl/1` version unchanged; older clients ignore unknown fields.
-- Lua validation/state preserve additive fields and add `punchcard`/`spectrum`
+- Lua validation/state preserve additive fields and add `punchcard` /`spectrum`
   to the appropriate view allowlists.
 - **Exit:** helper tests cover bounds and unknown-field tolerance; newer fake
   event drives the client while an older event remains valid.
@@ -126,26 +127,29 @@ additions, not replacements.
 ### Step 3 — Pianoroll + punchcard animation (R-42, implemented 2026-12-08)
 
 - Four-cycle scrolling window, active/inactive highlights, playhead column,
-  labels, `vertical`/`flip*`/`fold`/`smear` approximations, colour mapping.
+  labels, `vertical` /`flip*`/`fold`/`smear` approximations, colour mapping.
 - Punchcard uses post-transformation colour; pianoroll uses call-site colour.
 - **Exit:** deterministic playhead/colour/label tests; opt-in real hidden-engine
   check; latency baseline measured before any budget.
 
 ### Step 4 — Pitchwheel + spiral animation (R-52, implemented 2026-12-08)
 
-- Pitchwheel: active-hap pitch-class cells with `edo`/`root`, colour, velocity.
+- Pitchwheel: active-hap pitch-class cells with `edo` /`root`, colour, velocity.
 - Spiral: quantised radial arcs, marker, `steady` rotation and fade; frozen
   under `reduce_motion`.
-- **Exit:** active-set tests, marker tests, reduced-motion tests, bounded extmark counts.
+- **Exit:** active-set tests, marker tests, reduced-motion tests, bounded
+  extmark counts.
 
 ### Step 5 — Source-range highlighting (R-42 / R-49, implemented 2026-12-08)
 
-- Map `source_range`/`context.locations` through the shared `source_map` so
+- Map `source_range` /`context.locations` through the shared `source_map` so
   the evaluated code line highlights the currently sounding expression.
 - **Exit:** mapping available → decoration on correct range; unavailable → no
   guessed decoration; cleanup on stop/disconnect.
 
-### Step 6 — Scope and spectrum decision (R-43 / ADR-0034 / R-53, implemented 2026-12-08)
+### Step 6 — Scope and spectrum decision
+
+Implemented 2026-12-08 under R-43 / ADR-0034 / R-53.
 
 - Record the feasibility ADR: native downsampled analyser arrays + text
   graphics versus image-backed inline widgets (explicitly deferred).

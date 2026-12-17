@@ -2,9 +2,11 @@
 
 **Owner:** roadmap item [`R-71`](ROADMAP.md); architecture
 [ADR-0042](adr/0042-layered-visualization-engine.md). This document records
-historical R-71 findings about the retired `image.nvim` backend; [ADR-0044](adr/0044-native-image-backend.md)
+historical R-71 findings about the retired `image.nvim` backend;
+[ADR-0044](adr/0044-native-image-backend.md)
 supersedes that renderer choice with `vim.ui.img`. The renderer-free capability
-module remains advisory and does not authorize a dependency or graphics protocol.
+module remains advisory and does not authorize a dependency or graphics
+protocol.
 
 ## Verified facts
 
@@ -23,9 +25,9 @@ module remains advisory and does not authorize a dependency or graphics protocol
 - image.nvim checks tmux passthrough with `tmux show -Apv allow-passthrough`.
   This plugin deliberately does **not** run that external command: gating checks
   must stay local and deterministic, so passthrough is reported as unknown.
-- Common environment hints: `KITTY_WINDOW_ID`/`KITTY_PID` or `TERM` containing
-  `kitty`; `TERM_PROGRAM=Ghostty`/`WezTerm` (kitty protocol); `TERM` containing
-  `sixel` or `TERM_PROGRAM=foot`/`mlterm`; `ITERM_SESSION_ID` (iTerm2 inline
+- Common environment hints: `KITTY_WINDOW_ID` /`KITTY_PID` or `TERM` containing
+  `kitty`; `TERM_PROGRAM=Ghostty` /`WezTerm` (kitty protocol); `TERM` containing
+  `sixel` or `TERM_PROGRAM=foot` /`mlterm`; `ITERM_SESSION_ID` (iTerm2 inline
   images); `TMUX` (multiplexer present).
 
 ## Implemented
@@ -41,7 +43,8 @@ module remains advisory and does not authorize a dependency or graphics protocol
   unavailable. No hint silently switches backends or changes `kitty_method`.
 
 This is renderer-free and adds no dependency, no terminal escape sequence, no
-ImageMagick call, and no change to the existing "one notice, no visual" behavior.
+ImageMagick call, and no change to the existing "one notice, no visual"
+behavior.
 
 ## Explicitly not done
 

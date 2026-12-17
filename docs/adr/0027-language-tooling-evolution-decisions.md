@@ -2,8 +2,13 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Relates to:** [ADR-0003](0003-abi15-parser-and-query-ownership.md), [ADR-0007](0007-published-lsp-v1-contract.md), [ADR-0022](0022-upgrade-package-pins.md)
-- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (R-18/R-20 pins advanced to `1.4.0` / `2.1.1`), [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser `2.1.1`; capability decisions unchanged)
+- **Relates to:** [ADR-0003](0003-abi15-parser-and-query-ownership.md),
+  [ADR-0007](0007-published-lsp-v1-contract.md),
+  [ADR-0022](0022-upgrade-package-pins.md)
+- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md)
+  (R-18/R-20 pins advanced to `1.4.0` / `2.1.1`),
+  [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser
+  `2.1.1`; capability decisions unchanged)
 
 ## Context
 
@@ -27,7 +32,8 @@ rather than silent deferral.
   call hierarchy document-local. Navigation locations are not proven call edges;
   a future upstream contract change or reproducible project evidence is required
   before workspace edits are enabled.
-- **R-18 — parser forward compatibility:** keep exact pin `tree-sitter-strudel@2.1.0`
+- **R-18 — parser forward compatibility:** keep exact pin
+  `tree-sitter-strudel@2.1.0`
   with ABI 15 and the fail-loud guard. Any future bump requires an ABI/CST
   compatibility matrix, matching official queries, and an ADR. No parser source
   or binary is vendored.

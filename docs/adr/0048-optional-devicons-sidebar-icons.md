@@ -8,7 +8,8 @@
 
 ## Context
 
-[ADR-0043](0043-tabbed-native-sidebar.md) and [ADR-0047](0047-neotree-like-native-sidebar.md)
+[ADR-0043](0043-tabbed-native-sidebar.md) and
+[ADR-0047](0047-neotree-like-native-sidebar.md)
 rejected third-party UI/icon plugins and chose built-in text icons with an ASCII
 fallback. The user explicitly asked for nvim-web-devicons icons in the sidebar
 on 2026-12-12. The official README documents
@@ -16,7 +17,7 @@ on 2026-12-12. The official README documents
 its highlight group and calls `setup()` if it has not run; the plugin is MIT
 licensed (`Copyright (c) 2023 nvim-tree`). The test gate runs Neovim with
 `--noplugin -u NONE`, so no plugin may be required by `setup()` or by tests.
-Telescope is already treated as an optional, `pcall`-detected plugin, which is
+Telescope is already treated as an optional, `pcall` -detected plugin, which is
 the established pattern for this repository.
 
 ## Decision
@@ -24,8 +25,10 @@ the established pattern for this repository.
 1. Amend only ADR-0047 decision 3's icon clause: file rows may use
    nvim-web-devicons when it is already installed. The rejection of a neo-tree
    source and of a hard dependency in ADR-0040/0043/0047 stands.
-2. The integration is optional and additive: `pcall(require, 'nvim-web-devicons')`
-   followed by a `pcall`-wrapped `get_icon(name, extension, { default = true })`.
+2. The integration is optional and additive:
+   `pcall(require, 'nvim-web-devicons')`
+   followed by a `pcall` -wrapped
+   `get_icon(name, extension, { default = true })`.
    Any absence, incompatible module, or lookup failure falls back to the
    existing built-in glyph (`◆`/`*`). Directory arrows, section tabs, and all
    non-file rows are unchanged.
@@ -46,8 +49,8 @@ both Patterns and Reference, so decision 2's "non-file rows are unchanged"
 clause is narrowed to directory arrows, tabs, sounds, console and settings:
 
 - Reference method rows use the same optional `get_icon(name, extension,
-  { default = true })` path with the `.mjs` module extension, and the same
-  built-in `◆`/`*` fallback.
+  {default = true })` path with the `.mjs` module extension, and the same
+  built-in `◆` /`*` fallback.
 - Folder rows in Patterns and Reference use a built-in folder glyph (`󰉋`/`[+]`;
   the UTF-8 glyph is a Nerd Font icon and needs a patched font to render)
   with a strict `get_icon('folder', nil, { default = false })` lookup, so a user
@@ -60,11 +63,11 @@ clause is narrowed to directory arrows, tabs, sounds, console and settings:
   CYCLONE) to match Strudel's own branding; the non-UTF-8 ASCII fallback stays
   `*`. This is cosmetic: no config key, dependency, protocol field, consent
   change, or devicons behavior changed.
-- The installed nvim-web-devicons has no `strudel`/`strdl` entry, so a
+- The installed nvim-web-devicons has no `strudel` /`strdl` entry, so a
   `default = true` lookup returned its generic file icon and masked the swirl.
   File and method rows now use a strict `get_icon(name, extension,
-  { default = false })` lookup, like folder rows: a real user override is
-  honoured, while the built-in `🌀`/`*` fallback is used when devicons has no
+  {default = false })` lookup, like folder rows: a real user override is
+  honoured, while the built-in `🌀` /`*` fallback is used when devicons has no
   specific icon. This supersedes the `default = true` wording for file and
   method rows above; `.mjs` methods keep their real devicons icon. No config,
   dependency, protocol field, or consent change.
@@ -99,7 +102,8 @@ clause is narrowed to directory arrows, tabs, sounds, console and settings:
 
 ## Acceptance criteria
 
-- No install or download occurs. `NO_COLOR=1 tests/run.sh tests/unit/sidebar_spec.lua`
+- No install or download occurs.
+  `NO_COLOR=1 tests/run.sh tests/unit/sidebar_spec.lua`
   and the broader unit gate are green, and `git diff --check` is clean.
 - Built-in fallback is verified when devicons is absent, broken, or disabled.
 - Directory glyphs, bounded output, focus handling, and no-evaluation behavior
@@ -109,5 +113,6 @@ clause is narrowed to directory arrows, tabs, sounds, console and settings:
 
 - [ADR-0043](0043-tabbed-native-sidebar.md) — tabbed native sidebar; neo-tree
   source rejected.
-- [ADR-0047](0047-neotree-like-native-sidebar.md) — native tree and no-dependency
+- [ADR-0047](0047-neotree-like-native-sidebar.md) — native tree and
+  no-dependency
   decision amended only for optional file icons.

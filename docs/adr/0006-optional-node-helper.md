@@ -5,15 +5,22 @@
 
 ## Context
 
-The LSP server requires Node, so Node is already part of the full environment. The runtime/engine helper adds packaging and debugging complexity, and some users may only want editor/LSP features. The user chose optional helper dependencies rather than a mandatory full runtime stack or additional Neovim plugins.
+The LSP server requires Node, so Node is already part of the full environment.
+The runtime/engine helper adds packaging and debugging complexity, and some
+users may only want editor/LSP features. The user chose optional helper
+dependencies rather than a mandatory full runtime stack or additional Neovim
+plugins.
 
 ## Decision
 
 - Tree-sitter and LSP work without the helper.
-- Runtime, audio, and visual features require the helper and a headless CDP-capable browser.
+- Runtime, audio, and visual features require the helper and a headless
+  CDP-capable browser.
 - `runtime.enable = false` and provider `noop` are supported first-class modes.
-- `:checkhealth strdl` distinguishes missing server, parser, helper, browser, image backend, and Telescope.
-- No Neovim plugin is required at runtime. Telescope and image plugins are optional and auto-detected.
+- `:checkhealth strdl` distinguishes missing server, parser, helper, browser,
+  image backend, and Telescope.
+- No Neovim plugin is required at runtime. Telescope and image plugins are
+  optional and auto-detected.
 
 ## Consequences
 
@@ -26,8 +33,10 @@ The LSP server requires Node, so Node is already part of the full environment. T
 ## Alternatives considered
 
 - Helper required: rejected because it blocks editor-only users.
-- No external helper at all: rejected because no native Neovim path to Web Audio, draw, or Hydra is defined.
-- Accept `nvim-lspconfig`, `plenary.nvim`, or mandatory image/Telescope plugins as dependencies: rejected under the dependency policy.
+- No external helper at all: rejected because no native Neovim path to Web
+  Audio, draw, or Hydra is defined.
+- Accept `nvim-lspconfig`, `plenary.nvim`, or mandatory image/Telescope plugins
+  as dependencies: rejected under the dependency policy.
 
 ## Related decisions
 

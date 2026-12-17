@@ -56,5 +56,7 @@ drifting apart.
 
 - [ADR-0005](0005-whole-buffer-eval-and-fragment-composition.md) — refined here.
 - [ADR-0011](0011-telescope-snippets-extension.md) — picker action parity.
-- [ADR-0014](0014-session-lifecycle-and-cleanup.md) — `bufnr` and session ownership.
-- [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) — visual API namespace.
+- [ADR-0014](0014-session-lifecycle-and-cleanup.md) — `bufnr` and session
+  ownership.
+- [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) — visual
+  API namespace.

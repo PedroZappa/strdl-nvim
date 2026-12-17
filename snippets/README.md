@@ -44,8 +44,10 @@ entries use preloaded sounds and work offline.
 
 `lua/strdl/data/reference.json` is an offline copy of the Strudel REPL docs
 (version 1.2.5, fetched 2026-12-13, source `strudel.cc live REPL docs`,
-license AGPL-3.0-or-later). See [ADR-0039](../docs/adr/0039-offline-strudel-reference-data.md)
-for how it is generated and [ADR-0052](../docs/adr/0052-reference-examples-in-snippet-picker.md)
+license AGPL-3.0-or-later). See
+[ADR-0039](../docs/adr/0039-offline-strudel-reference-data.md)
+for how it is generated and
+[ADR-0052](../docs/adr/0052-reference-examples-in-snippet-picker.md)
 for why its examples are exposed here. Repeated example text is deduplicated,
 and rows are sorted by id for deterministic browsing.
 

@@ -46,7 +46,7 @@ stays validated at runtime.
    configured by a checked-in project config. It is the canonical checker for
    JSDoc and needs no source rewrite. Add it as an opt-in advisory job first;
    gate later only after the baseline is triaged to zero and approved.
-3. **Prefer `@typedef` shapes over `object`.** Where a JSDoc block says
+3. **Prefer `@typedef` shapes over `object` .** Where a JSDoc block says
    `@param {object}`, name the shape with `@typedef` and `@property`. This is
    where most measured errors come from and where the security value is.
 4. **No per-file `// @ts-check` comments.** The 96 files already carry module
@@ -64,7 +64,7 @@ stays validated at runtime.
 
 Facts established by direct inspection of this tree:
 
-- 96 non-vendored `.js`/`.mjs` files; 477 named function definitions matched
+- 96 non-vendored `.js` /`.mjs` files; 477 named function definitions matched
   by the checker's `JS_FUNCTION` pattern. All 96 have a module doc block and
   all 477 have an immediately preceding doc block.
 - 397 functions carry `@param` tags; 454 carry `@returns`. 28 file-local
@@ -145,14 +145,14 @@ these additions recorded in the same change:
 
 - Allowed base tokens: `string`, `number`, `boolean`, `bigint`, `symbol`,
   `undefined`, `null`, `void`, `never`, `unknown`, `object`, `any`, plus
-  `Buffer`, `Error`, `Date`, `Map`, `Set`, `Promise<T>`, `Array<T>`/`T[]`,
+  `Buffer`, `Error`, `Date`, `Map`, `Set`, `Promise<T>`, `Array<T>` /`T[]`,
   `Record<K,V>` and unions (`|`). `*` is normalised to `unknown` or `any`;
   `Function` is replaced by an explicit `function(...): ...` type.
 - Every named function with parameters documents each parameter with a type;
   every function that returns a value documents `@returns`. Side-effect-only
   functions use `@returns {void}`.
 - Named shapes use `@typedef {object} Name` followed by `@property` lines;
-  protocol unions use a `kind`/`event` discriminator so exhaustive handling
+  protocol unions use a `kind` /`event` discriminator so exhaustive handling
   can be checked.
 - `@module` names match the repository-relative file path, mirroring the Lua
   rule. Vendored files are excluded from all of the above.
@@ -234,7 +234,7 @@ gate.
 ## Phase 4 — Gating decision (approval-gated)
 
 - Only after the strict baseline is triaged to zero, propose adding
-  `make types-check` to `make check`/`make verify` and to the required CI
+  `make types-check` to `make check` /`make verify` and to the required CI
   matrix, with the pinned tool installed from the lockfile.
 - Any finding exposed by gating is fixed with a regression test; no
   diagnostic is disabled and no `any` cast is added to silence it.

@@ -44,7 +44,8 @@ tool solely for measurement.
 - Evaluate LuaLS CLI `3.19.4` first as an **opt-in, `continue-on-error` CI job**
   driven by `workflow_dispatch advisory=true`. Pin the exact release and verify
   the downloaded asset against the sha256 above.
-- Set the step's `VIMRUNTIME` from `nvim --headless -c 'echo $VIMRUNTIME' -c 'qa!'`
+- Set the step's `VIMRUNTIME` from
+  `nvim --headless -c 'echo $VIMRUNTIME' -c 'qa!'`
   before running `--check`, because `${env:VIMRUNTIME}` in `.luarc.json` is not
   populated by the setup action. Keep `Lua.telemetry.enable = false`.
 - Add a Warning-level advisory job only after the vocabulary cleanup and triage
@@ -90,7 +91,8 @@ printed `3.19.4`. Both runs used
 The Warning-level output is dominated by categories that are artifacts of the
 annotation vocabulary, not by proven code defects:
 
-- `undefined-doc-name` for `bufnr`, `client`, `callback` and `window` — these are
+- `undefined-doc-name` for `bufnr`, `client`, `callback` and `window` — these
+  are
   checker vocabulary tokens with no `---@alias` or `---@class` definition, so
   LuaLS cannot resolve them.
 - `param-type-mismatch` and `redundant-parameter` — `function` is inferred as a

@@ -92,7 +92,7 @@ Allowed base types: `string`, `number`, `integer`, `boolean`, `true`, `false`,
 project vocabulary because LuaLS infers it as a zero-argument function. Type
 expressions may use `|` unions such as `string|false`, arrays such as
 `string[]`, maps such as `table<string,any>`, function types (`fun(...)`) and
-table literals (`{ ... }`). Add a new base token, and its `---@alias` in
+table literals (`{... }`). Add a new base token, and its `---@alias` in
 `types/strdl.lua`, before using it in an annotation; the checker rejects unknown
 ones.
 
@@ -166,7 +166,7 @@ base tokens are `string`, `number`, `boolean`, `bigint`, `symbol`, `undefined`,
 callables use `function(A,B): R`, string literals use `'value'`, and
 `import('module').Type` is permitted for Node types.
 
-`*` and bare `Function`/`function` are not in the vocabulary: use `unknown`,
+`*` and bare `Function` /`function` are not in the vocabulary: use `unknown`,
 `any` where a value is genuinely dynamic, or `Callable`. `Object<K,V>` is
 spelled `Record<K,V>`. PascalCase names such as `ParityCase` are accepted as
 `@typedef` references; TypeScript resolves them through the project config.

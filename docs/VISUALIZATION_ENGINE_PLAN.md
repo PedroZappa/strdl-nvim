@@ -8,26 +8,30 @@
 renderer-free foundation, R-66 piano roll/punchcard, R-67 spiral/pitchwheel
 geometry, R-68 pattern-driven animation, R-69 analyser-driven scope/spectrum,
 R-70 editor/source-range integration, and R-71 backend capability investigation
-are implemented. No renderer or visual window is implemented in the visualization core;
+are implemented. No renderer or visual window is implemented in the
+visualization core;
 presentation is `vim.ui.img` inline frames (ADR-0044). Evidence:
-`NO_COLOR=1 make test-layer LAYER=visualization` passed 45 checks across 10 specs,
+`NO_COLOR=1 make test-layer LAYER=visualization` passed 45 checks across 10
+specs,
 and `NO_COLOR=1 make check` passed 345 checks across 50 specs.
 
 **Backend boundary:** R-71 added advisory capability detection only. Verified
-findings are in [`BACKEND_CAPABILITIES.md`](BACKEND_CAPABILITIES.md). No Kitty or
+findings are in [`BACKEND_CAPABILITIES.md`](BACKEND_CAPABILITIES.md). No Kitty
+or
 Sixel encoder, canvas backend, external command, or dependency was added; a
 protocol implementation needs separate explicit approval and an ADR.
 
 **Analyser availability:** the helper already attaches bounded time/frequency
 samples to `pattern_events` from `web.getAnalyzerData`, so R-69 needed no new
 protocol event or dependency. The spectrum visualizer implements the upstream
-`drawFrequencyScope` bar geometry; `drawSpectrum`'s scrolling frame buffer is a
+`drawFrequencyScope` bar geometry; `drawSpectrum` 's scrolling frame buffer is a
 presentation concern and is deliberately not emulated.
 
 **Documented interpretation:** upstream `zoomIn(f)` composes `rescale(f)` with
-`.move(d, d)` where `d = (1 - f) / 2`. The published 1.3.0 packages do not expose
+`.move(d, d)` where `d = (1 - f) / 2`. The published 1.3.0 packages do not
+expose
 that `.move` helper, so the Lua `zoom_in` applies the equivalent normalized
-center offset to the `x`/`y` parameters.
+center offset to the `x` /`y` parameters.
 
 ## 0. Reconciliation with the current plugin
 
@@ -39,7 +43,8 @@ Verified current state (2026-12-09):
 - `lua/strdl/visual/native_img.lua` is the sole renderer; `visual/runtime.lua`
   routes `visual_image { path, width, height, source='canvas' }` events to it
   and defers helper stdout callbacks before touching buffers.
-- `lua/strdl/visual/widgets.lua` detects graphics call names and option literals,
+- `lua/strdl/visual/widgets.lua` detects graphics call names and option
+  literals,
   but only uses them to place PNGs under source lines.
 - `runtime-helper/public/index.html` `patternEvents()` already builds a
   normalized-ish event batch from `queryArc(cycle-2, cycle+2)` with
@@ -81,7 +86,8 @@ documentation. No implementation code was written.
 ### Verified package inventory
 
 - `@strudel/draw` latest is **1.3.0** (published 2026-12-04), license
-  **AGPL-3.0-or-later**, runtime dependency `@strudel/core@1.3.0`, dev dependency
+  **AGPL-3.0-or-later**, runtime dependency `@strudel/core@1.3.0`, dev
+  dependency
   `vite ^6.0.11`, 13 files, 97,934 bytes unpacked.
 - The repo still vendors 1.2.6; its `dist/index.mjs` has the same 27 named
   exports as 1.3.0. 1.3.0 adds only `print.mjs` / `Pattern.prototype.print`.
@@ -187,7 +193,7 @@ graphical rendering.
 
 - Extract `note`, `n`, `freq`, `s`, velocity, gain, color, duration, begin,
   clipped end, and non-pitched values into normalized events.
-- Implement `noteToMidi`/`freqToMidi` equivalents as pure calculations.
+- Implement `noteToMidi` /`freqToMidi` equivalents as pure calculations.
 - Time/pitch coordinates, fold, min/max MIDI, autorange, duration spans,
   active/inactive states, playhead, labels, horizontal/vertical options.
 - Render through the R-65 backend interface; tests validate calculations
@@ -237,7 +243,8 @@ while piano roll does not. Source-range data flows through `source_map.lua`.
 `@strudel/draw` is AGPL-3.0-or-later, compatible with this AGPL-3.0 project, but
 compatibility is not permission to copy source blindly. Prefer behavior
 compatibility and clean-room Lua implementations; preserve any reused notice
-and record provenance. Keep upstream attribution separate from API compatibility.
+and record provenance. Keep upstream attribution separate from API
+compatibility.
 
 ## 8. Decision and approval gate
 

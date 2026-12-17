@@ -26,8 +26,10 @@
 - **Backend decision (2026-12-08):** use `image.nvim` via `api.from_file` with
   `inline = true`, bound to the source buffer/window. The hidden page renders
   the ADR-0035 geometry onto an offscreen canvas and the helper writes a bounded
-  PNG into the OS temp directory, emitting only the local path as `visual_image`;
-  no pixel bytes enter `strdl/1` and no DOM widget canvas is captured. `vim.ui.img`
+  PNG into the OS temp directory, emitting only the local path as
+  `visual_image`;
+  no pixel bytes enter `strdl/1` and no DOM widget canvas is captured.
+  `vim.ui.img`
   is deferred until Neovim 0.13+ is stable. DPI/geometry mapping and plugin
   compatibility are covered by the R-59 implementation and its opt-in check.
 - **Alternatives considered:** keep native text only (current baseline),
@@ -46,7 +48,7 @@ in managed float windows, with native ASCII used only when pixels are
 unavailable. The earlier "default must remain dependency-free" concern is met by
 fallback rather than by disabling pixels: `visual.inline.image_backend` defaults
 to `'image.nvim'`; if the module is absent, or the user sets it to `false`, or
-`reduce_motion`/`no_color` is active, native text renders instead. No plugin or
+`reduce_motion` /`no_color` is active, native text renders instead. No plugin or
 system dependency is installed by `setup()`.
 
 A rendered pixel frame now suppresses the quantized ASCII frame for that widget

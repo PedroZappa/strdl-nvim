@@ -19,7 +19,8 @@ explicit approval and a triaged baseline.
 
 ## Decisions taken
 
-1. **Level 1+2:** require typed `@param`/`@return` tags on functions and enforce
+1. **Level 1+2:** require typed `@param` /`@return` tags on functions and
+   enforce
    them with the existing zero-dependency `scripts/check-doc-comments.mjs`;
    add a `.luarc.json` so editors use the same annotations. No new CI tool.
 2. **Core modules first:** annotate the public API and contract modules before
@@ -192,7 +193,8 @@ operator approval.
   vocabulary is deliberately seeded from current usage, but a sweep is still
   required and may touch many files.
 - Signature parsing in plain JavaScript cannot match every Lua construct
-  (varargs `...`, multiple returns, metatables). The checker validates structural
+  (varargs `...`, multiple returns, metatables). The checker validates
+  structural
   agreement, not semantic truth; LuaLS in Phase 3 is the deeper check.
 - Like the pre-existing checker, only top-level function definitions match the
   detection pattern; indented local helpers inside other functions are not
@@ -235,13 +237,14 @@ operator approval.
   over the full tree afterwards.
 - `make syntax` parses all 154 Lua files cleanly after the sweep.
 - The JSDoc name check was gated with four additional failures-first cases;
-  13 stale tags across `runtime-helper/protocol.mjs`, `scripts/visual-matrix.mjs`
+  13 stale tags across `runtime-helper/protocol.mjs`,
+  `scripts/visual-matrix.mjs`
   and the opt-in integration scripts were reconciled with their signatures.
 - Phase 3 measurement: pinned LuaLS `3.19.4` was provisioned in
   `/tmp/opencode/luals` with sha256 verification after approval.
   `--checklevel=Error` found no problems (exit `0`); `--checklevel=Warning`
   initially found 1818 problems in 95 files (exit `1`). Defining aliases in
-  `types/strdl.lua` and migrating callback annotations to `callback`/`fun(...)`
+  `types/strdl.lua` and migrating callback annotations to `callback` /`fun(...)`
   reduced this to 1106, then 1043 after `---@class` fixes, in 78 files. Full
   triage and the decision not to add a job yet are in
   [ADR-0050](adr/0050-typed-lua-tooling.md).

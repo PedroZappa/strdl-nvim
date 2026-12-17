@@ -2,7 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Implementation:** Completed in WP11. "Planned" below is decision-time wording and describes this accepted contract, not outstanding work.
+- **Implementation:** Completed in WP11. "Planned" below is decision-time
+  wording and describes this accepted contract, not outstanding work.
 
 ## Context
 
@@ -23,7 +24,8 @@ They belong to the planned capture/export/OSC/MIDI roadmap package.
   live session returns to a known good state.
 - These features are in the experimental stability tier defined by
   [ADR-0013](0013-versioned-helper-protocol.md); frame snapshots share the
-  visual API planned in [ADR-0016](0016-visual-source-window-and-accessibility-contract.md).
+  visual API planned in
+  [ADR-0016](0016-visual-source-window-and-accessibility-contract.md).
 
 ## Consequences
 
@@ -44,4 +46,5 @@ They belong to the planned capture/export/OSC/MIDI roadmap package.
 - [ADR-0008](0008-hidden-headless-engine.md) — hidden engine boundary.
 - [ADR-0009](0009-in-neovim-visual-pipeline.md) — frame/event pipeline.
 - [ADR-0013](0013-versioned-helper-protocol.md) — stability tiers.
-- [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) — snapshots.
+- [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) —
+  snapshots.

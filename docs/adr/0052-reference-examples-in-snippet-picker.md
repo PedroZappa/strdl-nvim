@@ -20,7 +20,7 @@ picker time would add a network dependency contrary to ADR-0023.
 
 - `strdl.snippets_examples` turns each distinct example in the offline dataset
   into a virtual picker row: stable `snippet:reference/<method>-<index>` id,
-  method name, description, `reference`/category/method tags and prepared
+  method name, description, `reference` /category/method tags and prepared
   source lines. Repeated example text is deduplicated and rows sort by id.
 - `strdl.snippets.available()` appends these rows after the curated file rows.
   Virtual rows carry `virtual = true`, so `entry_lines` reads their prepared

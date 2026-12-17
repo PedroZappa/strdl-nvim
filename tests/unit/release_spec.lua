@@ -97,7 +97,7 @@ test.run('completed roadmap records are archived', function()
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,
       id .. ' is not a live roadmap item')
   end
-  for _, id in ipairs({ 'R-75', 'R-102', 'R-91', 'R-79', 'R-103' }) do
+  for _, id in ipairs({ 'R-75', 'R-102', 'R-91', 'R-79', 'R-103', 'R-106' }) do
     test.ok(roadmap:find('#### ' .. id .. ' ', 1, true) ~= nil,
       id .. ' remains outstanding or deferred')
   end
@@ -324,6 +324,24 @@ test.run('Makefile exposes opt-in shell lint outside the required gate', functio
   test.eq(check:find('shell-check', 1, true), nil, 'shell-check is outside check')
   local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
   test.eq(verify:find('shell-check', 1, true), nil, 'shell-check is outside verify')
+end)
+
+test.run('Markdown prose width is a required standard', function()
+  local script = read(root .. '/scripts/md-width.mjs')
+  test.ok(script:find('const WIDTH = 80;', 1, true) ~= nil,
+    'formatter pins the 80-column width')
+  test.ok(script:find("mode !== '--check' && mode !== '--fix'", 1, true) ~= nil,
+    'formatter offers check and fix modes')
+  local makefile = read(root .. '/Makefile')
+  test.ok(makefile:find('md-width-check:', 1, true) ~= nil, 'width target exists')
+  test.ok(makefile:find('node scripts/md-width.mjs --check', 1, true) ~= nil,
+    'width target runs the checker')
+  local check_line = makefile:match('\n(check:[^\n]*)\n') or ''
+  test.ok(check_line:find('md-width-check', 1, true) ~= nil,
+    'width check gates check')
+  local development = read(root .. '/docs/DEVELOPMENT.md')
+  test.ok(development:find('make md-width-check', 1, true) ~= nil,
+    'developer workflow documents the width target')
 end)
 
 test.run('ShellCheck is pinned as a dev tool', function()

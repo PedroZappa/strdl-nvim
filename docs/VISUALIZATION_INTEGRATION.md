@@ -1,20 +1,22 @@
 # Strudel Visualization Integration — Research & Implementation Roadmap
 
-**Project:** `strdl-nvim`  
-**Subsystem:** Visualization Engine  
-**Upstream reference:** `@strudel/draw`  
-**Reference version:** 1.3.0 (latest release observed during research)  
-**Status:** Research and implementation planning  
-**Priority:** High  
+**Project:** `strdl-nvim`
+**Subsystem:** Visualization Engine
+**Upstream reference:** `@strudel/draw`
+**Reference version:** 1.3.0 (latest release observed during research)
+**Status:** Research and implementation planning
+**Priority:** High
 **Target:** Native Neovim visualization with extensible rendering backends
 
 ---
 
 # 1. Project Objective
 
-Develop a native visualization subsystem for `strdl-nvim`, using Strudel's existing visualization ecosystem as its functional and architectural reference.
+Develop a native visualization subsystem for `strdl-nvim`, using Strudel's
+existing visualization ecosystem as its functional and architectural reference.
 
-The objective is to reproduce the most useful Strudel visual feedback capabilities inside Neovim without requiring a browser or embedding CodeMirror.
+The objective is to reproduce the most useful Strudel visual feedback
+capabilities inside Neovim without requiring a browser or embedding CodeMirror.
 
 The implementation should investigate, document, and adapt the functionality of:
 
@@ -32,15 +34,18 @@ The implementation must distinguish between:
 3. Rendering and animation.
 4. Neovim-specific presentation.
 
-Do not assume the entire upstream implementation can be reused directly. Much of it relies on browser APIs, HTML Canvas, and JavaScript runtime behavior.
+Do not assume the entire upstream implementation can be reused directly. Much of
+it relies on browser APIs, HTML Canvas, and JavaScript runtime behavior.
 
 ## Primary architectural objective
 
 Separate visualization calculations from rendering backends.
 
-A visualizer should describe what needs to be drawn. A backend should determine how that information is presented.
+A visualizer should describe what needs to be drawn. A backend should determine
+how that information is presented.
 
-This will allow the same visualization to work with multiple rendering technologies.
+This will allow the same visualization to work with multiple rendering
+technologies.
 
 ---
 
@@ -56,7 +61,9 @@ Reference locations:
 - Pattern reference: https://strudel.cc/reference/
 - Published package files: https://app.unpkg.com/@strudel/draw
 
-The published 1.2.6 package inventory observed during research contains the following files. The package registry reports 1.3.0 as the latest release, so verify all details against that version before implementation.
+The published 1.2.6 package inventory observed during research contains the
+following files. The package registry reports 1.3.0 as the latest release, so
+verify all details against that version before implementation.
 
 ## 2.1 Package modules
 
@@ -73,7 +80,8 @@ The published 1.2.6 package inventory observed during research contains the foll
 | `LICENSE` | Licensing requirements | Critical |
 | `README.md` | Package documentation | High |
 
-The inventory must be reconciled with the latest release rather than treated as a guaranteed description of version 1.3.0.
+The inventory must be reconciled with the latest release rather than treated as
+a guaranteed description of version 1.3.0.
 
 ---
 
@@ -109,7 +117,8 @@ In the inspected 1.2.6 release, the entry point exports:
 
 This is one of the most important modules to study.
 
-It contains the infrastructure responsible for collecting pattern events, coordinating drawing updates, and managing animation.
+It contains the infrastructure responsible for collecting pattern events,
+coordinating drawing updates, and managing animation.
 
 ### A. Drawing context
 
@@ -133,7 +142,8 @@ Browser dependencies include:
 
 ### Neovim implementation
 
-Replace the browser-specific drawing context with a backend-independent rendering interface.
+Replace the browser-specific drawing context with a backend-independent
+rendering interface.
 
 Tasks:
 
@@ -155,7 +165,8 @@ Upstream functionality includes:
 - `Pattern.prototype.getPainters`
 - `cleanupDraw`
 
-The drawing system collects events over a time window and invokes registered painter callbacks.
+The drawing system collects events over a time window and invokes registered
+painter callbacks.
 
 Important concepts:
 
@@ -228,7 +239,8 @@ Tasks:
 
 ### E. Theme
 
-Upstream theme functionality includes foreground, background, caret, selection, and gutter colors.
+Upstream theme functionality includes foreground, background, caret, selection,
+and gutter colors.
 
 Tasks:
 
@@ -249,9 +261,11 @@ Tasks:
 
 This should be the first major visualizer implemented.
 
-It is also the best starting point for validating the overall Visualization Engine architecture.
+It is also the best starting point for validating the overall Visualization
+Engine architecture.
 
-The upstream implementation supports both piano roll and punchcard representations.
+The upstream implementation supports both piano roll and punchcard
+representations.
 
 ### A. Musical event interpretation
 
@@ -286,11 +300,13 @@ Tasks:
 - [ ] Preserve event timing and duration.
 - [ ] Design a normalized visualization event representation.
 
-Do not assume every event represents a pitched note. Samples and other non-pitched values must be handled correctly.
+Do not assume every event represents a pitched note. Samples and other
+non-pitched values must be handled correctly.
 
 ### B. Coordinate calculations
 
-The upstream piano roll converts musical time and pitch values into visual coordinates.
+The upstream piano roll converts musical time and pitch values into visual
+coordinates.
 
 Important concepts:
 
@@ -359,7 +375,8 @@ Tasks:
 
 ### D. Active and inactive events
 
-The upstream implementation determines event activity using the current time and event boundaries.
+The upstream implementation determines event activity using the current time and
+event boundaries.
 
 Tasks:
 
@@ -400,14 +417,17 @@ Tasks:
 
 ### F. Punchcard
 
-Punchcard uses the upstream painter infrastructure and can reuse data used for mini-notation highlighting.
+Punchcard uses the upstream painter infrastructure and can reuse data used for
+mini-notation highlighting.
 
 It differs from piano roll in an important way:
 
 - Piano roll visualizes the pattern directly.
-- Punchcard incorporates transformations applied after the punchcard painter is attached.
+- Punchcard incorporates transformations applied after the punchcard painter is
+  attached.
 
-The upstream documentation also identifies punchcard as less resource-intensive because it can reuse mini-notation highlighting data.
+The upstream documentation also identifies punchcard as less resource-intensive
+because it can reuse mini-notation highlighting data.
 
 Tasks:
 
@@ -474,7 +494,8 @@ Tasks:
 - [ ] Implement playhead.
 - [ ] Test multiple cycles and event densities.
 
-Investigate whether terminal characters can provide an acceptable spiral representation before introducing graphical rendering dependencies.
+Investigate whether terminal characters can provide an acceptable spiral
+representation before introducing graphical rendering dependencies.
 
 **Deliverable:** Native spiral visualizer.
 
@@ -612,7 +633,8 @@ Provide sensible fallback behavior.
 
 # 4. Visualizations Documented Outside the Core Package Inventory
 
-The Strudel visual feedback documentation describes additional visualizations that must be investigated separately.
+The Strudel visual feedback documentation describes additional visualizations
+that must be investigated separately.
 
 Do not assume these implementations are contained in `@strudel/draw`.
 
@@ -663,7 +685,8 @@ Investigation tasks:
 
 ## 4.3 Mini-Notation Highlighting
 
-Mini-notation highlighting is a separate but closely related visual feedback capability.
+Mini-notation highlighting is a separate but closely related visual feedback
+capability.
 
 It identifies active source regions while patterns play.
 
@@ -677,7 +700,8 @@ Investigation tasks:
 - [ ] Implement Neovim extmark-based highlighting.
 - [ ] Synchronize highlighting with runtime playback.
 
-This feature belongs primarily to the Editor Engine's decoration infrastructure, with the Visualization Engine supplying runtime information.
+This feature belongs primarily to the Editor Engine's decoration infrastructure,
+with the Visualization Engine supplying runtime information.
 
 ## 4.4 Print
 
@@ -692,7 +716,8 @@ Investigate:
 - Scrollable output.
 - Maximum retained lines.
 
-This should integrate with the plugin's Inspector or runtime event panel rather than being treated as a graphical visualizer.
+This should integrate with the plugin's Inspector or runtime event panel rather
+than being treated as a graphical visualizer.
 
 ---
 
@@ -744,7 +769,8 @@ strdl-nvim/
 
 This is a conceptual target, not a mandatory directory structure.
 
-The agent must inspect the existing plugin before choosing the final organization.
+The agent must inspect the existing plugin before choosing the final
+organization.
 
 ## 5.1 Visualization Core
 
@@ -762,7 +788,8 @@ Must not depend on Canvas, terminal rendering, or GUI-specific APIs.
 
 ## 5.2 Visualizers
 
-Each visualizer consumes normalized event data and produces backend-independent drawing instructions.
+Each visualizer consumes normalized event data and produces backend-independent
+drawing instructions.
 
 Examples:
 
@@ -806,7 +833,8 @@ Do not assume every terminal supports these protocols.
 
 Optional future capability.
 
-Investigate whether a browser or external rendering process can be supported without compromising the native architecture.
+Investigate whether a browser or external rendering process can be supported
+without compromising the native architecture.
 
 It must remain optional.
 
@@ -816,7 +844,8 @@ It must remain optional.
 
 Visualization requires reliable access to Strudel's runtime events.
 
-The implementation must investigate the upstream event model before designing its own.
+The implementation must investigate the upstream event model before designing
+its own.
 
 Important concepts:
 
@@ -848,15 +877,18 @@ Tasks:
 - [ ] Handle playback stop and restart.
 - [ ] Avoid stale visual state.
 
-The normalized event representation should be documented before individual visualizers are implemented.
+The normalized event representation should be documented before individual
+visualizers are implemented.
 
 ---
 
 # 7. Source Mapping and Mini-Notation Integration
 
-Source mapping is a shared dependency between visualization and language intelligence.
+Source mapping is a shared dependency between visualization and language
+intelligence.
 
-The implementation must investigate how runtime events can be associated with their originating source expressions.
+The implementation must investigate how runtime events can be associated with
+their originating source expressions.
 
 Required capabilities:
 
@@ -1098,7 +1130,8 @@ Tasks:
 - [ ] Implement terminal representations.
 - [ ] Evaluate update frequency and performance.
 
-Do not derive audio waveforms from pattern events. Audio visualizations require actual audio signal data.
+Do not derive audio waveforms from pattern events. Audio visualizations require
+actual audio signal data.
 
 ## Phase 8 — Editor Integration
 
@@ -1134,7 +1167,8 @@ Tasks:
 
 # 10. Testing and Validation
 
-Every visualizer must have independent tests for its calculations and rendering behavior.
+Every visualizer must have independent tests for its calculations and rendering
+behavior.
 
 ## Unit tests
 
@@ -1173,7 +1207,8 @@ Every visualizer must have independent tests for its calculations and rendering 
 - [ ] Long-running playback.
 - [ ] Terminal redraw overhead.
 
-Measure update latency and rendering cost before attempting complex optimization.
+Measure update latency and rendering cost before attempting complex
+optimization.
 
 ---
 
@@ -1191,11 +1226,13 @@ Before copying or adapting upstream source:
 - [ ] Preserve license notices where required.
 - [ ] Review compatibility with the plugin's chosen license.
 
-Do not assume that using the same API or reproducing functionality automatically has the same licensing implications as copying implementation code.
+Do not assume that using the same API or reproducing functionality automatically
+has the same licensing implications as copying implementation code.
 
 Keep upstream compatibility separate from implementation reuse.
 
-The project should prioritize compatible behavior and event semantics, not unnecessary source-level coupling.
+The project should prioritize compatible behavior and event semantics, not
+unnecessary source-level coupling.
 
 ---
 
@@ -1224,9 +1261,11 @@ Do not create all proposed modules before their requirements are understood.
 
 # 13. Instructions for OpenCode
 
-This document is a research and roadmap specification, not authorization to immediately implement every feature.
+This document is a research and roadmap specification, not authorization to
+immediately implement every feature.
 
-Start by inspecting the current `strdl-nvim` repository and its existing architecture.
+Start by inspecting the current `strdl-nvim` repository and its existing
+architecture.
 
 Then:
 
@@ -1234,12 +1273,14 @@ Then:
 2. Reconcile the package inventory with the actual latest release.
 3. Inspect the related Strudel packages.
 4. Identify which features already exist in `strdl-nvim`.
-5. Identify overlap with the Editor Engine, Inspector, LSP, Tree-sitter and runtime subsystems.
+5. Identify overlap with the Editor Engine, Inspector, LSP, Tree-sitter and
+   runtime subsystems.
 6. Identify architectural dependencies.
 7. Update the existing project roadmap.
 8. Add or update technical planning documentation where appropriate.
 9. Preserve existing project decisions and completed work.
-10. Do not implement the visualization engine during this initial roadmap update.
+10. Do not implement the visualization engine during this initial roadmap
+    update.
 
 The roadmap update must distinguish:
 
@@ -1249,7 +1290,8 @@ The roadmap update must distinguish:
 - Features blocked by runtime or audio integration.
 - Features that are optional or exploratory.
 
-Do not invent upstream APIs or claim that a feature exists in `@strudel/draw` without verifying its implementation.
+Do not invent upstream APIs or claim that a feature exists in `@strudel/draw`
+without verifying its implementation.
 
 ### Expected output
 
@@ -1273,15 +1315,19 @@ pending architecture decision in
 [`adr/0042-layered-visualization-engine.md`](adr/0042-layered-visualization-engine.md).
 No visualization engine code is authorized by this document alone.
 
-**Recommended first implementation milestone: Phase 0 — Upstream Research and Compatibility Audit.**
+**Recommended first implementation milestone: Phase 0 — Upstream Research and
+Compatibility Audit.**
 
-Only proceed to Phase 1 after the upstream behavior and the existing plugin architecture have been reconciled.
+Only proceed to Phase 1 after the upstream behavior and the existing plugin
+architecture have been reconciled.
 
 ---
 
 # 14. Definition of Success
 
-The completed initiative should provide `strdl-nvim` with a native, modular visualization framework capable of representing Strudel patterns, musical events and audio information.
+The completed initiative should provide `strdl-nvim` with a native, modular
+visualization framework capable of representing Strudel patterns, musical events
+and audio information.
 
 The initial success criteria are:
 
@@ -1292,6 +1338,8 @@ The initial success criteria are:
 5. Editor-integrated mini-notation feedback.
 6. Extensible rendering backends.
 
-Long-term success includes spiral, pitchwheel, pattern animation, scope, spectrum and other visual feedback capabilities.
+Long-term success includes spiral, pitchwheel, pattern animation, scope,
+spectrum and other visual feedback capabilities.
 
-The result should feel like a native live-coding environment, not a browser editor awkwardly reproduced inside a terminal.
+The result should feel like a native live-coding environment, not a browser
+editor awkwardly reproduced inside a terminal.

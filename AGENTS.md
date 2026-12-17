@@ -11,7 +11,8 @@ how agents work in this repository; it is not a second specification.
 
 ## 1. Project purpose
 
-Build and maintain `strdl.nvim`, a Neovim plugin for [Strudel](https://codeberg.org/uzu/strudel)
+Build and maintain `strdl.nvim`, a Neovim plugin for
+[Strudel](https://codeberg.org/uzu/strudel)
 live coding. The plugin is an **editor integration and runtime client**, not a
 language server. It provides:
 
@@ -54,7 +55,8 @@ mark a work package complete until its exit criteria are verified.
 
 ### Neovim and Lua
 
-- Target Neovim 0.11+ and use built-in `vim.lsp`; `nvim-lspconfig` is not mandatory.
+- Target Neovim 0.11+ and use built-in `vim.lsp`; `nvim-lspconfig` is not
+  mandatory.
 - Follow the standard plugin layout: `plugin/`, `ftdetect/`, `ftplugin/`,
   `lua/strdl/`, `queries/strudel/`, `doc/`.
 - Keep bootstrap files thin. Public API lives in `lua/strdl/init.lua`; user
@@ -97,7 +99,8 @@ mark a work package complete until its exit criteria are verified.
 - `runtime.engine.autoplay_gesture` is `false` or `'prompt'` only. Audio starts
   require an explicit per-session grant via `:StrdlEnableAudio` /
   `strdl.grant_autoplay()`.
-- Root config is `config_version = 1`; helper envelopes are `version = 'strdl/1'`.
+- Root config is `config_version = 1`; helper envelopes are
+  `version = 'strdl/1'`.
 - Reject unknown protocol versions rather than assuming compatibility; migrate
   older configs reload-safely with non-modal notices.
 - Session states are `start`, `quit`, `connect`, and `disconnect`. `disconnect`
@@ -116,7 +119,8 @@ mark a work package complete until its exit criteria are verified.
 - Linux and macOS are first-release targets; Windows is later/best-effort.
 - Avoid new dependencies. Before proposing one, check necessity, maintenance,
   compatibility, security posture, and license.
-- Tooling provisioning is opt-in: `:StrdlBootstrap` / `strdl.bootstrap()` installs
+- Tooling provisioning is opt-in: `:StrdlBootstrap` / `strdl.bootstrap()`
+  installs
   the pinned LSP into the user data prefix and builds the pinned parser only
   after confirmation. Never install, download, or build from `setup()` or the
   required test gate; see ADR-0023.

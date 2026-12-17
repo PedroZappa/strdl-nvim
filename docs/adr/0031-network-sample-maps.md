@@ -2,7 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md), [ADR-0026](0026-privacy-and-security-boundaries.md), [ADR-0030](0030-offline-synth-only-audio.md)
+- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md),
+  [ADR-0026](0026-privacy-and-security-boundaries.md),
+  [ADR-0030](0030-offline-synth-only-audio.md)
 
 ## Context
 
@@ -12,9 +14,9 @@ maps from GitHub (`felixroos/dough-samples`, `ritchse/tidal-drum-machines`,
 `tidalcycles/Dirt-Samples`, `tidalcycles/uzu-drumkit`, `todepond/samples`) and
 fetches individual sample files on demand.
 
-The plugin vendors two separate Strudel bundles. `@strudel/repl`'s prebake
+The plugin vendors two separate Strudel bundles. `@strudel/repl` 's prebake
 registers sample maps only in its own module instance, while playback uses
-`@strudel/web`'s instance, which has no sample map. Verified: passing the REPL
+`@strudel/web` 's instance, which has no sample map. Verified: passing the REPL
 prebake to `initStrudel` still produced `sound bd not found`.
 
 `@strudel/web` exports `samples(url)`, which fetches a map JSON and registers it

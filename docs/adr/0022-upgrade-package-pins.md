@@ -2,8 +2,12 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Relates to:** [ADR-0003](0003-abi15-parser-and-query-ownership.md), [ADR-0007](0007-published-lsp-v1-contract.md)
-- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md) (pins advanced to `1.4.0` / `2.1.1`), [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser `2.1.1`; capability matrix unchanged)
+- **Relates to:** [ADR-0003](0003-abi15-parser-and-query-ownership.md),
+  [ADR-0007](0007-published-lsp-v1-contract.md)
+- **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md)
+  (pins advanced to `1.4.0` / `2.1.1`),
+  [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser
+  `2.1.1`; capability matrix unchanged)
 
 ## Context
 
@@ -49,7 +53,8 @@ parser queries and server behavior.
 - ADR-0003 and ADR-0007 remain as historical records; their version pins are
   superseded only by this decision.
 - The opt-in ABI check and real LSP smoke first passed against local checkouts,
-  then passed on 2026-12-03 against the **installed** `tree-sitter-strudel@2.1.0`
+  then passed on 2026-12-03 against the **installed**
+  `tree-sitter-strudel@2.1.0`
   parser and `strudel-lsp-server@1.2.1` binary produced by `make bootstrap`. The
   installed runs verified ABI 15, pinned versions, both queries, exact settings
   keys, and a `documentSymbol` response; evidence is in `docs/TEST_PLAN.md`.
@@ -58,7 +63,7 @@ parser queries and server behavior.
 
 ## Alternatives considered
 
-- **Keep `1.0.0` / `2.0.2`:** rejected because the published artifacts and
+- **Keep `1.0.0` / `2.0.2` :** rejected because the published artifacts and
   official queries have moved on and the user authorized the upgrade.
 - **Pin the local working-tree versions (`1.2.0` server):** rejected because
   npm already publishes `1.2.1` with the same contract, and a local path is not

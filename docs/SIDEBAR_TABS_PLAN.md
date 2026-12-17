@@ -1,7 +1,8 @@
 # R-84 — tabbed native sidebar: implementation plan
 
 **Owner:** roadmap R-84; design authority
-[ADR-0043](adr/0043-tabbed-native-sidebar.md), which amends the section/navigation
+[ADR-0043](adr/0043-tabbed-native-sidebar.md), which amends the
+section/navigation
 contract of [ADR-0040](adr/0040-strudel-resource-sidebar.md). No new dependency
 is authorized.
 
@@ -30,11 +31,11 @@ criteria; a phase is not complete until its checks are recorded in
    `:StrdlSidebar <arg>` switches tabs when the arg names a section, else shows
    a compact word popup.
 4. Support `<Tab>` / `<S-Tab>`, `<` / `>`, `<CR>` on a tab, and `<LeftMouse>` on
-   the tab row; digits stay free for counted `j`/`k` motions. `:StrdlSidebar`
+   the tab row; digits stay free for counted `j` /`k` motions. `:StrdlSidebar`
    leaves the cursor in the sidebar on open (ADR-0043
    amendment), while `sidebar.open()` still keeps focus in the calling window.
    The sidebar is a normal right-hand split, resizable with `:vertical resize`,
-   `<C-w>>`, mouse drags, and `+`/`-`; reference rows are name-only and
+   `<C-w>>`, mouse drags, and `+` /`-`; reference rows are name-only and
    descriptions appear in `K` / `CursorHold` hover.
 
 **Exit:** deterministic tests fail on pre-change code for tab rendering,
@@ -45,28 +46,37 @@ dispatch, config validation, and command focus behavior.
 **Files:** `lua/strdl/sidebar.lua`, possibly a small helper in
 `lua/strdl/workspace.lua`.
 
-1. Recursively list `.strudel`/`.strdl` under `workspace.root()` and configured
+1. Recursively list `.strudel` /`.strdl` under `workspace.root()` and configured
    snippet roots, reusing `workspace.is_trusted()` / `ensure_readable()`.
 2. Bound the file list and render paths relative to the workspace root.
 3. `<CR>` on a file opens it in a new buffer with filetype detection; no eval.
 
-**Exit:** tests cover trusted/untrusted paths, bounded output, and no evaluation.
+**Exit:** tests cover trusted/untrusted paths, bounded output, and no
+evaluation.
 
 ## Phase 3 — Sounds section (depends on Phase 1)
 
-1. List local sample files from `workspace.sample_root` via `strdl.samples.available()`.
-2. Add a small curated offline synth-name list (`sine`, `saw`, `triangle`, `square`)
+1. List local sample files from `workspace.sample_root` via
+   `strdl.samples.available()`.
+2. Add a small curated offline synth-name list (`sine`, `saw`, `triangle`,
+   `square`)
    with a source note in code.
 3. List the seven network sample maps registered by the hidden page (ADR-0031)
    as display-only names; the sidebar must not fetch, cache, or register them.
-4. Render all groups with bounded counts and `StrdlConsoleKey` highlights on names. Local/synth rows insert a ready-to-evaluate snippet in the code window with `q` back; network map rows open only a non-focusing float with the `samples('<url>')` call. A bounded session-only custom-map list is addable from a row below the built-ins; nothing is fetched, registered, evaluated, or written to config.
+4. Render all groups with bounded counts and `StrdlConsoleKey` highlights on
+   names. Local/synth rows insert a ready-to-evaluate snippet in the code window
+   with `q` back; network map rows open only a non-focusing float with the
+   `samples('<url>')` call. A bounded session-only custom-map list is addable
+   from a row below the built-ins; nothing is fetched, registered, evaluated, or
+   written to config.
 
 **Exit:** tests cover local/offline rendering, display-only network map names,
 and absence of network/consent calls.
 
 ## Phase 4 — Console and settings sections (depends on Phase 1)
 
-1. Console: aggregate `strdl.status()`, bounded `logs.entries()`, `perf.snapshot()`
+1. Console: aggregate `strdl.status()`, bounded `logs.entries()`,
+   `perf.snapshot()`
    counters, and event-schema names; `R` refreshes.
 2. Settings: `config.get()` values plus validated editable settings through a
    session-only `config.set(path, value)` writer (allowlisted paths, boolean
@@ -80,7 +90,8 @@ validated, allowlisted, and session-only (no config file write).
 
 - `tests/unit/sidebar_spec.lua`, `tests/unit/api_spec.lua`,
   `tests/unit/config_spec.lua` extended with failures-first assertions.
-- Update `tests/fixtures/sidebar/checklist.strudel`, `scripts/sidebar-manual.mjs`,
+- Update `tests/fixtures/sidebar/checklist.strudel`,
+  `scripts/sidebar-manual.mjs`,
   `docs/TEST_PLAN.md`, `docs/USER_MANUAL.md`, `doc/strdl.txt`, `CHANGELOG.md`,
   and `docs/ROADMAP.md` (R-84).
 - `NO_COLOR=1 make verify`, `git diff --check`, and a headless session smoke.
@@ -91,5 +102,6 @@ validated, allowlisted, and session-only (no config file write).
 - neo-tree/plenary/nui dependency or custom source (ADR-0043 alternatives).
 - Fetching, caching, or registering network sample maps in the sounds section;
   only display of names the hidden page already registered is allowed.
-- Config persistence or project-config mutation; settings edits are session-only.
+- Config persistence or project-config mutation; settings edits are
+  session-only.
 - New protocol fields, telemetry, visible browser, or default mapping.

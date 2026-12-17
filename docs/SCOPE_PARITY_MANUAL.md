@@ -120,16 +120,20 @@ human verdict as a pass condition.
   record `skip` for an environment issue, `fail` for a missing frame with a
   healthy backend.
 - **Flat line with audio granted and audible sound:** run
-  `make real-scope-waveform`. A `frame never changed` result is a plugin failure:
+  `make real-scope-waveform`. A `frame never changed` result is a plugin
+  failure:
   check that the hidden page passes real analyser samples to the imported
   `analyserSilent` helper rather than shadowing it, then report the case id. The
-  2026-12-15/16 "analyser environment" diagnosis was superseded by that shadowing
+  2026-12-15/16 "analyser environment" diagnosis was superseded by that
+  shadowing
   bug; see `TEST_PLAN.md`.
 - **Source mark in a no-audio baseline case:** expected to be absent. If one
-  appears, check that the batch carries `playing = false`; stopped sets clear the
+  appears, check that the batch carries `playing = false`; stopped sets clear
+  the
   current-note mark. Report the case id and the `:StrdlExtmarkProbe` line if it
   persists.
-- **Two scopes show the same trace:** per-occurrence analyser id plumbing regressed;
+- **Two scopes show the same trace:** per-occurrence analyser id plumbing
+  regressed;
   attach both frames to the result note.
 - **Options ignored:** capture the HTML contract failure from
   `tests/helper/engine.test.mjs` and the case id.
@@ -147,7 +151,8 @@ human verdict as a pass condition.
   evaluates `tests/fixtures/inline/widgets/widget-scope.strudel` (two
   self-contained chord-based synth scopes with explicit `~` rests, no sample
   maps or network) and requires both to flatten during silence and animate
-  independently while sounding. This is the automated guard for the live-waveform
+  independently while sounding. This is the automated guard for the
+  live-waveform
   boundary; the wizard below is the human-visible verdict.
 - `make visual-matrix`: broad 7-widget coverage, including baseline scope; this
   walk is the deeper scope-specific follow-up.

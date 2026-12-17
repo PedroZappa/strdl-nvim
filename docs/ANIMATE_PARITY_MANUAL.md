@@ -3,7 +3,8 @@
 **Status:** deferred for v1.0.0. The catalog and wizard remain committed, but
 upstream `Pattern.animate` is still under development, so no human verdicts
 should be collected from this walk until it is fully implemented and testable.
-See [`ROADMAP.md`](ROADMAP.md) R-91. This was an opt-in, human-executed procedure;
+See [`ROADMAP.md`](ROADMAP.md) R-91. This was an opt-in, human-executed
+procedure;
 visual verdicts are recorded locally by the person running them.
 This document owns the tier definition, response protocol and result contract.
 It is **not** a gate: `tests/run.sh`, `make check`, `make verify` and CI never
@@ -44,7 +45,8 @@ steps and complexity, and that stress runs last. Do not skip ahead.
 3. A local Chromium discoverable by `scripts/chromium-env.sh`, or
    `CHROMIUM_PATH` set explicitly.
 4. Audio consent is granted by default and the opening evaluation is
-   refresh-only. Run `:StrdlEval` to start a set for smear cases that need moving
+   refresh-only. Run `:StrdlEval` to start a set for smear cases that need
+   moving
    shapes; no grant command is needed.
 
 ## 4. Procedure

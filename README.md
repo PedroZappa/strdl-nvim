@@ -53,7 +53,8 @@ and release gates are in [`CHANGELOG.md`](CHANGELOG.md) and
   pickers with action-identical `vim.ui.select` fallbacks; picking never
   evaluates code.
 - **Explicit local I/O** — opt-in WAV/PNG/JSONL export under a configured
-  directory, plus opt-in OSC and WebMIDI. Nothing records or connects implicitly.
+  directory, plus opt-in OSC and WebMIDI. Nothing records or connects
+  implicitly.
 
 ## Requirements
 
@@ -132,7 +133,8 @@ tags) and running the test suite are covered in
 6. Evaluate with `:StrdlEval` / `<leader>sE` (whole buffer) or `<leader>se`
    (`auto`: selection, otherwise node, otherwise line). Stop with
    `<leader>sS`; use `<leader>sH` or `:StrdlPanic` to cancel pending work, mute,
-   stop, and hush. Auto-eval is `refresh_only` by default and cannot start a set.
+   stop, and hush. Auto-eval is `refresh_only` by default and cannot start a
+   set.
 7. Inline visuals are off by default, so `:StrdlEval` is audio-only. Run
    `:StrdlVisual on` (bare `:StrdlVisual` toggles, `:StrdlVisual off` disables
    and clears images), then evaluate code containing a graphics call such as
@@ -193,11 +195,13 @@ Default keymaps are leader-scoped (`<leader>s`): `<leader>se` (auto eval),
 (start with audio and visuals), `<leader>sg` (`:StrdlGo`), `<leader>sv` (toggle
 visuals), `<leader>sn` (snippets), `<leader>sM` (metadata), and `<leader>sb`
 (sidebar). These are buffer-local and take precedence over conflicting mappings
-in a Strudel buffer; `ic`/`ac` text objects are opt-in and non-clobbering.
+in a Strudel buffer; `ic` /`ac` text objects are opt-in and non-clobbering.
 Neovim's `gr*` family is left alone; `K` and `gd` are added only when the LSP
-advertises support, along with `grr`, `grn`, `gra`, `gO` and insert-mode `<C-s>`.
+advertises support, along with `grr`, `grn`, `gra`, `gO` and insert-mode
+`<C-s>`.
 Set `keymaps.enable = false` to disable all default mappings. The full command
-and Lua API tables are in the [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api)
+and Lua API tables are in the
+[User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api)
 and [`:help strdl-commands`](doc/strdl.txt).
 
 ## Configuration
@@ -366,10 +370,13 @@ was renamed. Upgrade notes — pins, bootstrap refresh, and rollback — are in
   sessions, visuals, snippets, export, and troubleshooting
 - [Vim help reference](doc/strdl.txt) — in-editor command and API reference
 - [Command reference](docs/COMMANDS.md) — command and mapping index
-- [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md) — config, API, and protocol contracts
-- [Release notes and upgrade guide](docs/RELEASE.md) — pins, stability, and migration
+- [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md) — config, API, and
+  protocol contracts
+- [Release notes and upgrade guide](docs/RELEASE.md) — pins, stability, and
+  migration
 - [Changelog](CHANGELOG.md) — user-visible changes
-- [Development and testing](docs/DEVELOPMENT.md) — source checkout, test suite, wizards, and CI
+- [Development and testing](docs/DEVELOPMENT.md) — source checkout, test suite,
+  wizards, and CI
 
 ## License
 

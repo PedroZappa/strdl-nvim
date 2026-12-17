@@ -25,7 +25,8 @@ bypassing a browser policy and surprising a user during a set.
   `granted`.
 
 This supersedes the ambiguous default in earlier documentation; the retained
-"ask before simulating a gesture" lesson of [ADR-0004](0004-browser-cdp-runtime-bridge.md)
+"ask before simulating a gesture" lesson of
+[ADR-0004](0004-browser-cdp-runtime-bridge.md)
 and [ADR-0008](0008-hidden-headless-engine.md) is made explicit.
 
 ## Consequences
@@ -48,7 +49,8 @@ and [ADR-0008](0008-hidden-headless-engine.md) is made explicit.
 ## Related decisions
 
 - [ADR-0008](0008-hidden-headless-engine.md) — hidden engine context.
-- [ADR-0013](0013-versioned-helper-protocol.md) — versioned consent failure code.
+- [ADR-0013](0013-versioned-helper-protocol.md) — versioned consent failure
+  code.
 - [ADR-0014](0014-session-lifecycle-and-cleanup.md) — session-scoped grant.
 
 ## Amendment (2026-12-09): visuals do not require audio consent

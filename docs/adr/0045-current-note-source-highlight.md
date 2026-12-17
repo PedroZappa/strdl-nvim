@@ -2,13 +2,17 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
-- **Relates to:** [ADR-0041](0041-image-only-inline-visuals.md), [ADR-0042](0042-layered-visualization-engine.md)
-- **Amended by:** [ADR-0046](0046-filled-source-highlight.md) replaces the underline+bold presentation with a filled background; filtering, ranges, and lifecycle are unchanged.
+- **Relates to:** [ADR-0041](0041-image-only-inline-visuals.md),
+  [ADR-0042](0042-layered-visualization-engine.md)
+- **Amended by:** [ADR-0046](0046-filled-source-highlight.md) replaces the
+  underline+bold presentation with a filled background; filtering, ranges, and
+  lifecycle are unchanged.
 
 ## Context
 
 The pinned Strudel REPL highlights the mini-notation token that is currently
-sounding: `runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:38270-38330`
+sounding:
+`runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:38270-38330`
 keys `miniLocations` by `start:end`, keeps the active hap with the smallest
 `whole.begin`, and adds a CodeMirror mark with
 `outline: solid 2px <hap.value.color ?? var(--foreground)>`, overridable by
@@ -21,7 +25,7 @@ Our helper already emits precise per-token `source_range` values and an
 
 The existing `strdl.visualization.editor` bridge consumed those events but
 highlighted every event in the four-cycle window, snapped each token range to
-the whole quoted string, and used a static `Search`-linked fill. It was also
+the whole quoted string, and used a static `Search` -linked fill. It was also
 gated by `editor.enable = true`, which is false by default, so the feature was
 effectively unavailable.
 
@@ -41,7 +45,8 @@ decoration layered on the source, so it does not contradict that decision.
   a whole quoted span, deduplicates per token, and chooses the earliest onset
   per token (the REPL's smallest-`whole.begin` rule).
 - The sounding token is underlined in bold, with the underline colour taken
-  from the hap's `color`. Haps without a colour use a default `StrdlVisualSource`
+  from the hap's `color`. Haps without a colour use a default
+  `StrdlVisualSource`
   group. Colour groups are bounded and validated; invalid values fall back.
   The outline is an approximation: Neovim extmarks have no CSS border.
 - The canvas path leaves `fillActive` at the pinned painter default (`false`),
@@ -79,7 +84,7 @@ decoration layered on the source, so it does not contradict that decision.
   editor maps them into comment lines or the wrong columns.
 - `pattern_events` arrive in Neovim's fast event context, where buffer lookups
   are forbidden. Both source bridges defer ingestion to the main loop via
-  `vim.schedule`. `setup()` must also install `source_map`'s `StrdlEvalPre`
+  `vim.schedule`. `setup()` must also install `source_map` 's `StrdlEvalPre`
   listener; otherwise no anchor exists and no decoration is ever applied.
 - The source highlight inherits the visual stream's fps (12 by default), so it
   can lag audible onset by up to ~83 ms. Changing fps needs a measurement, not
@@ -99,4 +104,5 @@ decoration layered on the source, so it does not contradict that decision.
   the correct surface for source decorations.
 - **Fill highlight (`bg`) instead of underline:** rejected in this decision
   because the REPL deliberately uses an outline to keep the token readable;
-  revisited in [ADR-0046](0046-filled-source-highlight.md) at the user's request.
+  revisited in [ADR-0046](0046-filled-source-highlight.md) at the user's
+  request.

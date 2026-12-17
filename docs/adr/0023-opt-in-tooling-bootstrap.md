@@ -2,7 +2,9 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Relates to:** [ADR-0006](0006-optional-node-helper.md), [ADR-0007](0007-published-lsp-v1-contract.md), [ADR-0022](0022-upgrade-package-pins.md)
+- **Relates to:** [ADR-0006](0006-optional-node-helper.md),
+  [ADR-0007](0007-published-lsp-v1-contract.md),
+  [ADR-0022](0022-upgrade-package-pins.md)
 
 ## Context
 
@@ -61,9 +63,9 @@ and widen the supply-chain surface without a consent boundary.
 
 - **Vendor the compiled parser and server:** rejected for platform/ABI,
   repository size, and licensing reasons.
-- **Auto-install in `setup()`:** rejected because hidden network/compiler work
+- **Auto-install in `setup()` :** rejected because hidden network/compiler work
   contradicts the local, auditable, no-telemetry design.
-- **Global `npm install -g`:** rejected because it mutates a shared environment
+- **Global `npm install -g` :** rejected because it mutates a shared environment
   and may require elevated permissions; the user chose a user data prefix.
 - **Documentation-only guidance:** rejected as insufficient convenience now
   that an explicit, testable bootstrap path is possible.

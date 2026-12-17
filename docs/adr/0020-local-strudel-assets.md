@@ -2,7 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md), [ADR-0013](0013-versioned-helper-protocol.md)
+- **Relates to:** [ADR-0008](0008-hidden-headless-engine.md),
+  [ADR-0013](0013-versioned-helper-protocol.md)
 
 ## Context
 
@@ -50,7 +51,7 @@ license and package metadata preserves provenance.
 
 ## Alternatives considered
 
-- **Import from `file://`:** rejected because Chromium blocks cross-origin ESM
+- **Import from `file://` :** rejected because Chromium blocks cross-origin ESM
   imports from the null origin.
 - **Fetch from a CDN at runtime:** rejected because it requires network access
   and defeats local, auditable behavior.

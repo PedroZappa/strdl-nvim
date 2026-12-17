@@ -1,9 +1,11 @@
 # Inline look parity plan
 
 **Status:** Historical implementation record, not a proposed next phase. It
-extends `INLINE_ANIMATION_PLAN.md` (motion parity) with **look parity**: matching
+extends `INLINE_ANIMATION_PLAN.md` (motion parity) with **look parity**:
+matching
 what the pinned Strudel REPL actually draws. R-54–R-58 were completed and their
-evidence is archived in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+evidence is archived in
+[`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
 no new dependency was added. The `visual_geometry` feed and text/virtual-line
 presentation were retired by [ADR-0041](adr/0041-image-only-inline-visuals.md);
 the renderer-free geometry calculations remain under
@@ -29,9 +31,10 @@ current upstream docs: `@strudel/repl@1.3.0`, `@strudel/draw@1.2.6`,
 - **Vendored defaults differ from current docs**: `fold = 1`, `overscan = 0`,
   `fill = 1`, `fillActive = 0`, `strokeActive = 1`, spiral `inset = 3`,
   `steady = 1`, `fade = true`, pitchwheel `root = freqToMidi(36)`, `mode =
-  'flake'`; docs describe `#FFCA28`/`#7491D2`, `overscan 1`, `fold 0`,
+  'flake'`; docs describe `#FFCA28` /`#7491D2`, `overscan 1`, `fold 0`,
   `fill 0`, `stroke 0`. Code wins for the pinned bundle
-  (`draw/dist/index.mjs:356-385, 467-614`; https://strudel.cc/learn/visual-feedback/).
+  (`draw/dist/index.mjs:356-385, 467-614`;
+  https://strudel.cc/learn/visual-feedback/).
 - Pianoroll/punchcard: four-cycle window `[-2, 2]`, playhead at 0.5, haps scroll
   left, note ranks on a vertical axis (`fold=1` uses sorted distinct values;
   `fold=0` uses MIDI 10..90), active haps outlined, inactive filled, alpha
@@ -72,7 +75,7 @@ and are declared in `runtime-helper/package.json`. No new dependency is needed.
 Directly reusable exports / behaviour:
 
 - `@strudel/draw` exports `__pianoroll`, `pitchwheel`, `getPunchcardPainter`,
-  `getDrawOptions`, theme helpers, `Drawer`/`Framer`
+  `getDrawOptions`, theme helpers, `Drawer` /`Framer`
   (`draw/dist/index.mjs:615-643`).
 - `@strudel/web` exports `drawTimeScope`, `drawFrequencyScope`,
   `getAnalyzerData`, `getAnalyserById`, `analysers`, `analysersData`
@@ -92,7 +95,7 @@ and `findVisualCanvas()` does not tag widget canvases
 the exported painters and emit compact geometry (rects/lines/arcs/text) instead
 of pixels. Required primitives: `clearRect`, `fillRect`, `strokeRect`,
 `beginPath`, `moveTo`, `lineTo`, `arc`, `stroke`, `fill`, `fillText`,
-`getImageData`/`putImageData`, plus settable `fillStyle`, `strokeStyle`,
+`getImageData` /`putImageData`, plus settable `fillStyle`, `strokeStyle`,
 `globalAlpha`, `lineWidth`, `lineCap`, `font`, `textBaseline`. This would make
 look parity follow upstream formulas instead of duplicating them, but it adds
 a new `strdl/1` event and client routing — an architectural decision that must
@@ -135,14 +138,16 @@ the fields. Regressions: current animation/clock specs must still pass.
 Fixed four-cycle grid with playhead at 0.5W, rank rows from `fold=1` distinct
 values or `fold=0` MIDI 10..90, x from `(begin-time)/4`, width from
 `duration/4`; active outlined vs inactive filled; alpha `velocity*gain`;
-labels from `activeLabel`/`label`/`note`/`s:n`; options `vertical`,
+labels from `activeLabel` /`label`/`note`/`s:n`; options `vertical`,
 `flipTime`, `flipValues`, `hideInactive`, `colorizeInactive`, `smear`;
 punchcard uses post-transformation colour. Route every colour through
 `accessibility.highlight()` and glyphs through `accessibility.glyph()`.
 Exit: fixture-driven row/column/label assertions and `no_color` / `ascii_only`
 variants.
 
-### Stage 2 — Upstream geometry feed (R-56, implemented 2026-12-08 under ADR-0035)
+### Stage 2 — Upstream geometry feed
+
+Implemented 2026-12-08 under R-56 / ADR-0035.
 
 **Requires a new ADR and your explicit acceptance before code.** Add the fake
 context emitter in the hidden page, call exported painters, emit bounded
@@ -155,13 +160,15 @@ the difference is documented as a parity boundary.
 ### Stage 3 — Pitchwheel and spiral geometry (R-57, implemented 2026-12-08)
 
 Pitchwheel: `root = freqToMidi(36)`, `phase = 0.5 - log2(freq/root) % 1`,
-C2 dots, `flake`/`polygon`/`hapcircles`, alpha `velocity*gain`. Spiral:
+C2 dots, `flake` /`polygon`/`hapcircles`, alpha `velocity*gain`. Spiral:
 `radius = 55*t`, `angle = 2πt - π/2`, `inset = 3`, playhead arc, fade
 `1 - |begin-time|/2`, `steady` rotation frozen under `reduce_motion`.
 Exit: root/edo mapping tests, active-only pitch classes, marker position,
 frozen-motion tests.
 
-### Stage 4 — Scope, spectrum, placement, and gate (R-58, implemented 2026-12-08)
+### Stage 4 — Scope, spectrum, placement, and gate
+
+Implemented 2026-12-08 under R-58.
 
 Scope with `pos=0.5`, `scale=1`, optional trigger alignment; spectrum as
 horizontal log-y bars with left shift, sticky colour and bounded history;

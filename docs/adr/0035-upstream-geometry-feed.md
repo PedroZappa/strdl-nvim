@@ -1,6 +1,7 @@
 # ADR-0035: Bounded upstream geometry feed for inline visuals
 
-- **Status:** Accepted (2026-12-08) — bounded upstream geometry feed, no new dependency.
+- **Status:** Accepted (2026-12-08) — bounded upstream geometry feed, no new
+  dependency.
 - **Date:** 2026-12-08
 - **Decision needed:** whether to emit compact geometry from the pinned Strudel
   painters instead of duplicating their formulas in Lua.
@@ -21,8 +22,8 @@ and punchcard painters are reachable through
 `queryArc(0, 0, { painters })` (`draw/dist/index.mjs:44-49, 559-560`). The web
 package exports `drawTimeScope`, `drawFrequencyScope`, and analyser helpers
 (`web/dist/index.mjs:9915-9924`). Painters use only ordinary 2D canvas
-primitives (`fillRect`, `strokeRect`, `fillText`, `arc`, `moveTo`/`lineTo`,
-`stroke`/`fill`, `globalAlpha`).
+primitives (`fillRect`, `strokeRect`, `fillText`, `arc`, `moveTo` /`lineTo`,
+`stroke` /`fill`, `globalAlpha`).
 
 **[Inference, not executed]** a fake 2D context in the hidden page can call
 these painters and emit compact shapes instead of pixels. All three packages
@@ -99,7 +100,8 @@ Implementation constraints:
 
 - [ADR-0013](0013-versioned-helper-protocol.md) — `strdl/1` envelopes.
 - [ADR-0026](0026-privacy-and-security-boundaries.md) — privacy boundaries.
-- [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory budgets.
+- [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory
+  budgets.
 - [ADR-0033](0033-inline-visual-parity-contract.md) — native-text baseline.
 - [ADR-0034](0034-scope-and-spectrum-inline-feasibility.md) — analyser feed.
 - [`../INLINE_LOOK_PARITY_PLAN.md`](../INLINE_LOOK_PARITY_PLAN.md) — Stage 2.

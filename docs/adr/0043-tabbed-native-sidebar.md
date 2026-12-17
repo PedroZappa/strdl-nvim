@@ -37,19 +37,20 @@ Available local data was audited:
    defaults to `true` (2026-12-10 authorization), superseding ADR-0040's
    off-by-default decision; it can still be disabled explicitly in `setup()`.
    It opens as a normal right-hand vertical split so
-   `:vertical resize`, `<C-w>>`/`<C-w><`, and mouse drags work; `+`/`-` also
+   `:vertical resize`, `<C-w>>` /`<C-w><`, and mouse drags work; `+` /`-` also
    resize it. Method rows show only names; descriptions appear in an LSP-style
    hover that opens immediately on cursor movement or `K` and is placed to the
    left of the split, not on top of it. No third-party plugin is added. On
-   2026-12-13 `p`/`P` were added for a non-focusing file preview on pattern rows
+   2026-12-13 `p` /`P` were added for a non-focusing file preview on pattern
+   rows
    that follows arrow-key cursor movement; it opens no file and evaluates
    nothing.
 2. Add a top tab row with five sections: **patterns**, **sounds**,
-   **reference**, **console**, **settings**. Selection works with keys `1`–`5`,
+   **reference**, **console**, **settings**. Selection works with keys `1` –`5`,
    `<Tab>`, `<CR>` on a tab line, and a native `<LeftMouse>` mapping on the tab
    row. The active section is module state; the default is
    `reference.sidebar.default_section = 'reference'`.
-3. `patterns` recursively discovers `.strudel`/`.strdl` files under the
+3. `patterns` recursively discovers `.strudel` /`.strdl` files under the
    workspace root plus configured snippet roots, reusing `workspace` trust
    gates and bounded output. Selecting a row opens that file in a new buffer
    and never evaluates it.
@@ -63,7 +64,7 @@ Available local data was audited:
    pattern. Hovering, `K` or `<CR>` on a network map opens a focusable float
    beside the sidebar showing the map's `samples('<url>')` call. It does not
    take focus when opened, but the mouse can click into it to select and copy
-   its text; `y` copies the call to the clipboard, `q`/`<Esc>` closes it, and
+   its text; `y` copies the call to the clipboard, `q` /`<Esc>` closes it, and
    moving off the row closes the cursor-driven instance. Nothing is fetched or
    evaluated automatically. Offline synth rows use the same focusable, copyable
    float on hover or `K`, showing the oscillator waveform, alias, a playable
@@ -156,14 +157,15 @@ active tab. This supersedes the "never steals focus" criterion above for the
 command only. `strdl.sidebar.open()` still leaves focus in the
 calling window, and `strdl.sidebar.focus()` is the explicit API for the same
 behavior. Hover, detail, and preview floats remain non-focusing, `:StrdlSidebar
-<word>` still shows only the bottom-right popup, and closing the sidebar still
+<word> ` still shows only the bottom-right popup, and closing the sidebar still
 restores focus to the window that was current when it opened.
 
 ## Amendment: Current section removed
 
 The static `## Current` panel is removed; the Reference tab now starts at
 `## Reference`. It rendered a four-line preview of a pinned word but registered
-no row in `entry_at`/`node_at`/`resource_at`, so `<CR>`, `K` and `p` did nothing
+no row in `entry_at` /`node_at`/`resource_at`, so `<CR>`, `K` and `p` did
+nothing
 on it, and with `follow_cursor` off by default it only displayed a stale hint.
 `strdl.sidebar.pin(word)` and `reference.sidebar.follow_cursor` remain as the
 default word for `strdl.sidebar.detail()` and `strdl.sidebar.example()` when
@@ -173,7 +175,7 @@ called without a word; no config key or public API is removed.
 
 The operator asked for the word under the code cursor to be visible in the
 Reference tab. The `## Current` section is restored as a bounded, actionable
-row: it shows the pinned word with a short description, maps `<CR>`/mouse to
+row: it shows the pinned word with a short description, maps `<CR>` /mouse to
 the same documentation action as other reference rows, and falls back to a hint
 when no word is pinned. `reference.sidebar.follow_cursor` now defaults to
 `true`, so ordinary cursor movement in a `strudel` buffer updates Current after
@@ -187,7 +189,7 @@ The settings tab also mirrors the Strudel web REPL settings. Where a web
 setting has a real client equivalent it becomes a live, validated, session-only
 edit: audio output device, maximum polyphony and multi-channel orbits map to
 `runtime.audio.*` (allowlisted in `config.set`, applied by the hidden engine on
-the next `hello`/`connect`); highlight events, auto-completion, flashing and
+the next `hello` /`connect`); highlight events, auto-completion, flashing and
 auto-eval mode map to existing sidebar-editable paths. Auto-eval stays
 refresh-only: it can never start a set. Browser-only settings (engine target,
 theme, fonts, keybinding scheme, panel position, CodeMirror editor toggles,
@@ -204,11 +206,11 @@ toggles here.
 
 `reference.sidebar.relative_numbers` now enables `relativenumber` in the sidebar
 window by default, session-togglable with `n`, the Settings row and
-`strdl.sidebar.toggle_relative_numbers()`. The original `1`–`5` section
+`strdl.sidebar.toggle_relative_numbers()`. The original `1` –`5` section
 shortcuts are removed so digits can be typed as motion counts: `5j` and `3k`
-jump that many useful rows, and `j`/`k` now count actionable stops rather than
+jump that many useful rows, and `j` /`k` now count actionable stops rather than
 sampling buffer rows at a wider stride. Section switching still works with
-`<Tab>`/`<S-Tab>`, `<`/`>`, a click on the tab row, `:StrdlSidebar <section>`
+`<Tab>` /`<S-Tab>`, `<` /`>`, a click on the tab row, `:StrdlSidebar <section>`
 and `strdl.sidebar.set_section()`. No config, protocol, consent or API surface
 is removed beyond those five buffer-local mappings.
 

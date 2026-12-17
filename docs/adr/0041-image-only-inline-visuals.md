@@ -14,7 +14,7 @@ The plugin currently has three visual surfaces:
 1. Native/ASCII text grids in buffers and virtual lines (`native.lua`,
    `animation.lua`, `inline.lua`, `summary.lua`, `accessibility.lua`).
 2. Managed draw/hydra PNG windows via auto-detected backends including
-   `ansi`/`ascii` (`backend.lua`, `visual.lua`, `state.lua`, `stream.lua`,
+   `ansi` /`ascii` (`backend.lua`, `visual.lua`, `state.lua`, `stream.lua`,
    `views.lua`).
 3. Real `@strudel/draw` canvas frames rendered inline by image.nvim via
    `visual_image` events (`inline_image.lua`, `runtime.lua`,
@@ -34,15 +34,16 @@ only; it does not change audio consent, LSP, parser, or transport decisions.
    `inline.lua` rendering methods, `summary.lua`, and ASCII glyph/fallback logic
    in `accessibility.lua` and `backend.lua`.
 2. Remove all managed visual windows and layouts (`float`, `split`, `buffer`,
-   `focus`), the `draw`/`hydra` source registry for windows, `visual_frame`
-   queueing, `views.lua`, window state, and the `ansi`/`ascii` backends.
+   `focus`), the `draw` /`hydra` source registry for windows, `visual_frame`
+   queueing, `views.lua`, window state, and the `ansi` /`ascii` backends.
    `:StrdlVisual` and related commands become compatibility no-ops that explain
    the new image-only model rather than opening windows.
 3. Keep only the inline image path: evaluate a `.strudel` buffer, detect widget
    calls with `widgets.lua` for source rows, and render real canvas PNG frames
    through `image.nvim` using `inline_image.lua`.
 4. Use the existing `native` helper stream strictly as an **event pump** for
-   `pattern_events`/`visual_image`; no text is rendered from it. If changing the
+   `pattern_events` /`visual_image`; no text is rendered from it. If changing
+   the
    source name is needed later, it requires a separate protocol decision.
 5. The hidden page stops emitting `visual_geometry` and stops recording fake
    canvas shapes. Painters are called directly on real offscreen canvases, and
@@ -61,7 +62,7 @@ only; it does not change audio consent, LSP, parser, or transport decisions.
 - **Keep managed draw/hydra windows:** rejected by explicit user scope choice.
 - **Implement a native Kitty/Sixel backend in this plugin:** rejected — new
   protocol code, platform matrix, and duplicate of image.nvim's responsibility.
-- **Use `vim.ui.img`:** unavailable on the installed Neovim 0.12.6 and deferred
+- **Use `vim.ui.img` :** unavailable on the installed Neovim 0.12.6 and deferred
   by ADR-0036.
 
 ## Consequences

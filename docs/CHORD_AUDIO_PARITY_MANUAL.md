@@ -21,7 +21,8 @@ were not extmark failures:
 Chord symbols need a voicing path: `"<Cmaj7 Am7>".voicing().s("sawtooth")`. The
 extmarks cases now use that path, and this walk checks that the sound and the
 source marks agree for those cases and their adjacent T3/T4 cases. Marks come
-from `:StrdlExtmarkProbe`, shared with the extmarks wizard; sound remains a human
+from `:StrdlExtmarkProbe`, shared with the extmarks wizard; sound remains a
+human
 verdict.
 
 ## 2. Tiers

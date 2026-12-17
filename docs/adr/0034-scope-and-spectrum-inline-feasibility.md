@@ -1,6 +1,7 @@
 # ADR-0034: Feasibility of animated `_scope` and `_spectrum` inline widgets
 
-- **Status:** Accepted (2026-12-08) — Option A, native downsampled analyser text rendering; no new dependency.
+- **Status:** Accepted (2026-12-08) — Option A, native downsampled analyser text
+  rendering; no new dependency.
 - **Date:** 2026-12-08
 - **Decision needed:** whether to add a downsampled analyser feed and render
   coarse native text graphics for `_scope` / `_spectrum`, or to keep them as a
@@ -15,7 +16,8 @@ text as the parity baseline. Four of them (`_pianoroll`, `_punchcard`,
 animated approximations (`docs/INLINE_ANIMATION_PLAN.md`, R-42/R-52). The
 remaining two are fundamentally different:
 
-- `_scope` (time-domain oscilloscope) reads `getFloatTimeDomainData(Float32Array)`
+- `_scope` (time-domain oscilloscope) reads
+  `getFloatTimeDomainData(Float32Array)`
   from an analyser on every animation frame, optionally aligns to a zero
   crossing (`trigger`), and colours by the first visible hap
   (`runtime-helper/public/vendor/@strudel/web/dist/index.mjs:8372-8379,
@@ -100,6 +102,7 @@ Constraints for R-53:
 - [ADR-0016](0016-visual-source-window-and-accessibility-contract.md) —
   layouts, cleanup, accessibility.
 - [ADR-0026](0026-privacy-and-security-boundaries.md) — consent and privacy.
-- [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory budgets.
+- [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory
+  budgets.
 - [ADR-0033](0033-inline-visual-parity-contract.md) — inline parity contract.
 - [`../INLINE_ANIMATION_PLAN.md`](../INLINE_ANIMATION_PLAN.md) — Step 6 / R-53.

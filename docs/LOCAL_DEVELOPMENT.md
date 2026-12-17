@@ -75,7 +75,8 @@ The pinned server is `1.5.0`. Upstream `1.3.0`, `1.4.0` and `1.5.0` are additive
 MINOR releases: they fix false positives on valid chains, add Hydra/Strudel
 facts and expand the Pattern method inventory, without changing capabilities,
 configuration keys or diagnostic codes. Earlier,
-`1.2.1` was a documentation-only patch over `1.2.0`, which added formatter-backed
+`1.2.1` was a documentation-only patch over `1.2.0`, which added
+formatter-backed
 formatting and parser `2.1.0`. The plugin keeps its conservative capability
 gating and three-key settings payload.
 
@@ -87,7 +88,8 @@ a missing parser is built from the pinned npm package on first setup; the build
 writes a `strudel.version` file so `:checkhealth strdl` can verify the pin
 (`2.1.1`, ABI 15). Without `auto_install`, use `make parser-install`.
 
-The shipped `highlights.scm` is the official `2.1.1` query; upstream now captures
+The shipped `highlights.scm` is the official `2.1.1` query; upstream now
+captures
 only the method's property identifier with the explicit priority, which replaced
 the earlier local `@function.method` tweak. Mini-notation captures remain
 available and `locals.scm` is byte-identical upstream. Upgrading the parser
@@ -193,7 +195,8 @@ a message when `strudel_lsp` attaches, exports `CHROMIUM_PATH` when a system
 Chromium is available, and starts the hidden runtime automatically. It reports
 a runtime startup failure instead of leaving evaluation silently unavailable.
 In the dev session, audio still requires an explicit `:StrdlEnableAudio` in each
-session; the visual/parity sessions grant it by default. To verify editing layers
+session; the visual/parity sessions grant it by default. To verify editing
+layers
 from inside Neovim, run:
 
 ```vim
@@ -217,7 +220,7 @@ map in `runtime-helper/public/index.html`.
 
 Completion is method-oriented: the server advertises only `.` as a trigger
 character, so the built-in popup opens after typing a dot (for example
-`note("bd sd").`). There is no `nvim-cmp`/`blink` in the isolated session, so
+`note("bd sd").`). There is no `nvim-cmp` /`blink` in the isolated session, so
 typing a partial word alone will not open a menu. Use `<C-x><C-o>` for omnifunc
 completion anywhere, or `<C-space>` (mapped by the dev session) to trigger it
 explicitly, then `<C-y>` to accept an item.
@@ -265,7 +268,8 @@ What to check in the session:
 
 As with `dev-session`, extra Neovim arguments can be passed after `--`, and a
 missing Chromium is reported without any install attempt. This is a manual,
-opt-in check: it is not called by `tests/run.sh`, `make check`, or `make verify`.
+opt-in check: it is not called by `tests/run.sh`, `make check`, or
+`make verify`.
 The earlier virtual-line/native-renderer workflow was retired by
 [ADR-0041](adr/0041-image-only-inline-visuals.md); its event/geometry
 calculations survive as the renderer-free core under

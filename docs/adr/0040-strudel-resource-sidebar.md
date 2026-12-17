@@ -24,7 +24,7 @@ Surveyed options:
   `navigate`). A custom source would add more integration code than the flat
   catalogue itself.
 - `sidebar.nvim` advertises alpha status and no top-level `LICENSE` was found.
-- `nvim-tree`/`oil` are file-system tools; `outline`/`aerial` are LSP symbol
+- `nvim-tree` /`oil` are file-system tools; `outline` /`aerial` are LSP symbol
   views; neither fits arbitrary resource data.
 
 ## Decision

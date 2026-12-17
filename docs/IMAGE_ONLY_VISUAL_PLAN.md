@@ -1,6 +1,7 @@
 # R-64 — image-only inline visuals: implementation plan
 
-**Owner:** R-64 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md); design authority
+**Owner:** R-64 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+design authority
 [ADR-0041](adr/0041-image-only-inline-visuals.md). **Completed 2026-12-09:**
 all phases passed their exit criteria; evidence is in
 [`TEST_PLAN.md`](TEST_PLAN.md) and the archived roadmap record in
@@ -38,7 +39,8 @@ audio remains unaffected.
 1. Remove `geometryContext()`, `geometryToPng()`, `emitGeometry()`, and the
    `__strdlEmitGeometry` binding. Delete `geometry.mjs`.
 2. In the pattern hook, call each pinned painter directly on a real offscreen
-   canvas via `widgetCanvasFrame()` and emit `visual_image` with `source='canvas'`.
+   canvas via `widgetCanvasFrame()` and emit `visual_image` with
+   `source='canvas'`.
    Cover `_pianoroll`, `_punchcard`, `_pitchwheel`, `_spiral`, `_scope`,
    `_spectrum`, and `_animate`.
 3. Keep `patternEvents()` and the `native` stream as the polling transport that
@@ -51,7 +53,8 @@ and bounds only.
 
 ## Phase 2 — Lua: image-only runtime
 
-**Files:** `lua/strdl/visual/{runtime,visual,config,init,commands,api,health}.lua`;
+**Files:**
+`lua/strdl/visual/{runtime,visual,config,init,commands,api,health}.lua`;
 delete `native.lua`, `animation.lua`, `inline.lua`, `summary.lua`,
 `accessibility.lua`, `backend.lua`, `state.lua`, `stream.lua`, `views.lua`,
 `image.lua`, `focus.lua`, `snapshot.lua` as their callers disappear.
@@ -65,16 +68,18 @@ delete `native.lua`, `animation.lua`, `inline.lua`, `summary.lua`,
 3. `visual.lua`: keep `setup` and `StrdlEvalPost` only to register widget rows
    and ensure the event pump. Remove `show`, `tick`, native branches, summary,
    snapshot, visibility windows, and all managed-window cleanup.
-4. `commands.lua`/`api.lua`: keep `:StrdlVisual*` as compatibility no-ops that
+4. `commands.lua` /`api.lua`: keep `:StrdlVisual*` as compatibility no-ops that
    print the image-only guidance; no UI is opened.
 5. `config.lua`: remove `visual.sources`, `default_source`, `layout`,
-   `eval_inline` rendering semantics, `visual.native.*`, `visual.inline.max_lines`,
+   `eval_inline` rendering semantics, `visual.native.*`,
+   `visual.inline.max_lines`,
    `show_header`, `visual.image.backend`, and ASCII/accessibility glyph flags.
    Keep `visual.enable`, `visual.inline.image_backend`, `visual.image.fps`, and
-   `visual.image.max_frame_bytes`. Keep `editor.runtime_visual` as the image-only
+   `visual.image.max_frame_bytes`. Keep `editor.runtime_visual` as the
+   image-only
    inline switch, documented as such.
 6. `health.lua`: report image.nvim availability and one clear notice when
-   unusable; stop reporting `ansi`/`ascii` as visual backends.
+   unusable; stop reporting `ansi` /`ascii` as visual backends.
 
 **Exit:** no code path writes pattern text extmarks or opens a visual window;
 disabled/unavailable image backend produces zero visual output.
@@ -93,7 +98,8 @@ disabled/unavailable image backend produces zero visual output.
 
 ## Phase 4 — Documentation
 
-Update `SPEC.md`, `docs/PLUGIN_SKELETON.md`, `docs/TEST_PLAN.md`, `doc/strdl.txt`,
+Update `SPEC.md`, `docs/PLUGIN_SKELETON.md`, `docs/TEST_PLAN.md`,
+`doc/strdl.txt`,
 `README.md`, `docs/USER_MANUAL.md`, `docs/COMMANDS.md`, `CHANGELOG.md`, and the
 roadmap. Add ADR-0041 to the ADR index. Preserve historical records and archive.
 
