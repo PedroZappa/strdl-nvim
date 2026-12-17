@@ -73,6 +73,14 @@ ESM bundles with their licenses live under
 Strudel packages. Re-run `make install-runtime` after it before using the
 hidden runtime.
 
+`make types-check` uses `jsconfig.json` with strict `checkJs`. Its `paths`
+mapping points bare `events` and `string_decoder` at their `@types/node`
+declarations: a full `npm ci --prefix runtime-helper` installs browserify
+shims for those Node built-ins, which would otherwise shadow the declarations
+and produce errors inside `node_modules`. The mapping restores correct
+resolution without disabling any check, so a full runtime install does not
+break the deterministic gate.
+
 All tracked `.md` files keep prose within 80 columns. `make md-width-check`
 enforces this in `make check`, `make verify` and CI; run
 `node scripts/md-width.mjs --fix` to reflow prose after editing. Markdown

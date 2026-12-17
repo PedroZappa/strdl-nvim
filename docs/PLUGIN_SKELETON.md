@@ -820,6 +820,7 @@ canonical surface contract.
 :StrdlInfo                          Show session/LSP/parser/runtime/visual status.
 :StrdlHealth                        Alias of :checkhealth strdl.
 :StrdlBootstrap                     Confirm, then install the pinned LSP and parser into the Neovim data directory (opt-in, network).
+:StrdlInstallRuntime                Confirm, then install the hidden-runtime helper npm dependencies in the plugin directory (opt-in, network).
 :Strdl                              Show command/API overview.
 ```
 
@@ -850,6 +851,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlTutorial` / bare `:Strdl` | offline command and shortcut cheatsheet / `strdl.info()` plus overview |
 | `:StrdlHealth` | `strdl.health()`; identical to `:checkhealth strdl` |
 | `:StrdlBootstrap` | `strdl.bootstrap()`; opt-in install, never automatic |
+| `:StrdlInstallRuntime` | `strdl.install_runtime()`; opt-in helper npm install, never automatic |
 
 Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone). The
 command mappings are buffer-local and own their keys in a Strudel buffer,

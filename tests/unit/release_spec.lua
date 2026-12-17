@@ -312,6 +312,20 @@ test.run('Makefile exposes helper refresh without gating CI', function()
   test.eq(workflow:find('helper-refresh', 1, true), nil, 'helper refresh is not a CI gate')
 end)
 
+test.run('TypeScript resolves Node built-ins through @types/node', function()
+  local jsconfig = read(root .. '/jsconfig.json')
+  test.ok(jsconfig:find('"checkJs": true', 1, true) ~= nil,
+    'JavaScript checking stays enabled')
+  test.ok(jsconfig:find('"strict": true', 1, true) ~= nil,
+    'strict checking stays enabled')
+  test.ok(jsconfig:find('"events": [', 1, true) ~= nil
+      and jsconfig:find('@types/node/events.d.ts', 1, true) ~= nil,
+    'events resolves to the Node declaration')
+  test.ok(jsconfig:find('"string_decoder": [', 1, true) ~= nil
+      and jsconfig:find('@types/node/string_decoder.d.ts', 1, true) ~= nil,
+    'string_decoder resolves to the Node declaration')
+end)
+
 test.run('Makefile exposes opt-in shell lint outside the required gate', function()
   local makefile = read(root .. '/Makefile')
   test.ok(makefile:find('shell-check:', 1, true) ~= nil, 'shell-check target exists')

@@ -111,6 +111,7 @@ M.sections = {
       { ':Strdl / :StrdlInfo', 'dashboard / session and state' },
       { ':StrdlHealth', 'run :checkhealth strdl' },
       { ':StrdlBootstrap', 'opt-in LSP and parser install' },
+      { ':StrdlInstallRuntime', 'opt-in hidden-runtime helper deps install' },
     },
   },
 }

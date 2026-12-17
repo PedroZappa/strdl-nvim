@@ -49,6 +49,7 @@ local api_names = {
   'toggle_auto_eval', 'auto_eval_enabled', 'set_save_eval', 'toggle_save_eval',
   'save_eval_enabled', 'history', 'info', 'info_lines', 'show_info',
   'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report', 'bootstrap',
+  'install_runtime',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
   'checkhealth', 'on_filetype', 'metadata',

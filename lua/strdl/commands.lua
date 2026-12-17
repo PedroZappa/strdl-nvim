@@ -341,6 +341,13 @@ function M.setup(api)
     api.bootstrap()
   end, { nargs = 0, desc = 'Install pinned Strudel LSP and parser into the Neovim data directory' })
 
+  --- Install hidden-runtime helper npm dependencies after confirmation.
+  ---
+  ---@note Proxies `api.install_runtime()` with no arguments.
+  define('StrdlInstallRuntime', function()
+    api.install_runtime()
+  end, { nargs = 0, desc = 'Install hidden-runtime helper dependencies (opt-in, network)' })
+
   --- Browse snippets with Telescope or the fallback picker.
   ---@note Proxies `api.snippets.pick({ filter = args or nil })`.
   define('StrdlSnippets', function(args)

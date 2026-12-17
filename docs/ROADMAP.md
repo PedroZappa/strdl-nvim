@@ -734,6 +734,35 @@ work above.
   - [ ] **Agent** — record results in [`TEST_PLAN.md`](TEST_PLAN.md) and mark
         R-106 `Done` only afterwards.
 
+#### R-107 — `:StrdlInstallRuntime` command
+
+- [ ] **Status:** In progress (P1, post-v1.0.0; target `v1.1.0` under
+  [`VERSIONING.md`](VERSIONING.md)). Phases 0-3 are complete with recorded
+  evidence; the `v1.1.0` release artifacts are prepared and required CI at the
+  candidate commit is pending. Implementation followed the phased
+  [`STRDL_INSTALL_RUNTIME_PLAN.md`](STRDL_INSTALL_RUNTIME_PLAN.md).
+  The decision:
+  [ADR-0056](adr/0056-in-editor-runtime-dependency-install.md) is Accepted
+  (2026-12-17).
+- **Problem:** after `v1.0.1`, a missing `playwright-core` is diagnosed in
+  `:checkhealth strdl`, but installing it from inside Neovim still means a raw
+  `:!npm ci --prefix runtime-helper` shell escape. Existing installs and
+  source checkouts do not get the plugin-manager `build` / `run` hook.
+- **Outcome:** an opt-in, confirmed in-editor command that runs the pinned
+  helper dependency install, verifies it, reports the result non-modally, and
+  never changes the LSP, parser, config, protocol, or consent behavior.
+- **Depends on:** acceptance of ADR-0056. The phased design, sub-items, and
+  exit criteria are owned by
+  [`STRDL_INSTALL_RUNTIME_PLAN.md`](STRDL_INSTALL_RUNTIME_PLAN.md); do not
+  duplicate them here.
+- **Exit criteria:** all four phases in that plan are complete with recorded
+  validation commands and results; `NO_COLOR=1 make verify` and required CI
+  are green at the `v1.1.0` candidate; release artifacts in `CHANGELOG.md`,
+  `RELEASE.md`, and `VERSIONING.md` are updated before tagging.
+- **Evidence/owner:** the installer module
+  [`lua/strdl/runtime_deps.lua`](../lua/strdl/runtime_deps.lua) (once
+  implemented), [`TEST_PLAN.md`](TEST_PLAN.md), and ADR-0056.
+
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle

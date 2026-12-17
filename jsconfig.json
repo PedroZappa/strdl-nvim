@@ -10,6 +10,12 @@
     "moduleResolution": "NodeNext",
     "types": ["node"],
     "typeRoots": ["./runtime-helper/node_modules/@types"],
+    "paths": {
+      "events": ["./runtime-helper/node_modules/@types/node/events.d.ts"],
+      "string_decoder": [
+        "./runtime-helper/node_modules/@types/node/string_decoder.d.ts"
+      ]
+    },
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },

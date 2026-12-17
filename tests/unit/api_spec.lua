@@ -162,6 +162,8 @@ local fake_api = {
     }
   end,
   restart_lsp = recorder('restart_lsp'),
+  bootstrap = recorder('bootstrap'),
+  install_runtime = recorder('install_runtime'),
   diagnostics = recorder('diagnostics'),
   toggle_auto_eval = function()
     calls.toggle_auto_eval = { true }
@@ -226,6 +228,21 @@ local fake_api = {
   },
 }
 
+test.run('api.install_runtime delegates to the runtime dependency installer', function()
+  local api = require('strdl.api')
+  local deps = require('strdl.runtime_deps')
+  local original = deps.run
+  local seen = nil
+  rawset(deps, 'run', function(opts)
+    seen = opts
+    return { ok = true, installed = true }
+  end)
+  local result = api.install_runtime({ assume_yes = true })
+  rawset(deps, 'run', original)
+  test.eq(seen.assume_yes, true, 'options reach the installer')
+  test.eq(result.installed, true, 'installer result is returned')
+end)
+
 test.run('public strdl surface delegates to the canonical API', function()
   package.loaded['strdl.api'] = fake_api
   local strdl = require('strdl')
@@ -236,7 +253,7 @@ test.run('public strdl surface delegates to the canonical API', function()
     'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
     'toggle_auto_eval', 'set_save_eval', 'toggle_save_eval', 'save_eval_enabled',
     'history', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report',
-    'metadata',
+    'metadata', 'bootstrap', 'install_runtime',
   }
   for _, name in ipairs(names) do
     test.eq(strdl[name], fake_api[name], 'strdl.' .. name .. ' uses the canonical API')
@@ -262,6 +279,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
     'StrdlToggleAutoEval', 'StrdlToggleSaveEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
     'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlSidebar', 'StrdlReference', 'StrdlVisual',
     'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot', 'StrdlMetadata',
+    'StrdlBootstrap', 'StrdlInstallRuntime',
   }
   local registered = vim.api.nvim_get_commands({})
   for _, name in ipairs(expected) do
@@ -304,6 +322,9 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('StrdlMetadata')
   test.ok(calls.metadata ~= nil, 'metadata command reaches the API')
   vim.cmd('StrdlHealth')
+  vim.cmd('StrdlBootstrap')
+  vim.cmd('StrdlInstallRuntime')
+  test.ok(calls.install_runtime ~= nil, 'install command reaches the API')
   vim.cmd('Strdl')
   vim.cmd('StrdlSnippets drums')
   test.eq(calls['snippets.pick'][1].filter, 'drums', 'snippet filter reaches the API')

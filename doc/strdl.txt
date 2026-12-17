@@ -1091,6 +1091,11 @@ see docs/COMMANDS.md.
 :StrdlBootstrap                    Confirm, then install the pinned LSP into
                                    stdpath("data")/strdl/npm and build the
                                    pinned parser. Opt-in; uses the network.
+:StrdlInstallRuntime                Confirm, then install the hidden-runtime
+                                   helper npm dependencies with
+                                   "npm ci --prefix runtime-helper" in the
+                                   plugin directory. Opt-in; uses the network
+                                   and never runs from setup() or tests.
 
 ==============================================================================
 KEYMAPS                                                        *strdl-keymaps*

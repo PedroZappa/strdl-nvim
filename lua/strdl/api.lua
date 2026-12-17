@@ -24,6 +24,7 @@ local export_module = require('strdl.export')
 local health = require('strdl.health')
 local health_report = require('strdl.health_report')
 local bootstrap = require('strdl.bootstrap')
+local runtime_deps = require('strdl.runtime_deps')
 local status_module = require('strdl.status')
 local perf = require('strdl.perf')
 local tutorial_mod = require('strdl.tutorial')
@@ -771,6 +772,18 @@ end
 ---@see strdl.bootstrap.run
 function M.bootstrap(opts)
   return bootstrap.run(opts)
+end
+
+--- Install the hidden-runtime helper npm dependencies.
+--
+-- Delegates to `strdl.runtime_deps.run`. Installation is opt-in and requires
+-- confirmation unless `assume_yes` is set; this function never installs from
+-- `setup()`, startup, evaluation or the test gate (ADR-0056).
+---@param opts table|nil Installer options such as `assume_yes` or injected collaborators.
+---@return table A result with `ok`, `installed` and `message`, or `pending` while awaiting confirmation.
+---@see strdl.runtime_deps.run
+function M.install_runtime(opts)
+  return runtime_deps.run(opts)
 end
 
 --- Produce a machine-readable health report.

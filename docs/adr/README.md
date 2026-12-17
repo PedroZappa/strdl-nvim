@@ -57,3 +57,4 @@
 | [0053](0053-unified-sample-picker.md) | Unified sample picker over local files, network maps and snippets | Accepted (2026-12-17) |
 | [0054](0054-typed-js-tooling.md) | Use TypeScript JSDoc checking with an advisory CI job | Accepted (2026-12-17); advisory only |
 | [0055](0055-pinned-shellcheck-dev-dependency.md) | Pin ShellCheck as an opt-in dev dependency | Accepted (2026-12-17) |
+| [0056](0056-in-editor-runtime-dependency-install.md) | In-editor installation for helper npm dependencies | Accepted (2026-12-17); implementation plan linked |

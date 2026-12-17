@@ -12,6 +12,11 @@ Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped). The
 deterministic local gate passed 845/845 checks across 58 specs. No tag, push
 or publication was automatic; each was an explicit operator approval.
 
+`v1.1.0` is prepared as a minor release candidate for R-107 (the in-editor
+helper dependency installer). The deterministic local gate passed 859/859
+checks across 59 specs; required CI at the candidate commit is pending. No
+`v1.1.0` tag or GitHub release exists yet.
+
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.

@@ -3,6 +3,23 @@
 All notable changes to `strdl.nvim` are recorded here. `v0.1.0` was tagged and
 published on 2026-11-30 at release commit `e330338`.
 
+## [1.1.0] - 2026-12-17
+
+### Added
+
+- `:StrdlInstallRuntime` / `strdl.install_runtime()` install the hidden-runtime
+  helper npm dependencies from inside Neovim. A confirmation names the exact
+  command and target; the install is opt-in, idempotent, and reports failures
+  explicitly. It never runs from `setup()`, the runtime start path, evaluation,
+  or the test gate. `:checkhealth strdl` now names the command when dependencies
+  are missing. See ADR-0056 and `docs/STRDL_INSTALL_RUNTIME_PLAN.md`.
+
+### Fixed
+
+- `make types-check` no longer fails after a full runtime install: bare `events`
+  and `string_decoder` resolve to their `@types/node` declarations instead of
+  browserify shims in `node_modules`. No check was disabled.
+
 ## [1.0.1] - 2026-12-17
 
 ### Fixed

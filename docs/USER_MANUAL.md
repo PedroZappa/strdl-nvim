@@ -1166,6 +1166,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlPerf` | Advisory budgets, counters, and queue depths |
 | `:StrdlTutorial` | Offline command and shortcut cheatsheet |
 | `:StrdlBootstrap` | Opt-in install of pinned LSP and parser |
+| `:StrdlInstallRuntime` | Opt-in install of hidden-runtime helper npm dependencies in the plugin directory |
 
 `:StrdlHealth` is an alias of `:checkhealth strdl`.
 

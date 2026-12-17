@@ -213,8 +213,10 @@ test.run('checkhealth warns about missing helper dependencies', function()
   local text = table.concat(messages, '\n')
   test.ok(text:find('Missing hidden runtime helper dependencies: playwright-core', 1, true) ~= nil,
     'missing deps are named')
+  test.ok(text:find(':StrdlInstallRuntime', 1, true) ~= nil,
+    'in-editor installer is named')
   test.ok(text:find('npm ci %-%-prefix runtime%-helper', 1, false) ~= nil,
-    'install command is printed')
+    'shell fallback is printed')
 end)
 
 test.run('checkhealth ignores helper deps when the runtime is disabled', function()

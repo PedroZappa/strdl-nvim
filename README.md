@@ -120,6 +120,9 @@ the language server and parser; it never installs helper dependencies. The
 hidden runtime also needs a local Chromium on `PATH`. Editing, Tree-sitter,
 LSP, the sidebar, and the offline reference work without any of it. Run
 `:checkhealth strdl` to see missing helper dependencies before the first set.
+From inside Neovim, `:StrdlInstallRuntime` runs that install after a
+confirmation showing the exact command; it never runs from `setup()` or the
+test gate.
 
 Installing from a source checkout (helper dependencies, vendored assets, help
 tags) and running the test suite are covered in

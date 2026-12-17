@@ -535,8 +535,9 @@ function M.check()
     else
       vim_health.warn('Missing hidden runtime helper dependencies: '
         .. table.concat(report.runtime.helper_deps_missing, ', ')
-        .. '. Run "npm ci --prefix runtime-helper" (or "make install-runtime")'
-        .. ' in the plugin directory')
+        .. '. Run :StrdlInstallRuntime from Neovim, or "npm ci --prefix'
+        .. ' runtime-helper" (or "make install-runtime") in the plugin'
+        .. ' directory')
     end
   end
   if report.runtime.hidden_chromium then
