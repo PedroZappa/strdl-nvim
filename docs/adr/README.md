@@ -54,3 +54,4 @@
 | [0050](0050-typed-lua-tooling.md) | Use LuaLS CLI for type checking; keep formatter and linter out | Accepted (2026-12-16); advisory job only |
 | [0051](0051-builtin-official-docs-snippets.md) | Built-in snippet library sourced from official Strudel docs | Accepted (2026-12-17) |
 | [0052](0052-reference-examples-in-snippet-picker.md) | Offline reference examples as virtual snippet picker rows | Accepted (2026-12-17) |
+| [0053](0053-unified-sample-picker.md) | Unified sample picker over local files, network maps and snippets | Accepted (2026-12-17) |

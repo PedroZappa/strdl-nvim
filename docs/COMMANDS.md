@@ -129,7 +129,7 @@ print image-only guidance.
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
 | `:StrdlSnippets [filter]` | Browse trusted snippets with Telescope or the `vim.ui.select` fallback. Picking never evaluates. | `snippets.pick({ filter })` | Contract |
-| `:StrdlSamples [filter]` | Browse workspace samples through the same picker contract. | `samples('local:', { filter })` | Contract |
+| `:StrdlSamples [filter]` | Browse local files, network maps, sample snippets and sample reference examples through the same picker contract. | `samples('all:', { filter })` | Contract |
 
 ## 4. Are they all necessary?
 

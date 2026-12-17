@@ -26,6 +26,16 @@ published on 2026-11-30 at release commit `e330338`.
   Seven curated snippets were added from `docs/VISUAL_MATRIX.md` and
   `examples/visual-demo.strudel`. Regressions cover deduplication, ordering,
   code filters, trust-free loading and the opt-out. See ADR-0052.
+- `:StrdlSamples [filter]` now browses all available sample sources: trusted
+  local audio files, the seven runtime network sample maps (inserting
+  `samples('<url>')`), sample-focused shipped snippets and sample-tagged offline
+  reference examples. Virtual rows need no trust grant and come after local
+  files; `strdl.samples('local:', opts)` and `strdl.samples_available(opts)`
+  keep the files-only contract. Network map URLs live in one shared
+  `strdl.sample_maps.NETWORK` table used by the sidebar and picker. Browsing
+  never fetches or evaluates; evaluating a network map row may fetch audio.
+  Regressions cover merging, ordering, filters, trust-free loading and the
+  `all:` picker spec. See ADR-0053.
 
 - An opt-in `make multi-call-wizard` walks 21 escalating cases where several inline graphics calls share one source line: chained and nested calls, mixed widget kinds, per-call options, stack and variable-backed calls, edit/scroll/toggle lifecycle, and stress. It keeps these dense cases out of the one-call-per-line `visual-matrix`, prints expected frame counts and per-call widget keys, and records human verdicts in a local JSONL log; `docs/MULTI_CALL_MANUAL.md` owns the procedure and `tests/helper/multi-call-wizard.test.mjs` gates the catalog without launching Neovim.
 - An opt-in `make chord-audio-parity` walks 11 escalating cases that pair audible sound with source extmarks: the two chord-symbol cases reported by an operator plus their adjacent T3/T4 cases. Each case starts a set with `:StrdlEval`, asks for an audible verdict, then reuses the extmarks wizard's `:StrdlExtmarkProbe` to confirm mark placement. `docs/CHORD_AUDIO_PARITY_MANUAL.md` owns the procedure and `tests/helper/chord-audio-parity.test.mjs` gates the catalog without launching Neovim.

@@ -207,7 +207,7 @@ test.run('sample command delegates to the canonical API', function()
     called.opts = opts
   end, restores)
   vim.cmd('StrdlSamples kick')
-  test.eq(called.spec, 'local:', 'command uses the local sample source')
+  test.eq(called.spec, 'all:', 'command uses the combined sample source')
   test.eq(called.opts.filter, 'kick', 'command forwards the filter')
   for i = #restores, 1, -1 do
     restores[i]()

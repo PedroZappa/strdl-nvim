@@ -342,12 +342,12 @@ function M.setup(api)
     api.snippets.pick({ filter = filter })
   end, { nargs = '?', desc = 'Browse snippets with Telescope or the vim.ui.select fallback' })
 
-  --- Browse local samples with Telescope or the fallback picker.
-  ---@note Proxies `api.samples('local:', { filter = args or nil })`.
+  --- Browse all sample sources with Telescope or the fallback picker.
+  ---@note Proxies `api.samples('all:', { filter = args or nil })`.
   define('StrdlSamples', function(args)
     local filter = args.args ~= '' and args.args or nil
-    api.samples('local:', { filter = filter })
-  end, { nargs = '?', desc = 'Browse local samples with Telescope or the vim.ui.select fallback' })
+    api.samples('all:', { filter = filter })
+  end, { nargs = '?', desc = 'Browse all sample sources with Telescope or the vim.ui.select fallback' })
 
   --- Enable, disable or toggle inline visuals.
   --

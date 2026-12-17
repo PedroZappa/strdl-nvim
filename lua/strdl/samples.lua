@@ -1,21 +1,31 @@
---- Local audio sample discovery and picker source for Strudel.
+--- Audio sample discovery and picker source for Strudel.
 --
--- Scans a configured sample root for common audio extensions, building picker
--- entries only for files that pass workspace trust and readability checks.
+-- Scans a configured sample root for common audio extensions, building local
+-- entries only for files that pass workspace trust and readability checks, and
+-- optionally adds virtual entries for the runtime's network sample maps,
+-- sample-focused snippets and sample-tagged offline reference examples.
+-- Virtual entries need no trust grant and are never fetched by a pick action.
 -- Trust failures are recorded and emitted as WARN notices. Sample pick actions
--- insert a playable snippet into a buffer; they never evaluate automatically.
+-- insert code into a buffer; they never evaluate automatically.
 ---@module 'strdl.samples'
 
 local M = {}
 
 local config = require('strdl.config')
+local sample_maps = require('strdl.sample_maps')
 local snippets = require('strdl.snippets')
+local snippets_examples = require('strdl.snippets_examples')
 local workspace = require('strdl.workspace')
 
 M.ACTIONS = snippets.ACTIONS
 
 local EXTENSIONS = { '.wav', '.wave', '.flac', '.mp3', '.ogg', '.aiff', '.aif' }
+local SAMPLE_TAGS = {
+  samples = true, sample = true, ['sample-map'] = true, sampler = true,
+  network = true, bank = true, superdough = true, wavetable = true,
+}
 local last_errors = {}
+local ALL_SOURCE = nil
 
 --- Resolve the effective configuration table.
 --
@@ -128,6 +138,103 @@ local function entry_for(root, path)
   }
 end
 
+--- Test whether a snippet entry is about samples.
+--
+-- Matches the metadata tags used by the shipped snippets and the offline
+-- reference, including sample maps, banks, samplers and wavetable sounds.
+---@param entry table Snippet-like entry carrying a `tags` list.
+---@return boolean True when at least one sample tag is present.
+---@private
+local function is_sample_snippet(entry)
+  if type(entry.tags) ~= 'table' then
+    return false
+  end
+  for _, tag in ipairs(entry.tags) do
+    if type(tag) == 'string' and SAMPLE_TAGS[tag:lower()] then
+      return true
+    end
+  end
+  return false
+end
+
+--- Build virtual entries for the runtime's network sample maps.
+--
+-- Each row inserts the map's `samples('<url>')` call. The URLs are the same
+-- table the sidebar shows; nothing is fetched while browsing.
+---@return table[] Virtual sample-map entries.
+---@private
+local function network_entries()
+  local out = {}
+  for _, map in ipairs(sample_maps.NETWORK) do
+    if type(map.name) == 'string' and type(map.url) == 'string' then
+      out[#out + 1] = {
+        id = 'sample:network/' .. map.name,
+        path = 'strdl://sample-map/' .. map.name,
+        name = map.name,
+        description = 'network sample map: fetching needs network on evaluation',
+        tags = { 'network', 'sample-map', 'sample' },
+        lines = { "samples('" .. map.url .. "')" },
+        source = 'sample-map',
+        virtual = true,
+      }
+    end
+  end
+  return out
+end
+
+--- Build virtual entries from curated sample snippets.
+--
+-- Reuses the shipped snippet rows whose tags mark them as sample-related, but
+-- gives them virtual paths so a pick cannot overwrite the shipped file.
+---@return table[] Virtual entries built from shipped snippets.
+---@private
+local function curated_entries()
+  local out = {}
+  for _, entry in ipairs(snippets.available({})) do
+    if vim.startswith(entry.id, 'snippet:builtin/') and is_sample_snippet(entry) then
+      local name = vim.fs.basename(entry.path)
+      out[#out + 1] = {
+        id = 'sample:snippet/' .. name,
+        path = 'strdl://sample-snippet/' .. name,
+        name = entry.name,
+        description = type(entry.description) == 'string' and entry.description or '',
+        tags = vim.deepcopy(entry.tags),
+        lines = vim.deepcopy(entry.lines),
+        source = 'snippet',
+        origin = entry.path,
+        virtual = true,
+      }
+    end
+  end
+  return out
+end
+
+--- Build virtual entries from sample-tagged offline reference examples.
+--
+-- Keeps the method description and tags so filtering works like the snippet
+-- picker, while namespacing the id and path for the sample picker.
+---@return table[] Virtual entries built from reference examples.
+---@private
+local function reference_entries()
+  local out = {}
+  for _, entry in ipairs(snippets_examples.available({})) do
+    if is_sample_snippet(entry) then
+      local key = entry.id:gsub('^snippet:reference/', '')
+      out[#out + 1] = {
+        id = 'sample:reference/' .. key,
+        path = 'strdl://sample-reference/' .. key,
+        name = entry.name,
+        description = entry.description,
+        tags = vim.deepcopy(entry.tags),
+        lines = vim.deepcopy(entry.lines),
+        source = 'reference',
+        virtual = true,
+      }
+    end
+  end
+  return out
+end
+
 --- Resolve and validate the configured sample root.
 --
 -- Uses `opts.root` or `workspace.sample_root`, resolved against the workspace
@@ -222,6 +329,56 @@ function M.available(opts)
   return filtered
 end
 
+--- Discover samples from all available sources.
+--
+-- Combines trusted local files with virtual network maps, curated sample
+-- snippets and sample-tagged offline reference examples. Repeated source text
+-- is dropped and an optional literal filter searches names, ids, descriptions,
+-- tags and source lines. Local files keep their workspace-trust checks;
+-- virtual entries are plugin data and are never fetched here.
+---@param opts table|nil Options: `root` string override, `filter` string.
+---@return table[] Sample picker entries, possibly empty.
+---@see strdl.samples.available
+function M.available_all(opts)
+  opts = type(opts) == 'table' and opts or {}
+  local entries, seen = {}, {}
+
+  --- Append unseen entries, keyed by their source text.
+  ---@param candidates table[] Candidate entries in source order.
+  ---@private
+  ---@return nil Nothing; the function acts through side effects.
+  local function add(candidates)
+    for _, entry in ipairs(candidates) do
+      local key = table.concat(entry.lines or {}, '\n')
+      if key ~= '' and not seen[key] then
+        seen[key] = true
+        entries[#entries + 1] = entry
+      end
+    end
+  end
+
+  add(M.available(opts))
+  add(network_entries())
+  add(curated_entries())
+  add(reference_entries())
+
+  if not opts.filter or opts.filter == '' then
+    return entries
+  end
+  local needle = opts.filter:lower()
+  local filtered = {}
+  for _, entry in ipairs(entries) do
+    local text = table.concat({
+      entry.name, entry.id, entry.description,
+      table.concat(entry.tags or {}, ' '), table.concat(entry.lines or {}, '\n'),
+    }, ' ')
+    if text:lower():find(needle, 1, true) then
+      filtered[#filtered + 1] = entry
+    end
+  end
+  return filtered
+end
+
 --- Normalize a sample pick action name.
 --
 -- Delegates to `strdl.snippets.normalize_action`, so samples share the same
@@ -253,15 +410,22 @@ end
 
 --- Produce preview lines for a sample picker row.
 --
--- Revalidates workspace trust and readability for the sample path. Uses the
--- entry's prepared lines when present, otherwise falls back to its relative
--- display path. Trust and readability failures return an error table.
+-- Uses prepared lines directly for virtual entries. Revalidates workspace
+-- trust and readability for real sample paths, using the entry's prepared
+-- lines when present and otherwise falling back to its relative display path.
+-- Trust and readability failures return an error table.
 ---@param entry table|nil Sample picker row carrying a `path`.
 ---@return string[]|nil Preview lines, or nil on failure.
 ---@return table|nil Error with `code` and `message` on failure.
 function M.preview_lines(entry)
   if type(entry) ~= 'table' or type(entry.path) ~= 'string' then
     return nil, { code = 'invalid_entry', message = 'sample entry is missing a path' }
+  end
+  if entry.virtual then
+    if type(entry.lines) == 'table' and next(entry.lines) then
+      return vim.deepcopy(entry.lines)
+    end
+    return nil, { code = 'unreadable_sample', message = 'virtual sample entry has no source lines' }
   end
   local trusted, trust_err = workspace.ensure_readable(entry.path, 'sample_load')
   if not trusted then
@@ -299,7 +463,8 @@ end
 -- Accepts the literal `'local:'` source string or an options table, merges
 -- caller options, and defaults the prompt and empty message. Sets the picker's
 -- `source` to this module so its own availability and load functions are used.
----@param spec string|table|nil Picker source spec; only `'local:'` is supported.
+-- `'all:'` selects the combined source instead of local files only.
+---@param spec string|table|nil Picker source spec: `'local:'`, `'all:'` or options.
 ---@param opts table|nil Additional picker options.
 ---@return table|nil Normalized picker options or nil on invalid spec.
 ---@return table|nil Error on unsupported or invalid input.
@@ -307,8 +472,14 @@ end
 local function normalize_spec(spec, opts)
   opts = type(opts) == 'table' and vim.deepcopy(opts) or {}
   if type(spec) == 'string' then
+    if spec == 'all:' then
+      opts.prompt = opts.prompt or 'Strdl samples'
+      opts.empty_message = opts.empty_message or 'strdl.nvim: no samples found'
+      opts.source = ALL_SOURCE
+      return opts, nil
+    end
     if spec ~= 'local:' then
-      return nil, { code = 'unsupported_sample_source', message = 'Only local: samples are supported' }
+      return nil, { code = 'unsupported_sample_source', message = 'Use "local:" or "all:" samples' }
     end
     opts.prompt = opts.prompt or 'Strdl local samples'
     opts.empty_message = opts.empty_message or 'strdl.nvim: no local samples found'
@@ -321,14 +492,14 @@ local function normalize_spec(spec, opts)
     merged.source = M
     return merged, nil
   end
-  return nil, { code = 'invalid_sample_spec', message = 'Use "local:" or an options table' }
+  return nil, { code = 'invalid_sample_spec', message = 'Use "local:", "all:" or an options table' }
 end
 
---- Open the local sample picker.
+--- Open the sample picker.
 --
 -- Normalizes the spec, reports invalid input with a WARN notice, then uses
 -- Telescope when available and the snippet fallback picker otherwise.
----@param spec string|table|nil Picker source spec; only `'local:'` is supported.
+---@param spec string|table|nil Picker source spec: `'local:'`, `'all:'` or options.
 ---@param opts table|nil Additional picker options such as `filter` or `action`.
 ---@return any The chosen picker's result or false on invalid spec.
 ---@return table|nil Error when the result is false.
@@ -344,6 +515,20 @@ function M.pick(spec, opts)
   end
   return snippets.fallback_pick(pick_opts)
 end
+
+--- Source adapter exposing the combined availability function to shared pickers.
+---
+--- Copies the module's functions so the Telescope and fallback pickers keep
+--- their common contract while the `'all:'` spec uses `available_all`.
+---@return table Combined picker source exposing `available_all`.
+---@private
+local function build_all_source()
+  local source = vim.tbl_extend('force', {}, M)
+  source.available = M.available_all
+  return source
+end
+
+ALL_SOURCE = build_all_source()
 
 --- Clear sample module state for tests and reloads.
 --

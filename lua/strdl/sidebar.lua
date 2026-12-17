@@ -154,16 +154,8 @@ local SYNTH_INFO = {
   },
 }
 -- Registered by the hidden page (runtime-helper/public/index.html) under
--- ADR-0031. Displayed here only; the plugin never fetches them itself.
-local SAMPLE_MAPS = {
-  { name = 'tidal-drum-machines', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json' },
-  { name = 'Dirt-Samples', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/Dirt-Samples.json' },
-  { name = 'piano', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/piano.json' },
-  { name = 'vcsl', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/vcsl.json' },
-  { name = 'mridangam', url = 'https://raw.githubusercontent.com/felixroos/dough-samples/main/mridangam.json' },
-  { name = 'uzu-drumkit', url = 'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json' },
-  { name = 'tidal-drum-machines-alias', url = 'https://raw.githubusercontent.com/todepond/samples/main/tidal-drum-machines-alias.json' },
-}
+-- ADR-0031. Shared with the samples picker; the plugin never fetches them.
+local SAMPLE_MAPS = require('strdl.sample_maps').NETWORK
 local MAX_RECENT_EVALS = 3
 local MAX_SOUNDS = 32
 local MAX_CUSTOM_MAPS = 16

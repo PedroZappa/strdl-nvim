@@ -758,10 +758,16 @@ If telescope.nvim is installed, the plugin registers the "strdl" extension:
   :Telescope strdl samples
 <
 
-The samples export browses workspace.sample_root with the same picker contract;
-:StrdlSamples [filter] and strdl.samples('local:', opts) use it as well. Without
-Telescope, :StrdlSnippets and :StrdlSamples use vim.ui.select over the same
-respective lists.
+:StrdlSamples [filter] and strdl.samples('all:', opts) browse trusted local
+sample files under workspace.sample_root first, then virtual rows for the
+seven runtime network sample maps (inserting samples('<url>')), the
+sample-focused shipped snippets and the sample-tagged offline reference
+examples. Virtual rows need no trust grant. strdl.samples('local:', opts)
+keeps the local-files-only view; strdl.samples_available(opts) lists only
+local files. Without Telescope, :StrdlSnippets and :StrdlSamples use
+vim.ui.select over the same respective lists. Picking never fetches or
+evaluates; evaluating a network map row may fetch audio when the user
+explicitly evaluates the inserted call.
 
 The preview is syntax-highlighted using the strudel filetype. Both paths
 expose the same three actions:
@@ -1018,7 +1024,7 @@ see docs/COMMANDS.md.
                                    default (implemented).
 :StrdlSnippets [filter]            Browse snippets via Telescope or fallback
                                    (implemented).
-:StrdlSamples [filter]             Browse local samples via Telescope or
+:StrdlSamples [filter]             Browse all sample sources via Telescope or
                                    fallback (implemented).
 :Telescope strdl snippets          Telescope extension (implemented when
                                    telescope.nvim is available).

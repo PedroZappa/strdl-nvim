@@ -143,8 +143,9 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    order; a failed stage stops the chain.
 8. Browse the bundled snippets adapted from the official Strudel docs with
    `<leader>sn`, `:StrdlSnippets`, or
-   `:Telescope strdl snippets`; local samples with `:StrdlSamples [filter]` or
-   `:Telescope strdl samples`. Picking never evaluates.
+   `:Telescope strdl snippets`; local files, network maps and sample snippets
+   with `:StrdlSamples [filter]` or `:Telescope strdl samples`. Picking never
+   evaluates or fetches.
 9. Open `:StrdlTutorial` for the offline quick start or bare `:Strdl` for the
    dashboard. `:StrdlPerf` shows advisory budgets and counters.
 10. Export explicitly with `:StrdlExportWav [path]`, `:StrdlExportPng [path]`,

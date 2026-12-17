@@ -715,14 +715,24 @@ In the Telescope picker `<CR>` runs `new_buffer`, `<C-i>` runs
 `insert_at_cursor`, and `<C-p>` runs `preview_only` (local to that picker).
 **Picking never evaluates code.**
 
-### 9.2 Local samples
+### 9.2 Samples
 
-Local samples are found recursively under `workspace.sample_root` (default
-`samples`, relative to the project root) with stable
-`sample:<workspace-relative-path>` ids. Browse them with `:StrdlSamples
-[filter]`, `strdl.samples('local:', opts)`, or `:Telescope strdl samples`.
-`strdl.samples_available(opts)` lists entries programmatically. There is no
-remote fetch and no auto-evaluation on pick.
+`:StrdlSamples [filter]` browses all available sample sources:
+
+- trusted local audio files under `workspace.sample_root` (default `samples`,
+  relative to the project root), with `sample:<workspace-relative-path>` ids;
+- the seven network sample maps registered by the hidden runtime, whose rows
+  insert `samples('<url>')`;
+- sample-focused shipped snippets (banks, sample numbers, official sample maps);
+- sample-tagged examples from the offline Strudel reference.
+
+Virtual rows need no trust grant and are sorted after local files. Passing
+`'local:'` to `strdl.samples('local:', opts)` keeps the older local-files-only
+view; `strdl.samples('all:', opts)` is the default used by the command and
+`:Telescope strdl samples`. `strdl.samples_available(opts)` still lists only
+local files. Browsing never fetches or evaluates; evaluating a network-map row
+may fetch audio and is an explicit user action. See
+[ADR-0053](adr/0053-unified-sample-picker.md).
 
 ### 9.3 Project config and trust
 
@@ -1116,7 +1126,7 @@ strdl.visual.visibility(opts)
 strdl.snippets.pick({ filter = nil })
 strdl.snippets.available()
 strdl.snippets.register_dirs(dirs)
-strdl.samples('local:', { filter = nil })
+strdl.samples('all:', { filter = nil })      -- or 'local:' for files only
 strdl.samples_available({})
 strdl.workspace.reload(); strdl.workspace.state()
 strdl.workspace.accept_external(path) -- alias: strdl.workspace.trust(path)
