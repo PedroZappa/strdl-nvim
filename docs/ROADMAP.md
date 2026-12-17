@@ -7,6 +7,8 @@ criteria. It is a living document; completed work is archived.
 - [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) is the completed WP0–WP13
   record with its historical verification evidence.
 - [`TEST_PLAN.md`](TEST_PLAN.md) owns gating policy and CI.
+- [`docs/VERSIONING.md`](VERSIONING.md) owns the semver policy, planned release
+  grouping, and the `dev` / `main` branch flow.
 - [`docs/adr/`](adr/) owns accepted architectural decisions.
 - [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md) is the
   historical roadmap through 2026-12-09: R-01–R-60, the v1.0.0 gate, and the

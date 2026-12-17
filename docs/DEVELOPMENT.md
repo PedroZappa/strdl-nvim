@@ -12,6 +12,7 @@ interfaces, see [PLUGIN_SKELETON.md](PLUGIN_SKELETON.md).
 | Test architecture, gating policy, CI plan, results | [TEST_PLAN.md](TEST_PLAN.md) |
 | Portable development setup | [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) |
 | Release gates, pins, upgrade and rollback | [RELEASE.md](RELEASE.md) |
+| Versioning policy, planned releases, branch flow | [VERSIONING.md](VERSIONING.md) |
 | Completed work packages | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
 | Future work and priorities | [ROADMAP.md](ROADMAP.md), [archive](archive/) |
 | Architecture decisions | [ADR index](adr/README.md) |
@@ -65,6 +66,12 @@ or run `make parser-install`. From a source checkout, install the helper with
 `@strudel` versions are pinned in `runtime-helper/package-lock.json`, and local
 ESM bundles with their licenses live under
 `runtime-helper/public/vendor/@strudel/`.
+
+`make install-dev-deps` installs only dev tooling with
+`npm ci --ignore-scripts --omit=optional`. That command replaces
+`runtime-helper/node_modules`, so it removes `playwright-core` and the optional
+Strudel packages. Re-run `make install-runtime` after it before using the
+hidden runtime.
 
 All tracked `.md` files keep prose within 80 columns. `make md-width-check`
 enforces this in `make check`, `make verify` and CI; run

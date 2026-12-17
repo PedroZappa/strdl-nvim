@@ -1,0 +1,137 @@
+# Versioning and branch plan — `strdl.nvim`
+
+**Owner:** this document owns the semver policy, the `dev` / `main` branch flow,
+and the planned releases that group the open roadmap items. It is a living
+plan: planned versions and item assignments change only by an explicit decision
+recorded here.
+
+**Status:** Accepted 2026-12-17 by operator decision on the two questions that
+shape it: grouped coherent releases rather than one tag per item, and `dev` as
+the integration branch with `main` release-only. This document is the owner of
+those decisions; no separate ADR is opened for the branch flow.
+
+## Sources of truth
+
+| Topic | Owner |
+| --- | --- |
+| API stability tiers and semver meaning | [ADR-0024](adr/0024-v1-api-stability.md) |
+| Release gates, pins, upgrade and rollback | [RELEASE.md](RELEASE.md) |
+| Released changes and version headings | [CHANGELOG.md](../CHANGELOG.md) |
+| Open work, priorities, exit criteria | [ROADMAP.md](ROADMAP.md) |
+| Validation commands and evidence | [TEST_PLAN.md](TEST_PLAN.md) |
+| Contributor workflow and opt-in checks | [DEVELOPMENT.md](DEVELOPMENT.md) |
+| Contributor and agent rules | [AGENTS.md](../AGENTS.md) |
+
+## Semver policy
+
+Versions are `vX.Y.Z` and follow the surface tiers in ADR-0024:
+
+- **Patch** (`Z`): a bug fix, parity correction, or documentation/evidence
+  change with no stable-surface change. Example: R-106.
+- **Minor** (`Y`): an additive feature — a new command, sidebar section, or
+  opt-in source — or a newly documented workflow. Additive config keys remain
+  under `config_version = 1`. Experimental/internal surfaces may change in a
+  minor with a changelog note (ADR-0024).
+- **Major** (`X`): any change or removal on the stable surface, or a
+  `config_version` / `strdl/1` protocol bump. Requires an ADR and a reload-safe
+  migration (ADR-0024). No major release is currently planned.
+
+For every planned `v1.x` release, `config_version = 1`, the `strdl/1` helper
+envelope, the exact three `strudelLsp` settings keys, evaluation defaults, and
+consent states stay unchanged. Deprecated keys or commands, if any, are kept
+for at least one minor with a non-modal warning, then may be removed in the
+next major (ADR-0024).
+
+A version is never cut to meet a date. An item that lacks its recorded exit
+evidence slips to a later release; it is never tagged partially or with a
+weakened gate. No check, lint, type check, or known failure is suppressed to
+ship a version.
+
+## Branch flow
+
+`dev` is the integration branch. All feature and fix work lands there through
+short-lived branches based on `dev`. `dev` always passes `NO_COLOR=1 make
+verify`; it is never tagged and is never pushed to `main` except at a release.
+`main` is release-only: its HEAD always equals the latest published tag.
+
+To cut a release:
+
+1. Every item assigned to that release is `Done` in
+   [ROADMAP.md](ROADMAP.md) with validation commands and results recorded in
+   [TEST_PLAN.md](TEST_PLAN.md), including any required operator verdict.
+2. `NO_COLOR=1 make verify` is green on the candidate `dev` commit and the
+   required CI matrix is green at that commit (RELEASE.md owns the matrix).
+3. Move the relevant [CHANGELOG.md](../CHANGELOG.md) `Unreleased` entries under
+   a new `## [X.Y.Z] - YYYY-MM-DD` heading. Update the status, release artifact
+   checklist, and compatibility matrix in RELEASE.md when pins or support
+   floors change.
+4. Merge `dev` into `main`, then create an annotated tag
+   `git tag -a vX.Y.Z -m 'vX.Y.Z'` at the merge commit on `main`. Push `main`
+   and the tag, then publish the GitHub release.
+5. Every Git-mutating step — the merge, tag, pushes, and release publication —
+   needs explicit per-command operator approval. The agent prepares the
+   artifacts and records evidence; the operator executes those commands. Tags
+   point at `main` commits only, never at `dev` or a feature branch.
+
+`v0.1.0` and `v1.0.0` are annotated tags; `v0.2.0` is lightweight. New tags
+standardize on annotated tags so a tag records who cut it and when.
+
+A hotfix branches from the released `main` commit, is merged back to `main`
+with a patch tag, and is then merged or cherry-picked into `dev` so the
+integration branch never falls behind the release. A hotfix uses the same
+gate as any other release.
+
+## Planned releases
+
+Assignments below are a plan, not permission to implement. An item keeps its
+roadmap status until its exit criteria are met; an operator-gated item slips to
+a later version if its walk or decision is not recorded in time.
+
+| Planned version | Class | Theme | Roadmap items | Gate / note |
+| --- | --- | --- | --- | --- |
+| `v1.0.1` | patch | helper diagnostics | post-1.0.0 fix | Tagged locally 2026-12-17; required CI at the release commit pending |
+| `v1.0.2` | patch | visual parity | R-106 | Real capture and operator verdict; no stable-surface change |
+| `v1.1.0` | minor | editor commands | R-103; R-102 if not reconciled | New command/keymap only; operator buffer or real-engine walk |
+| `v1.2.0` | minor | export and sidebar | R-94, R-79 | R-94 depends on R-79 evidence; sidebar manual wizard verdict |
+| `v1.3.0` | minor | I/O and control surfaces | R-96, R-99, R-100, R-97, R-101 | ADRs and operator decisions for capture/input; some may slip |
+| `v1.4.0` | minor | visual sources | R-95 | Needs a new ADR amending ADR-0041 and explicit approval |
+| deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
+
+The ordering follows the roadmap dependency edges: R-94 depends on R-79;
+R-96 depends on R-79 and R-94; R-97 depends on R-96; R-99 depends on R-79 and
+R-101; R-100 depends on R-99; R-101 depends on R-99 and R-100; R-95 depends on
+R-79 and R-93 evidence. Independent items in the same theme may share a
+release, but no item is tagged before the items it depends on.
+
+R-95, R-97, R-100, and R-101 require a new ADR and an explicit operator
+decision before implementation. Until the decision is recorded, they are
+blocked, not merely proposed, and no release that contains them is cut.
+
+### Reconciliation before `v1.1.0`
+
+R-102's code is already in the `v1.0.0` tag range (commit `52282ff`), but
+CHANGELOG.md keeps its entry under `Unreleased` and ROADMAP.md still marks it
+`In progress` because the operator buffer walk is not recorded. Decide
+explicitly: close it into the `v1.0.0` records after the walk — recommended,
+since the code already shipped and no new tag is needed — or ship it as part of
+`v1.1.0`. An agent must not silently pick either path.
+
+## Adding or moving a release
+
+1. Assign an unassigned `R-NN` to a planned version in the table above with a
+   semver class and its gate. Keep problem, outcome, and exit criteria in
+   ROADMAP.md rather than duplicating them here.
+2. If the item changes the stable surface or `config_version`, stop: an ADR and
+   explicit approval are required first (ADR-0024), and the target is likely a
+   major release.
+3. Update the roadmap status only when exit criteria and evidence exist;
+   update CHANGELOG.md only when the version is tagged.
+4. Record any deviation from this plan here with a date and rationale. Do not
+   silently reorder releases or reassign items.
+
+## Non-goals
+
+- No automatic tag, push, or GitHub release; all are operator actions.
+- No install, network, real browser, or real LSP in the required gate.
+- No merge into `main` from any source other than `dev`, except a hotfix
+  branching from and returning to `main`.

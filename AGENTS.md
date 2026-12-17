@@ -32,6 +32,7 @@ future Strudel compatibility in mind.
 | `SPEC.md` | Product and technical specification; locked decisions |
 | `docs/IMPLEMENTATION_PLAN.md` | Completed work packages, status, dependencies, exit criteria |
 | `docs/ROADMAP.md` | Future improvements, deferred items, priorities, production-readiness backlog |
+| `docs/VERSIONING.md` | Semver policy, planned release grouping, `dev` / `main` branch flow |
 | `docs/TEST_PLAN.md` | Test architecture, gating policy, CI plan |
 | `docs/PLUGIN_SKELETON.md` | Canonical config schema, API/command surface, protocol and visual/session contracts |
 | `doc/strdl.txt` | User-facing Vim help and command/API reference |

@@ -6,6 +6,16 @@ local gate and the required CI matrix were green at the release commit (run
 `50039003366`, attempt 2). No tag, push or publication was automatic; each was
 an explicit operator approval.
 
+`v1.0.1` is tagged locally at the release commit for the helper-dependency
+diagnostics fix. Required CI at that commit and the GitHub release are still
+pending an operator push and run; no tag was pushed automatically. The
+deterministic local gate passed 845/845 checks across 58 specs at the version
+candidate.
+
+Planned release grouping and the `dev` / `main` branch flow are owned by
+[`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
+guide, and release artifact checklist for the version being cut.
+
 ## Compatibility pins
 
 | Item | Pin |
