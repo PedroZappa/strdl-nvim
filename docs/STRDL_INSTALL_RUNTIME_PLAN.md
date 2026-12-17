@@ -117,11 +117,13 @@ recorded. Implementation alone is not completion.
   command in the required gate; release artifacts complete before any tag,
   merge, push, or GitHub release is requested. All Git-mutating operations
   need explicit per-command operator approval.
-- **Prepared 2026-12-17:** the `v1.1.0` changelog section, `RELEASE.md`
-  candidate note and `VERSIONING.md` row are in place; R-103 and the R-102
-  reconciliation slipped to `v1.2.0` with the rationale recorded there. Local
-  gate green at 859/859 checks. CI, tagging, publication, and archiving R-107
-  are still pending, so Phase 4 is not yet complete.
+- **Recorded 2026-12-17:** R-103 and the R-102 reconciliation slipped to
+  `v1.2.0` with the rationale in `VERSIONING.md`. The final candidate was
+  `a9dc84d` after the macOS runner experiment was reverted; local gate green at
+  859/859 checks and required CI green in run `50118389859`. The annotated
+  `v1.1.0` tag and GitHub release were published after the gate, and R-107 was
+  marked Done and moved to the dated roadmap archive. Phase 4 exit criteria
+  met.
 
 ## Out of scope
 

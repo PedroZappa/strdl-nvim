@@ -1,10 +1,10 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.0.1` is the current release (tag `13af3af`). `v1.0.0` is tagged
-at `9ac5298` and published as a GitHub release. v0.1.0 is published and v0.2.0
+**Status:** `v1.1.0` is the current release (tag `a9dc84d`). `v1.0.1` is tagged
+at `13af3af` and published as a GitHub release. v0.1.0 is published and v0.2.0
 is tagged. The local gate and required CI matrix were green at the release
-commit (run `50039003366`, attempt 2). No tag, push or publication was
-automatic; each was an explicit operator approval.
+commit (run `50118389859`). No tag, push or publication was automatic; each was
+an explicit operator approval.
 
 `v1.0.1` is tagged at release commit `13af3af` and published as a GitHub
 release. Required CI at that commit passed in run `50051505024` (all four
@@ -12,10 +12,11 @@ Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped). The
 deterministic local gate passed 845/845 checks across 58 specs. No tag, push
 or publication was automatic; each was an explicit operator approval.
 
-`v1.1.0` is prepared as a minor release candidate for R-107 (the in-editor
-helper dependency installer). The deterministic local gate passed 859/859
-checks across 59 specs; required CI at the candidate commit is pending. No
-`v1.1.0` tag or GitHub release exists yet.
+`v1.1.0` is tagged at release commit `a9dc84d` and published as a GitHub
+release. Required CI at that commit passed in run `50118389859` (all four
+Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped). The
+deterministic local gate passed 859/859 checks across 59 specs. No tag, push
+or publication was automatic; each was an explicit operator approval.
 
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
