@@ -122,7 +122,8 @@ LSP, the sidebar, and the offline reference work without any of it. Run
 `:checkhealth strdl` to see missing helper dependencies before the first set.
 From inside Neovim, `:StrdlInstallRuntime` runs that install after a
 confirmation showing the exact command; it never runs from `setup()` or the
-test gate.
+test gate. It is needed only for audio and inline visuals, not for editing or
+LSP.
 
 Installing from a source checkout (helper dependencies, vendored assets, help
 tags) and running the test suite are covered in

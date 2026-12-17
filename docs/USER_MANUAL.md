@@ -159,6 +159,13 @@ make vendor-strudel
 ```
 
 `make helper-refresh` runs both steps again after changing pinned versions.
+From an installed plugin, `:StrdlInstallRuntime` performs the npm install from
+inside Neovim after showing the exact command and target. The lazy.nvim and
+packer `build` / `run` recipes do this automatically on install and update, so
+most users never need to run it by hand. It is needed **only for audio and
+inline visuals**: editing, Tree-sitter, LSP, the sidebar and the offline
+reference work without it. A local Chromium on `PATH` is also required for the
+hidden runtime; `:checkhealth strdl` reports what is missing.
 The helper serves a bundled page from an ephemeral loopback HTTP server, so no
 public website or network fetch is needed at runtime. Exact helper and
 `@strudel` versions are pinned in `runtime-helper/package-lock.json`;
