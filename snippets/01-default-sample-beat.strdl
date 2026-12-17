@@ -1,0 +1,5 @@
+// @strdl title: Default sample map beat
+// @strdl tags: drums, samples, beat
+// @strdl description: Kick, snare, hats and misc from the built-in sample map; no download needed.
+// Source: https://strudel.cc/learn/samples/
+s("bd sd [~ bd] sd,hh*16, misc")

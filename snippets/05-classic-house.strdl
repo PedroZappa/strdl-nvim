@@ -1,0 +1,5 @@
+// @strdl title: Classic house beat
+// @strdl tags: drums, house, beat
+// @strdl description: Classic house drum example from the Strudel first-sounds workshop.
+// Source: https://strudel.cc/workshop/first-sounds/
+sound("bd*4, [- cp]*2, [- hh]*4").bank("RolandTR909")

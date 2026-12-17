@@ -1,0 +1,5 @@
+// @strdl title: Drum machine banks
+// @strdl tags: drums, samples, bank
+// @strdl description: Pattern the drum machine bank between Roland TR808 and TR909.
+// Source: https://strudel.cc/learn/samples/
+s("bd sd,hh*16").bank("<RolandTR808 RolandTR909>")

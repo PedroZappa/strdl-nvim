@@ -672,12 +672,25 @@ renderer.
 
 ### 9.1 Snippets
 
-Snippets are discovered from `snippets.dirs` plus directories registered with
+A library of short patterns adapted from the official Strudel docs is shipped
+with the plugin and appears in the picker by default. Each file has a `Source:`
+comment pointing to its page. These are plugin data and need no trust grant;
+set `snippets = { builtin = false }` to hide them.
+
+Additional snippets come from `snippets.dirs` plus directories registered with
 `strdl.snippets.register_dirs(dirs)`. Only `.strudel` and `.strdl` files are
-listed, sorted by path, with stable `snippet:<workspace-relative-path>` ids.
-Optional metadata is read from `// @strdl title: ...`, `// @strdl tags: ...`,
-and `// @strdl description: ...` comments (`-- @strdl` is accepted as a
+listed, sorted by path. Shipped entries have stable
+`snippet:builtin/<relative-path>` ids; other entries use
+`snippet:<workspace-relative-path>`. Optional metadata is read from
+`// @strdl title: ...`, `// @strdl tags: ...`, and
+`// @strdl description: ...` comments (`-- @strdl` is accepted as a
 compatibility alias). Unreadable or malformed files produce non-fatal notices.
+
+Two shipped entries load official sample maps from URLs; they are tagged
+`network` and say so in their descriptions. Picking never fetches or evaluates
+anything, but evaluating one of those patterns needs network access. The other
+entries use preloaded sounds and work offline. See `snippets/README.md` for the
+full provenance table.
 
 Open the picker with `:StrdlSnippets [filter]`, `<leader>sn`, or
 `:Telescope strdl snippets` when Telescope is installed. Without Telescope,
@@ -973,7 +986,7 @@ require('strdl').setup({
     image = { fps = 12, max_frame_bytes = 1048576 },
   },
 
-  snippets = { dirs = {}, trust_external = 'warn' },
+  snippets = { dirs = {}, builtin = true, trust_external = 'warn' },
   workspace = { sample_root = 'samples', store_state = true },
   session = { persist = false },
   keymaps = { enable = true, textobjects = false },

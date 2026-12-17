@@ -371,6 +371,7 @@ require('strdl').setup({
 
   snippets = {
     dirs = {}, -- discovery roots; add trusted directories explicitly
+    builtin = true, -- shipped official-docs snippets; false hides them
     trust_external = 'warn', -- 'warn' | 'deny' | 'allow'; enforced by WP10
     -- Stable snippet:<workspace-relative> ids, optional @strdl metadata,
     -- bounded recents/favorites, and explicit external-path acceptance.
@@ -737,6 +738,7 @@ Visuals are image-only inline placements under [ADR-0041](docs/adr/0041-image-on
 
 ### 9.9 Snippets and Telescope
 
+- A bundled library of short patterns adapted from the official Strudel docs is discovered by default from the plugin's `snippets/` directory. Those files are plugin data, need no trust grant, use stable `snippet:builtin/<relative-path>` ids, carry a `// Source:` provenance comment, and can be hidden with `snippets.builtin = false`. Entries that load official sample maps from URLs are tagged `network`; picking never fetches or evaluates. See [ADR 0051](docs/adr/0051-builtin-official-docs-snippets.md).
 - Snippet directories are configurable via `snippets.dirs`; discovery is deterministic (sorted paths) and only `.strudel` / `.strdl` files are listed by default.
 - Optional `// @strdl title|tags|description` metadata is parsed for display; `-- @strdl` is accepted as a compatibility alias. Files without metadata use the filename as the display name. Entries use stable `snippet:<workspace-relative>` ids.
 - The plugin registers a Telescope extension named `strdl` when `telescope.nvim` is present, exposing `:Telescope strdl snippets` and `:Telescope strdl samples`.

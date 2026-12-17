@@ -64,7 +64,7 @@ end
 test.run('workspace snippets have stable ids and metadata', function()
   reset()
   local env = env_harness.install(project_root)
-  test.eq(workspace.setup({ config_version = 1 }), true, 'workspace setup succeeds')
+  test.eq(workspace.setup({ config_version = 1, snippets = { builtin = false } }), true, 'workspace setup succeeds')
 
   local entries = snippets.available({})
   test.eq(#entries, 1, 'project snippet root is discovered')
@@ -82,7 +82,7 @@ end)
 test.run('external snippets require explicit acceptance', function()
   reset()
   local env = env_harness.install(project_root)
-  test.eq(workspace.setup({ config_version = 1 }), true, 'workspace setup succeeds')
+  test.eq(workspace.setup({ config_version = 1, snippets = { builtin = false } }), true, 'workspace setup succeeds')
 
   local bufnr, err = snippets.load(external_path, { action = 'preview_only' })
   test.eq(bufnr, false, 'untrusted external snippet is refused')
@@ -102,7 +102,7 @@ end)
 test.run('project config cannot implicitly trust an escaping snippet root', function()
   reset()
   local env = env_harness.install(escaping_root)
-  test.eq(workspace.setup({ config_version = 1 }), true, 'workspace setup succeeds')
+  test.eq(workspace.setup({ config_version = 1, snippets = { builtin = false } }), true, 'workspace setup succeeds')
 
   local entries = snippets.available({})
   test.eq(#entries, 0, 'an escaping project snippet root is not listed')
@@ -134,12 +134,12 @@ test.run('deny and allow modes honor the configured trust policy', function()
   reset()
   local env = env_harness.install(project_root)
 
-  test.eq(workspace.setup({ config_version = 1, snippets = { trust_external = 'deny' } }), true, 'deny setup succeeds')
+  test.eq(workspace.setup({ config_version = 1, snippets = { trust_external = 'deny', builtin = false } }), true, 'deny setup succeeds')
   local _, denied = snippets.load(external_path, { action = 'preview_only' })
   denied = assert(denied, 'denied is available')
   test.eq(denied.code, 'external_path_denied', 'deny mode refuses before reading')
 
-  test.eq(workspace.setup({ config_version = 1, snippets = { trust_external = 'allow' } }), true, 'allow setup succeeds')
+  test.eq(workspace.setup({ config_version = 1, snippets = { trust_external = 'allow', builtin = false } }), true, 'allow setup succeeds')
   local result, allowed_err = snippets.load(external_path, { action = 'preview_only' })
   test.ok(result ~= false, 'allow mode loads the external snippet')
   test.eq(allowed_err, nil, 'allow mode has no error')
@@ -152,7 +152,7 @@ end)
 test.run('deny mode refuses explicit external acceptance', function()
   reset()
   local env = env_harness.install(project_root)
-  test.eq(workspace.setup({ config_version = 1, snippets = { trust_external = 'deny' } }), true,
+  test.eq(workspace.setup({ config_version = 1, snippets = { trust_external = 'deny', builtin = false } }), true,
     'deny setup succeeds')
 
   local accepted, accept_err = workspace.accept_external(external_path)
@@ -181,7 +181,7 @@ test.run('symlink escape is not trusted implicitly', function()
   test.eq(uv.fs_symlink(external_path, link), true, 'escaping symlink fixture is created')
 
   local env = env_harness.install(temp_root)
-  test.eq(workspace.setup({ config_version = 1 }), true, 'workspace setup succeeds')
+  test.eq(workspace.setup({ config_version = 1, snippets = { builtin = false } }), true, 'workspace setup succeeds')
 
   local entries = snippets.available({})
   local escaped = false
@@ -211,7 +211,7 @@ end)
 test.run('picker records recents and favorites persist under data', function()
   reset()
   local env = env_harness.install(project_root)
-  test.eq(workspace.setup({ config_version = 1 }), true, 'workspace setup succeeds')
+  test.eq(workspace.setup({ config_version = 1, snippets = { builtin = false } }), true, 'workspace setup succeeds')
 
   local restores = {}
   local eval_calls = 0

@@ -55,7 +55,7 @@ end
 
 test.run('the Telescope default action opens a new buffer without evaluating', function()
   snippets._reset()
-  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
+  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } }), 'config setup succeeds')
   local entry = snippets.available({})[1]
   local attached_clients = {}
   local restore_eval = no_eval()
@@ -93,7 +93,7 @@ end)
 
 test.run('the fallback insert action edits one undo block without evaluating', function()
   snippets._reset()
-  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
+  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } }), 'config setup succeeds')
   local entry = snippets.available({})[1]
   local source = vim.api.nvim_create_buf(true, false)
   vim.api.nvim_buf_set_name(source, 'fallback-source.strudel')
@@ -130,7 +130,7 @@ end)
 
 test.run('the fallback preview action leaves the source buffer unchanged', function()
   snippets._reset()
-  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
+  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } }), 'config setup succeeds')
   local entry = snippets.available({})[2]
   local source = vim.api.nvim_create_buf(true, false)
   vim.api.nvim_buf_set_lines(source, 0, -1, false, { 'unchanged' })

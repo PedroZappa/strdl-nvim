@@ -1,0 +1,6 @@
+// @strdl title: Notes in a minor scale
+// @strdl tags: notes, melody, scale
+// @strdl description: Scale degrees with n() and scale() from the first-notes workshop.
+// Source: https://strudel.cc/workshop/first-notes/
+setcpm(60)
+n("0 2 4 <[6,8] [7,9]>").scale("C:minor").sound("piano")

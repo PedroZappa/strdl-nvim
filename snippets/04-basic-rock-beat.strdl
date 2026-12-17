@@ -1,0 +1,6 @@
+// @strdl title: Basic rock beat
+// @strdl tags: drums, rock, beginner
+// @strdl description: Basic rock beat example from the Strudel first-sounds workshop.
+// Source: https://strudel.cc/workshop/first-sounds/
+setcpm(100/4)
+sound("[bd sd]*2, hh*8").bank("RolandTR505")

@@ -1,0 +1,6 @@
+// @strdl title: Patterned low-pass filter
+// @strdl tags: effects, lpf, synth
+// @strdl description: Pattern a low-pass filter cutoff on a sawtooth bass from the first-effects workshop.
+// Source: https://strudel.cc/workshop/first-effects/
+note("<[c2 c3]*4 [bb1 bb2]*4 [f2 f3]*4 [eb2 eb3]*4>")
+.sound("sawtooth").lpf("200 1000 200 1000")

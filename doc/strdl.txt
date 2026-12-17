@@ -249,6 +249,7 @@ Call strdl.setup() once during startup. Defaults:
 
     snippets = {
       dirs = {}, -- add explicit trusted snippet roots here
+      builtin = true, -- discover the shipped snippets from official Strudel docs
       trust_external = 'warn', -- 'warn' | 'deny' | 'allow'
       -- Stable snippet:<workspace-relative> ids and optional @strdl metadata.
     },
@@ -725,12 +726,23 @@ capabilities agree. See docs/adr/0019-capture-export-and-external-io.md.
 ==============================================================================
 SNIPPETS AND TELESCOPE                                        *strdl-snippets*
 
-Saved snippets are discovered under snippets.dirs and directories added with
-strdl.snippets.register_dirs(). By default only .strudel and .strdl files are
-listed. Discovery is sorted by path and uses stable snippet:<workspace-relative>
-ids. Optional // @strdl title|tags|description metadata is accepted (-- @strdl
-is a compatibility alias), and unreadable or malformed files produce non-fatal
-notices.
+The plugin-shipped snippet library is discovered by default. It contains short
+patterns adapted from the official Strudel docs at https://strudel.cc/; each
+file carries a Source comment with its page. These files are plugin data and
+need no trust grant. Set snippets = { builtin = false } to hide them.
+
+Additional snippets are discovered under snippets.dirs and directories added
+with strdl.snippets.register_dirs(). By default only .strudel and .strdl files
+are listed. Discovery is sorted by path. Shipped entries use stable
+snippet:builtin/<relative-path> ids; other entries use
+snippet:<workspace-relative> ids. Optional // @strdl title|tags|description
+metadata is accepted (-- @strdl is a compatibility alias), and unreadable or
+malformed files produce non-fatal notices.
+
+Two shipped entries load official sample maps from URLs. They are tagged
+network and their descriptions say so. Picking never fetches or evaluates;
+evaluating those patterns needs network access. All other shipped entries use
+preloaded sounds and work offline.
 
 If telescope.nvim is installed, the plugin registers the "strdl" extension:
 

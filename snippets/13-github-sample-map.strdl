@@ -1,0 +1,6 @@
+// @strdl title: GitHub sample map - breakbeat slices
+// @strdl tags: samples, network, slice, sample-map
+// @strdl description: Fetching the official tidalcycles/dirt-samples map needs network on evaluation; then slices a break.
+// Source: https://strudel.cc/learn/samples/
+samples('github:tidalcycles/dirt-samples')
+s("breaks165").slice(8, "0 1 <2 2*2> 3 [4 0] 5 6 7".every(3, rev)).slow(0.75)

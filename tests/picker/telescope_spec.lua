@@ -39,7 +39,7 @@ end
 --- The Telescope extension registers, loads and lists snippets in order.
 test.run('the strdl Telescope extension registers and lists snippets', function()
   snippets._reset()
-  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
+  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } }), 'config setup succeeds')
 
   local extension = telescope.extension()
   test.eq(type(extension.exports.snippets), 'function', 'the snippets export is available')
@@ -70,7 +70,7 @@ end)
 --- Telescope preview and mappings reuse the shared snippet actions.
 test.run('the Telescope preview and mappings use shared snippet actions', function()
   snippets._reset()
-  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
+  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } }), 'config setup succeeds')
   local entries = snippets.available({})
 
   with_stub(function(state)

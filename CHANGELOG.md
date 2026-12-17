@@ -7,6 +7,18 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- The snippet picker now works out of the box: the plugin-shipped `snippets/`
+  directory is discovered by default and can be hidden with
+  `snippets.builtin = false`. It contains patterns adapted from the official
+  Strudel docs, each carrying a `// Source:` provenance comment. Two entries
+  demonstrate the official `samples('github:...')` and inline URL sample maps;
+  they are tagged `network` and fetch only when the user explicitly evaluates
+  them. Picking still never evaluates or fetches. Built-in ids are portable
+  `snippet:builtin/<relative-path>` values, and shipped files need no external
+  trust grant. Regressions cover default discovery, provenance, trust-free
+  loading, the opt-out and config validation. See ADR-0051 and
+  `snippets/README.md`.
+
 - An opt-in `make multi-call-wizard` walks 21 escalating cases where several inline graphics calls share one source line: chained and nested calls, mixed widget kinds, per-call options, stack and variable-backed calls, edit/scroll/toggle lifecycle, and stress. It keeps these dense cases out of the one-call-per-line `visual-matrix`, prints expected frame counts and per-call widget keys, and records human verdicts in a local JSONL log; `docs/MULTI_CALL_MANUAL.md` owns the procedure and `tests/helper/multi-call-wizard.test.mjs` gates the catalog without launching Neovim.
 - An opt-in `make chord-audio-parity` walks 11 escalating cases that pair audible sound with source extmarks: the two chord-symbol cases reported by an operator plus their adjacent T3/T4 cases. Each case starts a set with `:StrdlEval`, asks for an audible verdict, then reuses the extmarks wizard's `:StrdlExtmarkProbe` to confirm mark placement. `docs/CHORD_AUDIO_PARITY_MANUAL.md` owns the procedure and `tests/helper/chord-audio-parity.test.mjs` gates the catalog without launching Neovim.
 - An opt-in `make extmarks-wizard` walks the current-note source extmarks through 30 escalating cases: mini notation directly in calls (plain notes, chords, alternation, repeats, rests, subdivision, numeric, samples and chord symbols), chained-method location traps, the same forms inside variables, edit/scroll/toggle lifecycle, and stress. Each case declares the tokens a mark may cover and those it must never cover, and a generated `:StrdlExtmarkProbe` prints live extmarks as row, columns, token and highlight group. `docs/EXTMARKS_MANUAL.md` owns the procedure; `tests/helper/extmarks-wizard.test.mjs` gates the catalog without launching Neovim.

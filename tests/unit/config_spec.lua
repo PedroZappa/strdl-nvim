@@ -111,6 +111,11 @@ test.run('snippet directories are validated', function()
   test.eq(valid_ok, true, 'valid snippet dirs are accepted')
   test.eq(type(valid_cfg), 'table', 'valid config is published')
   test.eq(valid_cfg.snippets.dirs[1], '~/snippets', 'valid snippet dir is retained')
+  test.eq(valid_cfg.snippets.builtin, true, 'shipped snippets are enabled by default')
+
+  local bad_ok, bad_errs = config.setup({ snippets = { builtin = 'yes' } })
+  test.eq(bad_ok, false, 'non-boolean builtin option is rejected')
+  test.ok(bad_errs[1]:find('builtin', 1, true) ~= nil, 'error names the builtin option')
 end)
 
 test.run('workspace config values are validated', function()

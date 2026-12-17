@@ -39,7 +39,7 @@ end
 
 test.run('snippet discovery is deterministic and reports bad files', function()
   snippets._reset()
-  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
+  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } }), 'config setup succeeds')
 
   local entries = snippets.available({})
   test.eq(#entries, 3, 'only valid snippets are listed')
@@ -60,7 +60,7 @@ end)
 
 test.run('registered dirs, filters, and actions are validated', function()
   snippets._reset()
-  config.setup({ config_version = 1 })
+  config.setup({ config_version = 1, snippets = { builtin = false } })
   local ok, err = snippets.register_dirs({ fixture_dir })
   test.eq(ok, true, 'directory registration succeeds')
   test.eq(err, nil, 'no registration error')
@@ -76,7 +76,7 @@ end)
 
 test.run('snippet actions never evaluate and insert is one undo block', function()
   snippets._reset()
-  config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } })
+  config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } })
   local entries = snippets.available({})
   local source = vim.api.nvim_create_buf(true, false)
   vim.api.nvim_buf_set_name(source, 'source.strudel')
@@ -152,6 +152,46 @@ test.run('shipped drum snippets use sample syntax, not note syntax', function()
     test.eq(text:find('note("' .. sample .. '")', 1, true), nil,
       path .. ' does not treat the sample name as a pitch')
   end
+end)
+
+--- Shipped snippets are plugin data: discovered by default, no trust grant.
+test.run('built-in snippets from the official docs are discovered by default', function()
+  snippets._reset()
+  test.ok(config.setup({ config_version = 1 }), 'default config setup succeeds')
+
+  local entries = snippets.available({})
+  test.ok(#entries >= 16, 'shipped snippets are listed without extra dirs')
+  local by_name = {}
+  for _, entry in ipairs(entries) do
+    by_name[entry.name] = entry
+    test.ok(vim.startswith(entry.id, 'snippet:builtin/'), 'built-in id is portable and namespaced')
+    test.ok(#entry.lines > 0, 'built-in entry carries source lines')
+  end
+
+  local first = by_name['Getting Started - first beat']
+  test.ok(first ~= nil, 'the official getting-started snippet is available')
+  local has_source = false
+  for _, line in ipairs(first.lines) do
+    if line:find('https://strudel.cc/', 1, true) then
+      has_source = true
+    end
+  end
+  test.ok(has_source, 'the built-in snippet records its official docs source')
+
+  local sample_map = by_name['GitHub sample map - breakbeat slices']
+  test.ok(sample_map ~= nil, 'the official sample-map snippet is available')
+  test.ok(vim.tbl_contains(sample_map.tags, 'network'), 'the sample-map snippet is tagged as network')
+  test.ok(sample_map.description:lower():find('network', 1, true) ~= nil,
+    'the sample-map description warns about network access')
+
+  local result, err = snippets.load(first, { action = 'preview_only' })
+  test.ok(result ~= false, 'a built-in snippet loads without an external trust grant')
+  test.eq(err, nil, 'built-in load has no trust error')
+  test.eq(snippets.errors()[1], nil, 'discovering shipped snippets produces no errors')
+
+  snippets._reset()
+  test.ok(config.setup({ config_version = 1, snippets = { builtin = false } }), 'opt-out config setup succeeds')
+  test.eq(#snippets.available({}), 0, 'shipped snippets can be disabled')
 end)
 
 test.finish()

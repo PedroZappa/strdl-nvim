@@ -141,7 +141,8 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    is no text fallback. For a one-command first set, `:StrdlGo` enables visuals,
    starts the runtime, grants audio, and evaluates the whole buffer in that
    order; a failed stage stops the chain.
-8. Browse snippets with `<leader>sn`, `:StrdlSnippets`, or
+8. Browse the bundled snippets adapted from the official Strudel docs with
+   `<leader>sn`, `:StrdlSnippets`, or
    `:Telescope strdl snippets`; local samples with `:StrdlSamples [filter]` or
    `:Telescope strdl samples`. Picking never evaluates.
 9. Open `:StrdlTutorial` for the offline quick start or bare `:Strdl` for the
@@ -210,7 +211,7 @@ require('strdl').setup({
     eval = { auto_eval_mode = 'refresh_only', on_save = true },
   },
   visual = { inline = { image_backend = 'vim.ui.img' } },
-  snippets = { dirs = {} },
+  snippets = { dirs = {}, builtin = true },
   ui = { logs = 'quickfix' },
 })
 ```

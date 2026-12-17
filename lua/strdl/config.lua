@@ -139,6 +139,7 @@ local defaults = {
 
   snippets = {
     dirs = {},
+    builtin = true,
     trust_external = 'warn',
   },
 
@@ -796,6 +797,9 @@ local function validate(cfg)
     end
   end
 
+  if type(cfg.snippets.builtin) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'snippets.builtin must be a boolean'
+  end
   if not one_of(cfg.snippets.trust_external, { 'warn', 'allow', 'deny' }) then
     last_errors[#last_errors + 1] = 'snippets.trust_external must be warn, allow, or deny'
   end

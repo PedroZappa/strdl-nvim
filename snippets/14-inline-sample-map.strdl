@@ -1,0 +1,11 @@
+// @strdl title: Inline sample map from URLs
+// @strdl tags: samples, network, sample-map
+// @strdl description: Fetching three named samples from the official Dirt-Samples base URL needs network on evaluation.
+// Source: https://strudel.cc/learn/samples/
+samples({
+  bassdrum: 'bd/BT0AADA.wav',
+  hihat: 'hh27/000_hh27closedhh.wav',
+  snaredrum: ['sd/rytm-01-classic.wav', 'sd/rytm-00-hard.wav'],
+}, 'https://raw.githubusercontent.com/tidalcycles/Dirt-Samples/master/')
+
+s("bassdrum snaredrum:0 bassdrum snaredrum:1, hihat*16")

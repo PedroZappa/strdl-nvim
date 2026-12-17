@@ -1,0 +1,5 @@
+// @strdl title: Reverse and jux
+// @strdl tags: pattern-effects, rev, jux
+// @strdl description: Reverse a phrase and split it left/right with jux(rev) from the pattern-effects workshop.
+// Source: https://strudel.cc/workshop/pattern-effects/
+n("0 1 [4 3] 2 0 2 [~ 3] 4").sound("jazz").jux(rev)

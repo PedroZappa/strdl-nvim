@@ -1,0 +1,5 @@
+// @strdl title: Signal modulation
+// @strdl tags: signals, modulation, lfo
+// @strdl description: Modulate cutoff with a saw signal and range(); the guide also shows gain(sine).
+// Source: https://strudel.cc/workshop/first-effects/
+sound("hh*16").lpf(saw.range(500, 2000))

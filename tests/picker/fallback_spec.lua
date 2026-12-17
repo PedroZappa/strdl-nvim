@@ -38,7 +38,7 @@ end
 --- Fallback picker mirrors the Telescope actions, snippet order and preview.
 test.run('the fallback picker offers the same snippets and action matrix', function()
   snippets._reset()
-  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
+  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } }), 'config setup succeeds')
 
   local source = vim.api.nvim_create_buf(true, false)
   local telescope_names
@@ -77,7 +77,7 @@ end)
 --- An explicit action bypasses the fallback action prompt.
 test.run('an explicit fallback action skips the action prompt', function()
   snippets._reset()
-  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir } } }), 'config setup succeeds')
+  test.ok(config.setup({ config_version = 1, snippets = { dirs = { fixture_dir }, builtin = false } }), 'config setup succeeds')
 
   local state = ui_select.install(function()
     return nil

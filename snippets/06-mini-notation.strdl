@@ -1,0 +1,5 @@
+// @strdl title: Mini-notation sub-sequences
+// @strdl tags: mini-notation, rhythm, drums
+// @strdl description: Sub-sequences with [] and rests from the first-sounds workshop; commas add parallel layers.
+// Source: https://strudel.cc/workshop/first-sounds/
+sound("bd [hh hh] sd [hh bd] bd - [hh sd] cp")

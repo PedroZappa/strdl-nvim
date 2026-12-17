@@ -426,6 +426,7 @@ local defaults = {
 
   snippets = {
     dirs = {},
+    builtin = true, -- shipped snippets from official Strudel docs
     trust_external = 'warn', -- 'warn' | 'allow' | 'deny'
   },
 

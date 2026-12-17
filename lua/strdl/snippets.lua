@@ -1,10 +1,11 @@
 --- Snippet discovery, metadata parsing and picker actions.
 --
--- Scans trusted snippet directories for `.strudel` and `.strdl` files, parses
--- optional `@strdl` metadata and exposes picker actions that open a new buffer,
--- insert at the cursor or show a read-only preview. Directories outside trusted
--- roots follow the configured `trust_external` policy. Pick actions never
--- evaluate Strudel code automatically.
+-- Scans the plugin-shipped snippet directory and trusted snippet directories
+-- for `.strudel` and `.strdl` files, parses optional `@strdl` metadata and
+-- exposes picker actions that open a new buffer, insert at the cursor or show a
+-- read-only preview. Shipped snippets are plugin data and need no trust grant;
+-- directories outside trusted roots follow the configured `trust_external`
+-- policy. Pick actions never evaluate Strudel code automatically.
 ---@module 'strdl.snippets'
 
 local M = {}
@@ -60,6 +61,42 @@ local function normalize_path(path)
   return vim.fs.normalize(vim.fn.fnamemodify(path, ':p'))
 end
 
+--- Resolve the plugin-shipped snippet directory.
+--
+-- Derives the plugin root from this module's source path so relocation and
+-- plugin managers with custom directories work without extra configuration.
+-- Returns nil when the source path is not a real file path.
+---@return string|nil Absolute path to the shipped `snippets` directory.
+---@private
+local function builtin_dir()
+  local source = debug.getinfo(1, 'S').source
+  if type(source) ~= 'string' or source:sub(1, 1) ~= '@' then
+    return nil
+  end
+  local module_path = source:sub(2)
+  local lua_dir = vim.fs.dirname(vim.fs.dirname(module_path))
+  if not lua_dir or lua_dir == '' or lua_dir == module_path then
+    return nil
+  end
+  return normalize_path(vim.fs.joinpath(vim.fs.dirname(lua_dir), 'snippets'))
+end
+
+local BUILTIN_DIR = builtin_dir()
+
+--- Test whether a path belongs to the plugin-shipped snippet directory.
+--
+-- Shipped files are plugin data, like queries and docs, so they bypass the
+-- external-path trust policy used for user and project directories.
+---@param path string|nil Absolute path to test.
+---@return boolean True when the path is the shipped directory or under it.
+---@private
+local function is_builtin(path)
+  if not BUILTIN_DIR or type(path) ~= 'string' then
+    return false
+  end
+  return path == BUILTIN_DIR or path:sub(1, #BUILTIN_DIR + 1) == BUILTIN_DIR .. '/'
+end
+
 --- Record a snippet error and emit a WARN notice.
 --
 -- Appends `{ path, message }` to the module error list and notifies the user.
@@ -94,12 +131,15 @@ end
 
 --- Build a stable picker id for a snippet path.
 --
--- Uses a workspace-relative id when the path is under the workspace root,
--- otherwise the absolute path.
+-- Uses `snippet:builtin/<relative-path>` for shipped files, a workspace-
+-- relative id under the workspace root, or the absolute path otherwise.
 ---@param path string Absolute snippet path.
 ---@return string Stable `snippet:`-prefixed identifier.
 ---@private
 local function stable_id(path)
+  if is_builtin(path) then
+    return 'snippet:builtin/' .. path:sub(#BUILTIN_DIR + 2)
+  end
   local root = workspace.root()
   local relative = root and path:sub(1, #root + 1) == root .. '/' and path:sub(#root + 2) or nil
   return 'snippet:' .. (relative or path)
@@ -172,17 +212,23 @@ local function read_entry(path)
   return parse_lines(path, lines)
 end
 
---- Collect all configured snippet directories.
+--- Collect all snippet directories to scan.
 --
--- Combines runtime-registered directories with `snippets.dirs` from the active
--- configuration, normalizing paths and removing duplicates.
+-- Prepends the plugin-shipped directory unless `snippets.builtin` is false,
+-- then adds runtime-registered directories and `snippets.dirs` from the active
+-- configuration. Paths are normalized and duplicates removed.
 ---@return string[] Absolute snippet directories with duplicates removed.
 ---@private
 local function configured_dirs()
   local current_cfg = cfg()
   local dirs = {}
   local seen = {}
-  for _, source in ipairs({ registered_dirs, current_cfg.snippets and current_cfg.snippets.dirs or {} }) do
+  local builtin = {}
+  if BUILTIN_DIR and current_cfg.snippets and current_cfg.snippets.builtin ~= false
+    and vim.fn.isdirectory(BUILTIN_DIR) == 1 then
+    builtin = { BUILTIN_DIR }
+  end
+  for _, source in ipairs({ builtin, registered_dirs, current_cfg.snippets and current_cfg.snippets.dirs or {} }) do
     for _, path in ipairs(source) do
       local normalized = normalize_path(path)
       if normalized and not seen[normalized] then
@@ -276,12 +322,13 @@ function M.register_dirs(dirs)
   return true, nil
 end
 
---- Discover available snippets from configured directories.
+--- Discover available snippets from the shipped and configured directories.
 --
--- Resets recorded errors, validates each directory's trust and readability,
--- reads `.strudel` and `.strdl` files, parses metadata and applies an optional
--- literal filter. Untrusted, missing, unreadable or malformed files are
--- recorded and notified rather than raising.
+-- Resets recorded errors, includes the shipped directory unless disabled,
+-- validates external directories' trust and readability, reads `.strudel` and
+-- `.strdl` files, parses metadata and applies an optional literal filter.
+-- Untrusted, missing, unreadable or malformed files are recorded and notified
+-- rather than raising.
 ---@param opts table|nil Options: `filter` string.
 ---@return table[] Snippet entries, sorted by path and possibly empty.
 ---@see strdl.snippets.errors
@@ -291,7 +338,11 @@ function M.available(opts)
 
   local by_path = {}
   for _, dir in ipairs(configured_dirs()) do
-    local readable, trust_err = workspace.ensure_readable(dir, 'snippet_dir')
+    local builtin = is_builtin(dir)
+    local readable, trust_err = true, nil
+    if not builtin then
+      readable, trust_err = workspace.ensure_readable(dir, 'snippet_dir')
+    end
     if not readable then
       record_error(dir, trust_err and trust_err.message or 'directory is not trusted')
     elseif vim.fn.isdirectory(dir) ~= 1 then
@@ -305,7 +356,7 @@ function M.available(opts)
         if normalized and not by_path[normalized]
           and (lower:match('%.strudel$') ~= nil or lower:match('%.strdl$') ~= nil) then
           by_path[normalized] = true
-          if not workspace.is_trusted(normalized) then
+          if not builtin and not workspace.is_trusted(normalized) then
             record_error(normalized, 'file is outside trusted roots')
           elseif vim.fn.filereadable(normalized) ~= 1 then
             record_error(normalized, 'file is not readable')
@@ -404,17 +455,20 @@ end
 
 --- Resolve the source lines for a snippet entry.
 --
--- Revalidates workspace trust before reading. Uses prepared lines when the
--- entry carries them, otherwise parses the file from disk. Returns an error
--- table for untrusted or unreadable paths.
+-- Revalidates workspace trust before reading external paths; shipped snippets
+-- are plugin data and need no grant. Uses prepared lines when the entry carries
+-- them, otherwise parses the file from disk. Returns an error table for
+-- untrusted or unreadable paths.
 ---@param entry table Snippet entry carrying a `path`.
 ---@return string[]|nil Lines or nil on failure.
 ---@return table|nil Error with `code` and `message` on failure.
 ---@private
 local function entry_lines(entry)
-  local readable, trust_err = workspace.ensure_readable(entry.path, 'snippet_load')
-  if not readable then
-    return nil, trust_err
+  if not is_builtin(entry.path) then
+    local readable, trust_err = workspace.ensure_readable(entry.path, 'snippet_load')
+    if not readable then
+      return nil, trust_err
+    end
   end
   if type(entry.lines) == 'table' then
     return vim.deepcopy(entry.lines)

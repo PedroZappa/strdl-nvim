@@ -1,0 +1,5 @@
+// @strdl title: Sampler speed effects
+// @strdl tags: samples, texture, speed
+// @strdl description: Reversal and speed sampler effects on preloaded sounds; no download needed.
+// Source: https://strudel.cc/learn/samples/
+s("bd*6").speed("1 2 4 1 -2 -4")

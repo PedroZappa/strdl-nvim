@@ -1,0 +1,5 @@
+// @strdl title: Getting Started - first beat
+// @strdl tags: beginner, drums, first
+// @strdl description: The first pattern from the Strudel getting-started guide; uses preloaded sounds only.
+// Source: https://strudel.cc/learn/getting-started/
+s("bd sd")
