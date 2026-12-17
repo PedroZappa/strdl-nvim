@@ -428,7 +428,7 @@ local defaults = {
     engine = {
       mode = 'hidden',
       url = false,
-      chromium = false,
+      chromium = false, -- false = auto-detect a system browser; string = explicit path
       launch_args = {},
       cdp_port = 0,
       autoplay_gesture = false, -- false | 'prompt'; never auto-granted

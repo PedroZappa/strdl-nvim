@@ -465,7 +465,7 @@ require('strdl').setup({
     engine = {
       mode = 'hidden', -- hidden is the only supported mode
       url = false, -- false = bundled local engine page
-      chromium = false,
+      chromium = false, -- false = discover a system browser; string = explicit path
       launch_args = {},
       cdp_port = 0, -- 0 = ephemeral port
       -- false = never simulate a gesture; 'prompt' = ask on first audio start.

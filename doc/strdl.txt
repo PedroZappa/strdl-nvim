@@ -529,7 +529,11 @@ actionable engine_unavailable error instead of reporting a false ready state.
 runtime.engine.url may point to a different page, but the default requires
 no public website. A visible debug mode is deferred, not the normal
 workflow. runtime.engine.chromium overrides the executable used for both the
-handshake version and the headless launch.
+handshake version and the headless launch. With the default false, a local
+Chromium or Chrome is discovered automatically from PATH (and the standard
+macOS application locations); Playwright's bundled browser is used only when
+no system browser is found. Set the option to an explicit path, or export
+CHROMIUM_PATH, to force a particular executable.
 
 Browser audio requires a user gesture. Consent is explicit and per session;
 see |strdl-consent|. With the default false setting, no gesture is simulated

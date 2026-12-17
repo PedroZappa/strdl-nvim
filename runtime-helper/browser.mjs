@@ -81,6 +81,14 @@ const PUBLIC_ROOT = path.join(HELPER_ROOT, 'public');
 const CHROMIUM_NAMES = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable'];
 
 /**
+ * Browser installation paths that are absent from PATH on macOS.
+ */
+const CHROMIUM_ABSOLUTE_PATHS = Object.freeze([
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+]);
+
+/**
  * Content types applied by the local asset server.
  *
  * Unknown extensions fall back to `application/octet-stream`; text types carry
@@ -97,29 +105,60 @@ const MIME_TYPES = Object.freeze({
 });
 
 /**
- * Locate the first executable Chromium-like binary on the process PATH.
+ * Check that a browser candidate is executable and reports a Chromium version.
  *
- * Scans each PATH directory in order and tries every name in CHROMIUM_NAMES,
- * requiring the execute bit. No filesystem writes occur. A failed access is
- * silently skipped so an absent candidate never aborts the search.
+ * Probes `--version` with a two-second timeout so a broken wrapper is skipped
+ * rather than handed to the launcher. No filesystem writes occur.
  *
- * @returns {Promise<string|null>} Absolute path to an executable candidate, or
- *   `null` when none is available.
+ * @param {string} candidate - Executable path to probe.
+ * @returns {Promise<boolean>} True when the candidate can be launched.
+ * @private
+ * @see findChromiumExecutable
+ */
+async function isUsableChromium(candidate) {
+  if (!candidate) {
+    return false;
+  }
+  try {
+    await access(candidate, constants.X_OK);
+    const { stdout } = await execFileAsync(candidate, ['--version'], {
+      timeout: 2000,
+      maxBuffer: 4096,
+    });
+    return /(chromium|chrome)/i.test(stdout);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Locate the first usable Chromium-like binary on this machine.
+ *
+ * Checks the macOS application paths first, then each PATH directory in order,
+ * trying every name in CHROMIUM_NAMES. Candidates must be executable and pass a
+ * `--version` probe; failed probes are skipped so an absent or broken candidate
+ * never aborts the search. Returns `null` when only Playwright's bundled
+ * browser is available.
+ *
+ * @returns {Promise<string|null>} Absolute path to a usable browser, or `null`.
  * @private
  * @see resolveChromiumVersion
+ * @see createBrowser
  */
 async function findChromiumExecutable() {
+  for (const candidate of CHROMIUM_ABSOLUTE_PATHS) {
+    if (await isUsableChromium(candidate)) {
+      return candidate;
+    }
+  }
   for (const directory of (process.env.PATH || '').split(path.delimiter)) {
     if (!directory) {
       continue;
     }
     for (const name of CHROMIUM_NAMES) {
       const candidate = path.join(directory, name);
-      try {
-        await access(candidate, constants.X_OK);
+      if (await isUsableChromium(candidate)) {
         return candidate;
-      } catch {
-        // Keep looking.
       }
     }
   }
@@ -238,6 +277,8 @@ async function closeServer(server) {
  *   before navigation, used to attach console and event listeners.
  * @param {Callable} [options.chromiumFactory] - Test seam returning a launcher;
  *   defaults to defaultChromiumFactory().
+ * @param {Callable} [options.findChromium] - Test seam locating a system
+ *   browser; defaults to findChromiumExecutable().
  * @returns {Promise<BrowserSession>} Handle with `page`, `version()` and
  *   `close()`.
  * @throws {ProtocolError} With `browser_unavailable` if launch fails, or
@@ -247,16 +288,20 @@ async function closeServer(server) {
 export async function createBrowser(options = {}) {
   const launch = /** @type {Callable} */ (
     /** @type {unknown} */ (options.chromiumFactory ?? defaultChromiumFactory()));
+  const findChromium = /** @type {Callable} */ (
+    /** @type {unknown} */ (options.findChromium ?? findChromiumExecutable));
   /** @type {BrowserHandle} */
   let browser;
   /** @type {import('node:http').Server|null} */
   let server = null;
   let url = options.url;
+  const executablePath = options.chromium || process.env.CHROMIUM_PATH
+    || await findChromium() || undefined;
 
   try {
     browser = /** @type {BrowserHandle} */ (await launch({
       headless: true,
-      executablePath: options.chromium || process.env.CHROMIUM_PATH || undefined,
+      executablePath,
       args: Array.isArray(options.launch_args) ? options.launch_args : [],
       // Playwright mutes headless Chromium by default; consent still gates audio.
       ignoreDefaultArgs: ['--mute-audio'],
