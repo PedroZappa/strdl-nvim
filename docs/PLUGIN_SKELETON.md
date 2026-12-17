@@ -75,6 +75,7 @@ strdl.nvim/
 │   │   ├── config.lua
 │   │   ├── health.lua
 │   │   ├── filetype.lua
+│   │   ├── metadata.lua
 │   │   ├── ts.lua
 │   │   ├── lsp.lua
 │   │   ├── mini.lua
@@ -206,6 +207,7 @@ Notes on the file tree:
 | `lua/strdl/init.lua` | Public entry point; validate/merge config and coordinate subsystem setup. |
 | `lua/strdl/config.lua` | Defaults, `config_version = 1` validation and migration, project-config precedence, LSP settings whitelist, runtime/visual/snippet defaults. |
 | `lua/strdl/filetype.lua` | Register `.strudel` / `.strdl` as filetype `strudel`; coordinate buffer setup. |
+| `lua/strdl/metadata.lua` | Insert or update the bounded `// @strdl title\|tags\|description` header in a Strudel buffer in one undoable edit; sanitizes values, reuses the snippet parser dialect, never evaluates (R-102). |
 | `ftdetect/strudel.lua` | Runtimepath file-detection hook calling into `lua/strdl/filetype.lua`. |
 | `ftplugin/strudel.lua` | Per-buffer options, comments, folds, Tree-sitter start, keymaps, LSP attach hooks. |
 | `lua/strdl/ts.lua` | ABI 15 guard, parser `2.1.1` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
@@ -608,10 +610,17 @@ function M.snippets.available(opts) end
 ---@param dirs string[]
 function M.snippets.register_dirs(dirs) end
 
+-- Insert or update the @strdl header. `values` skips prompts; cancellation is
+-- reported through the callback as `{ changed = false, cancelled = true }`.
+---@param opts? table Options: `bufnr` and optional `values`.
+---@param callback? callback Completion callback called as `(err, result)`.
+---@return boolean True when prompting or a direct apply was started.
+function M.metadata(opts, callback) end
+
 return M
 ```
 
-`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.set_save_eval(bool)`, `M.toggle_save_eval()`, and `M.save_eval_enabled()` control the opt-in save-triggered eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids, including virtual rows from the offline Strudel reference; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('all:', opts)` lists trusted local files, network sample maps, sample snippets and sample-tagged reference examples with stable `sample:` ids; `M.samples('local:', opts)` keeps the files-only view and `M.samples_available(opts)` lists only local files. All share that picker/fallback contract. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate.
+`M.mute(state)` takes a boolean, and `nil` toggles the current mute state (used by `:StrdlMute` and `<leader>sm`); `M.toggle_auto_eval()` flips the opt-in auto-eval gate; `M.set_save_eval(bool)`, `M.toggle_save_eval()`, and `M.save_eval_enabled()` control the opt-in save-triggered eval gate; `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns `{ enable, backend, session, image }` for the inline image path. `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility no-ops: they print or return guidance and create no window, file, or text summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the fallback; `M.snippets.available(opts)` returns deterministic entries with optional `@strdl` metadata and stable `snippet:` ids, including virtual rows from the offline Strudel reference; `M.snippets.register_dirs(dirs)` adds discovery roots. `M.samples('all:', opts)` lists trusted local files, network sample maps, sample snippets and sample-tagged reference examples with stable `sample:` ids; `M.samples('local:', opts)` keeps the files-only view and `M.samples_available(opts)` lists only local files. All share that picker/fallback contract. `M.workspace.setup/reload`, `accept_external` (aliased as `trust`), `state`, `recents`, and `favorites` expose data-only project config, session-scoped external trust, and bounded versioned state. Picker actions never evaluate. `M.metadata(opts, callback)` inserts or updates the bounded `// @strdl title|tags|description` header in one undo step; it reuses the snippet parser dialect, omits empty optional keys, refuses unsafe or non-Strudel buffers, cancels without mutation, and never evaluates.
 
 Additional exported helpers not shown as stubs above: `M.muted()`, `M.auto_eval_enabled()`, `M.info_lines(info)`, `M.show_info()`, `M.overview()`, `M.dashboard()`, `M.set_visual(bool)`, `M.toggle_visual()`, `M.checkhealth()`, `M.on_filetype(bufnr)`, `M.bootstrap()`, `M.export_wav/png/events(opts, cb)`, and `M.configure_osc/midi(opts, cb)`. The enabled-by-default sidebar is the `M.sidebar` namespace (`toggle`, `set_section`, `show_word`, `open`, `focus`, `close`, `status`, `fallback_chain`); `fallback_chain(entry)` builds the type-derived chain call used when a reference method has no example, and is shared with the reference picker's insert action. Its section contract is in [ADR-0043](adr/0043-tabbed-native-sidebar.md). `M.reference_pick(opts)` backs `:StrdlReference` with the shared Telescope/fallback picker. Named sessions are available through `M.session.list/get/start/quit/save/load`; `M.sessions()` remains an experimental listing.
 
@@ -669,6 +678,7 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 
 ```text
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection in bufnr (default current).
+:StrdlMetadata                      Insert or update the @strdl metadata header in the current buffer.
 :StrdlEnableAudio                   Grant per-session autoplay consent.
 :StrdlGo                            Enable visuals, start runtime, grant audio, evaluate the buffer.
 :StrdlStop                          Stop the scheduler.
@@ -713,6 +723,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | Command | API call |
 | --- | --- |
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })` |
+| `:StrdlMetadata` | `strdl.metadata()` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
 | `:StrdlGo` | `strdl.go()` (visuals on, then `start()` → `grant_autoplay()` → `eval({ scope = 'buffer', bufnr = current })`) |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | `strdl.stop()` / `strdl.pause()` / `strdl.hush()` / `strdl.panic()` |
@@ -752,6 +763,7 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sg` (or `<leader>sG` if `sg` is taken) | `strdl.go()` — visuals on, start, audio consent, buffer eval; never overwrites an existing mapping |
 | Normal | `<leader>sv` | `strdl.toggle_visual()` (toggles inline image frames) |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
+| Normal | `<leader>sM` | `strdl.metadata()` — add or update the `@strdl` header; skipped when already bound |
 | Normal | `<leader>sb` | `strdl.sidebar.open()` then `strdl.sidebar.focus()` — open the sidebar, or refresh it when already open, and move the cursor into it |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |
 | Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases) |

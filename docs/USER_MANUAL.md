@@ -694,6 +694,10 @@ listed, sorted by path. Shipped entries have stable
 `// @strdl title: ...`, `// @strdl tags: ...`, and
 `// @strdl description: ...` comments (`-- @strdl` is accepted as a
 compatibility alias). Unreadable or malformed files produce non-fatal notices.
+In a Strudel buffer, `:StrdlMetadata` or `<leader>sM` inserts or updates this
+header in one undo step: the prompts are prefilled from existing values, an
+empty `tags` or `description` is omitted, cancellation changes nothing, and no
+code is evaluated.
 
 Two shipped entries load official sample maps from URLs; they are tagged
 `network` and say so in their descriptions. Picking never fetches or evaluates
@@ -1049,6 +1053,7 @@ The complete, authoritative default schema and migration notes are in
 | `:Strdl` | Dashboard/overview of session, consent, and visual state |
 | `:StrdlInfo` | Show buffer, parser, LSP, runtime, and visual state in the read-only `strdl://info` scratch buffer |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer` |
+| `:StrdlMetadata` | Insert or update the `@strdl` metadata header in the current buffer |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
@@ -1086,6 +1091,7 @@ The complete, authoritative default schema and migration notes are in
 | Normal | `<leader>sg` / `<leader>sG` | `:StrdlGo`: visuals, start, audio, buffer eval (`sG` when `sg` is taken) |
 | Normal | `<leader>sv` | Toggle visuals |
 | Normal | `<leader>sn` | Browse snippets |
+| Normal | `<leader>sM` | Add or update the `@strdl` metadata header |
 | Normal | `<leader>sb` | Open and focus the sidebar |
 | Normal | `K` / `<leader>sh` | Hover (standard key / alias) |
 | `gd` | Go to definition |
@@ -1126,6 +1132,7 @@ strdl.visual.visibility(opts)
 strdl.snippets.pick({ filter = nil })
 strdl.snippets.available()
 strdl.snippets.register_dirs(dirs)
+strdl.metadata({ bufnr = 0 }, cb)      -- or { values = { title = ..., tags = ... } }
 strdl.samples('all:', { filter = nil })      -- or 'local:' for files only
 strdl.samples_available({})
 strdl.workspace.reload(); strdl.workspace.state()

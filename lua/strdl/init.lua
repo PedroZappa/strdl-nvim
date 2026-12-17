@@ -51,7 +51,7 @@ local api_names = {
   'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report', 'bootstrap',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
-  'checkhealth', 'on_filetype',
+  'checkhealth', 'on_filetype', 'metadata',
 }
 for _, name in ipairs(api_names) do
   M[name] = api[name]

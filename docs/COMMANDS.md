@@ -6,9 +6,9 @@
 
 ## 1. Scope and sources of truth
 
-- **Implemented surface:** 38 `:Strdl*` user commands, all defined in
+- **Implemented surface:** 39 `:Strdl*` user commands, all defined in
   [`lua/strdl/commands.lua`](../lua/strdl/commands.lua). A local headless
-  enumeration on Neovim 0.13.0 matched the 38 definitions exactly.
+  enumeration matched the 39 definitions exactly.
 - **Canonical command contract:**
   [`docs/PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5 (command registry and eval
   policy) and the API mapping table in that section.
@@ -112,6 +112,7 @@ print image-only guidance.
 
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
+| `:StrdlMetadata` | Insert or update the bounded `// @strdl title\|tags\|description` header in the current Strudel buffer in one undo step. Prompts with existing values as defaults; cancel changes nothing; unsafe or non-Strudel buffers are refused. Never evaluates (R-102). | `metadata()` | Convenience |
 | `:StrdlRestartLsp` | Disable and re-enable the built-in `strudel_lsp` config without changing the server contract. | `restart_lsp()` | Contract |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Change how strdl diagnostics are **displayed** only; never changes server settings or stops the server. | `diagnostics(action)` | Contract |
 
@@ -133,7 +134,7 @@ print image-only guidance.
 
 ## 4. Are they all necessary?
 
-**Verdict: 38 commands are still defined.** The scale above still applies;
+**Verdict: 39 commands are still defined.** The scale above still applies;
 `:StrdlGo` is one more Convenience shortcut that composes three existing stages
 rather than adding new capability. The three remaining
 `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` entries
@@ -176,10 +177,10 @@ documented muscle memory, not runtime capability.
 
 ## 5. Verification
 
-- Source: all 38 `define('Strdl…')` entries and their `opts.desc` values read from
+- Source: all 39 `define('Strdl…')` entries and their `opts.desc` values read from
   `lua/strdl/commands.lua`; API targets checked in `lua/strdl/api.lua`.
-- Runtime: a headless Neovim 0.13.0 session with `tests/minimal_init.lua`
-  enumerated exactly 38 `Strdl*` commands, matching the source definitions.
+- Runtime: a headless Neovim session with `tests/minimal_init.lua`
+  enumerated exactly 39 `Strdl*` commands, matching the source definitions.
 - Keymap/API separation checked in `lua/strdl/keymaps.lua` and `lua/strdl/init.lua`.
 - `make check` passed: 148 Lua files parsed cleanly, 451/451 checks passed
   across 53 specs, and the tracked-file whitespace check passed.

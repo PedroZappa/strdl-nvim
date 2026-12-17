@@ -120,6 +120,12 @@ function M.setup(api)
     api.show_info()
   end, { nargs = 0, desc = 'Show strdl.nvim buffer, parser, LSP, runtime, and visual state' })
 
+  --- Insert or update the `@strdl` metadata header in the current buffer.
+  ---@note Proxies `api.metadata()` with no arguments.
+  define('StrdlMetadata', function()
+    api.metadata()
+  end, { nargs = 0, desc = 'Add or update the @strdl metadata header in this Strudel buffer' })
+
   --- Toggle the sidebar, switch a section tab, or show a reference word.
   --
   -- A recognized section opens and focuses that tab; other arguments are shown

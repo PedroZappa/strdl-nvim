@@ -360,11 +360,11 @@ test.run('mappings are gated by advertised capabilities', function()
   test.eq(find_map(bufnr, 'gd'), nil, 'definition mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sr')), nil, 'rename mapping is skipped when unsupported')
   test.eq(find_map(bufnr, leader_lhs('sF')), nil, 'format mapping is skipped when unsupported')
-  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'ss', 'sl', 'sg', 'sv', 'sn', 'sb' }) do
+  for _, lhs in ipairs({ 'se', 'sE', 'sS', 'sH', 'st', 'sm', 'sa', 'ss', 'sl', 'sg', 'sv', 'sn', 'sb', 'sM' }) do
     test.ok(find_map(bufnr, leader_lhs(lhs)) ~= nil, 'core mapping ' .. lhs .. ' is available')
   end
   test.eq(find_map(bufnr, 'gr'), nil, 'bare gr is not shadowed')
-  test.eq(#created, 17, 'WP2 gated maps plus WP5/WP6 and live core maps are created')
+  test.eq(#created, 18, 'WP2 gated maps plus WP5/WP6 and live core maps are created')
 end)
 
 test.run('live start mappings chain runtime, audio consent, and visuals', function()

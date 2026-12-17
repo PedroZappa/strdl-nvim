@@ -33,6 +33,7 @@ local reference_picker = require('strdl.reference_picker')
 local lsp = require('strdl.lsp')
 local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
+local metadata_mod = require('strdl.metadata')
 
 M.ui = ui
 M.snippets = snippets
@@ -796,6 +797,18 @@ end
 ---@see strdl.filetype.on_attach
 function M.on_filetype(bufnr)
   return filetype.on_attach(bufnr or 0)
+end
+
+--- Insert or update the `@strdl` metadata header in a Strudel buffer.
+--
+---@param opts table|nil Options forwarded to `strdl.metadata.prompt`: `bufnr`
+---   selects the target buffer and `values` skips the interactive prompts.
+---@param callback callback|nil Completion callback called as `(err, result)`;
+---   cancellation reports `{ changed = false, cancelled = true }`.
+---@return boolean True when prompting or a direct apply was started.
+---@see strdl.metadata.prompt
+function M.metadata(opts, callback)
+  return metadata_mod.prompt(opts, callback)
 end
 
 return M

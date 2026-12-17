@@ -26,6 +26,15 @@ published on 2026-11-30 at release commit `e330338`.
   Seven curated snippets were added from `docs/VISUAL_MATRIX.md` and
   `examples/visual-demo.strudel`. Regressions cover deduplication, ordering,
   code filters, trust-free loading and the opt-out. See ADR-0052.
+- `:StrdlMetadata` / `<leader>sM` add or update the `// @strdl title|tags|
+  description` header in the current Strudel buffer (R-102). The command is a
+  thin wrapper over `strdl.metadata()`; values are bounded and single-line,
+  prompts are prefilled from existing values, empty optional keys are omitted,
+  a second invocation replaces the header in place, and cancelling changes
+  nothing. The whole edit is one undo step, never evaluates, and the generated
+  lines are accepted by the snippet parser. Regressions cover insert, update,
+  cancellation, sanitization, undo, no evaluation, and the command/keymap
+  surface. No config key, dependency or protocol change.
 - `:StrdlSamples [filter]` now browses all available sample sources: trusted
   local audio files, the seven runtime network sample maps (inserting
   `samples('<url>')`), sample-focused shipped snippets and sample-tagged offline

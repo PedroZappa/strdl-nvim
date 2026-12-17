@@ -188,6 +188,7 @@ local fake_api = {
   health_report = recorder('health_report'),
   checkhealth = recorder('checkhealth'),
   on_filetype = recorder('on_filetype'),
+  metadata = recorder('metadata'),
   snippets = {
     pick = recorder('snippets.pick'),
     available = recorder('snippets.available'),
@@ -235,6 +236,7 @@ test.run('public strdl surface delegates to the canonical API', function()
     'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
     'toggle_auto_eval', 'set_save_eval', 'toggle_save_eval', 'save_eval_enabled',
     'history', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report',
+    'metadata',
   }
   for _, name in ipairs(names) do
     test.eq(strdl[name], fake_api[name], 'strdl.' .. name .. ' uses the canonical API')
@@ -259,7 +261,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
     'StrdlConnect', 'StrdlDisconnect', 'StrdlEnableAudio', 'StrdlGo',
     'StrdlToggleAutoEval', 'StrdlToggleSaveEval', 'StrdlHistory', 'StrdlLogs', 'StrdlPerf',
     'StrdlTutorial', 'StrdlHealth', 'StrdlSnippets', 'StrdlSidebar', 'StrdlReference', 'StrdlVisual',
-    'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot',
+    'StrdlVisualStop', 'StrdlVisualSummary', 'StrdlVisualSnapshot', 'StrdlMetadata',
   }
   local registered = vim.api.nvim_get_commands({})
   for _, name in ipairs(expected) do
@@ -299,6 +301,8 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('StrdlPerf')
   vim.cmd('StrdlTutorial')
   vim.cmd('StrdlInfo')
+  vim.cmd('StrdlMetadata')
+  test.ok(calls.metadata ~= nil, 'metadata command reaches the API')
   vim.cmd('StrdlHealth')
   vim.cmd('Strdl')
   vim.cmd('StrdlSnippets drums')
@@ -333,7 +337,7 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
     'stop', 'pause', 'hush', 'panic', 'restart_lsp', 'start', 'quit',
     'connect', 'disconnect', 'grant_autoplay', 'go', 'toggle_auto_eval',
     'ui.show_history', 'logs', 'perf', 'tutorial', 'show_info', 'health',
-    'overview', 'visual.summary',
+    'overview', 'visual.summary', 'metadata',
   }) do
     test.ok(calls[name] ~= nil, name .. ' was invoked by its command')
   end

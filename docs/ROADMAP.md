@@ -849,6 +849,65 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
     and `TEST_PLAN.md`; deterministic gates stay green with no network access,
     new dependency or protocol change.
 
+#### R-102 — `:StrdlMetadata` command and `<leader>sM` shortcut
+
+- [ ] **Status:** In progress (P1). Requested by the operator on 2026-12-17 for
+  v1.0.0 readiness. The agent-side implementation and deterministic evidence
+  are complete and recorded in [`TEST_PLAN.md`](TEST_PLAN.md#r-102-metadata-command-2026-12-17);
+  the operator buffer walk remains. This is an editor command over existing
+  data; it does not touch the runtime, protocol, consent or evaluation policy.
+- **Problem:** `.strudel` / `.strdl` files can carry the `title`, `tags` and
+  `description` keys that `lua/strdl/snippets.lua` already parses from
+  `// @strdl key: value` headers, but there is no editor command or shortcut to
+  add or update them. Users must know and type the dialect by hand, so songs
+  are not self-describing and their metadata is not visible to the snippet
+  picker without extra work.
+- **Outcome:** `:StrdlMetadata` and `<leader>sM` insert or update a bounded
+  `@strdl` header in the current buffer using the exact dialect the snippet
+  parser reads. Invocation is explicit and undoable, cancellation is a no-op,
+  and no evaluation, dependency, config key or protocol change is introduced.
+- **Depends on:** the snippet metadata parser in
+  [`lua/strdl/snippets.lua`](../lua/strdl/snippets.lua) (`METADATA_KEYS` and
+  `parse_lines`), and the thin-command/keymap contract in
+  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5. No ADR is needed: this is a
+  buffer edit behind an explicit command, not a runtime or contract change.
+- **Exit criteria:**
+  - `:StrdlMetadata` is a thin wrapper over `strdl.metadata(opts)`; `<leader>sM`
+    calls the same API and is skipped when already bound, like the other
+    `<leader>s*` mappings. No logic is duplicated in the command or keymap.
+  - In a Strudel buffer the command inserts a `title` / `tags` / `description`
+    header as `// @strdl key: value`; an empty optional value is omitted rather
+    than written as `key: `, which the snippet parser rejects. A second run
+    updates the existing values in place rather than appending a duplicate
+    header. Cancelling input changes nothing.
+  - Values are bounded and sanitized (no newlines or code injection); the whole
+    edit is one undo step; the cursor and Tree-sitter state are preserved;
+    nothing is evaluated. A non-Strudel buffer is refused with a non-modal
+    notice.
+  - A failures-first spec proves the resulting lines are accepted by the
+    snippet parser, and covers insert, update, idempotency, cancel,
+    sanitization, undo, an occupied `<leader>sM`, and the non-Strudel refusal.
+  - [`COMMANDS.md`](COMMANDS.md), [`USER_MANUAL.md`](USER_MANUAL.md),
+    [`doc/strdl.txt`](../doc/strdl.txt) and the command table in
+    [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) record the command and mapping.
+  - `NO_COLOR=1 make verify` and `git diff --check` are green; no opt-in real
+    browser, server, network or install step enters the required gate.
+- **Evidence/owner:** [`lua/strdl/snippets.lua`](../lua/strdl/snippets.lua),
+  [`lua/strdl/commands.lua`](../lua/strdl/commands.lua),
+  [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua), [`COMMANDS.md`](COMMANDS.md).
+- Sub-items:
+  - [x] **Agent** — Added `strdl.metadata(opts)`, the command wrapper, the
+    `<leader>sM` mapping (skipped when taken) and failures-first specs. Fixed
+    `has_buffer_map` to expand `<leader>` via `maparg` after the occupied-map
+    regression failed. Focused gate: 288 checks across 5 specs, 0 failures;
+    final `NO_COLOR=1 make verify`: 830/830 checks, 58/58 specs;
+    `git diff --check` clean.
+  - [x] **Agent** — Updated the command/keymap reference docs and the snippet
+    dialect note in the same change; headless enumeration confirms 39 commands.
+  - [ ] **Operator** — Confirm in a real `.strudel` buffer that the header is
+    inserted, updated in place and undoable, and that cancelling changes
+    nothing; record the walk in [`TEST_PLAN.md`](TEST_PLAN.md).
+
 ### Explicitly deferred for v1.0.0
 
 These remain out of scope and require an explicit decision to reopen:
@@ -1248,6 +1307,77 @@ work above.
     failures-first fakes and docs; keep `NO_COLOR=1 make verify` and
     `git diff --check` green, record limits, and mark R-101 `Done` only after
     the exit criteria are met.
+
+#### R-103 — `:StrdlScaffold` song-structure template command
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker). Operator
+  decision 2026-12-17: a hybrid `arrange` timeline plus individually evaluable
+  sections, a fixed template edited by hand in the buffer, and post-v1 scope.
+  This item records the design only; it does not authorize implementation.
+- **Problem:** a multi-section composition requires recreating top-level
+  pattern declarations and section boundaries by hand. The existing scopes can
+  evaluate a chosen section, but fragment eval uses `should_hush = false`, so
+  successive manual evals layer rather than replace; a timed sequence of
+  sections has to be built from scratch every time.
+- **Outcome:** an explicit, undoable buffer edit that inserts a bounded
+  scaffold: named top-level sections (`intro`, `verse`, `chorus`, `outro`)
+  with placeholder pattern bodies, plus one upstream
+  `arrange([cycles, section], ...)` call with editable cycle counts (e.g.
+  `arrange([4, intro], [8, verse], [8, chorus], [4, outro])`). One whole-buffer
+  eval plays the sections in cycle order; each section stays evaluable on its
+  own via `<leader>se` / `:StrdlEval node|line|selection` for live jamming. No
+  automatic evaluation, consent grant, config key, dependency or protocol
+  change.
+- **Depends on:** the `arrange` entry in the pinned offline reference
+  (`lua/strdl/data/reference.json`, source `pattern/pattern.mjs`) and the eval
+  policy in [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5 (`buffer` →
+  `should_hush = true`, fragments → `false` with top-level declarations
+  prepended). Follows the R-102 command/keymap shape; deliberately does not
+  read or write `@strdl` metadata. No ADR is needed: this inserts valid
+  Strudel source and adds no API. A future channel/transition design would
+  need an ADR and real-engine evidence.
+- **Design boundary (explored and rejected here):** `d1` / `d2` channel
+  switching and a `transition` method are not in the pinned offline reference;
+  the `Pattern#set` entry is a field-override combinator (`a.set(b)`), not a
+  channel setter. A channel-based scaffold is therefore out of scope for this
+  item and must not be documented as working.
+- **Exit criteria:**
+  - `:StrdlScaffold` is a thin wrapper over `strdl.scaffold(opts)`; `<leader>sC`
+    calls the same API and is skipped when already bound. Inserting the
+    template never evaluates, never requests consent and never starts a set.
+  - The command inserts a fixed, bounded template at the cursor in one undo
+    step: four named top-level sections with placeholder bodies and an
+    `arrange` block whose cycle counts are plain editable numbers. No prompt;
+    a non-Strudel buffer is refused with a non-modal notice.
+  - A deterministic safety/parse check proves the template is valid, bounded
+    Strudel source at the pins. An opt-in real-engine check records that one
+    whole-buffer eval schedules the four sections in cycle order; failure is
+    recorded as a limitation rather than claimed as support.
+  - Docs state the layering boundary: fragment eval keeps `should_hush = false`,
+    so evaluating single sections in sequence stacks them and manual switching
+    needs `:StrdlHush`; the `arrange` block is the single-eval timeline.
+  - Failures-first specs cover insertion, one-step undo, keymap conflict, the
+    non-Strudel refusal, template bounds and the absence of evaluation;
+    `NO_COLOR=1 make verify` and `git diff --check` stay green.
+  - [`COMMANDS.md`](COMMANDS.md), [`USER_MANUAL.md`](USER_MANUAL.md),
+    [`doc/strdl.txt`](../doc/strdl.txt) and the command table in
+    [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) record the command and mapping;
+    the opt-in result is recorded in [`TEST_PLAN.md`](TEST_PLAN.md). No opt-in
+    command enters the required gate.
+- **Evidence/owner:** [`reference.json`](../lua/strdl/data/reference.json)
+  (`arrange`), [`lua/strdl/eval.lua`](../lua/strdl/eval.lua) (fragment
+  composition), [`lua/strdl/commands.lua`](../lua/strdl/commands.lua),
+  [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua), [`TEST_PLAN.md`](TEST_PLAN.md).
+- Sub-items:
+  - [ ] **Agent** — Record the template shape and its parse/safety proof, then
+    add the API, command and `<leader>sC` mapping with failures-first specs;
+    keep `NO_COLOR=1 make verify` and `git diff --check` green.
+  - [ ] **Agent** — Update the command/keymap docs and the section-layering
+    note in the same change; keep the channel/transition rejection explicit.
+  - [ ] **Operator** — Run the opt-in real-engine check at the pins and walk
+    the scaffold in a real `.strudel` buffer; record the verdict or an explicit
+    limitation in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [ ] **Agent** — Mark R-103 `Done` only after that evidence exists.
 
 ## Deferred and completed work
 

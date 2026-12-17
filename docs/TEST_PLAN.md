@@ -441,9 +441,10 @@ run headlessly with local buffers and no audio, consent grant, helper, or
 Telescope install.
 
 Verified:
-- The tutorial is an offline, read-only `strdl://tutorial` buffer with a
-  `strdl-tutorial` filetype, the documented consent/eval lessons, and buffer
-  reuse; `api.tutorial()` delegates to it.
+- The tutorial is an offline, read-only `strdl://tutorial` cheatsheet buffer
+  with a `strdl-tutorial` filetype, every registered `:Strdl` command and
+  default shortcut, and buffer reuse; `api.tutorial()` delegates to it. The
+  sidebar Tutorial float renders the same lines.
 - The dashboard reports session, state, provider, consent, auto-eval, and mute
   in a reusable `strdl://dashboard` buffer; `api.dashboard()` /
   `api.overview()` delegate to it and include the status snapshot.
@@ -1577,6 +1578,29 @@ verified the underlying browser sessions.
   explicitly deferred to post-v1.0.0 by the operator on 2026-12-16. I001–I003
   passed on 2026-12-15, and the real WAV export against bundled assets remains
   verified; default-off I/O behavior is unchanged. R-79 does not gate v1.0.0.
+
+## R-102 metadata command (2026-12-17)
+
+`:StrdlMetadata` and `<leader>sM` are thin wrappers over `strdl.metadata()`
+(`lua/strdl/metadata.lua`). The header reuses the exact
+`// @strdl title|tags|description` dialect `strdl.snippets` parses: values are
+trimmed, bounded to 200 characters and rejected when multi-line; empty optional
+keys are omitted; an existing contiguous header is replaced in place; and a
+split header, a non-Strudel buffer or an invalid value is refused with an error
+and no mutation. Cancelling any prompt is a no-op. The whole edit is one
+`nvim_buf_set_lines` call, one undo step, and never evaluates.
+
+Recorded agent verification:
+
+- `node scripts/check-doc-comments.mjs` — 255 files clean.
+- `NO_COLOR=1 sh tests/run.sh tests/unit/metadata_spec.lua tests/unit/api_spec.lua tests/unit/lsp_spec.lua tests/unit/filetype_spec.lua` — 288 passed, 0 failed, 5/5 specs (including helper tests). The new `metadata_spec.lua` passes 8/8: insert accepted by the snippet parser, in-place update, cancel no-op, prompt defaults, refusals, one-step undo with no eval event, the command/keymap surface, and a pre-existing `<leader>sM` mapping surviving setup. `api_spec.lua` asserts the command and re-export reach the API; `lsp_spec.lua` expects 18 core mappings including `<leader>sM`. The occupied-mapping case failed before the fix: `has_buffer_map` compared the raw `<leader>...` string against the expanded name from `nvim_buf_get_keymap`, so it now uses `vim.fn.maparg` with the buffer.
+- Headless command enumeration — `STRDL_COMMAND_COUNT=39`, matching `docs/COMMANDS.md`.
+- Final `NO_COLOR=1 make verify` on 2026-12-17: 830 passed, 0 failed across 830 checks and 58/58 specs. Two intermediate runs during concurrent unrelated work failed (a `samples_spec.lua` source mismatch and two `sidebar_spec.lua` tutorial-cheatsheet expectations); both were resolved in that concurrent work. No R-102 spec failed in any run.
+- `node scripts/check-doc-comments.mjs` — 257 files clean. `git diff --check` clean.
+
+No opt-in browser, LSP server, network or install step entered `make check`,
+`make verify` or CI. The operator buffer walk in R-102 is still outstanding;
+this section records agent verification only.
 
 ## Definition of done for test coverage
 

@@ -744,7 +744,9 @@ are listed. Discovery is sorted by path. Shipped entries use stable
 snippet:builtin/<relative-path> ids; other entries use
 snippet:<workspace-relative> ids. Optional // @strdl title|tags|description
 metadata is accepted (-- @strdl is a compatibility alias), and unreadable or
-malformed files produce non-fatal notices.
+malformed files produce non-fatal notices. In a Strudel buffer, :StrdlMetadata
+or <leader>sM inserts or updates this header in one undo step, prefilled from
+the existing values; cancelling changes nothing and no code is evaluated.
 
 Two shipped entries load official sample maps from URLs. They are tagged
 network and their descriptions say so. Picking never fetches or evaluates;
@@ -991,6 +993,11 @@ see docs/COMMANDS.md.
                                     highlight groups.
 :StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/buffer;
                                    no argument means buffer (implemented).
+:StrdlMetadata                     Insert or update the @strdl title/tags/
+                                   description header in the current Strudel
+                                   buffer as one undoable change; prompts use
+                                   existing values as defaults, cancelling
+                                   changes nothing, and no code is evaluated.
 :StrdlStop                         Stop the scheduler (implemented).
 :StrdlPause                        Pause while preserving phase where possible
                                    (implemented).
@@ -1094,6 +1101,7 @@ Normal        <leader>sg    Run :StrdlGo (visuals, start, audio, buffer eval).
 Normal        <leader>sv    Compatibility toggle for inline visuals.
 Normal        <leader>sd    Toggle diagnostics display.
 Normal        <leader>sn    Browse snippets (Telescope or fallback).
+Normal        <leader>sM    Add or update the @strdl metadata header.
 Normal        <leader>sb    Open the sidebar and move the cursor into it
                             (refreshes it when already open).
 Normal        K             LSP hover (capability-gated, added by the plugin).

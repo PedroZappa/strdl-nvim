@@ -35,18 +35,21 @@ local function supports(client, method)
 end
 
 --- Check whether a buffer-local mapping already exists.
+--
+-- Uses `maparg` with the buffer so `<leader>` in `lhs` is expanded before the
+-- lookup; `nvim_buf_get_keymap` returns the expanded form and a raw comparison
+-- would miss an existing `<leader>...` mapping.
 ---@param bufnr bufnr Target buffer.
 ---@param mode string Neovim mode, e.g. `n` or `v`.
 ---@param lhs string Left-hand side to look for.
 ---@return boolean True when `lhs` is already mapped in that buffer and mode.
 ---@private
 local function has_buffer_map(bufnr, mode, lhs)
-  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, mode)) do
-    if mapping.lhs == lhs then
-      return true
-    end
+  local mapped = vim.fn.maparg(lhs, mode, false, bufnr)
+  if type(mapped) == 'table' then
+    return next(mapped) ~= nil
   end
-  return false
+  return mapped ~= nil and mapped ~= ''
 end
 
 local GO_DESC = 'Strudel: go (start, audio, visuals, eval)'
@@ -247,6 +250,9 @@ function M.setup(bufnr, client)
   map(bufnr, created, 'n', '<leader>sn', function()
     get_api().snippets.pick({ bufnr = bufnr })
   end, 'Strudel: browse snippets')
+  map(bufnr, created, 'n', '<leader>sM', function()
+    get_api().metadata()
+  end, 'Strudel: add or update @strdl metadata')
   map(bufnr, created, 'n', '<leader>sb', function()
     get_api().sidebar.open()
     get_api().sidebar.focus()
