@@ -7,6 +7,12 @@ NVIM=${NVIM:-nvim}
 NODE=${NODE:-node}
 run_helper=1
 
+# STRDL_HELPER_TESTS is an internal filter for the observability and io layers,
+# and a public filter for direct `node tests/helper/run.mjs` calls. An ambient
+# value must never narrow a full `tests/run.sh` run: that would report a green
+# gate while skipping most helper suites. The layers below set it explicitly.
+unset STRDL_HELPER_TESTS
+
 if [ -n "${STRDL_TEST_DIR:-}" ]; then
   set -- "$STRDL_TEST_DIR"
 else

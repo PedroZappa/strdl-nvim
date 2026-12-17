@@ -415,8 +415,10 @@ export default [
     name: 'export paths cannot escape through a symlink inside the root',
     fn: async () => {
       // Windows needs elevated privileges for symlinks; first-release targets
-      // are Linux and macOS, so the case is skipped there only.
+      // are Linux and macOS, so the case is skipped there only. Print the skip
+      // so a PASS never silently stands in for an assertion that did not run.
       if (process.platform === 'win32') {
+        console.log('SKIP: symlink export containment needs privileges unavailable on Windows');
         return;
       }
       const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp11-symlink-'));

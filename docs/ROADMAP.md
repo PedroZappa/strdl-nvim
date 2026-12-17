@@ -301,7 +301,7 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 - Sub-items:
   - [x] **Agent** — Added a `v1.0.0` section to [`CHANGELOG.md`](../CHANGELOG.md) with pins and known limitations.
   - [x] **Agent** — Ran `make clean` then `make docs-tags`; the tracked `doc/tags` is present and unchanged.
-  - [x] **Agent** — Ran `NO_COLOR=1 make verify` (710/710 checks, 55 specs, docs 229 files, health green) and `git diff --check`; recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] **Agent** — Ran `NO_COLOR=1 make verify` (historical count 710/710 checks, 55 specs, docs 229 files, health green) and `git diff --check`; recorded in [`TEST_PLAN.md`](TEST_PLAN.md). The current gate is 836/836 checks across 58 specs.
   - [ ] **Operator** — Ensure the required CI matrix is green at that commit (R-72 evidence); the release commit and push need explicit approval.
   - [ ] **Agent** — Tick the remaining [`RELEASE.md`](RELEASE.md) checklist entries and mark the v1.0.0 gate items here `Done` only after the CI run and operator checks have recorded evidence.
   - [ ] **Operator** — Create the `v1.0.0` tag only after the checklist is complete; no tag or push without explicit per-command approval.

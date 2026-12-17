@@ -5,17 +5,14 @@ with no visible browser window.
 
 `strdl.nvim` is an editor integration and runtime client, not a language server.
 It brings Tree-sitter editing, the published Strudel language server, a hidden
-Node + Chromium engine, and image-only inline visuals into Neovim. It is
-local-first and emits no telemetry: composition text, frames, diagnostics,
-events, and timing data stay on your machine.
+Node + Chromium engine, image-only inline visuals, and an offline Strudel
+reference sidebar into Neovim. It is local-first and emits no telemetry:
+composition text, frames, diagnostics, events, and timing data stay on your
+machine.
 
-**Status:** all work packages WP0–WP13 are implemented; `v0.1.0` is tagged and
-published, and the `v1.0.0` release-readiness work is recorded in
-[`CHANGELOG.md`](CHANGELOG.md) and [`docs/RELEASE.md`](docs/RELEASE.md). See
-[`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) for the completed
-work record and [`docs/ROADMAP.md`](docs/ROADMAP.md) for outstanding work;
-completed roadmap items are archived in
-[`docs/archive/`](docs/archive/).
+**Status:** `v1.0.0` release candidate; `v0.1.0` and `v0.2.0` are tagged. Pins
+and release gates are in [`CHANGELOG.md`](CHANGELOG.md) and
+[`docs/RELEASE.md`](docs/RELEASE.md).
 
 > This project is unofficial and is not endorsed by the Strudel maintainers.
 > The name `strdl.nvim` avoids the existing `gruvw/strudel.nvim` and Strudel's
@@ -37,9 +34,19 @@ completed roadmap items are archived in
 - **Visuals in Neovim (image-only)** — real `@strudel/draw` canvas PNG frames
   are rendered inline under the evaluated code line by `vim.ui.img`, one per
   graphics call (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`,
-  `_spectrum`, `_animate`). No text/ASCII renderer, managed window, layout, or
-  backend fallback exists. If `vim.ui.img` cannot render, one notice is shown,
-  no visual is drawn, and audio is unaffected ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md)).
+  `_spectrum`, `_animate`). The sounding mini-notation token is decorated in
+  the source buffer while visuals are on. No text/ASCII renderer, managed
+  window, layout, or backend fallback exists. If `vim.ui.img` cannot render,
+  one notice is shown, no visual is drawn, and audio is unaffected
+  ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md),
+  [ADR-0044](docs/adr/0044-native-image-backend.md)).
+- **Sidebar and offline reference** — a five-tab `strdl://sidebar`
+  (`patterns`, `sounds`, `reference`, `console`, `settings`) with a trusted
+  workspace tree, local git and diagnostic markers, sound and map browsing,
+  and session-only settings; enter it with `:StrdlSidebar` or `<leader>sb`.
+  Method docs come from a bundled offline dataset, so `:StrdlReference` and the
+  opt-in editor reference hover work without a network connection or a
+  third-party plugin. Picking an example never evaluates it.
 - **Safe evaluation** — whole-buffer default with explicit fragments, bounded
   history, latest-only coalescing, parse/size safety, and non-modal feedback.
 - **Snippets and samples** — optional `:Telescope strdl snippets` / `samples`
@@ -56,13 +63,13 @@ completed roadmap items are archived in
 | Tree-sitter runtime | ABI 15 |
 | LSP server | `strudel-lsp-server@1.5.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
 | Parser | `tree-sitter-strudel@2.1.1` (language `strudel`, scope `source.strdl`) |
-| Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium; inline visuals need Neovim 0.13+ `vim.ui.img` and a Kitty-protocol terminal (in tmux, `allow-passthrough on` is required); no text fallback |
+| Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium; inline visuals need Neovim 0.13+ `vim.ui.img` and a terminal with Kitty graphics support (Ghostty + tmux verified; other terminals best-effort, and in tmux `allow-passthrough on` is required); no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
 | Platforms | Linux and macOS first; Windows later / best-effort |
 
 Editing, Tree-sitter, and LSP all work without the runtime helper, `vim.ui.img`,
-or Telescope. Audio does not require visuals. CI targets Node 24; Node 26 and
-nightly Neovim are opt-in advisory jobs.
+or Telescope. The sidebar needs no third-party plugin or image backend, and
+audio does not require visuals.
 
 ## Installation
 
@@ -95,19 +102,14 @@ Install the language server separately with
 `npm install --global strudel-lsp-server@1.5.0`, or run the opt-in
 `:StrdlBootstrap` command. It asks for confirmation, then installs the pinned
 server under `stdpath('data')/strdl/npm` plus the pinned parser, without
-touching global npm. The shell equivalent `make bootstrap` is non-interactive.
-Nothing is downloaded or built during `setup()`. Runtime consent is still
-explicit: `:StrdlEnableAudio` must be run each session, and it now reports an
-error if the runtime has not been started.
+touching global npm. An existing ABI 15 parser is detected automatically; to
+build the pinned one set `parser.auto_install = true` or call
+`require('strdl.ts').install()`. Nothing is downloaded or built during
+`setup()`, and audio still needs `:StrdlEnableAudio` each session.
 
-An existing ABI 15 parser is detected automatically. To build the pinned
-parser, set `parser.auto_install = true`, call `require('strdl.ts').install()`,
-or run `make parser-install`. The runtime helper is installed from the bundled
-`runtime-helper/` directory: run `npm ci --prefix runtime-helper` and then
-`make vendor-strudel`. Helper and `@strudel` versions are pinned in
-`runtime-helper/package-lock.json`; local ESM bundles and their licenses live
-under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
-`make docs-tags`.
+Installing from a source checkout (helper dependencies, vendored assets, help
+tags) and running the test suite are covered in
+[Development and testing](docs/DEVELOPMENT.md).
 
 ## Quick start
 
@@ -145,10 +147,14 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    `<leader>sn`, `:StrdlSnippets`, or
    `:Telescope strdl snippets`; local files, network maps and sample snippets
    with `:StrdlSamples [filter]` or `:Telescope strdl samples`. Picking never
-   evaluates or fetches.
-9. Open `:StrdlTutorial` for the offline command and shortcut cheatsheet (the
-   sidebar's Tutorial row shows it in a float) or bare `:Strdl` for the
-   dashboard. `:StrdlPerf` shows advisory budgets and counters.
+   evaluates or fetches. Add or update a `// @strdl title|tags|description`
+   header with `:StrdlMetadata` / `<leader>sM`; the edit is one undo step and
+   never evaluates.
+9. Open `:StrdlSidebar` (or `<leader>sb`) for the tabbed resource sidebar,
+   `:StrdlReference [filter]` to search the offline method reference, or
+   `:StrdlTutorial` for the command and shortcut cheatsheet (the sidebar's
+   Tutorial row shows it in a float). Bare `:Strdl` opens the dashboard and
+   `:StrdlPerf` shows advisory budgets and counters.
 10. Export explicitly with `:StrdlExportWav [path]`, `:StrdlExportPng [path]`,
     or `:StrdlExportEvents [path]` after enabling the corresponding
     `runtime.io.export` kind. OSC and WebMIDI are separate opt-ins via
@@ -162,6 +168,8 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 | Command | Purpose |
 | --- | --- |
 | `:Strdl` / `:StrdlInfo` | Dashboard / combined status |
+| `:StrdlSidebar [section\|word]` / `:StrdlReference [filter]` | Tabbed resource sidebar / offline reference picker |
+| `:StrdlMetadata` | Add or update the `@strdl` title/tags/description header |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer` (default: buffer) |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo / mute |
@@ -173,33 +181,24 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Explicit local exports |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | Explicit external I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers (Telescope or fallback) |
-| `:StrdlToggleAutoEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback |
+| `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback and save-triggered eval toggle |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance / health |
 | `:StrdlPerf` / `:StrdlTutorial` / `:StrdlBootstrap` | Advisory metrics / command and shortcut cheatsheet / opt-in tooling |
 
-Default keymaps are leader-scoped (`<leader>s`). The core mappings are
-`<leader>se` (auto eval), `<leader>sE` (buffer eval), `<leader>sS` (stop),
-`<leader>sH` (panic), `<leader>st` (prefill tempo), `<leader>sm` (mute),
-`<leader>sd` (diagnostics), `<leader>sa` (auto-eval), `<leader>sg` (`:StrdlGo`),
-`<leader>sv` (compatibility toggle for inline visuals), `<leader>sn` (snippets),
-and `<leader>sb` (open and focus the sidebar).
-These buffer-local mappings take precedence over other mappings while a
-Strudel buffer is active, including conflicting buffer-local ones. Opt-in
-`ic`/`ac` text objects keep their own non-clobbering policy. Neovim's `gr*`
-family is left alone; `K` and `gd` are added only when the LSP advertises
-support. Set `keymaps.enable = false` to disable all default mappings.
-
-The plugin also maps standard LSP keys where the server supports them: `K`
-(hover), `gd` (definition), `grr` (references, Neovim built-in), `grn` (rename),
-`gra` (code action), `gO` (document symbols), and `<C-s>` in insert mode
-(signature help). The leader LSP mappings are kept as aliases;
-`keymaps.enable = false` disables all of them.
-
-The full command and Lua API tables are in the
-[User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api),
-[`SPEC.md`](SPEC.md#7-commands-and-public-api), and
-[`:help strdl-commands`](doc/strdl.txt).
+Default keymaps are leader-scoped (`<leader>s`): `<leader>se` (auto eval),
+`<leader>sE` (buffer eval), `<leader>sS` (stop), `<leader>sH` (panic),
+`<leader>st` (prefill tempo), `<leader>sm` (mute), `<leader>sd` (diagnostics),
+`<leader>sa` (auto-eval), `<leader>ss` (start and grant audio), `<leader>sl`
+(start with audio and visuals), `<leader>sg` (`:StrdlGo`), `<leader>sv` (toggle
+visuals), `<leader>sn` (snippets), `<leader>sM` (metadata), and `<leader>sb`
+(sidebar). These are buffer-local and take precedence over conflicting mappings
+in a Strudel buffer; `ic`/`ac` text objects are opt-in and non-clobbering.
+Neovim's `gr*` family is left alone; `K` and `gd` are added only when the LSP
+advertises support, along with `grr`, `grn`, `gra`, `gO` and insert-mode `<C-s>`.
+Set `keymaps.enable = false` to disable all default mappings. The full command
+and Lua API tables are in the [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api)
+and [`:help strdl-commands`](doc/strdl.txt).
 
 ## Configuration
 
@@ -225,71 +224,29 @@ Only `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and
 `strudelLsp.inlayHints.enabled` are forwarded to the language server. Unknown
 keys are warned about and dropped. Project `.strdl/config.json` files are
 data-only and never execute code; explicit `setup()` options take precedence.
-See [`:help strdl-configuration`](doc/strdl.txt) and
+The sidebar is enabled by default and `visual.source_highlight.enable` draws
+only while visuals are on; sidebar setting edits are session-only and never
+written to config. See [`:help strdl-configuration`](doc/strdl.txt) and
 [`docs/PLUGIN_SKELETON.md`](docs/PLUGIN_SKELETON.md) for the complete schema.
+
+## Stability and upgrades
+
+`config_version = 1` and the `strdl/1` helper envelope are stable across
+v0.x → v1.0.0; `:Strdl*` commands and canonical `strdl.*` functions follow the
+API tiers in [ADR-0024](docs/adr/0024-v1-api-stability.md). No existing command
+was renamed. Upgrade notes — pins, bootstrap refresh, and rollback — are in
+[`docs/RELEASE.md`](docs/RELEASE.md).
 
 ## Documentation
 
-- **[User Manual](docs/USER_MANUAL.md)** — end-to-end guide to installation,
-  editing, evaluation, sessions, visuals, snippets, export, and troubleshooting
+- **[User Manual](docs/USER_MANUAL.md)** — guided tour of editing, evaluation,
+  sessions, visuals, snippets, export, and troubleshooting
 - [Vim help reference](doc/strdl.txt) — in-editor command and API reference
-- [Product and technical specification](SPEC.md) — requirements and locked decisions
-- [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md) — canonical config, API, and protocol contracts
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md) — completed work packages
-- [Roadmap](docs/ROADMAP.md) — outstanding work; [archive](docs/archive/) — completed and deferred items
-- [Test and CI plan](docs/TEST_PLAN.md) — test architecture and gating policy
-- [Release notes and checklist](docs/RELEASE.md) — release gates and compatibility
-- [Local development](docs/LOCAL_DEVELOPMENT.md) — portable development setup
-- [Architecture decision records](docs/adr/README.md) — design decisions and rationale, including [ADR-0041](docs/adr/0041-image-only-inline-visuals.md) (image-only visuals)
+- [Command reference](docs/COMMANDS.md) — command and mapping index
+- [Plugin skeleton and interfaces](docs/PLUGIN_SKELETON.md) — config, API, and protocol contracts
+- [Release notes and upgrade guide](docs/RELEASE.md) — pins, stability, and migration
 - [Changelog](CHANGELOG.md) — user-visible changes
-
-## Development
-
-The [`Makefile`](Makefile) is the canonical developer entry point; run
-`make help` for the full target list.
-
-```sh
-make test                          # all deterministic specs via tests/run.sh
-make test-layer LAYER=picker       # one named layer
-make check                         # Lua syntax parsing, tests, tracked-file whitespace
-make verify                        # check plus a structured :checkhealth strdl report
-make docs-tags                     # generate doc/tags locally
-make dev-config                    # portable dev config using published npm packages
-make install-runtime               # opt-in helper deps + vendored Strudel/Hydra assets
-make dev-session                   # isolated interactive Neovim feature check
-make dev-nvim                      # your config, but this checkout's strdl.nvim
-make bootstrap                     # opt-in LSP + parser install into the data directory
-make parser-install                # explicit opt-in parser download/build
-make helper-refresh                # opt-in helper reinstall + re-vendor assets
-make perf-advisory                 # local advisory timing (never a CI gate)
-```
-
-`make install-runtime` installs the helper dependencies from the lockfile and
-re-vendors the local Strudel/Hydra bundles (it is equivalent to
-`make helper-refresh` with a clearer name). Run it once before
-`make dev-session`, which starts Neovim with an isolated config directory, the
-plugin loaded, and a local Hydra/draw demo pattern. It exports `CHROMIUM_PATH`
-when a system browser is found, starts the hidden runtime automatically, and
-checks prerequisites but never installs anything itself. Run
-`:StrdlEnableAudio` for sound, then `:StrdlEval`.
-
-Named layers are `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`,
-`observability`, `workspace`, `io`, `ux`, and `session`; the `integration` layer
-is opt-in. `tests/run.sh` and `make test` are the authoritative test entry
-points. Gating tests are deterministic and local: no real browser, visible
-window, real LSP server, real Telescope, network access, or telemetry. Integration scripts under
-`tests/integration/` are opt-in (`STRDL_REAL_ENGINE`, `STRDL_REAL_LSP`,
-`STRDL_REAL_TELESCOPE`, `STRDL_ABI_CHECK`) and never run in the required gate.
-`make parser-install` is explicitly opt-in because it may download and build a
-parser; it is never part of `check` or `verify`.
-
-Required CI runs `node scripts/ci-make.mjs verify` on Linux and macOS with
-Neovim 0.11 and stable using Node 24; nightly Neovim, Node 26, and Windows are
-advisory. The wrapper sets `NO_COLOR=1` in Node's environment instead of using
-shell-specific env-assignment syntax, so the same command works in PowerShell.
-Test output is colorized by default; set `NO_COLOR=1` or `STRDL_NO_COLOR=1` to
-disable ANSI color. Contributor and agent workflow rules are in
-[`AGENTS.md`](AGENTS.md).
+- [Development and testing](docs/DEVELOPMENT.md) — source checkout, test suite, wizards, and CI
 
 ## License
 

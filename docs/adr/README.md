@@ -10,14 +10,14 @@
 | [0006](0006-optional-node-helper.md) | Make the Node helper optional | Accepted |
 | [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022, 0029 |
 | [0008](0008-hidden-headless-engine.md) | Run Strudel in a hidden headless engine | Accepted |
-| [0009](0009-in-neovim-visual-pipeline.md) | Stream Strudel visuals into Neovim and keep a native fallback | Accepted |
+| [0009](0009-in-neovim-visual-pipeline.md) | Stream Strudel visuals into Neovim and keep a native fallback | Superseded by 0041 (image-only; no native fallback) |
 | [0010](0010-auto-detected-image-backend.md) | Auto-detect the in-Neovim image backend | Superseded by 0041/0044 (no detection chain) |
 | [0011](0011-telescope-snippets-extension.md) | Optional Telescope snippets extension | Accepted |
 | [0012](0012-explicit-autoplay-consent.md) | Explicit per-session autoplay consent | Accepted |
 | [0013](0013-versioned-helper-protocol.md) | Versioned helper protocol and config migration | Accepted |
 | [0014](0014-session-lifecycle-and-cleanup.md) | Session lifecycle and cleanup | Accepted |
 | [0015](0015-evaluation-policy-and-api-parity.md) | Evaluation policy and API/command parity | Accepted |
-| [0016](0016-visual-source-window-and-accessibility-contract.md) | Visual source, window, and accessibility contract | Accepted |
+| [0016](0016-visual-source-window-and-accessibility-contract.md) | Visual source and accessibility contract | Accepted; window/layout parts superseded by 0041 |
 | [0017](0017-linux-macos-first-release-platforms.md) | Linux/macOS first-release platforms | Accepted |
 | [0018](0018-project-config-and-snippet-trust.md) | Project config and snippet trust | Accepted |
 | [0019](0019-capture-export-and-external-io.md) | Capture, export, and external I/O | Accepted |
@@ -34,9 +34,9 @@
 | [0030](0030-offline-synth-only-audio.md) | Offline synth-only audio for the Neovim REPL | Accepted; superseded by 0031 |
 | [0031](0031-network-sample-maps.md) | Network sample maps for the Strudel REPL | Accepted |
 | [0032](0032-strdl-editor-engine.md) | Strdl Editor Engine as internal Neovim-native infrastructure | Accepted |
-| [0033](0033-inline-visual-parity-contract.md) | Inline visual parity contract (native-text first) | Accepted |
-| [0034](0034-scope-and-spectrum-inline-feasibility.md) | Feasibility of animated `_scope` and `_spectrum` inline widgets | Accepted |
-| [0035](0035-upstream-geometry-feed.md) | Bounded upstream geometry feed for inline visuals | Accepted |
+| [0033](0033-inline-visual-parity-contract.md) | Inline visual parity contract (native-text first) | Superseded by 0041 (native-text-first renderer removed) |
+| [0034](0034-scope-and-spectrum-inline-feasibility.md) | Feasibility of animated `_scope` and `_spectrum` inline widgets | Accepted; native-first renderer choice superseded by 0041 |
+| [0035](0035-upstream-geometry-feed.md) | Bounded upstream geometry feed for inline visuals | Accepted; native-first renderer choice superseded by 0041 |
 | [0036](0036-image-backed-inline-widgets.md) | Image-backed inline widgets (image.nvim backend) | Renderer superseded by 0044 |
 | [0037](0037-shared-clock-and-sync-groups.md) | Opt-in shared clock and sync groups | Accepted |
 | [0038](0038-real-canvas-inline-frames.md) | Real offscreen canvas frames rendered inline via `visual_image` | Accepted (2026-12-09); renderer superseded by 0044 |

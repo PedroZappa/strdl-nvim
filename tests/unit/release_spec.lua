@@ -2,7 +2,11 @@
 --
 -- Reads repository files to assert compatibility pins, release notes,
 -- roadmap links, CI job matrices, opt-in integration gates, developer targets
--- and ABI-check coverage. Purely local file inspection; no network or real
+-- and ABI-check coverage. Every case is a static source/documentation drift
+-- guard, not behavioral verification: a green check here proves the text says
+-- the right thing, not that the real server, browser, CI or integration script
+-- ran successfully. Runtime behavior belongs to the runtime, LSP, helper and
+-- opt-in integration specs. Purely local file inspection; no network or real
 -- tooling is invoked.
 ---@module 'tests.unit.release_spec'
 
@@ -61,8 +65,8 @@ test.run('docs point to the roadmap and avoid stale status wording', function()
   local release = read(root .. '/docs/RELEASE.md')
   test.ok(release:find('Compatibility matrix', 1, true) ~= nil, 'release notes define a compatibility matrix')
   test.ok(release:find('Do not tag `v1.0.0`', 1, true) ~= nil, 'release notes link the v1.0.0 gate')
-  test.ok(release:find('installed `1.2.1`', 1, true) ~= nil,
-    'release notes record the verified installed-server run')
+  test.ok(release:find('installed `1.5.0`', 1, true) ~= nil,
+    'release notes record the verified installed-server run at the current pin')
   for _, path in ipairs({ 'README.md', 'docs/RELEASE.md', 'docs/PLUGIN_SKELETON.md', 'doc/strdl.txt' }) do
     local text = read(root .. '/' .. path)
     test.eq(text:find('implemented stub', 1, true), nil, path .. ' has no implemented-stub wording')
@@ -157,7 +161,7 @@ test.run('release notes record the v0.1.0 publication', function()
     'help lists the implemented observability layer')
 
   local release = read(root .. '/docs/RELEASE.md')
-  test.ok(release:find('v0.1.0 tagged and published', 1, true) ~= nil,
+  test.ok(release:find('v0.1.0 is published', 1, true) ~= nil,
     'release notes identify the published release')
   test.ok(release:find('46380252373', 1, true) ~= nil,
     'release notes record the green release-commit CI run')
@@ -167,7 +171,7 @@ test.run('release notes record the v0.1.0 publication', function()
     'changelog has a dated v0.1.0 section')
 end)
 
-test.run('real LSP smoke blocks until the server responds', function()
+test.run('real LSP smoke source declares a response wait', function()
   local script = read(root .. '/tests/integration/real_lsp.lua')
   test.ok(script:find('while vim.loop.now() < attach_deadline', 1, true) ~= nil, 'LSP smoke polls until attach')
   test.ok(script:find('while not responded and vim.loop.now() < response_deadline', 1, true) ~= nil, 'LSP smoke polls for response')
@@ -189,7 +193,7 @@ test.run('cross-platform make wrapper sets NO_COLOR without a POSIX shell', func
     'wrapper propagates make failure status')
 end)
 
-test.run('CI workflow pins the required matrix and stays deterministic', function()
+test.run('CI workflow source pins the required matrix and stays deterministic', function()
   local workflow = read(root .. '/.github/workflows/test.yml')
 
   --- Extract one named job block from the CI workflow text.
@@ -249,6 +253,8 @@ test.run('CI workflow pins the required matrix and stays deterministic', functio
 
   test.ok(workflow:find('for script in tests/run.sh tests/integration/*.sh', 1, true) ~= nil, 'CI checks every shell script')
   test.ok(workflow:find('sh -n tests/run.sh tests/integration/*.sh', 1, true) == nil, 'CI does not pass multiple scripts to sh -n')
+  test.ok(required:find('shellcheck -S warning $(git ls-files', 1, true) ~= nil, 'CI lints every tracked shell script')
+  test.ok(required:find("if: runner.os == 'Linux'", 1, true) ~= nil, 'ShellCheck is confined to the Linux runner')
 
   for _, token in ipairs({
     'STRDL_REAL_ENGINE', 'STRDL_REAL_LSP', 'STRDL_REAL_TELESCOPE',
@@ -267,6 +273,16 @@ test.run('Makefile exposes helper refresh without gating CI', function()
   test.ok(makefile:find('vendor-strudel', 1, true) ~= nil, 'refresh re-vendors Strudel assets')
   local workflow = read(root .. '/.github/workflows/test.yml')
   test.eq(workflow:find('helper-refresh', 1, true), nil, 'helper refresh is not a CI gate')
+end)
+
+test.run('Makefile exposes opt-in shell lint outside the required gate', function()
+  local makefile = read(root .. '/Makefile')
+  test.ok(makefile:find('shell-check:', 1, true) ~= nil, 'shell-check target exists')
+  test.ok(makefile:find('shellcheck -S warning', 1, true) ~= nil, 'shell-check uses warning severity')
+  local check = makefile:match('check:[^\n]*\n(.-)\n\n') or ''
+  test.eq(check:find('shell-check', 1, true), nil, 'shell-check is outside check')
+  local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
+  test.eq(verify:find('shell-check', 1, true), nil, 'shell-check is outside verify')
 end)
 
 test.run('developer workflow exposes isolated session and runtime install', function()
@@ -341,7 +357,7 @@ test.run('required gate excludes opt-in integrations', function()
   test.ok(runner:find('real_engine_controls', 1, true) == nil, 'runner does not call the real control script')
 end)
 
-test.run('real control script waits for post-start cancellation', function()
+test.run('real control script source waits for post-start cancellation', function()
   local script = read(root .. '/tests/integration/real_engine_controls.mjs')
   test.ok(script:find('evaluatingBefore', 1, true) ~= nil, 'script records the prior evaluating count')
   test.ok(script:find('delayedEvalCalls > delayedBefore', 1, true) ~= nil, 'script waits for delayed engine entry')
@@ -349,7 +365,7 @@ test.run('real control script waits for post-start cancellation', function()
     'script waits for a new evaluating status')
 end)
 
-test.run('ABI check covers current APIs and active highlighting', function()
+test.run('ABI check source covers current APIs and active highlighting', function()
   local script = read(root .. '/tests/integration/abi_check.lua')
 
   test.ok(script:find('type(language.version)', 1, true) ~= nil, 'script supports the older ABI API')

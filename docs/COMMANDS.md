@@ -184,5 +184,6 @@ documented muscle memory, not runtime capability.
 - Runtime: a headless Neovim session with `tests/minimal_init.lua`
   enumerated exactly 39 `Strdl*` commands, matching the source definitions.
 - Keymap/API separation checked in `lua/strdl/keymaps.lua` and `lua/strdl/init.lua`.
-- `make check` passed: 148 Lua files parsed cleanly, 451/451 checks passed
-  across 53 specs, and the tracked-file whitespace check passed.
+- `make check` passed: at the time 148 Lua files parsed cleanly and 451/451
+  checks passed across 53 specs; the current gate parses 161 Lua files and runs
+  836/836 checks across 58 specs. Tracked-file whitespace was clean.

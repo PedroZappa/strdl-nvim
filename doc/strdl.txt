@@ -178,7 +178,7 @@ Call strdl.setup() once during startup. Defaults:
       },
       auto_connect = true,
       reconnect = true, -- bounded internal retry after unexpected helper exit
-      timeout_ms = 2000,
+      timeout_ms = 10000,
       auto_eval = false,
       eval = {
         fragment_context = 'definitions',
@@ -220,6 +220,14 @@ Call strdl.setup() once during startup. Defaults:
       enable = false, -- :StrdlVisual on enables inline frames
       inline = { image_backend = 'vim.ui.img' },
       image = { fps = 12, max_frame_bytes = 1048576 },
+      -- Decoration of the currently sounding mini-notation token; only draws
+      -- while visuals are on.
+      source_highlight = {
+        enable = true,
+        highlight = 'StrdlVisualSource',
+        max_entries = 256,
+        fps = 30,
+      },
     },
 
     workspace = {
@@ -657,7 +665,7 @@ INLINE IMAGE PATH                                       *strdl-visual-inline*
   visual_sources/layouts capabilities are retained for protocol
   compatibility; they describe no renderer. No pattern text is rendered.
 
-VISUAL COMMANDS AND LIFECYCLE                              *strdl-visual-windows*
+VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
 
 - :StrdlVisual [on|off|toggle] enables, disables, or toggles inline image
   frames. Bare :StrdlVisual toggles. Evaluation is audio-only while visuals

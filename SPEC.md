@@ -290,7 +290,7 @@ require('strdl').setup({
     protocol = 'strdl/1', -- JSON-lines envelope version; helper must agree
     helper = false, -- false | { path = string }; no version fields are config keys
     engine = {
-      mode = 'hidden', -- 'hidden' now; visible debug mode is opt-in later
+      mode = 'hidden', -- hidden is the only supported mode
       url = false, -- false = bundled local engine page
       chromium = false,
       launch_args = {},
@@ -319,7 +319,7 @@ require('strdl').setup({
     adapter = false, -- false | user-supplied provider table
     auto_connect = true, -- attach to the owned helper; :StrdlConnect targets an external one
     reconnect = true, -- bounded internal retry on unexpected helper exit; no extra keys
-    timeout_ms = 2000,
+    timeout_ms = 10000,
     auto_eval = false,
     eval = {
       -- Fragment scopes must include buffer declarations so identifiers resolve.
@@ -341,7 +341,7 @@ require('strdl').setup({
   visual = {
     enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'vim.ui.img' },
-    image = { fps = 6, max_frame_bytes = 1048576 },
+    image = { fps = 12, max_frame_bytes = 1048576 },
   },
 
   workspace = {
@@ -400,7 +400,7 @@ Only these LSP settings keys are valid: `strudelLsp.diagnostics.enabled`, `strud
 
 Configuration precedence is built-in defaults < data-only project config (`.strdl/config.json`) < explicit `setup()` options; it is behavior implemented by `lua/strdl/workspace.lua`, not a config key. Unknown user keys are warned about and dropped before any subsystem starts.
 
-**Versioning and migration policy (proposed):** `config_version` identifies the root config schema; version 1 is the initial schema. `setup()` validates the version, warns non-modally about unknown keys, and refuses to silently coerce incompatible shapes. Deprecated keys are accepted with a one-release warning and removed in the next major version; migration notes belong in release docs. Persisted data (snippet recents/favorites, saved session state) carries its own version and can be disabled. API stability tiers are planned as stable (`config_version`, canonical commands/API, `strdl/1` envelope), provisional (perf metrics, capture exports), and experimental (`strdl.sessions()`, multi-session, OSC/MIDI). Breaking changes require a version bump and release-note migration steps. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
+**Versioning and migration policy:** `config_version` identifies the root config schema; version 1 is the current schema. `setup()` validates the version, warns non-modally about unknown keys, and refuses to silently coerce incompatible shapes. Deprecated keys are accepted with a one-release warning and removed in the next major version; migration notes belong in release docs. Persisted data (snippet recents/favorites, saved session state) carries its own version and can be disabled. API stability tiers are implemented as stable (`config_version`, canonical commands/API, `strdl/1` envelope), opt-in-stable (perf metrics, capture exports), and experimental (`strdl.sessions()`, multi-session, OSC/MIDI); see [ADR-0024](docs/adr/0024-v1-api-stability.md). Breaking changes require a version bump and release-note migration steps. See [ADR 0013](docs/adr/0013-versioned-helper-protocol.md) (protocol/stability).
 
 ## 7. Commands and public API
 
@@ -438,7 +438,7 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlSnippets [filter]` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |
 | — | `strdl.snippets.available()` | List discovered snippets and metadata. |
 | — | `strdl.snippets.register_dirs(dirs)` | Register snippet directories at runtime. |
-| `:StrdlSamples [filter]` / `:Telescope strdl samples` | `strdl.samples('local:', opts)` | Browse local samples through the shared picker; no remote fetch or auto-eval. |
+| `:StrdlSamples [filter]` / `:Telescope strdl samples` | `strdl.samples('all:', opts)` | Browse local samples followed by virtual network-map, snippet and reference rows; browsing never fetches or auto-evaluates. The `strdl.samples('local:', opts)` API stays files-only. |
 | — | `strdl.samples_available(opts)` | List deterministic local sample entries. |
 | — | `strdl.workspace.accept_external(path)` / `strdl.workspace.trust(path)` | Explicitly accept an external path for the current session. |
 | — | `strdl.workspace.reload()` / `strdl.workspace.state()` | Reload project data or inspect recents/favorites and storage state. |

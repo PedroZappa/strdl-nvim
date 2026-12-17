@@ -233,6 +233,7 @@ test.run('export containment follows symlinks inside the root', function()
   -- creates a file symlink whose realpath does not resolve the escape.
   local linked = vim.uv.fs_symlink(outside, link, { dir = true })
   if not linked then
+    print('SKIP: symlink fixture unavailable; export containment not checked')
     vim.fn.delete(outside, 'rf')
     sink:close()
     return

@@ -9,13 +9,11 @@
 
 local M = {}
 
-local lsp = require('strdl.lsp')
-
 --- Advertised v1 LSP capabilities returned by the fake `initialize` response.
 --
--- Mirrors the published `strudel-lsp-server@1.5.0` surface, including the
--- semantic-token legend cloned from the `strdl.lsp` v1 constants. Tests may
--- mutate this table to simulate a server with different capabilities.
+-- Mirrors the published `strudel-lsp-server@1.5.0` surface, including a
+-- semantic-token legend pinned independently of `strdl.lsp`. Tests may mutate
+-- this table to simulate a server with different capabilities.
 M.capabilities = {
   textDocumentSync = 1,
   completionProvider = { triggerCharacters = { '.' }, resolveProvider = true },
@@ -38,8 +36,10 @@ M.capabilities = {
   inlayHintProvider = true,
   semanticTokensProvider = {
     legend = {
-      tokenTypes = vim.deepcopy(lsp.V1_TOKEN_TYPES),
-      tokenModifiers = vim.deepcopy(lsp.V1_TOKEN_MODIFIERS),
+      -- Pinned to the published v1 legend, not copied from lsp.lua: a coupled
+      -- production change must not be able to move the fake with it.
+      tokenTypes = { 'function', 'method', 'variable', 'parameter', 'number', 'operator' },
+      tokenModifiers = { 'declaration', 'defaultLibrary' },
     },
     range = false,
     full = true,

@@ -5,6 +5,12 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## Unreleased
 
+> **Scope note:** these entries were accumulated during the v1.0.0 development
+> cycle and are kept as history. Some describe work that was later superseded —
+> notably `image.nvim`, native text renderers, managed visual windows, and a
+> `<leader>sG` fallback. They describe the state at the time of the change, not
+> current behavior; see the `[1.0.0]` section and `README.md` for what ships.
+
 ### Added
 
 - The snippet picker now works out of the box: the plugin-shipped `snippets/`
@@ -85,8 +91,9 @@ published on 2026-11-30 at release commit `e330338`.
   width stays fixed. Enter on the Dashboard, Info and health and Tutorial rows
   shows those reports in guide floats beside the sidebar instead; `S` still
   opens the scratch buffers. The tutorial now also teaches the one-command
-  `:StrdlGo` first set and its `<leader>sg` mapping (`<leader>sG` when `sg` is
-  already taken).
+  `:StrdlGo` first set and its `<leader>sg` mapping. The `<leader>sG` fallback
+  mentioned in earlier development notes was never installed; `<leader>sg` is
+  authoritative in Strudel buffers.
 - The Reference tab's `## Reference` heading now follows the pinned separator
   directly, with no extra blank row above it.
 
@@ -362,9 +369,9 @@ published on 2026-11-30 at release commit `e330338`.
   waits for the previous one, and any failed stage stops the chain and is
   reported once. Visuals are enabled for this command only; the global
   `visual.enable = false` default and `:StrdlVisual` behavior are unchanged.
-  Strudel buffers also get a `<leader>sg` mapping (falling back to `<leader>sG`
-  when `<leader>sg` is already mapped globally or in the buffer); it calls the
-  same API and does not replace an existing mapping.
+  Strudel buffers also get an authoritative `<leader>sg` mapping that overrides
+  conflicting mappings while that buffer is active; it calls the same API. No
+  `<leader>sG` fallback is installed.
 - `_spectrum()` now has the same three-layer parity treatment as scope and
   punchcard: a pure `runtime-helper/public/spectrum-frame.mjs` helper mirroring
   the pinned fscope frequency bars, deterministic specs for geometry, option

@@ -110,7 +110,8 @@ printf '2.1.1\n' > "$data_parser/strudel.version"
 ```
 
 A version mismatch warning then means the local artifact differs from the pin,
-not that the pin should be changed casually. See ADR-0029 for the current pin upgrade.
+not that the pin should be changed casually. The LSP pin was last upgraded in
+ADR-0049 and the parser pin in ADR-0029.
 
 ## 5. Dev checkout inside your own Neovim config
 

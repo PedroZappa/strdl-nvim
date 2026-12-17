@@ -18,7 +18,7 @@ This file supersedes older browser-attach-first wording elsewhere in the reposit
 
 ---
 
-## 1. Exact file tree
+## 1. Skeleton file tree (includes planned files)
 
 ```text
 strdl.nvim/
@@ -78,7 +78,6 @@ strdl.nvim/
 │   │   ├── metadata.lua
 │   │   ├── ts.lua
 │   │   ├── lsp.lua
-│   │   ├── mini.lua
 │   │   ├── keymaps.lua
 │   │   ├── commands.lua
 │   │   ├── eval.lua
@@ -113,7 +112,10 @@ strdl.nvim/
 │   │   └── visual/
 │   │       ├── runtime.lua
 │   │       ├── widgets.lua
-│   │       └── inline_image.lua
+│   │       ├── native_img.lua
+│   │       ├── current_token.lua
+│   │       ├── source_highlight.lua
+│   │       └── extmark_probe.lua
 │   └── telescope/
 │       └── _extensions/
 │           └── strdl.lua
@@ -187,7 +189,7 @@ strdl.nvim/
         └── visuals.test.mjs (planned)
 ```
 
-WP3 implements the runtime files above except the planned `package-lock.json`, `visuals.mjs`, and split specs; the runtime suite is consolidated in `tests/unit/runtime_spec.lua` and `tests/helper/`. The hardening increment adds reconnect/backoff, reason-bearing events/logs, handshake health output, and helper-side reattach; `tests/integration/real_headless_engine.sh` is opt-in and excluded from the required suite.
+WP3 implemented the runtime files above. The helper lockfile and `visuals.mjs` now exist; the test splits listed here as planned were folded into `tests/unit/runtime_spec.lua` and `tests/helper/`. The hardening increment adds reconnect/backoff, reason-bearing events/logs, handshake health output, and helper-side reattach; `tests/integration/real_headless_engine.sh` is opt-in and excluded from the required suite.
 
 Notes on the file tree:
 
@@ -213,7 +215,7 @@ Notes on the file tree:
 | `lua/strdl/ts.lua` | ABI 15 guard, parser `2.1.1` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
 | `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.5.0` over stdio. |
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
-| `lua/strdl/mini.lua` | Detect mini-notation string contexts and delegate completion/hover to the LSP; never reparse mini strings with a custom parser. |
+| `lua/strdl/editor/editing.lua` | Mini-notation spans and step navigation in the opt-in editor engine; mini-notation completion and hover stay with the LSP and are never reparsed with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval) plus standard LSP `K` (hover) and `gd` (definition); rely on Neovim 0.11 built-in `grr` for references and never map bare `gr`. |
 | `lua/strdl/commands.lua` | Defines each `:Strdl*` command and routes it to the Lua API. |
 | `lua/strdl/editor/init.lua` | Opt-in editor engine facade (ADR-0032): provider registration/lifecycle, buffer cleanup autocmds, shutdown, status. |

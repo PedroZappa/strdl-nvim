@@ -1,8 +1,9 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** v0.1.0 tagged and published. Required CI run 46380252373 passed
-all four required jobs at release commit `e330338`; the tag and GitHub release
-were published after that green run.
+**Status:** v0.1.0 is published and v0.2.0 is tagged. `v1.0.0` is a release
+candidate: its checklist below still needs a green required CI matrix at the
+release commit and explicit approval before the tag is created. No tag or push
+is automatic.
 
 ## Compatibility pins
 
@@ -144,10 +145,13 @@ service.
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets. WP9 adds verified opt-in real Hydra PNG capture
   from the same local origin with no network fetch.
-- The opt-in real LSP smoke first passed against the `1.2.0` checkout, then
-  against the **installed `1.2.1`** binary produced by `make bootstrap`: client
-  attach, exact settings keys, and a `textDocument/documentSymbol` response. Real
-  Telescope registration and action verification passed locally.
+- The opt-in real LSP smoke passed against the currently pinned **installed
+  `1.5.0`** server: client attach, exact settings keys, and a
+  `textDocument/documentSymbol` response; the ABI check passed against the
+  rebuilt `2.1.1` parser. Earlier historical runs used `1.2.0`/`1.2.1`; those
+  results are point-in-time and do not establish the current pin. Real Telescope
+  registration and action verification passed locally. See
+  [`Known limitations`](#known-limitations) for the dated evidence.
 - The pinned parser is installed locally and active Tree-sitter highlighting was
   confirmed with `:checkhealth strdl` and `STRDL_ABI_CHECK=1`.
 - `runtime-helper/package-lock.json`, vendored `package.json` files, and
@@ -230,8 +234,9 @@ service.
   runner. The LuaLS job then reported the full Warning-level baseline: 91
   editor-visible annotation/API defects and 408 test-double and nil-check
   findings. All were fixed without suppressing a diagnostic or changing
-  `.luarc.json`; the local Warning-level check is now clean and `make verify`
-  passes 811 checks across 55 specs. A fresh advisory dispatch awaits operator
+  `.luarc.json`; the local Warning-level check is now clean. At that point
+  `make verify` passed 811 checks across 55 specs; the current deterministic
+  gate is 836 checks across 58 specs. A fresh advisory dispatch awaits operator
   approval for the CI verdict.
 - R-78 and R-86 were closed on 2026-12-16 operator attestation; their per-walk
   JSONL logs are operator-held rather than committed, so no agent claims to have
@@ -290,7 +295,9 @@ network/filesystem boundaries.
 
 ## Release artifact checklist
 
-- [x] `NO_COLOR=1 make verify` green on the release commit (710/710, 55 specs; `git diff --check` clean — recorded in `TEST_PLAN.md`).
+- [x] `NO_COLOR=1 make verify` green on the release commit (historical count
+  710/710 across 55 specs; the current gate is 836/836 across 58 specs;
+  `git diff --check` clean — recorded in `TEST_PLAN.md`).
 - [x] `make docs-tags` run and `doc/tags` included in the release artifact (`make clean` first; regenerated file unchanged).
 - [ ] Required CI matrix green at the release commit (Linux/macOS, Neovim 0.11/stable, Node 24).
 - [x] Opt-in `v1.0.0` gate items in `docs/ROADMAP.md` marked `Done`: R-78 and R-86 on operator attestation recorded in `TEST_PLAN.md` (per-walk JSONL logs operator-held), with R-79 explicitly deferred to post-v1.0.0.

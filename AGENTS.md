@@ -18,7 +18,7 @@ language server. It provides:
 - filetype and Tree-sitter editing support for `.strudel` / `.strdl`;
 - a client for the published `strudel-lsp-server@1.5.0`;
 - a hidden/headless Node + Chromium runtime with no visible browser window;
-- draw, Hydra, and native pattern visuals inside Neovim;
+- image-only inline `@strudel/draw` visuals through `vim.ui.img`;
 - explicit, local, auditable workflows with no telemetry.
 
 Design for Neovim 0.11+ and the latest stable Strudel release while keeping
@@ -39,7 +39,8 @@ future Strudel compatibility in mind.
 | `README.md` | Installation and quick start |
 | `tests/run.sh` | Authoritative test entry point |
 | `Makefile` | Developer workflow wrappers |
-| `runtime-helper/package-lock.json` (planned) | Exact helper dependency pins once the helper exists |
+| `docs/DEVELOPMENT.md` | Contributor workflow summary; links to test, setup, and release owners |
+| `runtime-helper/package-lock.json` | Exact helper dependency pins |
 
 Update the relevant document whenever implementation changes its area. Do not
 duplicate substantial detail across documents; link to the owner instead. If
@@ -104,9 +105,10 @@ mark a work package complete until its exit criteria are verified.
 - Evaluation has no hidden synced buffer: pass an explicit `bufnr`. No-argument
   eval means whole `buffer`. Auto-eval is `refresh_only` by default and cannot
   start a set. In-flight policy is `latest`; history is bounded.
-- Visual terminology uses `source` and native style `steps`. Visual windows are
-  `strdl://visual/draw|hydra|native` with filetype `strdl-visual`, and layouts
-  are `float|split|buffer|focus`.
+- Visuals are image-only: real `@strudel/draw` canvas PNG frames are placed
+  inline under the evaluated code line by `vim.ui.img`. There is no text
+  renderer, managed window, or layout; helper source names are internal
+  transport details (ADR-0041, ADR-0044).
 - Snippet pick actions never evaluate automatically.
 
 ### Platform and dependencies

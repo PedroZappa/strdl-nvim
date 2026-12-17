@@ -353,7 +353,7 @@ async function flush() {
 
 export default [
   {
-    name: 'hidden engine surfaces Strudel evaluation errors',
+    name: 'hidden page source reports Strudel evaluation errors',
     async fn() {
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
       assert.ok(html.includes('engineError'), 'checks Strudel repl state for errors');
@@ -362,7 +362,7 @@ export default [
     },
   },
   {
-    name: 'hidden engine registers upstream sample maps for playback',
+    name: 'hidden page source declares upstream sample map registration',
     async fn() {
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
       assert.ok(html.includes('web.samples(url)'), 'registers maps with the playback instance');
@@ -397,7 +397,7 @@ export default [
     },
   },
   {
-    name: 'hidden engine emits enough pattern events for long note patterns',
+    name: 'hidden page source bounds pattern events for long note patterns',
     async fn() {
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
       const visuals = readFileSync(new URL('../../runtime-helper/visuals.mjs', import.meta.url), 'utf8');
@@ -432,7 +432,7 @@ export default [
     },
   },
   {
-    name: 'visual frames are keyed per widget occurrence',
+    name: 'hidden page source keys visual frames per widget occurrence',
     async fn() {
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
       const events = readFileSync(new URL('../../runtime-helper/events.mjs', import.meta.url), 'utf8');
