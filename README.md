@@ -10,8 +10,8 @@ reference sidebar into Neovim. It is local-first and emits no telemetry:
 composition text, frames, diagnostics, events, and timing data stay on your
 machine.
 
-**Status:** `v1.0.0` release candidate; `v0.1.0` and `v0.2.0` are tagged. Pins
-and release gates are in [`CHANGELOG.md`](CHANGELOG.md) and
+**Status:** `v1.0.1` is the current release; `v1.0.0`, `v0.2.0` and `v0.1.0` are
+tagged. Pins and release gates are in [`CHANGELOG.md`](CHANGELOG.md) and
 [`docs/RELEASE.md`](docs/RELEASE.md).
 
 > This project is unofficial and is not endorsed by the Strudel maintainers.
