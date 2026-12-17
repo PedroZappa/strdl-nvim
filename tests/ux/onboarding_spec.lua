@@ -19,24 +19,47 @@ local textobjects = require('strdl.textobjects')
 
 test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
 
---- The tutorial is an offline scratch buffer with local lessons.
-test.run('tutorial is an offline scratch buffer with local lessons', function()
+--- The tutorial is an offline command and shortcut cheatsheet.
+test.run('tutorial is an offline command and shortcut cheatsheet', function()
   local lines = tutorial.lines()
-  test.ok(lines[1]:find('quick start', 1, true) ~= nil, 'tutorial has a heading')
-  test.ok(table.concat(lines, '\n'):find(':StrdlEnableAudio', 1, true) ~= nil, 'audio consent is taught')
-  test.ok(table.concat(lines, '\n'):find(':StrdlEval', 1, true) ~= nil, 'evaluation is taught')
-  test.ok(table.concat(lines, '\n'):find(':StrdlGo', 1, true) ~= nil,
-    'one-command first set is taught')
-  test.ok(table.concat(lines, '\n'):find('<leader>sg', 1, true) ~= nil,
-    'one-command first set shortcut is taught')
+  local text = table.concat(lines, '\n')
+  test.ok(lines[1]:find('cheatsheet', 1, true) ~= nil, 'cheatsheet has a heading')
+  for _, token in ipairs({ ':StrdlEnableAudio', ':StrdlEval', ':StrdlGo', '<leader>sg' }) do
+    test.ok(text:find(token, 1, true) ~= nil, 'cheatsheet lists ' .. token)
+  end
+  test.ok(text:find('sidebar key list (in the sidebar)', 1, true) ~= nil,
+    'sidebar keys point to ? instead of being duplicated')
 
   local bufnr = tutorial.open({})
   test.eq(vim.api.nvim_buf_get_name(bufnr), 'strdl://tutorial', 'tutorial uses a stable URI')
   test.eq(vim.bo[bufnr].filetype, 'strdl-tutorial', 'tutorial has its own filetype')
   test.eq(vim.bo[bufnr].buftype, 'nofile', 'tutorial is scratch')
   test.eq(vim.bo[bufnr].modifiable, false, 'tutorial is read-only')
-  test.eq(vim.api.nvim_buf_line_count(bufnr), #lines, 'buffer contains the documented lessons')
+  test.eq(vim.api.nvim_buf_line_count(bufnr), #lines, 'buffer contains the whole cheatsheet')
   test.eq(tutorial.open({}), bufnr, 'reopening reuses the same buffer')
+end)
+
+--- The cheatsheet must stay complete as commands and mappings are added.
+test.run('cheatsheet covers every registered command and default shortcut', function()
+  local commands = require('strdl.commands')
+  commands.setup(api)
+  local text = table.concat(tutorial.lines(), '\n')
+  local checked = 0
+  for name in pairs(vim.api.nvim_get_commands({})) do
+    if name:match('^Strdl') then
+      checked = checked + 1
+      test.ok(text:find(':' .. name, 1, true) ~= nil, 'cheatsheet lists :' .. name)
+    end
+  end
+  test.ok(checked > 0, 'commands were registered for the coverage check')
+
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  local created = require('strdl.keymaps').setup(bufnr, nil)
+  test.ok(#created > 0, 'default keymaps were installed for the coverage check')
+  for _, mapping in ipairs(created) do
+    test.ok(text:find(mapping.lhs, 1, true) ~= nil, 'cheatsheet lists ' .. mapping.lhs)
+  end
+  vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
 --- The dashboard reports session state and common actions.

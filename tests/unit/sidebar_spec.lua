@@ -4435,7 +4435,7 @@ test.run('Dashboard opens the dashboard report in a guide float', function()
   sidebar.close()
 end)
 
-test.run('Tutorial opens the quick start in a guide float', function()
+test.run('Tutorial opens the cheatsheet in a guide float', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
   sidebar.shutdown()
@@ -4470,9 +4470,9 @@ test.run('Tutorial opens the quick start in a guide float', function()
     test.eq(vim.fn.bufnr('strdl://tutorial'), tutorial_buffer_before,
       'Enter does not open the tutorial scratch buffer')
     local guide_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-    test.eq(guide_lines[1], 'strdl.nvim quick start', 'lesson title is shown in the float')
-    test.eq(contains(guide_lines, '1. :StrdlStart'), true, 'first lesson is part of the guide')
-    test.eq(contains(guide_lines, ':StrdlGo'), true, 'one-command first set is part of the guide')
+    test.eq(guide_lines[1], 'strdl.nvim cheatsheet', 'cheatsheet title is shown in the float')
+    test.eq(contains(guide_lines, ':StrdlEnableAudio'), true, 'audio consent is part of the guide')
+    test.eq(contains(guide_lines, ':StrdlGo'), true, 'full first set is part of the guide')
     test.eq(contains(guide_lines, '<leader>sg'), true, 'first-set shortcut is part of the guide')
     test.eq(contains(guide_lines, 'Press q or <Esc>'), true,
       'guide shows the return hint')
@@ -4564,10 +4564,11 @@ test.run('visual guide floats highlight titles, steps and technical tokens', fun
     },
     {
       label = 'Tutorial', name = 'strdl://sidebar/tutorial',
-      title = 'strdl.nvim quick start',
+      title = 'strdl.nvim cheatsheet',
       tokens = {
         ':StrdlGo', '<leader>sg', '<leader>sG',
-        '<leader>sE', '<leader>se', '<leader>sH', 'q', '<Esc>',
+        '<leader>sE', '<leader>se', '<leader>sH', ':StrdlMetadata', '<leader>sM',
+        'q', '<Esc>',
       },
     },
   }) do

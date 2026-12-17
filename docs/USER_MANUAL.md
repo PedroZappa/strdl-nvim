@@ -246,9 +246,12 @@ strdl` and its sub-tags resolve.
    processes the plugin owns. `VimLeavePre` performs the same cleanup
    automatically.
 
-Open `:StrdlTutorial` any time for the built-in quick-start lessons, which
-now include the one-command `:StrdlGo` first set (`<leader>sg`, or `<leader>sG`
-when `sg` is taken), or run bare `:Strdl` for a
+Open `:StrdlTutorial` any time for the built-in command and shortcut
+cheatsheet, which covers every `:Strdl` command, the default `<leader>s*`
+mappings and the opt-in `ic`/`ac` text objects. Sidebar keys are not duplicated
+there; `?` in the sidebar shows the full sidebar key list. The one-command `:StrdlGo` first
+set is mapped to `<leader>sg`, or `<leader>sG` when `sg` is taken. The sidebar's
+Tutorial row opens the same cheatsheet in a float. Run bare `:Strdl` for a
 dashboard of the current session, consent, and visual state. The dashboard color-codes headings, field labels, commands, and status
 values (`StrdlDashboard*` highlight groups); override any group to match your
 colorscheme.
@@ -1069,7 +1072,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance and health |
 | `:StrdlPerf` | Advisory budgets, counters, and queue depths |
-| `:StrdlTutorial` | Offline quick-start lessons |
+| `:StrdlTutorial` | Offline command and shortcut cheatsheet |
 | `:StrdlBootstrap` | Opt-in install of pinned LSP and parser |
 
 `:StrdlHealth` is an alias of `:checkhealth strdl`.

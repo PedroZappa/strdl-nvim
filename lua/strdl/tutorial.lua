@@ -1,93 +1,154 @@
---- In-editor quick-start tutorial for strdl.nvim.
+--- In-editor command and shortcut cheatsheet for strdl.nvim.
 --
--- Owns the lesson content and renders it into a scratch buffer through
--- `strdl.ui`. The text states the hidden-runtime and explicit audio-consent
--- contract; displaying it never evaluates Strudel code.
+-- Renders one grouped, compact reference through `strdl.ui`, so the sidebar
+-- Tutorial float and the `:StrdlTutorial` scratch buffer show the same text.
+-- The content is static and offline: display never evaluates Strudel code,
+-- starts the runtime or grants consent. `tests/ux/onboarding_spec.lua` checks
+-- the rows against the commands and keymaps registered by the plugin so the
+-- cheatsheet cannot silently drift from what is actually available.
 ---@module 'strdl.tutorial'
 
 local M = {}
 
 local ui = require('strdl.ui')
 
---- Ordered quick-start lessons.
+local TITLE = 'strdl.nvim cheatsheet'
+local FOOTER = 'See :help strdl.txt for the full command and API reference.'
+
+--- Cheatsheet groups in display order.
 --
--- Each entry has a `title` and a list of `lines` displayed in the tutorial
--- buffer. The text covers the hidden runtime, audio consent, evaluation,
--- stop/panic, visuals and the one-command `:StrdlGo` first set.
----@class strdl.tutorial.Lesson
----@field title string Lesson heading.
----@field lines string[] Display lines for the lesson.
-M.lessons = {
+-- Each row is a `{ keys, description }` pair. `keys` may pair a command with
+-- its default shortcut; descriptions stay short so one row is one lookup. The
+-- list covers every registered `:Strdl` command, every default buffer mapping
+-- and the opt-in text objects. Sidebar keys are intentionally omitted; the
+-- cheatsheet keeps only the `?` pointer to the sidebar's own key list.
+---@class strdl.tutorial.Row
+---@field [1] string Command and/or shortcut column.
+---@field [2] string Short description of the action.
+---@class strdl.tutorial.Section
+---@field title string Group heading.
+---@field rows strdl.tutorial.Row[] Rows in the group.
+---@type strdl.tutorial.Section[]
+M.sections = {
   {
-    title = 'Start the hidden runtime',
-    lines = {
-      '1. :StrdlStart starts a hidden runtime without audio.',
-      '   No browser window is opened by default.',
+    title = 'First set',
+    rows = {
+      { ':StrdlGo / <leader>sg', 'full first set' },
+      { '<leader>sG', 'first set when sg is taken' },
+      { ':StrdlStart / <leader>ss', 'start hidden runtime, no audio' },
+      { '<leader>sl', 'start + audio + inline visuals' },
+      { ':StrdlEnableAudio', 'grant session audio consent' },
+      { ':StrdlEval [scope] / <leader>se', 'eval fragment (v: selection)' },
+      { '<leader>sE', 'eval whole buffer' },
+      { ':StrdlPanic / <leader>sH', 'stop + hush + mute' },
     },
   },
   {
-    title = 'Grant audio consent',
-    lines = {
-      '2. :StrdlEnableAudio explicitly grants audio for this session.',
-      '   Consent is never simulated automatically.',
+    title = 'Transport',
+    rows = {
+      { ':StrdlStop / <leader>sS', 'stop the scheduler' },
+      { ':StrdlPause', 'pause, keeping phase' },
+      { ':StrdlHush', 'clear patterns and transforms' },
+      { ':StrdlTempo <bpm> / <leader>st', 'set tempo / prefill from buffer' },
+      { ':StrdlMute / <leader>sm', 'toggle mute' },
+      { ':StrdlConnect / :StrdlDisconnect', 'attach / detach runtime transport' },
+      { ':StrdlQuit', 'stop and clean up the runtime' },
     },
   },
   {
-    title = 'Evaluate code',
-    lines = {
-      '3. :StrdlEval or <leader>sE evaluates the whole buffer.',
-      '   <leader>se evaluates the smallest meaningful fragment.',
+    title = 'Visuals and export',
+    rows = {
+      { ':StrdlVisual <action> / <leader>sv', 'on|off|toggle inline image frames' },
+      { ':StrdlVisualStop [source]', 'stop streams (retired no-op)' },
+      { ':StrdlVisualSummary', 'print summary (retired no-op)' },
+      { ':StrdlVisualSnapshot [path]', 'save PNG (retired no-op)' },
+      { ':StrdlExportPng [path]', 'export active visual source to PNG' },
+      { ':StrdlExportWav [path]', 'export active pattern to WAV' },
+      { ':StrdlExportEvents [path]', 'export redacted events to JSONL' },
+      { ':StrdlConfigureOsc on|off', 'OSC output; [host] [port] (off)' },
+      { ':StrdlConfigureMidi on|off', 'WebMIDI output (off)' },
     },
   },
   {
-    title = 'Stop and panic',
-    lines = {
-      '4. :StrdlStop stops playback.',
-      '   :StrdlPanic or <leader>sH mutes, stops, and hushes.',
+    title = 'Editor and LSP',
+    rows = {
+      { 'K / <leader>sh', 'hover' },
+      { 'gd', 'goto definition' },
+      { '<leader>si / <leader>sr', 'signature help / rename' },
+      { '<leader>sc / <leader>sy', 'code action / document symbols' },
+      { '<leader>sY / <leader>sx', 'workspace symbols / doc highlight' },
+      { '<leader>sF / <leader>sci', 'format / incoming calls' },
+      { '<leader>sco / ic / ac', 'outgoing calls / opt-in objects' },
+      { ':StrdlDiagnostics <action>', 'mute|unmute|toggle diagnostics' },
+      { '<leader>sd', 'toggle diagnostics' },
+      { ':StrdlRestartLsp', 'restart the Strudel LSP' },
     },
   },
   {
-    title = 'Visuals',
-    lines = {
-      '5. :StrdlVisual on enables inline image frames (bare toggles).',
-      '   Eval is audio-only while visuals are off; :StrdlVisual off clears them.',
+    title = 'Automation and feedback',
+    rows = {
+      { ':StrdlToggleAutoEval / <leader>sa', 'toggle debounced auto-eval' },
+      { ':StrdlToggleSaveEval', 'toggle eval after save' },
+      { ':StrdlHistory', 'show bounded evaluation history' },
+      { ':StrdlLogs', 'open runtime logs and errors' },
+      { ':StrdlPerf', 'show evaluation and frame budgets' },
     },
   },
   {
-    title = 'One-command first set',
-    lines = {
-      '6. <leader>sg / :StrdlGo runs the whole first set:',
-      '   visuals on, runtime started, session audio granted,',
-      '   then the buffer evaluated.',
-      '   <leader>sG is used when sg is already taken.',
+    title = 'Browse and edit',
+    rows = {
+      { ':StrdlSnippets [filter] / <leader>sn', 'browse snippets' },
+      { ':StrdlSamples [filter]', 'browse local samples' },
+      { ':StrdlReference [filter]', 'search offline reference' },
+      { ':StrdlMetadata / <leader>sM', 'add/update @strdl header' },
+      { ':StrdlSidebar [arg] / <leader>sb', 'toggle/focus; arg: section or word' },
+      { '?', 'sidebar key list (in the sidebar)' },
+    },
+  },
+  {
+    title = 'Help and setup',
+    rows = {
+      { ':StrdlTutorial', 'this cheatsheet in a buffer' },
+      { ':Strdl / :StrdlInfo', 'dashboard / session and state' },
+      { ':StrdlHealth', 'run :checkhealth strdl' },
+      { ':StrdlBootstrap', 'opt-in LSP and parser install' },
     },
   },
 }
 
---- Build the tutorial buffer lines from `M.lessons`.
+--- Render the cheatsheet as aligned plain-text lines.
 --
--- Prepends a title header, appends a help-reference footer and inserts a
--- blank line after each lesson.
+-- Pads every key column to the widest row so commands and shortcuts scan as
+-- two columns. Section titles are separated by blank lines and the help
+-- reference closes the buffer. The same lines feed the scratch buffer and the
+-- sidebar float.
 ---@return string[] Lines ready for display.
 function M.lines()
-  local out = { 'strdl.nvim quick start', '' }
-  for _, lesson in ipairs(M.lessons) do
-    for _, line in ipairs(lesson.lines) do
-      out[#out + 1] = line
+  local width = 0
+  for _, section in ipairs(M.sections) do
+    for _, row in ipairs(section.rows) do
+      width = math.max(width, #row[1])
+    end
+  end
+  local out = { TITLE, '' }
+  for _, section in ipairs(M.sections) do
+    out[#out + 1] = section.title
+    for _, row in ipairs(section.rows) do
+      out[#out + 1] = '  ' .. row[1] .. string.rep(' ', width - #row[1] + 2) .. row[2]
     end
     out[#out + 1] = ''
   end
-  out[#out + 1] = 'See :help strdl.txt for the full command and API reference.'
+  out[#out + 1] = FOOTER
   return out
 end
 
---- Open the tutorial in a dedicated scratch buffer.
+--- Open the cheatsheet in a dedicated scratch buffer.
 --
 -- Creates or reuses the `strdl://tutorial` buffer with filetype
 -- `strdl-tutorial` through `strdl.ui.open_buffer` and displays it in the
 -- current window. `opts` is accepted for API compatibility but is unused.
 ---@param opts table|nil Reserved options (currently unused).
----@return bufnr|nil Tutorial buffer number, or nil when the UI call was deferred.
+---@return bufnr|nil Cheatsheet buffer number, or nil when the UI call was deferred.
 ---@see strdl.ui.open_buffer
 function M.open(opts)
   opts = type(opts) == 'table' and opts or {}

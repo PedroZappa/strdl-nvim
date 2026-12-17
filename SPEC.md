@@ -434,7 +434,7 @@ This is the canonical command/API table; the same table appears in the [README](
 | `:StrdlConfigureOsc on\|off [host] [port]` | `strdl.configure_osc({ enable?, host?, port? })` | Opt in/out of OSC output; disabled by default. |
 | `:StrdlConfigureMidi on\|off` | `strdl.configure_midi({ enable? })` | Opt in/out of WebMIDI access; disabled by default. |
 | `:StrdlPerf` | `strdl.perf()` | Show advisory eval/frame budgets, counters, and queue depths. |
-| `:StrdlTutorial` | `strdl.tutorial()` | Open the offline quick-start tutorial buffer. |
+| `:StrdlTutorial` | `strdl.tutorial()` | Open the offline command and shortcut cheatsheet buffer. |
 | `:StrdlSnippets [filter]` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |
 | — | `strdl.snippets.available()` | List discovered snippets and metadata. |
 | — | `strdl.snippets.register_dirs(dirs)` | Register snippet directories at runtime. |

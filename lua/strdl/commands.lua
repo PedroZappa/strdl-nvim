@@ -321,11 +321,11 @@ function M.setup(api)
     notify.safe(table.concat(perf_lines(api.perf()), '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
   end, { nargs = 0, desc = 'Show evaluation and frame budgets' })
 
-  --- Open the quick-start tutorial buffer.
+  --- Open the command and shortcut cheatsheet buffer.
   ---@note Proxies `api.tutorial()` with no arguments.
   define('StrdlTutorial', function()
     api.tutorial()
-  end, { nargs = 0, desc = 'Open the strdl.nvim quick-start buffer' })
+  end, { nargs = 0, desc = 'Open the strdl.nvim command and shortcut cheatsheet' })
 
   --- Run the Strudel health checks.
   ---@note Proxies `api.health()` with no arguments.

@@ -146,7 +146,8 @@ under `runtime-helper/public/vendor/@strudel/`. Generate local help tags with
    `:Telescope strdl snippets`; local files, network maps and sample snippets
    with `:StrdlSamples [filter]` or `:Telescope strdl samples`. Picking never
    evaluates or fetches.
-9. Open `:StrdlTutorial` for the offline quick start or bare `:Strdl` for the
+9. Open `:StrdlTutorial` for the offline command and shortcut cheatsheet (the
+   sidebar's Tutorial row shows it in a float) or bare `:Strdl` for the
    dashboard. `:StrdlPerf` shows advisory budgets and counters.
 10. Export explicitly with `:StrdlExportWav [path]`, `:StrdlExportPng [path]`,
     or `:StrdlExportEvents [path]` after enabling the corresponding
@@ -175,7 +176,7 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 | `:StrdlToggleAutoEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance / health |
-| `:StrdlPerf` / `:StrdlTutorial` / `:StrdlBootstrap` | Advisory metrics / offline guide / opt-in tooling |
+| `:StrdlPerf` / `:StrdlTutorial` / `:StrdlBootstrap` | Advisory metrics / command and shortcut cheatsheet / opt-in tooling |
 
 Default keymaps are leader-scoped (`<leader>s`). The core mappings are
 `<leader>se` (auto eval), `<leader>sE` (buffer eval), `<leader>sS` (stop),

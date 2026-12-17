@@ -710,7 +710,7 @@ Implemented commands are thin wrappers over the public Lua API, including `:Strd
 :StrdlDiagnostics mute|unmute|toggle  Control diagnostic display.
 :StrdlToggleAutoEval                Toggle opt-in auto-eval.
 :StrdlToggleSaveEval                Toggle opt-in eval after saving a Strudel buffer.
-:StrdlTutorial                      Open the offline local tutorial lessons (WP12).
+:StrdlTutorial                      Open the offline command and shortcut cheatsheet.
 :StrdlHistory                       Open eval history (bounded to 200).
 :StrdlInfo                          Show session/LSP/parser/runtime/visual status.
 :StrdlHealth                        Alias of :checkhealth strdl.
@@ -742,7 +742,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlLogs` / `:StrdlRestartLsp` | `strdl.logs()` / `strdl.restart_lsp()` |
 | `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` |
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` | `strdl.toggle_auto_eval()` / `strdl.toggle_save_eval()` / `strdl.history({})` |
-| `:StrdlTutorial` / bare `:Strdl` | offline tutorial lessons / `strdl.info()` plus overview |
+| `:StrdlTutorial` / bare `:Strdl` | offline command and shortcut cheatsheet / `strdl.info()` plus overview |
 | `:StrdlHealth` | `strdl.health()`; identical to `:checkhealth strdl` |
 | `:StrdlBootstrap` | `strdl.bootstrap()`; opt-in install, never automatic |
 

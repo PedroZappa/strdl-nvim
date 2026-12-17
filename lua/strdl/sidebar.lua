@@ -970,12 +970,12 @@ local function show_dashboard_guide()
   return winid ~= nil
 end
 
---- Open the quick-start tutorial as a guide float beside the sidebar.
+--- Open the command and shortcut cheatsheet as a guide float beside the sidebar.
 --
 -- Renders `strdl.tutorial.lines()` in a read-only, focusable float with the
 -- same placement and highlighting as the other sidebar guides. Shows the same
--- lessons as `:StrdlTutorial`, evaluates nothing and leaves the sidebar current
--- so q returns to it.
+-- cheatsheet as `:StrdlTutorial`, evaluates nothing and leaves the sidebar
+-- current so q returns to it.
 ---@return boolean True when the guide float opened.
 ---@private
 local function show_tutorial_guide()
