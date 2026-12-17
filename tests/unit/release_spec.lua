@@ -332,6 +332,10 @@ test.run('Markdown prose width is a required standard', function()
     'formatter pins the 80-column width')
   test.ok(script:find("mode !== '--check' && mode !== '--fix'", 1, true) ~= nil,
     'formatter offers check and fix modes')
+  test.ok(script:find("?? ''", 1, true) ~= nil,
+    'prefix match has a null-safe fallback')
+  test.ok(script:find('@type {string[]}', 1, true) ~= nil,
+    'array locals are typed for strict checking')
   local makefile = read(root .. '/Makefile')
   test.ok(makefile:find('md-width-check:', 1, true) ~= nil, 'width target exists')
   test.ok(makefile:find('node scripts/md-width.mjs --check', 1, true) ~= nil,

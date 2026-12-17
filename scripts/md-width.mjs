@@ -36,7 +36,7 @@ function trackedMarkdown() {
  * continuation indentation.
  */
 function splitPrefix(line) {
-  const leading = /^[ \t]*/.exec(line)[0];
+  const leading = /^[ \t]*/.exec(line)?.[0] ?? '';
   let rest = line.slice(leading.length);
   let quote = '';
   while (rest.startsWith('>')) {
@@ -68,6 +68,7 @@ function tokenize(content) {
   const pattern =
     /(\[[^\]]*\]\([^)]*\)|`[^`]*`|<https?:\/\/[^>]*>|https?:\/\/\S+|<[^>]+>|\S+)/g;
   const raw = [...content.matchAll(pattern)].map((match) => match[1]);
+  /** @type {string[]} */
   const tokens = [];
   for (const token of raw) {
     if (tokens.length > 0 && /^[,.;:!?\]})]+$/.test(token)) {
@@ -76,6 +77,7 @@ function tokenize(content) {
       tokens.push(token);
     }
   }
+  /** @type {string[]} */
   const merged = [];
   for (let index = 0; index < tokens.length; index++) {
     if (/^[\(\[{]+$/.test(tokens[index]) && index + 1 < tokens.length) {
@@ -97,6 +99,7 @@ function reflow(line) {
   const { prefix, content, cont } = splitPrefix(line);
   const tokens = tokenize(content.trim());
   if (tokens.length === 0) return [line];
+  /** @type {string[]} */
   const result = [];
   let current = prefix;
   for (const token of tokens) {
@@ -151,6 +154,7 @@ function formatDocument(text) {
  * @returns {string[]} Diagnostics for violating lines.
  */
 function checkDocument(text, path) {
+  /** @type {string[]} */
   const results = [];
   let fenced = false;
   text.split('\n').forEach((line, index) => {
@@ -179,6 +183,7 @@ function main() {
   if (mode !== '--check' && mode !== '--fix') {
     throw new Error('usage: md-width.mjs --check|--fix');
   }
+  /** @type {string[]} */
   const problems = [];
   for (const path of trackedMarkdown()) {
     const text = readFileSync(path, 'utf8');
