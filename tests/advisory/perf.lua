@@ -220,7 +220,7 @@ runtime.setup({
     return helper.transport
   end,
 })
-local session = runtime.instance()
+local session = assert(runtime.instance(), 'runtime session')
 session:start()
 session:grant_autoplay()
 
@@ -438,6 +438,7 @@ local tick_timer = uv and uv.new_timer and uv.new_timer() or nil
 if not tick_timer then
   fail('no libuv timer available')
 end
+tick_timer = assert(tick_timer, 'no libuv timer available')
 local work_started = now_ns()
 tick_timer:start(tick_ms, tick_ms, function()
   tick_count = tick_count + 1

@@ -172,6 +172,7 @@ end
 ---@param client client|nil LSP client used for capability gating.
 ---@return table[] Descriptions of every mapping installed by this call.
 function M.setup(bufnr, client)
+  local client_id = client and client.id or nil
   local cfg = config.get() or config.defaults()
   local created = {}
   if not cfg.keymaps.enable then
@@ -285,7 +286,7 @@ function M.setup(bufnr, client)
   end
   if supports(client, 'textDocument/formatting') then
     map(bufnr, created, 'n', '<leader>sF', function()
-      vim.lsp.buf.format({ bufnr = bufnr, id = client.id, async = true })
+      vim.lsp.buf.format({ bufnr = bufnr, id = client_id, async = true })
     end, 'Strudel: format buffer')
   end
   if supports(client, 'callHierarchy/incomingCalls') then

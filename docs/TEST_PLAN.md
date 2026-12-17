@@ -1394,6 +1394,24 @@ asserts the form. Neither advisory job gates the required matrix. Both fixes
 are local so far; a fresh advisory dispatch is needed for a new Windows and
 LuaLS verdict.
 
+A fifth dispatch, run `49898874612` at commit `8bc5e45`, confirmed both fixes:
+the Windows advisory job passed the full gate, as did the four required jobs
+except macOS stable, which was cancelled after about 15 minutes with no logs
+(the same runner-side cancellation seen earlier). The LuaLS job still failed:
+with `VIMRUNTIME` populated it reported the full Warning-level baseline rather
+than the editor's narrowed set. The 91 editor-visible findings were annotation
+and API-contract defects (comma-separated prose parsed as extra return types,
+`or`/`state`/`truncated` read as type names, mismatched return and parameter
+tags, and deprecated `nvim_*_option`, `nvim_win_set_width`/`height` and
+`semantic_tokens.stop` calls), all corrected with precise doc blocks and current
+APIs. The remaining 408 findings were test doubles and guarded nil checks:
+deliberate field patches now use `rawset`, and nil-able fixture values are
+narrowed with `assert` or precise class/function-shape annotations. No
+diagnostic was suppressed and `.luarc.json` is unchanged. A local
+`lua-language-server --check . --checklevel=Warning` now reports zero findings,
+and `NO_COLOR=1 make verify` passes 811 checks across 55 specs. A fresh
+advisory dispatch is needed for a CI verdict on this zero-finding state.
+
 ## Performance measurement procedure (advisory — not a hard CI gate)
 
 Configuration under test: `runtime.performance = { eval_budget_ms = 16, frame_budget_ms = 4, track_metrics = true }` and `debug = { enable = false, level = 'info', include_code = false }`. The 16 ms eval and 4 ms frame figures are **advisory budgets**, not pass/fail thresholds.

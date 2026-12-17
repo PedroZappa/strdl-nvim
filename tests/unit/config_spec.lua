@@ -25,9 +25,9 @@ local original_notify = vim.notify
 ---@param opts table|nil Notification options.
 ---@return nil Nothing; the notification is only recorded.
 ---@private
-vim.notify = function(message, level, opts)
+rawset(vim, 'notify', function(message, level, opts)
   notices[#notices + 1] = { message = tostring(message), level = level, opts = opts }
-end
+end)
 
 test.run('config defaults are canonical', function()
   local ok, cfg = config.setup({})

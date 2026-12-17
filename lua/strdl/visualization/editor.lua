@@ -17,6 +17,12 @@ M.PROVIDER = 'visualization'
 M.HIGHLIGHT = 'StrdlVisualSource'
 M.MAX_ENTRIES = 64
 
+--- Editor provider surface used by this bridge.
+---@class strdl.VisualizationProvider
+---@field clear fun(self: strdl.VisualizationProvider, bufnr: integer): boolean?
+---@field apply fun(self: strdl.VisualizationProvider, bufnr: integer, entries: table[]): boolean?
+---@field unregister? fun(self: strdl.VisualizationProvider)
+
 local STOP_STATES = { absent = true, stopped = true, disconnected = true, error = true }
 
 -- Presentation surface: native inline images only. This bridge never
@@ -299,7 +305,8 @@ function M.setup(opts)
   state.highlight = type(opts.highlight) == 'string' and opts.highlight or M.HIGHLIGHT
   state.max_entries = math.max(1, math.floor(tonumber(opts.max_entries) or M.MAX_ENTRIES))
   state.priority = tonumber(opts.priority) or nil
-  state.provider = editor.register_provider(M.PROVIDER)
+  local registered = editor.register_provider(M.PROVIDER) ---@type strdl.VisualizationProvider|nil
+  state.provider = registered
   if type(state.provider) ~= 'table' then
     return false
   end

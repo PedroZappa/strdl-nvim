@@ -68,6 +68,7 @@ test.run('registered dirs, filters, and actions are validated', function()
 
   ok, err = snippets.register_dirs({ '' })
   test.eq(ok, false, 'empty path is rejected')
+  err = assert(err, 'err is available')
   test.eq(err.code, 'invalid_dirs', 'invalid dir error has a stable code')
   test.eq(snippets.normalize_action('insert'), 'insert_at_cursor', 'action aliases normalize')
   test.eq(snippets.normalize_action('bogus'), nil, 'unknown actions are rejected')

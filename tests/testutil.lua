@@ -64,7 +64,8 @@ end
 ---@return string The text with each subsequent line prefixed.
 ---@private
 local function indent(text, prefix)
-  return tostring(text):gsub('\r?\n', '\n' .. prefix)
+  local result = tostring(text):gsub('\r?\n', '\n' .. prefix)
+  return result
 end
 
 --- Assert that two values are strictly equal.

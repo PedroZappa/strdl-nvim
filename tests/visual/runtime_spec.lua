@@ -293,8 +293,8 @@ test.run('fast-event image events are deferred before touching buffers', functio
   local original_in_fast_event = vim.in_fast_event
   local original_schedule = vim.schedule
   local scheduled = {}
-  vim.in_fast_event = function() return true end
-  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  rawset(vim, 'in_fast_event', function() return true end)
+  rawset(vim, 'schedule', function(fn) scheduled[#scheduled + 1] = fn end)
 
   session:emit({ type = 'visual_image', params = {
     widget_type = '_pianoroll', path = '/tmp/strdl.png', seq = 1,
@@ -331,9 +331,9 @@ test.run('visual consumers attach when the runtime reports ready', function()
   local calls = {}
   local original_instance = runtime.instance
   local ready = false
-  runtime.instance = function()
+  rawset(runtime, 'instance', function()
     return ready and session or nil
-  end
+  end)
 
   runtime_visual.setup({
     editor = {}, enable = true, image_backend = 'vim.ui.img',
@@ -493,8 +493,8 @@ test.run('visual toggle from a fast event is deferred to the main loop', functio
   local original_fast = vim.in_fast_event
   local original_schedule = vim.schedule
   local scheduled = {}
-  vim.in_fast_event = function() return true end
-  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  rawset(vim, 'in_fast_event', function() return true end)
+  rawset(vim, 'schedule', function(fn) scheduled[#scheduled + 1] = fn end)
   local ok, err = pcall(function()
     test.eq(visual.set_enabled(true), true, 'toggle accepted inside a fast event')
     test.eq(runtime_visual.status().enable, false, 'bridge untouched inside the fast event')

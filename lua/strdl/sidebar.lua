@@ -27,6 +27,22 @@ local wrap_note
 local footer_ui = {}
 local state
 
+--- Resize one window to a width without using deprecated option helpers.
+--
+-- Newer Neovim releases provide `nvim_win_resize`; older ones fall back to an
+-- Ex resize executed in the target window. Height is left unchanged.
+---@param winid integer Window handle to resize.
+---@param width integer New width in columns.
+---@return nil Nothing; the function acts through side effects.
+---@private
+local function set_win_width(winid, width)
+  if vim.api.nvim_win_resize then
+    vim.api.nvim_win_resize(winid, width, -1)
+  else
+    vim.fn.win_execute(winid, 'vertical resize ' .. width)
+  end
+end
+
 local reference = require('strdl.reference')
 local dashboard = require('strdl.dashboard')
 local eval_module = require('strdl.eval')
@@ -1234,10 +1250,13 @@ end
 local function stop_timer(handle)
   if type(handle) == 'number' then
     pcall(vim.fn.timer_stop, handle)
-  elseif type(handle) == 'userdata' and type(handle.stop) == 'function' then
-    pcall(handle.stop, handle)
-    if type(handle.close) == 'function' then
-      pcall(handle.close, handle)
+  elseif type(handle) == 'userdata' then
+    local timer = handle ---@type strdl.TimerHandle
+    if type(timer.stop) == 'function' then
+      pcall(timer.stop, timer)
+    end
+    if type(timer.close) == 'function' then
+      pcall(timer.close, timer)
     end
   end
   return nil
@@ -1248,7 +1267,7 @@ end
 -- Replaces newlines with spaces and truncates to `width` bytes.
 ---@param value any Value to display.
 ---@param width number Maximum line width.
----@return string Single-line, truncated text.
+---@return string Single-line text with an ellipsis when truncated.
 ---@private
 local function first_line(value, width)
   local text = tostring(value or ''):gsub('\n', ' ')
@@ -2749,16 +2768,6 @@ end
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function render_settings(lines, add, section, toggle_at, setting_at, key_at)
-  --- Append a settings key/value row with optional hover metadata.
-  --
-  -- Records the key span for highlighting and, when `path` is given, a
-  -- read-only setting descriptor for the hover float.
-  ---@param indent string Leading indentation.
-  ---@param key string Setting label.
-  ---@param value any Display value.
-  ---@param hl string|nil Optional highlight group.
-  ---@param path string|nil Configuration path for hover info.
-  ---@private
   --- Append a second highlight mark to a settings row.
   --
   -- Used for active choice values and actionable labels so the user can see
@@ -2774,6 +2783,17 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
     marks[#marks + 1] = { col = col, len = len, hl = hl }
     key_at[row] = marks
   end
+  --- Append a settings key/value row with optional hover metadata.
+  --
+  -- Records the key span for highlighting and, when `path` is given, a
+  -- read-only setting descriptor for the hover float.
+  ---@param indent string Leading indentation.
+  ---@param key string Setting label.
+  ---@param value any Display value.
+  ---@param hl string|nil Optional highlight group.
+  ---@param path string|nil Configuration path for hover info.
+  ---@param kind string|nil Setting kind for hover info.
+  ---@private
   local function add_pair(indent, key, value, hl, path, kind)
     add(indent .. key .. ': ' .. tostring(value))
     key_at[#lines] = { col = #indent, len = #key, hl = hl }
@@ -4169,7 +4189,7 @@ end
 --
 -- Accepts both Neovim's `line` field and the older test-stub `lnum` field.
 ---@param pos table|nil Mouse position table.
----@return number|nil Row, or nil when absent or non-numeric.
+---@return number|nil Row or nil when absent or non-numeric.
 ---@private
 local function mouse_line(pos)
   if type(pos) ~= 'table' then
@@ -4183,7 +4203,7 @@ end
 --
 -- Accepts both Neovim's `column` field and the older test-stub `col` field.
 ---@param pos table|nil Mouse position table.
----@return number|nil Column, or nil when absent or non-numeric.
+---@return number|nil Column or nil when absent or non-numeric.
 ---@private
 local function mouse_column(pos)
   if type(pos) ~= 'table' then
@@ -4391,10 +4411,10 @@ split_without_resizing_sidebar = function(fn)
       local room = math.max(#code_wins, vim.o.columns - #code_wins - width)
       local each = math.max(1, math.floor(room / #code_wins))
       for _, candidate in ipairs(code_wins) do
-        pcall(vim.api.nvim_win_set_width, candidate, each)
+        pcall(set_win_width, candidate, each)
       end
     end
-    pcall(vim.api.nvim_win_set_width, sidebar_win, width)
+    pcall(set_win_width, sidebar_win, width)
   end
   if not results[1] then
     error(results[2], 0)
@@ -4694,9 +4714,10 @@ end
 ---@return string[] Lines to insert.
 ---@private
 local function sound_example_lines(value, meta)
-  local kind = type(meta) == 'table' and meta.kind or 'synth'
+  local info = type(meta) == 'table' and meta or {}
+  local kind = info.kind or 'synth'
   if kind == 'map' then
-    return { "samples('" .. tostring(meta.url) .. "')" }
+    return { "samples('" .. tostring(info.url) .. "')" }
   end
   if kind == 'local' then
     return { 's("' .. tostring(value) .. '")' }
@@ -6397,7 +6418,7 @@ function M.resize(width)
     return false
   end
   state.width = clamp_width(width)
-  pcall(vim.api.nvim_win_set_width, state.winid, state.width)
+  pcall(set_win_width, state.winid, state.width)
   -- Rebuild so width-sensitive rows (wrapped notes, method columns) reflow.
   apply_lines()
   return true
@@ -6423,7 +6444,7 @@ local function sync_width()
   if clamped ~= width then
     -- Native mouse drags bypass the buffer-local <LeftDrag> mapping and can
     -- set any width. Apply the clamp to the window, not just to state.
-    pcall(vim.api.nvim_win_set_width, state.winid, clamped)
+    pcall(set_win_width, state.winid, clamped)
   end
   if clamped ~= state.width then
     state.width = clamped
@@ -6496,7 +6517,7 @@ function M.open(opts)
   vim.cmd('noautocmd botright vsplit')
   state.winid = vim.api.nvim_get_current_win()
   vim.api.nvim_win_set_buf(state.winid, state.bufnr)
-  vim.api.nvim_win_set_width(state.winid, state.width)
+  set_win_width(state.winid, state.width)
   vim.api.nvim_set_current_win(state.origin_win)
   apply_number_options()
   -- The pinned overlay measures its height in buffer rows. Wrapping content

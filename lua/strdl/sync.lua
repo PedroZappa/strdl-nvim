@@ -155,8 +155,8 @@ function M.update(session, event)
   if not group or not group.enabled or group.coordinator.name ~= name then
     return false
   end
-  local params = type(event) == 'table' and event.params or nil
-  local time = params and params.time
+  local params = type(event) == 'table' and event.params or {}
+  local time = params.time
   if type(time) ~= 'number' then
     return false
   end

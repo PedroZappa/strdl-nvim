@@ -56,7 +56,9 @@ if not file then
   finish()
   vim.cmd('cq!')
 end
+file = assert(file, 'file is available')
 local png = file:read('*a')
+file = assert(file, 'file is available')
 file:close()
 
 local tmux = type(vim.env.TMUX) == 'string' and vim.env.TMUX ~= ''
@@ -85,13 +87,13 @@ local original_send = vim.api.nvim_ui_send
 -- Temporary monkeypatch that records each payload in `sends` before delegating
 -- to the saved original, so the check can verify tmux DCS wrapping. Restored
 -- to `original_send` after the native render/clear sequence.
----@param data string UI protocol payload to send.
----@param ... any Additional arguments forwarded to the original sender.
----@return any The original `nvim_ui_send` result.
-vim.api.nvim_ui_send = function(data, ...)
+-- Forwards the UI payload and any extra arguments to the saved sender.
+---@type fun(data: string, ...: any): any
+local send = original_send
+rawset(vim.api, 'nvim_ui_send', function(data, ...)
   sends[#sends + 1] = data
-  return original_send(data, ...)
-end
+  return send(data, ...)
+end)
 
 local root = vim.env.STRDL_ROOT or vim.fn.getcwd()
 vim.opt.rtp:prepend(root)

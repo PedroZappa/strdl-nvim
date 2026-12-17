@@ -28,7 +28,7 @@ local MODULES = {
 -- supplies fakes for the extension registry, picker, finder, config sorter,
 -- previewer, actions and selection state. The fake picker's `find` invokes
 -- `attach_mappings`, records each mapping and returns the state table.
----@param entries any[] Candidate entries used by `get_selected_entry`;
+---@param entries any[]|nil Candidate entries used by `get_selected_entry`;
 --   defaults to an empty list.
 ---@return table State with `entries`, `selected`, `maps`, `extension`,
 --   `loaded`, `finder`, `picker`, `previewer`, `found`, `default`, `closed`

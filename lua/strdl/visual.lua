@@ -127,7 +127,8 @@ end
 ---@return number Clamped zero-based row.
 ---@private
 local function anchor(bufnr, range)
-  local target = type(bufnr) == 'number' and bufnr or current.anchor_bufnr
+  local fallback = current and current.anchor_bufnr or nil
+  local target = type(bufnr) == 'number' and bufnr or fallback
   if not target or not vim.api.nvim_buf_is_valid(target) then
     target = vim.api.nvim_get_current_buf()
   end
@@ -239,9 +240,10 @@ local function install_autocmds()
   })
   vim.api.nvim_create_autocmd('VimLeavePre', {
     group = group,
-    callback = function() M.shutdown() end,
+    callback = function() return M.shutdown() end,
     desc = 'strdl.nvim image-only visual cleanup',
   })
+  return true
 end
 
 --- Initialise the visual module and its autocmds.

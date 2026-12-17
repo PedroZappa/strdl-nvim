@@ -338,12 +338,20 @@ function M.parser_detect(code)
   -- Visits every child of `node` and emits a descriptor for allowlisted
   -- graphics methods whose callee has a quoted receiver/argument or a variable
   -- receiver, anchored at the call's end row where REPL block widgets sit.
+  --- Tree-sitter node surface used by the graphics capture walk.
+  ---@class strdl.TsNode
+  ---@field type fun(self: strdl.TsNode): string
+  ---@field field fun(self: strdl.TsNode, name: string): strdl.TsNode[]
+  ---@field range fun(self: strdl.TsNode): integer, integer, integer, integer
+  ---@field iter_children fun(self: strdl.TsNode): function
+
   ---@param node userdata Tree-sitter node to walk.
   ---@note Side effect: appends descriptors to the enclosing `calls` table.
   ---@private
   local function walk(node)
-    if node:type() == 'call_expression' then
-      local callee = node:field('function')[1]
+    local n = node ---@type strdl.TsNode
+    if n:type() == 'call_expression' then
+      local callee = n:field('function')[1]
       if callee and callee:type() == 'member_expression' then
         local property = callee:field('property')[1]
         local name = node_text(property, code)
@@ -354,7 +362,7 @@ function M.parser_detect(code)
             text = 'animate'
           end
           if text and text ~= '' then
-            local start_row, start_col, end_row, end_col = node:range()
+            local start_row, start_col, end_row, end_col = n:range()
             calls[#calls + 1] = {
               name = name,
               text = text,
@@ -363,7 +371,7 @@ function M.parser_detect(code)
               col = start_col,
               end_row = end_row,
               end_col = end_col,
-              options = options_from_node(node:field('arguments')[1], code),
+              options = options_from_node(n:field('arguments')[1], code),
               source_range = {
                 start_row = start_row, start_col = start_col,
                 ['end'] = { row = end_row, col = end_col },
@@ -374,7 +382,7 @@ function M.parser_detect(code)
         end
       end
     end
-    for child in node:iter_children() do
+    for child in n:iter_children() do
       walk(child)
     end
   end

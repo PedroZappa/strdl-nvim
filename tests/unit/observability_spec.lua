@@ -70,12 +70,12 @@ test.run('events and UI work from a fast context are deferred safely', function(
   local original_in_fast_event = vim.in_fast_event
   local original_schedule = vim.schedule
   local scheduled = {}
-  vim.in_fast_event = function()
+  rawset(vim, 'in_fast_event', function()
     return true
-  end
-  vim.schedule = function(fn)
+  end)
+  rawset(vim, 'schedule', function(fn)
     scheduled[#scheduled + 1] = fn
-  end
+  end)
 
   local payload = events.emit('StrdlLog', {
     level = 'info',
@@ -100,6 +100,7 @@ end)
 test.run('event schemas are stable and emitted payloads validate', function()
   perf.reset()
   local schema = events.schema('StrdlLog')
+  schema = assert(schema, 'schema is available')
   test.eq(schema.version, 'strdl/1', 'schemas use the protocol version')
   test.ok(events.schema('StrdlEvalPre') ~= nil, 'eval pre schema is registered')
   test.ok(events.schema('StrdlEvalPost') ~= nil, 'eval post schema is registered')
@@ -133,10 +134,15 @@ test.run('structured logs redact composition and binary payloads by default', fu
     },
   }, cfg)
 
+  entry = assert(entry, 'entry is available')
   test.eq(entry.level, 'error', 'log level is preserved')
+  entry = assert(entry, 'entry is available')
   test.ok(entry.message:find('redacted', 1, true) ~= nil, 'message text is redacted')
+  entry = assert(entry, 'entry is available')
   test.eq(entry.data.code, 'eval_error', 'short error codes are preserved')
+  entry = assert(entry, 'entry is available')
   test.ok(entry.data.composition:find('redacted', 1, true) ~= nil, 'composition is redacted')
+  entry = assert(entry, 'entry is available')
   test.ok(entry.data.base64:find('redacted', 1, true) ~= nil, 'base64 payload is redacted')
   test.eq(log.stats().warnings, 0, 'default logging emits no include_code warning')
 end)
@@ -151,7 +157,9 @@ test.run('include_code is explicit, warned once, and never exposes frames', func
     data = { composition = composition, png = string.rep('B', 96) },
   }, cfg)
 
+  entry = assert(entry, 'entry is available')
   test.eq(entry.data.composition, composition, 'explicit opt-in preserves composition text')
+  entry = assert(entry, 'entry is available')
   test.ok(entry.data.png:find('redacted', 1, true) ~= nil, 'binary frames stay redacted')
   test.eq(log.stats().warnings, 1, 'include_code warns once')
   log.make({ level = 'info', message = 'second' }, cfg)
@@ -207,7 +215,9 @@ test.run('eval and frame metrics are advisory and observable', function()
     end,
   })
   local session = runtime.instance()
+  session = assert(session, 'session is available')
   session:start()
+  session = assert(session, 'session is available')
   session:grant_autoplay()
 
   local bufnr = vim.api.nvim_create_buf(false, true)

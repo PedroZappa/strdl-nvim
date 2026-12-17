@@ -24,13 +24,13 @@ test.run('saving a tracked pattern refreshes its local git marker', function()
   local original_readable = vim.fn.filereadable
   local original_systemlist = vim.fn.systemlist
   local dirty = false
-  workspace.root = function() return base end
-  workspace.is_trusted = function() return true end
-  vim.fn.filereadable = function() return 1 end
-  vim.fn.glob = function() return { base .. '/top.strudel' } end
-  vim.fn.systemlist = function()
+  rawset(workspace, 'root', function() return base end)
+  rawset(workspace, 'is_trusted', function() return true end)
+  rawset(vim.fn, 'filereadable', function() return 1 end)
+  rawset(vim.fn, 'glob', function() return { base .. '/top.strudel' } end)
+  rawset(vim.fn, 'systemlist', function()
     return dirty and { ' M top.strudel' } or {}
-  end
+  end)
 
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 52, default_section = 'patterns' })

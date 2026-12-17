@@ -587,7 +587,7 @@ function M.info()
       session = current_cfg.runtime.default_session,
       consent = 'not granted',
     },
-    visual = visual.status({}),
+    visual = visual.status(),
     auto_eval = eval_module.auto_eval_enabled(),
     muted = muted,
   }

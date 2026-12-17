@@ -20,6 +20,14 @@ local HIGHLIGHT = 'StrdlEditorNode'
 --- Registration order for the built-in providers.
 local ORDER = { 'lsp', 'treesitter', 'inspector', 'formatter', 'reference' }
 
+--- Decoration provider returned by the editor facade.
+---@class strdl.editor.Provider
+---@field on_context fun(self: strdl.editor.Provider, handler: function)
+--- Facade methods used by the built-in provider registry.
+---@class strdl.editor.ApiFacade
+---@field register_provider fun(name: string): strdl.editor.Provider
+---@field unregister_provider fun(name: string): boolean
+---@type strdl.editor.ApiFacade|nil
 local api = nil
 local registered = {}
 
@@ -232,7 +240,7 @@ end
 ---@param name string Provider name.
 ---@return boolean `false` when the provider was not registered.
 function M.disable(name)
-  if not registered[name] then
+  if not registered[name] or not api then
     return false
   end
   api.unregister_provider(name)

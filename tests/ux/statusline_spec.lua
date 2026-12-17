@@ -71,10 +71,10 @@ end)
 test.run('statusline.render delegates to the ui component', function()
   local original = ui.statusline
   local captured
-  ui.statusline = function(opts)
+  rawset(ui, 'statusline', function(opts)
     captured = opts
     return 'rendered by ui'
-  end
+  end)
   local text = statusline.render({ state = 'ready' })
   ui.statusline = original
 
@@ -98,7 +98,7 @@ test.run('history view uses quickfix by default and a scratch buffer when opted 
   local bufnr = ui.show_history(entries)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
   test.eq(vim.api.nvim_buf_get_name(bufnr), 'strdl://history', 'scratch history uses a stable URI')
-  test.eq(vim.api.nvim_buf_get_option(bufnr, 'filetype'), 'strdl-history', 'scratch history has its own filetype')
+  test.eq(vim.bo[bufnr].filetype, 'strdl-history', 'scratch history has its own filetype')
   test.ok(lines[1]:find('scope=buffer', 1, true) ~= nil, 'scratch history is formatted')
   test.eq(config.setup({ config_version = 1 }), true, 'config is restored')
 end)

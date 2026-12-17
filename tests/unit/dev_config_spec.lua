@@ -17,7 +17,7 @@ test.run('dev config uses published npm packages, not sibling checkouts', functi
   local defaults = require('strdl.config').defaults()
   local result = vim.system({ 'sh', root .. '/scripts/local-dev.sh' }, { text = true }):wait()
   test.eq(result.code, 0, 'dev config script succeeds')
-  local text = result.stdout
+  local text = assert(result.stdout, 'dev config stdout')
   test.ok(text:find('vim.opt.runtimepath:prepend', 1, true) ~= nil, 'config prepends the plugin runtimepath')
   test.ok(text:find('parser = { auto_install = true }', 1, true) ~= nil, 'config enables the pinned parser build')
   test.ok(text:find('strudel-lsp-server@' .. defaults.lsp.pin, 1, true) ~= nil,

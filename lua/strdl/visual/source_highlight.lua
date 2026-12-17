@@ -447,11 +447,12 @@ function M.ingest(batch)
       if not in_buffer(range) then
         dropped = dropped + 1
       else
+        local resolved = range or {}
         local spec = {
-          row = range.start_row,
-          col = range.start_col,
-          end_row = range.end_row,
-          end_col = range.end_col,
+          row = resolved.start_row,
+          col = resolved.start_col,
+          end_row = resolved.end_row,
+          end_col = resolved.end_col,
           hl_group = group_for(event.color),
           priority = state.decorations.PRIORITY and state.decorations.PRIORITY.overlay or nil,
         }

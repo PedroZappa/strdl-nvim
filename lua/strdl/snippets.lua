@@ -79,7 +79,7 @@ end
 --
 -- Trims whitespace and drops empty tags.
 ---@param value string|nil Raw comma-separated tags.
----@return string[] Trimmed, non-empty tags.
+---@return string[] Trimmed tags with no empty entries.
 ---@private
 local function split_tags(value)
   local tags = {}
@@ -176,7 +176,7 @@ end
 --
 -- Combines runtime-registered directories with `snippets.dirs` from the active
 -- configuration, normalizing paths and removing duplicates.
----@return string[] Absolute, unique snippet directories.
+---@return string[] Absolute snippet directories with duplicates removed.
 ---@private
 local function configured_dirs()
   local current_cfg = cfg()
@@ -293,7 +293,7 @@ function M.available(opts)
   for _, dir in ipairs(configured_dirs()) do
     local readable, trust_err = workspace.ensure_readable(dir, 'snippet_dir')
     if not readable then
-      record_error(dir, trust_err.message)
+      record_error(dir, trust_err and trust_err.message or 'directory is not trusted')
     elseif vim.fn.isdirectory(dir) ~= 1 then
       record_error(dir, 'directory is missing')
     else
@@ -408,7 +408,7 @@ end
 -- entry carries them, otherwise parses the file from disk. Returns an error
 -- table for untrusted or unreadable paths.
 ---@param entry table Snippet entry carrying a `path`.
----@return string[]|nil Lines, or nil on failure.
+---@return string[]|nil Lines or nil on failure.
 ---@return table|nil Error with `code` and `message` on failure.
 ---@private
 local function entry_lines(entry)
@@ -456,7 +456,9 @@ local function attach_lsp(bufnr)
     return
   end
   for _, client in ipairs(clients or {}) do
-    local client_filetypes = client.config and client.config.filetypes or {}
+    local lsp_config = client.config or {}
+    ---@cast lsp_config table
+    local client_filetypes = lsp_config.filetypes or {}
     if vim.tbl_contains(client_filetypes, filetype_name) then
       pcall(vim.lsp.buf_attach_client, bufnr, client.id)
     end
@@ -584,7 +586,8 @@ end
 ---@param entry string|table|nil Picker selection or path.
 ---@param lines string[] Source lines to apply.
 ---@param opts table|nil Options: `action` string, `bufnr` target buffer.
----@return any Action result, or `false, err` on validation failure.
+---@return any Action result or false on validation failure.
+---@return table|nil Error when the result is false.
 ---@note Snippet pick actions never evaluate automatically.
 function M.apply_lines(entry, lines, opts)
   opts = type(opts) == 'table' and opts or {}
@@ -615,7 +618,8 @@ end
 -- Failures return `false` with an error table rather than raising.
 ---@param entry string|table|nil Picker selection or path.
 ---@param opts table|nil Options: `action` string, `bufnr` target buffer.
----@return any Action result, or `false, err` when reading fails.
+---@return any Action result or false when reading fails.
+---@return table|nil Error when the result is false.
 ---@note Snippet pick actions never evaluate automatically.
 function M.load(entry, opts)
   local candidate = entry_from(entry)

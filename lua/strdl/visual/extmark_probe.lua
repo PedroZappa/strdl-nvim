@@ -26,7 +26,8 @@ function M.probe(opts)
   end
   local parts = {}
   for _, mark in ipairs(marks) do
-    local row, col, info = mark[2], mark[3], mark[4]
+    local row, col = mark[2], mark[3]
+    local info = mark[4] or {}
     local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
     local token = line:sub(col + 1, info.end_col or col)
     parts[#parts + 1] = string.format('L%d c%d..%d %q %s', row + 1, col,

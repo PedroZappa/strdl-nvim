@@ -30,7 +30,9 @@ test.run('reference picker preview omits the strdl reference prefix', function()
   local entry = picker.available({ filter = 'note' })[1]
   local lines = picker.preview_lines(entry)
   test.ok(type(lines) == 'table' and #lines > 0, 'preview lines exist')
+  lines = assert(lines, 'lines is available')
   test.eq(lines[1]:find('strdl reference', 1, true), nil, 'title is plain')
+  lines = assert(lines, 'lines is available')
   test.eq(lines[1], entry.longname, 'title uses the long name')
 end)
 
@@ -289,9 +291,9 @@ test.run('reference picker highlights example code in its preview', function()
   local sidebar = require('strdl.sidebar')
   local original = sidebar.highlight_examples
   local calls = {}
-  sidebar.highlight_examples = function(bufnr, lines)
+  rawset(sidebar, 'highlight_examples', function(bufnr, lines)
     calls[#calls + 1] = { bufnr = bufnr, lines = lines }
-  end
+  end)
 
   local code_buf = vim.api.nvim_create_buf(false, true)
   test.eq(picker.fuzzy_pick({ bufnr = code_buf, filter = 'note' }), true, 'picker opens')

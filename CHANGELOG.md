@@ -340,6 +340,7 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- LuaLS now reports zero Warning-level findings. The 91 editor-visible findings were wrong annotation prose, mismatched return/parameter tags and deprecated API calls; the remaining 408 were deliberate test-double field patches (now `rawset`) and nil-able fixtures (now narrowed with asserts or precise types). No diagnostic was disabled and `.luarc.json` is unchanged; `make verify` passes 811 checks across 55 specs.
 - The advisory Windows symlink test now creates directory links with libuv's `dir` flag, so its realpath resolves outside the export root on Windows and the containment check refuses the escape. Run `49897561478` records the failure; `docs/TEST_PLAN.md` records the fix.
 - The advisory LuaLS job now prints `VIMRUNTIME` with `lua io.write(vim.env.VIMRUNTIME or "")` instead of headless `:echo`, which produced an empty value and made LuaLS fail to start. A release spec guards the command form.
 - `scripts/nvim-dev.sh` now converts Git Bash MSYS paths with `cygpath` before handing them to native Windows Neovim. Run `49890215585` had all required jobs green and one Windows failure: the dev launcher passed `/d/a/...` and `/tmp/...` paths that Neovim could not open. The POSIX path passes through unchanged; a failures-first spec guards the conversion and `docs/TEST_PLAN.md` records the dispatch.

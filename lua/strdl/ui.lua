@@ -144,6 +144,9 @@ end
 ---@return nil No value is returned, including for deferred calls.
 ---@note Mutates extmarks and timer state.
 function M.clear_eval(bufnr)
+  if bufnr == nil then
+    return
+  end
   ui_call(function()
     if mark_timers[bufnr] then
       pcall(vim.fn.timer_stop, mark_timers[bufnr])
@@ -260,7 +263,9 @@ local function scratch_buffer(name, lines, filetype)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, lines)
   vim.bo[bufnr].modifiable = false
   if filetype then
-    pcall(vim.api.nvim_buf_set_option, bufnr, 'filetype', filetype)
+    pcall(function()
+      vim.bo[bufnr].filetype = filetype
+    end)
   end
   return bufnr
 end

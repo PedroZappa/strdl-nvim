@@ -87,6 +87,7 @@ function M.new(options)
     end
     local line, err = protocol.encode(envelope)
     if not line then
+      err = assert(err, 'err is available')
       error(err.message, 2)
     end
     deliver(line)

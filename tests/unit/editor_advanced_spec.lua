@@ -81,11 +81,15 @@ test.run('structural navigation jumps mini, block, and node units', function()
   test.eq(#navigation.units(bufnr, 'block'), 2, 'blocks found')
   vim.api.nvim_win_set_cursor(0, { 1, 0 })
   local target = navigation.next(bufnr, 'mini')
+  target = assert(target, 'target is available')
   test.eq(target.row, 0, 'next mini stays on first line')
+  target = assert(target, 'target is available')
   test.eq(target.col, 5, 'next mini lands on the string')
   target = navigation.next(bufnr, 'mini')
+  target = assert(target, 'target is available')
   test.eq(target.row, 3, 'next mini wraps to later line')
   target = navigation.prev(bufnr, 'mini')
+  target = assert(target, 'target is available')
   test.eq(target.row, 0, 'previous mini wraps back')
   test.eq(vim.deep_equal(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), before), true,
     'navigation never mutates lines')
@@ -103,13 +107,13 @@ end)
 
 test.run('semantic highlights are advisory, bounded, and clearable', function()
   local bufnr = scratch({ 'const x = 1', 'note("c4 e4")' })
-  vim.diagnostic.get = function()
+  rawset(vim.diagnostic, 'get', function()
     local out = {}
     for index = 1, 100 do
       out[index] = { lnum = 0, col = 0 }
     end
     return out
-  end
+  end)
   test.eq(semantic.refresh(bufnr), true, 'refresh succeeded')
   test.ok(#marks(bufnr, 'semantic') <= 64, 'entries are bounded')
   semantic.clear(bufnr)

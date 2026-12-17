@@ -35,10 +35,10 @@ test.run('strdl.eval delegates to the canonical eval module', function()
   local original = eval.eval
   local captured
 
-  eval.eval = function(opts, callback)
+  rawset(eval, 'eval', function(opts, callback)
     captured = opts
     return true, nil
-  end
+  end)
   local result = api.eval({ scope = 'buffer', bufnr = 9 }, function() end)
   eval.eval = original
 
@@ -55,9 +55,9 @@ test.run('show_info renders a highlighted scratch buffer instead of quickfix', f
   vim.fn.setqflist({}, ' ')
   local notices = {}
   local original_notify = vim.notify
-  vim.notify = function(message, level, opts)
+  rawset(vim, 'notify', function(message, level, opts)
     notices[#notices + 1] = { message = message, level = level, opts = opts }
-  end
+  end)
   local info = api.show_info()
   vim.notify = original_notify
 
@@ -360,24 +360,24 @@ test.run('strdl.go chains start, audio consent, and buffer eval with visuals on'
   local bufnr = vim.api.nvim_get_current_buf()
   local done_err, done_result
 
-  api.set_visual = function(enabled)
+  rawset(api, 'set_visual', function(enabled)
     order[#order + 1] = 'visual:' .. tostring(enabled)
     return enabled
-  end
-  api.start = function(callback)
+  end)
+  rawset(api, 'start', function(callback)
     order[#order + 1] = 'start'
     callback(nil, { state = 'ready' })
-  end
-  api.grant_autoplay = function(callback)
+  end)
+  rawset(api, 'grant_autoplay', function(callback)
     order[#order + 1] = 'audio'
     callback(nil, { granted = true })
-  end
-  api.eval = function(opts, callback)
+  end)
+  rawset(api, 'eval', function(opts, callback)
     order[#order + 1] = 'eval'
     test.eq(opts.scope, 'buffer', 'go evaluates the whole buffer')
     test.eq(opts.bufnr, bufnr, 'go passes an explicit buffer number')
     callback(nil, { ok = true })
-  end
+  end)
 
   api.go(nil, function(err, result)
     done_err, done_result = err, result
@@ -403,29 +403,29 @@ test.run('strdl.go stops the chain when a stage fails', function()
   local audio_err = { code = 'consent_denied', message = 'audio denied' }
   local order, received = {}, nil
 
-  api.set_visual = function(enabled) return enabled end
-  api.eval = function(_, callback)
+  rawset(api, 'set_visual', function(enabled) return enabled end)
+  rawset(api, 'eval', function(_, callback)
     order[#order + 1] = 'eval'
     callback(nil, { ok = true })
-  end
-  api.start = function(callback)
+  end)
+  rawset(api, 'start', function(callback)
     order[#order + 1] = 'start'
     callback(start_err, nil)
-  end
-  api.grant_autoplay = function(callback)
+  end)
+  rawset(api, 'grant_autoplay', function(callback)
     order[#order + 1] = 'audio'
     callback(audio_err, nil)
-  end
+  end)
 
   api.go(function(err) received = err end)
   test.eq(received, start_err, 'go reports the start failure')
   test.eq(table.concat(order, ','), 'start', 'go skips audio and eval after a start failure')
 
   order, received = {}, nil
-  api.start = function(callback)
+  rawset(api, 'start', function(callback)
     order[#order + 1] = 'start'
     callback(nil, { state = 'ready' })
-  end
+  end)
   api.go(function(err) received = err end)
 
   api.set_visual, api.start = real.set_visual, real.start

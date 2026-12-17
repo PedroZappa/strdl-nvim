@@ -71,15 +71,17 @@ test.run('collect aggregates provider context', function()
   local bufnr = scratch()
   local sections = collect(bufnr, 1, 2)
   test.eq(#sections, 1, 'one provider section')
+  sections = assert(sections, 'sections is available')
   test.eq(sections[1].title, 'alpha', 'section named after provider')
+  sections = assert(sections, 'sections is available')
   test.eq(sections[1].lines[1], 'alpha info', 'provider text collected')
 end)
 
 test.run('provider failure is explicit and non-fatal', function()
   local notices = {}
-  vim.notify = function(message, level)
+  rawset(vim, 'notify', function(message, level)
     notices[#notices + 1] = tostring(message)
-  end
+  end)
   local alpha = editor.register_provider('alpha')
   alpha:on_context(function()
     error('provider boom')
@@ -88,6 +90,7 @@ test.run('provider failure is explicit and non-fatal', function()
   beta:on_context(function() return { 'beta still works' } end)
   local sections = collect(scratch())
   test.eq(#sections, 1, 'failed provider omitted')
+  sections = assert(sections, 'sections is available')
   test.eq(sections[1].title, 'beta', 'healthy provider retained')
   test.ok(notices[1]:find('failed', 1, true) ~= nil, 'failure is reported')
   vim.notify = original_notify
@@ -97,14 +100,14 @@ end)
 
 test.run('LSP hover is reused rather than reimplemented', function()
   local requested
-  vim.lsp.get_clients = function()
+  rawset(vim.lsp, 'get_clients', function()
     return { { supports_method = function() return true end } }
-  end
-  vim.lsp.buf_request = function(_, method, params, callback)
+  end)
+  rawset(vim.lsp, 'buf_request', function(_, method, params, callback)
     requested = { method = method, params = params }
     callback(nil, { contents = { 'hover text' } })
     return 1, 1
-  end
+  end)
   local sections = collect(scratch(), 3, 4)
   test.eq(requested.method, 'textDocument/hover', 'standard LSP method used')
   test.eq(requested.params.position.line, 3, 'line reaches LSP params')

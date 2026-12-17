@@ -70,13 +70,13 @@ end
 ---@return nil Nothing; the function acts through side effects.
 local function with_screenpos(spec, fn, col)
   local original = vim.fn.screenpos
-  vim.fn.screenpos = function(_, line)
+  rawset(vim.fn, 'screenpos', function(_, line)
     return {
       row = type(spec) == 'function' and spec(line) or spec,
       col = col or 1,
       curscol = col or 1,
     }
-  end
+  end)
   local ok, err = pcall(fn)
   vim.fn.screenpos = original
   if not ok then
@@ -192,8 +192,11 @@ test.run('several frames on one source row stack without overlap', function()
     end
   end
   test.ok(reflow ~= nil, 'a reflow extmark renders the later call on a virtual line')
+  reflow = assert(reflow, 'reflow is available')
   test.eq(reflow[2], 0, 'the reflow anchors to the source row')
+  reflow = assert(reflow, 'reflow is available')
   test.eq(#reflow[4].virt_lines, 7, 'three frame rows, one call line, three frame rows')
+  reflow = assert(reflow, 'reflow is available')
   local call_line = reflow[4].virt_lines[4]
   local call_text = ''
   local has_method_highlight = false
@@ -356,12 +359,12 @@ test.run('placement uses the screen column, not column one', function()
   local original_systemlist = vim.fn.systemlist
   local original_tmux = vim.env.TMUX
   local original_pane = vim.env.TMUX_PANE
-  vim.fn.systemlist = function(command)
+  rawset(vim.fn, 'systemlist', function(command)
     if command[2] == 'show-options' then
       return { 'off' }
     end
     return { '7 2' }
-  end
+  end)
   vim.env.TMUX = '/tmp/fake,1,0'
   vim.env.TMUX_PANE = '%42'
   with_screenpos(3, function()
@@ -415,12 +418,12 @@ test.run('an unexecutable tmux binary does not break placement', function()
   local original_tmux = vim.env.TMUX
   local original_systemlist = vim.fn.systemlist
   vim.env.TMUX = '/tmp/fake,1,0'
-  vim.fn.systemlist = function(command)
+  rawset(vim.fn, 'systemlist', function(command)
     if command[2] == 'show-options' then
       return { 'off' }
     end
     return { '3 5' }
-  end
+  end)
   with_screenpos(4, function()
     test.eq(native.render(bufnr, 0, { path = png(), widget_key = 'cached' }), true, 'initial render')
   end)
@@ -428,9 +431,9 @@ test.run('an unexecutable tmux binary does not break placement', function()
   test.eq(calls[1].opts.col, 4, 'known pane column is applied')
   -- Simulate tmux disappearing: pane queries now raise E475 instead of
   -- returning output. A refresh invalidates the cache and forces a re-query.
-  vim.fn.systemlist = function()
+  rawset(vim.fn, 'systemlist', function()
     error("Vim:E475: Invalid value for argument cmd: 'tmux' is not executable")
-  end
+  end)
   with_screenpos(4, function()
     native.refresh()
   end)
@@ -570,18 +573,18 @@ test.run('tmux wraps kitty APC sends and offsets pane placement', function()
   local original_pane = vim.env.TMUX_PANE
   local original_systemlist = vim.fn.systemlist
   local queries = {}
-  vim.api.nvim_ui_send = function(data, ...)
+  rawset(vim.api, 'nvim_ui_send', function(data, ...)
     sends[#sends + 1] = data
     -- Headless CI has no attached UI; never call the real nvim_ui_send.
     return true
-  end
-  vim.fn.systemlist = function(command)
+  end)
+  rawset(vim.fn, 'systemlist', function(command)
     queries[#queries + 1] = command
     if command[2] == 'show-options' then
       return { 'top' }
     end
     return { '7 4' }
-  end
+  end)
   vim.env.TMUX = '/tmp/fake,1,0'
   vim.env.TMUX_PANE = '%42'
   native.setup({ backend = 'vim.ui.img' }, kitty_api)
@@ -593,9 +596,9 @@ test.run('tmux wraps kitty APC sends and offsets pane placement', function()
   end)
   test.eq(placed.row, 9, 'pane top and title row are added to the screen row')
   test.eq(placed.col, 8, 'pane left is added to the screen column')
-  vim.fn.systemlist = function()
+  rawset(vim.fn, 'systemlist', function()
     return { 'tmux: unknown option' }
-  end
+  end)
   native.refresh()
   with_screenpos(3, function()
     test.eq(native.render(bufnr, 0, {

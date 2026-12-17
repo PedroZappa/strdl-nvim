@@ -87,11 +87,11 @@ function M.new()
     end,
 
     --- Acknowledge evaluation as skipped without running any code.
-    ---@param _ any Unused source code.
-    ---@param _ any Unused evaluation metadata.
+    ---@param _source any Unused source code.
+    ---@param _meta any Unused evaluation metadata.
     ---@param callback callback|nil Called with `(nil, { ok = true, skipped = true })`.
     ---@return nil Nothing; completion is delivered through `callback`.
-    evaluate = function(_, _, callback)
+    evaluate = function(_source, _meta, callback)
       ok(callback, { ok = true, skipped = true, reason = 'noop provider', latency_ms = 0 })
     end,
 

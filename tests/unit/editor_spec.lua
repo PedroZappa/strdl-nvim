@@ -76,8 +76,8 @@ test.run('providers own independent namespaces and decorations', function()
 end)
 
 test.run('apply replaces a provider set without redrawing buffer lines', function()
-  local alpha = editor.provider('alpha')
-  local beta = editor.provider('beta')
+  local alpha = assert(editor.provider('alpha'), 'alpha provider')
+  local beta = assert(editor.provider('beta'), 'beta provider')
   local bufnr = scratch()
   alpha:set(bufnr, { row = 0, col = 0 })
   local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
@@ -98,7 +98,7 @@ test.run('apply replaces a provider set without redrawing buffer lines', functio
 end)
 
 test.run('remove deletes one extmark by id', function()
-  local alpha = editor.provider('alpha')
+  local alpha = assert(editor.provider('alpha'), 'alpha provider')
   local bufnr = scratch()
   local id = alpha:set(bufnr, { row = 0, col = 0 })
   test.eq(alpha:remove(bufnr, id), true, 'remove reports success')
@@ -106,7 +106,7 @@ test.run('remove deletes one extmark by id', function()
 end)
 
 test.run('buffer unload clears provider decorations', function()
-  local alpha = editor.provider('alpha')
+  local alpha = assert(editor.provider('alpha'), 'alpha provider')
   local beta = editor.register_provider('beta')
   local bufnr = scratch()
   alpha:set(bufnr, { row = 0, col = 0 })
@@ -117,7 +117,7 @@ test.run('buffer unload clears provider decorations', function()
 end)
 
 test.run('buffer deletion clears decorations', function()
-  local alpha = editor.provider('alpha')
+  local alpha = assert(editor.provider('alpha'), 'alpha provider')
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, { 'one' })
   alpha:set(bufnr, { row = 0, col = 0 })
@@ -126,7 +126,7 @@ test.run('buffer deletion clears decorations', function()
 end)
 
 test.run('VimLeavePre shutdown clears all decorations', function()
-  local alpha = editor.provider('alpha')
+  local alpha = assert(editor.provider('alpha'), 'alpha provider')
   local bufnr = scratch()
   alpha:set(bufnr, { row = 0, col = 0 })
   vim.api.nvim_exec_autocmds('VimLeavePre', {})
@@ -138,7 +138,7 @@ test.run('VimLeavePre shutdown clears all decorations', function()
 end)
 
 test.run('rapid updates on a large buffer stay bounded', function()
-  local alpha = editor.provider('alpha')
+  local alpha = assert(editor.provider('alpha'), 'alpha provider')
   local lines = {}
   for i = 1, 300 do
     lines[i] = 'line ' .. i
@@ -182,12 +182,12 @@ test.run('decoration updates repaint while the command line is open', function()
   local original_mode = vim.fn.mode
   local original_cmd = vim.cmd
   local redraws = 0
-  vim.fn.mode = function() return 'c' end
-  vim.cmd = function(command)
+  rawset(vim.fn, 'mode', function() return 'c' end)
+  rawset(vim, 'cmd', function(command)
     if command == 'redraw' then
       redraws = redraws + 1
     end
-  end
+  end)
   local ok, err = pcall(function()
     alpha:apply(bufnr, { { row = 0, col = 0, hl_group = 'Search' } })
     alpha:clear(bufnr)
@@ -204,12 +204,12 @@ test.run('decoration updates do not repaint outside the command line', function(
   local original_mode = vim.fn.mode
   local original_cmd = vim.cmd
   local redraws = 0
-  vim.fn.mode = function() return 'n' end
-  vim.cmd = function(command)
+  rawset(vim.fn, 'mode', function() return 'n' end)
+  rawset(vim, 'cmd', function(command)
     if command == 'redraw' then
       redraws = redraws + 1
     end
-  end
+  end)
   local ok, err = pcall(function()
     alpha:apply(bufnr, { { row = 0, col = 0, hl_group = 'Search' } })
   end)

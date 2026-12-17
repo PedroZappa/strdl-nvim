@@ -64,7 +64,7 @@ end
 -- Uses `coordinates.event_value` and `sorted_values`, so note, frequency,
 -- sample and literal values mix deterministically.
 ---@param events table[] Visible roll events.
----@return any[] Sorted, deduplicated values.
+---@return any[] Sorted values with duplicates removed.
 ---@private
 local function unique_values(events)
   local seen = {}
@@ -82,7 +82,7 @@ end
 --- Find the 1-based position of a value in a list.
 ---@param values any[] List to search.
 ---@param value any Value to locate.
----@return number|nil Position, or nil when absent.
+---@return number|nil Position or nil when absent.
 ---@private
 local function index_of(values, value)
   for index, item in ipairs(values) do

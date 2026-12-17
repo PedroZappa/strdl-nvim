@@ -25,7 +25,7 @@ local original_notify = vim.notify
 ---@note Anonymous stub with no declared parameters or return values.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
-vim.notify = function() end
+rawset(vim, 'notify', function() end)
 
 --- Build a deterministic bootstrap plan with fake paths and pins.
 --
@@ -134,9 +134,9 @@ end)
 test.run('confirmation cancel performs no install', function()
   local original_select = vim.ui.select
   local called = false
-  vim.ui.select = function(_, _, callback)
+  rawset(vim.ui, 'select', function(_, _, callback)
     callback('Cancel')
-  end
+  end)
   local result = bootstrap.run({
     plan = fake_plan(),
     runner = function()
@@ -153,7 +153,7 @@ end)
 
 test.run('LSP config uses a bootstrapped server when present', function()
   local original = bootstrap.lsp_bin
-  bootstrap.lsp_bin = function() return '/fake/strdl/npm/node_modules/.bin/strudel-lsp-server' end
+  rawset(bootstrap, 'lsp_bin', function() return '/fake/strdl/npm/node_modules/.bin/strudel-lsp-server' end)
   test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
   test.eq(lsp.config().cmd[1], '/fake/strdl/npm/node_modules/.bin/strudel-lsp-server',
     'bootstrapped executable replaces the bare command')

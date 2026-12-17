@@ -151,7 +151,7 @@ end
 -- (`frame`, `visual_frame`, `pattern_events`) are sampled against the frame
 -- budget.
 ---@param action string Event action key, e.g. `received` or `dispatched`.
----@param duration number Elapsed milliseconds for dispatched frame events.
+---@param duration number|nil Elapsed milliseconds for dispatched frame events.
 ---@param event_type string|nil Event type used to identify frame traffic.
 ---@see strdl.perf.record_duration
 ---@return nil Nothing; the function acts through side effects.

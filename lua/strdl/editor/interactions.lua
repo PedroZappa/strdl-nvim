@@ -77,7 +77,7 @@ end
 ---@param bufnr bufnr Source buffer.
 ---@param row number Zero-based row.
 ---@param col number Zero-based column.
----@return string[]|nil Lines, or nil on failure or no content.
+---@return string[]|nil Lines or nil on failure or no content.
 ---@private
 local function provider_lines(id, bufnr, row, col)
   local ok, result = pcall(handlers[id], bufnr, row, col)

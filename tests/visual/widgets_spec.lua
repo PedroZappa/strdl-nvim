@@ -134,12 +134,12 @@ test.run('parser path uses call expressions and member properties', function()
   }, { 0, 0, 0, 12 })
   local tree = { root = function() return fake_node('program', '', {}, nil, { call }) end }
 
-  vim.treesitter.get_string_parser = function()
+  rawset(vim.treesitter, 'get_string_parser', function()
     return { parse = function() return { tree } end }
-  end
-  vim.treesitter.get_node_text = function(node)
+  end)
+  rawset(vim.treesitter, 'get_node_text', function(node)
     return node._text
-  end
+  end)
 
   local calls, source = widgets.detect('note("c4 e4")._pianoroll({ cycles: 2 })')
   test.eq(source, 'parser', 'parser path selected')
@@ -187,7 +187,9 @@ test.run('fixture corpus descriptors match expected methods', function()
   }))
   for _, entry in ipairs(expected.fixtures) do
     local file = io.open(directory .. entry.file, 'r')
+    file = assert(file, 'file is available')
     local code = file:read('*a')
+    file = assert(file, 'file is available')
     file:close()
     local calls = widgets.text_detect(code)
     local names = {}

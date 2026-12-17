@@ -91,18 +91,18 @@ test.run('an absolute drive path is never joined onto the workspace root', funct
   local original_abspath = vim.fs.abspath
   local original_normalize = vim.fs.normalize
   local joined = {}
-  vim.fs.joinpath = function(base, path, ...)
+  rawset(vim.fs, 'joinpath', function(base, path, ...)
     joined[#joined + 1] = { base = base, path = path }
     return original_joinpath(base, path, ...)
-  end
+  end)
   -- Keep the stub focused on samples' own joins: abspath and normalize on a
   -- non-Windows host would otherwise join the drive path with the cwd.
-  vim.fs.abspath = function(path)
+  rawset(vim.fs, 'abspath', function(path)
     return path
-  end
-  vim.fs.normalize = function(path)
+  end)
+  rawset(vim.fs, 'normalize', function(path)
     return path
-  end
+  end)
   local ok, err = pcall(function()
     samples.available({ root = 'C:/external-samples' })
   end)

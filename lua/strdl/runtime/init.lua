@@ -79,6 +79,11 @@ local function default_scheduler(fn, delay)
   return vim.defer_fn(fn, delay)
 end
 
+--- Userdata timer handle with optional cleanup methods.
+---@class strdl.TimerHandle
+---@field stop? fun(handle: strdl.TimerHandle)
+---@field close? fun(handle: strdl.TimerHandle)
+
 --- Stop and optionally close a timer without raising on stale handles.
 -- Accepts numeric `vim.fn.timer_*` ids and userdata timers with `stop`/`close`.
 ---@param timer number|userdata|nil Timer handle, or nil for a no-op.
@@ -93,11 +98,12 @@ local function stop_timer(timer)
     return
   end
   if type(timer) == 'userdata' then
-    if type(timer.stop) == 'function' then
-      pcall(timer.stop, timer)
+    local handle = timer ---@type strdl.TimerHandle
+    if type(handle.stop) == 'function' then
+      pcall(handle.stop, handle)
     end
-    if type(timer.close) == 'function' then
-      pcall(timer.close, timer)
+    if type(handle.close) == 'function' then
+      pcall(handle.close, handle)
     end
   end
 end

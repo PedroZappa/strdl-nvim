@@ -16,11 +16,11 @@ local M = {}
 ---@note Mutates the global `vim.ui.select`; pair with `M.restore`.
 function M.install(handler)
   local state = { calls = {}, original = vim.ui.select }
-  vim.ui.select = function(items, opts, on_choice)
+  rawset(vim.ui, 'select', function(items, opts, on_choice)
     state.calls[#state.calls + 1] = { items = items, opts = opts }
     local choice = handler(items, opts, #state.calls)
     on_choice(choice)
-  end
+  end)
   return state
 end
 

@@ -60,7 +60,7 @@ end
 -- Records consent in `state`, lets a forced hello version simulate a protocol
 -- mismatch, and refuses autostart evaluation until consent is granted.
 ---@param state table Mutable state for consent, hello version and results.
----@return callback Responder invoked as `(envelope)` returning `(result, err)`.
+---@return fun(table): any, table|nil Responder returning `(result, err)`.
 ---@private
 local function standard_responder(state)
   return function(envelope)
@@ -152,17 +152,22 @@ test.run('protocol validates versioned JSON-lines envelopes', function()
   test.eq(request_message.id, 7, 'request id')
   test.eq(request_message.method, 'hello', 'request method')
   test.eq(type(request_message.params), 'table', 'request params is an object')
+  encoded = assert(encoded, 'encoded is available')
   test.ok(encoded:find('"params":{}', 1, true) ~= nil, 'empty params encode as an object')
 
   local message, decode_err = protocol.decode(encoded)
   test.eq(decode_err, nil, 'decoding succeeds')
+  message = assert(message, 'message is available')
   test.eq(message.id, 7, 'request id is preserved')
+  message = assert(message, 'message is available')
   test.eq(message.method, 'hello', 'method is preserved')
 
   local _, malformed = protocol.decode('{not json')
+  malformed = assert(malformed, 'malformed is available')
   test.eq(malformed.code, 'malformed_message', 'malformed line code')
 
   local _, mismatch = protocol.decode('{"version":"strdl/2","id":1}')
+  mismatch = assert(mismatch, 'mismatch is available')
   test.eq(mismatch.code, 'protocol_version_mismatch', 'unknown version code')
 end)
 

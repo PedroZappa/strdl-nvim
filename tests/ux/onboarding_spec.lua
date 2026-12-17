@@ -32,9 +32,9 @@ test.run('tutorial is an offline scratch buffer with local lessons', function()
 
   local bufnr = tutorial.open({})
   test.eq(vim.api.nvim_buf_get_name(bufnr), 'strdl://tutorial', 'tutorial uses a stable URI')
-  test.eq(vim.api.nvim_buf_get_option(bufnr, 'filetype'), 'strdl-tutorial', 'tutorial has its own filetype')
-  test.eq(vim.api.nvim_buf_get_option(bufnr, 'buftype'), 'nofile', 'tutorial is scratch')
-  test.eq(vim.api.nvim_buf_get_option(bufnr, 'modifiable'), false, 'tutorial is read-only')
+  test.eq(vim.bo[bufnr].filetype, 'strdl-tutorial', 'tutorial has its own filetype')
+  test.eq(vim.bo[bufnr].buftype, 'nofile', 'tutorial is scratch')
+  test.eq(vim.bo[bufnr].modifiable, false, 'tutorial is read-only')
   test.eq(vim.api.nvim_buf_line_count(bufnr), #lines, 'buffer contains the documented lessons')
   test.eq(tutorial.open({}), bufnr, 'reopening reuses the same buffer')
 end)
@@ -102,27 +102,27 @@ test.run('api onboarding entry points delegate to tutorial and dashboard', funct
   local tutorial_opts
   local dashboard_opts
 
-  tutorial.open = function(opts)
+  rawset(tutorial, 'open', function(opts)
     tutorial_opts = opts
     return 91
-  end
-  dashboard.open = function(opts)
+  end)
+  rawset(dashboard, 'open', function(opts)
     dashboard_opts = opts
     return 92
-  end
-  dashboard.state = function()
+  end)
+  rawset(dashboard, 'state', function()
     return { session = 'default', state = 'ready', provider = 'noop', consent = 'not granted' }
-  end
-  api.info = function()
+  end)
+  rawset(api, 'info', function()
     return { session = 'default' }
-  end
+  end)
 
   local tutorial_bufnr = api.tutorial()
   local result = api.dashboard()
 
-  api.dashboard = function()
+  rawset(api, 'dashboard', function()
     return 'overview called'
-  end
+  end)
   local overview = api.overview()
 
   api.tutorial = api_tutorial
@@ -164,9 +164,13 @@ test.run('text objects find inner and around composition fragments', function()
   vim.api.nvim_win_set_buf(0, previous)
   vim.api.nvim_buf_delete(bufnr, { force = true })
 
+  inner = assert(inner, 'inner is available')
   test.eq(inner.start_row, 3, 'inner fragment starts at the first non-empty line')
+  inner = assert(inner, 'inner is available')
   test.eq(inner.end_row, 4, 'inner fragment ends at the last non-empty line')
+  around = assert(around, 'around is available')
   test.eq(around.start_row, 2, 'around fragment includes the preceding blank line')
+  around = assert(around, 'around is available')
   test.eq(around.end_row, 5, 'around fragment includes the following blank line')
   test.eq(selected, true, 'select succeeds on a valid buffer')
   test.eq(mode, 'V', 'select leaves a linewise visual selection active')

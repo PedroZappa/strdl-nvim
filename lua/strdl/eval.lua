@@ -695,6 +695,7 @@ function M.eval(opts, callback)
     return nil, scope_err
   end
 
+  assert(range ~= nil, 'a resolved scope always carries a range')
   local direct_text = range.text
   range = vim.deepcopy(range)
   range.text = nil

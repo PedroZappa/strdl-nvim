@@ -91,7 +91,9 @@ function M.state()
 end
 
 --- Render the dashboard text lines.
----@return string[] Title, state summary, common actions and help footer lines.
+--
+-- Produces the title, state summary, common actions and help footer lines.
+---@return string[] Rendered dashboard lines.
 ---@see strdl.dashboard.state
 function M.lines()
   local st = M.state()

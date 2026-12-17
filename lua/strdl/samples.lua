@@ -177,7 +177,8 @@ function M.available(opts)
   last_errors = {}
   local root, root_err = resolve_root(opts)
   if not root then
-    record_error(tostring(opts.root or cfg().workspace.sample_root), root_err.message)
+    local reason = root_err or {}
+    record_error(tostring(opts.root or cfg().workspace.sample_root), reason.message)
     return {}
   end
   if vim.fn.isdirectory(root) ~= 1 then
@@ -282,7 +283,8 @@ end
 -- Only text is placed; the snippet is never evaluated automatically.
 ---@param entry table|nil Selected sample picker row.
 ---@param opts table|nil Action options such as `action` and `bufnr`.
----@return any The snippet application result, or `false, err` on failure.
+---@return any The application result or false on failure.
+---@return table|nil Error when the result is false.
 ---@note Snippet pick actions never evaluate automatically.
 function M.load(entry, opts)
   local lines, err = M.preview_lines(entry)
@@ -299,15 +301,14 @@ end
 -- `source` to this module so its own availability and load functions are used.
 ---@param spec string|table|nil Picker source spec; only `'local:'` is supported.
 ---@param opts table|nil Additional picker options.
----@return table|nil Normalized picker options, or nil on invalid spec.
+---@return table|nil Normalized picker options or nil on invalid spec.
 ---@return table|nil Error on unsupported or invalid input.
----@return table The original options table for diagnostics.
 ---@private
 local function normalize_spec(spec, opts)
   opts = type(opts) == 'table' and vim.deepcopy(opts) or {}
   if type(spec) == 'string' then
     if spec ~= 'local:' then
-      return nil, { code = 'unsupported_sample_source', message = 'Only local: samples are supported' }, opts
+      return nil, { code = 'unsupported_sample_source', message = 'Only local: samples are supported' }
     end
     opts.prompt = opts.prompt or 'Strdl local samples'
     opts.empty_message = opts.empty_message or 'strdl.nvim: no local samples found'
@@ -320,7 +321,7 @@ local function normalize_spec(spec, opts)
     merged.source = M
     return merged, nil
   end
-  return nil, { code = 'invalid_sample_spec', message = 'Use "local:" or an options table' }, opts
+  return nil, { code = 'invalid_sample_spec', message = 'Use "local:" or an options table' }
 end
 
 --- Open the local sample picker.
@@ -329,11 +330,12 @@ end
 -- Telescope when available and the snippet fallback picker otherwise.
 ---@param spec string|table|nil Picker source spec; only `'local:'` is supported.
 ---@param opts table|nil Additional picker options such as `filter` or `action`.
----@return any The chosen picker's result, or `false, err` on invalid spec.
+---@return any The chosen picker's result or false on invalid spec.
+---@return table|nil Error when the result is false.
 function M.pick(spec, opts)
   local pick_opts, err = normalize_spec(spec, opts)
   if not pick_opts then
-    vim.notify(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+    vim.notify(err and err.message or 'invalid sample source', vim.log.levels.WARN, { title = 'strdl.nvim' })
     return false, err
   end
   local telescope = require('strdl.telescope')

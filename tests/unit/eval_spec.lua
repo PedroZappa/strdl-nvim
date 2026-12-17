@@ -182,9 +182,9 @@ end
 local function silence(fn)
   local original = vim.notify
   local messages = {}
-  vim.notify = function(message)
+  rawset(vim, 'notify', function(message)
     messages[#messages + 1] = tostring(message)
-  end
+  end)
   local ok, err = pcall(fn)
   vim.notify = original
   if not ok then
@@ -223,9 +223,9 @@ local function with_fake_node(text, fn, opts)
     parent = function() return parent end,
     range = function() return start_row, start_col, end_row, end_col end,
   }
-  ts.node_at_cursor = function() return node end
-  vim.treesitter.get_node_range = function(value) return value:range() end
-  vim.treesitter.get_node_text = function(value)
+  rawset(ts, 'node_at_cursor', function() return node end)
+  rawset(vim.treesitter, 'get_node_range', function(value) return value:range() end)
+  rawset(vim.treesitter, 'get_node_text', function(value)
     if value == parent then
       return text
     end
@@ -233,7 +233,7 @@ local function with_fake_node(text, fn, opts)
       return opts.node_text or 'note("bd")'
     end
     return ''
-  end
+  end)
 
   local ok, err = pcall(fn)
 

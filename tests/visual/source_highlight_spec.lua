@@ -411,8 +411,8 @@ test.run('pattern events from fast events are deferred to the main loop', functi
   local original_in_fast_event = vim.in_fast_event
   local original_schedule = vim.schedule
   local scheduled = {}
-  vim.in_fast_event = function() return true end
-  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  rawset(vim, 'in_fast_event', function() return true end)
+  rawset(vim, 'schedule', function(fn) scheduled[#scheduled + 1] = fn end)
   local ok = pcall(function()
     handlers[1]({ type = 'pattern_events', params = { events = { event(0, 6, true) } } })
   end)
@@ -493,10 +493,14 @@ test.run('resolved source range follows insertions and deletions', function()
   })
   vim.api.nvim_buf_set_lines(bufnr, 0, 0, false, { '// first insertion', '// second insertion' })
   local anchor = map.resolve({ bufnr = bufnr })
+  anchor = assert(anchor, 'anchor is available')
   test.eq(anchor.range.start_row, 2, 'the range follows two insertions')
+  anchor = assert(anchor, 'anchor is available')
   test.eq(anchor.range.end_row, 2, 'the range end follows too')
   local range = map.locate(anchor, 6, 8)
+  range = assert(range, 'range is available')
   test.eq(range.start_row, 2, 'offsets resolve from the current code row')
+  range = assert(range, 'range is available')
   test.eq(range.start_col, 6, 'columns stay exact')
   vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, {})
   test.eq(map.resolve({ bufnr = bufnr }).range.start_row, 1, 'the range follows a deletion')

@@ -252,7 +252,9 @@ local function clear_reflow(bufnr, row)
   end
   for winid, level in pairs(reflow.conceal or {}) do
     if vim.api.nvim_win_is_valid(winid) then
-      pcall(vim.api.nvim_win_set_option, winid, 'conceallevel', level)
+      pcall(function()
+        vim.wo[winid].conceallevel = level
+      end)
     end
   end
   for _, record in pairs(state.images) do
@@ -454,7 +456,7 @@ end
 ---@param from number First highlighted column, zero-based and inclusive.
 ---@param to number Last highlighted column, zero-based and exclusive.
 ---@param line string Source line text.
----@return table[]|nil Chunks, or nil when the parser or query is unavailable.
+---@return table[]|nil Chunks or nil when the parser or query is unavailable.
 ---@private
 local function ts_chunks(bufnr, row, from, to, line)
   local parser_ok, parser = pcall(vim.treesitter.get_parser, bufnr, 'strudel')
@@ -615,10 +617,14 @@ local function build_reflow(bufnr, row)
   })
   for _, winid in ipairs(vim.fn.win_findbuf(bufnr)) do
     if reflow.conceal[winid] == nil then
-      local ok, level = pcall(vim.api.nvim_win_get_option, winid, 'conceallevel')
+      local ok, level = pcall(function()
+        return vim.wo[winid].conceallevel
+      end)
       if ok then
         reflow.conceal[winid] = level
-        pcall(vim.api.nvim_win_set_option, winid, 'conceallevel', 2)
+        pcall(function()
+          vim.wo[winid].conceallevel = 2
+        end)
       end
     end
   end
@@ -705,14 +711,18 @@ local function wrap_tmux_send()
     return
   end
   local original_send = vim.api.nvim_ui_send
-  vim.api.nvim_ui_send = function(data, ...)
+  -- The pinned API signature takes one argument, but the real sender accepts
+  -- forwarded UI varargs; declare that contract at the call boundary.
+  ---@type fun(data: string, ...: any): any
+  local send = original_send
+  rawset(vim.api, 'nvim_ui_send', function(data, ...)
     if in_tmux() and type(data) == 'string'
       and data:sub(1, 7) ~= '\27Ptmux;'
       and data:find('\27_G', 1, true) then
       data = '\27Ptmux;' .. data:gsub('\27', '\27\27') .. '\27\\'
     end
-    return original_send(data, ...)
-  end
+    return send(data, ...)
+  end)
   state.send_wrapped = true
 end
 

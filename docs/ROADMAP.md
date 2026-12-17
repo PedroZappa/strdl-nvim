@@ -632,7 +632,9 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   `scripts/nvim-dev.sh` now converts them with `cygpath`. Run `49897561478` at
   `be8283a` had all required jobs green and two advisory failures: a Windows
   symlink fixture missing libuv's `dir` flag, and an empty `VIMRUNTIME` in the
-  LuaLS job. Both are fixed locally; a fresh advisory dispatch remains pending
+  LuaLS job. Both are fixed. Run `49898874612` at `8bc5e45` had the Windows gate
+  green; the LuaLS job then exposed 499 Warning-level findings, all fixed
+  locally to zero without suppression. A fresh advisory dispatch remains pending
   operator approval. Evidence is in
   [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
 - **Problem:** Windows is an advisory `continue-on-error` CI job; audio and
@@ -647,7 +649,7 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   [`.github/workflows/test.yml`](../.github/workflows/test.yml).
 - Closed sub-items:
   - [x] **Operator** — Approved and dispatched the advisory job with `workflow_dispatch advisory=true` (run `49879615761`, commit `22ebff7`).
-  - [x] **Agent** — Recorded the outcomes and PowerShell limitation in [`RELEASE.md`](RELEASE.md) and [`TEST_PLAN.md`](TEST_PLAN.md) with the required matrix unchanged, then marked R-82 `Done` as a best-effort result. Replaced the inline env assignment with `scripts/ci-make.mjs`, added `shell: bash` to the Windows job, and fixed the path/ESM/export failures from run `49884022309` plus the MSYS-path failure from run `49890215585` and the symlink-fixture/LuaLS-runtime failures from run `49897561478`; a fresh dispatch is operator work, not a v1.0.0 gate.
+  - [x] **Agent** — Recorded the outcomes and PowerShell limitation in [`RELEASE.md`](RELEASE.md) and [`TEST_PLAN.md`](TEST_PLAN.md) with the required matrix unchanged, then marked R-82 `Done` as a best-effort result. Replaced the inline env assignment with `scripts/ci-make.mjs`, added `shell: bash` to the Windows job, and fixed the path/ESM/export failures from run `49884022309` plus the MSYS-path failure from run `49890215585` and the symlink-fixture/LuaLS-runtime failures from run `49897561478` and the 499 LuaLS Warning findings exposed by run `49898874612`; a fresh dispatch is operator work, not a v1.0.0 gate.
 
 #### R-83 — Evaluate the `vim.ui.img` backend on Neovim 0.13+
 

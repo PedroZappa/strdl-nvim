@@ -16,9 +16,9 @@ local health = require('strdl.health')
 local runtime = require('strdl.runtime')
 
 -- Deterministic gate: never depend on a bootstrapped binary on this machine.
-require('strdl.bootstrap').lsp_bin = function()
+rawset(require('strdl.bootstrap'), 'lsp_bin', function()
   return nil
-end
+end)
 
 test.run('health report has stable fields', function()
   require('strdl.config').setup({ config_version = 1 })
@@ -138,13 +138,13 @@ end)
 
 test.run('health flags version mismatches with recovery guidance', function()
   local original_report = health.report
-  health.report = function()
+  rawset(health, 'report', function()
     local report = original_report()
     report.lsp.version = '0.0.0'
     report.parser.parser_version = '0.0.0'
     report.parser.parser_version_ok = false
     return report
-  end
+  end)
   local messages = {}
   local original_health = vim.health
   vim.health = {

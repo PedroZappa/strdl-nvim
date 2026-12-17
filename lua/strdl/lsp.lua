@@ -418,8 +418,9 @@ end
 --- Stop semantic tokens on a buffer when the config opts out of them.
 --
 -- No-op when `lsp.semantic_tokens` is enabled, the client does not support
--- `textDocument/semanticTokens/full`, or `vim.lsp.semantic_tokens.stop` is
--- unavailable. Stops any running token request for the client and buffer.
+-- `textDocument/semanticTokens/full`, or `vim.lsp.semantic_tokens.enable` is
+-- unavailable. Disables tokens for this client and buffer without the
+-- deprecated `stop` entry point.
 ---@param client client The LSP client.
 ---@param bufnr bufnr Target buffer.
 ---@private
@@ -431,8 +432,8 @@ local function configure_semantic_tokens(client, bufnr)
   if not supports(client, 'textDocument/semanticTokens/full') then
     return
   end
-  if type(vim.lsp.semantic_tokens) == 'table' and type(vim.lsp.semantic_tokens.stop) == 'function' then
-    vim.lsp.semantic_tokens.stop(client.id, bufnr)
+  if type(vim.lsp.semantic_tokens) == 'table' and type(vim.lsp.semantic_tokens.enable) == 'function' then
+    vim.lsp.semantic_tokens.enable(false, { bufnr = bufnr, client_id = client.id })
   end
 end
 

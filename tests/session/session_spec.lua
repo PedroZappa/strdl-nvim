@@ -35,12 +35,12 @@ local noop = require('strdl.runtime.noop')
 local function isolate_data()
   local original = vim.fn.stdpath
   local dir = vim.fn.tempname() .. '-strdl-session-data'
-  vim.fn.stdpath = function(kind)
+  rawset(vim.fn, 'stdpath', function(kind)
     if kind == 'data' then
       return dir
     end
     return original(kind)
-  end
+  end)
   return {
     dir = dir,
     restore = function()
@@ -77,10 +77,15 @@ test.run('opt-in persistence writes versioned, session-scoped state', function()
 
   test.eq(ok, true, tostring(save_err))
   test.eq(readable, 1, 'state file exists under the isolated data dir')
+  path = assert(path, 'path is available')
   test.ok(path:find('/strdl/sessions/alpha.json', 1, true) ~= nil, 'path is session-scoped')
+  state = assert(state, 'state is available')
   test.eq(state.config_version, 1, 'saved state carries the config version')
+  state = assert(state, 'state is available')
   test.eq(state.session, 'alpha', 'saved state carries its session name')
+  state = assert(state, 'state is available')
   test.eq(state.tempo, 120, 'supplied fields round-trip')
+  state = assert(state, 'state is available')
   test.eq(state.muted, true, 'boolean fields round-trip')
   test.eq(missing, nil, 'unsaved sessions return no state')
 end)
@@ -129,13 +134,13 @@ test.run('session facade delegates save and load to persistence', function()
   local original_save = persistence.save
   local original_load = persistence.load
   local saved
-  persistence.save = function(name, state)
+  rawset(persistence, 'save', function(name, state)
     saved = { name = name, state = state }
     return true
-  end
-  persistence.load = function(name)
+  end)
+  rawset(persistence, 'load', function(name)
     return { session = name }
-  end
+  end)
 
   local ok = session.save('named', { tempo = 100 })
   local loaded = session.load('named')

@@ -14,9 +14,9 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 local test = require('tests.testutil')
 
 -- Deterministic gate: never depend on a bootstrapped binary on this machine.
-require('strdl.bootstrap').lsp_bin = function()
+rawset(require('strdl.bootstrap'), 'lsp_bin', function()
   return nil
-end
+end)
 local config = require('strdl.config')
 local lsp = require('strdl.lsp')
 local fake_lsp = require('tests.harness.fake_lsp')
@@ -396,7 +396,7 @@ test.run('live start mappings chain runtime, audio consent, and visuals', functi
   local original_api = package.loaded['strdl.api']
   local original_schedule = vim.schedule
   local scheduled = {}
-  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  rawset(vim, 'schedule', function(fn) scheduled[#scheduled + 1] = fn end)
   --- Run every scheduled callback collected during a mapping test.
   --
   -- Executes the deferred `vim.schedule` closures in order and clears the queue
@@ -546,8 +546,8 @@ test.run('fake v1 server attaches with gated UX', function()
         initialize = request
       end
     end
-    test.ok(initialize ~= nil, 'initialize request sent')
-    local sent_caps = initialize.params.capabilities
+    local init_request = assert(initialize, 'initialize request sent')
+    local sent_caps = init_request.params.capabilities
     test.eq(sent_caps.workspace.configuration, true, 'client supports configuration')
     test.eq(sent_caps.textDocument.diagnostic, false, 'client does not request pull diagnostics')
     test.eq(sent_caps.textDocument.semanticTokens.requests.full.delta, false, 'no token deltas')
@@ -585,8 +585,11 @@ test.run('fake v1 server attaches with gated UX', function()
       local ns = lsp.namespace_for(client)
       test.ok(ns ~= nil, 'diagnostic namespace resolved')
       local diagnostic_config = vim.diagnostic.config(nil, ns)
+      diagnostic_config = assert(diagnostic_config, 'diagnostic_config is available')
       test.eq(diagnostic_config.update_in_insert, false, 'quiet in insert mode')
+      diagnostic_config = assert(diagnostic_config, 'diagnostic_config is available')
       test.eq(diagnostic_config.virtual_text.current_line, true, 'current-line virtual text')
+      diagnostic_config = assert(diagnostic_config, 'diagnostic_config is available')
       test.eq(diagnostic_config.signs, true, 'diagnostic signs enabled')
 
       lsp.diagnostics('mute')

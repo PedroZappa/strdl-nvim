@@ -22,7 +22,7 @@ local scheduler = require('strdl.visualization.core.scheduler')
 ---@param overrides table|nil Optional callbacks applied after the defaults.
 ---@return table Scheduler state created by `scheduler.new`.
 ---@return table Map of timer id to callback.
----@return callback Probe returning `(frames, errors)`.
+---@return fun(): number, table[] Probe returning `(frames, errors)`.
 ---@private
 local function harness(overrides)
   local timers = {}
@@ -62,6 +62,7 @@ local function tick(timers)
     return false
   end
   timers[id] = nil
+  assert(callback ~= nil, 'queued timer callback')
   callback()
   return true
 end
@@ -102,7 +103,7 @@ end)
 test.run('fast event starts are deferred', function()
   local original = vim.schedule
   local scheduled
-  vim.schedule = function(fn) scheduled = fn end
+  rawset(vim, 'schedule', function(fn) scheduled = fn end)
   local state, timers = harness({ in_fast_event = function() return true end })
   scheduler.start(state)
   test.eq(scheduled ~= nil, true, 'start was scheduled')

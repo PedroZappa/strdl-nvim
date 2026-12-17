@@ -86,6 +86,7 @@ test.run('external snippets require explicit acceptance', function()
 
   local bufnr, err = snippets.load(external_path, { action = 'preview_only' })
   test.eq(bufnr, false, 'untrusted external snippet is refused')
+  err = assert(err, 'err is available')
   test.eq(err.code, 'external_path_untrusted', 'refusal has a stable reason')
 
   test.eq(workspace.accept_external(external_path), true, 'explicit acceptance succeeds')
@@ -135,6 +136,7 @@ test.run('deny and allow modes honor the configured trust policy', function()
 
   test.eq(workspace.setup({ config_version = 1, snippets = { trust_external = 'deny' } }), true, 'deny setup succeeds')
   local _, denied = snippets.load(external_path, { action = 'preview_only' })
+  denied = assert(denied, 'denied is available')
   test.eq(denied.code, 'external_path_denied', 'deny mode refuses before reading')
 
   test.eq(workspace.setup({ config_version = 1, snippets = { trust_external = 'allow' } }), true, 'allow setup succeeds')
@@ -158,6 +160,7 @@ test.run('deny mode refuses explicit external acceptance', function()
   test.eq(accept_err and accept_err.code, 'external_path_denied', 'refusal has a stable reason')
 
   local _, denied = snippets.load(external_path, { action = 'preview_only' })
+  denied = assert(denied, 'denied is available')
   test.eq(denied.code, 'external_path_denied', 'explicit acceptance cannot bypass deny mode')
 
   env.restore()

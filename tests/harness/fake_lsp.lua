@@ -47,6 +47,11 @@ M.capabilities = {
   renameProvider = { prepareProvider = true },
 }
 
+---@class strdl.harness.Recording
+---@field requests table[] Captured `{ method, params }` requests.
+---@field notifications table[] Captured `{ method, params }` notifications.
+---@field configuration table|nil Result and error of the configuration request.
+
 --- Create a server factory that records LSP traffic into `record`.
 --
 -- The returned function matches the in-process server shape used by the test
@@ -55,10 +60,6 @@ M.capabilities = {
 -- `initialized` to a `workspace/configuration` server request and dispatches
 -- `on_exit` for `exit`.
 ---@param record table|nil Recording table; a fresh one is made when omitted.
----@class strdl.harness.Recording
----@field requests table[] Captured `{ method, params }` requests.
----@field notifications table[] Captured `{ method, params }` notifications.
----@field configuration table|nil Result and error of the configuration request.
 ---@return callback Server factory accepting `(dispatchers, client_config)`.
 function M.server(record)
   record = record or {}

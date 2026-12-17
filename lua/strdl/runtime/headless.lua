@@ -275,7 +275,7 @@ function M.new(options)
   --- Build the hidden-engine configuration sent in `hello` and `connect`.
   -- Forces `mode = 'hidden'` so Chromium never opens a visible window, and deep
   -- copies launch arguments so config changes cannot affect an in-flight request.
-  ---@return table Engine, audio and CDP settings for the helper.
+  ---@return table Engine plus audio and CDP settings for the helper.
   ---@private
   local function engine_config()
     return {

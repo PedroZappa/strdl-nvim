@@ -96,7 +96,7 @@ test.run('context from multiple providers is presented consistently', function()
   eval.node_range = function()
     return { start_row = 0, start_col = 0, end_row = 0, end_col = 16, text = 'note("c4 e4")' }
   end
-  vim.lsp.get_clients = function() return {} end
+  rawset(vim.lsp, 'get_clients', function() return {} end)
   local sections = collect(bufnr)
   test.eq(titles(sections), 'lsp,treesitter', 'both providers contributed sections')
   for _, section in ipairs(sections) do
@@ -132,31 +132,31 @@ end)
 test.run('formatter is a capability-gated LSP adapter', function()
   providers.enable('formatter')
   local calls = 0
-  vim.lsp.get_clients = function()
+  rawset(vim.lsp, 'get_clients', function()
     return { { supports_method = function(_, method) return method == 'textDocument/formatting' end } }
-  end
-  vim.lsp.buf.format = function()
+  end)
+  rawset(vim.lsp.buf, 'format', function()
     calls = calls + 1
     return true
-  end
+  end)
   local bufnr = scratch({ 'x' })
   test.eq(providers.format(bufnr), true, 'formatting succeeded')
   test.eq(calls, 1, 'LSP formatting invoked once')
 
-  vim.lsp.get_clients = function()
+  rawset(vim.lsp, 'get_clients', function()
     return { { supports_method = function() return false end } }
-  end
+  end)
   test.eq(providers.format(bufnr), false, 'no formatting without capability')
   test.eq(calls, 1, 'no LSP call without capability')
 
-  vim.lsp.get_clients = function()
+  rawset(vim.lsp, 'get_clients', function()
     return { { supports_method = function() return true end } }
-  end
-  vim.lsp.buf.format = function()
+  end)
+  rawset(vim.lsp.buf, 'format', function()
     error('format boom')
-  end
+  end)
   local notices = {}
-  vim.notify = function(message) notices[#notices + 1] = tostring(message) end
+  rawset(vim, 'notify', function(message) notices[#notices + 1] = tostring(message) end)
   test.eq(providers.format(bufnr), false, 'provider failure reported as failure')
   test.ok(notices[1]:find('failed', 1, true) ~= nil, 'failure is explicit')
   vim.notify = original_notify

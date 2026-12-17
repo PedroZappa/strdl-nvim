@@ -145,14 +145,14 @@ test.run('device discovery schedules results off the command callback', function
   local original_system = vim.system
   local original_schedule = vim.schedule
   local scheduled = false
-  vim.fn.executable = function() return 1 end
-  vim.schedule = function(fn)
+  rawset(vim.fn, 'executable', function() return 1 end)
+  rawset(vim, 'schedule', function(fn)
     scheduled = true
     fn()
-  end
-  vim.system = function(_, _, on_exit)
+  end)
+  rawset(vim, 'system', function(_, _, on_exit)
     on_exit({ code = 0, stdout = 'Sink #1\n\tDescription: Test Output\n' })
-  end
+  end)
   local items
   local ok, err = pcall(function()
     -- The stub emits pactl output, so pin the platform on macOS too.
@@ -212,6 +212,7 @@ test.run('audio device picker filters and accepts a typed name', function()
 
   local start_filter = mapping(bufnr, 'n', 'i')
   test.ok(start_filter ~= nil, 'i opens the filter row')
+  start_filter = assert(start_filter, 'start_filter is available')
   start_filter()
   vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, { '> usb' })
   vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
@@ -221,10 +222,12 @@ test.run('audio device picker filters and accepts a typed name', function()
 
   local apply = mapping(bufnr, 'i', '<CR>')
   test.ok(apply ~= nil, 'Enter in the filter row returns to the list')
+  apply = assert(apply, 'apply is available')
   apply()
   test.eq(selected_row(bufnr), 1, 'filtering restores the first item as selected')
   local choose = mapping(bufnr, 'n', '<CR>')
   test.ok(choose ~= nil, 'Enter in the list selects')
+  choose = assert(choose, 'choose is available')
   choose()
   test.eq(chosen, 'USB Headset', 'the filtered device reaches the callback')
 
@@ -234,14 +237,17 @@ test.run('audio device picker filters and accepts a typed name', function()
     return
   end
   start_filter = mapping(custom_buf, 'n', 'i')
+  start_filter = assert(start_filter, 'start_filter is available')
   start_filter()
   vim.api.nvim_buf_set_lines(custom_buf, 0, 1, false, { '> Virtual Output' })
   vim.api.nvim_exec_autocmds('TextChangedI', { buffer = custom_buf })
   local custom_lines = vim.api.nvim_buf_get_lines(custom_buf, 0, -1, false)
   test.ok(custom_lines[2]:find('No matching outputs', 1, true) ~= nil, 'empty results are explained')
   apply = mapping(custom_buf, 'i', '<CR>')
+  apply = assert(apply, 'apply is available')
   apply()
   choose = mapping(custom_buf, 'n', '<CR>')
+  choose = assert(choose, 'choose is available')
   choose()
   test.eq(chosen, 'Virtual Output', 'a custom sink name is accepted')
 end)
@@ -277,6 +283,7 @@ test.run('audio device picker cancels without changing the setting', function()
   end
   local cancel = mapping(bufnr, 'n', '<Esc>')
   test.ok(cancel ~= nil, 'normal-mode Esc cancels')
+  cancel = assert(cancel, 'cancel is available')
   cancel()
   test.eq(chosen, nil, 'cancel reports no selection')
 end)
@@ -311,6 +318,7 @@ test.run('fixed choice picker highlights the current value and shows a note', fu
   test.eq(selected_row(bufnr), 3, 'current value is highlighted')
   local choose = mapping(bufnr, 'n', '<CR>')
   test.ok(choose ~= nil, 'Enter is mapped')
+  choose = assert(choose, 'choose is available')
   choose()
   test.eq(chosen, 'scratch', 'Enter selects the highlighted choice')
 end)
@@ -337,14 +345,17 @@ test.run('fixed choice picker ignores unmatched typed text', function()
   end
   local start_filter = mapping(bufnr, 'n', 'i')
   test.ok(start_filter ~= nil, 'i opens the filter row')
+  start_filter = assert(start_filter, 'start_filter is available')
   start_filter()
   vim.api.nvim_buf_set_lines(bufnr, 0, 1, false, { '> bogus' })
   vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
   local choose = mapping(bufnr, 'n', '<CR>')
   test.ok(choose ~= nil, 'Enter is mapped')
+  choose = assert(choose, 'choose is available')
   choose()
   test.eq(chosen, 'unset', 'unmatched typed text selects nothing')
   local cancel = mapping(bufnr, 'n', '<Esc>')
+  cancel = assert(cancel, 'cancel is available')
   cancel()
 end)
 
@@ -355,6 +366,7 @@ test.run('audio device filter keeps the cursor at the end of the query', functio
   end
   local start_filter = mapping(bufnr, 'n', 'i')
   test.ok(start_filter ~= nil, 'i opens the filter row')
+  start_filter = assert(start_filter, 'start_filter is available')
   start_filter()
   -- startinsert! appends after the prompt so typing does not overwrite the
   -- space in `> ` and leave a trailing space in the query.
@@ -386,6 +398,7 @@ test.run('audio device filter matches a device name typed at the prompt', functi
   end
   local start_filter = mapping(bufnr, 'n', 'i')
   test.ok(start_filter ~= nil, 'i opens the filter row')
+  start_filter = assert(start_filter, 'start_filter is available')
   start_filter()
 
   -- Mimic insert-mode typing: insert each character at the cursor the way
@@ -403,8 +416,10 @@ test.run('audio device filter matches a device name typed at the prompt', functi
     'typing the exact device name keeps it in the list')
 
   local apply = mapping(bufnr, 'i', '<CR>')
+  apply = assert(apply, 'apply is available')
   apply()
   local choose = mapping(bufnr, 'n', '<CR>')
+  choose = assert(choose, 'choose is available')
   choose()
   test.eq(chosen, 'Built-in Audio', 'the typed device name can be selected')
 end)

@@ -27,12 +27,12 @@ function M.install(root, data_dir)
   local effective_data = data_dir or (vim.fn.tempname() .. '-strdl-data')
 
   vim.fn.chdir(root)
-  vim.fn.stdpath = function(kind)
+  rawset(vim.fn, 'stdpath', function(kind)
     if kind == 'data' then
       return effective_data
     end
     return original_stdpath(kind)
-  end
+  end)
 
   return {
     data_dir = effective_data,
