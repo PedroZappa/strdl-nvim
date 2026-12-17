@@ -771,7 +771,7 @@ five sections:
   Pattern, Samples, Signal, Tonal, Visual and Web Audio method is listed; nothing
   is omitted. Visual covers the seven inline graphics calls plus the upstream
   `draw` methods `pianoroll`, `pitchwheel`, `spiral` and `wordfall`; those are
-  REPL visuals, so use the `_`-prefixed calls for inline frames. Categories are foldable (expanded by default), prefixed by a folder
+  REPL visuals, so use the `_`-prefixed calls for inline frames. Categories start closed, are prefixed by a folder
   icon, and use the same `<CR>`/`o`, `h`, and `l` keys as pattern folders. Method
   rows show an icon and the name. Hovering previews the full method doc in a float; `<CR>` opens
   that doc in the code window, `i` inserts its first example at the code cursor
@@ -782,6 +782,8 @@ five sections:
   the same reports as `:StrdlInfo`, `:Strdl` and `:StrdlTutorial`. `/`
   opens a one-line live filter prompt: matches narrow as you type, searching
   names and synonyms with case-insensitive fuzzy (in-order character) matching;
+  categories with matches open while the filter is active and close again when
+  it is cleared, leaving stored folds unchanged;
   the active filter row is skipped by `j`/`k`; Enter keeps the query, Enter without edits clears it, and Esc or `<C-c>`
   cancels it, restoring the query active before the prompt or, after a clear,
   the last query cleared by an unedited Enter. Float text wraps to fit; titles and `##` sub headings are coloured. Entry tags are coloured and right-aligned on the title line when they fit, `Synonyms:` is followed by a blank line, and in `## Arguments` keys and value types are coloured while descriptions stay plain, with another blank line before `Returns`. Example floats and the `## Examples` sections of detail, hover, and popup floats use the pinned Strudel Tree-sitter parser for syntax highlighting when it is available and stay plain text when it is not. Strudel examples with several chained methods are formatted one method per line and never split inside a call or a quoted string. Labelled fields in every float (`Config path:`, `Type:`, `Current:`, `Synonyms:`, `source:`, `Waveform:`, `Alias:`, `Path:`, `Command:`) colour only the label with the same overridable `StrdlConsoleKey` group used by sidebar key rows; values stay plain, typed arguments keep their own key/type groups, and a label wrapped alone on its line is still coloured. The local guides

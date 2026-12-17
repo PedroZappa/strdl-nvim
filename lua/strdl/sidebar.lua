@@ -1767,8 +1767,9 @@ end
 
 --- Render the reference catalogue and resource links.
 --
--- Groups offline entries by category, honours the live filter and fold state,
--- lays out as many method columns as fit, and records row-to-entry, node, icon
+-- Groups offline entries by category, honours the live filter and fold state
+-- (a filter temporarily opens categories with matches), lays out as many method
+-- columns as fit, and records row-to-entry, node, icon
 -- and key metadata for cursor actions. Reports when nothing matches.
 ---@param lines string[] Accumulator of rendered lines.
 ---@param add callback Appender used instead of writing `lines` directly.
@@ -1856,12 +1857,11 @@ local function render_reference(lines, add, section, entry_at, resource_at, node
   for _, category in ipairs(reference.categories()) do
     local name = category.name
     local id = 'reference/' .. name
-    -- Categories start expanded; make that explicit so a single 'o' collapses
-    -- them instead of first writing the same default state back.
-    if state.expanded[id] == nil then
-      state.expanded[id] = true
-    end
-    local expanded = state.expanded[id] ~= false
+    -- Categories start closed like pattern folders. An active filter opens
+    -- only the categories with matches, without changing the stored fold
+    -- state, so clearing the filter restores the previous folds.
+    local expanded = state.expanded[id] == true
+      or (state.filter ~= '' and #(grouped[name] or {}) > 0)
     local fold = glyph(expanded and 'dir_open' or 'dir_closed')
     local folder = folder_icon()
     local prefix = '  ' .. fold .. ' '
@@ -3345,8 +3345,8 @@ end
 
 --- Invert a fold node's expanded state and refresh.
 --
--- Pattern folders start collapsed (nil) and reference categories start
--- expanded, so toggling explicitly stores the opposite boolean.
+-- Pattern folders and reference categories start collapsed, so toggling
+-- explicitly stores the opposite boolean.
 ---@param id string Fold node id.
 ---@return string|boolean The new expanded state, or false for an invalid id.
 function M.toggle_node(id)
@@ -3373,16 +3373,14 @@ end
 
 --- Collapse a fold node and refresh.
 --
--- Stores an explicit `false` so collapsing a default-expanded reference
--- category takes effect on the first press.
+-- Stores an explicit `false` so a category stays closed across refreshes.
 ---@param id string Fold node id.
 ---@return boolean True when the id was valid.
 function M.collapse_node(id)
   if type(id) ~= 'string' or id == '' then
     return false
   end
-  -- false is explicit: pattern folders default to collapsed (nil), while
-  -- reference categories default to expanded.
+  -- false is explicit so the node stays closed across refreshes.
   state.expanded[id] = false
   M.refresh()
   return true

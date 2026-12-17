@@ -86,11 +86,12 @@ export const CASES = Object.freeze([
     title: 'hover previews the doc; <CR> opens it in the code window',
     env: { OPEN: '1' },
     steps: [
+      'Press o on a closed category such as Controls and confirm its method rows appear; categories start closed',
       'Move the cursor onto a Reference row and confirm the immediate hover previews the full doc',
       'Confirm long example lines wrap at complete Strudel calls, # titles and ## sub headings are coloured, and key labels are coloured while values stay plain',
       'Press K and confirm the same full detail opens; press <CR> and confirm it opens in the code window, then q returns to the sidebar',
       'Fold a Reference category such as Controls with o (or <CR>) and confirm h/l only step between method columns in a wide layout, never folding the category',
-      'Click a Reference category with the mouse and confirm it collapses, then click again to expand',
+      'Click a closed Reference category with the mouse and confirm it opens, then click again to collapse',
     ],
     check: 'hover/K previews the full doc, floats wrap and colour labels, <CR> opens the doc, and a category folds by key and click',
   },
@@ -121,6 +122,7 @@ export const CASES = Object.freeze([
     title: 'insert an example at the code cursor without evaluating',
     env: { OPEN: '1', PIN: 'note' },
     steps: [
+      'Press o on a closed category and confirm its method rows appear',
       'Move the cursor onto a Reference row and press i',
       'Confirm the example is inserted at the code cursor as one undo block',
       'On a method without examples such as wtattack, confirm i appends a minimal chain call instead of doing nothing',
@@ -135,6 +137,7 @@ export const CASES = Object.freeze([
     steps: [
       'Press / to open the one-line live filter prompt and type gn',
       'Confirm entries narrow on every keystroke and output stays bounded',
+      'Confirm categories with matches open while the filter is active and close again when it is cleared; categories without matches stay closed',
       'Confirm a synonym such as nt for note, a method call such as gain(), and fuzzy subsequences such as sdo match',
       'Search a tag such as superdough and confirm every method carrying it matches',
       'Press Enter to keep the query, then clear it with / and Enter without typing; confirm Esc or <C-c> restores the previous query',
@@ -281,6 +284,7 @@ export const CASES = Object.freeze([
     title: 'show LSP-style hover details',
     env: { OPEN: '1' },
     steps: [
+      'Press o on a closed category and confirm its method rows appear',
       'Move the cursor onto a reference row; the hover appears immediately and sits to the left of the sidebar, not on top of it',
       'Confirm it shows the method description, tags, synonyms, argument types, return types and all documented examples',
       'Confirm long example lines wrap at complete calls and # / ## headings and key labels are coloured while values stay plain',
@@ -337,7 +341,7 @@ export const CASES = Object.freeze([
       'Confirm directories show a disclosure glyph and files show an icon',
       'Press <CR> or o on a directory and confirm its children appear',
       'Press o again to collapse and once more to expand the same directory; h/l do not fold folders',
-      'In a wide Reference layout confirm h and l step between method columns',
+      'Switch to a wide Reference layout, open a category with o, and confirm h and l step between method columns',
       'Click a directory with the mouse and confirm it toggles like <CR>',
       'Press <Tab> and confirm it still switches tabs, not the tree',
       'Select a file and confirm it opens in the code buffer without evaluation; press q there and confirm the original code buffer returns instead of the sidebar filling the screen',
@@ -377,7 +381,7 @@ export const CASES = Object.freeze([
     steps: [
       'Confirm .strudel/.strdl file rows show filetype icons with their highlight colours when nvim-web-devicons is installed',
       'Confirm directory rows keep their disclosure glyph and git/diagnostic markers remain visible',
-      'Switch to Reference and confirm method rows use the same devicons when installed; toggle "sidebar file icons" off in Settings and confirm both pattern and reference rows fall back to the built-in glyph',
+      'Switch to Reference, open a category with o, and confirm method rows use the same devicons when installed; toggle "sidebar file icons" off in Settings and confirm both pattern and reference rows fall back to the built-in glyph',
       'Switch to settings, toggle "sidebar file icons", return to patterns, and confirm the built-in text glyph returns',
       'Select an icon row and confirm it opens in the code window without evaluation',
       'Press n to create a new .strudel file and d to create a new folder in the current patterns folder; confirm both appear in the tree and N still toggles relative numbers',
@@ -416,6 +420,7 @@ export const CASES = Object.freeze([
     title: 'dismiss a float with q before closing the sidebar',
     env: { OPEN: '1' },
     steps: [
+      'Press o on a closed category and confirm its method rows appear',
       'Hover a Reference row (or press K) to open the doc float, then press q and confirm the float closes but the sidebar stays open',
       'Move with <Down> and <Up> and confirm the dismissed float stays hidden during ordinary navigation',
       'Press K on the row and confirm the float reopens only on this explicit signal',
@@ -430,6 +435,7 @@ export const CASES = Object.freeze([
     title: 'fit up to four reference method columns as the sidebar widens',
     env: { OPEN: '1', WIDTH: '98', COLUMNS: '120', SECTION: 'reference' },
     steps: [
+      'Press o on a closed category and confirm its method rows appear',
       'Confirm the Reference catalogue renders four method columns at width 98 (resize in-session to 74 for three, 52 for two, and below 36 for the clamped narrow layout)',
       'Press <Left>/<Right> on a four-column row and confirm each press moves to the next method cell without changing rows',
       'Press <CR>, K and i with the cursor in the third or fourth column and confirm each acts on that method only',

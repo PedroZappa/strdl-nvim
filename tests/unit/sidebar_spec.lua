@@ -81,6 +81,18 @@ local function has_row(lines, name)
   return false
 end
 
+--- Expand every offline reference category for tests that need method rows.
+--
+-- Categories now start closed; callers that exercise columns, filter, hover or
+-- entry actions expand them after setup. The closed default has its own test.
+---@private
+---@return nil Nothing; the function acts through sidebar fold state.
+local function expand_reference_categories()
+  for _, category in ipairs(reference.categories()) do
+    sidebar.expand_node('reference/' .. category.name)
+  end
+end
+
 --- Count method glyphs on a rendered row.
 ---@param line string Row to inspect.
 ---@return number The number of `🌀` icons in the row.
@@ -169,6 +181,7 @@ end)
 test.run('sidebar build renders bounded sections from real data', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local lines, entry_at, resource_at = sidebar.build()
   test.eq(contains(lines, '## Current'), true, 'current section is present')
   local separator_row
@@ -202,6 +215,7 @@ end)
 test.run('sidebar lists inline visual widget methods in the Visual category', function()
   reference.setup({})
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local lines = sidebar.build()
   test.eq(contains(lines, 'Visual (11)'), true,
     'Visual header counts seven widgets and four upstream draw methods')
@@ -1069,6 +1083,7 @@ test.run('hover floats keep relative line numbers off', function()
   local original = vim.api.nvim_get_current_win()
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local winid = sidebar.open()
   local row
   for index, line in ipairs(sidebar.build()) do
@@ -1518,6 +1533,7 @@ test.run('vertical motion skips layout rows to reach useful items', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, default_section = 'reference' })
+  expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -1645,6 +1661,7 @@ end)
 test.run('sidebar hover shows method details like K', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local original = vim.api.nvim_get_current_win()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened for hover')
@@ -1699,6 +1716,7 @@ test.run('sidebar hover on s shows the full web REPL documentation', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local lines = sidebar.build()
@@ -1744,6 +1762,7 @@ end)
 test.run('sidebar hover follows the cursor immediately', function()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local winid = sidebar.open()
   local bufnr = vim.api.nvim_win_get_buf(winid)
   local lines = sidebar.build()
@@ -1794,6 +1813,7 @@ end)
 local function open_hovered_sidebar()
   reference.setup({ path = fixture })
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local original = vim.api.nvim_get_current_win()
   local winid = sidebar.open()
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -2254,6 +2274,7 @@ test.run('reference catalogue shows every method in foldable, icon-prefixed cate
   -- Single column keeps every full name visible for this completeness check;
   -- the two-column layout is covered separately with short fixture names.
   sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
+  expand_reference_categories()
 
   local expected = reference.entries()
   local expected_names = {}
@@ -2308,6 +2329,7 @@ test.run('reference methods use two columns at default width and one column when
   sidebar.shutdown()
 
   sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  expand_reference_categories()
   test.eq(sidebar.status().method_columns, true, 'default width allows two columns')
   local lines = sidebar.build()
   local paired
@@ -2333,6 +2355,7 @@ test.run('reference methods use two columns at default width and one column when
 
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
+  expand_reference_categories()
   test.eq(sidebar.status().method_columns, false, 'narrow width falls back to one column')
   lines = sidebar.build()
   for _, line in ipairs(lines) do
@@ -2354,6 +2377,7 @@ test.run('reference methods use up to four columns as the sidebar widens', funct
   }) do
     sidebar.shutdown()
     sidebar.setup({ enable = true, width = case.width, default_section = 'reference' })
+    expand_reference_categories()
     test.eq(sidebar.status().method_column_count, case.columns,
       'width ' .. case.width .. ' fits ' .. case.columns .. ' column(s)')
     test.eq(sidebar.status().method_columns, case.columns > 1,
@@ -2384,6 +2408,7 @@ test.run('arrows move through every reference method column', function()
   vim.o.columns = 120
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 98, default_section = 'reference' })
+  expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -2420,6 +2445,7 @@ test.run('truncated long names keep the right method column aligned', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  expand_reference_categories()
   local lines = sidebar.build()
   local checked = 0
   for _, line in ipairs(lines) do
@@ -2446,6 +2472,7 @@ test.run('arrows jump between reference method columns', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -2476,6 +2503,7 @@ test.run('<CR> opens the method in the column under the cursor', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  expand_reference_categories()
   local code = vim.api.nvim_get_current_win()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
@@ -2507,6 +2535,7 @@ test.run('<CR> opens the method in the fourth column under the cursor', function
   vim.o.columns = 120
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 98, default_section = 'reference' })
+  expand_reference_categories()
   local code = vim.api.nvim_get_current_win()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
@@ -3149,6 +3178,7 @@ test.run('reference categories fold from the sidebar o mapping', function()
   reference.setup({ path = fixture })
   sidebar.shutdown()
   sidebar.setup({ enable = true, default_section = 'reference' })
+  expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local bufnr = vim.api.nvim_win_get_buf(winid)
@@ -3179,6 +3209,65 @@ test.run('reference categories fold from the sidebar o mapping', function()
   sidebar.shutdown()
 end)
 
+test.run('reference categories start closed until opened', function()
+  reference.setup({ path = fixture })
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
+  local lines = sidebar.build()
+  for _, category in ipairs(reference.categories()) do
+    test.eq(contains(lines, '▸ 󰉋 ' .. category.name), true,
+      'category starts closed: ' .. category.name)
+    test.eq(contains(lines, '▾ 󰉋 ' .. category.name), false,
+      'category is not open: ' .. category.name)
+  end
+  test.eq(has_row(lines, 'note'), false, 'no method is shown before opening')
+  test.eq(sidebar.expand_node('reference/Controls'), true, 'a category opens on demand')
+  test.eq(has_row(sidebar.build(), 'note'), true, 'opening reveals its methods')
+  sidebar.shutdown()
+end)
+
+test.run('an active filter opens only categories with matches and restores folds', function()
+  reference.setup({})
+  config.setup({ config_version = 1 })
+  sidebar.shutdown()
+  sidebar.setup({ enable = true, width = 40, default_section = 'reference' })
+  local lines = sidebar.build()
+  test.eq(contains(lines, '▸ 󰉋 Visual'), true, 'Visual starts closed')
+  test.eq(has_row(lines, 'wordfall'), false, 'wordfall is hidden before filtering')
+
+  sidebar.filter('wordfall')
+  lines = sidebar.build()
+  test.eq(contains(lines, '▾ 󰉋 Visual'), true, 'the matching category opens')
+  test.eq(has_row(lines, 'wordfall'), true, 'the matching method is visible')
+  test.eq(contains(lines, '▸ 󰉋 Controls'), true, 'a category without matches stays closed')
+  test.eq(contains(lines, '▾ 󰉋 Controls'), false, 'a category without matches does not open')
+
+  sidebar.filter('')
+  lines = sidebar.build()
+  test.eq(contains(lines, '▸ 󰉋 Visual'), true, 'clearing the filter closes it again')
+  test.eq(has_row(lines, 'wordfall'), false, 'clearing the filter hides the methods')
+
+  test.eq(sidebar.expand_node('reference/Controls'), true, 'a category opens explicitly')
+  sidebar.filter('wordfall')
+  test.eq(contains(sidebar.build(), '▾ 󰉋 Controls'), true,
+    'an explicit open survives an active filter')
+  sidebar.filter('')
+  test.eq(contains(sidebar.build(), '▾ 󰉋 Controls'), true,
+    'an explicit open survives filter clearing')
+
+  test.eq(sidebar.collapse_node('reference/Visual'), true, 'a category closes explicitly')
+  sidebar.filter('wordfall')
+  test.eq(contains(sidebar.build(), '▾ 󰉋 Visual'), true,
+    'a matching category opens even when explicitly closed')
+  sidebar.filter('')
+  test.eq(contains(sidebar.build(), '▸ 󰉋 Visual'), true,
+    'filter clearing restores the explicit close')
+
+  sidebar.shutdown()
+  reference.setup({ path = fixture })
+end)
+
 test.run('reference method rows use optional devicons like pattern files', function()
   reference.setup({ path = fixture })
   config.setup({ config_version = 1 })
@@ -3192,6 +3281,7 @@ test.run('reference method rows use optional devicons like pattern files', funct
   }
   sidebar.shutdown()
   sidebar.setup({ enable = true, default_section = 'reference', icons = true })
+  expand_reference_categories()
   local lines = sidebar.build()
   test.eq(contains(lines, 'IC note'), true, 'method row uses the devicon')
   local method_request
@@ -3233,6 +3323,7 @@ test.run('patterns extras use one local git call and open-buffer diagnostics', f
   })
 
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   sidebar.set_section('patterns')
   local lines = sidebar.build()
   test.eq(#commands, 1, 'exactly one local subprocess is used')
@@ -3375,12 +3466,14 @@ test.run('devicons without a strudel entry does not hide the cyclone fallback', 
 
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 40, default_section = 'patterns', icons = true })
+  expand_reference_categories()
   local lines = sidebar.build()
   test.eq(contains(lines, '🌀 top.strudel'), true, 'strudel file uses the cyclone fallback')
   test.eq(contains(lines, '🌀 other.strdl'), true, 'strdl file uses the cyclone fallback')
   test.eq(contains(lines, 'GEN'), false, 'devicons generic default icon does not mask it')
 
   sidebar.set_section('reference')
+  expand_reference_categories()
   lines = sidebar.build()
   local has_method_icon = false
   for _, line in ipairs(lines) do
@@ -5303,6 +5396,7 @@ test.run('minimum width keeps tab titles and method rows unwrapped', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 20, default_section = 'reference' })
+  expand_reference_categories()
   test.eq(sidebar.status().width, 36, 'setup clamps to the readable minimum')
   local lines = sidebar.build()
   local joined = (lines[1] or '') .. '|' .. (lines[2] or '')
@@ -5840,7 +5934,9 @@ test.run('clicking a reference category toggles it like <CR>', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 56 })
+  expand_reference_categories()
   sidebar.set_section('reference')
+  expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local lines = sidebar.build()
@@ -6209,6 +6305,7 @@ test.run('hover preview wraps long detail lines inside the float', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local original_lookup = reference.lookup
   local long_example = string.rep('note("c4") ', 12) .. string.rep('x', 80)
   rawset(reference, 'lookup', function(word)
@@ -6315,6 +6412,7 @@ test.run('hover preview formats a chained example at method boundaries', functio
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 40 })
+  expand_reference_categories()
   local chained = 's("bd sd").gain(0.9).delay(0.25).room(0.4)'
   with_example(chained, function()
     local winid = sidebar.open()
@@ -6359,6 +6457,7 @@ test.run('<CR> opens the full reference doc in the code window', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true })
+  expand_reference_categories()
   local code = vim.api.nvim_get_current_win()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
@@ -6403,6 +6502,7 @@ test.run('i inserts an example into the code buffer without evaluating', functio
   local code = vim.api.nvim_get_current_win()
   sidebar.shutdown()
   sidebar.setup({ enable = true })
+  expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local lines = sidebar.build()
@@ -6445,6 +6545,7 @@ test.run('i appends a chain call when a method has no example', function()
   local code = vim.api.nvim_get_current_win()
   sidebar.shutdown()
   sidebar.setup({ enable = true })
+  expand_reference_categories()
   local winid = sidebar.open()
   local lines = sidebar.build()
   local row
@@ -6510,6 +6611,7 @@ test.run('reference doc is highlighted and q restores the original buffer', func
     end
   end
   sidebar.setup({ enable = true })
+  expand_reference_categories()
   local code = vim.api.nvim_get_current_win()
   local original_buf = vim.api.nvim_get_current_buf()
   test.ok(vim.api.nvim_win_is_valid(code), 'code window is valid at setup')
@@ -6561,6 +6663,7 @@ test.run('clicking a reference method opens its doc in the code window', functio
   vim.api.nvim_set_current_buf(fresh)
   local code = vim.api.nvim_get_current_win()
   sidebar.setup({ enable = true })
+  expand_reference_categories()
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened')
   local row
@@ -6596,6 +6699,7 @@ test.run('q dismisses a word popup without closing the sidebar', function()
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true })
+  expand_reference_categories()
   local original, _, bufnr = open_hovered_sidebar()
   local before = vim.api.nvim_tabpage_list_wins(0)
   test.eq(sidebar.show_word('note'), true, 'word popup opened')
@@ -7056,6 +7160,7 @@ test.run('h and l step between reference method columns without folding', functi
   config.setup({ config_version = 1 })
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 52, default_section = 'reference' })
+  expand_reference_categories()
   local winid = sidebar.open()
   local bufnr = vim.api.nvim_win_get_buf(winid)
   local paired, paired_row
@@ -7088,6 +7193,7 @@ test.run('h and l step between reference method columns without folding', functi
 
   sidebar.shutdown()
   sidebar.setup({ enable = true, width = 52, default_section = 'patterns' })
+  expand_reference_categories()
   winid = sidebar.open()
   bufnr = vim.api.nvim_win_get_buf(winid)
   local dir_row
