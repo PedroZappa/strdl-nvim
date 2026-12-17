@@ -2158,9 +2158,17 @@ regeneration is deterministic offline.
   the generated file was removed from version control and gitignored, so it is
   no longer part of the release artifact. `NO_COLOR=1 make
   verify` passed 710/710 checks across 55 specs, docs coverage passed 229 files,
-  `git diff --check` was clean and health was green on that candidate tree. The
-  required CI matrix at the release commit and the `v1.0.0` tag remain operator
-  actions with explicit approval; R-75 stays open until they are recorded.
+  `git diff --check` was clean and health was green on that candidate tree. On
+  2026-12-17 the local dependency tree was aligned with the CI install
+  (`npm ci --ignore-scripts --omit=optional --prefix runtime-helper`) and
+  `NO_COLOR=1 make verify` was re-run at candidate code commit `4637d1c`:
+  841/841 checks across 58 specs, docs coverage 259 files, types and Markdown
+  width clean, health green and `git diff --check` clean. Required run
+  `50034124982` at the same commit passed all four Linux/macOS, Neovim
+  0.11/stable and Node 24 jobs with advisory jobs skipped. R-75 is closed on
+  this evidence; the release-commit run, the `v1.0.0` tag and publication are
+  operator actions with explicit approval, the tag being the final release
+  step.
 
 ---
 

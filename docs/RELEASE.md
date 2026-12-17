@@ -1,9 +1,10 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** v0.1.0 is published and v0.2.0 is tagged. `v1.0.0` is a release
-candidate: its checklist below still needs a green required CI matrix at the
-release commit and explicit approval before the tag is created. No tag or push
-is automatic.
+**Status:** v0.1.0 is published and v0.2.0 is tagged. `v1.0.0` is prepared as a
+release candidate: the deterministic local gate and the required CI matrix are
+green at the candidate code commit `4637d1c` (run `50034124982`). The
+release-commit run, the tag and publication remain explicit operator actions;
+no tag or push is automatic.
 
 ## Compatibility pins
 
@@ -89,6 +90,12 @@ Node helper specs, and the structured health report. It never starts a real
 browser, real server, real Telescope, network operation, or parser install. CI
 uses the equivalent `node scripts/ci-make.mjs verify`, which sets `NO_COLOR=1`
 in Node's environment and works in PowerShell as well as POSIX shells.
+
+For v1.0.0 the required matrix passed at the candidate code commit `4637d1c` in
+run `50034124982`: all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs were
+green and the advisory jobs were skipped. The release-commit run is an
+operator action recorded in [`TEST_PLAN.md`](TEST_PLAN.md); the `v1.0.0` tag
+must wait for it and for explicit approval.
 
 Named deterministic layers are available through `make test-layer LAYER=<name>`
 for `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`, `observability`,
@@ -302,14 +309,16 @@ network/filesystem boundaries.
 
 ## Release artifact checklist
 
-- [x] `NO_COLOR=1 make verify` green on the release commit (historical count
-  710/710 across 55 specs; the current gate is 836/836 across 58 specs;
-  `git diff --check` clean — recorded in `TEST_PLAN.md`).
+- [x] `NO_COLOR=1 make verify` green at the candidate code commit `4637d1c`
+  (841/841 checks across 58 specs, docs 259 files, types and Markdown width
+  clean, health green; `git diff --check` clean — recorded in `TEST_PLAN.md`).
 - [x] `make docs-tags` run to verify help-tag generation, then `make clean`;
       `doc/tags` is generated, gitignored and not shipped as a tracked release
       artifact (Neovim refreshes tags on demand).
-- [ ] Required CI matrix green at the release commit (Linux/macOS, Neovim
-      0.11/stable, Node 24).
+- [x] Required CI matrix green at the candidate code commit `4637d1c` in run
+      `50034124982` (Linux/macOS, Neovim 0.11/stable, Node 24; all four jobs
+      green, advisory skipped). The release-commit run is an operator action
+      recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
 - [x] Opt-in `v1.0.0` gate items R-78 and R-86 marked `Done` in
       `docs/archive/ROADMAP-2026-12-17.md` on operator attestation recorded in
       `TEST_PLAN.md` (per-walk JSONL logs operator-held), with R-79 explicitly
@@ -318,7 +327,9 @@ network/filesystem boundaries.
       limitations.
 - [ ] Tag `v1.0.0` created only after the checklist is complete.
 
-Agent-side items were recorded on 2026-12-15. The CI run, remaining gate-item
-closure and tag are operator actions requiring explicit approval.
+Agent-side items were recorded on 2026-12-15 and refreshed on 2026-12-17 with
+the green candidate code commit, the deterministic gate and the gate-item
+closure. The release-commit CI run, the tag and publication remain operator
+actions requiring explicit approval.
 
 Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.

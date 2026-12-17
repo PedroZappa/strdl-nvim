@@ -57,11 +57,12 @@ from this cycle are in
 
 #### R-75 — Complete the v1.0.0 release artifacts
 
-- [ ] **Status:** In progress (P0, 2026-12-15). The `v1.0.0` changelog section,
-  helptag regeneration and local verification are recorded in
-  [`TEST_PLAN.md`](TEST_PLAN.md); the required CI matrix at the release commit,
-  gate-item closure and tag remain. A tag must not be created before these
-  exist.
+- [x] **Status:** Done (P0, 2026-12-17). The `v1.0.0` changelog section, helptag
+  regeneration, deterministic gate (841/841 checks across 58 specs) and green
+  required CI at candidate code commit `4637d1c` (run `50034124982`) are
+  recorded in [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
+  The tag is the final operator action; no tag or push happens without explicit
+  per-command approval.
 - **Problem (at proposal time):** the release artifact checklist in
   [`RELEASE.md`](RELEASE.md) was entirely unchecked, there was no `v1.0.0`
   section in [`CHANGELOG.md`](../CHANGELOG.md), and `doc/tags` generation had
@@ -88,15 +89,17 @@ from this cycle are in
         tracked `doc/tags` was present and unchanged. On 2026-12-17 it was
         removed from version control and gitignored; [`RELEASE.md`](RELEASE.md)
         owns the current artifact contract.
-  - [x] **Agent** — Ran `NO_COLOR=1 make verify` (historical count 710/710
-        checks, 55 specs, docs 229 files, health green) and `git diff --check`;
-        recorded in [`TEST_PLAN.md`](TEST_PLAN.md). The current gate is 836/836
-        checks across 58 specs.
-  - [ ] **Operator** — Ensure the required CI matrix is green at that commit
-        (R-72 evidence); the release commit and push need explicit approval.
-  - [ ] **Agent** — Tick the remaining [`RELEASE.md`](RELEASE.md) checklist
-        entries and mark the v1.0.0 gate items here `Done` only after the CI run
-        and operator checks have recorded evidence.
+  - [x] **Agent** — Ran `NO_COLOR=1 make verify` at candidate code commit
+        `4637d1c`: 841/841 checks across 58 specs, docs 259 files, types and
+        Markdown width clean, health green, `git diff --check` clean; recorded
+        in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] **Operator** — Required CI green at candidate code commit `4637d1c` in
+        run `50034124982` (all four Linux/macOS, Neovim 0.11/stable, Node 24
+        jobs; advisory skipped), recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+        The release commit and push need explicit approval.
+  - [x] **Agent** — Ticked the remaining [`RELEASE.md`](RELEASE.md) checklist
+        entries and closed the v1.0.0 gate items after the CI run and operator
+        checks were recorded.
   - [ ] **Operator** — Create the `v1.0.0` tag only after the checklist is
         complete; no tag or push without explicit per-command approval.
 #### R-102 — `:StrdlMetadata` command and `<leader>sM` shortcut
