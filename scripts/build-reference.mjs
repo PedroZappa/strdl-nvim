@@ -29,10 +29,59 @@ const SOURCE = path.join(ROOT, 'runtime-helper', 'public', 'vendor', '@strudel',
 const TARGET = path.join(ROOT, 'lua', 'strdl', 'data', 'reference.json');
 
 /**
+ * Metadata block of a vendored docs entry.
+ *
+ * @typedef {object} DocsMeta
+ * @property {string} [path] - Source path used to derive the package name.
+ * @property {string} [filename] - Source filename used for the category.
+ */
+/**
+ * A tag value: either a plain string or an object with a `title`.
+ *
+ * @typedef {object} DocsTag
+ * @property {string} [title] - Human-readable tag title.
+ */
+/**
+ * Type descriptor carrying candidate type names.
+ *
+ * @typedef {object} DocsType
+ * @property {string[]} [names] - Candidate type names.
+ */
+/**
+ * A documented parameter of a vendored docs entry.
+ *
+ * @typedef {object} DocsParam
+ * @property {string} [name] - Parameter name.
+ * @property {DocsType} [type] - Documented type descriptor.
+ * @property {string} [description] - Plain-text parameter description.
+ */
+/**
+ * A documented return value of a vendored docs entry.
+ *
+ * @typedef {object} DocsReturn
+ * @property {DocsType} [type] - Documented type descriptor.
+ */
+/**
+ * Raw shape of one vendored docs entry.
+ *
+ * @typedef {object} DocsEntry
+ * @property {string} [name] - Function name.
+ * @property {string} [longname] - Fully qualified name.
+ * @property {string} [description] - HTML prose description.
+ * @property {DocsParam[]} [params] - Documented parameters.
+ * @property {string[]} [examples] - Code examples.
+ * @property {string[]} [synonyms] - Alternative names.
+ * @property {Array<string|DocsTag>} [tags] - Tag values.
+ * @property {DocsReturn[]} [returns] - Documented return values.
+ * @property {DocsMeta} [meta] - Source metadata.
+ */
+/**
  * Parsed vendored docs dataset.
  *
  * Loaded synchronously from SOURCE during module evaluation and validated as
  * an array; a missing or malformed file throws before any filtering occurs.
+ *
+ * @type {DocsEntry[]}
  */
 const entries = JSON.parse(fs.readFileSync(SOURCE, 'utf8'));
 if (!Array.isArray(entries)) {
@@ -77,6 +126,7 @@ const MAX_TEXT = 600;
  *
  * Filenames absent from this map fall back to a package-derived category.
  */
+/** @type {Record<string, string>} */
 const CATEGORIES = {
   'controls.mjs': 'Controls',
   'pattern.mjs': 'Pattern',
@@ -261,7 +311,7 @@ const VISUAL_WIDGET_ENTRIES = [
  * it. Returns '' when the path is missing or has no `packages` segment; no
  * other field of `entry` is consulted.
  *
- * @param {object} entry - Vendored docs entry with optional `meta.path`.
+ * @param {DocsEntry} entry - Vendored docs entry with optional `meta.path`.
  * @returns {string} Package directory name, or '' when not derivable.
  * @private
  */
@@ -306,7 +356,7 @@ const LINE = '\u0002';
  * MAX_TEXT characters after conversion so tag-heavy text is not cut off
  * mid-tag. Non-string input yields ''.
  *
- * @param {*} value - Raw HTML prose from the docs dataset.
+ * @param {unknown} value - Raw HTML prose from the docs dataset.
  * @returns {string} Plain text with blank lines between paragraphs.
  * @private
  */
@@ -362,7 +412,7 @@ function plain(value) {
  * MAX_TEXT. HTML conversion is deliberately avoided because pattern syntax such
  * as `<0 1>` would be erased by the prose converter. Non-string input yields ''.
  *
- * @param {*} value - Raw example source from the docs dataset.
+ * @param {unknown} value - Raw example source from the docs dataset.
  * @returns {string} Code example bounded to MAX_TEXT characters.
  * @private
  */
@@ -379,7 +429,7 @@ function code(value) {
  * Accepts both plain string tags and objects carrying a `title`; non-string
  * values without a title become ''. A non-array `tags` field is treated as empty.
  *
- * @param {object} entry - Docs entry with an optional `tags` array.
+ * @param {DocsEntry} entry - Docs entry with an optional `tags` array.
  * @returns {string[]} Lower-cased tag names, possibly including ''.
  * @private
  */
@@ -394,7 +444,7 @@ function tag_names(entry) {
  * Entries tagged `noautocomplete` or `superdirtonly` are excluded because they
  * are editor-irrelevant or Superdirt-only. Tag comparison is case-insensitive.
  *
- * @param {object} entry - Docs entry to test.
+ * @param {DocsEntry} entry - Docs entry to test.
  * @returns {boolean} True when the entry should be omitted.
  * @private
  */
@@ -410,7 +460,7 @@ function is_excluded(entry) {
  * non-string names are discarded, so an unusable type yields '' and callers can
  * filter it out.
  *
- * @param {object} type - Type descriptor with an optional `names` array.
+ * @param {DocsType|undefined} type - Type descriptor with an optional `names` array.
  * @returns {string} Up to four type names joined by ' | ', or ''.
  * @private
  */

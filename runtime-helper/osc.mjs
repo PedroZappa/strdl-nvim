@@ -15,14 +15,47 @@ import { ProtocolError } from './protocol.mjs';
  * Minimal OSC peer contract required by this controller.
  *
  * @typedef {object} OscPeer
- * @property {Function} [send] - Transmit a string or JSON-serialisable message.
- * @property {Function} [close] - Close the underlying connection.
+ * @property {Callable} [send] - Transmit a string or JSON-serialisable message.
+ * @property {Callable} [close] - Close the underlying connection.
+ */
+
+/**
+ * Runtime IO configuration relevant to OSC output.
+ *
+ * @typedef {object} OscIoConfig
+ * @property {{enable?: unknown, host?: unknown, port?: unknown}} [osc] - OSC
+ *   output configuration.
+ */
+
+/**
+ * Injectable peer adapter exposing connect(host, port).
+ *
+ * @typedef {object} OscPeerAdapter
+ * @property {Callable} connect - Open a peer for the given host and port.
+ */
+
+/**
+ * Parameters accepted by configure().
+ *
+ * @typedef {object} OscConfigureParams
+ * @property {unknown} [enable] - Requested OSC enable state.
+ * @property {unknown} [host] - Target hostname.
+ * @property {unknown} [port] - Target TCP port.
+ */
+
+/**
+ * Options accepted by createOscController().
+ *
+ * @typedef {object} OscControllerOptions
+ * @property {OscIoConfig} [io] - Runtime IO configuration containing `osc`.
+ * @property {Callable} [oscPeerFactory] - Factory receiving host and port.
+ * @property {OscPeerAdapter} [oscPeer] - Peer exposing connect(host, port).
  */
 
 /**
  * Test whether a value is a non-null, non-array object.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True for objects and class instances, false for null,
  *   arrays and primitives.
  * @private
@@ -99,15 +132,16 @@ function websocketPeer(host, port) {
  * validated before a connection is opened; no socket is created until enable
  * becomes true.
  *
- * @param {object} [options={}] - Controller options.
- * @param {object} [options.io] - Runtime IO configuration containing `osc`.
- * @param {Function} [options.oscPeerFactory] - Factory receiving host and port.
- * @param {object} [options.oscPeer] - Peer exposing `connect(host, port)`.
+ * @param {OscControllerOptions} [options={}] - Controller options: `io` holds
+ *   OSC configuration, and `oscPeerFactory` or `oscPeer` overrides the default
+ *   WebSocket transport.
  * @returns {object} Controller with `configure()`, `send()`, `close()` and an
  *   `applied` getter.
  */
 export function createOscController(options = {}) {
-  const configured = isObject(options.io) && isObject(options.io.osc) ? options.io.osc : {};
+  const io = options.io;
+  const configured = /** @type {{enable?: unknown, host?: unknown, port?: unknown}} */ (
+    io && isObject(io.osc) ? io.osc : {});
   let applied = {
     enable: configured.enable === true,
     host: typeof configured.host === 'string' && configured.host.length > 0
@@ -115,13 +149,21 @@ export function createOscController(options = {}) {
       : '127.0.0.1',
     port: Number.isInteger(configured.port) ? configured.port : 8080,
   };
+  /** @type {OscPeer|null} */
   let peer = null;
 
+  const oscPeer = options.oscPeer;
+  /**
+   * Open a peer through the injected adapter.
+   *
+   * @param {string} host - Target hostname.
+   * @param {number} port - Target TCP port.
+   * @returns {unknown} Peer returned by the injected adapter.
+   */
+  const connectPeer = (host, port) => /** @type {OscPeerAdapter} */ (oscPeer).connect(host, port);
   const peerFactory = typeof options.oscPeerFactory === 'function'
     ? options.oscPeerFactory
-    : (isObject(options.oscPeer) && typeof options.oscPeer.connect === 'function'
-      ? (host, port) => options.oscPeer.connect(host, port)
-      : websocketPeer);
+    : (oscPeer && typeof oscPeer.connect === 'function' ? connectPeer : websocketPeer);
 
   /**
    * Validate and apply OSC configuration, opening or closing the peer.
@@ -130,8 +172,8 @@ export function createOscController(options = {}) {
    * using the resolved factory; disabling closes an existing peer. The applied
    * snapshot is updated only after validation succeeds.
    *
-   * @param {object} [params={}] - Parameters containing optional `enable`,
-   *   `host` and `port`.
+   * @param {OscConfigureParams} [params={}] - Parameters containing optional
+   *   `enable`, `host` and `port`.
    * @returns {object} `{ applied: { enable, host, port } }` snapshot.
    * @throws {ProtocolError} With `invalid_params` when a field is malformed;
    *   peer-construction errors propagate from the factory.
@@ -154,14 +196,15 @@ export function createOscController(options = {}) {
       next.host = params.host;
     }
     if (params.port !== undefined) {
-      if (!Number.isInteger(params.port) || params.port < 1 || params.port > 65535) {
+      const port = params.port;
+      if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535) {
         throw invalid('osc.configure port must be an integer between 1 and 65535.');
       }
-      next.port = params.port;
+      next.port = port;
     }
 
     if (next.enable && !peer) {
-      peer = peerFactory(next.host, next.port);
+      peer = /** @type {OscPeer} */ (peerFactory(next.host, next.port));
     } else if (!next.enable && peer) {
       peer.close?.();
       peer = null;

@@ -94,6 +94,7 @@ export default [
   {
     name: 'baseline cases that require no playing set opt out of audio consent',
     fn() {
+      /** @type {Array<[string, ReadonlyArray<{id: string, no_audio?: boolean, steps: string[]}>, string]>} */
       const baseline = [
         ['scope', scopeCases, 'S002-baseline'],
         ['spectrum', spectrumCases, 'X002-baseline'],

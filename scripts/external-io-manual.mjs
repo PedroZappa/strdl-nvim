@@ -28,6 +28,29 @@ export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/external-io-manual/re
 export const CHECKLIST_VERSION = 'strdl/external-io-manual/1';
 
 /**
+ * Parsed CLI options for the manual walk.
+ *
+ * @typedef {object} WizardOptions
+ * @property {boolean} help - Print help and exit.
+ * @property {boolean} list - List cases grouped by tier.
+ * @property {boolean} run - Run the interactive wizard.
+ * @property {boolean} noLaunch - Record responses without launching a case.
+ * @property {boolean} resume - Skip cases already passed in the latest log.
+ * @property {string|null} only - Case id substring filter.
+ * @property {string|null} tier - Tier id filter.
+ * @property {string|null} results - Explicit JSONL results path.
+ */
+/**
+ * A verdict record appended to the JSONL log.
+ *
+ * @typedef {object} ResultRecord
+ * @property {string} case_id - Case identifier.
+ * @property {string} [title] - Human-readable case title.
+ * @property {string} [tier] - Owning tier id.
+ * @property {string} [status] - Recorded verdict.
+ * @property {string} [note] - Optional note or failure reason.
+ */
+/**
  * Shape of a tier descriptor.
  *
  * @typedef {object} IOTier
@@ -44,9 +67,9 @@ export const TIERS = Object.freeze([
 ]);
 
 /**
- * Shape of one external I/O case.
+ * Fields shared by every external I/O case.
  *
- * @typedef {object} IOCase
+ * @typedef {object} IOCaseBase
  * @property {string} id - Stable identifier used by --only and result logs.
  * @property {string} tier - Owning tier id.
  * @property {number} step - Position inside the tier.
@@ -55,10 +78,29 @@ export const TIERS = Object.freeze([
  * @property {string[]} lines - Strudel source lines for the generated buffer.
  * @property {string[]} steps - Numbered manual verification instructions.
  * @property {string} check - Expected-result summary printed by the wizard.
- * @property {'shell'|'nvim'} launch - How the case is launched.
- * @property {string|null} command - Repeatable shell command for shell cases.
+ */
+/**
+ * A case launched by a repeatable shell command.
+ *
+ * @typedef {IOCaseBase & {launch: 'shell', command: string}} IOShellCase
+ */
+/**
+ * A case launched by opening the generated buffer in Neovim.
+ *
+ * @typedef {IOCaseBase & {launch: 'nvim', command: null}} IONvimCase
+ */
+/**
+ * One external I/O case, discriminated by `launch`.
+ *
+ * @typedef {IOShellCase|IONvimCase} IOCase
+ */
+/**
+ * Read-only list of external I/O cases, as produced by Object.freeze on CASES.
+ *
+ * @typedef {ReadonlyArray<IOCase>} IOCaseList
  */
 /** Frozen case catalog. Complexity increases strictly across the whole walk. */
+/** @type {IOCaseList} */
 export const CASES = Object.freeze([
   {
     id: 'I001-wav-export', tier: 'T1', step: 1, complexity: 1,
@@ -142,7 +184,7 @@ export const CASES = Object.freeze([
  * @see IOCase
  */
 export function render_case_buffer(testCase) {
-  const tier = TIERS.find((item) => item.id === testCase.tier);
+  const tier = /** @type {IOTier} */ (TIERS.find((item) => item.id === testCase.tier));
   const steps = testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`);
   const inNvimCommands = [
     '// Commands to test this buffer inside Neovim:',
@@ -187,7 +229,7 @@ export function render_case_buffer(testCase) {
  * @private
  */
 function print_case(testCase, index, total) {
-  const tier = TIERS.find((item) => item.id === testCase.tier);
+  const tier = /** @type {IOTier} */ (TIERS.find((item) => item.id === testCase.tier));
   process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${blue(`Tier ${testCase.tier} — ${tier.title}`)}: ${cyan(testCase.id)} — ${testCase.title}\n`);
   for (const step of testCase.steps) {
     process.stdout.write(`  ${step}\n`);
@@ -202,11 +244,12 @@ function print_case(testCase, index, total) {
  * and --results. Value-taking flags consume the next argv element.
  *
  * @param {string[]} argv - Arguments after the script name.
- * @returns {object} Parsed options.
+ * @returns {WizardOptions} Parsed options.
  * @throws {Error} On an unknown flag or a missing value.
  * @private
  */
 function parse_args(argv) {
+  /** @type {WizardOptions} */
   const options = {
     help: false, list: false, run: false, noLaunch: false, resume: false,
     only: null, tier: null, results: null,
@@ -302,7 +345,7 @@ export function result_files() {
  * Append one verdict record to a JSONL result log.
  *
  * @param {string} file - Absolute path of the result log.
- * @param {object} record - Verdict fields to append.
+ * @param {ResultRecord} record - Verdict fields to append.
  * @returns {void}
  */
 export function append_result(file, record) {
@@ -312,7 +355,7 @@ export function append_result(file, record) {
 /**
  * Select cases by --only, --tier and --resume.
  *
- * @param {object} options - Parsed CLI options.
+ * @param {WizardOptions} options - Parsed CLI options.
  * @param {Set<string>} [passed=new Set()] - Case ids already passed.
  * @returns {IOCase[]} Selected cases in catalog order.
  * @throws {Error} When no case matches a filter.
@@ -338,7 +381,7 @@ export function select_cases(options, passed = new Set()) {
 /**
  * Print the final verdict summary.
  *
- * @param {object} totals - Counts keyed by pass, fail, skip and note.
+ * @param {Record<string, number>} totals - Counts keyed by pass, fail, skip and note.
  * @param {string[]} failures - Failed case ids.
  * @param {string} resultsFile - Absolute path of the result log.
  * @returns {void}
@@ -359,7 +402,7 @@ function summarize(totals, failures, resultsFile) {
  * appended to the JSONL log; the readline interface and temp directory are
  * closed in a finally block.
  *
- * @param {object} options - Parsed CLI options.
+ * @param {WizardOptions} options - Parsed CLI options.
  * @returns {Promise<void>} Resolves after printing the summary.
  * @throws {Error} When stdin is not a TTY or no case matches a filter.
  * @private
@@ -387,7 +430,9 @@ async function wizard(options) {
 
   const cases = select_cases(options, passed);
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  /** @type {Record<string, string>} */
   const responses = { p: 'pass', pass: 'pass', f: 'fail', fail: 'fail', s: 'skip', skip: 'skip' };
+  /** @type {Record<string, number>} */
   const totals = { pass: 0, fail: 0, skip: 0, note: 0 };
   const failures = [];
   const work_dir = mkdtempSync(join(tmpdir(), 'strdl-external-io-'));

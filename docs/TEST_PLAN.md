@@ -41,6 +41,42 @@ artifacts with no diagnostics suppressed. ADR-0050 is Accepted for an
 part of `make check`, `make verify` or the required matrix, and has not been
 dispatched here; the local 1043-finding baseline is recorded in ADR-0050.
 
+## JavaScript annotation environment (2026-12-17)
+
+`make docs-check` now enforces typed JSDoc in every non-vendored `.js` and
+`.mjs` file: `@param` names and presence, `@returns`, type tokens from the
+`DOCUMENTATION_STYLE.md` vocabulary, and `@module` agreement with the file
+path. Named helpers nested inside other functions are covered too; only
+anonymous callbacks passed inline remain exempt. `tests/helper/doc-comments.test.mjs` gates those rules with inline
+failures-first fixtures. The annotation sweep normalised `*` to `unknown`,
+`Function`/`function` to the `Callable` alias declared in
+`types/js-strdl.d.ts`, and `Object<K,V>` to `Record<K,V>`; see
+`docs/JS_TYPED_ANNOTATIONS_PLAN.md`.
+
+`jsconfig.json` runs TypeScript in check-only JS mode with `strict`,
+`allowJs`, `checkJs` and `noEmit`. After four annotation waves the strict
+baseline reached **zero findings** across all 96 non-vendored JavaScript
+files. `make types-check` is now a prerequisite of `make check` and therefore
+of `make verify` and the required CI matrix; the required job installs the
+pinned type tools from the helper lockfile with
+`npm ci --ignore-scripts --omit=optional` (ADR-0054 amendment). The pinned tools are `typescript@6.0.3` (Apache-2.0, integrity
+`sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==`)
+and `@types/node@22.20.1` (MIT, integrity
+`sha512-EANqOCF9QFyra+4pfxUcX9STKJpCLjMbObVzljIJomAWSnuSIEAvyzEU53GaajbXJEgdh0iEcPL+DGvpUd4k1Q==`),
+recorded in `runtime-helper/package-lock.json`. Local measurement on this
+tree with `tsc -p jsconfig.json` reported **2192 findings in 96 files** before
+the annotation sweep and **2283** after it (`unknown` is intentionally
+stricter than the old `*` token). Four triage waves reduced the count to
+**zero**; the final run exited `0`. These are local observations, not CI
+evidence.
+
+`.github/workflows/test.yml` also has an `advisory-js-types` job behind
+`workflow_dispatch advisory=true` with `continue-on-error`. It installs the
+pinned tools with `npm ci --ignore-scripts --omit=optional` (lockfile integrity
+verification), runs `tsc -p ../jsconfig.json` and prints the finding count. It
+is informational now that `types-check` gates `make verify`; its CI run has
+not yet been dispatched here.
+
 ## Test principles
 
 - Test observable behavior (states, emitted events, buffer/window contents, protocol messages), not internal implementation details.
@@ -1003,8 +1039,8 @@ regeneration is deterministic offline.
   disappearance with `nowrap`. A fresh operator verdict is still required for
   S007.
 - On 2026-12-14 an operator `make sidebar-manual` run recorded 18 pass, 3 fail,
-  0 skip, 0 note, in
-  [`2026-12-14T13-14-37-172Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T13-14-37-172Z.jsonl).
+  0 skip, 0 note, in `2026-12-14T13-14-37-172Z.jsonl` (operator-held; not in the
+  workspace).
   S018-reference-picker lost typed queries: `render()` rewrote the prompt row,
   whose own `TextChanged` fired another render in a loop, and a strict `^> `
   parse reset the query when the first keystroke landed before the prefix. The
@@ -1037,8 +1073,8 @@ regeneration is deterministic offline.
   `NO_COLOR=1 make verify` passed 683/683 checks across 55 specs, docs coverage
   passed 226 files, `git diff --check` was clean, and health was green.
 - On 2026-12-14 a second operator `make sidebar-manual` run recorded 28 pass,
-  2 fail, 0 skip, 5 note, in
-  [`2026-12-14T16-40-28-921Z.jsonl`](../tests/fixtures/sidebar-manual/results/2026-12-14T16-40-28-921Z.jsonl).
+  2 fail, 0 skip, 5 note, in `2026-12-14T16-40-28-921Z.jsonl` (operator-held; not
+  in the workspace).
   S018-reference-picker could fuzzy search but not select: insert-mode
   `<C-i>` typed a literal `i` and the prompt kept focus. Enter now commits the
   filter and leaves the picker open, with normal-mode `j`/`k`, `<CR>` and

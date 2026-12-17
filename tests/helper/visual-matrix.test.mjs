@@ -37,6 +37,13 @@ import {
  * `_animate` is deliberately absent while upstream Pattern.animate is under
  * development; a guard below fails if it returns to the matrix early.
  */
+
+/**
+ * Case shape exported by the matrix generator.
+ *
+ * @typedef {import('../../scripts/visual-matrix.mjs').MatrixCase} MatrixCase
+ */
+
 const EXPECTED_METHODS = [
   '_pianoroll', '_punchcard', '_spiral', '_pitchwheel', '_scope', '_spectrum',
 ];
@@ -63,6 +70,7 @@ export default [
     fn() {
       const cases = buildCases();
       assert.equal(cases.length, 66);
+      /** @type {Record<number, number>} */
       const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
       for (const testCase of cases.filter((item) => item.kind === 'combination')) {
         counts[testCase.size] += 1;
@@ -94,7 +102,7 @@ export default [
     name: 'visual-matrix case buffers carry the case id, steps, and check',
     fn() {
       const cases = buildCases();
-      const testCase = cases.find((item) => item.id === 'C001-pianoroll');
+      const testCase = /** @type {MatrixCase} */ (/** @type {unknown} */ (cases.find((item) => item.id === 'C001-pianoroll')));
       const text = renderCase(testCase);
       assert.ok(text.includes(`CASE ${testCase.id}`), 'case id is shown');
       assert.ok(text.includes('_pianoroll'), 'graphics method is shown');
@@ -104,7 +112,7 @@ export default [
       assert.ok(text.includes(testCase.check), 'check criterion is shown');
       assert.ok(text.includes('docs/VISUAL_MATRIX.md'), 'full matrix is referenced');
 
-      const negative = cases.find((item) => item.id === 'E002-no-widget');
+      const negative = /** @type {MatrixCase} */ (/** @type {unknown} */ (cases.find((item) => item.id === 'E002-no-widget')));
       assert.ok(
         caseSteps(negative).some((step) => step.includes('zero inline images')),
         'negative case gets a zero-image step',
@@ -115,7 +123,7 @@ export default [
     name: 'visual-matrix analyser cases require re-evaluation after audio consent',
     fn() {
       const cases = buildCases();
-      const steps = caseSteps(cases.find((item) => item.id === 'C005-scope'));
+      const steps = caseSteps(/** @type {MatrixCase} */ (/** @type {unknown} */ (cases.find((item) => item.id === 'C005-scope'))));
       const consent = steps.findIndex((step) => step.includes(':StrdlEnableAudio'));
       assert.ok(consent >= 0, 'an analyser case shows the audio grant step');
       assert.ok(
@@ -123,11 +131,11 @@ export default [
         'the grant is followed by a re-evaluation that starts the set',
       );
       assert.ok(
-        renderCase(cases.find((item) => item.id === 'C005-scope')).includes(steps[consent + 1]),
+        renderCase(/** @type {MatrixCase} */ (/** @type {unknown} */ (cases.find((item) => item.id === 'C005-scope')))).includes(steps[consent + 1]),
         'the generated buffer carries the re-evaluation step',
       );
 
-      const plainSteps = caseSteps(cases.find((item) => item.id === 'C001-pianoroll'));
+      const plainSteps = caseSteps(/** @type {MatrixCase} */ (/** @type {unknown} */ (cases.find((item) => item.id === 'C001-pianoroll'))));
       assert.ok(!plainSteps.some((step) => step.includes(':StrdlEnableAudio')), 'no grant step without analysers');
       assert.ok(!plainSteps.some((step) => step.includes(':StrdlEval again')), 'no re-eval step without analysers');
     },

@@ -21,6 +21,35 @@ import {
   triggerIndex,
 } from '../../runtime-helper/public/scope-frame.mjs';
 
+
+/**
+ * Scope settings returned by the option parser.
+ *
+ * @typedef {object} ScopeSettings
+ * @property {boolean} align - Baseline alignment flag.
+ * @property {string} color - Stroke colour.
+ * @property {number} thickness - Stroke width.
+ * @property {number} scale - Vertical scale.
+ * @property {number} pos - Vertical position.
+ * @property {number} trigger - Trigger threshold.
+ * @property {number} width - Canvas width.
+ * @property {number} height - Canvas height.
+ */
+
+/**
+ * Typed alias for the option parser used with non-object input too.
+ *
+ * @type {function(unknown=): ScopeSettings}
+ */
+const readScopeOptions = /** @type {function(unknown=): ScopeSettings} */ (/** @type {unknown} */ (scopeOptions));
+
+/**
+ * Typed alias for the scope painter used with a fake canvas context.
+ *
+ * @type {function(object, object, object=): object}
+ */
+const paintFrame = /** @type {function(object, object, object=): object} */ (/** @type {unknown} */ (paintScope));
+
 /**
  * Build a minimal canvas context that records drawing calls.
  *
@@ -28,11 +57,12 @@ import {
  * a compact tuple to the shared `calls` array, so painting can be asserted
  * without a real canvas or browser. No drawing side effects escape the fake.
  *
- * @returns {{calls: Array<Array<string|number>>, beginPath: function,
- *   moveTo: function, lineTo: function, stroke: function}} Fake context with
- *   its call log.
+ * @returns {{calls: Array<Array<string|number>>, beginPath: Callable,
+ *   moveTo: Callable, lineTo: Callable, stroke: Callable, lineWidth: number,
+ *   strokeStyle: string}} Fake context with its call log.
  */
 function fakeContext() {
+  /** @type {Array<Array<string|number>>} */
   const calls = [];
   return {
     calls,
@@ -40,6 +70,8 @@ function fakeContext() {
     moveTo: (x, y) => calls.push(['moveTo', x, y]),
     lineTo: (x, y) => calls.push(['lineTo', x, y]),
     stroke: () => calls.push(['stroke']),
+    lineWidth: 1,
+    strokeStyle: '#000000',
   };
 }
 
@@ -89,11 +121,11 @@ export default [
   {
     name: 'scope-frame normalizes settings and bounds invalid values',
     fn() {
-      assert.deepEqual(scopeOptions(), {
+      assert.deepEqual(readScopeOptions(), {
         align: true, color: 'white', thickness: 3, scale: 1,
         pos: 0.5, trigger: 0, width: 500, height: 60,
       });
-      const options = scopeOptions({
+      const options = readScopeOptions({
         align: false, color: '#ff0000', thickness: 1.5, scale: -2,
         pos: 4, trigger: Number.NaN, width: 0, height: -10,
       });
@@ -105,8 +137,8 @@ export default [
       assert.equal(options.trigger, SCOPE_DEFAULTS.trigger, 'NaN trigger falls back');
       assert.equal(options.width, 1, 'width is at least one pixel');
       assert.equal(options.height, 1, 'height is at least one pixel');
-      assert.equal(scopeOptions({ color: 42 }).color, 'white', 'non-string colour falls back');
-      assert.equal(scopeOptions(null).pos, SCOPE_DEFAULTS.pos, 'non-table options are safe');
+      assert.equal(readScopeOptions({ color: 42 }).color, 'white', 'non-string colour falls back');
+      assert.equal(readScopeOptions(null).pos, SCOPE_DEFAULTS.pos, 'non-table options are safe');
     },
   },
   {
@@ -182,7 +214,7 @@ export default [
     fn() {
       const geometry = scopeGeometry([0, 0.5, 0], { width: 300, height: 60 });
       const ctx = fakeContext();
-      const meta = paintScope(ctx, geometry, { color: '#00ff00', thickness: 5 });
+      const meta = paintFrame(ctx, geometry, { color: '#00ff00', thickness: 5 });
       assert.equal(ctx.lineWidth, 5);
       assert.equal(ctx.strokeStyle, '#00ff00');
       assert.deepEqual(ctx.calls[0], ['beginPath']);

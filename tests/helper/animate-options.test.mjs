@@ -19,6 +19,14 @@ import {
   stripAnimateCalls,
 } from '../../runtime-helper/public/animate-options.mjs';
 
+/**
+ * Typed alias for the smear parser, which accepts missing source code.
+ *
+ * @type {function(string=): number}
+ */
+const parseSmearValue = /** @type {function(string=): number} */ (/** @type {unknown} */ (parseSmear));
+
+
 export default [
   {
     name: 'animate option defaults and canvas size mirror the hidden widget',
@@ -26,29 +34,29 @@ export default [
       assert.equal(DEFAULT_SMEAR, 0.5);
       assert.equal(ANIMATE_WIDTH, 500);
       assert.equal(ANIMATE_HEIGHT, 60);
-      assert.equal(parseSmear(), DEFAULT_SMEAR, 'missing code uses the upstream default');
-      assert.equal(parseSmear('note("c4")'), DEFAULT_SMEAR, 'no marker uses the default');
-      assert.equal(parseSmear('_animate()'), DEFAULT_SMEAR, 'an empty call uses the default');
-      assert.equal(parseSmear('_animate({ smear: 0.25 })'), 0.25);
+      assert.equal(parseSmearValue(), DEFAULT_SMEAR, 'missing code uses the upstream default');
+      assert.equal(parseSmearValue('note("c4")'), DEFAULT_SMEAR, 'no marker uses the default');
+      assert.equal(parseSmearValue('_animate()'), DEFAULT_SMEAR, 'an empty call uses the default');
+      assert.equal(parseSmearValue('_animate({ smear: 0.25 })'), 0.25);
     },
   },
   {
     name: 'animate smear is bounded and survives formatted option calls',
     fn() {
-      assert.equal(parseSmear('_animate({ smear: 0 })'), 0);
-      assert.equal(parseSmear('_animate({ smear: 1 })'), 1);
-      assert.equal(parseSmear('_animate({ smear: -0.5 })'), 0, 'negative smear is clamped');
-      assert.equal(parseSmear('_animate({ smear: 2 })'), 1, 'oversized smear is clamped');
-      assert.equal(parseSmear('_animate({ smear: "x" })'), DEFAULT_SMEAR,
+      assert.equal(parseSmearValue('_animate({ smear: 0 })'), 0);
+      assert.equal(parseSmearValue('_animate({ smear: 1 })'), 1);
+      assert.equal(parseSmearValue('_animate({ smear: -0.5 })'), 0, 'negative smear is clamped');
+      assert.equal(parseSmearValue('_animate({ smear: 2 })'), 1, 'oversized smear is clamped');
+      assert.equal(parseSmearValue('_animate({ smear: "x" })'), DEFAULT_SMEAR,
         'a non-numeric value falls back');
-      assert.equal(parseSmear('_animate({ smear: 0.5, other: 1 })'), 0.5);
+      assert.equal(parseSmearValue('_animate({ smear: 0.5, other: 1 })'), 0.5);
       const formatted = [
         'note("c4")',
         '  ._animate({',
         '    smear: 0.75,',
         '  })',
       ].join('\n');
-      assert.equal(parseSmear(formatted), 0.75, 'multi-line options are parsed');
+      assert.equal(parseSmearValue(formatted), 0.75, 'multi-line options are parsed');
     },
   },
   {

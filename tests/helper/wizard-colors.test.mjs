@@ -8,6 +8,18 @@
  *
  * @module tests.helper.wizard-colors
  */
+/**
+ * Captured output of a local child-process spawn used by these specs.
+ *
+ * Only the fields asserted by the tests are declared; the child process itself
+ * is a local Node process with no network or visible window.
+ *
+ * @typedef {object} SpawnResult
+ * @property {number|null} status - Exit status reported by `spawnSync`.
+ * @property {string} stdout - Captured standard output.
+ * @property {string} stderr - Captured standard error.
+ */
+
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -37,8 +49,8 @@ const WIZARDS = [
 /**
  * Run a tiny module that paints text with the shared helper.
  *
- * @param {Object<string, string>} env - Environment overrides for the child.
- * @returns {object} Spawn result with captured stdout and status.
+ * @param {Record<string, string>} env - Environment overrides for the child.
+ * @returns {SpawnResult} Spawn result with captured stdout and status.
  */
 function paintInChild(env) {
   const script = `import { bold, paint } from ${HELPER_URL};`
@@ -55,8 +67,8 @@ function paintInChild(env) {
  * Colour environment is cleared unless overridden so an inherited `NO_COLOR`
  * from the test caller cannot make the assertions ambiguous.
  *
- * @param {Object<string, string>} env - Environment overrides for the child.
- * @returns {object} Spawn result with captured stdout and status.
+ * @param {Record<string, string>} env - Environment overrides for the child.
+ * @returns {SpawnResult} Spawn result with captured stdout and status.
  */
 function legendInChild(env) {
   const script = `import { blue, magenta, verdict_keys, verdict_prompt } from ${HELPER_URL};`

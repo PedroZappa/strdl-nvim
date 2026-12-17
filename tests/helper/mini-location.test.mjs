@@ -11,18 +11,34 @@ import assert from 'node:assert/strict';
 
 import { MAX_MINI_LOCATIONS, selectMiniLocation } from '../../runtime-helper/public/mini-location.mjs';
 
+/**
+ * Source location selected for a pattern event.
+ *
+ * @typedef {object} MiniLocation
+ * @property {number} start - Location start offset.
+ * @property {number} end - Location end offset.
+ */
+
+/**
+ * Typed alias for the selector used with deliberately malformed inputs.
+ *
+ * @type {function(unknown, unknown=, unknown=): MiniLocation}
+ */
+const pickMini = /** @type {function(unknown, unknown=, unknown=): MiniLocation} */ (/** @type {unknown} */ (selectMiniLocation));
+
+
 /** Source-range selection cases for pattern events. */
 export default [
   {
     name: 'mini-location selection falls back safely',
     fn() {
-      assert.equal(selectMiniLocation(null, null), null, 'no locations yields null');
-      assert.equal(selectMiniLocation([], [[1, 2]]), null, 'empty locations yields null');
-      assert.equal(selectMiniLocation([{ start: 1, end: 2 }], null).start, 1,
+      assert.equal(pickMini(null, null), null, 'no locations yields null');
+      assert.equal(pickMini([], [[1, 2]]), null, 'empty locations yields null');
+      assert.equal(/** @type {MiniLocation} */ (pickMini([{ start: 1, end: 2 }], null)).start, 1,
         'a single location is returned unchanged');
-      assert.equal(selectMiniLocation([{ start: 4, end: 5 }], []).end, 5,
+      assert.equal(/** @type {MiniLocation} */ (pickMini([{ start: 4, end: 5 }], [])).end, 5,
         'an empty mini list still returns a usable location');
-      assert.equal(selectMiniLocation([{ start: 'x' }, { start: 3, end: 4 }], [[3, 4]]).start, 3,
+      assert.equal(/** @type {MiniLocation} */ (pickMini([{ start: 'x' }, { start: 3, end: 4 }], [[3, 4]])).start, 3,
         'malformed ranges are skipped');
     },
   },
@@ -37,11 +53,11 @@ export default [
         { start: note, end: note + 2 },
       ];
       const miniLocations = [[sample, sample + 3], [note, note + 2]];
-      assert.deepEqual(selectMiniLocation(locations, miniLocations, { source, label: 'c4' }),
+      assert.deepEqual(pickMini(locations, miniLocations, { source, label: 'c4' }),
         locations[1], 'the note token wins over the earlier sample range');
-      assert.deepEqual(selectMiniLocation(locations, null, { source, label: 'c4' }),
+      assert.deepEqual(pickMini(locations, null, { source, label: 'c4' }),
         locations[1], 'the label hint also wins without transpiler ranges');
-      assert.deepEqual(selectMiniLocation(locations, miniLocations, { source, label: 'saw' }),
+      assert.deepEqual(pickMini(locations, miniLocations, { source, label: 'saw' }),
         locations[0], 'a sample-only hap keeps its sample range');
     },
   },
@@ -50,10 +66,10 @@ export default [
     fn() {
       const locations = [{ start: 619, end: 621 }, { start: 632, end: 633 }];
       const miniLocations = [[619, 621], [622, 624], [625, 627], [628, 630], [632, 633]];
-      assert.deepEqual(selectMiniLocation(locations, miniLocations), { start: 619, end: 621 },
+      assert.deepEqual(pickMini(locations, miniLocations), { start: 619, end: 621 },
         'the transpiler range identifies the sounding note');
       const source = ' '.repeat(619) + 'c4' + ' '.repeat(11) + '2';
-      assert.deepEqual(selectMiniLocation(locations, null, { source }), { start: 619, end: 621 },
+      assert.deepEqual(pickMini(locations, null, { source }), { start: 619, end: 621 },
         'a bare repeat count loses to the named note token');
     },
   },
@@ -65,9 +81,9 @@ export default [
       const id = source.indexOf('_scope(') + 7;
       const locations = [{ start: id, end: id + 1 }, { start: note, end: note + 2 }];
       const miniLocations = [[id, id + 1], [note, note + 2]];
-      assert.deepEqual(selectMiniLocation(locations, miniLocations, { source }),
+      assert.deepEqual(pickMini(locations, miniLocations, { source }),
         { start: note, end: note + 2 }, 'the numeric analyser id never takes the mark');
-      assert.deepEqual(selectMiniLocation(locations, null, { source }),
+      assert.deepEqual(pickMini(locations, null, { source }),
         { start: note, end: note + 2 }, 'the fallback also prefers the named note');
     },
   },
@@ -76,29 +92,29 @@ export default [
     fn() {
       const locations = [{ start: 29, end: 33 }, { start: 9, end: 10 }, { start: 34, end: 41 }];
       const miniLocations = [[7, 8], [9, 10], [11, 12]];
-      const chosen = selectMiniLocation(locations, miniLocations);
+      const chosen = pickMini(locations, miniLocations);
       assert.deepEqual(chosen, { start: 9, end: 10 }, 'the colour argument does not win');
       assert.equal(locations[0].start, 29, 'inputs are not mutated');
-      const none = selectMiniLocation([{ start: 29, end: 33 }], miniLocations);
+      const none = pickMini([{ start: 29, end: 33 }], miniLocations);
       assert.deepEqual(none, { start: 29, end: 33 }, 'unmatched haps fall back');
-      const narrow = selectMiniLocation([{ start: 29, end: 33 }, { start: 9, end: 10 }]);
+      const narrow = pickMini([{ start: 29, end: 33 }, { start: 9, end: 10 }]);
       assert.deepEqual(narrow, { start: 9, end: 10 },
         'without mini ranges the narrowest note token beats the colour argument');
-      const tie = selectMiniLocation([{ start: 20, end: 21 }, { start: 9, end: 10 }]);
+      const tie = pickMini([{ start: 20, end: 21 }, { start: 9, end: 10 }]);
       assert.deepEqual(tie, { start: 9, end: 10 }, 'equal widths choose the earliest range');
     },
   },
   {
     name: 'mini-location selection accepts both range shapes and bounds its set',
     fn() {
-      const chosen = selectMiniLocation(
+      const chosen = pickMini(
         [{ start: 2, end: 3 }, { start: 5, end: 6 }],
         [{ start: 5, end: 6 }, null, [NaN, 4]],
       );
       assert.deepEqual(chosen, { start: 5, end: 6 }, 'object and array ranges both match');
       const oversized = Array.from({ length: MAX_MINI_LOCATIONS + 1 }, (_, index) => [index, index + 1]);
       oversized[MAX_MINI_LOCATIONS] = [5000, 5001];
-      const capped = selectMiniLocation(
+      const capped = pickMini(
         [{ start: 7, end: 8 }, { start: 5000, end: 5001 }], oversized,
       );
       assert.deepEqual(capped, { start: 7, end: 8 }, 'a range beyond the cap is not matched');

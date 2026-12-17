@@ -40,6 +40,30 @@ export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/punchcard-parity/resu
 export const CHECKLIST_VERSION = 'strdl/punchcard-parity/1';
 
 /**
+ * Parsed CLI options for the parity walk.
+ *
+ * @typedef {object} WizardOptions
+ * @property {boolean} help - Print help and exit.
+ * @property {boolean} list - List cases grouped by tier.
+ * @property {boolean} run - Run the interactive wizard.
+ * @property {boolean} noLaunch - Record responses without opening Neovim.
+ * @property {boolean} resume - Skip cases already passed in the latest log.
+ * @property {string|null} only - Case id substring filter.
+ * @property {string|null} tier - Tier id filter.
+ * @property {boolean} stress - Shorthand for the STRESS tier.
+ * @property {string|null} results - Explicit JSONL results path.
+ */
+/**
+ * A verdict record appended to the JSONL log.
+ *
+ * @typedef {object} ResultRecord
+ * @property {string} case_id - Case identifier.
+ * @property {string} [title] - Human-readable case title.
+ * @property {string} [tier] - Owning tier id.
+ * @property {string} [status] - Recorded verdict.
+ * @property {string} [note] - Optional note or failure reason.
+ */
+/**
  * Shape of a tier descriptor in TIERS.
  *
  * @typedef {object} ParityTier
@@ -111,6 +135,11 @@ const card = (options) => (options ? `._punchcard(${options})` : '._punchcard()'
  * Authored cases progress from a baseline frame through documented no-ops,
  * combinations, multiple widgets, lifecycle and stress. The complexity field
  * increases strictly so the human walk escalates.
+ */
+/**
+ * Read-only list of parity cases, as produced by Object.freeze on CASES.
+ *
+ * @typedef {ReadonlyArray<ParityCase>} ParityCaseList
  */
 export const CASES = Object.freeze([
   {
@@ -444,7 +473,7 @@ export const CASES = Object.freeze([
  * @see ParityCase
  */
 export function render_case_buffer(testCase) {
-  const tier = TIERS.find((item) => item.id === testCase.tier);
+  const tier = /** @type {ParityTier} */ (TIERS.find((item) => item.id === testCase.tier));
   const steps = testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`);
   return [
     ...testCase.lines,
@@ -487,7 +516,7 @@ export function render_case_buffer(testCase) {
  * @private
  */
 function print_case(testCase, index, total) {
-  const tier = TIERS.find((item) => item.id === testCase.tier);
+  const tier = /** @type {ParityTier} */ (TIERS.find((item) => item.id === testCase.tier));
   process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${blue(`Tier ${testCase.tier} — ${tier.title}`)}: ${cyan(testCase.id)} — ${testCase.title}\n`);
   for (const step of testCase.steps) process.stdout.write(`  ${step}\n`);
   process.stdout.write(`  ${yellow('CHECK:')} ${testCase.check}\n`);
@@ -501,11 +530,12 @@ function print_case(testCase, index, total) {
  * element; an unknown flag or a missing value throws.
  *
  * @param {string[]} argv - Arguments after the script name.
- * @returns {object} Options with boolean flags and nullable string values.
+ * @returns {WizardOptions} Options with boolean flags and nullable string values.
  * @throws {Error} On an unknown option or a missing --only/--tier/--results value.
  * @private
  */
 function parse_args(argv) {
+  /** @type {WizardOptions} */
   const options = {
     help: false, list: false, run: false, noLaunch: false, resume: false,
     only: null, tier: null, stress: false, results: null,
@@ -614,7 +644,7 @@ export function result_files() {
  * so they take precedence over the defaults.
  *
  * @param {string} file - Absolute path of the JSONL log.
- * @param {object} record - Result fields such as `case_id`, `status` and `note`.
+ * @param {ResultRecord} record - Result fields such as `case_id`, `status` and `note`.
  * @returns {void}
  */
 export function append_result(file, record) {
@@ -629,16 +659,17 @@ export function append_result(file, record) {
  * otherwise --tier/--stress filters by tier; otherwise, when --resume is set,
  * ids already recorded as pass are removed. Only one filter branch applies.
  *
- * @param {object} options - Parsed CLI options.
+ * @param {WizardOptions} options - Parsed CLI options.
  * @param {Set<string>} [passed=new Set()] - Case ids already marked pass.
- * @returns {ParityCase[]} Cases to walk.
+ * @returns {ParityCaseList} Cases to walk.
  * @throws {Error} If --only or --tier matches no case.
  */
 export function select_cases(options, passed = new Set()) {
   let cases = CASES;
   if (options.only) {
-    cases = cases.filter((testCase) => testCase.id.includes(options.only));
-    if (cases.length === 0) throw new Error(`no case matches --only ${options.only}`);
+    const only = options.only;
+    cases = cases.filter((testCase) => testCase.id.includes(only));
+    if (cases.length === 0) throw new Error(`no case matches --only ${only}`);
   } else if (options.tier || options.stress) {
     const tier = options.stress ? 'STRESS' : options.tier;
     cases = cases.filter((testCase) => testCase.tier === tier);
@@ -652,7 +683,7 @@ export function select_cases(options, passed = new Set()) {
 /**
  * Print pass/fail/skip/note totals, failures and the results path to stdout.
  *
- * @param {{pass: number, fail: number, skip: number, note: number}} totals - Response counts.
+ * @param {Record<string, number>} totals - Response counts.
  * @param {string[]} failures - Case ids that failed, in walk order.
  * @param {string} resultsFile - Path where the results were saved.
  * @returns {void}
@@ -674,7 +705,7 @@ function summarize(totals, failures, resultsFile) {
  * log; the readline interface and temp directory are closed in a finally block.
  * Quitting early returns the summary for responses recorded so far.
  *
- * @param {object} options - Parsed CLI options.
+ * @param {WizardOptions} options - Parsed CLI options.
  * @returns {Promise<void>} Resolves after printing the summary.
  * @throws {Error} When stdin is not a TTY or no case matches a filter.
  * @private
@@ -702,7 +733,9 @@ async function wizard(options) {
 
   const cases = select_cases(options, passed);
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  /** @type {Record<string, string>} */
   const responses = { p: 'pass', pass: 'pass', f: 'fail', fail: 'fail', s: 'skip', skip: 'skip' };
+  /** @type {Record<string, number>} */
   const totals = { pass: 0, fail: 0, skip: 0, note: 0 };
   const failures = [];
   const work_dir = mkdtempSync(join(tmpdir(), 'strdl-punchcard-parity-'));
@@ -717,6 +750,11 @@ async function wizard(options) {
     for (const [index, testCase] of cases.entries()) {
       const file = join(work_dir, `${testCase.id}.strudel`);
       writeFileSync(file, render_case_buffer(testCase));
+      /**
+       * Relaunch the current case after a verdict.
+       * @param {boolean} [initial=false] - Whether this is the first launch.
+       * @returns {void} Nothing; restarts the session or records a skip.
+       */
       const relaunch_case = (initial = false) => {
         if (options.noLaunch) {
           if (!initial) {

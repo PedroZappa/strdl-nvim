@@ -11,6 +11,18 @@
  *
  * @module tests.helper.multi-call-wizard
  */
+/**
+ * Captured output of a local child-process spawn used by these specs.
+ *
+ * Only the fields asserted by the tests are declared; the child process itself
+ * is a local Node process with no network or visible window.
+ *
+ * @typedef {object} SpawnResult
+ * @property {number|null} status - Exit status reported by `spawnSync`.
+ * @property {string} stdout - Captured standard output.
+ * @property {string} stderr - Captured standard error.
+ */
+
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -37,6 +49,29 @@ import {
 //          :checkhealth strdl    inspect runtime and visual state
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/MULTI_CALL_MANUAL.md (opt-in; never part of make check/verify).
+
+/**
+ * Manual parity case returned by the case selector.
+ *
+ * Only fields read by this spec are declared; the catalog may carry more.
+ *
+ * @typedef {object} ParityCase
+ * @property {string} id - Stable case identifier.
+ * @property {string[]} lines - Pattern lines shown in the rendered buffer.
+ * @property {string[]} steps - Manual check steps.
+ * @property {string} tier - Complexity tier.
+ * @property {number} complexity - Tier complexity annotation.
+ * @property {string[]} keys - Evaluated call keys, where applicable.
+ * @property {string} check - Expected check criterion.
+ */
+
+/**
+ * Typed alias for the case selector, which accepts partial filter tables.
+ *
+ * @type {function(object=, object=): Array<ParityCase>}
+ */
+const selectCases = /** @type {function(object=, object=): Array<ParityCase>} */ (/** @type {unknown} */ (select_cases));
+
 export default [
   {
     name: 'multi-call-wizard catalog escalates through tiers and ends in stress',
@@ -91,12 +126,12 @@ export default [
         assert.doesNotMatch(code, /_animate\(/, `${testCase.id} keeps deferred _animate out`);
       }
 
-      const same = CASES.find((item) => item.id === 'M001-two-pianoroll');
+      const same = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'M001-two-pianoroll')));
       assert.deepEqual(same.keys, ['_pianoroll:0', '_pianoroll:1'],
         'same-kind calls get distinct occurrence keys');
-      const nested = CASES.find((item) => item.id === 'M023-nested-add');
+      const nested = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'M023-nested-add')));
       assert.ok(nested.lines[0].includes('.add('), 'nested call case is covered');
-      const stress = CASES.find((item) => item.id === 'M051-five-calls');
+      const stress = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'M051-five-calls')));
       assert.equal(stress.keys.length, 5, 'maximum call count is covered');
     },
   },
@@ -157,25 +192,25 @@ export default [
   {
     name: 'multi-call-wizard filters select tiers, stress and resumed cases',
     fn() {
-      assert.equal(select_cases({}).length, CASES.length);
+      assert.equal(selectCases({}).length, CASES.length);
       assert.deepEqual(
-        select_cases({ tier: 'T1' }).map((item) => item.id),
+        selectCases({ tier: 'T1' }).map((item) => item.id),
         ['M001-two-pianoroll', 'M002-two-punchcard'],
       );
       assert.deepEqual(
-        select_cases({ stress: true }).map((item) => item.id),
+        selectCases({ stress: true }).map((item) => item.id),
         CASES.filter((item) => item.tier === 'STRESS').map((item) => item.id),
       );
       assert.deepEqual(
-        select_cases({ only: 'two-pianoroll' }).map((item) => item.id),
+        selectCases({ only: 'two-pianoroll' }).map((item) => item.id),
         ['M001-two-pianoroll'],
       );
       const passed = new Set(['M001-two-pianoroll', 'M050-four-calls']);
-      const resumed = select_cases({ resume: true }, passed);
+      const resumed = selectCases({ resume: true }, passed);
       assert.equal(resumed.length, CASES.length - passed.size);
       assert.ok(!resumed.some((item) => passed.has(item.id)));
-      assert.throws(() => select_cases({ tier: 'UNKNOWN' }), /no case matches/);
-      assert.throws(() => select_cases({ only: 'missing' }), /no case matches/);
+      assert.throws(() => selectCases({ tier: 'UNKNOWN' }), /no case matches/);
+      assert.throws(() => selectCases({ only: 'missing' }), /no case matches/);
     },
   },
   {
@@ -185,7 +220,7 @@ export default [
        * Run the wizard script synchronously with the given CLI arguments.
        *
        * @param {string[]} args - Arguments for `scripts/multi-call-wizard.mjs`.
-       * @returns {object} `spawnSync` result with `status`, `stdout` and
+       * @returns {SpawnResult} `spawnSync` result with `status`, `stdout` and
        *   `stderr`.
        */
       const run = (args) => spawnSync(process.execPath,

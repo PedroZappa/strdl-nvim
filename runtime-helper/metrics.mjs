@@ -10,6 +10,27 @@
  */
 
 /**
+ * Integer counter table keyed by metric outcome.
+ *
+ * @typedef {Record<string, number>} Counter
+ */
+
+/**
+ * Metrics collector returned by createMetrics().
+ *
+ * @typedef {object} MetricsCollector
+ * @property {object} budgets - Effective advisory budgets.
+ * @property {() => number} now - Monotonic timestamp source.
+ * @property {Callable} recordEvalTrigger - Count an evaluation trigger.
+ * @property {Callable} recordEval - Record an evaluation outcome.
+ * @property {Callable} recordFrame - Record a frame outcome.
+ * @property {Callable} recordEvent - Record an event action.
+ * @property {Callable} recordControl - Record a control action.
+ * @property {() => object} snapshot - Produce an advisory snapshot.
+ * @property {Callable} reset - Reset counters and samples.
+ */
+
+/**
  * Schema tag included in every metrics snapshot.
  */
 export const METRICS_VERSION = 'strdl/metrics/1';
@@ -22,7 +43,7 @@ const MAX_SAMPLES = 128;
 /**
  * Test whether a value is a finite numeric primitive.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True only for finite numbers; NaN and Infinity are false.
  * @private
  */
@@ -34,11 +55,12 @@ function isFiniteNumber(value) {
  * Create a fresh counter with shared timing fields and named outcome fields.
  *
  * @param {string[]} fields - Additional integer outcome keys to initialise.
- * @returns {object} Counter with count/total_ms/max_ms/budget_exceeded and each
+ * @returns {Counter} Counter with count/total_ms/max_ms/budget_exceeded and each
  *   named field set to zero.
  * @private
  */
 function newCounter(fields) {
+  /** @type {Counter} */
   const counter = { count: 0, total_ms: 0, max_ms: 0, budget_exceeded: 0 };
   for (const field of fields) {
     counter[field] = 0;
@@ -53,7 +75,7 @@ function newCounter(fields) {
  * MAX_SAMPLES with oldest values discarded. A duration strictly above a finite
  * budget increments `budget_exceeded`.
  *
- * @param {object} counter - Counter to update.
+ * @param {Counter} counter - Counter to update.
  * @param {number[]} samples - Bounded duration sample buffer for this counter.
  * @param {number} duration - Milliseconds to record.
  * @param {number} [budget] - Optional advisory budget in milliseconds.
@@ -67,7 +89,7 @@ function recordDuration(counter, samples, duration, budget) {
   counter.count += 1;
   counter.total_ms += duration;
   counter.max_ms = Math.max(counter.max_ms, duration);
-  if (isFiniteNumber(budget) && duration > budget) {
+  if (budget !== undefined && isFiniteNumber(budget) && duration > budget) {
     counter.budget_exceeded += 1;
   }
   samples.push(duration);
@@ -82,11 +104,12 @@ function recordDuration(counter, samples, duration, budget) {
  * The average is zero when no durations were recorded. The original counter is
  * not modified.
  *
- * @param {object} counter - Counter to copy.
- * @returns {object} Snapshot with all fields plus `avg_ms`.
+ * @param {Counter} counter - Counter to copy.
+ * @returns {Counter} Snapshot with all fields plus `avg_ms`.
  * @private
  */
 function copyCounter(counter) {
+  /** @type {Counter} */
   const copy = { ...counter };
   copy.avg_ms = counter.count > 0 ? counter.total_ms / counter.count : 0;
   return copy;
@@ -118,8 +141,8 @@ export function now() {
  * @param {number} [options.frameBudgetMs=4] - Advisory frame budget (ms).
  * @param {boolean} [options.trackMetrics=true] - Set false to skip budget
  *   exceedance tracking.
- * @returns {object} Collector exposing recorders, `now()`, `snapshot()` and
- *   `reset()`.
+ * @returns {MetricsCollector} Collector exposing recorders, `now()`,
+ *   `snapshot()` and `reset()`.
  */
 export function createMetrics(options = {}) {
   const budgets = {

@@ -21,17 +21,69 @@
  */
 
 /**
+ * Provenance meta attached to scope geometry.
+ *
+ * `paintScope()` returns it unchanged so the hidden page can describe the frame.
+ *
+ * @typedef {object} ScopeMeta
+ * @property {number} samples - Number of analyser samples converted.
+ * @property {number} segments - Number of stroked line segments.
+ * @property {number} start - Sample index where drawing begins.
+ * @property {boolean} baseline - Whether a flat baseline was substituted.
+ * @property {string|null} reason - Baseline reason, or null for real samples.
+ */
+
+/**
  * Geometry plus provenance meta returned by scopeGeometry().
  *
- * The `meta` object reports whether a baseline frame was substituted and why;
- * paintScope() returns it unchanged so the hidden page can describe the frame.
+ * The `meta` object reports whether a baseline frame was substituted and why.
  *
  * @typedef {object} ScopeGeometry
  * @property {number} width - Canvas width in pixels.
  * @property {number} height - Canvas height in pixels.
  * @property {number} start - Sample index where drawing begins.
  * @property {ScopePoint[]} points - Points to connect with stroked lines.
- * @property {object} meta - Baseline/segments/reason provenance.
+ * @property {ScopeMeta} meta - Baseline/segments/reason provenance.
+ */
+
+/**
+ * User options accepted by `_scope`; values are coerced or type-checked.
+ *
+ * @typedef {object} ScopeOptions
+ * @property {unknown} [align] - Disable explicit alignment only when false.
+ * @property {unknown} [color] - Non-empty stroke colour.
+ * @property {unknown} [thickness] - Stroke width, at least one.
+ * @property {unknown} [scale] - Vertical scale, at least zero.
+ * @property {unknown} [pos] - Baseline position in [0, 1].
+ * @property {unknown} [trigger] - Falling-crossing threshold.
+ * @property {unknown} [width] - Canvas width in pixels.
+ * @property {unknown} [height] - Canvas height in pixels.
+ */
+
+/**
+ * Validated settings used by the scope painter.
+ *
+ * @typedef {object} ScopeSettings
+ * @property {boolean} align - Whether alignment is enabled.
+ * @property {string} color - Stroke colour.
+ * @property {number} thickness - Stroke width in pixels.
+ * @property {number} scale - Vertical scale.
+ * @property {number} pos - Baseline position in [0, 1].
+ * @property {number} trigger - Falling-crossing threshold.
+ * @property {number} width - Canvas width in pixels.
+ * @property {number} height - Canvas height in pixels.
+ */
+
+/**
+ * Minimal canvas context needed to stroke scope geometry.
+ *
+ * @typedef {object} StrokeContext
+ * @property {number} lineWidth - Stroke width assigned by paintScope().
+ * @property {string} strokeStyle - Stroke colour assigned by paintScope().
+ * @property {Callable} beginPath - Start a new path.
+ * @property {Callable} moveTo - Move the pen to a point.
+ * @property {Callable} lineTo - Draw a segment to a point.
+ * @property {Callable} stroke - Stroke the current path.
  */
 // Pure helpers for the inline _scope widget. The hidden page draws its own
 // offscreen canvas frame instead of relying on Pattern.prototype.draw's
@@ -96,6 +148,7 @@ const ANALYSER_METHODS = ['_scope', '_spectrum'];
  * @see findCalls
  */
 export function assignAnalyserIds(code) {
+  /** @type {Record<string, number>} */
   const counts = {};
   const edits = findCalls(code, ANALYSER_METHODS).map((call) => {
     const index = counts[call.name] || 0;
@@ -175,8 +228,9 @@ function clamp(value, min, max) {
  * bounded to at least 1 pixel (defaults 500 and 60). Invalid numeric values
  * fall back to SCOPE_DEFAULTS via finiteOr().
  *
- * @param {object} [options={}] - User option table for `_scope`.
- * @returns {object} Fresh normalized settings including `width` and `height`.
+ * @param {ScopeOptions} [options={}] - User option table for `_scope`.
+ * @returns {ScopeSettings} Fresh normalized settings including `width` and
+ *   `height`.
  */
 export function scopeOptions(options = {}) {
   const source = options && typeof options === 'object' ? options : {};
@@ -239,7 +293,7 @@ export function triggerIndex(samples, trigger, align) {
  * the trigger index.
  *
  * @param {any} samples - Indexed analyser samples, or another value.
- * @param {object} [options={}] - User option table for `_scope`.
+ * @param {ScopeOptions} [options={}] - User option table for `_scope`.
  * @returns {ScopeGeometry} Geometry and meta for the hidden page to paint.
  */
 export function scopeGeometry(samples, options = {}) {
@@ -298,11 +352,11 @@ export function scopeGeometry(samples, options = {}) {
  * strokeStyle/lineWidth are needed, so a fake context suffices in the gate.
  * The caller retains ownership of both `ctx` and `geometry`.
  *
- * @param {object} ctx - Canvas 2D context (or a compatible fake).
+ * @param {StrokeContext} ctx - Canvas 2D context (or a compatible fake).
  * @param {ScopeGeometry} geometry - Geometry produced by scopeGeometry().
- * @param {object} [options={}] - User option table; only stroke style and
+ * @param {ScopeOptions} [options={}] - User option table; only stroke style and
  *   thickness are read.
- * @returns {object} The geometry's `meta` object, including baseline reason.
+ * @returns {ScopeMeta} The geometry's `meta` object, including baseline reason.
  */
 export function paintScope(ctx, geometry, options = {}) {
   const settings = scopeOptions(options);

@@ -1,7 +1,7 @@
 /**
  * Gating specs for helper I/O: exports, OSC/MIDI gates and audio knobs.
  *
- * Drives `createDispatcher()` and `handleLine()` with a fake engine, fake OSC
+ * Drives `makeDispatcher()` and `handleLine()` with a fake engine, fake OSC
  * and MIDI peers and temporary directories. Covers capability advertisement,
  * opt-in export paths, RIFF/WAV byte output and path containment, event-log
  * redaction, and version-dependent audio settings. All I/O is local and
@@ -17,6 +17,86 @@ import path from 'node:path';
 import { createDispatcher, handleLine } from '../../runtime-helper/index.mjs';
 import { request, serialize } from '../../runtime-helper/protocol.mjs';
 import { createOscPeer } from '../harness/osc_peer.mjs';
+
+/**
+ * Recording fake engine used by the I/O specs.
+ *
+ * @typedef {object} IoEngine
+ * @property {Array<{method: string, options: object}>} calls - Recorded method calls.
+ * @property {object[]} audioApplied - Audio option tables received by the engine.
+ * @property {number} reinitCount - Audio reinitialisation count.
+ * @property {Callable} configureAudio - Apply audio options.
+ * @property {Callable} renderPatternAudio - Render one pattern to WAV bytes.
+ * @property {Callable} initAudio - Reinitialise audio.
+ * @property {Callable} logs - Read engine logs.
+ * @property {Callable} stop - Stop the current set.
+ * @property {Callable} pause - Pause the current set.
+ * @property {Callable} hush - Hush the current set.
+ * @property {Callable} tempo - Change tempo.
+ * @property {Callable} mute - Change mute state.
+ * @property {Callable} close - Close the engine.
+ */
+
+/**
+ * Recording fake MIDI peer.
+ *
+ * @typedef {object} MidiPeer
+ * @property {Array<{enable: boolean}>} requests - Configuration requests received by the peer.
+ * @property {Callable} configure - Configure the peer.
+ */
+
+/**
+ * Capabilities advertised by the hello response.
+ *
+ * @typedef {object} IoCapabilities
+ * @property {string[]} export - Advertised export formats.
+ * @property {boolean} osc - Whether OSC is enabled.
+ * @property {boolean} midi - Whether MIDI is enabled.
+ */
+
+/**
+ * Success payload carried by I/O responses.
+ *
+ * @typedef {object} IoResult
+ * @property {IoCapabilities} capabilities - Hello capabilities.
+ * @property {{applied: object, ignored: string[]}} audio - Applied and ignored audio knobs.
+ * @property {boolean} audio_reinitialized - Whether audio was reinitialised.
+ * @property {number} count - Event-log entry count.
+ */
+
+/**
+ * Response envelope collected from `handleLine()`.
+ *
+ * @typedef {object} Envelope
+ * @property {number} id - Request id.
+ * @property {boolean} ok - Success flag.
+ * @property {IoResult} result - Success payload.
+ * @property {{code: string}} error - Failure payload.
+ */
+
+/**
+ * Dispatcher created by the hidden runtime helper.
+ *
+ * @typedef {object} IoDispatcher
+ * @property {Callable} close - Stop the dispatcher.
+ */
+
+/**
+ * Dispatcher handle exposed by `dispatcherFor()`.
+ *
+ * @typedef {object} DispatcherHandle
+ * @property {IoDispatcher} dispatcher - Dispatcher passed to `handleLine()`.
+ * @property {Array<Envelope>} emitted - Collected response envelopes.
+ * @property {Callable} close - Close callback.
+ */
+
+/**
+ * Typed alias for the dispatcher factory used by these specs.
+ *
+ * @type {function(object): IoDispatcher}
+ */
+const makeDispatcher = /** @type {function(object): IoDispatcher} */ (/** @type {unknown} */ (createDispatcher));
+
 
 /**
  * Build a minimal PCM WAV payload with a valid 44-byte header.
@@ -53,7 +133,7 @@ function wavBytes() {
  * reinitialisations. The remaining transport methods are no-ops that satisfy
  * the engine surface; no browser or audio work is performed.
  *
- * @returns {object} Fake engine exposing `calls`, `audioApplied`,
+ * @returns {IoEngine} Fake engine exposing `calls`, `audioApplied`,
  *   `reinitCount` and the engine method surface.
  */
 function makeEngine() {
@@ -61,11 +141,11 @@ function makeEngine() {
     calls: [],
     audioApplied: [],
     reinitCount: 0,
-    async configureAudio(options) {
+    async configureAudio(/** @type {object} */ options) {
       this.audioApplied.push(options);
       return { applied: { ...options } };
     },
-    async renderPatternAudio(options) {
+    async renderPatternAudio(/** @type {object} */ options) {
       this.calls.push({ method: 'renderPatternAudio', options });
       return wavBytes();
     },
@@ -90,12 +170,12 @@ function makeEngine() {
  * `configure()` reports `applied: true` only for a literal `enable: true`, so
  * specs can verify the helper's enable gate without a real MIDI device.
  *
- * @returns {object} Fake peer with a `requests` array and a `configure` method.
+ * @returns {MidiPeer} Fake peer with a `requests` array and a `configure` method.
  */
 function makeMidiPeer() {
   return {
     requests: [],
-    configure(options) {
+    configure(/** @type {{enable: boolean}} */ options) {
       this.requests.push(options);
       return { applied: options.enable === true };
     },
@@ -109,18 +189,19 @@ function makeMidiPeer() {
  * `options.engine` when present. Caller options are spread before `emit`, so
  * the collector always captures the dispatcher's real output envelopes.
  *
- * @param {object} [options={}] - `createDispatcher()` overrides such as
+ * @param {object} [options={}] - `makeDispatcher()` overrides such as
  *   `engine`, `io`, `oscPeer`, `midiPeer` and `strudelPackages`.
- * @returns {{dispatcher: object, emitted: object[], close: function}} Handle
+ * @returns {DispatcherHandle} Handle
  *   with the dispatcher, collected envelopes and a close callback.
  */
 function dispatcherFor(options = {}) {
+  /** @type {Array<Envelope>} */
   const emitted = [];
-  const dispatcher = createDispatcher({
+  const dispatcher = makeDispatcher({
     chromiumVersionResolver: async () => 'fake-chromium',
-    engineFactory: async () => options.engine || makeEngine(),
+    engineFactory: async () => /** @type {{engine?: IoEngine}} */ (options).engine || makeEngine(),
     ...options,
-    emit: (message) => emitted.push(message),
+    emit: (/** @type {Envelope} */ message) => emitted.push(message),
   });
   return {
     dispatcher,
@@ -136,15 +217,15 @@ function dispatcherFor(options = {}) {
  * it and returns the envelope with the matching `id` and a boolean `ok`. A
  * missing response fails the current spec instead of returning `undefined`.
  *
- * @param {object} handle - Handle returned by `dispatcherFor()`.
+ * @param {DispatcherHandle} handle - Handle returned by `dispatcherFor()`.
  * @param {number} id - Request identifier to match.
  * @param {string} method - Dispatcher method name.
  * @param {object} [params={}] - JSON-serialisable request parameters.
- * @returns {Promise<object>} The matching response envelope.
+ * @returns {Promise<Envelope>} The matching response envelope.
  */
 async function call(handle, id, method, params = {}) {
   handle.emitted.length = 0;
-  await handleLine(serialize(request(id, method, params)), handle.dispatcher, (message) => handle.emitted.push(message));
+  await handleLine(serialize(request(id, method, params)), handle.dispatcher, (/** @type {Envelope} */ message) => handle.emitted.push(message));
   const response = handle.emitted.find((message) => message.id === id && typeof message.ok === 'boolean');
   assert.ok(response, `no response for ${method}`);
   return response;
@@ -157,7 +238,7 @@ async function call(handle, id, method, params = {}) {
  * asserting both replies succeed so each spec starts from a connected
  * dispatcher with no browser launch.
  *
- * @param {object} handle - Handle returned by `dispatcherFor()`.
+ * @param {DispatcherHandle} handle - Handle returned by `dispatcherFor()`.
  * @returns {Promise<void>} Resolves once the dispatcher is connected.
  */
 async function ready(handle) {

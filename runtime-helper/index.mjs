@@ -11,6 +11,174 @@
  * @module strdl-helper/index
  */
 
+/**
+ * Normalised runtime IO configuration.
+ *
+ * @typedef {object} NormalizedIo
+ * @property {{dir: string, wav: boolean, png: boolean, events: boolean}} export
+ * @property {{enable: boolean, host: string, port: number}} osc
+ * @property {{enable: boolean}} midi
+ */
+
+/**
+ * Request envelope routed through the dispatcher.
+ *
+ * @typedef {object} RequestEnvelope
+ * @property {number} id - Request identifier.
+ * @property {string} method - Method name.
+ * @property {Record<string, unknown>} [params] - Method parameters.
+ */
+
+/**
+ * Queued or active evaluation entry.
+ *
+ * @typedef {object} EvalEntry
+ * @property {RequestEnvelope} request - Request awaiting a response.
+ * @property {Callable} resolve - Settles the caller's promise.
+ * @property {boolean} stale - Whether a newer request superseded this entry.
+ */
+
+/**
+ * Browser handle owned by a connected dispatcher.
+ *
+ * @typedef {object} SessionPage
+ * @property {Callable} evaluate - Evaluate a function in page context.
+ * @property {Callable} [on] - Register a page event listener.
+ * @property {Callable} [off] - Remove a page event listener.
+ * @property {Callable} [exposeFunction] - Bind a function into the page.
+ * @property {Callable} [addInitScript] - Install a page init script.
+ * @property {Callable} [removeExposedFunction] - Remove a page binding.
+ */
+
+/**
+ * Browser handle owned by a connected dispatcher.
+ *
+ * @typedef {object} SessionBrowser
+ * @property {SessionPage} page - Navigated hidden page.
+ * @property {() => Promise<string>} [version] - Chromium version probe.
+ * @property {Callable} close - Close the browser.
+ */
+
+/**
+ * Engine handle used by the dispatcher.
+ *
+ * @typedef {object} SessionEngine
+ * @property {(code: string, meta: object) => Promise<object>} evaluate -
+ *   Evaluate source text.
+ * @property {(source: string, view: string, options: object) => Promise<object|null>}
+ *   [captureFrame] - Capture a visual frame.
+ * @property {(source: string, view: string, options: object) => Promise<object|null>}
+ *   [patternEvents] - Read native events.
+ * @property {(options: object) => Promise<object>} [configureAudio] - Apply
+ *   audio knobs.
+ * @property {(options: object) => Promise<object>} [configureMidi] - Apply MIDI
+ *   knobs.
+ * @property {(options?: object) => Promise<object>} [initAudio] - Initialise
+ *   audio after consent.
+ * @property {() => Promise<object>} attach - Re-enable the transport.
+ * @property {() => void} [detach] - Detach the transport.
+ * @property {() => Promise<object>} [close] - Mark the transport closed.
+ * @property {() => Promise<unknown>} logs - Read log entries.
+ * @property {() => Promise<object>} stop - Stop the pattern.
+ * @property {() => Promise<object>} pause - Pause the pattern.
+ * @property {() => Promise<object>} hush - Silence patterns.
+ * @property {(bpm: number) => Promise<object>} tempo - Set the tempo.
+ * @property {(state: boolean) => Promise<object>} mute - Set mute state.
+ */
+
+/**
+ * Visual controller surface used by the dispatcher.
+ *
+ * @typedef {object} SessionVisual
+ * @property {(params: object) => object} configure - Apply visual
+ *   configuration.
+ * @property {(params: object) => object} start - Start a visual stream.
+ * @property {(params: object) => object} stop - Stop a visual stream.
+ * @property {(params: object) => object} visibility - Apply stream visibility.
+ * @property {() => object} status - Read visual status.
+ * @property {(params: object) => Promise<object>} snapshot - Write a PNG
+ *   snapshot.
+ * @property {() => void} resume - Resume streams after connect.
+ * @property {() => void} pause - Pause streams after disconnect.
+ * @property {() => void} close - Release visual resources.
+ * @property {() => object} getConfig - Read applied configuration.
+ */
+
+/**
+ * Export controller surface used by the dispatcher.
+ *
+ * @typedef {object} SessionExporter
+ * @property {(params: object, context: object) => Promise<object>} wav - Render
+ *   and write WAV audio.
+ * @property {(params: object, context: object) => Promise<object>} png - Write a
+ *   PNG snapshot.
+ * @property {(params: object) => Promise<object>} events - Write the JSONL event
+ *   log.
+ */
+
+/**
+ * OSC controller surface used by the dispatcher.
+ *
+ * @typedef {object} SessionOsc
+ * @property {(params: object) => object} configure - Apply OSC settings.
+ * @property {() => void} close - Close the peer.
+ */
+
+/**
+ * MIDI controller surface used by the dispatcher.
+ *
+ * @typedef {object} SessionMidi
+ * @property {(params: object) => object} configure - Apply MIDI settings.
+ * @property {() => void} close - Close the peer.
+ */
+
+/**
+ * Audio gate snapshot reported in status and hello results.
+ *
+ * @typedef {object} AudioGate
+ * @property {Record<string, unknown>} applied - Knobs applied this request.
+ * @property {string[]} ignored - Knobs skipped for version reasons.
+ */
+
+/**
+ * Options accepted by createDispatcher().
+ *
+ * @typedef {object} DispatcherOptions
+ * @property {string} [session] - Session identifier.
+ * @property {Callable} [emit] - Envelope sink; defaults to a no-op.
+ * @property {unknown} [io] - Initial IO configuration.
+ * @property {{record: Callable, write: Callable, size: number}} [eventLog] -
+ *   Shared event log to reuse.
+ * @property {unknown} [event_log_max_entries] - Event-log capacity.
+ * @property {Callable} [engineFactory] - Test seam for engine creation.
+ * @property {Callable} [browserFactory] - Test seam for browser creation.
+ * @property {Callable} [oscPeerFactory] - Test seam for OSC peers.
+ * @property {{connect: Callable}} [oscPeer] - Prebuilt OSC peer.
+ * @property {{configure?: Callable, close?: Callable}} [midiPeer] - Prebuilt
+ *   MIDI peer.
+ * @property {Record<string, unknown>} [strudelPackages] - Version overrides.
+ * @property {Callable} [chromiumVersionResolver] - Version resolver override.
+ */
+
+/**
+ * Public handle returned by createDispatcher().
+ *
+ * @typedef {object} DispatcherHandle
+ * @property {(message: Record<string, unknown>) => Promise<object>} dispatch -
+ *   Route one request envelope.
+ * @property {() => Promise<void>} close - Tear down all owned resources.
+ * @property {string} state - Current lifecycle state.
+ * @property {string} consent - Current autoplay consent status.
+ * @property {object} metrics - Advisory metrics snapshot.
+ */
+
+/**
+ * Request parameters carrying an engine knob table.
+ *
+ * @typedef {object} EngineParams
+ * @property {Record<string, unknown>} [engine] - Lua-named audio knobs.
+ */
+
 import readline from 'node:readline';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -44,7 +212,7 @@ const HELPER_ROOT = path.dirname(fileURLToPath(import.meta.url));
 /**
  * Test whether a value is a non-null, non-array object.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True for objects and class instances, false for null,
  *   arrays and primitives.
  * @private
@@ -109,7 +277,7 @@ const DEFAULT_IO = Object.freeze({
 /**
  * Return a boolean value unchanged, or a fallback for any other type.
  *
- * @param {*} value - Candidate boolean.
+ * @param {unknown} value - Candidate boolean.
  * @param {boolean} fallback - Value used when `value` is not a boolean.
  * @returns {boolean} Effective boolean.
  * @private
@@ -127,25 +295,30 @@ function booleanOr(value, fallback) {
  * are accepted only as literal booleans. The result is a fresh object and does
  * not mutate either input.
  *
- * @param {*} candidate - Raw IO configuration from a request.
- * @param {object} [base=DEFAULT_IO] - Baseline used for missing or invalid
+ * @param {unknown} candidate - Raw IO configuration from a request.
+ * @param {NormalizedIo} [base=DEFAULT_IO] - Baseline for missing or invalid
  *   fields.
- * @returns {object} Normalised `{ export, osc, midi }` configuration.
+ * @returns {NormalizedIo} Normalised `{ export, osc, midi }` configuration.
  * @throws {ProtocolError} With `invalid_params` for an invalid OSC host or port.
  * @see DEFAULT_IO
  */
 function normalizeIo(candidate, base = DEFAULT_IO) {
-  const source = isObject(candidate) ? candidate : {};
-  const exportConfig = isObject(source.export) ? source.export : {};
-  const oscConfig = isObject(source.osc) ? source.osc : {};
-  const midiConfig = isObject(source.midi) ? source.midi : {};
+  const source = isObject(candidate)
+    ? /** @type {Record<string, unknown>} */ (candidate) : {};
+  const exportConfig = isObject(source.export)
+    ? /** @type {Record<string, unknown>} */ (source.export) : {};
+  const oscConfig = isObject(source.osc)
+    ? /** @type {Record<string, unknown>} */ (source.osc) : {};
+  const midiConfig = isObject(source.midi)
+    ? /** @type {Record<string, unknown>} */ (source.midi) : {};
 
   if (oscConfig.host !== undefined
     && (typeof oscConfig.host !== 'string' || oscConfig.host.length === 0)) {
     throw new ProtocolError('invalid_params', 'io.osc.host must be a non-empty string.', false);
   }
-  if (oscConfig.port !== undefined
-    && (!Number.isInteger(oscConfig.port) || oscConfig.port < 1 || oscConfig.port > 65535)) {
+  const port = oscConfig.port;
+  if (port !== undefined
+    && (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)) {
     throw new ProtocolError('invalid_params', 'io.osc.port must be an integer between 1 and 65535.', false);
   }
 
@@ -163,7 +336,7 @@ function normalizeIo(candidate, base = DEFAULT_IO) {
       host: typeof oscConfig.host === 'string' && oscConfig.host.length > 0
         ? oscConfig.host
         : base.osc.host,
-      port: Number.isInteger(oscConfig.port) ? oscConfig.port : base.osc.port,
+      port: typeof port === 'number' && Number.isInteger(port) ? port : base.osc.port,
     },
     midi: {
       enable: booleanOr(midiConfig.enable, base.midi.enable),
@@ -205,7 +378,7 @@ async function packageVersion(relativePaths) {
  * suffix after the third component. Non-strings and non-matching values produce
  * `null`.
  *
- * @param {*} value - Candidate version string.
+ * @param {unknown} value - Candidate version string.
  * @returns {number[]|null} Three numeric components, or `null` if unparsable.
  * @private
  */
@@ -220,7 +393,7 @@ function parseVersion(value) {
  * Missing or unparsable values on either side compare as false, so an unknown
  * Strudel version never unlocks version-gated features.
  *
- * @param {*} value - Version to test.
+ * @param {unknown} value - Version to test.
  * @param {string} minimum - Inclusive lower bound.
  * @returns {boolean} True only when both parse and `value` is at least
  *   `minimum`.
@@ -251,23 +424,11 @@ function versionAtLeast(value, minimum) {
  * request produces a result. Visual frames are timed through metrics and all
  * emitted envelopes pass through the event log before reaching the sink.
  *
- * @param {object} [options={}] - Dispatcher configuration and test seams.
- * @param {string} [options.session='default'] - Session identifier.
- * @param {Function} [options.emit] - Envelope sink; defaults to a no-op.
- * @param {object} [options.io] - Initial IO configuration.
- * @param {object} [options.eventLog] - Shared event log to reuse.
- * @param {number} [options.event_log_max_entries] - Event-log capacity.
- * @param {Function} [options.engineFactory] - Test seam for engine creation.
- * @param {Function} [options.browserFactory] - Test seam for browser creation.
- * @param {Function} [options.oscPeerFactory] - Test seam for OSC peers.
- * @param {object} [options.oscPeer] - Prebuilt OSC peer used by the default
- *   factory.
- * @param {object} [options.midiPeer] - Prebuilt MIDI peer.
- * @param {object} [options.strudelPackages] - Override detected Strudel
- *   package versions.
- * @param {Function} [options.chromiumVersionResolver] - Override Chromium
- *   version detection.
- * @returns {object} Handle with `dispatch()`, `close()`, and `state`,
+ * @param {DispatcherOptions} [options={}] - Dispatcher configuration and test
+ *   seams: `emit` sinks envelopes, `io` seeds configuration, `eventLog` shares a
+ *   history, factories replace real collaborators, and package/version seams
+ *   override detection.
+ * @returns {DispatcherHandle} Handle with `dispatch()`, `close()`, and `state`,
  *   `consent` and `metrics` getters.
  */
 export function createDispatcher(options = {}) {
@@ -287,15 +448,16 @@ export function createDispatcher(options = {}) {
    * @private
    */
   const emit = (envelope) => {
-    eventLog.record(envelope);
-    const frameEvent = envelope && typeof envelope.event === 'string'
-      && (envelope.event === 'visual_frame' || envelope.event === 'frame');
+    const record = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (envelope));
+    eventLog.record(record);
+    const frameEvent = record && typeof record.event === 'string'
+      && (record.event === 'visual_frame' || record.event === 'frame');
     const started = frameEvent ? metrics.now() : 0;
     try {
       rawEmit(envelope);
     } finally {
       if (frameEvent) {
-        metrics.recordEvent('dispatched', envelope.event, metrics.now() - started);
+        metrics.recordEvent('dispatched', /** @type {string} */ (record.event), metrics.now() - started);
       }
     }
   };
@@ -304,19 +466,33 @@ export function createDispatcher(options = {}) {
   let connectedState = 'disconnected';
   let helloDone = false;
   let consentGranted = false;
+  /** @type {SessionBrowser|null} */
   let browser = null;
+  /** @type {SessionPage|null} */
   let page = null;
+  /** @type {SessionEngine|null} */
   let engine = null;
+  /** @type {Callable|null} */
   let detachPageEvents = null;
-  let controlChain = Promise.resolve();
+  /** @type {Promise<object>} */
+  let controlChain = /** @type {Promise<object>} */ (/** @type {unknown} */ (Promise.resolve()));
+  /** @type {EvalEntry|null} */
   let evaluating = null;
+  /** @type {EvalEntry|null} */
   let pendingEval = null;
+  /** @type {SessionVisual|null} */
   let visual = null;
+  /** @type {SessionExporter|null} */
   let exporter = null;
+  /** @type {SessionOsc|null} */
   let osc = null;
+  /** @type {SessionMidi|null} */
   let midi = null;
+  /** @type {Record<string, unknown>} */
   let audioConfig = {};
+  /** @type {AudioGate} */
   let audioGate = { applied: {}, ignored: [] };
+  /** @type {Record<string, string>} */
   let reportedStrudelPackages = {};
   let cancelEpoch = 0;
 
@@ -325,7 +501,7 @@ export function createDispatcher(options = {}) {
    *
    * @param {string} level - Severity label.
    * @param {string} message - Human-readable text.
-   * @param {*} [data=null] - Optional structured detail.
+   * @param {unknown} [data=null] - Optional structured detail.
    * @returns {void} No value.
    * @private
    */
@@ -338,7 +514,7 @@ export function createDispatcher(options = {}) {
    * reconnect is observed without recreating the controller. Capture warnings
    * are recorded in frame metrics and emitted as log events.
    *
-   * @returns {object} The shared visual controller.
+   * @returns {SessionVisual} The shared visual controller.
    * @see createVisualController
    * @private
    */
@@ -346,9 +522,15 @@ export function createDispatcher(options = {}) {
     if (visual) {
       return visual;
     }
-    visual = createVisualController({
+    visual = /** @type {SessionVisual} */ (/** @type {unknown} */ (createVisualController({
       emit,
       session,
+      /**
+       * @param {string} source - Visual source name.
+       * @param {string} view - Requested view name.
+       * @param {object} visualOptions - Capture size caps.
+       * @returns {Promise<unknown>} Raw capture result from the engine.
+       */
       captureFrame: async (source, view, visualOptions) => {
         const activeEngine = requireEngine();
         if (typeof activeEngine.captureFrame !== 'function') {
@@ -356,6 +538,12 @@ export function createDispatcher(options = {}) {
         }
         return activeEngine.captureFrame(source, view, visualOptions);
       },
+      /**
+       * @param {string} source - Visual source name.
+       * @param {string} view - Requested view name.
+       * @param {object} visualOptions - Capture size caps.
+       * @returns {Promise<unknown>} Raw event batch from the engine.
+       */
       patternSource: async (source, view, visualOptions) => {
         const activeEngine = requireEngine();
         if (typeof activeEngine.patternEvents !== 'function') {
@@ -363,23 +551,29 @@ export function createDispatcher(options = {}) {
         }
         return activeEngine.patternEvents(source, view, visualOptions);
       },
+      /**
+       * @param {{code: string, message: string}} data - Capture warning.
+       * @returns {void} No value; the warning is recorded and logged.
+       */
       onWarning: (data) => {
         metrics.recordFrame(data.code === 'frame_oversize' ? 'oversize' : 'invalid', 0);
         log('warn', data.message, { code: data.code });
       },
-    });
+    })));
     return visual;
   }
 
   /**
    * Lazily create the export controller from the current IO configuration.
    *
-   * @returns {object} The shared exporter, rebuilt by applyIo() when IO changes.
+   * @returns {SessionExporter} The shared exporter, rebuilt by applyIo() when IO
+   *   changes.
    * @private
    */
   function requireExporter() {
     if (!exporter) {
-      exporter = createExporter({ io, eventLog });
+      exporter = /** @type {SessionExporter} */ (/** @type {unknown} */ (
+        createExporter({ io, eventLog })));
     }
     return exporter;
   }
@@ -387,12 +581,16 @@ export function createDispatcher(options = {}) {
   /**
    * Lazily create the OSC controller with the configured peer seam.
    *
-   * @returns {object} The shared OSC controller.
+   * @returns {SessionOsc} The shared OSC controller.
    * @private
    */
   function requireOsc() {
     if (!osc) {
-      osc = createOscController({ io, oscPeer: options.oscPeer, oscPeerFactory: options.oscPeerFactory });
+      osc = /** @type {SessionOsc} */ (/** @type {unknown} */ (createOscController({
+        io,
+        oscPeer: options.oscPeer,
+        oscPeerFactory: options.oscPeerFactory,
+      })));
     }
     return osc;
   }
@@ -400,12 +598,13 @@ export function createDispatcher(options = {}) {
   /**
    * Lazily create the MIDI controller bound to the current engine.
    *
-   * @returns {object} The shared MIDI controller.
+   * @returns {SessionMidi} The shared MIDI controller.
    * @private
    */
   function requireMidi() {
     if (!midi) {
-      midi = createMidiController({ io, midiPeer: options.midiPeer, engine });
+      midi = /** @type {SessionMidi} */ (/** @type {unknown} */ (
+        createMidiController({ io, midiPeer: options.midiPeer, engine: engine || undefined })));
     }
     return midi;
   }
@@ -418,7 +617,8 @@ export function createDispatcher(options = {}) {
    * request without an `io` object is a no-op. Invalid OSC values still raise
    * through normalizeIo().
    *
-   * @param {object} [params={}] - Request parameters possibly containing `io`.
+   * @param {{io?: unknown}} [params={}] - Request parameters possibly
+   *   containing `io`.
    * @returns {void} No value; IO state is mutated as a side effect.
    * @throws {ProtocolError} With `invalid_params` for an invalid OSC host/port.
    * @private
@@ -449,21 +649,24 @@ export function createDispatcher(options = {}) {
    * be `false` or a non-empty string. Unsupported versions do not validate
    * values. No audio is started here.
    *
-   * @param {object} [params={}] - Request parameters containing an `engine`
-   *   object with Lua-named knobs.
-   * @returns {{applied: object, ignored: string[]}} CamelCase knobs ready to
+   * @param {EngineParams} [params={}] - Request parameters containing an
+   *   `engine` object with Lua-named knobs.
+   * @returns {{applied: Record<string, unknown>, ignored: string[]}} CamelCase knobs ready to
    *   send and names skipped for version reasons.
    * @throws {ProtocolError} With `invalid_params` when a supported knob is
    *   malformed.
    * @private
    */
   function normalizeAudio(params = {}) {
-    const requested = isObject(params.engine) ? params.engine : {};
+    const requested = isObject(params.engine)
+      ? /** @type {Record<string, unknown>} */ (params.engine) : {};
     const supported = versionAtLeast(
       reportedStrudelPackages['@strudel/web'],
       AUDIO_KNOB_MIN_WEB_VERSION,
     );
+    /** @type {Record<string, unknown>} */
     const applied = {};
+    /** @type {string[]} */
     const ignored = [];
 
     for (const [luaName, camelName] of Object.entries(AUDIO_KNOBS)) {
@@ -476,7 +679,7 @@ export function createDispatcher(options = {}) {
         continue;
       }
       if (camelName === 'maxPolyphony'
-        && (!Number.isInteger(value) || value < 1)) {
+        && (typeof value !== 'number' || !Number.isInteger(value) || value < 1)) {
         throw new ProtocolError('invalid_params', 'engine.max_polyphony must be a positive integer.', false);
       }
       if ((camelName === 'multiChannelOrbits' || camelName === 'disableWorklets')
@@ -501,10 +704,11 @@ export function createDispatcher(options = {}) {
    * version. The returned gate snapshot describes only the latest request;
    * `audioConfig` accumulates across calls unless `replace` is set.
    *
-   * @param {object} [params={}] - Request parameters containing audio knobs.
+   * @param {EngineParams} [params={}] - Request parameters containing audio
+   *   knobs.
    * @param {boolean} [replace=false] - Replace rather than merge the stored
    *   configuration.
-   * @returns {{applied: object, ignored: string[]}} Latest audio gate snapshot.
+   * @returns {AudioGate} Latest audio gate snapshot.
    * @throws {ProtocolError} With `invalid_params` when a supported knob is
    *   malformed.
    * @private
@@ -531,12 +735,13 @@ export function createDispatcher(options = {}) {
    * `@strudel/web`, `@strudel/repl` and `@strudel/draw`. These versions gate
    * audio knobs and appear in the hello result.
    *
-   * @returns {Promise<object>} Map of package names to version strings.
+   * @returns {Promise<Record<string, string>>} Map of package names to version
+   *   strings.
    * @private
    */
   async function resolveStrudelPackages() {
     if (isObject(options.strudelPackages)) {
-      return { ...options.strudelPackages };
+      return /** @type {Record<string, string>} */ ({ ...options.strudelPackages });
     }
     return {
       '@strudel/web': await packageVersion([
@@ -562,9 +767,9 @@ export function createDispatcher(options = {}) {
    * @private
    */
   function ioCapabilities() {
-    const exportConfig = isObject(io.export) ? io.export : {};
-    const oscConfig = isObject(io.osc) ? io.osc : {};
-    const midiConfig = isObject(io.midi) ? io.midi : {};
+    const exportConfig = /** @type {Record<string, unknown>} */ (io.export);
+    const oscConfig = io.osc;
+    const midiConfig = io.midi;
     return {
       export: EXPORT_KINDS.filter((kind) => exportConfig[kind] === true),
       osc: oscConfig.enable === true,
@@ -595,12 +800,13 @@ export function createDispatcher(options = {}) {
    * then a copy of the current audio configuration is attached. Existing
    * options are not mutated.
    *
-   * @param {object} [params={}] - Request parameters containing `engine`.
-   * @returns {object} Resolved factory options.
+   * @param {EngineParams} [params={}] - Request parameters containing `engine`.
+   * @returns {Record<string, unknown>} Resolved factory options.
    * @private
    */
   function engineOptions(params = {}) {
-    const requested = params.engine && typeof params.engine === 'object' ? params.engine : {};
+    const requested = isObject(params.engine)
+      ? /** @type {Record<string, unknown>} */ (params.engine) : {};
     return { ...options, ...requested, audio: { ...audioConfig } };
   }
 
@@ -612,7 +818,8 @@ export function createDispatcher(options = {}) {
    * injected resolver, or binary probing. The result reports helper and
    * protocol versions, capabilities and the current audio gate.
    *
-   * @param {object} [params={}] - Hello request parameters.
+   * @param {{io?: unknown, engine?: Record<string, unknown>}} [params={}] -
+   *   Hello request parameters.
    * @returns {Promise<object>} Handshake result describing versions,
    *   capabilities and audio gating.
    * @throws {ProtocolError} With `invalid_params` when supplied IO is invalid.
@@ -646,7 +853,9 @@ export function createDispatcher(options = {}) {
   /**
    * Attach page event bridges and retain the detach function for teardown.
    *
-   * @param {object} page - Playwright page to observe.
+   * @param {{on?: Callable, off?: Callable, exposeFunction?: Callable,
+   *   addInitScript?: Callable, removeExposedFunction?: Callable}} page -
+   *   Playwright page to observe.
    * @returns {Promise<void>} Resolves once listeners and bindings are ready.
    * @private
    */
@@ -663,8 +872,9 @@ export function createDispatcher(options = {}) {
    * createEngine() handle is produced. Audio configuration is applied after a
    * factory-supplied engine is created.
    *
-   * @param {object} [params={}] - Connect parameters used to resolve options.
-   * @returns {Promise<object>} The active engine handle.
+   * @param {EngineParams} [params={}] - Connect parameters used to resolve
+   *   options.
+   * @returns {Promise<SessionEngine>} The active engine handle.
    * @throws {ProtocolError} If browser or engine creation fails.
    * @private
    */
@@ -675,19 +885,21 @@ export function createDispatcher(options = {}) {
 
     const resolved = engineOptions(params);
     if (options.engineFactory) {
-      engine = await options.engineFactory(resolved, { session });
+      engine = /** @type {SessionEngine} */ (/** @type {unknown} */ (
+        await options.engineFactory(resolved, { session })));
       await applyAudioConfig();
       return engine;
     }
 
-    browser = await (options.browserFactory
+    browser = /** @type {SessionBrowser} */ (/** @type {unknown} */ (await (options.browserFactory
       ? options.browserFactory({ ...resolved, onPage: attachPage })
-      : createBrowser({ ...resolved, onPage: attachPage }));
+      : createBrowser({ ...resolved, onPage: attachPage }))));
     page = browser.page;
     if (!detachPageEvents) {
       await attachPage(page);
     }
-    engine = createEngine(page, { session });
+    engine = /** @type {SessionEngine} */ (/** @type {unknown} */ (
+      createEngine(page, { session })));
     return engine;
   }
 
@@ -707,7 +919,7 @@ export function createDispatcher(options = {}) {
   /**
    * Return the active engine, or fail with a retryable connection error.
    *
-   * @returns {object} The active engine handle.
+   * @returns {SessionEngine} The active engine handle.
    * @throws {ProtocolError} With retryable `engine_not_connected` when no
    *   engine exists yet.
    * @private
@@ -775,9 +987,8 @@ export function createDispatcher(options = {}) {
    * Transport-changing operations bump the cancellation epoch and emit status
    * events as side effects.
    *
-   * @param {object} request - Validated request envelope.
-   * @param {string} request.method - Method name to execute.
-   * @param {object} [request.params] - Method parameters.
+   * @param {RequestEnvelope} request - Validated request envelope; `method`
+   *   selects the branch and `params` holds its parameters.
    * @returns {Promise<object>} Result payload to place in a success envelope.
    * @throws {ProtocolError} For handshake, validation, consent, method and
    *   transport errors raised by the selected branch.
@@ -786,8 +997,8 @@ export function createDispatcher(options = {}) {
   async function handle(request) {
     const method = request.method;
     const params = isRequest(request) && request.params && typeof request.params === 'object'
-      ? request.params
-      : {};
+      ? /** @type {Record<string, unknown>} */ (request.params)
+      : /** @type {Record<string, unknown>} */ ({});
 
     if (method === 'hello') {
       const result = await helloResult(params);
@@ -805,7 +1016,8 @@ export function createDispatcher(options = {}) {
         try {
           await engine.initAudio();
         } catch (error) {
-          log('warn', 'audio_init_failed', { message: error?.message ?? String(error) });
+          const message = error instanceof Error ? error.message : String(error);
+          log('warn', 'audio_init_failed', { message });
         }
       }
       emitStatus(state, { consent: consentGranted ? 'granted' : 'not granted' });
@@ -853,8 +1065,10 @@ export function createDispatcher(options = {}) {
         engine: engine ? 'hidden' : 'absent',
         consent: consentGranted ? 'granted' : 'not granted',
         visual: {
-          streams: visual ? visual.status().streams : [],
-          applied: visual ? visual.getConfig() : visualCapabilities().applied,
+          streams: visual
+            ? /** @type {{streams: unknown[]}} */ (visual.status()).streams : [],
+          applied: visual ? visual.getConfig()
+            : /** @type {{applied: object}} */ (visualCapabilities()).applied,
         },
         audio: { ...audioConfig },
         io: { ...ioCapabilities() },
@@ -868,15 +1082,18 @@ export function createDispatcher(options = {}) {
 
     if (method === 'stop' || method === 'pause' || method === 'hush') {
       bumpCancelEpoch();
-      await requireEngine()[method]();
+      const control = /** @type {Record<string, Callable>} */ (
+        /** @type {unknown} */ (requireEngine()));
+      await control[method]();
       return {};
     }
 
     if (method === 'tempo') {
-      if (!Number.isFinite(params.bpm) || params.bpm <= 0) {
+      const bpm = params.bpm;
+      if (typeof bpm !== 'number' || !Number.isFinite(bpm) || bpm <= 0) {
         throw new ProtocolError('invalid_params', 'tempo requires a positive bpm.', false);
       }
-      await requireEngine().tempo(params.bpm);
+      await requireEngine().tempo(bpm);
       return {};
     }
 
@@ -955,9 +1172,9 @@ export function createDispatcher(options = {}) {
    * Outcomes are recorded in metrics and status events are emitted around the
    * call. Mirror evaluation errors become retryable-safe `eval_error` events.
    *
-   * @param {object} request - Evaluation request envelope.
-   * @param {object} request.params - Must contain string `code` and optional
-   *   `meta` with an integer `bufnr` and optional `autostart`.
+   * @param {RequestEnvelope} request - Evaluation request envelope; `params`
+   *   must contain string `code` and optional `meta` with an integer `bufnr`
+   *   and optional `autostart`.
    * @returns {Promise<object>} `{ ok, eval_error, latency_ms, skipped }` result;
    *   `skipped` is true for cancelled requests.
    * @throws {ProtocolError} With `hello_required`, `invalid_params`,
@@ -967,7 +1184,8 @@ export function createDispatcher(options = {}) {
   async function handleEvaluate(request) {
     requireHello();
     const params = request.params && typeof request.params === 'object' ? request.params : {};
-    const meta = params.meta && typeof params.meta === 'object' ? params.meta : {};
+    const meta = isObject(params.meta)
+      ? /** @type {Record<string, unknown>} */ (params.meta) : {};
 
     if (typeof params.code !== 'string') {
       throw new ProtocolError('invalid_params', 'evaluate requires string code.', false);
@@ -995,7 +1213,8 @@ export function createDispatcher(options = {}) {
     const startedAt = metrics.now();
     emitStatus('evaluating');
     try {
-      const result = await activeEngine.evaluate(params.code, meta);
+      const result = /** @type {{latency_ms?: unknown}|null|undefined} */ (
+        await activeEngine.evaluate(params.code, meta));
       const duration = metrics.now() - startedAt;
       if (epoch !== cancelEpoch) {
         metrics.recordEval(duration, 'cancelled');
@@ -1007,7 +1226,8 @@ export function createDispatcher(options = {}) {
       return {
         ok: true,
         eval_error: null,
-        latency_ms: Number.isFinite(result?.latency_ms) ? result.latency_ms : 0,
+        latency_ms: typeof result?.latency_ms === 'number' && Number.isFinite(result.latency_ms)
+          ? result.latency_ms : 0,
         skipped: false,
       };
     } catch (error) {
@@ -1031,7 +1251,7 @@ export function createDispatcher(options = {}) {
         throw error;
       }
       if (!preflight) {
-        const message = error?.message ?? String(error);
+        const message = error instanceof Error ? error.message : String(error);
         emit(event('eval_error', { message, code: 'eval_error', session }));
         throw new ProtocolError('eval_error', message, false);
       }
@@ -1080,7 +1300,7 @@ export function createDispatcher(options = {}) {
    * non-ProtocolError values also produce a well-formed failure.
    *
    * @param {number} id - Identifier of the request being answered.
-   * @param {*} error - Caught error or other value.
+   * @param {unknown} error - Caught error or other value.
    * @returns {object} Failure envelope.
    * @private
    */
@@ -1093,7 +1313,7 @@ export function createDispatcher(options = {}) {
    * Build and emit a failure envelope for a request id.
    *
    * @param {number} id - Identifier of the request being answered.
-   * @param {*} error - Caught error or other value.
+   * @param {unknown} error - Caught error or other value.
    * @returns {object} The emitted failure envelope.
    * @private
    */
@@ -1110,7 +1330,7 @@ export function createDispatcher(options = {}) {
    * are converted to envelopes rather than rethrown, so the promise always
    * resolves.
    *
-   * @param {object} request - Validated request envelope.
+   * @param {RequestEnvelope} request - Validated request envelope.
    * @returns {Promise<object>} Success or failure envelope.
    * @private
    */
@@ -1132,7 +1352,7 @@ export function createDispatcher(options = {}) {
    * whether the result is still current before delivery. Transforming errors
    * here also keeps stale evaluations from raising unhandled rejections.
    *
-   * @param {object} request - Evaluation request envelope.
+   * @param {RequestEnvelope} request - Evaluation request envelope.
    * @returns {Promise<object>} Success or failure envelope.
    * @private
    */
@@ -1151,7 +1371,7 @@ export function createDispatcher(options = {}) {
    * and records a superseded metric. Already-stale or missing entries are
    * ignored, so multiple coalescing passes cannot double-settle a request.
    *
-   * @param {object|null} entry - Evaluation entry to supersede.
+   * @param {EvalEntry|null} entry - Evaluation entry to supersede.
    * @returns {void} No value; the entry is mutated as a side effect.
    * @private
    */
@@ -1176,15 +1396,16 @@ export function createDispatcher(options = {}) {
    * emitted only if the entry is not stale; the single pending request is then
    * started, if any. The active slot is cleared regardless of outcome.
    *
-   * @param {object} request - Evaluation request envelope.
+   * @param {RequestEnvelope} request - Evaluation request envelope.
    * @returns {Promise<object>} Promise resolving to the final envelope.
    * @private
    */
   function startEvaluate(request) {
-    let resolveRequest;
+    let resolveRequest = /** @type {Callable} */ (() => {});
     const promise = new Promise((resolve) => {
       resolveRequest = resolve;
     });
+    /** @type {EvalEntry} */
     const entry = { request, resolve: resolveRequest, stale: false };
     evaluating = entry;
 
@@ -1212,7 +1433,7 @@ export function createDispatcher(options = {}) {
    * request (if any) and the active evaluation are both superseded, and the new
    * request takes the pending slot, replacing any earlier queued request.
    *
-   * @param {object} request - Evaluation request envelope.
+   * @param {RequestEnvelope} request - Evaluation request envelope.
    * @returns {Promise<object>} Promise resolving to the eventual response.
    * @see startEvaluate
    * @private
@@ -1226,7 +1447,8 @@ export function createDispatcher(options = {}) {
     pendingEval = null;
     supersedeEvaluate(evaluating);
     return new Promise((resolve) => {
-      pendingEval = { request, resolve };
+      /** @type {EvalEntry} */
+      pendingEval = { request, resolve, stale: false };
     });
   }
 
@@ -1238,16 +1460,17 @@ export function createDispatcher(options = {}) {
    * other methods are queued on a serial promise chain so state changes happen
    * in arrival order, regardless of individual completion time.
    *
-   * @param {object} message - Decoded request message.
+   * @param {Record<string, unknown>} message - Decoded request message.
    * @returns {Promise<object>} Response envelope for this request.
    * @private
    */
   function dispatch(message) {
     let request;
     try {
-      request = assertVersion(message);
+      request = /** @type {RequestEnvelope} */ (assertVersion(message));
     } catch (error) {
-      return Promise.resolve(emitFailure(message?.id ?? 0, error));
+      const id = /** @type {number} */ (message?.id ?? 0);
+      return Promise.resolve(emitFailure(id, error));
     }
 
     metrics.recordEvent('received', request.method);
@@ -1256,6 +1479,10 @@ export function createDispatcher(options = {}) {
     }
 
     metrics.recordControl('queued', request.method);
+    /**
+     * Continue the control chain with the prepared request.
+     * @returns {Promise<object>} Result of running the request.
+     */
     const next = () => run(request);
     controlChain = controlChain.then(next, next);
     return controlChain;
@@ -1351,7 +1578,7 @@ export function createDispatcher(options = {}) {
  *
  * @param {string} line - One JSON line without its trailing newline.
  * @param {object} dispatcher - Dispatcher exposing `dispatch()`.
- * @param {Function} [emit=()=>{}] - Warning/log sink for framing failures.
+ * @param {Callable} [emit=()=>{}] - Warning/log sink for framing failures.
  * @returns {Promise<void>} Resolves once the request has been dispatched or
  *   the line has been rejected.
  * @see startStdio
@@ -1361,7 +1588,8 @@ export async function handleLine(line, dispatcher, emit = () => {}) {
   try {
     message = decode(line);
   } catch (error) {
-    emitLog(emit, 'default', 'warn', error.message, { code: error.code });
+    const info = /** @type {{message?: string, code?: string}} */ (error);
+    emitLog(emit, 'default', 'warn', info?.message ?? String(error), { code: info?.code });
     return;
   }
 
@@ -1370,7 +1598,8 @@ export async function handleLine(line, dispatcher, emit = () => {}) {
     return;
   }
 
-  await dispatcher.dispatch(message);
+  const handle = /** @type {DispatcherHandle} */ (/** @type {unknown} */ (dispatcher));
+  await handle.dispatch(/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (message)));
 }
 
 /**
@@ -1382,8 +1611,8 @@ export async function handleLine(line, dispatcher, emit = () => {}) {
  * stdin closes, the dispatcher is closed and the process exits with status 0.
  * Calling this module as the main entry point triggers this function.
  *
- * @param {object} [options={}] - Options forwarded to createDispatcher().
- * @param {Function} [options.emit] - Override the stdout envelope sink.
+ * @param {{emit?: Callable}} [options={}] - Options forwarded to
+ *   createDispatcher(); `emit` overrides the stdout envelope sink.
  * @returns {object} The dispatcher driving the loop.
  * @throws {Error} If readline cannot attach to stdin.
  * @see handleLine

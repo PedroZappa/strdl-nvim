@@ -25,6 +25,76 @@ import { request } from '../../runtime-helper/protocol.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
+
+/**
+ * Decoded helper envelope: request, response or event.
+ *
+ * @typedef {object} Envelope
+ * @property {string} [version] - Protocol version on protocol messages.
+ * @property {number} [id] - Request identifier.
+ * @property {string} [method] - Request method name.
+ * @property {string} [event] - Event name on event envelopes.
+ * @property {object} [params] - Parameters carried by the envelope.
+ * @property {boolean} [ok] - Success flag on response envelopes.
+ * @property {Record<string, unknown>} [result] - Result payload on success.
+ * @property {{code?: string, message?: string}} [error] - Error descriptor on failure.
+ */
+
+/** @typedef {Record<string, unknown>} Result */
+
+/**
+ * Advisory metrics snapshot exposed by the dispatcher.
+ *
+ * @typedef {object} MetricsSnapshot
+ * @property {string} schema - Metrics schema identifier.
+ * @property {boolean} advisory - True when metrics are advisory only.
+ * @property {boolean} telemetry - Always false; no telemetry is collected.
+ * @property {Record<string, Record<string, number>>} counters - Counter groups.
+ * @property {Record<string, number>} samples - Capped sample counts.
+ */
+
+/**
+ * Dispatcher handle returned by the helper.
+ *
+ * @typedef {object} DispatcherHandle
+ * @property {(envelope: Envelope) => Promise<Envelope>} dispatch - Send one envelope.
+ * @property {() => Promise<void>} close - Tear down the helper.
+ * @property {string} [state] - Lifecycle state at read time.
+ * @property {string} [consent] - Autoplay consent status at read time.
+ * @property {MetricsSnapshot} metrics - Advisory metrics snapshot.
+ */
+
+/**
+ * Visual image parameters emitted with a `visual_image` event.
+ *
+ * @typedef {object} VisualFrame
+ * @property {string} path - Local PNG path for the captured frame.
+ * @property {string} widget_type - Widget that produced the frame.
+ * @property {string} widget_key - Key shared by frames of one widget call.
+ * @property {string} source - Frame source, such as `canvas`.
+ * @property {number} width - Rendered width in pixels.
+ * @property {number} height - Rendered height in pixels.
+ * @property {string} [__hash] - Short content hash attached by the test.
+ * @property {string} [view] - Visual view name.
+ * @property {string} [window] - Visual URI of the stream.
+ */
+
+/**
+ * Hidden browser handle returned by createBrowser().
+ *
+ * @typedef {object} BrowserHandle
+ * @property {object} page - Playwright page hosting Strudel.
+ * @property {() => Promise<void>} close - Close the browser and its resources.
+ */
+
+/**
+ * Strudel engine handle returned by createEngine().
+ *
+ * @typedef {object} EngineHandle
+ * @property {(code: string, meta: Record<string, unknown>) => Promise<Result>} evaluate - Evaluate source.
+ * @property {() => Promise<void>} close - Close the engine.
+ */
+
 const TIMEOUT_MS = 8000;
 const QUIET_MS = 400;
 
@@ -85,7 +155,7 @@ if (!chromium) {
 /**
  * Wait for a predicate with a bounded deadline.
  *
- * @param {function} predicate - Read-only condition to poll.
+ * @param {Callable} predicate - Read-only condition to poll.
  * @param {string} label - Description used in timeout errors.
  * @param {number} timeoutMs - Deadline in milliseconds.
  * @returns {Promise<void>} Resolves when the predicate holds.
@@ -93,6 +163,10 @@ if (!chromium) {
 function waitFor(predicate, label, timeoutMs) {
   return new Promise((resolve, reject) => {
     const deadline = Date.now() + timeoutMs;
+    /**
+     * Poll the predicate once.
+     * @returns {void} Nothing; resolves or rejects the outer wait.
+     */
     const check = () => {
       if (predicate()) {
         resolve();
@@ -121,9 +195,9 @@ function pause(ms) {
 /**
  * Validate an `strdl/1` response and return its result.
  *
- * @param {object} response - Raw dispatcher response.
+ * @param {Envelope|null|undefined} response - Raw dispatcher response.
  * @param {string} method - Method name used in errors.
- * @returns {object} Result payload.
+ * @returns {Result} Result payload.
  * @throws {Error} On a bad envelope or failed request.
  */
 function expectOk(response, method) {
@@ -137,28 +211,28 @@ function expectOk(response, method) {
   return response.result || {};
 }
 
-const images = [];
-const batches = [];
-const evalErrors = [];
-let dispatcher = null;
+/** @type {VisualFrame[]} */ const images = [];
+/** @type {Record<string, unknown>[]} */ const batches = [];
+/** @type {string[]} */ const evalErrors = [];
+/** @type {DispatcherHandle|null} */ let dispatcher = null;
 let nextId = 1;
 
 /**
  * Collect animate frames and evaluation errors from helper events.
  *
- * @param {object} envelope - Event envelope from the helper.
+ * @param {Envelope} envelope - Event envelope from the helper.
  * @returns {void}
  */
 function emit(envelope) {
   if (!envelope || typeof envelope.event !== 'string') return;
   if (envelope.event === 'visual_image') {
-    images.push(envelope.params);
+    images.push(/** @type {VisualFrame} */ (envelope.params));
   }
   if (envelope.event === 'pattern_events') {
-    batches.push(envelope.params || {});
+    batches.push(/** @type {Record<string, unknown>} */ (envelope.params || {}));
   }
   if (envelope.event === 'eval_error') {
-    evalErrors.push(String(envelope.params?.code || 'eval_error'));
+    evalErrors.push(String(/** @type {Record<string, unknown>} */ (envelope.params || {}).code || 'eval_error'));
   }
 }
 
@@ -166,19 +240,19 @@ function emit(envelope) {
  * Build a real hidden browser engine with event subscription.
  *
  * @param {object} resolved - Browser resolution from the dispatcher.
- * @param {string} [options.session] - Session id in the session object.
+ * @param {{session?: string}} options.session - Session id in the session object.
  * @returns {Promise<object>} Engine with clean teardown.
  */
 const engineFactory = async (resolved, { session }) => {
-  let detach = null;
-  const hidden = await createBrowser({
+  /** @type {Callable|null} */ let detach = null;
+  const hidden = /** @type {BrowserHandle} */ (await createBrowser({
     ...resolved,
     chromium,
     onPage: async (page) => {
       detach = await attachPageEvents(page, emit, session);
     },
-  });
-  const real = createEngine(hidden.page, { session });
+  }));
+  const real = /** @type {EngineHandle} */ (createEngine(hidden.page, { session }));
   return {
     ...real,
     async close() {
@@ -194,16 +268,16 @@ const engineFactory = async (resolved, { session }) => {
  *
  * @param {string} method - Helper method name.
  * @param {object} [params] - Request parameters.
- * @returns {Promise<object>} Response envelope.
+ * @returns {Promise<Envelope>} Response envelope.
  */
 function dispatch(method, params = {}) {
-  return dispatcher.dispatch(request(nextId++, method, params));
+  return /** @type {DispatcherHandle} */ (dispatcher).dispatch(request(nextId++, method, params));
 }
 
 /**
  * Hash the PNG behind one emitted frame.
  *
- * @param {object} frame - `visual_image` parameters.
+ * @param {VisualFrame} frame - `visual_image` parameters.
  * @returns {string} Short SHA-256 prefix.
  */
 function frameHash(frame) {
@@ -243,7 +317,7 @@ async function evaluate(code, label) {
  * @returns {Promise<void>} Rejects on the first failed assertion.
  */
 async function main() {
-  dispatcher = createDispatcher({ emit, chromium, engineFactory });
+  dispatcher = /** @type {DispatcherHandle} */ (createDispatcher(/** @type {object} */ ({ emit, chromium, engineFactory })));
   console.log(`INFO: real _animate lifecycle check (Node ${process.versions.node})`);
   console.log('INFO: local page only; no audio consent, visible window, network, or telemetry');
   expectOk(await dispatch('hello', {}), 'hello');
@@ -257,6 +331,10 @@ async function main() {
     throw new Error('start_visual did not return a stream id');
   }
 
+  /**
+   * Select captured frames from an `_animate` session.
+   * @returns {VisualFrame[]} Captured animate frames.
+   */
   const animateFrames = () => images.filter((frame) => frame.widget_type === '_animate');
   await evaluate('note("c4 e4 g4").s("sawtooth")._animate({ smear: 0.5 })', 'single animate');
   await waitFor(() => animateFrames().length >= 3, 'three _animate frames', TIMEOUT_MS);
@@ -307,10 +385,10 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.log(`FAIL: ${error.message}`);
+  console.log(`FAIL: ${/** @type {{message?: string}} */ (error).message}`);
   process.exitCode = 1;
 } finally {
   if (dispatcher) {
-    await dispatcher.close().catch(() => {});
+    await /** @type {DispatcherHandle} */ (dispatcher).close().catch(() => {});
   }
 }

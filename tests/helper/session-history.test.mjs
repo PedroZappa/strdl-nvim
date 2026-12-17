@@ -42,7 +42,7 @@ function portablePath(path) {
  * checks still run.
  *
  * @param {string} session - Session name without the `-session.sh` suffix.
- * @param {Object<string, string>} [extraEnv] - Additional environment overrides.
+ * @param {Record<string, string>} [extraEnv] - Additional environment overrides.
  * @returns {{ init: string, args: string[], stateHome: string }} Captured output.
  */
 function session_run(session, extraEnv = {}) {

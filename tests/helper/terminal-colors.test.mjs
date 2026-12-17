@@ -9,6 +9,19 @@
  *
  * @module tests.helper.terminal-colors
  */
+
+/**
+ * Captured output of a local child-process spawn used by these specs.
+ *
+ * Only the fields asserted by the tests are declared; the child process itself
+ * is a local Node process with no network or visible window.
+ *
+ * @typedef {object} SpawnResult
+ * @property {number|null} status - Exit status reported by `spawnSync`.
+ * @property {string} stdout - Captured standard output.
+ * @property {string} stderr - Captured standard error.
+ */
+
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -37,9 +50,9 @@ const NODE_TOOLS = ['scripts/check-doc-comments.mjs', 'scripts/build-reference.m
  * Colour environment is cleared unless overridden so an inherited `NO_COLOR`
  * from the test caller cannot make the assertions ambiguous.
  *
- * @param {Object<string, string>} env - Environment overrides for the child.
+ * @param {Record<string, string>} env - Environment overrides for the child.
  * @param {string} command - Shell command to run after sourcing the helper.
- * @returns {object} Spawn result with captured stdout and status.
+ * @returns {SpawnResult} Spawn result with captured stdout and status.
  */
 function probe(env, command) {
   return spawnSync('sh', ['-c', `. "$1"; ${command}`, 'sh', HELPER], {

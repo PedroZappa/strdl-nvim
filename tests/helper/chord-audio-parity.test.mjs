@@ -9,6 +9,18 @@
  *
  * @module tests.helper.chord-audio-parity
  */
+/**
+ * Captured output of a local child-process spawn used by these specs.
+ *
+ * Only the fields asserted by the tests are declared; the child process itself
+ * is a local Node process with no network or visible window.
+ *
+ * @typedef {object} SpawnResult
+ * @property {number|null} status - Exit status reported by `spawnSync`.
+ * @property {string} stdout - Captured standard output.
+ * @property {string} stderr - Captured standard error.
+ */
+
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -27,13 +39,36 @@ const SCRIPT = join(ROOT, 'scripts', 'chord-audio-parity.mjs');
  * Run the wizard script synchronously with the given arguments.
  *
  * @param {string[]} args - CLI arguments after the script name.
- * @returns {object} `spawnSync` result with `status`, `stdout` and `stderr`.
+ * @returns {SpawnResult} `spawnSync` result with `status`, `stdout` and `stderr`.
  */
 function run(args) {
   return spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
 }
 
 /** Chord-audio parity catalog, syntax, buffers and CLI behavior. */
+
+/**
+ * Manual parity case returned by the case selector.
+ *
+ * Only fields read by this spec are declared; the catalog may carry more.
+ *
+ * @typedef {object} ParityCase
+ * @property {string} id - Stable case identifier.
+ * @property {string[]} lines - Pattern lines shown in the rendered buffer.
+ * @property {string[]} steps - Manual check steps.
+ * @property {string} tier - Complexity tier.
+ * @property {number} complexity - Tier complexity annotation.
+ * @property {string[]} keys - Evaluated call keys, where applicable.
+ * @property {string} check - Expected check criterion.
+ */
+
+/**
+ * Typed alias for the case selector, which accepts partial filter tables.
+ *
+ * @type {function(object=, object=): Array<ParityCase>}
+ */
+const selectCases = /** @type {function(object=, object=): Array<ParityCase>} */ (/** @type {unknown} */ (select_cases));
+
 export default [
   {
     name: 'chord-audio parity catalog escalates through tiers and ends in stress',
@@ -87,8 +122,8 @@ export default [
   {
     name: 'reported chord cases use voicing and an audible gain',
     fn() {
-      const direct = CASES.find((item) => item.id === 'A003-chord-symbols');
-      const variable = CASES.find((item) => item.id === 'A010-chord-variable');
+      const direct = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'A003-chord-symbols')));
+      const variable = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'A010-chord-variable')));
       assert.ok(direct && variable, 'both reported chord cases exist');
       const directCode = direct.lines.join('\n');
       const variableCode = variable.lines.join('\n');
@@ -110,6 +145,12 @@ export default [
   {
     name: 'chord-audio patterns are balanced and fit the helper event cap',
     fn() {
+      /**
+       * Count occurrences of a character.
+       * @param {string} text - Text to scan.
+       * @param {string} character - Character to count.
+       * @returns {number} Number of occurrences.
+       */
       const count = (text, character) => text.split(character).length - 1;
       for (const testCase of CASES) {
         for (const line of testCase.lines) {
@@ -169,19 +210,19 @@ export default [
   {
     name: 'chord-audio filters select tiers and resumed cases',
     fn() {
-      assert.equal(select_cases({}).length, CASES.length);
+      assert.equal(selectCases({}).length, CASES.length);
       for (const tier of TIERS) {
         assert.deepEqual(
-          select_cases({ tier: tier.id }).map((item) => item.id),
+          selectCases({ tier: tier.id }).map((item) => item.id),
           CASES.filter((item) => item.tier === tier.id).map((item) => item.id),
         );
       }
-      assert.deepEqual(select_cases({ stress: true }).map((item) => item.id), ['A011-dense-line']);
-      assert.deepEqual(select_cases({ only: 'A003' }).map((item) => item.id), ['A003-chord-symbols']);
-      const resumed = select_cases({ resume: true }, new Set(['A001-plain-notes']));
+      assert.deepEqual(selectCases({ stress: true }).map((item) => item.id), ['A011-dense-line']);
+      assert.deepEqual(selectCases({ only: 'A003' }).map((item) => item.id), ['A003-chord-symbols']);
+      const resumed = selectCases({ resume: true }, new Set(['A001-plain-notes']));
       assert.equal(resumed.length, CASES.length - 1, 'resume skips passed cases');
-      assert.throws(() => select_cases({ tier: 'UNKNOWN' }), /no case matches/);
-      assert.throws(() => select_cases({ only: 'missing' }), /no case matches/);
+      assert.throws(() => selectCases({ tier: 'UNKNOWN' }), /no case matches/);
+      assert.throws(() => selectCases({ only: 'missing' }), /no case matches/);
     },
   },
   {

@@ -5,7 +5,8 @@
  * fixtures, so no Neovim, filesystem fixture or network is involved. The cases
  * are failures-first: each bad fixture is accepted by the structural-only
  * check and rejected by the typed check, proving that the new rules, not the
- * pre-existing presence check, produce the failure.
+ * pre-existing presence check, produce the failure. The JSDoc cases cover
+ * type tokens, `@returns`, `@param` presence and `@module` agreement.
  *
  * @module tests.helper.doc-comments
  */
@@ -121,10 +122,43 @@ export default [
     },
   },
   {
-    name: 'JSDoc checker ignores functions without parameter tags',
+    name: 'JSDoc checker rejects an unsupported type token',
+    async fn() {
+      const source = VALID_JS_SOURCE.replace('@param {string} message', '@param {widget} message');
+      const problems = checkJsSource(source, true);
+      assert.ok(problems.some((problem) => problem.includes("unsupported JSDoc type 'widget'")));
+      assert.deepEqual(checkJsSource(source, false), []);
+    },
+  },
+  {
+    name: 'JSDoc checker rejects a missing @returns tag',
+    async fn() {
+      const source = VALID_JS_SOURCE.replace(' * @returns {string} The same message.\n', '');
+      const problems = checkJsSource(source, true);
+      assert.ok(problems.some((problem) => problem.includes('missing @returns tag')));
+      assert.deepEqual(checkJsSource(source, false), []);
+    },
+  },
+  {
+    name: 'JSDoc checker rejects a function without parameter tags',
     async fn() {
       const source = VALID_JS_SOURCE.replace(' * @param {string} message - Message to echo.\n', '');
-      assert.deepEqual(checkJsSource(source, true), []);
+      const problems = checkJsSource(source, true);
+      assert.ok(problems.some((problem) => problem.includes('missing @param tags')));
+      assert.deepEqual(checkJsSource(source, false), []);
+    },
+  },
+  {
+    name: 'JSDoc checker accepts a module name matching the file path',
+    async fn() {
+      assert.deepEqual(checkJsSource(VALID_JS_SOURCE, true, 'tests/example.mjs'), []);
+    },
+  },
+  {
+    name: 'JSDoc checker rejects a module name that disagrees with the path',
+    async fn() {
+      const problems = checkJsSource(VALID_JS_SOURCE, true, 'tests/other.mjs');
+      assert.ok(problems.some((problem) => problem.includes('does not match tests/other')));
     },
   },
   {

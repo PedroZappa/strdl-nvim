@@ -11,6 +11,18 @@
  * @module strdl-helper/public/pianoroll-window
  */
 
+/**
+ * User options accepted by the raw pianoroll painter wrapper.
+ *
+ * All values are coerced with Number(), so unknown inputs are permitted.
+ *
+ * @typedef {object} PianorollOptions
+ * @property {unknown} [cycles] - Total cycles in the query window.
+ * @property {unknown} [playhead] - Playhead fraction within `cycles`.
+ * @property {unknown} [overscan] - Extra cycles added to both ends.
+ * @property {unknown} [hideNegative] - Drop haps with a negative begin.
+ */
+
 // The hidden page calls the raw @strudel/draw painter (__pianoroll) instead of
 // Pattern.prototype.pianoroll, so wrapper-level options have to be applied here.
 // Mirrors runtime-helper/public/vendor/@strudel/draw/dist/index.mjs:334-352.
@@ -67,7 +79,8 @@ function bound(value) {
  * mutated. The bounds are passed to the engine to query the haps drawn by the
  * inline pianoroll visual.
  *
- * @param {object} [options={}] - User options: `cycles`, `playhead`, `overscan`.
+ * @param {PianorollOptions} [options={}] - User options: `cycles`, `playhead`,
+ *   `overscan`.
  * @returns {{lookbehind: number, lookahead: number}} Bounded window ends;
  *   `lookbehind` is negative or zero.
  */
@@ -93,7 +106,8 @@ export function pianorollWindow(options = {}) {
  * `valueOf()` result is used when available.
  *
  * @param {any} haps - Array of captured haps, or another value.
- * @param {object} [options={}] - User options; only `hideNegative` is read.
+ * @param {PianorollOptions} [options={}] - User options; only `hideNegative`
+ *   is read.
  * @returns {any} The filtered array when hiding is requested with array input;
  *   otherwise the original `haps` value.
  */

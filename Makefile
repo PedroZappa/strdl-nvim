@@ -52,7 +52,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
 	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
 	helper-refresh install-runtime vendor-strudel \
-	reference-refresh bootstrap parser-install docs-tags docs-check clean
+	reference-refresh bootstrap parser-install docs-tags docs-check types-check clean
 
 ##@ Help 󰛵
 
@@ -86,7 +86,7 @@ syntax: ## Parse every Lua file with Neovim's Lua runtime
 		-c 'qa!'
 	@echo "$(YEL)* $(_SUCCESS) Lua syntax clean$(D)"
 
-check: syntax test docs-check ## Run Lua syntax, headless tests, and doc coverage
+check: syntax test docs-check types-check ## Run Lua syntax, headless tests, doc and type coverage
 	@echo "$(YEL)Checking tracked-file whitespace...$(D)"
 	@git diff --check
 	@echo "$(YEL)* $(_SUCCESS) Correctness checks passed$(D)"
@@ -101,6 +101,13 @@ health: ## Run a structured :checkhealth strdl report in headless Neovim
 
 verify: check health ## Run check plus the structured health report
 	@echo "$(YEL)* $(_INFO) Verification gate completed$(D)"
+
+types-check: ## Type-check non-vendored JavaScript with TypeScript
+	@echo "$(YEL)Type-checking non-vendored JavaScript...$(D)"
+	@test -x runtime-helper/node_modules/.bin/tsc || \
+		{ echo "$(RED)TypeScript is not installed; run: cd runtime-helper && npm ci --ignore-scripts --omit=optional$(D)"; exit 1; }
+	@runtime-helper/node_modules/.bin/tsc -p jsconfig.json --pretty false
+	@echo "$(YEL)* $(_SUCCESS) JavaScript types clean$(D)"
 
 perf-advisory: ## Run local advisory timing measurement; never gates check or verify
 	@echo "$(YEL)Running advisory performance measurement (not a CI gate)...$(D)"

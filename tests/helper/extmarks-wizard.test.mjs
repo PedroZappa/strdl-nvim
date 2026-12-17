@@ -11,6 +11,18 @@
  *
  * @module tests.helper.extmarks-wizard
  */
+/**
+ * Captured output of a local child-process spawn used by these specs.
+ *
+ * Only the fields asserted by the tests are declared; the child process itself
+ * is a local Node process with no network or visible window.
+ *
+ * @typedef {object} SpawnResult
+ * @property {number|null} status - Exit status reported by `spawnSync`.
+ * @property {string} stdout - Captured standard output.
+ * @property {string} stderr - Captured standard error.
+ */
+
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -39,6 +51,29 @@ import {
 //          :checkhealth strdl    inspect runtime and visual state
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/EXTMARKS_MANUAL.md (opt-in; never part of make check/verify).
+
+/**
+ * Manual parity case returned by the case selector.
+ *
+ * Only fields read by this spec are declared; the catalog may carry more.
+ *
+ * @typedef {object} ParityCase
+ * @property {string} id - Stable case identifier.
+ * @property {string[]} lines - Pattern lines shown in the rendered buffer.
+ * @property {string[]} steps - Manual check steps.
+ * @property {string} tier - Complexity tier.
+ * @property {number} complexity - Tier complexity annotation.
+ * @property {string[]} keys - Evaluated call keys, where applicable.
+ * @property {string} check - Expected check criterion.
+ */
+
+/**
+ * Typed alias for the case selector, which accepts partial filter tables.
+ *
+ * @type {function(object=, object=): Array<ParityCase>}
+ */
+const selectCases = /** @type {function(object=, object=): Array<ParityCase>} */ (/** @type {unknown} */ (select_cases));
+
 export default [
   {
     name: 'extmarks-wizard catalog escalates through tiers and ends in stress',
@@ -103,7 +138,7 @@ export default [
         'the repeat-count regression is covered');
       assert.ok(CASES.some((item) => item.id === 'E053-unicode-duplicate'),
         'the unicode duplicate-line regression is covered');
-      const plain = CASES.find((item) => item.id === 'E001-plain');
+      const plain = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'E001-plain')));
       assert.ok(plain.steps.some((step) => step.includes('StrdlExtmarkProbe')),
         'the first case asks for an exact extmark probe');
     },
@@ -177,7 +212,7 @@ export default [
         assert.ok(repeats * 4 <= 64,
           `${testCase.id} repeats (${repeats}) stay inside the 64-event window`);
       }
-      const overload = CASES.find((item) => item.id === 'E052-repeat-overload');
+      const overload = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'E052-repeat-overload')));
       assert.equal(overload.lines[0], 'note("c4*3 e4*3 [g4 b4]*2")',
         'E052 leaves every expected note inside the event cap');
     },
@@ -185,8 +220,8 @@ export default [
   {
     name: 'extmarks-wizard chord-symbol cases voice chords and stay audible',
     fn() {
-      const e021 = CASES.find((item) => item.id === 'E021-chord-symbols');
-      const e034 = CASES.find((item) => item.id === 'E034-variable-chain');
+      const e021 = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'E021-chord-symbols')));
+      const e034 = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'E034-variable-chain')));
       assert.ok(e021 && e034, 'both chord-symbol cases exist');
       const direct = e021.lines.join('\n');
       const chained = e034.lines.join('\n');
@@ -224,29 +259,29 @@ export default [
   {
     name: 'extmarks-wizard filters select tiers, stress and resumed cases',
     fn() {
-      assert.equal(select_cases({}).length, CASES.length);
+      assert.equal(selectCases({}).length, CASES.length);
       assert.deepEqual(
-        select_cases({ tier: 'T1' }).map((item) => item.id),
+        selectCases({ tier: 'T1' }).map((item) => item.id),
         CASES.filter((item) => item.tier === 'T1').map((item) => item.id),
       );
       assert.deepEqual(
-        select_cases({ stress: true }).map((item) => item.id),
+        selectCases({ stress: true }).map((item) => item.id),
         CASES.filter((item) => item.tier === 'STRESS').map((item) => item.id),
       );
       assert.deepEqual(
-        select_cases({ only: 'repeat-overload' }).map((item) => item.id),
+        selectCases({ only: 'repeat-overload' }).map((item) => item.id),
         ['E052-repeat-overload'],
       );
       assert.deepEqual(
-        select_cases({ only: 'E004' }).map((item) => item.id),
+        selectCases({ only: 'E004' }).map((item) => item.id),
         ['E004-repeat-count'],
       );
       const passed = new Set(['E001-plain', 'E050-dense-line']);
-      const resumed = select_cases({ resume: true }, passed);
+      const resumed = selectCases({ resume: true }, passed);
       assert.equal(resumed.length, CASES.length - passed.size);
       assert.ok(!resumed.some((item) => passed.has(item.id)));
-      assert.throws(() => select_cases({ tier: 'UNKNOWN' }), /no case matches/);
-      assert.throws(() => select_cases({ only: 'missing' }), /no case matches/);
+      assert.throws(() => selectCases({ tier: 'UNKNOWN' }), /no case matches/);
+      assert.throws(() => selectCases({ only: 'missing' }), /no case matches/);
     },
   },
   {
@@ -256,7 +291,7 @@ export default [
        * Run the wizard script synchronously with the given CLI arguments.
        *
        * @param {string[]} args - Arguments for `scripts/extmarks-wizard.mjs`.
-       * @returns {object} `spawnSync` result with `status`, `stdout` and
+       * @returns {SpawnResult} `spawnSync` result with `status`, `stdout` and
        *   `stderr`.
        */
       const run = (args) => spawnSync(process.execPath,

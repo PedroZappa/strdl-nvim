@@ -12,10 +12,13 @@
  *   - `@module` names match the file's module path.
  *
  * For JSDoc files it also checks that documented `@param` names agree with
- * the function signature. The rules and tag vocabulary live in
+ * the function signature, that typed functions carry `@returns`, that JSDoc
+ * type tokens use the documented vocabulary and that `@module` agrees with
+ * the file path. The rules and tag vocabulary live in
  * `docs/DOCUMENTATION_STYLE.md`; this script checks structural presence and
  * declared contract agreement, not prose quality. Anonymous callbacks passed
- * inline to an API are intentionally not checked.
+ * inline to an API are intentionally not checked; named helpers nested inside
+ * other functions are covered.
  *
  * @module scripts/check-doc-comments
  */
@@ -38,17 +41,42 @@ const BASE_TYPES = new Set([
   'bufnr', 'client', 'callback', 'window',
 ]);
 
+/** Base JSDoc type tokens allowed in JavaScript annotations. */
+const JS_BASE_TYPES = new Set([
+  'string', 'number', 'boolean', 'bigint', 'symbol', 'undefined', 'null',
+  'void', 'never', 'unknown', 'any', 'object',
+  'Buffer', 'Error', 'Date', 'Map', 'Set', 'Array', 'Record', 'Promise',
+  'Callable',
+]);
+
 const LUA_FUNCTION = /^(?:local\s+function\s+\w[\w.]*|function\s+\w[\w.:]*|\w[\w.]*\s*=\s*function\b)/;
 const JS_FUNCTION = new RegExp([
-  '^(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s+\\w+',
-  '^(?:export\\s+)?(?:default\\s+)?class\\s+\\w+',
-  '^(?:export\\s+)?(?:const|let|var)\\s+\\w+\\s*=\\s*(?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|\\w+\\s*=>)',
+  '^\\s*(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s+\\w+',
+  '^\\s*(?:export\\s+)?(?:default\\s+)?class\\s+\\w+',
+  '^\\s*(?:export\\s+)?(?:const|let|var)\\s+\\w+\\s*=\\s*(?:async\\s+)?(?:function\\b|\\([^)]*\\)\\s*=>|\\w+\\s*=>)',
 ].join('|'));
 
 /** LuaLS annotation tag line; the leading `---@` makes it machine-readable. */
 const TAG_LINE = /^\s*---@(\w+)\s*(.*)$/;
 /** Legacy documentation tag with two dashes; not consumed by LuaLS. */
 const OLD_TAG_LINE = /^\s*--\s+@(\w+)\s*(.*)$/;
+
+/**
+ * One annotation tag parsed from a documentation block.
+ *
+ * @typedef {object} ParsedTag
+ * @property {string} tag - Tag name without the leading `@`.
+ * @property {string[]} words - Whitespace-separated words after the tag.
+ */
+
+/**
+ * Typed JSDoc tags collected from one documentation block.
+ *
+ * @typedef {object} TypedJsDoc
+ * @property {string|null} module - Declared module name, if any.
+ * @property {{type: string|null, name: string}[]} params - `@param` tags.
+ * @property {{type: string|null, name: string}[]} returns - `@returns` tags.
+ */
 
 /**
  * Recursively collect source files that must carry documentation.
@@ -268,7 +296,8 @@ function parseFunctionParams(lines, index) {
     return null;
   }
   const colon = /^\s*(?:local\s+)?function\s+[\w.]*:[\w.]+\s*\(/.test(lines[index]);
-  return colon ? ['self', ...names] : names;
+  const declared = /** @type {string[]} */ (names);
+  return colon ? ['self', ...declared] : declared;
 }
 
 /**
@@ -334,10 +363,168 @@ function parseJsDocParams(block) {
 }
 
 /**
+ * Extract a balanced `{type}` expression starting at a position in a line.
+ *
+ * @param {string} text - Comment line to inspect.
+ * @param {number} start - Index of the opening brace.
+ * @returns {string|null} Type text between the braces, or null when unbalanced.
+ */
+function extractBracedType(text, start) {
+  if (text[start] !== '{') {
+    return null;
+  }
+  let depth = 0;
+  let quote = null;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') {
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        return text.slice(start + 1, i);
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Parse typed JSDoc tags of a documentation block.
+ *
+ * @param {string[]} block - Contiguous comment lines above a definition.
+ * @returns {TypedJsDoc} Typed tags collected from the block.
+ */
+function parseTypedJsDoc(block) {
+  /** @type {TypedJsDoc} */
+  const result = { module: null, params: [], returns: [] };
+  const logical = [];
+  for (const line of block) {
+    const text = line.trim().replace(/^\*\s*/, '');
+    if (/^@\w+/.test(text)) {
+      logical.push(text);
+    } else if (text !== '' && logical.length > 0) {
+      logical[logical.length - 1] += ` ${text}`;
+    }
+  }
+  for (const text of logical) {
+    const match = /^@(\w+)\b(.*)$/.exec(text);
+    if (!match) {
+      continue;
+    }
+    const [, tag, rest] = match;
+    const open = rest.indexOf('{');
+    const type = open === -1 ? null : extractBracedType(rest, open);
+    if (tag === 'module') {
+      result.module = rest.trim().split(/\s+/)[0] ?? null;
+      continue;
+    }
+    if (tag !== 'param' && tag !== 'returns') {
+      continue;
+    }
+    const after = type === null ? rest.trim() : rest.slice(rest.indexOf('{') + type.length + 2).trim();
+    const name = tag === 'param'
+      ? (after.match(/^(\[[^\]]+\]|[A-Za-z_$][\w$.]*)/)?.[1] ?? '')
+      : '';
+    result[tag === 'param' ? 'params' : 'returns'].push({
+      type,
+      name: name.replace(/^\[|\]$/g, '').split('=')[0].trim(),
+    });
+  }
+  return result;
+}
+
+/**
+ * Validate a JSDoc type expression against the documented vocabulary.
+ *
+ * @param {string|null} expression - Type text from a JSDoc tag.
+ * @returns {boolean} True when every token is an allowed JSDoc type.
+ */
+function validJsType(expression) {
+  if (expression === null || expression.trim() === '') {
+    return false;
+  }
+  const text = expression.trim();
+  if (splitTopLevel(text, '|').length > 1) {
+    return splitTopLevel(text, '|').every(validJsType);
+  }
+  if (text.endsWith('[]')) {
+    return validJsType(text.slice(0, -2));
+  }
+  if (text.startsWith('[') && text.endsWith(']')) {
+    return splitTopLevel(text.slice(1, -1)).every(validJsType);
+  }
+  const generic = /^([\w.$]+)<(.*)>$/.exec(text);
+  if (generic) {
+    const [, base, inner] = generic;
+    return JS_BASE_TYPES.has(base) && splitTopLevel(inner).every(validJsType);
+  }
+  if (text.startsWith('{') && text.endsWith('}')) {
+    const body = text.slice(1, -1).trim();
+    if (body === '') {
+      return false;
+    }
+    return splitTopLevel(body).every((part) => {
+      const colon = part.indexOf(':');
+      if (colon === -1) {
+        return validJsType(part);
+      }
+      return validJsType(part.slice(colon + 1));
+    });
+  }
+  const fn = /^function\s*\((.*)\)(?::\s*(.*))?$/.exec(text);
+  if (fn) {
+    const params = fn[1].trim() === '' ? [] : splitTopLevel(fn[1]);
+    return params.every(validJsType) && (fn[2] === undefined || validJsType(fn[2]));
+  }
+  if (/^import\('[^']+'\)\.[\w]+(?:<.*>)?$/.test(text) || /^'[^']*'$/.test(text)) {
+    return true;
+  }
+  return JS_BASE_TYPES.has(text) || /^[A-Z][A-Za-z0-9_]*$/.test(text);
+}
+
+/**
+ * Derive the expected `@module` name of a JavaScript file from its path.
+ *
+ * @param {string} relativePath - POSIX-style path relative to the repository.
+ * @returns {string} Normalised module name used by the JSDoc blocks.
+ */
+function expectedJsModule(relativePath) {
+  return relativePath
+    .replace(/(\.test|\.spec)?\.(js|mjs)$/, '')
+    .replace(/^runtime-helper\//, 'strdl-helper/')
+    .replace(/_/g, '-')
+    .split('.')
+    .join('/');
+}
+
+/**
+ * Check whether a JavaScript signature contains a destructured parameter.
+ *
+ * @param {string[]} lines - File lines.
+ * @param {number} index - Zero-based index of the function definition.
+ * @returns {boolean} True when a destructuring pattern is present.
+ */
+function hasDestructuredParam(lines, index) {
+  const parts = extractParamParts(lines, index);
+  return parts !== null && parts.some((part) => /^[\[{]/.test(part));
+}
+
+/**
  * Parse the annotation tags of a documentation block.
  *
  * @param {string[]} block - Contiguous comment lines above a definition.
- * @returns {{tags: object[], legacy: string[]}} Parsed tags and legacy prefixes.
+ * @returns {{tags: ParsedTag[], legacy: string[]}} Parsed tags and legacy prefixes.
  */
 function parseTags(block) {
   const tags = [];
@@ -498,10 +685,11 @@ function checkLuaSource(source, relativePath, typed) {
  * Report all documentation gaps in a single JavaScript file.
  *
  * @param {string} source - File contents.
- * @param {boolean} typed - Whether JSDoc parameter names are checked.
+ * @param {boolean} typed - Whether full typed JSDoc rules apply.
+ * @param {string} [relativePath=''] - Repository-relative path for @module checks.
  * @returns {string[]} Human-readable problems, empty when the file is clean.
  */
-function checkJsSource(source, typed) {
+function checkJsSource(source, typed, relativePath = '') {
   const lines = source.split(/\r?\n/);
   const problems = [];
   if (!hasModuleDoc(lines, firstMeaningfulLine(lines) + 4, 'js')) {
@@ -514,6 +702,25 @@ function checkJsSource(source, typed) {
     problems.push(`line ${i + 1}: missing doc block before function definition`);
   }
   if (typed) {
+    const start = firstMeaningfulLine(lines);
+    const moduleBlock = [];
+    for (let i = start; i < lines.length; i += 1) {
+      const text = lines[i].trim();
+      if (text === '' || text.startsWith('*') || text.startsWith('/*') || text.startsWith('/**')) {
+        moduleBlock.push(lines[i]);
+        continue;
+      }
+      break;
+    }
+    if (relativePath !== '') {
+      const name = parseTypedJsDoc(moduleBlock).module;
+      const expected = expectedJsModule(relativePath);
+      if (name === null) {
+        problems.push(`missing @module ${expected} annotation at top of file`);
+      } else if (name.replace(/[._]/g, (ch) => (ch === '.' ? '/' : '-')) !== expected) {
+        problems.push(`@module ${name} does not match ${expected}`);
+      }
+    }
     for (let i = 0; i < lines.length; i += 1) {
       if (!JS_FUNCTION.test(lines[i]) || /^\s*(?:export\s+)?(?:default\s+)?class\s/.test(lines[i])) {
         continue;
@@ -522,17 +729,33 @@ function checkJsSource(source, typed) {
       if (!block.some((line) => line.trim().startsWith('/**'))) {
         continue;
       }
-      const names = parseJsDocParams(block);
+      const typedDoc = parseTypedJsDoc(block);
+      const names = typedDoc.params
+        .map((item) => item.name)
+        .filter((name) => name !== '' && !name.includes('.'));
       const signature = parseJsParams(lines, i);
-      if (names.length === 0 || signature.length === 0) {
-        continue;
+      if (signature.length > 0) {
+        const documented = [...names].sort().join(',');
+        const declared = [...signature].sort().join(',');
+        if (names.length === 0 && !hasDestructuredParam(lines, i)) {
+          problems.push(`line ${i + 1}: missing @param tags for signature (${signature.join(', ')})`);
+        } else if (documented !== declared) {
+          problems.push(
+            `line ${i + 1}: @param names (${names.join(', ')}) do not match signature (${signature.join(', ')})`,
+          );
+        }
       }
-      const documented = [...names].sort().join(',');
-      const declared = [...signature].sort().join(',');
-      if (documented !== declared) {
-        problems.push(
-          `line ${i + 1}: @param names (${names.join(', ')}) do not match signature (${signature.join(', ')})`,
-        );
+      if (typedDoc.returns.length === 0) {
+        problems.push(`line ${i + 1}: missing @returns tag for typed function`);
+      }
+      const typedTags = [
+        ...typedDoc.params.map((item) => ({ tag: 'param', type: item.type })),
+        ...typedDoc.returns.map((item) => ({ tag: 'returns', type: item.type })),
+      ];
+      for (const item of typedTags) {
+        if (!validJsType(item.type)) {
+          problems.push(`line ${i + 1}: @${item.tag} has unsupported JSDoc type '${item.type ?? ''}'`);
+        }
       }
     }
   }
@@ -552,7 +775,7 @@ function checkFile(file, root) {
   const dot = file.lastIndexOf('.');
   const ext = file.slice(dot);
   if (ext !== '.lua') {
-    return checkJsSource(source, true);
+    return checkJsSource(source, true, relativePath);
   }
   return checkLuaSource(source, relativePath, true);
 }

@@ -52,6 +52,7 @@
  * the same values. Kept shared so depth is counted identically in
  * bracketDelta() and findCalls().
  */
+/** @type {Record<string, string>} */
 const OPENERS = { '(': ')', '[': ']', '{': '}' };
 /**
  * Set of all closing brackets, derived from the values of OPENERS.

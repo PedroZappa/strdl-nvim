@@ -10,6 +10,18 @@
  *
  * @module tests.helper.spiral-parity
  */
+/**
+ * Captured output of a local child-process spawn used by these specs.
+ *
+ * Only the fields asserted by the tests are declared; the child process itself
+ * is a local Node process with no network or visible window.
+ *
+ * @typedef {object} SpawnResult
+ * @property {number|null} status - Exit status reported by `spawnSync`.
+ * @property {string} stdout - Captured standard output.
+ * @property {string} stderr - Captured standard error.
+ */
+
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -38,11 +50,34 @@ import { spiralOptions, spiralSegments } from '../../runtime-helper/public/spira
 //          :checkhealth strdl    confirm Neovim 0.13+, vim.ui.img and terminal support
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/SPIRAL_PARITY_MANUAL.md (opt-in; never part of make check/verify).
+
+/**
+ * Manual parity case returned by the case selector.
+ *
+ * Only fields read by this spec are declared; the catalog may carry more.
+ *
+ * @typedef {object} ParityCase
+ * @property {string} id - Stable case identifier.
+ * @property {string[]} lines - Pattern lines shown in the rendered buffer.
+ * @property {string[]} steps - Manual check steps.
+ * @property {string} tier - Complexity tier.
+ * @property {number} complexity - Tier complexity annotation.
+ * @property {string[]} keys - Evaluated call keys, where applicable.
+ * @property {string} check - Expected check criterion.
+ */
+
+/**
+ * Typed alias for the case selector, which accepts partial filter tables.
+ *
+ * @type {function(object=, object=): Array<ParityCase>}
+ */
+const selectCases = /** @type {function(object=, object=): Array<ParityCase>} */ (/** @type {unknown} */ (select_cases));
+
 export default [
   {
     name: 'spiral-parity option-overload keeps every arm visible',
     fn() {
-      const testCase = CASES.find((item) => item.id === 'S053-option-overload');
+      const testCase = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'S053-option-overload')));
       assert.ok(testCase, 'S053 exists');
       const body = testCase.lines[0].match(/\._spiral\((\{.*\})\)/)?.[1];
       assert.ok(body, 'S053 has an option object');
@@ -51,7 +86,7 @@ export default [
       // The pinned painter uses `to = endClipped - time + inset - padding`.
       // A padding larger than a note's cycle fraction inverts every segment
       // and produces a fully transparent PNG (confirmed in the web REPL).
-      assert.ok(settings.padding < 1 / 3, 'padding stays below one third of a cycle');
+      assert.ok(/** @type {number} */ (settings.padding) < 1 / 3, 'padding stays below one third of a cycle');
       const haps = [0, 1 / 3, 2 / 3].map((begin) => ({
         whole: { begin }, endClipped: begin + 1 / 3, value: { note: 60 },
       }));
@@ -113,7 +148,7 @@ export default [
           assert.match(code, /_spiral\s*\(/, `${testCase.id} exercises the spiral`);
         }
       }
-      const negative = CASES.find((item) => item.id === 'S001-empty');
+      const negative = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'S001-empty')));
       assert.ok(negative.steps.some((step) => step.includes('zero inline images')),
         'negative case asks for a zero-image check');
       assert.ok(CASES.some((item) => item.steps.some((step) => step.includes('no audio grant'))),
@@ -181,29 +216,34 @@ export default [
   {
     name: 'spiral-parity filters select tiers, stress and resumed cases',
     fn() {
-      assert.equal(select_cases({}).length, CASES.length);
+      assert.equal(selectCases({}).length, CASES.length);
       assert.deepEqual(
-        select_cases({ tier: 'T1' }).map((item) => item.id),
+        selectCases({ tier: 'T1' }).map((item) => item.id),
         ['S001-empty', 'S002-baseline'],
       );
       assert.deepEqual(
-        select_cases({ stress: true }).map((item) => item.id),
+        selectCases({ stress: true }).map((item) => item.id),
         CASES.filter((item) => item.tier === 'STRESS').map((item) => item.id),
       );
       assert.deepEqual(
-        select_cases({ only: 'colors' }).map((item) => item.id),
+        selectCases({ only: 'colors' }).map((item) => item.id),
         ['S017-colors'],
       );
       const passed = new Set(['S001-empty', 'S050-dense-haps']);
-      const resumed = select_cases({ resume: true }, passed);
+      const resumed = selectCases({ resume: true }, passed);
       assert.equal(resumed.length, CASES.length - passed.size);
       assert.ok(!resumed.some((item) => passed.has(item.id)));
-      assert.throws(() => select_cases({ tier: 'UNKNOWN' }), /no case matches/);
+      assert.throws(() => selectCases({ tier: 'UNKNOWN' }), /no case matches/);
     },
   },
   {
     name: 'spiral-parity --list is deterministic and needs no terminal',
     fn() {
+      /**
+       * Run a CLI script for its text output.
+       * @param {string[]} args - Arguments after the script path.
+       * @returns {SpawnResult} Spawn result with stdout, stderr and status.
+       */
       const run = (args) => spawnSync(process.execPath,
         [join(REPO_ROOT, 'scripts/spiral-parity.mjs'), ...args], { encoding: 'utf8' });
       const first = run(['--list']);

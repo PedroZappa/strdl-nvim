@@ -16,14 +16,44 @@ import { ProtocolError } from './protocol.mjs';
  * Minimal MIDI peer contract required by this controller.
  *
  * @typedef {object} MidiPeer
- * @property {Function} [configure] - Apply `{ enable }` options to the peer.
- * @property {Function} [close] - Disable the peer and release hardware.
+ * @property {Callable} [configure] - Apply `{ enable }` options to the peer.
+ * @property {Callable} [close] - Disable the peer and release hardware.
+ */
+
+/**
+ * Runtime IO configuration relevant to WebMIDI.
+ *
+ * @typedef {object} MidiIoConfig
+ * @property {{enable?: unknown}} [midi] - MIDI enable configuration.
+ */
+
+/**
+ * Engine adapter used when no MIDI peer is injected.
+ *
+ * @typedef {object} MidiEngineAdapter
+ * @property {Callable} [configureMidi] - Forward MIDI settings to the mirror.
+ */
+
+/**
+ * Parameters accepted by configure().
+ *
+ * @typedef {object} MidiConfigureParams
+ * @property {unknown} [enable] - Requested MIDI enable state.
+ */
+
+/**
+ * Options accepted by createMidiController().
+ *
+ * @typedef {object} MidiControllerOptions
+ * @property {MidiIoConfig} [io] - Runtime IO configuration.
+ * @property {MidiPeer} [midiPeer] - Injected peer taking precedence.
+ * @property {MidiEngineAdapter} [engine] - Engine adapter fallback.
  */
 
 /**
  * Test whether a value is a non-null, non-array object.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True for objects and class instances, false for null,
  *   arrays and primitives.
  * @private
@@ -50,17 +80,15 @@ function invalid(message) {
  * controller does not open hardware during creation; configure() does that on
  * the first enable.
  *
- * @param {object} [options={}] - Controller options.
- * @param {object} [options.io] - Runtime IO configuration containing `midi`.
- * @param {MidiPeer} [options.midiPeer] - Injected peer taking precedence over
- *   the engine adapter.
- * @param {object} [options.engine] - Engine exposing configureMidi(), used to
- *   build a peer when none is injected.
+ * @param {MidiControllerOptions} [options={}] - Controller options: `io` holds
+ *   runtime IO configuration, `midiPeer` overrides the engine adapter, and
+ *   `engine` supplies configureMidi() when no peer is injected.
  * @returns {object} Controller with `configure()`, `close()` and an `applied`
  *   getter.
  */
 export function createMidiController(options = {}) {
-  const configured = isObject(options.io) && isObject(options.io.midi) ? options.io.midi : {};
+  const io = options.io;
+  const configured = /** @type {{enable?: unknown}} */ (io && isObject(io.midi) ? io.midi : {});
   let applied = { enable: configured.enable === true };
   let active = false;
 
@@ -75,13 +103,18 @@ export function createMidiController(options = {}) {
    * @private
    */
   function target() {
-    if (isObject(options.midiPeer)) {
+    if (options.midiPeer && isObject(options.midiPeer)) {
       return options.midiPeer;
     }
-    if (isObject(options.engine) && typeof options.engine.configureMidi === 'function') {
+    const configureMidi = options.engine?.configureMidi;
+    if (configureMidi) {
       return {
-        configure: (params) => options.engine.configureMidi(params),
-        close: () => options.engine.configureMidi({ enable: false }),
+        /**
+         * @param {object} params - MIDI settings forwarded to the engine.
+         * @returns {unknown} The engine's configureMidi() result.
+         */
+        configure: (params) => configureMidi(params),
+        close: () => configureMidi({ enable: false }),
       };
     }
     return null;
@@ -95,8 +128,8 @@ export function createMidiController(options = {}) {
    * a missing close() is ignored. The applied state is updated only after the
    * peer transition succeeds.
    *
-   * @param {object} [params={}] - Parameters containing a boolean `enable`;
-   *   omitted values keep the current state.
+   * @param {MidiConfigureParams} [params={}] - Parameters containing a boolean
+   *   `enable`; omitted values keep the current state.
    * @returns {object} `{ applied: { enable } }` snapshot of the new state.
    * @throws {ProtocolError} With `invalid_params` for non-object params or a
    *   non-boolean `enable`, and `io_unavailable` when enabling without a peer.

@@ -39,11 +39,14 @@ jobs:
         with:
           neovim: true
           version: ${{ matrix.nvim }}
+      - name: Install pinned type tools
+        run: cd runtime-helper && npm ci --ignore-scripts --omit=optional
       - name: Show tool versions
         run: |
           nvim --version | head -n 2
           nvim --headless -c 'lua print("Lua: " .. (jit and jit.version or _VERSION))' -c 'qa!'
           node --version
+          node -p "'typescript ' + require('./runtime-helper/node_modules/typescript/package.json').version + ', @types/node ' + require('./runtime-helper/node_modules/@types/node/package.json').version"
       - name: Run deterministic gate
         run: node scripts/ci-make.mjs verify
       - name: Validate generated docs and shell scripts
@@ -142,3 +145,28 @@ jobs:
           status=$?
           tail -n 2 "$RUNNER_TEMP/luals/report.txt"
           exit "$status"
+
+  # Advisory TypeScript JSDoc diagnosis (ADR-0054). Never part of the required gate.
+  advisory-js-types:
+    name: advisory (TypeScript JSDoc diagnosis)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.advisory == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned type tools
+        run: |
+          set -eu
+          cd runtime-helper
+          npm ci --ignore-scripts --omit=optional
+          node -p "'typescript ' + require('typescript/package.json').version + ', @types/node ' + require('@types/node/package.json').version"
+      - name: Diagnose with TypeScript
+        run: |
+          set -u
+          cd runtime-helper
+          ./node_modules/.bin/tsc -p ../jsconfig.json --pretty false > "$RUNNER_TEMP/tsc-report.txt" 2>&1 || true
+          echo "TypeScript findings: $(grep -c 'error TS' "$RUNNER_TEMP/tsc-report.txt" || true)"
+          head -n 20 "$RUNNER_TEMP/tsc-report.txt"

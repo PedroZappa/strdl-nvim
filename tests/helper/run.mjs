@@ -57,6 +57,7 @@ import activeOnsetTests from './active-onset.test.mjs';
 import docCommentsTests from './doc-comments.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
+/** @type {Record<string, Array<{name: string, fn: Callable}>>} */
 const suites = {
   'analyser-silence': analyserSilenceTests,
   'animate-options': animateOptionsTests,

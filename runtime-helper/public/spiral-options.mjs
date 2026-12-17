@@ -14,6 +14,35 @@
  */
 
 /**
+ * Loose table of user-supplied `_spiral` options; values are coerced on use.
+ *
+ * @typedef {Record<string, unknown>} SpiralOptionTable
+ */
+
+/**
+ * Validated painter settings returned by spiralOptions().
+ *
+ * Keys not supplied by the user are omitted so the painter applies its own
+ * defaults.
+ *
+ * @typedef {object} NormalizedSpiral
+ * @property {number} size - Painter size, one fifth of the canvas dimension.
+ * @property {number} [stretch] - Rotation multiplier.
+ * @property {number} [thickness] - Stroke thickness.
+ * @property {number} [inset] - Radial inset in relative time.
+ * @property {number} [playheadLength] - Playhead marker length.
+ * @property {number} [playheadThickness] - Playhead stroke thickness.
+ * @property {number} [padding] - Segment end padding.
+ * @property {number} [steady] - Steady rotation rate.
+ * @property {string} [cap] - Line cap style.
+ * @property {string} [playheadColor] - Playhead stroke colour.
+ * @property {string} [activeColor] - Active segment colour.
+ * @property {string} [inactiveColor] - Inactive segment colour.
+ * @property {boolean} [fade] - Whether segment opacity fades with time.
+ * @property {boolean} [colorizeInactive] - Colour inactive haps distinctly.
+ */
+
+/**
  * One painted spiral segment, relative to the current playhead time.
  *
  * @typedef {object} SpiralSegment
@@ -31,7 +60,8 @@
  * @property {number} rotate - Steady time rotation shared by all segments.
  * @property {SpiralSegment[]} segments - Per-hap segments to draw.
  * @property {SpiralSegment} playhead - The playhead marker segment.
- * @property {object} meta - Counts of supplied and usable haps.
+ * @property {{haps: number, usable: number}} meta - Supplied and usable hap
+ *   counts.
  */
 // Pure helpers for the inline _spiral widget. The hidden page paints the pinned
 // @strudel/draw spiral painter (Ye + me in
@@ -92,6 +122,7 @@ const CAPS = new Set(['butt', 'round', 'square']);
  * Used by spiralOptions() to reject degenerate geometry such as `stretch <= 0`
  * and to cap values that could drive long canvas loops.
  */
+/** @type {Record<string, [number, number]>} */
 const NUMERIC_LIMITS = Object.freeze({
   stretch: [0.01, 64],
   thickness: [0, MAX_CANVAS],
@@ -150,12 +181,14 @@ function clamp(value, min, max) {
  * Arrays, primitives and nil values map to `{}`; the returned object is the
  * caller's own object when valid, so callers must not mutate it.
  *
- * @param {any} options - Candidate options value.
- * @returns {object} The input object when usable, otherwise a fresh empty one.
+ * @param {unknown} options - Candidate options value.
+ * @returns {SpiralOptionTable} The input object when usable, otherwise a fresh
+ *   empty one.
  * @private
  */
 function asObject(options) {
-  return options && typeof options === 'object' && !Array.isArray(options) ? options : {};
+  return options && typeof options === 'object' && !Array.isArray(options)
+    ? /** @type {SpiralOptionTable} */ (options) : {};
 }
 
 // Mirrors the REPL wrapper's `const size = options.size || 275`.
@@ -166,7 +199,7 @@ function asObject(options) {
  * value falls back to SPIRAL_CANVAS_DEFAULT. Finite values are floored and
  * clamped into [1, MAX_CANVAS] so the canvas cannot be degenerate or huge.
  *
- * @param {object} [options={}] - User option table; only `size` is read.
+ * @param {SpiralOptionTable} [options={}] - User option table; only `size` is read.
  * @returns {number} Canvas size in pixels, between 1 and MAX_CANVAS.
  */
 export function spiralCanvasSize(options = {}) {
@@ -190,35 +223,38 @@ export function spiralCanvasSize(options = {}) {
  * theme stand-ins are not injected. FLAG_KEYS accept booleans or finite numbers
  * interpreted via Boolean(). The caller's options object is not mutated.
  *
- * @param {object} [options={}] - User option table for `_spiral`.
- * @returns {object} Fresh normalized settings for the painter.
+ * @param {SpiralOptionTable} [options={}] - User option table for `_spiral`.
+ * @returns {NormalizedSpiral} Fresh normalized settings for the painter.
  */
 export function spiralOptions(options = {}) {
   const source = asObject(options);
   const canvas = spiralCanvasSize(source);
+  /** @type {NormalizedSpiral} */
   const normalized = { size: canvas / 5 };
+  /** @type {Record<string, unknown>} */
+  const dynamic = normalized;
   for (const [key, [min, max]] of Object.entries(NUMERIC_LIMITS)) {
     if (source[key] === undefined) continue;
     const value = Number(source[key]);
     if (!Number.isFinite(value)) continue;
     if (POSITIVE.has(key) && value <= 0) continue;
     if (NON_NEGATIVE.has(key) && value < 0) continue;
-    normalized[key] = clamp(value, min, max);
+    dynamic[key] = clamp(value, min, max);
   }
   if (typeof source.cap === 'string' && CAPS.has(source.cap)) {
     normalized.cap = source.cap;
   }
   for (const key of COLOR_KEYS) {
     if (typeof source[key] === 'string' && source[key] !== '') {
-      normalized[key] = source[key];
+      dynamic[key] = source[key];
     }
   }
   for (const key of FLAG_KEYS) {
     const value = source[key];
-    if (typeof value === 'boolean') normalized[key] = value;
+    if (typeof value === 'boolean') dynamic[key] = value;
     else if (value !== null && value !== undefined) {
       const number = Number(value);
-      if (Number.isFinite(number)) normalized[key] = Boolean(number);
+      if (Number.isFinite(number)) dynamic[key] = Boolean(number);
     }
   }
   return normalized;
@@ -238,7 +274,7 @@ export function spiralOptions(options = {}) {
  * falls back to SPIRAL_DEFAULTS.stretch.
  *
  * @param {number} rotation - Rotation step whose position is requested.
- * @param {object} [options={}] - User option table; `size`, `stretch` and
+ * @param {SpiralOptionTable} [options={}] - User option table; `size`, `stretch` and
  *   `rotate` are read.
  * @returns {number[]} Two-element `[x, y]` canvas coordinate pair.
  */
@@ -269,14 +305,15 @@ export function spiralPoint(rotation, options = {}) {
  * emitted, and meta reports supplied versus usable hap counts.
  *
  * @param {any} haps - Array of captured haps, or another value.
- * @param {object} [options={}] - User option table; normalized with
+ * @param {SpiralOptionTable} [options={}] - User option table; normalized with
  *   spiralOptions() plus `time` and `drawTime[0]`.
  * @returns {SpiralFrame} Frame description for the hidden page's painter.
  */
 export function spiralSegments(haps, options = {}) {
   const settings = spiralOptions(options);
   const time = finiteOr(options.time, 0);
-  const span = Math.abs(finiteOr(options.drawTime?.[0], -2)) || 2;
+  const drawTime = /** @type {number[]|undefined} */ (options.drawTime);
+  const span = Math.abs(finiteOr(drawTime?.[0], -2)) || 2;
   const rotate = finiteOr(settings.steady, SPIRAL_DEFAULTS.steady) * time;
   const inset = finiteOr(settings.inset, SPIRAL_DEFAULTS.inset);
   const padding = finiteOr(settings.padding, SPIRAL_DEFAULTS.padding);

@@ -4,8 +4,8 @@
  * Static assertions check that the hidden page reports Strudel evaluation
  * errors, registers upstream sample maps and implements per-widget visual
  * capture with option-derived windows and analyser ids. Runtime specs inject
- * fake engines, pages and Chromium factories into `createDispatcher()` and
- * `createBrowser()` so consent, session state, request coalescing, control
+ * fake engines, pages and Chromium factories into `makeDispatcher()` and
+ * `makeBrowser()` so consent, session state, request coalescing, control
  * validation, I/O gating and headless launch options are verified without a
  * visible window, real LSP server or external network. The sole HTTP request
  * here targets the loopback server the browser helper starts and stops itself.
@@ -20,6 +20,199 @@ import { createDispatcher } from '../../runtime-helper/index.mjs';
 import { ProtocolError, request } from '../../runtime-helper/protocol.mjs';
 
 /**
+ * Capabilities advertised by the hello response envelope.
+ *
+ * @typedef {object} Capabilities
+ * @property {string[]} visual_sources - Canonical visual source ids.
+ * @property {string[]} layouts - Supported visual layouts.
+ * @property {string[]} export - Advertised export formats.
+ * @property {boolean} osc - Whether OSC is enabled.
+ * @property {boolean} midi - Whether MIDI is enabled.
+ * @property {boolean} echo - Whether echo is enabled.
+ */
+
+/**
+ * Success payload carried by a response envelope.
+ *
+ * Only fields asserted by these specs are declared; individual methods return
+ * different subsets of them.
+ *
+ * @typedef {object} DispatchResult
+ * @property {string} [protocol_version] - Envelope protocol version.
+ * @property {string} [helper_version] - Helper version string.
+ * @property {Capabilities} capabilities - Hello capabilities.
+ * @property {boolean} [granted] - Consent state after a consent request.
+ * @property {number} [latency_ms] - Evaluation latency reported by the engine.
+ * @property {{enable: boolean}} applied - Effective I/O settings.
+ * @property {object[]} entries - Log entries.
+ * @property {string} [chromium_version] - Resolved Chromium version.
+ */
+
+/**
+ * Failure payload carried by a response envelope.
+ *
+ * @typedef {object} DispatchError
+ * @property {string} code - Stable protocol error code.
+ * @property {string} [message] - Human-readable detail.
+ * @property {boolean} [retryable] - Whether the caller may retry.
+ */
+
+/**
+ * Response returned by `dispatcher.dispatch()`.
+ *
+ * @typedef {object} Response
+ * @property {boolean} ok - Success flag.
+ * @property {number} [id] - Request id echoed on success responses.
+ * @property {DispatchResult} result - Success payload.
+ * @property {DispatchError} error - Failure payload.
+ */
+
+/**
+ * Envelope written to the dispatcher's `emit` sink.
+ *
+ * @typedef {object} Envelope
+ * @property {string} [event] - Event name for status and visual envelopes.
+ * @property {{handshake?: boolean, message?: string, session?: string, level?: string}} params - Event payload.
+ * @property {number} id - Response request id.
+ * @property {boolean} ok - Success flag for response envelopes.
+ * @property {DispatchResult} result - Success payload.
+ * @property {string} [version] - Envelope protocol version.
+ */
+
+/**
+ * Dispatcher handle created by the hidden runtime helper.
+ *
+ * @typedef {object} Dispatcher
+ * @property {function(object): Promise<Response>} dispatch - Dispatch one request.
+ * @property {Callable} close - Stop the dispatcher and release resources.
+ * @property {string} [consent] - Current audio consent state.
+ */
+
+/**
+ * Counters recorded by the recording engine fake.
+ *
+ * @typedef {object} EngineCalls
+ * @property {Array<{code: string, meta: {bufnr: number, should_hush?: boolean}}>} evaluate - Evaluation calls.
+ * @property {number} stop - Stop count.
+ * @property {number} pause - Pause count.
+ * @property {number} hush - Hush count.
+ * @property {Array<number>} tempo - Requested tempos.
+ * @property {Array<boolean>} mute - Requested mute states.
+ * @property {number} logs - Log count.
+ * @property {number} attach - Attach count.
+ * @property {number} detach - Detach count.
+ * @property {number} close - Close count.
+ */
+
+/**
+ * Recording engine fake returned by `makeEngine()`.
+ *
+ * @typedef {object} FakeEngine
+ * @property {EngineCalls} calls - Recorded calls.
+ * @property {boolean} attached - Whether the fake transport is attached.
+ * @property {Callable} evaluate - Evaluate one pattern.
+ * @property {Callable} stop - Stop the current set.
+ * @property {Callable} pause - Pause the current set.
+ * @property {Callable} hush - Hush the current set.
+ * @property {Callable} tempo - Change tempo.
+ * @property {Callable} mute - Change mute state.
+ * @property {Callable} logs - Read logs.
+ * @property {Callable} attach - Reattach the transport.
+ * @property {Callable} detach - Detach the transport.
+ * @property {Callable} close - Close the transport.
+ */
+
+/**
+ * One deferred evaluation recorded by `makeDeferredEngine()`.
+ *
+ * @typedef {object} DeferredCall
+ * @property {string} code - Evaluated source.
+ * @property {object} meta - Evaluation metadata.
+ * @property {Callable} resolve - Resolve the pending evaluation.
+ */
+
+/**
+ * Engine fake whose evaluations stay pending until the spec resolves them.
+ *
+ * @typedef {object} DeferredEngine
+ * @property {Array<DeferredCall>} calls - Pending calls.
+ * @property {Callable} evaluate - Queue an evaluation.
+ */
+
+/**
+ * Engine result returned by the hidden engine transport.
+ *
+ * @typedef {object} EngineResult
+ * @property {boolean} ok - Whether evaluation succeeded.
+ * @property {unknown} eval_error - Structured evaluation error when any.
+ * @property {number} latency_ms - Evaluation latency.
+ */
+
+/**
+ * Engine transport handle returned by `createEngine()`.
+ *
+ * @typedef {object} RuntimeEngine
+ * @property {Callable} detach - Detach without closing.
+ * @property {function(string, object): Promise<EngineResult>} evaluate - Evaluate a pattern.
+ * @property {function(): Promise<object>} stop - Stop the current set.
+ * @property {Callable} attach - Reattach the transport.
+ * @property {Callable} hush - Hush the current set.
+ * @property {Callable} close - Close the transport.
+ */
+
+/**
+ * Chromium launch options captured by the browser-factory fake.
+ *
+ * @typedef {object} LaunchOptions
+ * @property {boolean} headless - Whether Chromium launches headless.
+ * @property {string|undefined} executablePath - Configured executable path.
+ * @property {string[]} args - Extra launch arguments.
+ * @property {string[]} ignoreDefaultArgs - Default arguments to drop.
+ * @property {string} [chromium] - Configured Chromium path.
+ */
+
+/**
+ * Calls recorded by the browser-factory fake.
+ *
+ * @typedef {object} BrowserCalls
+ * @property {LaunchOptions} launch - Captured launch options.
+ * @property {{url: string, options: {waitUntil: string}}} goto - Captured navigation.
+ * @property {number} waits - Page wait count.
+ * @property {number} closes - Browser close count.
+ * @property {string[]} order - Ordered hook names.
+ */
+
+/**
+ * Hidden browser handle returned by `makeBrowser()`.
+ *
+ * @typedef {object} BrowserHandle
+ * @property {Callable} version - Resolve the browser version.
+ * @property {Callable} close - Close the browser.
+ */
+
+/**
+ * Typed alias for the dispatcher factory used by these specs.
+ *
+ * @type {function(object): Dispatcher}
+ */
+const makeDispatcher = /** @type {function(object): Dispatcher} */ (/** @type {unknown} */ (createDispatcher));
+
+/**
+ * Typed alias for the hidden browser factory used by these specs.
+ *
+ * @type {function(object): Promise<BrowserHandle>}
+ */
+const makeBrowser = /** @type {function(object): Promise<BrowserHandle>} */ (/** @type {unknown} */ (createBrowser));
+
+/**
+ * Typed alias for the hidden engine factory used by these specs.
+ *
+ * @type {function(object, object=): RuntimeEngine}
+ */
+const makeRuntimeEngine = /** @type {function(object, object=): RuntimeEngine} */ (/** @type {unknown} */ (createEngine));
+
+
+/**
  * Build a recording fake engine with explicit attach/detach state.
  *
  * Every mutating method increments a counter on the shared `calls` object and
@@ -28,13 +221,13 @@ import { ProtocolError, request } from '../../runtime-helper/protocol.mjs';
  * to `evaluateImpl`, letting a spec inject success, failure or a pending
  * promise without starting a browser.
  *
- * @param {function} [evaluateImpl] - Async implementation of `evaluate`;
+ * @param {Callable} [evaluateImpl] - Async implementation of `evaluate`;
  *   defaults to a successful result with `latency_ms: 5`.
- * @returns {object} Fake engine exposing `calls`, an `attached` getter and the
+ * @returns {FakeEngine} Fake engine exposing `calls`, an `attached` getter and the
  *   engine method surface.
  */
 function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, latency_ms: 5 })) {
-  const calls = {
+  const calls = /** @type {EngineCalls} */ ({
     evaluate: [],
     stop: 0,
     pause: 0,
@@ -45,7 +238,7 @@ function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, la
     attach: 0,
     detach: 0,
     close: 0,
-  };
+  });
   let attached = true;
 
   /**
@@ -67,7 +260,7 @@ function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, la
     get attached() {
       return attached;
     },
-    async evaluate(code, meta) {
+    async evaluate(/** @type {string} */ code, /** @type {{bufnr: number, should_hush?: boolean}} */ meta) {
       requireAttached();
       calls.evaluate.push({ code, meta });
       return evaluateImpl(code, meta);
@@ -87,12 +280,12 @@ function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, la
       calls.hush += 1;
       return {};
     },
-    async tempo(bpm) {
+    async tempo(/** @type {number} */ bpm) {
       requireAttached();
       calls.tempo.push(bpm);
       return {};
     },
-    async mute(state) {
+    async mute(/** @type {boolean} */ state) {
       requireAttached();
       calls.mute.push(state);
       return {};
@@ -127,15 +320,16 @@ function makeEngine(evaluateImpl = async () => ({ ok: true, eval_error: null, la
  * control over ordering when checking the dispatcher's `latest` in-flight
  * policy and supersession responses.
  *
- * @returns {object} Fake engine with a `calls` array of
+ * @returns {DeferredEngine} Fake engine with a `calls` array of
  *   `{ code, meta, resolve }` records and an `evaluate` method.
  */
 function makeDeferredEngine() {
+  /** @type {Array<DeferredCall>} */
   const calls = [];
   return {
     calls,
-    async evaluate(code, meta) {
-      let resolve;
+    async evaluate(/** @type {string} */ code, /** @type {object} */ meta) {
+      let resolve = /** @type {Callable} */ (/** @type {unknown} */ (null));
       const promise = new Promise((done) => {
         resolve = done;
       });
@@ -386,10 +580,11 @@ export default [
   {
     name: 'handshake reports versions and capabilities without starting a browser',
     async fn() {
+      /** @type {Array<Envelope>} */
       const emitted = [];
       let browserLaunches = 0;
-      const dispatcher = createDispatcher({
-        emit: (envelope) => emitted.push(envelope),
+      const dispatcher = makeDispatcher({
+        emit: (/** @type {Envelope} */ envelope) => emitted.push(envelope),
         browserFactory: async () => {
           browserLaunches += 1;
           throw new Error('browser must not start during hello');
@@ -406,7 +601,7 @@ export default [
       assert.equal(browserLaunches, 0);
       assert.equal(emitted.some((item) => item.event === 'status' && item.params.handshake === true), true);
 
-      const beforeHello = createDispatcher({ emit: () => {} });
+      const beforeHello = makeDispatcher({ emit: () => {} });
       const refused = await beforeHello.dispatch(request(1, 'stop', {}));
       assert.equal(refused.ok, false);
       assert.equal(refused.error.code, 'hello_required');
@@ -419,7 +614,7 @@ export default [
     async fn() {
       const engine = makeEngine();
       let browserLaunches = 0;
-      const dispatcher = createDispatcher({
+      const dispatcher = makeDispatcher({
         emit: () => {},
         engineFactory: async () => engine,
         browserFactory: async () => {
@@ -460,9 +655,11 @@ export default [
   {
     name: 'hidden browser factory receives headless launch options',
     async fn() {
-      const calls = { launch: null, goto: null, waits: 0, closes: 0, order: [] };
+      const calls = /** @type {BrowserCalls} */ (/** @type {unknown} */ ({
+        launch: null, goto: null, waits: 0, closes: 0, order: [],
+      }));
       const page = {
-        async goto(url, options) {
+        async goto(/** @type {string} */ url, /** @type {{waitUntil: string}} */ options) {
           calls.order.push('goto');
           calls.goto = { url, options };
         },
@@ -482,9 +679,9 @@ export default [
         },
       };
 
-      const opened = await createBrowser({
+      const opened = await makeBrowser({
         url: 'about:blank',
-        chromiumFactory: async (options) => {
+        chromiumFactory: async (/** @type {LaunchOptions} */ options) => {
           calls.launch = options;
           return browser;
         },
@@ -511,9 +708,9 @@ export default [
   {
     name: 'default hidden page is served from loopback HTTP',
     async fn() {
-      let requested = null;
+      let requested = /** @type {string} */ (/** @type {unknown} */ (null));
       const page = {
-        async goto(url) {
+        async goto(/** @type {string} */ url) {
           requested = url;
         },
         async waitForFunction() {},
@@ -528,7 +725,7 @@ export default [
         async close() {},
       };
 
-      const opened = await createBrowser({ chromiumFactory: async () => browser });
+      const opened = await makeBrowser({ chromiumFactory: async () => browser });
       assert.match(requested, /^http:\/\/127\.0\.0\.1:\d+\/index\.html$/, 'local page uses loopback HTTP');
 
       const response = await fetch(requested);
@@ -565,10 +762,10 @@ export default [
         },
       };
 
-      const error = await createBrowser({
+      const error = await makeBrowser({
         url: 'about:blank',
         chromiumFactory: async () => browser,
-      }).catch((failure) => failure);
+      }).catch((/** @type {unknown} */ failure) => failure);
 
       assert.ok(error instanceof ProtocolError, 'createBrowser rejects with a protocol error');
       assert.equal(error.code, 'engine_unavailable');
@@ -581,11 +778,11 @@ export default [
     name: 'handshake resolves the chromium version without launching a browser',
     async fn() {
       let browserLaunches = 0;
-      let resolverOptions = null;
-      const dispatcher = createDispatcher({
+      let resolverOptions = /** @type {LaunchOptions} */ (/** @type {unknown} */ (null));
+      const dispatcher = makeDispatcher({
         emit: () => {},
         chromium: '/tmp/chromium-test',
-        chromiumVersionResolver: async (options) => {
+        chromiumVersionResolver: async (/** @type {LaunchOptions} */ options) => {
           resolverOptions = options;
           return 'Chromium 140.0.0';
         },
@@ -607,7 +804,7 @@ export default [
     name: 'control methods dispatch with validated parameters',
     async fn() {
       const engine = makeEngine();
-      const dispatcher = createDispatcher({ emit: () => {}, engineFactory: async () => engine });
+      const dispatcher = makeDispatcher({ emit: () => {}, engineFactory: async () => engine });
 
       await dispatcher.dispatch(request(1, 'hello', {}));
       await dispatcher.dispatch(request(2, 'connect', {}));
@@ -642,12 +839,13 @@ export default [
   {
     name: 'eval errors emit one structured eval_error event',
     async fn() {
+      /** @type {Array<Envelope>} */
       const emitted = [];
       const engine = makeEngine(async () => {
         throw new Error('boom');
       });
-      const dispatcher = createDispatcher({
-        emit: (envelope) => emitted.push(envelope),
+      const dispatcher = makeDispatcher({
+        emit: (/** @type {Envelope} */ envelope) => emitted.push(envelope),
         engineFactory: async () => engine,
       });
 
@@ -670,10 +868,11 @@ export default [
   {
     name: 'helper coalesces evals and supersedes the active request once',
     async fn() {
+      /** @type {Array<Envelope>} */
       const emitted = [];
       const engine = makeDeferredEngine();
-      const dispatcher = createDispatcher({
-        emit: (envelope) => emitted.push(envelope),
+      const dispatcher = makeDispatcher({
+        emit: (/** @type {Envelope} */ envelope) => emitted.push(envelope),
         engineFactory: async () => engine,
       });
 
@@ -721,11 +920,11 @@ export default [
           return { ok: true, eval_error: null, latency_ms: 1 };
         },
       };
-      const engine = createEngine(page, { session: 'unit' });
+      const engine = makeRuntimeEngine(page, { session: 'unit' });
 
       engine.detach();
-      const refusedEval = await engine.evaluate('note("bd")', { bufnr: 1 }).catch((error) => error);
-      const refusedControl = await engine.stop().catch((error) => error);
+      const refusedEval = await engine.evaluate('note("bd")', { bufnr: 1 }).catch((/** @type {unknown} */ error) => error);
+      const refusedControl = /** @type {DispatchError} */ (await engine.stop().catch((/** @type {unknown} */ error) => error));
       assert.ok(refusedEval instanceof ProtocolError);
       assert.equal(refusedEval.code, 'engine_not_connected');
       assert.equal(refusedEval.retryable, true);
@@ -744,7 +943,7 @@ export default [
     name: 'disconnect detaches, reconnect reattaches, and evaluation resumes',
     async fn() {
       const engine = makeEngine();
-      const dispatcher = createDispatcher({ emit: () => {}, engineFactory: async () => engine });
+      const dispatcher = makeDispatcher({ emit: () => {}, engineFactory: async () => engine });
 
       await dispatcher.dispatch(request(1, 'hello', {}));
       await dispatcher.dispatch(request(2, 'connect', {}));
@@ -786,7 +985,7 @@ export default [
   {
     name: 'I/O defaults are disabled and unknown methods report method_not_found',
     async fn() {
-      const dispatcher = createDispatcher({ emit: () => {} });
+      const dispatcher = makeDispatcher({ emit: () => {} });
       const hello = await dispatcher.dispatch(request(1, 'hello', {}));
       assert.deepEqual(hello.result.capabilities.export, []);
       assert.equal(hello.result.capabilities.osc, false);

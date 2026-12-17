@@ -9,6 +9,48 @@
  * @module strdl-helper/browser
  */
 
+/**
+ * Minimal mirror surface the hidden page exposes for readiness checks.
+ *
+ * @typedef {object} StrudelMirror
+ * @property {boolean} [unavailable] - Set when the page failed to start.
+ * @property {string|null} [reason] - Human-readable failure reason.
+ */
+
+/**
+ * Window augmented with the hidden page's Strudel mirror.
+ *
+ * @typedef {object} MirrorWindow
+ * @property {StrudelMirror} [strudelMirror] - Mirror installed by the page.
+ */
+
+/**
+ * Page handle used by createBrowser for navigation and readiness.
+ *
+ * @typedef {object} BrowserPage
+ * @property {Callable} goto - Navigate to a URL.
+ * @property {Callable} waitForFunction - Poll a predicate in page context.
+ * @property {Callable} evaluate - Evaluate a function in page context.
+ */
+
+/**
+ * Browser handle returned by a launcher.
+ *
+ * @typedef {object} BrowserHandle
+ * @property {() => Promise<BrowserPage>} newPage - Open a fresh page.
+ * @property {() => Promise<string>} [version] - Browser version probe.
+ * @property {() => Promise<void>} close - Close the browser.
+ */
+
+/**
+ * Handle returned by createBrowser().
+ *
+ * @typedef {object} BrowserSession
+ * @property {BrowserPage} page - Navigated hidden page.
+ * @property {() => Promise<string>} version - Browser version probe.
+ * @property {() => Promise<void>} close - Release browser and local server.
+ */
+
 import { execFile } from 'node:child_process';
 import { access, constants, readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -44,6 +86,7 @@ const CHROMIUM_NAMES = ['chromium', 'chromium-browser', 'google-chrome', 'google
  * Unknown extensions fall back to `application/octet-stream`; text types carry
  * an explicit UTF-8 charset so the bundled engine loads consistently.
  */
+/** @type {Readonly<Record<string, string>>} */
 const MIME_TYPES = Object.freeze({
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -132,7 +175,7 @@ async function serveLocalPage() {
   const root = path.resolve(PUBLIC_ROOT);
   const server = http.createServer(async (request, response) => {
     try {
-      const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
       const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
       const file = path.resolve(root, relative);
       if (file !== root && !file.startsWith(`${root}${path.sep}`)) {
@@ -152,7 +195,7 @@ async function serveLocalPage() {
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(0, '127.0.0.1', () => resolve(undefined));
   });
   return server;
 }
@@ -172,7 +215,7 @@ async function closeServer(server) {
   if (!server || !server.listening) {
     return;
   }
-  await new Promise((resolve) => server.close(() => resolve()));
+  await new Promise((resolve) => server.close(() => resolve(undefined)));
 }
 
 /**
@@ -191,37 +234,44 @@ async function closeServer(server) {
  *   page; no local server is started when this is set.
  * @param {string[]} [options.launch_args] - Extra Chromium launch arguments.
  * @param {number} [options.timeout_ms=10000] - Mirror readiness timeout.
- * @param {Function} [options.onPage] - Optional hook receiving the new page
+ * @param {Callable} [options.onPage] - Optional hook receiving the new page
  *   before navigation, used to attach console and event listeners.
- * @param {Function} [options.chromiumFactory] - Test seam returning a launcher;
+ * @param {Callable} [options.chromiumFactory] - Test seam returning a launcher;
  *   defaults to defaultChromiumFactory().
- * @returns {Promise<object>} Handle with `page`, `version()` and `close()`.
+ * @returns {Promise<BrowserSession>} Handle with `page`, `version()` and
+ *   `close()`.
  * @throws {ProtocolError} With `browser_unavailable` if launch fails, or
  *   `engine_unavailable` if the mirror never becomes ready.
  * @see resolveChromiumVersion
  */
 export async function createBrowser(options = {}) {
-  const launch = options.chromiumFactory ?? defaultChromiumFactory();
+  const launch = /** @type {Callable} */ (
+    /** @type {unknown} */ (options.chromiumFactory ?? defaultChromiumFactory()));
+  /** @type {BrowserHandle} */
   let browser;
+  /** @type {import('node:http').Server|null} */
   let server = null;
   let url = options.url;
 
   try {
-    browser = await launch({
+    browser = /** @type {BrowserHandle} */ (await launch({
       headless: true,
       executablePath: options.chromium || process.env.CHROMIUM_PATH || undefined,
       args: Array.isArray(options.launch_args) ? options.launch_args : [],
       // Playwright mutes headless Chromium by default; consent still gates audio.
       ignoreDefaultArgs: ['--mute-audio'],
-    });
+    }));
   } catch (error) {
-    throw new ProtocolError('browser_unavailable', `Could not start hidden Chromium: ${error.message}`, true);
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new ProtocolError('browser_unavailable', `Could not start hidden Chromium: ${detail}`, true);
   }
 
   try {
     if (!url) {
       server = await serveLocalPage();
-      url = `http://127.0.0.1:${server.address().port}/index.html`;
+      const address = /** @type {import('node:net').AddressInfo} */ (
+        /** @type {unknown} */ (server.address()));
+      url = `http://127.0.0.1:${address.port}/index.html`;
     }
 
     const page = await browser.newPage();
@@ -230,18 +280,24 @@ export async function createBrowser(options = {}) {
     }
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     try {
-      await page.waitForFunction(() => Boolean(window.strudelMirror)
-        && window.strudelMirror.unavailable !== true, null, {
+      await page.waitForFunction(() => {
+        const mirror = /** @type {MirrorWindow} */ (/** @type {unknown} */ (window)).strudelMirror;
+        return Boolean(mirror) && mirror?.unavailable !== true;
+      }, null, {
         timeout: options.timeout_ms ?? 10000,
       });
     } catch (error) {
       let reason = null;
       try {
-        reason = await page.evaluate(() => window.strudelMirror?.reason ?? null);
+        reason = await page.evaluate(() => {
+          const mirror = /** @type {MirrorWindow} */ (/** @type {unknown} */ (window)).strudelMirror;
+          return mirror?.reason ?? null;
+        });
       } catch {
         // The page may be gone; fall back to the wait error.
       }
-      const detail = typeof reason === 'string' && reason.length > 0 ? reason : error.message;
+      const fallback = error instanceof Error ? error.message : String(error);
+      const detail = typeof reason === 'string' && reason.length > 0 ? reason : fallback;
       throw new ProtocolError('engine_unavailable', `Could not load local Strudel engine: ${detail}`, true);
     }
 
@@ -271,7 +327,8 @@ export async function createBrowser(options = {}) {
     };
   } catch (error) {
     if (!(error instanceof ProtocolError && error.code === 'engine_unavailable')) {
-      error = new ProtocolError('engine_unavailable', `Could not load local Strudel engine: ${error.message}`, true);
+      const detail = error instanceof Error ? error.message : String(error);
+      error = new ProtocolError('engine_unavailable', `Could not load local Strudel engine: ${detail}`, true);
     }
     await browser.close().catch(() => {});
     await closeServer(server).catch(() => {});
@@ -286,12 +343,18 @@ export async function createBrowser(options = {}) {
  * modes that never create a browser. A missing installation produces a clear
  * error instead of an opaque import failure.
  *
- * @returns {Promise<Function>} An async launcher accepting Playwright launch
- *   options and resolving to a browser handle.
+ * @returns {Callable} An async launcher accepting Playwright launch options and
+ *   resolving to a browser handle.
  * @throws {Error} If `playwright-core` cannot be imported.
  * @private
  */
 function defaultChromiumFactory() {
+  /**
+   * Launch Playwright Chromium with the supplied options.
+   *
+   * @param {object} launchOptions - Playwright launch options.
+   * @returns {Promise<BrowserHandle>} Launched browser handle.
+   */
   return async (launchOptions) => {
     let playwright;
     try {
@@ -299,6 +362,7 @@ function defaultChromiumFactory() {
     } catch {
       throw new Error('playwright-core is not installed');
     }
-    return playwright.chromium.launch(launchOptions);
+    return /** @type {Promise<BrowserHandle>} */ (
+      /** @type {unknown} */ (playwright.chromium.launch(launchOptions)));
   };
 }

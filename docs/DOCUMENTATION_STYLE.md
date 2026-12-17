@@ -98,13 +98,16 @@ ones.
 
 ### Enforced scope
 
-`make docs-check` enforces typed tags in every non-vendored `.lua` file. For
-`.js` and `.mjs` files it checks module/function doc blocks and, when a function
-has `@param` tags, that the documented names match the signature as a set.
-Tag order is not constrained for JSDoc; dotted property tags (for example
-`@param {string} [options.root]`) and destructured parameters are ignored by
-that name comparison. Type tokens in JSDoc are not yet validated. See
-`docs/LUA_TYPED_ANNOTATIONS_PLAN.md`.
+`make docs-check` enforces typed tags in every non-vendored `.lua` file and
+typed JSDoc tags in every non-vendored `.js` and `.mjs` file. For JavaScript it
+checks module/function doc blocks, that `@param` names match the signature as a
+set (and are present when the signature has parameters), that a named function
+has `@returns`, that every JSDoc type token is in the vocabulary below, and
+that `@module` agrees with the file path. Tag order is not constrained for
+JSDoc; dotted property tags (for example `@param {string} [options.root]`) and
+destructured parameters are ignored by the name comparison. See
+`docs/LUA_TYPED_ANNOTATIONS_PLAN.md` and
+`docs/JS_TYPED_ANNOTATIONS_PLAN.md`.
 
 ## 3. JavaScript / MJS (JSDoc)
 
@@ -151,6 +154,24 @@ Module header:
 | `@throws {Type} Description` | Error conditions. |
 | `@see name` | Cross-reference. |
 | `@private` | Internal helper. |
+
+### JSDoc type vocabulary
+
+JSDoc type tokens are validated by `scripts/check-doc-comments.mjs`. Allowed
+base tokens are `string`, `number`, `boolean`, `bigint`, `symbol`, `undefined`,
+`null`, `void`, `never`, `unknown`, `any`, `object`, `Buffer`, `Error`, `Date`,
+`Map`, `Set`, `Array`, `Record`, `Promise` and the shared alias `Callable`
+(declared in `types/js-strdl.d.ts`). Unions use `|`, arrays use `T[]` or
+`Array<T>`, generics use `Type<A,B>`, object shapes use `{key: type, ...}`,
+callables use `function(A,B): R`, string literals use `'value'`, and
+`import('module').Type` is permitted for Node types.
+
+`*` and bare `Function`/`function` are not in the vocabulary: use `unknown`,
+`any` where a value is genuinely dynamic, or `Callable`. `Object<K,V>` is
+spelled `Record<K,V>`. PascalCase names such as `ParityCase` are accepted as
+`@typedef` references; TypeScript resolves them through the project config.
+Prefer a named `@typedef` over `object` when a function reads fields from its
+argument.
 
 ## 4. Accuracy rules
 

@@ -14,6 +14,7 @@ were published after that green run.
 | Parser | `tree-sitter-strudel@2.1.1`, language `strudel`, scope `source.strdl` |
 | LSP server | `strudel-lsp-server@1.5.0` over stdio |
 | Node | Node 24 required in CI; Node 26 opt-in |
+| JS type checker | `typescript@6.0.3` and `@types/node@22.20.1` pinned in `runtime-helper/package-lock.json`; `make types-check` gates `make verify` and required CI (ADR-0054 amendment) |
 | npm | `>=11 <12` for the published LSP server |
 | Root config | `config_version = 1` |
 | Helper envelope | `strdl/1` |

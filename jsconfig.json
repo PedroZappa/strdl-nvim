@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json.schemastore.org/jsconfig",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "typeRoots": ["./runtime-helper/node_modules/@types"],
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": [
+    "types/js-strdl.d.ts",
+    "runtime-helper/**/*.js",
+    "runtime-helper/**/*.mjs",
+    "scripts/**/*.js",
+    "scripts/**/*.mjs",
+    "tests/**/*.js",
+    "tests/**/*.mjs",
+    "tests/fixtures/lsp/dev-server/*.js"
+  ],
+  "exclude": [
+    "runtime-helper/node_modules/**",
+    "runtime-helper/public/vendor/**"
+  ]
+}

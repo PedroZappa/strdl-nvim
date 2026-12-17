@@ -31,6 +31,32 @@ import { createDispatcher, handleLine } from '../../runtime-helper/index.mjs';
 const helperPath = fileURLToPath(new URL('../../runtime-helper/index.mjs', import.meta.url));
 
 /** Envelope, validation, dispatcher and stdio handshake cases. */
+
+/**
+ * Envelope collected from the stdio helper's sinks.
+ *
+ * @typedef {object} Envelope
+ * @property {string} [event] - Event name for log envelopes.
+ * @property {{level: string, data: {code: string}}} params - Event payload.
+ * @property {number} [id] - Response request id.
+ * @property {boolean} [ok] - Success flag.
+ * @property {{code: string}} error - Failure payload.
+ */
+
+/**
+ * Dispatcher handle created by the hidden runtime helper.
+ *
+ * @typedef {object} ProtocolDispatcher
+ * @property {Callable} close - Stop the dispatcher.
+ */
+
+/**
+ * Typed alias for the dispatcher factory used by this spec.
+ *
+ * @type {function(object): ProtocolDispatcher}
+ */
+const makeDispatcher = /** @type {function(object): ProtocolDispatcher} */ (/** @type {unknown} */ (createDispatcher));
+
 export default [
   {
     name: 'protocol helpers build strict strdl/1 envelopes',
@@ -84,10 +110,11 @@ export default [
   {
     name: 'handleLine logs malformed lines and answers unknown versions',
     async fn() {
+      /** @type {Array<Envelope>} */
       const emitted = [];
-      const dispatcher = createDispatcher({ emit: (envelope) => emitted.push(envelope) });
+      const dispatcher = makeDispatcher({ emit: (/** @type {Envelope} */ envelope) => emitted.push(envelope) });
 
-      await handleLine('{not json', dispatcher, (envelope) => emitted.push(envelope));
+      await handleLine('{not json', dispatcher, (/** @type {Envelope} */ envelope) => emitted.push(envelope));
       assert.equal(emitted.length, 1);
       assert.equal(emitted[0].event, 'log');
       assert.equal(emitted[0].params.level, 'warn');
@@ -97,9 +124,9 @@ export default [
       await handleLine(
         JSON.stringify({ version: 'strdl/2', id: 12, method: 'hello', params: {} }),
         dispatcher,
-        (envelope) => emitted.push(envelope),
+        (/** @type {Envelope} */ envelope) => emitted.push(envelope),
       );
-      const mismatch = emitted.find((item) => item.id === 12 && item.ok === false);
+      const mismatch = /** @type {Envelope} */ (emitted.find((item) => item.id === 12 && item.ok === false));
       assert.ok(mismatch, 'unknown version receives a failure response');
       assert.equal(mismatch.error.code, 'protocol_version_mismatch');
       await dispatcher.close();

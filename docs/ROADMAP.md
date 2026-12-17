@@ -1406,6 +1406,49 @@ work above.
     limitation in [`TEST_PLAN.md`](TEST_PLAN.md).
   - [ ] **Agent** — Mark R-103 `Done` only after that evidence exists.
 
+#### R-105 — Typed JSDoc annotations and advisory JavaScript type checking
+
+- **Status:** Proposed (2026-12-17). **Priority:** P1.
+- **Problem:** the 96 non-vendored `.js`/`.mjs` files carry doc blocks but
+  JSDoc type tokens were not validated; `object`, `*`, `Function` and bare
+  `function` hide shape and nullability errors at the helper protocol and
+  consent boundaries. The Lua side already has typed annotations, a
+  zero-dependency checker and an advisory type job.
+- **Outcome:** typed JSDoc enforced by `make docs-check`, a pinned advisory
+  TypeScript checker for JavaScript, and — only after triage — an approved
+  strict type gate. Detail and phases live in
+  [`JS_TYPED_ANNOTATIONS_PLAN.md`](JS_TYPED_ANNOTATIONS_PLAN.md); the tooling
+  decision is [ADR-0054](adr/0054-typed-js-tooling.md).
+- **Depends on:** pinned `typescript@6.0.3` and `@types/node@22.20.1` in
+  `runtime-helper/package-lock.json`, the `jsconfig.json` project config, and
+  operator approval for any required-gate change. No tool may enter
+  `make check`, `make verify` or CI without that approval (ADR-0023, ADR-0050).
+- **Exit criteria:**
+  - [x] **Agent** — Extend `scripts/check-doc-comments.mjs` to validate JSDoc
+    type tokens, `@param` presence, `@returns` and `@module` agreement; add
+    failures-first fixtures in `tests/helper/doc-comments.test.mjs`.
+  - [x] **Agent** — Normalise the non-vendored JS vocabulary (`unknown`,
+    `Callable`, `Record`) and document it in
+    [`DOCUMENTATION_STYLE.md`](DOCUMENTATION_STYLE.md).
+  - [x] **Agent** — Extend `docs-check` to named helpers nested inside other
+    functions; only inline anonymous callbacks remain exempt.
+  - [x] **Agent** — Pin the two devDependencies, add `jsconfig.json`,
+    `types/js-strdl.d.ts` and the advisory `make types-check` target.
+  - [x] **Agent** — Add the `advisory-js-types` CI job behind
+    `workflow_dispatch advisory=true` with `continue-on-error`; leave the
+    required matrix untouched.
+  - [ ] **Operator** — Dispatch the advisory job once and record its run ID
+    and finding count in [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] **Agent** — Replace advisory `object` tokens with named `@typedef`
+    shapes at the protocol, consent and session boundaries and triage the
+    strict `tsc` baseline to zero (2283 → 0 across four waves).
+  - [x] **Operator** — Approved adding strict `tsc` to `make check`,
+    `make verify` and the required CI matrix; recorded in the ADR-0054
+    amendment.
+- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md) records the local baseline
+  (2192 findings before the vocabulary sweep, 2283 after) and the gate policy;
+  [`JS_TYPED_ANNOTATIONS_PLAN.md`](JS_TYPED_ANNOTATIONS_PLAN.md) owns phases.
+
 ## Deferred and completed work
 
 - Recorded non-goals (R-24–R-33), the v1.0.0 release gate, every completed item

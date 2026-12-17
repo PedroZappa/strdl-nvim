@@ -20,6 +20,63 @@ import {
 } from '../../runtime-helper/public/spiral-options.mjs';
 
 /**
+ * Painter options that survive the spiral option parser.
+ *
+ * Lists the keys asserted by this suite; the parser may return other keys.
+ *
+ * @typedef {object} SpiralOptions
+ * @property {number} [size] - Canvas-derived size.
+ * @property {number} [stretch] - Radial stretch.
+ * @property {number} [thickness] - Stroke width.
+ * @property {string} [cap] - Line cap style.
+ * @property {number} [inset] - Radial inset.
+ * @property {string} [playheadColor] - Playhead colour.
+ * @property {number} [playheadLength] - Playhead length.
+ * @property {number} [playheadThickness] - Playhead stroke width.
+ * @property {number} [padding] - Cycle padding.
+ * @property {number} [steady] - Rotation steadiness.
+ * @property {string} [activeColor] - Active hap colour.
+ * @property {string} [inactiveColor] - Inactive hap colour.
+ * @property {boolean} [colorizeInactive] - Whether inactive haps are coloured.
+ * @property {boolean} [fade] - Whether opacity fades toward the playhead.
+ */
+
+/**
+ * One rendered spiral segment.
+ *
+ * @typedef {object} SpiralSegment
+ * @property {number} from - Segment start angle.
+ * @property {number} to - Segment end angle.
+ * @property {string} color - Segment colour.
+ * @property {number} opacity - Segment opacity.
+ */
+
+/**
+ * Geometry produced by the spiral segment builder.
+ *
+ * @typedef {object} SpiralGeometry
+ * @property {number} size - Canvas size.
+ * @property {number} rotate - Rotation offset.
+ * @property {Array<SpiralSegment>} segments - One segment per usable hap.
+ * @property {SpiralSegment} playhead - Playhead marker.
+ * @property {{usable: number, haps: number}} meta - Hap accounting.
+ */
+
+/**
+ * Typed alias for the spiral option parser.
+ *
+ * @type {function(unknown=): SpiralOptions}
+ */
+const forwardSpiralOptions = /** @type {function(unknown=): SpiralOptions} */ (/** @type {unknown} */ (spiralOptions));
+
+/**
+ * Typed alias for the spiral segment builder.
+ *
+ * @type {function(unknown, object=): SpiralGeometry}
+ */
+const buildSpiralSegments = /** @type {function(unknown, object=): SpiralGeometry} */ (/** @type {unknown} */ (spiralSegments));
+
+/**
  * Build a minimal hap fake with a clipped end and an optional value payload.
  *
  * Exposes only the `whole.begin.valueOf()` and `endClipped` fields the spiral
@@ -50,14 +107,14 @@ export default [
       assert.equal(spiralCanvasSize({ size: 0 }), 275, 'the REPL treats 0 as a missing size');
       assert.equal(spiralCanvasSize({ size: NaN }), 275);
       assert.equal(spiralCanvasSize({ size: 99999 }), 2000, 'canvas size is bounded');
-      assert.equal(spiralOptions().size, 55, 'the painter receives the canvas fifth');
-      assert.equal(spiralOptions({ size: 300 }).size, 60);
+      assert.equal(forwardSpiralOptions().size, 55, 'the painter receives the canvas fifth');
+      assert.equal(forwardSpiralOptions({ size: 300 }).size, 60);
     },
   },
   {
     name: 'spiral options forward valid settings and drop invalid or tag keys',
     fn() {
-      const options = spiralOptions({
+      const options = forwardSpiralOptions({
         id: '_spiral:0', ctx: {}, width: 500, height: 500,
         stretch: 2, size: 250, thickness: 7, cap: 'round', inset: 5,
         playheadColor: 'red', playheadLength: 0.1, playheadThickness: 3,
@@ -83,7 +140,7 @@ export default [
         assert.ok(!Object.hasOwn(options, dropped), `${dropped} is not forwarded`);
       }
 
-      const invalid = spiralOptions({
+      const invalid = forwardSpiralOptions({
         stretch: -5, thickness: NaN, cap: 'diamond', inset: Infinity,
         playheadColor: '', activeColor: 4, fade: 'no', colorizeInactive: null,
       });
@@ -96,7 +153,7 @@ export default [
       assert.ok(!Object.hasOwn(invalid, 'fade'));
       assert.ok(!Object.hasOwn(invalid, 'colorizeInactive'));
 
-      const clamped = spiralOptions({ stretch: 100, inset: 999, thickness: 9999 });
+      const clamped = forwardSpiralOptions({ stretch: 100, inset: 999, thickness: 9999 });
       assert.equal(clamped.stretch, 64);
       assert.equal(clamped.inset, 64);
       assert.equal(clamped.thickness, 2000);
@@ -120,7 +177,7 @@ export default [
     name: 'spiral segments apply inset, padding, colours, fade and steady',
     fn() {
       const event = hap(0.5, 1.5, { color: 'blue' });
-      const geometry = spiralSegments([event], {
+      const geometry = buildSpiralSegments([event], {
         size: 200, time: 0.25, drawTime: [-2, 2], inset: 3, padding: 2,
         steady: 0.5, playheadLength: 0.05, playheadColor: 'red',
       });
@@ -135,11 +192,11 @@ export default [
       });
       assert.deepEqual(geometry.playhead, { from: 2.95, to: 3, color: 'red', opacity: 1 });
 
-      const noFade = spiralSegments([event], { time: 0.25, fade: false });
+      const noFade = buildSpiralSegments([event], { time: 0.25, fade: false });
       assert.equal(noFade.segments[0].opacity, 1);
-      const colored = spiralSegments([event], { time: 0.25, colorizeInactive: true });
+      const colored = buildSpiralSegments([event], { time: 0.25, colorizeInactive: true });
       assert.equal(colored.segments[0].color, 'blue', 'colorizeInactive forces the hap colour');
-      const active = spiralSegments([hap(0, 1)], { time: 0.5, activeColor: '#abcdef' });
+      const active = buildSpiralSegments([hap(0, 1)], { time: 0.5, activeColor: '#abcdef' });
       assert.equal(active.segments[0].color, '#abcdef');
     },
   },
@@ -147,24 +204,24 @@ export default [
     name: 'spiral geometry bounds malformed input and uses wrapper fallbacks',
     fn() {
       const event = hap(1, 2);
-      const base = spiralSegments([event], { time: 0 });
+      const base = buildSpiralSegments([event], { time: 0 });
       assert.equal(base.segments[0].from, 4);
       assert.equal(base.segments[0].to, 5);
-      const loweredInset = spiralSegments([event], { time: 0, inset: 1 });
+      const loweredInset = buildSpiralSegments([event], { time: 0, inset: 1 });
       assert.equal(loweredInset.segments[0].from, 2);
       assert.ok(loweredInset.segments[0].from < base.segments[0].from);
 
-      const invalid = spiralSegments([event], {
+      const invalid = buildSpiralSegments([event], {
         time: 0, stretch: NaN, inset: Infinity, steady: 'bad', padding: NaN,
       });
       assert.equal(invalid.rotate, 0, 'invalid steady falls back to no rotation');
       assert.deepEqual(invalid.segments[0], base.segments[0],
         'invalid geometry keys do not alter the default frame');
 
-      const malformed = spiralSegments([null, { whole: {}, endClipped: 1 }, hap(NaN, 2)], {});
+      const malformed = buildSpiralSegments([null, { whole: {}, endClipped: 1 }, hap(NaN, 2)], {});
       assert.equal(malformed.meta.usable, 0);
       assert.equal(malformed.segments.length, 0);
-      assert.equal(spiralSegments(null).meta.haps, 0);
+      assert.equal(buildSpiralSegments(null).meta.haps, 0);
     },
   },
 ];

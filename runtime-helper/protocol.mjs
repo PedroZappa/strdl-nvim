@@ -70,7 +70,7 @@ export class ProtocolError extends Error {
  * return `false`. Used to sanitise caller-supplied `params` and `result` before
  * they are placed on the wire.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True when the value is an object that is neither null nor
  *   an array.
  * @private
@@ -185,7 +185,8 @@ export function decode(line) {
   try {
     value = JSON.parse(line);
   } catch (error) {
-    throw new ProtocolError('malformed_message', `invalid JSON: ${error.message}`, false);
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new ProtocolError('malformed_message', `invalid JSON: ${detail}`, false);
   }
   if (!isObject(value)) {
     throw new ProtocolError('malformed_message', 'expected a JSON object', false);
@@ -199,7 +200,7 @@ export function decode(line) {
  * Returns the very same object on success, so callers can chain the check.
  * Rejects unknown versions rather than assuming compatibility with them.
  *
- * @param {object} message - Message object to validate.
+ * @param {Record<string, unknown>} message - Message object to validate.
  * @returns {object} The input `message`, unchanged.
  * @throws {ProtocolError} With `malformed_message` when `message` is not an
  *   object, or `protocol_version_mismatch` when `message.version` differs from
@@ -222,15 +223,18 @@ export function assertVersion(message) {
  * string `method`; the version field and any other fields are not inspected.
  * Use assertVersion() first when the version must be enforced.
  *
- * @param {*} message - Candidate message value.
+ * @param {unknown} message - Candidate message value.
  * @returns {boolean} True when the value has a request-shaped `id` and
  *   `method`.
  */
 export function isRequest(message) {
-  return isObject(message)
-    && Number.isInteger(message.id)
-    && typeof message.method === 'string'
-    && message.method.length > 0;
+  if (!isObject(message)) {
+    return false;
+  }
+  const candidate = /** @type {{id?: unknown, method?: unknown}} */ (message);
+  return Number.isInteger(candidate.id)
+    && typeof candidate.method === 'string'
+    && candidate.method.length > 0;
 }
 
 /**
@@ -242,17 +246,18 @@ export function isRequest(message) {
  * which yields `'null'` or `'undefined'` for those inputs. `retryable` is true
  * only for a literal `true`. The function never throws, even for `null`.
  *
- * @param {*} value - Caught error or other value to describe.
+ * @param {unknown} value - Caught error or other value to describe.
  * @returns {ErrorInfo} Descriptor safe to embed in a failure envelope.
  */
 export function errorInfo(value) {
   if (value instanceof ProtocolError) {
     return { code: value.code, message: value.message, retryable: value.retryable };
   }
+  const candidate = /** @type {{code?: string, message?: string, retryable?: unknown}|null|undefined} */ (value);
   return {
-    code: value?.code ?? 'protocol_error',
-    message: value?.message ?? String(value),
-    retryable: value?.retryable === true,
+    code: candidate?.code ?? 'protocol_error',
+    message: candidate?.message ?? String(value),
+    retryable: candidate?.retryable === true,
   };
 }
 

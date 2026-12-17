@@ -11,6 +11,42 @@
  * @module strdl-helper/events
  */
 
+/**
+ * Minimal Playwright page surface used by the event bridge.
+ *
+ * Every method is optional so a test double can expose only the seams it needs.
+ *
+ * @typedef {object} EventPage
+ * @property {Callable} [on] - Register a page event listener.
+ * @property {Callable} [off] - Remove a page event listener.
+ * @property {Callable} [exposeFunction] - Bind a function into the page.
+ * @property {Callable} [addInitScript] - Install a page init script.
+ * @property {Callable} [removeExposedFunction] - Remove a page binding.
+ */
+
+/**
+ * Console message shape used by the console listener.
+ *
+ * @typedef {object} ConsoleMessage
+ * @property {() => string} [text] - Return the rendered console text.
+ */
+
+/**
+ * Mutable rate-limit state for additive inline images.
+ *
+ * @typedef {object} ImageState
+ * @property {Map<string, number>} last_at - Last emission time per widget.
+ * @property {Set<string>} widgets - Distinct widget names already seen.
+ * @property {() => number} now - Clock used for rate limiting.
+ */
+
+/**
+ * Test seams accepted by attachPageEvents().
+ *
+ * @typedef {object} EventOptions
+ * @property {() => number} [now] - Clock used for image rate limiting.
+ */
+
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -56,11 +92,11 @@ export const INLINE_IMAGE_LIMITS = Object.freeze({
  * Pure with respect to the page: it only builds and forwards an envelope. The
  * `data` field is passed through unchanged and may be `null`.
  *
- * @param {Function} emit - Sink receiving the constructed event envelope.
+ * @param {Callable} emit - Sink receiving the constructed event envelope.
  * @param {string} session - Session identifier included in the payload.
  * @param {string} level - Severity label (`debug`, `info`, `warn` or `error`).
  * @param {string} message - Human-readable log text.
- * @param {*} [data=null] - Optional structured detail.
+ * @param {unknown} [data=null] - Optional structured detail.
  * @returns {void} No value; the event is delivered through `emit`.
  */
 export function emitLog(emit, session, level, message, data = null) {
@@ -73,12 +109,12 @@ export function emitLog(emit, session, level, message, data = null) {
  * Exact members of LEVELS pass through; otherwise the lower-cased string is
  * searched for `error` or `warn`, falling back to `info`. Never throws.
  *
- * @param {*} value - Candidate severity from a page log object.
+ * @param {unknown} value - Candidate severity from a page log object.
  * @returns {string} One of `debug`, `info`, `warn` or `error`.
  * @private
  */
 function logLevel(value) {
-  if (LEVELS.has(value)) {
+  if (typeof value === 'string' && LEVELS.has(value)) {
     return value;
   }
   const text = String(value ?? '').toLowerCase();
@@ -99,8 +135,8 @@ function logLevel(value) {
  * and `data` is retained only when primitive-safe; a present `type` is folded
  * into data so the information is not lost. Never throws.
  *
- * @param {*} detail - Raw detail delivered by the page bridge.
- * @returns {{level: string, message: string, data: *}} Normalised log fields.
+ * @param {unknown} detail - Raw detail delivered by the page bridge.
+ * @returns {{level: string, message: string, data: unknown}} Normalised log fields.
  * @private
  */
 function normalizeLogDetail(detail) {
@@ -111,14 +147,16 @@ function normalizeLogDetail(detail) {
     return { level: 'info', message: String(detail ?? ''), data: null };
   }
 
-  const level = logLevel(detail.level ?? detail.type);
-  const rawMessage = detail.message ?? detail.text ?? detail;
+  const record = /** @type {Record<string, unknown>} */ (detail);
+  const level = logLevel(record.level ?? record.type);
+  const rawMessage = record.message ?? record.text ?? record;
   const message = typeof rawMessage === 'string' ? rawMessage : String(rawMessage);
-  let data = detail.data ?? null;
-  if (detail.type !== undefined) {
-    data = data && typeof data === 'object' && !Array.isArray(data)
-      ? { type: detail.type, ...data }
-      : { type: detail.type };
+  let data = record.data ?? null;
+  if (record.type !== undefined) {
+    const extra = data && typeof data === 'object' && !Array.isArray(data)
+      ? /** @type {Record<string, unknown>} */ (data)
+      : {};
+    data = { type: record.type, ...extra };
   }
   return { level, message, data };
 }
@@ -149,11 +187,12 @@ function installStrudelLogBridge() {
       return;
     }
     handled.add(logEvent);
-    const bridge = window[bindingName];
+    const bridge = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (window))[bindingName];
     if (typeof bridge !== 'function') {
       return;
     }
-    bridge(logEvent.detail !== undefined ? logEvent.detail : '');
+    const custom = /** @type {{detail?: unknown}} */ (/** @type {unknown} */ (logEvent));
+    bridge(custom.detail !== undefined ? custom.detail : '');
   };
 
   window.addEventListener('strudel.log', forward);
@@ -173,19 +212,19 @@ function installStrudelLogBridge() {
  * failures are additive no-ops. The caller must invoke the returned function
  * during teardown to remove listeners and bindings.
  *
- * @param {object} page - Playwright page, or a test double exposing `on`,
+ * @param {EventPage} page - Playwright page, or a test double exposing `on`,
  *   `exposeFunction` and `addInitScript`.
- * @param {Function} emit - Sink receiving protocol event envelopes.
+ * @param {Callable} emit - Sink receiving protocol event envelopes.
  * @param {string} [session='default'] - Session identifier for emitted events.
- * @param {object} [options={}] - Test seams.
- * @param {Function} [options.now] - Clock used for image rate limiting;
- *   defaults to Date.now.
- * @returns {Promise<Function>} Async detach function that clears state,
+ * @param {EventOptions} [options={}] - Test seams; `now` defaults to Date.now.
+ * @returns {Promise<Callable>} Async detach function that clears state,
  *   removes listeners and unregisters exposed bindings.
  * @see emitLog
  */
 export async function attachPageEvents(page, emit, session = 'default', options = {}) {
+  /** @type {Callable[]} */
   const detachments = [];
+  /** @type {ImageState} */
   const imageState = {
     last_at: new Map(),
     widgets: new Set(),
@@ -197,7 +236,8 @@ export async function attachPageEvents(page, emit, session = 'default', options 
      * Emit an `info` log for a page console line, skipping empty and data-URL
      * lines.
      *
-     * @param {object} message - Playwright console message with a `text()` method.
+     * @param {ConsoleMessage} message - Playwright console message with a
+     *   `text()` method.
      * @returns {void} No value.
      * @private
      */
@@ -214,12 +254,13 @@ export async function attachPageEvents(page, emit, session = 'default', options 
     /**
      * Emit an `error` log for an uncaught page exception.
      *
-     * @param {Error|*} error - Page error object; its `message` is preferred.
+     * @param {Error|unknown} error - Page error object; its `message` is preferred.
      * @returns {void} No value.
      * @private
      */
     const onPageError = (error) => {
-      emitLog(emit, session, 'error', error?.message ?? String(error));
+      const detail = error instanceof Error ? error.message : String(error);
+      emitLog(emit, session, 'error', detail);
     };
 
     page.on('console', onConsole);
@@ -230,11 +271,22 @@ export async function attachPageEvents(page, emit, session = 'default', options 
 
   let bindingInstalled = false;
   if (typeof page?.exposeFunction === 'function') {
-    await page.exposeFunction(LOG_BINDING, (detail) => {
-      const normalized = normalizeLogDetail(detail);
-      emitLog(emit, session, normalized.level, normalized.message, normalized.data);
-    });
-    await page.exposeFunction(IMAGE_BINDING, (detail) => {
+    await page.exposeFunction(LOG_BINDING,
+      /**
+       * @param {unknown} detail - Structured log detail delivered by the page.
+       * @returns {void} No value; the event is emitted through `emit`.
+       */
+      (detail) => {
+        const normalized = normalizeLogDetail(detail);
+        emitLog(emit, session, normalized.level, normalized.message, normalized.data);
+      });
+    await page.exposeFunction(IMAGE_BINDING,
+      /**
+       * @param {Record<string, unknown>} detail - Inline image payload delivered
+       *   by the page.
+       * @returns {void} No value; failures are additive no-ops.
+       */
+      (detail) => {
       try {
         const match = /^data:image\/png;base64,(.+)$/.exec(String(detail?.data_url || ''));
         if (!match) {
@@ -255,6 +307,7 @@ export async function attachPageEvents(page, emit, session = 'default', options 
           }
           imageState.widgets.add(name);
         }
+        /** @type {Record<string, unknown>} */
         const params = {
           path: '',
           widget_type: detail.widget_type,
@@ -263,11 +316,12 @@ export async function attachPageEvents(page, emit, session = 'default', options 
           session,
         };
         for (const key of ['width', 'height']) {
-          const value = detail?.[key];
+          const value = detail[key];
           if (value === undefined) {
             continue;
           }
-          if (!Number.isInteger(value) || value < 1 || value > INLINE_IMAGE_LIMITS.max_dimension) {
+          if (typeof value !== 'number' || !Number.isInteger(value)
+            || value < 1 || value > INLINE_IMAGE_LIMITS.max_dimension) {
             return;
           }
           params[key] = value;
@@ -280,7 +334,8 @@ export async function attachPageEvents(page, emit, session = 'default', options 
         }
         const current = imageState.now();
         const previous = imageState.last_at.get(name);
-        if (Number.isFinite(previous) && current - previous < 1000 / INLINE_IMAGE_LIMITS.max_fps) {
+        if (previous !== undefined && Number.isFinite(previous)
+          && current - previous < 1000 / INLINE_IMAGE_LIMITS.max_fps) {
           return;
         }
         imageState.last_at.set(name, current);
@@ -310,7 +365,8 @@ export async function attachPageEvents(page, emit, session = 'default', options 
         try {
           await page.removeExposedFunction(binding);
         } catch (error) {
-          console.error(`strdl helper could not remove ${binding} binding: ${error.message}`);
+          const detail = error instanceof Error ? error.message : String(error);
+          console.error(`strdl helper could not remove ${binding} binding: ${detail}`);
         }
       }
     }

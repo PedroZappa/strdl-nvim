@@ -19,6 +19,26 @@ import {
 
 import { hideNegativeHaps } from '../../runtime-helper/public/pianoroll-window.mjs';
 
+
+/**
+ * Punchcard settings that survive the option parser.
+ *
+ * @typedef {object} PunchcardSettings
+ * @property {number} fold - Punchcard fold count.
+ * @property {string} color - Stroke colour.
+ * @property {number} labels - Label count.
+ * @property {number} cycles - Cycle count.
+ * @property {number} playhead - Playhead position.
+ * @property {boolean} hideNegative - Whether negative haps are hidden.
+ */
+
+/**
+ * Typed alias for the option parser, which accepts non-object input too.
+ *
+ * @type {function(unknown=): PunchcardSettings}
+ */
+const forwardPunchcardOptions = /** @type {function(unknown=): PunchcardSettings} */ (/** @type {unknown} */ (punchcardOptions));
+
 /** Punchcard option normalisation and negative-onset filtering cases. */
 export default [
   {
@@ -26,8 +46,8 @@ export default [
     fn() {
       assert.deepEqual(PUNCHCARD_DEFAULTS, { fold: 1 });
       assert.deepEqual(PUNCHCARD_TIMEFRAME, [-2, 2]);
-      assert.deepEqual(punchcardOptions(), { fold: 1 });
-      assert.deepEqual(punchcardOptions(null), { fold: 1 }, 'non-object options are safe');
+      assert.deepEqual(forwardPunchcardOptions(), { fold: 1 });
+      assert.deepEqual(forwardPunchcardOptions(null), { fold: 1 }, 'non-object options are safe');
     },
   },
   {
@@ -37,7 +57,7 @@ export default [
         id: 3, color: '#ff0000', fold: 0, labels: 1,
         cycles: 8, playhead: 0.25, hideNegative: true,
       };
-      const forwarded = punchcardOptions(options);
+      const forwarded = forwardPunchcardOptions(options);
       assert.equal('id' in forwarded, false, 'the REPL tag is not forwarded');
       assert.equal(forwarded.fold, 0, 'user fold overrides the default');
       assert.equal(forwarded.color, '#ff0000', 'other settings survive');
@@ -55,7 +75,7 @@ export default [
         { whole: { begin: { valueOf: () => -1 } } },
         { whole: { begin: { valueOf: () => 0.25 } } },
       ];
-      const kept = hideNegativeHaps(haps, punchcardOptions({ hideNegative: true }));
+      const kept = hideNegativeHaps(haps, forwardPunchcardOptions({ hideNegative: true }));
       assert.equal(kept.length, 1, 'negative-onset hap is removed');
       assert.equal(kept[0], haps[1], 'positive-onset hap survives');
     },
@@ -63,8 +83,8 @@ export default [
   {
     name: 'punchcard-options never invents keys from invalid input',
     fn() {
-      assert.deepEqual(punchcardOptions('not-object'), { fold: 1 });
-      const forwarded = punchcardOptions([1, 2]);
+      assert.deepEqual(forwardPunchcardOptions('not-object'), { fold: 1 });
+      const forwarded = forwardPunchcardOptions([1, 2]);
       assert.deepEqual(forwarded, { fold: 1 }, 'arrays are not treated as settings objects');
     },
   },

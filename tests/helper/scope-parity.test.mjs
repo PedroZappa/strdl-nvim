@@ -40,6 +40,29 @@ import {
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/SCOPE_PARITY_MANUAL.md (opt-in; never part of make check/verify).
 /** Scope parity catalog structure, buffer rendering and CLI cases. */
+
+/**
+ * Manual parity case returned by the case selector.
+ *
+ * Only fields read by this spec are declared; the catalog may carry more.
+ *
+ * @typedef {object} ParityCase
+ * @property {string} id - Stable case identifier.
+ * @property {string[]} lines - Pattern lines shown in the rendered buffer.
+ * @property {string[]} steps - Manual check steps.
+ * @property {string} tier - Complexity tier.
+ * @property {number} complexity - Tier complexity annotation.
+ * @property {string[]} keys - Evaluated call keys, where applicable.
+ * @property {string} check - Expected check criterion.
+ */
+
+/**
+ * Typed alias for the case selector, which accepts partial filter tables.
+ *
+ * @type {function(object=, object=): Array<ParityCase>}
+ */
+const selectCases = /** @type {function(object=, object=): Array<ParityCase>} */ (/** @type {unknown} */ (select_cases));
+
 export default [
   {
     name: 'scope-parity catalog escalates through tiers and ends in stress',
@@ -93,7 +116,7 @@ export default [
           assert.match(code, /_scope\s*\(/, `${testCase.id} exercises the scope`);
         }
       }
-      const negative = CASES.find((item) => item.id === 'S001-empty');
+      const negative = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'S001-empty')));
       assert.ok(negative.steps.some((step) => step.includes('zero inline images')),
         'negative case asks for a zero-image check');
       assert.ok(CASES.some((item) => item.steps.some((step) => step.includes('audio not granted'))),
@@ -155,24 +178,24 @@ export default [
   {
     name: 'scope-parity filters select tiers, stress and resumed cases',
     fn() {
-      assert.equal(select_cases({}).length, CASES.length);
+      assert.equal(selectCases({}).length, CASES.length);
       assert.deepEqual(
-        select_cases({ tier: 'T1' }).map((item) => item.id),
+        selectCases({ tier: 'T1' }).map((item) => item.id),
         ['S001-empty', 'S002-baseline'],
       );
       assert.deepEqual(
-        select_cases({ stress: true }).map((item) => item.id),
+        selectCases({ stress: true }).map((item) => item.id),
         CASES.filter((item) => item.tier === 'STRESS').map((item) => item.id),
       );
       assert.deepEqual(
-        select_cases({ only: 'color' }).map((item) => item.id),
+        selectCases({ only: 'color' }).map((item) => item.id),
         ['S010-color'],
       );
       const passed = new Set(['S001-empty', 'S050-dense-signal']);
-      const resumed = select_cases({ resume: true }, passed);
+      const resumed = selectCases({ resume: true }, passed);
       assert.equal(resumed.length, CASES.length - passed.size);
       assert.ok(!resumed.some((item) => passed.has(item.id)));
-      assert.throws(() => select_cases({ tier: 'UNKNOWN' }), /no case matches/);
+      assert.throws(() => selectCases({ tier: 'UNKNOWN' }), /no case matches/);
     },
   },
   {

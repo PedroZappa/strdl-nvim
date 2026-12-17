@@ -36,7 +36,7 @@ function paint(code, text) {
  * values are stringified. Callers take the first line for the compact failure
  * record and print the full detail beneath it.
  *
- * @param {*} error - Caught value to describe.
+ * @param {unknown} error - Caught value to describe.
  * @returns {string} Stack, message or `String(error)`.
  */
 function describeError(error) {
@@ -55,7 +55,7 @@ function describeError(error) {
  * follow. Spec failures never throw out of this function, but set
  * `process.exitCode = 1` when any spec failed.
  *
- * @param {Array<{name: string, fn: function}>} tests - Ordered specs to run.
+ * @param {Array<{name: string, fn: Callable}>} tests - Ordered specs to run.
  * @returns {Promise<void>} Resolves after all specs and summary lines are
  *   written.
  */

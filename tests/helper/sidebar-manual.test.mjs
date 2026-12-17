@@ -105,7 +105,7 @@ export default [
           assert.ok(text.includes(needle), `${id} covers ${needle}`);
         }
       }
-      const columnsCase = byId.get('S027-method-columns');
+      const columnsCase = /** @type {{env: {WIDTH?: string, COLUMNS?: string}}} */ (byId.get('S027-method-columns'));
       assert.equal(columnsCase.env.WIDTH, '98', 'wide sidebar width is configured');
       assert.equal(columnsCase.env.COLUMNS, '120', 'wide screen is configured');
     },
@@ -135,7 +135,7 @@ export default [
         ]],
       ];
       for (const [label, path, tokens] of stale) {
-        const text = readFileSync(path, 'utf8');
+        const text = readFileSync(/** @type {string} */ (path), 'utf8');
         for (const token of tokens) {
           assert.ok(!text.includes(token), `${label} has no stale token: ${token}`);
         }

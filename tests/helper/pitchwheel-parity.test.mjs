@@ -3,6 +3,18 @@
  *
  * @module tests.helper.pitchwheel-parity
  */
+/**
+ * Captured output of a local child-process spawn used by these specs.
+ *
+ * Only the fields asserted by the tests are declared; the child process itself
+ * is a local Node process with no network or visible window.
+ *
+ * @typedef {object} SpawnResult
+ * @property {number|null} status - Exit status reported by `spawnSync`.
+ * @property {string} stdout - Captured standard output.
+ * @property {string} stderr - Captured standard error.
+ */
+
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -31,17 +43,40 @@ import { pitchwheelOptions } from '../../runtime-helper/public/pitchwheel-option
 //          :checkhealth strdl    confirm Neovim 0.13+, vim.ui.img and terminal support
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/PITCHWHEEL_PARITY_MANUAL.md (opt-in; never part of make check/verify).
+
+/**
+ * Manual parity case returned by the case selector.
+ *
+ * Only fields read by this spec are declared; the catalog may carry more.
+ *
+ * @typedef {object} ParityCase
+ * @property {string} id - Stable case identifier.
+ * @property {string[]} lines - Pattern lines shown in the rendered buffer.
+ * @property {string[]} steps - Manual check steps.
+ * @property {string} tier - Complexity tier.
+ * @property {number} complexity - Tier complexity annotation.
+ * @property {string[]} keys - Evaluated call keys, where applicable.
+ * @property {string} check - Expected check criterion.
+ */
+
+/**
+ * Typed alias for the case selector, which accepts partial filter tables.
+ *
+ * @type {function(object=, object=): Array<ParityCase>}
+ */
+const selectCases = /** @type {function(object=, object=): Array<ParityCase>} */ (/** @type {unknown} */ (select_cases));
+
 export default [
   {
     name: 'pitchwheel-parity thickness case uses a large web-REPL width',
     fn() {
-      const testCase = CASES.find((item) => item.id === 'N014-thickness');
+      const testCase = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'N014-thickness')));
       assert.ok(testCase, 'N014 exists');
-      const options = JSON.parse(testCase.lines[0]
-        .match(/\._pitchwheel\((\{.*\})\)/)?.[1]
+      const options = JSON.parse(/** @type {string} */ (testCase.lines[0]
+        .match(/\._pitchwheel\((\{.*\})\)/)?.[1])
         .replace(/([A-Za-z_]\w*)\s*:/g, '"$1":'));
       assert.equal(options.thickness, 55, 'the case exercises a large stroke width');
-      assert.equal(pitchwheelOptions(options).thickness, 55,
+      assert.equal(/** @type {{thickness: number}} */ (pitchwheelOptions(options)).thickness, 55,
         'the helper forwards that width to the pinned painter');
       assert.ok(testCase.steps.some((step) => /web REPL/.test(step)),
         'the case asks the operator to compare with the web REPL');
@@ -99,7 +134,7 @@ export default [
           assert.match(code, /_pitchwheel\s*\(/, `${testCase.id} exercises the _pitchwheel`);
         }
       }
-      const negative = CASES.find((item) => item.id === 'N001-empty');
+      const negative = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'N001-empty')));
       assert.ok(negative.steps.some((step) => step.includes('zero inline images')),
         'negative case asks for a zero-image check');
       assert.ok(CASES.some((item) => item.steps.some((step) => step.includes('no audio grant'))),
@@ -146,6 +181,12 @@ export default [
     fn() {
       for (const testCase of CASES) {
         for (const line of testCase.lines) {
+          /**
+           * Count occurrences of a character.
+           * @param {string} text - Text to scan.
+           * @param {string} character - Character to count.
+           * @returns {number} Number of occurrences.
+           */
           const count = (text, character) => text.split(character).length - 1;
           assert.equal(count(line, '('), count(line, ')'), `${testCase.id}: parentheses balance`);
           assert.equal(count(line, '{'), count(line, '}'), `${testCase.id}: braces balance`);
@@ -158,29 +199,34 @@ export default [
   {
     name: 'pitchwheel-parity filters select tiers, stress and resumed cases',
     fn() {
-      assert.equal(select_cases({}).length, CASES.length);
+      assert.equal(selectCases({}).length, CASES.length);
       assert.deepEqual(
-        select_cases({ tier: 'T1' }).map((item) => item.id),
+        selectCases({ tier: 'T1' }).map((item) => item.id),
         ['N001-empty', 'N002-baseline'],
       );
       assert.deepEqual(
-        select_cases({ stress: true }).map((item) => item.id),
+        selectCases({ stress: true }).map((item) => item.id),
         CASES.filter((item) => item.tier === 'STRESS').map((item) => item.id),
       );
       assert.deepEqual(
-        select_cases({ only: 'hapRadius' }).map((item) => item.id),
+        selectCases({ only: 'hapRadius' }).map((item) => item.id),
         ['N015-hapRadius'],
       );
       const passed = new Set(['N001-empty', 'N050-many-notes']);
-      const resumed = select_cases({ resume: true }, passed);
+      const resumed = selectCases({ resume: true }, passed);
       assert.equal(resumed.length, CASES.length - passed.size);
       assert.ok(!resumed.some((item) => passed.has(item.id)));
-      assert.throws(() => select_cases({ tier: 'UNKNOWN' }), /no case matches/);
+      assert.throws(() => selectCases({ tier: 'UNKNOWN' }), /no case matches/);
     },
   },
   {
     name: 'pitchwheel-parity --list is deterministic and needs no terminal',
     fn() {
+      /**
+       * Run a CLI script for its text output.
+       * @param {string[]} args - Arguments after the script path.
+       * @returns {SpawnResult} Spawn result with stdout, stderr and status.
+       */
       const run = (args) => spawnSync(process.execPath,
         [join(REPO_ROOT, 'scripts/pitchwheel-parity.mjs'), ...args], { encoding: 'utf8' });
       const first = run(['--list']);

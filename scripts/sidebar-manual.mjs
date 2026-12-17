@@ -39,15 +39,41 @@ export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/sidebar-manual/result
 export const CHECKLIST_VERSION = 'strdl/sidebar-manual/1';
 
 /**
+ * Parsed CLI options for the sidebar checklist walk.
+ *
+ * @typedef {object} WizardOptions
+ * @property {boolean} help - Print help and exit.
+ * @property {boolean} list - List cases and exit.
+ * @property {boolean} run - Run the interactive wizard.
+ * @property {boolean} noLaunch - Record responses without opening Neovim.
+ * @property {boolean} resume - Skip cases already passed in the latest log.
+ * @property {string|null} only - Case id substring filter.
+ * @property {string|null} results - Explicit JSONL results path.
+ */
+/**
+ * A verdict record appended to the JSONL log.
+ *
+ * @typedef {object} ResultRecord
+ * @property {string} case_id - Case identifier.
+ * @property {string} [title] - Human-readable case title.
+ * @property {string} [status] - Recorded verdict.
+ * @property {string} [note] - Optional note or failure reason.
+ */
+/**
  * Shape of one sidebar checklist case.
  *
  * @typedef {object} ChecklistCase
  * @property {string} id - Stable identifier used by --only and result logs.
  * @property {string} title - Short human-readable case title.
- * @property {Object<string, string>} env - Extra STRDL_SIDEBAR_* variables for
- *   the session script, such as OPEN, SECTION or PIN.
+ * @property {Record<string, string|undefined>} env - Extra STRDL_SIDEBAR_*
+ *   variables for the session script, such as OPEN, SECTION or PIN.
  * @property {string[]} steps - Numbered manual verification instructions.
  * @property {string} check - Expected-result summary printed by the wizard.
+ */
+/**
+ * Read-only list of checklist cases, as produced by Object.freeze on CASES.
+ *
+ * @typedef {ReadonlyArray<ChecklistCase>} ChecklistCaseList
  */
 /**
  * Frozen R-73 sidebar UX checklist.
@@ -55,6 +81,7 @@ export const CHECKLIST_VERSION = 'strdl/sidebar-manual/1';
  * Each case sets up a specific sidebar state through `env` and lists the steps
  * the operator must confirm in the generated buffer.
  */
+/** @type {ChecklistCaseList} */
 export const CASES = Object.freeze([
   {
     id: 'S001-open',
@@ -548,11 +575,12 @@ function print_case(testCase, index, total, label) {
  * consume the next argv element; an unknown flag or a missing value throws.
  *
  * @param {string[]} argv - Arguments after the script name.
- * @returns {object} Options with boolean flags and nullable string values.
+ * @returns {WizardOptions} Options with boolean flags and nullable string values.
  * @throws {Error} On an unknown option or a missing --only/--results value.
  * @private
  */
 function parseArgs(argv) {
+  /** @type {WizardOptions} */
   const options = {
     help: false, list: false, run: false, noLaunch: false, resume: false,
     only: null, results: null,
@@ -620,6 +648,7 @@ function usage() {
  */
 function launchNeovim(testCase, file) {
   const script = join(REPO_ROOT, 'scripts/sidebar-session.sh');
+  /** @type {Record<string, string|undefined>} */
   const env = {
     ...process.env,
     STRDL_SIDEBAR_CASE: testCase.id,
@@ -658,7 +687,7 @@ export function resultFiles() {
  * so they take precedence over the defaults.
  *
  * @param {string} file - Absolute path of the JSONL log.
- * @param {object} record - Result fields such as `case_id`, `status` and `note`.
+ * @param {ResultRecord} record - Result fields such as `case_id`, `status` and `note`.
  * @returns {void}
  */
 export function appendResult(file, record) {
@@ -669,7 +698,7 @@ export function appendResult(file, record) {
 /**
  * Print pass/fail/skip/note totals, failures and the results path to stdout.
  *
- * @param {{pass: number, fail: number, skip: number, note: number}} totals - Response counts.
+ * @param {Record<string, number>} totals - Response counts.
  * @param {string[]} failures - Case ids that failed, in walk order.
  * @param {string} resultsFile - Path where the results were saved.
  * @returns {void}
@@ -691,7 +720,7 @@ function summarize(totals, failures, resultsFile) {
  * log; the readline interface and temp directory are closed in a finally block.
  * Quitting early returns the summary for responses recorded so far.
  *
- * @param {object} options - Parsed CLI options.
+ * @param {WizardOptions} options - Parsed CLI options.
  * @returns {Promise<void>} Resolves after printing the summary.
  * @throws {Error} When stdin is not a TTY or --only matches no case.
  * @private
@@ -719,14 +748,17 @@ async function wizard(options) {
 
   let cases = CASES;
   if (options.only) {
-    cases = cases.filter((testCase) => testCase.id.includes(options.only));
-    if (cases.length === 0) throw new Error(`no case matches --only ${options.only}`);
+    const only = options.only;
+    cases = cases.filter((testCase) => testCase.id.includes(only));
+    if (cases.length === 0) throw new Error(`no case matches --only ${only}`);
   } else if (options.resume) {
     cases = cases.filter((testCase) => !passed.has(testCase.id));
   }
 
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  /** @type {Record<string, string>} */
   const responses = { p: 'pass', pass: 'pass', f: 'fail', fail: 'fail', s: 'skip', skip: 'skip' };
+  /** @type {Record<string, number>} */
   const totals = { pass: 0, fail: 0, skip: 0, note: 0 };
   const failures = [];
 
@@ -741,6 +773,11 @@ async function wizard(options) {
     for (const [index, testCase] of cases.entries()) {
       const file = join(work_dir, `${testCase.id}.strudel`);
       writeFileSync(file, render_case_buffer(testCase));
+      /**
+       * Relaunch the current case after a verdict.
+       * @param {boolean} [initial=false] - Whether this is the first launch.
+       * @returns {void} Nothing; restarts the session or records a skip.
+       */
       const relaunchCase = (initial = false) => {
         if (options.noLaunch) {
           if (!initial) {

@@ -24,6 +24,14 @@ import {
   select_cases,
 } from '../../scripts/external-io-manual.mjs';
 
+/**
+ * Typed alias for the case selector, which accepts partial filter tables.
+ *
+ * @type {function(object=, object=): Array<{id: string}>}
+ */
+const selectCases = /** @type {function(object=, object=): Array<{id: string}>} */ (/** @type {unknown} */ (select_cases));
+
+
 /** Structural, CLI and result-helper cases for the external I/O wizard. */
 export default [
   {
@@ -119,15 +127,15 @@ export default [
   {
     name: 'external I/O filters select cases by id, tier and prior pass',
     fn() {
-      assert.equal(select_cases({}).length, CASES.length, 'no filter selects every case');
-      assert.deepEqual(select_cases({ tier: 'T3' }).map((item) => item.id), ['I004-osc-loopback'],
+      assert.equal(selectCases({}).length, CASES.length, 'no filter selects every case');
+      assert.deepEqual(selectCases({ tier: 'T3' }).map((item) => item.id), ['I004-osc-loopback'],
         'tier filter works');
-      assert.deepEqual(select_cases({ only: 'I001' }).map((item) => item.id), ['I001-wav-export'],
+      assert.deepEqual(selectCases({ only: 'I001' }).map((item) => item.id), ['I001-wav-export'],
         'id substring filter works');
-      assert.deepEqual(select_cases({ resume: true }, new Set(['I001-wav-export']))
+      assert.deepEqual(selectCases({ resume: true }, new Set(['I001-wav-export']))
         .map((item) => item.id), CASES.slice(1).map((item) => item.id),
       'resume skips a previously passed case');
-      assert.throws(() => select_cases({ only: 'missing' }), /no case matches/, 'an empty filter fails loudly');
+      assert.throws(() => selectCases({ only: 'missing' }), /no case matches/, 'an empty filter fails loudly');
     },
   },
   {

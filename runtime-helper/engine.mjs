@@ -10,6 +10,98 @@
  * @module strdl-helper/engine
  */
 
+/**
+ * Page-side mirror methods used by this adapter.
+ *
+ * Each method is called through Playwright and returns a serialisable value.
+ *
+ * @typedef {object} EngineMirror
+ * @property {Callable} [evaluate] - Evaluate source text.
+ * @property {Callable} [stop] - Stop the current pattern.
+ * @property {Callable} [pause] - Pause the current pattern.
+ * @property {Callable} [hush] - Silence all patterns.
+ * @property {Callable} [tempo] - Set the tempo.
+ * @property {Callable} [mute] - Set the mute state.
+ * @property {Callable} [logs] - Read accumulated logs.
+ * @property {Callable} [renderPatternAudio] - Render WAV bytes.
+ * @property {Callable} [initAudio] - Initialise audio after consent.
+ * @property {Callable} [configureAudio] - Apply audio settings.
+ * @property {Callable} [configureMidi] - Apply MIDI settings.
+ * @property {Callable} [captureFrame] - Capture a visual frame.
+ * @property {Callable} [patternEvents] - Read native pattern events.
+ * @property {Callable} [status] - Read transport status.
+ * @property {{state?: {evalError?: string|null}}} [repl] - REPL error state.
+ */
+
+/**
+ * Window augmented with the page-side mirror.
+ *
+ * @typedef {object} MirrorWindow
+ * @property {EngineMirror} [strudelMirror] - Mirror installed by the page.
+ */
+
+/**
+ * Minimal Playwright page surface used by createEngine().
+ *
+ * @typedef {object} EnginePage
+ * @property {Callable} evaluate - Evaluate a function in page context.
+ */
+
+/**
+ * Options accepted by createEngine().
+ *
+ * @typedef {object} EngineOptions
+ * @property {string} [session] - Session identifier recorded on the handle.
+ */
+
+/**
+ * Evaluation result returned by the mirror.
+ *
+ * @typedef {object} EvalResult
+ * @property {boolean} ok - Whether evaluation succeeded.
+ * @property {string|null} eval_error - Evaluation error, when present.
+ * @property {number} latency_ms - Round-trip latency in milliseconds.
+ */
+
+/**
+ * Raw audio payload returned by the page renderer.
+ *
+ * @typedef {string|{encoding?: unknown, data?: unknown}} AudioPayload
+ */
+
+/**
+ * Options accepted by visual capture calls.
+ *
+ * @typedef {object} CaptureOptions
+ * @property {number} [max_width] - Maximum frame width in pixels.
+ * @property {number} [max_height] - Maximum frame height in pixels.
+ * @property {number} [max_events] - Maximum native events in a batch.
+ */
+
+/**
+ * Engine transport handle returned by createEngine().
+ *
+ * @typedef {object} EngineHandle
+ * @property {Callable} evaluate - Evaluate source text.
+ * @property {Callable} stop - Stop the current pattern.
+ * @property {Callable} pause - Pause the current pattern.
+ * @property {Callable} hush - Silence all patterns.
+ * @property {Callable} tempo - Set the tempo.
+ * @property {Callable} mute - Set the mute state.
+ * @property {Callable} logs - Read accumulated logs.
+ * @property {Callable} renderPatternAudio - Render WAV bytes.
+ * @property {Callable} initAudio - Initialise audio after consent.
+ * @property {Callable} configureAudio - Apply audio settings.
+ * @property {Callable} configureMidi - Apply MIDI settings.
+ * @property {Callable} captureFrame - Capture a visual frame.
+ * @property {Callable} patternEvents - Read native pattern events.
+ * @property {Callable} status - Read transport status.
+ * @property {Callable} attach - Re-enable the transport.
+ * @property {Callable} detach - Detach the transport.
+ * @property {Callable} close - Mark the transport closed.
+ * @property {string} session - Session identifier echoed by the handle.
+ */
+
 import { ProtocolError } from './protocol.mjs';
 import { normalizeCaptureResult, normalizePatternPayload } from './visuals.mjs';
 
@@ -22,13 +114,14 @@ import { normalizeCaptureResult, normalizePatternPayload } from './visuals.mjs';
  * operations. `session` is echoed in returned metadata for callers that need it.
  *
  * @param {object} page - Playwright page exposing `window.strudelMirror`.
- * @param {object} [options={}] - Engine options.
- * @param {string} [options.session='default'] - Session identifier recorded on
- *   the handle.
- * @returns {object} Engine transport handle; see its methods for contracts.
+ * @param {EngineOptions} [options={}] - Engine options; `session` defaults to
+ *   `'default'` and is recorded on the handle.
+ * @returns {EngineHandle} Engine transport handle; see its methods for
+ *   contracts.
  * @see createBrowser
  */
 export function createEngine(page, options = {}) {
+  const enginePage = /** @type {EnginePage} */ (/** @type {unknown} */ (page));
   const session = options.session || 'default';
   let detached = false;
 
@@ -53,16 +146,23 @@ export function createEngine(page, options = {}) {
    * page as a rejected evaluation, not swallowed locally.
    *
    * @param {string} method - Name of the `window.strudelMirror` method to call.
-   * @param {Array<*>} [args=[]] - Arguments forwarded in order.
-   * @returns {Promise<*>} The mirror method's resolved value.
+   * @param {Array<unknown>} [args=[]] - Arguments forwarded in order.
+   * @returns {Promise<unknown>} The mirror method's resolved value.
    * @throws {ProtocolError} If the transport is detached.
    * @throws {Error} If the mirror method is missing or rejects in the page.
    * @private
    */
   async function callMirror(method, args = []) {
     requireConnected();
-    return page.evaluate(async ({ methodName, methodArgs }) => {
-      const mirror = window.strudelMirror;
+    return enginePage.evaluate(
+      /**
+       * @param {{methodName: string, methodArgs: unknown[]}} call - Mirror call
+       *   descriptor forwarded through the page boundary.
+       * @returns {Promise<unknown>} The mirror method's resolved value.
+       */
+      async ({ methodName, methodArgs }) => {
+      const mirror = /** @type {Record<string, Callable>} */ (/** @type {unknown} */ (
+        /** @type {MirrorWindow} */ (/** @type {unknown} */ (window)).strudelMirror));
       if (!mirror || typeof mirror[methodName] !== 'function') {
         throw new Error(`strudelMirror.${methodName} is unavailable`);
       }
@@ -89,22 +189,29 @@ export function createEngine(page, options = {}) {
     async evaluate(code, meta) {
       requireConnected();
       const started = Date.now();
-      const result = await page.evaluate(async (payload) => {
-        const mirror = window.strudelMirror;
+      const result = /** @type {EvalResult} */ (await enginePage.evaluate(
+        /**
+         * @param {{code: string, meta: object}} payload - Evaluation payload.
+         * @returns {Promise<{ok: boolean, eval_error: string|null,
+         *   latency_ms?: number}>} Mirror evaluation outcome and timing.
+         */
+        async (payload) => {
+        const mirror = /** @type {MirrorWindow} */ (/** @type {unknown} */ (window)).strudelMirror;
         if (!mirror || typeof mirror.evaluate !== 'function') {
           return { ok: false, eval_error: 'strudelMirror.evaluate is unavailable' };
         }
         const startedAt = performance.now();
-        const output = await mirror.evaluate({
-          code: payload.code,
-          meta: payload.meta,
-        });
+        const output = /** @type {{ok?: boolean, eval_error?: string|null}} */ (
+          await mirror.evaluate({
+            code: payload.code,
+            meta: payload.meta,
+          }));
         return {
           ok: output?.ok !== false,
           eval_error: output?.eval_error ?? mirror.repl?.state?.evalError ?? null,
           latency_ms: Math.round(performance.now() - startedAt),
         };
-      }, { code, meta });
+      }, { code, meta }));
 
       if (!result?.ok || result.eval_error) {
         throw new ProtocolError('eval_error', String(result?.eval_error ?? 'evaluation failed'), false);
@@ -178,7 +285,7 @@ export function createEngine(page, options = {}) {
     /**
      * Fetch the mirror's accumulated log entries.
      *
-     * @returns {Promise<*>} The raw log payload produced by the page.
+     * @returns {Promise<unknown>} The raw log payload produced by the page.
      * @throws {ProtocolError} If the transport is detached.
      */
     async logs() {
@@ -201,13 +308,19 @@ export function createEngine(page, options = {}) {
      */
     async renderPatternAudio(options = {}) {
       requireConnected();
-      const raw = await page.evaluate(async (payload) => {
-        const mirror = window.strudelMirror;
+      const raw = /** @type {AudioPayload|null|undefined} */ (await enginePage.evaluate(
+        /**
+         * @param {object} payload - Audio render options forwarded to the mirror.
+         * @returns {Promise<AudioPayload|null|undefined>} Raw audio payload.
+         */
+        async (payload) => {
+        const mirror = /** @type {MirrorWindow} */ (/** @type {unknown} */ (window)).strudelMirror;
         if (!mirror || typeof mirror.renderPatternAudio !== 'function') {
           throw new Error('strudelMirror.renderPatternAudio is unavailable');
         }
-        return mirror.renderPatternAudio(payload);
-      }, options);
+        return /** @type {Promise<AudioPayload|null|undefined>} */ (
+          /** @type {unknown} */ (mirror.renderPatternAudio(payload)));
+      }, options));
       if (!raw) {
         throw new ProtocolError('invalid_export', 'The hidden engine returned no audio data.', false);
       }
@@ -251,7 +364,7 @@ export function createEngine(page, options = {}) {
      * Apply WebMIDI configuration to the page.
      *
      * @param {object} [options={}] - MIDI options forwarded to the mirror.
-     * @returns {Promise<*>} The mirror's raw configure result.
+     * @returns {Promise<unknown>} The mirror's raw configure result.
      * @throws {ProtocolError} If the transport is detached.
      */
     async configureMidi(options = {}) {
@@ -267,7 +380,8 @@ export function createEngine(page, options = {}) {
      *
      * @param {string} source - Visual source, `draw` or `hydra`.
      * @param {string} view - View name requested for this capture.
-     * @param {object} [options={}] - Optional `max_width` / `max_height` caps.
+     * @param {CaptureOptions} [options={}] - Optional `max_width` /
+     *   `max_height` caps.
      * @returns {Promise<object|null>} Normalised `{ data_url, width, height }`,
      *   or `null` when the page had no frame.
      * @throws {ProtocolError} If detached, or the capture result is malformed.
@@ -275,8 +389,14 @@ export function createEngine(page, options = {}) {
      */
     async captureFrame(source, view, options = {}) {
       requireConnected();
-      const raw = await page.evaluate(async (payload) => {
-        const mirror = window.strudelMirror;
+      const raw = await enginePage.evaluate(
+        /**
+         * @param {{source: string, view: string, max_width: number|null,
+         *   max_height: number|null}} payload - Capture request.
+         * @returns {Promise<unknown>} Raw capture result from the page.
+         */
+        async (payload) => {
+        const mirror = /** @type {MirrorWindow} */ (/** @type {unknown} */ (window)).strudelMirror;
         if (!mirror || typeof mirror.captureFrame !== 'function') {
           throw new Error('strudelMirror.captureFrame is unavailable');
         }
@@ -299,7 +419,7 @@ export function createEngine(page, options = {}) {
      *
      * @param {string} source - Visual source, expected to be `native`.
      * @param {string} view - Native view name requested for this batch.
-     * @param {object} [options={}] - Optional `max_events` cap.
+     * @param {CaptureOptions} [options={}] - Optional `max_events` cap.
      * @returns {Promise<object|null>} Normalised pattern payload, or `null` when
      *   the page produced no data.
      * @throws {ProtocolError} If detached, or the payload is malformed.
@@ -307,8 +427,14 @@ export function createEngine(page, options = {}) {
      */
     async patternEvents(source, view, options = {}) {
       requireConnected();
-      const raw = await page.evaluate(async (payload) => {
-        const mirror = window.strudelMirror;
+      const raw = await enginePage.evaluate(
+        /**
+         * @param {{source: string, view: string, max_events: number|null}} payload
+         *   - Native event batch request.
+         * @returns {Promise<unknown>} Raw event batch from the page.
+         */
+        async (payload) => {
+        const mirror = /** @type {MirrorWindow} */ (/** @type {unknown} */ (window)).strudelMirror;
         if (!mirror || typeof mirror.patternEvents !== 'function') {
           throw new Error('strudelMirror.patternEvents is unavailable');
         }
@@ -317,13 +443,14 @@ export function createEngine(page, options = {}) {
       if (raw === null || raw === undefined) {
         return null;
       }
-      return normalizePatternPayload(raw);
+      return normalizePatternPayload(/** @type {Record<string, unknown>} */ (
+        /** @type {unknown} */ (raw)));
     },
 
     /**
      * Fetch the mirror's raw status payload.
      *
-     * @returns {Promise<*>} Raw status object reported by the page.
+     * @returns {Promise<unknown>} Raw status object reported by the page.
      * @throws {ProtocolError} If the transport is detached.
      */
     async status() {

@@ -16,6 +16,14 @@
  */
 
 /**
+ * A half-open source range, in absolute text offsets.
+ *
+ * @typedef {object} SourceRange
+ * @property {number} start - Inclusive start offset.
+ * @property {number} end - Exclusive end offset.
+ */
+
+/**
  * Cap the number of mini-notation ranges kept in the lookup set.
  */
 export const MAX_MINI_LOCATIONS = 512;
@@ -23,7 +31,7 @@ export const MAX_MINI_LOCATIONS = 512;
 /**
  * Build the set key for a source range.
  *
- * @param {object|number[]} range - `{ start, end }` or `[start, end]` pair.
+ * @param {SourceRange|number[]} range - `{ start, end }` or `[start, end]` pair.
  * @returns {string|null} Colon-joined key, or null for an unusable range.
  * @private
  */
@@ -56,13 +64,19 @@ function key_for(range) {
  * @param {object} [options={}] Optional matching hints.
  * @param {string} [options.source] Generated source text indexed by the ranges.
  * @param {string} [options.label] Hap note or sample label to match in that text.
- * @returns {object|null} The chosen `{ start, end }` location, or null.
+ * @returns {SourceRange|null|undefined} The chosen `{ start, end }` location,
+ *   or a nil value when no range is usable.
  */
 export function selectMiniLocation(locations, miniLocations, options = {}) {
   if (!Array.isArray(locations) || locations.length === 0) return null;
   const candidates = locations.filter((range) => key_for(range) !== null);
   if (candidates.length === 0) return null;
   const hints = options && typeof options === 'object' ? options : {};
+  /**
+   * Label a range for debug output.
+   * @param {SourceRange} range - Candidate source range.
+   * @returns {boolean} True when the range has source and label hints.
+   */
   const labelled = (range) => {
     if (typeof hints.source !== 'string' || typeof hints.label !== 'string' || hints.label === '') {
       return false;
@@ -70,13 +84,33 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
     const text = hints.source.slice(range.start, range.end);
     return text === hints.label || text.includes(hints.label);
   };
+  /**
+   * Read the source text of a range.
+   * @param {SourceRange} range - Candidate source range.
+   * @returns {string} Matched source text, or an empty string.
+   */
   const text_of = (range) => typeof hints.source === 'string'
     ? hints.source.slice(range.start, range.end) : '';
   // Bare numbers are repeat counts or injected analyser ids (for example the
   // `1` added to `_scope()`), never the sounding note token. Prefer a token
   // whose text is not numeric before falling back to the narrowest range.
+  /**
+   * Check whether a range spells a numeric token.
+   * @param {SourceRange} range - Candidate source range.
+   * @returns {boolean} True for a numeric token.
+   */
   const numeric = (range) => /^-?\d+(?:\.\d+)?$/.test(text_of(range).trim());
+  /**
+   * Find the first named token in a pool.
+   * @param {SourceRange[]} pool - Candidate ranges.
+   * @returns {SourceRange|undefined} First non-numeric range, if any.
+   */
   const named = (pool) => pool.find((range) => text_of(range) !== '' && !numeric(range));
+  /**
+   * Find the narrowest range in a pool.
+   * @param {SourceRange[]} pool - Candidate ranges.
+   * @returns {SourceRange|undefined} Narrowest range, if any.
+   */
   const narrowest = (pool) => pool.reduce((best, range) => {
     const width = range.end - range.start;
     const bestWidth = best.end - best.start;

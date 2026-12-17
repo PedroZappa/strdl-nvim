@@ -16,6 +16,16 @@
  */
 
 /**
+ * Minimal hap shape used for source highlighting.
+ *
+ * @typedef {object} OnsetHap
+ * @property {unknown} begin - Sounding start, coerced to a number.
+ * @property {unknown} end - Sounding end, coerced to a number.
+ * @property {unknown} active - Whether the hap is currently sounding.
+ * @property {unknown} hasOnset - Whether the hap reported an onset.
+ */
+
+/**
  * Report whether a hap should light its source token at this poll.
  *
  * Non-finite times, malformed boundaries and unknown previous times yield
@@ -24,8 +34,8 @@
  * counts as current even when the note has already ended; a sounding hap with
  * no onset (a sustained fragment) stays current while it is active.
  *
- * @param {object|null} event - Event-like hap with `begin`, `end`, `active` and
- *   `hasOnset` fields.
+ * @param {OnsetHap|null} event - Event-like hap with `begin`, `end`, `active`
+ *   and `hasOnset` fields.
  * @param {number} time - Current scheduler time in cycles.
  * @param {number|null} previousTime - Time of the previous event poll.
  * @returns {boolean} True when the hap should carry the source highlight.
@@ -36,6 +46,6 @@ export function isSourceCurrent(event, time, previousTime) {
   const end = Number(event.end);
   if (!Number.isFinite(begin) || !Number.isFinite(end)) return false;
   if (event.active === true && begin <= time && time < end) return true;
-  if (!Number.isFinite(previousTime)) return false;
+  if (previousTime === null || !Number.isFinite(previousTime)) return false;
   return event.hasOnset === true && begin > previousTime && begin <= time;
 }

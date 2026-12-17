@@ -25,6 +25,58 @@
  * @property {number} height - Pixel height.
  * @property {number} bytes - Decoded PNG byte length.
  * @property {string} data - Base64-encoded PNG payload.
+ * @property {string} encoding - Payload encoding label.
+ * @property {string} mime - Payload media type.
+ */
+
+/**
+ * Effective visual configuration held by a controller.
+ *
+ * @typedef {object} VisualConfig
+ * @property {number} fps - Capture rate per stream.
+ * @property {number} max_frame_bytes - Maximum decoded PNG size.
+ * @property {string} layout - Preferred window layout.
+ * @property {boolean} pause_when_hidden - Pause hidden streams when true.
+ * @property {Record<string, {max_width?: number, max_height?: number}>} sources
+ *   - Per-source size caps.
+ * @property {Record<string, unknown>} accessible - Accessibility settings.
+ */
+
+/**
+ * Mutable state of one visual stream.
+ *
+ * @typedef {object} StreamState
+ * @property {string} stream_id - Unique stream identifier.
+ * @property {string} source - Visual source key.
+ * @property {string} view - Selected view name.
+ * @property {string} window - Canonical visual window URI.
+ * @property {number} fps - Capture rate for this stream.
+ * @property {string} state - `running`, `paused` or `stopped`.
+ * @property {boolean} visible - Whether the stream is visible.
+ * @property {number} seq - Monotonic capture sequence.
+ * @property {number} cycle - Last emitted cycle number.
+ * @property {number} next_at - Timestamp of the next allowed capture.
+ * @property {unknown} capture_timer - Pending capture timer handle.
+ * @property {unknown} flush_timer - Pending flush timer handle.
+ * @property {{name: string, params: object}|null} pending - Event awaiting flush.
+ * @property {VisualFrame|null} latest_frame - Last captured image frame.
+ * @property {PatternBatch|null} latest_batch - Last captured native batch.
+ * @property {boolean} resume_on_connect - Resume after a transport reconnect.
+ * @property {boolean} resume_visible - Visibility to restore on resume.
+ */
+
+/**
+ * Controller options and injectable test seams.
+ *
+ * @typedef {object} VisualControllerOptions
+ * @property {Callable} [emit] - Sink receiving protocol envelopes.
+ * @property {string} [session] - Session identifier for log events.
+ * @property {() => number} [now] - Clock returning milliseconds.
+ * @property {Callable} [scheduler] - Timer scheduler.
+ * @property {Callable} [cancel] - Timer canceller.
+ * @property {Callable} [captureFrame] - Hook producing raw image frames.
+ * @property {Callable} [patternSource] - Hook producing raw pattern batches.
+ * @property {Callable} [onWarning] - Callback receiving warning descriptors.
  */
 
 /**
@@ -82,6 +134,7 @@ const NATIVE_VIEWS = new Set([
 /**
  * Source-to-view lookup used by view validation.
  */
+/** @type {Record<string, Set<string>>} */
 const VIEWS = { draw: DRAW_VIEWS, hydra: HYDRA_VIEWS, native: NATIVE_VIEWS };
 
 /**
@@ -89,6 +142,7 @@ const VIEWS = { draw: DRAW_VIEWS, hydra: HYDRA_VIEWS, native: NATIVE_VIEWS };
  *
  * Callers may omit a window; any explicit value must match the source's URI.
  */
+/** @type {Readonly<Record<string, string>>} */
 export const VISUAL_WINDOWS = Object.freeze({
   draw: 'strdl://visual/draw',
   hydra: 'strdl://visual/hydra',
@@ -98,6 +152,7 @@ export const VISUAL_WINDOWS = Object.freeze({
 /**
  * Default view selected per source when the request omits one.
  */
+/** @type {Readonly<Record<string, string>>} */
 const DEFAULT_VIEWS = Object.freeze({ draw: 'pianoroll', hydra: 'hydra', native: 'steps' });
 
 /**
@@ -194,6 +249,7 @@ function isPng(value, expectedWidth, expectedHeight) {
       const height = data.readUInt32BE(4);
       const bitDepth = data[8];
       const colorType = data[9];
+      /** @type {Record<number, number[]>} */
       const validDepths = {
         0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16],
       };
@@ -220,7 +276,7 @@ function isPng(value, expectedWidth, expectedHeight) {
 /**
  * Test whether a value is a non-null, non-array object.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True for objects and class instances, false for null,
  *   arrays and primitives.
  * @private
@@ -244,7 +300,7 @@ function invalid(message) {
  * Construct a non-retryable error for an unsupported visual view.
  *
  * @param {string} source - Visual source named in the message.
- * @param {*} view - Rejected view value.
+ * @param {unknown} view - Rejected view value.
  * @returns {ProtocolError} Error with code `invalid_view`.
  * @private
  */
@@ -256,7 +312,7 @@ function invalidView(source, view) {
  * Test whether a view is valid for a source.
  *
  * @param {string} source - Visual source key in VIEWS.
- * @param {*} view - Candidate view name.
+ * @param {unknown} view - Candidate view name.
  * @returns {boolean} True when `view` is a string member of the source's set.
  * @private
  */
@@ -267,29 +323,29 @@ function isView(source, view) {
 /**
  * Test whether a value is an integer greater than zero.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True for positive integers.
  * @private
  */
 function isPositiveInt(value) {
-  return Number.isInteger(value) && value > 0;
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
 /**
  * Test whether a value is an integer of zero or greater.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True for non-negative integers.
  * @private
  */
 function isNonNegativeInt(value) {
-  return Number.isInteger(value) && value >= 0;
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 /**
  * Test whether a value is a finite numeric primitive.
  *
- * @param {*} value - Value to inspect.
+ * @param {unknown} value - Value to inspect.
  * @returns {boolean} True only for finite numbers; NaN and Infinity are false.
  * @private
  */
@@ -327,7 +383,7 @@ function requireWindow(source, supplied) {
  * declared dimensions. Oversize data raises a retryable `frame_oversize` error;
  * other violations raise `invalid_params`.
  *
- * @param {object} raw - Raw frame payload from the page.
+ * @param {Record<string, unknown>} raw - Raw frame payload from the page.
  * @param {number} max_frame_bytes - Maximum decoded byte length.
  * @param {number} width - Expected pixel width.
  * @param {number} height - Expected pixel height.
@@ -380,15 +436,16 @@ function decodePng(raw, max_frame_bytes, width, height) {
  * hydra; all identifiers and counters are range-checked and the PNG payload is
  * decoded and verified. The result is a stable object safe to emit as an event.
  *
- * @param {object} raw - Raw frame payload supplied by the page.
- * @param {object} [options={}] - Fallbacks for fields absent from `raw`.
+ * @param {Record<string, unknown>} raw - Raw frame payload supplied by the page.
+ * @param {Record<string, unknown>} [options={}] - Fallbacks for fields absent
+ *   from `raw`.
  * @returns {VisualFrame} Normalised frame payload.
  * @throws {ProtocolError} For invalid source, identifiers, counters, view,
  *   window, dimensions or PNG data.
  */
 export function normalizeFrame(raw, options = {}) {
   const source = raw?.source ?? options.source;
-  if (!IMAGE_SOURCES.has(source)) {
+  if (typeof source !== 'string' || !IMAGE_SOURCES.has(source)) {
     throw invalid('Frame source must be draw or hydra.');
   }
   const stream_id = raw?.stream_id ?? options.stream_id;
@@ -410,24 +467,26 @@ export function normalizeFrame(raw, options = {}) {
     throw invalid('max_frame_bytes must be a positive integer.');
   }
 
-  const view = raw?.view ?? options.view ?? DEFAULT_VIEWS[source];
+  const view = /** @type {string} */ (raw?.view ?? options.view ?? DEFAULT_VIEWS[source]);
   if (!isView(source, view)) {
     throw invalidView(source, view);
   }
-  const window = requireWindow(source, raw?.window ?? options.window);
-  const { data, bytes } = decodePng(raw, max_frame_bytes, width, height);
+  const window = requireWindow(source,
+    /** @type {string|undefined} */ (raw?.window ?? options.window));
+  const { data, bytes } = decodePng(raw, /** @type {number} */ (max_frame_bytes),
+    /** @type {number} */ (width), /** @type {number} */ (height));
 
   return {
     stream_id,
     source,
     view,
     window,
-    seq,
-    ts_ms,
+    seq: /** @type {number} */ (seq),
+    ts_ms: /** @type {number} */ (ts_ms),
     encoding: 'base64-png',
     mime: 'image/png',
-    width,
-    height,
+    width: /** @type {number} */ (width),
+    height: /** @type {number} */ (height),
     bytes,
     data,
   };
@@ -442,16 +501,19 @@ export function normalizeFrame(raw, options = {}) {
  * Negative onsets and boundaries are valid because the page queries a
  * `[-2, +2]` cycle window.
  *
- * @param {object} raw - Raw payload containing an `events` array.
- * @param {object} [options={}] - Overrides, including `max_events`.
- * @returns {object} `{ cycle, events, [time], [phase] }` normalised payload.
+ * @param {Record<string, unknown>} raw - Raw payload containing an `events`
+ *   array.
+ * @param {Record<string, unknown>} [options={}] - Overrides, including
+ *   `max_events`.
+ * @returns {Record<string, unknown>} `{ cycle, events, [time], [phase] }`
+ *   normalised payload.
  * @throws {ProtocolError} When the batch or any event field is invalid.
  */
 export function normalizePatternPayload(raw, options = {}) {
   if (!isObject(raw) || !Array.isArray(raw.events)) {
     throw invalid('Pattern batch requires an events array.');
   }
-  const max_events = options.max_events ?? DEFAULT_MAX_EVENTS;
+  const max_events = /** @type {number} */ (options.max_events ?? DEFAULT_MAX_EVENTS);
   if (!isPositiveInt(max_events) || raw.events.length > max_events) {
     throw invalid(`Pattern batch may contain at most ${max_events} events.`);
   }
@@ -460,39 +522,44 @@ export function normalizePatternPayload(raw, options = {}) {
     if (!isObject(entry)) {
       throw invalid(`Pattern event ${index} must be an object.`);
     }
-    const { onset, duration } = entry;
+    const item = /** @type {Record<string, unknown>} */ (entry);
+    const { onset, duration } = item;
     // With a [-2, +2] query window, onset is relative to the current cycle and
     // may be negative for haps already sounding before this batch.
-    if (!isFiniteNumber(onset) || onset < -4 || onset > 4
-      || !isFiniteNumber(duration) || duration < 0) {
+    if (typeof onset !== 'number' || !isFiniteNumber(onset) || onset < -4 || onset > 4
+      || typeof duration !== 'number' || !isFiniteNumber(duration) || duration < 0) {
       throw invalid(`Pattern event ${index} requires bounded onset and non-negative duration.`);
     }
-    const begin = entry.begin ?? null;
-    const end = entry.end ?? null;
+    const begin = item.begin ?? null;
+    const end = item.end ?? null;
     // The [-2, +2] query window yields haps with negative absolute boundaries
     // for patterns already sounding before the current cycle.
-    if (begin !== null && (!isFiniteNumber(begin) || begin < -4 || begin > 1e4)) {
+    if (begin !== null && (typeof begin !== 'number' || !isFiniteNumber(begin)
+      || begin < -4 || begin > 1e4)) {
       throw invalid(`Pattern event ${index} has an invalid absolute begin.`);
     }
-    if (end !== null && (!isFiniteNumber(end) || end < -4 || end > 1e4)) {
+    if (end !== null && (typeof end !== 'number' || !isFiniteNumber(end)
+      || end < -4 || end > 1e4)) {
       throw invalid(`Pattern event ${index} has an invalid absolute end.`);
     }
-    const value = entry.value ?? null;
-    const note = entry.note ?? null;
-    const velocity = entry.velocity ?? null;
-    const label = entry.label ?? null;
+    const value = item.value ?? null;
+    const note = item.note ?? null;
+    const velocity = item.velocity ?? null;
+    const label = item.label ?? null;
     if (value !== null && typeof value !== 'string' && !isFiniteNumber(value)) {
       throw invalid(`Pattern event ${index} has an invalid value.`);
     }
     if (note !== null && !Number.isInteger(note)) {
       throw invalid(`Pattern event ${index} has an invalid note.`);
     }
-    if (velocity !== null && (!isFiniteNumber(velocity) || velocity < 0 || velocity > 1)) {
+    if (velocity !== null && (typeof velocity !== 'number' || !isFiniteNumber(velocity)
+      || velocity < 0 || velocity > 1)) {
       throw invalid(`Pattern event ${index} has an invalid velocity.`);
     }
     if (label !== null && typeof label !== 'string') {
       throw invalid(`Pattern event ${index} has an invalid label.`);
     }
+    /** @type {Record<string, unknown>} */
     const event = { onset, duration, value, note, velocity, label };
     if (begin !== null) {
       event.begin = begin;
@@ -501,7 +568,7 @@ export function normalizePatternPayload(raw, options = {}) {
       event.end = end;
     }
     for (const field of ['color', 's', 'activeLabel']) {
-      const text = entry[field] ?? null;
+      const text = item[field] ?? null;
       if (text === null) {
         continue;
       }
@@ -511,51 +578,58 @@ export function normalizePatternPayload(raw, options = {}) {
       event[field] = text;
     }
     for (const field of ['gain', 'freq']) {
-      const number = entry[field] ?? null;
+      const number = item[field] ?? null;
       if (number === null) {
         continue;
       }
-      if (!isFiniteNumber(number) || number < 0 || number > 1e6) {
+      if (typeof number !== 'number' || !isFiniteNumber(number) || number < 0 || number > 1e6) {
         throw invalid(`Pattern event ${index} has an invalid ${field}.`);
       }
       event[field] = number;
     }
-    if (entry.active !== undefined && typeof entry.active !== 'boolean') {
+    if (item.active !== undefined && typeof item.active !== 'boolean') {
       throw invalid(`Pattern event ${index} has an invalid active flag.`);
     }
-    if (entry.active !== undefined) {
-      event.active = entry.active;
+    if (item.active !== undefined) {
+      event.active = item.active;
     }
-    if (entry.source_range !== undefined && entry.source_range !== null) {
-      const range = entry.source_range;
-      if (!isObject(range) || !isFiniteNumber(range.start) || !isFiniteNumber(range.end)
+    if (item.source_range !== undefined && item.source_range !== null) {
+      const range = /** @type {Record<string, unknown>} */ (item.source_range);
+      if (!isObject(range) || typeof range.start !== 'number' || typeof range.end !== 'number'
+        || !isFiniteNumber(range.start) || !isFiniteNumber(range.end)
         || range.start < 0 || range.end < range.start) {
         throw invalid(`Pattern event ${index} has an invalid source_range.`);
       }
       event.source_range = { start: range.start, end: range.end };
     }
-    if (entry.tags !== undefined && entry.tags !== null) {
-      if (!Array.isArray(entry.tags) || entry.tags.length > 8
-        || entry.tags.some((tag) => typeof tag !== 'string' || tag.length === 0 || tag.length > 64)) {
+    if (item.tags !== undefined && item.tags !== null) {
+      const tags = item.tags;
+      if (!Array.isArray(tags) || tags.length > 8
+        || tags.some(
+          /** @param {unknown} tag - Candidate tag string. */
+          (tag) => typeof tag !== 'string' || tag.length === 0 || tag.length > 64,
+        )) {
         throw invalid(`Pattern event ${index} has invalid tags.`);
       }
-      event.tags = entry.tags.slice();
+      event.tags = tags.slice();
     }
     return event;
   });
 
   const cycle = raw.cycle ?? 0;
-  if (!isFiniteNumber(cycle) || cycle < 0) {
+  if (typeof cycle !== 'number' || !isFiniteNumber(cycle) || cycle < 0) {
     throw invalid('Pattern cycle must be a non-negative number.');
   }
   const time = raw.time ?? null;
-  if (time !== null && (!isFiniteNumber(time) || time < 0)) {
+  if (time !== null && (typeof time !== 'number' || !isFiniteNumber(time) || time < 0)) {
     throw invalid('Pattern time must be a non-negative number.');
   }
   const phase = raw.phase ?? null;
-  if (phase !== null && (!isFiniteNumber(phase) || phase < 0 || phase > 1)) {
+  if (phase !== null && (typeof phase !== 'number' || !isFiniteNumber(phase)
+    || phase < 0 || phase > 1)) {
     throw invalid('Pattern phase must be a number between 0 and 1.');
   }
+  /** @type {Record<string, unknown>} */
   const result = { cycle, events };
   if (time !== null) {
     result.time = time;
@@ -578,7 +652,7 @@ const MAX_ANALYZER_SAMPLES = 64;
  * MAX_ANALYZER_SAMPLES entries with values in -1000..1000; at least one series
  * must remain or the payload is rejected.
  *
- * @param {*} raw - Raw analyzer object, or null/undefined.
+ * @param {unknown} raw - Raw analyzer object, or null/undefined.
  * @returns {object|undefined} Copied `{ time, frequency }` series, or undefined.
  * @throws {ProtocolError} When the payload is not an object, has invalid
  *   samples, or is empty.
@@ -591,14 +665,17 @@ function normalizeAnalyzer(raw) {
   if (!isObject(raw)) {
     throw invalid('Analyzer payload must be an object.');
   }
+  /** @type {Record<string, unknown>} */
   const result = {};
+  const series = /** @type {Record<string, unknown>} */ (raw);
   for (const kind of ['time', 'frequency']) {
-    const values = raw[kind];
+    const values = series[kind];
     if (values === undefined) {
       continue;
     }
     if (!Array.isArray(values) || values.length > MAX_ANALYZER_SAMPLES
-      || values.some((value) => !isFiniteNumber(value) || value < -1e3 || value > 1e3)) {
+      || values.some((value) => typeof value !== 'number' || !isFiniteNumber(value)
+        || value < -1e3 || value > 1e3)) {
       throw invalid(`Analyzer ${kind} samples are invalid.`);
     }
     result[kind] = values.slice();
@@ -617,8 +694,9 @@ function normalizeAnalyzer(raw) {
  * and analyzer validation to normalizeAnalyzer(). Optional time, phase and
  * analyzer fields are attached only when present.
  *
- * @param {object} raw - Raw batch payload supplied by the page.
- * @param {object} [options={}] - Fallbacks for fields absent from `raw`.
+ * @param {Record<string, unknown>} raw - Raw batch payload supplied by the page.
+ * @param {Record<string, unknown>} [options={}] - Fallbacks for fields absent
+ *   from `raw`.
  * @returns {PatternBatch} Normalised batch safe to emit as an event.
  * @throws {ProtocolError} For an invalid source, stream, sequence, view,
  *   window, event payload or analyzer payload.
@@ -640,9 +718,11 @@ export function normalizePatternBatch(raw, options = {}) {
   if (typeof view !== 'string' || !NATIVE_VIEWS.has(view)) {
     throw invalid('Pattern view must be steps, pianoroll, or spiral.');
   }
-  const window = requireWindow(source, raw?.window ?? options.window);
+  const window = requireWindow(source,
+    /** @type {string|undefined} */ (raw?.window ?? options.window));
   const { cycle, events, time, phase } = normalizePatternPayload(raw, options);
 
+  /** @type {Record<string, unknown>} */
   const batch = {
     stream_id,
     source: 'native',
@@ -665,7 +745,7 @@ export function normalizePatternBatch(raw, options = {}) {
   if (analyzer !== undefined) {
     batch.analyzer = analyzer;
   }
-  return batch;
+  return /** @type {PatternBatch} */ (/** @type {unknown} */ (batch));
 }
 
 /**
@@ -675,7 +755,7 @@ export function normalizePatternBatch(raw, options = {}) {
  * from an error. Any other value must be an object with a non-empty `data_url`
  * and positive integer dimensions; extra fields are discarded.
  *
- * @param {*} raw - Raw result from the page's captureFrame method.
+ * @param {unknown} raw - Raw result from the page's captureFrame method.
  * @returns {{data_url: string, width: number, height: number}|null} Normalised
  *   capture result, or null when the page produced no data.
  * @throws {ProtocolError} With `invalid_params` for a malformed non-null result.
@@ -684,13 +764,21 @@ export function normalizeCaptureResult(raw) {
   if (raw === null || raw === undefined) {
     return null;
   }
-  if (!isObject(raw) || typeof raw.data_url !== 'string' || raw.data_url.length === 0) {
+  if (!isObject(raw)) {
     throw invalid('captureFrame must return null or a data_url result.');
   }
-  if (!isPositiveInt(raw.width) || !isPositiveInt(raw.height)) {
+  const payload = /** @type {Record<string, unknown>} */ (raw);
+  if (typeof payload.data_url !== 'string' || payload.data_url.length === 0) {
+    throw invalid('captureFrame must return null or a data_url result.');
+  }
+  if (!isPositiveInt(payload.width) || !isPositiveInt(payload.height)) {
     throw invalid('captureFrame result requires positive integer width and height.');
   }
-  return { data_url: raw.data_url, width: raw.width, height: raw.height };
+  return {
+    data_url: payload.data_url,
+    width: /** @type {number} */ (payload.width),
+    height: /** @type {number} */ (payload.height),
+  };
 }
 
 /**
@@ -719,15 +807,9 @@ export function visualCapabilities() {
  * status updates flow through the supplied `emit` sink; PNG snapshots are the
  * only filesystem writes.
  *
- * @param {object} [options={}] - Controller options and test seams.
- * @param {Function} [options.emit] - Sink receiving protocol event envelopes.
- * @param {string} [options.session='default'] - Session identifier for logs.
- * @param {Function} [options.now] - Clock returning milliseconds.
- * @param {Function} [options.scheduler=setTimeout] - Timer scheduler.
- * @param {Function} [options.cancel=clearTimeout] - Timer canceller.
- * @param {Function} [options.captureFrame] - Hook producing raw image frames.
- * @param {Function} [options.patternSource] - Hook producing raw pattern batches.
- * @param {Function} [options.onWarning] - Callback receiving warning descriptors.
+ * @param {VisualControllerOptions} [options={}] - Controller options and test
+ *   seams: `now` is the clock, `scheduler`/`cancel` drive timers, hooks produce
+ *   raw frames and batches, and `onWarning` receives warning descriptors.
  * @returns {object} Controller with configure, start, stop, visibility, status,
  *   getConfig, pause, resume, pushFrame, pushPattern, snapshot and close.
  */
@@ -772,8 +854,11 @@ export function createVisualController(options = {}) {
    */
   const onWarning = typeof options.onWarning === 'function' ? options.onWarning : null;
 
+  /** @type {VisualConfig} */
   let config = { ...DEFAULT_CONFIG, sources: {}, accessible: {} };
+  /** @type {Map<string, StreamState>} */
   const streams = new Map();
+  /** @type {Map<string, number>} */
   const counters = new Map();
   let closed = false;
   let paused_by_transport = false;
@@ -827,7 +912,7 @@ export function createVisualController(options = {}) {
   /**
    * Emit a `visual_visibility` event for one stream.
    *
-   * @param {object} stream - Stream whose source and window are reported.
+   * @param {StreamState} stream - Stream whose source and window are reported.
    * @param {boolean} visible - New visibility value.
    * @returns {void} No value; the event is emitted as a side effect.
    * @private
@@ -855,7 +940,7 @@ export function createVisualController(options = {}) {
   /**
    * Cancel both timers and drop any pending event for a stream.
    *
-   * @param {object} stream - Stream to quiesce.
+   * @param {StreamState} stream - Stream to quiesce.
    * @returns {void} No value; timers and pending state are mutated.
    * @private
    */
@@ -868,7 +953,7 @@ export function createVisualController(options = {}) {
   /**
    * Cancel a stream's pending capture timer, if any.
    *
-   * @param {object} stream - Stream whose capture_timer is cleared.
+   * @param {StreamState} stream - Stream whose capture_timer is cleared.
    * @returns {void} No value; timer state is mutated.
    * @private
    */
@@ -883,7 +968,7 @@ export function createVisualController(options = {}) {
   /**
    * Cancel a stream's pending flush timer, if any.
    *
-   * @param {object} stream - Stream whose flush_timer is cleared.
+   * @param {StreamState} stream - Stream whose flush_timer is cleared.
    * @returns {void} No value; timer state is mutated.
    * @private
    */
@@ -902,7 +987,7 @@ export function createVisualController(options = {}) {
    * paused, its state is `running`, and it is visible or hidden captures are
    * allowed.
    *
-   * @param {object} stream - Stream to test.
+   * @param {StreamState} stream - Stream to test.
    * @returns {boolean} True when capture is permitted.
    * @private
    */
@@ -919,7 +1004,7 @@ export function createVisualController(options = {}) {
    * Does nothing when the stream cannot capture; otherwise any existing capture
    * timer is cancelled and a new one is armed after a non-negative delay.
    *
-   * @param {object} stream - Stream to schedule.
+   * @param {StreamState} stream - Stream to schedule.
    * @param {number} delay - Milliseconds to wait before the tick.
    * @returns {void} No value; timer state is mutated.
    * @private
@@ -941,7 +1026,7 @@ export function createVisualController(options = {}) {
    * Ignored when closed or when a flush is already queued, so multiple ingests
    * within one tick collapse into a single emission.
    *
-   * @param {object} stream - Stream whose pending event is flushed.
+   * @param {StreamState} stream - Stream whose pending event is flushed.
    * @returns {void} No value; timer state is mutated.
    * @private
    */
@@ -961,7 +1046,7 @@ export function createVisualController(options = {}) {
    * Clears the pending slot before emitting, so a failed sink does not leave a
    * duplicate queued. Stale events are dropped rather than emitted.
    *
-   * @param {object} stream - Stream whose pending event is flushed.
+   * @param {StreamState} stream - Stream whose pending event is flushed.
    * @returns {void} No value; the event is emitted as a side effect.
    * @private
    */
@@ -980,21 +1065,23 @@ export function createVisualController(options = {}) {
    * Combines stream identity and view with global frame limits and optional
    * per-source max_width/max_height settings.
    *
-   * @param {object} stream - Stream whose options are built.
+   * @param {StreamState} stream - Stream whose options are built.
    * @returns {object} Hook options including source, view, window, fps and size
    *   caps.
    * @private
    */
   function captureOptions(stream) {
-    const sourceConfig = config.sources?.[stream.source] ?? {};
+    const sourceConfig = config.sources[stream.source] ?? {};
+    const max_width = sourceConfig.max_width;
+    const max_height = sourceConfig.max_height;
     return {
       source: stream.source,
       view: stream.view,
       window: stream.window,
       fps: stream.fps,
       max_frame_bytes: config.max_frame_bytes,
-      max_width: Number.isFinite(sourceConfig.max_width) ? sourceConfig.max_width : null,
-      max_height: Number.isFinite(sourceConfig.max_height) ? sourceConfig.max_height : null,
+      max_width: typeof max_width === 'number' && Number.isFinite(max_width) ? max_width : null,
+      max_height: typeof max_height === 'number' && Number.isFinite(max_height) ? max_height : null,
     };
   }
 
@@ -1005,8 +1092,8 @@ export function createVisualController(options = {}) {
    * and stores the result as pending. Normalisation failures are converted to
    * warnings and never throw; a successful ingest schedules a flush.
    *
-   * @param {object} stream - Target stream.
-   * @param {*} raw - Raw payload from the capture or pattern hook.
+   * @param {StreamState} stream - Target stream.
+   * @param {unknown} raw - Raw payload from the capture or pattern hook.
    * @returns {void} No value; stream state and timers are mutated.
    * @private
    */
@@ -1014,7 +1101,7 @@ export function createVisualController(options = {}) {
     stream.seq += 1;
     try {
       if (stream.source === 'native') {
-        const params = normalizePatternBatch(raw, {
+        const params = normalizePatternBatch(/** @type {Record<string, unknown>} */ (raw), {
           stream_id: stream.stream_id,
           source: 'native',
           view: stream.view,
@@ -1026,7 +1113,7 @@ export function createVisualController(options = {}) {
         stream.latest_batch = params;
         stream.pending = { name: 'pattern_events', params };
       } else {
-        const params = normalizeFrame(raw, {
+        const params = normalizeFrame(/** @type {Record<string, unknown>} */ (raw), {
           stream_id: stream.stream_id,
           source: stream.source,
           view: stream.view,
@@ -1046,7 +1133,8 @@ export function createVisualController(options = {}) {
       } else if (error instanceof ProtocolError && error.code === 'invalid_view') {
         warn('invalid_view', error.message);
       } else {
-        warn('capture_failed', error?.message ?? String(error));
+        const detail = error instanceof Error ? error.message : String(error);
+        warn('capture_failed', detail);
       }
       return;
     }
@@ -1061,7 +1149,7 @@ export function createVisualController(options = {}) {
    * converts hook failures to warnings. The next tick is always scheduled while
    * capture remains possible.
    *
-   * @param {object} stream - Stream to capture from.
+   * @param {StreamState} stream - Stream to capture from.
    * @returns {Promise<void>} Resolves after ingestion and rescheduling.
    * @private
    */
@@ -1082,7 +1170,8 @@ export function createVisualController(options = {}) {
         ingest(stream, raw);
       }
     } catch (error) {
-      warn('capture_failed', error?.message ?? String(error));
+      const detail = error instanceof Error ? error.message : String(error);
+      warn('capture_failed', detail);
     }
     scheduleCapture(stream, stream.next_at - now());
   }
@@ -1090,7 +1179,7 @@ export function createVisualController(options = {}) {
   /**
    * Stop a stream, cancel its timers and remove it from the registry.
    *
-   * @param {object} stream - Stream to destroy.
+   * @param {StreamState} stream - Stream to destroy.
    * @returns {void} No value; stream state and registry are mutated.
    * @private
    */
@@ -1107,29 +1196,30 @@ export function createVisualController(options = {}) {
    * fps resets every active stream's timing immediately. No streams are
    * started or stopped here.
    *
-   * @param {object} params - Configuration fields: fps, max_frame_bytes,
+   * @param {Record<string, unknown>} params - Configuration fields: fps, max_frame_bytes,
    *   layout, pause_when_hidden, sources and accessible.
    * @returns {object} `{ applied }` echoing only the fields that changed.
    * @throws {ProtocolError} With `invalid_params` for any malformed field.
    */
   function configure(params) {
+    /** @type {Record<string, unknown>} */
     const applied = {};
     if (params.fps !== undefined) {
       if (!isPositiveInt(params.fps)) {
         throw invalid('fps must be a positive integer.');
       }
-      config.fps = params.fps;
+      config.fps = /** @type {number} */ (params.fps);
       applied.fps = config.fps;
     }
     if (params.max_frame_bytes !== undefined) {
       if (!isPositiveInt(params.max_frame_bytes)) {
         throw invalid('max_frame_bytes must be a positive integer.');
       }
-      config.max_frame_bytes = params.max_frame_bytes;
+      config.max_frame_bytes = /** @type {number} */ (params.max_frame_bytes);
       applied.max_frame_bytes = config.max_frame_bytes;
     }
     if (params.layout !== undefined) {
-      if (!LAYOUTS.has(params.layout)) {
+      if (typeof params.layout !== 'string' || !LAYOUTS.has(params.layout)) {
         throw invalid('layout must be float, split, buffer, or focus.');
       }
       config.layout = params.layout;
@@ -1146,7 +1236,7 @@ export function createVisualController(options = {}) {
       if (!isObject(params.sources)) {
         throw invalid('sources must be an object.');
       }
-      config.sources = { ...params.sources };
+      config.sources = /** @type {VisualConfig['sources']} */ ({ ...params.sources });
       applied.sources = { ...config.sources };
     }
     if (params.accessible !== undefined) {
@@ -1174,14 +1264,14 @@ export function createVisualController(options = {}) {
    * monotonic per-source ordinal forms the stream id. Visibility and status
    * events are emitted and capture starts immediately.
    *
-   * @param {object} params - Request parameters containing `source` and
+   * @param {Record<string, unknown>} params - Request parameters containing `source` and
    *   optional view, window and fps.
    * @returns {object} `{ stream_id, window }` for the active stream.
    * @throws {ProtocolError} For an unsupported source, view, window or fps.
    */
   function start(params) {
     const { source } = params;
-    if (!SOURCES.has(source)) {
+    if (typeof source !== 'string' || !SOURCES.has(source)) {
       throw invalid('start_visual requires source draw, hydra, or native.');
     }
     const view = typeof params.view === 'string' && params.view.length > 0
@@ -1190,7 +1280,7 @@ export function createVisualController(options = {}) {
     if (!isView(source, view)) {
       throw invalidView(source, view);
     }
-    const window = requireWindow(source, params.window);
+    const window = requireWindow(source, /** @type {string|undefined} */ (params.window));
     const fps = params.fps === undefined ? config.fps : params.fps;
     if (!isPositiveInt(fps)) {
       throw invalid('fps must be a positive integer.');
@@ -1207,12 +1297,13 @@ export function createVisualController(options = {}) {
     }
     const ordinal = (counters.get(source) ?? 0) + 1;
     counters.set(source, ordinal);
+    /** @type {StreamState} */
     const stream = {
       stream_id: `${source}-${ordinal}`,
       source,
       view,
       window,
-      fps,
+      fps: /** @type {number} */ (fps),
       state: 'running',
       visible: true,
       seq: 0,
@@ -1240,7 +1331,7 @@ export function createVisualController(options = {}) {
    * single visibility event per affected source and a status update are emitted
    * only when something was stopped.
    *
-   * @param {object} params - Parameters with `stream_id` and/or `source`.
+   * @param {Record<string, unknown>} params - Parameters with `stream_id` and/or `source`.
    * @returns {object} `{ stopped, [stream_id] }` describing what was removed.
    * @throws {ProtocolError} With `invalid_params` when no selector is given or
    *   the source is unsupported.
@@ -1251,7 +1342,7 @@ export function createVisualController(options = {}) {
     if (!has_stream_id && !has_source) {
       throw invalid('stop_visual requires stream_id or source.');
     }
-    if (has_source && !SOURCES.has(params.source)) {
+    if (has_source && (typeof params.source !== 'string' || !SOURCES.has(params.source))) {
       throw invalid('stop_visual source must be draw, hydra, or native.');
     }
     const matches = [...streams.values()].filter((stream) => (
@@ -1267,6 +1358,7 @@ export function createVisualController(options = {}) {
       }
       emitStatus();
     }
+    /** @type {{stopped: boolean, stream_id?: string}} */
     const result = { stopped: matches.length > 0 };
     if (matches.length === 1) {
       result.stream_id = matches[0].stream_id;
@@ -1281,7 +1373,7 @@ export function createVisualController(options = {}) {
    * showing a paused stream resumes it unless the transport itself is paused.
    * Visibility and status events are emitted regardless of matches.
    *
-   * @param {object} params - Parameters with `source`, boolean `visible` and
+   * @param {Record<string, unknown>} params - Parameters with `source`, boolean `visible` and
    *   optional window.
    * @returns {object} `{ visible }` echoing the applied value.
    * @throws {ProtocolError} For an unsupported source, non-boolean visible or
@@ -1289,13 +1381,13 @@ export function createVisualController(options = {}) {
    */
   function visibility(params) {
     const { source, visible } = params;
-    if (!SOURCES.has(source)) {
+    if (typeof source !== 'string' || !SOURCES.has(source)) {
       throw invalid('visual.visibility requires source draw, hydra, or native.');
     }
     if (typeof visible !== 'boolean') {
       throw invalid('visual.visibility requires a boolean visible.');
     }
-    const window = requireWindow(source, params.window);
+    const window = requireWindow(source, /** @type {string|undefined} */ (params.window));
     const matches = [...streams.values()].filter((stream) => stream.source === source);
     for (const stream of matches) {
       stream.visible = visible;
@@ -1367,7 +1459,7 @@ export function createVisualController(options = {}) {
    * Ingest a raw image frame into an active draw or hydra stream.
    *
    * @param {string} stream_id - Identifier of the target stream.
-   * @param {*} raw - Raw frame payload.
+   * @param {unknown} raw - Raw frame payload.
    * @returns {object} `{ seq }` with the stream's post-ingest sequence number.
    * @throws {ProtocolError} With `invalid_params` when the stream is missing or
    *   is not an image source.
@@ -1385,7 +1477,7 @@ export function createVisualController(options = {}) {
    * Ingest a raw pattern batch into an active native stream.
    *
    * @param {string} stream_id - Identifier of the target stream.
-   * @param {*} raw - Raw pattern payload.
+   * @param {unknown} raw - Raw pattern payload.
    * @returns {object} `{ seq }` with the stream's post-ingest sequence number.
    * @throws {ProtocolError} With `invalid_params` when the stream is missing or
    *   is not native.
@@ -1408,7 +1500,7 @@ export function createVisualController(options = {}) {
    * `params.path` or a default under `.strdl/export`, creating parent
    * directories as needed.
    *
-   * @param {object} params - Parameters with optional `source`, `window` and
+   * @param {Record<string, unknown>} params - Parameters with optional `source`, `window` and
    *   `path`.
    * @returns {Promise<object>} `{ path, bytes }` for the written PNG.
    * @throws {ProtocolError} With `snapshot_unavailable` when no suitable frame
@@ -1418,11 +1510,11 @@ export function createVisualController(options = {}) {
     if (!isObject(params)) {
       throw invalid('visual.snapshot params must be an object.');
     }
-    let source = params.source;
+    let source = /** @type {string|undefined} */ (params.source);
     if (source === undefined) {
       const candidates = [...streams.values()]
         .filter((stream) => IMAGE_SOURCES.has(stream.source) && stream.latest_frame !== null)
-        .sort((left, right) => right.latest_frame.seq - left.latest_frame.seq);
+        .sort((left, right) => (right.latest_frame?.seq ?? 0) - (left.latest_frame?.seq ?? 0));
       source = candidates[0]?.source;
     }
     if (!IMAGE_SOURCES.has(source)) {
@@ -1432,10 +1524,10 @@ export function createVisualController(options = {}) {
         false,
       );
     }
-    const window = requireWindow(source, params.window);
+    const window = requireWindow(source, /** @type {string|undefined} */ (params.window));
     const candidates = [...streams.values()]
       .filter((stream) => stream.source === source && stream.latest_frame !== null)
-      .sort((left, right) => right.latest_frame.seq - left.latest_frame.seq);
+      .sort((left, right) => (right.latest_frame?.seq ?? 0) - (left.latest_frame?.seq ?? 0));
     const latest = candidates[0]?.latest_frame;
     if (!latest || latest.window !== window) {
       throw new ProtocolError(
@@ -1448,8 +1540,9 @@ export function createVisualController(options = {}) {
     if (!isPng(png, latest.width, latest.height)) {
       throw invalid('The captured frame is not a valid PNG.');
     }
-    const target = typeof params.path === 'string' && params.path.length > 0
-      ? params.path
+    const targetPath = params.path;
+    const target = typeof targetPath === 'string' && targetPath.length > 0
+      ? targetPath
       : path.join(process.cwd(), '.strdl', 'export', `${source}.png`);
     const resolved = path.resolve(target);
     await mkdir(path.dirname(resolved), { recursive: true });

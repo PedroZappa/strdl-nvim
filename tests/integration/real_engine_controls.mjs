@@ -28,6 +28,76 @@ import { request } from '../../runtime-helper/protocol.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
+
+/**
+ * Decoded helper envelope: request, response or event.
+ *
+ * @typedef {object} Envelope
+ * @property {string} [version] - Protocol version on protocol messages.
+ * @property {number} [id] - Request identifier.
+ * @property {string} [method] - Request method name.
+ * @property {string} [event] - Event name on event envelopes.
+ * @property {object} [params] - Parameters carried by the envelope.
+ * @property {boolean} [ok] - Success flag on response envelopes.
+ * @property {Record<string, unknown>} [result] - Result payload on success.
+ * @property {{code?: string, message?: string}} [error] - Error descriptor on failure.
+ */
+
+/** @typedef {Record<string, unknown>} Result */
+
+/**
+ * Advisory metrics snapshot exposed by the dispatcher.
+ *
+ * @typedef {object} MetricsSnapshot
+ * @property {string} schema - Metrics schema identifier.
+ * @property {boolean} advisory - True when metrics are advisory only.
+ * @property {boolean} telemetry - Always false; no telemetry is collected.
+ * @property {Record<string, Record<string, number>>} counters - Counter groups.
+ * @property {Record<string, number>} samples - Capped sample counts.
+ */
+
+/**
+ * Dispatcher handle returned by the helper.
+ *
+ * @typedef {object} DispatcherHandle
+ * @property {(envelope: Envelope) => Promise<Envelope>} dispatch - Send one envelope.
+ * @property {() => Promise<void>} close - Tear down the helper.
+ * @property {string} [state] - Lifecycle state at read time.
+ * @property {string} [consent] - Autoplay consent status at read time.
+ * @property {MetricsSnapshot} metrics - Advisory metrics snapshot.
+ */
+
+/**
+ * Visual image parameters emitted with a `visual_image` event.
+ *
+ * @typedef {object} VisualFrame
+ * @property {string} path - Local PNG path for the captured frame.
+ * @property {string} widget_type - Widget that produced the frame.
+ * @property {string} widget_key - Key shared by frames of one widget call.
+ * @property {string} source - Frame source, such as `canvas`.
+ * @property {number} width - Rendered width in pixels.
+ * @property {number} height - Rendered height in pixels.
+ * @property {string} [__hash] - Short content hash attached by the test.
+ * @property {string} [view] - Visual view name.
+ * @property {string} [window] - Visual URI of the stream.
+ */
+
+/**
+ * Hidden browser handle returned by createBrowser().
+ *
+ * @typedef {object} BrowserHandle
+ * @property {object} page - Playwright page hosting Strudel.
+ * @property {() => Promise<void>} close - Close the browser and its resources.
+ */
+
+/**
+ * Strudel engine handle returned by createEngine().
+ *
+ * @typedef {object} EngineHandle
+ * @property {(code: string, meta: Record<string, unknown>) => Promise<Result>} evaluate - Evaluate source.
+ * @property {() => Promise<void>} close - Close the engine.
+ */
+
 /**
  * Artificial delay before each real evaluation so cancellation is observable.
  */
@@ -114,7 +184,7 @@ if (!chromium) {
  * Error naming `label`. This waits for asynchronous helper events without
  * adding a protocol method.
  *
- * @param {function(): boolean} predicate - Condition checked on each poll.
+ * @param {Callable} predicate - Condition checked on each poll.
  * @param {string} label - Description used in the timeout error message.
  * @param {number} timeoutMs - Deadline in milliseconds from the first check.
  * @returns {Promise<void>} Resolves when the predicate becomes true.
@@ -150,9 +220,9 @@ function waitFor(predicate, label, timeoutMs) {
  * `strdl/1`, then rejects any `ok: false` response by formatting its error code
  * and message. On success returns `result`, or an empty object when absent.
  *
- * @param {object} response - Decoded response envelope from the helper.
+ * @param {Envelope|null|undefined} response - Decoded response envelope from the helper.
  * @param {string} method - Method name used to prefix error messages.
- * @returns {object} The response `result`, or an empty object when absent.
+ * @returns {Result} The response `result`, or an empty object when absent.
  * @throws {Error} On an unexpected version or an unsuccessful response.
  */
 function expectOk(response, method) {
@@ -194,10 +264,10 @@ function evaluateParams(code, scope) {
 /**
  * Event names, status states and eval-error codes collected from the helper.
  */
-const emitted = [];
-const statuses = [];
-const evalErrors = [];
-let dispatcher = null;
+/** @type {string[]} */ const emitted = [];
+/** @type {string[]} */ const statuses = [];
+/** @type {string[]} */ const evalErrors = [];
+/** @type {DispatcherHandle|null} */ let dispatcher = null;
 let nextId = 1;
 let delayedEvalCalls = 0;
 
@@ -221,7 +291,7 @@ function countStatus(state) {
  * event name in `emitted`; non-event envelopes are ignored. Used as the
  * dispatcher's event callback before assertions read the collectors.
  *
- * @param {object} envelope - Decoded event envelope from the helper.
+ * @param {Envelope} envelope - Decoded event envelope from the helper.
  * @returns {void} No return value; module-level collectors are mutated in place.
  */
 function emit(envelope) {
@@ -229,9 +299,9 @@ function emit(envelope) {
     return;
   }
   if (envelope.event === 'status') {
-    statuses.push(String(envelope.params?.state ?? 'unknown'));
+    statuses.push(String(/** @type {Record<string, unknown>} */ (envelope.params || {}).state ?? 'unknown'));
   } else if (envelope.event === 'eval_error') {
-    evalErrors.push(String(envelope.params?.code ?? 'eval_error'));
+    evalErrors.push(String(/** @type {Record<string, unknown>} */ (envelope.params || {}).code ?? 'eval_error'));
   }
   emitted.push(envelope.event);
 }
@@ -245,21 +315,28 @@ function emit(envelope) {
  * event listeners before closing the engine and browser.
  *
  * @param {object} resolved - Resolved helper options forwarded to createBrowser().
- * @param {string} [options.session] - Session id in the session object.
+ * @param {{session?: string}} options.session - Session id in the session object.
  * @returns {Promise<object>} Engine with delayed evaluate and full teardown.
  */
 const engineFactory = async (resolved, { session }) => {
-  let detachPageEvents = null;
-  const hidden = await createBrowser({
+  /** @type {Callable|null} */ let detachPageEvents = null;
+  const hidden = /** @type {BrowserHandle} */ (await createBrowser({
     ...resolved,
     chromium,
     onPage: async (page) => {
       detachPageEvents = await attachPageEvents(page, emit, session);
     },
-  });
-  const real = createEngine(hidden.page, { session });
+  }));
+  const real = /** @type {EngineHandle} */ (createEngine(hidden.page, { session }));
   return {
     ...real,
+    /**
+     * Evaluate one source after a deliberate delay.
+     *
+     * @param {string} code - Strudel source to evaluate.
+     * @param {Record<string, unknown>} meta - Evaluation metadata.
+     * @returns {Promise<Result>} Evaluation result from the engine.
+     */
     async evaluate(code, meta) {
       delayedEvalCalls += 1;
       await new Promise((resolve) => setTimeout(resolve, EVAL_DELAY_MS));
@@ -284,10 +361,10 @@ const engineFactory = async (resolved, { session }) => {
  *
  * @param {string} method - Non-empty protocol method name.
  * @param {object} [params={}] - JSON-serialisable request parameters.
- * @returns {Promise<object>} Response envelope from the helper.
+ * @returns {Promise<Envelope>} Response envelope from the helper.
  */
 function dispatch(method, params = {}) {
-  return dispatcher.dispatch(request(nextId++, method, params));
+  return /** @type {DispatcherHandle} */ (dispatcher).dispatch(request(nextId++, method, params));
 }
 
 /**
@@ -301,7 +378,7 @@ function dispatch(method, params = {}) {
  * @throws {Error} When a status, evaluation, control or metric assertion fails.
  */
 async function main() {
-  dispatcher = createDispatcher({ emit, chromium, engineFactory });
+  dispatcher = /** @type {DispatcherHandle} */ (createDispatcher(/** @type {object} */ ({ emit, chromium, engineFactory })));
   console.log(`INFO: real engine control verification (Node ${process.versions.node})`);
   console.log('INFO: local page only; no audio autostart, visible window, network, or telemetry');
 
@@ -346,12 +423,12 @@ async function main() {
     throw new Error(`eval_error emitted during cancellation: ${evalErrors.join(', ')}`);
   }
 
-  for (const [method, params] of [
+  for (const [method, params] of /** @type {Array<[string, Record<string, unknown>]>} */ ([
     ['mute', { state: true }],
     ['stop', {}],
     ['hush', {}],
     ['mute', { state: false }],
-  ]) {
+  ])) {
     expectOk(await dispatch(method, params), method);
   }
 
@@ -363,7 +440,7 @@ async function main() {
     throw new Error(`eval_error emitted during controls: ${evalErrors.join(', ')}`);
   }
 
-  const metrics = dispatcher.metrics;
+  const metrics = /** @type {DispatcherHandle} */ (dispatcher).metrics;
   if (metrics.counters.eval.completed < 1) {
     throw new Error('regular evaluation was not counted as completed');
   }
@@ -380,13 +457,13 @@ async function main() {
   console.log(`INFO: event_count=${emitted.length} eval_errors=${evalErrors.length} telemetry=${metrics.telemetry}`);
 
   expectOk(await dispatch('quit', {}), 'quit');
-  await dispatcher.close();
+  await /** @type {DispatcherHandle} */ (dispatcher).close();
   console.log('PASS: real evaluation, stop cancellation, and panic control sequence verified');
 }
 
 main().catch(async (error) => {
   if (dispatcher) {
-    await dispatcher.close().catch(() => {});
+    await /** @type {DispatcherHandle} */ (dispatcher).close().catch(() => {});
   }
   console.error(`FAIL: ${error && error.message ? error.message : String(error)}`);
   process.exitCode = 1;

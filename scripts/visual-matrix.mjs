@@ -65,6 +65,11 @@ export const MAX_SIZE = 5;
  * @property {string} pattern - Ready-to-use Strudel expression for the widget.
  * @property {string} data - What the painter captures, for documentation.
  */
+/**
+ * Read-only list of widgets, as produced by Object.freeze on WIDGETS.
+ *
+ * @typedef {ReadonlyArray<Widget>} WidgetList
+ */
 // The six v1.0.0 matrix visuals. `_animate` stays implemented and detected by
 // the hidden page's GRAPHIC_METHODS, but is deferred from this walk while
 // upstream Pattern.animate is still under development.
@@ -175,15 +180,22 @@ export const EXTRAS = Object.freeze([
  * permutations. Pure: no filesystem access; nested visits/walks are inline
  * callbacks.
  *
- * @param {Widget[]} items - Items to choose from.
+ * @param {WidgetList} items - Items to choose from.
  * @param {number} size - Exact number of items per group.
  * @param {boolean} ordered - Whether to emit permutations instead of combinations.
  * @returns {Array<Widget[]>} Groups of chosen items.
  * @private
  */
 function choose(items, size, ordered) {
+  /** @type {Widget[][]} */
   const groups = [];
+  /** @type {Widget[]} */
   const current = [];
+  /**
+   * Visit one permutation node.
+   * @param {number} start - Index of the first slot to fill.
+   * @returns {void} Nothing; visits recursively.
+   */
   const visit = (start) => {
     if (current.length === size) {
       groups.push([...current]);
@@ -199,10 +211,16 @@ function choose(items, size, ordered) {
   if (!ordered) return groups;
 
   // Expand the unordered choices into every distinct ordering (permutations).
+  /** @type {Widget[][]} */
   const permutations = [];
   for (const group of groups) {
     const used = new Array(group.length).fill(false);
+    /** @type {Widget[]} */
     const item = [];
+    /**
+     * Walk the full permutation space.
+     * @returns {void} Nothing; appends completed groups.
+     */
     const walk = () => {
       if (item.length === group.length) {
         permutations.push([...item]);
@@ -237,6 +255,52 @@ function choose(items, size, ordered) {
  */
 
 /**
+ * Summary of one case stored in a matrix manifest.
+ *
+ * @typedef {object} ManifestCase
+ * @property {string} id - Case id resolved back to a freshly built case.
+ * @property {string} kind - Case kind, `combination` or `extra`.
+ * @property {number} size - Number of source lines / graphics calls.
+ * @property {string[]} widgets - Widget ids, empty for extras.
+ * @property {string[]} methods - Graphics method names, empty for extras.
+ * @property {string} check - Expected-result summary.
+ */
+/**
+ * Parsed or generated matrix manifest.
+ *
+ * @typedef {object} MatrixManifest
+ * @property {string} version - Protocol version, checked before use.
+ * @property {string} mode - Either `permutations` or `combinations`.
+ * @property {string[]} widget_methods - Methods available in the matrix.
+ * @property {number} case_count - Number of cases in the manifest.
+ * @property {ManifestCase[]} cases - Case summaries in walk order.
+ */
+/**
+ * Parsed CLI options for the matrix wizard.
+ *
+ * @typedef {object} WizardOptions
+ * @property {boolean} help - Print help and exit.
+ * @property {boolean} generate - Generate matrix files and exit.
+ * @property {boolean} list - List cases and exit.
+ * @property {boolean} run - Run the interactive wizard.
+ * @property {boolean} ordered - Generate permutations instead of combinations.
+ * @property {boolean} noLaunch - Record responses without opening Neovim.
+ * @property {boolean} resume - Skip cases already passed in the latest log.
+ * @property {string|null} only - Case id substring filter.
+ * @property {string|null} results - Explicit JSONL results path.
+ */
+/**
+ * A verdict record appended to the JSONL log.
+ *
+ * @typedef {object} ResultRecord
+ * @property {string} case_id - Case identifier.
+ * @property {string} [title] - Human-readable case title.
+ * @property {number} [size] - Number of graphics calls in the case.
+ * @property {string[]} [widgets] - Widget or method ids in the case.
+ * @property {string} [status] - Recorded verdict.
+ * @property {string} [note] - Optional note or failure reason.
+ */
+/**
  * Build the deterministic case list.
  *
  * Combines WIDGETS into groups whose size runs from `minSize` to `maxSize`,
@@ -251,6 +315,7 @@ function choose(items, size, ordered) {
  * @returns {MatrixCase[]} Deterministically ordered cases.
  */
 export function buildCases({ ordered = false, minSize = MIN_SIZE, maxSize = MAX_SIZE } = {}) {
+  /** @type {MatrixCase[]} */
   const cases = [];
   let number = 0;
   for (let size = minSize; size <= maxSize; size += 1) {
@@ -357,7 +422,7 @@ export function casesDir({ ordered = false, root = REPO_ROOT } = {}) {
  * @typedef {object} LoadedMatrix
  * @property {string} dir - Directory containing the generated case files.
  * @property {MatrixCase[]} cases - Cases described by the manifest.
- * @property {object} manifest - Parsed or generated manifest object.
+ * @property {MatrixManifest} manifest - Parsed or generated manifest object.
  */
 
 /**
@@ -413,6 +478,7 @@ export function loadCases({ ordered = false, root = REPO_ROOT } = {}) {
   if (!existsSync(manifestPath)) {
     return generateMatrixFiles({ ordered, root });
   }
+  /** @type {MatrixManifest} */
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   if (manifest.version !== MATRIX_VERSION) {
     throw new Error(`unsupported matrix manifest version: ${manifest.version}`);
@@ -433,7 +499,7 @@ export function loadCases({ ordered = false, root = REPO_ROOT } = {}) {
  * they take precedence over the defaults.
  *
  * @param {string} file - Absolute path of the JSONL log.
- * @param {object} record - Result fields such as `case_id`, `status` and `note`.
+ * @param {ResultRecord} record - Result fields such as `case_id`, `status` and `note`.
  * @returns {void}
  */
 export function appendResult(file, record) {
@@ -468,11 +534,12 @@ export function resultFiles(root = REPO_ROOT) {
  * element; an unknown flag or a missing value throws.
  *
  * @param {string[]} argv - Arguments after the script name.
- * @returns {object} Options with boolean flags and nullable string values.
+ * @returns {WizardOptions} Options with boolean flags and nullable string values.
  * @throws {Error} On an unknown option or a missing --only/--results value.
  * @private
  */
 function parseArgs(argv) {
+  /** @type {WizardOptions} */
   const options = {
     help: false, generate: false, list: false, run: false, ordered: false,
     noLaunch: false, resume: false, only: null, results: null,
@@ -588,7 +655,7 @@ function printCase(testCase, index, total, label, file) {
  * to the JSONL log; the readline interface and temp directory are closed in a
  * finally block. Quitting early returns the summary recorded so far.
  *
- * @param {object} options - Parsed CLI options.
+ * @param {WizardOptions} options - Parsed CLI options.
  * @param {LoadedMatrix} loaded - Generated or loaded matrix to walk.
  * @returns {Promise<void>} Resolves after printing the summary.
  * @throws {Error} When stdin is not a TTY or --only matches no case.
@@ -617,14 +684,17 @@ async function wizard(options, loaded) {
 
   let cases = loaded.cases;
   if (options.only) {
-    cases = cases.filter((testCase) => testCase.id.includes(options.only));
-    if (cases.length === 0) throw new Error(`no case matches --only ${options.only}`);
+    const only = options.only;
+    cases = cases.filter((testCase) => testCase.id.includes(only));
+    if (cases.length === 0) throw new Error(`no case matches --only ${only}`);
   } else if (options.resume) {
     cases = cases.filter((testCase) => !passed.has(testCase.id));
   }
 
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  /** @type {Record<string, string>} */
   const responses = { p: 'pass', pass: 'pass', f: 'fail', fail: 'fail', s: 'skip', skip: 'skip' };
+  /** @type {Record<string, number>} */
   const totals = { pass: 0, fail: 0, skip: 0, note: 0 };
   const failures = [];
 
@@ -642,6 +712,11 @@ async function wizard(options, loaded) {
     for (const [index, testCase] of cases.entries()) {
       const file = join(workDir, `${testCase.id}.strudel`);
       writeFileSync(file, renderCase(testCase));
+      /**
+       * Relaunch the current case after a verdict.
+       * @param {boolean} [initial=false] - Whether this is the first launch.
+       * @returns {void} Nothing; restarts the session or records a skip.
+       */
       const relaunchCase = (initial = false) => {
         if (options.noLaunch) {
           if (!initial) {
@@ -703,7 +778,7 @@ async function wizard(options, loaded) {
 /**
  * Print pass/fail/skip/note totals, failures and the results path to stdout.
  *
- * @param {{pass: number, fail: number, skip: number, note: number}} totals - Response counts.
+ * @param {Record<string, number>} totals - Response counts.
  * @param {string[]} failures - Case ids that failed, in walk order.
  * @param {string} resultsFile - Path where the results were saved.
  * @returns {void}
@@ -727,7 +802,7 @@ function summarize(totals, failures, resultsFile) {
  * @param {string} [options.root=REPO_ROOT] - Repository root used for generation/loading.
  * @returns {Promise<void>}
  */
-export async function main(argv, { root = REPO_ROOT } = {}) {
+export async function main(argv, /** @type {{root?: string}} */ { root = REPO_ROOT } = {}) {
   const options = parseArgs(argv);
   if (options.help) {
     process.stdout.write(`${usage()}\n`);

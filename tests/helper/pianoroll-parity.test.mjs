@@ -10,6 +10,18 @@
  *
  * @module tests.helper.pianoroll-parity
  */
+/**
+ * Captured output of a local child-process spawn used by these specs.
+ *
+ * Only the fields asserted by the tests are declared; the child process itself
+ * is a local Node process with no network or visible window.
+ *
+ * @typedef {object} SpawnResult
+ * @property {number|null} status - Exit status reported by `spawnSync`.
+ * @property {string} stdout - Captured standard output.
+ * @property {string} stderr - Captured standard error.
+ */
+
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -38,6 +50,29 @@ import {
 //          :checkhealth strdl    confirm Neovim 0.13+, vim.ui.img and terminal support
 //          :q                    return to the wizard and record the verdict
 //   Full procedure: docs/PIANOROLL_PARITY_MANUAL.md (opt-in; never part of make check/verify).
+
+/**
+ * Manual parity case returned by the case selector.
+ *
+ * Only fields read by this spec are declared; the catalog may carry more.
+ *
+ * @typedef {object} ParityCase
+ * @property {string} id - Stable case identifier.
+ * @property {string[]} lines - Pattern lines shown in the rendered buffer.
+ * @property {string[]} steps - Manual check steps.
+ * @property {string} tier - Complexity tier.
+ * @property {number} complexity - Tier complexity annotation.
+ * @property {string[]} keys - Evaluated call keys, where applicable.
+ * @property {string} check - Expected check criterion.
+ */
+
+/**
+ * Typed alias for the case selector, which accepts partial filter tables.
+ *
+ * @type {function(object=, object=): Array<ParityCase>}
+ */
+const selectCases = /** @type {function(object=, object=): Array<ParityCase>} */ (/** @type {unknown} */ (select_cases));
+
 export default [
   {
     name: 'pianoroll-parity catalog escalates through tiers and ends in stress',
@@ -91,7 +126,7 @@ export default [
           assert.match(code, /_pianoroll\s*\(/, `${testCase.id} exercises the piano roll`);
         }
       }
-      const negative = CASES.find((item) => item.id === 'P001-empty');
+      const negative = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'P001-empty')));
       assert.ok(negative.steps.some((step) => step.includes('zero inline images')),
         'negative case asks for a zero-image check');
       for (const testCase of CASES) {
@@ -118,8 +153,8 @@ export default [
         assert.ok(notes.length <= 64,
           `${testCase.id} has ${notes.length} notes inside the 64-per-cycle cap`);
       }
-      const dense = CASES.find((item) => item.id === 'P050-many-notes');
-      const denseNotes = dense.lines[0].match(/note\("([^"]*)"\)/)[1].split(/\s+/).length;
+      const dense = /** @type {ParityCase} */ (/** @type {unknown} */ (CASES.find((item) => item.id === 'P050-many-notes')));
+      const denseNotes = /** @type {string} */ (dense.lines[0].match(/note\("([^"]*)"\)/)?.[1]).split(/\s+/).length;
       assert.ok(denseNotes > 16, 'P050 exceeds the old 16-note boundary');
       assert.ok(dense.steps.some((step) => /18 notes/.test(step)),
         'P050 asks for marks on all 18 notes');
@@ -178,24 +213,24 @@ export default [
   {
     name: 'pianoroll-parity filters select tiers, stress and resumed cases',
     fn() {
-      assert.equal(select_cases({}).length, CASES.length);
+      assert.equal(selectCases({}).length, CASES.length);
       assert.deepEqual(
-        select_cases({ tier: 'T1' }).map((item) => item.id),
+        selectCases({ tier: 'T1' }).map((item) => item.id),
         ['P001-empty', 'P002-baseline'],
       );
       assert.deepEqual(
-        select_cases({ stress: true }).map((item) => item.id),
+        selectCases({ stress: true }).map((item) => item.id),
         CASES.filter((item) => item.tier === 'STRESS').map((item) => item.id),
       );
       assert.deepEqual(
-        select_cases({ only: 'hidenegative' }).map((item) => item.id),
+        selectCases({ only: 'hidenegative' }).map((item) => item.id),
         ['P013-hidenegative', 'P022-hidenegative-sparse'],
       );
       const passed = new Set(['P001-empty', 'P050-many-notes']);
-      const resumed = select_cases({ resume: true }, passed);
+      const resumed = selectCases({ resume: true }, passed);
       assert.equal(resumed.length, CASES.length - passed.size);
       assert.ok(!resumed.some((item) => passed.has(item.id)));
-      assert.throws(() => select_cases({ tier: 'UNKNOWN' }), /no case matches/);
+      assert.throws(() => selectCases({ tier: 'UNKNOWN' }), /no case matches/);
     },
   },
   {
@@ -205,7 +240,7 @@ export default [
        * Run the parity script synchronously with the given CLI arguments.
        *
        * @param {string[]} args - Arguments for `scripts/pianoroll-parity.mjs`.
-       * @returns {object} `spawnSync` result with `status`, `stdout` and
+       * @returns {SpawnResult} `spawnSync` result with `status`, `stdout` and
        *   `stderr`.
        */
       const run = (args) => spawnSync(process.execPath,

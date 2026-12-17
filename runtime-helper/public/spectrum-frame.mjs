@@ -13,6 +13,53 @@
  */
 
 /**
+ * Provenance meta attached to spectrum geometry.
+ *
+ * @typedef {object} SpectrumMeta
+ * @property {number} bins - Number of analyser bins inspected.
+ * @property {number} bars - Number of painted bars.
+ * @property {boolean} baseline - Whether a baseline frame was substituted.
+ * @property {string|null} reason - Baseline reason, or null for real bars.
+ * @property {string[]} noOps - Option keys retained but never read by fscope.
+ */
+
+/**
+ * User options accepted by `_spectrum`; values are coerced or type-checked.
+ *
+ * @typedef {object} SpectrumOptions
+ * @property {unknown} [color] - Non-empty fill colour.
+ * @property {unknown} [scale] - Bar height scale.
+ * @property {unknown} [pos] - Baseline position in [0, 1].
+ * @property {unknown} [lean] - Horizontal bar lean in [-1, 1].
+ * @property {unknown} [min] - Lower dB bound.
+ * @property {unknown} [max] - Upper dB bound.
+ * @property {unknown} [width] - Canvas width in pixels.
+ * @property {unknown} [height] - Canvas height in pixels.
+ */
+
+/**
+ * Validated settings used by the spectrum painter.
+ *
+ * @typedef {object} SpectrumSettings
+ * @property {string} color - Fill colour.
+ * @property {number} scale - Bar height scale.
+ * @property {number} pos - Baseline position in [0, 1].
+ * @property {number} lean - Horizontal bar lean in [-1, 1].
+ * @property {number} min - Lower dB bound.
+ * @property {number} max - Upper dB bound.
+ * @property {number} width - Canvas width in pixels.
+ * @property {number} height - Canvas height in pixels.
+ */
+
+/**
+ * Minimal canvas context needed to fill spectrum bars.
+ *
+ * @typedef {object} SpectrumContext
+ * @property {string} fillStyle - Fill colour assigned by paintSpectrum().
+ * @property {Callable} fillRect - Fill one bar rectangle.
+ */
+
+/**
  * A single normalized frequency bar.
  *
  * @typedef {object} SpectrumBar
@@ -32,7 +79,7 @@
  * @property {number} width - Canvas width in pixels.
  * @property {number} height - Canvas height in pixels.
  * @property {SpectrumBar[]} bars - Bars to fill.
- * @property {object} meta - Baseline/bins/bars/noOps provenance.
+ * @property {SpectrumMeta} meta - Baseline/bins/bars/noOps provenance.
  */
 // Pure helpers for the inline _spectrum widget. The hidden page draws its own
 // offscreen canvas frame because upstream spectrum() installs its own
@@ -125,17 +172,19 @@ function bounded(value, min, max, fallback) {
  * floored and at least 1 pixel (defaults 200 each). Every SPECTRUM_NO_OPS key is
  * retained as a finite number with fallback 0 for deterministic inspection.
  *
- * @param {object} [options={}] - User option table for `_spectrum`.
- * @returns {object} Fresh normalized settings, including no-op keys.
+ * @param {SpectrumOptions} [options={}] - User option table for `_spectrum`.
+ * @returns {SpectrumSettings} Fresh normalized settings, including no-op keys.
  */
 export function spectrumOptions(options = {}) {
-  const source = options && typeof options === 'object' ? options : {};
+  const source = /** @type {Record<string, unknown>} */ (
+    options && typeof options === 'object' ? options : {});
   let min = finiteOr(source.min, SPECTRUM_DEFAULTS.min);
   let max = finiteOr(source.max, SPECTRUM_DEFAULTS.max);
   if (max <= min) {
     min = SPECTRUM_DEFAULTS.min;
     max = SPECTRUM_DEFAULTS.max;
   }
+  /** @type {SpectrumSettings} */
   const normalized = {
     color: typeof source.color === 'string' && source.color !== '' ? source.color : SPECTRUM_DEFAULTS.color,
     scale: bounded(source.scale, 0, Number.MAX_VALUE, SPECTRUM_DEFAULTS.scale),
@@ -146,8 +195,10 @@ export function spectrumOptions(options = {}) {
     width: Math.max(1, Math.floor(finiteOr(source.width, 200))),
     height: Math.max(1, Math.floor(finiteOr(source.height, 200))),
   };
+  /** @type {Record<string, string|number>} */
+  const dynamic = normalized;
   for (const key of SPECTRUM_NO_OPS) {
-    normalized[key] = finiteOr(source[key], 0);
+    dynamic[key] = finiteOr(source[key], 0);
   }
   return normalized;
 }
@@ -168,7 +219,7 @@ export function spectrumOptions(options = {}) {
  * [0, 1], then scaled by `scale` before positioning with `pos` and `lean`.
  *
  * @param {any} samples - Indexed analyser bins, or another value.
- * @param {object} [options={}] - User option table for `_spectrum`.
+ * @param {SpectrumOptions} [options={}] - User option table for `_spectrum`.
  * @returns {SpectrumGeometry} Geometry and meta for the hidden page to paint.
  */
 export function spectrumGeometry(samples, options = {}) {
@@ -176,6 +227,7 @@ export function spectrumGeometry(samples, options = {}) {
   const { width, height, pos, lean, scale, min, max } = settings;
   const values = samples && typeof samples === 'object' && typeof samples.length === 'number'
     ? Array.from(samples).slice(0, MAX_BINS) : [];
+  /** @type {SpectrumMeta} */
   const meta = {
     bins: values.length, bars: 0, baseline: true, reason: 'no-samples',
     noOps: [...SPECTRUM_NO_OPS],
@@ -227,11 +279,12 @@ export function spectrumGeometry(samples, options = {}) {
  * draws the baseline frame itself when there are no usable bins. The caller
  * retains ownership of both `ctx` and `geometry`.
  *
- * @param {object} ctx - Canvas 2D context (or a compatible fake).
+ * @param {SpectrumContext} ctx - Canvas 2D context (or a compatible fake).
  * @param {SpectrumGeometry} geometry - Geometry produced by spectrumGeometry().
- * @param {object} [options={}] - User option table; only fill colour is read.
- * @returns {object} The geometry's `meta` object, including baseline reason and
- *   no-op keys.
+ * @param {SpectrumOptions} [options={}] - User option table; only fill colour
+ *   is read.
+ * @returns {SpectrumMeta} The geometry's `meta` object, including baseline
+ *   reason and no-op keys.
  */
 export function paintSpectrum(ctx, geometry, options = {}) {
   const settings = spectrumOptions(options);

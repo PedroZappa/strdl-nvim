@@ -10,6 +10,13 @@
  *
  * @module strdl-helper/public/punchcard-options
  */
+
+/**
+ * Loose option table accepted by `_punchcard`; all values are forwarded as-is.
+ *
+ * @typedef {Record<string, unknown>} PunchcardOptions
+ */
+
 // Pure option handling for the hidden page's inline _punchcard capture. The
 // raw painter (getPunchcardPainter -> ve -> ee) reuses the piano-roll painter,
 // so it supports the same settings. Two differences matter here:
@@ -50,7 +57,7 @@ export const PUNCHCARD_TIMEFRAME = Object.freeze([-2, 2]);
  * filled in from PUNCHCARD_DEFAULTS when absent. Non-object, array or missing
  * input is treated as `{}`.
  *
- * @param {object} [options={}] - User option table for `_punchcard`.
+ * @param {PunchcardOptions} [options={}] - User option table for `_punchcard`.
  * @returns {object} A fresh options object without `id`, with a default `fold`.
  */
 export function punchcardOptions(options = {}) {

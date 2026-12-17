@@ -13,6 +13,32 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+
+/**
+ * One entry in the generated Strudel reference dataset.
+ *
+ * @typedef {object} ReferenceEntry
+ * @property {string} name - Function or widget name.
+ * @property {string} source - Upstream source path.
+ * @property {string} category - Documented category.
+ * @property {string} description - Prose description.
+ * @property {Array<{type: string}>} params - Documented parameters.
+ * @property {string[]} examples - Documented examples.
+ * @property {string[]} tags - Attribution tags.
+ * @property {string[]} returns - Documented return types.
+ */
+
+/**
+ * Generated Strudel reference dataset.
+ *
+ * @typedef {object} ReferenceData
+ * @property {number} version - Dataset schema version.
+ * @property {string} source - Dataset provenance.
+ * @property {string} license - Dataset licence.
+ * @property {string} transformation - Transformation provenance.
+ * @property {Array<ReferenceEntry>} entries - Documented entries.
+ */
+
 const DATA = fileURLToPath(new URL('../../lua/strdl/data/reference.json', import.meta.url));
 
 /** Generated reference dataset structure and prose-fidelity cases. */
@@ -20,7 +46,7 @@ export default [
   {
     name: 'generated reference data is bounded, attributed and filtered',
     async fn() {
-      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
       assert.equal(data.version, 2, 'versioned dataset');
       assert.ok(data.source.includes('strudel.cc live REPL docs'), 'source is recorded');
       assert.equal(data.license, 'AGPL-3.0-or-later', 'license is recorded');
@@ -52,7 +78,7 @@ export default [
         }
       }
 
-      const s = data.entries.find((entry) => entry.name === 's');
+      const s = /** @type {ReferenceEntry} */ (data.entries.find((entry) => entry.name === 's'));
       assert.ok(s, 'core function s is present');
       assert.deepEqual(s.tags, ['superdough', 'samples'], 'tags mirror the web REPL');
       assert.deepEqual(s.returns, ['Pattern'], 'return type is recorded');
@@ -65,7 +91,7 @@ export default [
   {
     name: 'generated reference data documents the inline visual widget methods',
     async fn() {
-      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
       const widgets = [
         '_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum', '_pitchwheel', '_animate',
       ];
@@ -88,7 +114,7 @@ export default [
   {
     name: 'generated reference documents upstream draw visual methods',
     async fn() {
-      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
       const names = ['pianoroll', 'pitchwheel', 'spiral', 'wordfall'];
       for (const name of names) {
         const entry = data.entries.find((item) => item.name === name);
@@ -108,7 +134,7 @@ export default [
   {
     name: 'reference prose joins source soft wraps but keeps lists and paragraphs',
     async fn() {
-      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
       const fm = data.entries.find((entry) => entry.name === 'fm');
       assert.ok(fm, 'fm entry is present');
       assert.deepEqual(fm.description.split('\n'), [
@@ -117,11 +143,11 @@ export default [
         'A number may be added afterwards to control the modulation index of any of the 8 individual FMs (e.g. fm3). Also, FMs may be routed into each other with matrix commands like fm13, which would send fm1 back into fm3',
       ], 'JSDoc soft wraps join into sentences while the paragraph break stays');
 
-      const s = data.entries.find((entry) => entry.name === 's');
+      const s = /** @type {ReferenceEntry} */ (data.entries.find((entry) => entry.name === 's'));
       assert.ok(s.description.includes('parameters separated by \':\'.'),
         'a wrapped sentence stays on one line');
 
-      const transpose = data.entries.find((entry) => entry.name === 'transpose');
+      const transpose = /** @type {ReferenceEntry} */ (data.entries.find((entry) => entry.name === 'transpose'));
       const lines = transpose.description.split('\n');
       assert.ok(lines[0].startsWith('Change the pitch of each value by the given amount.'),
         'soft-wrapped prose is joined');
@@ -133,7 +159,7 @@ export default [
   {
     name: 'reference prose keeps its structure and code examples keep Strudel syntax',
     async fn() {
-      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
       const note = data.entries.find((entry) => entry.name === 'note');
       assert.ok(note, 'note entry is present');
       assert.deepEqual(note.description.split('\n'), [

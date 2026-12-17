@@ -30,6 +30,38 @@ import { render_probe_script } from './extmarks-wizard.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RESULTS_DIR = join(REPO_ROOT, 'tests', 'fixtures', 'chord-audio-parity', 'results');
+/**
+ * Parsed CLI options for the parity walk.
+ *
+ * @typedef {object} WizardOptions
+ * @property {boolean} help - Print help and exit.
+ * @property {boolean} list - List cases grouped by tier.
+ * @property {boolean} run - Run the interactive wizard.
+ * @property {boolean} noLaunch - Record responses without opening Neovim.
+ * @property {boolean} resume - Skip cases already passed in the latest log.
+ * @property {string|null} only - Case id substring filter.
+ * @property {string|null} tier - Tier id filter.
+ * @property {boolean} stress - Shorthand for the STRESS tier.
+ * @property {string|null} results - Explicit JSONL results path.
+ */
+/**
+ * A verdict record appended to the JSONL log.
+ *
+ * @typedef {object} ResultRecord
+ * @property {string} case_id - Case identifier.
+ * @property {string} [title] - Human-readable case title.
+ * @property {string} [tier] - Owning tier id.
+ * @property {string} [status] - Recorded verdict.
+ * @property {string} [note] - Optional note or failure reason.
+ */
+/**
+ * Shape of a tier descriptor in TIERS.
+ *
+ * @typedef {object} ChordTier
+ * @property {string} id - Short tier identifier such as T1 or STRESS.
+ * @property {string} title - Human-readable tier title.
+ * @property {string} focus - What the tier exercises, shown by --list.
+ */
 const CHECKLIST_VERSION = 'strdl/chord-audio-parity/1';
 
 /** Tier definitions in ascending complexity order. */
@@ -41,6 +73,27 @@ export const TIERS = Object.freeze([
   { id: 'STRESS', title: 'stress', focus: 'dense line inside the event cap' },
 ]);
 
+/**
+ * Shape of one parity case.
+ *
+ * @typedef {object} ChordCase
+ * @property {string} id - Stable identifier used by --only and result logs.
+ * @property {string} tier - Owning tier id, one of T1..T5 or STRESS.
+ * @property {number} step - Position of the case within its tier.
+ * @property {number} complexity - Escalation annotation; increases across CASES.
+ * @property {string} title - Short human-readable case title.
+ * @property {string[]} lines - Strudel source lines for the generated buffer.
+ * @property {string} sound - Expected sound description.
+ * @property {string[]} expected - Tokens that must carry source marks.
+ * @property {string[]} forbidden - Tokens that must never be marked.
+ * @property {string[]} steps - Numbered manual verification instructions.
+ * @property {string} check - Expected-result summary printed by the wizard.
+ */
+/**
+ * Read-only list of parity cases, as produced by Object.freeze on CASES.
+ *
+ * @typedef {ReadonlyArray<ChordCase>} ChordCaseList
+ */
 /** Frozen case catalog: the two reported cases and their adjacent extmarks cases. */
 export const CASES = Object.freeze([
   {
@@ -187,11 +240,11 @@ export const CASES = Object.freeze([
  * Keeps the pattern lines first so the probe reports the original source rows.
  * Pure: returns text without writing files.
  *
- * @param {object} testCase - Case from `CASES`.
+ * @param {ChordCase} testCase - Case from `CASES`.
  * @returns {string} Strudel buffer source ending in a newline.
  */
 export function render_case_buffer(testCase) {
-  const tier = TIERS.find((item) => item.id === testCase.tier);
+  const tier = /** @type {ChordTier} */ (TIERS.find((item) => item.id === testCase.tier));
   return [
     ...testCase.lines,
     '',
@@ -223,14 +276,14 @@ export function render_case_buffer(testCase) {
  * Called before and after launching Neovim because its alternate screen can
  * erase the first print.
  *
- * @param {object} testCase - Case being shown.
+ * @param {ChordCase} testCase - Case being shown.
  * @param {number} index - Zero-based position in the selected list.
  * @param {number} total - Number of selected cases.
  * @returns {void}
  * @private
  */
 function print_case(testCase, index, total) {
-  const tier = TIERS.find((item) => item.id === testCase.tier);
+  const tier = /** @type {ChordTier} */ (TIERS.find((item) => item.id === testCase.tier));
   process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${blue(`Tier ${testCase.tier} — ${tier.title}`)}: ${cyan(testCase.id)} — ${testCase.title}\n`);
   process.stdout.write(`  ${yellow('Sound:')} ${testCase.sound}\n`);
   for (const step of testCase.steps) {
@@ -246,11 +299,12 @@ function print_case(testCase, index, total) {
  * value throws.
  *
  * @param {string[]} argv - Arguments after the script name.
- * @returns {object} Options with boolean flags and nullable string values.
+ * @returns {WizardOptions} Options with boolean flags and nullable string values.
  * @throws {Error} On an unknown option or a missing value.
  * @private
  */
 function parse_args(argv) {
+  /** @type {WizardOptions} */
   const options = {
     help: false, list: false, run: false, noLaunch: false, resume: false,
     only: null, tier: null, stress: false, results: null,
@@ -321,7 +375,7 @@ export function result_files() {
  * Append one timestamped result record to a JSONL log.
  *
  * @param {string} file - Absolute path of the JSONL log.
- * @param {object} record - Result fields such as `case_id`, `status` and `note`.
+ * @param {ResultRecord} record - Result fields such as `case_id`, `status` and `note`.
  * @returns {void}
  */
 export function append_result(file, record) {
@@ -332,16 +386,17 @@ export function append_result(file, record) {
 /**
  * Select cases for the walk by id, tier or previously passed ids.
  *
- * @param {object} options - Parsed CLI options.
+ * @param {WizardOptions} options - Parsed CLI options.
  * @param {Set<string>} [passed=new Set()] - Case ids already marked pass.
- * @returns {object[]} Cases to walk.
+ * @returns {ChordCaseList} Cases to walk.
  * @throws {Error} If --only or --tier matches no case.
  */
 export function select_cases(options, passed = new Set()) {
   let cases = CASES;
   if (options.only) {
-    cases = cases.filter((testCase) => testCase.id.includes(options.only));
-    if (cases.length === 0) throw new Error(`no case matches --only ${options.only}`);
+    const only = options.only;
+    cases = cases.filter((testCase) => testCase.id.includes(only));
+    if (cases.length === 0) throw new Error(`no case matches --only ${only}`);
   } else if (options.tier || options.stress) {
     const tier = options.stress ? 'STRESS' : options.tier;
     cases = cases.filter((testCase) => testCase.tier === tier);
@@ -359,7 +414,7 @@ export function select_cases(options, passed = new Set()) {
  * which grants audio by default. The `-c` argument loads the probe script
  * defined by the extmarks wizard. Visible and opt-in only.
  *
- * @param {object} testCase - Case whose id is exported to the child.
+ * @param {ChordCase} testCase - Case whose id is exported to the child.
  * @param {string} file - Absolute path of the generated `.strudel` buffer.
  * @param {string} probe - Absolute path of the generated Lua probe file.
  * @returns {string|null} Problem description on failure, otherwise null.
@@ -383,7 +438,7 @@ function launch_neovim(testCase, file, probe) {
 /**
  * Print verdict totals, failures and the results path to stdout.
  *
- * @param {{pass: number, fail: number, skip: number, note: number}} totals - Response counts.
+ * @param {Record<string, number>} totals - Response counts.
  * @param {string[]} failures - Case ids that failed, in walk order.
  * @param {string} resultsFile - Path where the results were saved.
  * @returns {void}
@@ -403,7 +458,7 @@ function summarize(totals, failures, resultsFile) {
  * pass/fail/skip/note/relaunch/quit verdicts into the JSONL log. Quitting early
  * returns totals recorded so far.
  *
- * @param {object} options - Parsed CLI options.
+ * @param {WizardOptions} options - Parsed CLI options.
  * @returns {Promise<void>} Resolves after printing the summary.
  * @throws {Error} When stdin is not a TTY or no case matches a filter.
  * @private
@@ -431,7 +486,9 @@ async function wizard(options) {
 
   const cases = select_cases(options, passed);
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  /** @type {Record<string, string>} */
   const responses = { p: 'pass', pass: 'pass', f: 'fail', fail: 'fail', s: 'skip', skip: 'skip' };
+  /** @type {Record<string, number>} */
   const totals = { pass: 0, fail: 0, skip: 0, note: 0 };
   const failures = [];
   const work_dir = mkdtempSync(join(tmpdir(), 'strdl-chord-audio-'));
@@ -448,6 +505,11 @@ async function wizard(options) {
     for (const [index, testCase] of cases.entries()) {
       const file = join(work_dir, `${testCase.id}.strudel`);
       writeFileSync(file, render_case_buffer(testCase));
+      /**
+       * Relaunch the current case after a verdict.
+       * @param {boolean} [initial=false] - Whether this is the first launch.
+       * @returns {void} Nothing; restarts the session or records a skip.
+       */
       const relaunch_case = (initial = false) => {
         if (options.noLaunch) {
           if (!initial) {

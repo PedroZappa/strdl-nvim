@@ -13,6 +13,10 @@
     "test": "node ../tests/helper/run.mjs",
     "vendor-strudel": "node vendor-strudel.mjs"
   },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "6.0.3"
+  },
   "optionalDependencies": {
     "@strudel/draw": "1.2.6",
     "@strudel/hydra": "1.2.6",

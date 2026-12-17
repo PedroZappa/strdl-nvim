@@ -16,6 +16,16 @@ import { fileURLToPath } from 'node:url';
 import { attachPageEvents, INLINE_IMAGE_LIMITS } from '../../runtime-helper/events.mjs';
 
 /**
+ * Envelope emitted by the page-event bridge.
+ *
+ * @typedef {object} Envelope
+ * @property {string} event - Event name.
+ * @property {string} [version] - Envelope protocol version.
+ * @property {{session?: string, level?: string, message?: string, seq?: number, data?: object, widget_type?: string, width?: number, height?: number, source?: string, path: string}} params - Event payload.
+ */
+
+
+/**
  * Minimal valid PNG data URL used as a fake real-canvas frame payload.
  */
 const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
@@ -28,18 +38,18 @@ const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf
  * members that `attachPageEvents()` uses. Specs invoke the captured handlers
  * directly, so no Chromium instance is launched.
  *
- * @param {Map<string, function>} exposed - Map that receives exposed handlers.
+ * @param {Map<string, Callable>} exposed - Map that receives exposed handlers.
  * @returns {object} Fake page whose bindings can be driven synchronously.
  */
 function imagePage(exposed) {
   return {
     on() {},
     off() {},
-    async exposeFunction(name, handler) {
+    async exposeFunction(/** @type {string} */ name, /** @type {Callable} */ handler) {
       exposed.set(name, handler);
     },
     async addInitScript() {},
-    async removeExposedFunction(name) {
+    async removeExposedFunction(/** @type {string} */ name) {
       exposed.delete(name);
     },
   };
@@ -49,59 +59,62 @@ export default [
   {
     name: 'strudel.log custom events bridge into structured log envelopes',
     async fn() {
+      /** @type {Array<Envelope>} */
       const emitted = [];
       const listeners = new Map();
       const exposed = new Map();
       let initScript = null;
       const page = {
-        on(name, handler) {
+        on(/** @type {string} */ name, /** @type {Callable} */ handler) {
           listeners.set(name, handler);
         },
-        off(name, handler) {
+        off(/** @type {string} */ name, /** @type {Callable} */ handler) {
           if (listeners.get(name) === handler) {
             listeners.delete(name);
           }
         },
-        async exposeFunction(name, handler) {
+        async exposeFunction(/** @type {string} */ name, /** @type {Callable} */ handler) {
           exposed.set(name, handler);
         },
-        async addInitScript(handler) {
+        async addInitScript(/** @type {Callable} */ handler) {
           initScript = handler;
         },
-        async removeExposedFunction(name) {
+        async removeExposedFunction(/** @type {string} */ name) {
           exposed.delete(name);
         },
       };
 
-      const detach = await attachPageEvents(page, (envelope) => emitted.push(envelope), 'unit');
+      const detach = await attachPageEvents(page, (/** @type {Envelope} */ envelope) => emitted.push(envelope), 'unit');
       assert.equal(typeof exposed.get('__strdlEmitLog'), 'function', 'log binding is exposed');
       assert.equal(typeof initScript, 'function', 'page listener is installed before load');
 
       const previousWindow = globalThis.window;
       const previousDocument = globalThis.document;
+      /** @type {Map<string, Callable>} */
       const windowListeners = new Map();
+      /** @type {Map<string, Callable>} */
       const documentListeners = new Map();
-      globalThis.window = {
-        addEventListener(name, handler) {
+      globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({
+        addEventListener(/** @type {string} */ name, /** @type {Callable} */ handler) {
           windowListeners.set(name, handler);
         },
-        __strdlEmitLog: (...args) => exposed.get('__strdlEmitLog')(...args),
-      };
-      globalThis.document = {
-        addEventListener(name, handler) {
+        __strdlEmitLog: /** @type {Callable} */ ((...args) => /** @type {Callable} */ (exposed.get('__strdlEmitLog'))(...args)),
+      }));
+      globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({
+        addEventListener(/** @type {string} */ name, /** @type {Callable} */ handler) {
           documentListeners.set(name, handler);
         },
-      };
+      }));
       try {
-        initScript();
+        /** @type {Callable} */ (/** @type {unknown} */ (initScript))();
         const handler = windowListeners.get('strudel.log');
         assert.equal(typeof handler, 'function', 'init script listens on window');
-        handler({ detail: { level: 'warn', message: 'pattern failed', data: { code: 'log_test' } } });
-        handler({ detail: 'plain log' });
+        /** @type {Callable} */ (handler)({ detail: { level: 'warn', message: 'pattern failed', data: { code: 'log_test' } } });
+        /** @type {Callable} */ (handler)({ detail: 'plain log' });
 
         const documentHandler = documentListeners.get('strudel.log');
         assert.equal(typeof documentHandler, 'function', 'init script listens on document');
-        documentHandler({ detail: { message: 'strudel error', type: 'error:foo' } });
+        /** @type {Callable} */ (documentHandler)({ detail: { message: 'strudel error', type: 'error:foo' } });
       } finally {
         globalThis.window = previousWindow;
         globalThis.document = previousDocument;
@@ -150,10 +163,11 @@ export default [
     name: 'inline image binding forwards bounded real-canvas frames',
     async fn() {
       const exposed = new Map();
+      /** @type {Array<Envelope>} */
       const emitted = [];
       let clock = 1000;
       const detach = await attachPageEvents(
-        imagePage(exposed), (envelope) => emitted.push(envelope), 'unit', { now: () => clock },
+        imagePage(exposed), (/** @type {Envelope} */ envelope) => emitted.push(envelope), 'unit', { now: () => clock },
       );
       const handler = exposed.get('__strdlEmitInlineImage');
       assert.equal(typeof handler, 'function', 'image binding is exposed');
@@ -184,10 +198,11 @@ export default [
     name: 'inline image binding rejects oversize and malformed frames',
     async fn() {
       const exposed = new Map();
+      /** @type {Array<Envelope>} */
       const emitted = [];
       let clock = 2000;
       const detach = await attachPageEvents(
-        imagePage(exposed), (envelope) => emitted.push(envelope), 'unit', { now: () => clock },
+        imagePage(exposed), (/** @type {Envelope} */ envelope) => emitted.push(envelope), 'unit', { now: () => clock },
       );
       const handler = exposed.get('__strdlEmitInlineImage');
       const oversize = `data:image/png;base64,${'A'.repeat(INLINE_IMAGE_LIMITS.max_bytes * 2)}`;
@@ -205,10 +220,11 @@ export default [
     name: 'inline image binding bounds frames per widget',
     async fn() {
       const exposed = new Map();
+      /** @type {Array<Envelope>} */
       const emitted = [];
       let clock = 3000;
       const detach = await attachPageEvents(
-        imagePage(exposed), (envelope) => emitted.push(envelope), 'unit', { now: () => clock },
+        imagePage(exposed), (/** @type {Envelope} */ envelope) => emitted.push(envelope), 'unit', { now: () => clock },
       );
       const handler = exposed.get('__strdlEmitInlineImage');
       const frame = { widget_type: '_animate', data_url: TINY_PNG, width: 500, height: 60, source: 'canvas' };

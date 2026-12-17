@@ -13,6 +13,20 @@
  */
 
 /**
+ * Shape of the in-memory OSC peer returned by `createOscPeer`.
+ *
+ * Lists only the fields and methods the helper's I/O dispatcher and the tests
+ * use. Stored messages keep the destination of their originating connect call.
+ *
+ * @typedef {object} OscPeer
+ * @property {Array<{host: string, port: number}>} attempts - Connection attempts.
+ * @property {Array<{host: string, port: number, message: unknown}>} messages - Sent messages.
+ * @property {number} closed - Number of recorded closes.
+ * @property {Callable} [connect] - Record a connection and return a stub handle.
+ * @property {Callable} [reset] - Clear all recorded state.
+ */
+
+/**
  * Create a fresh recording OSC peer.
  *
  * The returned object mirrors the OSC peer contract consumed by the helper's
@@ -20,14 +34,14 @@
  * `closed` count of zero, keeping test cases isolated. Every call is captured
  * for later assertions; no real OSC transport is created.
  *
- * @returns {{attempts: Array<{host: string, port: number}>, messages: Array<{host: string, port: number, message: *}>, closed: number, connect: Function, reset: Function}} Recording peer instance.
+ * @returns {OscPeer} Recording peer instance.
  */
 export function createOscPeer() {
-  const peer = {
+  const peer = /** @type {OscPeer} */ ({
     attempts: [],
     messages: [],
     closed: 0,
-  };
+  });
 
   /**
    * Record a connection attempt and return a stub connection handle.
@@ -39,7 +53,7 @@ export function createOscPeer() {
    *
    * @param {string} host - Destination host requested by the helper.
    * @param {number} port - Destination port requested by the helper.
-   * @returns {{send: Function, close: Function}} Stub connection handle.
+   * @returns {{send: Callable, close: Callable}} Stub connection handle.
    */
   peer.connect = (host, port) => {
     peer.attempts.push({ host, port });
@@ -51,7 +65,7 @@ export function createOscPeer() {
        * captured by the enclosing `connect()` call. The message is stored by
        * reference; nothing is serialised or transmitted.
        *
-       * @param {*} message - OSC message value supplied by the helper.
+       * @param {unknown} message - OSC message value supplied by the helper.
        * @returns {void}
        */
       send(message) {

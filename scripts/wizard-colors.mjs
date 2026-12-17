@@ -16,6 +16,7 @@
  * @module scripts.wizard-colors
  */
 
+/** @type {Record<string, number>} */
 const CODES = Object.freeze({
   bold: 1,
   dim: 2,

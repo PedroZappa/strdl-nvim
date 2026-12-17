@@ -28,6 +28,76 @@ import { request } from '../../runtime-helper/protocol.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
+
+/**
+ * Decoded helper envelope: request, response or event.
+ *
+ * @typedef {object} Envelope
+ * @property {string} [version] - Protocol version on protocol messages.
+ * @property {number} [id] - Request identifier.
+ * @property {string} [method] - Request method name.
+ * @property {string} [event] - Event name on event envelopes.
+ * @property {object} [params] - Parameters carried by the envelope.
+ * @property {boolean} [ok] - Success flag on response envelopes.
+ * @property {Record<string, unknown>} [result] - Result payload on success.
+ * @property {{code?: string, message?: string}} [error] - Error descriptor on failure.
+ */
+
+/** @typedef {Record<string, unknown>} Result */
+
+/**
+ * Advisory metrics snapshot exposed by the dispatcher.
+ *
+ * @typedef {object} MetricsSnapshot
+ * @property {string} schema - Metrics schema identifier.
+ * @property {boolean} advisory - True when metrics are advisory only.
+ * @property {boolean} telemetry - Always false; no telemetry is collected.
+ * @property {Record<string, Record<string, number>>} counters - Counter groups.
+ * @property {Record<string, number>} samples - Capped sample counts.
+ */
+
+/**
+ * Dispatcher handle returned by the helper.
+ *
+ * @typedef {object} DispatcherHandle
+ * @property {(envelope: Envelope) => Promise<Envelope>} dispatch - Send one envelope.
+ * @property {() => Promise<void>} close - Tear down the helper.
+ * @property {string} [state] - Lifecycle state at read time.
+ * @property {string} [consent] - Autoplay consent status at read time.
+ * @property {MetricsSnapshot} metrics - Advisory metrics snapshot.
+ */
+
+/**
+ * Visual image parameters emitted with a `visual_image` event.
+ *
+ * @typedef {object} VisualFrame
+ * @property {string} path - Local PNG path for the captured frame.
+ * @property {string} widget_type - Widget that produced the frame.
+ * @property {string} widget_key - Key shared by frames of one widget call.
+ * @property {string} source - Frame source, such as `canvas`.
+ * @property {number} width - Rendered width in pixels.
+ * @property {number} height - Rendered height in pixels.
+ * @property {string} [__hash] - Short content hash attached by the test.
+ * @property {string} [view] - Visual view name.
+ * @property {string} [window] - Visual URI of the stream.
+ */
+
+/**
+ * Hidden browser handle returned by createBrowser().
+ *
+ * @typedef {object} BrowserHandle
+ * @property {object} page - Playwright page hosting Strudel.
+ * @property {() => Promise<void>} close - Close the browser and its resources.
+ */
+
+/**
+ * Strudel engine handle returned by createEngine().
+ *
+ * @typedef {object} EngineHandle
+ * @property {(code: string, meta: Record<string, unknown>) => Promise<Result>} evaluate - Evaluate source.
+ * @property {() => Promise<void>} close - Close the engine.
+ */
+
 /**
  * Upper bound in milliseconds for each case's canvas frame to appear.
  */
@@ -105,7 +175,7 @@ const PATTERN = 'note("c4 e4 g4 b4")';
  *
  * @param {string} id - Stable case id used for logging and hash comparison.
  * @param {string} settings - Argument text inserted into the `_pianoroll()` call.
- * @returns {{id: string, code: string}} Case descriptor for the matrix loop.
+ * @returns {{id: string, code: string, sameAs?: string}} Case descriptor for the matrix loop.
  */
 const option = (id, settings) => ({ id, code: `${PATTERN}._pianoroll(${settings})` });
 
@@ -248,7 +318,7 @@ const CHANGED = new Set([
  * Error naming `label`. This waits for asynchronous helper events without
  * adding a protocol method.
  *
- * @param {function(): boolean} predicate - Condition checked on each poll.
+ * @param {Callable} predicate - Condition checked on each poll.
  * @param {string} label - Description used in the timeout error message.
  * @param {number} timeoutMs - Deadline in milliseconds from the first check.
  * @returns {Promise<void>} Resolves when the predicate becomes true.
@@ -284,9 +354,9 @@ function waitFor(predicate, label, timeoutMs) {
  * `strdl/1`, then rejects any `ok: false` response by formatting its error code
  * and message. On success returns `result`, or an empty object when absent.
  *
- * @param {object} response - Decoded response envelope from the helper.
+ * @param {Envelope|null|undefined} response - Decoded response envelope from the helper.
  * @param {string} method - Method name used to prefix error messages.
- * @returns {object} The response `result`, or an empty object when absent.
+ * @returns {Result} The response `result`, or an empty object when absent.
  * @throws {Error} On an unexpected version or an unsuccessful response.
  */
 function expectOk(response, method) {
@@ -303,9 +373,9 @@ function expectOk(response, method) {
 /**
  * Visual-image params and eval-error codes collected from the helper.
  */
-const images = [];
-const evalErrors = [];
-let dispatcher = null;
+/** @type {VisualFrame[]} */ const images = [];
+/** @type {string[]} */ const evalErrors = [];
+/** @type {DispatcherHandle|null} */ let dispatcher = null;
 let nextId = 1;
 
 /**
@@ -315,13 +385,13 @@ let nextId = 1;
  * `evalErrors`; other event types are ignored. Later steps read the PNG paths,
  * widget keys and dimensions recorded here.
  *
- * @param {object} envelope - Decoded event envelope from the helper.
+ * @param {Envelope} envelope - Decoded event envelope from the helper.
  * @returns {void} No return value; collectors are mutated in place.
  */
 function emit(envelope) {
   if (!envelope || typeof envelope.event !== 'string') return;
-  if (envelope.event === 'visual_image') images.push(envelope.params || {});
-  if (envelope.event === 'eval_error') evalErrors.push(String(envelope.params?.code || 'eval_error'));
+  if (envelope.event === 'visual_image') images.push(/** @type {VisualFrame} */ (envelope.params || {}));
+  if (envelope.event === 'eval_error') evalErrors.push(String(/** @type {Record<string, unknown>} */ (envelope.params || {}).code || 'eval_error'));
 }
 
 /**
@@ -333,19 +403,19 @@ function emit(envelope) {
  * browser so no callbacks outlive the run.
  *
  * @param {object} resolved - Resolved helper options forwarded to createBrowser().
- * @param {string} [options.session] - Session id in the session object.
+ * @param {{session?: string}} options.session - Session id in the session object.
  * @returns {Promise<object>} Engine whose close() tears down all resources.
  */
 const engineFactory = async (resolved, { session }) => {
-  let detach = null;
-  const hidden = await createBrowser({
+  /** @type {Callable|null} */ let detach = null;
+  const hidden = /** @type {BrowserHandle} */ (await createBrowser({
     ...resolved,
     chromium,
     onPage: async (page) => {
       detach = await attachPageEvents(page, emit, session);
     },
-  });
-  const real = createEngine(hidden.page, { session });
+  }));
+  const real = /** @type {EngineHandle} */ (createEngine(hidden.page, { session }));
   return {
     ...real,
     async close() {
@@ -365,10 +435,10 @@ const engineFactory = async (resolved, { session }) => {
  *
  * @param {string} method - Non-empty protocol method name.
  * @param {object} [params={}] - JSON-serialisable request parameters.
- * @returns {Promise<object>} Response envelope from the helper.
+ * @returns {Promise<Envelope>} Response envelope from the helper.
  */
 function dispatch(method, params = {}) {
-  return dispatcher.dispatch(request(nextId++, method, params));
+  return /** @type {DispatcherHandle} */ (dispatcher).dispatch(request(nextId++, method, params));
 }
 
 /**
@@ -382,7 +452,7 @@ function dispatch(method, params = {}) {
  * @throws {Error} When a case fails, emits no frame or hashes unexpectedly.
  */
 async function main() {
-  dispatcher = createDispatcher({ emit, chromium, engineFactory });
+  dispatcher = /** @type {DispatcherHandle} */ (createDispatcher(/** @type {object} */ ({ emit, chromium, engineFactory })));
   console.log(`INFO: systematic pianoroll settings matrix (Node ${process.versions.node})`);
   console.log('INFO: local page only; no audio consent, visible window, network, or telemetry');
   expectOk(await dispatch('hello', {}), 'hello');
@@ -407,8 +477,8 @@ async function main() {
     if (evaluated.ok !== true) throw new Error(`${testCase.id}: evaluation failed`);
     await waitFor(() => images.slice(before).some((image) => image.widget_type === '_pianoroll'
       && image.source === 'canvas'), `canvas frame for ${testCase.id}`, TIMEOUT_MS);
-    const frame = images.slice(before).find((image) => image.widget_type === '_pianoroll'
-      && image.source === 'canvas');
+    const frame = /** @type {VisualFrame} */ (images.slice(before).find((image) => image.widget_type === '_pianoroll'
+      && image.source === 'canvas'));
     if (!fs.existsSync(frame.path)) throw new Error(`${testCase.id}: missing PNG path`);
     const png = fs.readFileSync(frame.path);
     const bytes = png.length;
@@ -427,8 +497,9 @@ async function main() {
       throw new Error(`${testCase.id}: changed case ran before baseline`);
     }
     for (const key of ['width', 'height']) {
-      if (!Number.isInteger(frame[key]) || frame[key] < 1 || frame[key] > 1024) {
-        throw new Error(`${testCase.id}: invalid ${key} ${frame[key]}`);
+      const dimension = /** @type {Record<string, number>} */ (/** @type {unknown} */ (frame))[key];
+      if (!Number.isInteger(dimension) || dimension < 1 || dimension > 1024) {
+        throw new Error(`${testCase.id}: invalid ${key} ${dimension}`);
       }
     }
     if (evalErrors.length > 0) {
@@ -443,7 +514,7 @@ async function main() {
 try {
   await main();
 } catch (error) {
-  console.log(`FAIL: ${error.message}`);
+  console.log(`FAIL: ${/** @type {{message?: string}} */ (error).message}`);
   process.exitCode = 1;
 } finally {
   if (dispatcher) {

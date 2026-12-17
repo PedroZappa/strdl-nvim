@@ -13,31 +13,39 @@ import assert from 'node:assert/strict';
 
 import { analyserSilent } from '../../runtime-helper/public/analyser-silence.mjs';
 
+/**
+ * Typed alias for the silence detector, which accepts any analyser input.
+ *
+ * @type {function(unknown=): boolean}
+ */
+const isSilent = /** @type {function(unknown=): boolean} */ (/** @type {unknown} */ (analyserSilent));
+
+
 export default [
   {
     name: 'missing, empty and non-array analyser data counts as silence',
     fn() {
-      assert.equal(analyserSilent(), true);
-      assert.equal(analyserSilent(null), true);
-      assert.equal(analyserSilent({}), true);
-      assert.equal(analyserSilent(new Float32Array(0)), true);
-      assert.equal(analyserSilent([]), true);
+      assert.equal(isSilent(), true);
+      assert.equal(isSilent(null), true);
+      assert.equal(isSilent({}), true);
+      assert.equal(isSilent(new Float32Array(0)), true);
+      assert.equal(isSilent([]), true);
     },
   },
   {
     name: 'analyser silence uses a bounded sampled threshold',
     fn() {
-      assert.equal(analyserSilent(new Float32Array(1024)), true, 'all-zero data is silent');
-      assert.equal(analyserSilent([0.001, -0.001, 0]), true, 'values below threshold are silent');
-      assert.equal(analyserSilent([0, 0.002, 0]), true, 'the threshold is inclusive');
-      assert.equal(analyserSilent([0, 0.0021, 0]), false, 'a loud sample is audible');
-      assert.equal(analyserSilent([Number.NaN, Number.POSITIVE_INFINITY]), true,
+      assert.equal(isSilent(new Float32Array(1024)), true, 'all-zero data is silent');
+      assert.equal(isSilent([0.001, -0.001, 0]), true, 'values below threshold are silent');
+      assert.equal(isSilent([0, 0.002, 0]), true, 'the threshold is inclusive');
+      assert.equal(isSilent([0, 0.0021, 0]), false, 'a loud sample is audible');
+      assert.equal(isSilent([Number.NaN, Number.POSITIVE_INFINITY]), true,
         'non-finite samples alone are silent');
       const sparse = new Float32Array(1024);
       sparse[1] = 0.5;
-      assert.equal(analyserSilent(sparse), true, 'an unsampled spike does not force live frames');
+      assert.equal(isSilent(sparse), true, 'an unsampled spike does not force live frames');
       sparse[0] = 0.5;
-      assert.equal(analyserSilent(sparse), false, 'a sampled spike is live');
+      assert.equal(isSilent(sparse), false, 'a sampled spike is live');
     },
   },
 ];
