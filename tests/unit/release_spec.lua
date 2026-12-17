@@ -57,6 +57,18 @@ test.run('release notes record the same pins', function()
   test.ok(changelog:find('Unreleased', 1, true) ~= nil, 'changelog has an unreleased section')
 end)
 
+test.run('generated help tags are not a tracked release artifact', function()
+  local gitignore = read(root .. '/.gitignore')
+  test.ok(gitignore:find('\ndoc/tags\n', 1, true) ~= nil,
+    'generated doc/tags is gitignored')
+  local release = read(root .. '/docs/RELEASE.md')
+  test.eq(release:find('`doc/tags` included in the release artifact', 1, true), nil,
+    'release notes do not ship generated help tags')
+  local roadmap = read(root .. '/docs/ROADMAP.md')
+  test.eq(roadmap:find('`doc/tags` is present in the release', 1, true), nil,
+    'roadmap does not require tracked help tags')
+end)
+
 test.run('docs point to the roadmap and avoid stale status wording', function()
   local spec = read(root .. '/SPEC.md')
   test.ok(spec:find('docs/ROADMAP.md', 1, true) ~= nil, 'SPEC points to the roadmap')

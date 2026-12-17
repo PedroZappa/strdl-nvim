@@ -112,7 +112,7 @@ Priority: **P0** = first release, **P1** = important follow-up, **P2** = later/o
 | F-30 | Local samples and browsing | P2 | `samples('local:')` root and sample browser. |
 | F-31 | Capture and export | P2 | WAV via `renderPatternAudio()` with audio reinit, event-log JSON; PNG now, GIF later. |
 | F-32 | Optional OSC / WebMIDI | P2 opt-in | Helper WebSocket OSC with host/port; WebMIDI output; both off by default. |
-| F-33 | Distribution and stability | P1 | Semver/API tiers, migration policy, lazy.nvim/packer recipes, generated `doc/tags`, Node 24 CI, AGPL check. |
+| F-33 | Distribution and stability | P1 | Semver/API tiers, migration policy, lazy.nvim/packer recipes, on-demand generated `doc/tags`, Node 24 CI, AGPL check. |
 | F-34 | Onboarding and UX | P1 | `:StrdlTutorial`, bare `:Strdl` dashboard, optional `ic`/`ac` text objects, glossary, troubleshooting. |
 | F-35 | Session persistence | P2 | Named sessions and explicit `strdl.session.save()` state under `stdpath('data')`, gated by opt-in `session.persist = true`; no browser-profile state. |
 | F-36 | Shared-clock / multi-instance sync | P2 deferred | Explore `sync`/`NeoCyclist` only after multi-session proves useful. |

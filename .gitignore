@@ -39,6 +39,9 @@ luac.out
 *.x86_64
 *.hex
 
+# Generated Vim help tags; Neovim regenerates them on demand
+doc/tags
+
 # Local Node dependencies for the runtime helper
 runtime-helper/node_modules/
 

@@ -690,6 +690,9 @@ approval (ROADMAP R-75).
   (ABI 15), Node 24 in CI with Node 26 advisory, and the vendored
   `@strudel`/Hydra helper assets. `config_version = 1` and the `strdl/1`
   envelope are unchanged; no telemetry is emitted.
+- Generated `doc/tags` is no longer tracked or shipped in the release artifact.
+  `make docs-tags` regenerates it locally and the sidebar's Help reference
+  refreshes tags on demand.
 - Sidebar resize now enforces the 36-column minimum on native drags, leaving
   the sidebar closes an open sound float, file previews highlight wrapped source
   without recolouring wrapped comment lines, and the fallback picker marks the

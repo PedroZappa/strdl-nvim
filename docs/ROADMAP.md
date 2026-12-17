@@ -288,8 +288,8 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
 - **Depends on:** R-72, R-73, R-74.
 - **Exit criteria:**
   - `NO_COLOR=1 make verify` green on the release commit.
-  - `make docs-tags` and `make clean` run; `doc/tags` is present in the release
-    artifact.
+  - `make docs-tags` and `make clean` run; `doc/tags` generates cleanly but is
+    gitignored and not shipped as a tracked release artifact.
   - Required CI matrix green at that commit (R-72).
   - `CHANGELOG.md` has a `v1.0.0` section with pins and known limitations.
   - The `RELEASE.md` checklist is ticked and v1.0.0 gate items here are `Done`
@@ -300,7 +300,7 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
   [`CHANGELOG.md`](../CHANGELOG.md).
 - Sub-items:
   - [x] **Agent** — Added a `v1.0.0` section to [`CHANGELOG.md`](../CHANGELOG.md) with pins and known limitations.
-  - [x] **Agent** — Ran `make clean` then `make docs-tags`; the tracked `doc/tags` is present and unchanged.
+  - [x] **Agent** — Ran `make clean` then `make docs-tags`; at that time the tracked `doc/tags` was present and unchanged. On 2026-12-17 it was removed from version control and gitignored; [`RELEASE.md`](RELEASE.md) owns the current artifact contract.
   - [x] **Agent** — Ran `NO_COLOR=1 make verify` (historical count 710/710 checks, 55 specs, docs 229 files, health green) and `git diff --check`; recorded in [`TEST_PLAN.md`](TEST_PLAN.md). The current gate is 836/836 checks across 58 specs.
   - [ ] **Operator** — Ensure the required CI matrix is green at that commit (R-72 evidence); the release commit and push need explicit approval.
   - [ ] **Agent** — Tick the remaining [`RELEASE.md`](RELEASE.md) checklist entries and mark the v1.0.0 gate items here `Done` only after the CI run and operator checks have recorded evidence.
