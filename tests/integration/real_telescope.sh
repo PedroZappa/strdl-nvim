@@ -3,7 +3,7 @@
 # No install, network access, or telemetry is performed.
 set -eu
 
-repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 . "$repo/scripts/terminal-colors.sh"
 NVIM=${NVIM:-nvim}
 

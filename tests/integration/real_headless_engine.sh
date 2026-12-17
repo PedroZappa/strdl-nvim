@@ -3,7 +3,7 @@
 # or make test. It performs no install and contacts no network service.
 set -eu
 
-repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 . "$repo/scripts/terminal-colors.sh"
 helper="$repo/runtime-helper/index.mjs"
 NODE=${NODE:-node}

@@ -42,6 +42,28 @@ npm install --global strudel-lsp-server@1.5.0   # version read from config.lua
 
 No visible browser is required: the helper owns a hidden Chromium instance.
 
+### Dev-only tools
+
+TypeScript and `@types/node` are pinned `devDependencies` of `runtime-helper`
+and locked in `runtime-helper/package-lock.json`. `make install-dev-deps`
+installs them from the lockfile and then provisions the pinned ShellCheck
+binary:
+
+```sh
+make install-dev-deps   # npm ci --ignore-scripts --omit=optional + pinned ShellCheck
+make types-check        # tsc via jsconfig.json
+make shell-check        # cached ShellCheck 0.12.0, warning severity
+```
+
+`install-dev-deps` is opt-in and installs npm tools with no lifecycle scripts.
+`runtime-helper/install-shellcheck.mjs` downloads one pinned official release
+asset, verifies its SHA-256, caches the binary in the gitignored
+`runtime-helper/.tools/` and checks its version, so linting performs no
+download and needs no system-wide ShellCheck
+([ADR-0055](adr/0055-pinned-shellcheck-dev-dependency.md)). The install prunes
+optional runtime packages; run `make install-runtime` afterwards if you also
+need the helper's vendored browser assets for interactive sessions.
+
 ## 1. `strudel-lsp-server`
 
 The generated config uses the default `lsp.cmd = { 'strudel-lsp-server' }` from

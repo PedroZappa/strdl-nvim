@@ -3,8 +3,8 @@
 # Nothing in the user config or data directory is modified.
 set -eu
 
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+plugin_root=$(CDPATH='' cd -- "$script_dir/.." && pwd -P)
 
 # Git Bash reports MSYS paths such as /d/a/... and /tmp/... that a native
 # Windows Neovim cannot open. cygpath turns them into drive-qualified paths;

@@ -74,8 +74,18 @@ evidence.
 `workflow_dispatch advisory=true` with `continue-on-error`. It installs the
 pinned tools with `npm ci --ignore-scripts --omit=optional` (lockfile integrity
 verification), runs `tsc -p ../jsconfig.json` and prints the finding count. It
-is informational now that `types-check` gates `make verify`; its CI run has
-not yet been dispatched here.
+is informational now that `types-check` gates `make verify`.
+
+Dispatch run `50021757517` on branch `dev` at `bce777c` printed
+`typescript 6.0.3, @types/node 22.20.1` and **`TypeScript findings: 0`**. Both
+required Ubuntu jobs (Neovim 0.11.0 and stable, Node 24) and the required
+macOS stable job passed with the new gate; the required macOS Neovim 0.11.0
+job was still queued when this was recorded.
+The push-triggered run `50021745635` for the same commit was cancelled by the
+workflow's `test-${{ github.workflow }}-${{ github.ref }}` concurrency group
+when the dispatch started, which is expected behavior and not a test failure.
+Advisory Windows, nightly and LuaLS jobs in the dispatch run failed as
+pre-existing non-gating jobs; the advisory Node 26 and TypeScript jobs passed.
 
 ## Test principles
 
@@ -1332,10 +1342,28 @@ macOS only):
 
 | OS | Neovim | Node | Scope |
 | --- | --- | --- | --- |
-| ubuntu-latest | 0.11 | 24 | deterministic gate, docs, shell syntax |
-| ubuntu-latest | current stable | 24 | deterministic gate, docs, shell syntax |
-| macos-latest | 0.11 | 24 | deterministic gate, docs, shell syntax |
-| macos-latest | current stable | 24 | deterministic gate, docs, shell syntax |
+| ubuntu-latest | 0.11 | 24 | deterministic gate, docs, shell syntax, ShellCheck |
+| ubuntu-latest | current stable | 24 | deterministic gate, docs, shell syntax, ShellCheck |
+| macos-latest | 0.11 | 24 | deterministic gate, docs, shell syntax, ShellCheck |
+| macos-latest | current stable | 24 | deterministic gate, docs, shell syntax, ShellCheck |
+
+All four required jobs install pinned dev tools and lint shell scripts with
+`make shell-check`. `make install-dev-deps` installs the existing npm dev tools
+with `npm ci --ignore-scripts --omit=optional`, then
+`runtime-helper/install-shellcheck.mjs` fetches one pinned `v0.12.0` official
+release asset, verifies its SHA-256 and caches the binary in the gitignored
+`runtime-helper/.tools/`. The lint target runs that cached binary only, so the
+gate needs no preinstalled runner tool and performs no download
+([ADR-0055](adr/0055-pinned-shellcheck-dev-dependency.md)). There are no blanket
+rule excludes. `install-dev-deps` and `shell-check` are opt-in locally and are
+not part of `make check` or `make verify`.
+On 2026-12-17 ShellCheck 0.12.0 reported 22 warnings across the 15 tracked
+scripts: 16 `SC1007` for the intentional `CDPATH= cd` idiom (rewritten as
+`CDPATH='' cd`), three `SC2154` from the variable-path source of
+`session-history.sh` (resolved with `# shellcheck source=`), two genuinely
+unused colour variables in `tests/run.sh` (removed), and one `SC2034` for the
+shared shada option string (scoped disable with rationale). A rerun at
+`-S warning` was clean.
 
 Advisory jobs are opt-in via `workflow_dispatch` input `advisory=true` (not
 gating):

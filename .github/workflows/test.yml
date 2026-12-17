@@ -39,14 +39,15 @@ jobs:
         with:
           neovim: true
           version: ${{ matrix.nvim }}
-      - name: Install pinned type tools
-        run: cd runtime-helper && npm ci --ignore-scripts --omit=optional
+      - name: Install pinned dev tools
+        run: make install-dev-deps
       - name: Show tool versions
         run: |
           nvim --version | head -n 2
           nvim --headless -c 'lua print("Lua: " .. (jit and jit.version or _VERSION))' -c 'qa!'
           node --version
-          node -p "'typescript ' + require('./runtime-helper/node_modules/typescript/package.json').version + ', @types/node ' + require('./runtime-helper/node_modules/@types/node/package.json').version"
+          node -p "'typescript ' + require('./runtime-helper/node_modules/typescript/package.json').version + ', @types/node ' + require('./runtime-helper/node_modules/@types/node/package.json').version + ', shellcheck ' + require('./runtime-helper/node_modules/shellcheck/package.json').version"
+          runtime-helper/.tools/shellcheck --version
       - name: Run deterministic gate
         run: node scripts/ci-make.mjs verify
       - name: Validate generated docs and shell scripts
@@ -56,6 +57,8 @@ jobs:
           for script in tests/run.sh tests/integration/*.sh; do
             sh -n "$script"
           done
+      - name: Lint shell scripts
+        run: make shell-check
 
   advisory-nightly:
     name: advisory (nightly nvim, node 24)

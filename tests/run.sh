@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 export STRDL_ROOT="$repo"
 NVIM=${NVIM:-nvim}
 NODE=${NODE:-node}
@@ -99,18 +99,14 @@ done
 if [ -n "${NO_COLOR:-}" ] || [ -n "${STRDL_NO_COLOR:-}" ]; then
   RED=''
   GRN=''
-  YEL=''
   BLU=''
-  CYA=''
   BOLD=''
   RESET=''
 else
   ESC=$(printf '\033')
   RED="${ESC}[31m"
   GRN="${ESC}[32m"
-  YEL="${ESC}[33m"
   BLU="${ESC}[34m"
-  CYA="${ESC}[36m"
   BOLD="${ESC}[1m"
   RESET="${ESC}[0m"
 fi

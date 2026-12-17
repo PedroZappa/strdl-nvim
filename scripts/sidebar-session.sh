@@ -4,9 +4,10 @@
 # network, install, or visible window is required.
 set -eu
 
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+plugin_root=$(CDPATH='' cd -- "$script_dir/.." && pwd -P)
 . "$script_dir/terminal-colors.sh"
+# shellcheck source=scripts/session-history.sh
 . "$script_dir/session-history.sh"
 nvim_bin=${NVIM:-nvim}
 demo=${STRDL_SIDEBAR_FILE:-"$plugin_root/tests/fixtures/sidebar/checklist.strudel"}

@@ -3,8 +3,8 @@
 # Read-only: no install, build, or sibling-checkout inspection is performed.
 set -eu
 
-script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-plugin_root=$(CDPATH= cd -- "$script_dir/.." && pwd -P)
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+plugin_root=$(CDPATH='' cd -- "$script_dir/.." && pwd -P)
 . "$script_dir/terminal-colors.sh"
 output=
 

@@ -8,6 +8,8 @@
 # registers, search patterns, input-line history, marks, globals, buffer lists
 # and hlsearch state stay out of the shada file. The required "'0" field keeps
 # the parser happy while disabling edited-file marks and jump/changelists.
+# Consumed by the three launchers that source this file; unused here by design.
+# shellcheck disable=SC2034
 SESSION_SHADA_OPTS="'0,<0,/0,@0,f0,:100,s10"
 
 if [ "${STRDL_SESSION_SHADA:-}" = NONE ]; then

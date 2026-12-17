@@ -253,8 +253,9 @@ test.run('CI workflow source pins the required matrix and stays deterministic', 
 
   test.ok(workflow:find('for script in tests/run.sh tests/integration/*.sh', 1, true) ~= nil, 'CI checks every shell script')
   test.ok(workflow:find('sh -n tests/run.sh tests/integration/*.sh', 1, true) == nil, 'CI does not pass multiple scripts to sh -n')
-  test.ok(required:find('shellcheck -S warning $(git ls-files', 1, true) ~= nil, 'CI lints every tracked shell script')
-  test.ok(required:find("if: runner.os == 'Linux'", 1, true) ~= nil, 'ShellCheck is confined to the Linux runner')
+  test.ok(required:find('run: make install-dev-deps', 1, true) ~= nil, 'CI installs pinned dev tools')
+  test.ok(required:find('run: make shell-check', 1, true) ~= nil, 'CI lints shell scripts via the pinned target')
+  test.ok(workflow:find("if: runner.os == 'Linux'", 1, true) == nil, 'shell lint is not confined to Linux')
 
   for _, token in ipairs({
     'STRDL_REAL_ENGINE', 'STRDL_REAL_LSP', 'STRDL_REAL_TELESCOPE',
@@ -278,11 +279,25 @@ end)
 test.run('Makefile exposes opt-in shell lint outside the required gate', function()
   local makefile = read(root .. '/Makefile')
   test.ok(makefile:find('shell-check:', 1, true) ~= nil, 'shell-check target exists')
-  test.ok(makefile:find('shellcheck -S warning', 1, true) ~= nil, 'shell-check uses warning severity')
+  test.ok(makefile:find('SHELLCHECK := runtime-helper/.tools/shellcheck', 1, true) ~= nil,
+    'shell-check uses the pinned binary')
+  test.ok(makefile:find('$(SHELLCHECK) -S warning', 1, true) ~= nil,
+    'shell-check runs the cached binary at warning severity')
+  test.ok(makefile:find('install-dev-deps:', 1, true) ~= nil, 'dev tools install target exists')
   local check = makefile:match('check:[^\n]*\n(.-)\n\n') or ''
   test.eq(check:find('shell-check', 1, true), nil, 'shell-check is outside check')
   local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
   test.eq(verify:find('shell-check', 1, true), nil, 'shell-check is outside verify')
+end)
+
+test.run('ShellCheck is pinned as a dev tool', function()
+  local installer = read(root .. '/runtime-helper/install-shellcheck.mjs')
+  test.ok(installer:find("const RELEASE = 'v0.12.0'", 1, true) ~= nil, 'installer pins the release')
+  test.ok(installer:find('28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754', 1, true) ~= nil,
+    'installer pins the Linux asset digest')
+  local makefile = read(root .. '/Makefile')
+  test.ok(makefile:find('node runtime-helper/install-shellcheck.mjs', 1, true) ~= nil,
+    'dev-deps install provisions ShellCheck')
 end)
 
 test.run('developer workflow exposes isolated session and runtime install', function()

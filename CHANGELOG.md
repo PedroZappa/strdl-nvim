@@ -32,15 +32,6 @@ published on 2026-11-30 at release commit `e330338`.
   Seven curated snippets were added from `docs/VISUAL_MATRIX.md` and
   `examples/visual-demo.strudel`. Regressions cover deduplication, ordering,
   code filters, trust-free loading and the opt-out. See ADR-0052.
-- `:StrdlMetadata` / `<leader>sM` add or update the `// @strdl title|tags|
-  description` header in the current Strudel buffer (R-102). The command is a
-  thin wrapper over `strdl.metadata()`; values are bounded and single-line,
-  prompts are prefilled from existing values, empty optional keys are omitted,
-  a second invocation replaces the header in place, and cancelling changes
-  nothing. The whole edit is one undo step, never evaluates, and the generated
-  lines are accepted by the snippet parser. Regressions cover insert, update,
-  cancellation, sanitization, undo, no evaluation, and the command/keymap
-  surface. No config key, dependency or protocol change.
 - `:StrdlSamples [filter]` now browses all available sample sources: trusted
   local audio files, the seven runtime network sample maps (inserting
   `samples('<url>')`), sample-focused shipped snippets and sample-tagged offline
@@ -51,6 +42,15 @@ published on 2026-11-30 at release commit `e330338`.
   never fetches or evaluates; evaluating a network map row may fetch audio.
   Regressions cover merging, ordering, filters, trust-free loading and the
   `all:` picker spec. See ADR-0053.
+- `:StrdlMetadata` / `<leader>sM` add or update the `// @strdl title|tags|
+  description` header in the current Strudel buffer (R-102). The command is a
+  thin wrapper over `strdl.metadata()`; values are bounded and single-line,
+  prompts are prefilled from existing values, empty optional keys are omitted,
+  a second invocation replaces the header in place, and cancelling changes
+  nothing. The whole edit is one undo step, never evaluates, and the generated
+  lines are accepted by the snippet parser. Regressions cover insert, update,
+  cancellation, sanitization, undo, no evaluation, and the command/keymap
+  surface. No config key, dependency or protocol change.
 
 - An opt-in `make multi-call-wizard` walks 21 escalating cases where several inline graphics calls share one source line: chained and nested calls, mixed widget kinds, per-call options, stack and variable-backed calls, edit/scroll/toggle lifecycle, and stress. It keeps these dense cases out of the one-call-per-line `visual-matrix`, prints expected frame counts and per-call widget keys, and records human verdicts in a local JSONL log; `docs/MULTI_CALL_MANUAL.md` owns the procedure and `tests/helper/multi-call-wizard.test.mjs` gates the catalog without launching Neovim.
 - An opt-in `make chord-audio-parity` walks 11 escalating cases that pair audible sound with source extmarks: the two chord-symbol cases reported by an operator plus their adjacent T3/T4 cases. Each case starts a set with `:StrdlEval`, asks for an audible verdict, then reuses the extmarks wizard's `:StrdlExtmarkProbe` to confirm mark placement. `docs/CHORD_AUDIO_PARITY_MANUAL.md` owns the procedure and `tests/helper/chord-audio-parity.test.mjs` gates the catalog without launching Neovim.

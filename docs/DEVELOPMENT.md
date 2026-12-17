@@ -26,7 +26,8 @@ the full target list.
 make test                          # all deterministic specs via tests/run.sh
 make test-layer LAYER=picker       # one named layer
 make syntax                        # parse every Lua file
-make shell-check                   # lint tracked shell scripts (CI gates on Linux)
+make install-dev-deps              # opt-in: pinned dev tools incl. ShellCheck
+make shell-check                   # lint tracked shell scripts with pinned ShellCheck
 make docs-check                    # in-code documentation coverage
 make types-check                   # type-check non-vendored JavaScript
 make check                         # syntax, tests, docs and type checks, whitespace
@@ -92,6 +93,10 @@ frames or terminal rendering.
 
 ## Continuous integration
 
+Required CI installs pinned dev tools with `make install-dev-deps` (including
+ShellCheck 0.12.0 from a pinned release URL) and lints shell scripts with
+`make shell-check` on both Linux and macOS; both targets stay outside
+`make check` and `make verify`.
 Required CI runs `node scripts/ci-make.mjs verify` on Linux and macOS with
 Neovim 0.11 and stable using Node 24; nightly Neovim, Node 26, and Windows are
 advisory. The wrapper sets `NO_COLOR=1` in Node's environment instead of using

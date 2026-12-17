@@ -3,7 +3,7 @@
 # It only inspects the local Neovim runtime and local query files.
 set -eu
 
-repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 . "$repo/scripts/terminal-colors.sh"
 NVIM=${NVIM:-nvim}
 

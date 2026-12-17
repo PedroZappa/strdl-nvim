@@ -2,7 +2,7 @@
 # Opt-in Neovim 0.13 vim.ui.img check. Not part of make test/verify.
 set -eu
 
-repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 . "$repo/scripts/terminal-colors.sh"
 nvim_bin=${NVIM:-nvim}
 

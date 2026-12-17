@@ -19,6 +19,7 @@ LAYER_NAMES := all unit lsp runtime visual visualization picker observability wo
 DOC_DIR := doc
 DOC_TAGS := $(DOC_DIR)/tags
 LUA_GLOB := **/*.lua
+SHELLCHECK := runtime-helper/.tools/shellcheck
 
 # Colors. tput is silenced when TERM is unset (CI, headless shells), leaving
 # escape sequences empty without polluting every make invocation.
@@ -40,7 +41,7 @@ _INFO    = [$(BLU)INFO$(D)]
 #                                  RULES                                       #
 #==============================================================================#
 
-.PHONY: help test test-layer syntax check verify health perf-advisory \
+.PHONY: help test test-layer syntax shell-check check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual extmarks-wizard \
 	multi-call-wizard pianoroll-parity \
@@ -51,7 +52,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	io-fake-peers real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
 	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
-	helper-refresh install-runtime vendor-strudel \
+	helper-refresh install-runtime install-dev-deps vendor-strudel \
 	reference-refresh bootstrap parser-install docs-tags docs-check types-check clean
 
 ##@ Help 󰛵
@@ -85,6 +86,13 @@ syntax: ## Parse every Lua file with Neovim's Lua runtime
 		--cmd 'lua local files = vim.fn.glob("$(LUA_GLOB)", true, true); assert(#files > 0, "no Lua files found"); for _, file in ipairs(files) do assert(loadfile(file), file) end; print("[syntax] " .. #files .. " Lua files parsed")' \
 		-c 'qa!'
 	@echo "$(YEL)* $(_SUCCESS) Lua syntax clean$(D)"
+
+shell-check: ## Lint every tracked shell script with the pinned ShellCheck (warning severity)
+	@echo "$(YEL)Linting shell scripts...$(D)"
+	@test -x "$(SHELLCHECK)" || \
+		{ echo "$(RED)Pinned ShellCheck is missing; run: make install-dev-deps$(D)"; exit 1; }
+	@$(SHELLCHECK) -S warning $$(git ls-files '*.sh')
+	@echo "$(YEL)* $(_SUCCESS) Shell scripts clean$(D)"
 
 check: syntax test docs-check types-check ## Run Lua syntax, headless tests, doc and type coverage
 	@echo "$(YEL)Checking tracked-file whitespace...$(D)"
@@ -251,6 +259,12 @@ real-animate-lifecycle: ## Opt-in animated frame change and cleanup check; never
 	@STRDL_REAL_ANIMATE=1 node tests/integration/real_animate_lifecycle.mjs
 
 ##@ Runtime & tooling 📦
+
+install-dev-deps: ## Opt-in: install pinned dev tools from the lockfile, including ShellCheck
+	@echo "$(YEL)Installing pinned dev tools...$(D)"
+	@npm ci --ignore-scripts --omit=optional --prefix runtime-helper
+	@node runtime-helper/install-shellcheck.mjs
+	@echo "$(YEL)* $(_SUCCESS) Dev tools ready$(D)"
 
 helper-refresh: ## Opt-in: reinstall helper dependencies from the lockfile and re-vendor assets
 	@echo "$(YEL)Refreshing helper dependencies from runtime-helper/package-lock.json...$(D)"

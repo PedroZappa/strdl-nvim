@@ -327,6 +327,7 @@ require('strdl').setup({
       autostart = true,
       should_hush = { buffer = true, fragment = false },
       auto_eval_mode = 'refresh_only', -- 'refresh_only' | 'autostart'
+      on_save = true,
       in_flight = 'latest', -- latest manual eval supersedes queued work; never concurrent
       debounce_ms = 250,
     },
@@ -342,6 +343,13 @@ require('strdl').setup({
     enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
+    -- Editor decoration for the currently sounding mini-notation token.
+    source_highlight = {
+      enable = true,
+      highlight = 'StrdlVisualSource',
+      max_entries = 256,
+      fps = 30,
+    },
   },
 
   workspace = {
@@ -353,7 +361,10 @@ require('strdl').setup({
   session = { persist = false }, -- opt-in local session state
 
   reference = {
-    sidebar = { enable = true, width = 54, follow_cursor = true, relative_numbers = true },
+    sidebar = {
+      enable = true, width = 54, follow_cursor = true, default_section = 'reference',
+      icons = true, relative_numbers = true,
+    },
   },
 
   editor = {

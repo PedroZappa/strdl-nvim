@@ -42,6 +42,9 @@ luac.out
 # Local Node dependencies for the runtime helper
 runtime-helper/node_modules/
 
+# Pinned dev-tool binary downloaded by runtime-helper/install-shellcheck.mjs
+runtime-helper/.tools/
+
 # Generated visual-matrix permutations and local response logs
 tests/fixtures/visual-matrix/ordered/
 tests/fixtures/visual-matrix/results/
