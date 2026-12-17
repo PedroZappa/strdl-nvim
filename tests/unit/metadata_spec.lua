@@ -276,15 +276,15 @@ test.run('StrdlMetadata command and leader mapping use the API', function()
   test.eq(lines[1], '// @strdl title: Command Song', 'the command routes through the API')
 end)
 
---- An existing `<leader>sM` mapping belongs to the user and is never replaced.
-test.run('an occupied leader sM mapping is not overwritten', function()
+--- A conflicting `<leader>sM` mapping is replaced in a Strudel buffer.
+test.run('an occupied leader sM mapping is overridden in the Strudel buffer', function()
   local keymaps = require('strdl.keymaps')
   vim.cmd('enew!')
   local bufnr = vim.api.nvim_get_current_buf()
+  vim.bo[bufnr].filetype = 'strudel'
   local leader = vim.g.mapleader ~= nil and vim.g.mapleader ~= '' and vim.g.mapleader or '\\'
   local lhs = leader .. 'sM'
-  local rhs = ':echo "mine"<CR>'
-  vim.api.nvim_buf_set_keymap(bufnr, 'n', lhs, rhs, {})
+  vim.api.nvim_buf_set_keymap(bufnr, 'n', lhs, ':echo "mine"<CR>', {})
 
   local created = keymaps.setup(bufnr, nil)
   local found
@@ -293,15 +293,16 @@ test.run('an occupied leader sM mapping is not overwritten', function()
       found = mapping
     end
   end
-  test.ok(found ~= nil, 'the user mapping still exists')
-  test.eq(found.rhs, rhs, 'the user mapping is unchanged')
+  test.ok(found ~= nil, 'sM is mapped in the Strudel buffer')
+  test.eq(found.desc, 'Strudel: add or update @strdl metadata',
+    'the plugin mapping replaces the conflicting one')
   local claimed = false
   for _, record in ipairs(created) do
-    if record.lhs == lhs then
+    if record.lhs == '<leader>sM' then
       claimed = true
     end
   end
-  test.eq(claimed, false, 'the plugin does not claim the occupied mapping')
+  test.eq(claimed, true, 'the plugin claims sM')
 end)
 
 test.finish()

@@ -22,7 +22,9 @@
 Every command is a thin wrapper over the public Lua API in
 [`lua/strdl/api.lua`](../lua/strdl/api.lua). Definitions are guarded, so a
 pre-existing user command is never overwritten. Keymaps call the API directly
-([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)), which means commands are
+([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)); their buffer-local
+mappings own their keys in a Strudel buffer and override conflicting mappings
+there. Commands are
 the **ex-command/discoverability surface**, not where behavior lives.
 
 ## 2. Narrowed-down view
@@ -50,7 +52,7 @@ surface exactly.
 | --- | --- | --- | --- |
 | `:Strdl` | Open the dashboard buffer with session state and a list of common actions. | `overview()` → `dashboard()` | Convenience |
 | `:StrdlInfo` | Persistent read-only `strdl://info` scratch buffer with buffer, parser, LSP, runtime, visual, auto-eval, and mute state; the sidebar's Info and health row shows the same report in a float. | `show_info()` → `info()` | Convenience |
-| `:StrdlGo` | One-command first set: enable visuals, start the runtime, grant per-session audio, then evaluate the buffer; stages are chained and a failure stops the chain. Mapped to `<leader>sg`, or `<leader>sG` when `sg` is taken. | `go()` | Convenience |
+| `:StrdlGo` | One-command first set: enable visuals, start the runtime, grant per-session audio, then evaluate the buffer; stages are chained and a failure stops the chain. Mapped to `<leader>sg`, which owns the key in a Strudel buffer. | `go()` | Convenience |
 | `:StrdlTutorial` | Open the offline command and shortcut cheatsheet: every `:Strdl` command, the default `<leader>s*` mappings and opt-in text objects. Sidebar keys are not duplicated; `?` points to the sidebar's own key list. The sidebar's Tutorial row shows the same cheatsheet in a float. | `tutorial()` | Contract |
 
 ### 3.2 Evaluation

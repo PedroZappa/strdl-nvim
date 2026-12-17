@@ -908,6 +908,33 @@ Already complete — re-run only if the relevant code changes: `make punchcard-p
     inserted, updated in place and undoable, and that cancelling changes
     nothing; record the walk in [`TEST_PLAN.md`](TEST_PLAN.md).
 
+#### R-104 — Command shortcuts own their keys in a Strudel buffer
+
+- [x] **Status:** Done (2026-12-17). Explicit operator decision supersedes the
+  "skipped when already bound" wording in R-102 and the `<leader>sG` fallback:
+  while a Strudel buffer is active, its command mappings override conflicting
+  global and buffer-local mappings.
+- **Problem:** a global or buffer-local mapping owned by another plugin could
+  take over a Strudel command shortcut, or push the first set to `<leader>sG`,
+  so the documented shortcut did not work in the buffer where it matters.
+- **Outcome:** `strdl.keymaps.setup` installs each command mapping as a
+  buffer-local mapping unconditionally, so it wins over global mappings and
+  replaces conflicting buffer-local ones for that buffer only. The first set is
+  always `<leader>sg`. Capability-gated LSP mappings stay gated, and opt-in
+  `ic`/`ac` text objects keep their non-clobbering policy.
+- **Depends on:** the buffer-local keymap contract in
+  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5. No runtime, protocol, consent
+  or config change.
+- **Exit criteria:** failures-first specs prove an occupied `<leader>sM` and
+  `<leader>sg` are replaced, a conflicting global mapping is overridden in the
+  buffer, no `<leader>sG` fallback is installed, and text objects still preserve
+  existing mappings. Reference docs and the cheatsheet no longer advertise the
+  fallback. `NO_COLOR=1 make verify` and `git diff --check` stay green.
+- **Evidence/owner:** [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua),
+  [`tests/unit/lsp_spec.lua`](../tests/unit/lsp_spec.lua),
+  [`tests/unit/metadata_spec.lua`](../tests/unit/metadata_spec.lua),
+  [`TEST_PLAN.md`](TEST_PLAN.md).
+
 ### Explicitly deferred for v1.0.0
 
 These remain out of scope and require an explicit decision to reopen:

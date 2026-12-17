@@ -461,7 +461,7 @@ test.run('sidebar mapping opens and focuses the sidebar through the canonical AP
   end
 end)
 
-test.run('go mapping uses <leader>sg or falls back to <leader>sG', function()
+test.run('Strudel command mappings override conflicts in the Strudel buffer', function()
   test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
   local keymaps = require('strdl.keymaps')
   local client = { id = 101, supports_method = function() return false end }
@@ -484,23 +484,28 @@ test.run('go mapping uses <leader>sg or falls back to <leader>sG', function()
   keymaps.setup(bufnr, client)
   test.ok(find_exact(bufnr, leader_lhs('sg')) ~= nil, 'sg is the default go mapping')
   keymaps.setup(bufnr, client) -- FileType attach followed by LSP attach
-  test.eq(find_exact(bufnr, leader_lhs('sG')), nil, 'our own earlier mapping is not a conflict')
+  test.eq(find_exact(bufnr, leader_lhs('sG')), nil, 'no sG fallback mapping is installed')
 
   vim.cmd('enew!')
   local buffer_conflict = vim.api.nvim_get_current_buf()
   local lhs = leader_lhs('sg')
+  local eval_lhs = leader_lhs('se')
   vim.keymap.set('n', lhs, function() end, { buffer = buffer_conflict, desc = 'Preexisting buffer go mapping' })
+  vim.keymap.set('n', eval_lhs, function() end, { buffer = buffer_conflict, desc = 'Preexisting buffer eval mapping' })
   keymaps.setup(buffer_conflict, client)
-  test.ok(find_exact(buffer_conflict, leader_lhs('sG')) ~= nil, 'sG is used when sg is taken in the buffer')
-  test.eq(find_exact(buffer_conflict, lhs).desc, 'Preexisting buffer go mapping',
-    'the existing sg mapping is preserved')
+  test.eq(find_exact(buffer_conflict, lhs).desc, 'Strudel: go (start, audio, visuals, eval)',
+    'the plugin owns sg in the Strudel buffer')
+  test.eq(find_exact(buffer_conflict, eval_lhs).desc, 'Strudel: evaluate auto scope',
+    'the plugin owns other command shortcuts too')
+  test.eq(find_exact(buffer_conflict, leader_lhs('sG')), nil, 'no sG fallback is used')
 
   vim.cmd('enew!')
   local global_conflict = vim.api.nvim_get_current_buf()
   vim.keymap.set('n', lhs, function() end, { desc = 'Preexisting global go mapping' })
   local ok, err = pcall(function()
     keymaps.setup(global_conflict, client)
-    test.ok(find_exact(global_conflict, leader_lhs('sG')) ~= nil, 'sG is used when sg is taken globally')
+    test.eq(find_exact(global_conflict, lhs).desc, 'Strudel: go (start, audio, visuals, eval)',
+      'the buffer-local go mapping overrides a global mapping')
   end)
   vim.keymap.del('n', lhs)
   if not ok then

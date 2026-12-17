@@ -181,11 +181,14 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 Default keymaps are leader-scoped (`<leader>s`). The core mappings are
 `<leader>se` (auto eval), `<leader>sE` (buffer eval), `<leader>sS` (stop),
 `<leader>sH` (panic), `<leader>st` (prefill tempo), `<leader>sm` (mute),
-`<leader>sd` (diagnostics), `<leader>sa` (auto-eval), `<leader>sg` (`:StrdlGo`;
-`<leader>sG` if `sg` is already mapped), `<leader>sv` (compatibility toggle for
-inline visuals), `<leader>sn` (snippets), and `<leader>sb` (open and focus the sidebar).
-Neovim's built-in `gd`, `grr`, `K`, and other `gr*` mappings are not overridden.
-Set `keymaps.enable = false` to disable all default mappings.
+`<leader>sd` (diagnostics), `<leader>sa` (auto-eval), `<leader>sg` (`:StrdlGo`),
+`<leader>sv` (compatibility toggle for inline visuals), `<leader>sn` (snippets),
+and `<leader>sb` (open and focus the sidebar).
+These buffer-local mappings take precedence over other mappings while a
+Strudel buffer is active, including conflicting buffer-local ones. Opt-in
+`ic`/`ac` text objects keep their own non-clobbering policy. Neovim's `gr*`
+family is left alone; `K` and `gd` are added only when the LSP advertises
+support. Set `keymaps.enable = false` to disable all default mappings.
 
 The plugin also maps standard LSP keys where the server supports them: `K`
 (hover), `gd` (definition), `grr` (references, Neovim built-in), `grn` (rename),

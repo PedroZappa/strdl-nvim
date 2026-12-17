@@ -250,7 +250,7 @@ Open `:StrdlTutorial` any time for the built-in command and shortcut
 cheatsheet, which covers every `:Strdl` command, the default `<leader>s*`
 mappings and the opt-in `ic`/`ac` text objects. Sidebar keys are not duplicated
 there; `?` in the sidebar shows the full sidebar key list. The one-command `:StrdlGo` first
-set is mapped to `<leader>sg`, or `<leader>sG` when `sg` is taken. The sidebar's
+set is mapped to `<leader>sg`. The sidebar's
 Tutorial row opens the same cheatsheet in a float. Run bare `:Strdl` for a
 dashboard of the current session, consent, and visual state. The dashboard color-codes headings, field labels, commands, and status
 values (`StrdlDashboard*` highlight groups); override any group to match your
@@ -1091,7 +1091,7 @@ The complete, authoritative default schema and migration notes are in
 | Normal | `<leader>sa` | Toggle auto-eval |
 | Normal | `<leader>ss` | Start runtime and grant audio consent |
 | Normal | `<leader>sl` | Start runtime, grant audio, and enable visuals |
-| Normal | `<leader>sg` / `<leader>sG` | `:StrdlGo`: visuals, start, audio, buffer eval (`sG` when `sg` is taken) |
+| Normal | `<leader>sg` | `:StrdlGo`: visuals, start, audio, buffer eval |
 | Normal | `<leader>sv` | Toggle visuals |
 | Normal | `<leader>sn` | Browse snippets |
 | Normal | `<leader>sM` | Add or update the `@strdl` metadata header |

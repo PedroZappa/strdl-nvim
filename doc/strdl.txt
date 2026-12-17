@@ -1098,7 +1098,6 @@ Normal        <leader>sa    Toggle auto-eval.
 Normal        <leader>ss    Start runtime and grant audio for this session.
 Normal        <leader>sl    Start runtime, grant audio, and enable inline visuals.
 Normal        <leader>sg    Run :StrdlGo (visuals, start, audio, buffer eval).
-                            Falls back to <leader>sG if <leader>sg is taken.
 Normal        <leader>sv    Compatibility toggle for inline visuals.
 Normal        <leader>sd    Toggle diagnostics display.
 Normal        <leader>sn    Browse snippets (Telescope or fallback).
@@ -1107,6 +1106,9 @@ Normal        <leader>sb    Open the sidebar and move the cursor into it
                             (refreshes it when already open).
 Normal        K             LSP hover (capability-gated, added by the plugin).
 Normal        gd            LSP definition (capability-gated, added by the plugin).
+The plugin's buffer-local command mappings own these keys in a Strudel buffer:
+they override conflicting global and buffer-local mappings while that buffer is
+active. Opt-in ic / ac text objects still keep existing mappings.
 Normal        grr           LSP references (Neovim built-in, not bare "gr").
 Normal        grn           LSP rename (Neovim built-in).
 Normal        gra           Code action (Neovim built-in).

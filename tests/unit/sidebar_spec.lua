@@ -4566,7 +4566,7 @@ test.run('visual guide floats highlight titles, steps and technical tokens', fun
       label = 'Tutorial', name = 'strdl://sidebar/tutorial',
       title = 'strdl.nvim cheatsheet',
       tokens = {
-        ':StrdlGo', '<leader>sg', '<leader>sG',
+        ':StrdlGo', '<leader>sg',
         '<leader>sE', '<leader>se', '<leader>sH', ':StrdlMetadata', '<leader>sM',
         'q', '<Esc>',
       },

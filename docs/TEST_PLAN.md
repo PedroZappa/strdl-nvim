@@ -1600,7 +1600,24 @@ Recorded agent verification:
 
 No opt-in browser, LSP server, network or install step entered `make check`,
 `make verify` or CI. The operator buffer walk in R-102 is still outstanding;
-this section records agent verification only.
+this section records agent verification only. The "occupied `<leader>sM`
+surviving setup" statement above is historical: R-104 supersedes it, and an
+occupied `<leader>sM` is now replaced in a Strudel buffer.
+
+## R-104 keymap precedence in Strudel buffers (2026-12-17)
+
+`strdl.keymaps.setup` now installs every command mapping unconditionally as a
+buffer-local mapping, so it overrides conflicting global and buffer-local
+mappings while the Strudel buffer is active. `<leader>sg` is always the first
+set; there is no `<leader>sG` fallback. Capability-gated LSP mappings stay
+gated, and opt-in `ic`/`ac` text objects keep their non-clobbering policy.
+
+Recorded agent verification:
+
+- `NO_COLOR=1 tests/run.sh tests/unit/lsp_spec.lua tests/unit/metadata_spec.lua tests/ux/onboarding_spec.lua tests/unit/sidebar_spec.lua` — 446 passed, 1 failed in an intermediate run; the failure was an assertion comparing a raw `<leader>sM` record with the expanded left-hand side, not the override behavior. After the assertion fix, `NO_COLOR=1 tests/run.sh tests/unit/metadata_spec.lua tests/unit/lsp_spec.lua` passed 275/275.
+- The new `lsp_spec.lua` case proves an occupied `<leader>sg`, an occupied `<leader>se`, and a global `<leader>sg` are all overridden in the buffer and that no `<leader>sG` mapping is installed. The `metadata_spec.lua` case proves an occupied `<leader>sM` is replaced by the Strudel mapping.
+- `NO_COLOR=1 make verify` on 2026-12-17: 830 passed, 0 failed across 830 checks and 58/58 specs; Lua syntax, documentation coverage, health, and `git diff --check` all green.
+- No opt-in browser, server, network or install step entered the required gate. The operator check of this precedence in a real Strudel buffer is still outstanding.
 
 ## Definition of done for test coverage
 

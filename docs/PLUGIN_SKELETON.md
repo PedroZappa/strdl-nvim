@@ -746,7 +746,10 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlHealth` | `strdl.health()`; identical to `:checkhealth strdl` |
 | `:StrdlBootstrap` | `strdl.bootstrap()`; opt-in install, never automatic |
 
-Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
+Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone). The
+command mappings are buffer-local and own their keys in a Strudel buffer,
+overriding conflicting global and buffer-local mappings there; opt-in text
+objects keep their own non-clobbering policy:
 
 | Mode | Mapping | Route |
 | --- | --- | --- |
@@ -760,10 +763,10 @@ Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone):
 | Normal | `<leader>sa` | `strdl.toggle_auto_eval()` |
 | Normal | `<leader>ss` | `strdl.start({}, callback)` then `strdl.grant_autoplay(callback)` |
 | Normal | `<leader>sl` | `strdl.start({}, callback)` then `strdl.grant_autoplay(callback)` then `strdl.set_visual(true)` |
-| Normal | `<leader>sg` (or `<leader>sG` if `sg` is taken) | `strdl.go()` — visuals on, start, audio consent, buffer eval; never overwrites an existing mapping |
+| Normal | `<leader>sg` | `strdl.go()` — visuals on, start, audio consent, buffer eval; owns the key in a Strudel buffer |
 | Normal | `<leader>sv` | `strdl.toggle_visual()` (toggles inline image frames) |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
-| Normal | `<leader>sM` | `strdl.metadata()` — add or update the `@strdl` header; skipped when already bound |
+| Normal | `<leader>sM` | `strdl.metadata()` — add or update the `@strdl` header; owns the key in a Strudel buffer |
 | Normal | `<leader>sb` | `strdl.sidebar.open()` then `strdl.sidebar.focus()` — open the sidebar, or refresh it when already open, and move the cursor into it |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |
 | Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases) |

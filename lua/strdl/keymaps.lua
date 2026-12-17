@@ -1,9 +1,11 @@
 --- Buffer-local keymaps for strdl.nvim.
 --
 -- Installs Strudel evaluation, runtime, visual, snippet and sidebar mappings on
--- a buffer. LSP mappings are gated on client capabilities via
--- `client:supports_method()`, and existing buffer-local mappings are never
--- overwritten. The returned list records every mapping installed here.
+-- a buffer. They are buffer-local, so they take precedence over global and
+-- user mappings while that Strudel buffer is active, and conflicting
+-- buffer-local mappings are replaced. LSP mappings remain gated on client
+-- capabilities via `client:supports_method()`. The returned list records every
+-- mapping installed here.
 ---@module 'strdl.keymaps'
 
 local M = {}
@@ -34,53 +36,6 @@ local function supports(client, method)
     and client:supports_method(method) == true
 end
 
---- Check whether a buffer-local mapping already exists.
---
--- Uses `maparg` with the buffer so `<leader>` in `lhs` is expanded before the
--- lookup; `nvim_buf_get_keymap` returns the expanded form and a raw comparison
--- would miss an existing `<leader>...` mapping.
----@param bufnr bufnr Target buffer.
----@param mode string Neovim mode, e.g. `n` or `v`.
----@param lhs string Left-hand side to look for.
----@return boolean True when `lhs` is already mapped in that buffer and mode.
----@private
-local function has_buffer_map(bufnr, mode, lhs)
-  local mapped = vim.fn.maparg(lhs, mode, false, bufnr)
-  if type(mapped) == 'table' then
-    return next(mapped) ~= nil
-  end
-  return mapped ~= nil and mapped ~= ''
-end
-
-local GO_DESC = 'Strudel: go (start, audio, visuals, eval)'
-
--- maparg expands <leader>, so this catches user mappings written either as
--- '<leader>sg' or as the expanded leader string. Our own mapping (installed by
--- an earlier FileType or LSP attach) is not a conflict. With a buffer argument
--- maparg returns a dict with a desc; without one it returns an rhs string that
--- also includes the current buffer's local maps.
---- Decide whether the default first-set left-hand side is already taken.
---
--- Checks both buffer-local and global `maparg` results, so `<leader>` and its
--- expanded form are handled. A mapping installed by this module, identified by
--- its description, is not treated as a conflict.
----@param bufnr bufnr Target buffer.
----@param lhs string Candidate left-hand side.
----@return boolean True when another mapping owns `lhs`.
----@private
-local function go_lhs_taken(bufnr, lhs)
-  local buffer_map = vim.fn.maparg(lhs, 'n', false, bufnr)
-  if type(buffer_map) == 'table' then
-    if next(buffer_map) ~= nil then
-      return buffer_map.desc ~= GO_DESC
-    end
-  elseif buffer_map ~= nil and buffer_map ~= '' then
-    return true
-  end
-  local other_map = vim.fn.maparg(lhs, 'n', false, false)
-  return other_map ~= nil and other_map ~= ''
-end
-
 -- One-keystroke first set: the API reports failures through a callback, so the
 -- keymap must supply one just like the :StrdlGo command wrapper does.
 --- Run the one-keystroke first-set flow.
@@ -99,10 +54,11 @@ local function live_go()
   end)
 end
 
---- Install a buffer-local mapping when its left-hand side is free.
+--- Install a mapping that owns its left-hand side in this Strudel buffer.
 --
--- Records successful mappings in `created` for later teardown and returns false
--- without touching Neovim state when a mapping already exists.
+-- The mapping is buffer-local, so it wins over global mappings while the
+-- buffer is active, and it replaces any conflicting buffer-local mapping.
+-- Records the mapping in `created` for later teardown.
 ---@param bufnr bufnr Target buffer.
 ---@param created table[] Accumulator of `{ mode, lhs, desc }` records.
 ---@param mode string Neovim mode.
@@ -112,9 +68,6 @@ end
 ---@return boolean True when the mapping was installed.
 ---@private
 local function map(bufnr, created, mode, lhs, rhs, desc)
-  if has_buffer_map(bufnr, mode, lhs) then
-    return false
-  end
   vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, desc = desc })
   created[#created + 1] = { mode = mode, lhs = lhs, desc = desc }
   return true
@@ -167,10 +120,11 @@ end
 --- Install Strudel keymaps on a buffer.
 --
 -- Honours `keymaps.enable`, optionally sets up textobjects, and installs
--- buffer-local evaluation, runtime, visual, snippet and sidebar mappings. LSP
--- mappings are gated on `client:supports_method()` and never override existing
--- buffer-local mappings; the first-set mapping falls back from `sg` to `sG`
--- when `sg` is already taken.
+-- buffer-local evaluation, runtime, visual, snippet and sidebar mappings that
+-- override conflicting mappings while this Strudel buffer is active. LSP
+-- mappings are still gated on `client:supports_method()`; text objects keep
+-- their own opt-in, non-clobbering policy. The first set always uses
+-- `<leader>sg`.
 ---@param bufnr bufnr Target buffer.
 ---@param client client|nil LSP client used for capability gating.
 ---@return table[] Descriptions of every mapping installed by this call.
@@ -237,11 +191,7 @@ function M.setup(bufnr, client)
   map(bufnr, created, 'n', '<leader>sl', function()
     live_start(true)
   end, 'Strudel: start runtime with audio and visuals')
-  local go_lhs = '<leader>sg'
-  if go_lhs_taken(bufnr, go_lhs) then
-    go_lhs = '<leader>sG'
-  end
-  map(bufnr, created, 'n', go_lhs, live_go, GO_DESC)
+  map(bufnr, created, 'n', '<leader>sg', live_go, 'Strudel: go (start, audio, visuals, eval)')
   map(bufnr, created, 'n', '<leader>sv', function()
     local enabled = get_api().toggle_visual()
     notify.safe('strdl.nvim inline visuals ' .. (enabled and 'on' or 'off'),

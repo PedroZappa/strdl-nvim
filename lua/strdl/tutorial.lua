@@ -34,7 +34,6 @@ M.sections = {
     title = 'First set',
     rows = {
       { ':StrdlGo / <leader>sg', 'full first set' },
-      { '<leader>sG', 'first set when sg is taken' },
       { ':StrdlStart / <leader>ss', 'start hidden runtime, no audio' },
       { '<leader>sl', 'start + audio + inline visuals' },
       { ':StrdlEnableAudio', 'grant session audio consent' },
