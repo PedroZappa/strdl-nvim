@@ -256,6 +256,10 @@ test.run('CI workflow source pins the required matrix and stays deterministic', 
   test.ok(required:find('run: make install-dev-deps', 1, true) ~= nil, 'CI installs pinned dev tools')
   test.ok(required:find('run: make shell-check', 1, true) ~= nil, 'CI lints shell scripts via the pinned target')
   test.ok(workflow:find("if: runner.os == 'Linux'", 1, true) == nil, 'shell lint is not confined to Linux')
+  test.eq(workflow:find('runtime-helper/node_modules/shellcheck/package.json', 1, true), nil,
+    'CI does not require the removed npm shellcheck package')
+  test.ok(required:find('runtime-helper/.tools/shellcheck --version', 1, true) ~= nil,
+    'CI reports the cached ShellCheck binary version')
 
   for _, token in ipairs({
     'STRDL_REAL_ENGINE', 'STRDL_REAL_LSP', 'STRDL_REAL_TELESCOPE',
