@@ -696,6 +696,7 @@ export default [
 
       const opened = await makeBrowser({
         url: 'about:blank',
+        findChromium: async () => null,
         chromiumFactory: async (/** @type {LaunchOptions} */ options) => {
           calls.launch = options;
           return browser;
@@ -718,6 +719,46 @@ export default [
       assert.equal(await opened.version(), 'test-chromium');
       await opened.close();
       assert.equal(calls.closes, 1);
+    },
+  },
+  {
+    name: 'auto-detects a system browser when no executable is configured',
+    async fn() {
+      const originalPath = process.env.CHROMIUM_PATH;
+      process.env.CHROMIUM_PATH = '';
+      let launch = /** @type {LaunchOptions|null} */ (null);
+      const page = {
+        async goto() {},
+        async waitForFunction() {},
+      };
+      const browser = {
+        async newPage() {
+          return page;
+        },
+        async version() {
+          return 'detected-chromium';
+        },
+        async close() {},
+      };
+      try {
+        await makeBrowser({
+          url: 'about:blank',
+          findChromium: async () => '/opt/test/chromium',
+          chromiumFactory: async (/** @type {LaunchOptions} */ options) => {
+            launch = options;
+            return browser;
+          },
+        });
+      } finally {
+        if (originalPath === undefined) {
+          delete process.env.CHROMIUM_PATH;
+        } else {
+          process.env.CHROMIUM_PATH = originalPath;
+        }
+      }
+      assert.ok(launch, 'launcher received options');
+      assert.equal(launch.executablePath, '/opt/test/chromium',
+        'discovered system browser is used when no path is configured');
     },
   },
   {
