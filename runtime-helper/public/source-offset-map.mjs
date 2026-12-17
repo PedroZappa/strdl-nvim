@@ -20,7 +20,8 @@
  * Build a translator from generated-program offsets to original source offsets.
  *
  * Each evaluated line is matched to the original source line with the longest
- * common trimmed prefix (trailing commas and a trailing semicolon are ignored);
+ * common trimmed prefix (leading and trailing whitespace, trailing commas and a
+ * trailing semicolon are ignored);
  * when several lines tie, the first unused line wins so identical source lines
  * are assigned in order to their own generated statement. A fully consumed best
  * match can still be reused rather than left unmapped. That prefix's characters
@@ -56,7 +57,10 @@ export function buildSourceOffsetMap(code, evaluatedCode) {
   const matchedLines = new Set();
   let evalOffset = 0;
   for (const raw of evalLines) {
-    const core = raw.replace(/,+$/, '').trimEnd();
+    // Trim both ends: chained continuations are indented, while candidates are
+    // trimmed lines. Keeping the leading indent here would give them no prefix
+    // match and collapse their offsets onto the preceding line's last token.
+    const core = raw.trim().replace(/,+$/, '').trimEnd();
     let bestLine = -1;
     let bestLength = 0;
     /** Prefix match length for each source line, reused for the unused-line tie break. */

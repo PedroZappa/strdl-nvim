@@ -379,6 +379,20 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- Current-note extmarks and their hap colours now land on the mini-notation
+  tokens in `examples/visual-demo.strudel`. `buildSourceOffsetMap` matched only
+  the trimmed prefix of each generated line, so the indented chained lines of
+  `const notes = note("<0 2 1 3 2>*2").euclid(...).sound("saw")...` had no
+  prefix match; their offsets collapsed onto the closing `)` of `note(...)` and
+  produced zero-width ranges that Neovim could not decorate. The translator now
+  trims both ends before matching, so chained tokens keep their own buffer
+  offsets. The hidden page also derived the source-label hint from `s("saw")`
+  for numeric notes, so the sample name stole the mark from the sounding note
+  digit; a numeric `note` is now the preferred hint while sample-only haps keep
+  their sample token. Failures-first specs in `source-offset-map.test.mjs` and
+  `engine.test.mjs` cover the indented fixture and the numeric-note hint; a
+  real hidden-engine run of the example now reports ranges on `0`, `2`, `1`,
+  `3` with their cyan/magenta colours.
 - LuaLS now reports zero Warning-level findings. The 91 editor-visible findings were wrong annotation prose, mismatched return/parameter tags and deprecated API calls; the remaining 408 were deliberate test-double field patches (now `rawset`) and nil-able fixtures (now narrowed with asserts or precise types). No diagnostic was disabled and `.luarc.json` is unchanged; `make verify` passes 811 checks across 55 specs.
 - The advisory Windows symlink test now creates directory links with libuv's `dir` flag, so its realpath resolves outside the export root on Windows and the containment check refuses the escape. Run `49897561478` records the failure; `docs/TEST_PLAN.md` records the fix.
 - The advisory LuaLS job now prints `VIMRUNTIME` with `lua io.write(vim.env.VIMRUNTIME or "")` instead of headless `:echo`, which produced an empty value and made LuaLS fail to start. A release spec guards the command form.

@@ -44,6 +44,14 @@ const stackedFixture = [
   'note("d3 d1 e2 f3")._pianoroll()',
   ')',
 ].join('\n');
+/**
+ * Checked-in example whose chained declarations are indented on continuation
+ * lines. Its source text is not rewritten by the helper, so translation must be
+ * an exact identity for every token, including those after a leading indent.
+ */
+const demoFixture = readFileSync(
+  new URL('../../examples/visual-demo.strudel', import.meta.url), 'utf8',
+);
 
 export default [
   {
@@ -104,6 +112,22 @@ export default [
       const synthetic = toSource(0);
       assert.ok(Number.isFinite(synthetic) && synthetic >= 0 && synthetic <= fixture.length,
         'synthetic stack characters map to a bounded source offset');
+    },
+  },
+  {
+    name: 'source offset map keeps indented chained lines on their own tokens',
+    fn() {
+      const toSource = buildSourceOffsetMap(demoFixture, demoFixture);
+      for (const token of ['<0 2 1 3 2>', 'saw', 'cyan', 'magenta', 'bd', '_pianoroll']) {
+        const at = demoFixture.indexOf(token);
+        assert.equal(toSource(at), at,
+          `${token} on an indented chained line maps to its own offset`);
+        assert.equal(demoFixture.slice(toSource(at), toSource(at) + token.length), token,
+          `${token} is still the source text after translation`);
+      }
+      const saw = demoFixture.indexOf('saw');
+      assert.notEqual(toSource(saw), demoFixture.indexOf(')'),
+        'a chained token does not collapse to the end of the preceding line');
     },
   },
 ];
