@@ -3,6 +3,17 @@
 All notable changes to `strdl.nvim` are recorded here. `v0.1.0` was tagged and
 published on 2026-11-30 at release commit `e330338`.
 
+## [1.1.1] - 2026-12-17
+
+### Fixed
+
+- The hidden runtime now discovers a local Chromium or Chrome automatically
+  when `runtime.engine.chromium` is false and `CHROMIUM_PATH` is unset, instead
+  of requiring Playwright's bundled browser at its pinned revision. Discovery
+  checks the standard macOS application locations and the PATH, and validates
+  candidates with `--version`; the bundled browser remains the fallback when
+  no system browser exists. An explicit path or `CHROMIUM_PATH` still wins.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added
@@ -554,12 +565,6 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
-- The hidden runtime now discovers a local Chromium or Chrome automatically
-  when `runtime.engine.chromium` is false and `CHROMIUM_PATH` is unset, instead
-  of requiring Playwright's bundled browser at its pinned revision. Discovery
-  checks the standard macOS application locations and the PATH, and validates
-  candidates with `--version`; the bundled browser remains the fallback when
-  no system browser exists. An explicit path or `CHROMIUM_PATH` still wins.
 - Current-note extmarks and their hap colours now land on the mini-notation
   tokens in `examples/visual-demo.strudel`. `buildSourceOffsetMap` matched only
   the trimmed prefix of each generated line, so the indented chained lines of
