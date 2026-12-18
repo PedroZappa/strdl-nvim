@@ -9,7 +9,7 @@ recorded here.
 shape it: grouped coherent releases rather than one tag per item, and `dev` as
 the integration branch with `main` release-only. This document is the owner of
 those decisions; no separate ADR is opened for the branch flow. `v1.2.0` is the
-release being prepared on `dev`; `RELEASE.md` owns its gate and artifact record.
+current published release; `RELEASE.md` owns its gate and artifact record.
 
 ## Sources of truth
 
@@ -94,7 +94,7 @@ a later version if its walk or decision is not recorded in time.
 | `v1.0.2` | patch | visual parity | R-106 | Real capture and operator verdict; no stable-surface change |
 | `v1.1.0` | minor | helper installer | R-107 | Published 2026-12-17; CI green in run 50118389859 |
 | `v1.1.1` | patch | hidden-runtime browser discovery | post-v1.1.0 fix | Required CI at the release commit; see `RELEASE.md` |
-| `v1.2.0` | minor | editor commands | R-102, R-103 | Prepped 2026-12-18: both Done; candidate CI green in run 50282810172; release-commit CI and tag pending |
+| `v1.2.0` | minor | editor commands | R-102, R-103 | Published 2026-12-18; CI green in run 50284832683 at tag commit `993436f` |
 | `v1.3.0` | minor | export and sidebar | R-94, R-79 | R-94 depends on R-79 evidence; sidebar manual wizard verdict |
 | `v1.4.0` | minor | I/O and control surfaces | R-96, R-99, R-100, R-97, R-101 | ADRs and operator decisions for capture/input; some may slip |
 | `v1.5.0` | minor | visual sources | R-108, R-95 | R-108 gates R-95; ADR-0057/0058/0059 accepted 2026-12-18; PoC and baseline still owed |

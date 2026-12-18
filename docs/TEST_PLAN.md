@@ -2905,6 +2905,19 @@ tree passed required CI in PR runs `50177993382` and `50178061002`. Tag
 `v1.1.1` was created at `f93e73d`, pushed, and published as a GitHub release on
 2026-12-18 after those runs; each step had explicit operator approval.
 
+## `v1.2.0` release evidence (2026-12-18)
+
+Release commit `993436f` on `main`, annotated tag `v1.2.0`, published as a
+GitHub release on 2026-12-18. Required CI passed at the release commit in run
+`50284832683` and at the candidate tree in run `50282810172` (Linux and macOS,
+Neovim 0.11 and stable, Node 24; advisory skipped). `NO_COLOR=1 make verify`
+passed 873/873 checks across 60 specs, with documentation coverage (266
+files), JavaScript types, Markdown width, whitespace and structured health
+green; `make docs-tags`, `make clean`, shell syntax checks and
+`git diff --check` were run and clean. No pins, support floors, config keys,
+protocol versions or new dependencies changed. The merge, tag, pushes and
+release publication each had explicit operator approval.
+
 ## R-103 song-structure scaffold (2026-12-18)
 
 `:StrdlScaffold` and `<leader>sC` are thin wrappers over `strdl.scaffold()`

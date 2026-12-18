@@ -1,12 +1,11 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.2.0` is the release being prepared on `dev` (minor, editor
-commands). `v1.1.1` is the current published release (patch off `v1.1.0`).
-`v1.1.0` is tagged at `a9dc84d`; `v1.0.1` is tagged at `13af3af`;
-v0.1.0 is published and v0.2.0 is tagged. The local gate and required CI
-matrix must be green at each release commit before tagging. No tag, push or
-publication is
-automatic; each is an explicit operator approval.
+**Status:** `v1.2.0` is the current release (minor, editor commands), tagged at
+`993436f` and published on 2026-12-18. `v1.1.1` is the previous published
+release (patch off `v1.1.0`). `v1.1.0` is tagged at `a9dc84d`; `v1.0.1` is
+tagged at `13af3af`; v0.1.0 is published and v0.2.0 is tagged. The local gate
+and required CI matrix must be green at each release commit before tagging. No
+tag, push or publication is automatic; each is an explicit operator approval.
 
 `v1.0.1` is tagged at release commit `13af3af` and published as a GitHub
 release. Required CI at that commit passed in run `50051505024` (all four
@@ -30,14 +29,16 @@ Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped), with the same
 tree green in PR runs `50177993382` and `50178061002`. No tag, push or
 publication was automatic; each was an explicit operator approval.
 
-`v1.2.0` is being prepared on `dev` from candidate commit `e636345`. It ships
-two additive editor commands, `:StrdlMetadata` (R-102) and `:StrdlScaffold`
-(R-103), each with a completed operator walk. The deterministic local gate
-passed 873/873 checks across 60 specs, with documentation coverage, JavaScript
-types and Markdown width clean; required CI at the candidate commit passed in
-run `50282810172` (all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs;
+`v1.2.0` is tagged at release commit `993436f` and published as a GitHub release
+on 2026-12-18. It ships two additive editor commands, `:StrdlMetadata` (R-102)
+and `:StrdlScaffold` (R-103), each with a completed operator walk. The
+deterministic local gate passed 873/873 checks across 60 specs, with
+documentation coverage, JavaScript types and Markdown width clean. Required CI
+at the candidate commit passed in run `50282810172`, and at the release commit
+in run `50284832683` (all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs;
 advisory skipped). No pins or support floors change in this release, so the
-compatibility matrix below is unchanged. Tagging and publication are pending.
+compatibility matrix below is unchanged. No tag, push or publication was
+automatic; each was an explicit operator approval.
 
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
@@ -402,9 +403,11 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] Required CI matrix green at candidate commit `e636345` in run
       `50282810172` (Linux and macOS, Neovim 0.11 and stable, Node 24;
       advisory skipped).
-- [ ] Required CI matrix green at the release-prep commit on `dev`.
+- [x] Required CI matrix green at the release commit `993436f` in run
+      `50284832683` (Linux and macOS, Neovim 0.11 and stable, Node 24; advisory
+      skipped), with the same tree green in run `50282810172`.
 - [x] `CHANGELOG.md` has a `v1.2.0` section with both commands; `VERSIONING.md`
-      records the candidate run and the pending release-commit run.
-- [ ] Merge `dev` into `main`, create annotated tag `v1.2.0` at that commit,
-      push `main` and the tag, and publish the GitHub release. Each step needs
-      explicit operator approval.
+      records the published release and CI runs.
+- [x] Merged `dev` into `main`, created annotated tag `v1.2.0` at that commit,
+      pushed `main` and the tag, and published the GitHub release. Each step
+      had explicit operator approval.
