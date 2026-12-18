@@ -91,11 +91,11 @@ a later version if its walk or decision is not recorded in time.
 | Planned version | Class | Theme | Roadmap items | Gate / note |
 | --- | --- | --- | --- | --- |
 | `v1.0.1` | patch | helper diagnostics | post-1.0.0 fix | Published 2026-12-17; CI green in run 50051505024 |
-| `v1.0.2` | patch | visual parity | R-106 | Real capture and operator verdict; no stable-surface change |
 | `v1.1.0` | minor | helper installer | R-107 | Published 2026-12-17; CI green in run 50118389859 |
-| `v1.1.1` | patch | hidden-runtime browser discovery | post-v1.1.0 fix | Required CI at the release commit; see `RELEASE.md` |
+| `v1.1.1` | patch | hidden-runtime browser discovery | post-v1.1.0 fix | Published 2026-12-18; see `RELEASE.md` |
 | `v1.2.0` | minor | editor commands | R-102, R-103 | Published 2026-12-18; CI green in run 50284832683 at tag commit `993436f` |
-| `v1.3.0` | minor | export and sidebar | R-94, R-79 | R-94 depends on R-79 evidence; sidebar manual wizard verdict |
+| `v1.2.1` | patch | visual parity | R-106 | Renumbered from stale v1.0.2; needs real capture and operator verdict |
+| `v1.3.0` | minor | editor and visual stability | R-94, R-79, R-114 | R-94 depends on R-79 evidence; R-114 needs a reproduced diagnosis; sidebar wizard verdict |
 | `v1.4.0` | minor | I/O and control surfaces | R-96, R-99, R-100, R-97, R-101 | ADRs and operator decisions for capture/input; some may slip |
 | `v1.5.0` | minor | visual sources | R-108, R-95 | R-108 gates R-95; ADR-0057/0058/0059 accepted 2026-12-18; PoC and baseline still owed |
 | deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
@@ -112,12 +112,12 @@ themes stay at `v1.3.0` and beyond.
 
 ### Deviation recorded 2026-12-17
 
-The post-`v1.1.0` hidden-runtime browser discovery fix is cut as `v1.1.1`, not
-as the planned `v1.0.2`. It is a bug fix with no stable-surface change, so a
-patch is the correct semver class; `v1.0.2` is reserved for R-106, which remains
-`Proposed` and lacks its required operator capture verdict, and a version below
-the already published `v1.1.0` would be out of order. `v1.0.2` stays planned
-pending R-106 evidence.
+The post-`v1.1.0` hidden-runtime browser discovery fix was cut as `v1.1.1`,
+not as the then-planned `v1.0.2`: it is a bug fix with no stable-surface
+change, and a version below the published `v1.1.0` would be out of order. On
+2026-12-18, after `v1.2.0` was published, the operator renumbered R-106's patch
+slot from `v1.0.2` to `v1.2.1`. R-106 remains `Proposed` and still lacks its
+operator capture verdict; the new slot does not authorize release work.
 
 The ordering follows the roadmap dependency edges: R-94 depends on R-79;
 R-96 depends on R-79 and R-94; R-97 depends on R-96; R-99 depends on R-79 and
@@ -139,9 +139,10 @@ included in the published `v1.1.0` or `v1.1.1` changelog sections. The operator
 decision is to ship it in `v1.2.0` after the walk, together with R-103. It is
 not closed into the `v1.0.0` records and no completed release is rewritten.
 
-R-109–R-114 are recorded as unassigned P2 proposals. Assign a planned version
-by operator decision before implementation; none authorizes a dependency
-install, pin change or protocol bump on its own.
+R-109–R-113 are unassigned P2 proposals; R-114 is assigned to `v1.3.0` and
+R-106 to `v1.2.1`. Assign a planned version by operator decision before
+implementation; none authorizes a dependency install, pin change or protocol
+bump on its own.
 
 ## Adding or moving a release
 

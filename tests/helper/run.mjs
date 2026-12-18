@@ -48,6 +48,7 @@ import sidebarManualTests from './sidebar-manual.test.mjs';
 import externalIoManualTests from './external-io-manual.test.mjs';
 import extmarksWizardTests from './extmarks-wizard.test.mjs';
 import scaffoldWizardTests from './scaffold-wizard.test.mjs';
+import sourceHighlightWizardTests from './source-highlight-wizard.test.mjs';
 import multiCallWizardTests from './multi-call-wizard.test.mjs';
 import wizardColorsTests from './wizard-colors.test.mjs';
 import terminalColorsTests from './terminal-colors.test.mjs';
@@ -90,6 +91,7 @@ const suites = {
   'external-io-manual': externalIoManualTests,
   'extmarks-wizard': extmarksWizardTests,
   'scaffold-wizard': scaffoldWizardTests,
+  'source-highlight-wizard': sourceHighlightWizardTests,
   'multi-call-wizard': multiCallWizardTests,
   'wizard-colors': wizardColorsTests,
   'terminal-colors': terminalColorsTests,

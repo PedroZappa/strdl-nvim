@@ -559,7 +559,9 @@ work above.
 
 #### R-106 — Joint-pianoroll colour and source-mark parity
 
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
+- [ ] **Status:** Proposed (P2; planned for `v1.2.1` by operator decision
+  2026-12-18, renumbered from the stale `v1.0.2` slot). Still needs real capture
+  and an operator verdict; the patch slot does not authorize release work.
 - **Problem:** `examples/visual-demo.strudel` stacks a coloured `notes` voice
   with `drums` under one `_pianoroll()`. An operator reports that the joint
   roll's colours do not match the web REPL and that the mini notation inside
@@ -734,15 +736,21 @@ work above.
 
 #### R-114 — Source-highlight stability under long arrange timelines
 
-- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
+- [ ] **Status:** In progress (P2; planned for `v1.3.0` by operator decision
+  2026-12-18). Diagnosis and bounded fix are complete; the opt-in visible-stream
+  reproducer remains outstanding.
 - **Problem:** an operator reported during the R-103 stress walk that source
   extmarks sometimes highlight only part of an `arrange` loop and flicker
   instead of lasting a note's full duration. The hidden page emits a four-cycle
   event window (`cycle - 2` .. `cycle + 2`) capped at 256 events; Lua caches one
   batch and advances a 30 fps playhead from an estimated `cps`, keeping a mark
-  until the next onset rather than until note end. A headless helper run
-  produced only one batch because capture pauses for hidden streams, so the
-  root cause is not yet confirmed.
+  until the next onset rather than until note end. A deterministic harness
+  confirmed four Lua-side mechanisms: empty batches cleared decorations but
+  left cached events for the tick loop to reapply; a playhead stranded outside
+  a new event window selected no token; sparse batches kept a mark past its
+  note end; and overlapping haps dropped the earlier mark at the later onset.
+  Healthy continuous 12 fps batches were stable. The operator's exact field
+  mechanism remains unconfirmed without a visible-stream capture.
 - **Outcome:** a reproducible diagnosis and, if warranted, a bounded fix that
   keeps source marks stable for the full sounding duration of notes in long
   `arrange` timelines without adding protocol traffic or dependencies.
@@ -753,16 +761,21 @@ work above.
 - **Exit criteria:**
   - An opt-in reproducer uses a visible native stream so pattern batches arrive
     continuously, and records the observed mark durations for a long `arrange`
-    timeline.
-  - The diagnosis identifies whether the cause is the four-cycle event window,
-    batch sparsity, `cps` estimation, or the onset-only selection rule; an
-    unconfirmed hypothesis is not treated as a fix.
-  - If a fix is made, failures-first specs cover stable mark duration, no
-    flicker on repeated evaluation and unchanged behavior for short patterns;
-    `NO_COLOR=1 make verify` and `git diff --check` stay green.
+    timeline. The reproducer is `make source-highlight-wizard`, owned by
+    [`SOURCE_HIGHLIGHT_MANUAL.md`](SOURCE_HIGHLIGHT_MANUAL.md); the operator
+    walk has not yet been run.
+  - [x] The diagnosis identifies whether the cause is the four-cycle event
+    window, batch sparsity, `cps` estimation, or the onset-only selection rule;
+    confirmed mechanisms are separated from unverified field hypotheses in
+    [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] A bounded fix clears cached event/playhead state on an empty batch and
+    rebases a playhead stranded outside a new event window. Failures-first
+    specs failed before the fix and pass after it; short-pattern behavior is
+    unchanged, `NO_COLOR=1 make check` is 875/875 and `git diff --check` clean.
   - Results and any explicit limitation are recorded in
     [`TEST_PLAN.md`](TEST_PLAN.md).
-- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md) R-103 notes,
+- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md) R-114 and R-103 notes,
+  [`SOURCE_HIGHLIGHT_MANUAL.md`](SOURCE_HIGHLIGHT_MANUAL.md),
   [`runtime-helper/public/index.html`](../runtime-helper/public/index.html)
   (`patternEvents`),
   [`source_highlight.lua`](../lua/strdl/visual/source_highlight.lua),

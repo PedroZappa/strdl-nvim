@@ -199,6 +199,58 @@ test.run('timed batches highlight one token and ticks follow the pattern', funct
   highlight.shutdown()
 end)
 
+--- An empty batch clears cached state so a later tick cannot reapply a stale mark.
+test.run('empty batch clears cached marks and stops stale reapply', function()
+  local bufnr = scratch({ string.rep('x', 64) })
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 } })
+  local clock = 0
+  test.eq(highlight.setup({
+    enable = true, decorations = decorations, source_map = map,
+    fps = 30, now = function() return clock end,
+  }), true, 'empty-batch setup')
+  local first = { onset = 0, begin = 4, duration = 0.05, value = 'x',
+    source_range = { start = 6, ['end'] = 8 } }
+  test.eq(highlight.ingest({ events = { first }, time = 4, phase = 0 }), 1,
+    'timed batch applies one mark')
+  local calls_before = #calls
+
+  clock = 16
+  test.eq(highlight.ingest({ events = {} }), 0, 'empty batch clears decorations')
+  test.eq(calls[#calls].kind, 'clear', 'a clear follows the empty batch')
+  test.eq(highlight.status().entries, 0, 'no entries remain cached')
+  test.eq(highlight.tick(clock), 0, 'a later tick applies no stale mark')
+  test.eq(#calls, calls_before + 1, 'no clear/reapply oscillation')
+  highlight.shutdown()
+end)
+
+--- A batch whose time jumps beyond the cached window rebases the playhead.
+test.run('a time jump past the cached window rebases the playhead', function()
+  local bufnr = scratch({ string.rep('x', 64) })
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, {
+    [6] = { 6, 8 }, [10] = { 10, 12 },
+  })
+  local clock = 0
+  test.eq(highlight.setup({
+    enable = true, decorations = decorations, source_map = map,
+    fps = 30, now = function() return clock end,
+  }), true, 'jump setup')
+  local first = { onset = 0, begin = 10, duration = 0.05, value = 'x',
+    source_range = { start = 6, ['end'] = 8 } }
+  test.eq(highlight.ingest({ events = { first }, time = 10, phase = 0 }), 1,
+    'first window applies a mark')
+
+  clock = 100
+  local second = { onset = 0, begin = 20, duration = 0.05, value = 'x',
+    source_range = { start = 6, ['end'] = 8 } }
+  test.eq(highlight.ingest({ events = { second }, time = 20, phase = 0 }), 1,
+    'the new window still applies a mark')
+  test.eq(calls[#calls].kind, 'apply', 'the new window is applied, not cleared')
+  test.eq(calls[#calls].entries[1].col, 6, 'the new section token is marked')
+  highlight.shutdown()
+end)
+
 --- An unchanged token keeps its existing marks instead of being cleared.
 test.run('identical batches do not clear and reapply decorations', function()
   local bufnr = scratch()

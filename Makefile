@@ -45,7 +45,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual extmarks-wizard \
 	multi-call-wizard pianoroll-parity \
-	pitchwheel-parity animate-parity real-scaffold scaffold-wizard \
+	pitchwheel-parity animate-parity real-scaffold scaffold-wizard source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
 	real-engine-inline real-native-img real-audio-consent real-export-wav \
@@ -218,6 +218,10 @@ real-scaffold: ## Opt-in real-engine scaffold evaluation check; never part of ch
 scaffold-wizard: ## Opt-in human scaffold walk; never part of check or verify
 	@echo "$(YEL)Starting opt-in scaffold wizard...$(D)"
 	@node scripts/scaffold-wizard.mjs --run
+
+source-highlight-wizard: ## Opt-in human source-highlight walk; never part of check or verify
+	@echo "$(YEL)Starting opt-in source-highlight wizard...$(D)"
+	@node scripts/source-highlight-wizard.mjs --run
 
 real-native-img: ## Opt-in Neovim 0.13 vim.ui.img contract check; never part of check or verify
 	@echo "$(YEL)Running opt-in native image check...$(D)"

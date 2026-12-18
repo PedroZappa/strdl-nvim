@@ -21,8 +21,9 @@ or publication was automatic; each was an explicit operator approval.
 
 `v1.1.1` is tagged at release commit `f93e73d` and published as a GitHub release
 on 2026-12-18. It ships the hidden-runtime browser discovery fix with no
-stable-surface change (see `VERSIONING.md` for the recorded deviation from the
-planned `v1.0.2`). The deterministic local gate passed 860/860 checks across 59
+stable-surface change (see `VERSIONING.md` for the deviation from the then-
+planned `v1.0.2`, whose R-106 slot was later renumbered to `v1.2.1`). The
+deterministic local gate passed 860/860 checks across 59
 specs, with documentation coverage, JavaScript types and Markdown width clean.
 Required CI at the release commit passed in run `50256211439` (all four
 Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped), with the same
@@ -387,7 +388,8 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       skipped), with the same tree green in runs `50177993382` and
       `50178061002`.
 - [x] `CHANGELOG.md` has a `v1.1.1` section with the fix; `VERSIONING.md`
-      records the deviation from the planned `v1.0.2`.
+      records the deviation from the then-planned `v1.0.2` and the later
+      renumbering of R-106 to `v1.2.1`.
 - [x] Tag `v1.1.1` created at the release commit on `main`, pushed, and
       published as a GitHub release on 2026-12-18 after CI was green. Each step
       was an explicit operator approval.

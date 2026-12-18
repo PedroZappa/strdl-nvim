@@ -2918,6 +2918,51 @@ green; `make docs-tags`, `make clean`, shell syntax checks and
 protocol versions or new dependencies changed. The merge, tag, pushes and
 release publication each had explicit operator approval.
 
+## R-114 source-highlight stability investigation (2026-12-18)
+
+A deterministic Lua harness fed captured-style `pattern_events` batches into
+`strdl.visual.source_highlight` with an injected clock, timers and fake
+decorations, then recorded every apply/clear call across simulated 30 fps
+ticks. No browser, visible window, network or telemetry was involved.
+
+Confirmed mechanisms:
+
+- Healthy 12 fps batches were stable: a 0.25-cycle note at cps 0.5 stayed lit
+  for about 495 ms (500 ms expected, 33 ms frame granularity) across 60
+  batches. `cps` estimation alone is not sufficient to cause flicker.
+- Empty/unusable batches cleared decorations through the fall-through path but
+  left `cached_events` intact; the running tick loop then reapplied stale
+  marks, producing a clear/reapply oscillation at batch cadence.
+- A playhead stranded outside a new four-cycle window selected no token; the
+  `<2` correction guard could not recover from a large time jump.
+- Sparse batches could hold the last onset's mark about 950 ms past the note.
+- Overlapping haps dropped the earlier mark at the later onset because
+  selection is onset-only and never checks `end`; this is the documented
+  behavior and was intentionally left unchanged.
+- Events without a helper `source_range` never light; this is a plausible
+  contributor but lower confidence because the operator confirmed per-section
+  highlighting looked correct in S011.
+
+Fix and verification:
+
+- `source_highlight.ingest` now clears cached events, playhead state and the
+  scheduler on an empty batch, and rebases the playhead when it falls outside
+  the new batch's absolute event span. The onset-only selection rule is
+  unchanged.
+- Two new cases in `tests/visual/source_highlight_spec.lua` failed before the
+  fix ("empty batch clears cached marks and stops stale reapply", "a time jump
+  past the cached window rebases the playhead") and pass after it.
+- `NO_COLOR=1 make check`: 875 passed, 0 failed across 875 checks and 60/60
+  specs; documentation coverage, JavaScript types, Markdown width, whitespace
+  and `git diff --check` clean.
+
+Remaining limitation: no visible-stream capture of continuous batches or
+recorded field mark durations exists yet, so the operator's exact mechanism is
+unverified. The opt-in reproducer is `make source-highlight-wizard` with seven
+cases across baseline, long arrange and stress tiers; its procedure and JSONL
+handoff are owned by [`SOURCE_HIGHLIGHT_MANUAL.md`](SOURCE_HIGHLIGHT_MANUAL.md).
+That operator walk is still outstanding.
+
 ## R-103 song-structure scaffold (2026-12-18)
 
 `:StrdlScaffold` and `<leader>sC` are thin wrappers over `strdl.scaffold()`

@@ -387,9 +387,11 @@ end
 -- Filters to active notes with resolvable ranges, maps each to the sounding
 -- mini-notation token through `source_map`, chooses the earliest onset on ties
 -- and caps entries at `max_entries`. Replaces the provider's decorations in the
--- resolved buffer, clearing them when nothing is active. An identical set of
--- entries is not reapplied, so a token that keeps sounding does not flicker
--- between polls.
+-- resolved buffer, clearing them when nothing is active. An empty batch clears
+-- the cached event/playhead state as well, so the tick loop cannot reapply a
+-- stale mark between polls; a playhead stranded outside a new event window is
+-- rebased. An identical set of entries is not reapplied, so a token that keeps
+-- sounding does not flicker between polls.
 ---@param batch table Batch of pattern events from the helper.
 ---@return number Number of decoration entries applied.
 ---@note Side effect: applies or clears decorations; mutates tracked entries
@@ -419,12 +421,34 @@ function M.ingest(batch)
     else
       state.playhead = normalized.time
     end
+    -- A sparse batch can leave the playhead outside the new event window; the
+    -- <2 correction guard above cannot recover from that. Rebase explicitly so
+    -- the cached events and the interpolated playhead stay consistent.
+    local min_begin, max_end
+    for _, item in ipairs(normalized.events) do
+      if type(item.begin) == 'number' then
+        local finish = type(item['end']) == 'number' and item['end'] or item.begin
+        min_begin = min_begin and math.min(min_begin, item.begin) or item.begin
+        max_end = max_end and math.max(max_end, finish) or finish
+      end
+    end
+    if min_begin and type(state.playhead) == 'number'
+      and (state.playhead < min_begin or state.playhead > max_end) then
+      state.playhead = normalized.time
+    end
     state.cached_events = normalized.events
     state.batch_time = normalized.time
     state.batch_at = now
     state.playhead_at = now
     start_scheduler()
     return M.tick(now)
+  end
+  -- With no usable events there is nothing to interpolate. Clear the cached
+  -- batch and stop the scheduler as M.clear does, otherwise tick re-applies
+  -- stale marks between empty batches and the highlight flickers.
+  if #normalized.events == 0 then
+    M.clear()
+    return 0
   end
   local anchor = state.source_map.resolve({ bufnr = state.bufnr })
   if not anchor or not vim.api.nvim_buf_is_valid(anchor.bufnr) then
