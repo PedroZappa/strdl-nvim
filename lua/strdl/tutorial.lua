@@ -100,6 +100,7 @@ M.sections = {
       { ':StrdlSamples [filter]', 'browse local samples' },
       { ':StrdlReference [filter]', 'search offline reference' },
       { ':StrdlMetadata / <leader>sM', 'add/update @strdl header' },
+      { ':StrdlScaffold / <leader>sC', 'insert song scaffold' },
       { ':StrdlSidebar [arg] / <leader>sb', 'toggle/focus; arg: section or word' },
       { '?', 'sidebar key list (in the sidebar)' },
     },

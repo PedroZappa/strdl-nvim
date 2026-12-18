@@ -1,0 +1,10 @@
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:29:53.067Z","case_id":"S001-insert","title":"command inserts the template at the cursor","tier":"T1","status":"pass"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:30:15.187Z","case_id":"S002-undo","title":"one undo removes the entire template","tier":"T1","status":"pass"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:31:24.037Z","case_id":"S003-refusal","title":"non-Strudel buffer is refused","tier":"T1","status":"fail","note":"there was no non-modal warning displayed"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:31:57.963Z","case_id":"S004-keymap","title":"leader sC performs the same insert","tier":"T1","status":"fail","note":"there is problem in the testing nvim enviroment wher ther is no leader commands available"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:32:48.727Z","case_id":"S010-section-eval","status":"note","note":"on this file only the first line has extmarks going throough the mini notation strings"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:32:50.243Z","case_id":"S010-section-eval","title":"one section evaluates on its own","tier":"T2","status":"pass"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:34:45.706Z","case_id":"S011-arrange","status":"note","note":"disregard my previous note, the rendering of the extmarks ir right, because each line should be highlighted when its respective section is being played"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:34:47.261Z","case_id":"S011-arrange","title":"whole-buffer arrange plays four sections in order","tier":"T2","status":"pass"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:36:45.327Z","case_id":"S020-edit-reeval","status":"note","note":"sometimes the extmarks seem to only be highlighting and playing half of the loop, maybe this is worth looking into"}
+{"version":"strdl/scaffold-wizard/1","at":"2026-12-18T10:36:46.735Z","case_id":"S020-edit-reeval","title":"hand edits and repeated re-evaluation stay stable","tier":"STRESS","status":"pass"}

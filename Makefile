@@ -45,7 +45,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual extmarks-wizard \
 	multi-call-wizard pianoroll-parity \
-	pitchwheel-parity animate-parity \
+	pitchwheel-parity animate-parity real-scaffold scaffold-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
 	real-engine-inline real-native-img real-audio-consent real-export-wav \
@@ -210,6 +210,14 @@ real-engine-hydra: ## Opt-in real Hydra capture verification; never part of chec
 real-engine-inline: ## Opt-in real inline visual verification; never part of check or verify
 	@echo "$(YEL)Running opt-in real inline visual verification...$(D)"
 	@STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs
+
+real-scaffold: ## Opt-in real-engine scaffold evaluation check; never part of check or verify
+	@echo "$(YEL)Running opt-in real scaffold verification...$(D)"
+	@STRDL_REAL_ENGINE=1 node tests/integration/real_scaffold.mjs
+
+scaffold-wizard: ## Opt-in human scaffold walk; never part of check or verify
+	@echo "$(YEL)Starting opt-in scaffold wizard...$(D)"
+	@node scripts/scaffold-wizard.mjs --run
 
 real-native-img: ## Opt-in Neovim 0.13 vim.ui.img contract check; never part of check or verify
 	@echo "$(YEL)Running opt-in native image check...$(D)"

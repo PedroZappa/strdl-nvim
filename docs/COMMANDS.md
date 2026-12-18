@@ -6,9 +6,9 @@
 
 ## 1. Scope and sources of truth
 
-- **Implemented surface:** 39 `:Strdl*` user commands, all defined in
+- **Implemented surface:** 40 `:Strdl*` user commands, all defined in
   [`lua/strdl/commands.lua`](../lua/strdl/commands.lua). A local headless
-  enumeration matched the 39 definitions exactly.
+  enumeration matched the 40 definitions exactly.
 - **Canonical command contract:**
   [`docs/PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5 (command registry and eval
   policy) and the API mapping table in that section.
@@ -117,6 +117,7 @@ print image-only guidance.
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
 | `:StrdlMetadata` | Insert or update the bounded `// @strdl title\|tags\|description` header in the current Strudel buffer in one undo step. Prompts with existing values as defaults; cancel changes nothing; unsafe or non-Strudel buffers are refused. Never evaluates (R-102). | `metadata()` | Convenience |
+| `:StrdlScaffold` | Insert a fixed `intro` / `verse` / `chorus` / `outro` scaffold plus one `arrange` timeline at the cursor in one undo step. No prompt, evaluation or session start; the template is edited by hand (R-103). | `scaffold()` | Convenience |
 | `:StrdlRestartLsp` | Disable and re-enable the built-in `strudel_lsp` config without changing the server contract. | `restart_lsp()` | Contract |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Change how strdl diagnostics are **displayed** only; never changes server settings or stops the server. | `diagnostics(action)` | Contract |
 

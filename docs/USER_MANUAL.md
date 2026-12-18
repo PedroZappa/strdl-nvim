@@ -720,6 +720,15 @@ header in one undo step: the prompts are prefilled from existing values, an
 empty `tags` or `description` is omitted, cancellation changes nothing, and no
 code is evaluated.
 
+For a multi-section composition, `:StrdlScaffold` or `<leader>sC` inserts a
+fixed template at the cursor in one undo step: four named top-level sections
+(`intro`, `verse`, `chorus`, `outro`) with placeholder note patterns and one
+`arrange([cycles, section], ...)` call for whole-buffer playback. Each section
+stays evaluable on its own, but fragment evaluation does not hush the previous
+set; use `:StrdlHush` when switching sections by hand. The insert never
+evaluates, grants consent or starts a session, and the numbers and bodies are
+plain text you edit in the buffer.
+
 Two shipped entries load official sample maps from URLs; they are tagged
 `network` and say so in their descriptions. Picking never fetches or evaluates
 anything, but evaluating one of those patterns needs network access. The other
@@ -1249,6 +1258,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlInfo` | Show buffer, parser, LSP, runtime, and visual state in the read-only `strdl://info` scratch buffer |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer` |
 | `:StrdlMetadata` | Insert or update the `@strdl` metadata header in the current buffer |
+| `:StrdlScaffold` | Insert an intro/verse/chorus/outro `arrange` scaffold at the cursor |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
@@ -1288,6 +1298,7 @@ The complete, authoritative default schema and migration notes are in
 | Normal | `<leader>sv` | Toggle visuals |
 | Normal | `<leader>sn` | Browse snippets |
 | Normal | `<leader>sM` | Add or update the `@strdl` metadata header |
+| Normal | `<leader>sC` | Insert the song-structure scaffold |
 | Normal | `<leader>sb` | Open and focus the sidebar |
 | Normal | `K` / `<leader>sh` | Hover (standard key / alias) |
 | `gd` | Go to definition |

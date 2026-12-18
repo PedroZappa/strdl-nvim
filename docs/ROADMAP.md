@@ -15,7 +15,9 @@ criteria. It is a living document; completed work is archived.
   recorded deferrals.
 - [`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md) holds
   the completed, superseded and released records from the v1.0.0 readiness
-  cycle. Nothing in either archive is reopened by this document.
+  cycle; [`ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md) holds records
+  closed later in post-v1.0.0 work. Nothing in any archive is reopened by this
+  document.
 
 Do not move roadmap items into the implementation plan or duplicate roadmap
 detail in `SPEC.md`. Completed items go to `CHANGELOG.md` and
@@ -555,78 +557,6 @@ work above.
     `git diff --check` green, record limits, and mark R-101 `Done` only after
     the exit criteria are met.
 
-#### R-103 — `:StrdlScaffold` song-structure template command
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; planned for `v1.2.0`). Operator
-  decision 2026-12-17 set the design: a hybrid `arrange` timeline plus
-  individually evaluable sections, a fixed template edited by hand in the
-  buffer. Operator decision 2026-12-18 authorizes implementation for `v1.2.0`.
-- **Problem:** a multi-section composition requires recreating top-level
-  pattern declarations and section boundaries by hand. The existing scopes can
-  evaluate a chosen section, but fragment eval uses `should_hush = false`, so
-  successive manual evals layer rather than replace; a timed sequence of
-  sections has to be built from scratch every time.
-- **Outcome:** an explicit, undoable buffer edit that inserts a bounded
-  scaffold: named top-level sections (`intro`, `verse`, `chorus`, `outro`)
-  with placeholder pattern bodies, plus one upstream
-  `arrange([cycles, section], ...)` call with editable cycle counts (e.g.
-  `arrange([4, intro], [8, verse], [8, chorus], [4, outro])`). One whole-buffer
-  eval plays the sections in cycle order; each section stays evaluable on its
-  own via `<leader>se` / `:StrdlEval node|line|selection` for live jamming. No
-  automatic evaluation, consent grant, config key, dependency or protocol
-  change.
-- **Depends on:** the `arrange` entry in the pinned offline reference
-  (`lua/strdl/data/reference.json`, source `pattern/pattern.mjs`) and the eval
-  policy in [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5 (`buffer` →
-  `should_hush = true`, fragments → `false` with top-level declarations
-  prepended). Follows the R-102 command/keymap shape; deliberately does not
-  read or write `@strdl` metadata. No ADR is needed: this inserts valid
-  Strudel source and adds no API. A future channel/transition design would
-  need an ADR and real-engine evidence.
-- **Design boundary (explored and rejected here):** `d1` / `d2` channel
-  switching and a `transition` method are not in the pinned offline reference;
-  the `Pattern#set` entry is a field-override combinator (`a.set(b)`), not a
-  channel setter. A channel-based scaffold is therefore out of scope for this
-  item and must not be documented as working.
-- **Exit criteria:**
-  - `:StrdlScaffold` is a thin wrapper over `strdl.scaffold(opts)`; `<leader>sC`
-    calls the same API and is skipped when already bound. Inserting the
-    template never evaluates, never requests consent and never starts a set.
-  - The command inserts a fixed, bounded template at the cursor in one undo
-    step: four named top-level sections with placeholder bodies and an
-    `arrange` block whose cycle counts are plain editable numbers. No prompt;
-    a non-Strudel buffer is refused with a non-modal notice.
-  - A deterministic safety/parse check proves the template is valid, bounded
-    Strudel source at the pins. An opt-in real-engine check records that one
-    whole-buffer eval schedules the four sections in cycle order; failure is
-    recorded as a limitation rather than claimed as support.
-  - Docs state the layering boundary: fragment eval keeps `should_hush = false`,
-    so evaluating single sections in sequence stacks them and manual switching
-    needs `:StrdlHush`; the `arrange` block is the single-eval timeline.
-  - Failures-first specs cover insertion, one-step undo, keymap conflict, the
-    non-Strudel refusal, template bounds and the absence of evaluation;
-    `NO_COLOR=1 make verify` and `git diff --check` stay green.
-  - [`COMMANDS.md`](COMMANDS.md), [`USER_MANUAL.md`](USER_MANUAL.md),
-    [`doc/strdl.txt`](../doc/strdl.txt) and the command table in
-    [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) record the command and mapping;
-    the opt-in result is recorded in [`TEST_PLAN.md`](TEST_PLAN.md). No opt-in
-    command enters the required gate.
-- **Evidence/owner:** [`reference.json`](../lua/strdl/data/reference.json)
-  (`arrange`), [`lua/strdl/eval.lua`](../lua/strdl/eval.lua) (fragment
-  composition), [`lua/strdl/commands.lua`](../lua/strdl/commands.lua),
-  [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua),
-  [`TEST_PLAN.md`](TEST_PLAN.md).
-- Sub-items:
-  - [ ] **Agent** — Record the template shape and its parse/safety proof, then
-    add the API, command and `<leader>sC` mapping with failures-first specs;
-    keep `NO_COLOR=1 make verify` and `git diff --check` green.
-  - [ ] **Agent** — Update the command/keymap docs and the section-layering
-    note in the same change; keep the channel/transition rejection explicit.
-  - [ ] **Operator** — Run the opt-in real-engine check at the pins and walk
-    the scaffold in a real `.strudel` buffer; record the verdict or an explicit
-    limitation in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Agent** — Mark R-103 `Done` only after that evidence exists.
-
 #### R-106 — Joint-pianoroll colour and source-mark parity
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
@@ -802,6 +732,43 @@ work above.
   [`runtime-helper/package-lock.json`](../runtime-helper/package-lock.json),
   [`RELEASE.md`](RELEASE.md) compatibility pins, ADR-0025.
 
+#### R-114 — Source-highlight stability under long arrange timelines
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
+- **Problem:** an operator reported during the R-103 stress walk that source
+  extmarks sometimes highlight only part of an `arrange` loop and flicker
+  instead of lasting a note's full duration. The hidden page emits a four-cycle
+  event window (`cycle - 2` .. `cycle + 2`) capped at 256 events; Lua caches one
+  batch and advances a 30 fps playhead from an estimated `cps`, keeping a mark
+  until the next onset rather than until note end. A headless helper run
+  produced only one batch because capture pauses for hidden streams, so the
+  root cause is not yet confirmed.
+- **Outcome:** a reproducible diagnosis and, if warranted, a bounded fix that
+  keeps source marks stable for the full sounding duration of notes in long
+  `arrange` timelines without adding protocol traffic or dependencies.
+- **Depends on:** the existing native pattern-event feed and
+  [`source_highlight.lua`](../lua/strdl/visual/source_highlight.lua); ADR-0045
+  and ADR-0046 (source highlight presentation), ADR-0028 (advisory budgets).
+  No new dependency, config key, protocol version or fps default is authorized.
+- **Exit criteria:**
+  - An opt-in reproducer uses a visible native stream so pattern batches arrive
+    continuously, and records the observed mark durations for a long `arrange`
+    timeline.
+  - The diagnosis identifies whether the cause is the four-cycle event window,
+    batch sparsity, `cps` estimation, or the onset-only selection rule; an
+    unconfirmed hypothesis is not treated as a fix.
+  - If a fix is made, failures-first specs cover stable mark duration, no
+    flicker on repeated evaluation and unchanged behavior for short patterns;
+    `NO_COLOR=1 make verify` and `git diff --check` stay green.
+  - Results and any explicit limitation are recorded in
+    [`TEST_PLAN.md`](TEST_PLAN.md).
+- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md) R-103 notes,
+  [`runtime-helper/public/index.html`](../runtime-helper/public/index.html)
+  (`patternEvents`),
+  [`source_highlight.lua`](../lua/strdl/visual/source_highlight.lua),
+  [`current_token.lua`](../lua/strdl/visual/current_token.lua),
+  [`SCAFFOLD_MANUAL.md`](SCAFFOLD_MANUAL.md).
+
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
@@ -810,11 +777,13 @@ installer release are preserved in
 [`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md).
 Earlier records (R-01–R-60) are in
 [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
-Nothing in either archive is reopened by this document.
+Post-v1.0.0 records closed on 2026-12-18, including R-103, are in
+[`docs/archive/ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md).
+Nothing in any archive is reopened by this document.
 
 ## How to add an item
 
-1. Give it an ID (`R-NN`, starting after R-113), priority, status, problem,
+1. Give it an ID (`R-NN`, starting after R-114), priority, status, problem,
    outcome, dependencies, and exit criteria, with `- [ ]` on the status line.
 2. Link the ADR or test evidence that justifies it; keep detail in the owning
    document instead of duplicating it here.

@@ -35,6 +35,7 @@ local lsp = require('strdl.lsp')
 local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
 local metadata_mod = require('strdl.metadata')
+local scaffold_mod = require('strdl.scaffold')
 
 M.ui = ui
 M.snippets = snippets
@@ -822,6 +823,25 @@ end
 ---@see strdl.metadata.prompt
 function M.metadata(opts, callback)
   return metadata_mod.prompt(opts, callback)
+end
+
+--- Insert a fixed song-structure scaffold in a Strudel buffer.
+--
+--- Thin wrapper over `strdl.scaffold.apply`. There is no prompt: the template
+--- is edited by hand in the buffer. `opts.row` selects a zero-based insertion
+--- row; without it the current cursor row is used. Completion is delivered
+--- through `callback(err, result)` when supplied.
+---@param opts table|nil Options forwarded to `strdl.scaffold.apply`.
+---@param callback callback|nil Called as `(err, result)` after insertion.
+---@return table|nil Result when no callback is supplied, otherwise nil.
+---@see strdl.scaffold.apply
+function M.scaffold(opts, callback)
+  local result, err = scaffold_mod.apply(opts and opts.bufnr or vim.api.nvim_get_current_buf(), opts)
+  if type(callback) == 'function' then
+    callback(err, result)
+    return nil
+  end
+  return result, err
 end
 
 return M

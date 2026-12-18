@@ -2905,6 +2905,85 @@ tree passed required CI in PR runs `50177993382` and `50178061002`. Tag
 `v1.1.1` was created at `f93e73d`, pushed, and published as a GitHub release on
 2026-12-18 after those runs; each step had explicit operator approval.
 
+## R-103 song-structure scaffold (2026-12-18)
+
+`:StrdlScaffold` and `<leader>sC` are thin wrappers over `strdl.scaffold()`
+(`lua/strdl/scaffold.lua`). The fixed template declares four top-level
+sections with placeholder note patterns and one `arrange([cycles, section],
+...)` timeline. It is inserted at the cursor in one `nvim_buf_set_lines` call,
+so it is one undo step; validation bounds the shape to 11 lines, 1024 bytes,
+allowlisted section names and cycle counts of 1–64. No prompt, evaluation,
+consent grant or session start is involved.
+
+Recorded agent verification:
+
+- `NO_COLOR=1 sh tests/run.sh tests/unit/scaffold_spec.lua tests/unit/lsp_spec.lua`
+  — 280 passed, 0 failed across 280 checks and 3/3 specs. The new spec first
+  failed three checks (a literal-pattern assertion, an unbounded extra line,
+  and an incorrect empty-buffer expectation); all were corrected in the code
+  and spec before the green run.
+- `tests/unit/scaffold_spec.lua` covers template validation and rejection of
+  malformed section bodies, cycle counts, tails and extra lines; insertion at
+  the cursor with original source preserved, one-step undo and zero
+  `StrdlEvalPre` events; invalid-buffer and non-Strudel refusals; the command,
+  API and `<leader>sC` mapping; and overriding an occupied `<leader>sC`.
+- Headless command enumeration is now 40 commands, matching
+  `docs/COMMANDS.md`; the keymap spec expects 19 core mappings including
+  `<leader>sC`, and the tutorial cheatsheet covers both new surfaces.
+- Final `NO_COLOR=1 make check`: 866 passed, 0 failed across 866 checks and
+  60/60 specs; documentation coverage (264 files), JavaScript types, Markdown
+  width and whitespace clean; `git diff --check` clean.
+- `CHROMIUM_PATH=/usr/bin/chromium make real-scaffold` (opt-in,
+  `STRDL_REAL_ENGINE=1`): the committed `tests/fixtures/scaffold/basic.strudel`
+  fixture, generated from the module template, evaluated in the hidden engine
+  with `autostart: false` and produced 4 pattern events with no `eval_error`.
+  `tests/unit/scaffold_spec.lua` asserts the fixture matches `scaffold.lines()`.
+
+The human boundary is owned by the opt-in `make scaffold-wizard` walk: seven
+cases across buffer edits, runtime playback and an edit/re-eval stress tier,
+with a versioned JSONL handoff. Its procedure, response protocol and triage are
+in [`SCAFFOLD_MANUAL.md`](SCAFFOLD_MANUAL.md), and its catalog is gated by
+`tests/helper/scaffold-wizard.test.mjs`.
+
+Operator handoff
+`tests/fixtures/scaffold-wizard/results/2026-12-18T10-27-45-915Z.jsonl`
+recorded 5 pass, 2 fail, 3 note. Triage on 2026-12-18:
+
+- `S001-insert`, `S002-undo`, `S010-section-eval`, `S011-arrange` and
+  `S020-edit-reeval` were executed by the operator and passed.
+- `S003-refusal` was a real defect: the command reported no non-modal warning
+  when invoked in a non-Strudel buffer. `strdl.scaffold.apply` now emits a WARN
+  notice on `invalid_bufnr` and `not_strudel`; `scaffold_spec.lua` asserts both
+  warnings, and `NO_COLOR=1 make check` is green at 873/873. A focused
+  operator rerun in
+  `tests/fixtures/scaffold-wizard/results/2026-12-18T10-40-02-050Z.jsonl`
+  recorded `S003-refusal` as `pass`, closing this defect.
+- `S004-keymap` initially failed with a note that the test Neovim environment
+  had no leader commands available. `scripts/visual-session.sh` now sets
+  `mapleader` to Space in controlled sessions, with a guarded regression test.
+  A focused rerun in
+  `tests/fixtures/scaffold-wizard/results/2026-12-18T10-59-27-660Z.jsonl`
+  recorded `S004-keymap` as `pass` using Space, s, C. The original operator log
+  was not rewritten.
+- Notes: the earlier `S010` extmark observation was withdrawn by the operator
+  in a later `S011` note. The `S020` note and the follow-up report that extmarks
+  flicker instead of lasting a note's full duration are recorded as unresolved
+  observations, not failures. Source inspection found the hidden page emits a
+  four-cycle event window (`cycle - 2` .. `cycle + 2`) and Lua caches one batch,
+  interpolating the playhead at 30 fps from an estimated `cps`; a long `arrange`
+  timeline and sparse batches are a plausible cause. A headless helper run
+  produced one batch because capture pauses when the stream is hidden, so this
+  is a hypothesis, not a confirmed root cause. Investigation is owned by
+  [R-114](ROADMAP.md#r-114--source-highlight-stability-under-long-arrange-timelines).
+
+No opt-in browser, LSP server, network or install step entered `make check`,
+`make verify` or CI. The real-engine check is recorded above. With S003 and
+S004 closed, all seven wizard cases passed and R-103's exit criteria are met;
+the item is `Done` and archived in
+[`ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md). The extmark
+observation is tracked separately by R-114 and does not block the scaffold
+contract.
+
 ## Definition of done for test coverage
 
 Checked items are covered by local deterministic gates in the current tree.

@@ -52,7 +52,7 @@ local api_names = {
   'install_runtime',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
-  'checkhealth', 'on_filetype', 'metadata',
+  'checkhealth', 'on_filetype', 'metadata', 'scaffold',
 }
 for _, name in ipairs(api_names) do
   M[name] = api[name]

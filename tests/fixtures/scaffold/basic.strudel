@@ -1,0 +1,11 @@
+const intro = note("<c4 e4 g4 b4>").sound("sine")
+const verse = note("<c4 d4 e4 g4>*2").sound("triangle")
+const chorus = note("<g4 b4 d5 e5>").sound("sawtooth").gain(0.6)
+const outro = note("<c4 g3 e4 c4>").sound("sine").gain(0.7)
+
+arrange(
+  [4, intro],
+  [8, verse],
+  [8, chorus],
+  [4, outro]
+)

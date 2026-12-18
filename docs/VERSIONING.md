@@ -93,7 +93,7 @@ a later version if its walk or decision is not recorded in time.
 | `v1.0.2` | patch | visual parity | R-106 | Real capture and operator verdict; no stable-surface change |
 | `v1.1.0` | minor | helper installer | R-107 | Published 2026-12-17; CI green in run 50118389859 |
 | `v1.1.1` | patch | hidden-runtime browser discovery | post-v1.1.0 fix | Required CI at the release commit; see `RELEASE.md` |
-| `v1.2.0` | minor | editor commands | R-102, R-103 | Next release: R-102 Done after operator walk 2026-12-18; R-103 implementation authorized |
+| `v1.2.0` | minor | editor commands | R-102, R-103 | Next release: both Done after operator walks 2026-12-18; awaiting release |
 | `v1.3.0` | minor | export and sidebar | R-94, R-79 | R-94 depends on R-79 evidence; sidebar manual wizard verdict |
 | `v1.4.0` | minor | I/O and control surfaces | R-96, R-99, R-100, R-97, R-101 | ADRs and operator decisions for capture/input; some may slip |
 | `v1.5.0` | minor | visual sources | R-108, R-95 | R-108 gates R-95; ADR-0057/0058/0059 accepted 2026-12-18; PoC and baseline still owed |
@@ -138,7 +138,7 @@ included in the published `v1.1.0` or `v1.1.1` changelog sections. The operator
 decision is to ship it in `v1.2.0` after the walk, together with R-103. It is
 not closed into the `v1.0.0` records and no completed release is rewritten.
 
-R-109–R-113 are recorded as unassigned P2 proposals. Assign a planned version
+R-109–R-114 are recorded as unassigned P2 proposals. Assign a planned version
 by operator decision before implementation; none authorizes a dependency
 install, pin change or protocol bump on its own.
 

@@ -76,7 +76,10 @@ export default [
       assert.ok(source.includes('autostart = false'), 'the opening eval never starts a set');
       assert.ok(source.includes('if not grant_audio then'), 'a no-grant path exists');
 
+      assert.ok(source.includes("vim.g.mapleader = ' '"), 'launcher configures a Space leader');
       const init = generated_init('1');
+      assert.ok(init.includes("vim.g.mapleader = ' '"), 'generated init uses Space as <leader>');
+      assert.ok(init.includes('<leader> is Space'), 'welcome message names the leader');
       assert.ok(init.includes('local grant_audio = "1" == "1"'), 'default enables the grant');
       assert.ok(init.includes('strdl.grant_autoplay(function(audio_err)'), 'grant runs after start');
       assert.ok(init.includes('STRDL_VISUAL_AUDIO=0 opts out'), 'help documents the opt-out');

@@ -106,14 +106,17 @@ set it themselves.
 
 ## Opt-in interactive checks
 
-The interactive wizards — `make sidebar-manual`, `make visual-matrix`, the
-widget parity walks, and the audio and external-I/O checks — are operator
+The interactive wizards — `make sidebar-manual`, `make visual-matrix`,
+`make scaffold-wizard`, the widget parity walks, and the audio and
+external-I/O checks — are operator
 checks owned by [TEST_PLAN.md](TEST_PLAN.md) and their `docs/*_MANUAL.md`
 procedures. They record human verdicts locally and never gate CI.
 
 Integration scripts under `tests/integration/` are opt-in
 (`STRDL_REAL_ENGINE`, `STRDL_REAL_LSP`, `STRDL_REAL_TELESCOPE`,
-`STRDL_ABI_CHECK`) and never run in the required gate. Pixel-level visual
+`STRDL_ABI_CHECK`) and never run in the required gate. `make real-scaffold`
+evaluates the committed scaffold fixture in the hidden engine and checks that
+it produces pattern events with no evaluation error. Pixel-level visual
 correctness lives in these checks; the deterministic gate does not verify real
 frames or terminal rendering.
 

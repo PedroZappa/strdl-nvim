@@ -126,6 +126,12 @@ function M.setup(api)
     api.metadata()
   end, { nargs = 0, desc = 'Add or update the @strdl metadata header in this Strudel buffer' })
 
+  --- Insert a fixed song-structure scaffold in the current Strudel buffer.
+  ---@note Proxies `api.scaffold()` with no arguments.
+  define('StrdlScaffold', function()
+    api.scaffold()
+  end, { nargs = 0, desc = 'Insert an intro/verse/chorus/outro scaffold in this Strudel buffer' })
+
   --- Toggle the sidebar, switch a section tab, or show a reference word.
   --
   -- A recognized section opens and focuses that tab; other arguments are shown

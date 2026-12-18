@@ -784,6 +784,7 @@ canonical surface contract.
 ```text
 :StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection in bufnr (default current).
 :StrdlMetadata                      Insert or update the @strdl metadata header in the current buffer.
+:StrdlScaffold                      Insert the fixed song-structure scaffold at the cursor in the current buffer.
 :StrdlEnableAudio                   Grant per-session autoplay consent.
 :StrdlGo                            Enable visuals, start runtime, grant audio, evaluate the buffer.
 :StrdlStop                          Stop the scheduler.
@@ -830,6 +831,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | --- | --- |
 | `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })` |
 | `:StrdlMetadata` | `strdl.metadata()` |
+| `:StrdlScaffold` | `strdl.scaffold()` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
 | `:StrdlGo` | `strdl.go()` (visuals on, then `start()` → `grant_autoplay()` → `eval({ scope = 'buffer', bufnr = current })`) |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | `strdl.stop()` / `strdl.pause()` / `strdl.hush()` / `strdl.panic()` |
@@ -874,6 +876,7 @@ objects keep their own non-clobbering policy:
 | Normal | `<leader>sv` | `strdl.toggle_visual()` (toggles inline image frames) |
 | Normal | `<leader>sn` | `strdl.snippets.pick({ bufnr = <current> })` |
 | Normal | `<leader>sM` | `strdl.metadata()` — add or update the `@strdl` header; owns the key in a Strudel buffer |
+| Normal | `<leader>sC` | `strdl.scaffold()` — insert the fixed song scaffold; owns the key in a Strudel buffer |
 | Normal | `<leader>sb` | `strdl.sidebar.open()` then `strdl.sidebar.focus()` — open the sidebar, or refresh it when already open, and move the cursor into it |
 | Normal (capability-gated) | `K`, `gd` | Standard LSP hover and definition mappings added by the plugin |
 | Normal (capability-gated) | `<leader>sh`, `<leader>si`, `<leader>sr`, `<leader>sc` | Hover, signature help, rename, code action (aliases) |
