@@ -79,10 +79,7 @@ With lazy.nvim:
 ```lua
 {
   'PedroZappa/strdl-nvim',
-  -- ftdetect must run before FileType; do not lazy-load on FileType alone.
-  lazy = false,
-  -- lazy runs build on install and update. Helper deps are gitignored, so a
-  -- plain clone cannot start the hidden Chromium runtime.
+  lazy = false, -- ftdetect must run before FileType
   build = 'npm ci --prefix runtime-helper',
   opts = { config_version = 1 },
 }
@@ -100,87 +97,37 @@ use({
 })
 ```
 
-Manually: clone this repository into a directory on `runtimepath` and call
+Manually: clone onto `runtimepath` and call
 `require('strdl').setup({ config_version = 1 })`.
 
-Install the language server separately with
-`npm install --global strudel-lsp-server@1.5.0`, or run the opt-in
-`:StrdlBootstrap` command. It asks for confirmation, then installs the pinned
-server under `stdpath('data')/strdl/npm` plus the pinned parser, without
-touching global npm. An existing ABI 15 parser is detected automatically; to
-build the pinned one set `parser.auto_install = true` or call
-`require('strdl.ts').install()`. Nothing is downloaded or built during
-`setup()`, and audio still needs `:StrdlEnableAudio` each session.
+Install the language server with `:StrdlBootstrap` or
+`npm install --global strudel-lsp-server@1.5.0`. The `build`/`run` steps above
+install the optional runtime helper needed for audio and inline visuals;
+editing, LSP, and the sidebar work without it. Run `:checkhealth strdl` to
+verify.
 
-The `build` / `run` steps above install the hidden-runtime Node dependencies
-from `runtime-helper/package-lock.json` on install and update. Without them,
-run one command from the plugin directory: `npm ci --prefix runtime-helper`
-(or `make install-runtime` in a source checkout). `:StrdlBootstrap` covers only
-the language server and parser; it never installs helper dependencies. The
-hidden runtime also needs a local Chromium on `PATH`. Editing, Tree-sitter,
-LSP, the sidebar, and the offline reference work without any of it. Run
-`:checkhealth strdl` to see missing helper dependencies before the first set.
-From inside Neovim, `:StrdlInstallRuntime` runs that install after a
-confirmation showing the exact command; it never runs from `setup()` or the
-test gate. It is needed only for audio and inline visuals, not for editing or
-LSP.
-
-Installing from a source checkout (helper dependencies, vendored assets, help
-tags) and running the test suite are covered in
+Parser setup, helper assets, source checkouts, and the full first-time flow
+are in the
+[User Manual](docs/USER_MANUAL.md#3-installation-and-first-time-setup) and
 [Development and testing](docs/DEVELOPMENT.md).
 
 ## Quick start
 
-1. Run `:StrdlBootstrap` once on a fresh machine and confirm the prompt, or
-   install the LSP and parser manually as described above.
-2. Open a `.strudel` file and run `:checkhealth strdl` (`:StrdlHealth` is an
-   alias). Resolve any missing server, parser, helper, or Chromium item.
-3. Use `K` for hover, `gd` for definition, `grr` for references, and
-   `<C-x><C-o>` for omnifunc completion. These follow the conventional Neovim
-   LSP bindings; leader aliases such as `<leader>sh` remain available, and
-   mappings are added only where the server advertises support.
-4. Run `:StrdlStart` to start the helper and hidden Chromium. It reaches
-   `ready` **without audio**. `:StrdlConnect` attaches to a running helper (or
-   launches and owns one if none is running). With `runtime.reconnect = true`,
-   only an unexpected helper exit triggers bounded internal backoff and
-   reattachment.
-5. Run `:StrdlEnableAudio` when you want sound. By default no browser gesture
-   is simulated; `'prompt'` asks through `vim.ui.select` on first audio start.
-   Consent lasts for the current session only.
-6. Evaluate with `:StrdlEval` / `<leader>sE` (whole buffer) or `<leader>se`
-   (`auto`: selection, otherwise node, otherwise line). Stop with
-   `<leader>sS`; use `<leader>sH` or `:StrdlPanic` to cancel pending work, mute,
-   stop, and hush. Auto-eval is `refresh_only` by default and cannot start a
-   set.
-7. Inline visuals are off by default, so `:StrdlEval` is audio-only. Run
-   `:StrdlVisual on` (bare `:StrdlVisual` toggles, `:StrdlVisual off` disables
-   and clears images), then evaluate code containing a graphics call such as
-   `note("c4 e4")._pianoroll()`; the real canvas frame appears inline under the
-   evaluated line when `vim.ui.img` is configured. `<leader>sv` toggles the
-   same state. `:StrdlVisualStop`, `:StrdlVisualSummary`, and
-   `:StrdlVisualSnapshot` remain retired no-ops that only print guidance; there
-   is no text fallback. For a one-command first set, `:StrdlGo` enables visuals,
-   starts the runtime, grants audio, and evaluates the whole buffer in that
-   order; a failed stage stops the chain.
-8. Browse the bundled snippets adapted from the official Strudel docs with
-   `<leader>sn`, `:StrdlSnippets`, or
-   `:Telescope strdl snippets`; local files, network maps and sample snippets
-   with `:StrdlSamples [filter]` or `:Telescope strdl samples`. Picking never
-   evaluates or fetches. Add or update a `// @strdl title|tags|description`
-   header with `:StrdlMetadata` / `<leader>sM`; the edit is one undo step and
-   never evaluates.
-9. Open `:StrdlSidebar` (or `<leader>sb`) for the tabbed resource sidebar,
-   `:StrdlReference [filter]` to search the offline method reference, or
-   `:StrdlTutorial` for the command and shortcut cheatsheet (the sidebar's
-   Tutorial row shows it in a float). Bare `:Strdl` opens the dashboard and
-   `:StrdlPerf` shows advisory budgets and counters.
-10. Export explicitly with `:StrdlExportWav [path]`, `:StrdlExportPng [path]`,
-    or `:StrdlExportEvents [path]` after enabling the corresponding
-    `runtime.io.export` kind. OSC and WebMIDI are separate opt-ins via
-    `:StrdlConfigureOsc on [host] [port]` and `:StrdlConfigureMidi on`.
+1. Install as above, then run `:StrdlBootstrap` once on a fresh machine and
+   `:checkhealth strdl`.
+2. Open a `.strudel` file. Use `K` / `gd` / `grr` for LSP navigation and
+   `:StrdlEval` / `<leader>se` to evaluate; `:StrdlStop` stops.
+3. Run `:StrdlEnableAudio` for sound, or `:StrdlGo` to start the runtime, grant
+   audio, enable visuals, and evaluate in one command.
+4. Turn on visuals with `:StrdlVisual on` and evaluate a graphics call such as
+   `note("c4 e4")._pianoroll()`. Visuals are image-only via `vim.ui.img`.
+5. Explore `:StrdlSidebar`, `:StrdlSnippets`, `:StrdlSamples`, and
+   `:StrdlTutorial`. Add metadata with `:StrdlMetadata` or a song scaffold with
+   `:StrdlScaffold`.
 
-See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
-[`:help strdl.txt`](doc/strdl.txt) for the exhaustive reference.
+The [User Manual](docs/USER_MANUAL.md) covers consent rules, exports, I/O
+opt-ins, and the full workflow; [`:help strdl.txt`](doc/strdl.txt) is the
+exhaustive reference.
 
 ## Command summary
 
@@ -189,6 +136,7 @@ See the [User Manual](docs/USER_MANUAL.md) for a guided tour and
 | `:Strdl` / `:StrdlInfo` | Dashboard / combined status |
 | `:StrdlSidebar [section\|word]` / `:StrdlReference [filter]` | Tabbed resource sidebar / offline reference picker |
 | `:StrdlMetadata` | Add or update the `@strdl` title/tags/description header |
+| `:StrdlScaffold` | Insert an intro/verse/chorus/outro `arrange` scaffold |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer` (default: buffer) |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo / mute |
@@ -210,9 +158,10 @@ Default keymaps are leader-scoped (`<leader>s`): `<leader>se` (auto eval),
 `<leader>st` (prefill tempo), `<leader>sm` (mute), `<leader>sd` (diagnostics),
 `<leader>sa` (auto-eval), `<leader>ss` (start and grant audio), `<leader>sl`
 (start with audio and visuals), `<leader>sg` (`:StrdlGo`), `<leader>sv` (toggle
-visuals), `<leader>sn` (snippets), `<leader>sM` (metadata), and `<leader>sb`
-(sidebar). These are buffer-local and take precedence over conflicting mappings
-in a Strudel buffer; `ic` /`ac` text objects are opt-in and non-clobbering.
+visuals), `<leader>sn` (snippets), `<leader>sM` (metadata), `<leader>sC`
+(scaffold), and `<leader>sb` (sidebar). These are buffer-local and take
+precedence over conflicting mappings in a Strudel buffer; `ic` /`ac` text
+objects are opt-in and non-clobbering.
 Neovim's `gr*` family is left alone; `K` and `gd` are added only when the LSP
 advertises support, along with `grr`, `grn`, `gra`, `gO` and insert-mode
 `<C-s>`.

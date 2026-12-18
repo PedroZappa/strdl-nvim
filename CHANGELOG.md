@@ -3,6 +3,29 @@
 All notable changes to `strdl.nvim` are recorded here. `v0.1.0` was tagged and
 published on 2026-11-30 at release commit `e330338`.
 
+## [1.2.0] - 2026-12-18
+
+### Added
+
+- `:StrdlMetadata` / `<leader>sM` add or update the `// @strdl title|tags|
+  description` header in the current Strudel buffer (R-102). The command is a
+  thin wrapper over `strdl.metadata()`; values are bounded and single-line,
+  prompts are prefilled from existing values, empty optional keys are omitted,
+  a second invocation replaces the header in place, and cancelling changes
+  nothing. The whole edit is one undo step, never evaluates, and the generated
+  lines are accepted by the snippet parser. Regressions cover insert, update,
+  cancellation, sanitization, undo, no evaluation, and the command/keymap
+  surface. No config key, dependency or protocol change.
+- `:StrdlScaffold` / `<leader>sC` insert a fixed intro/verse/chorus/outro
+  template plus one `arrange` timeline at the cursor in one undo step (R-103).
+  The command is a thin wrapper over `strdl.scaffold()`, never prompts,
+  evaluates or starts a session, and refuses non-Strudel buffers with a
+  non-modal warning. Cycle counts and pattern bodies are edited by hand.
+  `make real-scaffold` evaluates the template in the hidden engine and
+  `make scaffold-wizard` walks seven operator cases with a versioned JSONL
+  handoff; controlled sessions use Space as `<leader>`. No config key,
+  dependency or protocol change.
+
 ## [1.1.1] - 2026-12-17
 
 ### Fixed
@@ -80,16 +103,6 @@ published on 2026-11-30 at release commit `e330338`.
   never fetches or evaluates; evaluating a network map row may fetch audio.
   Regressions cover merging, ordering, filters, trust-free loading and the
   `all:` picker spec. See ADR-0053.
-- `:StrdlMetadata` / `<leader>sM` add or update the `// @strdl title|tags|
-  description` header in the current Strudel buffer (R-102). The command is a
-  thin wrapper over `strdl.metadata()`; values are bounded and single-line,
-  prompts are prefilled from existing values, empty optional keys are omitted,
-  a second invocation replaces the header in place, and cancelling changes
-  nothing. The whole edit is one undo step, never evaluates, and the generated
-  lines are accepted by the snippet parser. Regressions cover insert, update,
-  cancellation, sanitization, undo, no evaluation, and the command/keymap
-  surface. No config key, dependency or protocol change.
-
 - An opt-in `make multi-call-wizard` walks 21 escalating cases where several
   inline graphics calls share one source line: chained and nested calls, mixed
   widget kinds, per-call options, stack and variable-backed calls,

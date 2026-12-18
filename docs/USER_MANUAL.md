@@ -102,6 +102,8 @@ lazy.nvim:
   'PedroZappa/strdl-nvim',
   -- ftdetect must run before FileType; do not lazy-load on FileType alone.
   lazy = false,
+  -- Installs the optional helper dependencies on install and update.
+  build = 'npm ci --prefix runtime-helper',
   opts = { config_version = 1 },
 }
 ```
@@ -111,6 +113,7 @@ packer.nvim:
 ```lua
 use({
   'PedroZappa/strdl-nvim',
+  run = 'npm ci --prefix runtime-helper',
   config = function()
     require('strdl').setup({ config_version = 1 })
   end,
