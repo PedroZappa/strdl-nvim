@@ -50,77 +50,6 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 - Linux and macOS first; Windows later/best-effort (ADR-0017).
 - AGPL-3.0 project; preserve upstream license provenance.
 
-## Outstanding work
-
-Only items whose exit criteria are not yet met are listed here. Their recorded
-validation evidence stays in [`TEST_PLAN.md`](TEST_PLAN.md). Completed records
-from the v1.0.0 readiness and v1.1.0 cycles are in
-[`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md); earlier
-records are in
-[`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
-
-#### R-102 — `:StrdlMetadata` command and `<leader>sM` shortcut
-
-- [ ] **Status:** In progress (P1, planned for `v1.2.0` by operator decision
-  2026-12-18). Requested by the operator on 2026-12-17 for v1.0.0 readiness.
-  The agent-side implementation and deterministic evidence are complete and
-  recorded in
-  [`TEST_PLAN.md`](TEST_PLAN.md#r-102-metadata-command-2026-12-17);
-  the operator buffer walk remains. This is an editor command over existing
-  data; it does not touch the runtime, protocol, consent or evaluation policy.
-- **Problem:** `.strudel` / `.strdl` files can carry the `title`, `tags` and
-  `description` keys that `lua/strdl/snippets.lua` already parses from
-  `// @strdl key: value` headers, but there is no editor command or shortcut to
-  add or update them. Users must know and type the dialect by hand, so songs
-  are not self-describing and their metadata is not visible to the snippet
-  picker without extra work.
-- **Outcome:** `:StrdlMetadata` and `<leader>sM` insert or update a bounded
-  `@strdl` header in the current buffer using the exact dialect the snippet
-  parser reads. Invocation is explicit and undoable, cancellation is a no-op,
-  and no evaluation, dependency, config key or protocol change is introduced.
-- **Depends on:** the snippet metadata parser in
-  [`lua/strdl/snippets.lua`](../lua/strdl/snippets.lua) (`METADATA_KEYS` and
-  `parse_lines`), and the thin-command/keymap contract in
-  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5. No ADR is needed: this is a
-  buffer edit behind an explicit command, not a runtime or contract change.
-- **Exit criteria:**
-  - `:StrdlMetadata` is a thin wrapper over `strdl.metadata(opts)`; `<leader>sM`
-    calls the same API and is skipped when already bound, like the other
-    `<leader>s*` mappings. No logic is duplicated in the command or keymap.
-  - In a Strudel buffer the command inserts a `title` / `tags` / `description`
-    header as `// @strdl key: value`; an empty optional value is omitted rather
-    than written as `key: `, which the snippet parser rejects. A second run
-    updates the existing values in place rather than appending a duplicate
-    header. Cancelling input changes nothing.
-  - Values are bounded and sanitized (no newlines or code injection); the whole
-    edit is one undo step; the cursor and Tree-sitter state are preserved;
-    nothing is evaluated. A non-Strudel buffer is refused with a non-modal
-    notice.
-  - A failures-first spec proves the resulting lines are accepted by the
-    snippet parser, and covers insert, update, idempotency, cancel,
-    sanitization, undo, an occupied `<leader>sM`, and the non-Strudel refusal.
-  - [`COMMANDS.md`](COMMANDS.md), [`USER_MANUAL.md`](USER_MANUAL.md),
-    [`doc/strdl.txt`](../doc/strdl.txt) and the command table in
-    [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) record the command and mapping.
-  - `NO_COLOR=1 make verify` and `git diff --check` are green; no opt-in real
-    browser, server, network or install step enters the required gate.
-- **Evidence/owner:** [`lua/strdl/snippets.lua`](../lua/strdl/snippets.lua),
-  [`lua/strdl/commands.lua`](../lua/strdl/commands.lua),
-  [`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua),
-  [`COMMANDS.md`](COMMANDS.md).
-- Sub-items:
-  - [x] **Agent** — Added `strdl.metadata(opts)`, the command wrapper, the
-    `<leader>sM` mapping (skipped when taken) and failures-first specs. Fixed
-    `has_buffer_map` to expand `<leader>` via `maparg` after the occupied-map
-    regression failed. Focused gate: 288 checks across 5 specs, 0 failures;
-    final `NO_COLOR=1 make verify`: 830/830 checks, 58/58 specs;
-    `git diff --check` clean.
-  - [x] **Agent** — Updated the command/keymap reference docs and the snippet
-    dialect note in the same change; headless enumeration confirms 39 commands.
-  - [ ] **Operator** — Confirm in a real `.strudel` buffer that the header is
-    inserted, updated in place and undoable, and that cancelling changes
-    nothing; record the walk in [`TEST_PLAN.md`](TEST_PLAN.md).
-
 ## Deferred work
 
 These items are explicitly out of scope until an operator reopens them. Their
@@ -738,11 +667,146 @@ work above.
   - [ ] **Agent** — record results in [`TEST_PLAN.md`](TEST_PLAN.md) and mark
         R-106 `Done` only afterwards.
 
+#### R-109 — LSP fact discoverability and offline reference enrichment
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
+- **Problem:** `strudel-lsp-server@1.5.0` already resolves offline runtime and
+  Hydra facts (`initHydra`, `H`, `o0`–`o3`, `setCps`, `s_polymeter`,
+  `_scope`, `_spectrum`) in completion, hover and signature help, but the user
+  docs never advertise them and do not warn that `gd` has no definition target
+  for runtime-injected names. Offline reference data lacks curated entries for
+  those names, so users without an LSP client get nothing.
+- **Outcome:** documented, discoverable LSP facts and provenance-tagged offline
+  reference entries, with an explicit go-to-definition caveat.
+- **Depends on:** the pinned LSP 1.5.0
+  ([ADR-0049](adr/0049-upgrade-lsp-pin-to-1.5.0.md)),
+  [ADR-0039](adr/0039-offline-strudel-reference-data.md) provenance rules and
+  the existing reference loader. No new dependency, network, config key,
+  protocol version or LSP capability negotiation.
+- **Exit criteria:**
+  - [`USER_MANUAL.md`](USER_MANUAL.md), [`doc/strdl.txt`](../doc/strdl.txt) and
+    the tutorial list representative runtime/Hydra names and state that
+    runtime-injected names have no definition target.
+  - [`reference.json`](../lua/strdl/data/reference.json) gains only entries
+    sourced from the LSP fact documents, each with recorded provenance; the
+    reference and documentation specs are updated in the same change.
+  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no required
+    gate contacts a network or installs anything.
+- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md),
+  [`doc/strdl.txt`](../doc/strdl.txt),
+  [`reference.json`](../lua/strdl/data/reference.json),
+  [ADR-0039](adr/0039-offline-strudel-reference-data.md).
+
+#### R-110 — Mini-notation node-aware evaluation and selection
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
+- **Problem:** evaluation can target a buffer, line, node or selection, but a
+  user cannot target an individual step or subsequence inside a mini-notation
+  string. The pinned grammar exposes `mini_step`, `mini_subsequence`,
+  `mini_euclidean` and related nodes that are not used for this purpose.
+- **Outcome:** a bounded way to select or evaluate a mini step/subsequence from
+  a Strudel buffer without mutating buffer text or adding query files.
+- **Depends on:** `tree-sitter-strudel@2.1.1`, the eval policy in
+  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5 and
+  [ADR-0024](adr/0024-v1-api-stability.md) if a new API is added.
+  No new `queries/strudel/*.scm` files, dependency, config key or consent
+  change.
+- **Exit criteria:**
+  - The current eval-range module is inspected and its coverage recorded before
+    any design is chosen.
+  - Failures-first specs prove step/subsequence targeting, refusal on malformed
+    or absent nodes, no buffer mutation, and unchanged hush/consent behavior.
+  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no real
+    browser, network or install enters the required gate.
+- **Evidence/owner:** [`lua/strdl/eval.lua`](../lua/strdl/eval.lua),
+  [`queries/strudel/highlights.scm`](../queries/strudel/highlights.scm),
+  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md), ADR-0024.
+
+#### R-111 — WAV export render knobs
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
+- **Problem:** the helper's `export.wav` accepts `cps`, `begin`, `end` and
+  `sample_rate`, but [`lua/strdl/export.lua`](../lua/strdl/export.lua) forwards
+  only `path`, `source`, `window` and `session`. Users cannot bound a render
+  window or control its sample rate from Neovim.
+- **Outcome:** validated, documented export options that pass through to the
+  existing helper without changing the protocol or the default-off I/O gates.
+- **Depends on:** [ADR-0019](adr/0019-capture-export-and-external-io.md),
+  [ADR-0024](adr/0024-v1-api-stability.md) for any additive API surface;
+  related to R-79 (real export evidence) and R-94 (sidebar export view).
+- **Exit criteria:**
+  - `strdl.export.wav` and `:StrdlExportWav` accept the four bounded options
+    and pass them through; invalid values are rejected with an actionable
+    non-modal error.
+  - Deterministic specs cover forwarding, bounds and defaults; the opt-in real
+    WAV check records a bounded render when available.
+  - No new dependency, protocol version, config key or automatic I/O; docs and
+    `NO_COLOR=1 make verify` stay green.
+- **Evidence/owner:**
+  [`runtime-helper/export.mjs`](../runtime-helper/export.mjs),
+  [`lua/strdl/export.lua`](../lua/strdl/export.lua),
+  [`COMMANDS.md`](COMMANDS.md).
+
+#### R-112 — Transport and clock introspection API
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
+- **Problem:** the offline reference documents `getClockTime`, `getCps`,
+  `getIsStarted` and `getPattern`, but Neovim has no read-only API to inspect
+  transport or current pattern state beyond `:StrdlTempo`, `:StrdlInfo` and
+  `:StrdlPerf`.
+- **Outcome:** a read-only clock/pattern introspection surface for status lines
+  and scripts, with no playback control, consent grant or evaluation change.
+- **Depends on:** the existing helper status contract,
+  [ADR-0024](adr/0024-v1-api-stability.md) and
+  [ADR-0026](adr/0026-privacy-and-security-boundaries.md).
+  No new protocol version, dependency, network or config key.
+- **Exit criteria:**
+  - Lua and helper contract specs define the exact fields, bounds and
+    unavailable-state values; the data stays local and non-modal.
+  - Any status/info surface addition is documented in
+    [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md),
+    [`USER_MANUAL.md`](USER_MANUAL.md) and
+    [`doc/strdl.txt`](../doc/strdl.txt).
+  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no new control
+    command is introduced by this item.
+- **Evidence/owner:** [`lua/strdl/api.lua`](../lua/strdl/api.lua),
+  [`runtime-helper/index.mjs`](../runtime-helper/index.mjs), ADR-0024.
+
+#### R-113 — Strudel 1.4.0 pin study
+
+- [ ] **Status:** Proposed (P2, post-v1.0.0; research only;
+  no upgrade approved).
+- **Problem:** upstream publishes `@strudel/web@1.4.0`, `@strudel/repl@1.4.0`,
+  `@strudel/draw@1.3.0`, `@strudel/hydra@1.3.0` and new packages such as
+  `@strudel/edo`, `@strudel/xen`, `@strudel/csound`, `@strudel/sampler`,
+  `@strudel/gamepad` and `@strudel/motion`. The plugin pins the earlier
+  versions and the behavioral delta could not be verified from primary
+  sources during the ecosystem sweep.
+- **Outcome:** sourced evidence and a documented decision on whether a future
+  opt-in pin refresh is worthwhile; this item itself authorizes no install,
+  vendor refresh or pin change.
+- **Depends on:** [ADR-0021](adr/0021-hydra-local-assets.md),
+  [ADR-0023](adr/0023-opt-in-tooling-bootstrap.md),
+  [ADR-0025](adr/0025-license-and-provenance-audit.md),
+  [ADR-0029](adr/0029-upgrade-language-tooling-pins.md) and explicit approval
+  for any dependency operation.
+- **Exit criteria:**
+  - A research document records authoritative version, license and behavioral
+    evidence and marks anything unverified as such.
+  - An impact matrix lists affected pins, assets, tests, docs and handshake
+    behavior; no pin is changed without a separate approved ADR/decision.
+  - Any proof of concept is opt-in and never part of `make check`,
+    `make verify` or CI; no network or install occurs from `setup()`.
+- **Evidence/owner:**
+  [`runtime-helper/package.json`](../runtime-helper/package.json),
+  [`runtime-helper/package-lock.json`](../runtime-helper/package-lock.json),
+  [`RELEASE.md`](RELEASE.md) compatibility pins, ADR-0025.
+
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
-(including R-75, archived here on 2026-12-18) and the v1.1.0 installer release
-are preserved in
+(including R-75 and R-102, archived here on 2026-12-18) and the v1.1.0
+installer release are preserved in
 [`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md).
 Earlier records (R-01–R-60) are in
 [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
@@ -750,7 +814,7 @@ Nothing in either archive is reopened by this document.
 
 ## How to add an item
 
-1. Give it an ID (`R-NN`, starting after R-108), priority, status, problem,
+1. Give it an ID (`R-NN`, starting after R-113), priority, status, problem,
    outcome, dependencies, and exit criteria, with `- [ ]` on the status line.
 2. Link the ADR or test evidence that justifies it; keep detail in the owning
    document instead of duplicating it here.

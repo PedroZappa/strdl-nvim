@@ -2834,11 +2834,25 @@ Recorded agent verification:
 - `node scripts/check-doc-comments.mjs` — 257 files clean. `git diff --check`
   clean.
 
-No opt-in browser, LSP server, network or install step entered `make check`,
-`make verify` or CI. The operator buffer walk in R-102 is still outstanding;
-this section records agent verification only. The "occupied `<leader>sM`
+Operator buffer walk (2026-12-18): `:StrdlMetadata` was run in a real
+`.strudel` buffer. The operator confirmed all five checks required by R-102:
+
+- Insert: three `// @strdl` comment lines were added, for example
+  `// @strdl title: Inline visual smoke pattern`,
+  `// @strdl tags: yo` and `// @strdl description: yo`.
+- Update in place: a second run changed the existing values without appending
+  a duplicate header.
+- One-step undo: one undo removed the whole edit.
+- Cancel is a no-op: cancelling input left the buffer unchanged.
+- Non-Strudel refusal: invoking outside a Strudel buffer refused with a
+  non-modal notice and made no edit.
+
+This is an operator-reported walk, not an automated test; no wizard or JSONL
+log exists for this item. No opt-in browser, LSP server, network or install
+step entered `make check`, `make verify` or CI. The "occupied `<leader>sM`
 surviving setup" statement above is historical: R-104 supersedes it, and an
-occupied `<leader>sM` is now replaced in a Strudel buffer.
+occupied `<leader>sM` is now replaced in a Strudel buffer. R-102's exit
+criteria are met; the record is archived and the change ships in `v1.2.0`.
 
 ## R-104 keymap precedence in Strudel buffers (2026-12-17)
 
