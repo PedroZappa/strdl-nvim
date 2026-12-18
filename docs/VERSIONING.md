@@ -93,20 +93,21 @@ a later version if its walk or decision is not recorded in time.
 | `v1.0.2` | patch | visual parity | R-106 | Real capture and operator verdict; no stable-surface change |
 | `v1.1.0` | minor | helper installer | R-107 | Published 2026-12-17; CI green in run 50118389859 |
 | `v1.1.1` | patch | hidden-runtime browser discovery | post-v1.1.0 fix | Required CI at the release commit; see `RELEASE.md` |
-| `v1.2.0` | minor | editor commands | R-103; R-102 if not reconciled | R-103 needs an operator walk; R-102 reconciliation still open |
+| `v1.2.0` | minor | editor commands | R-102, R-103 | Next release: R-102 operator walk and R-103 implementation authorized 2026-12-18 |
 | `v1.3.0` | minor | export and sidebar | R-94, R-79 | R-94 depends on R-79 evidence; sidebar manual wizard verdict |
 | `v1.4.0` | minor | I/O and control surfaces | R-96, R-99, R-100, R-97, R-101 | ADRs and operator decisions for capture/input; some may slip |
-| `v1.5.0` | minor | visual sources | R-95 | Needs a new ADR amending ADR-0041 and explicit approval |
+| `v1.5.0` | minor | visual sources | R-108, R-95 | R-108 gates R-95; ADR-0057/0058/0059 accepted 2026-12-18; PoC and baseline still owed |
 | deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
 
 R-107's contract is owned by
 [ADR-0056](adr/0056-in-editor-runtime-dependency-install.md) and its phased
 design by
 [`STRDL_INSTALL_RUNTIME_PLAN.md`](STRDL_INSTALL_RUNTIME_PLAN.md). ADR-0056 was
-Accepted on 2026-12-17; implementation is authorized under that plan. R-103
-and the unresolved R-102 reconciliation slipped from `v1.1.0` to `v1.2.0` on
-2026-12-17: `v1.1.0` is cut for the completed R-107 installer, while R-103 still
-needs an operator walk. Later themes moved up by one version.
+Accepted on 2026-12-17; implementation is authorized under that plan. R-102
+and R-103 are planned for `v1.2.0` by operator decision on 2026-12-18: R-102's
+agent work is complete and only its buffer walk remains; R-103 implementation
+is now authorized where the roadmap previously recorded design only. Later
+themes stay at `v1.3.0` and beyond.
 
 ### Deviation recorded 2026-12-17
 
@@ -123,18 +124,19 @@ R-101; R-100 depends on R-99; R-101 depends on R-99 and R-100; R-95 depends on
 R-79 and R-93 evidence. Independent items in the same theme may share a
 release, but no item is tagged before the items it depends on.
 
-R-95, R-97, R-100, and R-101 require a new ADR and an explicit operator
-decision before implementation. Until the decision is recorded, they are
-blocked, not merely proposed, and no release that contains them is cut.
+R-97, R-100, and R-101 require a new ADR and an explicit operator decision
+before implementation; until then they are blocked, not merely proposed, and
+no release containing them is cut. R-95's decision was recorded in ADR-0057,
+ADR-0058 and ADR-0059 on 2026-12-18, but R-108's proof of concept and
+performance baseline still gate implementation.
 
-### Reconciliation before `v1.1.0`
+### Reconciliation of R-102 (decided 2026-12-18)
 
-R-102's code is already in the `v1.0.0` tag range (commit `52282ff`), but
-CHANGELOG.md keeps its entry under `Unreleased` and ROADMAP.md still marks it
-`In progress` because the operator buffer walk is not recorded. Decide
-explicitly: close it into the `v1.0.0` records after the walk — recommended,
-since the code already shipped and no new tag is needed — or ship it as part of
-`v1.1.0`. An agent must not silently pick either path.
+R-102's code is already in the `v1.0.0` tag range (commit `52282ff`), but its
+operator buffer walk was not recorded, so it stayed `In progress` and was not
+included in the published `v1.1.0` or `v1.1.1` changelog sections. The operator
+decision is to ship it in `v1.2.0` after the walk, together with R-103. It is
+not closed into the `v1.0.0` records and no completed release is rewritten.
 
 ## Adding or moving a release
 

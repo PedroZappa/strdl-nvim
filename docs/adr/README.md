@@ -58,3 +58,6 @@
 | [0054](0054-typed-js-tooling.md) | Use TypeScript JSDoc checking with an advisory CI job | Accepted (2026-12-17); advisory only |
 | [0055](0055-pinned-shellcheck-dev-dependency.md) | Pin ShellCheck as an opt-in dev dependency | Accepted (2026-12-17) |
 | [0056](0056-in-editor-runtime-dependency-install.md) | In-editor installation for helper npm dependencies | Accepted (2026-12-17); implementation plan linked |
+| [0057](0057-hydra-inline-visual-source.md) | Hydra inline visual source | Accepted (2026-12-18); supersedes ADR-0041 no-Hydra-stream only |
+| [0058](0058-visual-frame-transport-and-image-lifecycle.md) | Visual frame transport and image lifecycle | Accepted (2026-12-18) |
+| [0059](0059-visual-config-and-command-surface.md) | Visual configuration and command surface | Accepted (2026-12-18) |

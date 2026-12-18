@@ -89,7 +89,7 @@ test.run('completed roadmap records are archived', function()
   local archive = read(root .. '/docs/archive/ROADMAP-2026-12-17.md')
   local roadmap = read(root .. '/docs/ROADMAP.md')
   for _, id in ipairs({
-    'R-85', 'R-72', 'R-73', 'R-74', 'R-76', 'R-77', 'R-78', 'R-80',
+    'R-85', 'R-72', 'R-73', 'R-74', 'R-75', 'R-76', 'R-77', 'R-78', 'R-80',
     'R-84', 'R-86', 'R-87', 'R-88', 'R-81', 'R-82', 'R-83', 'R-89',
     'R-90', 'R-92', 'R-93', 'R-104', 'R-105',
   }) do
@@ -97,7 +97,9 @@ test.run('completed roadmap records are archived', function()
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,
       id .. ' is not a live roadmap item')
   end
-  for _, id in ipairs({ 'R-75', 'R-102', 'R-91', 'R-79', 'R-103', 'R-106' }) do
+  for _, id in ipairs({
+    'R-102', 'R-91', 'R-79', 'R-108', 'R-95', 'R-103', 'R-106',
+  }) do
     test.ok(roadmap:find('#### ' .. id .. ' ', 1, true) ~= nil,
       id .. ' remains outstanding or deferred')
   end

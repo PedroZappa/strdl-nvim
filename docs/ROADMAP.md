@@ -50,65 +50,21 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 - Linux and macOS first; Windows later/best-effort (ADR-0017).
 - AGPL-3.0 project; preserve upstream license provenance.
 
-## Outstanding work — v1.0.0 readiness
+## Outstanding work
 
 Only items whose exit criteria are not yet met are listed here. Their recorded
 validation evidence stays in [`TEST_PLAN.md`](TEST_PLAN.md). Completed records
-from this cycle are in
-[`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md).
+from the v1.0.0 readiness and v1.1.0 cycles are in
+[`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md); earlier
+records are in
+[`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
 
-#### R-75 — Complete the v1.0.0 release artifacts
-
-- [x] **Status:** Done (P0, 2026-12-17). The `v1.0.0` changelog section, helptag
-  regeneration, deterministic gate (841/841 checks across 58 specs) and green
-  required CI at release commit `9ac5298` (run `50039003366`, attempt 2) are
-  recorded in [`TEST_PLAN.md`](TEST_PLAN.md) and [`RELEASE.md`](RELEASE.md).
-  The tag and GitHub release are published; no tag or push was automatic.
-- **Problem (at proposal time):** the release artifact checklist in
-  [`RELEASE.md`](RELEASE.md) was entirely unchecked, there was no `v1.0.0`
-  section in [`CHANGELOG.md`](../CHANGELOG.md), and `doc/tags` generation had
-  not been verified for the release artifact.
-- **Outcome:** an auditable release commit with every artifact and the green
-  evidence required by the published contract.
-- **Depends on:** R-72, R-73, R-74.
-- **Exit criteria:**
-  - `NO_COLOR=1 make verify` green on the release commit.
-  - `make docs-tags` and `make clean` run; `doc/tags` generates cleanly but is
-    gitignored and not shipped as a tracked release artifact.
-  - Required CI matrix green at that commit (R-72).
-  - `CHANGELOG.md` has a `v1.0.0` section with pins and known limitations.
-  - The `RELEASE.md` checklist is ticked and v1.0.0 gate items here are `Done`
-    with evidence.
-  - Tag created only after the above; no tag or push is performed without
-    explicit approval.
-- **Evidence/owner:** [`RELEASE.md`](RELEASE.md), [`Makefile`](../Makefile),
-  [`CHANGELOG.md`](../CHANGELOG.md).
-- Sub-items:
-  - [x] **Agent** — Added a `v1.0.0` section to
-        [`CHANGELOG.md`](../CHANGELOG.md) with pins and known limitations.
-  - [x] **Agent** — Ran `make clean` then `make docs-tags`; at that time the
-        tracked `doc/tags` was present and unchanged. On 2026-12-17 it was
-        removed from version control and gitignored; [`RELEASE.md`](RELEASE.md)
-        owns the current artifact contract.
-  - [x] **Agent** — Ran `NO_COLOR=1 make verify` at candidate code commit
-        `4637d1c`: 841/841 checks across 58 specs, docs 259 files, types and
-        Markdown width clean, health green, `git diff --check` clean; recorded
-        in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [x] **Operator** — Required CI green at candidate code commit `4637d1c` in
-        run `50034124982` (all four Linux/macOS, Neovim 0.11/stable, Node 24
-        jobs; advisory skipped), recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
-        The release commit and push need explicit approval.
-  - [x] **Agent** — Ticked the remaining [`RELEASE.md`](RELEASE.md) checklist
-        entries and closed the v1.0.0 gate items after the CI run and operator
-        checks were recorded.
-  - [x] **Operator** — Created the `v1.0.0` tag at release commit `9ac5298` and
-        published it as a GitHub release after the checklist was complete; no
-        tag or push without explicit per-command approval.
 #### R-102 — `:StrdlMetadata` command and `<leader>sM` shortcut
 
-- [ ] **Status:** In progress (P1). Requested by the operator on 2026-12-17 for
-  v1.0.0 readiness. The agent-side implementation and deterministic evidence
-  are complete and recorded in
+- [ ] **Status:** In progress (P1, planned for `v1.2.0` by operator decision
+  2026-12-18). Requested by the operator on 2026-12-17 for v1.0.0 readiness.
+  The agent-side implementation and deterministic evidence are complete and
+  recorded in
   [`TEST_PLAN.md`](TEST_PLAN.md#r-102-metadata-command-2026-12-17);
   the operator buffer walk remains. This is an editor command over existing
   data; it does not touch the runtime, protocol, consent or evaluation policy.
@@ -226,8 +182,10 @@ These remain out of scope and require an explicit decision to reopen:
   renderer-free core from ADR-0042 has no presentation adapter.
 - Hydra visual surface in Neovim — hidden-engine-only
   ([ADR-0021](adr/0021-hydra-local-assets.md), ADR-0041). Planned post-v1 as
-  [R-95](#r-95--full-hydra-integration-in-neovim); reopening it needs the new
-  ADR and explicit decision recorded there.
+  [R-95](#r-95--full-hydra-integration-in-neovim); reopening it needs
+  [ADR-0057](adr/0057-hydra-inline-visual-source.md) accepted and the R-108
+  evidence recorded. Managed windows/layers and alternate backends stay
+  rejected by ADR-0041/0044.
 - Vendoring Strudel samples — network sample maps are accepted under
   [ADR-0031](adr/0031-network-sample-maps.md); `strudel-atlas` stays excluded
   until its license is resolved
@@ -311,9 +269,48 @@ work above.
 - **Evidence/owner:** [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua),
   [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0043.
 
+#### R-108 — Visual Engine Phase 0 validation
+
+- [ ] **Status:** Proposed (P1, post-v1.0.0; ADR decisions accepted
+  2026-12-18; gates R-95, not a release blocker).
+- **Problem:** The supplied Visual Engine specification assumes capabilities
+  that are not verified: in-place image pixel updates, configurable layering,
+  a separate rendering runtime and a 10 FPS default. Upstream `vim.ui.img` is
+  experimental, Kitty-only and cannot replace pixels on an existing id; Hydra
+  is browser-bound with no supported headless Node mode.
+- **Outcome:** accepted decisions and measured evidence that let R-95 proceed
+  without reopening locked visual boundaries or inventing unsupported APIs.
+- **Depends on:** [ADR-0041](adr/0041-image-only-inline-visuals.md),
+  [ADR-0044](adr/0044-native-image-backend.md),
+  [ADR-0028](adr/0028-visual-performance-and-export-decisions.md); no code
+  implementation dependency.
+- **Exit criteria:**
+  - [x] [`VISUAL_ENGINE_PHASE0.md`](VISUAL_ENGINE_PHASE0.md) records the
+    verified Neovim 0.13 and Hydra findings and is accepted as the Phase 0
+    source of truth (2026-12-18).
+  - [x] [ADR-0057](adr/0057-hydra-inline-visual-source.md),
+    [ADR-0058](adr/0058-visual-frame-transport-and-image-lifecycle.md) and
+    [ADR-0059](adr/0059-visual-config-and-command-surface.md) are Accepted by
+    explicit operator decision; no completed ADR is silently rewritten.
+  - A minimal proof of concept captures a real Hydra canvas frame from the
+    existing hidden page and emits a bounded `visual_image` event with no new
+    dependency, package boundary, network call or visible browser.
+  - A local performance baseline records frame generation, PNG encoding,
+    transport, image update latency and editor responsiveness in idle and
+    active editing scenarios, with results in
+    [`TEST_PLAN.md`](TEST_PLAN.md).
+  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no required
+    gate installs software or opens a real browser.
+- **Evidence/owner:** [`VISUAL_ENGINE_PHASE0.md`](VISUAL_ENGINE_PHASE0.md),
+  [`adr/0057`](adr/0057-hydra-inline-visual-source.md),
+  [`adr/0058`](adr/0058-visual-frame-transport-and-image-lifecycle.md),
+  [`adr/0059`](adr/0059-visual-config-and-command-surface.md),
+  [`real_engine_hydra.mjs`](../tests/integration/real_engine_hydra.mjs).
+
 #### R-95 — Full Hydra integration in Neovim
 
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
+- [ ] **Status:** Proposed (P2, post-v1.0.0; planned v1.5.0; ADR decisions
+  accepted 2026-12-18; blocked by the remaining R-108 evidence).
 - **Problem:** Hydra runs in the hidden engine with locally vendored AGPL assets
   ([ADR-0021](adr/0021-hydra-local-assets.md)) and the hidden page tags its
   WebGL
@@ -331,16 +328,17 @@ work above.
   reporting and cleanup. No new dependency, network fetch, protocol version or
   vendored-asset change; failures (no WebGL, unsupported terminal) are explicit
   and never produce text fallbacks.
-- **Depends on:** ADR-0009 (in-Neovim visual pipeline), ADR-0021 (local Hydra
-  assets), ADR-0041 and ADR-0044 (image-only, `vim.ui.img`); R-85, R-77 (real
-  engine evidence), R-79 (export), R-93 (reference entries). This reopens the
-  "Hydra visual surface in Neovim" deferral below and therefore needs a new
-  ADR amending the no-Hydra-stream/no-managed-window parts of ADR-0041 plus an
-  explicit decision before implementation.
+- **Depends on:** [R-108](#r-108--visual-engine-phase-0-validation) and the
+  accepted [ADR-0057](adr/0057-hydra-inline-visual-source.md),
+  [ADR-0058](adr/0058-visual-frame-transport-and-image-lifecycle.md) and
+  [ADR-0059](adr/0059-visual-config-and-command-surface.md); ADR-0021 (local
+  Hydra assets), ADR-0044 (`vim.ui.img`); R-85, R-77 (real engine evidence),
+  R-79 (export), R-93 (reference entries). ADR-0057 records the reversal of
+  ADR-0041's no-Hydra-stream clause; no completed ADR is rewritten.
 - **Exit criteria:**
-  - A new accepted ADR records the reversal and confirms `vim.ui.img` as the
-    renderer; the deferral bullet below points at this item, and no completed
-    ADR is silently rewritten.
+  - ADR-0057 is Accepted and records the reversal plus the retained
+    no-window/no-text-fallback boundary; the deferral bullet above points at
+    this item.
   - The helper emits source-tagged `visual_image` frames from the Hydra canvas
     with bounded dimensions, sequence/timestamp and a local PNG path only; no
     network path and an explicit error when WebGL is unavailable.
@@ -348,9 +346,15 @@ work above.
     those frames inline via `vim.ui.img`, supports local PNG snapshot/export,
     and cleans up frames on stop/disconnect/quit; capture is opt-in and off by
     default with the existing visual gating unchanged.
+  - The Lua renderer rejects frames older than the last rendered `seq`, and
+    image updates follow ADR-0058: unchanged bytes only re-place an image,
+    changed bytes create a new image and delete the previous one.
+  - No `visuals.*` config namespace, new top-level visual commands, fps default
+    change, configurable layering or second npm package is introduced; any
+    additive source-selection API is classified under ADR-0024 first.
   - Deterministic fakes cover the helper event schema, source selection,
-    bounding, gating and cleanup; no real browser, WebGL, window or network is
-    added to `make check`, `make verify` or CI.
+    bounding, stale-frame rejection, gating and cleanup; no real browser,
+    WebGL, window or network is added to `make check`, `make verify` or CI.
   - The opt-in `make real-engine-hydra` check is extended to prove a real Hydra
     frame reaches the Neovim inline rendering path; an operator records a manual
     verdict and results in [`TEST_PLAN.md`](TEST_PLAN.md).
@@ -624,10 +628,10 @@ work above.
 
 #### R-103 — `:StrdlScaffold` song-structure template command
 
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker). Operator
-  decision 2026-12-17: a hybrid `arrange` timeline plus individually evaluable
-  sections, a fixed template edited by hand in the buffer, and post-v1 scope.
-  This item records the design only; it does not authorize implementation.
+- [ ] **Status:** Proposed (P2, post-v1.0.0; planned for `v1.2.0`). Operator
+  decision 2026-12-17 set the design: a hybrid `arrange` timeline plus
+  individually evaluable sections, a fixed template edited by hand in the
+  buffer. Operator decision 2026-12-18 authorizes implementation for `v1.2.0`.
 - **Problem:** a multi-section composition requires recreating top-level
   pattern declarations and section boundaries by hand. The existing scopes can
   evaluate a chosen section, but fragment eval uses `should_hush = false`, so
@@ -737,6 +741,7 @@ work above.
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
+(including R-75, archived here on 2026-12-18) and the v1.1.0 installer release
 are preserved in
 [`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md).
 Earlier records (R-01–R-60) are in
@@ -745,7 +750,7 @@ Nothing in either archive is reopened by this document.
 
 ## How to add an item
 
-1. Give it an ID (`R-NN`, starting after R-106), priority, status, problem,
+1. Give it an ID (`R-NN`, starting after R-108), priority, status, problem,
    outcome, dependencies, and exit criteria, with `- [ ]` on the status line.
 2. Link the ADR or test evidence that justifies it; keep detail in the owning
    document instead of duplicating it here.
