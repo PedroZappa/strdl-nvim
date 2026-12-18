@@ -2885,9 +2885,11 @@ PR #1 merged into `dev` at merge commit `580b032`. Recorded agent verification:
   `chromium=Chromium 159.0.8154.58 Omarchy` and `last_error=nil`, both with an
   explicit path in user config and with the auto-detect default.
 
-Not run here: required CI at the release commit. Its run ID is recorded after
-the workflow completes. No tag, push or release was published by this
-verification.
+Required CI at the release commit `f93e73d` passed in run `50256211439` (all
+four Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped). The same
+tree passed required CI in PR runs `50177993382` and `50178061002`. Tag
+`v1.1.1` was created at `f93e73d`, pushed, and published as a GitHub release on
+2026-12-18 after those runs; each step had explicit operator approval.
 
 ## Definition of done for test coverage
 

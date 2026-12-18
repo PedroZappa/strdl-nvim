@@ -18,12 +18,15 @@ Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped). The
 deterministic local gate passed 859/859 checks across 59 specs. No tag, push
 or publication was automatic; each was an explicit operator approval.
 
-`v1.1.1` ships the hidden-runtime browser discovery fix with no stable-surface
-change (see `VERSIONING.md` for the recorded deviation from the planned
-`v1.0.2`). The deterministic local gate passed 860/860 checks across 59 specs,
-with documentation coverage, JavaScript types and Markdown width clean. The
-required CI run at the release commit is recorded below once green. No tag,
-push or publication is automatic; each is an explicit operator approval.
+`v1.1.1` is tagged at release commit `f93e73d` and published as a GitHub release
+on 2026-12-18. It ships the hidden-runtime browser discovery fix with no
+stable-surface change (see `VERSIONING.md` for the recorded deviation from the
+planned `v1.0.2`). The deterministic local gate passed 860/860 checks across 59
+specs, with documentation coverage, JavaScript types and Markdown width clean.
+Required CI at the release commit passed in run `50256211439` (all four
+Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped), with the same
+tree green in PR runs `50177993382` and `50178061002`. No tag, push or
+publication was automatic; each was an explicit operator approval.
 
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
@@ -367,11 +370,12 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       in [`TEST_PLAN.md`](TEST_PLAN.md).
 - [x] `make docs-tags` and `make clean` verified; `doc/tags` is generated,
       gitignored and not a tracked release artifact.
-- [ ] Required CI matrix green at the release commit (Linux and macOS, Neovim
-      0.11 and stable, Node 24; advisory skipped). Run ID recorded in
-      [`TEST_PLAN.md`](TEST_PLAN.md) after the run completes.
+- [x] Required CI matrix green at the release commit `f93e73d` in run
+      `50256211439` (Linux and macOS, Neovim 0.11 and stable, Node 24; advisory
+      skipped), with the same tree green in runs `50177993382` and
+      `50178061002`.
 - [x] `CHANGELOG.md` has a `v1.1.1` section with the fix; `VERSIONING.md`
       records the deviation from the planned `v1.0.2`.
-- [ ] Tag `v1.1.1` created at the release commit on `main` and published as a
-      GitHub release only after CI is green. Each step is an explicit operator
-      approval.
+- [x] Tag `v1.1.1` created at the release commit on `main`, pushed, and
+      published as a GitHub release on 2026-12-18 after CI was green. Each step
+      was an explicit operator approval.
