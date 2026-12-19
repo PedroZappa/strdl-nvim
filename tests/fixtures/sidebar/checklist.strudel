@@ -24,7 +24,7 @@
 //     S009 stop/leave :lua vim.api.nvim_exec_autocmds("User", { pattern="StrdlStatusChanged", data={ state="stopped" } })
 //                     then :qa! — both clean up silently
 //     S010 disabled   wizard opens with the sidebar off; expect one warning
-//     S011 tabs       <Tab>/<S-Tab>, < / >, tab-row <Left>/<Right> + <CR>, click, 5j/3k counts
+//     S011 tabs       six tabs (patterns, sounds, reference, console, settings, export) wrap into two rows; <Tab>/<S-Tab>, < / >, tab-row <Left>/<Right> + <CR>, click, 5j/3k counts
 //     S012 patterns   :StrdlSidebar patterns, <CR> opens a file, S opens a split, no eval
 //     S013 sounds     :StrdlSidebar sounds; synth/map floats, y copy, Enter sound scratch, custom map row, i snippets
 //     S014 console    :StrdlSidebar console; Live set, keys, schemas one per line, R refreshes
@@ -44,6 +44,7 @@
 //     S028 settings2  settings groups, More Settings fold, hover, validation and Reset Settings
 //     S029 audio      local audio-device float picker: navigate, filter, select, Default, cancel
 //     S030 preview    p/P pattern preview follows the cursor, toggles and never evaluates
+//     S031 export     :StrdlSidebar export; bounded local dir and wav/png/events gates, disabled kinds, no export on open/selection, <CR> gives a no-runtime notice
 //
 //   General checks: :checkhealth strdl, :StrdlInfo, :q closes the sidebar,
 //   :qa! leaves Neovim and returns to the wizard.

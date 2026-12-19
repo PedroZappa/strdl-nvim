@@ -636,7 +636,7 @@ This is the canonical command/API table; the same table appears in the
 | `:StrdlVisualSummary` | `strdl.visual.summary(opts)` | Retired compatibility no-op; returns guidance text, no event summary. |
 | `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot(opts)` | Retired compatibility no-op; no PNG is written. |
 | — | `strdl.visual.visibility(opts)` | Retired compatibility no-op; no managed window exists. |
-| `:StrdlExportWav [path]` | `strdl.export_wav({ path?, session? })` | Render the active pattern to a local WAV and reinitialize audio. |
+| `:StrdlExportWav [path] [k=v ...]` | `strdl.export_wav({ path?, session?, cps?, begin?, end?, sample_rate? })` | Render the active pattern to a local WAV with optional bounded render knobs and reinitialize audio. |
 | `:StrdlExportPng [path]` | `strdl.export_png({ path?, source?, window? })` | Write a helper-side PNG snapshot for `draw`/`hydra`. |
 | `:StrdlExportEvents [path]` | `strdl.export_events({ path?, session? })` | Write redacted structured events as local JSONL. |
 | `:StrdlConfigureOsc on\|off [host] [port]` | `strdl.configure_osc({ enable?, host?, port? })` | Opt in/out of OSC output; disabled by default. |

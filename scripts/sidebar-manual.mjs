@@ -223,10 +223,10 @@ export const CASES = Object.freeze([
   },
   {
     id: 'S011-tabs',
-    title: 'switch between the five section tabs',
+    title: 'switch between the six section tabs',
     env: { OPEN: '1' },
     steps: [
-      'Confirm the top row shows patterns, sounds, reference, console, settings',
+      'Confirm the tab header shows patterns, sounds, reference, console, settings and export, wrapping into two rows at the default width of 54',
       'Move the cursor into the sidebar, press <Tab> (also < and >) to switch; confirm the active tab is bracketed',
       'Press 5j and 3k and confirm counted jumps move that many useful rows without switching tabs',
       'Press > and < to step forward and backward through sections, wrapping at the ends',
@@ -512,6 +512,20 @@ export const CASES = Object.freeze([
       'Confirm the file is never opened or evaluated',
     ],
     check: 'p/P preview follows the cursor, toggles, highlights source and never evaluates',
+  },
+  {
+    id: 'S031-export',
+    title: 'inspect the export section without exporting',
+    env: { OPEN: '1', SECTION: 'export' },
+    steps: [
+      'Confirm Export is the active bracketed tab and the section shows the configured directory plus wav, png and events gates from runtime.io.export; this Editing-only session keeps every gate disabled',
+      'Confirm the view is bounded local data only: one directory string and three gate lines, with no file listing, network access, hidden path or buffer write',
+      'Hover or press K on the directory and each gate row and confirm each float explains the gate without changing config, starting the runtime or writing a file',
+      'Move the cursor over every export action row and confirm no export happens on open or selection, and no session or helper starts',
+      'Press <CR> on export wav, export png and export events one at a time and confirm each reports a clear no-runtime notice (No strdl runtime session is active.) rather than creating a file or starting the runtime',
+      'Press <Tab>/<S-Tab> and click the Export tab with the mouse and confirm the six-tab cycle still selects without exporting',
+    ],
+    check: 'bounded local export view, disabled kinds labelled, no export on open or selection, and <CR> reports a no-runtime notice',
   },
 ]);
 

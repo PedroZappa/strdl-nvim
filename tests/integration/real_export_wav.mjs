@@ -221,9 +221,27 @@ async function main() {
       throw new Error(`pattern evaluation failed: ${evalErrors.join(', ') || 'unknown error'}`);
     }
 
+    /** @type {Record<string, number>} */
+    const render = {};
+    for (const [env, key] of [
+      ['STRDL_EXPORT_CPS', 'cps'],
+      ['STRDL_EXPORT_BEGIN', 'begin'],
+      ['STRDL_EXPORT_END', 'end'],
+      ['STRDL_EXPORT_SAMPLE_RATE', 'sample_rate'],
+    ]) {
+      const raw = process.env[env];
+      if (raw === undefined) continue;
+      const value = Number(raw);
+      if (!Number.isFinite(value)) throw new Error(`${env} must be a finite number`);
+      render[key] = value;
+    }
+    if (Object.keys(render).length > 0) {
+      console.log(`INFO: bounded render: ${JSON.stringify(render)}`);
+    }
     const exported = /** @type {{path: string, bytes: number}} */ (expectOk(await dispatch('export.wav', {
       path: target,
       session: 'default',
+      ...render,
     }), 'export.wav'));
     if (exported.path !== target || !Number.isInteger(exported.bytes) || exported.bytes <= 44) {
       throw new Error(`unexpected WAV export result: ${JSON.stringify(exported)}`);

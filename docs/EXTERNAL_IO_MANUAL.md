@@ -63,10 +63,14 @@ make external-io-manual        # node scripts/external-io-manual.mjs --run
 ```
 
 T1–T2 cases run their repeatable `make` command with inherited output. T3 and
-STRESS open an isolated Neovim dev session with the generated buffer; use
-`:StrdlStart`, `:StrdlEnableAudio`, `:StrdlConfigureOsc on|off`,
-`:StrdlConfigureMidi on|off`, `:StrdlEval`, then `:q` to return to the wizard.
-Case details print before the launch and repeat after it closes.
+STRESS open an isolated Neovim dev session on the generated case buffer, not the
+default demo pattern: the wizard passes it as `STRDL_SESSION_FILE`. Every
+generated buffer opens
+with an ordered `// Commands (run in order):` block: shell steps are prefixed
+`shell:` and editor steps `nvim:`, so the exact sequence is visible without
+scrolling. The numbered steps, expected check and focused `--only` command
+follow in the buffer and in the wizard's stdout, printed before the launch and
+again after it closes.
 
 Useful flags:
 
@@ -98,7 +102,11 @@ test never reads a human verdict as a pass condition.
   deterministic regression where possible. A failure that depends only on a
   missing local device or backend is a `skip`, not a `fail`.
 - `skip`: state the exact environment limitation in the reason; the agent
-  separates environment skips from real failures when reading the log.
+  separates environment skips from real failures when reading the log. I004 is
+  expected to be `skip`: Strudel `.osc()` is unavailable at the pinned version
+  and the helper OSC peer is a WebSocket client, not a UDP sender. I005 is also
+  normally `skip`: headless Chromium may deny WebMIDI or expose no output port,
+  even when a CLI monitor such as ReceiveMIDI has a virtual port open.
 - `note`: useful observation that does not change the verdict, for example a
   device name or listener port.
 - After a human run, the agent reads the JSONL, reports which cases were

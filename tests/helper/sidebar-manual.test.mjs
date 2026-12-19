@@ -76,7 +76,7 @@ export default [
         'S008-close': ['WinClosed'],
         'S009-stop-leave': ['stopped', 'VimLeavePre'],
         'S010-disabled': ['warning', 'unchanged'],
-        'S011-tabs': ['5j', '<S-Tab>', '<Left>/<Right>', '<CR>', 'number gutter', 'layout rows are blank', 'fifth stop is 5'],
+        'S011-tabs': ['six section tabs', 'export', 'two rows', '5j', '<S-Tab>', '<Left>/<Right>', '<CR>', 'number gutter', 'layout rows are blank', 'fifth stop is 5'],
         'S012-patterns': ['without evaluating', 'vertical split', 'press s'],
         'S013-sounds': ['synth', 'display-only', 'custom sample map', 'y', 'strdl://sidebar/sound', 'cancel with <Esc> or <C-c>'],
         'S014-console': ['Live set', 'advisory counters', 'event schemas', 'R'],
@@ -96,6 +96,10 @@ export default [
         'S028-settings-groups': ['fold', 'hover', 'invalid number', 'Reset Settings'],
         'S029-audio-device': ['Default', 'PageUp', 'filter', 'unmatched name', 'cancellation'],
         'S030-file-preview': ['p or P', 'follows the cursor', 'never opened or evaluated'],
+        'S031-export': [
+          'Export is the active', 'runtime.io.export', 'disabled', 'bounded local data',
+          'no export happens on open or selection', 'no-runtime notice', 'six-tab cycle',
+        ],
       };
       for (const [id, needles] of Object.entries(expected)) {
         const testCase = byId.get(id);
@@ -108,6 +112,9 @@ export default [
       const columnsCase = /** @type {{env: {WIDTH?: string, COLUMNS?: string}}} */ (byId.get('S027-method-columns'));
       assert.equal(columnsCase.env.WIDTH, '98', 'wide sidebar width is configured');
       assert.equal(columnsCase.env.COLUMNS, '120', 'wide screen is configured');
+      const exportCase = /** @type {{env: {OPEN?: string, SECTION?: string}}} */ (byId.get('S031-export'));
+      assert.equal(exportCase.env.OPEN, '1', 'export case opens the sidebar');
+      assert.equal(exportCase.env.SECTION, 'export', 'export case selects the export section');
     },
   },
   {

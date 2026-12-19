@@ -77,6 +77,8 @@ export const TIERS = Object.freeze([
  * @property {string} title - Short human-readable case title.
  * @property {string[]} lines - Strudel source lines for the generated buffer.
  * @property {string[]} steps - Numbered manual verification instructions.
+ * @property {string[]} [shell_commands] - Copyable shell commands in order.
+ * @property {string[]} [nvim_commands] - Copyable Neovim commands in order.
  * @property {string} check - Expected-result summary printed by the wizard.
  */
 /**
@@ -113,6 +115,7 @@ export const CASES = Object.freeze([
     ],
     check: 'a real local WAV export is produced and validated without network access',
     launch: 'shell', command: 'make real-export-wav',
+    shell_commands: ['make real-export-wav'], nvim_commands: [],
   },
   {
     id: 'I002-fake-peers', tier: 'T1', step: 2, complexity: 2,
@@ -125,6 +128,7 @@ export const CASES = Object.freeze([
     ],
     check: 'default-off behavior is unchanged and attempts are recorded only when explicitly enabled',
     launch: 'shell', command: 'make io-fake-peers',
+    shell_commands: ['make io-fake-peers'], nvim_commands: [],
   },
   {
     id: 'I003-audio-consent', tier: 'T2', step: 1, complexity: 3,
@@ -138,36 +142,49 @@ export const CASES = Object.freeze([
     ],
     check: 'audible output after :StrdlEnableAudio, with no persisted consent',
     launch: 'shell', command: 'make real-audio-consent',
+    shell_commands: ['make real-audio-consent'], nvim_commands: [],
   },
   {
     id: 'I004-osc-loopback', tier: 'T3', step: 1, complexity: 4,
     title: 'OSC sends only while explicitly enabled',
     lines: [
-      "note('c4').oschost('127.0.0.1').oscport(57120).osc()",
+      "note('c4').oschost('127.0.0.1').oscport(57120)",
       "// :StrdlConfigureOsc on 127.0.0.1 57120   -- enable the peer",
       '// :StrdlConfigureOsc off                  -- close the peer',
     ],
     steps: [
-      'Start a loopback UDP listener: python3 -u -c "import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind((\'127.0.0.1\', 57120)); print(\'ready\', flush=True); print(s.recvfrom(4096), flush=True)"',
       'Run :StrdlStart and :StrdlEnableAudio, then :StrdlConfigureOsc on 127.0.0.1 57120',
-      'Evaluate this buffer with :StrdlEval and confirm the listener prints a packet',
-      'Run :StrdlConfigureOsc off, re-evaluate, and confirm no further packets arrive',
+      'Evaluate this buffer with :StrdlEval and confirm no eval_error is reported',
+      'Confirm :StrdlReference osc documents that .osc() is unavailable at the pinned @strudel/web@1.3.0',
+      'Record skip: no Strudel UDP OSC send exists at this pin, and the helper transport is WebSocket, not UDP',
     ],
-    check: 'a local OSC packet appears only while the peer is explicitly enabled',
+    check: 'OSC address controls evaluate; no UDP packet is expected; record an environment/capability skip',
     launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [
+      ':StrdlStart', ':StrdlEnableAudio',
+      ':StrdlConfigureOsc on 127.0.0.1 57120', ':StrdlEval',
+      ':StrdlConfigureOsc off', ':q',
+    ],
   },
   {
     id: 'I005-midi-device', tier: 'STRESS', step: 1, complexity: 5,
     title: 'WebMIDI output with a real device',
-    lines: ['note("c4").midi()'],
+    lines: ['note("c4").midiport("strdl-test").midi()'],
     steps: [
-      'Check whether headless Chromium exposes a WebMIDI output device',
-      'If one exists, run :StrdlConfigureMidi on and evaluate note("c4").midi(\'<device name>\')',
-      'Confirm the device receives the note, then run :StrdlConfigureMidi off',
-      'If no device exists, record skip with the environment limitation instead of fail',
+      'Run the configure_midi inspection command from the command block and read result.applied',
+      'If applied.enable is false (unsupported or denied), record skip: the browser has no WebMIDI access',
+      'If access is granted, run receivemidi virt "strdl-test" note on in another terminal, then evaluate this buffer (change the port name for a real device)',
+      'Watch the external monitor/device for Note On C4, then run :StrdlConfigureMidi off and record pass or fail',
     ],
-    check: 'a real MIDI note reaches an output device, or an explicit environment skip',
+    check: 'an external MIDI monitor sees Note On C4, or WebMIDI access is explicitly unavailable',
     launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [
+      ':StrdlHealth',
+      ":lua require('strdl.api').configure_midi({ enable = true }, function(e, r) print(vim.inspect({ err = e, result = r })) end)",
+      ':StrdlEval', ':StrdlConfigureMidi off', ':q',
+    ],
   },
 ]);
 
@@ -186,15 +203,15 @@ export const CASES = Object.freeze([
 export function render_case_buffer(testCase) {
   const tier = /** @type {IOTier} */ (TIERS.find((item) => item.id === testCase.tier));
   const steps = testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`);
-  const inNvimCommands = [
-    '// Commands to test this buffer inside Neovim:',
-    '//   :StrdlStart                start the hidden runtime if needed',
-    '//   :StrdlEnableAudio          grant consent for this session only',
-    '//   :StrdlEval                 re-evaluate this buffer',
-    '//   :q                         return to the wizard; record pass/fail/skip/note',
+  const commands = [
+    '// Commands (run in order):',
+    ...(testCase.shell_commands || []).map((command) =>
+      `//   shell (separate terminal, not Neovim): ${command}`),
+    ...(testCase.nvim_commands || []).map((command) => `//   nvim:  ${command}`),
   ];
   return [
-    ...(testCase.launch === 'nvim' ? [...inNvimCommands, ''] : []),
+    ...commands,
+    '',
     ...testCase.lines,
     '',
     `// @strdl title: External I/O ${testCase.id}`,
@@ -206,12 +223,8 @@ export function render_case_buffer(testCase) {
     ...steps,
     `// Check: ${testCase.check}`,
     '// Full procedure: docs/EXTERNAL_IO_MANUAL.md',
-    '// Commands to test this buffer:',
-    ...(testCase.command ? [`//   shell: ${testCase.command}`] : [
-      '//   in Neovim: see the commands at the top of this file',
-    ]),
+    '// Focused rerun:',
     `//   shell: node scripts/external-io-manual.mjs --only ${testCase.id} --run`,
-    '//          (focused rerun of this exact case)',
     '',
   ].join('\n');
 }
@@ -231,6 +244,12 @@ export function render_case_buffer(testCase) {
 function print_case(testCase, index, total) {
   const tier = /** @type {IOTier} */ (TIERS.find((item) => item.id === testCase.tier));
   process.stdout.write(`\n${bold(`[${index + 1}/${total}]`)} ${blue(`Tier ${testCase.tier} — ${tier.title}`)}: ${cyan(testCase.id)} — ${testCase.title}\n`);
+  for (const command of testCase.shell_commands || []) {
+    process.stdout.write(`  shell (separate terminal, not Neovim): ${command}\n`);
+  }
+  for (const command of testCase.nvim_commands || []) {
+    process.stdout.write(`  nvim:  ${command}\n`);
+  }
   for (const step of testCase.steps) {
     process.stdout.write(`  ${step}\n`);
   }
@@ -319,9 +338,13 @@ function launch_case(testCase, file) {
     if (result.status !== 0) return `command exited with status ${result.status}`;
     return null;
   }
-  const result = spawnSync('sh', ['scripts/dev-session.sh', file], {
+  const result = spawnSync('sh', ['scripts/dev-session.sh'], {
     cwd: REPO_ROOT, stdio: 'inherit',
-    env: { ...process.env, STRDL_EXTERNAL_IO_CASE: testCase.id },
+    env: {
+      ...process.env,
+      STRDL_EXTERNAL_IO_CASE: testCase.id,
+      STRDL_SESSION_FILE: file,
+    },
   });
   if (result.error) return `launch failed: ${result.error.message}`;
   if (result.status !== 0) return `Neovim exited with status ${result.status}`;

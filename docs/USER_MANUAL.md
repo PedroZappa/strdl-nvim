@@ -831,11 +831,11 @@ there returns to the header. `G` jumps to the last useful row instead of the
 buffer end; a row near the bottom is centred so it stays above the pinned
 footer, which keeps the `Press ? for help` hint visible at any
 sidebar height. Switching
-sections (by tab click, `1` -`5`, `<Tab>` /`<S-Tab>` or `<` /`>`) starts the
+sections (by tab click, `1` -`6`, `<Tab>` /`<S-Tab>` or `<` /`>`) starts the
 cursor
 at the tab row of the newly opened tab, in both directions, except Reference
 which starts on its first category folder. A clickable tab row switches between
-five sections:
+six sections:
 
 - `patterns` — trusted `.strudel` /`.strdl` files under the workspace root and
   configured snippet roots; folders are prefixed by a folder icon and fold with
@@ -946,6 +946,12 @@ five sections:
   keep their previous behaviour: boolean rows toggle on `<CR>`, other rows
   prompt, and width, relative numbers and inline visuals apply immediately.
 
+- `export` — the configured `runtime.io.export.dir` and the WAV/PNG/event
+  gates as local read-only rows, plus three actions that call
+  `strdl.export_wav/png/events`. Disabled kinds are labelled disabled; opening
+  or selecting a row never exports, and the active session gate is checked
+  when an action runs.
+
    The `patterns` section is a directory tree and the `reference` catalogue is a
    set of foldable categories: `<CR>` or `o` toggles a folder/category, `h`
    collapses it, and `l` expands it; `<Tab>` still switches tabs. Folders and
@@ -1045,9 +1051,18 @@ Omitting a path writes a default filename in the export directory.
 
 | Command | Lua API | Result |
 | --- | --- | --- |
-| `:StrdlExportWav [path]` | `strdl.export_wav({ path?, session? }, cb)` | Render the active pattern to WAV and reinitialize audio afterward |
+| `:StrdlExportWav [path] [key=value ...]` | `strdl.export_wav({ path?, session?, cps?, begin?, end?, sample_rate? }, cb)` | Render the active pattern to WAV and reinitialize audio afterward |
 | `:StrdlExportPng [path]` | `strdl.export_png({ path?, source?, window? }, cb)` | Helper-side local PNG export for `draw`/`hydra` (not a visual snapshot) |
 | `:StrdlExportEvents [path]` | `strdl.export_events({ path?, session? }, cb)` | Redacted structured events as JSONL |
+
+WAV export accepts optional render knobs after the path:
+`:StrdlExportWav pattern.wav cps=2 begin=0 end=4 sample_rate=44100`. `cps` must
+be positive, `begin` non-negative, `end` greater than `begin` with a span of at
+most 64 cycles, and `sample_rate` an integer in 8000..192000. Invalid values are
+refused before any control request; omitted knobs keep helper defaults. The
+opt-in `make real-export-wav` check accepts the same values as
+`STRDL_EXPORT_CPS`, `STRDL_EXPORT_BEGIN`, `STRDL_EXPORT_END` and
+`STRDL_EXPORT_SAMPLE_RATE`.
 
 Event logs contain only redacted structured fields — never composition code or
 base64 frame payloads. WAV export still requires `:StrdlEnableAudio` before a
@@ -1065,6 +1080,20 @@ OSC and WebMIDI are separate opt-ins, off by default:
 No socket is opened and no MIDI access is requested until these commands (or
 their API equivalents, `strdl.configure_osc` / `strdl.configure_midi`) are
 used. Quit/close releases configured peers.
+
+### 10.1 Strudel send surface at the pinned versions
+
+The helper OSC path above is a WebSocket from the Node helper to a configured
+local host/port. It is not Strudel's SuperDirt `.osc()` output. The pinned
+`@strudel/web@1.3.0` exports MIDI send controls (`midi`, `midiport`, `midichan`,
+`midicmd`, `control`, `ccn`, `ccv`, `nrpnn`, `nrpv`, `progNum`, `sysex`,
+`midibend`, `miditouch`) and OSC address controls (`oschost`, `oscport`). It
+does not export `.osc()`: evaluating
+`note("c4").oschost("127.0.0.1").oscport(57120).osc()` in the hidden engine
+fails with `...osc is not a function`. Upstream examples showing `.osc()` target
+a different package version or an external SuperDirt/OSC bridge and are not
+supported here; the offline reference labels those examples accordingly. Send
+controls remain opt-in and default-off, and no enable persists across sessions.
 
 Validated audio knobs — `runtime.audio.max_polyphony` (16),
 `multi_channel_orbits` (`false`), `audio_device_name` (`false`), and

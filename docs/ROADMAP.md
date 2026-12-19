@@ -129,78 +129,6 @@ These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
 
-#### R-79 — Verify real export and I/O paths
-
-- [ ] **Status:** Deferred to post-v1.0.0 (P2) by explicit operator decision
-  2026-12-16; not a release blocker. The opt-in real WAV export and fake-peer
-  OSC/MIDI checks are implemented and recorded in `TEST_PLAN.md`, and the
-  `make external-io-manual` wizard is prepared. I001–I003 passed on 2026-12-15;
-  `I004-osc-loopback` and `I005-midi-device` (or an explicit environment skip)
-  remain for a post-v1.0.0 operator walk.
-- **Problem:** WAV/PNG/event export and OSC/WebMIDI are covered with fakes; real
-  external devices remain opt-in and unverified. Real WAV rendering against
-  bundled Strudel assets is already verified.
-- **Outcome:** local, opt-in evidence that explicit export and I/O gates work
-  end to end, with default-off behavior unchanged.
-- **Depends on:** archived R-12/WP11; ADR-0019.
-- **Exit criteria:**
-  - A local WAV export against bundled Strudel assets produces a valid file.
-  - Fake-peer or real-device smoke records OSC/WebMIDI attempts only when
-    explicitly enabled.
-  - No network service, telemetry, or real device is added to the required gate;
-    results recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
-- **Evidence/owner:** [`tests/io/`](../tests/io/),
-  [`tests/integration/`](../tests/integration/).
-- Sub-items:
-  - [x] **Agent** — Added `make real-export-wav` against bundled Strudel assets
-        (valid RIFF/WAVE file), `make io-fake-peers` for OSC/MIDI/export gates
-        and the opt-in `make external-io-manual` wizard; none is part of the
-        required gate.
-  - [ ] **Operator** — Walk `I004-osc-loopback` and `I005-midi-device` (or
-        record an explicit environment skip) in a post-v1.0.0 operator session.
-  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) with
-        default-off behavior unchanged and mark R-79 `Done` after the operator
-        entry.
-
-#### R-94 — Export tab in the sidebar
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
-- **Problem:** the tabbed sidebar exposes patterns, sounds, reference, console
-  and settings (R-84, ADR-0043), but export is reachable only through
-  `:StrdlExportWav`, `:StrdlExportPng`, `:StrdlExportEvents` and the
-  `strdl.export` API. A user browsing the sidebar cannot see which export kinds
-  are enabled, where files go, or the result of an action without leaving that
-  surface.
-- **Outcome:** a sixth `export` tab that presents the existing WAV/PNG/event
-  export gates as a bounded, local view with explicit actions, reusing the
-  current provider commands and config. No new dependency, protocol version,
-  network path or implicit write is introduced.
-- **Depends on:** R-73, R-84, R-92 (sidebar implementation and manual
-  checklist); R-79 (real export/IO verification); ADR-0040, ADR-0043, ADR-0047
-  (sidebar), ADR-0019 (I/O gates).
-- **Exit criteria:**
-  - A sixth `export` section is added to `SECTIONS` in
-    `lua/strdl/sidebar.lua`, validated by `reference.sidebar.default_section`,
-    reachable through the existing tab navigation (`<Tab>` / `<S-Tab>`, `<` /
-    `>`, `<CR>`, `<LeftMouse>`), and shown in the help hints and section docs.
-  - The tab shows only bounded local data — enabled kinds from
-    `runtime.io.export` and the configured `dir` — with no fetch, no implicit
-    export on open/selection and no new persistent config keys.
-  - Actions delegate to `api.export_wav` / `api.export_png` /
-    `api.export_events`; disabled kinds are shown as unavailable and respect
-    the existing consent and capability gates.
-  - Failures-first specs in
-    [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua) cover the
-    new tab, bounded rendering and action delegation; the
-    `make sidebar-manual` wizard gains export cases with recorded operator
-    verdicts before the item is `Done`.
-  - [`doc/strdl.txt`](../doc/strdl.txt) and
-    [`USER_MANUAL.md`](USER_MANUAL.md) record the tab and ADR-0043's section
-    list is amended; `NO_COLOR=1 make verify` and `git diff --check` stay green.
-    No opt-in command enters the required gate.
-- **Evidence/owner:** [`lua/strdl/sidebar.lua`](../lua/strdl/sidebar.lua),
-  [`tests/unit/sidebar_spec.lua`](../tests/unit/sidebar_spec.lua), ADR-0043.
-
 #### R-108 — Visual Engine Phase 0 validation
 
 - [ ] **Status:** Proposed (P1, post-v1.0.0; ADR decisions accepted
@@ -404,60 +332,6 @@ work above.
   - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) and mark
     R-97 `Done` only after the exit criteria are met.
 
-#### R-99 — Send MIDI, OSC and other control data from Strudel
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
-- **Problem:** The plugin already has opt-in OSC output (helper WebSocket to a
-  local host/port) and WebMIDI output (`:StrdlConfigureOsc`,
-  `:StrdlConfigureMidi`), and R-79 owns their real-device verification. But
-  Strudel's wider send surface is undocumented and unverified here: upstream
-  documents `.midi()` with `midiport`, `midichan`, `midicmd` (MIDI clock and
-  transport), `control` /`ccn`/`ccv`, `midimaps`, `progNum`, `sysex`, `midibend`
-  and `miditouch`, plus pattern `.osc()` for SuperDirt/OSC peers; several of
-  these appear in the shipped offline reference. The two OSC paths (helper
-  WebSocket vs Strudel's `.osc()`) are easily confused, and it is not recorded
-  which methods actually run in the hidden engine at the pinned versions.
-- **Outcome:** a documented, opt-in, default-off send surface that states
-  exactly which MIDI/OSC send methods are reachable at the pinned versions and
-  why the others are absent, reusing the existing consent and I/O gates. R-79
-  stays the real-device verification item; this item does not duplicate it.
-- **Depends on:** R-79 (real export/IO verification), R-93/ADR-0039 (offline
-  reference coverage), R-101 (evaluation of sources not yet exposed);
-  [ADR-0019](adr/0019-capture-export-and-external-io.md) (I/O gates),
-  ADR-0008 (hidden engine), ADR-0012 (consent); the pins in
-  [`runtime-helper/package.json`](../runtime-helper/package.json).
-- **Exit criteria:**
-  - [`USER_MANUAL.md`](USER_MANUAL.md), [`doc/strdl.txt`](../doc/strdl.txt)
-    and the offline reference distinguish the helper WebSocket OSC path from
-    Strudel `.osc()`, and list the MIDI send methods that are reachable at the
-    pinned versions; unavailable ones are labelled with the reason
-    (browser-only, needs an external OSC server, not vendored) rather than
-    documented as working.
-  - MIDI clock/transport and CC send, if reachable, are documented as opt-in
-    with their target device; no enable persists across sessions and no device
-    or network target is contacted unless explicitly configured.
-  - Deterministic fakes and a text guard in
-    [`tests/unit/release_spec.lua`](../tests/unit/release_spec.lua) cover the
-    documented claims; no real device, browser or network enters the required
-    gate. One opt-in operator check records a real MIDI or OSC send (or an
-    environment skip) and links to R-79's results instead of repeating them.
-  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no opt-in
-    command enters the gate.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md),
-  [`TEST_PLAN.md`](TEST_PLAN.md),
-  [`reference.json`](../lua/strdl/data/reference.json),
-  [Strudel MIDI/OSC/MQTT docs](https://strudel.cc/learn/input-output/),
-  ADR-0019.
-- Sub-items:
-  - [ ] **Agent** — Evaluate each documented send method against the pinned
-    bundle and offline reference, then document the supported set and add the
-    failures-first deterministic guard; keep `NO_COLOR=1 make verify` and
-    `git diff --check` green.
-  - [ ] **Operator** — Record one opt-in real MIDI or OSC send, or an explicit
-    environment skip, cross-linking R-79 evidence.
-  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) and mark
-    R-99 `Done` only after the exit criteria are met.
-
 #### R-100 — Receive MIDI input into Strudel
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
@@ -655,31 +529,6 @@ work above.
   [`queries/strudel/highlights.scm`](../queries/strudel/highlights.scm),
   [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md), ADR-0024.
 
-#### R-111 — WAV export render knobs
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
-- **Problem:** the helper's `export.wav` accepts `cps`, `begin`, `end` and
-  `sample_rate`, but [`lua/strdl/export.lua`](../lua/strdl/export.lua) forwards
-  only `path`, `source`, `window` and `session`. Users cannot bound a render
-  window or control its sample rate from Neovim.
-- **Outcome:** validated, documented export options that pass through to the
-  existing helper without changing the protocol or the default-off I/O gates.
-- **Depends on:** [ADR-0019](adr/0019-capture-export-and-external-io.md),
-  [ADR-0024](adr/0024-v1-api-stability.md) for any additive API surface;
-  related to R-79 (real export evidence) and R-94 (sidebar export view).
-- **Exit criteria:**
-  - `strdl.export.wav` and `:StrdlExportWav` accept the four bounded options
-    and pass them through; invalid values are rejected with an actionable
-    non-modal error.
-  - Deterministic specs cover forwarding, bounds and defaults; the opt-in real
-    WAV check records a bounded render when available.
-  - No new dependency, protocol version, config key or automatic I/O; docs and
-    `NO_COLOR=1 make verify` stay green.
-- **Evidence/owner:**
-  [`runtime-helper/export.mjs`](../runtime-helper/export.mjs),
-  [`lua/strdl/export.lua`](../lua/strdl/export.lua),
-  [`COMMANDS.md`](COMMANDS.md).
-
 #### R-112 — Transport and clock introspection API
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
@@ -744,8 +593,8 @@ installer release are preserved in
 Earlier records (R-01–R-60) are in
 [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
 Post-v1.0.0 records closed on 2026-12-18, including R-103, are in
-[`docs/archive/ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md); R-114,
-closed on 2026-12-19, is in
+[`docs/archive/ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md); R-79,
+R-94, R-99, R-111 and R-114, closed on 2026-12-19, are in
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md).
 Nothing in any archive is reopened by this document.
 

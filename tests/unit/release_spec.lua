@@ -57,6 +57,22 @@ test.run('release notes record the same pins', function()
   test.ok(changelog:find('Unreleased', 1, true) ~= nil, 'changelog has an unreleased section')
 end)
 
+test.run('send-surface docs distinguish helper OSC from Strudel .osc()', function()
+  local manual = read(root .. '/docs/USER_MANUAL.md')
+  local help = read(root .. '/doc/strdl.txt')
+  local reference = read(root .. '/lua/strdl/data/reference.json')
+  test.ok(manual:find('Strudel send surface', 1, true) ~= nil,
+    'user manual owns the send-surface section')
+  test.ok(manual:find('not export `.osc()`', 1, true) ~= nil,
+    'user manual states that .osc() is unavailable at the pin')
+  test.ok(help:find('osc is not a function', 1, true) ~= nil,
+    'help records the observed evaluation error')
+  test.ok(reference:find('"name": "midi"', 1, true) ~= nil,
+    'offline reference has the reachable midi entry')
+  test.ok(reference:find('"name": "osc"', 1, true) ~= nil,
+    'offline reference has the unavailable osc entry')
+end)
+
 test.run('generated help tags are not a tracked release artifact', function()
   local gitignore = read(root .. '/.gitignore')
   test.ok(gitignore:find('\ndoc/tags\n', 1, true) ~= nil,
@@ -107,14 +123,15 @@ test.run('completed roadmap records are archived', function()
     'R-85', 'R-72', 'R-73', 'R-74', 'R-75', 'R-76', 'R-77', 'R-78', 'R-80',
     'R-84', 'R-86', 'R-87', 'R-88', 'R-81', 'R-82', 'R-83', 'R-89',
     'R-90', 'R-92', 'R-93', 'R-104', 'R-105', 'R-102', 'R-103', 'R-114',
+    'R-79', 'R-94', 'R-99', 'R-111',
   }) do
     test.ok(archive:find('#### ' .. id .. ' ', 1, true) ~= nil, id .. ' is archived')
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,
       id .. ' is not a live roadmap item')
   end
   for _, id in ipairs({
-    'R-91', 'R-79', 'R-108', 'R-95', 'R-106',
-    'R-109', 'R-110', 'R-111', 'R-112', 'R-113',
+    'R-91', 'R-108', 'R-95', 'R-106',
+    'R-109', 'R-110', 'R-112', 'R-113',
   }) do
     test.ok(roadmap:find('#### ' .. id .. ' ', 1, true) ~= nil,
       id .. ' remains outstanding or deferred')
@@ -404,8 +421,10 @@ test.run('dev session enables filetypes and opens the demo at startup', function
   local script = read(root .. '/scripts/dev-session.sh')
   test.ok(script:find("vim.cmd.filetype('plugin indent on')", 1, true) ~= nil,
     'generated init enables filetype detection and ftplugins')
-  test.ok(script:find('"$demo" "$@"', 1, true) ~= nil,
-    'demo pattern is passed as a startup file argument')
+  test.ok(script:find('"${STRDL_SESSION_FILE:-$demo}"', 1, true) ~= nil,
+    'session target can be overridden for controlled test buffers')
+  test.ok(script:find('"$target" "$@"', 1, true) ~= nil,
+    'selected pattern is passed as a startup file argument')
   test.ok(script:find('LspAttach', 1, true) ~= nil, 'session reports LSP attachment')
   test.ok(script:find("require('strdl.bootstrap').lsp_bin()", 1, true) ~= nil,
     'session warns when the LSP server is missing')

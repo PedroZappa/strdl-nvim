@@ -95,8 +95,12 @@ export default [
         assert.ok(text.includes(`Check: ${testCase.check}`), `${testCase.id} check is shown`);
         assert.ok(text.includes('docs/EXTERNAL_IO_MANUAL.md'), `${testCase.id} names the procedure`);
         assert.ok(text.includes(`--only ${testCase.id} --run`), `${testCase.id} has a focused rerun`);
-        if (testCase.command) {
-          assert.ok(text.includes(`shell: ${testCase.command}`), `${testCase.id} embeds its command`);
+        for (const command of testCase.shell_commands || []) {
+          assert.ok(text.includes(`shell (separate terminal, not Neovim): ${command}`),
+            `${testCase.id} labels shell command as external: ${command}`);
+        }
+        for (const command of testCase.nvim_commands || []) {
+          assert.ok(text.includes(`nvim:  ${command}`), `${testCase.id} embeds Neovim command: ${command}`);
         }
       }
     },
@@ -109,19 +113,31 @@ export default [
       for (const testCase of nvimCases) {
         const text = render_case_buffer(testCase);
         const lines = text.split('\n');
-        assert.equal(lines[0], '// Commands to test this buffer inside Neovim:',
-          `${testCase.id} opens with the in-Neovim commands`);
-        for (const command of [':StrdlStart', ':StrdlEnableAudio', ':StrdlEval', ':q']) {
-          assert.ok(lines.slice(0, 6).some((line) => line.includes(command)),
+        assert.equal(lines[0], '// Commands (run in order):',
+          `${testCase.id} opens with the ordered commands`);
+        const commandCount = (testCase.shell_commands || []).length
+          + (testCase.nvim_commands || []).length;
+        for (const command of testCase.nvim_commands || []) {
+          assert.ok(lines.slice(0, commandCount + 3).some((line) => line.includes(command)),
             `${testCase.id} shows ${command} at the top`);
         }
-        assert.ok(lines.findIndex((line) => line === testCase.lines[0]) > 5,
+        assert.ok(lines.findIndex((line) => line === testCase.lines[0]) > commandCount,
           `${testCase.id} lists commands before the Strudel source`);
       }
       for (const testCase of CASES.filter((item) => item.launch === 'shell')) {
-        assert.ok(!render_case_buffer(testCase).startsWith('// Commands to test this buffer inside Neovim:'),
-          `${testCase.id} does not open with Neovim commands`);
+        assert.ok(render_case_buffer(testCase).startsWith('// Commands (run in order):'),
+          `${testCase.id} opens with the ordered command block`);
       }
+    },
+  },
+  {
+    name: 'external I/O wizard opens the generated case buffer',
+    fn() {
+      const source = readFileSync(join(REPO_ROOT, 'scripts/external-io-manual.mjs'), 'utf8');
+      assert.ok(source.includes('STRDL_SESSION_FILE: file'),
+        'the generated case path is exported to the dev session');
+      assert.ok(source.includes("['scripts/dev-session.sh']"),
+        'the wizard delegates to the dev session');
     },
   },
   {

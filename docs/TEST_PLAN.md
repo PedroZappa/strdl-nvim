@@ -2996,12 +2996,82 @@ Final fix: `api.hush` captures the buffer before dispatch and clears via
 deferred clear with a captured buffer and `playing` surviving both normalise
 steps. `NO_COLOR=1 make check` is 885/885 with width and whitespace clean.
 
+R-79's I004 case was corrected after R-99 evaluation: Strudel `.osc()` is
+unavailable at the pin and the helper OSC peer is WebSocket, so no UDP packet is
+expected. A focused rerun in
+`tests/fixtures/external-io-manual/results/2026-12-19T11-19-53-945Z.jsonl`
+recorded `I004-osc-loopback` as `pass` for evaluating the OSC address controls
+without `eval_error`. This is not evidence of a real OSC packet send; R-99 owns
+that documentation. I005 remains outstanding.
+
 Final operator reruns in
 `tests/fixtures/source-highlight-wizard/results/2026-12-19T10-01-35-975Z.jsonl`
 and `...10-02-09-265Z.jsonl` recorded `H001-one-note` and `H020-rapid` as
 `pass`. All seven wizard cases were executed by the operator and passed, R-114
 exit criteria are met, and the item is Done and archived in
 [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md).
+
+## R-94 sidebar export tab (2026-12-19)
+
+A sixth `export` section renders `runtime.io.export.dir` and the WAV/PNG/event
+gates as bounded local rows plus three actions delegating to
+`strdl.export_wav/png/events`. Rendering is pure: no export, write, fetch or
+config change happens on open or selection. `tests/unit/sidebar_spec.lua`
+covers the section, six-tab navigation, bounded rendering, no implicit action
+and `<CR>` delegation. `scripts/sidebar-manual.mjs` gained S031-export and
+updated S011-tabs to six tabs.
+
+Operator results in
+`tests/fixtures/sidebar-manual/results/2026-12-19T12-20-58-406Z.jsonl`
+(S011-tabs) and `...12-23-26-755Z.jsonl` (S031-export) are both `pass`.
+`NO_COLOR=1 make check` is 893/893 with width and whitespace clean. The record
+was archived in [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) in the
+same change.
+
+## R-111 WAV render knobs (2026-12-19)
+
+`strdl.export.wav` now validates and forwards `cps`, `begin`, `end` and
+`sample_rate`: cps > 0, begin >= 0, end > begin with a span of at most 64
+cycles, and an integer sample rate in 8000..192000. `:StrdlExportWav` accepts
+the same values as `key=value` tokens after an optional path. Invalid values
+are refused before any control request.
+
+`tests/unit/export_spec.lua` covers forwarding, bounds, defaults and command
+parsing. The opt-in `make real-export-wav` check ran with
+`cps=2 begin=0 end=1 sample_rate=44100` and produced a valid RIFF/WAVE file
+(88244 bytes). No dependency, protocol version, config key or automatic I/O was
+added. Documentation was updated in `COMMANDS.md`, `USER_MANUAL.md`,
+`doc/strdl.txt`, `SPEC.md` and `PLUGIN_SKELETON.md`. `NO_COLOR=1 make check` is
+891/891 with width and whitespace clean. The record was archived in
+[`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) in the same change.
+
+## R-99 send surface evaluation (2026-12-19)
+
+The pinned `@strudel/web@1.3.0` bundle exports MIDI send controls (`midi`,
+`midiport`, `midichan`, `midicmd`, `control`, `ccn`, `ccv`, `nrpnn`, `nrpv`,
+`progNum`, `sysex`, `midibend`, `miditouch`) and the OSC address controls
+`oschost`/`oscport`. It does not export `.osc()`. A real helper evaluation of
+`note('c4').oschost('127.0.0.1').oscport(57120).osc()` failed with
+`{"code":"eval_error","message":"...osc is not a function","retryable":false}`.
+
+Changes: `USER_MANUAL.md` §10.1 and `doc/strdl.txt` now distinguish the helper
+WebSocket OSC path from Strudel `.osc()`, list the reachable MIDI controls, and
+record why `.osc()` is unavailable. `reference.json` gained curated `midi`
+(reachable) and `osc` (unavailable at pin) entries with provenance. I004 in the
+external-I/O wizard no longer evaluates `.osc()` and instructs the operator to
+record `skip` for real packet send. `tests/unit/release_spec.lua` guards the
+documented claims.
+
+`NO_COLOR=1 make check` is green with `git diff --check` clean.
+
+Final operator handoff for R-79 in
+`tests/fixtures/external-io-manual/results/2026-12-19T11-44-41-582Z.jsonl`
+recorded `I005-midi-device` as `skip` with the reason that headless Chromium
+exposed no WebMIDI output port even with a ReceiveMIDI virtual port open. I001–
+I004 passed earlier. R-79's exit criteria allow an explicit environment skip,
+so R-79 is Done. That same skip satisfies R-99's opt-in operator check and is
+cross-linked here; R-99 is Done. Both records were archived in
+[`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) in the same change.
 
 ## R-103 song-structure scaffold (2026-12-18)
 

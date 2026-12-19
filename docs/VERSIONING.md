@@ -95,7 +95,7 @@ a later version if its walk or decision is not recorded in time.
 | `v1.1.1` | patch | hidden-runtime browser discovery | post-v1.1.0 fix | Published 2026-12-18; see `RELEASE.md` |
 | `v1.2.0` | minor | editor commands | R-102, R-103 | Published 2026-12-18; CI green in run 50284832683 at tag commit `993436f` |
 | `v1.2.1` | patch | visual parity | R-106 | Renumbered from stale v1.0.2; needs real capture and operator verdict |
-| `v1.3.0` | minor | editor and visual stability | R-94, R-79, R-114 | R-114 Done after operator walk; R-94 depends on R-79 evidence and sidebar wizard verdict |
+| `v1.3.0` | minor | editor and visual stability | R-94, R-79, R-111, R-114 | All four Done; awaiting release preparation |
 | `v1.4.0` | minor | I/O and control surfaces | R-96, R-99, R-100, R-97, R-101 | ADRs and operator decisions for capture/input; some may slip |
 | `v1.5.0` | minor | visual sources | R-108, R-95 | R-108 gates R-95; ADR-0057/0058/0059 accepted 2026-12-18; PoC and baseline still owed |
 | deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
@@ -139,10 +139,10 @@ included in the published `v1.1.0` or `v1.1.1` changelog sections. The operator
 decision is to ship it in `v1.2.0` after the walk, together with R-103. It is
 not closed into the `v1.0.0` records and no completed release is rewritten.
 
-R-109–R-113 are unassigned P2 proposals; R-114 is assigned to `v1.3.0` and
-R-106 to `v1.2.1`. Assign a planned version by operator decision before
-implementation; none authorizes a dependency install, pin change or protocol
-bump on its own.
+R-109, R-110, R-112 and R-113 are unassigned P2 proposals; R-111 and R-114 are
+assigned to `v1.3.0` and R-106 to `v1.2.1`. Assign a planned version by
+operator decision before implementation; none authorizes a dependency install,
+pin change or protocol bump on its own.
 
 ## Adding or moving a release
 

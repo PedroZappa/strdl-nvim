@@ -223,6 +223,21 @@ dropping the separator first when the window is short. `Enter` on the Settings
 row remains the only way to reset session-only edits. No config key, protocol,
 consent or API surface changes.
 
+## Amendment: export tab (R-94, 2026-12-19)
+
+A sixth `export` section is appended to `SECTIONS`, so the original five
+sections keep their indices and the existing tab navigation, hover and click
+handling apply unchanged. The section shows the configured
+`runtime.io.export.dir` and the WAV/PNG/event gates as bounded local data plus
+three actions delegating to the existing `strdl.export_wav/png/events` API.
+Rendering is pure: no export, write, fetch or config change happens on open or
+selection, and disabled kinds are labelled as unavailable. The active session
+gate remains authoritative when an action runs.
+`reference.sidebar.default_section` and `:StrdlSidebar export` accept the new
+name; no new config key, dependency,
+protocol version or default mapping is introduced. This amends only the section
+list above; the other decisions in this ADR remain in force.
+
 ## Related decisions
 
 - [ADR-0040](0040-strudel-resource-sidebar.md) — native sidebar is retained;

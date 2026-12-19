@@ -803,7 +803,7 @@ canonical surface contract.
 :StrdlVisualSnapshot [path]         Retired no-op; writes no PNG.
 :StrdlSidebar [section|word]        Toggle the sidebar, switch a section tab (both focus it), or show a word popup.
 :StrdlReference [filter]            Search reference entries with Telescope/fallback; <C-i> inserts an example or a generated chain call.
-:StrdlExportWav [path]              Export the active pattern to a local WAV.
+:StrdlExportWav [path] [k=v ...]    Export the active pattern to a local WAV with bounded render knobs.
 :StrdlExportPng [path]              Export a draw/hydra PNG locally.
 :StrdlExportEvents [path]           Export redacted structured events as JSONL.
 :StrdlConfigureOsc on|off [host] [port]  Opt in/out of OSC output (off by default).
@@ -842,7 +842,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlVisualStop [source]` | `strdl.visual.stop(opts)` (retired no-op) |
 | `:StrdlVisualSummary` | `strdl.visual.summary({})` (retired no-op; guidance text) |
 | `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot(opts)` (retired no-op; no file written) |
-| `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | `strdl.export_wav({ path })` / `strdl.export_png({ path })` / `strdl.export_events({ path })` |
+| `:StrdlExportWav [path] [k=v ...]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | `strdl.export_wav({ path, cps?, begin?, end?, sample_rate? })` / `strdl.export_png({ path })` / `strdl.export_events({ path })` |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | `strdl.configure_osc({ enable, host?, port? })` / `strdl.configure_midi({ enable })` |
 | `:StrdlPerf` | `strdl.perf()` |
 | `:StrdlSnippets [filter]` | `strdl.snippets.pick({ filter = filter })` |

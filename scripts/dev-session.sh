@@ -11,6 +11,8 @@ plugin_root=$(CDPATH='' cd -- "$script_dir/.." && pwd -P)
 . "$script_dir/session-history.sh"
 nvim_bin=${NVIM:-nvim}
 demo="$plugin_root/examples/visual-demo.strudel"
+# Controlled wizards can open a generated case buffer instead of the demo.
+target="${STRDL_SESSION_FILE:-$demo}"
 # Test-only: deterministic specs generate the init with a fake Neovim and do
 # not install runtime assets. Production sessions keep every prereq check.
 skip_prereqs=${STRDL_SESSION_SKIP_PREREQS:-0}
@@ -67,8 +69,8 @@ if [ "$skip_prereqs" != 1 ]; then
     exit 1
   fi
 
-  if [ ! -f "$demo" ]; then
-    printf '%sDemo pattern not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$demo" >&2
+  if [ ! -f "$target" ]; then
+    printf '%sPattern not found%s: %s\n' "$STRDL_RED" "$STRDL_RESET" "$target" >&2
     exit 1
   fi
 fi
@@ -167,9 +169,9 @@ EOF
 
 printf '%sStarting controlled strdl.nvim session%s\n' "$STRDL_BOLD" "$STRDL_RESET"
 printf '  %splugin%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$plugin_root"
-printf '  %sdemo%s:   %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$demo"
+printf '  %spattern%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$target"
 printf '  %sicons%s:  %s\n' "$STRDL_CYAN" "$STRDL_RESET" "${devicons_path:-no nvim-web-devicons found; built-in glyphs}"
 printf '  %shistory%s: %s\n' "$STRDL_CYAN" "$STRDL_RESET" "$session_shada"
 printf '  %sconfig%s: %s (isolated)\n' "$STRDL_CYAN" "$STRDL_RESET" "$XDG_CONFIG_HOME"
 
-exec "$nvim_bin" -u "$init" -i "$session_shada" "$demo" "$@"
+exec "$nvim_bin" -u "$init" -i "$session_shada" "$target" "$@"

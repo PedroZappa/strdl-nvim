@@ -138,7 +138,7 @@ function M.setup(api)
   -- as a reference word; no argument toggles and focuses the sidebar.
   ---@note Proxies `api.sidebar.open/set_section/focus/show_word/toggle`.
   define('StrdlSidebar', function(args)
-    local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true }
+    local sections = { patterns = true, sounds = true, reference = true, console = true, settings = true, export = true }
     if sections[args.args] then
       api.sidebar.open()
       api.sidebar.set_section(args.args)
@@ -458,10 +458,56 @@ function M.setup(api)
     end
   end
 
+  --- Export WAV with optional bounded render knobs.
+  ---
+  -- Accepts an optional path followed by `key=value` tokens for `cps`,
+  -- `begin`, `end` and `sample_rate`. Parsing errors are reported non-modally;
+  -- range validation happens in `strdl.export.wav`.
+  ---@param args table Command arguments from `fargs`.
+  ---@return nil Nothing; the result is delivered through notifications.
+  ---@private
+  local function wav_export_command(args)
+    local allowed = { cps = true, begin = true, ['end'] = true, sample_rate = true }
+    local opts = {}
+    for _, token in ipairs(args.fargs or {}) do
+      local key, value = token:match('^([%w_]+)=(.*)$')
+      if key then
+        local number = tonumber(value)
+        if not allowed[key] or not number then
+          notify_error({
+            code = 'invalid_params',
+            message = 'invalid WAV option: ' .. token .. ' (expected cps, begin, end or sample_rate with a number)',
+            retryable = false,
+          })
+          return
+        end
+        opts[key] = number
+      elseif opts.path == nil then
+        opts.path = token
+      else
+        notify_error({
+          code = 'invalid_params',
+          message = 'unexpected WAV export argument: ' .. token,
+          retryable = false,
+        })
+        return
+      end
+    end
+    api.export_wav(opts, function(err, result)
+      if err then
+        notify_error(err)
+        return
+      end
+      if result and result.path then
+        notify.safe('saved WAV: ' .. result.path, vim.log.levels.INFO, { title = 'strdl.nvim' })
+      end
+    end)
+  end
+
   --- Export the active pattern to a local WAV file.
-  ---@note Proxies `api.export_wav({ path = args or nil }, callback)`.
-  define('StrdlExportWav', export_command('export_wav', 'WAV'), {
-    nargs = '?', desc = 'Export the active pattern to a local WAV file',
+  ---@note Proxies `api.export_wav(opts, callback)` with parsed render knobs.
+  define('StrdlExportWav', wav_export_command, {
+    nargs = '*', desc = 'Export the active pattern to a local WAV file (optional path and render knobs)',
   })
   --- Export an active visual source to a local PNG file.
   ---@note Proxies `api.export_png({ path = args or nil }, callback)`.

@@ -147,19 +147,61 @@ local function gate(session, kind, callback)
   return true
 end
 
+--- Validate bounded WAV render options.
+--
+-- Accepts finite `cps` > 0, `begin` >= 0, `end` > begin with a span of at most
+-- 64 cycles, and an integer `sample_rate` in 8000..192000. Missing keys are
+-- omitted so the helper keeps its defaults. Every failure is non-retryable.
+---@param opts table Export options to inspect.
+---@return table|nil Bounded render options, or nil.
+---@return table|nil An `invalid_params` error when a value is out of range.
+---@private
+local function render_options(opts)
+  local render = {}
+  for _, key in ipairs({ 'cps', 'begin', 'end', 'sample_rate' }) do
+    local value = opts[key]
+    if value ~= nil then
+      if type(value) ~= 'number' or value ~= value
+        or value == math.huge or value == -math.huge then
+        return nil, failure('invalid_params', key .. ' must be a finite number.')
+      end
+      render[key] = value
+    end
+  end
+  if render.cps and render.cps <= 0 then
+    return nil, failure('invalid_params', 'cps must be greater than zero.')
+  end
+  if render.begin and render.begin < 0 then
+    return nil, failure('invalid_params', 'begin must not be negative.')
+  end
+  if render['end'] and render['end'] <= (render.begin or 0) then
+    return nil, failure('invalid_params', 'end must be greater than begin.')
+  end
+  if render['end'] and render['end'] - (render.begin or 0) > 64 then
+    return nil, failure('invalid_params', 'the render span must not exceed 64 cycles.')
+  end
+  if render.sample_rate and (render.sample_rate ~= math.floor(render.sample_rate)
+      or render.sample_rate < 8000 or render.sample_rate > 192000) then
+    return nil, failure('invalid_params', 'sample_rate must be an integer in 8000..192000.')
+  end
+  return render, nil
+end
+
 --- Dispatch a guarded export control request.
 --
 -- Validates the session, the configured gate and the destination path before
--- forwarding `path`, `source`, `window` and `session` as control params.
--- Every validation failure calls back with an error and returns false.
+-- forwarding `path`, `source`, `window`, `session` and any validated `extra`
+-- render knobs as control params. Every validation failure calls back with an
+-- error and returns false.
 ---@param method string Control method, e.g. `export.wav`.
 ---@param opts table|nil Export options: `path`, `source`, `window`, `session`.
 ---@param kind string Export kind used for the configuration gate.
 ---@param default_name string Default filename when no path is supplied.
+---@param extra table|nil Validated method-specific parameters.
 ---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or false on validation failure.
 ---@private
-local function request_export(method, opts, kind, default_name, callback)
+local function request_export(method, opts, kind, default_name, extra, callback)
   callback = callback or function() end
   opts = type(opts) == 'table' and opts or {}
   local session = session_for(callback)
@@ -183,6 +225,9 @@ local function request_export(method, opts, kind, default_name, callback)
   if opts.session ~= nil then
     params.session = opts.session
   end
+  for key, value in pairs(extra or {}) do
+    params[key] = value
+  end
 
   return session:control(method, { params }, callback)
 end
@@ -190,13 +235,22 @@ end
 --- Export the current pattern as a WAV file.
 --
 -- The default destination is `pattern.wav` inside the configured export
--- directory. Writing is performed by the runtime helper, not here.
----@param opts table|nil Export options: `path`, `source`, `window`, `session`.
+-- directory. Writing is performed by the runtime helper, not here. Validated
+-- `cps`, `begin`, `end` and `sample_rate` are forwarded to the helper; invalid
+-- values are reported through the callback with no control request.
+---@param opts table|nil Export options: `path`, `source`, `window`, `session`,
+--   `cps`, `begin`, `end` and `sample_rate`.
 ---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session control result, or false on validation failure.
----@see strdl.export.request_export
+---@see strdl.export.render_options
 function M.wav(opts, callback)
-  return request_export('export.wav', opts, 'wav', 'pattern.wav', callback)
+  local options = type(opts) == 'table' and opts or {}
+  local render, render_err = render_options(options)
+  if render_err then
+    if type(callback) == 'function' then callback(render_err, nil) end
+    return false
+  end
+  return request_export('export.wav', options, 'wav', 'pattern.wav', render, callback)
 end
 
 --- Export a visual capture as a PNG file.
@@ -208,7 +262,7 @@ end
 ---@return any The session control result, or false on validation failure.
 ---@see strdl.export.request_export
 function M.png(opts, callback)
-  return request_export('export.png', opts, 'png', 'visual.png', callback)
+  return request_export('export.png', opts, 'png', 'visual.png', nil, callback)
 end
 
 --- Export pattern events as JSON Lines.
@@ -220,7 +274,7 @@ end
 ---@return any The session control result, or false on validation failure.
 ---@see strdl.export.request_export
 function M.events(opts, callback)
-  return request_export('export.events', opts, 'events', 'events.jsonl', callback)
+  return request_export('export.events', opts, 'events', 'events.jsonl', nil, callback)
 end
 
 --- Validate OSC or MIDI configuration parameters.

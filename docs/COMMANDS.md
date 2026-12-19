@@ -106,7 +106,7 @@ print image-only guidance.
 
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
-| `:StrdlExportWav [path]` | Render the active pattern to WAV under `runtime.io.export.dir`, gated by `runtime.io.export.wav`; reinitialize audio afterwards. | `export_wav({ path })` | Contract |
+| `:StrdlExportWav [path] [key=value ...]` | Render the active pattern to WAV under `runtime.io.export.dir`, gated by `runtime.io.export.wav`. Optional bounded `cps`, `begin`, `end` and `sample_rate` knobs; reinitialize audio afterwards. | `export_wav({ path, cps?, begin?, end?, sample_rate? })` | Contract |
 | `:StrdlExportPng [path]` | Helper-side PNG of a draw/hydra source into the export dir, gated by `runtime.io.export.png`. | `export_png({ path })` | Contract |
 | `:StrdlExportEvents [path]` | Write bounded, redacted structured events as JSONL, gated by `runtime.io.export.events`. | `export_events({ path })` | Contract |
 | `:StrdlConfigureOsc on\|off [host] [port]` | Opt in/out of local OSC output. Off by default; no socket opens until enabled. | `configure_osc(opts)` | Core |

@@ -1,6 +1,6 @@
 --- Native tabbed sidebar for Strudel editing and reference.
 --
--- Renders five sections (patterns, sounds, reference, console and settings)
+-- Renders six sections (patterns, sounds, reference, console, settings and export)
 -- in a non-focusing split with pinned header and footer overlays. The footer
 -- keeps the help hint in view even when the window shrinks or the content
 -- scrolls. On the reference tab the header also pins the Current row
@@ -67,7 +67,7 @@ local FILTER_AUGROUP = 'strdl_sidebar_filter'
 local AUGROUP = 'strdl_sidebar'
 local WIN_AUGROUP = 'strdl_sidebar_window'
 local STOP_STATES = { stopped = true, disconnected = true, absent = true, error = true }
-local SECTIONS = { 'patterns', 'sounds', 'reference', 'console', 'settings' }
+local SECTIONS = { 'patterns', 'sounds', 'reference', 'console', 'settings', 'export' }
 local SECTION_SET = {}
 for _, section in ipairs(SECTIONS) do
   SECTION_SET[section] = true
@@ -94,6 +94,7 @@ local SECTION_INFO = {
   reference = 'Current word, categorized method catalogue, and resource links. Enter opens detail, i copies an example, / live-filters by name, synonym or tag.',
   console = 'Runtime status, live set, bounded recent logs, advisory counters, and event schemas. R refreshes this section.',
   settings = 'Read-only configuration values and existing safe toggles. No config write or persistence occurs here.',
+  export = 'Bounded local view of the configured export directory and WAV/PNG/event gates. Enter on an action delegates to the existing export API; no export happens on open or selection.',
 }
 local KEY_HELP = {
   { '<Tab>', 'next section' },
@@ -2478,7 +2479,7 @@ end
 local SETTING_DETAIL = {
   ['reference.sidebar.enable'] = 'Master switch for the native tabbed sidebar. Enabled by default; set false in setup() to hide it.',
   ['reference.sidebar.width'] = 'Sidebar width in columns (' .. MIN_WIDTH .. '-100). Narrower values are clamped so tab titles and single-column method names stay readable. Use +/- or drag the left edge; the session-only edit applies immediately.',
-  ['reference.sidebar.default_section'] = 'Section shown when the sidebar opens: patterns, sounds, reference, console or settings. Enter opens a float picker of those five sections.',
+  ['reference.sidebar.default_section'] = 'Section shown when the sidebar opens: patterns, sounds, reference, console, settings or export. Enter opens a float picker of those six sections.',
   ['reference.sidebar.follow_cursor'] = 'When enabled, moving the code cursor updates the Current reference row after a short debounce.',
   ['reference.sidebar.icons'] = 'Use nvim-web-devicons for pattern file icons when available; false keeps the built-in text icons.',
   ['reference.sidebar.relative_numbers'] = 'Show relative line numbers in the sidebar window, on by default. Press N or toggle this row to change it for the session; nothing is written to config.',
@@ -2921,6 +2922,80 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   add_reset_row()
 end
 
+--- Build a notification callback for an export action.
+---
+--- Reports the saved path on success and the helper error on failure. No
+--- notification is emitted until the action is explicitly invoked.
+---@param label string Human-readable export kind.
+---@return callback Callback called as `(err, result)` by the export API.
+---@private
+function M._export_callback(label)
+  return function(err, result)
+    if err then
+      vim.notify('strdl.nvim: ' .. tostring(err.message or err), vim.log.levels.WARN,
+        { title = 'strdl.nvim' })
+    elseif result and result.path then
+      vim.notify('strdl.nvim: saved ' .. label .. ': ' .. result.path,
+        vim.log.levels.INFO, { title = 'strdl.nvim' })
+    end
+  end
+end
+
+--- Render the bounded local export view.
+---
+--- Reads only the configured directory and gates from config; every action
+--- delegates to the public export API, which revalidates against the active
+--- session. Rendering never starts an export, writes a file or contacts a
+--- network. Disabled kinds are displayed as unavailable.
+---@param lines string[] Line accumulator.
+---@param add fun(value: any) Line append helper.
+---@param section fun(title: string, adjacent?: boolean) Heading helper.
+---@param toggle_at table Row-to-action map to populate.
+---@param key_at table Row-to-highlight map to populate.
+---@param console_at table Row-to-detail map to populate.
+---@return nil Nothing; the function acts through side effects.
+---@private
+function M._render_export(lines, add, section, toggle_at, key_at, console_at)
+  local cfg = config.get()
+  local io = (cfg.runtime and cfg.runtime.io) or {}
+  local export_cfg = io.export or {}
+  section('Export Gates')
+  add('  dir: ' .. tostring(export_cfg.dir or '.strdl/export'))
+  console_at[#lines] = {
+    label = 'dir',
+    detail = 'Exports may only write inside runtime.io.export.dir. No path is written by opening this tab.',
+  }
+  for _, kind in ipairs({ 'wav', 'png', 'events' }) do
+    local enabled = export_cfg[kind] == true
+    add('  ' .. kind .. ': ' .. (enabled and 'enabled' or 'disabled'))
+    console_at[#lines] = {
+      label = kind,
+      detail = 'runtime.io.export.' .. kind .. ' is ' .. (enabled and 'enabled' or 'disabled')
+        .. '. The active session gate is authoritative when an action runs.',
+    }
+  end
+
+  section('Actions (Enter to Apply)')
+  local actions = {
+    { label = 'export wav', detail = 'Render the active pattern to WAV under the configured export directory.',
+      action = function() require('strdl.api').export_wav({}, M._export_callback('WAV')) end },
+    { label = 'export png', detail = 'Export a local @strudel/draw or Hydra canvas frame as PNG.',
+      action = function() require('strdl.api').export_png({}, M._export_callback('PNG')) end },
+    { label = 'export events', detail = 'Write redacted pattern events as JSONL.',
+      action = function() require('strdl.api').export_events({}, M._export_callback('events')) end },
+  }
+  for _, action in ipairs(actions) do
+    add('    ' .. action.label)
+    key_at[#lines] = { col = 4, len = #action.label, hl = 'StrdlSidebarAction' }
+    toggle_at[#lines] = action
+  end
+  for _, part in ipairs(wrap_note(
+    '  opt-in and default-off; no export on open or selection; disabled kinds report io_disabled',
+    M.content_width())) do
+    add(part)
+  end
+end
+
 --- Render the current sidebar section into lines and row metadata.
 --
 -- Dispatches to the active section renderer then publishes all row maps into
@@ -2979,6 +3054,8 @@ function M.build()
     render_console(lines, add, section, key_at, console_at)
   elseif state.section == 'settings' then
     render_settings(lines, add, section, toggle_at, setting_at, key_at)
+  elseif state.section == 'export' then
+    M._render_export(lines, add, section, toggle_at, key_at, console_at)
   else
     render_reference(lines, add, section, entry_at, resource_at, node_at, icon_at, method_cells, key_at)
   end
