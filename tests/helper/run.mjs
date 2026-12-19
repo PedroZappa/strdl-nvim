@@ -49,6 +49,7 @@ import externalIoManualTests from './external-io-manual.test.mjs';
 import extmarksWizardTests from './extmarks-wizard.test.mjs';
 import scaffoldWizardTests from './scaffold-wizard.test.mjs';
 import sourceHighlightWizardTests from './source-highlight-wizard.test.mjs';
+import pianorollOrderTests from './pianoroll-order.test.mjs';
 import multiCallWizardTests from './multi-call-wizard.test.mjs';
 import wizardColorsTests from './wizard-colors.test.mjs';
 import terminalColorsTests from './terminal-colors.test.mjs';
@@ -92,6 +93,7 @@ const suites = {
   'extmarks-wizard': extmarksWizardTests,
   'scaffold-wizard': scaffoldWizardTests,
   'source-highlight-wizard': sourceHighlightWizardTests,
+  'pianoroll-order': pianorollOrderTests,
   'multi-call-wizard': multiCallWizardTests,
   'wizard-colors': wizardColorsTests,
   'terminal-colors': terminalColorsTests,

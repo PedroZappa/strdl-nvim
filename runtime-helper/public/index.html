@@ -29,6 +29,7 @@
     import { analyserSilent } from './analyser-silence.mjs';
     import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
+    import { sortHapsByOnset } from './pianoroll-order.mjs';
     import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
     import { pitchwheelOptions } from './pitchwheel-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
@@ -804,7 +805,10 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                   // the cycle position, matching the widget's own onPaint clock.
                   const rollCycle = Math.floor(time);
                   const rollTime = time - rollCycle;
-                  const rollHaps = rollVisibleHaps.map((hap) => hap.withSpan(
+                  // The painter inherits the last colour it saw, so feed haps in
+                  // chronological arrival order rather than queryArc's
+                  // source-grouped order. Ties keep notes before drums.
+                  const rollHaps = sortHapsByOnset(rollVisibleHaps).map((hap) => hap.withSpan(
                     (span) => span.withTime((t) => t.sub(rollCycle)),
                   ));
                   // The painter's `id` filters haps by tag. Our captured haps

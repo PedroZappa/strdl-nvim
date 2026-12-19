@@ -446,6 +446,60 @@ test.run('fragment definitions keep source offsets on their own lines', function
   map.shutdown()
 end)
 
+--- The joint roll marks each mini-notation digit with its own hap colour.
+test.run('joint pianoroll digits keep distinct ranges and colours', function()
+  local source = {
+    'const notes = note("<0 2 1 3 2>*2")',
+    '  .euclid(5, 8)',
+    '  .sound("saw")',
+    '  .gain(0.6)',
+    '  .color("cyan magenta")',
+    '',
+    'const drums = s("bd sd hh*2 cp")',
+    '  .gain(0.2)',
+    '',
+    'stack(notes, drums)',
+    '  ._pianoroll({ labels: 1, cycles: 4, playhead: 0.5 })',
+  }
+  local bufnr = scratch(source)
+  local map = require('strdl.source_map')
+  local decorations = require('strdl.editor.decorations')
+  map.setup()
+  map.note_eval({
+    bufnr = bufnr, range = { start_row = 0 }, session = 'default',
+    code = table.concat(source, '\n'),
+  })
+  local session = { subscribe_events = function() return function() end end }
+  test.eq(highlight.setup({ enable = true, session = session }), true,
+    'joint roll setup')
+  local digits = {
+    { 21, '0', 'cyan' }, { 23, '2', 'magenta' },
+    { 25, '1', 'cyan' }, { 27, '3', 'magenta' },
+  }
+  local ns = decorations.namespace(highlight.PROVIDER)
+  for index, digit in ipairs(digits) do
+    highlight.ingest({
+      events = {
+        {
+          begin = index - 1, onset = 0, duration = 1, value = digit[2],
+          color = digit[3],
+          source_range = { start = digit[1], ['end'] = digit[1] + 1 },
+        },
+      },
+      time = index - 1, phase = 0,
+    })
+    local marks = vim.api.nvim_buf_get_extmarks(bufnr, ns, 0, -1, { details = true })
+    test.eq(#marks, 1, 'one active digit mark in cycle ' .. index)
+    test.eq(marks[1][2], 0, 'the mark stays on the definition line')
+    test.eq(marks[1][3], digit[1], 'the mark starts on digit ' .. digit[2])
+    test.eq(marks[1][4].end_col, digit[1] + 1, 'the mark covers one digit')
+    test.ok(marks[1][4].hl_group:find(digit[3], 1, true) ~= nil,
+      'the mark uses the ' .. digit[3] .. ' highlight group')
+  end
+  highlight.shutdown()
+  map.shutdown()
+end)
+
 --- Pattern events from fast events are deferred to the main loop.
 test.run('pattern events from fast events are deferred to the main loop', function()
   local bufnr = scratch()

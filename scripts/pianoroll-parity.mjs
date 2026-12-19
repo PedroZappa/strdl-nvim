@@ -517,6 +517,21 @@ const RAW_CASES = [
     ],
     check: 'quoted colour, the full key set including deprecated timeframe, and repeated edits stay stable',
   },
+  {
+    id: 'P054-stacked-colors', tier: 'STRESS', step: 5, complexity: 28,
+    title: 'stacked voices keep their own colours',
+    lines: [
+      'const notes = note("<0 2 1 3 2>*2").sound("saw").color("cyan magenta")',
+      'const drums = s("bd sd hh*2 cp")',
+      'stack(notes, drums)._pianoroll({ labels: 1, cycles: 4, playhead: 0.5 })',
+    ],
+    steps: [
+      'Confirm the notes bars alternate cyan and magenta',
+      'Confirm the drums bars are not all the last note colour; they follow onset order',
+      'Hover the source digits and confirm each carries its cyan or magenta extmark group',
+    ],
+    check: 'both voices keep per-hap colours and the mini digits keep their own highlight groups',
+  },
 ];
 
 /**

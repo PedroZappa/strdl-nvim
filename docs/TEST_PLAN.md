@@ -3026,6 +3026,35 @@ annotated tag `v1.3.0`, pushes and GitHub publication each had explicit operator
 approval; the release is at
 https://github.com/PedroZappa/strdl-nvim/releases/tag/v1.3.0.
 
+## R-106 joint-pianoroll parity (2026-12-19)
+
+Real hidden-engine evaluation of `examples/visual-demo.strudel` showed 40
+events: coloured `notes` haps (`cyan`/`magenta`) followed by colourless `drums`
+haps. The pinned `@strudel/draw` painter (`vendor/@strudel/draw/dist/index.mjs`
+around lines 412-413) inherits the previous hap's colour when the current hap
+has none, so the voice-grouped `queryArc` order painted every drum magenta —
+the colour of the last note. Source-grouped order differs from the web REPL's
+chronological accumulation.
+
+Fix: `runtime-helper/public/pianoroll-order.mjs` sorts haps by absolute onset
+with stable ties, and `index.html` feeds that order to `__pianoroll` without
+editing the vendored painter. Deterministic specs in
+`tests/helper/pianoroll-order.test.mjs` fail on grouped order and pass on the
+chronological order; `tests/visual/source_highlight_spec.lua` asserts the
+mini-notation digits `0`, `2`, `1`, `3` keep their own ranges and cyan/magenta
+groups. Parity catalog case `P054-stacked-colors` records the manual criterion.
+
+`NO_COLOR=1 make check` is 897/897 with width and whitespace clean. The opt-in
+`make real-engine-inline` check still produced 24 inline images and 8 pattern
+batches. The operator ran the focused `P054-stacked-colors` case and recorded
+`pass` in
+`tests/fixtures/pianoroll-parity/results/2026-12-19T20-03-05-946Z.jsonl`.
+R-106 is Done and its record was archived in
+[`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) in the same change.
+The literal web REPL UI comparison was not performed by the agent; the
+mechanism was established from the pinned painter source and real engine
+events, and the operator verdict covers the in-editor result.
+
 ## R-94 sidebar export tab (2026-12-19)
 
 A sixth `export` section renders `runtime.io.export.dir` and the WAV/PNG/event

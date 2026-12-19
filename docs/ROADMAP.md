@@ -432,49 +432,6 @@ work above.
     `git diff --check` green, record limits, and mark R-101 `Done` only after
     the exit criteria are met.
 
-#### R-106 — Joint-pianoroll colour and source-mark parity
-
-- [ ] **Status:** Proposed (P2; planned for `v1.4.0` by operator decision
-  2026-12-19, folded in from the stale `v1.2.1` patch slot). Still needs real
-  capture and an operator verdict; the planned version does not authorize
-  release work.
-- **Problem:** `examples/visual-demo.strudel` stacks a coloured `notes` voice
-  with `drums` under one `_pianoroll()`. An operator reports that the joint
-  roll's colours do not match the web REPL and that the mini notation inside
-  the `notes` variable gets no extmarks. The placement half was corrected in
-  `ee88967` (offset translation for indented chained lines and the numeric-note
-  label hint); the reported colour difference and an end-to-end editor walk
-  remain unverified.
-- **Outcome:** a joint `stack(...)._pianoroll(...)` shows per-voice colours that
-  match the pinned web REPL, and the sounding mini-notation token in each
-  variable carries its hap-coloured extmark.
-- **Depends on:** ADR-0041, ADR-0044 (image-only inline visuals), ADR-0045
-  (source highlight); the pinned `@strudel/draw` painter in
-  `runtime-helper/public/vendor/@strudel/draw/`.
-- **Exit criteria:**
-  - A real hidden-engine capture of the example and a side-by-side web REPL
-    render agree on the colour of the `notes` and `drums` bars.
-  - `:StrdlExtmarkProbe` in a real Neovim session shows marks on the `0`, `2`,
-    `1`, `3` digits with their cyan/magenta groups, and none on `saw`, `cyan`
-    or the closing parenthesis of `note(...)`.
-  - Deterministic regressions cover the painter's hap set/order and the source
-    ranges. No new dependency, visible window, layout or text renderer is
-    introduced.
-  - An operator verdict is recorded in [`TEST_PLAN.md`](TEST_PLAN.md); mark
-    R-106 `Done` only after that evidence exists.
-- **Evidence/owner:**
-  [`examples/visual-demo.strudel`](../examples/visual-demo.strudel),
-  [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
-  [`lua/strdl/visual/source_highlight.lua`](../lua/strdl/visual/source_highlight.lua),
-  [`docs/EXTMARKS_MANUAL.md`](EXTMARKS_MANUAL.md).
-- Sub-items:
-  - [ ] **Agent** — capture both renders, compare per-hap colours, and add
-        failures-first coverage for any remaining painter discrepancy.
-  - [ ] **Operator** — run the opt-in real-engine session and walk the example
-        with `:StrdlExtmarkProbe`; record the verdict or an explicit limitation.
-  - [ ] **Agent** — record results in [`TEST_PLAN.md`](TEST_PLAN.md) and mark
-        R-106 `Done` only afterwards.
-
 #### R-109 — LSP fact discoverability and offline reference enrichment
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
@@ -595,7 +552,7 @@ Earlier records (R-01–R-60) are in
 [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
 Post-v1.0.0 records closed on 2026-12-18, including R-103, are in
 [`docs/archive/ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md); R-79,
-R-94, R-99, R-111 and R-114, closed on 2026-12-19, are in
+R-94, R-99, R-106, R-111 and R-114, closed on 2026-12-19, are in
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md).
 Nothing in any archive is reopened by this document.
 
