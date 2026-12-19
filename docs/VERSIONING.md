@@ -94,9 +94,8 @@ a later version if its walk or decision is not recorded in time.
 | `v1.1.0` | minor | helper installer | R-107 | Published 2026-12-17; CI green in run 50118389859 |
 | `v1.1.1` | patch | hidden-runtime browser discovery | post-v1.1.0 fix | Published 2026-12-18; see `RELEASE.md` |
 | `v1.2.0` | minor | editor commands | R-102, R-103 | Published 2026-12-18; CI green in run 50284832683 at tag commit `993436f` |
-| `v1.2.1` | patch | visual parity | R-106 | Renumbered from stale v1.0.2; needs real capture and operator verdict |
 | `v1.3.0` | minor | editor and visual stability | R-94, R-79, R-111, R-114 | Published 2026-12-19; CI green in run 50488243302 at tag commit `d5a97c2` |
-| `v1.4.0` | minor | I/O and control surfaces | R-96, R-99, R-100, R-97, R-101 | ADRs and operator decisions for capture/input; some may slip |
+| `v1.4.0` | minor | I/O and control surfaces | R-96, R-99, R-100, R-97, R-101, R-106 | ADRs and operator decisions for capture/input; R-106 folded in by operator decision 2026-12-19 |
 | `v1.5.0` | minor | visual sources | R-108, R-95 | R-108 gates R-95; ADR-0057/0058/0059 accepted 2026-12-18; PoC and baseline still owed |
 | deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
 
@@ -110,14 +109,16 @@ agent work is complete and only its buffer walk remains; R-103 implementation
 is now authorized where the roadmap previously recorded design only. Later
 themes stay at `v1.3.0` and beyond.
 
-### Deviation recorded 2026-12-17
+### Deviation recorded 2026-12-17, updated 2026-12-19
 
 The post-`v1.1.0` hidden-runtime browser discovery fix was cut as `v1.1.1`,
 not as the then-planned `v1.0.2`: it is a bug fix with no stable-surface
 change, and a version below the published `v1.1.0` would be out of order. On
 2026-12-18, after `v1.2.0` was published, the operator renumbered R-106's patch
-slot from `v1.0.2` to `v1.2.1`. R-106 remains `Proposed` and still lacks its
-operator capture verdict; the new slot does not authorize release work.
+slot from `v1.0.2` to `v1.2.1`. On 2026-12-19, after `v1.3.0` was published,
+the operator folded that slot into `v1.4.0` instead of cutting a standalone
+patch with one unverified item. R-106 remains `Proposed` and still lacks its
+operator capture verdict; the planned version does not authorize release work.
 
 The ordering follows the roadmap dependency edges: R-94 depends on R-79;
 R-96 depends on R-79 and R-94; R-97 depends on R-96; R-99 depends on R-79 and
@@ -140,7 +141,7 @@ decision is to ship it in `v1.2.0` after the walk, together with R-103. It is
 not closed into the `v1.0.0` records and no completed release is rewritten.
 
 R-109, R-110, R-112 and R-113 are unassigned P2 proposals; R-111 and R-114 are
-assigned to `v1.3.0` and R-106 to `v1.2.1`. Assign a planned version by
+assigned to `v1.3.0` and R-106 to `v1.4.0`. Assign a planned version by
 operator decision before implementation; none authorizes a dependency install,
 pin change or protocol bump on its own.
 

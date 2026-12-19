@@ -434,9 +434,10 @@ work above.
 
 #### R-106 — Joint-pianoroll colour and source-mark parity
 
-- [ ] **Status:** Proposed (P2; planned for `v1.2.1` by operator decision
-  2026-12-18, renumbered from the stale `v1.0.2` slot). Still needs real capture
-  and an operator verdict; the patch slot does not authorize release work.
+- [ ] **Status:** Proposed (P2; planned for `v1.4.0` by operator decision
+  2026-12-19, folded in from the stale `v1.2.1` patch slot). Still needs real
+  capture and an operator verdict; the planned version does not authorize
+  release work.
 - **Problem:** `examples/visual-demo.strudel` stacks a coloured `notes` voice
   with `drums` under one `_pianoroll()`. An operator reports that the joint
   roll's colours do not match the web REPL and that the mini notation inside
