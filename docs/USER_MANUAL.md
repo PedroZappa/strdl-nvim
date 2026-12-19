@@ -1102,6 +1102,130 @@ only when the handshake reports `@strudel/web` 1.3.0 or newer. Older or
 unresolvable versions leave the engine configuration unchanged and emit an
 `audio_knobs_ignored` warning. `custom` and `noop` providers ignore them safely.
 
+### 10.2 Sending Strudel audio to a DAW
+
+There is no "send to DAW" message in the Strudel protocol. Strudel audio is
+Web Audio inside the hidden Chromium, so the practical output path is the
+system audio device: pick an output that the DAW also listens to. This is an
+opt-in, default-off use of the existing `audio_device_name` and
+`multi_channel_orbits` config; nothing is routed implicitly and no protocol
+version, dependency, network path or device change is introduced.
+
+**Selecting the device.** `runtime.audio.audio_device_name` defaults to
+`false`, meaning the system output. Setting it to a name makes the helper
+call Web Audio `setSinkId()` on `initAudio` (only when the handshake reports
+`@strudel/web` 1.3.0 or newer). Names come from the local, read-only discovery
+in `strdl.audio_devices` (`pactl`/`aplay` on Linux, `system_profiler` on
+macOS); the sidebar's "Audio Output Device" row opens a filterable picker.
+That row is session-only: it does not edit your config file, and a change
+restarts the engine to take effect. A missing device or a failed `setSinkId()`
+only warns and falls back to the system output; some devices take a few
+seconds before all channels are active.
+
+**Linux (JACK or PulseAudio/PipeWire).** Create a virtual sink that both the
+helper and the DAW can see. With PulseAudio/PipeWire, for example:
+`pactl load-module module-null-sink sink_name=strdl_daw`. Pick `strdl_daw` in
+the sidebar (or set `audio_device_name = 'strdl_daw'`) and record its monitor
+source in the DAW. With a JACK setup, route Chromium's output ports into the
+DAW instead.
+
+**macOS (BlackHole or Loopback).** Install a virtual output device such as
+BlackHole or Loopback and pick its name in the sidebar. In the DAW set that
+device as an input; in Loopback, add Chromium as a source device. No plugin
+code depends on either tool.
+
+**Per-orbit multichannel routing.** Set
+`runtime.audio.multi_channel_orbits = true` to map each orbit to its own
+output channel, then confirm the channel count in the DAW. Both knobs remain
+default-off and are forwarded in `hello`/`connect` only at the pinned
+`@strudel/web` version; `custom` and `noop` providers ignore them.
+
+**Verification.** An opt-in operator audio walk records audible Strudel
+output reaching a DAW or virtual sink on at least one platform, or an explicit
+environment skip, in `TEST_PLAN.md`. `make check`, `make verify` and CI never
+open a real device or browser.
+
+### 10.3 Receiving external audio is not supported
+
+At the pinned `@strudel/web@1.3.0` the core pattern language has a
+mic-oriented `audioin()` ugen (`AudioIn`). Evaluating it calls
+`navigator.mediaDevices.getUserMedia()` with hardcoded constraints and no
+device selection. Kabelsalat has a separate `audioin()` used inside `K(...)`
+patches; the offline reference documents it as an effect input, but in the
+pinned bundle `K(...)` compiles to a worklet whose input bus is fed from the
+Strudel effects chain, not from a capture stream. Neither path provides a
+general, DAW-routable audio-in.
+
+The hidden Chromium is granted no media permission and the helper has no
+capture config or consent RPC. `:StrdlEnableAudio` grants only the output
+gesture (ADR-0012). The plugin never calls `getUserMedia()` itself, and no
+input device is opened by `setup()`, the required test gate or CI. An
+`audioin()` / `K(audioin()...)` pattern evaluated by the operator may prompt
+or fail inside the browser, which has no visible window.
+
+Conclusion: feeding DAW or virtual-input audio into Strudel is **not a
+supported feature** at this pin. Adding it would require an explicit operator
+decision, a new per-session capture consent and config surface, a media
+permission grant for the hidden page, track cleanup, and a new ADR; the
+`K(...)` worklet would also need a structural change. None of that is
+implemented. The offline reference carries the `K` entry with its `audioin()`
+effect example but no standalone `audioin` entry.
+
+### 10.4 Other live-coding input sources
+
+The pinned `@strudel/web@1.3.0` scope is narrower than upstream docs suggest.
+The table records what is actually reachable at the pin; none of these sources
+opens a port, device or network path by default.
+
+| Source | At the pin | Direction | Boundary |
+| --- | --- | --- | --- |
+| OSC (`:StrdlConfigureOsc`) | Plugin helper, opt-in | Send only | Local WebSocket transport; no pattern-level `.osc()` at the pin and no receive path |
+| MQTT | Not in pinned build | Send only upstream | No receive API upstream; a new broker bridge would be required |
+| `gamepad()` | Not in pinned build | Receive upstream | No controller in a hidden window; a new package and integration |
+| Device motion | Not in pinned build | Receive upstream | No `DeviceMotionEvent` sensors in headless desktop Chromium |
+| `mouseX` / `mouseY` | Available signals | Receive | Values are not live-driveable without a pointer-injection path |
+| Kabelsalat `cc` / `clockdiv` | Inside `K(...)` only | DSL ugens | Not top-level inputs; no `bpm` API; Strudel tempo is `setcpm`/`cpm` |
+| MIDI clock / transport | `midicmd` | Send only | No slave mode; `midin` / `midikeys` receive is R-100 |
+
+OSC receive and MQTT receive are not upstream Strudel features. Adding either
+would be a new bridge (transport, config, consent, bounded membership/rate
+limits, cleanup and failure behavior), not a config toggle. Gamepad, motion,
+MQTT and OSC packages are not dependencies of the pinned build; adopting one
+needs explicit dependency approval and provenance review. No such bridge is
+implemented, and no new config key or protocol message is added here.
+
+### 10.5 MIDI input is not enabled by the helper gate
+
+At the pin, `midin()` (CC values) and `midikeys()` (notes and velocities) exist
+through `@strudel/midi@1.3.0`, a dependency of `@strudel/repl`. Kabelsalat
+`midifreq`, `midigate`, `midivel` and `midicc` also exist as ugens inside
+`K(...)` patches. `:StrdlConfigureMidi on` calls bare
+`navigator.requestMIDIAccess()` and discards the result: it is an operator
+opt-in gate, not a technical input/output boundary, and that same grant can
+enumerate inputs.
+
+Evaluated MIDI constructs request access on their own, independently of the
+gate. `.midi()`, `midin()` and `midikeys()` enable WebMidi with `sysex: true`;
+the Kabelsalat `Midi*` ugens call `requestMIDIAccess({ sysex: false })` and
+attach to every current and future input. `WebMidi.enable()` opens all
+enumerated input ports, `midin()` can fall back to IAC or the first port, and
+`midikeys()` needs a started transport and stretches notes to a fixed length
+(0.5 cycles by default) because superdough has no undetermined note durations.
+No channel filtering is applied. `configureMidi(false)` does not revoke access
+in the page, and there is no listener or port cleanup on stop, disconnect or
+`VimLeavePre`.
+
+The hidden Chromium here exposes no MIDI ports; the opt-in `I005-midi-device`
+case is recorded as an environment skip in `TEST_PLAN.md`. MIDI input is
+therefore **not a supported path**: the plugin itself opens no input port, but
+an evaluated MIDI construct can request access outside the gate. Implementing
+it needs an explicit operator decision, a new ADR, a per-session input grant
+with an explicit device and `sysex` choice, a gate in the evaluation path,
+real cleanup, and deterministic fakes. The offline reference carries the
+send-side MIDI controls plus the curated `midi` entry; `midin`, `midikeys`,
+the Kabelsalat MIDI ugens and `initMidi` are absent, and adding them requires an
+ADR-0039 provenance amendment before any generator or filter change.
+
 ---
 
 ## 11. Configuration

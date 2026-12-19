@@ -73,6 +73,88 @@ test.run('send-surface docs distinguish helper OSC from Strudel .osc()', functio
     'offline reference has the unavailable osc entry')
 end)
 
+test.run('DAW audio send workflow matches the shipped config keys', function()
+  local manual = read(root .. '/docs/USER_MANUAL.md')
+  local release = read(root .. '/docs/RELEASE.md')
+  local audio = require('strdl.config').defaults().runtime.audio
+
+  test.eq(audio.audio_device_name, false, 'output device override defaults off')
+  test.eq(audio.multi_channel_orbits, false, 'multichannel orbits default off')
+  test.ok(manual:find('### 10.2 Sending Strudel audio to a DAW', 1, true) ~= nil,
+    'user manual owns the DAW send workflow section')
+  test.ok(manual:find('nothing is routed implicitly', 1, true) ~= nil,
+    'manual states that routing is never implicit')
+  test.ok(manual:find('setSinkId', 1, true) ~= nil,
+    'manual names the Web Audio device-selection call')
+  for _, token in ipairs({
+    'audio_device_name', 'multi_channel_orbits', 'BlackHole',
+    'Loopback', 'JACK', 'PulseAudio',
+  }) do
+    test.ok(manual:find(token, 1, true) ~= nil,
+      'user manual send workflow names ' .. token)
+    test.ok(release:find(token, 1, true) ~= nil,
+      'release send workflow names ' .. token)
+  end
+end)
+
+test.run('external audio receive stays a documented limitation', function()
+  local manual = read(root .. '/docs/USER_MANUAL.md')
+  local reference = read(root .. '/lua/strdl/data/reference.json')
+  local defaults = require('strdl.config').defaults()
+
+  test.eq(defaults.runtime.audio.input, nil, 'no capture config key is shipped')
+  test.ok(manual:find('### 10.3 Receiving external audio is not supported', 1, true) ~= nil,
+    'user manual records the receive limitation')
+  test.ok(manual:find('getUserMedia', 1, true) ~= nil,
+    'manual names the implicit capture call')
+  test.ok(manual:find('DAW-routable audio-in', 1, true) ~= nil,
+    'manual states there is no general audio-in')
+  test.ok(read(root .. '/doc/strdl.txt'):find(
+    'Receiving external audio is unsupported at the pin', 1, true) ~= nil,
+    'help states the receive limitation')
+  test.ok(reference:find('"name": "K"', 1, true) ~= nil,
+    'offline reference carries the K entry')
+  test.ok(reference:find('audioin()', 1, true) ~= nil,
+    'offline reference documents the Kabelsalat audioin effect example')
+end)
+
+test.run('other input sources stay scoped to the pinned build', function()
+  local manual = read(root .. '/docs/USER_MANUAL.md')
+  local reference = read(root .. '/lua/strdl/data/reference.json')
+
+  test.ok(manual:find('### 10.4 Other live-coding input sources', 1, true) ~= nil,
+    'user manual records the other-source evidence table')
+  test.ok(manual:find('OSC receive and MQTT receive are not upstream Strudel features', 1, true) ~= nil,
+    'manual states that receive bridges are new capabilities')
+  test.ok(read(root .. '/doc/strdl.txt'):find(
+    'receive are not upstream Strudel features', 1, true) ~= nil,
+    'help states that receive bridges are new capabilities')
+  test.ok(reference:find('"name": "osc"', 1, true) ~= nil,
+    'offline reference carries the unavailable osc entry')
+  test.ok(reference:find('"name": "mousex"', 1, true) ~= nil,
+    'offline reference carries the mousex signal entry')
+  test.ok(reference:find('"name": "midicmd"', 1, true) ~= nil,
+    'offline reference carries the send-only midicmd entry')
+end)
+
+test.run('MIDI input stays a documented limitation', function()
+  local manual = read(root .. '/docs/USER_MANUAL.md')
+  local reference = read(root .. '/lua/strdl/data/reference.json')
+  local defaults = require('strdl.config').defaults()
+
+  test.eq(defaults.runtime.io.midi.input, nil, 'no MIDI input config key is shipped')
+  test.ok(manual:find('### 10.5 MIDI input is not enabled by the helper gate', 1, true) ~= nil,
+    'user manual records the MIDI input limitation')
+  test.ok(manual:find('not a supported path', 1, true) ~= nil,
+    'manual states that MIDI input is unsupported')
+  test.eq(reference:find('"name": "midin"', 1, true), nil,
+    'offline reference has no midin entry')
+  test.eq(reference:find('"name": "midikeys"', 1, true), nil,
+    'offline reference has no midikeys entry')
+  test.ok(reference:find('"name": "midi"', 1, true) ~= nil,
+    'offline reference carries the curated send-side midi entry')
+end)
+
 test.run('generated help tags are not a tracked release artifact', function()
   local gitignore = read(root .. '/.gitignore')
   test.ok(gitignore:find('\ndoc/tags\n', 1, true) ~= nil,
@@ -123,7 +205,7 @@ test.run('completed roadmap records are archived', function()
     'R-85', 'R-72', 'R-73', 'R-74', 'R-75', 'R-76', 'R-77', 'R-78', 'R-80',
     'R-84', 'R-86', 'R-87', 'R-88', 'R-81', 'R-82', 'R-83', 'R-89',
     'R-90', 'R-92', 'R-93', 'R-104', 'R-105', 'R-102', 'R-103', 'R-114',
-    'R-79', 'R-94', 'R-99', 'R-106', 'R-111',
+    'R-79', 'R-94', 'R-97', 'R-99', 'R-100', 'R-101', 'R-106', 'R-111',
   }) do
     test.ok(archive:find('#### ' .. id .. ' ', 1, true) ~= nil, id .. ' is archived')
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,

@@ -231,7 +231,10 @@ work above.
 
 #### R-96 — Send Strudel audio to a DAW or external input
 
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
+- [ ] **Status:** In progress (P2; planned for `v1.4.0`). The documented send
+  workflow and deterministic text guard are complete; the opt-in operator
+  audio walk is still owed before this can be marked `Done`. No new protocol
+  version or capability is introduced by the documented path.
 - **Problem:** Strudel output is Web Audio inside the hidden Chromium; there is
   no "send audio to a DAW" protocol. In practice the path is the system audio
   device: the plugin already exposes an output-device picker and
@@ -266,171 +269,14 @@ work above.
 - **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md),
   [`TEST_PLAN.md`](TEST_PLAN.md), ADR-0019, ADR-0008.
 - Sub-items:
-  - [ ] **Agent** — Document the send workflow and add the failures-first
-    deterministic text guard; keep `NO_COLOR=1 make verify` and
-    `git diff --check` green.
+  - [x] **Agent** — Documented the send workflow in `USER_MANUAL.md` section
+    10.2 and `RELEASE.md`, added the failures-first deterministic text guard,
+    and kept the focused unit layer and width check green; the full verify
+    gate runs before any push.
   - [ ] **Operator** — Walk the opt-in check with a DAW or virtual sink and
     record the verdict (or an environment skip).
   - [ ] **Agent** — Record the result in [`TEST_PLAN.md`](TEST_PLAN.md) and
     mark R-96 `Done` only after the exit criteria are met.
-
-#### R-97 — Receive external audio from a DAW into Strudel
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
-- **Problem:** Receiving is useful but narrower than sending: Strudel's core
-  pattern language has no general audio-in, but its Kabelsalat engine accepts
-  external audio as a signal — `K(...)` with `audioin()` is documented in the
-  shipped offline reference (`lua/strdl/data/reference.json`) and the pinned
-  `@strudel/web@1.3.0` bundle implements `AudioIn` with
-  `navigator.mediaDevices.getUserMedia()`. That lets a DAW feed Strudel's
-  effects and modular graphs rather than replacing DAW mixing or sequencing.
-  In our hidden/headless Chromium this is unverified: it would require a
-  capture-device permission and a real or virtual input device, which is a new
-  permission surface beyond the existing audio-output grant.
-- **Outcome:** an evidence-based decision, and, if feasible, an opt-in,
-  consent-gated path that feeds DAW/virtual-input audio into Strudel through
-  `K(audioin()...)` in the hidden engine, with explicit platform and latency
-  limitations. If the headless path is not viable, document that limitation
-  rather than claiming support.
-- **Depends on:** R-96 (output/device routing), R-79, R-93/ADR-0039
-  (offline reference already carries `K` /`audioin`), pinned
-  `@strudel/web@1.3.0`; [ADR-0008](adr/0008-hidden-headless-engine.md),
-  ADR-0012 (consent). A capture-consent decision needs an explicit operator
-  decision and a new ADR; no completed ADR is silently rewritten.
-- **Exit criteria:**
-  - An evaluation records, with evidence from the pinned bundle and the
-    offline reference, exactly which Strudel constructs accept external audio
-    and states that the core pattern language has no general audio-in; the
-    finding and its usefulness boundary are recorded in
-    [`USER_MANUAL.md`](USER_MANUAL.md) or a new ADR.
-  - If implemented: capture is opt-in and default-off with an explicit
-    per-session grant, never an implicit `getUserMedia()` call; the hidden
-    engine is given a capture device only when enabled; deterministic fakes
-    cover gating, cleanup and failure, with no real browser, window, capture
-    device or network in `make check`, `make verify` or CI.
-  - An opt-in operator check records a signal path from a DAW or virtual input
-    into `K(audioin()...)` with audible output, or an explicit environment
-    skip/limitation; results are recorded in
-    [`TEST_PLAN.md`](TEST_PLAN.md).
-  - Platform setup (BlackHole/Loopback, JACK) and headless/latency limitations
-    are documented with no new dependency or protocol version;
-    `NO_COLOR=1 make verify` and `git diff --check` stay green.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md),
-  [`TEST_PLAN.md`](TEST_PLAN.md),
-  [`reference.json`](../lua/strdl/data/reference.json) (`K`/`audioin`),
-  [`vendor/@strudel/web/dist/index.mjs`](../runtime-helper/public/vendor/@strudel/web/dist/index.mjs),
-  ADR-0008, ADR-0012.
-- Sub-items:
-  - [ ] **Operator** — Decide whether headless capture consent is in scope;
-    accept the new ADR before any implementation.
-  - [ ] **Agent** — Record the supported-construct evaluation and limits, then
-    implement only the opt-in, default-off, failure-first path with
-    deterministic fakes; keep `NO_COLOR=1 make verify` and
-    `git diff --check` green.
-  - [ ] **Operator** — Walk the opt-in capture check or record an explicit
-    environment skip/limitation.
-  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) and mark
-    R-97 `Done` only after the exit criteria are met.
-
-#### R-100 — Receive MIDI input into Strudel
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
-- **Problem:** Strudel can receive MIDI upstream: `midin()` exposes MIDI CC as
-  a pattern signal and `midikeys()` exposes notes and velocities, while the
-  pinned Kabelsalat bundle provides `midifreq`, `midigate`, `midivel` and
-  `midicc` ugens that call `initMidi()` on `Midi*` nodes. The plugin's
-  `configureMidi` already calls `navigator.requestMIDIAccess()` but only gates
-  output; there is no input config, consent path, offline-reference coverage
-  or verification. Hidden-engine feasibility (permission, device enumeration,
-  fixed note length for `midikeys`) is unverified.
-- **Outcome:** an opt-in, default-off, explicitly granted MIDI input path into
-  the hidden engine with documented supported constructs and limits, or a
-  recorded limitation if it is not viable. No implicit port is opened.
-- **Depends on:** R-99 (shared MIDI send/document surface), R-79, R-93/ADR-0039
-  (reference provenance rules), pinned `@strudel/web@1.3.0` and its
-  `@strudel/midi@1.3.0` dependency in
-  [`runtime-helper/package.json`](../runtime-helper/package.json);
-  [ADR-0008](adr/0008-hidden-headless-engine.md), ADR-0012 (consent),
-  ADR-0019. New config or protocol keys need an explicit operator decision
-  and an ADR; no completed ADR is silently rewritten.
-- **Exit criteria:**
-  - An evaluation records which input constructs actually run in the hidden
-    engine at the pins (`midin`, `midikeys`, Kabelsalat MIDI ugens) and their
-    limits (no implicit port open, fixed note length, channel filtering); the
-    finding is recorded in [`USER_MANUAL.md`](USER_MANUAL.md) or a new ADR.
-  - Enabling MIDI never implicitly opens an input port: capture is opt-in,
-    default-off and granted per session, with cleanup on stop/disconnect and
-    `VimLeavePre`. Deterministic fakes cover gating, failure and cleanup; no
-    real device, browser or window enters `make check`, `make verify` or CI.
-  - Curated MIDI input entries with upstream provenance are added to the
-    offline reference under R-93's rules; no API is invented or guessed.
-  - An opt-in operator check records a controller feeding a pattern (or an
-    explicit environment skip) with results in [`TEST_PLAN.md`](TEST_PLAN.md).
-    `NO_COLOR=1 make verify` and `git diff --check` stay green.
-- **Evidence/owner:** [`index.html`](../runtime-helper/public/index.html),
-  [`reference.json`](../lua/strdl/data/reference.json),
-  [`USER_MANUAL.md`](USER_MANUAL.md), [`TEST_PLAN.md`](TEST_PLAN.md),
-  [Strudel MIDI/OSC/MQTT docs](https://strudel.cc/learn/input-output/),
-  ADR-0008, ADR-0012.
-- Sub-items:
-  - [ ] **Operator** — Decide the input consent/config shape and accept a new
-    ADR before any implementation.
-  - [ ] **Agent** — Record the supported-construct evaluation and limits, add
-    curated reference entries and failures-first fakes, then implement only
-    the opt-in path; keep `NO_COLOR=1 make verify` and `git diff --check`
-    green.
-  - [ ] **Operator** — Walk the opt-in MIDI input check or record an explicit
-    environment skip.
-  - [ ] **Agent** — Record results in [`TEST_PLAN.md`](TEST_PLAN.md) and mark
-    R-100 `Done` only after the exit criteria are met.
-
-#### R-101 — Evaluate other live-coding data sources
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; not a release blocker).
-- **Problem:** The request covers "any other useful data for live coding", but
-  support differs sharply by source and version. Upstream documents gamepads
-  (`gamepad()`), device motion and MQTT send-only; Kabelsalat exposes
-  `mouseX` /`mouseY` and `clock(bpm)` /`cc` controls; MIDI clock and transport
-  are documented as **output** (`midicmd`) with no documented slave mode.
-  Crucially, upstream documents no OSC receive path, and the plugin's
-  [`osc.mjs`](../runtime-helper/osc.mjs) controller is output-only. An OSC
-  input bridge or MQTT input would be a new capability, not a config toggle.
-- **Outcome:** an evidence-based decision on which additional sources are
-  available at the pinned versions and feasible in the hidden/headless engine;
-  implement only approved, opt-in, default-off sources, or record the
-  limitation explicitly.
-- **Depends on:** R-99 (send surface), R-100 (input consent decision),
-  [ADR-0019](adr/0019-capture-export-and-external-io.md) (I/O gates),
-  [ADR-0008](adr/0008-hidden-headless-engine.md), ADR-0012 (consent);
-  pins in [`runtime-helper/package.json`](../runtime-helper/package.json).
-- **Exit criteria:**
-  - An ADR or evaluation section records, with upstream and pinned-bundle
-    evidence, the send/receive status of OSC, MQTT, gamepad, device motion,
-    mouse controls and clock sync; it states plainly that OSC receive and MQTT
-    receive are not upstream Strudel features and would need a new bridge.
-  - Any implemented source is opt-in, default-off, explicitly granted,
-    bounded and fakeable, with no new dependency, protocol version, network
-    path or real device in the required gate; anything else is recorded as a
-    limitation with rationale.
-  - The result is reflected in [`USER_MANUAL.md`](USER_MANUAL.md) and
-    [`doc/strdl.txt`](../doc/strdl.txt); deterministic checks cover any
-    documented catalog or config claim, opt-in evidence for anything
-    implemented is recorded in [`TEST_PLAN.md`](TEST_PLAN.md), and
-    `NO_COLOR=1 make verify` and `git diff --check` stay green.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md),
-  [`TEST_PLAN.md`](TEST_PLAN.md), [`osc.mjs`](../runtime-helper/osc.mjs),
-  [Strudel MIDI/OSC/MQTT docs](https://strudel.cc/learn/input-output/),
-  [Strudel Input Devices](https://strudel.cc/learn/input-devices/),
-  [Strudel Device Motion](https://strudel.cc/learn/devicemotion/), ADR-0019.
-- Sub-items:
-  - [ ] **Agent** — Record the source-by-source evaluation and the OSC/MQTT
-    receive boundary with evidence from the pinned bundle and upstream docs.
-  - [ ] **Operator** — Decide which, if any, sources are in scope and approve
-    the ADR for each new bridge or capability.
-  - [ ] **Agent** — Implement only approved sources behind opt-in gates with
-    failures-first fakes and docs; keep `NO_COLOR=1 make verify` and
-    `git diff --check` green, record limits, and mark R-101 `Done` only after
-    the exit criteria are met.
 
 #### R-109 — LSP fact discoverability and offline reference enrichment
 
@@ -552,7 +398,8 @@ Earlier records (R-01–R-60) are in
 [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
 Post-v1.0.0 records closed on 2026-12-18, including R-103, are in
 [`docs/archive/ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md); R-79,
-R-94, R-99, R-106, R-111 and R-114, closed on 2026-12-19, are in
+R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
+2026-12-19, are in
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md).
 Nothing in any archive is reopened by this document.
 

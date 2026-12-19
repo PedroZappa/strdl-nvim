@@ -3196,6 +3196,90 @@ the item is `Done` and archived in
 observation is tracked separately by R-114 and does not block the scaffold
 contract.
 
+## R-96 DAW audio send workflow (2026-12-19)
+
+Agent-side work is complete. `USER_MANUAL.md` section 10.2 and `RELEASE.md`
+document a concrete, default-off send path for Linux (PulseAudio/PipeWire null
+sink or JACK routing) and macOS (BlackHole or Loopback) using the existing
+`audio_device_name` picker and `multi_channel_orbits` knob. The pinned source
+confirms `audioDeviceName` selects the Web Audio output via `setSinkId()` from
+read-only local device discovery, with a warning and system-output fallback on
+failure. No protocol version, dependency, network path or implicit device
+change is introduced.
+
+`tests/unit/release_spec.lua` adds a static text guard that ties both documents
+to the shipped config keys and defaults; the agent-side unit layer is 715/715
+and `node scripts/md-width.mjs --check` is clean. The opt-in operator audio
+walk is still owed: an audible result into a DAW or virtual sink on one
+platform, or an explicit environment skip, must be recorded here before R-96
+can be marked `Done`. No real device or browser entered the required gate.
+
+## R-97 external audio receive evaluation (2026-12-19)
+
+Static evidence from the pinned `@strudel/web@1.3.0` bundle and the offline
+reference is recorded in `USER_MANUAL.md` section 10.3. The core `AudioIn` ugen
+calls `navigator.mediaDevices.getUserMedia()` with hardcoded constraints and
+no device selection; the Kabelsalat `audioin()` inside `K(...)` compiles to a
+worklet fed from the superdough FX chain, not a capture stream. The hidden
+Chromium is granted no media permission, the helper has no capture config or
+consent RPC, and `:StrdlEnableAudio` covers only the output gesture (ADR-0012).
+No general, DAW-routable audio-in is available at the pin, and the plugin never
+calls `getUserMedia()` itself.
+
+`tests/unit/release_spec.lua` guards the no-capture-key invariant and the
+documented limitation. No real device, browser or network entered the required
+gate. Whether headless Chromium could obtain a virtual input and grant a media
+permission is a hypothesis, not a verified result. The operator decided
+2026-12-19 to document the limitation only: no capture consent, config,
+permission or worklet change is authorized, so no ADR is needed. R-97 is Done
+and its record was archived in
+[`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) in the same change.
+
+## R-101 other live-coding sources evaluation (2026-12-19)
+
+`USER_MANUAL.md` section 10.4 records the source-by-source evidence table for
+OSC, MQTT, gamepad, motion, `mouseX`/`mouseY`, Kabelsalat `cc`/`clockdiv` and
+MIDI clock/transport at the pinned versions. OSC receive and MQTT receive are
+not upstream Strudel features; adding either would be a new bridge, not a
+config toggle. Gamepad, motion, MQTT and OSC packages are not pinned
+dependencies. Kabelsalat `cc`/`clockdiv` are DSL ugens inside `K(...)`, with no
+`bpm` API; Strudel tempo is `setcpm`/`cpm`. MIDI clock/transport is `midicmd`
+send-only, with no slave mode.
+
+`tests/unit/release_spec.lua` guards the documented catalog and the offline
+reference entries for `osc`, `mousex` and `midicmd`. No bridge, dependency,
+protocol message or network path was added. The operator decided 2026-12-19 to
+document the limits and authorize no OSC/MQTT/gamepad/motion bridge, so no new
+ADR or dependency is needed. R-101 is Done and its record was archived in
+[`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) in the same change.
+
+## R-100 MIDI input evaluation (2026-12-19)
+
+Static evidence from the pinned `@strudel/midi@1.3.0` and `@strudel/web@1.3.0`
+bundles is recorded in `USER_MANUAL.md` section 10.5. `midin()` and
+`midikeys()` exist and are injected into the helper page by the REPL prebake;
+Kabelsalat `midifreq` / `midigate` / `midivel` / `midicc` exist inside `K(...)`.
+`:StrdlConfigureMidi on` calls bare `navigator.requestMIDIAccess()` and
+discards it, so it is an operator opt-in gate rather than a technical input
+boundary. Evaluated MIDI constructs request their own access (with different
+`sysex` shapes) regardless of the gate; `WebMidi.enable()` opens all enumerated
+inputs, `midin()` may fall back to IAC or the first port, `midikeys()` needs a
+started transport and a fixed note length, and no channel filter is applied.
+`configureMidi(false)` does not revoke access in the page.
+
+`tests/unit/release_spec.lua` guards the no-input-key invariant, the absence
+of `midin` / `midikeys` offline-reference entries and the documented
+limitation. The existing opt-in `I005-midi-device` case is an environment
+skip (`TEST_PLAN.md` above): headless Chromium exposed no MIDI port. No real
+device, browser or window entered the required gate. Curating `midin` /
+`midikeys` from the vendored `live-docs.json`, landing Kabelsalat ugen entries,
+and any consent/config or implementation each need an explicit operator
+decision and an ADR-0039 amendment or a new ADR before code. The operator
+decided 2026-12-19 to document the limitation only, so no curation, consent,
+config or implementation is authorized. R-100 is Done and its record was
+archived in
+[`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) in the same change.
+
 ## Definition of done for test coverage
 
 Checked items are covered by local deterministic gates in the current tree.

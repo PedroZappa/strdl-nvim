@@ -191,6 +191,27 @@ Each script prints `SKIP` unless its opt-in variable is set and required local
 prerequisites are present. No script installs software or contacts a network
 service.
 
+### DAW audio send workflow (R-96)
+
+Strudel audio is Web Audio in the hidden Chromium, so sending it to a DAW uses
+the system output device rather than a protocol message. Both knobs default
+off and are session-only:
+
+- Linux: create a PulseAudio/PipeWire null sink (for example
+  `pactl load-module module-null-sink sink_name=strdl_daw`), pick `strdl_daw`
+  in the sidebar's Audio Output Device row, and record its monitor in the DAW;
+  with JACK, route Chromium's output ports into the DAW.
+- macOS: install BlackHole or Loopback, pick that device in the sidebar, and
+  set it as an input in the DAW (add Chromium as a Loopback source).
+- Set `runtime.audio.multi_channel_orbits = true` to map orbits to output
+  channels and confirm the channel count in the DAW.
+
+`audio_device_name` drives Web Audio `setSinkId()` from read-only local device
+discovery; a failed selection warns and falls back to system output. No
+dependency, protocol version, network path or implicit device change is added.
+See `USER_MANUAL.md` section 10.2 for detail and `TEST_PLAN.md` for the opt-in
+operator result.
+
 ## Release blockers
 
 - Required CI passed on candidate commit `670e07a` in run 46315070324, on
