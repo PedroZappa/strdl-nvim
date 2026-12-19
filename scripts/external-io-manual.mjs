@@ -63,6 +63,7 @@ export const TIERS = Object.freeze([
   { id: 'T1', title: 'local checks', focus: 'WAV export and fake-peer gates' },
   { id: 'T2', title: 'audible consent', focus: 'explicit grant and a short set' },
   { id: 'T3', title: 'OSC loopback', focus: 'opt-in peer, packet, then off' },
+  { id: 'T4', title: 'DAW send', focus: 'virtual output, session picker and audible send' },
   { id: 'STRESS', title: 'real MIDI device', focus: 'WebMIDI output or an environment skip' },
 ]);
 
@@ -168,7 +169,61 @@ export const CASES = Object.freeze([
     ],
   },
   {
-    id: 'I005-midi-device', tier: 'STRESS', step: 1, complexity: 5,
+    id: 'I006-device-discovery', tier: 'T4', step: 1, complexity: 5,
+    title: 'local discovery lists the DAW-visible output',
+    lines: ['note("c4 e4 g4 e4").gain(0.2)'],
+    steps: [
+      'Run the device-list command from the command block in the dev session',
+      'Find the exact name of the virtual output the DAW also sees (null sink, BlackHole or Loopback)',
+      'Record skip if no such device appears: there is no DAW route to test on this machine',
+    ],
+    check: 'read-only local discovery lists the output name needed for the send path',
+    launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [
+      ":lua require('strdl.audio_devices').available({}, function(items) print(vim.inspect(items)) end)",
+      ':q',
+    ],
+  },
+  {
+    id: 'I007-pick-device', tier: 'T4', step: 2, complexity: 6,
+    title: 'the sidebar picker sets a session-only output device',
+    lines: ['note("c4 e4 g4 e4").gain(0.2)'],
+    steps: [
+      'Open :StrdlSidebar settings and move to the Audio Output Device row',
+      'Pick the device name from I006 and confirm the float shows Config path: runtime.audio.audio_device_name',
+      'Run the config-print command and confirm it reports the picked name',
+      'Confirm your config file was not edited; the override is session-only and restarts the engine',
+    ],
+    check: 'the device name is set for the session without editing any config file',
+    launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [
+      ':StrdlSidebar settings',
+      ":lua print(vim.inspect(require('strdl.config').get().runtime.audio.audio_device_name))",
+      ':q',
+    ],
+  },
+  {
+    id: 'I008-daw-audible', tier: 'T4', step: 3, complexity: 7,
+    title: 'Strudel output reaches a DAW or virtual sink',
+    lines: ['note("c4 e4 g4 e4").gain(0.2).slow(2)'],
+    steps: [
+      'With the device from I007 selected, arm the DAW input or monitor the virtual sink',
+      'Run :StrdlStart and :StrdlEnableAudio, then evaluate this buffer with :StrdlEval',
+      'Watch the DAW input meter or recording during the pattern and confirm it shows signal',
+      'Record skip if no virtual sink or DAW is available; fail if audio is granted but the meter stays silent',
+      'Run :StrdlStop and confirm the device override is unchanged',
+    ],
+    check: 'the hidden engine sends audible output to the DAW or virtual sink',
+    launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [
+      ':StrdlStart', ':StrdlEnableAudio', ':StrdlEval', ':StrdlStop', ':q',
+    ],
+  },
+  {
+    id: 'I005-midi-device', tier: 'STRESS', step: 1, complexity: 8,
     title: 'WebMIDI output with a real device',
     lines: ['note("c4").midiport("strdl-test").midi()'],
     steps: [
@@ -303,16 +358,16 @@ function usage() {
     'Usage: node scripts/external-io-manual.mjs [options]',
     '',
     'Progressive, human-executed external I/O checks. T1 runs local scripts,',
-    'T2 checks audible consent, T3 checks OSC loopback, and STRESS checks a real',
-    'MIDI device or records an environment skip. Opt-in only: never part of',
-    'tests/run.sh, make check, make verify, or CI.',
+    'T2 checks audible consent, T3 checks OSC loopback, T4 walks the DAW send',
+    'path, and STRESS checks a real MIDI device or records an environment skip.',
+    'Opt-in only: never part of tests/run.sh, make check, make verify, or CI.',
     '',
     '  --run               interactive wizard (default action with no flags)',
     '  --list              list cases grouped by tier',
     '  --no-launch         record responses without running a command or Neovim',
     '  --resume            skip cases already passed in the latest result log',
     '  --only <id>         restrict to one case id (or id substring)',
-    '  --tier <id>         restrict to one tier (T1, T2, T3 or STRESS)',
+    '  --tier <id>         restrict to one tier (T1, T2, T3, T4 or STRESS)',
     '  --results <path>    result JSONL path (default: timestamped local file)',
     '  -h, --help          show this help',
     '',
@@ -462,7 +517,7 @@ async function wizard(options) {
 
   process.stdout.write(`${blue('External I/O walk:')} ${cases.length} case(s)\n`);
   process.stdout.write(`${cyan('Results:')} ${resultsFile}\n`);
-  process.stdout.write('Tiers escalate from local scripts to a real MIDI device. Do not skip ahead.\n');
+  process.stdout.write('Tiers escalate from local scripts through DAW routing to a real MIDI device. Do not skip ahead.\n');
   process.stdout.write('Record skip, not fail, for a missing backend or device.\n');
   process.stdout.write('Case details print before and after each launch. Procedure: docs/EXTERNAL_IO_MANUAL.md\n\n');
 

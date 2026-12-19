@@ -581,4 +581,25 @@ test.run('ABI check source covers current APIs and active highlighting', functio
   test.ok(script:find('iter_captures', 1, true) ~= nil, 'script checks real highlight captures')
 end)
 
+test.run('R-96 DAW send wizard stays opt-in', function()
+  local makefile = read(root .. '/Makefile')
+  local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
+  local check = makefile:match('check:[^\n]*\n(.-)\n\n') or ''
+  local runner = read(root .. '/tests/run.sh')
+  local wizard = read(root .. '/scripts/external-io-manual.mjs')
+
+  test.ok(makefile:find('external-io-manual:', 1, true) ~= nil,
+    'external I/O wizard target exists')
+  test.eq(check:find('external-io-manual', 1, true), nil,
+    'check does not run the wizard')
+  test.eq(verify:find('external-io-manual', 1, true), nil,
+    'verify does not run the wizard')
+  test.eq(runner:find('external-io-manual', 1, true), nil,
+    'test runner excludes the wizard')
+  test.ok(wizard:find("id: 'T4', title: 'DAW send'", 1, true) ~= nil,
+    'wizard carries the DAW send tier')
+  test.ok(wizard:find("id: 'I008-daw-audible'", 1, true) ~= nil,
+    'wizard carries the audible send case')
+end)
+
 test.finish()

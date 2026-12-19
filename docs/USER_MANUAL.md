@@ -1140,10 +1140,11 @@ output channel, then confirm the channel count in the DAW. Both knobs remain
 default-off and are forwarded in `hello`/`connect` only at the pinned
 `@strudel/web` version; `custom` and `noop` providers ignore them.
 
-**Verification.** An opt-in operator audio walk records audible Strudel
-output reaching a DAW or virtual sink on at least one platform, or an explicit
-environment skip, in `TEST_PLAN.md`. `make check`, `make verify` and CI never
-open a real device or browser.
+**Verification.** The opt-in `node scripts/external-io-manual.mjs --tier T4
+--run` wizard walks local device discovery, the session-only picker and the
+audible send case I008. The operator verdict, or an explicit environment skip,
+is recorded in `TEST_PLAN.md`. `make check`, `make verify` and CI never open a
+real device or browser.
 
 ### 10.3 Receiving external audio is not supported
 

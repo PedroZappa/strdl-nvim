@@ -3207,12 +3207,14 @@ read-only local device discovery, with a warning and system-output fallback on
 failure. No protocol version, dependency, network path or implicit device
 change is introduced.
 
-`tests/unit/release_spec.lua` adds a static text guard that ties both documents
-to the shipped config keys and defaults; the agent-side unit layer is 715/715
-and `node scripts/md-width.mjs --check` is clean. The opt-in operator audio
-walk is still owed: an audible result into a DAW or virtual sink on one
-platform, or an explicit environment skip, must be recorded here before R-96
-can be marked `Done`. No real device or browser entered the required gate.
+`tests/unit/release_spec.lua` adds static text guards that tie the documents to
+the shipped config keys and defaults; `make check` is 901/901, and
+`node scripts/md-width.mjs --check` is clean. The opt-in `external-io-manual`
+wizard owns this walk as tier T4: I006 discovers the DAW-visible output, I007
+checks the session-only picker and I008 records the audible send verdict. The
+operator audio walk is still owed: an I008 pass into a DAW or virtual sink on
+one platform, or an explicit environment skip, must be recorded here before
+R-96 can be marked `Done`. No real device or browser entered the required gate.
 
 ## R-97 external audio receive evaluation (2026-12-19)
 

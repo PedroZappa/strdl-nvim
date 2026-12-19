@@ -38,7 +38,7 @@ export default [
     name: 'external I/O catalog escalates through tiers and ends in stress',
     fn() {
       const order = TIERS.map((tier) => tier.id);
-      assert.deepEqual(order, ['T1', 'T2', 'T3', 'STRESS']);
+      assert.deepEqual(order, ['T1', 'T2', 'T3', 'T4', 'STRESS']);
       assert.equal(new Set(CASES.map((item) => item.id)).size, CASES.length);
       let previousTier = -1;
       let previousStep = 0;
@@ -146,6 +146,9 @@ export default [
       assert.equal(selectCases({}).length, CASES.length, 'no filter selects every case');
       assert.deepEqual(selectCases({ tier: 'T3' }).map((item) => item.id), ['I004-osc-loopback'],
         'tier filter works');
+      assert.deepEqual(selectCases({ tier: 'T4' }).map((item) => item.id), [
+        'I006-device-discovery', 'I007-pick-device', 'I008-daw-audible',
+      ], 'the DAW send tier selects its escalating cases in order');
       assert.deepEqual(selectCases({ only: 'I001' }).map((item) => item.id), ['I001-wav-export'],
         'id substring filter works');
       assert.deepEqual(selectCases({ resume: true }, new Set(['I001-wav-export']))
