@@ -1,12 +1,12 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.3.0` is the release being prepared on `dev` (minor, editor and
-visual stability). `v1.2.0` is the current published release, tagged at
-`993436f` and published on 2026-12-18. `v1.1.1` is the previous published
-release (patch off `v1.1.0`). `v1.0.1` is tagged at `13af3af`;
-v0.1.0 is published and v0.2.0 is tagged. The local gate and required CI
-matrix must be green at each release commit before tagging. No tag, push or
-publication is automatic; each is an explicit operator approval.
+**Status:** `v1.3.0` is the current release (minor, editor and visual
+stability), tagged at `d5a97c2` and published on 2026-12-19. `v1.2.0` is the
+previous published release, tagged at `993436f` on 2026-12-18. `v1.1.1` is a
+patch off `v1.1.0`. `v1.0.1` is tagged at `13af3af`; v0.1.0 is published and
+v0.2.0 is tagged. The local gate and required CI matrix must be green at each
+release commit before tagging. No tag, push or publication is automatic; each
+is an explicit operator approval.
 
 `v1.0.1` is tagged at release commit `13af3af` and published as a GitHub
 release. Required CI at that commit passed in run `50051505024` (all four
@@ -42,14 +42,17 @@ advisory skipped). No pins or support floors change in this release, so the
 compatibility matrix below is unchanged. No tag, push or publication was
 automatic; each was an explicit operator approval.
 
-`v1.3.0` is being prepared on `dev` from the release-prep commit. It closes
-R-79, R-94, R-99, R-111 and R-114: a sixth sidebar export tab, bounded WAV
-render knobs, a documented pinned MIDI/OSC send surface, and a source-highlight
-flicker fix. The deterministic gate passed 893/893 checks across 61 specs, with
-documentation coverage, JavaScript types and Markdown width clean. The opt-in
-real WAV check produced a bounded RIFF/WAVE file. Required CI at the release
-commit is recorded in `TEST_PLAN.md` once green. No pins or support floors
-change in this release, so the compatibility matrix below is unchanged.
+`v1.3.0` is tagged at release commit `d5a97c2` and published as a GitHub release
+on 2026-12-19. It closes R-79, R-94, R-99, R-111 and R-114: a sixth sidebar
+export tab, bounded WAV render knobs, a documented pinned MIDI/OSC send surface,
+and a source-highlight flicker fix. The deterministic gate passed 893/893
+checks across 61 specs, with documentation coverage, JavaScript types and
+Markdown width clean. Required CI at the release commit passed in run
+`50488243302` (all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory
+skipped). The opt-in real WAV check produced a bounded RIFF/WAVE file. No pins
+or support floors change in this release, so the compatibility matrix below is
+unchanged. No tag, push or publication was automatic; each was an explicit
+operator approval.
 
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
@@ -432,11 +435,13 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       Recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
 - [x] `make docs-tags` and `make clean` verified; `doc/tags` is generated,
       gitignored and not a tracked release artifact.
-- [ ] Required CI matrix green at candidate commit `f20492c` on `dev` (Linux
-      and macOS, Neovim 0.11 and stable, Node 24; advisory skipped).
-- [ ] Required CI matrix green at the release-prep commit on `dev`.
+- [x] Required CI matrix green at the release commit `d5a97c2` in run
+      `50488243302` (Linux and macOS, Neovim 0.11 and stable, Node 24; advisory
+      skipped). This supersedes the candidate CI check for the same tree.
+- [x] Required CI matrix green at the release-prep commit, which is the release
+      commit.
 - [x] `CHANGELOG.md` has a `v1.3.0` section; `VERSIONING.md` records the
       candidate run and the pending release-commit run.
-- [ ] Merge `dev` into `main`, create annotated tag `v1.3.0` at that commit,
-      push `main` and the tag, and publish the GitHub release. Each step needs
-      explicit operator approval.
+- [x] Merged `dev` into `main`, created annotated tag `v1.3.0` at that commit,
+      pushed `main` and the tag, and published the GitHub release. Each step
+      had explicit operator approval.

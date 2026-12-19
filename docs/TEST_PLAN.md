@@ -3019,10 +3019,12 @@ types, Markdown width, whitespace and structured health green; `git diff
 --check` clean. `make docs-tags` and `make clean` were run; `doc/tags` is
 generated, gitignored and not a tracked release artifact. The opt-in
 `make real-export-wav` check produced a bounded RIFF/WAVE payload. Required CI
-at the candidate and release-prep commits is recorded here once those runs are
-green. No pins or support floors changed, so the compatibility matrix in
-`RELEASE.md` is unchanged. Tag, pushes and GitHub publication require explicit
-operator approval and are not part of prep.
+at the release commit `d5a97c2` passed in run `50488243302` (Linux and macOS,
+Neovim 0.11 and stable, Node 24; advisory skipped). No pins or support floors
+changed, so the compatibility matrix in `RELEASE.md` is unchanged. The merge,
+annotated tag `v1.3.0`, pushes and GitHub publication each had explicit operator
+approval; the release is at
+https://github.com/PedroZappa/strdl-nvim/releases/tag/v1.3.0.
 
 ## R-94 sidebar export tab (2026-12-19)
 
