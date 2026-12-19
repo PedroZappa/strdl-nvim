@@ -3011,6 +3011,19 @@ and `...10-02-09-265Z.jsonl` recorded `H001-one-note` and `H020-rapid` as
 exit criteria are met, and the item is Done and archived in
 [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md).
 
+## `v1.3.0` release evidence (2026-12-19)
+
+Release prep on `dev` from candidate commit `f20492c`. `NO_COLOR=1 make verify`
+passed 893/893 checks across 61 specs, with documentation coverage, JavaScript
+types, Markdown width, whitespace and structured health green; `git diff
+--check` clean. `make docs-tags` and `make clean` were run; `doc/tags` is
+generated, gitignored and not a tracked release artifact. The opt-in
+`make real-export-wav` check produced a bounded RIFF/WAVE payload. Required CI
+at the candidate and release-prep commits is recorded here once those runs are
+green. No pins or support floors changed, so the compatibility matrix in
+`RELEASE.md` is unchanged. Tag, pushes and GitHub publication require explicit
+operator approval and are not part of prep.
+
 ## R-94 sidebar export tab (2026-12-19)
 
 A sixth `export` section renders `runtime.io.export.dir` and the WAV/PNG/event

@@ -3,6 +3,37 @@
 All notable changes to `strdl.nvim` are recorded here. `v0.1.0` was tagged and
 published on 2026-11-30 at release commit `e330338`.
 
+## [1.3.0] - 2026-12-19
+
+### Added
+
+- A sixth `export` tab in the tabbed sidebar (`:StrdlSidebar export`) shows
+  the configured `runtime.io.export.dir` and the WAV/PNG/event gates as bounded
+  local rows, plus actions delegating to the existing export API (R-94). No
+  export happens on open or selection; disabled kinds are labelled unavailable
+  and the active session gate remains authoritative.
+- `strdl.export.wav` and `:StrdlExportWav` accept bounded `cps`, `begin`, `end`
+  and `sample_rate` options (R-111). `:StrdlExportWav [path] [key=value ...]`
+  parses them after the optional path; invalid values are refused before any
+  control request and omitted knobs keep helper defaults.
+
+### Fixed
+
+- Source highlights no longer flicker after hush or on sparse event feeds
+  (R-114). Empty batches clear cached events and stop the tick loop, a stranded
+  playhead is rebased to the new event window, and the helper preserves the
+  `playing` flag so post-hush batches clear instead of reapplying stale marks.
+
+### Verified
+
+- Real export/I/O evidence (R-79): WAV export, fake-peer gates and audible
+  consent passed; OSC address controls evaluate without error; WebMIDI was an
+  explicit environment skip because headless Chromium exposed no output port.
+- The pinned send surface (R-99) was evaluated against the bundled
+  `@strudel/web@1.3.0`: MIDI send controls and `oschost`/`oscport` are exported,
+  `.osc()` is not, and its use fails with `osc is not a function`. The offline
+  reference and user docs now label that distinction.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added
