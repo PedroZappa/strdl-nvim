@@ -105,5 +105,7 @@ evidence criterion is met. R-114 stays open until that evidence exists.
   behavior, do not treat it as a regression without a new decision.
 - **Rests or sparse events flicker** — this is the empty-batch path fixed in
   `source_highlight.lua`; report a failure if it recurs.
+- **A mark survives hush** — a successful hush now clears source highlights;
+  report a failure if a probe still shows a mark after `:StrdlHush`.
 - **No marks at all** — check `:checkhealth strdl` and the helper `source_range`
   feed; skip if the environment cannot run the hidden engine.

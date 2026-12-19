@@ -15,8 +15,9 @@ criteria. It is a living document; completed work is archived.
   recorded deferrals.
 - [`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md) holds
   the completed, superseded and released records from the v1.0.0 readiness
-  cycle; [`ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md) holds records
-  closed later in post-v1.0.0 work. Nothing in any archive is reopened by this
+  cycle; [`ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md) and
+  [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) hold records closed
+  later in post-v1.0.0 work. Nothing in any archive is reopened by this
   document.
 
 Do not move roadmap items into the implementation plan or duplicate roadmap
@@ -734,54 +735,6 @@ work above.
   [`runtime-helper/package-lock.json`](../runtime-helper/package-lock.json),
   [`RELEASE.md`](RELEASE.md) compatibility pins, ADR-0025.
 
-#### R-114 — Source-highlight stability under long arrange timelines
-
-- [ ] **Status:** In progress (P2; planned for `v1.3.0` by operator decision
-  2026-12-18). Diagnosis and bounded fix are complete; the opt-in visible-stream
-  reproducer remains outstanding.
-- **Problem:** an operator reported during the R-103 stress walk that source
-  extmarks sometimes highlight only part of an `arrange` loop and flicker
-  instead of lasting a note's full duration. The hidden page emits a four-cycle
-  event window (`cycle - 2` .. `cycle + 2`) capped at 256 events; Lua caches one
-  batch and advances a 30 fps playhead from an estimated `cps`, keeping a mark
-  until the next onset rather than until note end. A deterministic harness
-  confirmed four Lua-side mechanisms: empty batches cleared decorations but
-  left cached events for the tick loop to reapply; a playhead stranded outside
-  a new event window selected no token; sparse batches kept a mark past its
-  note end; and overlapping haps dropped the earlier mark at the later onset.
-  Healthy continuous 12 fps batches were stable. The operator's exact field
-  mechanism remains unconfirmed without a visible-stream capture.
-- **Outcome:** a reproducible diagnosis and, if warranted, a bounded fix that
-  keeps source marks stable for the full sounding duration of notes in long
-  `arrange` timelines without adding protocol traffic or dependencies.
-- **Depends on:** the existing native pattern-event feed and
-  [`source_highlight.lua`](../lua/strdl/visual/source_highlight.lua); ADR-0045
-  and ADR-0046 (source highlight presentation), ADR-0028 (advisory budgets).
-  No new dependency, config key, protocol version or fps default is authorized.
-- **Exit criteria:**
-  - An opt-in reproducer uses a visible native stream so pattern batches arrive
-    continuously, and records the observed mark durations for a long `arrange`
-    timeline. The reproducer is `make source-highlight-wizard`, owned by
-    [`SOURCE_HIGHLIGHT_MANUAL.md`](SOURCE_HIGHLIGHT_MANUAL.md); the operator
-    walk has not yet been run.
-  - [x] The diagnosis identifies whether the cause is the four-cycle event
-    window, batch sparsity, `cps` estimation, or the onset-only selection rule;
-    confirmed mechanisms are separated from unverified field hypotheses in
-    [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [x] A bounded fix clears cached event/playhead state on an empty batch and
-    rebases a playhead stranded outside a new event window. Failures-first
-    specs failed before the fix and pass after it; short-pattern behavior is
-    unchanged, `NO_COLOR=1 make check` is 875/875 and `git diff --check` clean.
-  - Results and any explicit limitation are recorded in
-    [`TEST_PLAN.md`](TEST_PLAN.md).
-- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md) R-114 and R-103 notes,
-  [`SOURCE_HIGHLIGHT_MANUAL.md`](SOURCE_HIGHLIGHT_MANUAL.md),
-  [`runtime-helper/public/index.html`](../runtime-helper/public/index.html)
-  (`patternEvents`),
-  [`source_highlight.lua`](../lua/strdl/visual/source_highlight.lua),
-  [`current_token.lua`](../lua/strdl/visual/current_token.lua),
-  [`SCAFFOLD_MANUAL.md`](SCAFFOLD_MANUAL.md).
-
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
@@ -791,7 +744,9 @@ installer release are preserved in
 Earlier records (R-01–R-60) are in
 [`docs/archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
 Post-v1.0.0 records closed on 2026-12-18, including R-103, are in
-[`docs/archive/ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md).
+[`docs/archive/ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md); R-114,
+closed on 2026-12-19, is in
+[`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

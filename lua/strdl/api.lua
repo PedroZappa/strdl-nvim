@@ -236,11 +236,30 @@ end
 
 --- Hush all active sounds without changing transport state.
 --
--- Delegates to `session:hush(callback)`.
+-- Delegates to `session:hush(callback)`. A successful hush also clears source
+-- highlights, since no status transition accompanies it and stale marks would
+-- otherwise survive the hushed set. The buffer is captured at call time and the
+-- clear is scheduled: the runtime callback runs in a fast event where buffer
+-- APIs raise E5560.
 ---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `hush` result, or `false` when unavailable.
 function M.hush(callback)
-  return with_runtime('hush', callback)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local done = type(callback) == 'function' and callback or function() end
+  return with_runtime('hush', function(err, result)
+    if not err then
+      vim.schedule(function()
+        local ok, clear_err = pcall(function()
+          require('strdl.visual.source_highlight').clear(bufnr)
+        end)
+        if not ok then
+          vim.notify('strdl.nvim: could not clear source highlights after hush: '
+            .. tostring(clear_err), vim.log.levels.WARN, { title = 'strdl.nvim' })
+        end
+      end)
+    end
+    done(err, result)
+  end)
 end
 
 --- Set or toggle the editor-side mute flag and forward it to the runtime.

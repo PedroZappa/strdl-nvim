@@ -2961,7 +2961,47 @@ recorded field mark durations exists yet, so the operator's exact mechanism is
 unverified. The opt-in reproducer is `make source-highlight-wizard` with seven
 cases across baseline, long arrange and stress tiers; its procedure and JSONL
 handoff are owned by [`SOURCE_HIGHLIGHT_MANUAL.md`](SOURCE_HIGHLIGHT_MANUAL.md).
-That operator walk is still outstanding.
+A first operator handoff in
+`tests/fixtures/source-highlight-wizard/results/2026-12-18T11-51-57-710Z.jsonl`
+recorded 5 pass and 2 fail: `H001-one-note` and `H020-rapid` both reported a
+mark still present after `:StrdlHush`. This was a real defect: hush does not
+change session state, so the lifecycle autocmd never cleared source highlights.
+`strdl.api.hush` now clears `strdl.visual.source_highlight` after a successful
+runtime hush; a new case in `tests/unit/api_spec.lua` failed before the fix and
+passes after it. `NO_COLOR=1 make check` is 883/883 with width and whitespace
+clean. Those two wizard cases were rerun
+(`tests/fixtures/source-highlight-wizard/results/2026-12-19T09-18-01-425Z.jsonl`
+and `...09-23-48-250Z.jsonl`) and still failed: the mark disappeared only on
+`:StrdlQuit`. The first hush change called `source_highlight.clear()` without a
+buffer, so it cleared cached state but not necessarily the visible buffer's
+decorations. `strdl.visual.source_highlight.clear(bufnr)` now always drops
+cached events/playhead and clears both the given and tracked buffers, and
+`strdl.api.hush` passes the current buffer. The `api_spec.lua` case now asserts
+the explicit buffer argument. `NO_COLOR=1 make check` is 883/883 with width and
+whitespace clean.
+
+An instrumented headless session reproduced the exact failure and identified
+two stacked causes. First, `api.hush`'s runtime callback runs in a fast event:
+`vim.api.nvim_get_current_buf()` raised `E5560` and the surrounding `pcall`
+swallowed it, so `source_highlight.clear()` was never called. Second, the
+helper's `normalizePatternPayload` stripped the `playing` field, so
+`source_highlight.ingest`'s `playing == false` clear branch could never fire
+and post-hush batches re-applied the mark at ~12 fps. `:StrdlQuit` worked only
+because it clears synchronously from the main loop.
+
+Final fix: `api.hush` captures the buffer before dispatch and clears via
+`vim.schedule`, reporting clear errors instead of swallowing them;
+`normalizePatternPayload` validates and preserves `playing`; the
+`PatternBatch` typedef and helper tests were updated. Regressions cover the
+deferred clear with a captured buffer and `playing` surviving both normalise
+steps. `NO_COLOR=1 make check` is 885/885 with width and whitespace clean.
+
+Final operator reruns in
+`tests/fixtures/source-highlight-wizard/results/2026-12-19T10-01-35-975Z.jsonl`
+and `...10-02-09-265Z.jsonl` recorded `H001-one-note` and `H020-rapid` as
+`pass`. All seven wizard cases were executed by the operator and passed, R-114
+exit criteria are met, and the item is Done and archived in
+[`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md).
 
 ## R-103 song-structure scaffold (2026-12-18)
 

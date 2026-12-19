@@ -90,6 +90,7 @@
  * @property {number} seq - Monotonic per-stream sequence number.
  * @property {number} cycle - Current cycle number.
  * @property {object[]} events - Validated pattern events.
+ * @property {boolean} [playing] - Whether the set is still playing.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -505,8 +506,8 @@ export function normalizeFrame(raw, options = {}) {
  *   array.
  * @param {Record<string, unknown>} [options={}] - Overrides, including
  *   `max_events`.
- * @returns {Record<string, unknown>} `{ cycle, events, [time], [phase] }`
- *   normalised payload.
+ * @returns {Record<string, unknown>} `{ cycle, events, [time], [phase],
+ *   [playing] }` normalised payload.
  * @throws {ProtocolError} When the batch or any event field is invalid.
  */
 export function normalizePatternPayload(raw, options = {}) {
@@ -629,8 +630,15 @@ export function normalizePatternPayload(raw, options = {}) {
     || phase < 0 || phase > 1)) {
     throw invalid('Pattern phase must be a number between 0 and 1.');
   }
+  const playing = raw.playing ?? null;
+  if (playing !== null && typeof playing !== 'boolean') {
+    throw invalid('Pattern playing must be a boolean.');
+  }
   /** @type {Record<string, unknown>} */
   const result = { cycle, events };
+  if (playing !== null) {
+    result.playing = playing;
+  }
   if (time !== null) {
     result.time = time;
   }

@@ -47,6 +47,46 @@ test.run('strdl.eval delegates to the canonical eval module', function()
   test.eq(captured.bufnr, 9, 'explicit bufnr reaches the eval module')
 end)
 
+test.run('hush clears source-highlight marks after a successful runtime hush', function()
+  local api = require('strdl.api')
+  local runtime = require('strdl.runtime')
+  local highlight = require('strdl.visual.source_highlight')
+  local original_instance = runtime.instance
+  local original_clear = highlight.clear
+  local current = vim.api.nvim_get_current_buf()
+  local cleared = {}
+  runtime.instance = function()
+    return {
+      hush = function(_, callback)
+        if type(callback) == 'function' then callback(nil, { ok = true }) end
+        return true
+      end,
+    }
+  end
+  highlight.clear = function(bufnr)
+    cleared[#cleared + 1] = bufnr
+    return true
+  end
+  local original_schedule = vim.schedule
+  local scheduled
+  vim.schedule = function(fn)
+    scheduled = fn
+  end
+  local done = false
+  api.hush(function()
+    done = true
+  end)
+  test.eq(done, true, 'the caller callback still runs')
+  test.ok(scheduled ~= nil, 'hush defers the clear out of the fast event')
+  test.eq(#cleared, 0, 'no buffer API call happens inside the callback')
+  if scheduled then scheduled() end
+  vim.schedule = original_schedule
+  runtime.instance = original_instance
+  highlight.clear = original_clear
+  test.eq(#cleared, 1, 'source highlights are cleared on hush')
+  test.eq(cleared[1], current, 'clear targets the buffer captured at call time')
+end)
+
 test.run('show_info renders a highlighted scratch buffer instead of quickfix', function()
   local api = require('strdl.api')
   local config = require('strdl.config')

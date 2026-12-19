@@ -185,27 +185,31 @@ local function ensure_default_group()
   })
 end
 
---- Clear source-highlight decorations.
+--- Clear source-highlight decorations and cached timing state.
 --
--- Clears decorations for the provider from the given buffer (or the tracked
--- one) and empties the entry and dropped counters. Safe on invalid buffers.
+-- Always stops the scheduler and drops cached events and playhead state, so a
+-- stale mark cannot be reapplied. Clears the given buffer and the tracked one
+-- when they differ. Safe on invalid buffers.
 ---@param bufnr bufnr|nil Buffer to clear; defaults to the tracked buffer.
 ---@return boolean Always true.
----@note Side effect: removes decorations; mutates `state.entries`/`dropped`.
+---@note Side effect: removes decorations; mutates cached state, entries and dropped.
 function M.clear(bufnr)
-  if not bufnr then
-    if state.scheduler then
-      scheduler.stop(state.scheduler)
-      state.scheduler = nil
-    end
-    state.cached_events = {}
-    state.batch_at = nil
-    state.playhead = nil
-    state.playhead_at = nil
+  if state.scheduler then
+    scheduler.stop(state.scheduler)
+    state.scheduler = nil
   end
+  state.cached_events = {}
+  state.batch_at = nil
+  state.playhead = nil
+  state.playhead_at = nil
+
   local target = bufnr or state.bufnr
   if target and vim.api.nvim_buf_is_valid(target) then
     pcall(function() state.decorations.clear(target, M.PROVIDER) end)
+  end
+  if bufnr and bufnr ~= state.bufnr and state.bufnr
+    and vim.api.nvim_buf_is_valid(state.bufnr) then
+    pcall(function() state.decorations.clear(state.bufnr, M.PROVIDER) end)
   end
   state.entries = {}
   state.dropped = 0

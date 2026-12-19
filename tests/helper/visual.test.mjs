@@ -20,6 +20,7 @@ import { ProtocolError, request } from '../../runtime-helper/protocol.mjs';
 import {
   normalizeFrame,
   normalizePatternBatch,
+  normalizePatternPayload,
   createVisualController,
 } from '../../runtime-helper/visuals.mjs';
 
@@ -955,6 +956,18 @@ export default [
       assert.equal(playing.playing, true, 'a playing set is forwarded');
       assert.equal(normalizeNativeBatch(base, { stream_id: 'native-1', seq: 3 }).playing,
         undefined, 'older batches without the flag are unchanged');
+    },
+  },
+  {
+    name: 'pattern payload normalisation preserves playing through ingest',
+    fn() {
+      const base = { cycle: 3, events: [{ onset: 0, duration: 0.25, value: 'bd' }] };
+      const stopped = normalizePatternPayload({ ...base, playing: false });
+      assert.equal(stopped.playing, false, 'a stopped payload keeps playing');
+      const playing = normalizePatternPayload({ ...base, playing: true });
+      assert.equal(playing.playing, true, 'a playing payload keeps playing');
+      const batch = normalizePatternBatch(stopped, { stream_id: 'native-1', seq: 1 });
+      assert.equal(batch.playing, false, 'the flag survives the second normalise step');
     },
   },
   {

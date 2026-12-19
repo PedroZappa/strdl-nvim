@@ -48,36 +48,8 @@ runtime-helper/node_modules/
 # Pinned dev-tool binary downloaded by runtime-helper/install-shellcheck.mjs
 runtime-helper/.tools/
 
-# Generated visual-matrix permutations and local response logs
+# Generated visual-matrix permutations
 tests/fixtures/visual-matrix/ordered/
-tests/fixtures/visual-matrix/results/
 
-# Local manual sidebar checklist response logs
-tests/fixtures/sidebar-manual/results/
-
-# Local external I/O checklist response logs
-tests/fixtures/external-io-manual/results/
-
-# Local progressive piano-roll parity response logs
-tests/fixtures/pianoroll-parity/results/
-
-# Local progressive scope parity response logs
-tests/fixtures/scope-parity/results/
-
-# Local progressive punchcard parity response logs
-tests/fixtures/punchcard-parity/results/
-
-# Local progressive spectrum parity response logs
-tests/fixtures/spectrum-parity/results/
-
-# Local progressive spiral parity response logs
-tests/fixtures/spiral-parity/results/
-
-# Local progressive pitchwheel parity response logs
-tests/fixtures/pitchwheel-parity/
-
-# Local current-note extmark walk response logs
-tests/fixtures/extmarks-wizard/results/
-
-# Local multi-call-per-line visual walk response logs
-tests/fixtures/multi-call-wizard/results/
+# Local response logs written by every manual-testing wizard
+tests/fixtures/**/results/
