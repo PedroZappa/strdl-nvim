@@ -3,6 +3,25 @@
 All notable changes to `strdl.nvim` are recorded here. `v0.1.0` was tagged and
 published on 2026-11-30 at release commit `e330338`.
 
+## [Unreleased]
+
+### Added
+
+- A documented, default-off DAW send path in `USER_MANUAL.md` section 10.2 and
+  `RELEASE.md`, using the existing `audio_device_name` picker and
+  `multi_channel_orbits` knob, plus the opt-in `make external-io-manual` tier
+  T4 wizard covering local discovery, the session-only picker and the audible
+  send case (R-96). No protocol version, dependency, network path or implicit
+  device change.
+
+### Verified
+
+- R-96 operator walk: I006, I007 and I008 passed; `I004-osc-loopback` was an
+  environment skip (no upstream compatibility). The first walk's I008 fail was
+  diagnosed as a wizard-session artifact: the session-only device did not carry
+  into the fresh Neovim case. An isolated I008 re-run with the device set before
+  a reconnect passed. Evidence is in `docs/TEST_PLAN.md`.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added

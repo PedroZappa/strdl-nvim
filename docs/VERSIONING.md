@@ -95,7 +95,7 @@ a later version if its walk or decision is not recorded in time.
 | `v1.1.1` | patch | hidden-runtime browser discovery | post-v1.1.0 fix | Published 2026-12-18; see `RELEASE.md` |
 | `v1.2.0` | minor | editor commands | R-102, R-103 | Published 2026-12-18; CI green in run 50284832683 at tag commit `993436f` |
 | `v1.3.0` | minor | editor and visual stability | R-94, R-79, R-111, R-114 | Published 2026-12-19; CI green in run 50488243302 at tag commit `d5a97c2` |
-| `v1.4.0` | minor | I/O and control surfaces | R-96 | R-96 agent work is in place and awaits the operator audio walk; R-97, R-100 and R-101 closed 2026-12-19 as documented limitations; R-106 and R-99 already Done |
+| `v1.4.0` | minor | I/O and control surfaces | R-96 | R-96 is Done: documented send path and the operator I008 pass were recorded 2026-12-20; R-97, R-100 and R-101 closed 2026-12-19 as documented limitations; R-106 and R-99 already Done |
 | `v1.5.0` | minor | visual sources | R-108, R-95 | R-108 gates R-95; ADR-0057/0058/0059 accepted 2026-12-18; PoC and baseline still owed |
 | deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
 

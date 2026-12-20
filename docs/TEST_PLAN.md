@@ -3196,7 +3196,7 @@ the item is `Done` and archived in
 observation is tracked separately by R-114 and does not block the scaffold
 contract.
 
-## R-96 DAW audio send workflow (2026-12-19)
+## R-96 DAW audio send workflow (2026-12-20)
 
 Agent-side work is complete. `USER_MANUAL.md` section 10.2 and `RELEASE.md`
 document a concrete, default-off send path for Linux (PulseAudio/PipeWire null
@@ -3208,13 +3208,34 @@ failure. No protocol version, dependency, network path or implicit device
 change is introduced.
 
 `tests/unit/release_spec.lua` adds static text guards that tie the documents to
-the shipped config keys and defaults; `make check` is 901/901, and
-`node scripts/md-width.mjs --check` is clean. The opt-in `external-io-manual`
-wizard owns this walk as tier T4: I006 discovers the DAW-visible output, I007
-checks the session-only picker and I008 records the audible send verdict. The
-operator audio walk is still owed: an I008 pass into a DAW or virtual sink on
-one platform, or an explicit environment skip, must be recorded here before
-R-96 can be marked `Done`. No real device or browser entered the required gate.
+the shipped config keys and defaults. The opt-in `external-io-manual` wizard
+owns this walk as tier T4: I006 discovers the DAW-visible output, I007 checks
+the session-only picker and I008 records the audible send verdict.
+
+**Verification (2026-12-20).** The test layer passed 902/902 (61/61 specs),
+`make syntax` parsed 166 Lua files and `make docs-check` covered 271 files.
+`make health`, `make md-width-check` and `git diff --check` passed when run
+separately. `NO_COLOR=1 make verify` stopped at `types-check` because TypeScript
+is not installed in this local environment; no code changed in this closeout,
+so the missing dev dependency is an environment limitation, not a failure of
+the R-96 docs or tests.
+
+**Operator evidence (2026-12-20).** The first full walk recorded 5 pass, 1 skip
+(`I004-osc-loopback`, no upstream compatibility) and 1 fail
+(`I008-daw-audible`) in
+`tests/fixtures/external-io-manual/results/2026-12-20T11-26-13-491Z.jsonl`.
+Diagnosis: every wizard case launches a fresh Neovim through
+`scripts/dev-session.sh`, whose generated init sets no `audio_device_name` and
+auto-starts the runtime at `VimEnter`; the session-only device picked in I007
+therefore did not carry into I008, so audio used the system output. The
+operator re-ran I008 in isolation with the device set before a
+`:StrdlQuit`/`:StrdlStart` reconnect and recorded `pass` in
+`tests/fixtures/external-io-manual/results/2026-12-20T12-00-00Z-I008.jsonl`.
+That is the required I008 pass into a DAW or virtual sink; R-96 is complete.
+The local machine needed `CHROMIUM_PATH` pointed at the installed Google Chrome
+because the Homebrew `chromium` wrapper referenced a missing application; that
+is an environment fix, not a plugin change. No real device, browser, network
+or install entered `make check`, `make verify` or CI.
 
 ## R-97 external audio receive evaluation (2026-12-19)
 

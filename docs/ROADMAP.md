@@ -16,7 +16,8 @@ criteria. It is a living document; completed work is archived.
 - [`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md) holds
   the completed, superseded and released records from the v1.0.0 readiness
   cycle; [`ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md) and
-  [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) hold records closed
+  [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) and
+  [`ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md) hold records closed
   later in post-v1.0.0 work. Nothing in any archive is reopened by this
   document.
 
@@ -229,55 +230,6 @@ work above.
   [ADR-0041](adr/0041-image-only-inline-visuals.md),
   [ADR-0044](adr/0044-native-image-backend.md).
 
-#### R-96 — Send Strudel audio to a DAW or external input
-
-- [ ] **Status:** In progress (P2; planned for `v1.4.0`). The documented send
-  workflow and deterministic text guard are complete; the opt-in operator
-  audio walk is still owed before this can be marked `Done`. No new protocol
-  version or capability is introduced by the documented path.
-- **Problem:** Strudel output is Web Audio inside the hidden Chromium; there is
-  no "send audio to a DAW" protocol. In practice the path is the system audio
-  device: the plugin already exposes an output-device picker and
-  `multi_channel_orbits`, and OSC/WebMIDI are opt-in control outputs, but there
-  is no documented, verified workflow for routing Strudel into Ableton or any
-  other DAW through a virtual/output device (BlackHole or Loopback on macOS,
-  JACK or a PulseAudio sink on Linux), and no guidance on per-orbit
-  multichannel routing. The operator identified this as the clearly useful
-  half of the DAW-audio request.
-- **Outcome:** an opt-in, default-off, documented send path from the hidden
-  engine to a DAW or other external input using the existing device and orbit
-  config, with one recorded operator result. No protocol version, dependency,
-  network path or implicit device change is introduced.
-- **Depends on:** R-79 (real export/IO verification), R-94 (sidebar export
-  view); [ADR-0019](adr/0019-capture-export-and-external-io.md) (I/O gates),
-  [ADR-0008](adr/0008-hidden-headless-engine.md), ADR-0012 (audio consent);
-  the `audio_device_name` and `multi_channel_orbits` config in
-  [`SPEC.md`](../SPEC.md).
-- **Exit criteria:**
-  - [`USER_MANUAL.md`](USER_MANUAL.md) and [`RELEASE.md`](RELEASE.md) document
-    a concrete send workflow for Linux and macOS using the existing output
-    device picker and `multi_channel_orbits`, including what is default-off
-    and that no audio is routed implicitly.
-  - A deterministic text guard in
-    [`tests/unit/release_spec.lua`](../tests/unit/release_spec.lua) keeps the
-    documented workflow consistent with the shipped config keys.
-  - An opt-in operator check records audible Strudel output reaching a DAW or
-    virtual sink on at least one platform, or an explicit environment skip;
-    the result is recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no opt-in
-    command enters the required gate.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md),
-  [`TEST_PLAN.md`](TEST_PLAN.md), ADR-0019, ADR-0008.
-- Sub-items:
-  - [x] **Agent** — Documented the send workflow in `USER_MANUAL.md` section
-    10.2 and `RELEASE.md`, added the failures-first deterministic text guard,
-    and kept the focused unit layer and width check green; the full verify
-    gate runs before any push.
-  - [ ] **Operator** — Walk the opt-in check with a DAW or virtual sink and
-    record the verdict (or an environment skip).
-  - [ ] **Agent** — Record the result in [`TEST_PLAN.md`](TEST_PLAN.md) and
-    mark R-96 `Done` only after the exit criteria are met.
-
 #### R-109 — LSP fact discoverability and offline reference enrichment
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
@@ -400,7 +352,9 @@ Post-v1.0.0 records closed on 2026-12-18, including R-103, are in
 [`docs/archive/ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md); R-79,
 R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
 2026-12-19, are in
-[`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md).
+[`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md); R-96,
+closed on 2026-12-20, is in
+[`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item
