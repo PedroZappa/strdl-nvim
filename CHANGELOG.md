@@ -5,6 +5,11 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
+> `v1.4.0` is being cut from the R-96 entries below. `v1.5.0` groups R-108,
+> R-95, R-109, R-110, R-112 and R-113 (visual sources and offline discovery)
+> and remains untagged. Grouping is owned by `docs/VERSIONING.md`; readiness
+> evidence is in `docs/RELEASE.md`.
+
 ### Added
 
 - An opt-in Hydra `background` presentation that places a window-sized frame
@@ -26,12 +31,6 @@ published on 2026-11-30 at release commit `e330338`.
   page PNG encoding, local transport, Neovim image update and editor
   responsiveness in idle and active-editing scenarios. It never gates
   `make check`, `make verify` or CI.
-- A documented, default-off DAW send path in `USER_MANUAL.md` section 10.2 and
-  `RELEASE.md`, using the existing `audio_device_name` picker and
-  `multi_channel_orbits` knob, plus the opt-in `make external-io-manual` tier
-  T4 wizard covering local discovery, the session-only picker and the audible
-  send case (R-96). No protocol version, dependency, network path or implicit
-  device change.
 
 ### Verified
 
@@ -76,11 +75,29 @@ published on 2026-11-30 at release commit `e330338`.
 - R-113: completed the Strudel 1.4.0 pin study with registry evidence, an
   impact matrix and ADR-0063 deferring the refresh; no pin, vendored asset or
   lockfile changed. Evidence is in `docs/STRUDEL_1_4_0_PIN_STUDY.md`.
+
+## [1.4.0] - 2026-12-21
+
+### Added
+
+- A documented, default-off DAW send path in `USER_MANUAL.md` section 10.2 and
+  `RELEASE.md`, using the existing `audio_device_name` picker and
+  `multi_channel_orbits` knob, plus the opt-in `make external-io-manual` tier
+  T4 wizard covering local discovery, the session-only picker and the audible
+  send case (R-96). No protocol version, dependency, network path or implicit
+  device change.
+
+### Verified
+
 - R-96 operator walk: I006, I007 and I008 passed; `I004-osc-loopback` was an
   environment skip (no upstream compatibility). The first walk's I008 fail was
   diagnosed as a wizard-session artifact: the session-only device did not carry
   into the fresh Neovim case. An isolated I008 re-run with the device set before
   a reconnect passed. Evidence is in `docs/TEST_PLAN.md`.
+- `NO_COLOR=1 make verify` passed 933 checks across 62 specs at the candidate
+  commit; documentation, JavaScript types, Markdown width and whitespace gates
+  were clean. Required CI and the release tag are operator actions recorded in
+  `docs/RELEASE.md`.
 
 ## [1.3.0] - 2026-12-19
 

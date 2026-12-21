@@ -1,7 +1,11 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.3.0` is the current release (minor, editor and visual
-stability), tagged at `d5a97c2` and published on 2026-12-19. `v1.2.0` is the
+**Status:** `v1.4.0` is a release candidate on `dev`: the R-96 scope is Done,
+the local gate is green and the CHANGELOG heading is prepared, but required CI,
+the `main` merge, the annotated tag, their pushes and the GitHub release are
+still pending operator actions. `v1.3.0` remains the current published release
+(minor, editor and visual stability), tagged at `d5a97c2` and published on
+2026-12-19. `v1.2.0` is the
 previous published release, tagged at `993436f` on 2026-12-18. `v1.1.1` is a
 patch off `v1.1.0`. `v1.0.1` is tagged at `13af3af`; v0.1.0 is published and
 v0.2.0 is tagged. The local gate and required CI matrix must be green at each
@@ -57,6 +61,30 @@ operator approval.
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
+
+## Pending release cut (not tagged)
+
+Two grouped minor releases are implemented locally but have no tag, push or
+GitHub publication. Grouping is owned by `VERSIONING.md`; this section records
+readiness evidence only.
+
+- `v1.4.0` — I/O and control surfaces, R-96. Candidate on `dev`: the documented
+  default-off DAW send path and operator I008 pass are recorded in
+  `TEST_PLAN.md`; R-97, R-100, R-101, R-106 and R-99 are closed as documented
+  limitations or earlier Done work. CHANGELOG moved the R-96 entries under a
+  `1.4.0` heading; CI, merge, tag, pushes and publication remain pending.
+- `v1.5.0` — visual sources and offline discovery: R-108, R-95, R-109, R-110,
+  R-112 and R-113. R-108's PoC and baseline are recorded; R-95 has operator
+  verdicts for inline and negative-z background presentation; R-109/110/112
+  add documented opt-in APIs with deterministic specs; R-113 defers the Strudel
+  1.4.0 pin refresh by ADR-0063. ADR-0060/0061/0062 accept the new surfaces.
+
+Local deterministic gate: `NO_COLOR=1 make verify` passed 933 checks across 62
+specs with documentation coverage, JavaScript types, Markdown width and
+whitespace clean. Required CI has not been run for these groupings, and no real
+terminal or release artifact is claimed here. Compatibility pins are unchanged:
+Neovim 0.11+, ABI 15 parser `2.1.1`, LSP `1.5.0`, helper Strudel packages
+`1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
 
 ## Compatibility pins
 
@@ -466,3 +494,21 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] Merged `dev` into `main`, created annotated tag `v1.3.0` at that commit,
       pushed `main` and the tag, and published the GitHub release. Each step
       had explicit operator approval.
+
+### `v1.4.0` release artifacts (candidate)
+
+- [x] R-96 is Done in `docs/archive/ROADMAP-2026-12-20.md`, with operator
+      I006/I007/I008 verdicts recorded in `TEST_PLAN.md`.
+- [x] `NO_COLOR=1 make verify` green at the release-prep candidate: 933/933
+      checks across 62 specs, 284 documented files, JavaScript types and
+      Markdown width clean, structured health green, `git diff --check` clean.
+- [x] `make docs-tags` and `make clean` verified; `doc/tags` is generated,
+      gitignored and not a tracked release artifact.
+- [x] `CHANGELOG.md` has a `v1.4.0` section; `VERSIONING.md` records the group
+      and its current candidate status.
+- [ ] Required CI matrix green at the release-prep commit (Linux and macOS,
+      Neovim 0.11 and stable, Node 24; advisory skipped). Operator action.
+- [ ] Merged `dev` into `main`, created annotated tag `v1.4.0` at the merge
+      commit, pushed `main` and the tag, and published the GitHub release. Each
+      Git-mutating step needs its own explicit operator approval.
+- [ ] `main` HEAD equals the published `v1.4.0` tag after publication.
