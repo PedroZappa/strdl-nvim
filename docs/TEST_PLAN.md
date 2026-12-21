@@ -3557,3 +3557,21 @@ R-95 closed on 2026-12-21 with these additional checks:
   `:checkhealth` prints it. No browser is launched by the health report.
 - `NO_COLOR=1 make verify` passed 921 checks across 61 specs; docs, types,
   width and whitespace gates were clean.
+
+## R-109 LSP fact discoverability (2026-12-21)
+
+ADR-0039 was amended to record LSP-sourced reference entries. The generator
+appends `initHydra`, `clearHydra`, `H`, `o0`–`o3`, `setCps` and `s_polymeter`
+from the pinned `strudel-lsp-server@1.5.0` fact documents, with descriptions
+copied verbatim and an upstream source recorded in each entry. `_scope` and
+`_spectrum` were already present as curated Visual entries and were not
+duplicated. Regenerating the dataset also restored the two pinned-bundle
+send-surface entries that a previous manual refresh had added to the artifact
+but not to the generator; the output stays indented to match the committed
+file. `tests/unit/reference_spec.lua` and `tests/helper/reference.test.mjs`
+assert the names, categories and provenance. `USER_MANUAL.md`, `doc/strdl.txt`
+and the tutorial list the runtime/Hydra names and state that `gd` has no
+definition target for runtime-injected names.
+
+`NO_COLOR=1 make verify` passed 922 checks across 61 specs; no required gate
+invoked the LSP binary, contacted a network or installed anything.

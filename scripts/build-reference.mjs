@@ -141,6 +141,135 @@ const CATEGORIES = {
 };
 
 /**
+ * Runtime and Hydra facts sourced from the pinned LSP fact documents.
+ *
+ * The published `strudel-lsp-server@1.5.0` ships provenance-tagged facts for
+ * names injected into the REPL evaluation scope rather than declared in the
+ * `@strudel/reference` dataset. Descriptions and signatures below are copied
+ * from `languageDatabase/hydra.js` and `languageDatabase/strudelRuntime.js`;
+ * the `source` field records both the LSP document and its upstream source.
+ * `_scope` and `_spectrum` already have curated Visual entries and are not
+ * duplicated here. ADR-0039 owns the provenance rule.
+ *
+ * @type {ReferenceEntry[]}
+ */
+const LSP_FACT_ENTRIES = [
+  {
+    name: 'initHydra',
+    longname: 'initHydra',
+    description: 'Initialises Hydra inside a Strudel buffer. Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated. This fact does not claim that Hydra is running.',
+    params: [
+      { name: 'options', type: 'object', description: 'Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated.' },
+    ],
+    examples: [],
+    synonyms: [],
+    tags: ['runtime-injected', 'hydra'],
+    returns: [],
+    source: 'strudel-lsp-server@1.5.0 languageDatabase/hydra.js (@strudel/hydra@1.2.6 hydra.mjs:7)',
+    category: 'Hydra',
+  },
+  {
+    name: 'clearHydra',
+    longname: 'clearHydra',
+    description: 'Tears down the current Hydra instance and restores Strudel globals such as `shape`.',
+    params: [],
+    examples: [],
+    synonyms: [],
+    tags: ['runtime-injected', 'hydra'],
+    returns: [],
+    source: 'strudel-lsp-server@1.5.0 languageDatabase/hydra.js (@strudel/hydra@1.2.6 hydra.mjs:38)',
+    category: 'Hydra',
+  },
+  {
+    name: 'H',
+    longname: 'H',
+    description: 'Bridge from a Strudel pattern into Hydra. `H(pattern)` accepts a Strudel-pattern argument; the language server does not evaluate it.',
+    params: [{ name: 'pattern', type: 'Pattern', description: 'Strudel-pattern argument.' }],
+    examples: [],
+    synonyms: [],
+    tags: ['runtime-injected', 'hydra'],
+    returns: [],
+    source: 'strudel-lsp-server@1.5.0 languageDatabase/hydra.js (@strudel/hydra@1.2.6 hydra.mjs:49)',
+    category: 'Hydra',
+  },
+  ...['o0', 'o1', 'o2', 'o3'].map((name, index) => ({
+    name,
+    longname: name,
+    description: index === 0
+      ? 'Hydra output source. `o0` is the default target of `.out()`.'
+      : 'Hydra output source.',
+    params: [],
+    examples: [],
+    synonyms: [],
+    tags: ['runtime-injected', 'hydra'],
+    returns: [],
+    source: 'strudel-lsp-server@1.5.0 languageDatabase/hydra.js (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)',
+    category: 'Hydra',
+  })),
+  {
+    name: 'setCps',
+    longname: 'setCps',
+    description: 'Sets the global tempo of a Strudel REPL session. Injected into the evaluation scope at runtime; this fact does not claim that the REPL is running.',
+    params: [{ name: 'cps', type: 'number | Pattern', description: 'cps: number | Pattern' }],
+    examples: [],
+    synonyms: [],
+    tags: ['runtime-injected', 'time'],
+    returns: [],
+    source: 'strudel-lsp-server@1.5.0 languageDatabase/strudelRuntime.js (@strudel/repl@1.3.0 dist/index.js evalScope)',
+    category: 'Runtime',
+  },
+  {
+    name: 's_polymeter',
+    longname: 's_polymeter',
+    description: 'Polyrhythmic layering helper exported by the Strudel REPL bundle. The bundle aliases the `polymeter` Pattern method to this name.',
+    params: [{ name: '...patterns', type: 'Pattern[]', description: '...patterns: Pattern[]' }],
+    examples: [],
+    synonyms: [],
+    tags: ['runtime-injected', 'pattern'],
+    returns: ['Pattern'],
+    source: 'strudel-lsp-server@1.5.0 languageDatabase/strudelRuntime.js (@strudel/web@1.3.0 dist/index.mjs:2496)',
+    category: 'Runtime',
+  },
+];
+
+/**
+ * Pinned-bundle send-surface facts curated from the local bundle audit.
+ *
+ * These were added to the generated artifact on 2026-12-19 but were missing
+ * from this script, so an explicit refresh would silently drop them. Keeping
+ * them here makes regeneration deterministic and preserves the documented
+ * distinction between reachable MIDI sends and unavailable `.osc()`.
+ *
+ * @type {ReferenceEntry[]}
+ */
+const SEND_SURFACE_ENTRIES = [
+  {
+    name: 'midi',
+    longname: 'Pattern#midi',
+    description: 'Send the pattern as MIDI notes. Available at the pinned @strudel/web@1.3.0; requires an explicitly enabled WebMIDI output.',
+    params: [],
+    examples: ['note("c4 e4").midi()'],
+    synonyms: [],
+    tags: ['external_io'],
+    returns: ['Pattern'],
+    source: 'core/controls.mjs (pinned bundle audit 2026-12-19)',
+    category: 'Controls',
+  },
+  {
+    name: 'osc',
+    longname: 'Pattern#osc',
+    description: 'Upstream SuperDirt/OSC send method shown in older examples. Not available at the pinned @strudel/web@1.3.0: the bundle exports oschost/oscport but not .osc(), so evaluating .osc() fails with "osc is not a function". The helper WebSocket OSC path via :StrdlConfigureOsc is a separate, opt-in transport.',
+    params: [],
+    examples: [],
+    synonyms: [],
+    tags: ['external_io', 'unavailable'],
+    returns: [],
+    source: 'core/controls.mjs (pinned bundle audit 2026-12-19)',
+    category: 'Controls',
+  },
+];
+
+/**
  * Curated reference entries for the seven inline visual widget methods.
  *
  * The pinned Strudel REPL registers the six `_`-prefixed chain methods, and
@@ -536,22 +665,24 @@ for (const entry of entries) {
 // The curated visual widgets are not part of the upstream prose dataset, so
 // append them after filtering rather than passing them through plain()/code().
 filtered.push(...VISUAL_WIDGET_ENTRIES);
+filtered.push(...LSP_FACT_ENTRIES);
+filtered.push(...SEND_SURFACE_ENTRIES);
 
 /**
  * Output envelope serialised to TARGET.
  *
  * Carries a schema `version`, provenance fields describing the upstream dataset
  * and its license, a human-readable transformation summary, and the filtered
- * entries. Written as one line of JSON with a trailing newline.
+ * entries. Written as indented JSON with a trailing newline.
  */
 const result = {
   version: 2,
   source: 'strudel.cc live REPL docs (Strudel 1.2.5), fetched 2026-12-13',
   license: 'AGPL-3.0-or-later',
-  transformation: 'core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose)',
+  transformation: 'core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable)',
   entries: filtered,
 };
 
 fs.mkdirSync(path.dirname(TARGET), { recursive: true });
-fs.writeFileSync(TARGET, JSON.stringify(result) + '\n', 'utf8');
+fs.writeFileSync(TARGET, JSON.stringify(result, null, 2) + '\n', 'utf8');
 console.log(`${green('Wrote')} ${filtered.length} reference entries to ${cyan(path.relative(ROOT, TARGET))}`);

@@ -93,7 +93,7 @@ test.run('hidden page loads Hydra without any external fetch', function()
     'upstream clearHydra is exposed to evaluated patterns')
   test.ok(page:find("canvas.dataset.strdlSource = 'hydra'", 1, true) ~= nil,
     'Hydra canvas is tagged for source-aware capture')
-  test.ok(page:find("canvas.dataset.strdlSource ~= 'hydra'", 1, true) ~= nil,
+  test.ok(page:find("canvas.dataset.strdlSource !== 'hydra'", 1, true) ~= nil,
     'Hydra capture is distinguished from 2D painter capture')
   test.ok(page:find('requestAnimationFrame(tick)', 1, true) ~= nil,
     'Hydra capture retries across animation frames')

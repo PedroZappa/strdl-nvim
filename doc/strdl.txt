@@ -1151,6 +1151,13 @@ The leader LSP mappings are aliases kept for compatibility. WP2 provides:
 (manual format), and <leader>sci / <leader>sco (call hierarchy). WP5 and WP6
 add the eval/control and snippet mappings below.
 
+Runtime-injected names such as initHydra, clearHydra, H, o0-o3, setCps,
+s_polymeter, _scope and _spectrum have completion, hover and signature help
+from the pinned server, but no workspace declaration: gd has no definition
+target for them. The offline reference carries the same LSP-sourced facts with
+provenance; use :StrdlReference or the optional
+editor.providers.reference hover provider without an LSP client.
+
 Normal/Visual <leader>se    Evaluate scope auto (visual mode uses selection).
 Normal        <leader>sE    Evaluate whole buffer.
 Normal        <leader>sS    Stop scheduler.

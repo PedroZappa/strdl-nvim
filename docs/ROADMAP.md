@@ -125,36 +125,6 @@ These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
 
-#### R-109 — LSP fact discoverability and offline reference enrichment
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
-- **Problem:** `strudel-lsp-server@1.5.0` already resolves offline runtime and
-  Hydra facts (`initHydra`, `H`, `o0`–`o3`, `setCps`, `s_polymeter`,
-  `_scope`, `_spectrum`) in completion, hover and signature help, but the user
-  docs never advertise them and do not warn that `gd` has no definition target
-  for runtime-injected names. Offline reference data lacks curated entries for
-  those names, so users without an LSP client get nothing.
-- **Outcome:** documented, discoverable LSP facts and provenance-tagged offline
-  reference entries, with an explicit go-to-definition caveat.
-- **Depends on:** the pinned LSP 1.5.0
-  ([ADR-0049](adr/0049-upgrade-lsp-pin-to-1.5.0.md)),
-  [ADR-0039](adr/0039-offline-strudel-reference-data.md) provenance rules and
-  the existing reference loader. No new dependency, network, config key,
-  protocol version or LSP capability negotiation.
-- **Exit criteria:**
-  - [`USER_MANUAL.md`](USER_MANUAL.md), [`doc/strdl.txt`](../doc/strdl.txt) and
-    the tutorial list representative runtime/Hydra names and state that
-    runtime-injected names have no definition target.
-  - [`reference.json`](../lua/strdl/data/reference.json) gains only entries
-    sourced from the LSP fact documents, each with recorded provenance; the
-    reference and documentation specs are updated in the same change.
-  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no required
-    gate contacts a network or installs anything.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md),
-  [`doc/strdl.txt`](../doc/strdl.txt),
-  [`reference.json`](../lua/strdl/data/reference.json),
-  [ADR-0039](adr/0039-offline-strudel-reference-data.md).
-
 #### R-110 — Mini-notation node-aware evaluation and selection
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
@@ -249,8 +219,8 @@ R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
 2026-12-19, are in
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md); R-96,
 closed on 2026-12-20, is in
-[`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-95 and
-R-108, closed on 2026-12-21, are in
+[`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-95,
+R-108 and R-109, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md).
 Nothing in any archive is reopened by this document.
 

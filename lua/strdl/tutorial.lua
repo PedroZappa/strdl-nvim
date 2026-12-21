@@ -72,7 +72,8 @@ M.sections = {
     title = 'Editor and LSP',
     rows = {
       { 'K / <leader>sh', 'hover' },
-      { 'gd', 'goto definition' },
+      { 'gd', 'goto definition; no target for injected runtime names' },
+      { 'runtime names', 'initHydra/H/o0-o3/setCps; :StrdlReference has LSP facts' },
       { '<leader>si / <leader>sr', 'signature help / rename' },
       { '<leader>sc / <leader>sy', 'code action / document symbols' },
       { '<leader>sY / <leader>sx', 'workspace symbols / doc highlight' },

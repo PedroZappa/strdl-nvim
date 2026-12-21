@@ -333,10 +333,15 @@ Capability-gated leader aliases added by the plugin:
 | `<leader>sci` / `<leader>sco` | Incoming / outgoing calls |
 
 `gd` (definition) resolves symbols that have a declaration in a workspace file
-or an import. Built-in functions such as `note` and runtime-injected globals
-such as `initHydra` have no workspace declaration, so `gd` returns nothing for
-them — that is a server limitation, not a failed mapping. To read the Hydra
-implementation, open the vendored helper assets directly:
+or an import. Built-in functions such as `note` and runtime-injected names have
+no workspace declaration, so `gd` returns nothing for them — that is a server
+limitation, not a failed mapping. The server still offers completion, hover and
+signature help for representative runtime/Hydra names: `initHydra`,
+`clearHydra`, `H`, `o0`–`o3`, `setCps`, `s_polymeter`, `_scope` and `_spectrum`.
+The offline reference carries the same facts when the LSP client is absent;
+enable the optional `editor.providers.reference` provider or use
+`:StrdlReference`. To read the Hydra implementation, open the vendored helper
+assets directly:
 `runtime-helper/public/vendor/@strudel/hydra/dist/index.mjs` and
 `runtime-helper/public/vendor/hydra-synth/dist/hydra-synth.js`; the import map
 is in `runtime-helper/public/index.html`.

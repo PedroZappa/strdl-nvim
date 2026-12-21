@@ -57,7 +57,8 @@ export default [
 
       const excluded = ['codemirror', 'midi', 'motion', 'osc', 'csound'];
       const excludedNames = ['print'];
-      const categories = ['Controls', 'Pattern', 'Signal', 'Tonal', 'Visual', 'Web Audio', 'Samples'];
+      const categories = ['Controls', 'Hydra', 'Pattern', 'Runtime', 'Signal', 'Tonal',
+        'Visual', 'Web Audio', 'Samples'];
       for (const entry of data.entries) {
         assert.ok(typeof entry.name === 'string' && entry.name.length > 0
           && entry.name.length <= 64, 'entry has a bounded name');

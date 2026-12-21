@@ -2,7 +2,7 @@
   "version": 2,
   "source": "strudel.cc live REPL docs (Strudel 1.2.5), fetched 2026-12-13",
   "license": "AGPL-3.0-or-later",
-  "transformation": "core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable)",
+  "transformation": "core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable)",
   "entries": [
     {
       "name": "isControlName",
@@ -13475,6 +13475,167 @@
       ],
       "source": "strdl/visual.mjs",
       "category": "Visual"
+    },
+    {
+      "name": "initHydra",
+      "longname": "initHydra",
+      "description": "Initialises Hydra inside a Strudel buffer. Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated. This fact does not claim that Hydra is running.",
+      "params": [
+        {
+          "name": "options",
+          "type": "object",
+          "description": "Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated."
+        }
+      ],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "hydra"
+      ],
+      "returns": [],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/hydra.js (@strudel/hydra@1.2.6 hydra.mjs:7)",
+      "category": "Hydra"
+    },
+    {
+      "name": "clearHydra",
+      "longname": "clearHydra",
+      "description": "Tears down the current Hydra instance and restores Strudel globals such as `shape`.",
+      "params": [],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "hydra"
+      ],
+      "returns": [],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/hydra.js (@strudel/hydra@1.2.6 hydra.mjs:38)",
+      "category": "Hydra"
+    },
+    {
+      "name": "H",
+      "longname": "H",
+      "description": "Bridge from a Strudel pattern into Hydra. `H(pattern)` accepts a Strudel-pattern argument; the language server does not evaluate it.",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "Pattern",
+          "description": "Strudel-pattern argument."
+        }
+      ],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "hydra"
+      ],
+      "returns": [],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/hydra.js (@strudel/hydra@1.2.6 hydra.mjs:49)",
+      "category": "Hydra"
+    },
+    {
+      "name": "o0",
+      "longname": "o0",
+      "description": "Hydra output source. `o0` is the default target of `.out()`.",
+      "params": [],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "hydra"
+      ],
+      "returns": [],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/hydra.js (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)",
+      "category": "Hydra"
+    },
+    {
+      "name": "o1",
+      "longname": "o1",
+      "description": "Hydra output source.",
+      "params": [],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "hydra"
+      ],
+      "returns": [],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/hydra.js (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)",
+      "category": "Hydra"
+    },
+    {
+      "name": "o2",
+      "longname": "o2",
+      "description": "Hydra output source.",
+      "params": [],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "hydra"
+      ],
+      "returns": [],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/hydra.js (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)",
+      "category": "Hydra"
+    },
+    {
+      "name": "o3",
+      "longname": "o3",
+      "description": "Hydra output source.",
+      "params": [],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "hydra"
+      ],
+      "returns": [],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/hydra.js (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)",
+      "category": "Hydra"
+    },
+    {
+      "name": "setCps",
+      "longname": "setCps",
+      "description": "Sets the global tempo of a Strudel REPL session. Injected into the evaluation scope at runtime; this fact does not claim that the REPL is running.",
+      "params": [
+        {
+          "name": "cps",
+          "type": "number | Pattern",
+          "description": "cps: number | Pattern"
+        }
+      ],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "time"
+      ],
+      "returns": [],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/strudelRuntime.js (@strudel/repl@1.3.0 dist/index.js evalScope)",
+      "category": "Runtime"
+    },
+    {
+      "name": "s_polymeter",
+      "longname": "s_polymeter",
+      "description": "Polyrhythmic layering helper exported by the Strudel REPL bundle. The bundle aliases the `polymeter` Pattern method to this name.",
+      "params": [
+        {
+          "name": "...patterns",
+          "type": "Pattern[]",
+          "description": "...patterns: Pattern[]"
+        }
+      ],
+      "examples": [],
+      "synonyms": [],
+      "tags": [
+        "runtime-injected",
+        "pattern"
+      ],
+      "returns": [
+        "Pattern"
+      ],
+      "source": "strudel-lsp-server@1.5.0 languageDatabase/strudelRuntime.js (@strudel/web@1.3.0 dist/index.mjs:2496)",
+      "category": "Runtime"
     },
     {
       "name": "midi",

@@ -120,6 +120,20 @@ already present in the catalogue. Non-visual packages (`midi`, `motion`, `osc`,
 Strudel 1.2.5 while the pinned runtime `@strudel/draw` is 1.2.6, so no runtime
 parity is claimed.
 
+## Amendment — LSP fact entries (2026-12-21, R-109)
+
+The published `strudel-lsp-server@1.5.0` ships provenance-tagged runtime and
+Hydra facts that are absent from the vendored Strudel docs.
+`scripts/build-reference.mjs` now appends deterministic entries for
+`initHydra`, `clearHydra`, `H`, `o0`–`o3`,
+`setCps` and `s_polymeter` from `languageDatabase/hydra.js` and
+`languageDatabase/strudelRuntime.js`. Descriptions and signature text are copied
+from those fact documents; each entry's `source` records the LSP document and
+its upstream package/line. `_scope` and `_spectrum` already have curated Visual
+entries and are not duplicated. No LSP binary is invoked during generation, no
+network access is used, and no config key, protocol field or dependency is
+added. User docs state that these names have no `gd` definition target.
+
 ## Alternatives considered
 
 - **Rely on LSP hover alone:** no new data, but examples/synonyms may remain
