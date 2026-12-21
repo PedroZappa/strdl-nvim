@@ -114,12 +114,6 @@ These remain out of scope and require an explicit decision to reopen:
 - Alternate terminal backends (Kitty/Sixel/canvas) and text fallbacks —
   [ADR-0041](adr/0041-image-only-inline-visuals.md), archived R-71. The
   renderer-free core from ADR-0042 has no presentation adapter.
-- Hydra visual surface in Neovim — hidden-engine-only
-  ([ADR-0021](adr/0021-hydra-local-assets.md), ADR-0041). Planned post-v1 as
-  [R-95](#r-95--full-hydra-integration-in-neovim); reopening it needs
-  [ADR-0057](adr/0057-hydra-inline-visual-source.md) accepted and the R-108
-  evidence recorded. Managed windows/layers and alternate backends stay
-  rejected by ADR-0041/0044.
 - Vendoring Strudel samples — network sample maps are accepted under
   [ADR-0031](adr/0031-network-sample-maps.md); `strudel-atlas` stays excluded
   until its license is resolved
@@ -130,79 +124,6 @@ These remain out of scope and require an explicit decision to reopen:
 These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
-
-#### R-95 — Full Hydra integration in Neovim
-
-- [ ] **Status:** In progress (P2, post-v1.0.0; planned v1.5.0; ADR decisions
-  accepted 2026-12-18, background decision accepted 2026-12-21 in ADR-0060;
-  R-108 evidence recorded 2026-12-21). Source selection, first-class
-  `visual_image` emission, stale-seq rejection, cleanup and the opt-in
-  background mode are implemented with deterministic coverage; an operator
-  passed H009 on 2026-12-21. Snapshot/export wiring and extending the real
-  helper check to the Neovim inline path remain before this can be `Done`.
-- **Problem:** Hydra runs in the hidden engine with locally vendored AGPL assets
-  ([ADR-0021](adr/0021-hydra-local-assets.md)) and the hidden page tags its
-  WebGL
-  canvas `data-strdl-source=hydra` / `data-strdl-view=hydra`; the opt-in
-  `make real-engine-hydra` check captures a real PNG. But ADR-0041 removed the
-  `hydra` visual stream and all managed windows, leaving only inline
-  `@strudel/draw` frames rendered by `vim.ui.img` (ADR-0044). There is no Hydra
-  visual surface in Neovim: `initHydra` output exists only inside the hidden
-  page, which the current docs state explicitly
-  ([`USER_MANUAL.md`](USER_MANUAL.md), [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md),
-  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md)).
-- **Outcome:** a real, opt-in `hydra` visual source that captures the tagged
-  WebGL canvas as bounded `visual_image` PNG frames and renders them inline in
-  Neovim through `vim.ui.img`, with source selection, snapshot/export, health
-  reporting and cleanup, plus an opt-in full-window `background` presentation
-  behind buffer text using a negative z-index. No new dependency, network
-  fetch, protocol version or vendored-asset change; failures (no WebGL,
-  unsupported terminal) are explicit and never produce text fallbacks.
-- **Depends on:** the completed R-108 evidence archived in
-  [`ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md) and the accepted
-  [ADR-0057](adr/0057-hydra-inline-visual-source.md),
-  [ADR-0058](adr/0058-visual-frame-transport-and-image-lifecycle.md) and
-  [ADR-0059](adr/0059-visual-config-and-command-surface.md); ADR-0021 (local
-  Hydra assets), ADR-0044 (`vim.ui.img`); R-85, R-77 (real engine evidence),
-  R-79 (export), R-93 (reference entries). ADR-0057 records the reversal of
-  ADR-0041's no-Hydra-stream clause; no completed ADR is rewritten.
-- **Exit criteria:**
-  - ADR-0057 is Accepted and records the reversal plus the retained
-    no-window/no-text-fallback boundary; the deferral bullet above points at
-    this item.
-  - The helper emits source-tagged `visual_image` frames from the Hydra canvas
-    with bounded dimensions, sequence/timestamp and a local PNG path only; no
-    network path and an explicit error when WebGL is unavailable.
-  - Neovim exposes a `hydra` source in `visual.show` / `:StrdlVisual`, renders
-    those frames inline via `vim.ui.img`, supports local PNG snapshot/export,
-    and cleans up frames on stop/disconnect/quit; capture is opt-in and off by
-    default with the existing visual gating unchanged.
-  - The Lua renderer rejects frames older than the last rendered `seq`, and
-    image updates follow ADR-0058: unchanged bytes only re-place an image,
-    changed bytes create a new image and delete the previous one.
-  - An opt-in `background` presentation for `hydra` places a window-sized image
-    behind text with a negative z-index, leaves buffer text and inline default
-    unchanged, and reports an explicit non-modal error when placement fails;
-    ADR-0060 and the ADR-0024 classification are recorded.
-  - No `visuals.*` config namespace, new top-level visual commands, fps default
-    change, configurable layering or second npm package is introduced; any
-    additive source-selection API is classified under ADR-0024 first.
-  - Deterministic fakes cover the helper event schema, source selection,
-    bounding, stale-frame rejection, gating and cleanup; no real browser,
-    WebGL, window or network is added to `make check`, `make verify` or CI.
-  - The opt-in `make real-engine-hydra` check is extended to prove a real Hydra
-    frame reaches the Neovim inline rendering path; an operator records a manual
-    verdict and results in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [`USER_MANUAL.md`](USER_MANUAL.md), [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md),
-    [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md), [`COMMANDS.md`](COMMANDS.md) and
-    [`doc/strdl.txt`](../doc/strdl.txt) describe the new source, health reports
-    Hydra/WebGL capability, and `NO_COLOR=1 make verify` and `git diff --check`
-    stay green with the pins unchanged.
-- **Evidence/owner:** [`lua/strdl/visual.lua`](../lua/strdl/visual.lua),
-  [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
-  [ADR-0021](adr/0021-hydra-local-assets.md),
-  [ADR-0041](adr/0041-image-only-inline-visuals.md),
-  [ADR-0044](adr/0044-native-image-backend.md).
 
 #### R-109 — LSP fact discoverability and offline reference enrichment
 
@@ -328,8 +249,8 @@ R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
 2026-12-19, are in
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md); R-96,
 closed on 2026-12-20, is in
-[`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-108,
-closed on 2026-12-21, is in
+[`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-95 and
+R-108, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md).
 Nothing in any archive is reopened by this document.
 

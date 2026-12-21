@@ -179,11 +179,14 @@ Known boundaries that are **not** failures:
   own captured pattern) and `smear` does not accumulate traces across frames
   because each frame uses a fresh offscreen canvas. The painter options for the
   other widgets are forwarded where their upstream painters accept them.
-- There is no Hydra visual surface in Neovim; Hydra in the hidden engine is not
-  part of this matrix.
+- Hydra is opt-in and outside this six-widget matrix.
+  `:StrdlVisual hydra` renders its captured frames inline;
+  `:StrdlVisual hydra background` places a window-sized frame behind text via
+  ADR-0060. Neither opens a window or uses a text fallback.
 - `:StrdlVisual on|off|toggle` gates whether inline frames render (off by
   default); the `:StrdlVisualStop` /`Summary`/`Snapshot` variants are retired
-  no-ops and cannot display a visual.
+  no-ops and cannot display a visual. `strdl.export_png({ source = 'hydra' })`
+  is the separate gated local PNG export.
 
 Failure triage:
 

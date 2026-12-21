@@ -125,6 +125,10 @@ test.run('real Hydra capture check is opt-in and network-free', function()
     'real Hydra check writes a frame manifest for the visual walk')
   test.ok(script:find('pngHasVisiblePixels', 1, true) ~= nil,
     'real Hydra check rejects a fully transparent frame')
+  test.ok(script:find('hydra_visual_inline.lua', 1, true) ~= nil,
+    'real Hydra check proves the Neovim inline rendering path')
+  test.ok(script:find('HYDRA_INLINE_RESULT', 1, true) ~= nil,
+    'real Hydra check parses the Neovim inline result line')
 
   local makefile = read(root .. '/Makefile')
   test.ok(makefile:find('real-engine-hydra:', 1, true) ~= nil,

@@ -288,6 +288,18 @@ test.run('PNG and event exports use the shared I/O gate', function()
   test.eq(helper:find('export.png').params.source, 'draw', 'the draw source is forwarded')
   test.eq(png_result.source, 'draw', 'the result keeps the source tag')
 
+  local hydra_err, hydra_result
+  export.png({
+    path = sink:path('hydra.png'), source = 'hydra', window = 'strdl://visual/hydra',
+  }, function(err, res)
+    hydra_err, hydra_result = err, res
+  end)
+  test.eq(hydra_err, nil, 'Hydra PNG export succeeds')
+  test.eq(helper:last('export.png').params.source, 'hydra', 'the hydra source is forwarded')
+  test.eq(helper:last('export.png').params.window, 'strdl://visual/hydra',
+    'the hydra window is forwarded')
+  test.eq(hydra_result.source, 'hydra', 'the result keeps the hydra source tag')
+
   local events_err, events_result
   export.events({ path = sink:path('events.jsonl') }, function(err, res)
     events_err, events_result = err, res

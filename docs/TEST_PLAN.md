@@ -3541,3 +3541,19 @@ the probe placed a real Hydra frame behind the buffer text. This is a person's
 observation; the agent did not see the terminal. Negative z-index behavior is
 still undocumented in Neovim and terminal-dependent, so H009 remains an opt-in
 mode and stays skippable where a terminal cannot place images behind text.
+
+R-95 closed on 2026-12-21 with these additional checks:
+
+- `tests/io/export_spec.lua` forwards `source = 'hydra'` and the Hydra window
+  through the existing gated `strdl.export_png()` path; no new command or
+  config key was added.
+- `make real-engine-hydra` now writes a manifest from its real capture and
+  invokes `tests/integration/hydra_visual_inline.lua`, which feeds those real
+  local PNGs through `strdl.visual.runtime` with an injected fake renderer. It
+  printed `Neovim inline path rendered 3 real Hydra frame(s), seq=3`. The
+  operator's H004/H009 verdicts remain the human-visible evidence.
+- `tests/unit/health_spec.lua` asserts a read-only `visual.hydra` capability
+  block (`assets`, `browser`, `available`, `background`, `guidance`) and that
+  `:checkhealth` prints it. No browser is launched by the health report.
+- `NO_COLOR=1 make verify` passed 921 checks across 61 specs; docs, types,
+  width and whitespace gates were clean.

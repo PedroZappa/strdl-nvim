@@ -55,6 +55,11 @@ published on 2026-11-30 at release commit `e330338`.
   and Neovim image update 0.05/0.06 ms in idle/editing scenarios, with no missed
   timer ticks. `NO_COLOR=1 make verify` passed 918 checks across 61 specs;
   evidence is in `docs/TEST_PLAN.md`.
+- R-95 closed: Hydra frames reach the Neovim inline path in the extended
+  `make real-engine-hydra` check, PNG export forwards the gated `hydra` source,
+  and `:checkhealth strdl` reports read-only Hydra/WebGL capability. Operator
+  verdicts cover the inline and background presentations. Evidence is in
+  `docs/TEST_PLAN.md`.
 - R-96 operator walk: I006, I007 and I008 passed; `I004-osc-loopback` was an
   environment skip (no upstream compatibility). The first walk's I008 fail was
   diagnosed as a wizard-session artifact: the session-only device did not carry

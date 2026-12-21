@@ -14,7 +14,9 @@
 // tests/run.sh or make check/verify. It drives the hidden local engine only.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createDispatcher } from '../../runtime-helper/index.mjs';
@@ -198,15 +200,15 @@ if (!chromium) {
 }
 
 /**
- * Optional local directory for bridged PNG frames and their manifest.
+ * Local directory for bridged PNG frames and their manifest.
  *
- * Set only by the opt-in visual wizard so it can replay real frames in a
- * terminal. The default path stays in the OS temp directory.
+ * The wizard can supply a directory to replay real frames in a terminal;
+ * otherwise a private temp directory is used and removed after the check.
  */
-const frameDir = process.env.STRDL_HYDRA_FRAME_DIR || null;
-if (frameDir) {
-  fs.mkdirSync(frameDir, { recursive: true });
-}
+const frameDir = process.env.STRDL_HYDRA_FRAME_DIR
+  || fs.mkdtempSync(path.join(os.tmpdir(), 'strdl-hydra-check-'));
+const ownFrameDir = process.env.STRDL_HYDRA_FRAME_DIR ? false : true;
+fs.mkdirSync(frameDir, { recursive: true });
 
 /**
  * Poll a predicate until it succeeds or the timeout expires.
@@ -416,10 +418,7 @@ async function main() {
   console.log(`INFO: handshake protocol=${hello.protocol_version} chromium=${hello.chromium_version}`);
   console.log(`INFO: hydra_frame seq=${frame.seq} canvas=${frame.width}x${frame.height} bytes=${frame.bytes}`);
 
-  await waitFor(() => visualImages.length > 0, 'a bounded local Hydra visual_image', 10000);
-  if (frameDir) {
-    await waitFor(() => visualImages.length >= 3, 'three local Hydra frames for the wizard', 10000);
-  }
+  await waitFor(() => visualImages.length >= 3, 'three local Hydra visual_image frames', 10000);
   const image = visualImages[0];
   if (image.source !== 'hydra' || image.widget_type !== 'hydra'
     || image.widget_key !== 'hydra:0' || image.view !== 'hydra'
@@ -443,16 +442,46 @@ async function main() {
     throw new Error('Hydra frame is fully transparent; WebGL capture is outside its render loop');
   }
   console.log(`INFO: visual_image seq=${image.seq} local_png=${saved.length} bytes (visible pixels)`);
-  if (frameDir) {
-    const manifest = visualImages.map((item) => ({
-      path: item.path,
-      seq: item.seq,
-      width: item.width,
-      height: item.height,
-      bytes: fs.statSync(item.path).size,
-    }));
-    fs.writeFileSync(path.join(frameDir, 'manifest.json'), JSON.stringify(manifest));
-    console.log(`INFO: frame manifest written: ${manifest.length} local PNG(s)`);
+  const manifest = visualImages.map((item) => ({
+    path: item.path,
+    seq: item.seq,
+    width: item.width,
+    height: item.height,
+    bytes: fs.statSync(item.path).size,
+  }));
+  const manifestPath = path.join(frameDir, 'manifest.json');
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+  console.log(`INFO: frame manifest written: ${manifest.length} local PNG(s)`);
+
+  const nvim = process.env.NVIM || 'nvim';
+  const child = spawnSync(nvim, [
+    '--headless', '--noplugin', '-u', 'NONE', '-i', 'NONE',
+    '-l', path.join(HERE, 'hydra_visual_inline.lua'),
+  ], {
+    cwd: path.resolve(HERE, '../..'),
+    env: {
+      ...process.env,
+      STRDL_ROOT: path.resolve(HERE, '../..'),
+      STRDL_HYDRA_MANIFEST: manifestPath,
+    },
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+  if (child.status !== 0) {
+    throw new Error(`Neovim inline check failed: ${child.stderr || child.stdout}`);
+  }
+  const inlineLine = (child.stdout || '').split('\n')
+    .find((entry) => entry.startsWith('HYDRA_INLINE_RESULT '));
+  if (!inlineLine) {
+    throw new Error('Neovim inline check did not print a result');
+  }
+  const inline = JSON.parse(inlineLine.slice('HYDRA_INLINE_RESULT '.length));
+  if (inline.renders < 1 || inline.last_seq !== manifest[manifest.length - 1].seq) {
+    throw new Error(`real Hydra frame did not reach the Neovim inline path: ${JSON.stringify(inline)}`);
+  }
+  console.log(`INFO: Neovim inline path rendered ${inline.renders} real Hydra frame(s), seq=${inline.last_seq}`);
+  if (ownFrameDir) {
+    fs.rmSync(frameDir, { recursive: true, force: true });
   }
 
   const stopped = expectOk(await dispatch('stop_visual', { source: 'hydra' }), 'stop_visual');
@@ -467,6 +496,9 @@ async function main() {
 main().catch(async (error) => {
   if (dispatcher) {
     await /** @type {DispatcherHandle} */ (dispatcher).close().catch(() => {});
+  }
+  if (ownFrameDir) {
+    fs.rmSync(frameDir, { recursive: true, force: true });
   }
   console.error(`FAIL: ${error && error.message ? error.message : String(error)}`);
   process.exitCode = 1;

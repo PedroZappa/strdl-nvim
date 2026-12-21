@@ -585,7 +585,10 @@ behind the text; see ADR-0060. The inline presentation remains the default.
 - Inline images are cleared on stop, disconnect, `:StrdlQuit`, and
   `VimLeavePre`.
 - `:StrdlExportPng [path]` remains a separate explicit export under
-  `runtime.io.export.png`; it is not a visual snapshot.
+  `runtime.io.export.png`; it is not a visual snapshot. For Hydra, pass
+  `{ source = 'hydra', window = 'strdl://visual/hydra' }` through
+  `strdl.export_png()`; the helper writes the latest captured frame only after
+  the export gate is enabled.
 
 To check interactively from a checkout, run `make visual-session` (an opt-in
 image-only session, not part of `make verify`). The opt-in

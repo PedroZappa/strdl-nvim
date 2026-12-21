@@ -202,6 +202,43 @@ local function image_backend_guidance(cfg)
   return { configured = configured, available = available, guidance = guidance }
 end
 
+--- Report local Hydra/WebGL capability from vendored assets and Chromium.
+---
+--- Read-only: checks local files and executables without launching a browser,
+--- contacting a network or probing WebGL. The background flag only reports the
+--- image API; negative z-index support remains terminal-dependent and opt-in.
+---@param plugin_root string Directory containing `runtime-helper/`.
+---@param chromium string|nil Path to a hidden Chromium executable.
+---@return table With `assets`, `browser`, `available`, `background` and `guidance`.
+---@private
+local function hydra_capability(plugin_root, chromium)
+  local assets_ready = true
+  for _, relative in ipairs({
+    'runtime-helper/public/vendor/@strudel/hydra/dist/index.mjs',
+    'runtime-helper/public/vendor/hydra-synth/dist/hydra-synth.js',
+  }) do
+    if vim.fn.filereadable(vim.fs.joinpath(plugin_root, relative)) ~= 1 then
+      assets_ready = false
+    end
+  end
+  local browser = chromium ~= nil
+  local guidance
+  if not assets_ready then
+    guidance = 'Hydra assets are missing; run the opt-in make install-runtime. No Hydra visual is rendered.'
+  elseif not browser then
+    guidance = 'No hidden Chromium was found; Hydra capture is unavailable. Editing and audio still work.'
+  else
+    guidance = 'Local Hydra assets and a hidden Chromium are available; capture is opt-in via :StrdlVisual hydra.'
+  end
+  return {
+    assets = assets_ready,
+    browser = browser,
+    available = assets_ready and browser,
+    background = native_img_available(),
+    guidance = guidance,
+  }
+end
+
 --- Determine the current audio autoplay consent state.
 --
 -- Considers an active granted session, a global autoplay grant and the
@@ -295,6 +332,7 @@ function M.report()
   local plugin_root = ts.plugin_root()
   local helper_path = vim.fs.joinpath(plugin_root, 'runtime-helper', 'index.mjs')
   local helper_deps_missing = missing_helper_deps(plugin_root)
+  local chromium = find_chromium()
   local lsp_cmd = vim.deepcopy(cfg.lsp.cmd)
   if lsp_cmd[1] == 'strudel-lsp-server' then
     local bootstrapped = bootstrap.lsp_bin()
@@ -349,7 +387,7 @@ function M.report()
       helper_present = vim.fn.filereadable(helper_path) == 1,
       helper_deps_missing = helper_deps_missing,
       helper_deps_ready = #helper_deps_missing == 0,
-      hidden_chromium = find_chromium(),
+      hidden_chromium = chromium,
       consent = consent_state(cfg),
     },
     visual = {
@@ -357,6 +395,7 @@ function M.report()
       backends = image_backends(),
       image = image_backend_guidance(cfg),
       frames = native_img_outcomes(),
+      hydra = hydra_capability(plugin_root, chromium),
     },
     conflicts = plugin_conflicts(),
     io = {
@@ -418,7 +457,8 @@ end
 -- Renders the report from `report()` through `vim.health`, covering Neovim
 -- support, config validity, ABI and parser queries, Node/npm, LSP and pin,
 -- editor conflicts, runtime helper, helper dependencies and Chromium, handshake
--- versions and capabilities, visual backends and last frame outcomes, and
+-- versions and capabilities, visual backends, Hydra/WebGL capability and last
+-- frame outcomes, and
 -- enabled I/O.
 -- Purely observational: no installation, state mutation or telemetry occurs.
 ---@see strdl.health.report
@@ -607,6 +647,10 @@ function M.check()
     vim_health.warn('Inline frames not placed: ' .. table.concat(frame_notes, ', '))
   end
   vim_health.info('Visual mode: image-only inline; no text fallback and no visual windows')
+  vim_health.info('Hydra/WebGL: assets=' .. tostring(report.visual.hydra.assets)
+    .. ' browser=' .. tostring(report.visual.hydra.browser)
+    .. ' background=' .. tostring(report.visual.hydra.background)
+    .. ' — ' .. report.visual.hydra.guidance)
   local enabled_exports = {}
   for _, kind in ipairs({ 'wav', 'png', 'events' }) do
     if report.io.export[kind] then
