@@ -50,6 +50,7 @@ import visualMatrixTests from './visual-matrix.test.mjs';
 import sidebarManualTests from './sidebar-manual.test.mjs';
 import externalIoManualTests from './external-io-manual.test.mjs';
 import hydraVisualManualTests from './hydra-visual-manual.test.mjs';
+import mcpManualTests from './mcp-manual.test.mjs';
 import extmarksWizardTests from './extmarks-wizard.test.mjs';
 import scaffoldWizardTests from './scaffold-wizard.test.mjs';
 import sourceHighlightWizardTests from './source-highlight-wizard.test.mjs';
@@ -98,6 +99,7 @@ const suites = {
   'sidebar-manual': sidebarManualTests,
   'external-io-manual': externalIoManualTests,
   'hydra-visual-manual': hydraVisualManualTests,
+  'mcp-manual': mcpManualTests,
   'extmarks-wizard': extmarksWizardTests,
   'scaffold-wizard': scaffoldWizardTests,
   'source-highlight-wizard': sourceHighlightWizardTests,

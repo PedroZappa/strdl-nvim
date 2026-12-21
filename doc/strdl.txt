@@ -262,6 +262,9 @@ Call strdl.setup() once during startup. Defaults:
       documentation = false,
       semantic_highlights = false,
       panels = false,
+      -- Opt-in read-only MCP intelligence client (ADR-0064). The command is
+      -- machine-specific: keep it in local config, never in a committed file.
+      mcp = { enable = false, command = false, timeout_ms = 5000 },
     },
 
     snippets = {
@@ -303,7 +306,11 @@ hover, contacts the network, or loads data by default. runtime_visual maps patte
 latest eval source range and animates the inline widget playhead; it is on by
 default and can be disabled. No source decoration is guessed without a mapping. Other opt-in editor flags add fast structural navigation,
 live-set shortcut documentation, advisory semantic highlight layers, and a
-managed live-set panel. The sidebar is enabled by default; :StrdlSidebar
+managed live-set panel. The separate editor.mcp client is off by default:
+set editor.mcp.enable = true and editor.mcp.command to a local strudel-mcp
+binary to enable read-only :StrdlMcpLookup and :StrdlMcpInspect. setup() never
+starts it; the first call starts the process lazily. No binary is installed or
+downloaded, and the offline reference stays the default. The sidebar is enabled by default; :StrdlSidebar
 opens a right-hand strdl://sidebar normal vertical split, 54 columns wide by default, with a clickable top
 row of six tabs: Patterns, Sounds, Reference, Console, Settings, and Export. A separator line divides the tab row from the content. Horizontal rules (the tab separator, the rule closing pinned Current, and the footer rule) use the overridable StrdlSidebarSeparator group, which follows WinSeparator so they match the sidebar's left edge. Unselected tab titles use the overridable StrdlSidebarTabInactive group (linked to Comment); the active tab keeps StrdlSidebarTab. When the titles do not fit one line they wrap into at most two tab rows, splitting only between titles. The tab rows and their separator are pinned above the scrolling content in an overlay showing the buffer's own lines, so the selector and the ─ separator look identical at every scroll position; clicking a pinned tab on either row still switches sections. Section headings (`## ...`) are highlighted. Switch
 with <Tab> / <S-Tab> or < / > for next / previous section, or a mouse click on a tab; digit keys are not tab shortcuts, so counts such as 5j and 3k jump that many useful rows with the relative numbers; switching sections starts the cursor on the active tab of the newly opened section, including when switching back, except Reference which starts on its first category folder. On the top row, <Left> / <Right> step one tab at a time (wrapping) without changing sections and <CR> confirms the highlighted tab. On a reference method row in a wide sidebar, one <Left> / <Right> press jumps between the method columns instead of moving one character; elsewhere the arrows keep their normal character motion. In every section, <Down> or 'j' jumps to the next useful row and <Up> or 'k' to the previous one, skipping blank lines, the header separator and '## ' titles; with Reference active the pinned Current row is skipped, the first stop from the header is the Controls folder, and 'k' from there returns to the header. 'G' jumps to the last useful row instead of the buffer end, and a row landing near the bottom is centred so it stays above the pinned footer, which keeps the 'Press ? for help' hint in view at every window height. :StrdlSidebar leaves the cursor in the sidebar when it opens; with the Reference section active it starts on the first category folder, skipping the tab row and headings, while other sections keep the cursor on the active tab. The strdl.sidebar.open() API still keeps focus in the calling window, and strdl.sidebar.focus() moves it into the sidebar explicitly. Hover, detail and preview floats never take focus. It needs no third-party plugin or image backend. When nvim-web-devicons is already installed, pattern file rows and reference method rows use its icons and colours; folder rows use its `folder` icon when one is defined, otherwise the built-in folder glyph. Set reference.sidebar.icons = false to keep the built-in text icons. Relative line numbers are on in the sidebar by default and count only rows that j/k visits, so a counted jump lands on the row with that number; blank, heading and filter rows show no number. Press 'N' to toggle them for the session or set reference.sidebar.relative_numbers = false in setup(). In a wide Reference layout 'h' and 'l' step between method columns instead of folding; 'o' toggles folders and categories. strdl.sidebar.toggle_relative_numbers() does the same from Lua. The content split does not wrap rows, so the pinned header covers exactly the pinned buffer rows. The width cannot go below 36 columns: that keeps the wrapped tab titles whole and a single-column reference entry unwrapped, including with double-width icons. Resize it with
@@ -1127,6 +1134,15 @@ see docs/COMMANDS.md.
                                    <CR> shows the entry and
                                    <C-i> inserts its first example, or a
                                    generated chain call when it has none.
+:StrdlMcpLookup <query> [k=v ...]  Look up Strudel documentation through the
+                                    opt-in external strudel-mcp server. Accepts
+                                    limit and entity_type/category/package/tag
+                                    as key=value tokens. Read-only; does not
+                                    evaluate or change a buffer. Off by default.
+:StrdlMcpInspect <source>           Parse the literal Strudel source through the
+                                    opt-in MCP client and show a bounded
+                                    structural summary. Read-only; no buffer,
+                                    LSP, runtime or audio state is touched.
 :StrdlInfo                         Show session, LSP, parser, and runtime status in
                                     the read-only strdl://info scratch buffer with
                                     Dashboard-style highlights; q or <Esc> returns

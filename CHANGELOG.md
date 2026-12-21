@@ -5,10 +5,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
-> `v1.4.0` is being cut from the R-96 entries below. `v1.5.0` groups R-108,
-> R-95, R-109, R-110, R-112 and R-113 (visual sources and offline discovery)
-> and remains untagged. Grouping is owned by `docs/VERSIONING.md`; readiness
-> evidence is in `docs/RELEASE.md`.
+> `v1.4.0` was published from the R-96 entries on 2026-12-21. `v1.5.0` groups
+> R-108, R-95, R-109, R-110, R-112 and R-113 (visual sources and offline
+> discovery) plus R-115 (opt-in MCP client) and remains untagged. Grouping is
+> owned by `docs/VERSIONING.md`; readiness evidence is in `docs/RELEASE.md`.
 
 ### Added
 
@@ -21,7 +21,8 @@ published on 2026-11-30 at release commit `e330338`.
 - An opt-in helper bridge that turns a real Hydra `visual_frame` into a bounded
   local-path `visual_image` event (R-108). It is off by default, adds no config
   key, config version, dependency or package boundary, and never sends pixel
-  bytes over `strdl/1`. A Neovim Hydra source and command surface remain R-95.
+  bytes over `strdl/1`. The Neovim Hydra source and command surface are part of
+  R-95.
 - An opt-in `make hydra-visual-manual` wizard with an escalating eight-case
   walk for the human-visible boundary: real capture, terminal backend, inline
   placement and refresh, stacking and cleanup, then live redraw. Its catalog
@@ -31,6 +32,20 @@ published on 2026-11-30 at release commit `e330338`.
   page PNG encoding, local transport, Neovim image update and editor
   responsiveness in idle and active-editing scenarios. It never gates
   `make check`, `make verify` or CI.
+
+- An opt-in, read-only client for the sibling `strudel-mcp` stdio server
+  (`editor.mcp`, R-115, ADR-0064). `setup()` only records settings; the first
+  `strdl.mcp.lookup()` / `strdl.mcp.inspect()` call lazily starts the configured
+  binary, performs a JSON-RPC `initialize` handshake and calls `strudel_lookup`
+  or `strudel_inspect` with bounded ids, timeouts and explicit error tables.
+  Thin `:StrdlMcpLookup` / `:StrdlMcpInspect` commands show bounded summaries.
+  No install, download, buffer write, evaluation, config-version or pin change;
+  the offline reference stays the default.
+- An opt-in `make mcp-manual` wizard with an escalating ten-case walk over a
+  locally built `strudel-mcp` binary: baseline, real lookup, inspect, failure
+  and lifecycle, then concurrent calls. Its catalog and terminal-free CLI are
+  gated by deterministic specs; the procedure is in `docs/MCP_MANUAL.md`. No
+  verdict has been recorded by an agent.
 
 ### Verified
 

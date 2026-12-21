@@ -354,6 +354,14 @@ The sidebar window shows relative line numbers by default:
 absolute numbering; `n`, the Settings row and
 `strdl.sidebar.toggle_relative_numbers()`
 toggle it session-only and write no config file.
+- The opt-in MCP client (`editor.mcp`, ADR-0064) is a read-only editor
+  integration, not a language server. `setup()` only records its settings; the
+  first request lazily starts a locally configured `strudel-mcp` stdio binary,
+  performs a JSON-RPC `initialize` handshake and exposes `strudel_lookup` and
+  `strudel_inspect` through `strdl.mcp.lookup/inspect` and thin
+  `:StrdlMcpLookup` / `:StrdlMcpInspect` commands. It never evaluates code,
+  writes a buffer, installs or downloads anything, or changes a version pin.
+  The offline reference (ADR-0039) remains the deterministic default.
 - Visual output is one path only: real `@strudel/draw` canvas PNG frames emitted
   as `visual_image` events and placed inline by `vim.ui.img` under the line that
   evaluated the graphics call. There is no Hydra visual stream, no text
@@ -551,6 +559,7 @@ require('strdl').setup({
     documentation = false,
     semantic_highlights = false,
     panels = false,
+    mcp = { enable = false, command = false, timeout_ms = 5000 }, -- opt-in, read-only
   },
 
   snippets = {
@@ -641,6 +650,9 @@ This is the canonical command/API table; the same table appears in the
 | `:StrdlExportEvents [path]` | `strdl.export_events({ path?, session? })` | Write redacted structured events as local JSONL. |
 | `:StrdlConfigureOsc on\|off [host] [port]` | `strdl.configure_osc({ enable?, host?, port? })` | Opt in/out of OSC output; disabled by default. |
 | `:StrdlConfigureMidi on\|off` | `strdl.configure_midi({ enable? })` | Opt in/out of WebMIDI access; disabled by default. |
+| `:StrdlMcpLookup <query> [k=v ...]` | `strdl.mcp_lookup(opts, callback)` / `strdl.mcp.lookup` | Read-only Strudel docs lookup through the opt-in MCP client; no buffer is read or written. |
+| `:StrdlMcpInspect <source>` | `strdl.mcp_inspect(opts, callback)` / `strdl.mcp.inspect` | Read-only structural parse of source text through the opt-in MCP client. |
+| — | `strdl.mcp.stop()` / `strdl.mcp.status()` | Stop the lazily started MCP process or inspect client state. |
 | `:StrdlPerf` | `strdl.perf()` | Show advisory eval/frame budgets, counters, and queue depths. |
 | `:StrdlTutorial` | `strdl.tutorial()` | Open the offline command and shortcut cheatsheet buffer. |
 | `:StrdlSnippets [filter]` / `:Telescope strdl snippets` | `strdl.snippets.pick()` | Browse snippets; picking never auto-evaluates. |

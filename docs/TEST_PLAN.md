@@ -3621,3 +3621,49 @@ current pins; no install, vendoring, lockfile change or protocol change was
 made. `tests/unit/release_spec.lua` asserts the helper pins are unchanged and
 that the study and defer decision exist. No required gate contacted a network
 or installed anything; the study's registry reads were research-only.
+
+## R-115 opt-in MCP intelligence client (2026-12-21)
+
+ADR-0064 accepts a default-off, read-only client for the sibling
+`strudel-mcp` stdio server. `editor.mcp = { enable = false, command = false,
+timeout_ms = 5000 }` adds no config version, protocol constant, dependency or
+pin. `strdl.mcp.setup()` records settings only; the first `lookup` or `inspect`
+call lazily spawns the configured binary, performs a JSON-RPC 2.0
+`initialize` handshake with protocol `2025-11-25`, sends
+`notifications/initialized`, then calls only `strudel_lookup` or
+`strudel_inspect`. Request ids are monotonic and capped at 32 outstanding;
+each request has its own timer. Errors are explicit tables (`mcp_disabled`,
+`mcp_invalid_params`, `mcp_unavailable`, `mcp_protocol_error`,
+`mcp_tool_error`, `mcp_unexpected_response`, `mcp_timeout`, `mcp_send_failed`,
+`mcp_stopped`, `mcp_busy`) and are surfaced non-modally.
+
+`tests/unit/mcp_spec.lua` uses an injected fake transport to cover fourteen
+cases: inert disabled setup, the full handshake and lookup wire arguments,
+numeric `chansend` success, read-only inspect arguments, tool and JSON-RPC
+errors, split stdout reassembly, timeout with a late reply ignored, `stop()`
+and child-exit cleanup with respawn, spawn failure, initialize failure, input
+rejection, command wrappers with bounded summaries, and malformed-line
+recovery. No case spawns a
+real process or contacts a network. `tests/unit/config_spec.lua` checks the
+defaults and rejects an enabled client without a command or with a
+non-positive timeout. `tests/ux/onboarding_spec.lua` proves the tutorial lists
+the new commands, so the cheatsheet stays complete.
+
+Verification run on 2026-12-21: `NO_COLOR=1 make verify` passed 956 checks
+across 63 specs; `docs-check` reported 289 documented files, JavaScript types,
+Markdown width and whitespace were clean, and `git diff --check` was clean.
+Focused `NO_COLOR=1 tests/run.sh tests/unit/mcp_spec.lua` passed both the Lua
+spec and the helper suite. No required gate installed, downloaded or spawned
+`strudel-mcp`.
+
+`docs/MCP_MANUAL.md` owns the opt-in human walk over a locally built server.
+`scripts/mcp-manual.mjs` and `tests/integration/mcp_probe.lua` provide ten
+escalating cases from the deterministic baseline through real lookup and
+inspect, invalid input, spawn failure, `stop()` cleanup and concurrent calls;
+`tests/helper/mcp-manual.test.mjs` contributes eight structural checks over the
+catalog, buffers, filters, result records and terminal-free CLI. The
+`make mcp-manual` target is never part of `check`, `verify` or CI.
+
+Operator status: no walk against a real locally built `strudel-mcp` binary was
+run; this is recorded as a limitation, not a pass. The opt-in wizard remains
+available to a human who has that binary, and the gate does not depend on it.

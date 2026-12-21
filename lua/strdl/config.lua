@@ -4,7 +4,8 @@
 -- schema is grouped into `filetype`/`extensions`, `parser`, `lsp`, `runtime`
 -- (with `engine`, `eval`, `history`, `safety`, `performance`, `audio` and `io`
 -- subgroups), `debug`, `visual`, `snippets`, `workspace`, `session`,
--- `reference`, `editor`, `diagnostics`, `keymaps` and `ui`.
+-- `reference`, `editor` (including the opt-in `mcp` client), `diagnostics`,
+-- `keymaps` and `ui`.
 --
 -- Resolution order is project config file, then explicit `setup` options, with
 -- legacy keys migrated and unknown keys ignored with a notice. The result is
@@ -169,6 +170,11 @@ local defaults = {
     documentation = false,
     semantic_highlights = false,
     panels = false,
+    mcp = {
+      enable = false,
+      command = false,
+      timeout_ms = 5000,
+    },
   },
 
   diagnostics = {
@@ -525,7 +531,8 @@ end
 -- instead of raising. Covers the pinned LSP and parser values, enable flags,
 -- enum choices and numeric bounds, hidden/headless engine mode, autoplay
 -- consent, bounded history, sidebar limits, evaluation safety and I/O settings,
--- and the debug level. Callers inspect `M.errors()` after the call.
+-- the opt-in editor MCP client, and the debug level. Callers inspect
+-- `M.errors()` after the call.
 ---@param cfg table Fully merged configuration to validate.
 ---@note Mutates `last_errors`; returns nothing.
 ---@see strdl.config.errors
@@ -566,6 +573,24 @@ local function validate(cfg)
   for _, name in ipairs({ 'runtime_visual', 'navigation', 'documentation', 'semantic_highlights', 'panels' }) do
     if type(cfg.editor[name]) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'editor.' .. name .. ' must be a boolean'
+    end
+  end
+  if type(cfg.editor.mcp) ~= 'table' then
+    last_errors[#last_errors + 1] = 'editor.mcp must be a table'
+  else
+    local mcp = cfg.editor.mcp
+    if type(mcp.enable) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'editor.mcp.enable must be a boolean'
+    end
+    if not optional_string_or_false(mcp.command) then
+      last_errors[#last_errors + 1] = 'editor.mcp.command must be false or a string'
+    elseif type(mcp.command) == 'string' and mcp.command == '' then
+      last_errors[#last_errors + 1] = 'editor.mcp.command must not be empty'
+    elseif mcp.enable == true and mcp.command == false then
+      last_errors[#last_errors + 1] = 'editor.mcp.command is required when editor.mcp.enable is true'
+    end
+    if not positive_number(mcp.timeout_ms) then
+      last_errors[#last_errors + 1] = 'editor.mcp.timeout_ms must be positive'
     end
   end
   if type(cfg.reference) ~= 'table' or type(cfg.reference.sidebar) ~= 'table' then

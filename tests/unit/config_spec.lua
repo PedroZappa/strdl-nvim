@@ -54,11 +54,27 @@ test.run('config defaults are canonical', function()
   test.eq(cfg.ui.eval_marks, true, 'eval marks enabled by default')
   test.eq(cfg.ui.eval_mark_ttl_ms, 1500, 'eval mark TTL')
   test.eq(cfg.ui.logs, 'quickfix', 'log destination')
+  test.eq(cfg.editor.mcp.enable, false, 'MCP client is off by default')
+  test.eq(cfg.editor.mcp.command, false, 'MCP command is unset by default')
+  test.eq(cfg.editor.mcp.timeout_ms, 5000, 'MCP request timeout default')
   test.eq(cfg.parser.auto_install, false, 'parser auto-install default')
   test.eq(cfg.workspace.config_file, '.strdl/config.json', 'project config file default')
   test.eq(cfg.workspace.sample_root, 'samples', 'local sample root default')
   test.eq(cfg.workspace.store_state, true, 'workspace state storage default')
   test.eq(cfg.snippets.trust_external, 'warn', 'external snippet trust default')
+end)
+
+test.run('MCP config requires a command when enabled', function()
+  local ok, errs = config.setup({ editor = { mcp = { enable = true } } })
+  test.eq(ok, false, 'enabling MCP without a command is rejected')
+  test.ok(vim.tbl_contains(errs, 'editor.mcp.command is required when editor.mcp.enable is true'),
+    'the error names the missing command')
+  ok, errs = config.setup({ editor = { mcp = { timeout_ms = 0 } } })
+  test.eq(ok, false, 'a non-positive MCP timeout is rejected')
+  ok, _ = config.setup({
+    editor = { mcp = { enable = true, command = '/fake/strudel-mcp', timeout_ms = 250 } },
+  })
+  test.eq(ok, true, 'a configured MCP client is valid')
 end)
 
 test.run('legacy config keys migrate in memory', function()

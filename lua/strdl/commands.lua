@@ -12,6 +12,12 @@ local notify = require('strdl.notify')
 
 local SCOPES = { 'auto', 'buffer', 'node', 'line', 'selection' }
 
+--- Maximum number of lookup rows shown in a notification.
+local MCP_MAX_ROWS = 10
+
+--- String-valued MCP lookup filters accepted by `:StrdlMcpLookup`.
+local MCP_LOOKUP_FILTERS = { entity_type = true, category = true, package = true, tag = true }
+
 --- Define a user command only when it does not already exist.
 --
 -- Guards with `nvim_get_commands` so an existing user or plugin command is
@@ -36,6 +42,85 @@ local function notify_error(err)
   if err and err.message then
     notify.safe(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
   end
+end
+
+--- Format MCP lookup hits into bounded notification lines.
+---@param result table Structured lookup result from `strdl.mcp.lookup`.
+---@return string[] Lines suitable for `table.concat`.
+---@private
+local function mcp_lookup_lines(result)
+  local hits = type(result.results) == 'table' and result.results or {}
+  local shown = math.min(#hits, MCP_MAX_ROWS)
+  local lines = {
+    'MCP lookup: ' .. tostring(result.query or '') .. ' ('
+      .. tostring(result.returned or #hits) .. ' hits, '
+      .. tostring(result.source or 'unknown') .. ')',
+  }
+  for index = 1, shown do
+    local hit = hits[index]
+    lines[#lines + 1] = '  ' .. tostring(hit.id) .. ' | ' .. tostring(hit.name)
+      .. ' | ' .. tostring(hit.entity_type) .. ' | score ' .. tostring(hit.score)
+      .. ' | ' .. tostring(hit.verification)
+      .. (hit.summary and (' | ' .. tostring(hit.summary)) or '')
+  end
+  if #hits > shown then
+    lines[#lines + 1] = '  ... ' .. tostring(#hits - shown) .. ' more (use the Lua API)'
+  end
+  return lines
+end
+
+--- Format an MCP inspect outcome into bounded notification lines.
+---@param result table Structured parse outcome from `strdl.mcp.inspect`.
+---@return string[] Lines suitable for `table.concat`.
+---@private
+local function mcp_inspect_lines(result)
+  local root = type(result.root) == 'table' and result.root or {}
+  local diagnostics = type(result.diagnostics) == 'table' and result.diagnostics or {}
+  local coverage = type(result.coverage) == 'table' and result.coverage or {}
+  local mini = type(result.mini_notation) == 'table' and result.mini_notation or {}
+  local children = type(root.children) == 'table' and root.children or {}
+  local errors = 0
+  for _, diagnostic in ipairs(diagnostics) do
+    if diagnostic.severity == 'error' then
+      errors = errors + 1
+    end
+  end
+  return {
+    'MCP inspect: root ' .. tostring(root.kind) .. ', truncated '
+      .. tostring(result.truncated == true),
+    '  children: ' .. tostring(#children) .. ', mini notation: ' .. tostring(#mini),
+    '  diagnostics: ' .. tostring(#diagnostics) .. ' (errors ' .. tostring(errors) .. ')',
+    '  coverage: ' .. tostring(coverage.grammar or 'unknown') .. ' '
+      .. tostring(coverage.grammar_version or '') .. ' / parser '
+      .. tostring(coverage.parser_version or ''),
+  }
+end
+
+--- Parse `:StrdlMcpLookup` arguments into MCP lookup options.
+---@param args table Command arguments from `fargs`.
+---@return table|nil Lookup options with a `query` field, or nil on bad input.
+---@return table|nil Error table for malformed arguments.
+---@private
+local function parse_mcp_lookup(args)
+  local parts = vim.split(args.args, '%s+', { trim = true })
+  local opts = { query = parts[1] or '' }
+  for index = 2, #parts do
+    local key, value = parts[index]:match('^([%w_]+)=(.*)$')
+    local invalid = not key or (key ~= 'limit' and not MCP_LOOKUP_FILTERS[key]) or value == ''
+    if invalid then
+      return nil, {
+        code = 'invalid_params',
+        message = 'invalid MCP lookup argument: ' .. parts[index],
+        retryable = false,
+      }
+    end
+    if key == 'limit' then
+      opts.limit = tonumber(value) or value
+    else
+      opts[key] = value
+    end
+  end
+  return opts, nil
 end
 
 --- Format a performance snapshot into human-readable lines.
@@ -155,6 +240,44 @@ function M.setup(api)
   define('StrdlReference', function(args)
     api.reference_pick({ filter = args.args ~= '' and args.args or nil })
   end, { nargs = '?', desc = 'Search Strudel reference entries with Telescope or the fallback picker' })
+
+  --- Look up Strudel documentation through the opt-in MCP client.
+  --
+  -- First token is the query; remaining `key=value` tokens set `limit` and
+  -- the `entity_type`, `category`, `package` and `tag` filters.
+  ---@note Proxies `api.mcp_lookup(opts, callback)`; errors are notified.
+  define('StrdlMcpLookup', function(args)
+    local opts, invalid = parse_mcp_lookup(args)
+    if invalid then
+      notify_error(invalid)
+      return
+    end
+    api.mcp_lookup(opts, function(err, result)
+      if err then
+        notify_error(err)
+        return
+      end
+      notify.safe(table.concat(mcp_lookup_lines(result), '\n'), vim.log.levels.INFO, {
+        title = 'strdl.nvim',
+      })
+    end)
+  end, { nargs = '+', desc = 'Look up Strudel docs via the opt-in MCP client (read-only)' })
+
+  --- Inspect Strudel source through the opt-in MCP client.
+  --
+  -- The raw argument is the source text; no buffer is read or written.
+  ---@note Proxies `api.mcp_inspect({ source }, callback)`; errors are notified.
+  define('StrdlMcpInspect', function(args)
+    api.mcp_inspect({ source = args.args }, function(err, result)
+      if err then
+        notify_error(err)
+        return
+      end
+      notify.safe(table.concat(mcp_inspect_lines(result), '\n'), vim.log.levels.INFO, {
+        title = 'strdl.nvim',
+      })
+    end)
+  end, { nargs = '+', desc = 'Inspect Strudel source via the opt-in MCP client (read-only)' })
 
   --- Evaluate a scope in an explicit buffer.
   --

@@ -121,6 +121,8 @@ until `:StrdlVisual on`; the stop/summary/snapshot commands remain no-ops.
 | `:StrdlScaffold` | Insert a fixed `intro` / `verse` / `chorus` / `outro` scaffold plus one `arrange` timeline at the cursor in one undo step. No prompt, evaluation or session start; the template is edited by hand (R-103). | `scaffold()` | Convenience |
 | `:StrdlRestartLsp` | Disable and re-enable the built-in `strudel_lsp` config without changing the server contract. | `restart_lsp()` | Contract |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Change how strdl diagnostics are **displayed** only; never changes server settings or stops the server. | `diagnostics(action)` | Contract |
+| `:StrdlMcpLookup <query> [key=value ...]` | Read-only documentation lookup through the opt-in external `strudel-mcp` server. `limit` and the `entity_type`, `category`, `package` and `tag` filters are `key=value` tokens; shows a bounded summary. Off by default; no install or process start until first use (R-115, ADR-0064). | `mcp_lookup(opts, callback)` | Optional |
+| `:StrdlMcpInspect <source>` | Read-only structural parse of the literal source argument through the opt-in MCP client. Never evaluates code or reads/writes a buffer; shows a bounded summary. | `mcp_inspect(opts, callback)` | Optional |
 
 ### 3.8 Observability and provisioning
 

@@ -3,8 +3,8 @@
 -- Exposes the editor-facing operations used by `plugin/strdl.lua` and
 -- `lua/strdl/init.lua`. Most functions are thin wrappers over focused
 -- subsystems (`strdl.eval`, `strdl.runtime`, `strdl.export`, `strdl.visual`,
--- `strdl.lsp`) and relay their `(err, result)` callbacks unchanged. The module
--- owns the local mute flag and re-exports several submodules, and refreshes the
+-- `strdl.lsp`, `strdl.mcp`) and relay their `(err, result)` callbacks unchanged.
+-- The module owns the local mute flag and re-exports several submodules, and refreshes the
 -- sidebar on state changes that do not emit a runtime status event.
 ---@module 'strdl.api'
 
@@ -36,6 +36,7 @@ local filetype = require('strdl.filetype')
 local ts = require('strdl.ts')
 local metadata_mod = require('strdl.metadata')
 local scaffold_mod = require('strdl.scaffold')
+local mcp = require('strdl.mcp')
 
 M.ui = ui
 M.snippets = snippets
@@ -45,6 +46,7 @@ M.workspace = workspace
 M.visual = visual
 M.sidebar = sidebar_mod
 M.reference_pick = reference_picker.pick
+M.mcp = mcp
 M.export = export_module
 M.health = health
 
@@ -868,6 +870,31 @@ end
 ---@see strdl.lsp.diagnostics
 function M.diagnostics(action)
   return lsp.diagnostics(action)
+end
+
+--- Look up Strudel documentation through the opt-in MCP client.
+---
+--- Delegates to `strdl.mcp.lookup`; the client is off until `editor.mcp` is
+--- configured and a request is made. No buffer is read or written.
+---@param opts table Lookup options (`query`, optional `limit` and filters).
+---@param callback callback Receives `(err, result)` with structured hits.
+---@return nil Nothing; the result is delivered through `callback`.
+---@see strdl.mcp.lookup
+function M.mcp_lookup(opts, callback)
+  mcp.lookup(opts, callback)
+end
+
+--- Inspect Strudel source through the opt-in MCP client.
+---
+--- Delegates to `strdl.mcp.inspect`; parsing is read-only and never evaluates
+--- the source or writes a buffer.
+---@param opts table Inspect options (`source`, optional `include_text`,
+--   `max_nodes`).
+---@param callback callback Receives `(err, result)` with a parse outcome.
+---@return nil Nothing; the result is delivered through `callback`.
+---@see strdl.mcp.inspect
+function M.mcp_inspect(opts, callback)
+  mcp.inspect(opts, callback)
 end
 
 --- Run the plugin health checks.

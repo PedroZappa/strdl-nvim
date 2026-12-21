@@ -2,8 +2,8 @@
 --
 -- Aggregates the plugin's public API and focused subsystems under a single
 -- `require` surface. `setup` orchestrates configuration, filetype, Tree-sitter,
--- LSP, runtime, editor, visual and command registration; required-stage
--- failures are reported via `vim.notify` and returned as `false` rather than
+-- LSP, runtime, editor, MCP client, visual and command registration;
+-- required-stage failures are reported via `vim.notify` and returned as `false` rather than
 -- raised. Re-exported names are aliases of `strdl.api` functions and subsystem
 -- modules.
 ---@module 'strdl'
@@ -18,6 +18,7 @@ local ts = require('strdl.ts')
 local lsp = require('strdl.lsp')
 local runtime = require('strdl.runtime')
 local editor = require('strdl.editor')
+local mcp = require('strdl.mcp')
 local sync = require('strdl.sync')
 local workspace = require('strdl.workspace')
 local health = require('strdl.health')
@@ -34,6 +35,7 @@ M.samples_available = api.samples_available
 M.workspace = api.workspace
 M.textobjects = require('strdl.textobjects')
 M.editor = editor
+M.mcp = mcp
 M.sync = sync
 M.session = require('strdl.session')
 M.persistence = require('strdl.persistence')
@@ -50,6 +52,7 @@ local api_names = {
   'save_eval_enabled', 'history', 'info', 'info_lines', 'show_info',
   'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual',
   'set_visual_source', 'transport_info', 'transport', 'health', 'health_report', 'bootstrap',
+  'mcp_lookup', 'mcp_inspect',
   'install_runtime',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
@@ -126,6 +129,8 @@ function M.setup(opts)
   -- (image widgets and source highlight). Install the listener before eval.
   require('strdl.source_map').setup()
   api.setup(cfg)
+  -- MCP settings are recorded here; the server is started only on first use.
+  mcp.setup(cfg.editor and cfg.editor.mcp or nil)
   editor.setup(cfg.editor)
   editor.advanced.setup(cfg.editor)
   sync.setup()

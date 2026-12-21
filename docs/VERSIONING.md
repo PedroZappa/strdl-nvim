@@ -98,7 +98,7 @@ a later version if its walk or decision is not recorded in time.
 | `v1.2.0` | minor | editor commands | R-102, R-103 | Published 2026-12-18; CI green in run 50284832683 at tag commit `993436f` |
 | `v1.3.0` | minor | editor and visual stability | R-94, R-79, R-111, R-114 | Published 2026-12-19; CI green in run 50488243302 at tag commit `d5a97c2` |
 | `v1.4.0` | minor | I/O and control surfaces | R-96 | Published 2026-12-21 at `870eb85`: documented send path and operator I008 pass recorded 2026-12-20; R-97, R-100 and R-101 closed 2026-12-19 as documented limitations; R-106 and R-99 already Done |
-| `v1.5.0` | minor | visual sources and offline discovery | R-108, R-95, R-109, R-110, R-112, R-113 | All Done by 2026-12-21: R-108 PoC/baseline recorded, R-95 inline/background operator verdicts, R-109/110/112 additive APIs and specs, R-113 pin study deferred by ADR-0063. ADR-0060/0061/0062 accepted. Not yet tagged or published |
+| `v1.5.0` | minor | visual sources, offline discovery and MCP lookup | R-108, R-95, R-109, R-110, R-112, R-113, R-115 | R-108 PoC/baseline recorded, R-95 inline/background operator verdicts, R-109/110/112 additive APIs and specs, R-113 pin study deferred by ADR-0063, R-115 opt-in read-only MCP client accepted by ADR-0064. ADR-0060/0061/0062 accepted. Not yet tagged or published |
 | deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
 
 R-107's contract is owned by

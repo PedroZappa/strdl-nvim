@@ -125,6 +125,49 @@ These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
 
+### Active items
+
+#### R-115 — Opt-in MCP intelligence client
+
+- [ ] **Status:** In progress (P1, pulled into `v1.5.0` by operator decision on
+  2026-12-21). Design accepted in
+  [ADR-0064](adr/0064-opt-in-mcp-intelligence-client.md).
+- **Problem:** the sibling `strudel-mcp` stdio server offers authoritative
+  lookup and structural inspection, but Neovim users have no client, and the
+  offline reference cannot depend on an external binary.
+- **Outcome:** a default-off, read-only client for `strudel_lookup` and
+  `strudel_inspect` with Lua API and thin commands, explicit errors and no
+  install, telemetry or gate dependency.
+- **Depends on:** ADR-0023, ADR-0024, ADR-0025, ADR-0026, ADR-0039; a locally
+  configured MCP binary for the opt-in operator walk.
+- **Exit criteria:**
+  - [x] **Agent** — deterministic specs cover handshake, request arguments,
+        line framing, structured results, protocol errors, timeout, exit and
+        stop; config validation and command wrappers are covered too.
+  - [x] **Agent** — the required gate never spawns or installs the Rust binary;
+        `NO_COLOR=1 make verify` passed 956 checks across 63 specs on
+        2026-12-21, recorded in `TEST_PLAN.md`. CI is still pending for this
+        item.
+  - [x] **Agent** — user-facing docs cover the config keys, commands and the
+        read-only boundary; `SPEC.md`, `PLUGIN_SKELETON.md`, `COMMANDS.md` and
+        `doc/strdl.txt` are updated.
+  - [ ] **Operator** — run `make mcp-manual` against a locally available
+        `strudel-mcp` binary and record results, or record an explicit
+        limitation that it was not run; the gate does not depend on it.
+        The procedure is in `docs/MCP_MANUAL.md`.
+- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md),
+  [`0064-opt-in-mcp-intelligence-client.md`](adr/0064-opt-in-mcp-intelligence-client.md).
+
+Remaining sub-items:
+
+- [x] **Agent** — implement `lua/strdl/mcp.lua`, config fields, API aliases and
+      command wrappers with their doc blocks.
+- [x] **Agent** — add `tests/unit/mcp_spec.lua` with an injected fake JSON-RPC
+      transport and run the full gate.
+- [ ] **Operator** — run the opt-in walk against a locally available
+      `strudel-mcp` binary or record the limitation, then approve the v1.5.0
+      release cut.
+
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
@@ -146,7 +189,8 @@ Nothing in any archive is reopened by this document.
 
 ## How to add an item
 
-1. Give it an ID (`R-NN`, starting after R-114), priority, status, problem,
+1. Give it an ID (`R-NN`, after the highest ID in this file or its archives),
+   priority, status, problem,
    outcome, dependencies, and exit criteria, with `- [ ]` on the status line.
 2. Link the ADR or test evidence that justifies it; keep detail in the owning
    document instead of duplicating it here.

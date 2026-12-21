@@ -73,13 +73,15 @@ readiness evidence only.
   are recorded in `TEST_PLAN.md`; R-97, R-100, R-101, R-106 and R-99 are closed
   as documented limitations or earlier Done work. Required CI passed in runs
   `50766143312` and `50766988816`.
-- `v1.5.0` — visual sources and offline discovery: R-108, R-95, R-109, R-110,
-  R-112 and R-113. R-108's PoC and baseline are recorded; R-95 has operator
-  verdicts for inline and negative-z background presentation; R-109/110/112
-  add documented opt-in APIs with deterministic specs; R-113 defers the Strudel
-  1.4.0 pin refresh by ADR-0063. ADR-0060/0061/0062 accept the new surfaces.
+- `v1.5.0` — visual sources, offline discovery and MCP lookup: R-108, R-95,
+  R-109, R-110, R-112, R-113 and R-115. R-108's PoC and baseline are recorded;
+  R-95 has operator verdicts for inline and negative-z background presentation;
+  R-109/110/112 add documented opt-in APIs with deterministic specs; R-113
+  defers the Strudel 1.4.0 pin refresh by ADR-0063; R-115 adds the default-off,
+  read-only MCP client accepted by ADR-0064 with an injected fake transport.
+  ADR-0060/0061/0062 accept the earlier surfaces.
 
-Local deterministic gate: `NO_COLOR=1 make verify` passed 933 checks across 62
+Local deterministic gate: `NO_COLOR=1 make verify` passed 956 checks across 63
 specs with documentation coverage, JavaScript types, Markdown width and
 whitespace clean. Required CI has not been run for these groupings, and no real
 terminal or release artifact is claimed here. Compatibility pins are unchanged:

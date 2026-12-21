@@ -82,6 +82,8 @@ M.sections = {
       { ':StrdlDiagnostics <action>', 'mute|unmute|toggle diagnostics' },
       { '<leader>sd', 'toggle diagnostics' },
       { ':StrdlRestartLsp', 'restart the Strudel LSP' },
+      { ':StrdlMcpLookup <query>', 'read-only docs lookup via opt-in MCP client' },
+      { ':StrdlMcpInspect <source>', 'read-only structural parse via opt-in MCP' },
     },
   },
   {
