@@ -5,6 +5,20 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Buffers containing Strudel `$:` / `$name:` labels are passed to the REPL
+  unchanged instead of being wrapped in `stack(...)`. The hidden page's
+  composition helper now lives in a deterministic, tested module, so labelled
+  patterns no longer fail with `Unexpected token`.
+
+### Documentation
+
+- Make first-time runtime provisioning explicit: run `:StrdlInstallRuntime`
+  once before audio, `:StrdlGo` or visuals unless a package-manager build hook
+  already installed the helper. Updated the README, User Manual, Vim help and
+  command references.
+
 ## [1.5.1] - 2026-12-21
 
 > Patch release: LSP compatibility pin refresh. No stable-surface change;

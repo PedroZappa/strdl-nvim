@@ -93,6 +93,15 @@ string content; semantic meaning comes from the language server.
 
 ## 3. Installation and first-time setup
 
+### 3.0 First-time checklist
+
+1. Add the plugin (3.1) and install the LSP (3.2).
+2. **Run `:StrdlInstallRuntime` once before audio, `:StrdlGo`, or visuals**
+   unless your package manager's `build`/`run` hook already did it (3.4).
+3. Make a local Chromium available on `PATH` or set
+   `runtime.engine.chromium` to its absolute path.
+4. Run `:checkhealth strdl` and clear any WARN lines before using the runtime.
+
 ### 3.1 Add the plugin
 
 lazy.nvim:
@@ -153,8 +162,20 @@ equivalent: `make parser-install`). Building needs `npm`, `tar`, and the
 
 ### 3.4 Runtime helper and bundled Strudel assets
 
-The runtime is optional. To use audio and visuals, install helper dependencies
-from the lockfile and vendor the local Strudel bundles:
+The runtime is optional, but **audio, `:StrdlGo` and inline visuals do not work
+until the helper dependency is installed**. From an installed plugin, run once:
+
+```vim
+:StrdlInstallRuntime
+```
+
+It asks for confirmation, runs `npm ci --prefix runtime-helper` in the plugin
+directory, verifies `playwright-core`, and reports the result. Nothing is
+installed during `setup()` or from the test gate (ADR-0056). If the lazy.nvim or
+packer `build` / `run` recipe from 3.1 is present, this already happened on
+install or update and you can skip the command.
+
+In a source checkout the shell equivalents are:
 
 ```sh
 npm ci --prefix runtime-helper
@@ -162,13 +183,11 @@ make vendor-strudel
 ```
 
 `make helper-refresh` runs both steps again after changing pinned versions.
-From an installed plugin, `:StrdlInstallRuntime` performs the npm install from
-inside Neovim after showing the exact command and target. The lazy.nvim and
-packer `build` / `run` recipes do this automatically on install and update, so
-most users never need to run it by hand. It is needed **only for audio and
-inline visuals**: editing, Tree-sitter, LSP, the sidebar and the offline
-reference work without it. A local Chromium on `PATH` is also required for the
-hidden runtime; `:checkhealth strdl` reports what is missing.
+The helper dependency is needed **only for audio and inline visuals**:
+editing, Tree-sitter, LSP, the sidebar and the offline reference work without
+it. A local Chromium on `PATH` (or an explicit `runtime.engine.chromium` path)
+is also required for the hidden runtime; `:checkhealth strdl` reports what is
+missing.
 The helper serves a bundled page from an ephemeral loopback HTTP server, so no
 public website or network fetch is needed at runtime. Exact helper and
 `@strudel` versions are pinned in `runtime-helper/package-lock.json`;
@@ -412,7 +431,10 @@ named `$:` patterns. Fragments (`node`, `line`, `selection`, `auto`) use
 `runtime.eval.fragment_context = 'definitions'`, top-level `const` /`let`/
 `function` and `import` declarations are prepended to the fragment so
 identifiers resolve. If composing a fragment is unsafe, evaluation falls back
-to whole-buffer evaluation with a non-modal warning.
+to whole-buffer evaluation with a non-modal warning. Buffers containing `$:`
+or `$name:` labels are passed through to Strudel unchanged; the helper only
+stacks unlabelled standalone expressions, since a label inside `stack(...)` is
+invalid JavaScript.
 
 Evaluation never mutates your buffer. Every eval is checked for parse errors
 and `runtime.safety.max_code_bytes` (65,536 by default) unless explicitly

@@ -838,7 +838,7 @@ canonical surface contract.
 :StrdlInfo                          Show session/LSP/parser/runtime/visual status.
 :StrdlHealth                        Alias of :checkhealth strdl.
 :StrdlBootstrap                     Confirm, then install the pinned LSP and parser into the Neovim data directory (opt-in, network).
-:StrdlInstallRuntime                Confirm, then install the hidden-runtime helper npm dependencies in the plugin directory (opt-in, network).
+:StrdlInstallRuntime                Confirm, then install the hidden-runtime helper npm dependencies in the plugin directory; run once before audio, :StrdlGo or visuals unless a build hook did it (opt-in, network).
 :Strdl                              Show command/API overview.
 ```
 

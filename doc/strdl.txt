@@ -122,12 +122,15 @@ Install the language server separately:
   npm install --global strudel-lsp-server@1.6.0
 <
 
-The hidden runtime needs its own Node dependencies. The lazy spec above
-installs them with build; otherwise run npm ci --prefix runtime-helper from
-the plugin directory, or make install-runtime in a source checkout.
-:StrdlBootstrap installs only the language server and parser. A local Chromium
-on PATH is also required for the hidden engine; editing, Tree-sitter, LSP and
-the sidebar work without it.
+The hidden runtime needs its own Node dependency. Before using audio,
+:StrdlGo or visuals, run :StrdlInstallRuntime once in Neovim unless the lazy
+spec above has already installed it with build. The command confirms, runs
+"npm ci --prefix runtime-helper" in the plugin directory and verifies
+playwright-core. From a source checkout use npm ci --prefix runtime-helper or
+make install-runtime instead. :StrdlBootstrap installs only the language
+server and parser. A local Chromium on PATH (or at runtime.engine.chromium) is
+also required for the hidden engine; editing, Tree-sitter, LSP and the sidebar
+work without it.
 
 Run :StrdlHealth (an alias of ":checkhealth strdl") after setup. Helper
 startup is lazy: opening a buffer attaches Tree-sitter and LSP without
@@ -1155,8 +1158,10 @@ see docs/COMMANDS.md.
 :StrdlInstallRuntime                Confirm, then install the hidden-runtime
                                    helper npm dependencies with
                                    "npm ci --prefix runtime-helper" in the
-                                   plugin directory. Opt-in; uses the network
-                                   and never runs from setup() or tests.
+                                   plugin directory. Run once before audio,
+                                   :StrdlGo or visuals unless a build hook did
+                                   it. Opt-in; uses the network and never runs
+                                   from setup() or tests.
 
 ==============================================================================
 KEYMAPS                                                        *strdl-keymaps*

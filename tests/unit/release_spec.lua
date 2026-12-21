@@ -215,6 +215,16 @@ test.run('docs point to the roadmap and avoid stale status wording', function()
   end
 end)
 
+test.run('install docs name the required runtime setup command', function()
+  for _, path in ipairs({
+    'README.md', 'docs/USER_MANUAL.md', 'doc/strdl.txt', 'docs/COMMANDS.md',
+  }) do
+    local text = read(root .. '/' .. path)
+    test.ok(text:find(':StrdlInstallRuntime', 1, true) ~= nil,
+      path .. ' names the runtime installer')
+  end
+end)
+
 test.run('completed roadmap records are archived', function()
   local archive = read(root .. '/docs/archive/ROADMAP-2026-12-17.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-18.md')

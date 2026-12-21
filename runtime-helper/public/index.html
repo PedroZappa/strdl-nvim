@@ -26,6 +26,7 @@
   <div id="host"></div>
   <script type="module">
     import { logicalStatements, findCalls } from './logical-source.mjs';
+    import { combinePatternLines } from './pattern-combiner.mjs';
     import { analyserSilent } from './analyser-silence.mjs';
     import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
@@ -251,30 +252,8 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     // stripAnimateCalls removes it from code sent to Strudel while detection
     // keeps the original source lines.
 
-    // The Strudel REPL evaluates only the final expression of a multi-line
-    // buffer, so earlier pattern lines never reach the scheduler. Combine
-    // standalone expressions with stack() while keeping declarations as a
-    // preamble. A chained call formatted over several physical lines is one
-    // logical statement and must stay intact, or the generated stack() is
-    // invalid JavaScript.
-    function combinePatternLines(code) {
-      const statements = logicalStatements(code);
-      const preamble = [];
-      const expressions = [];
-      for (const statement of statements) {
-        const text = statement.text.trim().replace(/[,;\s]+$/, '');
-        if (/^(const|let|var|function|class|import|export)\b/.test(text)) {
-          preamble.push(statement.text.trim());
-        } else {
-          expressions.push(statement.text.trim().replace(/;\s*$/, ''));
-        }
-      }
-      if (expressions.length < 2) {
-        return String(code || '');
-      }
-      const prefix = preamble.length > 0 ? preamble.join('\n') + '\n' : '';
-      return prefix + 'stack(\n' + expressions.join(',\n') + '\n)';
-    }
+    // combinePatternLines lives in pattern-combiner.mjs so composition is
+    // deterministic and testable without a browser.
 
     function patternEvents() {
       const hook = window.__strdlPatternEvents;

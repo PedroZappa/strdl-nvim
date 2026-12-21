@@ -101,10 +101,14 @@ Manually: clone onto `runtimepath` and call
 `require('strdl').setup({ config_version = 1 })`.
 
 Install the language server with `:StrdlBootstrap` or
-`npm install --global strudel-lsp-server@1.6.0`. The `build`/`run` steps above
-install the optional runtime helper needed for audio and inline visuals;
-editing, LSP, and the sidebar work without it. Run `:checkhealth strdl` to
-verify.
+`npm install --global strudel-lsp-server@1.6.0`.
+
+**Before using audio, `:StrdlGo`, or inline visuals, run `:StrdlInstallRuntime`
+once in Neovim** unless the `build`/`run` step above already installed the
+helper dependencies. It asks for confirmation, runs `npm ci --prefix
+runtime-helper` in the plugin directory, and verifies `playwright-core`.
+Editing, LSP, and the sidebar work without it. Run `:checkhealth strdl` to see
+whether anything is still missing.
 
 Parser setup, helper assets, source checkouts, and the full first-time flow
 are in the
@@ -113,7 +117,8 @@ are in the
 
 ## Quick start
 
-1. Install as above, then run `:StrdlBootstrap` once on a fresh machine and
+1. Install as above, run `:StrdlInstallRuntime` once if your package manager
+   did not run the build step, then `:StrdlBootstrap` on a fresh machine and
    `:checkhealth strdl`.
 2. Open a `.strudel` file. Use `K` / `gd` / `grr` for LSP navigation and
    `:StrdlEval` / `<leader>se` to evaluate; `:StrdlStop` stops.

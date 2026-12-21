@@ -23,6 +23,7 @@ import animateOptionsTests from './animate-options.test.mjs';
 import protocolTests from './protocol.test.mjs';
 import engineTests from './engine.test.mjs';
 import logicalSourceTests from './logical-source.test.mjs';
+import patternCombinerTests from './pattern-combiner.test.mjs';
 import pianorollWindowTests from './pianoroll-window.test.mjs';
 import animateParityTests from './animate-parity.test.mjs';
 import pitchwheelOptionsTests from './pitchwheel-options.test.mjs';
@@ -72,6 +73,7 @@ const suites = {
   protocol: protocolTests,
   engine: engineTests,
   'logical-source': logicalSourceTests,
+  'pattern-combiner': patternCombinerTests,
   'pianoroll-window': pianorollWindowTests,
   'animate-parity': animateParityTests,
   'pitchwheel-options': pitchwheelOptionsTests,

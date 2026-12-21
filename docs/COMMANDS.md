@@ -132,7 +132,7 @@ until `:StrdlVisual on`; the stop/summary/snapshot commands remain no-ops.
 | `:StrdlPerf` | Show local advisory budgets, eval/frame/event/control counters, duration samples, and queue depths. | `perf()` | Contract |
 | `:StrdlHealth` | Alias of `:checkhealth strdl`; reports pins, detected versions, handshake, parser/LSP state, and consent. | `health()` | Alias |
 | `:StrdlBootstrap` | After confirmation, install the pinned LSP and build the pinned parser into `stdpath('data')`. Opt-in; uses the network. | `bootstrap()` | Core |
-| `:StrdlInstallRuntime` | After confirmation, run `npm ci --prefix runtime-helper` in the plugin directory and verify `playwright-core`. Opt-in; uses the network and is never called from `setup()` or the test gate (ADR-0056). | `install_runtime()` | Core |
+| `:StrdlInstallRuntime` | After confirmation, run `npm ci --prefix runtime-helper` in the plugin directory and verify `playwright-core`. Run once before audio, `:StrdlGo` or visuals unless a package-manager build hook already did it. Opt-in; uses the network and is never called from `setup()` or the test gate (ADR-0056). | `install_runtime()` | Core |
 
 ### 3.9 Pickers
 

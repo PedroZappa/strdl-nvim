@@ -476,13 +476,17 @@ export default [
       assert.ok(events.includes('widget_key: rawName'), 'helper forwards the per-widget key');
       assert.ok(html.includes('widgetFrameHeight('),
         'canvas height scales with the widget note count');
-      assert.ok(html.includes('function combinePatternLines'),
+      assert.ok(html.includes("import { combinePatternLines } from './pattern-combiner.mjs';"),
         'multi-line buffers are combined before evaluation');
-      assert.ok(html.includes("return prefix + 'stack("),
+      const combiner = readFileSync(
+        new URL('../../runtime-helper/public/pattern-combiner.mjs', import.meta.url),
+        'utf8'
+      );
+      assert.ok(combiner.includes("return prefix + 'stack("),
         'standalone expressions are stacked into one playing pattern');
       assert.ok(html.includes("import { logicalStatements, findCalls } from './logical-source.mjs';"),
         'the hidden page uses logical statement and call scanning');
-      assert.ok(html.includes('const statements = logicalStatements(code);'),
+      assert.ok(combiner.includes('const statements = logicalStatements(source)'),
         'combining uses logical statements, not physical lines');
       assert.ok(html.includes('const graphicCalls = findCalls(code, GRAPHIC_METHODS);')
         && html.includes('for (const call of graphicCalls)'),
