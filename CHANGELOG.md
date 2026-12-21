@@ -95,8 +95,9 @@ published on 2026-11-30 at release commit `e330338`.
   into the fresh Neovim case. An isolated I008 re-run with the device set before
   a reconnect passed. Evidence is in `docs/TEST_PLAN.md`.
 - `NO_COLOR=1 make verify` passed 933 checks across 62 specs at the candidate
-  commit; documentation, JavaScript types, Markdown width and whitespace gates
-  were clean. Required CI and the release tag are operator actions recorded in
+  commit `fa2bcda`; documentation, JavaScript types, Markdown width and
+  whitespace gates were clean. Required CI passed in run `50766143312`.
+  The release tag and publication are operator actions recorded in
   `docs/RELEASE.md`.
 
 ## [1.3.0] - 2026-12-19

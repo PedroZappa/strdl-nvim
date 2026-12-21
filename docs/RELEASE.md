@@ -72,7 +72,8 @@ readiness evidence only.
   default-off DAW send path and operator I008 pass are recorded in
   `TEST_PLAN.md`; R-97, R-100, R-101, R-106 and R-99 are closed as documented
   limitations or earlier Done work. CHANGELOG moved the R-96 entries under a
-  `1.4.0` heading; CI, merge, tag, pushes and publication remain pending.
+  `1.4.0` heading; required CI passed at `fa2bcda` in run `50766143312`. Merge,
+  tag, pushes and publication remain pending.
 - `v1.5.0` — visual sources and offline discovery: R-108, R-95, R-109, R-110,
   R-112 and R-113. R-108's PoC and baseline are recorded; R-95 has operator
   verdicts for inline and negative-z background presentation; R-109/110/112
@@ -506,8 +507,10 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       gitignored and not a tracked release artifact.
 - [x] `CHANGELOG.md` has a `v1.4.0` section; `VERSIONING.md` records the group
       and its current candidate status.
-- [ ] Required CI matrix green at the release-prep commit (Linux and macOS,
-      Neovim 0.11 and stable, Node 24; advisory skipped). Operator action.
+- [x] Required CI matrix green at candidate commit `fa2bcda` in run
+      `50766143312` (Linux and macOS, Neovim 0.11 and stable, Node 24; all four
+      required jobs green, advisory skipped). Recorded after the operator push
+      of `dev`.
 - [ ] Merged `dev` into `main`, created annotated tag `v1.4.0` at the merge
       commit, pushed `main` and the tag, and published the GitHub release. Each
       Git-mutating step needs its own explicit operator approval.
