@@ -346,7 +346,6 @@ async function main() {
     emit,
     chromium,
     launch_args: ['--enable-webgl', '--enable-unsafe-swiftshader'],
-    hydra_visual_image: true,
     visual_image_dir: frameDir ?? undefined,
   })));
   console.log(`INFO: real Hydra capture verification (Node ${process.versions.node})`);

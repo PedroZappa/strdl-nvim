@@ -132,6 +132,28 @@ test.run('source rows are recorded for image placement only', function()
   runtime_visual.shutdown()
 end)
 
+--- Hydra background frames render without a widget anchor.
+test.run('hydra background frames render without a widget anchor', function()
+  local session = fake_session()
+  local calls = {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'vim.ui.img', image_renderer = renderer(calls),
+  })
+  local bufnr = scratch({ 'osc(10, 0.1, 1.2).out(o0)' })
+  vim.api.nvim_set_current_buf(bufnr)
+  test.eq(runtime_visual.set_source('hydra', 'background'), true, 'source selected')
+  session:emit({ type = 'visual_image', params = {
+    source = 'hydra', path = '/tmp/strdl.png', seq = 3, width = 160, height = 90,
+  } })
+  test.eq(#calls, 1, 'background frame rendered')
+  test.eq(calls[1].opts.presentation, 'background', 'presentation forwarded')
+  test.eq(calls[1].opts.widget_key, 'hydra:background', 'dedicated cache key used')
+  test.eq(calls[1].opts.seq, 3, 'frame sequence forwarded')
+  test.eq(extmark_count(bufnr), 0, 'no source extmark was added')
+  runtime_visual.shutdown()
+end)
+
 --- Duplicate graphic methods render once at every recorded source row.
 test.run('duplicate graphic methods render at every source row', function()
   local session = fake_session()

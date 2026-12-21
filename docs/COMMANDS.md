@@ -90,14 +90,15 @@ surface exactly.
 Visuals are image-only inline per ADR-0044 (superseding ADR-0041's renderer
 choice): `vim.ui.img` renders real
 `@strudel/draw` canvas PNG frames emitted during evaluation of code with
-graphics calls. There are no windows, layouts, source pickers, text renderers,
-or fallbacks. Inline visuals are off by default, so evaluation is audio-only
-until `:StrdlVisual on`; the remaining commands are compatibility no-ops that
-print image-only guidance.
+graphics calls. ADR-0060 adds one opt-in exception: a whole-window Hydra
+background behind text. There are no windows, layouts, text renderers, or
+fallbacks. Inline visuals are off by default, so evaluation is audio-only
+until `:StrdlVisual on`; the stop/summary/snapshot commands remain no-ops.
 
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
 | `:StrdlVisual [on\|off\|toggle]` | Enable, disable, or toggle inline image frames; disabling clears images. | `set_visual(bool)` / `toggle_visual()` | Core |
+| `:StrdlVisual hydra [background]` | Select opt-in Hydra inline or whole-window background presentation. | `set_visual_source(opts)` | Core; ADR-0060 |
 | `:StrdlVisualStop [source]` | Retired no-op; no streams or windows to stop. | `visual.stop(opts)` | Compatibility |
 | `:StrdlVisualSummary` | Retired no-op; returns/prints guidance, not an event summary. | `visual.summary({})` | Compatibility |
 | `:StrdlVisualSnapshot [path]` | Retired no-op; writes no PNG. Use `:StrdlExportPng` under an explicit export gate. | `visual.snapshot(opts)` | Compatibility |

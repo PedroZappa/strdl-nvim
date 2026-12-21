@@ -31,9 +31,9 @@ fetched, installed or displayed in a browser.
 | T2 | terminal backend | 1 | `vim.ui.img` capability in the real TTY |
 | T3 | one inline frame | 2 | place one real PNG, then refresh its bytes |
 | T4 | stack and cleanup | 2 | two frames on one line, edits and clear |
-| STRESS | live redraw | 1 | bounded replay while editing and moving |
+| STRESS | live redraw | 2 | bounded replay and the opt-in background mode |
 
-Total: **8 cases**. The deterministic test asserts tier order, increasing steps
+Total: **9 cases**. The deterministic test asserts tier order, increasing steps
 inside a tier, strictly increasing complexity across the walk and that STRESS
 runs last. Do not skip ahead: an early failure makes later verdicts hard to
 interpret. Every case's steps and repeatable commands are embedded as comments
@@ -51,10 +51,13 @@ of that buffer so they are visible without scrolling.
 3. A terminal speaking the Kitty graphics protocol (for example Ghostty or
    Kitty), with a real TTY. `vim.ui.img` is experimental and Kitty-only at
    Neovim 0.13; outside that setup T2 is an environment skip.
-4. Run H001 before any Neovim case. It writes `manifest.json` and at least three
+4. H009 needs a terminal that actually places negative-index `vim.ui.img`
+   images behind text. Neovim does not document that behavior yet; if it does
+   not work, record `skip`, not `fail`.
+5. Run H001 before any Neovim case. It writes `manifest.json` and at least three
    real Hydra PNGs into the wizard's work directory. A later case without that
    manifest is an environment skip, not a widget regression.
-5. Confirm setup with `:checkhealth strdl`.
+6. Confirm setup with `:checkhealth strdl`.
 
 A missing backend, browser or terminal image protocol gives `skip`, not `fail`.
 A PNG that never appears while `vim.ui.img` is available, a ghost left after a

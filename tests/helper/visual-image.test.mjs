@@ -1,8 +1,8 @@
 /**
  * Deterministic gating specs for the Hydra `visual_image` bridge.
  *
- * Exercises validation, bounded local PNG writes and the opt-in dispatcher
- * seam with in-memory PNG bytes and a fake hidden engine. No browser, WebGL,
+ * Exercises validation, bounded local PNG writes and the source-tagged
+ * dispatcher bridge with in-memory PNG bytes and a fake hidden engine. No browser, WebGL,
  * network, visible window or installed dependency is involved; the real capture
  * path is proved separately by the opt-in `make real-engine-hydra` check.
  *
@@ -224,7 +224,7 @@ export default [
     },
   },
   {
-    name: 'the dispatcher seam is opt-in and emits real stream frames locally',
+    name: 'a hydra stream emits bounded visual_image frames locally',
     async fn() {
       const dir = await mkdtemp(path.join(os.tmpdir(), 'strdl-visual-seam-'));
       /** @type {Array<Record<string, unknown>>} */
@@ -234,7 +234,6 @@ export default [
         dispatcher = createDispatcher({
           emit: (/** @type {Record<string, unknown>} */ envelope) => emitted.push(envelope),
           engineFactory: async () => hydraEngine({ tag: 4 }),
-          hydra_visual_image: true,
           visual_image_dir: dir,
         });
         await dispatcher.dispatch(request(1, 'hello', {}));
@@ -247,7 +246,7 @@ export default [
         const frames = emitted.filter((entry) => entry.event === 'visual_frame');
         const images = emitted.filter((entry) => entry.event === 'visual_image');
         assert.ok(frames.length > 0, 'the controller produced a real normalised frame');
-        assert.ok(images.length > 0, 'the seam bridged the frame locally');
+        assert.ok(images.length > 0, 'the hydra frame was bridged locally');
         const image = /** @type {Record<string, unknown>} */ (images[0].params);
         const frame = /** @type {Record<string, unknown>} */ (frames[0].params);
         assert.equal(image.source, 'hydra');
@@ -265,7 +264,7 @@ export default [
     },
   },
   {
-    name: 'the bridge stays off by default',
+    name: 'a draw stream emits no hydra visual_image',
     async fn() {
       /** @type {Array<Record<string, unknown>>} */
       const emitted = [];
@@ -277,9 +276,11 @@ export default [
         });
         await dispatcher.dispatch(request(1, 'hello', {}));
         await dispatcher.dispatch(request(2, 'connect', {}));
-        await dispatcher.dispatch(request(3, 'start_visual', { source: 'hydra' }));
+        await dispatcher.dispatch(request(3, 'start_visual', { source: 'draw' }));
         await settle();
-        assert.ok(emitted.some((entry) => entry.event === 'visual_frame'));
+        const frame = emitted.find((entry) => entry.event === 'visual_frame');
+        assert.ok(frame, 'the draw stream produced a frame');
+        assert.equal(/** @type {Record<string, unknown>} */ (frame.params).source, 'draw');
         assert.equal(emitted.some((entry) => entry.event === 'visual_image'), false);
       } finally {
         if (dispatcher) {

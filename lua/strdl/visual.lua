@@ -20,6 +20,8 @@ local source_highlight = require('strdl.visual.source_highlight')
 local AUGROUP = 'strdl_visual'
 local WINDOW = 'strdl://visual/native'
 local VIEW = 'steps'
+local HYDRA_WINDOW = 'strdl://visual/hydra'
+local HYDRA_VIEW = 'hydra'
 
 local current = nil
 
@@ -267,6 +269,8 @@ function M.setup(cfg, options)
     anchor_code = nil,
     notice_sent = false,
     augroup = nil,
+    source = nil,
+    presentation = 'inline',
   }
   if current.enabled then
     current.augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
@@ -336,6 +340,48 @@ function M.set_enabled(enabled)
   return current.enabled
 end
 
+--- Select the opt-in Hydra visual source and presentation mode.
+---
+--- Starts the helper's Hydra stream with the existing control path. No config
+--- key, command name or protocol field is added; `background` is a client-side
+--- presentation choice and never changes the helper frame shape. A missing
+--- session or backend is reported through the callback and a non-modal notice.
+---@param opts table|nil Options with `source` and optional `presentation`.
+---@param callback callback|nil Called as `(err, result)`.
+---@return boolean True when the control request was dispatched.
+---@note Side effect: updates source state and sends one `start_visual` request.
+function M.set_source(opts, callback)
+  local options = type(opts) == 'table' and opts or {}
+  local fail = function(code, message)
+    if callback then
+      callback(visual_error(code, message), nil)
+    end
+    return false
+  end
+  if options.source ~= 'hydra' then
+    return fail('unsupported_source', 'Only the hydra visual source is selectable')
+  end
+  local presentation = options.presentation == 'background' and 'background' or 'inline'
+  if not current or not current.enabled then
+    return fail('visual_disabled', 'Enable visuals before selecting a source')
+  end
+  if current.cfg.visual.inline.image_backend ~= 'vim.ui.img' then
+    no_visual_notice()
+    return fail('backend_unavailable', 'No vim.ui.img image backend is configured')
+  end
+  current.source = options.source
+  current.presentation = presentation
+  runtime_visual.set_source(options.source, presentation)
+  return control('start_visual', {
+    source = 'hydra',
+    view = HYDRA_VIEW,
+    window = HYDRA_WINDOW,
+    layout = 'buffer',
+    fps = current.cfg.visual.image and current.cfg.visual.image.fps or 12,
+    bufnr = current.anchor_bufnr,
+  }, callback)
+end
+
 --- Report a retired visual command and build its error result.
 --
 -- Emits an INFO notice explaining that visuals are image-only, then returns a
@@ -398,12 +444,15 @@ function M.tick() return false end
 --
 -- Returns the enabled flag, the configured inline image backend (or false),
 -- the attached session name and the native renderer status. Read-only.
----@return table Fields `enable`, `backend`, `session` and `image`.
+---@return table Fields `enable`, `backend`, `session`, `source`,
+---   `presentation` and `image`.
 function M.status()
   return {
     enable = current and current.enabled or false,
     backend = current and current.cfg.visual.inline and current.cfg.visual.inline.image_backend or false,
     session = current and current.session and current.session.name or nil,
+    source = current and current.source or nil,
+    presentation = current and current.presentation or 'inline',
     image = current and runtime_visual.status() or nil,
   }
 end

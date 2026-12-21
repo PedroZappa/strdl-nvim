@@ -127,6 +127,20 @@ if mode == 'stack' then
   return
 end
 
+if mode == 'background' then
+  local ok = native.render(bufnr, 0, {
+    path = frames[1].path,
+    pixel_width = frames[1].width,
+    pixel_height = frames[1].height,
+    widget_key = 'hydra:background',
+    widget_type = 'hydra',
+    seq = frames[1].seq or 1,
+    presentation = 'background',
+  })
+  report(ok, ok and 'background=1' or 'reason=render_failed')
+  return
+end
+
 if mode == 'edit' then
   render_frame(frames[1], 'hydra:0', 1)
   local before_row = row

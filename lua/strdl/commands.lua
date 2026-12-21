@@ -368,26 +368,33 @@ function M.setup(api)
     api.samples('all:', { filter = filter })
   end, { nargs = '?', desc = 'Browse all sample sources with Telescope or the vim.ui.select fallback' })
 
-  --- Enable, disable or toggle inline visuals.
+  --- Enable, disable, toggle, or select the opt-in Hydra visual source.
   --
-  -- `on`/`off` set an explicit state; any other argument toggles. Actions
-  -- `on`/`off`/`toggle` are completed.
-  ---@note Proxies `api.set_visual(true|false)` or `api.toggle_visual()`.
+  -- `on`/`off` set an explicit state; `hydra` selects the inline Hydra source
+  -- and `hydra background` selects the opt-in full-window background mode.
+  -- Any other argument toggles.
+  ---@note Proxies `api.set_visual*`.
   define('StrdlVisual', function(args)
-    local action = vim.split(args.args, '%s+', { trim = true })[1] or 'toggle'
+    local parts = vim.split(args.args, '%s+', { trim = true })
+    local action = parts[1] or 'toggle'
     if action == 'on' then
       api.set_visual(true)
     elseif action == 'off' then
       api.set_visual(false)
+    elseif action == 'hydra' then
+      api.set_visual_source({
+        source = 'hydra',
+        presentation = parts[2] == 'background' and 'background' or 'inline',
+      })
     else
       api.toggle_visual()
     end
   end, {
     nargs = '?',
     complete = function()
-      return { 'on', 'off', 'toggle' }
+      return { 'on', 'off', 'toggle', 'hydra', 'hydra background' }
     end,
-    desc = 'Enable, disable, or toggle image-only inline visuals; eval stays audio-only',
+    desc = 'Toggle visuals or select the opt-in Hydra inline/background source',
   })
 
   --- Stop Strudel visual streams.

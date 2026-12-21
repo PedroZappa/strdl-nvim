@@ -15,6 +15,9 @@ local runtime = require('strdl.runtime')
 
 local AUGROUP = 'strdl_visual_runtime'
 local STOP_STATES = { stopped = true, disconnected = true, absent = true, error = true }
+local HYDRA_SOURCE = 'hydra'
+local HYDRA_INLINE_KEY = 'hydra:0'
+local HYDRA_BACKGROUND_KEY = 'hydra:background'
 
 local state = {
   enabled = false,
@@ -29,6 +32,8 @@ local state = {
   notice_at = 0,
   notice_count = 0,
   setup_opts = nil,
+  source = nil,
+  presentation = 'inline',
 }
 
 --- Emit a throttled image-backend unavailable notice.
@@ -225,11 +230,69 @@ local function render_image(widget_type, params)
   return next(rendered) ~= nil
 end
 
+--- Render a Hydra frame without requiring a widget anchor.
+---
+--- Inline Hydra frames attach to the first line of the current buffer; the
+--- opt-in background mode uses the renderer's window geometry branch and a
+--- dedicated cache key. Both paths share the bounded image params cache so
+--- later redraws can re-place the frame.
+---@param params table Event params with `path`, optional `width`/`height` and `seq`.
+---@return boolean|nil True when rendered, false on a backend failure, nil when
+---   no usable buffer was found.
+---@note Side effects: renderer calls and `state.image_active` updates.
+---@private
+local function render_hydra(params)
+  if not state.image_renderer or type(params.path) ~= 'string' then
+    return false
+  end
+  local bufnr = vim.api.nvim_get_current_buf()
+  if not vim.api.nvim_buf_is_valid(bufnr) then
+    return nil
+  end
+  local background = state.presentation == 'background'
+  local key = background and HYDRA_BACKGROUND_KEY or HYDRA_INLINE_KEY
+  local ok = state.image_renderer.render(bufnr, 0, {
+    path = params.path,
+    pixel_width = params.width,
+    pixel_height = params.height,
+    source = params.source,
+    seq = params.seq,
+    widget_type = HYDRA_SOURCE,
+    widget_key = key,
+    presentation = state.presentation,
+  })
+  state.image_paths[key] = params.path
+  state.image_params[key] = vim.deepcopy(params)
+  if ok then
+    state.image_active[bufnr] = state.image_active[bufnr] or {}
+    state.image_active[bufnr][key] = true
+  end
+  return ok
+end
+
+--- Select the active visual source and presentation mode.
+---
+--- Only the opt-in `hydra` source is accepted. The inline presentation remains
+--- the default; `background` uses the renderer's negative-z window mode.
+---@param source string Visual source name.
+---@param presentation string|nil `background` or `inline`.
+---@return boolean True when the selection was accepted.
+---@note Mutates the module source and presentation state.
+function M.set_source(source, presentation)
+  if source ~= HYDRA_SOURCE then
+    return false
+  end
+  state.source = source
+  state.presentation = presentation == 'background' and 'background' or 'inline'
+  return true
+end
+
 --- Handle one runtime event.
 --
 -- Defers the whole handler to the main loop when called from a fast event
--- context. Only `visual_image` events with string `widget_type` and `path` are
--- rendered; the latest path and params are cached for later redraws.
+-- context. `visual_image` events need a string `path`; inline frames also need
+-- `widget_type`, while the selected Hydra source renders without an anchor.
+-- The latest path and params are cached for later redraws.
 ---@param event table|nil Runtime event payload.
 ---@return boolean True for a deferred event or a rendered frame; false for
 --   non-visual or invalid events.
@@ -250,8 +313,18 @@ function M.on_event(event)
     return false
   end
   local params = event.params or {}
+  if type(params.path) ~= 'string' then
+    return false
+  end
+  if params.source == HYDRA_SOURCE and state.source == HYDRA_SOURCE then
+    local result = render_hydra(params)
+    if result == false then
+      unavailable()
+    end
+    return result == true
+  end
   local widget_type = params.widget_type
-  if type(widget_type) ~= 'string' or type(params.path) ~= 'string' then
+  if type(widget_type) ~= 'string' then
     return false
   end
   local widget_key = type(params.widget_key) == 'string' and params.widget_key or widget_type

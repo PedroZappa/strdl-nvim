@@ -20,6 +20,9 @@ local PIXELS_PER_COLUMN = 10
 local PIXELS_PER_ROW = 20
 local AUGROUP = 'strdl_native_img'
 local NS = vim.api.nvim_create_namespace('strdl_native_img')
+-- Kitty draws negative z-index placements under terminal text. Neovim does not
+-- document this yet, so the opt-in background mode is the only caller.
+local BACKGROUND_ZINDEX = -10
 
 local state = {
   enabled = false,
@@ -694,6 +697,36 @@ local function placement(bufnr, row, width, height, row_offset)
   }
 end
 
+--- Compute window-relative geometry for an opt-in full-window background image.
+---
+--- Uses the first window displaying the buffer, its upper-left screen cell and
+--- its current cell dimensions. No virtual rows or extmarks are reserved, so
+--- buffer text keeps its own layout. Returns nil when no usable window exists.
+---@param bufnr bufnr Buffer whose window hosts the background image.
+---@return table|nil Placement with `row`, `col`, `width`, `height` and a
+---   negative `zindex`, or nil when it cannot be computed.
+---@private
+local function background_placement(bufnr)
+  local window = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
+  if not window or vim.api.nvim_win_is_valid(window) ~= true then
+    return nil
+  end
+  local position = vim.fn.screenpos(window, 1, 1)
+  local screen_row = tonumber(position.row) or 0
+  local screen_col = tonumber(position.col) or 1
+  if screen_row <= 0 then
+    return nil
+  end
+  local pane_left, pane_top = tmux_offset()
+  return {
+    row = screen_row + pane_top,
+    col = screen_col + pane_left,
+    width = math.max(1, vim.api.nvim_win_get_width(window)),
+    height = math.max(1, vim.api.nvim_win_get_height(window)),
+    zindex = BACKGROUND_ZINDEX,
+  }
+end
+
 -- Neovim's vim.ui.img sends bare Kitty APC sequences. tmux consumes bare APC
 -- even with allow-passthrough. Keep one wrapper installed for the session so
 -- every backend send is covered, including vim.ui.img's own VimLeavePre
@@ -786,12 +819,51 @@ local function release_rows(record)
   record.extmark = nil
 end
 
+--- Send one image placement, reusing an id only when bytes are unchanged.
+---
+--- `vim.ui.img.set(id, opts)` only repositions an existing image; it never
+--- sends new pixels. New bytes create a fresh placement and delete the old one.
+---@param record table Mutable image record.
+---@param geometry table Screen geometry accepted by `vim.ui.img`.
+---@return boolean True when the backend accepted the placement.
+---@private
+local function place_image(record, geometry)
+  local background = record.presentation == 'background'
+  if record.id and record.sent_bytes == record.bytes then
+    if pcall(state.api.set, record.id, geometry) then
+      record_outcome(record, 'placed')
+      return true
+    end
+    record_outcome(record, 'set_failed')
+    if not background then
+      release_rows(record)
+    end
+    return false
+  end
+  local ok, id = pcall(state.api.set, record.bytes, geometry)
+  if not ok or type(id) ~= 'number' then
+    record_outcome(record, 'set_failed')
+    if not background then
+      release_rows(record)
+    end
+    return false
+  end
+  local previous = record.id
+  record.id = id
+  record.sent_bytes = record.bytes
+  record_outcome(record, 'placed')
+  if previous then
+    pcall(state.api.del, previous)
+  end
+  return true
+end
+
 --- Place or refresh one image frame.
 --
--- No-ops while suspended. Reserves rows, computes placement and either
--- repositions an unchanged frame or transmits new bytes as a fresh image,
--- deleting the previous placement. When the source row is off screen the
--- placement is removed but the frame is kept for later restoration.
+-- No-ops while suspended. Inline frames reserve virtual rows and anchor to the
+-- source line; background frames use window geometry with no buffer changes.
+-- When no geometry is available the placement is removed but the frame is kept
+-- for a later refresh.
 ---@param record table Mutable image record.
 ---@return boolean True when the frame is current or intentionally withheld,
 --   false when the backend rejected it.
@@ -803,6 +875,19 @@ local function apply(record)
     record_outcome(record, 'suspended')
     return true
   end
+  if record.presentation == 'background' then
+    local geometry = background_placement(record.bufnr)
+    if not geometry then
+      record_outcome(record, 'offscreen')
+      if record.id and M.available() then
+        pcall(state.api.del, record.id)
+      end
+      record.id = nil
+      record.sent_bytes = nil
+      return true
+    end
+    return place_image(record, geometry)
+  end
   local offset = reflow_offset(record)
   local source_row = reserve_rows(record, record.reflow_key == nil)
   if not source_row then
@@ -811,8 +896,6 @@ local function apply(record)
   end
   local geometry = placement(record.bufnr, source_row, record.width, record.height, offset)
   if not geometry then
-    -- The source line is scrolled out of the window. Remove any placement that
-    -- is still on screen, but keep the frame so a later scroll can restore it.
     record_outcome(record, 'offscreen')
     if record.id and M.available() then
       pcall(state.api.del, record.id)
@@ -821,32 +904,7 @@ local function apply(record)
     record.sent_bytes = nil
     return true
   end
-  -- vim.ui.img.set(id, opts) only repositions an existing image; it never
-  -- sends new pixels. A new frame must be transmitted as a fresh image, then
-  -- the previous one deleted. Unchanged frames only need a reposition.
-  if record.id and record.sent_bytes == record.bytes then
-    if pcall(state.api.set, record.id, geometry) then
-      record_outcome(record, 'placed')
-      return true
-    end
-    record_outcome(record, 'set_failed')
-    release_rows(record)
-    return false
-  end
-  local ok, id = pcall(state.api.set, record.bytes, geometry)
-  if not ok or type(id) ~= 'number' then
-    record_outcome(record, 'set_failed')
-    release_rows(record)
-    return false
-  end
-  local previous = record.id
-  record.id = id
-  record.sent_bytes = record.bytes
-  record_outcome(record, 'placed')
-  if previous then
-    pcall(state.api.del, previous)
-  end
-  return true
+  return place_image(record, geometry)
 end
 
 --- Configure the native image backend.
@@ -887,16 +945,17 @@ function M.available()
     and type(state.api.del) == 'function'
 end
 
---- Render one PNG frame at a buffer row.
+--- Render one PNG frame inline or as an opt-in full-window background.
 --
 -- Caches the record by buffer and widget key, reads the PNG, bounds its size
--- and applies it. Invalid buffers, unreadable files and backend failures return
--- false; a failed render drops the cache entry so a later frame can retry.
+-- and applies it. A supplied `seq` older than the last rendered frame is
+-- ignored. Invalid buffers, unreadable files and backend failures return false;
+-- a failed render drops the cache entry so a later frame can retry.
 ---@param bufnr bufnr Target buffer.
----@param row number Zero-based source row.
+---@param row number Zero-based source row for inline frames.
 ---@param opts table Render options: `path`, `width`, `height`, `pixel_width`,
---   `pixel_height`, `widget_key`, `widget_type`.
----@return boolean True when the frame was applied.
+--   `pixel_height`, `widget_key`, `widget_type`, `seq` and `presentation`.
+---@return boolean True when the frame was applied or intentionally ignored.
 ---@note Side effect: creates/updates extmarks and terminal image placements.
 function M.render(bufnr, row, opts)
   if not M.available() or type(bufnr) ~= 'number'
@@ -904,25 +963,33 @@ function M.render(bufnr, row, opts)
     return false
   end
   opts = type(opts) == 'table' and opts or {}
+  local widget_key = type(opts.widget_key) == 'string' and opts.widget_key
+    or type(opts.widget_type) == 'string' and opts.widget_type or 'default'
+  local key = image_key(bufnr, widget_key)
+  local record = state.images[key]
+  local requested_seq = tonumber(opts.seq)
+  if record and type(record.seq) == 'number' and requested_seq
+    and requested_seq < record.seq then
+    return true
+  end
   local bytes = read_png(opts.path)
   if not bytes then
     return false
   end
   local width, height = image_size(opts)
-  local widget_key = type(opts.widget_key) == 'string' and opts.widget_key
-    or type(opts.widget_type) == 'string' and opts.widget_type or 'default'
-  local key = image_key(bufnr, widget_key)
-  local record = state.images[key]
   if not record then
     record = { bufnr = bufnr, widget_key = widget_key, bytes = bytes }
     state.images[key] = record
   else
     record.bytes = bytes
   end
-  if type(record.seq) ~= 'number' then
+  if requested_seq then
+    record.seq = requested_seq
+  elseif type(record.seq) ~= 'number' then
     record.seq = next_sequence
     next_sequence = next_sequence + 1
   end
+  record.presentation = opts.presentation == 'background' and 'background' or 'inline'
   record.row = math.max(0, math.floor(tonumber(row) or 0))
   record.width = width
   record.height = height

@@ -70,7 +70,7 @@ export const TIERS = Object.freeze([
   { id: 'T2', title: 'terminal backend', focus: 'vim.ui.img capability in the real TTY' },
   { id: 'T3', title: 'one inline frame', focus: 'place and refresh a real Hydra PNG' },
   { id: 'T4', title: 'stack and cleanup', focus: 'two frames on one line, edits and removal' },
-  { id: 'STRESS', title: 'live redraw', focus: 'bounded replay while editing and moving' },
+  { id: 'STRESS', title: 'live redraw', focus: 'bounded replay and the opt-in background mode' },
 ]);
 
 /**
@@ -260,6 +260,27 @@ export const CASES = Object.freeze([
       ':q',
     ],
     mode: 'stress',
+  },
+  {
+    id: 'H009-background', tier: 'STRESS', step: 2, complexity: 9,
+    title: 'Hydra fills the window behind buffer text',
+    lines: ['osc(10, 0.1, 1.2).out(o0)'],
+    steps: [
+      'Run :luafile tests/integration/hydra_visual_render.lua from the command block',
+      'Confirm a real Hydra frame fills the whole window behind the text',
+      'Confirm buffer text remains readable and no window or text fallback appears',
+      'Record skip if the terminal does not support negative z-index placements',
+      'Quit and confirm the background image is removed',
+    ],
+    check: 'the opt-in negative-z background covers the window without text fallback',
+    launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [
+      ':luafile tests/integration/hydra_visual_render.lua',
+      ":lua require('strdl.visual.native_img').clear(0, 'hydra:background')",
+      ':q',
+    ],
+    mode: 'background',
   },
 ]);
 

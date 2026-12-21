@@ -328,7 +328,6 @@ async function main() {
     dispatcher = /** @type {Envelope|null} */ (/** @type {unknown} */ (createDispatcher({
       emit,
       engineFactory,
-      hydra_visual_image: true,
       visual_image_dir: dir,
     })));
     console.log(`INFO: visual engine baseline (Node ${process.versions.node}, local page only)`);

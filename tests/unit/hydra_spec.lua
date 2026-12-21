@@ -113,8 +113,8 @@ test.run('real Hydra capture check is opt-in and network-free', function()
     'real Hydra check starts a hydra visual')
   test.ok(script:find("89504e470d0a1a0a", 1, true) ~= nil,
     'real Hydra check asserts a PNG payload')
-  test.ok(script:find('hydra_visual_image: true', 1, true) ~= nil,
-    'real Hydra check opts into the visual_image bridge')
+  test.ok(script:find('visual_image_dir: frameDir', 1, true) ~= nil,
+    'real Hydra check keeps real frames in a local directory')
   test.ok(script:find("'visual_image'", 1, true) ~= nil,
     'real Hydra check asserts a bridged visual_image event')
   test.ok(script:find('local PNG path', 1, true) ~= nil,

@@ -33,9 +33,10 @@ a deferred, advanced-only path.
   `custom` and `noop` remain first-class extension/degraded modes. The old
   browser-attach provider is deferred/advanced only.
 - Visuals are first-class but image-only: real `@strudel/draw` canvas PNG frames
-  arrive as `visual_image` events and are placed inline by `vim.ui.img`. There
-  is no native/ASCII renderer, no Hydra visual stream, no managed window/layout,
-  and no backend fallback (ADR-0041).
+  arrive as `visual_image` events and are placed inline by `vim.ui.img`. An
+  opt-in Hydra source is inline by default and can use a whole-window background
+  behind text (ADR-0060). There is no native/ASCII renderer, no managed
+  window/layout, and no backend fallback (ADR-0041/0044).
 - Evaluation default: whole-buffer canonical eval. Fragments are explicit and
   composed with top-level declarations/imports; `should_hush = false` for
   fragments, `true` for whole-buffer replacement.
@@ -312,7 +313,7 @@ Notes on the file tree:
 | `lua/telescope/_extensions/strdl.lua` | Thin Telescope entrypoint that registers the `strdl` extension and delegates to `lua/strdl/telescope.lua`. |
 | `lua/strdl/telescope.lua` | Shared picker implementation, syntax-highlighted preview, action mappings, and Telescope availability checks. |
 | `lua/strdl/audio_devices.lua` | Local, read-only system output discovery (`pactl`/`aplay`/`system_profiler`) and the sidebar's filterable audio-device float picker; no browser, network or telemetry. |
-| `lua/strdl/visual.lua` | Image-only visual facade: `:StrdlVisual on|off|toggle` controls inline frames, evaluation is audio-only while disabled, and the retired `:StrdlVisual*` APIs remain compatibility no-ops. |
+| `lua/strdl/visual.lua` | Image-only visual facade: `:StrdlVisual on|off|toggle` controls inline frames, `hydra` / `hydra background` select the opt-in source, and the retired stop/summary/snapshot APIs remain no-ops. |
 | `lua/strdl/runtime/init.lua` | Provider registry, session lifecycle, bounded reconnect/backoff after unexpected helper exit, re-handshake/reattach, reason-bearing status/log events, event fanout, no synced-buffer mirroring. |
 | `lua/strdl/runtime/protocol.lua` | `strdl/1` envelope, request IDs, hello/consent/visibility handling, strict control serialization, latest-only eval coalescing, error normalization. |
 | `lua/strdl/runtime/headless.lua` | Default provider client: spawn/own helper, hello handshake, connect to hidden engine, evaluate with explicit `bufnr`, control, subscribe to frames/events. |
@@ -691,7 +692,8 @@ auto-eval gate; `M.set_save_eval(bool)`, `M.toggle_save_eval()`, and
 `M.save_eval_enabled()` control the opt-in save-triggered eval gate;
 `M.history(opts)` returns at most 200 entries; `M.info()` returns the combined
 session/LSP/parser/runtime/visual snapshot. `M.visual.status()` returns
-`{ enable, backend, session, image }` for the inline image path.
+`{ enable, backend, session, source, presentation, image }` for the inline
+image path.
 `M.visual.show/stop/summary/snapshot/visibility(opts)` are retired compatibility
 no-ops: they print or return guidance and create no window, file, or text
 summary. `M.snippets.pick(opts)` uses Telescope when available and otherwise the
@@ -797,7 +799,8 @@ canonical surface contract.
 :StrdlDisconnect                    Detach transport without killing the helper.
 :StrdlStart                         Start helper + hidden Chromium to ready, without audio.
 :StrdlQuit                          Stop, clear inline images, and kill helper + Chromium.
-:StrdlVisual [on|off|toggle]       Enable/disable/toggle inline image visuals; eval is audio-only while off.
+:StrdlVisual [on|off|toggle|hydra|hydra background]
+                                   Toggle visuals or select opt-in Hydra inline/background.
 :StrdlVisualStop [source]           Retired no-op; prints image-only guidance.
 :StrdlVisualSummary                 Retired no-op; returns/prints guidance, not an event summary.
 :StrdlVisualSnapshot [path]         Retired no-op; writes no PNG.
@@ -839,6 +842,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlStart` / `:StrdlQuit` | `strdl.start()` / `strdl.quit()` |
 | `:StrdlConnect` / `:StrdlDisconnect` | `strdl.connect()` / `strdl.disconnect()` |
 | `:StrdlVisual [on\|off\|toggle]` | `strdl.set_visual(true)` / `strdl.set_visual(false)` / `strdl.toggle_visual()` |
+| `:StrdlVisual hydra [background]` | `strdl.set_visual_source({ source = 'hydra', presentation = 'background' })` |
 | `:StrdlVisualStop [source]` | `strdl.visual.stop(opts)` (retired no-op) |
 | `:StrdlVisualSummary` | `strdl.visual.summary({})` (retired no-op; guidance text) |
 | `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot(opts)` (retired no-op; no file written) |

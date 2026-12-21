@@ -507,9 +507,11 @@ keypress after `:StrdlStart` reaches ready; they do not fabricate a gesture.
 ## 8. Visuals inside Neovim
 
 Visuals are image-only and inline under
-[ADR-0041](adr/0041-image-only-inline-visuals.md).
-There are no `strdl://visual/*` windows, no `strdl-visual` buffers, no layouts,
-no draw/hydra/native source pickers, and no ASCII or native text renderer.
+[ADR-0041](adr/0041-image-only-inline-visuals.md), with one opt-in exception:
+[ADR-0060](adr/0060-hydra-background-presentation.md) adds a window-sized
+Hydra background behind text. There are no `strdl://visual/*` windows, no
+`strdl-visual` buffers, no layouts, no draw/native source pickers, and no ASCII
+or native text renderer.
 
 ### 8.1 How an inline image appears
 
@@ -558,8 +560,9 @@ If Neovim is older than 0.13, the terminal is unsupported, visuals are disabled,
 or a render fails, the plugin shows one non-modal notice per session and draws
 zero visuals. Audio evaluation is unaffected, and there is no text fallback.
 
-Hydra may still run in the hidden engine when WebGL is available, but there is
-no Hydra visual surface in Neovim.
+Hydra may still run in the hidden engine when WebGL is available. An opt-in
+`hydra` source can render its real frames inline or across the whole window
+behind the text; see ADR-0060. The inline presentation remains the default.
 
 ### 8.3 Visual commands and status
 
@@ -567,11 +570,18 @@ no Hydra visual surface in Neovim.
   frames. Evaluation is audio-only while visuals are off; disabling also clears
   active images. `strdl.set_visual(bool)` and `strdl.toggle_visual()` drive the
   same facade.
+- `:StrdlVisual hydra` starts the opt-in inline Hydra source.
+  `:StrdlVisual hydra background` places a window-sized Hydra frame behind the
+  text using a negative z-index; it is off by default, needs a Kitty-protocol
+  terminal and reports a non-modal error when placement is rejected. No window
+  or text fallback is created. `strdl.set_visual_source({ source = 'hydra',
+  presentation = 'background' })` is the API form.
 - `:StrdlVisualStop`, `:StrdlVisualSummary`, and `:StrdlVisualSnapshot` are
   retired compatibility no-ops that print guidance; they open nothing, write
   no PNG, and produce no text summary.
 - `strdl.visual.show/stop/summary/snapshot/visibility` are retired the same way.
-- `strdl.visual.status()` reports `{ enable, backend, session, image }`.
+- `strdl.visual.status()` reports `{ enable, backend, session, source,
+  presentation, image }`.
 - Inline images are cleared on stop, disconnect, `:StrdlQuit`, and
   `VimLeavePre`.
 - `:StrdlExportPng [path]` remains a separate explicit export under
@@ -1421,7 +1431,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
 | `:StrdlEnableAudio` | Grant per-session audio consent |
 | `:StrdlGo` | One-command first set: visuals on, start, audio consent, buffer eval |
-| `:StrdlVisual [on\|off\|toggle]` | Enable/disable/toggle inline image visuals; eval is audio-only while off |
+| `:StrdlVisual [on\|off\|toggle\|hydra\|hydra background]` | Toggle visuals or select the opt-in Hydra inline/background source |
 | `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
 | `:StrdlExportWav [path]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Local exports |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | External I/O opt-ins |
@@ -1572,7 +1582,7 @@ start it prints the full negotiated handshake rather than guessing versions.
 | Auto-eval changed playback | `auto_eval_mode` defaults to `refresh_only`; it cannot start a set |
 | A fragment wiped named `$:` patterns | Fragments use `should_hush = false`; an unsafe fragment falls back to buffer eval |
 | No inline image but audio works | Enable visuals with `:StrdlVisual on` (`:StrdlVisual` toggles), confirm the code has a graphics call, `vim.ui.img` is configured, and terminal graphics work; one notice is shown when rendering fails |
-| Hydra is blank but audio works | Hydra needs WebGL and has no Neovim visual surface; no image is rendered from it |
+| Hydra is blank but audio works | Hydra needs WebGL and an explicit source selection (`:StrdlVisual hydra` or `hydra background`); no image is rendered without it |
 | Image remains after disconnect | Inline images clear on disconnect/stop/quit; `:StrdlVisualStop` is a retired no-op |
 | Snippet path rejected | `snippets.trust_external` mode; accept via `strdl.workspace.accept_external(path)` in `warn` mode |
 | Helper reports a version mismatch | Confirm `config_version = 1` and `protocol_version = 'strdl/1'` |

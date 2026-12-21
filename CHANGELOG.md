@@ -7,6 +7,12 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- An opt-in Hydra `background` presentation that places a window-sized frame
+  behind buffer text via a negative `vim.ui.img` z-index, with no window, text
+  fallback, config key or protocol change (R-95, ADR-0060). Inline remains the
+  default; `:StrdlVisual hydra background` and `strdl.set_visual_source()`
+  select it. The Lua renderer also ignores frames older than the last rendered
+  `seq`.
 - An opt-in helper bridge that turns a real Hydra `visual_frame` into a bounded
   local-path `visual_image` event (R-108). It is off by default, adds no config
   key, config version, dependency or package boundary, and never sends pixel
@@ -40,7 +46,9 @@ published on 2026-11-30 at release commit `e330338`.
   A deterministic replay showed the anchoring path repositions correctly, and a
   focused rerun with a probe-driven insertion above the anchor passed H001 and
   H007, superseding that failure. Across the third and fourth walks a person has
-  now passed all eight human-visible cases. Evidence is in `docs/TEST_PLAN.md`.
+  now passed all eight human-visible cases. A focused operator walk also passed
+  H001 and the new H009 background case, giving a human verdict for the
+  negative-z presentation. Evidence is in `docs/TEST_PLAN.md`.
 - R-108: `make real-engine-hydra` bridged a visible 160x90 Hydra frame to a
   bounded local `visual_image`; `make visual-engine-baseline` recorded median
   generation 133.00 ms (8 fps cadence), page encoding 0.10 ms, transport 0.14 ms

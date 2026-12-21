@@ -3512,3 +3512,32 @@ all eight passes, and the agent did not observe any of them.
 The operator also noted an expectation that Hydra should fill the whole buffer
 background; that is outside the image-only inline boundary (ADR-0041 and
 ADR-0044) and needs an explicit decision, not a silent contract change.
+
+## R-95 Hydra source and background presentation (in progress)
+
+ADR-0060 accepted the opt-in negative-z background mode on 2026-12-21 and
+classified the selector under ADR-0024 as stable when opted into. The helper now
+emits source-tagged `visual_image` frames whenever a Hydra stream is started;
+no config key, command name or protocol field was added. `native_img.render`
+accepts a `background` presentation with window geometry and a negative
+z-index, reserves no virtual rows, and rejects a supplied `seq` older than the
+last rendered frame. `strdl.visual.runtime` routes the selected Hydra source
+without a widget anchor, and `strdl.set_visual_source()` /
+`:StrdlVisual hydra [background]` expose the selection.
+
+Deterministic evidence: `tests/visual/native_img_spec.lua` asserts the
+background placement geometry, negative z-index, zero reserved rows and stale
+seq rejection; `tests/visual/runtime_spec.lua` asserts anchor-free Hydra routing
+and the dedicated cache key; `tests/unit/api_spec.lua` asserts the command
+delegates to the API; the helper specs assert Hydra frames emit local
+`visual_image` while draw frames do not. `NO_COLOR=1 make verify` passed 921
+checks across 61 specs.
+
+The opt-in wizard gained H009 for the human-visible background verdict. A
+focused walk recorded in
+`tests/fixtures/hydra-visual-manual/results/2026-12-21T07-13-13-842Z.jsonl`
+gave **2 pass, 0 fail, 0 skip, 0 note**: the operator passed H001 and H009 after
+the probe placed a real Hydra frame behind the buffer text. This is a person's
+observation; the agent did not see the terminal. Negative z-index behavior is
+still undocumented in Neovim and terminal-dependent, so H009 remains an opt-in
+mode and stays skippable where a terminal cannot place images behind text.

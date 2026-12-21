@@ -225,6 +225,7 @@ local fake_api = {
   overview = recorder('overview'),
   tutorial = recorder('tutorial'),
   set_visual = recorder('set_visual'),
+  set_visual_source = recorder('set_visual_source'),
   toggle_visual = recorder('toggle_visual'),
   health = recorder('health'),
   health_report = recorder('health_report'),
@@ -387,6 +388,10 @@ test.run('WP5 and WP6 commands are thin wrappers over the canonical API', functi
   vim.cmd('StrdlVisual on')
   test.eq(calls.set_visual[1], true, 'on enables inline visuals')
   vim.cmd('StrdlVisual off')
+  vim.cmd('StrdlVisual hydra background')
+  test.eq(calls.set_visual_source[1].source, 'hydra', 'hydra source reaches the API')
+  test.eq(calls.set_visual_source[1].presentation, 'background',
+    'background presentation reaches the API')
   test.eq(calls.set_visual[1], false, 'off disables inline visuals')
   vim.cmd('StrdlVisualStop hydra')
   test.eq(calls['visual.stop'][1].source, 'hydra', 'visual stop target reaches the API')

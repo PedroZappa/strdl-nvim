@@ -133,9 +133,13 @@ work above.
 
 #### R-95 — Full Hydra integration in Neovim
 
-- [ ] **Status:** Proposed (P2, post-v1.0.0; planned v1.5.0; ADR decisions
-  accepted 2026-12-18; R-108 evidence recorded 2026-12-21, implementation
-  awaits an explicit decision).
+- [ ] **Status:** In progress (P2, post-v1.0.0; planned v1.5.0; ADR decisions
+  accepted 2026-12-18, background decision accepted 2026-12-21 in ADR-0060;
+  R-108 evidence recorded 2026-12-21). Source selection, first-class
+  `visual_image` emission, stale-seq rejection, cleanup and the opt-in
+  background mode are implemented with deterministic coverage; an operator
+  passed H009 on 2026-12-21. Snapshot/export wiring and extending the real
+  helper check to the Neovim inline path remain before this can be `Done`.
 - **Problem:** Hydra runs in the hidden engine with locally vendored AGPL assets
   ([ADR-0021](adr/0021-hydra-local-assets.md)) and the hidden page tags its
   WebGL
@@ -150,9 +154,10 @@ work above.
 - **Outcome:** a real, opt-in `hydra` visual source that captures the tagged
   WebGL canvas as bounded `visual_image` PNG frames and renders them inline in
   Neovim through `vim.ui.img`, with source selection, snapshot/export, health
-  reporting and cleanup. No new dependency, network fetch, protocol version or
-  vendored-asset change; failures (no WebGL, unsupported terminal) are explicit
-  and never produce text fallbacks.
+  reporting and cleanup, plus an opt-in full-window `background` presentation
+  behind buffer text using a negative z-index. No new dependency, network
+  fetch, protocol version or vendored-asset change; failures (no WebGL,
+  unsupported terminal) are explicit and never produce text fallbacks.
 - **Depends on:** the completed R-108 evidence archived in
   [`ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md) and the accepted
   [ADR-0057](adr/0057-hydra-inline-visual-source.md),
@@ -175,6 +180,10 @@ work above.
   - The Lua renderer rejects frames older than the last rendered `seq`, and
     image updates follow ADR-0058: unchanged bytes only re-place an image,
     changed bytes create a new image and delete the previous one.
+  - An opt-in `background` presentation for `hydra` places a window-sized image
+    behind text with a negative z-index, leaves buffer text and inline default
+    unchanged, and reports an explicit non-modal error when placement fails;
+    ADR-0060 and the ADR-0024 classification are recorded.
   - No `visuals.*` config namespace, new top-level visual commands, fps default
     change, configurable layering or second npm package is introduced; any
     additive source-selection API is classified under ADR-0024 first.

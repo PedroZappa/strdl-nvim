@@ -755,6 +755,19 @@ function M.toggle_visual()
   return result
 end
 
+--- Select the opt-in Hydra visual source and presentation.
+---
+--- Delegates to `strdl.visual.set_source` and refreshes the sidebar so its
+--- Live set reflects the selection. No config key or command name is added.
+---@param opts table|nil Options with `source` and optional `presentation`.
+---@param callback callback|nil Called as `(err, result)`.
+---@return boolean True when the source control request was dispatched.
+function M.set_visual_source(opts, callback)
+  local result = visual.set_source(opts, callback)
+  refresh_sidebar()
+  return result
+end
+
 --- Restart the Strudel LSP client.
 --
 -- Delegates to `strdl.lsp.restart`, which emits a status event and re-enables

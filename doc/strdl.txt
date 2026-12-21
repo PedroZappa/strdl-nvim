@@ -651,10 +651,11 @@ EVALUATION POLICY                                        *strdl-eval-policy*
 ==============================================================================
 VISUAL OUTPUT                                                   *strdl-visual*
 
-Visuals are image-only and inline under ADR-0041. There are no visual
-sources/windows/layouts, no ASCII/native or Hydra frame renderer, and no text
-summary or snapshot. No visual_geometry or visual_frame event is delivered to
-Neovim or rendered; the helper's native stream is transport only.
+Visuals are image-only and inline under ADR-0041, with one opt-in exception:
+ADR-0060 adds a whole-window Hydra background behind text. There are no visual
+windows/layouts, no ASCII/native renderer, and no text summary or snapshot.
+No visual_geometry event is delivered to Neovim; the helper's native stream is
+transport only.
 
 INLINE IMAGE PATH                                       *strdl-visual-inline*
 
@@ -685,12 +686,19 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
   frames. Bare :StrdlVisual toggles. Evaluation is audio-only while visuals
   are off; disable also clears active images. The command never opens a
   managed window, split, or buffer.
+- :StrdlVisual hydra starts the opt-in inline Hydra source.
+  :StrdlVisual hydra background places a window-sized Hydra frame behind text
+  with a negative z-index; it is off by default, needs a Kitty-protocol
+  terminal, and never opens a window or falls back to text. The API form is
+  strdl.set_visual_source({ source = 'hydra',
+  presentation = 'background' }).
 - :StrdlVisualStop, :StrdlVisualSummary, and :StrdlVisualSnapshot are retired
   compatibility no-ops that print guidance; they open no UI and write no
   file. strdl.visual.show/stop/summary/snapshot/visibility are retired the
   same way.
-- strdl.visual.status() reports { enable, backend, session, image } for the
-  inline image path; strdl.set_visual(bool) sets the facade directly.
+- strdl.visual.status() reports { enable, backend, session, source,
+  presentation, image } for the inline image path; strdl.set_visual(bool)
+  sets the facade directly.
 - Inline images are cleared on stop, disconnect, :StrdlQuit, and VimLeavePre;
   there are no managed windows or buffers to clean up.
 - visual_image is delivered via provider callbacks, not user autocommands.

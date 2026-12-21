@@ -625,5 +625,46 @@ test.run('tmux wraps kitty APC sends and offsets pane placement', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('background presentation fills the window without reserving rows', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'osc(10).out(o0)' })
+  local window = vim.api.nvim_get_current_win()
+  with_screenpos(1, function()
+    test.eq(native.render(bufnr, 0, {
+      path = png(), widget_key = 'hydra:background', presentation = 'background', seq = 1,
+    }), true, 'background frame renders')
+  end)
+  test.eq(#calls, 1, 'one placement was sent')
+  local opts = calls[1].opts
+  test.eq(opts.zindex, -10, 'background uses a negative z-index')
+  test.eq(opts.width, vim.api.nvim_win_get_width(window), 'width fills the window')
+  test.eq(opts.height, vim.api.nvim_win_get_height(window), 'height fills the window')
+  test.eq(vim.api.nvim_buf_line_count(bufnr), 1, 'no virtual rows were added')
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('an older seq is ignored by the renderer', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  with_screenpos(2, function()
+    test.eq(native.render(bufnr, 0, {
+      path = png('a'), widget_key = 'seq', seq = 5,
+    }), true, 'newer frame renders')
+    test.eq(native.render(bufnr, 0, {
+      path = png('b'), widget_key = 'seq', seq = 4,
+    }), true, 'older frame is a safe no-op')
+  end)
+  test.eq(#calls, 1, 'the stale frame caused no new placement')
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 vim.env.TMUX = original_tmux
 test.finish()
