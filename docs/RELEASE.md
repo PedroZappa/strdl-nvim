@@ -1,10 +1,10 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.4.0` is a release candidate on `dev`: the R-96 scope is Done,
-the local gate is green and the CHANGELOG heading is prepared, but required CI,
-the `main` merge, the annotated tag, their pushes and the GitHub release are
-still pending operator actions. `v1.3.0` remains the current published release
-(minor, editor and visual stability), tagged at `d5a97c2` and published on
+**Status:** `v1.4.0` is the current release (minor, I/O and control surfaces),
+tagged at `870eb85` and published as a GitHub release on 2026-12-21. Required
+CI was green at that commit in runs `50766143312` and `50766988816`; the local
+gate passed 933 checks across 62 specs. `v1.3.0` is the previous published
+release (minor, editor and visual stability), tagged at `d5a97c2` on
 2026-12-19. `v1.2.0` is the
 previous published release, tagged at `993436f` on 2026-12-18. `v1.1.1` is a
 patch off `v1.1.0`. `v1.0.1` is tagged at `13af3af`; v0.1.0 is published and
@@ -68,12 +68,11 @@ Two grouped minor releases are implemented locally but have no tag, push or
 GitHub publication. Grouping is owned by `VERSIONING.md`; this section records
 readiness evidence only.
 
-- `v1.4.0` — I/O and control surfaces, R-96. Candidate on `dev`: the documented
-  default-off DAW send path and operator I008 pass are recorded in
-  `TEST_PLAN.md`; R-97, R-100, R-101, R-106 and R-99 are closed as documented
-  limitations or earlier Done work. CHANGELOG moved the R-96 entries under a
-  `1.4.0` heading; required CI passed at `fa2bcda` in run `50766143312`. Merge,
-  tag, pushes and publication remain pending.
+- `v1.4.0` — I/O and control surfaces, R-96. Published at `870eb85` on
+  2026-12-21. The documented default-off DAW send path and operator I008 pass
+  are recorded in `TEST_PLAN.md`; R-97, R-100, R-101, R-106 and R-99 are closed
+  as documented limitations or earlier Done work. Required CI passed in runs
+  `50766143312` and `50766988816`.
 - `v1.5.0` — visual sources and offline discovery: R-108, R-95, R-109, R-110,
   R-112 and R-113. R-108's PoC and baseline are recorded; R-95 has operator
   verdicts for inline and negative-z background presentation; R-109/110/112
@@ -496,7 +495,7 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       pushed `main` and the tag, and published the GitHub release. Each step
       had explicit operator approval.
 
-### `v1.4.0` release artifacts (candidate)
+### `v1.4.0` release artifacts
 
 - [x] R-96 is Done in `docs/archive/ROADMAP-2026-12-20.md`, with operator
       I006/I007/I008 verdicts recorded in `TEST_PLAN.md`.
@@ -506,12 +505,13 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] `make docs-tags` and `make clean` verified; `doc/tags` is generated,
       gitignored and not a tracked release artifact.
 - [x] `CHANGELOG.md` has a `v1.4.0` section; `VERSIONING.md` records the group
-      and its current candidate status.
-- [x] Required CI matrix green at candidate commit `fa2bcda` in run
-      `50766143312` (Linux and macOS, Neovim 0.11 and stable, Node 24; all four
-      required jobs green, advisory skipped). Recorded after the operator push
-      of `dev`.
-- [ ] Merged `dev` into `main`, created annotated tag `v1.4.0` at the merge
-      commit, pushed `main` and the tag, and published the GitHub release. Each
-      Git-mutating step needs its own explicit operator approval.
-- [ ] `main` HEAD equals the published `v1.4.0` tag after publication.
+      and its publication.
+- [x] Required CI matrix green at the release commit `870eb85` in runs
+      `50766143312` and `50766988816` (Linux and macOS, Neovim 0.11 and stable,
+      Node 24; all four required jobs green, advisory skipped). Both were
+      operator-authorized pushes of `dev` at the candidate commits.
+- [x] Merged `dev` into `main` with a fast-forward, created annotated tag
+      `v1.4.0` at `870eb85`, pushed `main` and the tag, and published the GitHub
+      release on 2026-12-21. Each Git-mutating step had explicit operator
+      approval.
+- [x] `main` HEAD equals the published `v1.4.0` tag at `870eb85`.

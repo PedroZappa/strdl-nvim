@@ -96,9 +96,9 @@ published on 2026-11-30 at release commit `e330338`.
   a reconnect passed. Evidence is in `docs/TEST_PLAN.md`.
 - `NO_COLOR=1 make verify` passed 933 checks across 62 specs at the candidate
   commit `fa2bcda`; documentation, JavaScript types, Markdown width and
-  whitespace gates were clean. Required CI passed in run `50766143312`.
-  The release tag and publication are operator actions recorded in
-  `docs/RELEASE.md`.
+  whitespace gates were clean. Required CI passed in runs `50766143312` and
+  `50766988816`. Released as `v1.4.0` at `870eb85` on 2026-12-21; the tag,
+  pushes and publication were operator actions recorded in `docs/RELEASE.md`.
 
 ## [1.3.0] - 2026-12-19
 
