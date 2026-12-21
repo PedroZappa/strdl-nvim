@@ -125,31 +125,6 @@ These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
 
-#### R-110 — Mini-notation node-aware evaluation and selection
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
-- **Problem:** evaluation can target a buffer, line, node or selection, but a
-  user cannot target an individual step or subsequence inside a mini-notation
-  string. The pinned grammar exposes `mini_step`, `mini_subsequence`,
-  `mini_euclidean` and related nodes that are not used for this purpose.
-- **Outcome:** a bounded way to select or evaluate a mini step/subsequence from
-  a Strudel buffer without mutating buffer text or adding query files.
-- **Depends on:** `tree-sitter-strudel@2.1.1`, the eval policy in
-  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §5 and
-  [ADR-0024](adr/0024-v1-api-stability.md) if a new API is added.
-  No new `queries/strudel/*.scm` files, dependency, config key or consent
-  change.
-- **Exit criteria:**
-  - The current eval-range module is inspected and its coverage recorded before
-    any design is chosen.
-  - Failures-first specs prove step/subsequence targeting, refusal on malformed
-    or absent nodes, no buffer mutation, and unchanged hush/consent behavior.
-  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no real
-    browser, network or install enters the required gate.
-- **Evidence/owner:** [`lua/strdl/eval.lua`](../lua/strdl/eval.lua),
-  [`queries/strudel/highlights.scm`](../queries/strudel/highlights.scm),
-  [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md), ADR-0024.
-
 #### R-112 — Transport and clock introspection API
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
@@ -220,7 +195,7 @@ R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md); R-96,
 closed on 2026-12-20, is in
 [`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-95,
-R-108 and R-109, closed on 2026-12-21, are in
+R-108, R-109 and R-110, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md).
 Nothing in any archive is reopened by this document.
 

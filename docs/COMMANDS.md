@@ -60,7 +60,7 @@ surface exactly.
 
 | Command | Role | API route | Assessment |
 | --- | --- | --- | --- |
-| `:StrdlEval [scope] [bufnr]` | Evaluate `auto`/`buffer`/`node`/`line`/`selection` in an explicit buffer; no argument means whole `buffer`. Never mutates the buffer. | `eval({ scope, bufnr })` | Core |
+| `:StrdlEval [scope] [bufnr]` | Evaluate `auto`/`buffer`/`node`/`line`/`selection`/`mini` in an explicit buffer; no argument means whole `buffer`. Never mutates the buffer. | `eval({ scope, bufnr, mini })` | Core |
 | `:StrdlToggleAutoEval` | Toggle debounced auto-eval. `refresh_only` (default) may refresh output but never starts a set. | `toggle_auto_eval()` | Contract |
 | `:StrdlHistory` | Open the bounded evaluation history (200 entries; code hidden unless `debug.include_code`). | `history({})` + `ui.show_history()` | Contract |
 

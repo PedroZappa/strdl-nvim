@@ -64,6 +64,11 @@ published on 2026-11-30 at release commit `e330338`.
   docs state that injected names have no `gd` target, and regeneration now
   preserves the pinned send-surface entries. `NO_COLOR=1 make verify` passed
   922 checks across 61 specs; evidence is in `docs/TEST_PLAN.md`.
+- R-110: added an opt-in `mini` eval scope and read-only
+  `strdl.eval.mini_range()` backed by the pinned Tree-sitter grammar; malformed
+  or absent nodes are
+  refused with `mini_invalid` / `mini_unavailable`. `NO_COLOR=1 make verify`
+  passed 927 checks across 62 specs; evidence is in `docs/TEST_PLAN.md`.
 - R-96 operator walk: I006, I007 and I008 passed; `I004-osc-loopback` was an
   environment skip (no upstream compatibility). The first walk's I008 fail was
   diagnosed as a wizard-session artifact: the session-only device did not carry

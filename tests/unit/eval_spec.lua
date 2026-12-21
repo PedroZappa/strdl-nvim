@@ -245,6 +245,46 @@ local function with_fake_node(text, fn, opts)
   end
 end
 
+--- Build a fake mini syntax tree and stub the parser root and node text.
+---@param fn callback Body to run with the fake tree.
+---@param opts table|nil Node text overrides.
+---@throws Re-raises any error from `fn` after restoring the stubs.
+---@private
+---@return nil Nothing; the function acts through side effects.
+local function with_fake_mini_root(fn, opts)
+  opts = opts or {}
+  local first = {
+    kind = 'mini_step', text = opts.first or 'c4',
+    sr = 0, sc = 6, er = 0, ec = 8, children = {},
+  }
+  local second = {
+    kind = 'mini_step', text = opts.second or 'e4',
+    sr = 0, sc = 9, er = 0, ec = 11, children = {},
+  }
+  local root = {
+    kind = 'string', children = { first, second },
+    sr = 0, sc = 5, er = 0, ec = 12,
+  }
+  for _, value in ipairs({ first, second, root }) do
+    value.type = function() return value.kind end
+    value.range = function() return value.sr, value.sc, value.er, value.ec end
+    value.named_child_count = function() return #value.children end
+    value.named_child = function(_, index) return value.children[index + 1] end
+  end
+  local original_root = ts.root
+  local original_text = vim.treesitter.get_node_text
+  rawset(ts, 'root', function() return root end)
+  rawset(vim.treesitter, 'get_node_text', function(node)
+    return type(node.text) == 'string' and node.text or ''
+  end)
+  local ok, err = pcall(fn)
+  ts.root = original_root
+  vim.treesitter.get_node_text = original_text
+  if not ok then
+    error(err)
+  end
+end
+
 test.run('no-argument eval uses whole buffer with should_hush true', function()
   local adapter, requests = make_adapter(false)
   setup_runtime(adapter)
@@ -288,6 +328,46 @@ test.run('fragment composition includes definitions and preserves labels', funct
   test.eq(requests[1].meta.scope, 'node', 'node scope preserved')
   test.eq(requests[1].meta.should_hush, false, 'fragment eval does not hush named patterns')
   test.eq(requests[1].meta.fragment_context, 'definitions', 'fragment context forwarded')
+  ui.clear_all()
+end)
+
+test.run('mini scope targets one node without mutating the buffer', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("c4 e4")' })
+  local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+
+  with_fake_mini_root(function()
+    eval.eval({ scope = 'mini', mini = { kind = 'step', index = 2 }, bufnr = bufnr })
+  end)
+
+  test.eq(#requests, 1, 'one fragment request')
+  test.eq(requests[1].code, 'e4', 'the selected step is sent')
+  test.eq(requests[1].meta.scope, 'mini', 'mini scope preserved')
+  test.eq(requests[1].meta.should_hush, false, 'mini fragment keeps hush policy')
+  test.eq(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n'),
+    table.concat(before, '\n'), 'the buffer text is unchanged')
+  ui.clear_all()
+end)
+
+test.run('mini scope refuses absent nodes and malformed selectors', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("c4 e4")' })
+
+  local absent_err
+  with_fake_mini_root(function()
+    eval.eval({ scope = 'mini', mini = { kind = 'euclidean' }, bufnr = bufnr },
+      function(err) absent_err = err end)
+  end)
+  test.eq(absent_err and absent_err.code, 'mini_unavailable', 'absent node is refused')
+  test.eq(#requests, 0, 'no eval was dispatched for an absent node')
+
+  local invalid_err
+  eval.eval({ scope = 'mini', mini = false, bufnr = bufnr },
+    function(err) invalid_err = err end)
+  test.eq(invalid_err and invalid_err.code, 'mini_invalid', 'malformed selector is refused')
+  test.eq(#requests, 0, 'no eval was dispatched for a malformed selector')
   ui.clear_all()
 end)
 

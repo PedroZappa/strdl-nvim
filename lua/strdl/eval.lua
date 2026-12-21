@@ -14,12 +14,15 @@ local M = {}
 local config = require('strdl.config')
 local runtime = require('strdl.runtime')
 local ts = require('strdl.ts')
+local mini = require('strdl.mini')
 local ui = require('strdl.ui')
 local events = require('strdl.events')
 local perf = require('strdl.perf')
 
 local AUTOGROUP = 'strdl_eval_auto'
-local SCOPES = { auto = true, buffer = true, node = true, line = true, selection = true }
+local SCOPES = {
+  auto = true, buffer = true, node = true, line = true, selection = true, mini = true,
+}
 local FRAGMENT_CONTEXTS = { none = true, definitions = true, full = true }
 local MEANINGFUL_NODES = {
   expression_statement = true,
@@ -305,6 +308,28 @@ end
 -- building a second syntax-aware range finder.
 M.node_range = node_range
 
+--- Resolve a mini-notation node range for an explicit buffer.
+---
+--- Selects `mini_step`, `mini_subsequence` or `mini_euclidean` nodes through the
+--- shared pure selector. No query file is added and no buffer text is changed.
+---@param opts table|nil Options: `bufnr`, `kind`, `index`, `row` and `col`.
+---@return table|nil Descriptor with `kind`, range fields and node `text`.
+function M.mini_range(opts)
+  local options = type(opts) == 'table' and opts or {}
+  local bufnr = options.bufnr or vim.api.nvim_get_current_buf()
+  local root = ts.root(bufnr)
+  if not root then
+    return nil
+  end
+  return mini.select(root, options, function(node)
+    if type(vim.treesitter.get_node_text) ~= 'function' then
+      return nil
+    end
+    local ok, value = pcall(vim.treesitter.get_node_text, node, bufnr)
+    return ok and type(value) == 'string' and value or nil
+  end)
+end
+
 --- Extract the source text covered by a zero-based range.
 --
 -- Handles single-line, adjacent-line and multi-line ranges, trimming the start
@@ -342,9 +367,10 @@ end
 --- Resolve an eval scope option to a scope name and source range.
 --
 -- Defaults to `buffer` (the whole buffer). `selection` and `node` fall back to
--- `line` when no selection or node is available; `auto` prefers a selection,
--- then a node, then the cursor line. Unknown scopes produce an `invalid_scope`
--- error rather than evaluating.
+-- `line` when no selection or node is available; `mini` targets a mini node and
+-- refuses with `mini_invalid` or `mini_unavailable` rather than falling back;
+-- `auto` prefers a selection, then a node, then the cursor line. Unknown scopes
+-- produce an `invalid_scope` error rather than evaluating.
 ---@param opts table Evaluation options; `scope` selects the mode.
 ---@param bufnr bufnr Valid buffer number.
 ---@return string|nil Resolved concrete scope (`auto` resolves to a concrete scope).
@@ -360,6 +386,24 @@ local function resolve_scope(opts, bufnr)
 
   if scope == 'buffer' then
     return 'buffer', whole_range(bufnr), nil
+  end
+  if scope == 'mini' then
+    if opts.mini ~= nil and type(opts.mini) ~= 'table' then
+      return nil, nil, eval_error('mini_invalid', 'Mini selector must be a table.', false)
+    end
+    local selector = type(opts.mini) == 'table' and opts.mini or {}
+    local ranged = M.mini_range({
+      bufnr = bufnr,
+      kind = selector.kind,
+      index = selector.index,
+      row = selector.row,
+      col = selector.col,
+    })
+    if not ranged then
+      return nil, nil, eval_error('mini_unavailable',
+        'No matching mini step or subsequence at the requested position.', false)
+    end
+    return 'mini', ranged, nil
   end
   if scope == 'line' then
     return 'line', line_range(bufnr), nil
@@ -661,8 +705,8 @@ end
 -- `StrdlEvalPre`/`StrdlEvalPost`, marks the evaluated range and delegates to
 -- the runtime session's `evaluate` transport. Results are recorded in bounded
 -- history and relayed through the callback as `(err, result)`.
----@param opts table|nil Options: `bufnr`, `scope`, `session`, `auto_eval`,
---   `autostart`, `override_safety`, `fragment_context`.
+---@param opts table|nil Options: `bufnr`, `scope`, `mini`, `session`,
+--   `auto_eval`, `autostart`, `override_safety`, `fragment_context`.
 ---@param callback callback|nil Called as `(err, result)` when the run settles.
 ---@return boolean|nil `true` when the request was dispatched, nil on validation
 --   or safety failure.

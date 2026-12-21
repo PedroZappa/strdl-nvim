@@ -62,3 +62,4 @@
 | [0058](0058-visual-frame-transport-and-image-lifecycle.md) | Visual frame transport and image lifecycle | Accepted (2026-12-18) |
 | [0059](0059-visual-config-and-command-surface.md) | Visual configuration and command surface | Accepted (2026-12-18) |
 | [0060](0060-hydra-background-presentation.md) | Opt-in Hydra full-window background presentation | Accepted (2026-12-21); amends 0041 background clause only |
+| [0061](0061-mini-node-evaluation.md) | Mini-notation node evaluation scope | Accepted (2026-12-21) |

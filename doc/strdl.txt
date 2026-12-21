@@ -627,7 +627,11 @@ EVALUATION POLICY                                        *strdl-eval-policy*
 
 - No-argument :StrdlEval and strdl.eval() mean scope 'buffer'. The
   <leader>se mapping passes scope 'auto' explicitly; :StrdlEval accepts an
-  explicit [scope] [bufnr].
+  explicit [scope] [bufnr]. Scope 'mini' targets one mini_step,
+  mini_subsequence or mini_euclidean node: strdl.eval({ scope = 'mini',
+  mini = { kind = 'step', index = 2 } }) selects the second step without
+  changing the buffer. A malformed selector returns mini_invalid and an absent
+  node returns mini_unavailable; neither falls back to another scope.
 - strdl.eval({ bufnr = N }) evaluates the given buffer; omitted bufnr means
   the current buffer. Evaluation never mutates the buffer.
 - runtime.eval.auto_eval_mode is 'refresh_only' (default) or 'autostart'.
@@ -1041,8 +1045,8 @@ see docs/COMMANDS.md.
                                     Headings, field labels, commands, and status
                                     values use overridable StrdlDashboard*
                                     highlight groups.
-:StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/buffer;
-                                   no argument means buffer (implemented).
+:StrdlEval [scope] [bufnr]         Evaluate auto/node/line/selection/mini/
+                                   buffer; no argument means buffer.
 :StrdlMetadata                     Insert or update the @strdl title/tags/
                                    description header in the current Strudel
                                    buffer as one undoable change; prompts use

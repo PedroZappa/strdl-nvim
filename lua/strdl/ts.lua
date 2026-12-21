@@ -480,6 +480,29 @@ function M.start(bufnr)
   return true, nil
 end
 
+--- Return the root syntax node of a buffer's parsed tree.
+---
+--- Returns nil when the parser is not ready or no tree exists. This is syntax
+--- information only: mini-node selection and editor ranges use it without a
+--- new query file. No buffer content is changed.
+---@param bufnr bufnr|nil Buffer number; 0 or nil means the current buffer.
+---@return userdata|nil Root node of the first parsed tree.
+function M.root(bufnr)
+  bufnr = bufnr or 0
+  if bufnr == 0 then
+    bufnr = vim.api.nvim_get_current_buf()
+  end
+  if not state.ready then
+    return nil
+  end
+  local parser = vim.treesitter.get_parser(bufnr, state.language)
+  if not parser then
+    return nil
+  end
+  local tree = parser:parse()[1]
+  return tree and tree:root() or nil
+end
+
 --- Return the named syntax node under the cursor.
 --
 -- Returns nil when the parser is not ready, no parser or tree exists for the

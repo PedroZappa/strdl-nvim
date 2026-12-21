@@ -3575,3 +3575,21 @@ definition target for runtime-injected names.
 
 `NO_COLOR=1 make verify` passed 922 checks across 61 specs; no required gate
 invoked the LSP binary, contacted a network or installed anything.
+
+## R-110 mini-notation node evaluation (2026-12-21)
+
+ADR-0061 classifies the additive `mini` eval scope and selector as stable when
+opted into. `strdl.mini` is pure and selects `mini_step`, `mini_subsequence` or
+`mini_euclidean` nodes from a Tree-sitter tree with no new query file.
+`strdl.eval.mini_range()` exposes the read-only range, and `scope = 'mini'`
+evaluates the selected fragment without changing the buffer. Malformed
+selectors return `mini_invalid`; absent nodes return `mini_unavailable`; there
+is no fallback to line or buffer eval, and the fragment `should_hush = false`
+policy is unchanged.
+
+Deterministic evidence: `tests/unit/mini_spec.lua` covers kind/index selection,
+narrowest-node-at-position, and refusal cases with fake syntax nodes;
+`tests/unit/eval_spec.lua` proves a selected step is sent as a fragment, the
+buffer is unchanged, and both error codes refuse dispatch. No required gate
+needs a real parser, network or install. `NO_COLOR=1 make verify` passed 927
+checks across 62 specs with docs, types and width gates clean.

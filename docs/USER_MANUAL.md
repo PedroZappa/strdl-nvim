@@ -377,20 +377,30 @@ or change its configuration. Diagnostics never block evaluation.
 | `line` | Current line |
 | `selection` | Current visual selection |
 | `auto` | Visual selection, otherwise node, otherwise line |
+| `mini` | One mini-notation step/subsequence/euclidean node |
 
 ```vim
 :StrdlEval              " whole buffer
 :StrdlEval buffer 12    " whole buffer 12
 :StrdlEval selection    " current visual selection
+:StrdlEval mini         " first mini node in the buffer
 ```
 
 ```lua
 require('strdl').eval()                             -- buffer, current buffer
 require('strdl').eval({ scope = 'line' })           -- current line
 require('strdl').eval({ scope = 'auto', bufnr = 12 }) -- explicit buffer
+-- Select the second mini step without changing the buffer text:
+require('strdl').eval({
+  scope = 'mini', mini = { kind = 'step', index = 2 },
+})
 ```
 
-`<leader>se` uses `auto`; `<leader>sE` uses `buffer`. In Visual mode,
+`mini` uses the pinned Tree-sitter grammar; `kind` accepts `step`,
+`subsequence`, `euclidean` or `any`, and `index` is one-based. It refuses
+malformed selectors (`mini_invalid`) and absent nodes (`mini_unavailable`)
+rather than evaluating a line. `<leader>se` uses `auto`; `<leader>sE` uses
+`buffer`. In Visual mode,
 `<leader>se` evaluates the selection.
 
 ### 6.2 Buffer vs. fragment
@@ -1431,7 +1441,7 @@ The complete, authoritative default schema and migration notes are in
 | --- | --- |
 | `:Strdl` | Dashboard/overview of session, consent, and visual state |
 | `:StrdlInfo` | Show buffer, parser, LSP, runtime, and visual state in the read-only `strdl://info` scratch buffer |
-| `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, or `buffer` |
+| `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, `mini`, or `buffer` |
 | `:StrdlMetadata` | Insert or update the `@strdl` metadata header in the current buffer |
 | `:StrdlScaffold` | Insert an intro/verse/chorus/outro `arrange` scaffold at the cursor |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |

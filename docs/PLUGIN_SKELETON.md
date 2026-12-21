@@ -784,7 +784,7 @@ assessment, see [`docs/COMMANDS.md`](COMMANDS.md); this section remains the
 canonical surface contract.
 
 ```text
-:StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection in bufnr (default current).
+:StrdlEval [scope] [bufnr]          Evaluate auto|buffer|node|line|selection|mini in bufnr (default current).
 :StrdlMetadata                      Insert or update the @strdl metadata header in the current buffer.
 :StrdlScaffold                      Insert the fixed song-structure scaffold at the cursor in the current buffer.
 :StrdlEnableAudio                   Grant per-session autoplay consent.
@@ -832,7 +832,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 
 | Command | API call |
 | --- | --- |
-| `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })` |
+| `:StrdlEval [scope] [bufnr]` | `strdl.eval({ scope = scope or 'buffer', bufnr = bufnr or vim.api.nvim_get_current_buf() })`; `mini` uses `strdl.eval.mini_range` |
 | `:StrdlMetadata` | `strdl.metadata()` |
 | `:StrdlScaffold` | `strdl.scaffold()` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
@@ -899,6 +899,12 @@ Implemented evaluation contract and policy (WP5 deterministic core):
 - No-arg `strdl.eval()` and `:StrdlEval` default to `scope = 'buffer'`, the
   current `bufnr`, the canonical whole-document path, and `should_hush = true`.
   `:StrdlEval [scope] [bufnr]` accepts explicit targets.
+- `scope = 'mini'` targets one `mini_step`, `mini_subsequence` or
+  `mini_euclidean` node through `strdl.eval.mini_range({ bufnr, kind, index,
+  row, col })` (ADR-0061). It is opt-in, read-only, uses no new query file, and
+  refuses with `mini_invalid` for a malformed selector or `mini_unavailable`
+  for an absent node instead of falling back to line eval. The fragment
+  `should_hush = false` policy is unchanged.
 - `<leader>se` is the opt-in `auto` scope: it resolves the visual selection,
   otherwise the smallest meaningful node, otherwise the line. It composes
   top-level declarations/imports and uses `should_hush = false`.
