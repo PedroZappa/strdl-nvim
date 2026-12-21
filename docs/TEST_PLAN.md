@@ -3637,19 +3637,19 @@ each request has its own timer. Errors are explicit tables (`mcp_disabled`,
 `mcp_tool_error`, `mcp_unexpected_response`, `mcp_timeout`, `mcp_send_failed`,
 `mcp_stopped`, `mcp_busy`) and are surfaced non-modally.
 
-`tests/unit/mcp_spec.lua` uses an injected fake transport to cover fourteen
+`tests/unit/mcp_spec.lua` uses an injected fake transport to cover fifteen
 cases: inert disabled setup, the full handshake and lookup wire arguments,
 numeric `chansend` success, read-only inspect arguments, tool and JSON-RPC
 errors, split stdout reassembly, timeout with a late reply ignored, `stop()`
 and child-exit cleanup with respawn, spawn failure, initialize failure, input
-rejection, command wrappers with bounded summaries, and malformed-line
-recovery. No case spawns a
+rejection, libuv timeout timers, command wrappers with bounded summaries, and
+malformed-line recovery. No case spawns a
 real process or contacts a network. `tests/unit/config_spec.lua` checks the
 defaults and rejects an enabled client without a command or with a
 non-positive timeout. `tests/ux/onboarding_spec.lua` proves the tutorial lists
 the new commands, so the cheatsheet stays complete.
 
-Verification run on 2026-12-21: `NO_COLOR=1 make verify` passed 957 checks
+Verification run on 2026-12-21: `NO_COLOR=1 make verify` passed 958 checks
 across 63 specs; `docs-check` reported 289 documented files, JavaScript types,
 Markdown width and whitespace were clean, and `git diff --check` was clean.
 Focused `NO_COLOR=1 tests/run.sh tests/unit/mcp_spec.lua` passed both the Lua
@@ -3658,9 +3658,11 @@ spec and the helper suite. No required gate installed, downloaded or spawned
 
 Required CI at commit `3c19ef7` failed in run `50776157121`: all four required
 jobs reached `md-width-check` and reported `docs/MCP_MANUAL.md:110: 81 columns`.
-The line was reflowed; a local `NO_COLOR=1 make verify` at the fix tree passed
-957 checks across 63 specs with types, docs, width and whitespace clean. A CI
-re-run at the fix commit is still pending.
+The line was reflowed and the fix was committed as `8970b1e`. Required CI at
+that commit passed in run `50781245348` (all four Linux/macOS, Neovim 0.11 and
+stable, Node 24 jobs; advisory skipped). A local `NO_COLOR=1 make verify` at the
+fix tree passed 958 checks across 63 specs with types, docs, width and
+whitespace clean.
 
 `docs/MCP_MANUAL.md` owns the opt-in human walk over a locally built server.
 `scripts/mcp-manual.mjs` and `tests/integration/mcp_probe.lua` provide ten
@@ -3682,3 +3684,16 @@ variable is unset, and clarifies that `:checkhealth strdl` has no MCP-specific
 line. M002 has not been re-run; no real-binary verdict is claimed. The opt-in
 wizard remains available to a human who has that binary, and the gate does not
 depend on it.
+
+A later operator run in
+`tests/fixtures/mcp-manual/results/2026-12-21T10-39-09-379Z.jsonl` passed M001
+and M002 but failed M003 with the note "whjen running the given command it errs
+saying the file does not exist". The exact error text was not captured. Two
+concrete hazards were found and fixed: the generated case printed a relative
+`:luafile` path (now absolute, with `STRDL_ROOT` exported to the dev session),
+and `fail_pending` called `vim.fn.timer_stop` on the libuv timer object returned
+by `vim.defer_fn`, which raised a Lua callback error on real Neovim. A raw
+JSON-RPC exchange against the locally built server returned real Atlas hits,
+and a headless probe with a waiting event loop completed the same lookup
+successfully. M003 has not been re-run by an operator, so no real-binary verdict
+is claimed for it.

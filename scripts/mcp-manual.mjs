@@ -295,6 +295,24 @@ export const CASES = Object.freeze([
 ]);
 
 /**
+ * Make the probe command independent of Neovim's current working directory.
+ *
+ * The generated case buffer is opened from a dev session that normally starts
+ * at the repository root, but an operator can change directory before loading
+ * the probe. An absolute path removes that environment dependency.
+ *
+ * @param {string} command - Command text printed by the wizard.
+ * @returns {string} Command with the probe path made absolute.
+ * @private
+ */
+function probe_command(command) {
+  return command.replace(
+    'tests/integration/mcp_probe.lua',
+    join(REPO_ROOT, 'tests/integration/mcp_probe.lua'),
+  );
+}
+
+/**
  * Render one case into a self-contained `.strudel` buffer.
  *
  * Includes the Strudel lines, @strdl metadata, case id/title, tier, numbered
@@ -312,7 +330,7 @@ export function render_case_buffer(testCase) {
     '// Commands (run in order):',
     ...(testCase.shell_commands || []).map((command) =>
       `//   shell (separate terminal, not Neovim): ${command}`),
-    ...(testCase.nvim_commands || []).map((command) => `//   nvim:  ${command}`),
+    ...(testCase.nvim_commands || []).map((command) => `//   nvim:  ${probe_command(command)}`),
   ];
   return [
     ...commands,
@@ -355,7 +373,7 @@ function print_case(testCase, index, total) {
     process.stdout.write(`  shell (separate terminal, not Neovim): ${command}\n`);
   }
   for (const command of testCase.nvim_commands || []) {
-    process.stdout.write(`  nvim:  ${command}\n`);
+    process.stdout.write(`  nvim:  ${probe_command(command)}\n`);
   }
   for (const step of testCase.steps) {
     process.stdout.write(`  ${step}\n`);
@@ -476,6 +494,7 @@ function launch_case(testCase, file, workDir) {
     env: {
       ...process.env,
       STRDL_SESSION_FILE: file,
+      STRDL_ROOT: REPO_ROOT,
       STRDL_MCP_COMMAND: mcpCommand,
       STRDL_MCP_MODE: testCase.mode || 'status',
     },

@@ -69,9 +69,11 @@ M001 runs its deterministic spec command with inherited output. M002–STRESS
 open an isolated Neovim dev session on the generated case buffer, not the demo
 pattern: the wizard passes `STRDL_SESSION_FILE`, the selected probe mode as
 `STRDL_MCP_MODE` and the server path as `STRDL_MCP_COMMAND`. The probe is loaded
-with `:luafile tests/integration/mcp_probe.lua`; each mode prints one or more
-bounded `MCP_WALK` lines. Case details print before the launch and again after
-it closes, because the alternate screen can erase the first print.
+with `:luafile` and an absolute path printed in the case buffer; `STRDL_ROOT`
+is also exported so the probe resolves paths independently of Neovim's current
+directory. Each mode prints one or more bounded `MCP_WALK` lines. Case details
+print before the launch and again after it closes, because the alternate screen
+can erase the first print.
 
 Useful flags:
 

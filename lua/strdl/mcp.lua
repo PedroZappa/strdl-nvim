@@ -91,6 +91,32 @@ local function track(id, callback, kind)
   end, settings.timeout_ms)
 end
 
+--- Cancel a timeout timer without letting cleanup break a request callback.
+--
+-- `vim.defer_fn` returns a libuv timer object on current Neovim versions, while
+-- `vim.fn.timer_stop` expects a numeric id. Injected test timers use the seam.
+---@param timer any Timer value returned by `transport.defer_fn`.
+---@note Errors from already-closed timers are ignored deliberately.
+---@private
+---@return nil Nothing; the function acts through side effects.
+local function stop_timer(timer)
+  if not timer then
+    return
+  end
+  if type(timer) == 'userdata' then
+    pcall(function()
+      if type(timer.stop) == 'function' then
+        timer:stop()
+      end
+      if type(timer.close) == 'function' then
+        timer:close()
+      end
+    end)
+  else
+    pcall(transport.timer_stop, timer)
+  end
+end
+
 --- Resolve a pending request and deliver its result or error exactly once.
 ---@param id number JSON-RPC request id from the response.
 ---@param err table|nil Error table on failure.
@@ -104,12 +130,7 @@ local function finish(id, err, result)
     return
   end
   pending[id] = nil
-  if entry.timer then
-    -- vim.defer_fn returns a timer object in supported Neovim versions, while
-    -- vim.fn.timer_stop expects a numeric id. Do not let cleanup abort the
-    -- callback; the deferred closure already checks `pending[id]`.
-    pcall(transport.timer_stop, entry.timer)
-  end
+  stop_timer(entry.timer)
   entry.callback(err, result)
 end
 
@@ -149,9 +170,7 @@ local function fail_pending(err)
   local entries = pending
   pending = {}
   for _, entry in pairs(entries) do
-    if entry.timer then
-      transport.timer_stop(entry.timer)
-    end
+    stop_timer(entry.timer)
     entry.callback(err, nil)
   end
 end

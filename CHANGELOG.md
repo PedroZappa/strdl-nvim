@@ -53,7 +53,11 @@ published on 2026-11-30 at release commit `e330338`.
   output differed from the expected line. Triage found the status probe depends
   on `STRDL_MCP_COMMAND`; the wizard now uses a placeholder for the inert case
   and records `no_command` as an environment skip. M002 has not been re-run and
-  no real-binary verdict is claimed.
+  no real-binary verdict is claimed. Required CI at the fix commit `8970b1e`
+  passed in run `50781245348` after the width gate failed at `3c19ef7`.
+  A later run failed M003 with an uncaptured "file does not exist" error; the
+  wizard now prints an absolute probe path and the client tolerates libuv timer
+  objects. M003 has not been re-run by an operator.
 - Operator Hydra visual walk (2026-12-21): H001–H003 passed; H004–H008 were
   reported as failures because reserved rows appeared with no visible image.
   No skips were recorded. Investigation found the captured Hydra PNG was fully

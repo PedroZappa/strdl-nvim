@@ -109,8 +109,12 @@ export default [
             `${testCase.id} labels shell command as external: ${command}`);
         }
         for (const command of testCase.nvim_commands || []) {
-          assert.ok(text.includes(`nvim:  ${command}`),
-            `${testCase.id} embeds Neovim command: ${command}`);
+          const expected = command.replace(
+            'tests/integration/mcp_probe.lua',
+            join(REPO_ROOT, 'tests/integration/mcp_probe.lua'),
+          );
+          assert.ok(text.includes(`nvim:  ${expected}`),
+            `${testCase.id} embeds an absolute Neovim command: ${expected}`);
         }
       }
     },
@@ -122,19 +126,26 @@ export default [
       assert.ok(nvimCases.length > 0, 'at least one case opens Neovim');
       for (const testCase of nvimCases) {
         const lines = render_case_buffer(testCase).split('\n');
+        const renderedText = lines.join('\n');
         assert.equal(lines[0], '// Commands (run in order):',
           `${testCase.id} opens with the ordered commands`);
         const commandCount = (testCase.shell_commands || []).length
           + (testCase.nvim_commands || []).length;
         for (const command of testCase.nvim_commands || []) {
-          assert.ok(lines.slice(0, commandCount + 3).some((line) => line.includes(command)),
-            `${testCase.id} shows ${command} at the top`);
+          const expected = command.replace(
+            'tests/integration/mcp_probe.lua',
+            join(REPO_ROOT, 'tests/integration/mcp_probe.lua'),
+          );
+          assert.ok(lines.slice(0, commandCount + 3).some((line) => line.includes(expected)),
+            `${testCase.id} shows ${expected} at the top`);
         }
         assert.ok(lines.findIndex((line) => line === testCase.lines[0]) > commandCount,
           `${testCase.id} lists commands before the Strudel source`);
         assert.ok((testCase.nvim_commands || []).some((command) => command.includes(
           ':luafile tests/integration/mcp_probe.lua',
-        )), `${testCase.id} can load the real-client probe`);
+        )), `${testCase.id} declares the real-client probe`);
+        assert.ok(renderedText.includes(join(REPO_ROOT, 'tests/integration/mcp_probe.lua')),
+          `${testCase.id} prints an absolute probe path`);
       }
     },
   },
@@ -144,6 +155,8 @@ export default [
       const source = readFileSync(join(REPO_ROOT, 'scripts/mcp-manual.mjs'), 'utf8');
       assert.ok(source.includes('STRDL_SESSION_FILE: file'),
         'the generated case path is exported to the dev session');
+      assert.ok(source.includes('STRDL_ROOT: REPO_ROOT'),
+        'the repository root is exported so the probe is path-independent');
       assert.ok(source.includes('STRDL_MCP_COMMAND: mcpCommand'),
         'the selected server command is exported to the dev session');
       assert.ok(source.includes('STRDL_MCP_MODE: testCase.mode'),

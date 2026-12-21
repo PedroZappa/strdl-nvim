@@ -306,6 +306,29 @@ test.run('stop fails pending requests and allows a later respawn', function()
   test.eq(sent(fake, 6).params.arguments.query, 'gain', 'new lookup uses the new process')
 end)
 
+test.run('libuv timeout timers do not break completion or stop', function()
+  local fake = new_fake()
+  fake.defer_fn = function(fn, _ms)
+    local timer = vim.uv.new_timer()
+    timer:start(60000, 0, function() fn() end)
+    return timer
+  end
+  setup_client(fake)
+  local err_result, result = 'unset', nil
+  start_lookup(fake, function(err, value)
+    err_result, result = err, value
+  end)
+  respond(fake, sent(fake, 3).id, { structuredContent = { results = {} } })
+  test.eq(err_result, nil, 'a libuv timer does not break completion')
+  test.eq(type(result), 'table', 'the structured result still arrives')
+
+  mcp.lookup({ query = 'gain' }, function(err)
+    err_result = err
+  end)
+  mcp.stop()
+  test.eq(err_result.code, 'mcp_stopped', 'stop clears a libuv-timed request')
+end)
+
 test.run('child exit fails pending calls and permits a respawn', function()
   local fake = new_fake()
   setup_client(fake)
