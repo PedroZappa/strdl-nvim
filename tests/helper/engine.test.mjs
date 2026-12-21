@@ -478,6 +478,10 @@ export default [
         'canvas height scales with the widget note count');
       assert.ok(html.includes("import { combinePatternLines } from './pattern-combiner.mjs';"),
         'multi-line buffers are combined before evaluation');
+      const replImport = html.indexOf("await import('@strudel/repl')");
+      const webImport = html.indexOf("await import('@strudel/web')");
+      assert.ok(replImport >= 0 && webImport > replImport,
+        'the second Strudel copy imports before web installs its evaluation globals');
       const combiner = readFileSync(
         new URL('../../runtime-helper/public/pattern-combiner.mjs', import.meta.url),
         'utf8'

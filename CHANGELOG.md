@@ -7,10 +7,17 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- Source extmarks for patterns with a chained `.s("synth")` no longer land on
+  the synth name. A primary `s("...")` mini-notation token wins over the chained
+  argument, while sample-only haps still mark their sample.
 - Buffers containing Strudel `$:` / `$name:` labels are passed to the REPL
   unchanged instead of being wrapped in `stack(...)`. The hidden page's
   composition helper now lives in a deterministic, tested module, so labelled
   patterns no longer fail with `Unexpected token`.
+- The hidden page imports `@strudel/repl` before `@strudel/web` so web's
+  evaluation globals are installed last. Labelled buffers no longer resolve
+  against a second Strudel core whose Pattern class lacks `.p`, so they no
+  longer fail with `s(...).p is not a function`.
 
 ### Documentation
 

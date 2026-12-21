@@ -9,8 +9,11 @@
  * the transpiler's `miniLocations` are available they are preferred, otherwise
  * the narrowest range wins. A width-one repeat count such as the `2` in `*2`
  * can also be narrower than a note token, so callers should pass the REPL's
- * mini ranges whenever they exist. Ties choose the earliest range. Pure and
- * dependency-free so the deterministic gate can check it without a browser.
+ * mini ranges whenever they exist. A chained `.s("...")` / `.sound("...")`
+ * argument selects a synth while a primary `s("...")` or chained `.n("...")`
+ * supplies the sounding mini-notation notes; the note range wins when both are
+ * present. Ties choose the earliest range. Pure and dependency-free so the
+ * deterministic gate can check it without a browser.
  *
  * @module strdl-helper/public/mini-location
  */
@@ -117,8 +120,46 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
     return width < bestWidth || (width === bestWidth && range.start < best.start)
       ? range : best;
   }, pool[0]);
+  /**
+   * Check whether a range is the argument of a chained method call.
+   *
+   * Detection uses only the text before the range, so a primary `s("bd")` is
+   * not mistaken for a chained `.s("sawtooth")`.
+   *
+   * @param {SourceRange} range - Candidate source range.
+   * @param {string} method - Method name to match.
+   * @returns {boolean} True when the range follows that chained method.
+   * @private
+   */
+  const chained_argument = (range, method) => typeof hints.source === 'string'
+    && new RegExp(`\\.${method}\\(\\s*["'\`]?[<[]?$`).test(
+      hints.source.slice(0, range.start).trimEnd());
+  /**
+   * Select a range while preferring a primary `s(...)` or chained `.n(...)`
+   * note pattern over a matched synth argument.
+   *
+   * @param {SourceRange[]} pool - Candidate ranges.
+   * @param {boolean} [keepFirst=false] - Prefer the first pool entry over the
+   *   narrowest range when no source hint can name a token.
+   * @returns {SourceRange|undefined} Preferred range, if any.
+   * @private
+   */
+  const preferred = (pool, keepFirst = false) => {
+    if (pool.length === 0) return undefined;
+    const match = pool.find(labelled);
+    if (match && chained_argument(match, '(?:s|sound)')) {
+      const notes = pool.filter((range) => range !== match && !numeric(range)
+        && (chained_argument(range, 'n') || (typeof hints.source === 'string'
+          && /(?:^|[^.\w])s\([^)]*$/.test(hints.source.slice(0, range.start)))));
+      if (notes.length > 0) {
+        return notes.reduce((earliest, range) =>
+          range.start < earliest.start ? range : earliest);
+      }
+    }
+    return match || named(pool) || (keepFirst ? pool[0] : undefined) || narrowest(pool);
+  };
   if (!Array.isArray(miniLocations) || miniLocations.length === 0) {
-    return candidates.find(labelled) || named(candidates) || narrowest(candidates);
+    return preferred(candidates) || narrowest(candidates);
   }
   const mini = new Set();
   for (const range of miniLocations.slice(0, MAX_MINI_LOCATIONS)) {
@@ -126,5 +167,5 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
     if (key !== null) mini.add(key);
   }
   const inMini = candidates.filter((range) => mini.has(key_for(range)));
-  return inMini.find(labelled) || named(inMini) || inMini[0] || narrowest(candidates);
+  return preferred(inMini, true) || inMini[0] || narrowest(candidates);
 }

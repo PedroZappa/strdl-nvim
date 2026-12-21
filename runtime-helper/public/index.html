@@ -347,6 +347,22 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     }
 
     try {
+      // Import @strudel/repl before web: web.initStrudel() installs the globals
+      // used by evaluation after this copy, so `$:` labels resolve against the
+      // Pattern class whose `.p` method Strudel injects during evaluation.
+      let editor = null;
+      try {
+        await import('@strudel/repl');
+        if (customElements.get('strudel-editor')) {
+          const element = document.createElement('strudel-editor');
+          document.getElementById('host').append(element);
+          await customElements.whenDefined('strudel-editor');
+          editor = element.editor ?? null;
+        }
+      } catch {
+        editor = null;
+      }
+
       const web = await import('@strudel/web');
       let drawModule = null;
       try {
@@ -616,18 +632,6 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         return patterns;
       };
 
-      let editor = null;
-      try {
-        await import('@strudel/repl');
-        if (customElements.get('strudel-editor')) {
-          const element = document.createElement('strudel-editor');
-          document.getElementById('host').append(element);
-          await customElements.whenDefined('strudel-editor');
-          editor = element.editor ?? null;
-        }
-      } catch {
-        editor = null;
-      }
 
       const logs = [];
       const log = (...parts) => {

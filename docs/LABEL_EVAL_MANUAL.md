@@ -106,7 +106,10 @@ supply them. The operator hands the log back after the walk.
 - `L003`/`L004` fail with `Unexpected token`: composition regressed for the
   simplest labelled and unlabelled buffers.
 - `L005` fails: the originally reported `setcpm` plus label case is not fixed.
-  Check the `LABEL_WALK` error code and any `strdl.nvim` WARN line.
+  `Unexpected token` means composition wrapped the label; `s(...).p is not a
+  function` means evaluation resolved against a second Strudel core whose
+  Pattern class has no `.p`. Check the `LABEL_WALK` error code and any WARN
+  line.
 - `L006` fails: declarations or named labels are being rewritten incorrectly.
 - `L007` fails: cleanup or repeated evaluation leaves stale state.
 - `STRESS` fails: report whether the editor froze or a syntax error appeared;

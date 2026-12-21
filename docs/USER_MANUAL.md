@@ -434,7 +434,9 @@ identifiers resolve. If composing a fragment is unsafe, evaluation falls back
 to whole-buffer evaluation with a non-modal warning. Buffers containing `$:`
 or `$name:` labels are passed through to Strudel unchanged; the helper only
 stacks unlabelled standalone expressions, since a label inside `stack(...)` is
-invalid JavaScript.
+invalid JavaScript. The hidden page also imports `@strudel/repl` before
+`@strudel/web`, so evaluation uses the Pattern class whose `.p` method Strudel
+injects; `$:` labels therefore do not fail with `s(...).p is not a function`.
 
 Evaluation never mutates your buffer. Every eval is checked for parse errors
 and `runtime.safety.max_code_bytes` (65,536 by default) unless explicitly

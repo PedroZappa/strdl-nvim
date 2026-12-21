@@ -62,6 +62,36 @@ export default [
     },
   },
   {
+    name: 'mini-location selection skips a chained synth argument for the note pattern',
+    fn() {
+      const source = [
+        'BASS: s("~ c3 ~ c3 ~ c3 ~ c3")',
+        '  .n("<0 2 1 4 3 1 2 0>".slow(2))',
+        '  .s("sawtooth")',
+      ].join('\n');
+      const pattern = source.indexOf('c3');
+      const notes = source.indexOf('0 2 1');
+      const synth = source.indexOf('sawtooth');
+      const locations = [
+        { start: synth, end: synth + 8 },
+        { start: notes, end: notes + 5 },
+        { start: pattern, end: pattern + 2 },
+      ];
+      const miniLocations = locations.map((range) => [range.start, range.end]);
+      const options = { source, label: 'sawtooth' };
+      assert.deepEqual(pickMini(locations, miniLocations, options), locations[2],
+        'the primary s(...) mini pattern wins over a chained synth argument');
+      assert.deepEqual(pickMini(locations, null, options), locations[2],
+        'the fallback also skips the synth argument');
+      const drums = 's("bd ~ ~ ~").s("sawtooth")';
+      const bd = drums.indexOf('bd');
+      const saw = drums.indexOf('sawtooth');
+      const drumLocations = [{ start: saw, end: saw + 8 }, { start: bd, end: bd + 2 }];
+      assert.deepEqual(pickMini(drumLocations, null, { source: drums, label: 'bd' }),
+        drumLocations[1], 'a primary sample mini still wins for drum events');
+    },
+  },
+  {
     name: 'mini-location selection keeps a note token ahead of a repeat count',
     fn() {
       const locations = [{ start: 619, end: 621 }, { start: 632, end: 633 }];
