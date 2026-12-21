@@ -3637,19 +3637,19 @@ each request has its own timer. Errors are explicit tables (`mcp_disabled`,
 `mcp_tool_error`, `mcp_unexpected_response`, `mcp_timeout`, `mcp_send_failed`,
 `mcp_stopped`, `mcp_busy`) and are surfaced non-modally.
 
-`tests/unit/mcp_spec.lua` uses an injected fake transport to cover fifteen
+`tests/unit/mcp_spec.lua` uses an injected fake transport to cover sixteen
 cases: inert disabled setup, the full handshake and lookup wire arguments,
 numeric `chansend` success, read-only inspect arguments, tool and JSON-RPC
 errors, split stdout reassembly, timeout with a late reply ignored, `stop()`
 and child-exit cleanup with respawn, spawn failure, initialize failure, input
-rejection, libuv timeout timers, command wrappers with bounded summaries, and
-malformed-line recovery. No case spawns a
+rejection, libuv timeout timers, a throwing `jobstart`, command wrappers with
+bounded summaries, and malformed-line recovery. No case spawns a
 real process or contacts a network. `tests/unit/config_spec.lua` checks the
 defaults and rejects an enabled client without a command or with a
 non-positive timeout. `tests/ux/onboarding_spec.lua` proves the tutorial lists
 the new commands, so the cheatsheet stays complete.
 
-Verification run on 2026-12-21: `NO_COLOR=1 make verify` passed 958 checks
+Verification run on 2026-12-21: `NO_COLOR=1 make verify` passed 959 checks
 across 63 specs; `docs-check` reported 289 documented files, JavaScript types,
 Markdown width and whitespace were clean, and `git diff --check` was clean.
 Focused `NO_COLOR=1 tests/run.sh tests/unit/mcp_spec.lua` passed both the Lua
@@ -3661,7 +3661,7 @@ jobs reached `md-width-check` and reported `docs/MCP_MANUAL.md:110: 81 columns`.
 The line was reflowed and the fix was committed as `8970b1e`. Required CI at
 that commit passed in run `50781245348` (all four Linux/macOS, Neovim 0.11 and
 stable, Node 24 jobs; advisory skipped). A local `NO_COLOR=1 make verify` at the
-fix tree passed 958 checks across 63 specs with types, docs, width and
+fix tree passed 959 checks across 63 specs with types, docs, width and
 whitespace clean.
 
 `docs/MCP_MANUAL.md` owns the opt-in human walk over a locally built server.
@@ -3697,3 +3697,11 @@ JSON-RPC exchange against the locally built server returned real Atlas hits,
 and a headless probe with a waiting event loop completed the same lookup
 successfully. M003 has not been re-run by an operator, so no real-binary verdict
 is claimed for it.
+
+The operator later captured the exact failure: a literal placeholder path
+`/actual/path/to/strudel-mcp` was used, and Neovim raised `E475 ... not
+executable`, which `jobstart` propagated as an uncaught Lua error. `start()` now
+wraps `jobstart` in `pcall` and reports `mcp_unavailable` with the underlying
+message; a regression case injects a throwing `jobstart`. The wizard also
+preflights `STRDL_MCP_COMMAND` with `test -x` and warns before launching. M003
+still needs an operator run with the real binary path.

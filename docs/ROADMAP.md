@@ -145,7 +145,7 @@ work above.
         line framing, structured results, protocol errors, timeout, exit and
         stop; config validation and command wrappers are covered too.
   - [x] **Agent** — the required gate never spawns or installs the Rust binary;
-        `NO_COLOR=1 make verify` passed 958 checks across 63 specs on
+        `NO_COLOR=1 make verify` passed 959 checks across 63 specs on
         2026-12-21, recorded in `TEST_PLAN.md`. Required CI passed at `8970b1e`
         in run `50781245348`.
   - [x] **Agent** — user-facing docs cover the config keys, commands and the

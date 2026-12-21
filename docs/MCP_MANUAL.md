@@ -42,10 +42,14 @@ at the top of that buffer so they are visible without scrolling.
 
 1. A locally built `strudel-mcp` binary. Building it is a separate, explicit
    operation in the sibling project; neither the wizard nor the gate does it.
-2. `STRDL_MCP_COMMAND` set to that executable's path. An unset path makes real
-   lookup/inspect cases print `MCP_WALK mode=setup ok=false reason=no_command`;
-   record `skip`, not `fail`. M002 uses a placeholder path instead because it
-   never spawns, so the inert-setup case can run without a local binary.
+2. `STRDL_MCP_COMMAND` set to the **actual executable path**, for example
+   `/home/zedro/C0D3/STRUDEL/strudel-mcp/target/release/strudel-mcp`. A path to
+   a directory or a non-executable file raises `E475` in Neovim; the client now
+   reports it as `mcp_unavailable` rather than raising a Lua error, and the
+   wizard warns before launching. An unset path makes real lookup/inspect cases
+   print `MCP_WALK mode=setup ok=false reason=no_command`; record `skip`, not
+   `fail`. M002 uses a placeholder path instead because it never spawns, so the
+   inert-setup case can run without a local binary.
 3. Neovim 0.11+ and the plugin on `runtimepath`, as provided by
    `scripts/dev-session.sh`. No LSP, parser, browser, network or audio device is
    needed for this walk.

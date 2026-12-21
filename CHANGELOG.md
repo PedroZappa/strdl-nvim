@@ -57,7 +57,9 @@ published on 2026-11-30 at release commit `e330338`.
   passed in run `50781245348` after the width gate failed at `3c19ef7`.
   A later run failed M003 with an uncaptured "file does not exist" error; the
   wizard now prints an absolute probe path and the client tolerates libuv timer
-  objects. M003 has not been re-run by an operator.
+  objects. The captured error was a literal placeholder command path that was
+  not executable; spawn failures are now converted to `mcp_unavailable` and the
+  wizard preflights the path. M003 has not been re-run by an operator.
 - Operator Hydra visual walk (2026-12-21): H001–H003 passed; H004–H008 were
   reported as failures because reserved rows appeared with no visible image.
   No skips were recorded. Investigation found the captured Hydra PNG was fully

@@ -625,6 +625,12 @@ async function wizard(options) {
   if (!process.env.STRDL_MCP_COMMAND) {
     process.stdout.write('M002 uses a placeholder because it never spawns; other\n');
     process.stdout.write('Neovim cases print no_command and should be recorded as skip.\n');
+  } else {
+    const executable = spawnSync('test', ['-x', process.env.STRDL_MCP_COMMAND]);
+    if (executable.status !== 0) {
+      process.stdout.write(`WARN: not executable: ${process.env.STRDL_MCP_COMMAND}\n`);
+      process.stdout.write('Real lookup and inspect cases will report mcp_unavailable; record skip.\n');
+    }
   }
   process.stdout.write('Case details print before and after each launch. Procedure: docs/MCP_MANUAL.md\n\n');
 

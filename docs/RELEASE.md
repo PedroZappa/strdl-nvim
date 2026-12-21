@@ -81,7 +81,7 @@ readiness evidence only.
   read-only MCP client accepted by ADR-0064 with an injected fake transport.
   ADR-0060/0061/0062 accept the earlier surfaces.
 
-Local deterministic gate: `NO_COLOR=1 make verify` passed 958 checks across 63
+Local deterministic gate: `NO_COLOR=1 make verify` passed 959 checks across 63
 specs with documentation coverage, JavaScript types, Markdown width and
 whitespace clean. Required CI for the MCP additions passed at `8970b1e` in run
 `50781245348` after an earlier width-gate failure at `3c19ef7`; no real-binary

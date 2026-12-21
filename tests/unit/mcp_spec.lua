@@ -356,6 +356,22 @@ test.run('spawn failure is reported without hanging', function()
   test.eq(mcp.status().starting, false, 'starting state is cleared')
 end)
 
+test.run('a non-executable command becomes a callback error', function()
+  local fake = new_fake()
+  fake.jobstart = function()
+    error('Vim:E475: Invalid value for argument cmd', 0)
+  end
+  setup_client(fake)
+  local err_result = 'unset'
+  mcp.lookup({ query = 'jux' }, function(err)
+    err_result = err
+  end)
+  test.eq(err_result.code, 'mcp_unavailable', 'spawn exceptions become explicit errors')
+  test.ok(err_result.message:find('Vim:E475', 1, true) ~= nil,
+    'the underlying command error is surfaced')
+  test.eq(mcp.status().starting, false, 'starting state is cleared after a spawn exception')
+end)
+
 test.run('initialize failure fails queued calls and later ones', function()
   local fake = new_fake()
   setup_client(fake)

@@ -330,18 +330,21 @@ end
 ---@return nil Nothing; the function acts through side effects.
 local function start()
   starting = true
-  jobid = transport.jobstart({ settings.command }, {
+  local spawned, id_or_error = pcall(transport.jobstart, { settings.command }, {
     on_stdout = on_stdout,
     on_exit = on_exit,
     stdout_buffered = false,
   })
-  if type(jobid) ~= 'number' or jobid <= 0 then
-    local failure = fail('mcp_unavailable', 'could not start the MCP server command', true)
+  if not spawned or type(id_or_error) ~= 'number' or id_or_error <= 0 then
+    local detail = spawned and 'could not start the MCP server command'
+      or ('could not start the MCP server: ' .. tostring(id_or_error))
+    local failure = fail('mcp_unavailable', detail, true)
     fail_queue(failure)
     reset_state()
     init_error = failure
     return
   end
+  jobid = id_or_error
   local id = request_id()
   track(id, on_initialized, 'initialize')
   local sent = send({
