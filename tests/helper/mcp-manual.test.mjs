@@ -18,9 +18,11 @@ import { join } from 'node:path';
 import {
   CASES,
   CHECKLIST_VERSION,
+  PLACEHOLDER_COMMAND,
   REPO_ROOT,
   TIERS,
   append_result,
+  command_for_case,
   render_case_buffer,
   select_cases,
 } from '../../scripts/mcp-manual.mjs';
@@ -148,8 +150,8 @@ export default [
         'the case probe mode is exported to the dev session');
       assert.ok(source.includes("['scripts/dev-session.sh']"),
         'the wizard delegates to the dev session');
-      assert.ok(source.includes("'/nonexistent/strudel-mcp'"),
-        'the bad-command case uses a deliberately missing binary');
+      assert.ok(source.includes('command_for_case(testCase, process.env.STRDL_MCP_COMMAND'),
+        'the wizard resolves the command through the pure helper');
       const probe = readFileSync(join(REPO_ROOT, 'tests/integration/mcp_probe.lua'), 'utf8');
       assert.ok(probe.includes("require('strdl.mcp')"),
         'the probe uses the shipped MCP client');
@@ -159,6 +161,27 @@ export default [
         'the probe prints bounded verdict lines for the operator');
       assert.ok(!probe.includes("require('strdl.runtime')"),
         'the probe never starts the audio runtime');
+    },
+  },
+  {
+    name: 'MCP client command resolution keeps inert cases runnable',
+    fn() {
+      const status = CASES.find((item) => item.id === 'M002-inert-setup');
+      const lookup = CASES.find((item) => item.id === 'M003-real-lookup');
+      const bad = CASES.find((item) => item.id === 'M008-bad-command');
+      if (!status || !lookup || !bad) {
+        throw new Error('MCP manual catalog is missing a required case');
+      }
+      assert.equal(command_for_case(status, ''), PLACEHOLDER_COMMAND,
+        'the inert status case runs without a local binary');
+      assert.equal(command_for_case(status, '/real/strudel-mcp'), '/real/strudel-mcp',
+        'the status case still uses a configured path when present');
+      assert.equal(command_for_case(lookup, ''), '',
+        'real calls stay empty without a configured binary');
+      assert.equal(command_for_case(lookup, '/real/strudel-mcp'), '/real/strudel-mcp',
+        'real calls use the configured path');
+      assert.equal(command_for_case(bad, '/real/strudel-mcp'), PLACEHOLDER_COMMAND,
+        'the bad-command case never uses a real path');
     },
   },
   {

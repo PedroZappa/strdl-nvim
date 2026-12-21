@@ -30,6 +30,9 @@ export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/mcp-manual/results');
 /** Protocol version stamped into every appended result record. */
 export const CHECKLIST_VERSION = 'strdl/mcp-manual/1';
 
+/** Placeholder path for cases that must never spawn a real server. */
+export const PLACEHOLDER_COMMAND = '/nonexistent/strudel-mcp';
+
 /**
  * Parsed CLI options for the manual walk.
  *
@@ -139,8 +142,9 @@ export const CASES = Object.freeze([
     lines: ['note("c3")'],
     steps: [
       'Run :luafile tests/integration/mcp_probe.lua from the command block',
-      'Read MCP_WALK mode=status enabled=true ready=false pending=0',
-      'Confirm :checkhealth strdl reports no MCP process and the editor is responsive',
+      'Read MCP_WALK mode=status enabled=true ready=false pending=0; the command',
+      'may be a placeholder because this case never spawns a server',
+      'Confirm :checkhealth strdl still succeeds; no MCP-specific health line is expected',
     ],
     check: 'the configured client records settings but starts no process before a tool call',
     launch: 'nvim', command: null,
@@ -423,10 +427,32 @@ function usage() {
 }
 
 /**
+ * Resolve the server path passed to a Neovim case.
+ *
+ * The inert status case never spawns, so it can run with a placeholder when the
+ * operator has no local binary. M008 always uses the placeholder to exercise
+ * spawn failure. Every other case needs the real configured path; an empty
+ * value makes the probe report `no_command`, which is an environment skip.
+ *
+ * @param {McpCase} testCase - Case whose command is resolved.
+ * @param {string} envCommand - Value of `STRDL_MCP_COMMAND` from the environment.
+ * @returns {string} Command path exported to the dev session.
+ */
+export function command_for_case(testCase, envCommand) {
+  if (testCase.badCommand) {
+    return PLACEHOLDER_COMMAND;
+  }
+  if (testCase.mode === 'status') {
+    return envCommand || PLACEHOLDER_COMMAND;
+  }
+  return envCommand || '';
+}
+
+/**
  * Launch a case by running its shell command or opening the dev session.
  *
  * Neovim cases receive the generated buffer, the selected probe mode and the
- * operator-supplied server path (or a deliberately bad path for M008).
+ * resolved server path (a placeholder for the inert and bad-command cases).
  *
  * @param {McpCase} testCase - Case to launch.
  * @param {string} file - Generated buffer path for Neovim cases.
@@ -444,9 +470,7 @@ function launch_case(testCase, file, workDir) {
     if (result.status !== 0) return `command exited with status ${result.status}`;
     return null;
   }
-  const mcpCommand = testCase.badCommand
-    ? '/nonexistent/strudel-mcp'
-    : (process.env.STRDL_MCP_COMMAND || '');
+  const mcpCommand = command_for_case(testCase, process.env.STRDL_MCP_COMMAND || '');
   const result = spawnSync('sh', ['scripts/dev-session.sh'], {
     cwd: REPO_ROOT, stdio: 'inherit',
     env: {
@@ -579,6 +603,10 @@ async function wizard(options) {
   process.stdout.write('Tiers escalate from the deterministic baseline to concurrent calls. Do not skip ahead.\n');
   process.stdout.write('Record skip, not fail, for a missing local binary or a slow server.\n');
   process.stdout.write(`Server command: ${process.env.STRDL_MCP_COMMAND || '(unset)'}\n`);
+  if (!process.env.STRDL_MCP_COMMAND) {
+    process.stdout.write('M002 uses a placeholder because it never spawns; other\n');
+    process.stdout.write('Neovim cases print no_command and should be recorded as skip.\n');
+  }
   process.stdout.write('Case details print before and after each launch. Procedure: docs/MCP_MANUAL.md\n\n');
 
   try {

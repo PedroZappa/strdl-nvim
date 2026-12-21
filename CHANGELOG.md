@@ -49,6 +49,11 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Verified
 
+- Operator MCP walk (2026-12-21): M001 passed, M002 failed with a note that the
+  output differed from the expected line. Triage found the status probe depends
+  on `STRDL_MCP_COMMAND`; the wizard now uses a placeholder for the inert case
+  and records `no_command` as an environment skip. M002 has not been re-run and
+  no real-binary verdict is claimed.
 - Operator Hydra visual walk (2026-12-21): H001–H003 passed; H004–H008 were
   reported as failures because reserved rows appeared with no visible image.
   No skips were recorded. Investigation found the captured Hydra PNG was fully

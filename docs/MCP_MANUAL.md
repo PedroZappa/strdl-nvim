@@ -42,9 +42,10 @@ at the top of that buffer so they are visible without scrolling.
 
 1. A locally built `strudel-mcp` binary. Building it is a separate, explicit
    operation in the sibling project; neither the wizard nor the gate does it.
-2. `STRDL_MCP_COMMAND` set to that executable's path. An unset path makes
-   Neovim cases print `MCP_WALK mode=setup ok=false reason=no_command`; record
-   `skip`, not `fail`.
+2. `STRDL_MCP_COMMAND` set to that executable's path. An unset path makes real
+   lookup/inspect cases print `MCP_WALK mode=setup ok=false reason=no_command`;
+   record `skip`, not `fail`. M002 uses a placeholder path instead because it
+   never spawns, so the inert-setup case can run without a local binary.
 3. Neovim 0.11+ and the plugin on `runtimepath`, as provided by
    `scripts/dev-session.sh`. No LSP, parser, browser, network or audio device is
    needed for this walk.
@@ -103,12 +104,16 @@ test never reads a human verdict as a pass condition.
   `skip`, not a `fail`.
 - `skip`: state the exact environment limitation in the reason. The agent
   separates environment skips from real failures when reading the log.
+  `MCP_WALK mode=setup ok=false reason=no_command` is an unset
+  `STRDL_MCP_COMMAND`, never a client regression. For M002, the expected line is
+  `mode=status enabled=true ready=false pending=0`; `:checkhealth strdl` only
+  needs to succeed, since it has no MCP-specific health section.
 - `MCP_WALK ... err=mcp_tool_error` means the server answered with a structured
   tool error; check the printed reason before treating it as a client defect.
 - `err=mcp_unavailable` with a valid command usually means the binary could not
   be spawned; check the path and its executable bit.
-- A raw JSON-RPC stack trace, a modal prompt, a changed buffer or a frozen editor
-  is a `fail` regardless of the printed mode.
+- A raw JSON-RPC stack trace, a modal prompt, a changed buffer or a frozen
+  editor is a `fail` regardless of the printed mode.
 
 After a human run, the agent reads the JSONL log, separates environment skips
 from real failures, and records which checks a person actually executed.

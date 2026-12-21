@@ -3649,21 +3649,36 @@ defaults and rejects an enabled client without a command or with a
 non-positive timeout. `tests/ux/onboarding_spec.lua` proves the tutorial lists
 the new commands, so the cheatsheet stays complete.
 
-Verification run on 2026-12-21: `NO_COLOR=1 make verify` passed 956 checks
+Verification run on 2026-12-21: `NO_COLOR=1 make verify` passed 957 checks
 across 63 specs; `docs-check` reported 289 documented files, JavaScript types,
 Markdown width and whitespace were clean, and `git diff --check` was clean.
 Focused `NO_COLOR=1 tests/run.sh tests/unit/mcp_spec.lua` passed both the Lua
 spec and the helper suite. No required gate installed, downloaded or spawned
 `strudel-mcp`.
 
+Required CI at commit `3c19ef7` failed in run `50776157121`: all four required
+jobs reached `md-width-check` and reported `docs/MCP_MANUAL.md:110: 81 columns`.
+The line was reflowed; a local `NO_COLOR=1 make verify` at the fix tree passed
+957 checks across 63 specs with types, docs, width and whitespace clean. A CI
+re-run at the fix commit is still pending.
+
 `docs/MCP_MANUAL.md` owns the opt-in human walk over a locally built server.
 `scripts/mcp-manual.mjs` and `tests/integration/mcp_probe.lua` provide ten
 escalating cases from the deterministic baseline through real lookup and
 inspect, invalid input, spawn failure, `stop()` cleanup and concurrent calls;
-`tests/helper/mcp-manual.test.mjs` contributes eight structural checks over the
-catalog, buffers, filters, result records and terminal-free CLI. The
+`tests/helper/mcp-manual.test.mjs` contributes nine structural checks over the
+catalog, buffers, command resolution, filters, result records and terminal-free
+CLI. The
 `make mcp-manual` target is never part of `check`, `verify` or CI.
 
-Operator status: no walk against a real locally built `strudel-mcp` binary was
-run; this is recorded as a limitation, not a pass. The opt-in wizard remains
-available to a human who has that binary, and the gate does not depend on it.
+Operator walk on 2026-12-21: M001 passed; M002 failed with the note "the output
+didnt match the exected" in
+`tests/fixtures/mcp-manual/results/2026-12-21T09-58-45-752Z.jsonl`. Triage
+showed the status probe prints the expected
+`mode=status enabled=true ready=false pending=0` when a command string is set,
+and `mode=setup ok=false reason=no_command` when `STRDL_MCP_COMMAND` is unset.
+The wizard now resolves a placeholder for the inert status case, warns when the
+variable is unset, and clarifies that `:checkhealth strdl` has no MCP-specific
+line. M002 has not been re-run; no real-binary verdict is claimed. The opt-in
+wizard remains available to a human who has that binary, and the gate does not
+depend on it.

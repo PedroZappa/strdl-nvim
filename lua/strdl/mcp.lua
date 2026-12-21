@@ -105,7 +105,10 @@ local function finish(id, err, result)
   end
   pending[id] = nil
   if entry.timer then
-    transport.timer_stop(entry.timer)
+    -- vim.defer_fn returns a timer object in supported Neovim versions, while
+    -- vim.fn.timer_stop expects a numeric id. Do not let cleanup abort the
+    -- callback; the deferred closure already checks `pending[id]`.
+    pcall(transport.timer_stop, entry.timer)
   end
   entry.callback(err, result)
 end
@@ -121,7 +124,7 @@ local function send(message)
     return false
   end
   local sent = transport.chansend(jobid, encoded .. '\n')
-  return sent == true or sent == 1
+  return sent == true or (type(sent) == 'number' and sent > 0)
 end
 
 --- Deliver an error to every queued request and clear the queue.
@@ -328,7 +331,8 @@ local function start()
     method = 'initialize',
     params = {
       protocolVersion = INIT_PROTOCOL,
-      capabilities = {},
+      -- An empty Lua table encodes as [] rather than {}; MCP requires an object.
+      capabilities = vim.empty_dict(),
       clientInfo = { name = 'strdl.nvim', version = '1' },
     },
   })
