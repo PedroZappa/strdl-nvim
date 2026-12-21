@@ -18,6 +18,9 @@ published on 2026-11-30 at release commit `e330338`.
   once before audio, `:StrdlGo` or visuals unless a package-manager build hook
   already installed the helper. Updated the README, User Manual, Vim help and
   command references.
+- Add the opt-in `make label-eval-manual` wizard and
+  [`LABEL_EVAL_MANUAL.md`](docs/LABEL_EVAL_MANUAL.md) for human verdicts on real
+  labelled-pattern evaluation in Neovim.
 
 ## [1.5.1] - 2026-12-21
 

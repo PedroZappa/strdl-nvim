@@ -107,10 +107,11 @@ set it themselves.
 ## Opt-in interactive checks
 
 The interactive wizards — `make sidebar-manual`, `make visual-matrix`,
-`make scaffold-wizard`, `make source-highlight-wizard`, the widget parity
-walks, and the audio and external-I/O checks — are operator
-checks owned by [TEST_PLAN.md](TEST_PLAN.md) and their `docs/*_MANUAL.md`
-procedures. They record human verdicts locally and never gate CI.
+`make scaffold-wizard`, `make source-highlight-wizard`, `make mcp-manual`,
+`make label-eval-manual`, the widget parity walks, and the audio and
+external-I/O checks — are operator checks owned by
+[TEST_PLAN.md](TEST_PLAN.md) and their `docs/*_MANUAL.md` procedures. They
+record human verdicts locally and never gate CI.
 
 Integration scripts under `tests/integration/` are opt-in
 (`STRDL_REAL_ENGINE`, `STRDL_REAL_LSP`, `STRDL_REAL_TELESCOPE`,

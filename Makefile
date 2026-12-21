@@ -44,7 +44,7 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax shell-check md-width-check check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
-	hydra-visual-manual mcp-manual extmarks-wizard \
+	hydra-visual-manual mcp-manual label-eval-manual extmarks-wizard \
 	multi-call-wizard pianoroll-parity \
 	pitchwheel-parity animate-parity real-scaffold scaffold-wizard source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
@@ -166,6 +166,9 @@ hydra-visual-manual: ## Opt-in human walk of real Hydra inline frames; never par
 
 mcp-manual: ## Opt-in human walk of the real strudel-mcp client; never part of check or verify
 	@node scripts/mcp-manual.mjs --run
+
+label-eval-manual: ## Opt-in human walk of labelled-pattern evaluation; never part of check or verify
+	@node scripts/label-eval-manual.mjs --run
 
 extmarks-wizard: ## Opt-in progressive current-note extmark walk, ending in stress; never part of check or verify
 	@node scripts/extmarks-wizard.mjs --run
