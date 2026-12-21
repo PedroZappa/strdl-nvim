@@ -5,10 +5,11 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
-> `v1.4.0` was published from the R-96 entries on 2026-12-21. `v1.5.0` groups
-> R-108, R-95, R-109, R-110, R-112 and R-113 (visual sources and offline
-> discovery) plus R-115 (opt-in MCP client) and remains untagged. Grouping is
-> owned by `docs/VERSIONING.md`; readiness evidence is in `docs/RELEASE.md`.
+## [1.5.0] - 2026-12-21
+
+> Minor release: visual sources, offline discovery and the opt-in MCP client.
+> Grouping is owned by `docs/VERSIONING.md`; readiness evidence is in
+> `docs/RELEASE.md`. It is prepared on `dev` but not yet tagged or published.
 
 ### Added
 
@@ -27,7 +28,8 @@ published on 2026-11-30 at release commit `e330338`.
   walk for the human-visible boundary: real capture, terminal backend, inline
   placement and refresh, stacking and cleanup, then live redraw. Its catalog
   is gated by deterministic structural specs; the procedure is in
-  `docs/HYDRA_VISUAL_MANUAL.md`. No verdict has been recorded by an agent.
+  `docs/HYDRA_VISUAL_MANUAL.md`. All nine human-visible cases have operator
+  verdicts in `docs/TEST_PLAN.md`.
 - An opt-in `make visual-engine-baseline` check that records frame generation,
   page PNG encoding, local transport, Neovim image update and editor
   responsiveness in idle and active-editing scenarios. It never gates
@@ -44,11 +46,17 @@ published on 2026-11-30 at release commit `e330338`.
 - An opt-in `make mcp-manual` wizard with an escalating ten-case walk over a
   locally built `strudel-mcp` binary: baseline, real lookup, inspect, failure
   and lifecycle, then concurrent calls. Its catalog and terminal-free CLI are
-  gated by deterministic specs; the procedure is in `docs/MCP_MANUAL.md`. No
-  verdict has been recorded by an agent.
+  gated by deterministic specs; the procedure is in `docs/MCP_MANUAL.md`. All
+  ten cases have operator passes in `docs/TEST_PLAN.md`.
 
 ### Verified
 
+- `NO_COLOR=1 make verify` passed 959 checks across 63 specs at the release
+  candidate; documentation coverage, JavaScript types, Markdown width and
+  whitespace were clean. Required CI passed at pre-release commit `f7ca481` in
+  run `50799367971` (all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs;
+  advisory skipped). The candidate commit needs its own CI re-run before
+  tagging.
 - Operator MCP walk (2026-12-21): M001 passed, M002 failed with a note that the
   output differed from the expected line. Triage found the status probe depends
   on `STRDL_MCP_COMMAND`; the wizard now uses a placeholder for the inert case

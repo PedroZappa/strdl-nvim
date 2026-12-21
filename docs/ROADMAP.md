@@ -19,8 +19,8 @@ criteria. It is a living document; completed work is archived.
   [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md),
   [`ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md) and
   [`ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md) hold records closed
-  later in post-v1.0.0 work. Nothing in any archive is reopened by this
-  document.
+  later in post-v1.0.0 work, including R-115. Nothing in any archive is
+  reopened by this document.
 
 Do not move roadmap items into the implementation plan or duplicate roadmap
 detail in `SPEC.md`. Completed items go to `CHANGELOG.md` and
@@ -127,47 +127,8 @@ work above.
 
 ### Active items
 
-#### R-115 — Opt-in MCP intelligence client
-
-- [ ] **Status:** In progress (P1, pulled into `v1.5.0` by operator decision on
-  2026-12-21). Design accepted in
-  [ADR-0064](adr/0064-opt-in-mcp-intelligence-client.md).
-- **Problem:** the sibling `strudel-mcp` stdio server offers authoritative
-  lookup and structural inspection, but Neovim users have no client, and the
-  offline reference cannot depend on an external binary.
-- **Outcome:** a default-off, read-only client for `strudel_lookup` and
-  `strudel_inspect` with Lua API and thin commands, explicit errors and no
-  install, telemetry or gate dependency.
-- **Depends on:** ADR-0023, ADR-0024, ADR-0025, ADR-0026, ADR-0039; a locally
-  configured MCP binary for the opt-in operator walk.
-- **Exit criteria:**
-  - [x] **Agent** — deterministic specs cover handshake, request arguments,
-        line framing, structured results, protocol errors, timeout, exit and
-        stop; config validation and command wrappers are covered too.
-  - [x] **Agent** — the required gate never spawns or installs the Rust binary;
-        `NO_COLOR=1 make verify` passed 959 checks across 63 specs on
-        2026-12-21, recorded in `TEST_PLAN.md`. Required CI passed at `8970b1e`
-        in run `50781245348`.
-  - [x] **Agent** — user-facing docs cover the config keys, commands and the
-        read-only boundary; `SPEC.md`, `PLUGIN_SKELETON.md`, `COMMANDS.md` and
-        `doc/strdl.txt` are updated.
-  - [x] **Operator** — ran the opt-in walk against a locally available
-        `strudel-mcp` binary. All ten cases have recorded passes across two
-        logs in `TEST_PLAN.md`; the last run had 7 pass, 0 fail, 0 skip. The
-        gate does not depend on the walk. Procedure: `docs/MCP_MANUAL.md`.
-- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md),
-  [`0064-opt-in-mcp-intelligence-client.md`](adr/0064-opt-in-mcp-intelligence-client.md).
-
-Remaining sub-items:
-
-- [x] **Agent** — implement `lua/strdl/mcp.lua`, config fields, API aliases and
-      command wrappers with their doc blocks.
-- [x] **Agent** — add `tests/unit/mcp_spec.lua` with an injected fake JSON-RPC
-      transport and run the full gate.
-- [x] **Operator** — run the opt-in walk against a locally available
-      `strudel-mcp` binary; all cases passed, as recorded in `TEST_PLAN.md`.
-- [ ] **Operator** — approve the v1.5.0 release cut after required CI is green
-      at the final code commit.
+None. The only active R-115 item was completed and archived on 2026-12-21;
+see the completed records below.
 
 ## Completed records
 

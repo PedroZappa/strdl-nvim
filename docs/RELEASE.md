@@ -1,16 +1,16 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.4.0` is the current release (minor, I/O and control surfaces),
-tagged at `870eb85` and published as a GitHub release on 2026-12-21. Required
-CI was green at that commit in runs `50766143312` and `50766988816`; the local
-gate passed 933 checks across 62 specs. `v1.3.0` is the previous published
-release (minor, editor and visual stability), tagged at `d5a97c2` on
-2026-12-19. `v1.2.0` is the
-previous published release, tagged at `993436f` on 2026-12-18. `v1.1.1` is a
-patch off `v1.1.0`. `v1.0.1` is tagged at `13af3af`; v0.1.0 is published and
-v0.2.0 is tagged. The local gate and required CI matrix must be green at each
-release commit before tagging. No tag, push or publication is automatic; each
-is an explicit operator approval.
+**Status:** `v1.4.0` is the current published release (minor, I/O and control
+surfaces), tagged at `870eb85` and published on 2026-12-21; required CI was
+green there in runs `50766143312` and `50766988816`. `v1.5.0` is a release
+candidate on `dev`: all grouped work and operator walks are complete, the local
+gate passed 959 checks across 63 specs, and required CI was green at
+pre-release commit `f7ca481` in run `50799367971`. It is not yet merged, tagged
+or published. `v1.3.0` is tagged at `d5a97c2` on 2026-12-19, `v1.2.0` at
+`993436f` on 2026-12-18. `v1.1.1` is a patch off `v1.1.0`. `v1.0.1` is tagged at
+`13af3af`; v0.1.0 is published and v0.2.0 is tagged. The local gate and required
+CI matrix must be green at each release commit before tagging. No tag, push or
+publication is automatic; each is an explicit operator approval.
 
 `v1.0.1` is tagged at release commit `13af3af` and published as a GitHub
 release. Required CI at that commit passed in run `50051505024` (all four
@@ -62,33 +62,28 @@ Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
 
-## Pending release cut (not tagged)
+## Release candidate (not tagged)
 
-Two grouped minor releases are implemented locally but have no tag, push or
-GitHub publication. Grouping is owned by `VERSIONING.md`; this section records
+`v1.5.0` is implemented locally with no tag, push to `main` or GitHub
+publication. Grouping is owned by `VERSIONING.md`; this section records
 readiness evidence only.
 
-- `v1.4.0` — I/O and control surfaces, R-96. Published at `870eb85` on
-  2026-12-21. The documented default-off DAW send path and operator I008 pass
-  are recorded in `TEST_PLAN.md`; R-97, R-100, R-101, R-106 and R-99 are closed
-  as documented limitations or earlier Done work. Required CI passed in runs
-  `50766143312` and `50766988816`.
 - `v1.5.0` — visual sources, offline discovery and MCP lookup: R-108, R-95,
   R-109, R-110, R-112, R-113 and R-115. R-108's PoC and baseline are recorded;
   R-95 has operator verdicts for inline and negative-z background presentation;
   R-109/110/112 add documented opt-in APIs with deterministic specs; R-113
   defers the Strudel 1.4.0 pin refresh by ADR-0063; R-115 adds the default-off,
-  read-only MCP client accepted by ADR-0064 with an injected fake transport.
-  ADR-0060/0061/0062 accept the earlier surfaces.
+  read-only MCP client accepted by ADR-0064, with all ten operator wizard cases
+  passed. ADR-0060/0061/0062 accept the earlier surfaces.
 
 Local deterministic gate: `NO_COLOR=1 make verify` passed 959 checks across 63
 specs with documentation coverage, JavaScript types, Markdown width and
-whitespace clean. Required CI for the MCP additions passed at `8970b1e` in run
-`50781245348` after an earlier width-gate failure at `3c19ef7`; no real-binary
-operator verdict or release artifact is claimed here. Compatibility pins are
-unchanged:
-Neovim 0.11+, ABI 15 parser `2.1.1`, LSP `1.5.0`, helper Strudel packages
-`1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
+whitespace clean. Required CI was green at pre-release commit `f7ca481` in run
+`50799367971` (all four required jobs; advisory skipped), after earlier
+transient and width-gate failures were resolved; CI at the candidate commit is
+still pending. No tag or release artifact is claimed here. Compatibility pins
+are unchanged: Neovim 0.11+, ABI 15 parser `2.1.1`, LSP `1.5.0`, helper Strudel
+packages `1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
 
 ## Compatibility pins
 
@@ -519,3 +514,23 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       release on 2026-12-21. Each Git-mutating step had explicit operator
       approval.
 - [x] `main` HEAD equals the published `v1.4.0` tag at `870eb85`.
+
+### `v1.5.0` release artifacts (candidate)
+
+- [x] R-108, R-95, R-109, R-110, R-112 and R-113 are archived on 2026-12-21;
+      R-115 is archived on 2026-12-21 with all operator wizard verdicts recorded
+      in `TEST_PLAN.md`.
+- [x] `NO_COLOR=1 make verify` green at the release-prep candidate: 959/959
+      checks across 63 specs, 289 documented files, JavaScript types and
+      Markdown width clean, structured health green, `git diff --check` clean.
+- [x] `CHANGELOG.md` has a `1.5.0` section; `VERSIONING.md` records the group
+      and its untagged candidate status.
+- [x] Required CI matrix green at pre-release commit `f7ca481` in run
+      `50799367971` (Linux and macOS, Neovim 0.11 and stable, Node 24; all four
+      required jobs green, advisory skipped).
+- [ ] Required CI matrix green at the candidate commit. Operator action after
+      the candidate commit is pushed.
+- [ ] Merged `dev` into `main`, created annotated tag `v1.5.0` at the merge
+      commit, pushed `main` and the tag, and published the GitHub release. Each
+      Git-mutating step needs its own explicit operator approval.
+- [ ] `main` HEAD equals the published `v1.5.0` tag after publication.

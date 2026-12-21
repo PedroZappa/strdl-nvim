@@ -3717,3 +3717,15 @@ Final operator walk: all ten cases have recorded passes across two logs.
 7 pass, 0 fail, 0 skip and 0 note. No operator verdict is agent-authored, and
 required CI must still be green at the final code commit before the `v1.5.0`
 cut.
+
+## `v1.5.0` release candidate (2026-12-21)
+
+Prepared on `dev` from commit `f7ca481`. `NO_COLOR=1 make verify` passed 959
+checks across 63 specs, with 289 documented files, JavaScript types, Markdown
+width and whitespace clean; `make docs-tags`, `make clean` and `git diff
+--check` also passed. Required CI was green at `f7ca481` in run `50799367971`
+(all four required jobs; advisory skipped). CI at the candidate commit is
+pending, and no merge, tag, push to `main` or publication is claimed.
+Compatibility pins are unchanged: Neovim 0.11+, ABI 15 parser `2.1.1`, LSP
+`1.5.0`, helper Strudel packages `1.3.0` / `1.2.6`, `config_version = 1` and
+protocol `strdl/1`.
