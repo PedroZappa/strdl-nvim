@@ -5,6 +5,11 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-21
+
+> Patch release: LSP compatibility pin refresh. No stable-surface change;
+> `config_version = 1` and protocol `strdl/1` remain unchanged.
+
 ### Changed
 
 - Upgraded the LSP compatibility pin from `strudel-lsp-server@1.5.0` to `1.6.0`

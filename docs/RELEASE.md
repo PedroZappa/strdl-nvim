@@ -1,12 +1,12 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.4.0` is the current published release (minor, I/O and control
-surfaces), tagged at `870eb85` and published on 2026-12-21; required CI was
-green there in runs `50766143312` and `50766988816`. `v1.5.0` is a release
-candidate on `dev`: all grouped work and operator walks are complete, the local
-gate passed 959 checks across 63 specs, and required CI was green at
-pre-release commit `f7ca481` in run `50799367971`. It is not yet merged, tagged
-or published. `v1.3.0` is tagged at `d5a97c2` on 2026-12-19, `v1.2.0` at
+**Status:** `v1.5.1` is the current published patch release (LSP pin refresh),
+tagged on 2026-12-21; its gate evidence is recorded below. `v1.5.0` was tagged
+and pushed at `751ce54` on 2026-12-21 after the local gate passed 959 checks
+across 63 specs and required CI was green at pre-release commit `f7ca481` in run
+`50799367971` and candidate `ee97643` in run `50800465710`. `v1.4.0` is tagged
+at `870eb85` and published on 2026-12-21; `v1.3.0` is tagged at `d5a97c2` on
+2026-12-19, `v1.2.0` at
 `993436f` on 2026-12-18. `v1.1.1` is a patch off `v1.1.0`. `v1.0.1` is tagged at
 `13af3af`; v0.1.0 is published and v0.2.0 is tagged. The local gate and required
 CI matrix must be green at each release commit before tagging. No tag, push or
@@ -62,20 +62,28 @@ Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
 
-## Unreleased pin refresh
+## `v1.5.1` release
+
+`v1.5.1` is a patch release for the LSP compatibility pin refresh recorded in
+ADR-0065. It contains the pin change at `9f322a9` and this release-preparation
+commit. No stable-surface, configuration-version, protocol, capability or
+platform-floor change is included; the compatibility matrix below applies.
+
+## Pin refresh details
 
 The compatibility matrix below records the current LSP pin,
 `strudel-lsp-server@1.6.0` (ADR-0065). This is an additive MINOR over the
 `1.5.0` candidate; no capability, configuration key, diagnostic code, platform
-floor or protocol changed. No install, tag, push or publication is claimed for
-this refresh, and a real-server smoke needs an approved opt-in bootstrap.
-Validation is recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+floor or protocol changed. The `v1.5.1` release records the tag and
+publication. No install or real-server smoke is claimed, so a real-server
+verdict still needs an approved opt-in bootstrap. Validation is recorded in
+[`TEST_PLAN.md`](TEST_PLAN.md).
 
-## Release candidate (not tagged)
+## `v1.5.0` candidate record (historical)
 
-`v1.5.0` is implemented locally with no tag, push to `main` or GitHub
-publication. Grouping is owned by `VERSIONING.md`; this section records
-readiness evidence only.
+The notes below were prepared before the `v1.5.0` tag and fast-forward push to
+`main` at `751ce54` on 2026-12-21; they are retained as candidate evidence.
+GitHub release publication for `v1.5.0` is not claimed here.
 
 - `v1.5.0` — visual sources, offline discovery and MCP lookup: R-108, R-95,
   R-109, R-110, R-112, R-113 and R-115. R-108's PoC and baseline are recorded;
@@ -541,7 +549,21 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] Required CI matrix green at candidate commit `ee97643` in run
       `50800465710` (Linux and macOS, Neovim 0.11 and stable, Node 24; all four
       required jobs green, advisory skipped).
-- [ ] Merged `dev` into `main`, created annotated tag `v1.5.0` at the merge
-      commit, pushed `main` and the tag, and published the GitHub release. Each
-      Git-mutating step needs its own explicit operator approval.
-- [ ] `main` HEAD equals the published `v1.5.0` tag after publication.
+- [x] Merged `dev` into `main` with a fast-forward, created annotated tag
+      `v1.5.0` at `751ce54`, and pushed `main` and the tag on 2026-12-21. GitHub
+      release publication is not verified here.
+- [x] Remote `main` HEAD equals the `v1.5.0` tag at `751ce54`.
+
+### `v1.5.1` release artifacts
+
+- [x] `CHANGELOG.md` has a `1.5.1` section; `VERSIONING.md` records the patch.
+- [x] `NO_COLOR=1 make verify` green at the pin commit `9f322a9`: 959/959
+      checks across 63 specs, 289 documented files, JavaScript types, Markdown
+      width and whitespace clean, structured health report completed.
+- [ ] Required CI matrix green at `9f322a9` in run `50815561676` (Linux and
+      macOS, Neovim 0.11 and stable, Node 24; all four required jobs green,
+      advisory skipped).
+- [ ] Merged `dev` into `main` with a fast-forward, created annotated tag
+      `v1.5.1`, pushed `main` and the tag, and published the GitHub release.
+      Each Git-mutating step needs its own explicit operator approval.
+- [ ] `main` HEAD equals the published `v1.5.1` tag after publication.

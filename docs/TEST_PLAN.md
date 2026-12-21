@@ -3730,7 +3730,7 @@ Compatibility pins are unchanged: Neovim 0.11+, ABI 15 parser `2.1.1`, LSP
 `1.5.0`, helper Strudel packages `1.3.0` / `1.2.6`, `config_version = 1` and
 protocol `strdl/1`.
 
-## LSP pin refresh to `1.6.0` (2026-12-21, unreleased)
+## LSP pin refresh to `1.6.0` (2026-12-21, `v1.5.1`)
 
 ADR-0065 records the upgrade from `strudel-lsp-server@1.5.0` to `1.6.0`.
 Registry evidence: `npm view strudel-lsp-server version` reported `1.6.0`, and
@@ -3747,3 +3747,8 @@ report completed. Health now warns that the locally installed server is
 opt-in bootstrap refresh. No real `1.6.0` server smoke was run and no
 real-server verdict is claimed; `make real-lsp` must be rerun after that
 refresh.
+
+Required CI at the pin commit `9f322a9` ran as `50815561676`: two Linux jobs
+passed and the two macOS jobs were still queued at the time of the release-prep
+draft. The artifact is recorded as released only after all four required jobs
+are green.
