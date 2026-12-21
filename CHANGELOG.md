@@ -59,7 +59,11 @@ published on 2026-11-30 at release commit `e330338`.
   wizard now prints an absolute probe path and the client tolerates libuv timer
   objects. The captured error was a literal placeholder command path that was
   not executable; spawn failures are now converted to `mcp_unavailable` and the
-  wizard preflights the path. M003 has not been re-run by an operator.
+  wizard preflights the path. An operator then confirmed M003–M005 with real
+  hits and a parse tree; M006 failed because an unknown function name is
+  syntactically valid, so the case now uses an unclosed call that produces a
+  real `missing-syntax` diagnostic. The final operator walk recorded passes
+  for all ten cases across two logs, with no failures or skips in the last run.
 - Operator Hydra visual walk (2026-12-21): H001–H003 passed; H004–H008 were
   reported as failures because reserved rows appeared with no visible image.
   No skips were recorded. Investigation found the captured Hydra PNG was fully

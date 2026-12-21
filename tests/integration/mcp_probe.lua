@@ -94,7 +94,9 @@ elseif mode == 'inspect' then
     report_inspect(mode, err, result)
   end)
 elseif mode == 'inspect_invalid' then
-  mcp.inspect({ source = 'notARealFunction("x")' }, function(err, result)
+  -- strudel_inspect is syntax-only: an unknown function name parses cleanly,
+  -- while an unclosed call produces a real parser diagnostic.
+  mcp.inspect({ source = 'note("c3"' }, function(err, result)
     report_inspect(mode, err, result)
   end)
 elseif mode == 'invalid_input' then

@@ -208,14 +208,15 @@ export const CASES = Object.freeze([
   },
   {
     id: 'M006-invalid-source', tier: 'T3', step: 2, complexity: 6,
-    title: 'invalid source reports parse diagnostics without a crash',
+    title: 'malformed source reports parse diagnostics without a crash',
     lines: ['note("c3")'],
     steps: [
       'Run :luafile tests/integration/mcp_probe.lua from the command block',
       'Read MCP_WALK mode=inspect_invalid ok=true with diagnostics>0',
+      'The probe uses an unclosed call; an unknown function name is syntactically valid',
       'Confirm the editor stays responsive and no notice contains raw protocol JSON',
     ],
-    check: 'a real parse failure becomes structured diagnostics, not an exception',
+    check: 'a real syntax error becomes structured diagnostics, not an exception',
     launch: 'nvim', command: null,
     shell_commands: [], nvim_commands: [
       ':luafile tests/integration/mcp_probe.lua',

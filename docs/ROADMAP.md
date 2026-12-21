@@ -151,10 +151,10 @@ work above.
   - [x] **Agent** — user-facing docs cover the config keys, commands and the
         read-only boundary; `SPEC.md`, `PLUGIN_SKELETON.md`, `COMMANDS.md` and
         `doc/strdl.txt` are updated.
-  - [ ] **Operator** — run `make mcp-manual` against a locally available
-        `strudel-mcp` binary and record results, or record an explicit
-        limitation that it was not run; the gate does not depend on it.
-        The procedure is in `docs/MCP_MANUAL.md`.
+  - [x] **Operator** — ran the opt-in walk against a locally available
+        `strudel-mcp` binary. All ten cases have recorded passes across two
+        logs in `TEST_PLAN.md`; the last run had 7 pass, 0 fail, 0 skip. The
+        gate does not depend on the walk. Procedure: `docs/MCP_MANUAL.md`.
 - **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md),
   [`0064-opt-in-mcp-intelligence-client.md`](adr/0064-opt-in-mcp-intelligence-client.md).
 
@@ -164,9 +164,10 @@ Remaining sub-items:
       command wrappers with their doc blocks.
 - [x] **Agent** — add `tests/unit/mcp_spec.lua` with an injected fake JSON-RPC
       transport and run the full gate.
-- [ ] **Operator** — run the opt-in walk against a locally available
-      `strudel-mcp` binary or record the limitation, then approve the v1.5.0
-      release cut.
+- [x] **Operator** — run the opt-in walk against a locally available
+      `strudel-mcp` binary; all cases passed, as recorded in `TEST_PLAN.md`.
+- [ ] **Operator** — approve the v1.5.0 release cut after required CI is green
+      at the final code commit.
 
 ## Completed records
 

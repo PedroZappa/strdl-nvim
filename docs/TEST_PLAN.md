@@ -3695,13 +3695,25 @@ and `fail_pending` called `vim.fn.timer_stop` on the libuv timer object returned
 by `vim.defer_fn`, which raised a Lua callback error on real Neovim. A raw
 JSON-RPC exchange against the locally built server returned real Atlas hits,
 and a headless probe with a waiting event loop completed the same lookup
-successfully. M003 has not been re-run by an operator, so no real-binary verdict
-is claimed for it.
+successfully; M003 was later confirmed by an operator with the real binary.
 
 The operator later captured the exact failure: a literal placeholder path
 `/actual/path/to/strudel-mcp` was used, and Neovim raised `E475 ... not
 executable`, which `jobstart` propagated as an uncaught Lua error. `start()` now
 wraps `jobstart` in `pcall` and reports `mcp_unavailable` with the underlying
 message; a regression case injects a throwing `jobstart`. The wizard also
-preflights `STRDL_MCP_COMMAND` with `test -x` and warns before launching. M003
-still needs an operator run with the real binary path.
+preflights `STRDL_MCP_COMMAND` with `test -x` and warns before launching.
+
+A later operator log
+(`tests/fixtures/mcp-manual/results/2026-12-21T11-28-12-156Z.jsonl`) recorded
+M003–M005 as passed with real Atlas hits and a real parse outcome. M006 failed
+with "diagnostics was 0": the probe used an unknown function name, which is
+syntactically valid for `strudel_inspect`. The case now uses an unclosed call,
+verified against the local server to produce a `missing-syntax` diagnostic.
+
+Final operator walk: all ten cases have recorded passes across two logs.
+`2026-12-21T11-28-12-156Z.jsonl` passed M003–M005;
+`2026-12-21T11-32-35-425Z.jsonl` passed M001, M002 and M006–M010 with
+7 pass, 0 fail, 0 skip and 0 note. No operator verdict is agent-authored, and
+required CI must still be green at the final code commit before the `v1.5.0`
+cut.

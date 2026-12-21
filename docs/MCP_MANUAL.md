@@ -114,6 +114,9 @@ test never reads a human verdict as a pass condition.
   `STRDL_MCP_COMMAND`, never a client regression. For M002, the expected line is
   `mode=status enabled=true ready=false pending=0`; `:checkhealth strdl` only
   needs to succeed, since it has no MCP-specific health section.
+- `M006` uses an unclosed `note("c3"` call. `strudel_inspect` is syntax-only, so
+  an unknown function name produces zero parser diagnostics; that is expected
+  and is not a client failure.
 - `MCP_WALK ... err=mcp_tool_error` means the server answered with a structured
   tool error; check the printed reason before treating it as a client defect.
 - `err=mcp_unavailable` with a valid command usually means the binary could not
