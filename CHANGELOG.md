@@ -73,6 +73,9 @@ published on 2026-11-30 at release commit `e330338`.
   additive `clock` field on the existing helper status response, with nil/null
   unavailable values and no playback or protocol change. `NO_COLOR=1 make
   verify` passed 932 checks across 62 specs; evidence is in `docs/TEST_PLAN.md`.
+- R-113: completed the Strudel 1.4.0 pin study with registry evidence, an
+  impact matrix and ADR-0063 deferring the refresh; no pin, vendored asset or
+  lockfile changed. Evidence is in `docs/STRUDEL_1_4_0_PIN_STUDY.md`.
 - R-96 operator walk: I006, I007 and I008 passed; `I004-osc-loopback` was an
   environment skip (no upstream compatibility). The first walk's I008 fail was
   diagnosed as a wizard-session artifact: the session-only device did not carry

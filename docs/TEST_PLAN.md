@@ -3610,3 +3610,14 @@ exists. `tests/unit/api_spec.lua` checks the callback read, the cached sync
 accessor, reuse of the `status` method, and the no-session snapshot. No real
 browser or network is involved. `NO_COLOR=1 make verify` passed 932 checks
 across 62 specs with docs, types and width gates clean.
+
+## R-113 Strudel 1.4.0 pin study (2026-12-21)
+
+`docs/STRUDEL_1_4_0_PIN_STUDY.md` records registry metadata fetched on
+2026-12-21 for the published 1.4.0 package set, the verified dependency delta,
+an impact matrix and explicit `unverified` markers where no primary release
+notes were retrievable. ADR-0063 records the accepted decision to keep the
+current pins; no install, vendoring, lockfile change or protocol change was
+made. `tests/unit/release_spec.lua` asserts the helper pins are unchanged and
+that the study and defer decision exist. No required gate contacted a network
+or installed anything; the study's registry reads were research-only.

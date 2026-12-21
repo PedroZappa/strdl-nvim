@@ -125,36 +125,6 @@ These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
 
-#### R-113 — Strudel 1.4.0 pin study
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; research only;
-  no upgrade approved).
-- **Problem:** upstream publishes `@strudel/web@1.4.0`, `@strudel/repl@1.4.0`,
-  `@strudel/draw@1.3.0`, `@strudel/hydra@1.3.0` and new packages such as
-  `@strudel/edo`, `@strudel/xen`, `@strudel/csound`, `@strudel/sampler`,
-  `@strudel/gamepad` and `@strudel/motion`. The plugin pins the earlier
-  versions and the behavioral delta could not be verified from primary
-  sources during the ecosystem sweep.
-- **Outcome:** sourced evidence and a documented decision on whether a future
-  opt-in pin refresh is worthwhile; this item itself authorizes no install,
-  vendor refresh or pin change.
-- **Depends on:** [ADR-0021](adr/0021-hydra-local-assets.md),
-  [ADR-0023](adr/0023-opt-in-tooling-bootstrap.md),
-  [ADR-0025](adr/0025-license-and-provenance-audit.md),
-  [ADR-0029](adr/0029-upgrade-language-tooling-pins.md) and explicit approval
-  for any dependency operation.
-- **Exit criteria:**
-  - A research document records authoritative version, license and behavioral
-    evidence and marks anything unverified as such.
-  - An impact matrix lists affected pins, assets, tests, docs and handshake
-    behavior; no pin is changed without a separate approved ADR/decision.
-  - Any proof of concept is opt-in and never part of `make check`,
-    `make verify` or CI; no network or install occurs from `setup()`.
-- **Evidence/owner:**
-  [`runtime-helper/package.json`](../runtime-helper/package.json),
-  [`runtime-helper/package-lock.json`](../runtime-helper/package-lock.json),
-  [`RELEASE.md`](RELEASE.md) compatibility pins, ADR-0025.
-
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
@@ -170,7 +140,7 @@ R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md); R-96,
 closed on 2026-12-20, is in
 [`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-95,
-R-108, R-109, R-110 and R-112, closed on 2026-12-21, are in
+R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md).
 Nothing in any archive is reopened by this document.
 

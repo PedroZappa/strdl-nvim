@@ -43,6 +43,25 @@ test.run('first-release compatibility pins are stable', function()
   test.eq(defaults.runtime.eval.in_flight, 'latest', 'in-flight policy pin')
 end)
 
+test.run('Strudel pin study defers the 1.4.0 refresh', function()
+  local manifest = read(root .. '/runtime-helper/package.json')
+  for _, token in ipairs({
+    '"@strudel/web": "1.3.0"', '"@strudel/repl": "1.3.0"',
+    '"@strudel/draw": "1.2.6"', '"@strudel/hydra": "1.2.6"',
+    '"hydra-synth": "1.4.0"',
+  }) do
+    test.ok(manifest:find(token, 1, true) ~= nil, 'helper pin unchanged: ' .. token)
+  end
+  local study = read(root .. '/docs/STRUDEL_1_4_0_PIN_STUDY.md')
+  test.ok(study:find('Do **not** refresh', 1, true) ~= nil,
+    'study records the defer decision')
+  test.ok(study:find('unverified', 1, true) ~= nil,
+    'study marks unverified behavior explicitly')
+  local adr = read(root .. '/docs/adr/0063-defer-strudel-1-4-0-pin-refresh.md')
+  test.ok(adr:find('Status:** Accepted', 1, true) ~= nil,
+    'defer decision is accepted')
+end)
+
 test.run('release notes record the same pins', function()
   local text = read(root .. '/docs/RELEASE.md')
   for _, token in ipairs({
@@ -208,14 +227,14 @@ test.run('completed roadmap records are archived', function()
     'R-84', 'R-86', 'R-87', 'R-88', 'R-81', 'R-82', 'R-83', 'R-89',
     'R-90', 'R-92', 'R-93', 'R-104', 'R-105', 'R-102', 'R-103', 'R-114',
     'R-79', 'R-94', 'R-97', 'R-99', 'R-100', 'R-101', 'R-106', 'R-111',
-    'R-95', 'R-96', 'R-108', 'R-109', 'R-110', 'R-112',
+    'R-95', 'R-96', 'R-108', 'R-109', 'R-110', 'R-112', 'R-113',
   }) do
     test.ok(archive:find('#### ' .. id .. ' ', 1, true) ~= nil, id .. ' is archived')
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,
       id .. ' is not a live roadmap item')
   end
   for _, id in ipairs({
-    'R-91', 'R-113',
+    'R-91',
   }) do
     test.ok(roadmap:find('#### ' .. id .. ' ', 1, true) ~= nil,
       id .. ' remains outstanding or deferred')

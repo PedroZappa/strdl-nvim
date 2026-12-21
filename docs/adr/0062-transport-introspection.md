@@ -1,6 +1,7 @@
 # ADR-0062: Read-only transport and clock introspection
 
-- **Status:** Accepted (2026-12-21). Authorizes the R-112 additive read-only API.
+- **Status:** Accepted (2026-12-21). Authorizes the R-112 additive read-only
+  API.
 - **Date:** 2026-12-21
 - **Relates to:** [ADR-0013](0013-versioned-helper-protocol.md),
   [ADR-0024](0024-v1-api-stability.md),

@@ -64,3 +64,4 @@
 | [0060](0060-hydra-background-presentation.md) | Opt-in Hydra full-window background presentation | Accepted (2026-12-21); amends 0041 background clause only |
 | [0061](0061-mini-node-evaluation.md) | Mini-notation node evaluation scope | Accepted (2026-12-21) |
 | [0062](0062-transport-introspection.md) | Read-only transport and clock introspection | Accepted (2026-12-21) |
+| [0063](0063-defer-strudel-1-4-0-pin-refresh.md) | Defer the Strudel 1.4.0 pin refresh | Accepted (2026-12-21) |
