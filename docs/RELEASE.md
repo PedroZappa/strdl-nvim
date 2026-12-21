@@ -273,8 +273,8 @@ operator result.
   `LICENSE` files exist and provide the exact `@strudel` pins and provenance.
 - The formal AGPL-3.0 license and provenance audit is complete in
   [ADR-0025](adr/0025-license-and-provenance-audit.md); every vendored package
-  keeps its upstream `LICENSE`. `strudel-atlas` is excluded until it declares a
-  license. Privacy and security boundaries are recorded in
+  keeps its upstream `LICENSE`. `strudel-atlas` is AGPL-3.0-or-later but is not
+  vendored. Privacy and security boundaries are recorded in
   [ADR-0026](adr/0026-privacy-and-security-boundaries.md).
 
 ## Known limitations

@@ -20,7 +20,8 @@ deliberately
 avoids post-v1 capabilities (ADR-0029). `@strudel/reference@1.2.2` is a static,
 headless dataset of Strudel functions with descriptions, parameters, synonyms,
 examples, and source locations. It is AGPL-3.0-or-later and ships a `LICENSE`.
-Unlike `strudel-atlas`, its redistribution rights are documented (ADR-0025).
+Both this dataset and `strudel-atlas` have documented AGPL-3.0-or-later
+licenses (ADR-0025); the atlas is still not vendored.
 
 The dataset mixes entries from several packages, including CodeMirror-only
 functions and `superdirtOnly` controls. It is 551,695 bytes in the published
@@ -144,8 +145,9 @@ added. User docs state that these names have no `gd` definition target.
   surface and hover latency for static data.
 - **Hand-write docs in Lua:** rejected — drifts from upstream formulas and
   duplicates an authoritative published dataset.
-- **Vendor `strudel-atlas` instead:** rejected — no license declaration
-  (ADR-0025, R-32).
+- **Vendor `strudel-atlas` instead:** rejected — it is licensed
+  AGPL-3.0-or-later but is still not vendored; the published
+  `@strudel/reference` dataset is the canonical offline source (ADR-0025, R-32).
 
 ## Consequences
 

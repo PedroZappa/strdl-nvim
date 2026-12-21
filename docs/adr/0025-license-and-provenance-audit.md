@@ -8,17 +8,17 @@
 - **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md)
   (pins advanced to `1.4.0` / `2.1.1`),
   [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser
-  `2.1.1`; both keep AGPL-3.0-only per npm metadata, so license provenance is
-  unchanged)
+  `2.1.1`; both keep AGPL-3.0-or-later per npm metadata, so license provenance
+  is unchanged)
 
 ## Context
 
 `SPEC.md` carried an open blocker: AGPL compatibility of bundled helper packages
 still needed verification. Before calling the next release `v1.0.0`, every
 vendored or installed artifact must have a known license, preserve its license
-text, and be compatible with this project's AGPL-3.0 license. `strudel-atlas`
-has no LICENSE file and no `license` field in its crate manifest, so its data
-cannot be treated as licensed for redistribution.
+text, and be compatible with this project's AGPL-3.0-or-later license.
+`strudel-atlas` is declared AGPL-3.0-or-later; its data is still not vendored
+into this repository.
 
 ## Decision
 
@@ -35,10 +35,10 @@ The audited inventory is:
 | `@strudel/hydra` | 1.2.6 | AGPL-3.0-or-later | Vendored ESM + `LICENSE` |
 | `hydra-synth` | 1.4.0 | AGPL-3.0 (`LICENSE` text) | Vendored dist + `LICENSE` |
 | `playwright-core` | 1.65.1 from lockfile | Apache-2.0 | Optional npm dependency, not vendored into `public/vendor` |
-| `strudel-lsp-server` | 1.2.1 | AGPL-3.0-only | npm artifact; separate stdio process; not vendored |
-| `tree-sitter-strudel` | 2.1.0 | AGPL-3.0-only | npm artifact; locally built parser; grammar not vendored |
-| `strudel-formatter` | 0.1.0 | AGPL-3.0-only | Transitive npm dependency of the server |
-| `strudel-atlas` | 0.1.0 local | **No license declaration** | Excluded; no data vendored |
+| `strudel-lsp-server` | 1.2.1 | AGPL-3.0-or-later | npm artifact; separate stdio process; not vendored |
+| `tree-sitter-strudel` | 2.1.0 | AGPL-3.0-or-later | npm artifact; locally built parser; grammar not vendored |
+| `strudel-formatter` | 0.1.0 | AGPL-3.0-or-later | Transitive npm dependency of the server |
+| `strudel-atlas` | 0.1.0 local | AGPL-3.0-or-later | Not vendored; no atlas data in this repository |
 
 Compatibility conclusion: the vendored AGPL packages and AGPL-3.0 project are
 compatible when upstream copyright and license texts are preserved, which the
@@ -54,10 +54,9 @@ scripts/build-reference.mjs` (ADR-0039). The original published
 `@strudel/reference@1.2.2` ESM artifact and its `LICENSE` remain vendored. No
 source is copied into Lua.
 
-`strudel-atlas` remains excluded from distribution until its license is
-resolved.
-No atlas data is copied into this repository, and hover/completion continue to
-come from the LSP.
+`strudel-atlas` is AGPL-3.0-or-later, but no atlas data is copied into this
+repository; hover/completion continue to come from the LSP. The earlier
+"no license declaration" blocker is therefore resolved without vendoring.
 
 ## Consequences
 

@@ -11,7 +11,7 @@
 
 ## Context
 
-The sibling `strudel-mcp` project is an AGPL-3.0-only Rust stdio server that
+The sibling `strudel-mcp` project is an AGPL-3.0-or-later Rust stdio server that
 exposes Strudel documentation lookup and structural source inspection through
 newline-delimited JSON-RPC 2.0. The plugin already has a deterministic offline
 reference (ADR-0039), so this server is additional opt-in intelligence, not a
@@ -42,8 +42,8 @@ Lookup and inspection are read-only and map to existing domain types in the
 server, so they deliver value without a buffer-write consent boundary. Keeping
 the client off until first use preserves cheap, side-effect-free `setup()` and
 ADR-0023 provisioning rules. Invoking an external binary avoids vendoring its
-AGPL-3.0-only code; the plugin remains AGPL-3.0-or-later and no source is copied
-across the boundary.
+AGPL-3.0-or-later code; the plugin remains AGPL-3.0-or-later and no source is
+copied across the boundary.
 
 ## Alternatives
 

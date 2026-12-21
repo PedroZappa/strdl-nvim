@@ -1362,8 +1362,8 @@ opt-in external I/O, and no grammar or parser vendoring.
 
 - **Naming/licensing:** Decision made: this project is `strdl.nvim`, avoiding
   the existing `gruvw/strudel.nvim` and Strudel's unofficial-name guidance.
-  Still verify AGPL-3.0 compatibility before publishing and do not imply
-  official endorsement.
+  Still verify AGPL-3.0-or-later compatibility before publishing and do not
+  imply official endorsement.
 - **Headless engine internals:** controlling Strudel through a bundled page and
   `window.strudelMirror` depends on browser/page internals that may change.
   Health checks and version pins are essential.
@@ -1434,9 +1434,10 @@ opt-in external I/O, and no grammar or parser vendoring.
 - **Latency numbers are advisory:** server benchmarks are not editor latency
   guarantees; only `strdl.perf()` measurements should be presented as plugin
   budgets.
-- **Licensing check:** AGPL-3.0 compatibility for bundled helper packages was
-  audited in [ADR-0025](docs/adr/0025-license-and-provenance-audit.md).
-  `strudel-atlas` remains excluded until a license is declared.
+- **Licensing check:** AGPL-3.0-or-later compatibility for bundled helper
+  packages was audited in
+  [ADR-0025](docs/adr/0025-license-and-provenance-audit.md).
+  `strudel-atlas` is licensed AGPL-3.0-or-later.
 
 ## Sources
 

@@ -53,3 +53,6 @@ tests/fixtures/visual-matrix/ordered/
 
 # Local response logs written by every manual-testing wizard
 tests/fixtures/**/results/
+
+# Machine-specific OpenCode MCP configuration
+opencode.json

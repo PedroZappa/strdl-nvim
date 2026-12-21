@@ -27,8 +27,8 @@ The release expands the generated language database to the full pinned Strudel
 1.2.6 Pattern method inventory across all fifteen method-registering packages,
 adds hover documentation for inline visualizer variants, and rebalances
 completion internals. The server still declares `tree-sitter-strudel@2.1.1`,
-`strudel-formatter@0.1.0`, Node `^24 || ^26`, npm `>=11 <12`, and AGPL-3.0-only;
-no new runtime dependency enters the plugin.
+`strudel-formatter@0.1.0`, Node `^24 || ^26`, npm `>=11 <12`, and
+AGPL-3.0-or-later; no new runtime dependency enters the plugin.
 
 ## Decision
 

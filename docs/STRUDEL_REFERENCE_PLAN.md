@@ -36,7 +36,7 @@ or visual changes, and no new required dependency in `setup()` or the test gate.
 | ADR-0032 | Provider-based editor engine, namespace ownership | Accepted dependency |
 | ADR-0013 | `strdl/1` additive contract | Unchanged — no protocol work |
 | R-39–R-44, R-54–R-58 | Inline parity baseline | Completed; not reopened |
-| R-32 (Atlas) | Excluded: no license declaration | Not reopened |
+| R-32 (Atlas) | License resolved as AGPL-3.0-or-later; not vendored | Not reopened |
 
 ## Phase 0 — Evidence and approval
 

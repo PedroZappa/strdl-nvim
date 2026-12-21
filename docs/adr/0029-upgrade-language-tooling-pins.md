@@ -32,7 +32,7 @@ additive and compatible with the plugin's frozen contract:
   property identifier instead of the whole member expression, with an explicit
   `(#set! priority 110)`. This subsumes the local priority tweak shipped with
   the 2.1.0 query. `locals.scm` is byte-identical upstream.
-- Both packages remain AGPL-3.0-only, so ADR-0025's license finding is
+- Both packages remain AGPL-3.0-or-later, so ADR-0025's license finding is
   unchanged.
 
 ## Decision

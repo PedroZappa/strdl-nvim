@@ -21,7 +21,7 @@ state on 2026-12-03:
 | `strudel-lsp-server` | `1.2.1` | Documentation-only patch over `1.2.0`; no capability, configuration-key, diagnostic-code, dependency, platform, or Strudel-snapshot change. `1.2.0` added formatter-backed formatting and the `2.1.0` parser pin. |
 | `tree-sitter-strudel` | `2.1.0` | ABI 15 retained; adds mini-notation CST nodes and seven new `@mini.*` captures plus `(mini_number)`. |
 | `strudel-formatter` | `0.1.0` | Library only; consumed indirectly through the LSP server. |
-| `strudel-atlas` | unpublished (`0.1.0` locally) | Rust crate and exported JSON; not on npm or crates.io, and no LICENSE file in the checkout. |
+| `strudel-atlas` | unpublished (`0.1.0` locally) | Rust crate and exported JSON; not on npm or crates.io. Its upstream license is AGPL-3.0-or-later (ADR-0025); no atlas data is vendored. |
 
 The plugin has no direct code path to the formatter or atlas. Keeping the old
 pins would leave the plugin on artifacts that no longer match the available

@@ -115,8 +115,8 @@ These remain out of scope and require an explicit decision to reopen:
   [ADR-0041](adr/0041-image-only-inline-visuals.md), archived R-71. The
   renderer-free core from ADR-0042 has no presentation adapter.
 - Vendoring Strudel samples — network sample maps are accepted under
-  [ADR-0031](adr/0031-network-sample-maps.md); `strudel-atlas` stays excluded
-  until its license is resolved
+  [ADR-0031](adr/0031-network-sample-maps.md); `strudel-atlas` is
+  AGPL-3.0-or-later but remains unvendored
   ([ADR-0025](adr/0025-license-and-provenance-audit.md)).
 
 ## Post-v1.0.0 work

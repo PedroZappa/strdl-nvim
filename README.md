@@ -210,6 +210,6 @@ was renamed. Upgrade notes — pins, bootstrap refresh, and rollback — are in
 
 ## License
 
-AGPL-3.0. See [`LICENSE`](LICENSE). Bundled helper package licenses are audited
-in [ADR-0025](docs/adr/0025-license-and-provenance-audit.md);
-`strudel-atlas` is not redistributed here.
+AGPL-3.0-or-later. See [`LICENSE`](LICENSE). Bundled helper package licenses
+are audited in [ADR-0025](docs/adr/0025-license-and-provenance-audit.md);
+`strudel-atlas` is AGPL-3.0-or-later and is not redistributed here.
