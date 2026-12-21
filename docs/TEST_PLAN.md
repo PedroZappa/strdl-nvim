@@ -3748,7 +3748,9 @@ opt-in bootstrap refresh. No real `1.6.0` server smoke was run and no
 real-server verdict is claimed; `make real-lsp` must be rerun after that
 refresh.
 
-Required CI at the pin commit `9f322a9` ran as `50815561676`: two Linux jobs
-passed and the two macOS jobs were still queued at the time of the release-prep
-draft. The artifact is recorded as released only after all four required jobs
-are green.
+Required CI at the release-prep commit `e7cd45b` ran as `50816831645`: after
+the first macOS jobs were cancelled around the runner timeout and an approved
+rerun, all four required jobs passed (Linux and macOS, Neovim 0.11 and stable,
+Node 24; advisory skipped). The earlier run `50815561676` at the pin commit
+`9f322a9` is superseded: its macOS jobs were cancelled when the newer run
+started.

@@ -65,9 +65,10 @@ guide, and release artifact checklist for the version being cut.
 ## `v1.5.1` release
 
 `v1.5.1` is a patch release for the LSP compatibility pin refresh recorded in
-ADR-0065. It contains the pin change at `9f322a9` and this release-preparation
-commit. No stable-surface, configuration-version, protocol, capability or
-platform-floor change is included; the compatibility matrix below applies.
+ADR-0065. It contains the pin change at `9f322a9` and the release-preparation
+commit `e7cd45b`, with required CI green at the latter. No stable-surface,
+configuration-version, protocol, capability or platform-floor change is
+included; the compatibility matrix below applies.
 
 ## Pin refresh details
 
@@ -560,9 +561,9 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] `NO_COLOR=1 make verify` green at the pin commit `9f322a9`: 959/959
       checks across 63 specs, 289 documented files, JavaScript types, Markdown
       width and whitespace clean, structured health report completed.
-- [ ] Required CI matrix green at `9f322a9` in run `50815561676` (Linux and
+- [x] Required CI matrix green at `e7cd45b` in run `50816831645` (Linux and
       macOS, Neovim 0.11 and stable, Node 24; all four required jobs green,
-      advisory skipped).
+      advisory skipped after an approved rerun of the cancelled macOS jobs).
 - [ ] Merged `dev` into `main` with a fast-forward, created annotated tag
       `v1.5.1`, pushed `main` and the tag, and published the GitHub release.
       Each Git-mutating step needs its own explicit operator approval.
