@@ -54,9 +54,9 @@ published on 2026-11-30 at release commit `e330338`.
 - `NO_COLOR=1 make verify` passed 959 checks across 63 specs at the release
   candidate; documentation coverage, JavaScript types, Markdown width and
   whitespace were clean. Required CI passed at pre-release commit `f7ca481` in
-  run `50799367971` (all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs;
-  advisory skipped). The candidate commit needs its own CI re-run before
-  tagging.
+  run `50799367971`, and at the candidate commit `ee97643` in run `50800465710`
+  (all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs; advisory skipped).
+  No tag or publication is claimed yet.
 - Operator MCP walk (2026-12-21): M001 passed, M002 failed with a note that the
   output differed from the expected line. Triage found the status probe depends
   on `STRDL_MCP_COMMAND`; the wizard now uses a placeholder for the inert case

@@ -79,9 +79,10 @@ readiness evidence only.
 Local deterministic gate: `NO_COLOR=1 make verify` passed 959 checks across 63
 specs with documentation coverage, JavaScript types, Markdown width and
 whitespace clean. Required CI was green at pre-release commit `f7ca481` in run
-`50799367971` (all four required jobs; advisory skipped), after earlier
-transient and width-gate failures were resolved; CI at the candidate commit is
-still pending. No tag or release artifact is claimed here. Compatibility pins
+`50799367971` and at candidate commit `ee97643` in run `50800465710` (all four
+required jobs; advisory skipped), after earlier transient and width-gate
+failures were resolved. No tag or release artifact is claimed here.
+Compatibility pins
 are unchanged: Neovim 0.11+, ABI 15 parser `2.1.1`, LSP `1.5.0`, helper Strudel
 packages `1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
 
@@ -528,8 +529,9 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] Required CI matrix green at pre-release commit `f7ca481` in run
       `50799367971` (Linux and macOS, Neovim 0.11 and stable, Node 24; all four
       required jobs green, advisory skipped).
-- [ ] Required CI matrix green at the candidate commit. Operator action after
-      the candidate commit is pushed.
+- [x] Required CI matrix green at candidate commit `ee97643` in run
+      `50800465710` (Linux and macOS, Neovim 0.11 and stable, Node 24; all four
+      required jobs green, advisory skipped).
 - [ ] Merged `dev` into `main`, created annotated tag `v1.5.0` at the merge
       commit, pushed `main` and the tag, and published the GitHub release. Each
       Git-mutating step needs its own explicit operator approval.
