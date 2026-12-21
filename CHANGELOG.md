@@ -7,6 +7,19 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- An opt-in helper bridge that turns a real Hydra `visual_frame` into a bounded
+  local-path `visual_image` event (R-108). It is off by default, adds no config
+  key, config version, dependency or package boundary, and never sends pixel
+  bytes over `strdl/1`. A Neovim Hydra source and command surface remain R-95.
+- An opt-in `make hydra-visual-manual` wizard with an escalating eight-case
+  walk for the human-visible boundary: real capture, terminal backend, inline
+  placement and refresh, stacking and cleanup, then live redraw. Its catalog
+  is gated by deterministic structural specs; the procedure is in
+  `docs/HYDRA_VISUAL_MANUAL.md`. No verdict has been recorded by an agent.
+- An opt-in `make visual-engine-baseline` check that records frame generation,
+  page PNG encoding, local transport, Neovim image update and editor
+  responsiveness in idle and active-editing scenarios. It never gates
+  `make check`, `make verify` or CI.
 - A documented, default-off DAW send path in `USER_MANUAL.md` section 10.2 and
   `RELEASE.md`, using the existing `audio_device_name` picker and
   `multi_channel_orbits` knob, plus the opt-in `make external-io-manual` tier
@@ -16,6 +29,24 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Verified
 
+- Operator Hydra visual walk (2026-12-21): H001–H003 passed; H004–H008 were
+  reported as failures because reserved rows appeared with no visible image.
+  No skips were recorded. Investigation found the captured Hydra PNG was fully
+  transparent: `vim.ui.img` had accepted it, but there were no pixels to draw.
+  The hidden page now captures across animation frames and rejects transparent
+  reads, the baseline evaluates `initHydra` before timing, and both opt-in
+  checks assert visible pixels. A later operator walk passed H001–H006 and H008;
+  H007 alone failed because the image did not follow a line inserted above it.
+  A deterministic replay showed the anchoring path repositions correctly, and a
+  focused rerun with a probe-driven insertion above the anchor passed H001 and
+  H007, superseding that failure. Across the third and fourth walks a person has
+  now passed all eight human-visible cases. Evidence is in `docs/TEST_PLAN.md`.
+- R-108: `make real-engine-hydra` bridged a visible 160x90 Hydra frame to a
+  bounded local `visual_image`; `make visual-engine-baseline` recorded median
+  generation 133.00 ms (8 fps cadence), page encoding 0.10 ms, transport 0.14 ms
+  and Neovim image update 0.05/0.06 ms in idle/editing scenarios, with no missed
+  timer ticks. `NO_COLOR=1 make verify` passed 918 checks across 61 specs;
+  evidence is in `docs/TEST_PLAN.md`.
 - R-96 operator walk: I006, I007 and I008 passed; `I004-osc-loopback` was an
   environment skip (no upstream compatibility). The first walk's I008 fail was
   diagnosed as a wizard-session artifact: the session-only device did not carry

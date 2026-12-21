@@ -169,11 +169,24 @@ Neovim. This is R-95.
 - [x] This research document is accepted and linked from R-108 (2026-12-18).
 - [x] ADR-0057, ADR-0058 and ADR-0059 are Accepted by explicit operator
   decision (2026-12-18).
-- A minimal proof of concept captures a real Hydra canvas frame from the
+- [x] A minimal proof of concept captures a real Hydra canvas frame from the
   existing hidden page and emits a bounded `visual_image` event; no new
-  dependency or package boundary is introduced.
-- A local performance baseline records frame generation, PNG encoding,
+  dependency or package boundary is introduced. Verified 2026-12-21 by
+  `make real-engine-hydra` through the opt-in dispatcher seam.
+- [x] A local performance baseline records frame generation, PNG encoding,
   transport, Neovim image update and editor responsiveness in idle and active
-  editing scenarios.
-- No required gate, `setup()`, CI or test installs a browser, contacts a
-  network, or opens a visible window.
+  editing scenarios. Verified 2026-12-21 by `make visual-engine-baseline`;
+  results are in [`TEST_PLAN.md`](TEST_PLAN.md).
+- [x] No required gate, `setup()`, CI or test installs a browser, contacts a
+  network, or opens a visible window. `NO_COLOR=1 make verify` stayed green
+  with 918 checks across 61 specs on 2026-12-21.
+
+R-108 is complete as validation only. It does not add a Neovim Hydra source,
+a config key or a command; R-95 owns that implementation.
+
+A follow-up on 2026-12-21 confirmed technical risk 4 in practice: an
+out-of-frame
+WebGL read produced a structurally valid but fully transparent Hydra PNG. The
+hidden page now retries capture across animation frames and rejects transparent
+reads, and the opt-in checks assert visible pixels. This corrected the evidence
+behind the proof of concept; see [`TEST_PLAN.md`](TEST_PLAN.md).

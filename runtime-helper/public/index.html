@@ -70,32 +70,83 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       return candidates.find((canvas) => canvas.width > 0 && canvas.height > 0) ?? null;
     }
 
-    function captureFrame(payload = {}) {
+    // Capture the current pixels of a canvas, optionally scaled down. This is
+    // called synchronously for 2D painter canvases and inside an animation
+    // frame for Hydra's WebGL canvas.
+    function captureNow(canvas, payload = {}, options = {}) {
+      const requireVisible = options.requireVisible === true;
+      const max_width = Number(payload.max_width);
+      const max_height = Number(payload.max_height);
+      let width = canvas.width;
+      let height = canvas.height;
+      if (Number.isFinite(max_width) && max_width > 0
+        && Number.isFinite(max_height) && max_height > 0
+        && (width > max_width || height > max_height)) {
+        const scale = Math.min(max_width / width, max_height / height);
+        width = Math.max(1, Math.floor(width * scale));
+        height = Math.max(1, Math.floor(height * scale));
+      }
+      let target = canvas;
+      let context = null;
+      if (requireVisible || width !== canvas.width || height !== canvas.height) {
+        target = document.createElement('canvas');
+        target.width = width;
+        target.height = height;
+        context = target.getContext('2d');
+        if (!context) {
+          return null;
+        }
+        context.drawImage(canvas, 0, 0, width, height);
+      }
+      if (requireVisible && context) {
+        const pixels = context.getImageData(0, 0, width, height).data;
+        let visible = false;
+        for (let index = 3; index < pixels.length; index += 4) {
+          if (pixels[index] !== 0) {
+            visible = true;
+            break;
+          }
+        }
+        if (!visible) {
+          return null;
+        }
+      }
+      try {
+        return { data_url: target.toDataURL('image/png'), width, height };
+      } catch {
+        return null;
+      }
+    }
+
+    async function captureFrame(payload = {}) {
       const canvas = findVisualCanvas(payload.source, payload.view);
       if (!canvas || typeof canvas.toDataURL !== 'function') {
         return null;
       }
-      let target = canvas;
-      const max_width = Number(payload.max_width);
-      const max_height = Number(payload.max_height);
-      if (Number.isFinite(max_width) && max_width > 0
-        && Number.isFinite(max_height) && max_height > 0
-        && (canvas.width > max_width || canvas.height > max_height)) {
-        const scale = Math.min(max_width / canvas.width, max_height / canvas.height);
-        target = document.createElement('canvas');
-        target.width = Math.max(1, Math.floor(canvas.width * scale));
-        target.height = Math.max(1, Math.floor(canvas.height * scale));
-        const context = target.getContext('2d');
-        if (!context) {
-          return null;
-        }
-        context.drawImage(canvas, 0, 0, target.width, target.height);
+      if (canvas.dataset.strdlSource !== 'hydra') {
+        return captureNow(canvas, payload);
       }
-      try {
-        return { data_url: target.toDataURL('image/png'), width: target.width, height: target.height };
-      } catch {
-        return null;
-      }
+      // Hydra does not set preserveDrawingBuffer. Reading outside its render
+      // loop yields a transparent PNG, and frame ordering is not guaranteed.
+      // Retry on successive animation frames until pixels are actually there.
+      return await new Promise((resolve) => {
+        let attempts = 0;
+        const tick = () => {
+          const result = captureNow(canvas, payload, { requireVisible: true });
+          if (result) {
+            resolve(result);
+            return;
+          }
+          attempts += 1;
+          if (attempts >= 8) {
+            resolve(null);
+            return;
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        setTimeout(() => resolve(null), 2000);
+      });
     }
 
     // Renders the pinned painter on a real offscreen 2D canvas. No DOM widget

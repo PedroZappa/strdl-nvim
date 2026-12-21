@@ -93,6 +93,12 @@ test.run('hidden page loads Hydra without any external fetch', function()
     'upstream clearHydra is exposed to evaluated patterns')
   test.ok(page:find("canvas.dataset.strdlSource = 'hydra'", 1, true) ~= nil,
     'Hydra canvas is tagged for source-aware capture')
+  test.ok(page:find("canvas.dataset.strdlSource ~= 'hydra'", 1, true) ~= nil,
+    'Hydra capture is distinguished from 2D painter capture')
+  test.ok(page:find('requestAnimationFrame(tick)', 1, true) ~= nil,
+    'Hydra capture retries across animation frames')
+  test.ok(page:find('captureNow(canvas, payload, { requireVisible: true })', 1, true) ~= nil,
+    'a transparent WebGL read is rejected instead of emitted')
   test.ok(page:find('unpkg', 1, true) == nil,
     'hidden page contains no external CDN reference')
 end)
@@ -107,8 +113,33 @@ test.run('real Hydra capture check is opt-in and network-free', function()
     'real Hydra check starts a hydra visual')
   test.ok(script:find("89504e470d0a1a0a", 1, true) ~= nil,
     'real Hydra check asserts a PNG payload')
+  test.ok(script:find('hydra_visual_image: true', 1, true) ~= nil,
+    'real Hydra check opts into the visual_image bridge')
+  test.ok(script:find("'visual_image'", 1, true) ~= nil,
+    'real Hydra check asserts a bridged visual_image event')
+  test.ok(script:find('local PNG path', 1, true) ~= nil,
+    'real Hydra check asserts a bounded local PNG path')
+  test.ok(script:find('STRDL_HYDRA_FRAME_DIR', 1, true) ~= nil,
+    'real Hydra check can save real frames for the opt-in visual walk')
+  test.ok(script:find('manifest.json', 1, true) ~= nil,
+    'real Hydra check writes a frame manifest for the visual walk')
+  test.ok(script:find('pngHasVisiblePixels', 1, true) ~= nil,
+    'real Hydra check rejects a fully transparent frame')
 
   local makefile = read(root .. '/Makefile')
   test.ok(makefile:find('real-engine-hydra:', 1, true) ~= nil,
     'Makefile exposes the opt-in Hydra check')
+end)
+
+test.run('visual engine baseline captures a real Hydra pattern', function()
+  local script = read(root .. '/tests/integration/visual_engine_baseline.mjs')
+  test.ok(script:find('initHydra({ detectAudio: false })', 1, true) ~= nil,
+    'baseline initialises Hydra before capturing frames')
+  test.ok(script:find('osc(10, 0.1, 1.2).out(o0)', 1, true) ~= nil,
+    'baseline evaluates a visible Hydra pattern')
+  test.ok(script:find('pngHasVisiblePixels', 1, true) ~= nil,
+    'baseline rejects fully transparent frames')
+  local makefile = read(root .. '/Makefile')
+  test.ok(makefile:find('visual-engine-baseline:', 1, true) ~= nil,
+    'Makefile exposes the opt-in baseline')
 end)

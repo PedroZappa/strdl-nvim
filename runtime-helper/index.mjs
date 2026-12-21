@@ -158,6 +158,9 @@
  *   MIDI peer.
  * @property {Record<string, unknown>} [strudelPackages] - Version overrides.
  * @property {Callable} [chromiumVersionResolver] - Version resolver override.
+ * @property {boolean} [hydra_visual_image] - Opt-in PoC seam: bridge real
+ *   Hydra `visual_frame` events to local-path `visual_image` events.
+ * @property {string} [visual_image_dir] - Test seam for the bridged PNG path.
  */
 
 /**
@@ -199,6 +202,7 @@ import { createBrowser, resolveChromiumVersion } from './browser.mjs';
 import { createEngine } from './engine.mjs';
 import { attachPageEvents, emitLog } from './events.mjs';
 import { createVisualController, visualCapabilities } from './visuals.mjs';
+import { emitVisualImage } from './visual_image.mjs';
 import { createMetrics } from './metrics.mjs';
 import { createEventLog, createExporter } from './export.mjs';
 import { createOscController } from './osc.mjs';
@@ -441,7 +445,10 @@ export function createDispatcher(options = {}) {
    * Record an envelope in the event log and forward it to the raw sink.
    *
    * Visual frame events are additionally timed and recorded in metrics; the
-   * timing is finalised even when the sink throws, which then propagates.
+   * timing is finalised even when the sink throws, which then propagates. With
+   * the opt-in `hydra_visual_image` seam, real Hydra frames also produce a
+   * bounded local-path `visual_image` event. Bridge failures are logged and
+   * never suppress the original frame.
    *
    * @param {object} envelope - Protocol envelope to deliver.
    * @returns {void} No value.
@@ -458,6 +465,17 @@ export function createDispatcher(options = {}) {
     } finally {
       if (frameEvent) {
         metrics.recordEvent('dispatched', /** @type {string} */ (record.event), metrics.now() - started);
+      }
+    }
+    const params = /** @type {Record<string, unknown>} */ (record.params || {});
+    if (options.hydra_visual_image === true && record.event === 'visual_frame'
+      && params.source === 'hydra') {
+      try {
+        emitVisualImage(emit, params, { session, dir: options.visual_image_dir });
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        emitLog(emit, session, 'warn', `Hydra visual_image bridge failed: ${detail}`,
+          { code: 'visual_image_bridge_failed' });
       }
     }
   };

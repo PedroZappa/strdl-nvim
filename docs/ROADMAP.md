@@ -16,8 +16,9 @@ criteria. It is a living document; completed work is archived.
 - [`docs/archive/ROADMAP-2026-12-17.md`](archive/ROADMAP-2026-12-17.md) holds
   the completed, superseded and released records from the v1.0.0 readiness
   cycle; [`ROADMAP-2026-12-18.md`](archive/ROADMAP-2026-12-18.md) and
-  [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md) and
-  [`ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md) hold records closed
+  [`ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md),
+  [`ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md) and
+  [`ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md) hold records closed
   later in post-v1.0.0 work. Nothing in any archive is reopened by this
   document.
 
@@ -130,48 +131,11 @@ These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
 
-#### R-108 — Visual Engine Phase 0 validation
-
-- [ ] **Status:** Proposed (P1, post-v1.0.0; ADR decisions accepted
-  2026-12-18; gates R-95, not a release blocker).
-- **Problem:** The supplied Visual Engine specification assumes capabilities
-  that are not verified: in-place image pixel updates, configurable layering,
-  a separate rendering runtime and a 10 FPS default. Upstream `vim.ui.img` is
-  experimental, Kitty-only and cannot replace pixels on an existing id; Hydra
-  is browser-bound with no supported headless Node mode.
-- **Outcome:** accepted decisions and measured evidence that let R-95 proceed
-  without reopening locked visual boundaries or inventing unsupported APIs.
-- **Depends on:** [ADR-0041](adr/0041-image-only-inline-visuals.md),
-  [ADR-0044](adr/0044-native-image-backend.md),
-  [ADR-0028](adr/0028-visual-performance-and-export-decisions.md); no code
-  implementation dependency.
-- **Exit criteria:**
-  - [x] [`VISUAL_ENGINE_PHASE0.md`](VISUAL_ENGINE_PHASE0.md) records the
-    verified Neovim 0.13 and Hydra findings and is accepted as the Phase 0
-    source of truth (2026-12-18).
-  - [x] [ADR-0057](adr/0057-hydra-inline-visual-source.md),
-    [ADR-0058](adr/0058-visual-frame-transport-and-image-lifecycle.md) and
-    [ADR-0059](adr/0059-visual-config-and-command-surface.md) are Accepted by
-    explicit operator decision; no completed ADR is silently rewritten.
-  - A minimal proof of concept captures a real Hydra canvas frame from the
-    existing hidden page and emits a bounded `visual_image` event with no new
-    dependency, package boundary, network call or visible browser.
-  - A local performance baseline records frame generation, PNG encoding,
-    transport, image update latency and editor responsiveness in idle and
-    active editing scenarios, with results in
-    [`TEST_PLAN.md`](TEST_PLAN.md).
-  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no required
-    gate installs software or opens a real browser.
-- **Evidence/owner:** [`VISUAL_ENGINE_PHASE0.md`](VISUAL_ENGINE_PHASE0.md),
-  [`adr/0057`](adr/0057-hydra-inline-visual-source.md),
-  [`adr/0058`](adr/0058-visual-frame-transport-and-image-lifecycle.md),
-  [`adr/0059`](adr/0059-visual-config-and-command-surface.md),
-  [`real_engine_hydra.mjs`](../tests/integration/real_engine_hydra.mjs).
-
 #### R-95 — Full Hydra integration in Neovim
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; planned v1.5.0; ADR decisions
-  accepted 2026-12-18; blocked by the remaining R-108 evidence).
+  accepted 2026-12-18; R-108 evidence recorded 2026-12-21, implementation
+  awaits an explicit decision).
 - **Problem:** Hydra runs in the hidden engine with locally vendored AGPL assets
   ([ADR-0021](adr/0021-hydra-local-assets.md)) and the hidden page tags its
   WebGL
@@ -189,8 +153,9 @@ work above.
   reporting and cleanup. No new dependency, network fetch, protocol version or
   vendored-asset change; failures (no WebGL, unsupported terminal) are explicit
   and never produce text fallbacks.
-- **Depends on:** [R-108](#r-108--visual-engine-phase-0-validation) and the
-  accepted [ADR-0057](adr/0057-hydra-inline-visual-source.md),
+- **Depends on:** the completed R-108 evidence archived in
+  [`ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md) and the accepted
+  [ADR-0057](adr/0057-hydra-inline-visual-source.md),
   [ADR-0058](adr/0058-visual-frame-transport-and-image-lifecycle.md) and
   [ADR-0059](adr/0059-visual-config-and-command-surface.md); ADR-0021 (local
   Hydra assets), ADR-0044 (`vim.ui.img`); R-85, R-77 (real engine evidence),
@@ -354,7 +319,9 @@ R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
 2026-12-19, are in
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md); R-96,
 closed on 2026-12-20, is in
-[`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md).
+[`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-108,
+closed on 2026-12-21, is in
+[`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

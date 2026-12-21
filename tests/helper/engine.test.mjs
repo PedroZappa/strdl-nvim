@@ -377,6 +377,22 @@ export default [
     },
   },
   {
+    name: 'hidden page captures Hydra frames inside the render loop',
+    async fn() {
+      const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
+      assert.ok(html.includes("canvas.dataset.strdlSource !== 'hydra'"),
+        'only the tagged Hydra WebGL canvas needs frame-synchronised capture');
+      assert.ok(html.includes('preserveDrawingBuffer'),
+        'the page records why an out-of-frame WebGL read would be blank');
+      assert.ok(html.includes('requestAnimationFrame(tick)'),
+        'Hydra capture retries across animation frames');
+      assert.ok(html.includes('captureNow(canvas, payload, { requireVisible: true })'),
+        'a transparent WebGL read is rejected instead of emitted');
+      assert.ok(html.includes('setTimeout(() => resolve(null), 2000)'),
+        'a stalled animation frame cannot hang a capture request');
+    },
+  },
+  {
     name: 'hidden page source declares upstream sample map registration',
     async fn() {
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');

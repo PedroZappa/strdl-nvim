@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createDispatcher } from '../../runtime-helper/index.mjs';
 import { request } from '../../runtime-helper/protocol.mjs';
+import { pngHasVisiblePixels } from '../helper/png-pixels.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
@@ -100,7 +101,8 @@ const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
  * @property {string} path - Local PNG path for the captured frame.
  * @property {string} widget_type - Widget that produced the frame.
  * @property {string} widget_key - Key shared by frames of one widget call.
- * @property {string} source - Frame source, such as `canvas`.
+ * @property {string} source - Frame source, such as `canvas` or `hydra`.
+ * @property {number} [seq] - Monotonic frame sequence number.
  * @property {number} width - Rendered width in pixels.
  * @property {number} height - Rendered height in pixels.
  * @property {string} [__hash] - Short content hash attached by the test.
@@ -196,6 +198,17 @@ if (!chromium) {
 }
 
 /**
+ * Optional local directory for bridged PNG frames and their manifest.
+ *
+ * Set only by the opt-in visual wizard so it can replay real frames in a
+ * terminal. The default path stays in the OS temp directory.
+ */
+const frameDir = process.env.STRDL_HYDRA_FRAME_DIR || null;
+if (frameDir) {
+  fs.mkdirSync(frameDir, { recursive: true });
+}
+
+/**
  * Poll a predicate until it succeeds or the timeout expires.
  *
  * The predicate is evaluated immediately and then on a short timer. On success
@@ -259,6 +272,7 @@ function expectOk(response, method) {
  * Captured Hydra frame metadata and eval-error messages.
  */
 /** @type {DrawFrame[]} */ const frames = [];
+/** @type {VisualFrame[]} */ const visualImages = [];
 /** @type {string[]} */ const evalErrors = [];
 /** @type {DispatcherHandle|null} */ let dispatcher = null;
 let nextId = 1;
@@ -268,10 +282,11 @@ let nextId = 1;
  *
  * Decodes base64 `visual_frame` data only to measure its byte length and PNG
  * signature, then records stream/view/window metadata for the assertions.
- * `eval_error` messages are stored separately; other events are ignored.
+ * Bridged `visual_image` params and `eval_error` messages are stored in their
+ * own collectors; other events are ignored.
  *
  * @param {Envelope} envelope - Decoded event envelope from the helper.
- * @returns {void} No return value; `frames` and `evalErrors` are mutated.
+ * @returns {void} No return value; the collectors are mutated.
  */
 function emit(envelope) {
   if (!envelope || typeof envelope.event !== 'string') return;
@@ -290,6 +305,10 @@ function emit(envelope) {
       declared_bytes: params.bytes,
       png_signature: decoded.subarray(0, 8).toString('hex'),
     });
+    return;
+  }
+  if (envelope.event === 'visual_image') {
+    visualImages.push(/** @type {VisualFrame} */ (envelope.params || {}));
     return;
   }
   if (envelope.event === 'eval_error') {
@@ -316,8 +335,8 @@ function dispatch(method, params = {}) {
  * Run the real Hydra capture sequence against the hidden engine.
  *
  * Handshakes, connects, evaluates an initHydra pattern with no autostart,
- * starts the Hydra visual stream, waits for a real PNG frame and validates its
- * metadata before stopping the stream and quitting the helper.
+ * starts the Hydra visual stream, waits for a real PNG frame and its bridged
+ * bounded `visual_image`, validates both, then stops the stream and quits.
  *
  * @returns {Promise<void>} Resolves after the helper has been closed.
  * @throws {Error} When evaluation, stream metadata or frame validation fails.
@@ -327,6 +346,8 @@ async function main() {
     emit,
     chromium,
     launch_args: ['--enable-webgl', '--enable-unsafe-swiftshader'],
+    hydra_visual_image: true,
+    visual_image_dir: frameDir ?? undefined,
   })));
   console.log(`INFO: real Hydra capture verification (Node ${process.versions.node})`);
   console.log('INFO: local page only; no audio autostart, network fetch, or telemetry');
@@ -396,13 +417,52 @@ async function main() {
   console.log(`INFO: handshake protocol=${hello.protocol_version} chromium=${hello.chromium_version}`);
   console.log(`INFO: hydra_frame seq=${frame.seq} canvas=${frame.width}x${frame.height} bytes=${frame.bytes}`);
 
+  await waitFor(() => visualImages.length > 0, 'a bounded local Hydra visual_image', 10000);
+  if (frameDir) {
+    await waitFor(() => visualImages.length >= 3, 'three local Hydra frames for the wizard', 10000);
+  }
+  const image = visualImages[0];
+  if (image.source !== 'hydra' || image.widget_type !== 'hydra'
+    || image.widget_key !== 'hydra:0' || image.view !== 'hydra'
+    || image.window !== 'strdl://visual/hydra' || image.seq !== frame.seq) {
+    throw new Error(`unexpected Hydra visual_image metadata: ${JSON.stringify(image)}`);
+  }
+  if (typeof image.path !== 'string' || image.path.length === 0) {
+    throw new Error('Hydra visual_image has no local PNG path');
+  }
+  if ('data' in image) {
+    throw new Error('Hydra visual_image carried base64 payload bytes');
+  }
+  const saved = fs.readFileSync(image.path);
+  if (saved.length === 0 || saved.length > frame.bytes) {
+    throw new Error(`unexpected Hydra visual_image size: ${saved.length} bytes`);
+  }
+  if (saved.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+    throw new Error('Hydra visual_image path is not a PNG');
+  }
+  if (!pngHasVisiblePixels(saved)) {
+    throw new Error('Hydra frame is fully transparent; WebGL capture is outside its render loop');
+  }
+  console.log(`INFO: visual_image seq=${image.seq} local_png=${saved.length} bytes (visible pixels)`);
+  if (frameDir) {
+    const manifest = visualImages.map((item) => ({
+      path: item.path,
+      seq: item.seq,
+      width: item.width,
+      height: item.height,
+      bytes: fs.statSync(item.path).size,
+    }));
+    fs.writeFileSync(path.join(frameDir, 'manifest.json'), JSON.stringify(manifest));
+    console.log(`INFO: frame manifest written: ${manifest.length} local PNG(s)`);
+  }
+
   const stopped = expectOk(await dispatch('stop_visual', { source: 'hydra' }), 'stop_visual');
   if (stopped.stopped !== true) {
     throw new Error('Hydra visual did not stop');
   }
   expectOk(await dispatch('quit', {}), 'quit');
   await /** @type {DispatcherHandle} */ (dispatcher).close();
-  console.log('PASS: real local Hydra frame captured without network access');
+  console.log('PASS: real local Hydra frame bridged to a bounded visual_image without network access');
 }
 
 main().catch(async (error) => {

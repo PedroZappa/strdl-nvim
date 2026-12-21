@@ -43,11 +43,13 @@ _INFO    = [$(BLU)INFO$(D)]
 
 .PHONY: help test test-layer syntax shell-check md-width-check check verify health perf-advisory \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
-	visual-matrix-generate sidebar-session sidebar-manual external-io-manual extmarks-wizard \
+	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
+	hydra-visual-manual extmarks-wizard \
 	multi-call-wizard pianoroll-parity \
 	pitchwheel-parity animate-parity real-scaffold scaffold-wizard source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
+	visual-engine-baseline \
 	real-engine-inline real-native-img real-audio-consent real-export-wav \
 	io-fake-peers real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
@@ -159,6 +161,9 @@ sidebar-manual: ## Opt-in interactive sidebar UX checklist wizard; never part of
 external-io-manual: ## Opt-in interactive external I/O checklist wizard; never part of check or verify
 	@node scripts/external-io-manual.mjs --run
 
+hydra-visual-manual: ## Opt-in human walk of real Hydra inline frames; never part of check or verify
+	@node scripts/hydra-visual-manual.mjs --run
+
 extmarks-wizard: ## Opt-in progressive current-note extmark walk, ending in stress; never part of check or verify
 	@node scripts/extmarks-wizard.mjs --run
 
@@ -206,6 +211,10 @@ real-engine-controls: ## Opt-in real eval/stop/panic verification; never part of
 real-engine-hydra: ## Opt-in real Hydra capture verification; never part of check or verify
 	@echo "$(YEL)Running opt-in real Hydra capture verification...$(D)"
 	@STRDL_REAL_ENGINE=1 node tests/integration/real_engine_hydra.mjs
+
+visual-engine-baseline: ## Opt-in real-frame and Neovim image baseline; advisory, never gates
+	@echo "$(YEL)Running opt-in visual engine baseline...$(D)"
+	@STRDL_REAL_ENGINE=1 node tests/integration/visual_engine_baseline.mjs
 
 real-engine-inline: ## Opt-in real inline visual verification; never part of check or verify
 	@echo "$(YEL)Running opt-in real inline visual verification...$(D)"

@@ -3378,3 +3378,137 @@ documented but outside the deterministic harness.
       and recorded above; audible output remains an operator verdict. Node 26
       has an advisory CI job, not a required one.
 - [x] No test sends data to an external service and no telemetry is emitted.
+
+## R-108 visual engine Phase 0 validation (2026-12-21)
+
+The Phase 0 research and ADR-0057/0058/0059 decisions were accepted on
+2026-12-18. This section records the remaining evidence: a proof of concept
+that bridges a real Hydra frame to a bounded local `visual_image` and a local
+performance baseline. No Neovim Hydra source or config/command surface is
+implemented here; that remains R-95.
+
+### Deterministic gate additions
+
+`tests/helper/visual-image.test.mjs` adds four local checks: metadata is bounded
+and source tagged, one local PNG is written and a versioned event is emitted,
+the opt-in dispatcher seam bridges a fake captured frame, and the seam stays
+off by default. `tests/unit/hydra_spec.lua` and `tests/unit/release_spec.lua`
+guard that the real check and the new baseline remain opt-in and outside the
+required gate. `NO_COLOR=1 make verify` passed 918 checks across 61 specs with
+zero failures; `make docs-check`, `make types-check`, `make md-width-check` and
+`git diff --check` were clean. No required layer installed a browser, contacted
+a network, or opened a visible window.
+
+### Real proof of concept
+
+`NO_COLOR=1 make real-engine-hydra` passed locally against hidden Chromium
+159.0.8154.112 with protocol `strdl/1`, no audio autostart, no network access,
+no visible window and no telemetry. A real `initHydra({ detectAudio: false })`
+pattern emitted a source-tagged `visual_frame` (seq 1, 160x90, 1377 PNG bytes)
+that the opt-in `hydra_visual_image` seam bridged into a `visual_image` event
+with `widget_type=hydra`, `widget_key=hydra:0`, matching `seq`, a local PNG path
+of the same 1377 bytes with visible pixels, and no base64 payload in the
+protocol.
+
+### Local performance baseline
+
+`NO_COLOR=1 make visual-engine-baseline` passed on Linux with Neovim 0.13.0,
+Node 26.15.1 and the same hidden Chromium. It captured 24 real Hydra frames at
+a configured 8 fps, measured PNG encoding with an opt-in page-side `toDataURL`
+wrapper, measured frame-to-image transport from event arrival times, then fed
+the saved PNGs through the shipped `native_img` renderer with an injected fake
+`vim.ui.img` API in idle and active-editing scenarios. A 5 ms timer ran during
+both Neovim scenarios.
+
+| Stage | Median | p95 | Notes |
+| --- | ---: | ---: | --- |
+| Frame generation interval | 133.00 ms | 134.00 ms | Includes the configured 8 fps cadence. |
+| PNG encoding (page) | 0.10 ms | 0.20 ms | `canvas.toDataURL` in the hidden page. |
+| Frame-to-image transport | 0.14 ms | 0.25 ms | Event arrival delta; local PNG path only. |
+| Neovim image update, idle | 0.05 ms | 0.08 ms | 24 timer ticks over 24 renders. |
+| Neovim image update, editing | 0.06 ms | 0.12 ms | 24 timer ticks over 24 renders. |
+
+The fake backend recorded 48 creates and 47 deletes with zero update calls:
+each animated Hydra frame had different bytes, so ADR-0058's create-new and
+delete-old path ran. All 48 renders succeeded
+and the timer kept firing in both scenarios. These are advisory local
+measurements, not CI gates; the 12 fps default and fixed `zindex = 10` are
+unchanged, and no 10 fps default is adopted without a real terminal run. Real
+Kitty/Ghostty/tmux image presentation and upstream issue #43268 redraw loss
+remain unverified here because headless Neovim uses an injected fake backend.
+
+An opt-in human walk is available as `make hydra-visual-manual`. Its catalog and
+wizard are deterministic and gated by
+`tests/helper/hydra-visual-manual.test.mjs`, but the walk itself is not a gate
+and no operator verdict has been recorded for it. The procedure and result
+contract live in [`HYDRA_VISUAL_MANUAL.md`](HYDRA_VISUAL_MANUAL.md); the agent
+does not claim any human-visible case as verified.
+
+#### Operator walk, 2026-12-21
+
+The operator ran `make hydra-visual-manual` and recorded the results in
+`tests/fixtures/hydra-visual-manual/results/2026-12-21T06-09-07-685Z.jsonl`:
+**3 pass, 5 fail, 0 skip, 0 note**. H001, H002 and H003 passed as executed by
+the operator: real capture, advisory baseline, and `vim.ui.img` API presence.
+H004–H008 were reported as failures: reserved rows appeared but no Hydra image
+was visible, so refresh, stack, edit/cleanup and live-redraw could not be
+judged. No environment skip was recorded, so none of these five is being
+reclassified by the agent as an environment limitation. The agent did not
+independently observe the terminal and does not claim these cases as verified
+either way.
+
+The probe now reports `native_img.status()` outcomes so a focused rerun can
+distinguish `offscreen`, `set_failed`, `suspended` and `placed`-but-invisible.
+A Neovim case must be rerun with its capture prerequisite in the same walk, for
+example `node scripts/hydra-visual-manual.mjs --only H001,H004 --run`, because
+each walk uses a fresh work directory for the real PNG manifest.
+
+**H004 focused rerun (operator-supplied diagnostic):** the probe printed
+`HYDRA_RENDER ok=true mode=single frames=3 outcomes={"1:hydra:0":"placed"}
+placed=1`, and the operator still saw no image. `placed` means the shipped
+renderer's `vim.ui.img.set()` returned a placement id; it does not prove the
+terminal drew the pixels. An initial reading suggested a terminal/protocol
+limitation, but that reading was wrong and is superseded below.
+
+A second focused walk was recorded in
+`tests/fixtures/hydra-visual-manual/results/2026-12-21T06-26-24-766Z.jsonl`:
+**1 pass, 1 fail, 0 skip, 1 note**. The note named tmux; H004 still failed with
+"no image rendered, inside or outside tmux". Inspecting the PNG bytes behind
+the `placed` outcome showed every RGBA channel was zero: the Hydra frame was
+fully transparent, so there were no pixels to see. This is the out-of-frame
+WebGL capture risk recorded in `VISUAL_ENGINE_PHASE0.md`, not a terminal or tmux
+limitation and not a `vim.ui.img` placement defect.
+
+The hidden page now reads Hydra pixels on successive animation frames and
+stages them through a 2D canvas that rejects a transparent read, and the opt-in
+checks assert visible pixels with `tests/helper/png-pixels.mjs`. The baseline
+also now evaluates `initHydra` before capture; it had been timing a blank
+placeholder canvas. `make real-engine-hydra` and `make visual-engine-baseline`
+both pass again with visible 160x90 frames.
+
+A third walk was recorded in
+`tests/fixtures/hydra-visual-manual/results/2026-12-21T06-38-20-479Z.jsonl`:
+**6 pass, 1 fail, 0 skip, 0 note**. After the transparent-frame fix, H004, H005,
+H006 and H008 now pass as observed by the operator. H007 alone fails with the
+note "the image doesnt move down when I add another line on top of the code
+line". A deterministic headless reproduction with a fake `vim.ui.img` API shows
+that inserting a line above the anchor moves the placement row by one after
+`native_img.refresh()`, so the anchoring path works in isolation. The H007
+failure is therefore still a real human-visible observation with no confirmed
+root cause; it is not being reclassified as an environment skip. The probe now
+performs its own insertion above the anchor and prints
+`anchor_row before->after`
+so a focused rerun can show whether the reconstructed anchor moved in the real
+terminal. No production renderer change was made without that evidence.
+
+A fourth, focused walk was recorded in
+`tests/fixtures/hydra-visual-manual/results/2026-12-21T06-46-30-794Z.jsonl`:
+**2 pass, 0 fail, 0 skip, 0 note**. With the probe performing its own insertion
+above the anchor, H001 and H007 both passed as observed by the operator. The
+earlier H007 failure is superseded by this rerun; no production renderer change
+was needed. Across the third and fourth walks, a person has now passed all eight
+human-visible cases after the transparent-capture fix. No single walk recorded
+all eight passes, and the agent did not observe any of them.
+The operator also noted an expectation that Hydra should fill the whole buffer
+background; that is outside the image-only inline boundary (ADR-0041 and
+ADR-0044) and needs an explicit decision, not a silent contract change.

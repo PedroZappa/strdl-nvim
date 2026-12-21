@@ -200,25 +200,28 @@ test.run('completed roadmap records are archived', function()
   local archive = read(root .. '/docs/archive/ROADMAP-2026-12-17.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-18.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-19.md')
+    .. read(root .. '/docs/archive/ROADMAP-2026-12-20.md')
+    .. read(root .. '/docs/archive/ROADMAP-2026-12-21.md')
   local roadmap = read(root .. '/docs/ROADMAP.md')
   for _, id in ipairs({
     'R-85', 'R-72', 'R-73', 'R-74', 'R-75', 'R-76', 'R-77', 'R-78', 'R-80',
     'R-84', 'R-86', 'R-87', 'R-88', 'R-81', 'R-82', 'R-83', 'R-89',
     'R-90', 'R-92', 'R-93', 'R-104', 'R-105', 'R-102', 'R-103', 'R-114',
     'R-79', 'R-94', 'R-97', 'R-99', 'R-100', 'R-101', 'R-106', 'R-111',
+    'R-96', 'R-108',
   }) do
     test.ok(archive:find('#### ' .. id .. ' ', 1, true) ~= nil, id .. ' is archived')
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,
       id .. ' is not a live roadmap item')
   end
   for _, id in ipairs({
-    'R-91', 'R-108', 'R-95',
+    'R-91', 'R-95',
     'R-109', 'R-110', 'R-112', 'R-113',
   }) do
     test.ok(roadmap:find('#### ' .. id .. ' ', 1, true) ~= nil,
       id .. ' remains outstanding or deferred')
   end
-  test.ok(roadmap:find('archive/ROADMAP-2026-12-17.md', 1, true) ~= nil,
+  test.ok(roadmap:find('archive/ROADMAP-2026-12-21.md', 1, true) ~= nil,
     'roadmap links the current archive')
 end)
 
@@ -413,8 +416,9 @@ test.run('CI workflow source pins the required matrix and stays deterministic', 
   for _, token in ipairs({
     'STRDL_REAL_ENGINE', 'STRDL_REAL_LSP', 'STRDL_REAL_TELESCOPE',
     'STRDL_ABI_CHECK', 'parser-install',
-    'perf-advisory', 'real-engine-controls',
-    'real_engine_controls', 'real_engine_perf',
+    'perf-advisory', 'real-engine-controls', 'visual-engine-baseline',
+    'hydra-visual-manual', 'hydra_visual_manual',
+    'real_engine_controls', 'real_engine_perf', 'visual_engine_baseline',
   }) do
     test.ok(workflow:find(token, 1, true) == nil, 'workflow excludes ' .. token)
   end
@@ -542,6 +546,23 @@ test.run('advisory performance tool stays outside required gates', function()
 
   local runner = read(root .. '/tests/run.sh')
   test.ok(runner:find('tests/advisory', 1, true) == nil, 'test runner excludes the advisory tool')
+
+  test.ok(makefile:find('visual-engine-baseline:', 1, true) ~= nil,
+    'Makefile exposes the visual engine baseline')
+  test.ok(check:find('visual%-engine%-baseline', 1, true) == nil,
+    'check does not gate on the visual baseline')
+  test.ok(verify:find('visual%-engine%-baseline', 1, true) == nil,
+    'verify does not gate on the visual baseline')
+  test.ok(runner:find('visual_engine_baseline', 1, true) == nil,
+    'test runner excludes the visual baseline')
+  test.ok(makefile:find('hydra-visual-manual:', 1, true) ~= nil,
+    'Makefile exposes the Hydra visual walk')
+  test.ok(check:find('hydra%-visual%-manual', 1, true) == nil,
+    'check does not gate on the Hydra visual walk')
+  test.ok(verify:find('hydra%-visual%-manual', 1, true) == nil,
+    'verify does not gate on the Hydra visual walk')
+  test.ok(runner:find('hydra_visual_manual', 1, true) == nil,
+    'test runner excludes the Hydra visual walk')
 end)
 
 test.run('required gate excludes opt-in integrations', function()

@@ -40,12 +40,15 @@ import sourceOffsetMapTests from './source-offset-map.test.mjs';
 import miniLocationTests from './mini-location.test.mjs';
 import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
+import visualImageTests from './visual-image.test.mjs';
+import pngPixelsTests from './png-pixels.test.mjs';
 import metricsTests from './metrics.test.mjs';
 import ioTests from './io.test.mjs';
 import referenceTests from './reference.test.mjs';
 import visualMatrixTests from './visual-matrix.test.mjs';
 import sidebarManualTests from './sidebar-manual.test.mjs';
 import externalIoManualTests from './external-io-manual.test.mjs';
+import hydraVisualManualTests from './hydra-visual-manual.test.mjs';
 import extmarksWizardTests from './extmarks-wizard.test.mjs';
 import scaffoldWizardTests from './scaffold-wizard.test.mjs';
 import sourceHighlightWizardTests from './source-highlight-wizard.test.mjs';
@@ -84,12 +87,15 @@ const suites = {
   'mini-location': miniLocationTests,
   events: eventsTests,
   visual: visualTests,
+  'visual-image': visualImageTests,
+  'png-pixels': pngPixelsTests,
   metrics: metricsTests,
   io: ioTests,
   reference: referenceTests,
   'visual-matrix': visualMatrixTests,
   'sidebar-manual': sidebarManualTests,
   'external-io-manual': externalIoManualTests,
+  'hydra-visual-manual': hydraVisualManualTests,
   'extmarks-wizard': extmarksWizardTests,
   'scaffold-wizard': scaffoldWizardTests,
   'source-highlight-wizard': sourceHighlightWizardTests,
