@@ -125,31 +125,6 @@ These are planned improvements, not release blockers. They do not gate
 `v1.0.0` and require an explicit decision to pull forward into the readiness
 work above.
 
-#### R-112 — Transport and clock introspection API
-
-- [ ] **Status:** Proposed (P2, post-v1.0.0; no planned version assigned).
-- **Problem:** the offline reference documents `getClockTime`, `getCps`,
-  `getIsStarted` and `getPattern`, but Neovim has no read-only API to inspect
-  transport or current pattern state beyond `:StrdlTempo`, `:StrdlInfo` and
-  `:StrdlPerf`.
-- **Outcome:** a read-only clock/pattern introspection surface for status lines
-  and scripts, with no playback control, consent grant or evaluation change.
-- **Depends on:** the existing helper status contract,
-  [ADR-0024](adr/0024-v1-api-stability.md) and
-  [ADR-0026](adr/0026-privacy-and-security-boundaries.md).
-  No new protocol version, dependency, network or config key.
-- **Exit criteria:**
-  - Lua and helper contract specs define the exact fields, bounds and
-    unavailable-state values; the data stays local and non-modal.
-  - Any status/info surface addition is documented in
-    [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md),
-    [`USER_MANUAL.md`](USER_MANUAL.md) and
-    [`doc/strdl.txt`](../doc/strdl.txt).
-  - `NO_COLOR=1 make verify` and `git diff --check` stay green; no new control
-    command is introduced by this item.
-- **Evidence/owner:** [`lua/strdl/api.lua`](../lua/strdl/api.lua),
-  [`runtime-helper/index.mjs`](../runtime-helper/index.mjs), ADR-0024.
-
 #### R-113 — Strudel 1.4.0 pin study
 
 - [ ] **Status:** Proposed (P2, post-v1.0.0; research only;
@@ -195,7 +170,7 @@ R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
 [`docs/archive/ROADMAP-2026-12-19.md`](archive/ROADMAP-2026-12-19.md); R-96,
 closed on 2026-12-20, is in
 [`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-95,
-R-108, R-109 and R-110, closed on 2026-12-21, are in
+R-108, R-109, R-110 and R-112, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md).
 Nothing in any archive is reopened by this document.
 

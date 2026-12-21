@@ -193,6 +193,8 @@ local fake_api = {
   go = recorder('go'),
   logs = recorder('logs'),
   status = recorder('status'),
+  transport_info = recorder('transport_info'),
+  transport = recorder('transport'),
   sessions = recorder('sessions'),
   perf = function()
     calls.perf = { true }
@@ -291,7 +293,7 @@ test.run('public strdl surface delegates to the canonical API', function()
   local names = {
     'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute',
     'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'go', 'logs',
-    'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
+    'status', 'transport_info', 'transport', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
     'toggle_auto_eval', 'set_save_eval', 'toggle_save_eval', 'save_eval_enabled',
     'history', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report',
     'metadata', 'bootstrap', 'install_runtime',
@@ -306,6 +308,61 @@ test.run('public strdl surface delegates to the canonical API', function()
   test.eq(strdl.workspace, fake_api.workspace, 'strdl.workspace is the canonical namespace')
   test.eq(strdl.samples, fake_api.samples, 'strdl.samples uses the canonical API')
   test.eq(strdl.samples_available, fake_api.samples_available, 'strdl.samples_available uses the canonical API')
+end)
+
+test.run('transport introspection reads clock fields read-only', function()
+  local runtime = require('strdl.runtime')
+  local original_instance = runtime.instance
+  local control_calls = {}
+  local session = {
+    status = function() return { state = 'ready', session = 'test' } end,
+    control = function(_, method, args, callback)
+      control_calls[#control_calls + 1] = { method = method, args = args }
+      callback(nil, { clock = {
+        cps = 1.5, time = 2, started = true, pattern = true,
+      } })
+    end,
+  }
+  rawset(runtime, 'instance', function() return session end)
+
+  local err, snapshot
+  real_api.transport_info(function(e, result)
+    err, snapshot = e, result
+  end)
+  runtime.instance = original_instance
+
+  test.eq(err, nil, 'read succeeds')
+  test.eq(snapshot.version, 'strdl/transport-info/1', 'schema version recorded')
+  test.eq(snapshot.state, 'ready', 'local state recorded')
+  test.eq(snapshot.cps, 1.5, 'bounded cps forwarded')
+  test.eq(snapshot.time, 2, 'bounded clock time forwarded')
+  test.eq(snapshot.started, true, 'started flag forwarded')
+  test.eq(snapshot.pattern, true, 'pattern flag forwarded')
+  test.eq(#control_calls, 1, 'one status control request')
+  test.eq(control_calls[1].method, 'status', 'existing status method reused')
+
+  local cached = real_api.transport()
+  test.eq(cached.cps, 1.5, 'sync accessor sees the cached read')
+  cached.cps = 9
+  test.eq(real_api.transport().cps, 1.5, 'sync accessor returns a copy')
+end)
+
+test.run('transport introspection reports unavailable fields without a session', function()
+  local runtime = require('strdl.runtime')
+  local original_instance = runtime.instance
+  rawset(runtime, 'instance', function() return nil end)
+  local err, snapshot
+  real_api.transport_info(function(e, result)
+    err, snapshot = e, result
+  end)
+  runtime.instance = original_instance
+  test.eq(err, nil, 'absent session is not an error')
+  test.eq(snapshot.version, 'strdl/transport-info/1', 'schema is stable')
+  test.eq(snapshot.state, 'absent', 'absent state reported')
+  test.eq(snapshot.cps, nil, 'unavailable cps is nil')
+  test.eq(snapshot.time, nil, 'unavailable time is nil')
+  test.eq(snapshot.started, nil, 'unavailable started is nil')
+  test.eq(snapshot.pattern, nil, 'unavailable pattern is nil')
 end)
 
 test.run('WP5 and WP6 commands are thin wrappers over the canonical API', function()

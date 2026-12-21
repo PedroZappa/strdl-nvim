@@ -625,6 +625,15 @@ function M.health_report() end
 ---@return table
 function M.status() end
 
+-- Read-only transport/clock introspection (ADR-0062). transport_info reads
+-- through the existing helper `status` control method; transport() is the
+-- cached synchronous snapshot for status lines. Unavailable fields are nil.
+-- Schema: { version = 'strdl/transport-info/1', state, session, cps, time,
+-- started, pattern }. No playback control or protocol method is added.
+function M.transport_info(callback) end
+---@return table
+function M.transport() end
+
 ---@return string[] Experimental until P2; prefer status().session before then.
 function M.sessions() end
 

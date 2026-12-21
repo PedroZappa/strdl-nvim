@@ -1537,6 +1537,8 @@ strdl.configure_osc({ enable = false, host = '127.0.0.1', port = 8080 })
 strdl.configure_midi({ enable = false })
 
 strdl.logs(); strdl.history(); strdl.info(); strdl.status()
+strdl.transport_info(function(err, info) print(vim.inspect(info)) end)
+strdl.transport() -- cached snapshot for a statusline
 strdl.perf(); strdl.health(); strdl.health_report()
 strdl.restart_lsp(); strdl.diagnostics('toggle')
 strdl.toggle_auto_eval(); strdl.auto_eval_enabled()
@@ -1576,6 +1578,13 @@ with fields such as `state`, `session`, `provider`, `consent`, `attached`,
 `event_queue_depth`, `control_queue_depth`, `auto_eval`, `muted`, and
 `history_count`. `health_report()` returns a local JSON string with schema
 `strdl/health_report/1`.
+
+`strdl.transport_info(cb)` reads read-only clock/pattern state through the
+existing helper status method; `strdl.transport()` returns the cached snapshot
+for a statusline. The schema is `strdl/transport-info/1` with `state`,
+`session`, `cps`, `time`, `started` and `pattern`. Unavailable fields are `nil`
+in Lua (null in `strdl/1`), never zero or false. Nothing plays, grants consent
+or evaluates.
 
 `visual_image` is delivered through provider callbacks, not extra user
 autocommands. Helper-internal `pattern_events` /`visual_status`/

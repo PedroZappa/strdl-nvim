@@ -3593,3 +3593,20 @@ narrowest-node-at-position, and refusal cases with fake syntax nodes;
 buffer is unchanged, and both error codes refuse dispatch. No required gate
 needs a real parser, network or install. `NO_COLOR=1 make verify` passed 927
 checks across 62 specs with docs, types and width gates clean.
+
+## R-112 transport introspection (2026-12-21)
+
+ADR-0062 classifies two additive read-only functions under ADR-0024. The
+existing `strdl/1` `status` response gains a `clock` object with `cps`, `time`,
+`started` and `pattern`; unavailable values are null rather than zero/false.
+`strdl.transport_info(callback)` reads it through the existing `status` control
+method and caches a snapshot; `strdl.transport()` returns a deep copy for
+status lines. No playback control, consent grant, evaluation, protocol version,
+config key or control command was added.
+
+`tests/helper/transport.test.mjs` checks normalization bounds, the additive
+status field with a fake engine, and the all-null shape when no engine status
+exists. `tests/unit/api_spec.lua` checks the callback read, the cached sync
+accessor, reuse of the `status` method, and the no-session snapshot. No real
+browser or network is involved. `NO_COLOR=1 make verify` passed 932 checks
+across 62 specs with docs, types and width gates clean.

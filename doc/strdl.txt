@@ -1256,6 +1256,8 @@ statusline, history, and log view helpers:
 
   strdl.logs()
   strdl.status()
+  strdl.transport_info(callback) -- read-only clock/pattern state
+  strdl.transport()               -- cached snapshot for a statusline
   strdl.sessions()
   strdl.sync.create(name, session) -- opt-in coordinator group
   strdl.sync.join(session, name)
@@ -1325,6 +1327,12 @@ reconnecting, reconnect_attempts, log_count, event_queue_depth,
 control_queue_depth, auto_eval, muted, history_count, last_error?, handshake?,
 provider_status? }. Disconnected, error, and consent-denied states are
 represented through state/reason/code/last_error without adding fields.
+
+transport schema (strdl.transport_info / strdl.transport,
+version strdl/transport-info/1): { version, state, session, cps, time,
+started, pattern }. cps is finite > 0, time is finite >= 0; started and
+pattern are booleans. Unavailable values are nil (null in strdl/1), never
+zero or false. No playback control or new protocol method is involved.
 
 Runtime status reasons are listed in |strdl-reconnect|. A matching StrdlLog
 entry accompanies each reason-bearing transition with data.reason set to the

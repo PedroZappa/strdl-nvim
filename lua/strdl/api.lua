@@ -49,6 +49,8 @@ M.export = export_module
 M.health = health
 
 local muted = false
+local transport_cache = nil
+local TRANSPORT_VERSION = 'strdl/transport-info/1'
 
 -- Keep the sidebar's Live set in step with editor-side state changes that do
 -- not emit a runtime status event (visuals, auto-eval, mute).
@@ -545,6 +547,85 @@ function M.status()
     muted = muted,
     history_count = #eval_module.history({}),
   })
+end
+
+--- Build the empty read-only transport snapshot.
+---
+--- Unavailable clock fields are nil, never zero or false. The version marks the
+--- documented schema for status lines and scripts.
+---@return table Snapshot with `version`, `state`, `session` and nil clock fields.
+---@private
+local function empty_transport()
+  return {
+    version = TRANSPORT_VERSION,
+    state = 'absent',
+    session = nil,
+    cps = nil,
+    time = nil,
+    started = nil,
+    pattern = nil,
+  }
+end
+
+--- Keep a finite number above a lower bound, or nil when unavailable.
+---@param value any Candidate value from the helper.
+---@param minimum number Inclusive lower bound.
+---@return number|nil The bounded value or nil.
+---@private
+local function bounded_number(value, minimum)
+  if type(value) ~= 'number' or value ~= value or value == math.huge
+    or value == -math.huge or value < minimum then
+    return nil
+  end
+  return value
+end
+
+--- Read transport and clock state without changing playback.
+---
+--- Uses the existing helper `status` control method; no new protocol method,
+--- control command, consent grant or evaluation is involved. The result is
+--- cached for the synchronous `strdl.transport()` accessor used by statuslines.
+---@param callback callback|nil Called as `(err, snapshot)` when the read settles.
+---@return table Snapshot with `version`, `state`, `session`, `cps`, `time`,
+---   `started` and `pattern`; clock fields are nil when unavailable.
+function M.transport_info(callback)
+  callback = callback or function() end
+  local snapshot = empty_transport()
+  local session = runtime.instance()
+  if session then
+    local local_status = type(session.status) == 'function' and session.status() or {}
+    snapshot.state = local_status.state or snapshot.state
+    snapshot.session = local_status.session
+  end
+  transport_cache = snapshot
+  if not session or type(session.control) ~= 'function' then
+    callback(nil, snapshot)
+    return snapshot
+  end
+  session:control('status', {}, function(err, result)
+    if not err and type(result) == 'table' and type(result.clock) == 'table' then
+      local clock = result.clock
+      snapshot.cps = bounded_number(clock.cps, 0)
+      snapshot.time = bounded_number(clock.time, 0)
+      snapshot.started = type(clock.started) == 'boolean' and clock.started or nil
+      snapshot.pattern = type(clock.pattern) == 'boolean' and clock.pattern or nil
+      transport_cache = snapshot
+    end
+    callback(err, snapshot)
+  end)
+  return snapshot
+end
+
+--- Return the most recent read-only transport snapshot synchronously.
+---
+--- Returns an all-unavailable snapshot until `strdl.transport_info()` has
+--- completed a read. It never initiates control traffic.
+---@return table Cached snapshot with nil clock fields when unavailable.
+function M.transport()
+  if type(transport_cache) ~= 'table' then
+    return empty_transport()
+  end
+  return vim.deepcopy(transport_cache)
 end
 
 --- List the names of all known runtime sessions.

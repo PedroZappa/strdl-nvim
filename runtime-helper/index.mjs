@@ -78,6 +78,7 @@
  * @property {() => Promise<object>} attach - Re-enable the transport.
  * @property {() => void} [detach] - Detach the transport.
  * @property {() => Promise<object>} [close] - Mark the transport closed.
+ * @property {() => Promise<unknown>} [status] - Read-only engine status.
  * @property {() => Promise<unknown>} logs - Read log entries.
  * @property {() => Promise<object>} stop - Stop the pattern.
  * @property {() => Promise<object>} pause - Pause the pattern.
@@ -221,6 +222,48 @@ const HELPER_ROOT = path.dirname(fileURLToPath(import.meta.url));
  */
 function isObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Normalize read-only clock and pattern fields from the hidden page.
+ *
+ * Unknown or unavailable values become null rather than zero or false, so a
+ * client can distinguish "not running" from "not reported". A missing engine
+ * yields the same all-null shape. No transport control is performed here.
+ *
+ * @param {unknown} raw - Raw mirror status payload.
+ * @returns {{cps: number|null, time: number|null, started: boolean|null,
+ *   pattern: boolean|null}} Bounded introspection fields.
+ */
+export function normalizeClock(raw) {
+  const record = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (raw));
+  const source = isObject(record) && isObject(record.clock)
+    ? /** @type {Record<string, unknown>} */ (record.clock)
+    : {};
+  /**
+   * Keep a finite positive number, or null when unavailable.
+   *
+   * @param {unknown} value - Candidate value.
+   * @returns {number|null} The bounded value or null.
+   * @private
+   */
+  const positive = (value) => typeof value === 'number' && Number.isFinite(value)
+    && value > 0 ? value : null;
+  /**
+   * Keep a finite non-negative number, or null when unavailable.
+   *
+   * @param {unknown} value - Candidate value.
+   * @returns {number|null} The bounded value or null.
+   * @private
+   */
+  const nonnegative = (value) => typeof value === 'number' && Number.isFinite(value)
+    && value >= 0 ? value : null;
+  return {
+    cps: positive(source.cps),
+    time: nonnegative(source.time),
+    started: typeof source.started === 'boolean' ? source.started : null,
+    pattern: typeof source.pattern === 'boolean' ? source.pattern : null,
+  };
 }
 
 /**
@@ -1073,12 +1116,21 @@ export function createDispatcher(options = {}) {
     }
 
     if (method === 'status') {
+      let rawStatus = null;
+      if (engine && typeof engine.status === 'function') {
+        try {
+          rawStatus = await engine.status();
+        } catch {
+          rawStatus = null;
+        }
+      }
       return {
         state,
         provider: 'headless',
         session,
         engine: engine ? 'hidden' : 'absent',
         consent: consentGranted ? 'granted' : 'not granted',
+        clock: normalizeClock(rawStatus),
         visual: {
           streams: visual
             ? /** @type {{streams: unknown[]}} */ (visual.status()).streams : [],

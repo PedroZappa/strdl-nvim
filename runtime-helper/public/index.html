@@ -1234,11 +1234,39 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           }
         },
         logs: () => logs.slice(),
-        status: () => ({
-          state: editor ? 'ready' : 'limited',
-          mode: 'hidden',
-          has_editor: Boolean(editor),
-        }),
+        status: () => {
+          // Read-only clock/pattern introspection. Unknown or unavailable
+          // values stay null so clients can distinguish them from zero/false.
+          const read = (fn) => {
+            try {
+              return typeof fn === 'function' ? fn() : null;
+            } catch {
+              return null;
+            }
+          };
+          const positive = (value) => {
+            const number = Number(value);
+            return Number.isFinite(number) && number > 0 ? number : null;
+          };
+          const nonnegative = (value) => {
+            const number = Number(value);
+            return Number.isFinite(number) && number >= 0 ? number : null;
+          };
+          const started = read(web.getIsStarted);
+          return {
+            state: editor ? 'ready' : 'limited',
+            mode: 'hidden',
+            has_editor: Boolean(editor),
+            clock: {
+              cps: positive(read(web.getCps) ?? repl?.state?.cps),
+              time: nonnegative(read(web.getClockTime) ?? repl?.state?.clock?.time),
+              started: typeof started === 'boolean' ? started
+                : typeof repl?.state?.started === 'boolean' ? repl.state.started : null,
+              pattern: Boolean(read(web.getPattern) ?? repl?.state?.pattern
+                ?? globalThis.__strdlPattern),
+            },
+          };
+        },
         captureFrame,
         patternEvents,
         repl: { state: { evalError: null } },

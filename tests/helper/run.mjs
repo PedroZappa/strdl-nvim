@@ -42,6 +42,7 @@ import eventsTests from './events.test.mjs';
 import visualTests from './visual.test.mjs';
 import visualImageTests from './visual-image.test.mjs';
 import pngPixelsTests from './png-pixels.test.mjs';
+import transportTests from './transport.test.mjs';
 import metricsTests from './metrics.test.mjs';
 import ioTests from './io.test.mjs';
 import referenceTests from './reference.test.mjs';
@@ -89,6 +90,7 @@ const suites = {
   visual: visualTests,
   'visual-image': visualImageTests,
   'png-pixels': pngPixelsTests,
+  transport: transportTests,
   metrics: metricsTests,
   io: ioTests,
   reference: referenceTests,
