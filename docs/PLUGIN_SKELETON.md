@@ -23,7 +23,7 @@ a deferred, advanced-only path.
 ## Locked baseline for this skeleton
 
 - Neovim **0.11+** with built-in `vim.lsp`; no required `nvim-lspconfig`.
-- LSP target: published **`strudel-lsp-server@1.5.0`**, **stdio only**. Only
+- LSP target: published **`strudel-lsp-server@1.6.0`**, **stdio only**. Only
   `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and
   `strudelLsp.inlayHints.enabled` are forwarded.
 - Tree-sitter: **ABI 15**, parser pin **`2.1.1`**, language `strudel`, scope
@@ -257,7 +257,7 @@ Notes on the file tree:
 | `ftdetect/strudel.lua` | Runtimepath file-detection hook calling into `lua/strdl/filetype.lua`. |
 | `ftplugin/strudel.lua` | Per-buffer options, comments, folds, Tree-sitter start, keymaps, LSP attach hooks. |
 | `lua/strdl/ts.lua` | ABI 15 guard, parser `2.1.1` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
-| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.5.0` over stdio. |
+| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.6.0` over stdio. |
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
 | `lua/strdl/editor/editing.lua` | Mini-notation spans and step navigation in the opt-in editor engine; mini-notation completion and hover stay with the LSP and are never reparsed with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval) plus standard LSP `K` (hover) and `gd` (definition); rely on Neovim 0.11 built-in `grr` for references and never map bare `gr`. |
@@ -403,7 +403,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.5.0',
+    pin = '1.6.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {

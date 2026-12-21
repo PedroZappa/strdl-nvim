@@ -62,6 +62,15 @@ Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
 
+## Unreleased pin refresh
+
+The compatibility matrix below records the current LSP pin,
+`strudel-lsp-server@1.6.0` (ADR-0065). This is an additive MINOR over the
+`1.5.0` candidate; no capability, configuration key, diagnostic code, platform
+floor or protocol changed. No install, tag, push or publication is claimed for
+this refresh, and a real-server smoke needs an approved opt-in bootstrap.
+Validation is recorded in [`TEST_PLAN.md`](TEST_PLAN.md).
+
 ## Release candidate (not tagged)
 
 `v1.5.0` is implemented locally with no tag, push to `main` or GitHub
@@ -94,7 +103,7 @@ packages `1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
 | Lua | Lua embedded in the tested Neovim versions (LuaJIT on the required matrix); CI prints `jit.version` / `_VERSION`; no standalone Lua toolchain in the gate |
 | Tree-sitter | ABI 15 |
 | Parser | `tree-sitter-strudel@2.1.1`, language `strudel`, scope `source.strdl` |
-| LSP server | `strudel-lsp-server@1.5.0` over stdio |
+| LSP server | `strudel-lsp-server@1.6.0` over stdio |
 | Node | Node 24 required in CI; Node 26 opt-in |
 | JS type checker | `typescript@6.0.3` and `@types/node@22.20.1` pinned in `runtime-helper/package-lock.json`; `make types-check` gates `make verify` and required CI (ADR-0054 amendment) |
 | npm | `>=11 <12` for the published LSP server |
@@ -306,7 +315,7 @@ operator result.
   counters. All results are in `docs/TEST_PLAN.md`; no timing budget gates CI.
 - `strudel-lsp-server@1.1.0` passed the same opt-in smoke as an advisory
   compatibility check while the pin was still `1.0.0`. The current pin is
-  `1.5.0` (ADR-0049); post-v1 negotiated capabilities remain unconsumed. On
+  `1.6.0` (ADR-0065); post-v1 negotiated capabilities remain unconsumed. On
   2026-12-10 the opt-in real LSP smoke passed against the installed `1.4.0`
   binary (exact settings keys and `documentSymbol`) and the ABI check passed
   against the installed `2.1.1` parser with both official queries; evidence is
@@ -369,7 +378,7 @@ operator result.
   `parser.install`, and `parser.filetypes` keys are still migrated in memory
   with
   a warning. No new root config key is required by the pin upgrade or bootstrap.
-- **Pins:** update installs to `strudel-lsp-server@1.5.0` and
+- **Pins:** update installs to `strudel-lsp-server@1.6.0` and
   `tree-sitter-strudel@2.1.1`. Existing bootstrapped installs can be refreshed
   with `:StrdlBootstrap` after removing the old data-prefix artifacts; the
   detailed rollback procedure is an open v1.0.0 item (ROADMAP R-36).
@@ -386,7 +395,7 @@ operator result.
 ## Dependency install, update, and rollback
 
 `:StrdlBootstrap` / `make bootstrap` installs exact top-level pins from
-`lua/strdl/config.lua`: `strudel-lsp-server@1.5.0` into
+`lua/strdl/config.lua`: `strudel-lsp-server@1.6.0` into
 `stdpath('data')/strdl/npm` and `tree-sitter-strudel@2.1.1` into
 `stdpath('data')/strdl/parser`. npm resolves transitive dependencies; the plugin
 does not vendor a consumer lockfile. The helper's own dependencies remain pinned

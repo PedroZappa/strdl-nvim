@@ -23,7 +23,7 @@ tagged. Pins and release gates are in [`CHANGELOG.md`](CHANGELOG.md) and
 - **Editing** — filetype `strudel` for `.strudel` / `.strdl`, ABI 15 Tree-sitter
   highlighting with the official queries, folds, and incremental selection.
 - **Language server** — the published
-  [`strudel-lsp-server@1.5.0`](https://github.com/PedroZappa/strudel-lsp-server)
+  [`strudel-lsp-server@1.6.0`](https://github.com/PedroZappa/strudel-lsp-server)
   over stdio through built-in `vim.lsp` (no mandatory `nvim-lspconfig`):
   completion, hover, signature help, conservative diagnostics, navigation,
   refactors, semantic tokens, and mini-notation assistance.
@@ -62,7 +62,7 @@ tagged. Pins and release gates are in [`CHANGELOG.md`](CHANGELOG.md) and
 | --- | --- |
 | Neovim | 0.11+ with built-in `vim.lsp` |
 | Tree-sitter runtime | ABI 15 |
-| LSP server | `strudel-lsp-server@1.5.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
+| LSP server | `strudel-lsp-server@1.6.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
 | Parser | `tree-sitter-strudel@2.1.1` (language `strudel`, scope `source.strdl`) |
 | Runtime/visuals (optional) | Local Node helper, headless CDP-capable Chromium; inline visuals need Neovim 0.13+ `vim.ui.img` and a terminal with Kitty graphics support (Ghostty + tmux verified; other terminals best-effort, and in tmux `allow-passthrough on` is required); no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
@@ -101,7 +101,7 @@ Manually: clone onto `runtimepath` and call
 `require('strdl').setup({ config_version = 1 })`.
 
 Install the language server with `:StrdlBootstrap` or
-`npm install --global strudel-lsp-server@1.5.0`. The `build`/`run` steps above
+`npm install --global strudel-lsp-server@1.6.0`. The `build`/`run` steps above
 install the optional runtime helper needed for audio and inline visuals;
 editing, LSP, and the sidebar work without it. Run `:checkhealth strdl` to
 verify.

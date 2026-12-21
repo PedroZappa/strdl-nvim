@@ -47,6 +47,14 @@ Upstream `1.5.0` is an additive MINOR: capability matrix, configuration keys,
 diagnostic codes, stdio transport and platform floor are unchanged. No new
 config key, capability or vendored artifact is introduced.
 
+**Decision update (ADR-0065):** the current LSP pin is published
+`strudel-lsp-server@1.6.0`; the parser stays at `tree-sitter-strudel@2.1.1`.
+Upstream `1.6.0` is also an additive MINOR: capability matrix, configuration
+keys, diagnostic codes, stdio transport and platform floor are unchanged. Its
+generated language facts move to the Strudel 1.3.0/1.4.0 family; the plugin's
+offline reference data and helper pins are unchanged. The locked decisions below
+record the pin at the time this plan was written.
+
 **Historical decision update (ADR-0029):** the pins were published
 `strudel-lsp-server@1.4.0` and `tree-sitter-strudel@2.1.1`. Upstream `1.3.0`
 /`1.4.0` are additive MINORs: capability matrix, configuration keys, diagnostic

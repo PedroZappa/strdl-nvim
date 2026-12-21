@@ -8,7 +8,7 @@
 | [0004](0004-browser-cdp-runtime-bridge.md) | Attach to a browser Strudel session via CDP | Superseded by 0008 |
 | [0005](0005-whole-buffer-eval-and-fragment-composition.md) | Whole-buffer evaluation by default, explicit fragment composition | Accepted |
 | [0006](0006-optional-node-helper.md) | Make the Node helper optional | Accepted |
-| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022, 0029 |
+| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022, 0029, 0049, 0065 (now 1.6.0) |
 | [0008](0008-hidden-headless-engine.md) | Run Strudel in a hidden headless engine | Accepted |
 | [0009](0009-in-neovim-visual-pipeline.md) | Stream Strudel visuals into Neovim and keep a native fallback | Superseded by 0041 (image-only; no native fallback) |
 | [0010](0010-auto-detected-image-backend.md) | Auto-detect the in-Neovim image backend | Superseded by 0041/0044 (no detection chain) |
@@ -23,14 +23,14 @@
 | [0019](0019-capture-export-and-external-io.md) | Capture, export, and external I/O | Accepted |
 | [0020](0020-local-strudel-assets.md) | Vendor pinned Strudel ESM assets for the hidden helper page | Accepted |
 | [0021](0021-hydra-local-assets.md) | Vendor pinned Hydra assets for the hidden helper page | Accepted |
-| [0022](0022-upgrade-package-pins.md) | Upgrade compatibility pins to the latest published Strudel tooling | Accepted; pins superseded by 0029 |
+| [0022](0022-upgrade-package-pins.md) | Upgrade compatibility pins to the latest published Strudel tooling | Accepted; pins superseded by 0029, 0049, 0065 |
 | [0023](0023-opt-in-tooling-bootstrap.md) | Opt-in tooling bootstrap instead of bundled or automatic installs | Accepted |
 | [0024](0024-v1-api-stability.md) | v1.0.0 API stability tiers and deprecation policy | Accepted |
 | [0025](0025-license-and-provenance-audit.md) | License and provenance audit for v1.0.0 | Accepted |
 | [0026](0026-privacy-and-security-boundaries.md) | Privacy and security boundaries for v1.0.0 | Accepted |
 | [0027](0027-language-tooling-evolution-decisions.md) | Language tooling evolution decisions for v1.0.0 | Accepted |
 | [0028](0028-visual-performance-and-export-decisions.md) | Visual performance and export decisions for v1.0.0 | Accepted |
-| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade compatibility pins to `1.4.0` / `2.1.1` | LSP pin superseded by 0049 (now 1.5.0); parser stays 2.1.1 |
+| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade compatibility pins to `1.4.0` / `2.1.1` | LSP pin superseded by 0049, 0065 (now 1.6.0); parser stays 2.1.1 |
 | [0030](0030-offline-synth-only-audio.md) | Offline synth-only audio for the Neovim REPL | Accepted; superseded by 0031 |
 | [0031](0031-network-sample-maps.md) | Network sample maps for the Strudel REPL | Accepted |
 | [0032](0032-strdl-editor-engine.md) | Strdl Editor Engine as internal Neovim-native infrastructure | Accepted |
@@ -65,3 +65,5 @@
 | [0061](0061-mini-node-evaluation.md) | Mini-notation node evaluation scope | Accepted (2026-12-21) |
 | [0062](0062-transport-introspection.md) | Read-only transport and clock introspection | Accepted (2026-12-21) |
 | [0063](0063-defer-strudel-1-4-0-pin-refresh.md) | Defer the Strudel 1.4.0 pin refresh | Accepted (2026-12-21) |
+| [0064](0064-opt-in-mcp-intelligence-client.md) | Opt-in MCP intelligence client | Accepted (2026-12-21) |
+| [0065](0065-upgrade-lsp-pin-to-1.6.0.md) | Upgrade LSP compatibility pin to `1.6.0` | Accepted (2026-12-21) |

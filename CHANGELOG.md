@@ -5,6 +5,17 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
+### Changed
+
+- Upgraded the LSP compatibility pin from `strudel-lsp-server@1.5.0` to `1.6.0`
+  ([ADR-0065](docs/adr/0065-upgrade-lsp-pin-to-1.6.0.md)). Upstream `1.6.0` is
+  an additive MINOR: capability matrix, configuration keys, diagnostic codes,
+  stdio transport and platform floor are unchanged; its generated language
+  facts move to the Strudel 1.3.0/1.4.0 family. Parser and helper pins, the
+  offline reference, `config_version = 1` and protocol `strdl/1` are unchanged.
+  No install or real-server verdict is claimed; evidence is in
+  [`TEST_PLAN.md`](docs/TEST_PLAN.md).
+
 ## [1.5.0] - 2026-12-21
 
 > Minor release: visual sources, offline discovery and the opt-in MCP client.

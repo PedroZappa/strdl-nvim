@@ -17,7 +17,7 @@ live coding. The plugin is an **editor integration and runtime client**, not a
 language server. It provides:
 
 - filetype and Tree-sitter editing support for `.strudel` / `.strdl`;
-- a client for the published `strudel-lsp-server@1.5.0`;
+- a client for the published `strudel-lsp-server@1.6.0`;
 - a hidden/headless Node + Chromium runtime with no visible browser window;
 - image-only inline `@strudel/draw` visuals through `vim.ui.img`;
 - explicit, local, auditable workflows with no telemetry.
@@ -72,7 +72,7 @@ mark a work package complete until its exit criteria are verified.
 
 ### LSP client
 
-- Consume `strudel-lsp-server@1.5.0` over stdio through built-in `vim.lsp`.
+- Consume `strudel-lsp-server@1.6.0` over stdio through built-in `vim.lsp`.
 - Forward only `strudelLsp.diagnostics.enabled`,
   `strudelLsp.diagnostics.severity`, and `strudelLsp.inlayHints.enabled`.
 - Do not depend on post-v1 server additions such as pull diagnostics or

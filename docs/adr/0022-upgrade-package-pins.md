@@ -6,7 +6,8 @@
   [ADR-0007](0007-published-lsp-v1-contract.md)
 - **Superseded in part by:** [ADR-0029](0029-upgrade-language-tooling-pins.md)
   (pins advanced to `1.4.0` / `2.1.1`),
-  [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin now `1.5.0`; parser
+  [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin `1.5.0`),
+  [ADR-0065](0065-upgrade-lsp-pin-to-1.6.0.md) (LSP pin now `1.6.0`; parser
   `2.1.1`; capability matrix unchanged)
 
 ## Context

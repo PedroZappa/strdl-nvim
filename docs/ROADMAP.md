@@ -48,8 +48,8 @@ These come from `SPEC.md` and the ADRs and apply to every item:
   gate; tooling provisioning is opt-in via `:StrdlBootstrap` (ADR-0023).
 - Hidden/headless runtime by default; audio consent is `false` or `'prompt'`
   plus an explicit per-session grant (ADR-0008, ADR-0012).
-- Published artifacts only: `strudel-lsp-server@1.5.0` and
-  `tree-sitter-strudel@2.1.1` (ADR-0049); no vendored grammar or parser binary.
+- Published artifacts only: `strudel-lsp-server@1.6.0` and
+  `tree-sitter-strudel@2.1.1` (ADR-0065); no vendored grammar or parser binary.
 - Conservative LSP capability gating; no dependence on post-v1 negotiated
   features (ADR-0007, ADR-0022, ADR-0049).
 - Linux and macOS first; Windows later/best-effort (ADR-0017).

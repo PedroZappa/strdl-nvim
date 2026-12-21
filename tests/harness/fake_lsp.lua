@@ -1,4 +1,4 @@
---- Fake `strudel-lsp-server@1.5.0` for deterministic LSP client tests.
+--- Fake `strudel-lsp-server@1.6.0` for deterministic LSP client tests.
 --
 -- Mirrors the stdio LSP contract from `docs/PLUGIN_SKELETON.md`: a fixed v1
 -- capability set, request/notification recording, `initialize` and `shutdown`
@@ -11,7 +11,7 @@ local M = {}
 
 --- Advertised v1 LSP capabilities returned by the fake `initialize` response.
 --
--- Mirrors the published `strudel-lsp-server@1.5.0` surface, including a
+-- Mirrors the published `strudel-lsp-server@1.6.0` surface, including a
 -- semantic-token legend pinned independently of `strdl.lsp`. Tests may mutate
 -- this table to simulate a server with different capabilities.
 M.capabilities = {

@@ -30,7 +30,7 @@ check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real
 external-I/O checks are opt-in integrations. Windows is excluded from required
 CI.
 
-**Current pins (ADR-0049):** `strudel-lsp-server@1.5.0` and
+**Current pins (ADR-0065):** `strudel-lsp-server@1.6.0` and
 `tree-sitter-strudel@2.1.1`. The deterministic gate asserts these pins and the
 official 2.1.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI
 checks were re-run against the installed artifacts and both passed; see the
@@ -548,7 +548,7 @@ Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
 - Missing parser, missing queries, ABI mismatch, missing Node/npm, missing
-  `strudel-lsp-server@1.5.0`, missing helper, and missing hidden Chromium are
+  `strudel-lsp-server@1.6.0`, missing helper, and missing hidden Chromium are
   reported distinctly.
 - Image backend status is reported as vim.ui.img availability/configured backend
   with guidance; a missing/unusable backend produces one notice and no text
@@ -2183,7 +2183,7 @@ and `make visual-session`) are also outside the gate: `visual-session` is an
 interactive image-only inline check for observation, not assertion.
 
 - `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned
-  `strudel-lsp-server` (currently `@1.5.0`); open a local fixture; assert client
+  `strudel-lsp-server` (currently `@1.6.0`); open a local fixture; assert client
   attach, exact settings keys, and a `textDocument/documentSymbol` response.
   Full completion/diagnostics UX remains covered by the deterministic fake.
   Historically this check passed against pinned `1.0.0` and, advisory only,
@@ -3729,3 +3729,21 @@ advisory skipped). No merge, tag, push to `main` or publication is claimed.
 Compatibility pins are unchanged: Neovim 0.11+, ABI 15 parser `2.1.1`, LSP
 `1.5.0`, helper Strudel packages `1.3.0` / `1.2.6`, `config_version = 1` and
 protocol `strdl/1`.
+
+## LSP pin refresh to `1.6.0` (2026-12-21, unreleased)
+
+ADR-0065 records the upgrade from `strudel-lsp-server@1.5.0` to `1.6.0`.
+Registry evidence: `npm view strudel-lsp-server version` reported `1.6.0`, and
+the published `v1.6.0` release notes describe an additive MINOR with unchanged
+capabilities, settings keys, diagnostic codes, engine requirements and parser
+pin. Helper pins, offline reference data, `config_version = 1` and protocol
+`strdl/1` are unchanged.
+
+Validation after the code, test and documentation changes: `NO_COLOR=1 make
+verify` passed 959 checks across 63 specs, with 289 documented files,
+JavaScript types, Markdown width and whitespace clean; the structured health
+report completed. Health now warns that the locally installed server is
+`1.5.0` and does not match the new pin, which is expected until an approved
+opt-in bootstrap refresh. No real `1.6.0` server smoke was run and no
+real-server verdict is claimed; `make real-lsp` must be rerun after that
+refresh.
