@@ -1,5 +1,9 @@
 # Native image backend migration plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:**
 [R-85 (archived)](archive/ROADMAP-2026-12-17.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
 and [ADR-0044](adr/0044-native-image-backend.md). This document owns the phases,

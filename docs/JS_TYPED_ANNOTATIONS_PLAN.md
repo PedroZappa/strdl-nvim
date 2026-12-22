@@ -1,5 +1,9 @@
 # Typed JSDoc annotations and JavaScript type-checking plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** proposed roadmap item R-105 (typed JSDoc annotations and explicit
 JavaScript type checking). This document owns the phases, dependencies and
 exit criteria. `ROADMAP.md` owns priority and status;

@@ -1,7 +1,9 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.6.0` is prepared on `dev` for merge to `main`; it is not yet
-tagged or published. `v1.5.1` is the current published patch release (LSP pin
+**Status:** `v1.6.0` is the current published release (2026-12-22, `bdbfc2b`;
+required CI run `51065263788` passed all four required jobs). This is the sole
+authority for current release status and compatibility pins; earlier release
+records below are historical. `v1.5.1` was the preceding patch release (LSP pin
 refresh), tagged on 2026-12-21; its gate evidence is recorded below.
 `v1.5.0` was tagged
 and pushed at `751ce54` on 2026-12-21 after the local gate passed 959 checks

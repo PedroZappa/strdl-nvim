@@ -1,5 +1,9 @@
 # Inline visual animation parity plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Status:** Historical implementation record, not a proposed next phase. The
 R-39–R-44 and R-51–R-53 steps below were completed; their evidence is archived
 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md), and none of those

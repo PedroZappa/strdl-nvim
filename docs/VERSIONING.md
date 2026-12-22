@@ -8,22 +8,14 @@ recorded here.
 **Status:** Accepted 2026-12-17 by operator decision on the two questions that
 shape it: grouped coherent releases rather than one tag per item, and `dev` as
 the integration branch with `main` release-only. This document is the owner of
-those decisions; no separate ADR is opened for the branch flow. `v1.5.1` is the
-current published patch release (LSP pin refresh); `v1.5.0` was tagged and
-pushed on 2026-12-21 at `751ce54`. `RELEASE.md` owns the gate and artifact
-records.
+those decisions; no separate ADR is opened for the branch flow. Current release
+status is owned by [RELEASE.md](RELEASE.md).
 
 ## Sources of truth
 
-| Topic | Owner |
-| --- | --- |
-| API stability tiers and semver meaning | [ADR-0024](adr/0024-v1-api-stability.md) |
-| Release gates, pins, upgrade and rollback | [RELEASE.md](RELEASE.md) |
-| Released changes and version headings | [CHANGELOG.md](../CHANGELOG.md) |
-| Open work, priorities, exit criteria | [ROADMAP.md](ROADMAP.md) |
-| Validation commands and evidence | [TEST_PLAN.md](TEST_PLAN.md) |
-| Contributor workflow and opt-in checks | [DEVELOPMENT.md](DEVELOPMENT.md) |
-| Contributor and agent rules | [AGENTS.md](../AGENTS.md) |
+Ownership is defined once in [AGENTS.md](../AGENTS.md#2-sources-of-truth);
+API stability tiers are in [ADR-0024](adr/0024-v1-api-stability.md), and this
+document owns the semver policy and `dev` / `main` branch flow.
 
 ## Semver policy
 
@@ -100,8 +92,8 @@ a later version if its walk or decision is not recorded in time.
 | `v1.4.0` | minor | I/O and control surfaces | R-96 | Published 2026-12-21 at `870eb85`: documented send path and operator I008 pass recorded 2026-12-20; R-97, R-100 and R-101 closed 2026-12-19 as documented limitations; R-106 and R-99 already Done |
 | `v1.5.0` | minor | visual sources, offline discovery and MCP lookup | R-108, R-95, R-109, R-110, R-112, R-113, R-115 | R-108 PoC/baseline recorded, R-95 inline/background operator verdicts, R-109/110/112 additive APIs and specs, R-113 pin study deferred by ADR-0063, R-115 opt-in read-only MCP client accepted by ADR-0064. ADR-0060/0061/0062 accepted. Tagged and pushed 2026-12-21 at `751ce54`; GitHub release publication not recorded here |
 | `v1.5.1` | patch | LSP compatibility pin refresh | post-v1.5.0 pin change | Published 2026-12-21: `strudel-lsp-server@1.6.0` pin, ADR-0065; no stable-surface, config-version or protocol change |
-| `v1.6.0` | minor | syntax fixes, colorscheme UI, catalog menus and pin refresh | post-v1.5.1 work | Prepared on `dev` 2026-12-22: ADR-0066 runtime 1.4.0/1.3.0 pins, ADR-0067 LSP 1.7.0/parser 2.2.1, theme-linked highlights, `make wizard` / `make real-check`; local gate 1004/1004 across 64 specs, opt-in real checks green; merge/tag pending |
-| deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
+| `v1.6.0` | minor | syntax fixes, colorscheme UI, catalog menus and pin refresh | post-v1.5.1 work | Published 2026-12-22 at `bdbfc2b`: ADR-0066 runtime 1.4.0/1.3.0 pins, ADR-0067 LSP 1.7.0/parser 2.2.1, theme-linked highlights, `make wizard` / `make real-check`; required CI 51065263788 green |
+| deferred | — | animation parity | R-91 | Closed by operator decision 2026-12-22 (`_animate` is plugin-only; see `archive/ROADMAP-2026-12-22.md`) |
 
 R-107's contract is owned by
 [ADR-0056](adr/0056-in-editor-runtime-dependency-install.md) and its phased

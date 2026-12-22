@@ -1,5 +1,9 @@
 # Implementation Plan — `strdl.nvim` (work-package record)
 
+> **Historical record — do not use for current pins.** ADR-0067 (LSP `1.7.0`,
+> parser `2.2.1`) supersedes the pin updates below. Current pins live in
+> [`SPEC.md`](../SPEC.md) and `lua/strdl/config.lua`.
+
 **Status:** Work-package record; implementation of WP0–WP13 is complete. This
 document is retained as the historical plan and acceptance-criteria record, not
 as a backlog. Future improvements are owned by [`ROADMAP.md`](ROADMAP.md).
@@ -26,8 +30,8 @@ describe a browser-attach/CDP runtime as the default, that text is historical
 prior art and is explicitly overridden here. Completed work packages keep the
 verification evidence and pins current at the time of their runs; do not read
 those records as present-day compatibility claims or as a list of remaining
-work. Current pins and decisions are stated above and in `SPEC.md`; future work
-is in [`ROADMAP.md`](ROADMAP.md).
+work. Current pins and decisions live in `SPEC.md` and `lua/strdl/config.lua`;
+future work is in [`ROADMAP.md`](ROADMAP.md).
 
 **Historical decision (ADR-0029, 2026-12-04):** the pins were advanced to
 published `strudel-lsp-server@1.3.0` and `tree-sitter-strudel@2.1.1`; the
@@ -64,7 +68,7 @@ property identifier with an explicit priority, which is the upgrade's shipped
 official `highlights.scm`. No new config key, capability or vendored artifact is
 introduced.
 
-## Locked decisions (inputs to this plan)
+## Locked decisions (historical inputs to this plan)
 
 - Plugin `strdl.nvim`, Lua module `strdl`, commands `:Strdl*`, filetype
   `strudel`, extensions `.strudel` / `.strdl`.

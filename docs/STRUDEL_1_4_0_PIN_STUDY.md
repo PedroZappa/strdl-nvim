@@ -1,5 +1,9 @@
 # Strudel 1.4.0 pin study (R-113)
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Status:** research complete 2026-12-21. This document owns the evidence and
 the decision; it does not authorize an install, vendor refresh, pin change or
 proof of concept. A future refresh needs a separate approved ADR.

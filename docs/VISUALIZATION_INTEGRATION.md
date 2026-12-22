@@ -1,5 +1,9 @@
 # Strudel Visualization Integration — Research & Implementation Roadmap
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Project:** `strdl-nvim`
 **Subsystem:** Visualization Engine
 **Upstream reference:** `@strudel/draw`

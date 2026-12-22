@@ -1,5 +1,9 @@
 # R-63 — native Strudel resource sidebar: implementation plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** archived R-63 (Done 2026-12-09) in
 [`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md); design
 authority [ADR-0040](adr/0040-strudel-resource-sidebar.md) (Accepted

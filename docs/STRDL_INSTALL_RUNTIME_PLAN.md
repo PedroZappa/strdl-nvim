@@ -1,5 +1,9 @@
 # Implementation plan — `:StrdlInstallRuntime`
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** this document owns the phased implementation of the in-editor
 helper-dependency installer. Detailed requirements stay in
 [ADR-0056](adr/0056-in-editor-runtime-dependency-install.md); open-work

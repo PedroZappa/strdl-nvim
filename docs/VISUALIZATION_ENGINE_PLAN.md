@@ -1,5 +1,9 @@
 # Visualization engine — phased implementation plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** roadmap items [`R-65`–`R-71`](ROADMAP.md); research source
 [`VISUALIZATION_INTEGRATION.md`](VISUALIZATION_INTEGRATION.md); design
 [ADR-0042](adr/0042-layered-visualization-engine.md) (Accepted 2026-12-09).

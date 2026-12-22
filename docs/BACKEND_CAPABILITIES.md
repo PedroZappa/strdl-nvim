@@ -1,5 +1,9 @@
 # Backend capability investigation (R-71)
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** roadmap item [`R-71`](ROADMAP.md); architecture
 [ADR-0042](adr/0042-layered-visualization-engine.md). This document records
 historical R-71 findings about the retired `image.nvim` backend;

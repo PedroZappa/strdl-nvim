@@ -1,5 +1,9 @@
 # R-64 — image-only inline visuals: implementation plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** R-64 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
 design authority
 [ADR-0041](adr/0041-image-only-inline-visuals.md). **Completed 2026-12-09:**

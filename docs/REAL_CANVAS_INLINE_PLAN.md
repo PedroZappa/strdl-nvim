@@ -1,5 +1,9 @@
 # R-61 — real-canvas inline frames: implementation plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** R-61 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
 design authority
 [ADR-0038](adr/0038-real-canvas-inline-frames.md). Accepted for development on

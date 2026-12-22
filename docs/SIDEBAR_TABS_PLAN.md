@@ -1,5 +1,9 @@
 # R-84 — tabbed native sidebar: implementation plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** roadmap R-84; design authority
 [ADR-0043](adr/0043-tabbed-native-sidebar.md), which amends the
 section/navigation

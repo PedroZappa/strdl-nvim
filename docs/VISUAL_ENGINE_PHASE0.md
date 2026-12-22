@@ -1,5 +1,9 @@
 # Visual Engine — Phase 0 research
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Status:** Research complete 2026-12-18. The architecture decisions in
 [ADR-0057](adr/0057-hydra-inline-visual-source.md),
 [ADR-0058](adr/0058-visual-frame-transport-and-image-lifecycle.md) and

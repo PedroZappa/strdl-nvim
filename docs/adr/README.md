@@ -50,12 +50,12 @@
 | [0046](0046-filled-source-highlight.md) | Filled background for the current-note source highlight | Accepted (2026-12-11); amends 0045 presentation |
 | [0047](0047-neotree-like-native-sidebar.md) | Neo-tree-like native sidebar: tree, explorer extras, window QoL | Accepted (2026-12-12) |
 | [0048](0048-optional-devicons-sidebar-icons.md) | Optional nvim-web-devicons file icons in the native sidebar | Accepted (2026-12-12); amends 0047 icons |
-| [0049](0049-upgrade-lsp-pin-to-1.5.0.md) | Upgrade LSP compatibility pin to `1.5.0` | Accepted (2026-12-13) |
+| [0049](0049-upgrade-lsp-pin-to-1.5.0.md) | Upgrade LSP compatibility pin to `1.5.0` | Accepted (2026-12-13); pin superseded by 0067 |
 | [0050](0050-typed-lua-tooling.md) | Use LuaLS CLI for type checking; keep formatter and linter out | Accepted (2026-12-16); advisory job only |
 | [0051](0051-builtin-official-docs-snippets.md) | Built-in snippet library sourced from official Strudel docs | Accepted (2026-12-17) |
 | [0052](0052-reference-examples-in-snippet-picker.md) | Offline reference examples as virtual snippet picker rows | Accepted (2026-12-17) |
 | [0053](0053-unified-sample-picker.md) | Unified sample picker over local files, network maps and snippets | Accepted (2026-12-17) |
-| [0054](0054-typed-js-tooling.md) | Use TypeScript JSDoc checking with an advisory CI job | Accepted (2026-12-17); advisory only |
+| [0054](0054-typed-js-tooling.md) | Use TypeScript JSDoc checking | Accepted (2026-12-17); amended: strict `tsc` in required gate |
 | [0055](0055-pinned-shellcheck-dev-dependency.md) | Pin ShellCheck as an opt-in dev dependency | Accepted (2026-12-17) |
 | [0056](0056-in-editor-runtime-dependency-install.md) | In-editor installation for helper npm dependencies | Accepted (2026-12-17); implementation plan linked |
 | [0057](0057-hydra-inline-visual-source.md) | Hydra inline visual source | Accepted (2026-12-18); supersedes ADR-0041 no-Hydra-stream only |
@@ -66,6 +66,6 @@
 | [0062](0062-transport-introspection.md) | Read-only transport and clock introspection | Accepted (2026-12-21) |
 | [0063](0063-defer-strudel-1-4-0-pin-refresh.md) | Defer the Strudel 1.4.0 pin refresh | Accepted (2026-12-21) |
 | [0064](0064-opt-in-mcp-intelligence-client.md) | Opt-in MCP intelligence client | Accepted (2026-12-21) |
-| [0065](0065-upgrade-lsp-pin-to-1.6.0.md) | Upgrade LSP compatibility pin to `1.6.0` | Accepted (2026-12-21) |
+| [0065](0065-upgrade-lsp-pin-to-1.6.0.md) | Upgrade LSP compatibility pin to `1.6.0` | Accepted (2026-12-21); pin superseded by 0067 |
 | [0066](0066-refresh-strudel-runtime-pins.md) | Refresh Strudel runtime package pins to 1.4.0/1.3.0 (reopens 0063) | Accepted (2026-12-22) |
 | [0067](0067-upgrade-lsp-and-parser-pins.md) | Upgrade LSP pin to `1.7.0` and parser pin to `2.2.1` | Accepted (2026-12-22) |

@@ -3,6 +3,8 @@
 - **Status:** Accepted (2026-12-22). Explicit operator request to upgrade to the
   latest published `strudel-lsp-server` and `tree-sitter-strudel` versions.
 - **Date:** 2026-12-22
+- **Supersedes in part:** [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md),
+  [ADR-0065](0065-upgrade-lsp-pin-to-1.6.0.md) (pins).
 - **Relates to:** [ADR-0007](0007-published-lsp-v1-contract.md),
   [ADR-0029](0029-upgrade-language-tooling-pins.md),
   [ADR-0065](0065-upgrade-lsp-pin-to-1.6.0.md),

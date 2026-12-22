@@ -1,5 +1,9 @@
 # R-92 — Neo-tree-like native sidebar: implementation plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** roadmap R-92; design authority
 [ADR-0047](adr/0047-neotree-like-native-sidebar.md). No new dependency is
 authorized. This plan extends the native sidebar delivered by R-63/R-84; it

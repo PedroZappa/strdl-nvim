@@ -1,5 +1,9 @@
 # Inline look parity plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Status:** Historical implementation record, not a proposed next phase. It
 extends `INLINE_ANIMATION_PLAN.md` (motion parity) with **look parity**:
 matching

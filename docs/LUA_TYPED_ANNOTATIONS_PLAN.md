@@ -1,5 +1,9 @@
 # Typed Lua annotations and CI Lua environment plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** proposed roadmap item R-98 (typed function annotations and explicit
 Lua environment). This document owns the phases, dependencies and
 exit criteria; `ROADMAP.md` owns priority and status. `DOCUMENTATION_STYLE.md`

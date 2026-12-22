@@ -38,16 +38,34 @@ future Strudel compatibility in mind.
 | `doc/strdl.txt` | User-facing Vim help and command/API reference |
 | `docs/DOCUMENTATION_STYLE.md` | In-code doc-comment dialect, tags and coverage rules |
 | `docs/adr/` | Accepted architectural decisions |
+| `docs/RELEASE.md` | Current release status, compatibility matrix, pins, upgrade/rollback |
+| `docs/USER_MANUAL.md` | Guided user workflow, detailed behavior and troubleshooting |
+| `docs/COMMANDS.md` | Compact command index (derived reference) |
+| `docs/DEVELOPMENT.md` | Contributor workflow summary; links to test, setup, and release owners |
+| `docs/LOCAL_DEVELOPMENT.md` | Portable source-checkout setup and dev sessions |
+| `scripts/menu.mjs` | Frozen catalogs of opt-in wizards and real checks |
 | `README.md` | Installation and quick start |
 | `tests/run.sh` | Authoritative test entry point |
 | `Makefile` | Developer workflow wrappers |
-| `docs/DEVELOPMENT.md` | Contributor workflow summary; links to test, setup, and release owners |
 | `runtime-helper/package-lock.json` | Exact helper dependency pins |
 
-Update the relevant document whenever implementation changes its area. Do not
-duplicate substantial detail across documents; link to the owner instead. If
-documents conflict, identify the inconsistency and resolve it explicitly rather
-than silently choosing a convenient interpretation.
+This is the **single** source-of-truth table; other docs link here rather than
+defining competing ownership tables. Update the relevant document whenever
+implementation changes its area. Do not duplicate substantial detail across
+documents; link to the owner instead. If documents conflict, identify the
+inconsistency and resolve it explicitly rather than silently choosing a
+convenient interpretation.
+
+### Before you commit
+
+- Keep the deterministic gate green: `NO_COLOR=1 make verify` (Lua syntax,
+  `tests/run.sh`, typed in-code doc coverage, strict JS types, 80-column
+  Markdown width, whitespace, structured health). Named opt-in checks live in
+  `scripts/menu.mjs` and never gate CI.
+- Document every new non-vendored `.lua`, `.js` or `.mjs` file and named
+  function with typed `---` / JSDoc blocks per `docs/DOCUMENTATION_STYLE.md`.
+- Follow per-command Git approval in §9 and the `dev` → `main` release flow in
+  `docs/VERSIONING.md`; never push or tag without explicit approval.
 
 Always distinguish **planned** behavior from **implemented** behavior. Do not
 mark a work package complete until its exit criteria are verified.

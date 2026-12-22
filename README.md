@@ -10,9 +10,8 @@ reference sidebar into Neovim. It is local-first and emits no telemetry:
 composition text, frames, diagnostics, events, and timing data stay on your
 machine.
 
-**Status:** `v1.6.0` is the current release. Release status is owned by
-[`docs/RELEASE.md`](docs/RELEASE.md); user-visible changes are in
-[`CHANGELOG.md`](CHANGELOG.md).
+**Status and pins:** see [`docs/RELEASE.md`](docs/RELEASE.md); user-visible
+changes are in [`CHANGELOG.md`](CHANGELOG.md).
 
 > This project is unofficial and is not endorsed by the Strudel maintainers.
 > The name `strdl.nvim` avoids the existing `gruvw/strudel.nvim` and Strudel's

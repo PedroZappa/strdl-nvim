@@ -1,9 +1,8 @@
 # Makefile — strdl.nvim
 #
-# Convenience wrapper around repository-local commands. The authoritative
-# sources are SPEC.md, docs/IMPLEMENTATION_PLAN.md, docs/TEST_PLAN.md,
-# docs/PLUGIN_SKELETON.md, doc/strdl.txt, and tests/run.sh. This file groups
-# and delegates; it does not duplicate validation logic.
+# Convenience wrapper around repository-local commands. Ownership is defined
+# once in AGENTS.md; tests/run.sh and the named scripts own the actual logic.
+# This file groups and delegates; it does not duplicate validation logic.
 #
 # Read-only inspection needs no approval; changing it does.
 

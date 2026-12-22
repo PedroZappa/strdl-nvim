@@ -1,5 +1,9 @@
 # R-62 — offline Strudel reference data: implementation plan
 
+
+> **Historical record — do not use for current pins or active ownership.**
+> Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
+
 **Owner:** R-62 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
 design authority
 [ADR-0039](adr/0039-offline-strudel-reference-data.md). **Historical

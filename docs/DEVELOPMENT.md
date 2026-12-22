@@ -7,16 +7,9 @@ interfaces, see [PLUGIN_SKELETON.md](PLUGIN_SKELETON.md).
 
 ## Sources of truth
 
-| Topic | Owner |
-| --- | --- |
-| Test architecture, gating policy, CI plan, results | [TEST_PLAN.md](TEST_PLAN.md) |
-| Portable development setup | [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) |
-| Release gates, pins, upgrade and rollback | [RELEASE.md](RELEASE.md) |
-| Versioning policy, planned releases, branch flow | [VERSIONING.md](VERSIONING.md) |
-| Completed work packages | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
-| Future work and priorities | [ROADMAP.md](ROADMAP.md), [archive](archive/) |
-| Architecture decisions | [ADR index](adr/README.md) |
-| Contributor and agent rules | [AGENTS.md](../AGENTS.md) |
+The single ownership table is in [AGENTS.md](../AGENTS.md#2-sources-of-truth);
+this page links to those owners rather than repeating them. For a map of current
+docs, opt-in manuals and historical plans, see [docs/README.md](README.md).
 
 ## Developer entry point
 
@@ -65,8 +58,8 @@ neither installs anything from `setup()` or from the required test gate.
 An existing ABI 15 parser is detected automatically. To build the pinned parser
 manually, set `parser.auto_install = true`, call
 `require('strdl.ts').install()`,
-or run `make parser-install`. From a source checkout, install the helper with
-`npm ci --prefix runtime-helper` and then `make vendor-strudel`; helper and
+or run `make parser-install`. `make install-runtime` runs
+`npm ci --prefix runtime-helper` and `make vendor-strudel` for you; helper and
 `@strudel` versions are pinned in `runtime-helper/package-lock.json`, and local
 ESM bundles with their licenses live under
 `runtime-helper/public/vendor/@strudel/`.
@@ -77,6 +70,12 @@ ESM bundles with their licenses live under
 Strudel packages. Re-run `make install-runtime` after it before using the
 hidden runtime.
 
+`make docs-check` enforces typed LDoc/LuaLS `---` blocks and typed JSDoc blocks
+on every non-vendored `.lua`, `.js` and `.mjs` file; see
+[DOCUMENTATION_STYLE.md](DOCUMENTATION_STYLE.md). `make md-width-check` keeps
+prose within 80 columns, and `make types-check` runs strict `checkJs`; all three
+are part of `make check` / `make verify`.
+
 `make types-check` uses `jsconfig.json` with strict `checkJs`. Its `paths`
 mapping points bare `events` and `string_decoder` at their `@types/node`
 declarations: a full `npm ci --prefix runtime-helper` installs browserify
@@ -85,21 +84,18 @@ and produce errors inside `node_modules`. The mapping restores correct
 resolution without disabling any check, so a full runtime install does not
 break the deterministic gate.
 
-All tracked `.md` files keep prose within 80 columns. `make md-width-check`
-enforces this in `make check`, `make verify` and CI; run
-`node scripts/md-width.mjs --fix` to reflow prose after editing. Markdown
-tables,
-fenced code blocks and single tokens that cannot fit (long links, inline code or
-bare URLs) are exempt because wrapping them changes structure or meaning.
-Headings are edited by hand rather than wrapped.
+Run `node scripts/md-width.mjs --fix` to reflow Markdown prose; tables, fenced
+code blocks and unbreakable single tokens are exempt, and headings are edited by
+hand.
 
 ## Test layers and gating
 
-Named layers are `all`, `unit`, `lsp`, `runtime`, `visual`, `picker`,
-`observability`, `workspace`, `io`, `ux`, and `session`; the `integration` layer
-is opt-in. `tests/run.sh` and `make test` are the authoritative test entry
-points. Gating tests are deterministic and local: no real browser, visible
-window, real LSP server, real Telescope, network access, or telemetry.
+Named layers are `all`, `unit`, `lsp`, `runtime`, `visual`, `visualization`,
+`picker`, `observability`, `workspace`, `io`, `ux`, and `session`; the
+`integration` layer is opt-in. `tests/run.sh` and `make test` are the
+authoritative test entry points. Gating tests are deterministic and local:
+no real browser, visible window, real LSP server, real Telescope, network
+access, or telemetry.
 `make parser-install` is explicitly opt-in because it may download and build a
 parser; it is never part of `check` or `verify`.
 
@@ -113,21 +109,23 @@ set it themselves.
 `make wizard` opens a numbered picker for the opt-in interactive wizards —
 `sidebar-manual`, `visual-matrix`, `scaffold-wizard`,
 `source-highlight-wizard`, `mcp-manual`, `label-eval-manual`, the widget
-parity walks, and the audio and external-I/O checks. `scripts/menu.mjs` owns
+parity walks, and other `docs/*_MANUAL.md` procedures. `scripts/menu.mjs` owns
 the catalog, and hidden Make aliases keep documented names such as
-`make sidebar-manual` working. Both menus are operator checks owned by
-[TEST_PLAN.md](TEST_PLAN.md) and their `docs/*_MANUAL.md` procedures; they
-record human verdicts locally and never gate CI.
+`make sidebar-manual` working. Wizards are operator checks owned by
+[TEST_PLAN.md](TEST_PLAN.md) and their procedure docs; they record human
+verdicts locally and never gate CI.
 
-`make real-check` provides the same picker for the opt-in integration scripts
-under `tests/integration/` (`STRDL_REAL_ENGINE`, `STRDL_REAL_LSP`,
-`STRDL_REAL_TELESCOPE`, `STRDL_ABI_CHECK`), which never run in the required
-gate. Set `CHECK=<id>` to launch one directly; existing target names such as
-`make real-scaffold` remain as hidden aliases. `make real-scaffold` evaluates
-the committed scaffold fixture in the hidden engine and checks that it
-produces pattern events with no evaluation error. Pixel-level visual
-correctness lives in these checks; the deterministic gate does not verify real
-frames or terminal rendering.
+`make real-check` provides a numbered picker for the opt-in real-engine and
+auxiliary matrix checks in `scripts/menu.mjs` (including `real-audio-consent`,
+`io-fake-peers` and `real-scaffold`), which never run in the required gate.
+Set `CHECK=<id>` to launch one directly; hidden Make aliases keep names such as
+`make real-scaffold` working. `make real-scaffold` evaluates the committed
+scaffold fixture in the hidden engine and checks that it produces pattern
+events with no evaluation error. Direct scripts under `tests/integration/`
+also use opt-in environment flags (`STRDL_REAL_ENGINE`, `STRDL_REAL_LSP`,
+`STRDL_REAL_TELESCOPE`, `STRDL_ABI_CHECK`) outside the required gate.
+Pixel-level visual correctness lives in these checks; the deterministic gate
+does not verify real frames or terminal rendering.
 
 ## Continuous integration
 
@@ -141,3 +139,13 @@ advisory. The wrapper sets `NO_COLOR=1` in Node's environment instead of using
 shell-specific env-assignment syntax, so the same command works in PowerShell.
 Test output is colorized by default; set `NO_COLOR=1` or `STRDL_NO_COLOR=1` to
 disable ANSI color.
+
+## Before you commit
+
+- Run `NO_COLOR=1 make verify`; keep typed doc blocks and 80-column Markdown
+  prose clean (`make docs-check`, `make md-width-check`, `make types-check`).
+- Every Git command that modifies repository state needs explicit per-command
+  approval ([AGENTS.md](../AGENTS.md#9-agent-safety-and-git-permissions));
+  no automatic push or tag.
+- Integration happens on `dev` and releases are cut from `main`
+  ([VERSIONING.md](VERSIONING.md), [RELEASE.md](RELEASE.md)).

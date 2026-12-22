@@ -1,27 +1,16 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Status:** Required gates are deterministic and local. All deterministic specs
-run through `tests/run.sh` with local fakes only: config/API/eval/health for
-WP1/WP5, runtime for WP3, LSP for WP2, image-only inline visuals for the current
-visual layer (ADR-0041), a renderer-free visualization core (ADR-0042), picker
-for WP6, observability for WP8, workspace for WP10, and I/O for WP11. Named
-layers, the first-release CI workflow in `.github/workflows/test.yml`, opt-in
-real LSP/Telescope/ABI/engine scripts, and release notes in
-[`docs/RELEASE.md`](RELEASE.md) are in place. Required CI passed all four
-Linux/macOS, Neovim 0.11/stable, Node 24 jobs at the v0.1.0 release commit, and
-the v0.1.0 tag and GitHub release are published. After the Neovim 0.13 LSP
-namespace fix, required run `48486240634` passed all four jobs at commit
-`867f376` (ubuntu/macos × v0.11.0/stable, Node 24), closing roadmap R-72;
-advisory jobs were skipped. WP12 onboarding (tutorial, dashboard, text objects,
-statusline) and WP13 named sessions/persistence now have dedicated `ux` and
-`session` layers: 10 checks across 2 UX specs and 7 checks in 1 session spec. At
-the WP11 increment `NO_COLOR=1 tests/run.sh io` passed 21 checks across 4 specs
-and `NO_COLOR=1 make verify` passed 211 checks and 0 failures across 30 specs.
-Before the image-only visual change, `NO_COLOR=1 sh tests/run.sh` passed 251
-checks across 36 specs; that count is historical, not a claim about the current
-tree. No export or I/O test contacts a network service, device, or telemetry
-endpoint. Advisory timing and real-browser/real-server checks are opt-in and
-never gate CI.
+**Current gate (2026-12-22):** `NO_COLOR=1 make verify` passed 1002/1002 checks
+across 65 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
+types, 80-column Markdown, whitespace, structured health). Current pins
+(ADR-0067): `strudel-lsp-server@1.7.0`, `tree-sitter-strudel@2.2.1`; helper
+runtime pins are in `runtime-helper/package-lock.json` (ADR-0066). Required CI
+is defined in `.github/workflows/test.yml` (Linux/macOS, Neovim 0.11/stable,
+Node 24); Windows and nightly versions are advisory. Required CI run
+`51065263788` passed all four required jobs at release commit `bdbfc2b`
+(`v1.6.0`). Gating specs are deterministic and local: no real browser, visible
+window, real LSP server, real Telescope, network access, or telemetry. Advisory
+timing and real-browser/real-server checks are opt-in and never gate CI.
 
 Required CI uses headless Neovim, a fake LSP, a fake headless engine, and a fake
 `visual_image` source. **No real browser, visible window, real Telescope
@@ -142,7 +131,7 @@ pre-existing non-gating jobs; the advisory Node 26 and TypeScript jobs passed.
   exempt; headings are edited by hand. `tests/unit/release_spec.lua` guards the
   target and its gate membership.
 
-## Current harness (WP1–WP13)
+## Harness baseline (WP1–WP13, historical)
 
 ```text
 tests/
@@ -170,7 +159,7 @@ passed/failed/total check and spec counters. Failures are repeated in a final
 point the runner at an alternate spec file or directory for harness
 self-checks.
 
-Named layers:
+Named layers (add `visualization` for the renderer-free core):
 
 ```sh
 ./tests/run.sh             # all required first-release specs plus Node helper tests
@@ -179,11 +168,12 @@ Named layers:
 ./tests/run.sh lsp         # published-v1 fake LSP spec only
 ./tests/run.sh runtime     # runtime Lua spec plus Node helper tests
 ./tests/run.sh visual      # deterministic visual specs only
+./tests/run.sh visualization  # renderer-free visualization core specs
 ./tests/run.sh picker      # Telescope-stub/fallback/action specs only
 ./tests/run.sh observability  # Lua observability specs plus helper metrics specs
 ./tests/run.sh workspace  # project config, snippet trust, and local samples
 ./tests/run.sh io            # local export/OSC/MIDI fakes
-./tests/run.sh ux            # tutorial, dashboard, text objects, statusline, history
+./tests/run.sh ux            # onboarding, text objects, statusline, history, surface-doc drift
 ./tests/run.sh session       # opt-in persistence, named sessions, VimLeavePre cleanup
 ./tests/run.sh integration  # SKIP; use tests/integration/*.sh explicitly
 ```
@@ -282,11 +272,12 @@ Verify:
   buffer mutation.
 - `has_error()` handling on the recovery corpus; known grammar gaps are treated
   as graceful-degradation cases.
-- Parser pin `2.1.1` is reflected in health/config reporting.
+- Parser pin `2.2.1` is reflected in health/config reporting.
 
 ### 3. LSP tests with a fake server
 
-Planned files: `tests/lsp/capabilities_spec.lua`, `tests/lsp/settings_spec.lua`,
+Historical WP1–WP13 plan text; current files:
+`tests/lsp/capabilities_spec.lua`, `tests/lsp/settings_spec.lua`,
 `tests/lsp/diagnostics_spec.lua`; fixture `tests/fixtures/fake_lsp.mjs`. WP2
 currently covers this layer through `tests/unit/lsp_spec.lua` and
 `tests/harness/fake_lsp.lua`.
@@ -548,7 +539,7 @@ Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
 - Missing parser, missing queries, ABI mismatch, missing Node/npm, missing
-  `strudel-lsp-server@1.6.0`, missing helper, and missing hidden Chromium are
+  `strudel-lsp-server@1.7.0`, missing helper, and missing hidden Chromium are
   reported distinctly.
 - Image backend status is reported as vim.ui.img availability/configured backend
   with guidance; a missing/unusable backend produces one notice and no text
@@ -2183,7 +2174,7 @@ and `make visual-session`) are also outside the gate: `visual-session` is an
 interactive image-only inline check for observation, not assertion.
 
 - `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned
-  `strudel-lsp-server` (currently `@1.6.0`); open a local fixture; assert client
+  `strudel-lsp-server` (currently `@1.7.0`); open a local fixture; assert client
   attach, exact settings keys, and a `textDocument/documentSymbol` response.
   Full completion/diagnostics UX remains covered by the deterministic fake.
   Historically this check passed against pinned `1.0.0` and, advisory only,
