@@ -99,6 +99,7 @@ if (!Array.isArray(entries)) {
  */
 const ALLOWED_PACKAGES = new Set([
   'core', 'pattern', 'tonal', 'webaudio', 'superdough', 'draw',
+  'xen', 'mini', 'edo',
 ]);
 /**
  * Upstream names excluded by scope rather than by tag.
@@ -138,6 +139,27 @@ const CATEGORIES = {
   'pianoroll.mjs': 'Visual',
   'pitchwheel.mjs': 'Visual',
   'spiral.mjs': 'Visual',
+  'time-structure.mjs': 'Pattern',
+  'operators.mjs': 'Pattern',
+  'stepwise.mjs': 'Pattern',
+  'pick.mjs': 'Pattern',
+  'composers.mjs': 'Pattern',
+  'values.mjs': 'Pattern',
+  'value.mjs': 'Pattern',
+  'misc.mjs': 'Pattern',
+  'euclid.mjs': 'Pattern',
+  'mini.mjs': 'Pattern',
+  'edo.mjs': 'Pattern',
+  'hap.mjs': 'Pattern',
+  'register.mjs': 'Pattern',
+  'atoms.mjs': 'Signal',
+  'voicings.mjs': 'Tonal',
+  'tune.mjs': 'Tonal',
+  'xen.mjs': 'Tonal',
+  'wavetable.mjs': 'Samples',
+  'worklets.mjs': 'Web Audio',
+  'reverbGen.mjs': 'Web Audio',
+  'ola-processor.js': 'Web Audio',
 };
 
 /**
@@ -704,6 +726,21 @@ const MINI_NOTATION_ENTRIES = MINI_NOTATION_ROWS.map(([name, symbols, descriptio
 
 // The curated visual widgets are not part of the upstream prose dataset, so
 // append them after filtering rather than passing them through plain()/code().
+/**
+ * Curated 1.3/1.4 API facts derived from `strudel-lsp-server@1.7.0`
+ * `languageDatabase/generated.js` (`strudel-1.3.0`), with upstream source in
+ * each entry's `source` field. Kept in-tree so regeneration stays deterministic.
+ *
+ * @type {ReferenceEntry[]}
+ */
+const LSP_API_FACTS = JSON.parse(fs.readFileSync(
+  path.join(ROOT, 'scripts', 'data', 'lsp-api-facts.json'), 'utf8'));
+const existingNames = new Set(filtered.map((entry) => entry.name));
+for (const fact of LSP_API_FACTS) {
+  if (!existingNames.has(fact.name)) {
+    filtered.push(fact);
+  }
+}
 filtered.push(...MINI_NOTATION_ENTRIES);
 filtered.push(...VISUAL_WIDGET_ENTRIES);
 filtered.push(...LSP_FACT_ENTRIES);
@@ -718,9 +755,9 @@ filtered.push(...SEND_SURFACE_ENTRIES);
  */
 const result = {
   version: 2,
-  source: 'strudel.cc live REPL docs (Strudel 1.2.5), fetched 2026-12-13',
+  source: 'strudel.cc live REPL docs (Strudel 1.3/1.4 family), fetched 2026-12-22',
   license: 'AGPL-3.0-or-later',
-  transformation: 'core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js',
+  transformation: 'current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry',
   entries: filtered,
 };
 

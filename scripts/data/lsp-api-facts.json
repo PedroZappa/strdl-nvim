@@ -1,0 +1,281 @@
+[
+  {
+    "name": "accelerate",
+    "longname": "accelerate",
+    "description": "A pattern of numbers that speed up (or slow down) samples while they play. Currently only supported by osc / superdirt.",
+    "params": [
+      {
+        "name": "amount",
+        "type": "number | Pattern",
+        "description": "acceleration."
+      }
+    ],
+    "examples": [
+      "s(\"sax\").accelerate(\"<0 1 2 4 8 16>\").slow(2).osc()"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "amp",
+    "longname": "amp",
+    "description": "Like gain, but linear.",
+    "params": [
+      {
+        "name": "amount",
+        "type": "number | Pattern",
+        "description": "gain."
+      }
+    ],
+    "examples": [
+      "s(\"bd*8\").amp(\".1*2 .5 .1*2 .5 .1 .5\").osc()"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "chyx",
+    "longname": "chyx",
+    "description": "BYTE BEATS",
+    "params": [],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/worklets.mjs",
+    "category": "Runtime"
+  },
+  {
+    "name": "cpm",
+    "longname": "cpm",
+    "description": "Plays the pattern at the given cycles per minute.",
+    "params": [],
+    "examples": [
+      "s(\"<bd sd>,hh*2\").cpm(90) // = 90 bpm"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/pattern.mjs",
+    "category": "Pattern"
+  },
+  {
+    "name": "crossfade",
+    "longname": "crossfade",
+    "description": "Equal Power Crossfade function. Smoothly transitions between signals A and B, maintaining consistent perceived loudness.",
+    "params": [
+      {
+        "name": "a",
+        "type": "number",
+        "description": "Signal A (can be a single value or an array value in buffer processing)."
+      },
+      {
+        "name": "b",
+        "type": "number",
+        "description": "Signal B (can be a single value or an array value in buffer processing)."
+      },
+      {
+        "name": "m",
+        "type": "number",
+        "description": "Crossfade parameter (0.0 = all A, 1.0 = all B, 0.5 = equal mix)."
+      }
+    ],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [
+      "number"
+    ],
+    "source": "strudel-lsp-server@1.7.0/dough.mjs",
+    "category": "Signal"
+  },
+  {
+    "name": "delayspeed",
+    "longname": "delayspeed",
+    "description": "Sets the time of the delay effect.",
+    "params": [
+      {
+        "name": "delayspeed",
+        "type": "number | Pattern",
+        "description": "controls the pitch of the delay feedback"
+      }
+    ],
+    "examples": [
+      "note(\"d d a# a\".fast(2)).s(\"sawtooth\").delay(.8).delaytime(1/2).delayspeed(\"<2 .5 -1 -2>\")"
+    ],
+    "synonyms": [
+      "delayt",
+      "dt"
+    ],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "leslie",
+    "longname": "leslie",
+    "description": "Emulation of a Leslie speaker: speakers rotating in a wooden amplified cabinet.",
+    "params": [
+      {
+        "name": "wet",
+        "type": "number | Pattern",
+        "description": "between 0 and 1"
+      }
+    ],
+    "examples": [
+      "n(\"0,4,7\").s(\"supersquare\").leslie(\"<0 .4 .6 1>\").osc()"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "lock",
+    "longname": "lock",
+    "description": "Specifies whether delaytime is calculated relative to cps.",
+    "params": [
+      {
+        "name": "enable",
+        "type": "number | Pattern",
+        "description": "When set to 1, delaytime is a direct multiple of a cycle."
+      }
+    ],
+    "examples": [
+      "s(\"sd\").delay().lock(1).osc()"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "lrate",
+    "longname": "lrate",
+    "description": "Rate of modulation / rotation for leslie effect",
+    "params": [
+      {
+        "name": "rate",
+        "type": "number | Pattern",
+        "description": "6.7 for fast, 0.7 for slow"
+      }
+    ],
+    "examples": [
+      "n(\"0,4,7\").s(\"supersquare\").leslie(1).lrate(\"<1 2 4 8>\").osc()"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "lsize",
+    "longname": "lsize",
+    "description": "Physical size of the cabinet in meters. Be careful, it might be slightly larger than your computer. Affects the Doppler amount (pitch warble)",
+    "params": [
+      {
+        "name": "meters",
+        "type": "number | Pattern",
+        "description": "somewhere between 0 and 1"
+      }
+    ],
+    "examples": [
+      "n(\"0,4,7\").s(\"supersquare\").leslie(1).lrate(2).lsize(\"<.1 .5 1>\").osc()"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "octave",
+    "longname": "octave",
+    "description": "Sets the default octave of a synth.",
+    "params": [
+      {
+        "name": "octave",
+        "type": "number | Pattern",
+        "description": "octave number"
+      }
+    ],
+    "examples": [
+      "n(\"0,4,7\").scale(\"F:minor\").s('supersaw').octave(\"<0 1 2 3>\")"
+    ],
+    "synonyms": [
+      "oct"
+    ],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "squiz",
+    "longname": "squiz",
+    "description": "Made by Calum Gunn. Reminiscent of some weird mixture of filter, ring-modulator and pitch-shifter. The SuperCollider manual defines Squiz as: \"A simplistic pitch-raising algorithm. It's not meant to sound natural; its sound is reminiscent of some weird mixture of filter, ring-modulator and pitch-shifter, depending on the input. The algorithm works by cutting the signal into fragments (delimited by upwards-going zero-crossings) and squeezing those fragments in the time domain (i.e. simply playing them back faster than they came in), leaving silences inbetween. All the parameters apart from meml",
+    "params": [
+      {
+        "name": "squiz",
+        "type": "number | Pattern",
+        "description": "Try passing multiples of 2 to it - 2, 4, 8 etc."
+      }
+    ],
+    "examples": [
+      "squiz(\"2 4/2 6 [8 16]\").s(\"bd\").osc()"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "category": "Controls"
+  },
+  {
+    "name": "unit",
+    "longname": "DoughVoice#unit",
+    "description": "",
+    "params": [],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [],
+    "source": "strudel-lsp-server@1.7.0/dough.mjs",
+    "category": "Controls"
+  }
+]

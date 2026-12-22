@@ -179,3 +179,18 @@ added. User docs state that these names have no `gd` definition target.
 - [ADR-0029](0029-upgrade-language-tooling-pins.md) — conservative LSP gating.
 - [ADR-0032](0032-strdl-editor-engine.md) — provider-based editor engine.
 - [`../STRUDEL_REFERENCE_PLAN.md`](../STRUDEL_REFERENCE_PLAN.md) — phases.
+
+## Amendment (2026-12-22): prose and API-fact refresh
+
+The vendored `dist/live-docs.json` was refreshed from the current `strudel.cc`
+REPL page (624 entries, Strudel 1.3/1.4 era; provenance in
+`vendor/@strudel/reference/PROVENANCE.md`), replacing the 1.2.5 extract while
+keeping the same AGPL-3.0-or-later upstream and filter rules.
+`scripts/build-reference.mjs` also appends 13 provenance-tagged 1.3/1.4 API
+facts curated from
+`strudel-lsp-server@1.7.0` `languageDatabase/generated.js` (stored in
+`scripts/data/lsp-api-facts.json` so regeneration stays deterministic) and
+keeps the 16 curated mini-notation operator entries. `reference.lookup` now
+prefers an exact spelling over a case-insensitive collision (for example
+Hydra's `H` over the mini helper `h`). The generated dataset has 629 entries;
+`NO_COLOR=1 make verify` passed 1005 checks across 64 specs.

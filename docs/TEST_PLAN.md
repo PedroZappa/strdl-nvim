@@ -3875,3 +3875,19 @@ ADR-0066/0067 pin upgrades and release metadata:
   macOS stable runner job (`51050858438` and early attempts on `51053376542`
   were cancelled with no runner assigned, not test failures).
 - `git diff --check`: clean.
+
+## Offline reference prose and API-fact refresh (2026-12-22)
+
+Refreshed `runtime-helper/public/vendor/@strudel/reference/dist/live-docs.json`
+from the current `https://strudel.cc/` `Repl` astro-island `props.docs` dataset
+(624 entries, Strudel 1.3/1.4 era; AGPL-3.0-or-later provenance in
+`PROVENANCE.md`), extended `scripts/build-reference.mjs` with `mini`, `xen` and
+`edo` packages, and appended 13 provenance-tagged 1.3/1.4 API facts from
+`strudel-lsp-server@1.7.0` (`scripts/data/lsp-api-facts.json`). The generated
+`lua/strdl/data/reference.json` now has 629 entries. `reference.lookup`
+prefers exact spelling over case-insensitive collisions (`H` over `h`).
+
+- `node scripts/build-reference.mjs`: deterministic regeneration, 629 entries.
+- `NO_COLOR=1 make verify`: 1005 passed, 0 failed (64/64 specs), doc coverage,
+  strict JS types, Markdown width, whitespace and structured health clean.
+- `git diff --check`: clean.

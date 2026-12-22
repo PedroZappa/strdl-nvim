@@ -1441,7 +1441,7 @@ test.run('reference floats put tags on the title line and space synonyms', funct
   test.ok(winid ~= nil, 'detail float exists')
   local bufnr = vim.api.nvim_win_get_buf(winid)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local tags = 'wavetable, superdough'
+  local tags = 'wavetable, superdough, core'
   test.ok(lines[1]:match('^# wt%s+' .. vim.pesc(tags) .. '$') ~= nil,
     'tags share the title line, right-aligned')
   local tag_start = lines[1]:find(tags, 1, true)
@@ -6782,7 +6782,7 @@ test.run('i appends a chain call when a method has no example', function()
     end
   end
   local inserted = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
-  test.eq(inserted[1], 's("bd sd").wtattack(1)', 'a minimal chain call is appended')
+  test.eq(inserted[1], 's("bd sd").wtenv(1)', 'a minimal chain call is appended')
   test.eq(vim.api.nvim_get_current_win(), code, 'focus returns to the code window')
   sidebar.close()
   reference.setup({ path = fixture })

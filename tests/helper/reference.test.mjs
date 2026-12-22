@@ -82,7 +82,8 @@ export default [
 
       const s = /** @type {ReferenceEntry} */ (data.entries.find((entry) => entry.name === 's'));
       assert.ok(s, 'core function s is present');
-      assert.deepEqual(s.tags, ['superdough', 'samples'], 'tags mirror the web REPL');
+      assert.deepEqual(s.tags, ['superdough', 'samples', 'core'],
+        'tags mirror the current web REPL');
       assert.deepEqual(s.returns, ['Pattern'], 'return type is recorded');
       assert.equal(s.params[0].type, 'string | Pattern', 'param type is recorded');
       assert.equal(s.examples.length, 2, 'both documented examples are kept');
@@ -201,6 +202,25 @@ export default [
       const euclid = mini.find((entry) => entry.name === 'mini_euclid');
       assert.ok(euclid && euclid.examples.some((example) => example.includes('(3,8,1)')),
         'euclidean rhythm with rotation is documented');
+    },
+  },
+  {
+    name: 'generated reference includes refreshed 1.3/1.4 prose and API facts',
+    async fn() {
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
+      assert.ok(data.source.includes('2026-12-22'), 'refreshed docs source is recorded');
+      assert.ok(data.transformation.includes('strudel-lsp-server@1.7.0'),
+        'LSP 1.7.0 fact provenance is recorded');
+      for (const name of ['amp', 'squiz', 'unit', 'cpm', 'crossfade']) {
+        const entry = data.entries.find((item) => item.name === name);
+        assert.ok(entry, `${name} 1.3/1.4 API fact is present`);
+        assert.ok(entry.source.startsWith('strudel-lsp-server@1.7.0/'),
+          `${name} records upstream LSP provenance`);
+        assert.ok(entry.tags.includes('lsp-api-fact'), `${name} is tagged as an LSP fact`);
+      }
+      const ftranspose = data.entries.find((entry) => entry.name === 'ftranspose');
+      assert.ok(ftranspose && ftranspose.source.includes('xen/'),
+        'current xen.mjs prose is included');
     },
   },
 ];

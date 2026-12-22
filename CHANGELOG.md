@@ -5,6 +5,16 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
+### Changed
+
+- Refreshed the offline reference prose to the current `strudel.cc` live REPL
+  docs (624 entries, Strudel 1.3/1.4 era) and added 13 provenance-tagged
+  1.3/1.4 API facts from `strudel-lsp-server@1.7.0`, keeping the 16 curated
+  mini-notation operator entries. `reference.lookup` now prefers exact spelling
+  over case-insensitive collisions (for example `H` over `h`). Updated
+  [ADR-0039](docs/adr/0039-offline-strudel-reference-data.md) and
+  `vendor/@strudel/reference/PROVENANCE.md`.
+
 ## [1.6.0] - 2026-12-22
 
 > Minor release: colorscheme-linked UI highlights, catalog-driven opt-in menus,

@@ -67,7 +67,10 @@ local function add_index(key, entry)
     return
   end
   local lowered = key:lower()
-  if not state.index[lowered] then
+  local current = state.index[lowered]
+  -- An exact spelling wins over an earlier case-insensitive collision (for
+  -- example the mini helper `h` versus the Hydra bridge `H`).
+  if not current or (key == entry.name and current.name ~= key) then
     state.index[lowered] = entry
   end
 end
