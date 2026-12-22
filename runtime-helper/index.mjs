@@ -1199,7 +1199,9 @@ export function createDispatcher(options = {}) {
     }
 
     if (method === 'visual.snapshot') {
-      return requireVisual().snapshot(params);
+      // Reuse export.png's enable gate and symlink-aware path confinement;
+      // visual.snapshot writes a file and must obey the same boundary.
+      return requireExporter().png(params, { visual: requireVisual() });
     }
 
     if (method === 'export.wav') {

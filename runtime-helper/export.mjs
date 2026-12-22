@@ -101,7 +101,7 @@
  * @property {ExportVisual} [visual] - Visual controller taking the snapshot.
  */
 
-import { realpathSync } from 'node:fs';
+import { lstatSync, readlinkSync, realpathSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ProtocolError } from './protocol.mjs';
@@ -150,17 +150,21 @@ function isObject(value) {
  *
  * Missing trailing components are reattached to the real path of the nearest
  * existing ancestor, so containment can be checked before the file exists.
- * A path with no existing ancestor is returned unchanged. Errors other than
- * ENOENT are propagated rather than treated as a missing path.
+ * Symlinks are followed even when their target does not exist, so dangling
+ * symlinks cannot bypass containment. A path with no existing ancestor is
+ * returned unchanged. Errors other than ENOENT are propagated rather than
+ * treated as a missing path.
  *
  * @param {string} target - Absolute path to resolve.
- * @returns {string} Absolute path with existing symlinks resolved.
+ * @returns {string} Absolute path with symlinks resolved.
+ * @throws {ProtocolError} If a symlink chain exceeds the resolution limit.
  * @private
  */
 function realpathWithMissing(target) {
   const absolute = path.resolve(target);
   const missing = [];
   let current = absolute;
+  let links = 0;
   for (;;) {
     try {
       const real = realpathSync(current);
@@ -169,6 +173,22 @@ function realpathWithMissing(target) {
       const code = /** @type {{code?: string}} */ (error).code;
       if (code !== 'ENOENT') {
         throw error;
+      }
+    }
+    try {
+      const stats = lstatSync(current);
+      if (stats.isSymbolicLink()) {
+        links += 1;
+        if (links > 40) {
+          throw invalid('Too many symlinks in export path.', 'path_outside_export_dir');
+        }
+        current = path.resolve(path.dirname(current), readlinkSync(current));
+        continue;
+      }
+    } catch (statError) {
+      const code = /** @type {{code?: string}} */ (statError).code;
+      if (code !== 'ENOENT') {
+        throw statError;
       }
     }
     const parent = path.dirname(current);

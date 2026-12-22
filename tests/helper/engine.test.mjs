@@ -1109,7 +1109,7 @@ export default [
 
       const snapshot = await dispatcher.dispatch(request(id, 'visual.snapshot', { source: 'draw' }));
       assert.equal(snapshot.ok, false);
-      assert.equal(snapshot.error.code, 'snapshot_unavailable');
+      assert.equal(snapshot.error.code, 'io_disabled');
       id += 1;
 
       const unknown = await dispatcher.dispatch(request(id, 'totally.unknown', {}));

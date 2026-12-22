@@ -10,7 +10,7 @@
  * @module tests.helper.visual
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -775,7 +775,10 @@ export default [
       assert.deepEqual(hello.result.capabilities.visual.sources, ['draw', 'hydra', 'native']);
       assert.equal(hello.result.capabilities.visual.applied.fps, 12);
 
-      const connected = await dispatcher.dispatch(request(2, 'connect', {}));
+      const snapshotDir = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp9-'));
+      const connected = await dispatcher.dispatch(request(2, 'connect', {
+        io: { export: { dir: snapshotDir, png: true, wav: false, events: false } },
+      }));
       assert.equal(connected.ok, true);
 
       const configured = await dispatcher.dispatch(request(3, 'configure_visual', {
@@ -807,7 +810,6 @@ export default [
       assert.equal(providerStatus.result.visual.applied.fps, 8);
       assert.equal(providerStatus.result.visual.streams.length, 1);
 
-      const snapshotDir = await mkdtemp(path.join(os.tmpdir(), 'strdl-wp9-'));
       try {
         await settle();
         const snapshotPath = path.join(snapshotDir, 'draw.png');
@@ -822,11 +824,29 @@ export default [
         assert.equal(saved.result.bytes, png(1).length);
         assert.deepEqual(await readFile(snapshotPath), png(1));
 
+        const outside = await dispatcher.dispatch(request(70, 'visual.snapshot', {
+          path: path.join(os.tmpdir(), 'strdl-outside-snapshot.png'),
+          source: 'draw',
+        }));
+        assert.equal(outside.ok, false);
+        assert.equal(outside.error.code, 'path_outside_export_dir');
+
         const denied = await dispatcher.dispatch(request(8, 'visual.snapshot', {
           path: path.join(snapshotDir, 'native.png'),
           source: 'native',
         }));
         assert.ok(['invalid_params', 'snapshot_unavailable'].includes(denied.error.code));
+
+        const disabledConnect = await dispatcher.dispatch(request(71, 'connect', {
+          io: { export: { dir: snapshotDir, png: false, wav: false, events: false } },
+        }));
+        assert.equal(disabledConnect.ok, true);
+        const disabled = await dispatcher.dispatch(request(72, 'visual.snapshot', {
+          path: path.join(snapshotDir, 'disabled.png'),
+          source: 'draw',
+        }));
+        assert.equal(disabled.ok, false);
+        assert.equal(disabled.error.code, 'io_disabled');
       } finally {
         await rm(snapshotDir, { recursive: true, force: true });
       }
@@ -845,6 +865,40 @@ export default [
       assert.ok(emitted.some((entry) => entry.event === 'visual_visibility' && entry.params.visible === false));
       assert.ok(emitted.some((entry) => entry.event === 'visual_status' && entry.params.streams.length === 0));
       await dispatcher.close();
+    },
+  },
+  {
+    name: 'visual.snapshot rejects a symlink escaping the export root',
+    async fn() {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-snap-root-'));
+      const outside = await mkdtemp(path.join(os.tmpdir(), 'strdl-snap-out-'));
+      const engine = makeEngineStub({ capture: () => frame() });
+      const dispatcher = makeDispatcher({
+        emit: () => {},
+        engineFactory: async () => engine,
+      });
+      try {
+        await dispatcher.dispatch(request(1, 'hello', {}));
+        await dispatcher.dispatch(request(2, 'connect', {
+          io: { export: { dir: root, png: true, wav: false, events: false } },
+        }));
+        await dispatcher.dispatch(request(3, 'start_visual', { source: 'draw', fps: 10 }));
+        await settle();
+        const link = path.join(root, 'escape.png');
+        if (process.platform !== 'win32') {
+          await symlink(path.join(outside, 'target.png'), link);
+          const response = await dispatcher.dispatch(request(4, 'visual.snapshot', {
+            path: link, source: 'draw',
+          }));
+          assert.equal(response.ok, false);
+          assert.equal(response.error.code, 'path_outside_export_dir');
+        }
+        await dispatcher.dispatch(request(5, 'stop_visual', {}));
+      } finally {
+        await dispatcher.close();
+        await rm(root, { recursive: true, force: true });
+        await rm(outside, { recursive: true, force: true });
+      }
     },
   },
   {
