@@ -5,6 +5,18 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
+### Changed
+
+- Advanced the hidden runtime pins to `@strudel/web@1.4.0`,
+  `@strudel/repl@1.4.0`, `@strudel/draw@1.3.0` and `@strudel/hydra@1.3.0`,
+  reopening ADR-0063 in
+  [ADR-0066](docs/adr/0066-refresh-strudel-runtime-pins.md).
+  `hydra-synth@1.4.0`, `@strudel/reference@1.2.2`, LSP `1.6.0`,
+  `config_version = 1` and protocol `strdl/1` are unchanged. Transitive
+  `@strudel/core@1.3.0`, `@strudel/pattern@1.3.0` and `fraction.js@5.3.4`
+  (MIT) are vendored locally; the hidden page bridges 1.4.0 widget methods
+  onto the active Pattern class and protects the tagged `initHydra` wrapper.
+
 ### Fixed
 
 - Source extmarks for patterns with a chained `.s("synth")` no longer land on
@@ -51,9 +63,12 @@ published on 2026-11-30 at release commit `e330338`.
 ### Verified
 
 - `NO_COLOR=1 make verify` passed 992 checks with 0 failures across 63 specs.
-- Opt-in `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh` and
-  `make real-engine-controls` passed; the shipped layered dub snippet and
-  single `$:` pattern evaluated in real hidden Chromium with no eval error.
+- Opt-in `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh`,
+  `make real-engine-smoke`, `make real-engine-controls`,
+  `make real-engine-inline`, `make real-engine-hydra` and
+  `make visual-engine-baseline` all passed on the refreshed 1.4.0/1.3.0
+  runtime; the shipped layered dub snippet and single `$:` pattern evaluated
+  in real hidden Chromium with no eval error.
 
 ## [1.5.1] - 2026-12-21
 

@@ -1,45 +1,45 @@
-import { Pattern as O, getTime as se, silence as Ee, createParams as Re, register as x, pure as Oe, freqToMidi as _e, noteToMidi as ze, isPattern as Le, midiToFreq as We, getFrequency as Ne } from "@strudel/core";
+import { Pattern as O, getTime as ce, silence as _e, createParams as We, register as te, pure as ze, freqToMidi as Ne, noteToMidi as De, isPattern as je, midiToFreq as Ve, getFrequency as Xe, logger as Ye, stringifyValues as de } from "@strudel/core";
 const Z = (t = "test-canvas", e) => {
-  let { contextType: n = "2d", pixelated: o = !1, pixelRatio: a = window.devicePixelRatio } = e || {}, r = document.querySelector("#" + t);
+  let { contextType: n = "2d", pixelated: a = !1, pixelRatio: o = window.devicePixelRatio } = e || {}, r = document.querySelector("#" + t);
   if (!r) {
-    r = document.createElement("canvas"), r.id = t, r.width = window.innerWidth * a, r.height = window.innerHeight * a, r.style = "pointer-events:none;width:100%;height:100%;position:fixed;top:0;left:0", o && (r.style.imageRendering = "pixelated"), document.body.prepend(r);
-    let l;
+    r = document.createElement("canvas"), r.id = t, r.width = window.innerWidth * o, r.height = window.innerHeight * o, r.style = "pointer-events:none;width:100%;height:100%;position:fixed;top:0;left:0", a && (r.style.imageRendering = "pixelated"), document.body.prepend(r);
+    let i;
     window.addEventListener("resize", () => {
-      l && clearTimeout(l), l = setTimeout(() => {
-        r.width = window.innerWidth * a, r.height = window.innerHeight * a;
+      i && clearTimeout(i), i = setTimeout(() => {
+        r.width = window.innerWidth * o, r.height = window.innerHeight * o;
       }, 200);
     });
   }
   return r.getContext(n, { willReadFrequently: !0 });
 };
-let $ = {};
-function pe(t) {
-  $[t] !== void 0 && (cancelAnimationFrame($[t]), delete $[t]);
+let D = {};
+function Te(t) {
+  D[t] !== void 0 && (cancelAnimationFrame(D[t]), delete D[t]);
 }
-function De(t) {
-  Object.keys($).forEach((e) => (!t || e.startsWith(t)) && pe(e));
+function Be(t) {
+  Object.keys(D).forEach((e) => (!t || e.startsWith(t)) && Te(e));
 }
 let R = {};
 O.prototype.draw = function(t, e) {
   if (typeof window > "u")
     return this;
-  let { id: n = 1, lookbehind: o = 0, lookahead: a = 0 } = e, r = Math.max(se(), 0);
-  pe(n), o = Math.abs(o), R[n] = (R[n] || []).filter((g) => !g.isInFuture(r));
-  let l = this.queryArc(r, r + a).filter((g) => g.hasOnset());
-  R[n] = R[n].concat(l);
-  let f;
-  const i = () => {
-    const g = se(), u = g + a;
-    R[n] = R[n].filter((d) => d.isInNearPast(o, g));
-    let c = Math.max(f || u, u - 1 / 10);
-    const b = this.queryArc(c, u).filter((d) => d.hasOnset());
-    R[n] = R[n].concat(b), f = u, t(R[n], g, u, this), $[n] = requestAnimationFrame(i);
+  let { id: n = 1, lookbehind: a = 0, lookahead: o = 0 } = e, r = Math.max(ce(), 0);
+  Te(n), a = Math.abs(a), R[n] = (R[n] || []).filter((m) => !m.isInFuture(r));
+  let i = this.queryArc(r, r + o).filter((m) => m.hasOnset());
+  R[n] = R[n].concat(i);
+  let l;
+  const f = () => {
+    const m = ce(), h = m + o;
+    R[n] = R[n].filter((u) => u.isInNearPast(a, m));
+    let d = Math.max(l || h, h - 1 / 10);
+    const y = this.queryArc(d, h).filter((u) => u.hasOnset());
+    R[n] = R[n].concat(y), l = h, t(R[n], m, h, this), D[n] = requestAnimationFrame(f);
   };
-  return $[n] = requestAnimationFrame(i), this;
+  return D[n] = requestAnimationFrame(f), this;
 };
-const Ke = (t = !0, e) => {
+const rt = (t = !0, e) => {
   const n = Z();
-  t && n.clearRect(0, 0, n.canvas.width, n.canvas.height), De(e);
+  t && n.clearRect(0, 0, n.canvas.width, n.canvas.height), Be(e);
 };
 O.prototype.onPaint = function(t) {
   return this.withState((e) => (e.controls.painters || (e.controls.painters = []), e.controls.painters.push(t), e));
@@ -48,19 +48,19 @@ O.prototype.getPainters = function() {
   let t = [];
   return this.queryArc(0, 0, { painters: t }), t;
 };
-class $e {
+class Qe {
   constructor(e, n) {
     this.onFrame = e, this.onError = n;
   }
   start() {
     const e = this;
-    let n = requestAnimationFrame(function o(a) {
+    let n = requestAnimationFrame(function a(o) {
       try {
-        e.onFrame(a);
+        e.onFrame(o);
       } catch (r) {
         e.onError(r);
       }
-      n = requestAnimationFrame(o);
+      n = requestAnimationFrame(a);
     });
     e.cancel = () => {
       cancelAnimationFrame(n);
@@ -70,26 +70,26 @@ class $e {
     this.cancel && this.cancel();
   }
 }
-class Qe {
+class at {
   constructor(e, n) {
-    this.visibleHaps = [], this.lastFrame = null, this.drawTime = n, this.painters = [], this.framer = new $e(
+    this.visibleHaps = [], this.lastFrame = null, this.drawTime = n, this.painters = [], this.framer = new Qe(
       () => {
         if (!this.scheduler) {
           console.warn("Drawer: no scheduler");
           return;
         }
-        const o = Math.abs(this.drawTime[0]), a = this.drawTime[1], r = this.scheduler.now() + a;
+        const a = Math.abs(this.drawTime[0]), o = this.drawTime[1], r = this.scheduler.now() + o;
         if (this.lastFrame === null) {
           this.lastFrame = r;
           return;
         }
-        const l = this.scheduler.pattern.queryArc(Math.max(this.lastFrame, r - 1 / 10), r);
-        this.lastFrame = r, this.visibleHaps = (this.visibleHaps || []).filter((i) => i.whole && i.endClipped >= r - o - a).concat(l.filter((i) => i.hasOnset()));
-        const f = r - a;
-        e(this.visibleHaps, f, this, this.painters);
+        const i = this.scheduler.pattern.queryArc(Math.max(this.lastFrame, r - 1 / 10), r);
+        this.lastFrame = r, this.visibleHaps = (this.visibleHaps || []).filter((f) => f.whole && f.endClipped >= r - a - o).concat(i.filter((f) => f.hasOnset()));
+        const l = r - o;
+        e(this.visibleHaps, l, this, this.painters);
       },
-      (o) => {
-        console.warn("draw error", o);
+      (a) => {
+        console.warn("draw error", a);
       }
     );
   }
@@ -100,11 +100,11 @@ class Qe {
     if (!e)
       return;
     n = n ?? e.now(), this.scheduler = e;
-    let [o, a] = this.drawTime;
-    const [r, l] = [Math.max(n, 0), n + a + 0.1];
-    this.visibleHaps = this.visibleHaps.filter((i) => i.whole?.begin < n), this.painters = [];
-    const f = e.pattern.queryArc(r, l, { painters: this.painters });
-    this.visibleHaps = this.visibleHaps.concat(f);
+    let [a, o] = this.drawTime;
+    const [r, i] = [Math.max(n, 0), n + o + 0.1];
+    this.visibleHaps = this.visibleHaps.filter((f) => f.whole?.begin < n), this.painters = [];
+    const l = e.pattern.queryArc(r, i, { painters: this.painters });
+    this.visibleHaps = this.visibleHaps.concat(l);
   }
   start(e) {
     this.scheduler = e, this.invalidate(), this.framer.start();
@@ -113,10 +113,10 @@ class Qe {
     this.framer && this.framer.stop();
   }
 }
-function Ue(t) {
+function ot(t) {
   return typeof window > "u" ? "#fff" : getComputedStyle(document.documentElement).getPropertyValue(t);
 }
-let ye = {
+let Pe = {
   background: "#222",
   foreground: "#75baff",
   caret: "#ffcc00",
@@ -127,42 +127,42 @@ let ye = {
   gutterForeground: "#8a919966"
 };
 function W() {
-  return ye;
+  return Pe;
 }
-function Ze(t) {
-  ye = t;
+function it(t) {
+  Pe = t;
 }
-let fe = "#22222210";
+let ue = "#22222210";
 O.prototype.animate = function({ callback: t, sync: e = !1, smear: n = 0.5 } = {}) {
   window.frame && cancelAnimationFrame(window.frame);
-  const o = Z();
-  let { clientWidth: a, clientHeight: r } = o.canvas;
-  a *= window.devicePixelRatio, r *= window.devicePixelRatio;
-  let l = n === 0 ? "99" : Number((1 - n) * 100).toFixed(0);
-  l = l.length === 1 ? `0${l}` : l, fe = `#200010${l}`;
-  const f = (i) => {
-    let g;
-    i = Math.round(i), g = this.slow(1e3).queryArc(i, i), o.fillStyle = fe, o.fillRect(0, 0, a, r), g.forEach((u) => {
-      let { x: c, y: b, w: d, h: w, s: p, r: k, angle: h = 0, fill: S = "darkseagreen" } = u.value;
-      if (d *= a, w *= r, k !== void 0 && h !== void 0) {
-        const v = h * 2 * Math.PI, [y, P] = [(a - d) / 2, (r - w) / 2];
-        c = y + Math.cos(v) * k * y, b = P + Math.sin(v) * k * P;
+  const a = Z();
+  let { clientWidth: o, clientHeight: r } = a.canvas;
+  o *= window.devicePixelRatio, r *= window.devicePixelRatio;
+  let i = n === 0 ? "99" : Number((1 - n) * 100).toFixed(0);
+  i = i.length === 1 ? `0${i}` : i, ue = `#200010${i}`;
+  const l = (f) => {
+    let m;
+    f = Math.round(f), m = this.slow(1e3).queryArc(f, f), a.fillStyle = ue, a.fillRect(0, 0, o, r), m.forEach((h) => {
+      let { x: d, y, w: u, h: k, s: v, r: P, angle: c = 0, fill: M = "darkseagreen" } = h.value;
+      if (u *= o, k *= r, P !== void 0 && c !== void 0) {
+        const T = c * 2 * Math.PI, [b, w] = [(o - u) / 2, (r - k) / 2];
+        d = b + Math.cos(T) * P * b, y = w + Math.sin(T) * P * w;
       } else
-        c *= a - d, b *= r - w;
-      const A = { ...u.value, x: c, y: b, w: d, h: w };
-      o.fillStyle = S, p === "rect" ? o.fillRect(c, b, d, w) : p === "ellipse" && (o.beginPath(), o.ellipse(c + d / 2, b + w / 2, d / 2, w / 2, 0, 0, 2 * Math.PI), o.fill()), t && t(o, A, u);
-    }), window.frame = requestAnimationFrame(f);
+        d *= o - u, y *= r - k;
+      const A = { ...h.value, x: d, y, w: u, h: k };
+      a.fillStyle = M, v === "rect" ? a.fillRect(d, y, u, k) : v === "ellipse" && (a.beginPath(), a.ellipse(d + u / 2, y + k / 2, u / 2, k / 2, 0, 0, 2 * Math.PI), a.fill()), t && t(a, A, h);
+    }), window.frame = requestAnimationFrame(l);
   };
-  return window.frame = requestAnimationFrame(f), Ee;
+  return window.frame = requestAnimationFrame(l), _e;
 };
-const { x: we, y: xe, w: et, h: tt, angle: nt, r: rt, fill: at, smear: ot } = Re("x", "y", "w", "h", "angle", "r", "fill", "smear"), it = x("rescale", function(t, e) {
-  return e.mul(we(t).w(t).y(t).h(t));
-}), lt = x("moveXY", function(t, e, n) {
-  return n.add(we(t).y(e));
-}), st = x("zoomIn", function(t, e) {
-  const n = Oe(1).sub(t).div(2);
+const { x: Ae, y: lt, w: st, h: ft, angle: ct, r: dt, fill: ut, smear: ht } = We("x", "y", "w", "h", "angle", "r", "fill", "smear"), gt = te("rescale", function(t, e) {
+  return e.mul(Ae(t).w(t).y(t).h(t));
+}), mt = te("moveXY", function(t, e, n) {
+  return n.add(Ae(t).y(e));
+}), bt = te("zoomIn", function(t, e) {
+  const n = ze(1).sub(t).div(2);
   return e.rescale(t).move(n, n);
-}), ce = {
+}), he = {
   aliceblue: "#f0f8ff",
   antiquewhite: "#faebd7",
   aqua: "#00ffff",
@@ -311,333 +311,384 @@ const { x: we, y: xe, w: et, h: tt, angle: nt, r: rt, fill: at, smear: ot } = Re
   yellow: "#ffff00",
   yellowgreen: "#9acd32"
 };
-function ft(t) {
-  return t = t.toLowerCase(), t[0] === "#" ? de(t) : ce[t] !== void 0 ? de(ce[t]) : -1;
+function pt(t) {
+  return t = t.toLowerCase(), t[0] === "#" ? ge(t) : he[t] !== void 0 ? ge(he[t]) : -1;
 }
-function de(t) {
+function ge(t) {
   return t = t.slice(1), parseInt(t, 16);
 }
-const G = (t, e, n) => t * (n - e) + e, he = (t) => {
+const Q = (t, e, n) => t * (n - e) + e, me = (t) => {
   let { value: e } = t;
   typeof t.value != "object" && (e = { value: e });
-  let { note: n, n: o, freq: a, s: r } = e;
-  if (a)
-    return _e(a);
-  if (n = n ?? o, typeof n == "string")
+  let { note: n, n: a, freq: o, s: r } = e;
+  if (o)
+    return Ne(o);
+  if (n = n ?? a, typeof n == "string")
     try {
-      return ze(n);
+      return De(n);
     } catch {
       return 0;
     }
   return typeof n == "number" ? n : r ? "_" + r : e;
 };
 O.prototype.pianoroll = function(t = {}) {
-  let { cycles: e = 4, playhead: n = 0.5, overscan: o = 0, hideNegative: a = !1, ctx: r = Z(), id: l = 1 } = t, f = -e * n, i = e * (1 - n);
-  const g = (u, c) => (!a || u.whole.begin >= 0) && u.isWithinTime(c + f, c + i);
+  let { cycles: e = 4, playhead: n = 0.5, overscan: a = 0, hideNegative: o = !1, ctx: r = Z(), id: i = 1 } = t, l = -e * n, f = e * (1 - n);
+  const m = (h, d) => (!o || h.whole.begin >= 0) && h.isWithinTime(d + l, d + f);
   return this.draw(
-    (u, c) => {
-      ee({
+    (h, d) => {
+      ne({
         ...t,
-        time: c,
+        time: d,
         ctx: r,
-        haps: u.filter((b) => g(b, c))
+        haps: h.filter((y) => m(y, d))
       });
     },
     {
-      lookbehind: f - o,
-      lookahead: i + o,
-      id: l
+      lookbehind: l - a,
+      lookahead: f + a,
+      id: i
     }
   ), this;
 };
-function ct(t) {
-  return Le(t) ? t.pianoroll() : (e) => e.pianoroll(t);
+function yt(t) {
+  return je(t) ? t.pianoroll() : (e) => e.pianoroll(t);
 }
-function ee({
+function ne({
   time: t,
   haps: e,
   cycles: n = 4,
-  playhead: o = 0.5,
-  flipTime: a = 0,
+  playhead: a = 0.5,
+  flipTime: o = 0,
   flipValues: r = 0,
-  hideNegative: l = !1,
-  inactive: f = W().foreground,
-  active: i = W().foreground,
-  background: g = "transparent",
-  smear: u = 0,
-  playheadColor: c = W().foreground,
-  minMidi: b = 10,
-  maxMidi: d = 90,
-  autorange: w = 0,
-  timeframe: p,
-  fold: k = 1,
-  vertical: h = 0,
-  labels: S = !1,
+  hideNegative: i = !1,
+  inactive: l = W().foreground,
+  active: f = W().foreground,
+  background: m = "transparent",
+  smear: h = 0,
+  playheadColor: d = W().foreground,
+  minMidi: y = 10,
+  maxMidi: u = 90,
+  autorange: k = 0,
+  timeframe: v,
+  fold: P = 1,
+  vertical: c = 0,
+  labels: M = !1,
   fill: A = 1,
-  fillActive: v = !1,
-  strokeActive: y = !0,
-  stroke: P,
+  fillActive: T = !1,
+  strokeActive: b = !0,
+  stroke: w,
   hideInactive: H = 0,
-  colorizeInactive: q = 1,
-  fontFamily: C,
+  colorizeInactive: E = 1,
+  fontFamily: q,
   ctx: s,
-  id: _
+  id: C
 } = {}) {
-  const T = s.canvas.width, I = s.canvas.height;
-  let z = -n * o, j = n * (1 - o);
-  _ && (e = e.filter((m) => m.hasTag(_))), p && (console.warn("timeframe is deprecated! use from/to instead"), z = 0, j = p);
-  const N = h ? I : T, E = h ? T : I;
-  let L = h ? [N, 0] : [0, N];
-  const J = j - z, te = h ? [0, E] : [E, 0];
-  let K = d - b + 1, D = E / K, Q = [];
-  a && L.reverse(), r && te.reverse();
-  const { min: ke, max: Pe, values: Te } = e.reduce(
-    ({ min: m, max: F, values: X }, Y) => {
-      const M = he(Y);
+  const p = s.canvas.width, F = s.canvas.height;
+  let $ = -n * a, j = n * (1 - a);
+  C && (e = e.filter((g) => g.hasTag(C))), v && (console.warn("timeframe is deprecated! use from/to instead"), $ = 0, j = v);
+  const z = c ? F : p, L = c ? p : F;
+  let _ = c ? [z, 0] : [0, z];
+  const G = j - $, re = c ? [0, L] : [L, 0];
+  let J = u - y + 1, N = L / J, K = [];
+  o && _.reverse(), r && re.reverse();
+  const { min: Fe, max: Me, values: Ce } = e.reduce(
+    ({ min: g, max: S, values: V }, X) => {
+      const I = me(X);
       return {
-        min: M < m ? M : m,
-        max: M > F ? M : F,
-        values: X.includes(M) ? X : [...X, M]
+        min: I < g ? I : g,
+        max: I > S ? I : S,
+        values: V.includes(I) ? V : [...V, I]
       };
     },
     { min: 1 / 0, max: -1 / 0, values: [] }
   );
-  w && (b = ke, d = Pe, K = d - b + 1), Q = Te.sort(
-    (m, F) => typeof m == "number" && typeof F == "number" ? m - F : typeof m == "number" ? 1 : String(m).localeCompare(String(F))
-  ), D = k ? E / Q.length : E / K, s.fillStyle = g, s.globalAlpha = 1, u || (s.clearRect(0, 0, T, I), s.fillRect(0, 0, T, I)), e.forEach((m) => {
-    const F = m.whole.begin <= t && m.endClipped > t;
-    let X = P ?? (y && F), Y = !F && A || F && v;
-    if (H && !F)
+  k && (y = Fe, u = Me, J = u - y + 1), K = Ce.sort(
+    (g, S) => typeof g == "number" && typeof S == "number" ? g - S : typeof g == "number" ? 1 : String(g).localeCompare(String(S))
+  ), N = P ? L / K.length : L / J, s.fillStyle = m, s.globalAlpha = 1, h || (s.clearRect(0, 0, p, F), s.fillRect(0, 0, p, F)), e.forEach((g) => {
+    const S = g.whole.begin <= t && g.endClipped > t;
+    let V = w ?? (b && S), X = !S && A || S && T;
+    if (H && !S)
       return;
-    let M = m.value?.color;
-    i = M || i, f = q && M || f, M = F ? i : f, s.fillStyle = Y ? M : "transparent", s.strokeStyle = M;
-    const { velocity: Ae = 1, gain: qe = 1 } = m.value || {};
-    s.globalAlpha = Ae * qe;
-    const Fe = (m.whole.begin - (a ? j : z)) / J, ne = G(Fe, ...L);
-    let B = G(m.duration / J, 0, N);
-    const re = he(m), Me = k ? Q.indexOf(re) / Q.length : (Number(re) - b) / K, ae = G(Me, ...te);
-    let oe = 0;
-    const ie = G(t / J, ...L);
-    let V;
-    if (h ? V = [
-      ae + 1 - (r ? D : 0),
+    let I = g.value?.color;
+    f = I || f, l = E && I || l, I = S ? f : l, s.fillStyle = X ? I : "transparent", s.strokeStyle = I;
+    const { velocity: Se = 1, gain: Ie = 1 } = g.value || {};
+    s.globalAlpha = Se * Ie;
+    const Ee = (g.whole.begin - (o ? j : $)) / G, ae = Q(Ee, ..._);
+    let Y = Q(g.duration / G, 0, z);
+    const oe = me(g), He = P ? K.indexOf(oe) / K.length : (Number(oe) - y) / J, ie = Q(He, ...re);
+    let le = 0;
+    const se = Q(t / G, ..._);
+    let B;
+    if (c ? B = [
+      ie + 1 - (r ? N : 0),
       // x
-      N - ie + ne + oe + 1 - (a ? 0 : B),
+      z - se + ae + le + 1 - (o ? 0 : Y),
       // y
-      D - 2,
+      N - 2,
       // width
-      B - 2
+      Y - 2
       // height
-    ] : V = [
-      ne - ie + oe + 1 - (a ? B : 0),
+    ] : B = [
+      ae - se + le + 1 - (o ? Y : 0),
       // x
-      ae + 1 - (r ? 0 : D),
+      ie + 1 - (r ? 0 : N),
       // y
-      B - 2,
+      Y - 2,
       // widith
-      D - 2
+      N - 2
       // height
-    ], X && s.strokeRect(...V), Y && s.fillRect(...V), S) {
-      const Se = m.value.note ?? m.value.s + (m.value.n ? `:${m.value.n}` : ""), { label: le, activeLabel: Ce } = m.value, He = (F && Ce || le) ?? Se;
-      let Ie = h ? B : D * 0.75;
-      s.font = `${Ie}px ${C || "monospace"}`, s.fillStyle = /* isActive &&  */
-      Y ? "black" : M, s.textBaseline = "top", s.fillText(He, ...V);
+    ], V && s.strokeRect(...B), X && s.fillRect(...B), M) {
+      const Oe = g.value.note ?? g.value.s + (g.value.n ? `:${g.value.n}` : ""), { label: fe, activeLabel: Le } = g.value, Re = (S && Le || fe) ?? Oe;
+      let $e = c ? Y : N * 0.75;
+      s.font = `${$e}px ${q || "monospace"}`, s.fillStyle = /* isActive &&  */
+      X ? "black" : I, s.textBaseline = "top", s.fillText(Re, ...B);
     }
   }), s.globalAlpha = 1;
-  const U = G(-z / J, ...L);
-  return s.strokeStyle = c, s.beginPath(), h ? (s.moveTo(0, U), s.lineTo(E, U)) : (s.moveTo(U, 0), s.lineTo(U, E)), s.stroke(), this;
+  const U = Q(-$ / G, ..._);
+  return s.strokeStyle = d, s.beginPath(), c ? (s.moveTo(0, U), s.lineTo(L, U)) : (s.moveTo(U, 0), s.lineTo(U, L)), s.stroke(), this;
 }
-function ve(t, e = {}) {
-  let [n, o] = t;
+function qe(t, e = {}) {
+  let [n, a] = t;
   n = Math.abs(n);
-  const a = o + n, r = a !== 0 ? n / a : 0;
-  return { fold: 1, ...e, cycles: a, playhead: r };
+  const o = a + n, r = o !== 0 ? n / o : 0;
+  return { fold: 1, ...e, cycles: o, playhead: r };
 }
-const je = (t = {}) => (e, n, o, a) => ee({ ctx: e, time: n, haps: o, ...ve(a, t) });
+const Ge = (t = {}) => (e, n, a, o) => ne({ ctx: e, time: n, haps: a, ...qe(o, t) });
 O.prototype.punchcard = function(t) {
-  return this.onPaint(je(t));
+  return this.onPaint(Ge(t));
 };
 O.prototype.wordfall = function(t) {
   return this.punchcard({ vertical: 1, labels: 1, stroke: 0, fillActive: 1, active: "white", ...t });
 };
-function dt(t) {
+function wt(t) {
   const { drawTime: e, ...n } = t;
-  ee({ ...ve(e), ...n });
+  ne({ ...qe(e), ...n });
 }
-function Xe(t, e, n, o) {
-  const a = (t - 90) * Math.PI / 180;
-  return [n + Math.cos(a) * e, o + Math.sin(a) * e];
+function Je(t, e, n, a) {
+  const o = (t - 90) * Math.PI / 180;
+  return [n + Math.cos(o) * e, a + Math.sin(o) * e];
 }
-const ue = (t, e, n, o, a = 0) => Xe((t + a) * 360, e * t, n, o);
-function me(t) {
+const be = (t, e, n, a, o = 0) => Je((t + o) * 360, e * t, n, a);
+function pe(t) {
   let {
     ctx: e,
     from: n = 0,
-    to: o = 3,
-    margin: a = 50,
+    to: a = 3,
+    margin: o = 50,
     cx: r = 100,
-    cy: l = 100,
-    rotate: f = 0,
-    thickness: i = a / 2,
-    color: g = W().foreground,
-    cap: u = "round",
-    stretch: c = 1,
-    fromOpacity: b = 1,
-    toOpacity: d = 1
+    cy: i = 100,
+    rotate: l = 0,
+    thickness: f = o / 2,
+    color: m = W().foreground,
+    cap: h = "round",
+    stretch: d = 1,
+    fromOpacity: y = 1,
+    toOpacity: u = 1
   } = t;
-  n *= c, o *= c, f *= c, e.lineWidth = i, e.lineCap = u, e.strokeStyle = g, e.globalAlpha = b, e.beginPath();
-  let [w, p] = ue(n, a, r, l, f);
-  e.moveTo(w, p);
-  const k = 1 / 60;
-  let h = n;
-  for (; h <= o; ) {
-    const [S, A] = ue(h, a, r, l, f);
-    e.globalAlpha = (h - n) / (o - n) * d, e.lineTo(S, A), h += k;
+  n *= d, a *= d, l *= d, e.lineWidth = f, e.lineCap = h, e.strokeStyle = m, e.globalAlpha = y, e.beginPath();
+  let [k, v] = be(n, o, r, i, l);
+  e.moveTo(k, v);
+  const P = 1 / 60;
+  let c = n;
+  for (; c <= a; ) {
+    const [M, A] = be(c, o, r, i, l);
+    e.globalAlpha = (c - n) / (a - n) * u, e.lineTo(M, A), c += P;
   }
   e.stroke();
 }
-function Ye(t) {
+function Ke(t) {
   let {
     stretch: e = 1,
     size: n = 80,
-    thickness: o = n / 2,
-    cap: a = "butt",
+    thickness: a = n / 2,
+    cap: o = "butt",
     // round butt squar,
     inset: r = 3,
     // start angl,
-    playheadColor: l = "#ffffff",
-    playheadLength: f = 0.02,
-    playheadThickness: i = o,
-    padding: g = 0,
-    steady: u = 1,
-    activeColor: c = W().foreground,
-    inactiveColor: b = W().gutterForeground,
-    colorizeInactive: d = 0,
-    fade: w = !0,
+    playheadColor: i = "#ffffff",
+    playheadLength: l = 0.02,
+    playheadThickness: f = a,
+    padding: m = 0,
+    steady: h = 1,
+    activeColor: d = W().foreground,
+    inactiveColor: y = W().gutterForeground,
+    colorizeInactive: u = 0,
+    fade: k = !0,
     // logSpiral = true,
-    ctx: p,
-    time: k,
-    haps: h,
-    drawTime: S,
+    ctx: v,
+    time: P,
+    haps: c,
+    drawTime: M,
     id: A
   } = t;
-  A && (h = h.filter((T) => T.hasTag(A)));
-  const [v, y] = [p.canvas.width, p.canvas.height];
-  p.clearRect(0, 0, v * 2, y * 2);
-  const [P, H] = [v / 2, y / 2], q = {
+  A && (c = c.filter((p) => p.hasTag(A)));
+  const [T, b] = [v.canvas.width, v.canvas.height];
+  v.clearRect(0, 0, T * 2, b * 2);
+  const [w, H] = [T / 2, b / 2], E = {
     margin: n / e,
-    cx: P,
+    cx: w,
     cy: H,
     stretch: e,
-    cap: a,
-    thickness: o
-  }, C = {
-    ...q,
-    thickness: i,
-    from: r - f,
+    cap: o,
+    thickness: a
+  }, q = {
+    ...E,
+    thickness: f,
+    from: r - l,
     to: r,
-    color: l
-  }, [s] = S, _ = u * k;
-  h.forEach((T) => {
-    const I = T.whole.begin <= k && T.endClipped > k, z = T.whole.begin - k + r, j = T.endClipped - k + r - g, N = T.value?.color || c, E = d || I ? N : b, L = w ? 1 - Math.abs((T.whole.begin - k) / s) : 1;
-    me({
-      ctx: p,
-      ...q,
-      from: z,
+    color: i
+  }, [s] = M, C = h * P;
+  c.forEach((p) => {
+    const F = p.whole.begin <= P && p.endClipped > P, $ = p.whole.begin - P + r, j = p.endClipped - P + r - m, z = p.value?.color || d, L = u || F ? z : y, _ = k ? 1 - Math.abs((p.whole.begin - P) / s) : 1;
+    pe({
+      ctx: v,
+      ...E,
+      from: $,
       to: j,
-      rotate: _,
-      color: E,
-      fromOpacity: L,
-      toOpacity: L
+      rotate: C,
+      color: L,
+      fromOpacity: _,
+      toOpacity: _
     });
-  }), me({
-    ctx: p,
-    ...C,
-    rotate: _
+  }), pe({
+    ctx: v,
+    ...q,
+    rotate: C
   });
 }
 O.prototype.spiral = function(t = {}) {
-  return this.onPaint((e, n, o, a) => Ye({ ctx: e, time: n, haps: o, drawTime: a, ...t }));
+  return this.onPaint((e, n, a, o) => Ke({ ctx: e, time: n, haps: a, drawTime: o, ...t }));
 };
-const Be = We(36), ge = (t, e, n, o) => {
-  o = o * Math.PI * 2;
-  const a = Math.sin(o) * n + t, r = Math.cos(o) * n + e;
-  return [a, r];
-}, be = (t, e) => 0.5 - Math.log2(t / e) % 1;
-function Ve({
+const Ue = Ve(36), ye = (t, e, n, a) => {
+  a = a * Math.PI * 2;
+  const o = Math.sin(a) * n + t, r = Math.cos(a) * n + e;
+  return [o, r];
+}, we = (t, e) => 0.5 - Math.log2(t / e) % 1;
+function Ze({
   haps: t,
   ctx: e,
   id: n,
-  hapcircles: o = 1,
-  circle: a = 0,
+  hapcircles: a = 1,
+  circle: o = 0,
   edo: r = 12,
-  root: l = Be,
-  thickness: f = 3,
-  hapRadius: i = 6,
-  mode: g = "flake",
-  margin: u = 10
+  root: i = Ue,
+  thickness: l = 3,
+  hapRadius: f = 6,
+  mode: m = "flake",
+  margin: h = 10
 } = {}) {
-  const c = g === "polygon", b = g === "flake", d = e.canvas.width, w = e.canvas.height;
-  e.clearRect(0, 0, d, w);
-  const p = W().foreground, h = Math.min(d, w) / 2 - f / 2 - i - u, S = d / 2, A = w / 2;
-  n && (t = t.filter((y) => y.hasTag(n))), e.strokeStyle = p, e.fillStyle = p, e.globalAlpha = 1, e.lineWidth = f, a && (e.beginPath(), e.arc(S, A, h, 0, 2 * Math.PI), e.stroke()), r && (Array.from({ length: r }, (y, P) => {
-    const H = be(l * Math.pow(2, P / r), l), [q, C] = ge(S, A, h, H);
-    e.beginPath(), e.arc(q, C, i, 0, 2 * Math.PI), e.fill();
-  }), e.stroke());
-  let v = [];
-  e.lineWidth = i, t.forEach((y) => {
-    let P;
+  const d = m === "polygon", y = m === "flake", u = e.canvas.width, k = e.canvas.height;
+  e.clearRect(0, 0, u, k);
+  const v = W().foreground, c = Math.min(u, k) / 2 - l / 2 - f - h, M = u / 2, A = k / 2;
+  if (n && (t = t.filter((b) => b.hasTag(n))), e.strokeStyle = v, e.fillStyle = v, e.globalAlpha = 1, e.lineWidth = l, o && (e.beginPath(), e.arc(M, A, c, 0, 2 * Math.PI), e.stroke()), r) {
+    r = t.length >= 1 && t[0].value && t[0].value.edo ? t[0].value.edo : r, i = t.length >= 1 && t[0].value && t[0].value.root ? t[0].value.root : i;
+    const b = t.length >= 1 && t[0].value && t[0].value.degreeIndexes ? t[0].value.degreeIndexes : null, w = t.length >= 1 && t[0].value && t[0].value.intLabels ? t[0].value.intLabels : null;
+    e.font = "20px sans-serif";
+    const H = `${r} EDO`;
+    e.fillText(H, M + c - e.measureText(H).width + 15, A + c), Array.from({ length: r }, (E, q) => {
+      const s = we(i * Math.pow(2, q / r), i), [C, p] = ye(M, A, c, s);
+      if (e.beginPath(), b === null || b.includes(q)) {
+        if (e.globalAlpha = 1, e.arc(C, p, f, 0, 2 * Math.PI), w !== null) {
+          const F = b.indexOf(q);
+          w[F] && (s < 0.32 && s > 0.125 ? e.fillText(w[F], C - 34, p) : s < 0.1 && s > -1.125 ? e.fillText(w[F], C - 7, p - 12) : e.fillText(w[F], C + 9, p));
+        }
+      } else
+        e.globalAlpha = 0.15, e.arc(C, p, f, 0, 2 * Math.PI);
+      e.fill();
+    }), e.stroke();
+  }
+  let T = [];
+  e.lineWidth = f, t.forEach((b) => {
+    let w;
     try {
-      P = Ne(y);
+      w = Xe(b);
     } catch {
       return;
     }
-    const H = be(P, l), [q, C] = ge(S, A, h, H), s = y.value.color || p;
+    const H = we(w, i), [E, q] = ye(M, A, c, H), s = b.value.color || v;
     e.strokeStyle = s, e.fillStyle = s;
-    const { velocity: _ = 1, gain: T = 1 } = y.value || {}, I = _ * T;
-    e.globalAlpha = I, v.push([q, C, H, s, I]), e.beginPath(), o && (e.moveTo(q + i, C), e.arc(q, C, i, 0, 2 * Math.PI), e.fill()), b && (e.moveTo(S, A), e.lineTo(q, C)), e.stroke();
-  }), e.strokeStyle = p, e.globalAlpha = 1, c && v.length && (v = v.sort((y, P) => y[2] - P[2]), e.beginPath(), e.moveTo(v[0][0], v[0][1]), v.forEach(([y, P, H, q, C]) => {
-    e.strokeStyle = q, e.globalAlpha = C, e.lineTo(y, P);
-  }), e.lineTo(v[0][0], v[0][1]), e.stroke());
+    const { velocity: C = 1, gain: p = 1 } = b.value || {}, F = C * p;
+    e.globalAlpha = F, T.push([E, q, H, s, F]), e.beginPath(), a && (e.moveTo(E + f, q), e.arc(E, q, f, 0, 2 * Math.PI), e.fill()), y && (e.moveTo(M, A), e.lineTo(E, q)), e.stroke();
+  }), e.strokeStyle = v, e.globalAlpha = 1, d && T.length && (T = T.sort((b, w) => b[2] - w[2]), e.beginPath(), e.moveTo(T[0][0], T[0][1]), T.forEach(([b, w, H, E, q]) => {
+    e.strokeStyle = E, e.globalAlpha = q, e.lineTo(b, w);
+  }), e.lineTo(T[0][0], T[0][1]), e.stroke());
 }
 O.prototype.pitchwheel = function(t = {}) {
   let { ctx: e = Z(), id: n = 1 } = t;
   return this.tag(n).onPaint(
-    (o, a, r) => Ve({
+    (a, o, r) => Ze({
       ...t,
-      time: a,
+      time: o,
       ctx: e,
-      haps: r.filter((l) => l.isActive(a)),
+      haps: r.filter((i) => i.isActive(o)),
       id: n
     })
   );
 };
+const x = {};
+let ve = 0, ee = !1;
+function xe() {
+  const t = ve++;
+  return ee || (ee = !0, queueMicrotask(() => {
+    ve = 0, ee = !1;
+  })), t;
+}
+function ke(t, e, n) {
+  const a = t.wholeOrPart().begin;
+  if (e === 0)
+    return String(a.sam().valueOf()).padEnd(n);
+  const o = 10 ** e, r = Math.round(a.valueOf() * o) / o;
+  return String(r).padEnd(n + e + 1);
+}
+function et(t, e, n) {
+  const a = document.createElement("div");
+  for (a.textContent = e, t.appendChild(a); t.childElementCount > n; )
+    t.removeChild(t.firstChild);
+  t.follow && (t.scrollTop = t.scrollHeight);
+}
+O.prototype.print = function(t = {}) {
+  const { el: e, id: n = 1, maxLines: a = 500, round: o = 4, padding: r = 3 } = t;
+  if (!e) {
+    const i = `print(line:${xe() + 1})`;
+    return this.onTrigger((l) => {
+      Ye(`[${i}] ${ke(l, o, r)}: ${de(l.value, !0)}`);
+    }, !1);
+  }
+  return x[n] = /* @__PURE__ */ new WeakSet(), this.draw(
+    (i) => {
+      i.filter((l) => !x[n].has(l)).forEach((l) => {
+        x[n].add(l), et(e, `${ke(l, o, r)}: ${de(l.value, !0)}`, a);
+      });
+    },
+    { lookbehind: 0, lookahead: 0, id: n }
+  );
+};
 export {
-  Qe as Drawer,
-  $e as Framer,
-  ee as __pianoroll,
-  nt as angle,
-  Ke as cleanupDraw,
-  ce as colorMap,
-  ft as convertColorToNumber,
-  de as convertHexToNumber,
-  dt as drawPianoroll,
-  at as fill,
-  Ue as getComputedPropertyValue,
+  at as Drawer,
+  Qe as Framer,
+  ne as __pianoroll,
+  ct as angle,
+  rt as cleanupDraw,
+  he as colorMap,
+  pt as convertColorToNumber,
+  ge as convertHexToNumber,
+  wt as drawPianoroll,
+  ut as fill,
+  ot as getComputedPropertyValue,
   Z as getDrawContext,
-  ve as getDrawOptions,
-  je as getPunchcardPainter,
+  qe as getDrawOptions,
+  Ge as getPunchcardPainter,
   W as getTheme,
-  tt as h,
-  lt as moveXY,
-  ct as pianoroll,
-  Ve as pitchwheel,
-  rt as r,
-  it as rescale,
-  Ze as setTheme,
-  ot as smear,
-  et as w,
-  we as x,
-  xe as y,
-  st as zoomIn
+  ft as h,
+  mt as moveXY,
+  yt as pianoroll,
+  Ze as pitchwheel,
+  dt as r,
+  gt as rescale,
+  it as setTheme,
+  ht as smear,
+  st as w,
+  Ae as x,
+  lt as y,
+  bt as zoomIn
 };

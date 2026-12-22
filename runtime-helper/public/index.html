@@ -16,7 +16,9 @@
       "@strudel/repl": "./vendor/@strudel/repl.js",
       "@strudel/draw": "./vendor/@strudel/draw.js",
       "@strudel/hydra": "./vendor/@strudel/hydra.js",
-      "@strudel/core": "./vendor/@strudel/web.js"
+      "@strudel/core": "./vendor/@strudel/core.js",
+      "@strudel/pattern": "./vendor/@strudel/pattern.js",
+      "fraction.js": "./vendor/fraction.js/dist/fraction.mjs"
     }
   }
   </script>
@@ -347,10 +349,10 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     }
 
     try {
-      // Import @strudel/repl before web: web.initStrudel() installs the globals
-      // used by evaluation after this copy, so `$:` labels resolve against the
-      // Pattern class whose `.p` method Strudel injects during evaluation.
       let editor = null;
+      // Import @strudel/repl before web so its inline widget methods can be
+      // captured before web.initStrudel() installs the evaluation globals.
+      let widgetDescriptors = {};
       try {
         await import('@strudel/repl');
         if (customElements.get('strudel-editor')) {
@@ -359,8 +361,22 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           await customElements.whenDefined('strudel-editor');
           editor = element.editor ?? null;
         }
+        // The REPL's custom element owns the Pattern class that received the
+        // upstream widget registrations; probe it without starting playback.
+        const sample = editor?.repl?.evaluate
+          ? await editor.repl.evaluate('note("c4")', false, false)
+          : null;
+        const proto = sample && Object.getPrototypeOf(sample);
+        if (proto) {
+          for (const key of Object.getOwnPropertyNames(proto)) {
+            if (key.startsWith('_')) {
+              widgetDescriptors[key] = Object.getOwnPropertyDescriptor(proto, key);
+            }
+          }
+        }
       } catch {
         editor = null;
+        widgetDescriptors = {};
       }
 
       const web = await import('@strudel/web');
@@ -411,6 +427,20 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       if (typeof web.initStrudel === 'function') {
         repl = await web.initStrudel();
         globalThis.__strdlRepl = repl;
+      }
+      // The 1.4.0 REPL registers `_pianoroll` etc. on its own Pattern class,
+      // while web.initStrudel() installs a different Pattern class with `.p()`.
+      // Bridge the captured widget methods onto the active prototype so both
+      // inline visuals and `$:` / `$name:` labels work in one runtime.
+      const active = typeof globalThis.note === 'function'
+        ? globalThis.note('__strdl_probe__') : null;
+      const activeProto = active && Object.getPrototypeOf(active);
+      if (activeProto) {
+        for (const [key, descriptor] of Object.entries(widgetDescriptors)) {
+          if (!(key in activeProto)) {
+            Object.defineProperty(activeProto, key, descriptor);
+          }
+        }
       }
 
       // Match the regular Strudel web REPL: register the published sample maps
@@ -988,10 +1018,11 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       }
 
       const hydraSynthSrc = new URL('./vendor/hydra-synth/dist/hydra-synth.js', document.baseURI).href;
+      let localInitHydra = null;
       try {
         const hydra = await import('@strudel/hydra');
         if (typeof hydra.initHydra === 'function') {
-          globalThis.initHydra = async (options = {}) => {
+          localInitHydra = async (options = {}) => {
             const result = await hydra.initHydra({ ...options, src: hydraSynthSrc });
             const canvas = document.getElementById('hydra-canvas');
             if (canvas) {
@@ -1000,6 +1031,14 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             }
             return result;
           };
+          // Upstream evalScope reassigns globals during evaluation; keep the
+          // tagged local-bundle wrapper authoritative via a non-writable getter.
+          Object.defineProperty(globalThis, 'initHydra', {
+            configurable: true,
+            enumerable: true,
+            get: () => localInitHydra,
+            set: () => {},
+          });
           globalThis.clearHydra = hydra.clearHydra;
           globalThis.H = hydra.H;
         }
@@ -1039,6 +1078,11 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               globalThis.__strdlWidgetPatterns = {};
             }
             if (repl && typeof repl.evaluate === 'function') {
+              if (localInitHydra) {
+                // web.initStrudel() installs its own initHydra global; restore
+                // the tagged local-bundle wrapper before each evaluation.
+                globalThis.initHydra = localInitHydra;
+              }
               const evaluatedPattern = await repl.evaluate(evalCode, autostart, shouldHush);
               globalThis.__strdlPattern = evaluatedPattern || repl.state?.pattern || null;
             } else if (editor && typeof editor.evaluate === 'function') {

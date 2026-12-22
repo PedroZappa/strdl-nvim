@@ -18,11 +18,11 @@
     "typescript": "6.0.3"
   },
   "optionalDependencies": {
-    "@strudel/draw": "1.2.6",
-    "@strudel/hydra": "1.2.6",
+    "@strudel/draw": "1.3.0",
+    "@strudel/hydra": "1.3.0",
     "@strudel/reference": "1.2.2",
-    "@strudel/repl": "1.3.0",
-    "@strudel/web": "1.3.0",
+    "@strudel/repl": "1.4.0",
+    "@strudel/web": "1.4.0",
     "hydra-synth": "1.4.0",
     "playwright-core": ">=1.50.0 <2"
   }

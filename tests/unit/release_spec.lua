@@ -43,23 +43,26 @@ test.run('first-release compatibility pins are stable', function()
   test.eq(defaults.runtime.eval.in_flight, 'latest', 'in-flight policy pin')
 end)
 
-test.run('Strudel pin study defers the 1.4.0 refresh', function()
+test.run('Strudel pin study and ADR-0066 record the 1.4.0 refresh', function()
   local manifest = read(root .. '/runtime-helper/package.json')
   for _, token in ipairs({
-    '"@strudel/web": "1.3.0"', '"@strudel/repl": "1.3.0"',
-    '"@strudel/draw": "1.2.6"', '"@strudel/hydra": "1.2.6"',
+    '"@strudel/web": "1.4.0"', '"@strudel/repl": "1.4.0"',
+    '"@strudel/draw": "1.3.0"', '"@strudel/hydra": "1.3.0"',
     '"hydra-synth": "1.4.0"',
   }) do
-    test.ok(manifest:find(token, 1, true) ~= nil, 'helper pin unchanged: ' .. token)
+    test.ok(manifest:find(token, 1, true) ~= nil, 'helper pin set: ' .. token)
   end
   local study = read(root .. '/docs/STRUDEL_1_4_0_PIN_STUDY.md')
   test.ok(study:find('Do **not** refresh', 1, true) ~= nil,
-    'study records the defer decision')
+    'study retains its historical defer decision')
   test.ok(study:find('unverified', 1, true) ~= nil,
     'study marks unverified behavior explicitly')
   local adr = read(root .. '/docs/adr/0063-defer-strudel-1-4-0-pin-refresh.md')
   test.ok(adr:find('Status:** Accepted', 1, true) ~= nil,
-    'defer decision is accepted')
+    'historical defer decision is recorded')
+  local reopen = read(root .. '/docs/adr/0066-refresh-strudel-runtime-pins.md')
+  test.ok(reopen:find('Reopens [ADR-0063]', 1, true) ~= nil,
+    'ADR-0066 reopens the defer decision')
 end)
 
 test.run('release notes record the same pins', function()

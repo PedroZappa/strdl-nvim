@@ -42,13 +42,13 @@ end
 
 test.run('Hydra packages are pinned as exact helper dependencies', function()
   local manifest = read(root .. '/runtime-helper/package.json')
-  test.ok(manifest:find('"@strudel/hydra": "1.2.6"', 1, true) ~= nil,
+  test.ok(manifest:find('"@strudel/hydra": "1.3.0"', 1, true) ~= nil,
     'helper pins @strudel/hydra')
   test.ok(manifest:find('"hydra-synth": "1.4.0"', 1, true) ~= nil,
     'helper pins hydra-synth')
 
   local lock = read(root .. '/runtime-helper/package-lock.json')
-  test.ok(lock:find('"@strudel/hydra": "1.2.6"', 1, true) ~= nil,
+  test.ok(lock:find('"@strudel/hydra": "1.3.0"', 1, true) ~= nil,
     'lockfile agrees on @strudel/hydra')
   test.ok(lock:find('"hydra-synth": "1.4.0"', 1, true) ~= nil,
     'lockfile agrees on hydra-synth')

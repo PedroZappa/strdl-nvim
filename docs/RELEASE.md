@@ -121,8 +121,8 @@ packages `1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
 | Helper envelope | `strdl/1` |
 | Helper package | `strdl-runtime-helper` 0.1.0 (see `runtime-helper/package.json`) |
 | Helper browser dependency | `playwright-core >=1.50.0 <2` (optional) |
-| Helper Strudel packages | `@strudel/web@1.3.0`, `@strudel/repl@1.3.0`, `@strudel/draw@1.2.6` (exact optional dependencies) |
-| Helper Hydra packages | `@strudel/hydra@1.2.6`, `hydra-synth@1.4.0` (exact optional dependencies, vendored locally) |
+| Helper Strudel packages | `@strudel/web@1.4.0`, `@strudel/repl@1.4.0`, `@strudel/draw@1.3.0` (exact optional dependencies; transitive `@strudel/core@1.3.0`, `@strudel/pattern@1.3.0` and `fraction.js@5.3.4` vendored locally) |
+| Helper Hydra packages | `@strudel/hydra@1.3.0`, `hydra-synth@1.4.0` (exact optional dependencies, vendored locally) |
 | Platforms | Linux and macOS required; Windows later/best-effort |
 
 The helper lockfile and local Strudel/Hydra ESM assets are present in the

@@ -67,3 +67,4 @@
 | [0063](0063-defer-strudel-1-4-0-pin-refresh.md) | Defer the Strudel 1.4.0 pin refresh | Accepted (2026-12-21) |
 | [0064](0064-opt-in-mcp-intelligence-client.md) | Opt-in MCP intelligence client | Accepted (2026-12-21) |
 | [0065](0065-upgrade-lsp-pin-to-1.6.0.md) | Upgrade LSP compatibility pin to `1.6.0` | Accepted (2026-12-21) |
+| [0066](0066-refresh-strudel-runtime-pins.md) | Refresh Strudel runtime package pins to 1.4.0/1.3.0 (reopens 0063) | Accepted (2026-12-22) |

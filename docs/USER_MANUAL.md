@@ -1144,7 +1144,7 @@ used. Quit/close releases configured peers.
 
 The helper OSC path above is a WebSocket from the Node helper to a configured
 local host/port. It is not Strudel's SuperDirt `.osc()` output. The pinned
-`@strudel/web@1.3.0` exports MIDI send controls (`midi`, `midiport`, `midichan`,
+`@strudel/web@1.4.0` exports MIDI send controls (`midiport`, `midichan`,
 `midicmd`, `control`, `ccn`, `ccv`, `nrpnn`, `nrpv`, `progNum`, `sysex`,
 `midibend`, `miditouch`) and OSC address controls (`oschost`, `oscport`). It
 does not export `.osc()`: evaluating
@@ -1207,7 +1207,7 @@ real device or browser.
 
 ### 10.3 Receiving external audio is not supported
 
-At the pinned `@strudel/web@1.3.0` the core pattern language has a
+At the pinned `@strudel/web@1.4.0` the core pattern language has a
 mic-oriented `audioin()` ugen (`AudioIn`). Evaluating it calls
 `navigator.mediaDevices.getUserMedia()` with hardcoded constraints and no
 device selection. Kabelsalat has a separate `audioin()` used inside `K(...)`
@@ -1233,7 +1233,7 @@ effect example but no standalone `audioin` entry.
 
 ### 10.4 Other live-coding input sources
 
-The pinned `@strudel/web@1.3.0` scope is narrower than upstream docs suggest.
+The pinned `@strudel/web@1.4.0` scope is narrower than upstream docs suggest.
 The table records what is actually reachable at the pin; none of these sources
 opens a port, device or network path by default.
 

@@ -3816,3 +3816,31 @@ Remaining external limitations, documented in `docs/USER_MANUAL.md` §5.1:
 `strudel-lsp-server@1.6.0` informational hints for `setcps`, `S` and `_animate`;
 `tree-sitter-strudel@2.1.1` grammar gaps on `%`, `??`, `?.`, `c!`, `c(3, -8)`
 and non-ASCII JS identifiers (tolerated by evaluation, still warned by the LSP).
+
+## Strudel 1.4.0/1.3.0 runtime pin refresh (2026-12-22, ADR-0066)
+
+After explicit operator approval, `make helper-refresh` installed exact
+`@strudel/web@1.4.0`, `@strudel/repl@1.4.0`, `@strudel/draw@1.3.0` and
+`@strudel/hydra@1.3.0` pins while retaining `hydra-synth@1.4.0` and
+`@strudel/reference@1.2.2`. Transitive `@strudel/core@1.3.0`,
+`@strudel/pattern@1.3.0` and `fraction.js@5.3.4` (MIT) are vendored locally
+for the browser import map. The hidden page bridges upstream `_`-prefixed
+widget methods onto the active Pattern class and protects the tagged
+`initHydra` wrapper via a non-writable getter.
+
+Validation on the refreshed runtime:
+
+- `NO_COLOR=1 make verify`: 992 passed, 0 failed (63/63 specs).
+- `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh`: PASS against `1.6.0`.
+- `make real-engine-smoke`: PASS; handshake reports `web@1.4.0`,
+  `repl@1.4.0`, `draw@1.3.0`.
+- `make real-engine-controls`: PASS (`eval_errors=0`, no telemetry).
+- `make real-engine-inline`: PASS (24 inline images, non-blank frames).
+- `make real-engine-hydra`: PASS (visible local Hydra WebGL pixels).
+- `make visual-engine-baseline`: PASS (24 frames; median generation 117.00 ms,
+  page PNG encoding 0.20 ms, transport 0.11 ms, Neovim update 0.03 ms idle).
+- Real hidden-Chromium check of `snippets/09-layered-dub-tune.strdl` and
+  `$: s("bd*4")`: both `ok: true`, `eval_error: null`, with `$:` labels and
+  `.p` intact.
+- `git diff --check`: clean (vendored third-party whitespace exempted via
+  `.gitattributes`).

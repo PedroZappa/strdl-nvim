@@ -44,6 +44,9 @@ const STRUDEL_ROOT = path.join(VENDOR_ROOT, '@strudel');
  * Packages copied in order, with their entry files and scoping rules.
  */
 const PACKAGES = [
+  { key: 'core', specifier: '@strudel/core', entry: 'dist/index.mjs', scoped: true },
+  { key: 'pattern', specifier: '@strudel/pattern', entry: 'dist/index.mjs', scoped: true },
+  { key: 'fraction.js', specifier: 'fraction.js', entry: 'dist/fraction.mjs', scoped: false },
   { key: 'web', specifier: '@strudel/web', entry: 'dist/index.mjs', scoped: true },
   { key: 'repl', specifier: '@strudel/repl', entry: 'dist/index.mjs', scoped: true },
   { key: 'reference', specifier: '@strudel/reference', entry: 'dist/index.mjs', scoped: true },
