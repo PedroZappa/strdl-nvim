@@ -86,10 +86,9 @@ work above.
 
 ### Active items
 
-Items below were identified in the 2026-12-22 documentation, feature-gap and
-performance audits and are **not solved in this cycle**. They are steps for the
-next minor release unless marked P2/P3 exploratory; none is a current-release
-blocker.
+None. The 2026-12-22 documentation, feature-gap, security and performance
+audit items R-116–R-125 and R-133 were completed or closed by operator
+decision; their records are linked under Completed records.
 
 ## Completed records
 
