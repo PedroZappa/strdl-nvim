@@ -182,21 +182,14 @@ local CODE_NS = vim.api.nvim_create_namespace('strdl_sidebar_code')
 local FIELD_NS = vim.api.nvim_create_namespace('strdl_sidebar_fields')
 local ICON_NS = vim.api.nvim_create_namespace('strdl_sidebar_icons')
 local GIT_HL = { M = 'StrdlGitModified', A = 'StrdlGitAdded', ['?'] = 'StrdlGitUntracked' }
---- Define git marker highlight groups when absent.
+--- Define git marker highlight groups as theme-linked defaults.
 --
--- Uses `vim.fn.hlexists` and `default = true` so user themes win. Mutates
--- global highlight state only.
+-- Delegates to `strdl.highlights` so user themes win.
 ---@note Takes no parameters and returns nothing.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function ensure_git_highlight()
-  for name, color in pairs({
-    StrdlGitModified = '#e5c07b', StrdlGitAdded = '#98c379', StrdlGitUntracked = '#61afef',
-  }) do
-    if vim.fn.hlexists(name) == 0 then
-      vim.api.nvim_set_hl(0, name, { fg = color, bold = true, default = true })
-    end
-  end
+  require('strdl.highlights').ensure({ 'StrdlGitModified', 'StrdlGitAdded', 'StrdlGitUntracked' })
 end
 
 --- Resolve a tree glyph for the current encoding.
@@ -212,160 +205,39 @@ local function glyph(name)
   return set[name] or name
 end
 
---- Define the hover title highlight when absent.
+--- Define the hover title highlight as a theme-linked default.
 --
 -- Safe to call repeatedly; existing user highlights are preserved.
 ---@note Takes no parameters and returns nothing.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function ensure_hover_highlight()
-  if vim.fn.hlexists('StrdlHoverTitle') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlHoverTitle', {
-      bold = true,
-      fg = '#7ec8e3',
-      default = true,
-    })
-  end
+  require('strdl.highlights').ensure({ 'StrdlHoverTitle' })
 end
 
 --- Define the comment highlight used by wrapped code floats.
 --
 -- Wrapped comment rows no longer start with `//`, so parser captures alone
--- would colour their continuations like code. `default = true` lets the user's
--- theme win; safe to call repeatedly.
+-- would colour their continuations like code. Links to `Comment` through
+-- `strdl.highlights` so the active theme wins; safe to call repeatedly.
 ---@note Takes no parameters and returns nothing.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function ensure_comment_highlight()
-  if vim.fn.hlexists('StrdlFloatComment') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlFloatComment', { link = 'Comment', default = true })
-  end
+  require('strdl.highlights').ensure({ 'StrdlFloatComment' })
 end
 
---- Define all sidebar and float highlight groups when absent.
+--- Define all sidebar and float highlight groups as theme-linked defaults.
 --
 -- Covers headers, selected and unselected tabs, separators, folders, filters,
--- fields, console keys, footer and float labels. Every group is created with
--- `default = true` so themes win.
+-- fields, console keys, footer and float labels. Every group links to a
+-- standard Neovim highlight group via `strdl.highlights` with `default = true`
+-- so the active colorscheme and user overrides win.
 ---@note Takes no parameters and returns nothing.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function ensure_ui_highlight()
-  if vim.fn.hlexists('StrdlSidebarHeader') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarHeader', {
-      bold = true,
-      fg = '#7ec8e3',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlSidebarTab') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarTab', {
-      bold = true,
-      underline = true,
-      fg = '#7ec8e3',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlSidebarFolder') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarFolder', {
-      fg = '#98c379',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlSidebarFilter') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarFilter', {
-      fg = '#e5c07b',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlSidebarFold') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarFold', {
-      bold = true,
-      underline = true,
-      fg = '#e5c07b',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlSidebarAction') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarAction', {
-      bold = true,
-      fg = '#7ec8e3',
-      bg = '#3b4252',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlSidebarReset') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarReset', {
-      bold = true,
-      fg = '#e06c75',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlFloatHeader') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlFloatHeader', {
-      bold = true,
-      fg = '#98c379',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlFloatArgKey') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlFloatArgKey', {
-      bold = true,
-      fg = '#d19a66',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlFloatArgType') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlFloatArgType', {
-      italic = true,
-      fg = '#c678dd',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlFloatTag') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlFloatTag', {
-      italic = true,
-      fg = '#56b6c2',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlConsoleKey') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlConsoleKey', {
-      bold = true,
-      fg = '#d19a66',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlConsoleSubKey') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlConsoleSubKey', {
-      fg = '#56b6c2',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlSidebarFooter') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarFooter', {
-      fg = '#e5c07b',
-      default = true,
-    })
-  end
-  -- Horizontal rules follow the split edge drawn by the theme; fall back to a
-  -- neutral gray when the theme defines no WinSeparator.
-  if vim.fn.hlexists('StrdlSidebarSeparator') == 0 then
-    if vim.fn.hlexists('WinSeparator') == 1 then
-      vim.api.nvim_set_hl(0, 'StrdlSidebarSeparator', {
-        link = 'WinSeparator', default = true,
-      })
-    else
-      vim.api.nvim_set_hl(0, 'StrdlSidebarSeparator', {
-        fg = '#4b5563', default = true,
-      })
-    end
-  end
-  if vim.fn.hlexists('StrdlSidebarTabInactive') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlSidebarTabInactive', {
-      link = 'Comment', default = true,
-    })
-  end
+  require('strdl.highlights').ensure()
 end
 
 -- Titles and sub-headings share the same treatment in every float, whether it

@@ -818,7 +818,7 @@ test.run('sidebar ## headers and the selected tab are highlighted', function()
   test.eq(tabs, 1, 'the selected tab is highlighted')
   local header = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarHeader' })
   test.eq(header.bold, true, 'header highlight is bold')
-  test.ok(header.fg ~= nil, 'header highlight has a foreground colour')
+  test.eq(header.link, 'Title', 'header follows the theme Title highlight')
   sidebar.close()
 end)
 
@@ -918,7 +918,7 @@ test.run('sidebar floats colour both titles and sub headings', function()
 
   local header = vim.api.nvim_get_hl(0, { name = 'StrdlFloatHeader' })
   test.eq(header.bold, true, 'float sub heading highlight is bold')
-  test.ok(header.fg ~= nil, 'float sub heading highlight has a colour')
+  test.eq(header.link, 'Directory', 'float sub heading follows the theme Directory')
 
   local before = vim.api.nvim_tabpage_list_wins(0)
   test.eq(sidebar.detail('s'), true, 'detail float opens')
@@ -3926,7 +3926,7 @@ test.run('More Settings is a highlighted fold control', function()
 
   local fold_hl = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFold' })
   test.eq(fold_hl.bold, true, 'fold control is bold')
-  test.ok(fold_hl.fg ~= nil, 'fold control has its own colour')
+  test.eq(fold_hl.link, 'WarningMsg', 'fold control follows the theme WarningMsg')
 
   vim.api.nvim_set_current_win(winid)
   cr_on_row(winid, 'More Settings')
@@ -3994,7 +3994,7 @@ test.run('settings group labels are skipped and Reset Settings is red at the bot
   test.eq(red, true, 'the reset row carries the StrdlSidebarReset highlight')
   local hl = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarReset' })
   test.eq(hl.bold, true, 'reset is bold')
-  test.ok(hl.fg ~= nil, 'reset has its own colour')
+  test.eq(hl.link, 'ErrorMsg', 'reset follows the theme ErrorMsg')
 
   cr_on_row(winid, 'More Settings')
   cr_on_row(winid, 'Zen Mode: off')
@@ -4159,7 +4159,7 @@ test.run('settings keys use the console key highlight', function()
   test.eq(coloured['true'], nil, 'values are not coloured as keys')
   test.eq(sub_coloured['true'], nil, 'nested values are not coloured as keys')
   local sub_key = vim.api.nvim_get_hl(0, { name = 'StrdlConsoleSubKey' })
-  test.ok(sub_key.fg ~= nil, 'nested keys get their own colour')
+  test.eq(sub_key.link, 'Special', 'nested keys follow the theme Special group')
   sidebar.close()
 end)
 
@@ -5720,7 +5720,7 @@ test.run('sidebar footer stays pinned at the bottom with the help hint', functio
   test.ok(#lines[1] >= 52, 'footer separator spans the sidebar width')
   test.eq(contains(lines, 'Reset Settings'), false, 'footer has no Reset Settings button')
   local help_hl = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFooter' })
-  test.eq(help_hl.fg, tonumber('e5c07b', 16), 'footer text is yellow')
+  test.eq(help_hl.link, 'Comment', 'footer text follows the theme Comment group')
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
   local marks = vim.api.nvim_buf_get_extmarks(footer_buf, ns, 0, -1, { details = true })
   test.eq(#marks, 2, 'footer has separator and help extmarks')
@@ -6425,8 +6425,8 @@ test.run('reference category folder icons are green', function()
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
   test.eq(vim.fn.hlexists('StrdlSidebarFolder'), 1, 'folder highlight is defined')
-  test.eq(vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFolder' }).fg,
-    tonumber('98c379', 16), 'folder highlight is green')
+  test.eq(vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFolder' }).link,
+    'Directory', 'folder highlight follows the theme Directory group')
   local categories = reference.categories()
   test.ok(#categories > 0, 'fixture has categories')
   local found = 0
@@ -6460,8 +6460,8 @@ test.run('active filter row is yellow', function()
   local ns = vim.api.nvim_get_namespaces()['strdl_sidebar_icons']
   test.eq(contains(lines, '  filter: lfo'), true, 'filter row is rendered')
   test.eq(vim.fn.hlexists('StrdlSidebarFilter'), 1, 'filter highlight is defined')
-  test.eq(vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFilter' }).fg,
-    tonumber('e5c07b', 16), 'filter highlight is yellow')
+  test.eq(vim.api.nvim_get_hl(0, { name = 'StrdlSidebarFilter' }).link,
+    'WarningMsg', 'filter highlight follows the theme WarningMsg group')
   local row
   for index, line in ipairs(lines) do
     if line == '  filter: lfo' then
@@ -7047,7 +7047,7 @@ test.run('settings action rows and active choices have visible feedback', functi
   test.eq(has_hl(toggle_row, 'StrdlSidebarAction'), true, 'action word has button-like feedback')
   test.eq(has_hl(choice_row, 'StrdlSidebarAction'), true, 'active choice value is highlighted')
   local hl = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarAction' })
-  test.ok(hl.bg ~= nil, 'action highlight has a background')
+  test.eq(hl.link, 'PmenuSel', 'action highlight follows the theme PmenuSel group')
   sidebar.close()
 end)
 
