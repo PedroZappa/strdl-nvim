@@ -595,9 +595,16 @@ end
 ---@return string Either `buffer` or `fragment`, describing the composition.
 ---@private
 local function compose(opts, bufnr, scope, range, direct_text)
-  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
+  local lines = nil
+  --- Read the full buffer only when the selected composition context needs it.
+  ---@return string[] Full buffer lines.
+  ---@private
+  local function buffer_lines()
+    lines = lines or vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
+    return lines
+  end
   if scope == 'buffer' then
-    return table.concat(lines, '\n'), 'buffer'
+    return table.concat(buffer_lines(), '\n'), 'buffer'
   end
 
   local target = direct_text
@@ -612,6 +619,7 @@ local function compose(opts, bufnr, scope, range, direct_text)
   if context == 'none' then
     return target, 'fragment'
   end
+  lines = buffer_lines()
 
   local seen = {}
   local parts = {}

@@ -49,6 +49,11 @@ published on 2026-11-30 at release commit `e330338`.
   the opt-in Hydra background (ADR-0060) instead of claiming no visual windows,
   and both `:Strdl` and `:StrdlTutorial` open with a compact first-set checklist
   covering provisioning, health, consent and visual prerequisites (R-118).
+- Reduced scale-dependent editor latency (R-123): byte-slice comment/string
+  masking and `changedtick` caching in widget detection (~6x faster whole-buffer
+  text detection), a line-text index in `source_map.note_eval`, lazy buffer
+  reads for `fragment_context = 'none'`, and a short TTL cache on sidebar git
+  status refreshed immediately on trusted saves.
 - Curated LSP diagnostic defaults downgrade `unknown-global` and
   `unknown-pattern-method` (strudel-lsp-server@1.7.0 catalog noise) to hints,
   and a client-scoped `publishDiagnostics` filter drops exact known

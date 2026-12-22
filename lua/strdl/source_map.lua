@@ -138,16 +138,20 @@ end
 ---
 --- Definitions may be prepended from non-adjacent buffer lines, so each code
 --- line gets its own row-following extmark rather than assuming consecutive rows.
----@param lines string[] Full buffer lines.
+---@param by_text table Buffer rows indexed by line text.
 ---@param start_row number Zero-based row of the first composed line.
 ---@param text string Composed code line text.
 ---@param used table<number,boolean> Rows already assigned to another code line.
 ---@return number Zero-based buffer row for `text`.
 ---@private
-local function code_line_row(lines, start_row, text, used)
+local function code_line_row(by_text, start_row, text, used)
+  local candidates = by_text[text]
+  if not candidates then
+    return start_row
+  end
   local best, best_distance = nil, math.huge
-  for row = 0, #lines - 1 do
-    if lines[row + 1] == text and not used[row] then
+  for _, row in ipairs(candidates) do
+    if not used[row] then
       local distance = math.abs(row - start_row)
       if distance < best_distance then
         best, best_distance = row, distance
@@ -207,12 +211,22 @@ function M.note_eval(data)
     local code_lines = vim.split(anchor.code, '\n', { plain = true })
     if #code_lines <= MAX_CODE_LINES then
       local buffer_lines = vim.api.nvim_buf_get_lines(data.bufnr, 0, -1, false)
+      -- Index buffer rows once; repeated full scans per code line are O(L*N).
+      local by_text = {}
+      for row, line in ipairs(buffer_lines) do
+        local rows = by_text[line]
+        if rows then
+          rows[#rows + 1] = row - 1
+        else
+          by_text[line] = { row - 1 }
+        end
+      end
       local used = { [code_start_row] = true }
       anchor.code_lines = code_lines
       anchor.line_marks = {}
       for index, code_line in ipairs(code_lines) do
         local row = index == 1 and code_start_row
-          or code_line_row(buffer_lines, code_start_row, code_line, used)
+          or code_line_row(by_text, code_start_row, code_line, used)
         anchor.line_marks[index] = place_anchor(data.bufnr, row)
       end
     end

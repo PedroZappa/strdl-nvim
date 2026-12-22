@@ -146,4 +146,36 @@ print('SCALE sidebar.filter("n") ' .. summarize(samples))
 sidebar.filter('')
 sidebar.close()
 
+local widgets = require('strdl.visual.widgets')
+local big_text = table.concat(big, '\n')
+samples = {}
+for _ = 1, 10 do
+  local started = now_ms()
+  widgets.text_detect(big_text)
+  samples[#samples + 1] = now_ms() - started
+end
+print('SCALE widgets.text_detect (6780 lines) ' .. summarize(samples))
+
+samples = {}
+for _ = 1, 20 do
+  local started = now_ms()
+  widgets.buffer_calls(bufnr)
+  samples[#samples + 1] = now_ms() - started
+end
+print('SCALE widgets.buffer_calls warm (6780 lines) ' .. summarize(samples))
+
+samples = {}
+for _ = 1, 20 do
+  local started = now_ms()
+  source_map.note_eval({
+    bufnr = bufnr,
+    range = { start_row = 0, start_col = 0, end_row = 10, end_col = 0 },
+    code = table.concat(vim.list_slice(big, 1, 256), '\n'),
+    session = 'scale-index',
+  })
+  samples[#samples + 1] = now_ms() - started
+end
+print('SCALE source_map.note_eval (256 code lines / 6780 buffer) '
+  .. summarize(samples))
+
 vim.api.nvim_buf_delete(bufnr, { force = true })

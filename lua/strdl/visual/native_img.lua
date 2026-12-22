@@ -279,11 +279,9 @@ end
 ---@return string Source line text.
 ---@private
 local function call_columns(bufnr, row)
-  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
-  local code = table.concat(lines, '\n')
   local counts = {}
   local found = {}
-  for _, call in ipairs(widgets.text_detect(code)) do
+  for _, call in ipairs(widgets.buffer_calls(bufnr)) do
     counts[call.name] = (counts[call.name] or 0) + 1
     if call.row == row then
       found[#found + 1] = {
@@ -294,7 +292,8 @@ local function call_columns(bufnr, row)
     end
   end
   table.sort(found, function(a, b) return a.dot < b.dot end)
-  return found, lines[row + 1] or ''
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+  return found, line
 end
 
 --- Split a widget key into method name and occurrence index.

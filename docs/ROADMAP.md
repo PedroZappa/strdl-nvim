@@ -91,23 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-123 — Remaining scale hot paths
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** `make perf-scale` still shows `widgets.text_detect` at ~4.5 ms
-  for 57 KB and ~29 ms for 6780 lines, a synchronous `git status` subprocess
-  (~3.7 ms here) per patterns refresh, `eval.lua` full-buffer read for
-  `fragment_context = 'none'`, and `source_map.note_eval` O(L×N) line search.
-  `_animate` full-screen `toDataURL` cost is an unmeasured hypothesis.
-- **Outcome:** Measurable reduction in those tail latencies without changing
-  widget-key matching or safety semantics.
-- **Depends on:** `tests/advisory/scale.lua`, `tests/advisory/scale-node.mjs`,
-  `make visual-engine-baseline`; deterministic visual and sidebar specs.
-- **Exit criteria:** before/after median and p95 recorded in `TEST_PLAN.md`,
-  no deterministic spec weakened, and `NO_COLOR=1 make verify` green.
-- **Evidence/owner:** [`TEST_PLAN.md`](TEST_PLAN.md) scale benchmarks,
-  `lua/strdl/visual/widgets.lua`, `lua/strdl/sidebar.lua`, `lua/strdl/eval.lua`.
-
 #### R-124 — Network sample map transparency and offline option
 
 - [ ] **Status:** Proposed (P2, next minor release).
@@ -300,16 +283,17 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116 through R-122, completed or closed by operator decision on 2026-12-22,
+R-116 through R-123, completed or closed by operator decision on 2026-12-22,
 are in
 [`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md),
 [`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md),
 [`docs/archive/ROADMAP-2026-12-22-r118.md`](archive/ROADMAP-2026-12-22-r118.md),
 [`docs/archive/ROADMAP-2026-12-22-r119.md`](archive/ROADMAP-2026-12-22-r119.md),
 [`docs/archive/ROADMAP-2026-12-22-r120.md`](archive/ROADMAP-2026-12-22-r120.md),
-[`docs/archive/ROADMAP-2026-12-22-r121.md`](archive/ROADMAP-2026-12-22-r121.md)
+[`docs/archive/ROADMAP-2026-12-22-r121.md`](archive/ROADMAP-2026-12-22-r121.md),
+[`docs/archive/ROADMAP-2026-12-22-r122.md`](archive/ROADMAP-2026-12-22-r122.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r122.md`](archive/ROADMAP-2026-12-22-r122.md).
+[`docs/archive/ROADMAP-2026-12-22-r123.md`](archive/ROADMAP-2026-12-22-r123.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

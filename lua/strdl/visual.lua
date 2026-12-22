@@ -231,7 +231,7 @@ local function install_autocmds()
         no_visual_notice()
         return
       end
-      local sections = widgets.detect(code) or {}
+      local sections = widgets.buffer_detect(bufnr) or {}
       local descriptors = {}
       for _, section in ipairs(sections) do
         descriptors[#descriptors + 1] = {

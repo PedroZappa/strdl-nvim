@@ -897,6 +897,10 @@ state = {
   sound_at = {},
   sound_meta_at = {},
   sound_win = nil,
+  git_status_root = nil,
+  git_status_at = 0,
+  git_status = nil,
+  git_status_ttl_ms = 1000,
   custom_maps = {},
   toggle_at = {},
   setting_at = {},
@@ -1797,15 +1801,22 @@ local function render_reference(lines, add, section, entry_at, resource_at, node
   end
 end
 
--- One local subprocess per refresh; any git failure yields no markers.
+-- One local subprocess per short TTL window; any git failure yields no markers.
 --- Map workspace paths to git status markers.
 --
--- Runs one `git status --porcelain -uall` subprocess for the workspace root.
+-- Runs `git status --porcelain -uall` for the workspace root at most once per
+-- `state.git_status_ttl_ms` (filter keystrokes and status refreshes reuse the map).
 -- Any failure yields an empty map; nothing is written to the repository.
 ---@param root string Workspace root passed to `git -C`.
 ---@return table<string,string> Path-to-marker map, possibly empty.
 ---@private
 local function git_status_map(root)
+  local uv = vim.uv or vim.loop
+  local now = (uv and uv.hrtime and uv.hrtime() or os.clock() * 1e9) / 1e6
+  if state.git_status_root == root and state.git_status
+    and now - (state.git_status_at or 0) < state.git_status_ttl_ms then
+    return state.git_status
+  end
   local result = {}
   local ok, lines = pcall(vim.fn.systemlist, {
     'git', '-C', root, 'status', '--porcelain', '-uall',
@@ -1830,6 +1841,9 @@ local function git_status_map(root)
       end
     end
   end
+  state.git_status_root = root
+  state.git_status_at = now
+  state.git_status = result
   return result
 end
 
@@ -6589,6 +6603,7 @@ function M.close()
   close_sound_float()
   close_preview()
   state.float_dismissed = false
+  state.git_status = nil
   close_header()
   close_footer()
   state.debounce = stop_timer(state.debounce)
@@ -6702,6 +6717,7 @@ function M.setup(opts)
           return
         end
         if workspace.is_trusted(path) then
+          state.git_status = nil
           M.refresh()
         end
       end,

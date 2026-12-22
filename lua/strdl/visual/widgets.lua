@@ -221,58 +221,53 @@ end
 ---@return string Same-length text with non-code regions replaced by spaces.
 ---@private
 local function mask_non_code(source)
-  local chars = vim.split(source, '', { plain = true })
-  local index = 1
-  local block = false
-  while index <= #chars do
-    local ch = chars[index]
-    local next_char = chars[index + 1]
-    if block then
-      if ch == '*' and next_char == '/' then
-        chars[index] = ' '
-        chars[index + 1] = ' '
-        index = index + 2
-        block = false
+  local length = #source
+  local out = {}
+  local start = 1
+  local pos = 1
+  while pos <= length do
+    local byte = source:byte(pos)
+    local next_byte = pos < length and source:byte(pos + 1) or 0
+    local span_end = nil
+    local keep_newlines = false
+    if (byte == 47 and (next_byte == 47 or next_byte == 42))
+      or (byte == 45 and next_byte == 45) then
+      if next_byte == 42 then
+        local close = source:find('*/', pos + 2, true)
+        span_end = close and close + 1 or length
+        keep_newlines = true
       else
-        chars[index] = ch == '\n' and '\n' or ' '
-        index = index + 1
+        local newline = source:find('\n', pos + 2, true)
+        span_end = newline and newline - 1 or length
       end
-    elseif (ch == '/' and next_char == '/') or (ch == '-' and next_char == '-') then
-      while index <= #chars and chars[index] ~= '\n' do
-        chars[index] = ' '
-        index = index + 1
-      end
-    elseif ch == '/' and next_char == '*' then
-      chars[index] = ' '
-      chars[index + 1] = ' '
-      index = index + 2
-      block = true
-    elseif ch == '"' or ch == "'" or ch == '`' then
-      local quote = ch
-      chars[index] = ' '
-      index = index + 1
-      while index <= #chars do
-        local current = chars[index]
-        if current == '\\' then
-          chars[index] = ' '
-          if index + 1 <= #chars then
-            chars[index + 1] = chars[index + 1] == '\n' and '\n' or ' '
-          end
-          index = index + 2
-        elseif current == quote then
-          chars[index] = ' '
-          index = index + 1
+    elseif byte == 34 or byte == 39 or byte == 96 then
+      local scan = pos + 1
+      while scan <= length do
+        local current = source:byte(scan)
+        if current == 92 then
+          scan = scan + 2
+        elseif current == byte then
           break
         else
-          chars[index] = current == '\n' and '\n' or ' '
-          index = index + 1
+          scan = scan + 1
         end
       end
+      span_end = math.min(scan, length)
+      keep_newlines = true
+    end
+    if span_end then
+      out[#out + 1] = source:sub(start, pos - 1)
+      local masked = source:sub(pos, span_end)
+      out[#out + 1] = keep_newlines and masked:gsub('[^\n]', ' ')
+        or (' '):rep(#masked)
+      start = span_end + 1
+      pos = span_end + 1
     else
-      index = index + 1
+      pos = pos + 1
     end
   end
-  return table.concat(chars)
+  out[#out + 1] = source:sub(start)
+  return table.concat(out)
 end
 
 --- Extract the pattern source from a receiver expression.
@@ -487,6 +482,62 @@ function M.detect(code)
     return calls, 'parser'
   end
   return M.text_detect(code), err or 'text'
+end
+
+--- Cache of whole-buffer text detections keyed by buffer and `changedtick`.
+--- Bounded by removing stale entries when more than `MAX_BUFFER_CACHE` buffers
+--- are tracked; invalid buffers are always re-read.
+---@type table<bufnr, {tick: integer, calls: table[], detector: Callable}>
+local buffer_cache = {}
+local MAX_BUFFER_CACHE = 16
+
+--- Detect widget calls in a buffer with `changedtick` caching.
+--
+-- Frame reflows and eval completion can run many times without buffer edits;
+-- this reuses the previous detection until `changedtick` changes. Returns an
+-- empty list for invalid buffers. `detect_fn` selects the parser-first or
+-- text-only detector.
+---@param bufnr bufnr Target buffer.
+---@param detect_fn fun(code: string): table[], string Detector to cache.
+---@return table[] Call descriptors with `name`, `text`, `row`, `col`, `options`.
+---@private
+local function cached_detect(bufnr, detect_fn)
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return {}
+  end
+  local tick = vim.api.nvim_buf_get_changedtick(bufnr)
+  local cached = buffer_cache[bufnr]
+  if cached and cached.tick == tick and cached.detector == detect_fn then
+    return cached.calls
+  end
+  if vim.tbl_count(buffer_cache) >= MAX_BUFFER_CACHE then
+    for key, entry in pairs(buffer_cache) do
+      if not vim.api.nvim_buf_is_valid(key) or entry.tick ~= tick then
+        buffer_cache[key] = nil
+      end
+    end
+  end
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local calls = detect_fn(table.concat(lines, '\n'))
+  buffer_cache[bufnr] = { tick = tick, calls = calls, detector = detect_fn }
+  return calls
+end
+
+--- Detect widget calls in a buffer via the parser-first detector, cached.
+---@param bufnr bufnr Target buffer.
+---@return table[] Call descriptors.
+function M.buffer_detect(bufnr)
+  return cached_detect(bufnr, M.detect)
+end
+
+--- Detect widget calls in a buffer via the text fallback, cached.
+---
+--- Used for per-call occurrence indices so they match the helper's text-based
+--- `widget_key` suffixes.
+---@param bufnr bufnr Target buffer.
+---@return table[] Call descriptors.
+function M.buffer_calls(bufnr)
+  return cached_detect(bufnr, M.text_detect)
 end
 
 return M

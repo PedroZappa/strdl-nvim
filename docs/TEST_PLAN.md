@@ -4062,3 +4062,29 @@ added. `SPEC.md` §2, ADR-0037, `docs/adr/README.md`, `doc/strdl.txt`,
 `docs/PLUGIN_SKELETON.md`, and `USER_MANUAL.md` §7.1 reflect the decision.
 
 - `NO_COLOR=1 make verify`: 1018 passed, 0 failed (66 specs).
+
+## Remaining scale hot paths (R-123, 2026-12-22)
+
+`make perf-scale` now also measures `widgets.text_detect`, cached
+`widgets.buffer_calls`, and `source_map.note_eval`. Optimizations:
+`lua/strdl/visual/widgets.lua` masks comments/strings with byte slices instead
+of per-character arrays and caches detections by `(bufnr, changedtick)`;
+`lua/strdl/visual/native_img.lua` and `lua/strdl/visual.lua` use the cached
+detectors; `lua/strdl/source_map.lua` indexes buffer rows by text once per
+`note_eval`; `lua/strdl/eval.lua` reads the buffer lazily for
+`fragment_context = 'none'`; `lua/strdl/sidebar.lua` caches git status for
+`state.git_status_ttl_ms = 1000` and invalidates on trusted `BufWritePost`.
+
+| Workload | Before (median) | After (median) |
+| --- | --- | --- |
+| `widgets.text_detect` (6780 lines) | 25.573 ms | 4.192–4.459 ms |
+| `widgets.buffer_calls` warm (6780 lines) | ~25 ms (uncached) | 0.000 ms (p95 0.014 ms) |
+| `source_map.note_eval` (256 code lines / 6780 buffer) | 1.519 ms | 0.780–0.817 ms |
+| `git status --porcelain -uall` per patterns refresh | 3.710 ms | cached 1 s; invalidated on save |
+
+The `_animate` full-screen `toDataURL` hypothesis was measured on a 500x60
+hidden canvas: 0.10 ms median / 0.30 ms p95 — not a bottleneck, no change made.
+
+- `NO_COLOR=1 make verify`: 1018 passed, 0 failed (66 specs; save-marker
+  regression preserved by BufWritePost cache invalidation).
+- `make perf-scale`, `make real-engine-perf`: PASS.
