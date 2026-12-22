@@ -26,6 +26,7 @@
   <div id="host"></div>
   <script type="module">
     import { logicalStatements, findCalls } from './logical-source.mjs';
+    import { combinePatternLines, declarationPreamble, stripLabel } from './combine-patterns.mjs';
     import { analyserSilent } from './analyser-silence.mjs';
     import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
@@ -250,31 +251,6 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
     // _animate is a plugin-side widget marker, not an upstream REPL method.
     // stripAnimateCalls removes it from code sent to Strudel while detection
     // keeps the original source lines.
-
-    // The Strudel REPL evaluates only the final expression of a multi-line
-    // buffer, so earlier pattern lines never reach the scheduler. Combine
-    // standalone expressions with stack() while keeping declarations as a
-    // preamble. A chained call formatted over several physical lines is one
-    // logical statement and must stay intact, or the generated stack() is
-    // invalid JavaScript.
-    function combinePatternLines(code) {
-      const statements = logicalStatements(code);
-      const preamble = [];
-      const expressions = [];
-      for (const statement of statements) {
-        const text = statement.text.trim().replace(/[,;\s]+$/, '');
-        if (/^(const|let|var|function|class|import|export)\b/.test(text)) {
-          preamble.push(statement.text.trim());
-        } else {
-          expressions.push(statement.text.trim().replace(/;\s*$/, ''));
-        }
-      }
-      if (expressions.length < 2) {
-        return String(code || '');
-      }
-      const prefix = preamble.length > 0 ? preamble.join('\n') + '\n' : '';
-      return prefix + 'stack(\n' + expressions.join(',\n') + '\n)';
-    }
 
     function patternEvents() {
       const hook = window.__strdlPatternEvents;
@@ -590,10 +566,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         // The REPL evaluates each capture in its own block, so declarations
         // from the buffer are not in scope. Carry them into every capture so
         // variable-backed graphics calls can be evaluated.
-        const preamble = logicalStatements(code)
-          .map((statement) => statement.text.trim())
-          .filter((text) => /^(const|let|var|function|class)\b/.test(text))
-          .join('\n');
+        const preamble = declarationPreamble(code);
         for (const call of graphicCalls) {
           const index = counts[call.name] || 0;
           counts[call.name] = index + 1;
@@ -621,7 +594,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           const upToCall = earlier.length > 0
             ? stripGraphicCalls(truncated, call.statementStart - statementLead, earlier)
             : truncated;
-          const expression = balanceExpression(upToCall.trim().replace(/[,;\s]+$/, ''));
+          const expression = balanceExpression(stripLabel(upToCall.trim().replace(/[,;\s]+$/, '')));
           const options = widgetOptions(call.args);
           const captureExpression = preamble ? preamble + '\n' + expression : expression;
           try {

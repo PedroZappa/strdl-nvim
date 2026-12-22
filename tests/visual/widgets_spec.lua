@@ -322,4 +322,15 @@ test.run('stress fixtures layer several widgets on separate rows', function()
   test.eq(vim.tbl_count(rows), 7, 'every occurrence has its own source row')
 end)
 
+test.run('widget detection ignores comments and URL strings', function()
+  local calls = widgets.text_detect(table.concat({
+    '/* note("d4")._scope() */',
+    'note("https://example.com/bd.wav")._pianoroll()',
+    'const p = s("bd"); p._punchcard({ label: "kick" })',
+  }, '\n'))
+  test.eq(#calls, 2, 'commented widget is ignored and URL call is kept')
+  test.eq(calls[1].name, '_pianoroll', 'URL string does not hide the widget')
+  test.eq(calls[2].text, 'bd', 'receiver quote is preferred over option strings')
+end)
+
 test.finish()

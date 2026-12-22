@@ -604,4 +604,32 @@ test.run('fake v1 server attaches with gated UX', function()
   end)
 end)
 
+test.run('tempo mapping ignores commented bpm declarations', function()
+  test.ok(config.setup({ config_version = 1 }), 'config setup succeeds')
+  local keymaps = require('strdl.keymaps')
+  local client = { id = 102, supports_method = function() return false end }
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, {
+    '// setcpm(120)',
+    '-- bpm = 90',
+    'setcpm(140/4)',
+  })
+  keymaps.setup(bufnr, client)
+  local mapping = find_map(bufnr, leader_lhs('st'))
+  test.ok(mapping ~= nil, 'tempo mapping exists')
+  local original_feedkeys = vim.api.nvim_feedkeys
+  local keys = nil
+  vim.api.nvim_feedkeys = function(value)
+    keys = value
+  end
+  local ok, err = pcall(function()
+    mapping.callback()
+  end)
+  vim.api.nvim_feedkeys = original_feedkeys
+  test.eq(ok, true, 'tempo mapping callback succeeds: ' .. tostring(err))
+  test.ok(type(keys) == 'string' and keys:find(':StrdlTempo 140 ', 1, true) ~= nil,
+    'commented tempos are ignored and the real setcpm(140/4) is used')
+end)
+
 test.finish()

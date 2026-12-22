@@ -245,6 +245,62 @@ local function with_fake_node(text, fn, opts)
   end
 end
 
+--- Build a userdata node with the given Tree-sitter-style methods.
+---
+--- Real Neovim Tree-sitter nodes are userdata, while older test doubles used
+--- plain tables. Using `newproxy` on LuaJIT lets deterministic specs exercise
+--- the real userdata path without installing a parser binary.
+---@param methods table Method table installed as the node metatable index.
+---@return userdata|nil Fake Tree-sitter node, or nil without `newproxy`.
+---@private
+local function fake_userdata(methods)
+  if type(newproxy) ~= 'function' then
+    return nil
+  end
+  local value = newproxy(true)
+  getmetatable(value).__index = methods
+  return value
+end
+
+--- Run `fn` with a userdata Tree-sitter cursor node chain.
+---@param chain table[] Outer-to-inner node descriptors with `type` and range.
+---@param fn callback Body to run with the stubbed cursor node.
+---@return nil Nothing; the function acts through side effects.
+---@throws Re-raises any error from `fn` after restoring the stubs.
+---@private
+local function with_userdata_nodes(chain, fn)
+  local original_node = ts.node_at_cursor
+  local original_range = vim.treesitter.get_node_range
+  local original_text = vim.treesitter.get_node_text
+  local built = {}
+  for index = 1, #chain do
+    local desc = chain[index]
+    local parent = built[#built]
+    local node = fake_userdata({
+      type = function() return desc.kind end,
+      range = function() return desc.sr, desc.sc, desc.er, desc.ec end,
+      parent = function() return parent end,
+    })
+    built[#built + 1] = node
+    if index == #chain then
+      rawset(ts, 'node_at_cursor', function() return node end)
+    end
+  end
+  rawset(vim.treesitter, 'get_node_range', function(value)
+    return value:range()
+  end)
+  rawset(vim.treesitter, 'get_node_text', function()
+    return ''
+  end)
+  local ok, err = pcall(fn)
+  ts.node_at_cursor = original_node
+  vim.treesitter.get_node_range = original_range
+  vim.treesitter.get_node_text = original_text
+  if not ok then
+    error(err)
+  end
+end
+
 --- Build a fake mini syntax tree and stub the parser root and node text.
 ---@param fn callback Body to run with the fake tree.
 ---@param opts table|nil Node text overrides.
@@ -377,8 +433,8 @@ test.run('unsafe fragment falls back to whole buffer and logs a refusal', functi
   local bufnr = new_buffer({ 'const x = {', '  a: 1,', '}', 'note("bd")' })
 
   local messages = silence(function()
-    with_fake_node('note("bd")', function()
-      eval.eval({ scope = 'node', bufnr = bufnr })
+    with_fake_node('note("bd"', function()
+      eval.eval({ scope = 'node', bufnr = bufnr, fragment_context = 'none' })
     end)
   end)
 
@@ -660,6 +716,220 @@ test.run('manual eval honours the runtime autostart setting', function()
   test.eq(requests[1].meta.autostart, false, 'configured autostart=false is forwarded')
   eval.eval({ bufnr = bufnr, autostart = true })
   test.eq(requests[2].meta.autostart, true, 'explicit autostart overrides config')
+  ui.clear_all()
+end)
+
+test.run('userdata Tree-sitter node scope climbs to the enclosing statement', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter, { eval = { fragment_context = 'none' } })
+  local bufnr = new_buffer({
+    's("bd*2")',
+    '  .gain(0.5)',
+    '  .fast(2)',
+  })
+  local win = vim.fn.win_findbuf(bufnr)[1]
+  vim.api.nvim_win_set_cursor(win, { 2, 5 })
+  with_userdata_nodes({
+    { kind = 'source_file', sr = 0, sc = 0, er = 3, ec = 0 },
+    { kind = 'expression_statement', sr = 0, sc = 0, er = 2, ec = 10 },
+    { kind = 'call_expression', sr = 0, sc = 0, er = 2, ec = 10 },
+    { kind = 'member_expression', sr = 0, sc = 0, er = 2, ec = 7 },
+    { kind = 'identifier', sr = 1, sc = 3, er = 1, ec = 7 },
+  }, function()
+    eval.eval({ bufnr = bufnr, scope = 'node' })
+  end)
+  test.eq(requests[1].meta.scope, 'node', 'node scope resolved from userdata nodes')
+  test.eq(requests[1].code, 's("bd*2")\n  .gain(0.5)\n  .fast(2)',
+    'cursor on a chained method resolves the whole expression statement')
+  ui.clear_all()
+end)
+
+test.run('userdata Tree-sitter node scope stops at import and declaration statements', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter, { eval = { fragment_context = 'none' } })
+  local bufnr = new_buffer({
+    "import { s } from '@strudel/core'",
+    'const loop = s("bd")',
+    '$: loop',
+  })
+  local win = vim.fn.win_findbuf(bufnr)[1]
+  vim.api.nvim_win_set_cursor(win, { 1, 9 })
+  with_userdata_nodes({
+    { kind = 'source_file', sr = 0, sc = 0, er = 3, ec = 0 },
+    { kind = 'import_declaration', sr = 0, sc = 0, er = 0, ec = 33 },
+    { kind = 'import_specifier', sr = 0, sc = 9, er = 0, ec = 10 },
+    { kind = 'identifier', sr = 0, sc = 9, er = 0, ec = 10 },
+  }, function()
+    eval.eval({ bufnr = bufnr, scope = 'node' })
+  end)
+  test.eq(requests[1].code, "import { s } from '@strudel/core'",
+    'import_declaration is a meaningful node')
+  with_userdata_nodes({
+    { kind = 'source_file', sr = 0, sc = 0, er = 3, ec = 0 },
+    { kind = 'variable_declaration', sr = 1, sc = 0, er = 1, ec = 20 },
+    { kind = 'variable_declarator', sr = 1, sc = 6, er = 1, ec = 20 },
+    { kind = 'identifier', sr = 1, sc = 6, er = 1, ec = 10 },
+  }, function()
+    eval.eval({ bufnr = bufnr, scope = 'node' })
+  end)
+  test.eq(requests[2].code, 'const loop = s("bd")',
+    'variable_declaration is a meaningful node')
+  ui.clear_all()
+end)
+
+test.run('selection scope uses 0-based rows and excludes unset visual marks', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter, { eval = { fragment_context = 'none' } })
+  local bufnr = new_buffer({
+    'const k = s("bd")',
+    'const h = s("hh")',
+    '$: stack(k, h)',
+  })
+  local win = vim.fn.win_findbuf(bufnr)[1]
+  vim.api.nvim_win_set_cursor(win, { 3, 3 })
+  eval.eval({ bufnr = bufnr, scope = 'auto' })
+  test.ok(requests[1].meta.scope ~= 'selection',
+    'unset visual marks never create a bogus selection')
+
+  vim.api.nvim_win_set_cursor(win, { 1, 0 })
+  vim.cmd('normal! v16l' .. string.char(27))
+  eval.eval({ bufnr = bufnr, scope = 'selection', fragment_context = 'none' })
+  test.eq(requests[2].code, 'const k = s("bd")',
+    'visual marks on row 1 map to buffer row 0')
+  ui.clear_all()
+end)
+
+test.run('two-line selection keeps both lines and respects UTF-8 boundaries', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter, { eval = { fragment_context = 'none' } })
+  local bufnr = new_buffer({ 's("é")', 's("bd")' })
+  local win = vim.fn.win_findbuf(bufnr)[1]
+  vim.api.nvim_win_set_cursor(win, { 1, 0 })
+  vim.cmd('normal! vG$' .. string.char(27))
+  eval.eval({ bufnr = bufnr, scope = 'selection' })
+  test.eq(requests[1].code, 's("é")\ns("bd")',
+    'adjacent-line selection keeps both lines')
+  ui.clear_all()
+end)
+
+test.run('single-character selection does not split a UTF-8 character', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter, { eval = { fragment_context = 'none' } })
+  local bufnr = new_buffer({ 's("é")' })
+  local win = vim.fn.win_findbuf(bufnr)[1]
+  vim.api.nvim_win_set_cursor(win, { 1, 3 })
+  vim.cmd('normal! v' .. string.char(27))
+  vim.api.nvim_buf_set_mark(bufnr, '<', 1, 3, {})
+  vim.api.nvim_buf_set_mark(bufnr, '>', 1, 4, {})
+  eval.eval({ bufnr = bufnr, scope = 'selection' })
+  test.eq(requests[1].code, 'é', 'selection ends on a UTF-8 character boundary')
+  ui.clear_all()
+end)
+
+test.run('parse safety accepts grammar-valid comments, regex and upstream parser gaps', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local valid = {
+    { "-- don't stop", 's("bd")' },
+    { '-- (experimental', 's("bd")' },
+    { 'const r = /[)]/; note("c4")' },
+    { 'note("c! c!! e2!5 a2@2")' },
+    { 'note("c(3, -8)").dec(0.5)' },
+    { 'const a = 1 % 3;\nconst b = a ?? 0;\ns("bd*2").gain(b)' },
+    { 's("bd*2").gain?.(0.5)' },
+    { 'const café = "c4 é4 ♫";\nnote(`${café} g4`)' },
+  }
+  for index, lines in ipairs(valid) do
+    local bufnr = new_buffer(vim.split(table.concat(lines, '\n'), '\n', { plain = true }))
+    local err
+    silence(function()
+      eval.eval({ bufnr = bufnr }, function(e)
+        err = e
+      end)
+    end)
+    test.eq(err, nil, 'valid syntax case ' .. index .. ' is dispatched')
+  end
+
+  local original_parser = vim.treesitter.get_string_parser
+  local function with_parse_error(has_error, fn)
+    local root = fake_userdata({ has_error = function() return has_error end })
+    rawset(vim.treesitter, 'get_string_parser', function()
+      return { parse = function()
+        return { { root = function() return root end } }
+      end }
+    end)
+    local ok, err = pcall(fn)
+    vim.treesitter.get_string_parser = original_parser
+    if not ok then
+      error(err)
+    end
+  end
+
+  local invalid = new_buffer({ 'const = ;' })
+  local err
+  silence(function()
+    with_parse_error(true, function()
+      eval.eval({ bufnr = invalid }, function(e)
+        err = e
+      end)
+    end)
+  end)
+  test.eq(err and err.code, 'parse_unsafe', 'userdata parse errors reject broken JS')
+  with_parse_error(false, function()
+    eval.eval({ bufnr = invalid, override_safety = true })
+  end)
+  local gap = new_buffer({ 'const a = 1 % 3;' })
+  local gap_err
+  silence(function()
+    with_parse_error(true, function()
+      eval.eval({ bufnr = gap }, function(e)
+        gap_err = e
+      end)
+    end)
+  end)
+  test.eq(gap_err, nil, 'known upstream parser gaps do not trigger false refusal')
+  ui.clear_all()
+end)
+
+test.run('fragment context retains multiline definitions and avoids duplicate targets', function()
+  local adapter, requests = make_adapter(false)
+  setup_runtime(adapter)
+  local bufnr = new_buffer({
+    'import {',
+    '  s,',
+    '} from "@strudel/core"',
+    'const a = s("bd"),',
+    '  b = s("hh");',
+    'stack(a, b)',
+  })
+  local original_root = ts.root
+  local declarations = {
+    { kind = 'import_declaration', sr = 0, sc = 0, er = 2, ec = 21 },
+    { kind = 'variable_declaration', sr = 3, sc = 0, er = 4, ec = 13 },
+  }
+  local nodes = {}
+  for _, desc in ipairs(declarations) do
+    nodes[#nodes + 1] = fake_userdata({
+      type = function() return desc.kind end,
+      range = function() return desc.sr, desc.sc, desc.er, desc.ec end,
+    })
+  end
+  rawset(ts, 'root', function() return fake_userdata({
+    named_child_count = function() return #nodes end,
+    named_child = function(_, index) return nodes[index + 1] end,
+  }) end)
+  local win = vim.fn.win_findbuf(bufnr)[1]
+  vim.api.nvim_win_set_cursor(win, { 6, 0 })
+  eval.eval({ bufnr = bufnr, scope = 'line' })
+  ts.root = original_root
+  test.ok(requests[1].code:find('} from "@strudel/core"', 1, true) ~= nil,
+    'multiline import closing line is retained')
+  test.ok(requests[1].code:find('b = s("hh");', 1, true) ~= nil,
+    'multiline declaration continuation is retained')
+
+  eval.eval({ bufnr = bufnr, scope = 'line', fragment_context = 'full' })
+  local _, count = requests[2].code:gsub('stack%(a, b%)', '')
+  test.eq(count, 1, 'full context includes the target exactly once')
   ui.clear_all()
 end)
 

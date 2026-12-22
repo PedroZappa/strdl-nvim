@@ -16,6 +16,7 @@ local widgets = require('strdl.visual.widgets')
 local runtime_visual = require('strdl.visual.runtime')
 local visualization_editor = require('strdl.visualization.editor')
 local source_highlight = require('strdl.visual.source_highlight')
+local source_map = require('strdl.source_map')
 
 local AUGROUP = 'strdl_visual'
 local WINDOW = 'strdl://visual/native'
@@ -214,6 +215,10 @@ local function install_autocmds()
         return
       end
       local bufnr, base_row = anchor(data.bufnr, data.range)
+      local map_anchor = source_map.resolve({ bufnr = bufnr, session = data.session })
+      if map_anchor and type(map_anchor.code_start_row) == 'number' then
+        base_row = map_anchor.code_start_row
+      end
 
       -- The native stream is the transport for pattern_events, whose per-token
       -- source ranges drive the current-note extmarks. Start it for every

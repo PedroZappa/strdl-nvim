@@ -82,8 +82,8 @@ test.run('structural selection sets marks without mutating the buffer', function
   local range = editing.select_scope(bufnr, 'node')
   range = assert(range, 'range is available')
   test.eq(range.end_col, 9, 'Tree-sitter range is reused')
-  test.eq(vim.api.nvim_buf_get_mark(bufnr, '<')[1], 0, 'start mark set')
-  test.eq(vim.api.nvim_buf_get_mark(bufnr, '>')[1], 0, 'end mark set')
+  test.eq(vim.api.nvim_buf_get_mark(bufnr, '<')[1], 1, 'start mark set with 1-based row')
+  test.eq(vim.api.nvim_buf_get_mark(bufnr, '>')[1], 1, 'end mark set with 1-based row')
   test.eq(vim.deep_equal(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), before), true,
     'selection never changes lines')
   vim.api.nvim_win_set_cursor(0, { 2, 0 })
@@ -134,6 +134,29 @@ test.run('editing adds no mappings and does not modify queries', function()
   local queries = vim.api.nvim_get_runtime_file('queries/strudel/*.scm', true)
   table.sort(queries)
   test.eq(#queries, 2, 'only the two official queries ship')
+end)
+
+test.run('mini spans and bracket matching ignore comments and URL strings', function()
+  local bufnr = scratch({
+    '// note("fake") with "quotes"',
+    '-- note("dash")',
+    '/* block ( with "mini" */',
+    'note("bd [hh hh]") // trailing "c4"',
+  })
+  local spans = editing.mini_spans(bufnr)
+  test.eq(#spans, 1, 'only the real mini string is reported')
+  test.eq(spans[1].text, 'bd [hh hh]', 'comment strings are excluded')
+
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, {
+    'note("c4") // )',
+    'stack(',
+    '  s("bd"),',
+    ')',
+  })
+  local match = editing.match_bracket(bufnr, 1, 5)
+  test.ok(match ~= nil, 'opening paren matched')
+  match = assert(match, 'match is available')
+  test.eq(match.row, 3, 'commented closing paren is ignored')
 end)
 
 eval.node_range = original_node_range

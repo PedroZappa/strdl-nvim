@@ -662,8 +662,49 @@ for (const entry of entries) {
   filtered.push(item);
 }
 
+/**
+ * Curated mini-notation operator entries derived from the official
+ * https://strudel.cc/learn/mini-notation reference and the LSP 1.6.0
+ * `miniNotation/documentation.js` token catalogue. These fill the upstream
+ * JSDoc dataset's gap on mini-notation syntax.
+ *
+ * @type {ReferenceEntry[]}
+ */
+/** @type {Array<[string, string[], string, string]>} */
+const MINI_NOTATION_ROWS = [
+  ['mini_rest', ['~', '-'], 'Silence for one event slot; `~` and `-` are equivalent.', 'sound("bd - ~ sd")'],
+  ['mini_fast', ['*'], 'Speed up: `a*3` plays `a` three times in one slot; the amount may be patterned.', 's("bd casio*3")'],
+  ['mini_slow', ['/'], 'Slow down: `a/2` stretches `a` over two cycles.', 'chord("<F Eb Bb F>/2")'],
+  ['mini_weight', ['@', '_'], 'Elongation: `a@3` gives three times the duration; `@` / `@@` mean `@2` / `@3`, and `_` holds the previous event.', 'note("g1@3 _ <bb1 f1>@2")'],
+  ['mini_replicate', ['!'], 'Replication: `a!3` repeats `a` three times without speeding up; `!` / `!!` mean `!2` / `!3`. Not velocity.', 'note("e!3 f")'],
+  ['mini_degrade', ['?'], 'Seeded random deletion: `a?` drops with 50% probability, `a?0.8` with 80%, and extra `?` halve the keep probability.', 'note("[f4 f5 c5 a4]?0.2*4")'],
+  ['mini_parallel', [','], 'Parallel stack: `a,b` plays both at the same time; inside `[]` it forms a chord.', 'note("<[g3,b3,e4]>")'],
+  ['mini_choice', ['|'], 'Seeded random choice among alternatives per visit.', 'note("c4|e4|g4")'],
+  ['mini_tail', [':'], 'Multiple values per event, e.g. sound:n:gain or control parameter lists.', 'sound("bd hh:1 hh:4:0.8")'],
+  ['mini_range', ['..'], 'Inclusive numeric range between endpoints.', 'n("0 .. 4")'],
+  ['mini_feet', ['.'], 'Feet shorthand: `a . b c` equals `a [b c]`; whitespace around `.` changes its meaning.', 's("a . b c")'],
+  ['mini_euclid', ['(3,8)'], 'Euclidean rhythm `a(p,s[,rot])`: negative pulses invert, negative steps are legato.', 'sound("bd,rim(3,8,1)")'],
+  ['mini_subsequence', ['[]'], 'Groups nested steps into one outer slot.', 'note("e5 [b4 c5] d5")'],
+  ['mini_alternation', ['<>'], 'Plays one alternative per visit (one per cycle at the top level).', 'sound("<bd sd>")'],
+  ['mini_polymeter', ['{}%', '<>*'], 'Layers patterns of different lengths at a shared step rate; `{...}%n` is deprecated in favour of `<...>*n`.', 'note("<d5 g4 e4>*8")'],
+  ['mini_step_marker', ['^'], 'Marks the first step of a sequence for `_steps` timing.', 's("^[a b] c")'],
+];
+const MINI_NOTATION_ENTRIES = MINI_NOTATION_ROWS.map(([name, symbols, description, example]) => ({
+  name,
+  longname: `mini:${name}`,
+  description,
+  params: [],
+  examples: [example],
+  synonyms: symbols,
+  tags: ['mini-notation', 'syntax'],
+  returns: [],
+  source: 'strudel/mini-notation.mjs',
+  category: 'Pattern',
+}));
+
 // The curated visual widgets are not part of the upstream prose dataset, so
 // append them after filtering rather than passing them through plain()/code().
+filtered.push(...MINI_NOTATION_ENTRIES);
 filtered.push(...VISUAL_WIDGET_ENTRIES);
 filtered.push(...LSP_FACT_ENTRIES);
 filtered.push(...SEND_SURFACE_ENTRIES);
@@ -679,7 +720,7 @@ const result = {
   version: 2,
   source: 'strudel.cc live REPL docs (Strudel 1.2.5), fetched 2026-12-13',
   license: 'AGPL-3.0-or-later',
-  transformation: 'core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable)',
+  transformation: 'core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js',
   entries: filtered,
 };
 

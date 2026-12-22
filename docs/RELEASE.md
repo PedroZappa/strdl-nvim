@@ -76,8 +76,9 @@ The compatibility matrix below records the current LSP pin,
 `strudel-lsp-server@1.6.0` (ADR-0065). This is an additive MINOR over the
 `1.5.0` candidate; no capability, configuration key, diagnostic code, platform
 floor or protocol changed. The `v1.5.1` release records the tag and
-publication. No install or real-server smoke is claimed, so a real-server
-verdict still needs an approved opt-in bootstrap. Validation is recorded in
+publication. After an approved opt-in local install on 2026-12-22, `:checkhealth
+strdl` reports `1.6.0` with no version-mismatch warning and the real-server
+smoke passed against the installed `1.6.0` binary; evidence is in
 [`TEST_PLAN.md`](TEST_PLAN.md).
 
 ## `v1.5.0` candidate record (historical)

@@ -26,11 +26,11 @@ local SCOPES = {
 local FRAGMENT_CONTEXTS = { none = true, definitions = true, full = true }
 local MEANINGFUL_NODES = {
   expression_statement = true,
-  lexical_declaration = true,
   variable_declaration = true,
   variable_declarator = true,
   function_declaration = true,
-  import_statement = true,
+  import_declaration = true,
+  export_declaration = true,
   labeled_statement = true,
   call_expression = true,
   assignment_expression = true,
@@ -158,32 +158,57 @@ local function line_range(bufnr)
     row = 0
   end
   local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, true)[1] or ''
-  return { start_row = row, start_col = 0, end_row = row + 1, end_col = #line }
+  return { start_row = row, start_col = 0, end_row = row, end_col = #line }
+end
+
+--- Extend a zero-based byte column to the end of its UTF-8 character.
+---@param bufnr bufnr Valid buffer number.
+---@param row number Zero-based row to inspect.
+---@param col number Zero-based byte column inside `row`.
+---@return number Exclusive byte column clamped to the line length.
+---@private
+local function selection_char_end(bufnr, row, col)
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, true)[1] or ''
+  if col >= #line then
+    return #line
+  end
+  local extra = vim.str_utf_end and vim.str_utf_end(line, col + 1) or 0
+  return math.min(#line, col + 1 + (extra or 0))
 end
 
 --- Build a zero-based range from the buffer's visual `<`/`>` marks.
 --
--- Returns nil when marks are missing, degenerate, out of order, or beyond the
--- buffer length.
+-- Converts Neovim's 1-based mark rows to zero-based rows, treats row 0 as no
+-- selection, extends the end column to a UTF-8 character boundary, and honours
+-- linewise `MAXCOL` marks. Returns nil when marks are missing, degenerate,
+-- out of order, or beyond the buffer length.
 ---@param bufnr bufnr Valid buffer number.
 ---@return table|nil The selection range, or nil when no valid selection exists.
 ---@private
 local function selection_range(bufnr)
   local start_mark = vim.api.nvim_buf_get_mark(bufnr, '<')
   local end_mark = vim.api.nvim_buf_get_mark(bufnr, '>')
-  if not start_mark or not end_mark then
+  if not start_mark or not end_mark or start_mark[1] == 0 or end_mark[1] == 0 then
     return nil
   end
 
-  local start_row, start_col = start_mark[1], start_mark[2]
-  local end_row, end_col = end_mark[1], end_mark[2] + 1
-  if start_row < 0 or end_row < start_row then
+  local start_row, start_col = start_mark[1] - 1, start_mark[2]
+  local end_row, end_col = end_mark[1] - 1, end_mark[2]
+  local line_count = vim.api.nvim_buf_line_count(bufnr)
+  if start_row < 0 or end_row < start_row or end_row >= line_count then
     return nil
   end
+
+  if end_col >= vim.v.maxcol then
+    return {
+      start_row = start_row,
+      start_col = start_col,
+      end_row = end_row + 1,
+      end_col = 0,
+    }
+  end
+  end_col = selection_char_end(bufnr, end_row, end_col)
   if end_row == start_row and end_col <= start_col then
-    return nil
-  end
-  if end_row > vim.api.nvim_buf_line_count(bufnr) then
     return nil
   end
 
@@ -202,10 +227,12 @@ end
 ---@return string|nil The node type, or nil when unavailable.
 ---@private
 local function node_info(node)
-  if type(node) ~= 'table' or type(node.type) ~= 'function' then
+  if type(node) ~= 'table' and type(node) ~= 'userdata' then
     return nil
   end
-  local ok, node_type = pcall(node.type, node)
+  local ok, node_type = pcall(function()
+    return node:type()
+  end)
   if ok and type(node_type) == 'string' then
     return node_type
   end
@@ -245,20 +272,39 @@ local function node_range(bufnr)
     return nil
   end
 
+  local STATEMENT_NODES = {
+    expression_statement = true,
+    labeled_statement = true,
+    variable_declaration = true,
+    import_declaration = true,
+    export_declaration = true,
+    function_declaration = true,
+  }
   local chosen = node
+  local fallback = nil
   for _ = 1, 32 do
     local node_type = node_info(chosen)
     if not node_type or node_type == 'source_file' then
       break
     end
-    if MEANINGFUL_NODES[node_type] then
+    if STATEMENT_NODES[node_type] then
       break
+    end
+    if MEANINGFUL_NODES[node_type] and not fallback then
+      fallback = chosen
     end
     local parent = parent_node(chosen)
     if not parent then
       break
     end
     chosen = parent
+  end
+  local statement_type = node_info(chosen)
+  if statement_type == 'source_file' or not statement_type then
+    chosen = fallback
+    if not chosen then
+      return nil
+    end
   end
 
   local candidate = parent_node(chosen)
@@ -330,36 +376,31 @@ function M.mini_range(opts)
   end)
 end
 
---- Extract the source text covered by a zero-based range.
+--- Extract the source text covered by a zero-based half-open range.
 --
--- Handles single-line, adjacent-line and multi-line ranges, trimming the start
--- and end columns. Returns an empty string when the range selects no lines.
+-- Handles single-line and multi-line ranges, trimming the start and end columns
+-- on every line. Returns an empty string when the range selects no lines.
 ---@param bufnr bufnr Valid buffer number.
 ---@param range table Range with `start_row`, `start_col`, `end_row`, `end_col`.
 ---@return string The code text for the range.
 ---@private
 local function code_from_range(bufnr, range)
-  local fetch_end = range.end_row == range.start_row and range.end_row + 1 or range.end_row
+  local end_col = range.end_col or 0
+  local fetch_end = range.end_row + (end_col > 0 and 1 or 0)
   local lines = vim.api.nvim_buf_get_lines(bufnr, range.start_row, fetch_end, true)
   if #lines == 0 then
     return ''
   end
 
   local start_col = range.start_col or 0
-  local end_col = range.end_col or 0
   if range.end_row == range.start_row then
     return (lines[1] or ''):sub(start_col + 1, end_col)
   end
-  if range.end_row == range.start_row + 1 then
-    local line = lines[1] or ''
-    return line:sub(start_col + 1, end_col > 0 and end_col or #line)
-  end
-
   if start_col > 0 then
-    lines[1] = lines[1]:sub(start_col + 1)
+    lines[1] = (lines[1] or ''):sub(start_col + 1)
   end
   if end_col > 0 then
-    lines[#lines] = lines[#lines]:sub(1, end_col)
+    lines[#lines] = (lines[#lines] or ''):sub(1, end_col)
   end
   return table.concat(lines, '\n')
 end
@@ -436,8 +477,8 @@ end
 
 --- Detect a top-level Strudel definition line heuristically.
 --
--- Matches unindented `import`, `const`, `let`, `var` and named `function`
--- declarations used as fragment context.
+-- Fallback used only when the Tree-sitter parser is unavailable; matches
+-- unindented `import`, `const`, `let`, `var` and named `function` declarations.
 ---@param line string A single buffer line.
 ---@return boolean True when the line looks like a definitions line.
 ---@private
@@ -458,6 +499,53 @@ end
 ---@private
 local function is_label_line(line)
   return line:match('^%s*[$][%w_$]*:') ~= nil
+end
+
+local DECLARATION_NODES = {
+  import_declaration = true,
+  export_declaration = true,
+  variable_declaration = true,
+  function_declaration = true,
+}
+
+--- Collect lines belonging to top-level declarations in a buffer.
+---
+--- Uses the pinned Tree-sitter parser so multi-line imports, multi-declarator
+--- statements and function bodies are kept intact. Falls back to the line
+--- heuristic when no parser is ready.
+---@param bufnr bufnr Valid buffer number.
+---@param lines string[] Full buffer lines.
+---@return table<string,boolean> Set of definition lines.
+---@private
+local function definition_lines(bufnr, lines)
+  local result = {}
+  local root = ts.root(bufnr)
+  if not root or type(root.named_child_count) ~= 'function' then
+    for _, line in ipairs(lines) do
+      if definition_line(line) then
+        result[line] = true
+      end
+    end
+    return result
+  end
+  for index = 0, root:named_child_count() - 1 do
+    local child = root:named_child(index)
+    if child and DECLARATION_NODES[node_info(child) or ''] then
+      local ok, sr, _, er, ec = pcall(function()
+        return child:range()
+      end)
+      if ok and type(sr) == 'number' and type(er) == 'number' then
+        local last = er > sr and (ec == 0 and er - 1 or er) or sr
+        for row = sr, math.min(last, #lines - 1) do
+          local line = lines[row + 1]
+          if line then
+            result[line] = true
+          end
+        end
+      end
+    end
+  end
+  return result
 end
 
 --- Append target code and its preceding label line exactly once.
@@ -484,9 +572,11 @@ local function append_target(parts, seen, lines, target, range)
       parts[#parts + 1] = previous
     end
   end
-  if not seen[target] then
-    seen[target] = true
-    parts[#parts + 1] = target
+  for _, line in ipairs(vim.split(target, '\n', { plain = true })) do
+    if not seen[line] then
+      seen[line] = true
+      parts[#parts + 1] = line
+    end
   end
 end
 
@@ -534,8 +624,9 @@ local function compose(opts, bufnr, scope, range, direct_text)
     return table.concat(parts, '\n'), 'fragment'
   end
 
+  local definitions = definition_lines(bufnr, lines)
   for _, line in ipairs(lines) do
-    if definition_line(line) and not seen[line] then
+    if definitions[line] and not seen[line] then
       seen[line] = true
       parts[#parts + 1] = line
     end
@@ -548,6 +639,68 @@ end
 --
 -- Scans for unterminated strings/templates, unterminated block comments and
 -- mismatched brackets without invoking a full parser.
+---@param code string Code to inspect.
+---@return boolean False when the code is structurally unbalanced.
+---@private
+local REGEX_PREV_CHAR = {
+  ['('] = true, ['='] = true, [','] = true, [':'] = true, ['['] = true,
+  ['!'] = true, ['?'] = true, [';'] = true, ['{'] = true, ['+'] = true,
+  ['-'] = true, ['*'] = true, ['%'] = true, ['&'] = true, ['|'] = true,
+  ['<'] = true, ['>'] = true, ['~'] = true, ['^'] = true,
+}
+
+--- Find the end of a JavaScript regular expression literal starting at `/`.
+---@param code string Code to inspect.
+---@param index number One-based index of the opening `/`.
+---@return number|nil Index just past the closing `/` and flags, or nil.
+---@private
+local function regex_end(code, index)
+  local in_class = false
+  local escaped = false
+  local cursor = index + 1
+  while cursor <= #code do
+    local char = code:sub(cursor, cursor)
+    if char == '\n' then
+      return nil
+    elseif escaped then
+      escaped = false
+    elseif char == '\\' then
+      escaped = true
+    elseif char == '[' then
+      in_class = true
+    elseif char == ']' then
+      in_class = false
+    elseif char == '/' and not in_class then
+      cursor = cursor + 1
+      while cursor <= #code and code:sub(cursor, cursor):match('[a-z]') do
+        cursor = cursor + 1
+      end
+      return cursor
+    end
+    cursor = cursor + 1
+  end
+  return nil
+end
+
+--- Test whether a `/` begins a regex literal rather than division.
+---@param code string Code to inspect.
+---@param index number One-based index of the `/`.
+---@return boolean True when the preceding significant character allows a regex.
+---@private
+local function starts_regex(code, index)
+  for pos = index - 1, 1, -1 do
+    local char = code:sub(pos, pos)
+    if not char:match('%s') then
+      return REGEX_PREV_CHAR[char] == true
+    end
+  end
+  return false
+end
+
+--- Check that code has balanced quotes, comments and delimiters.
+--
+-- Scans for unterminated strings/templates, unterminated block comments,
+-- regex literals and mismatched brackets without invoking a full parser.
 ---@param code string Code to inspect.
 ---@return boolean False when the code is structurally unbalanced.
 ---@private
@@ -570,7 +723,7 @@ local function structurally_safe(code)
         quote = nil
       end
       index = index + 1
-    elseif char == '/' and next_char == '/' then
+    elseif (char == '/' and next_char == '/') or (char == '-' and next_char == '-') then
       while index <= #code and code:sub(index, index) ~= '\n' do
         index = index + 1
       end
@@ -580,6 +733,12 @@ local function structurally_safe(code)
         return false
       end
       index = close + 2
+    elseif char == '/' and starts_regex(code, index) then
+      local close = regex_end(code, index)
+      if not close then
+        return false
+      end
+      index = close
     elseif char == '"' or char == "'" or char == '`' then
       quote = char
       index = index + 1
@@ -601,11 +760,38 @@ local function structurally_safe(code)
   return quote == nil and #stack == 0
 end
 
+--- Detect syntax that Acorn/krill accept but pinned parser 2.1.1 cannot parse.
+---
+--- The LSP suppresses mini-internal tree-sitter errors and documents `%` and
+--- `??` as upstream parser gaps. Mirror that conservatism here so valid
+--- Strudel/ES2022 syntax never triggers a false `parse_unsafe` refusal.
+---@param code string Code to inspect.
+---@return boolean True when a known upstream grammar gap is present.
+---@private
+local function known_parser_gap(code)
+  for index = 1, #code do
+    if code:byte(index) > 127 then
+      return true
+    end
+  end
+  if code:find('%.%.') or code:find('%?%?') or code:find('%?%.')
+    or code:find('&&') or code:find('%||') or code:find('[^%w]%%[^%w]') then
+    return true
+  end
+  if code:find('["`][^"`]*![^"`]*["`]') or code:find('["`][^"`]*%-%d') then
+    return true
+  end
+  if code:find('/%[') or code:find('/%^') then
+    return true
+  end
+  return false
+end
+
 --- Check whether code passes the parse safety gate.
 --
 -- Runs `structurally_safe` first, then a best-effort Treesitter parse when a
--- `strudel` string parser is available. Returns true when no parser can be
--- created, so the gate fails open instead of blocking evaluation.
+-- `strudel` string parser is available. Real userdata roots are accepted;
+-- upstream grammar gaps are tolerated so valid syntax is not refused.
 ---@param code string Code to inspect.
 ---@return boolean True when no parse error was found or no parser was available.
 ---@note This is a safety hint only; semantic behaviour comes from the LSP.
@@ -630,10 +816,14 @@ local function parse_ok(code)
   local tree_ok, root = pcall(function()
     return trees[1]:root()
   end)
-  if not tree_ok or type(root) ~= 'table' or type(root.has_error) ~= 'function' then
+  if not tree_ok or (type(root) ~= 'table' and type(root) ~= 'userdata')
+    or type(root.has_error) ~= 'function' then
     return true
   end
-  return root:has_error() == false
+  if root:has_error() == false then
+    return true
+  end
+  return known_parser_gap(code)
 end
 
 --- Enforce configured evaluation safety limits.

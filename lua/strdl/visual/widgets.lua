@@ -216,17 +216,96 @@ end
 -- Text fallback: works without a parser and with older/partial code. Scanning
 -- the whole buffer (not each physical line) keeps formatter-produced multi-line
 -- graphics calls detectable with their original options and source row.
+--- Blank out comments and quoted/template contents, preserving byte offsets.
+---@param source string Source text to mask.
+---@return string Same-length text with non-code regions replaced by spaces.
+---@private
+local function mask_non_code(source)
+  local chars = vim.split(source, '', { plain = true })
+  local index = 1
+  local block = false
+  while index <= #chars do
+    local ch = chars[index]
+    local next_char = chars[index + 1]
+    if block then
+      if ch == '*' and next_char == '/' then
+        chars[index] = ' '
+        chars[index + 1] = ' '
+        index = index + 2
+        block = false
+      else
+        chars[index] = ch == '\n' and '\n' or ' '
+        index = index + 1
+      end
+    elseif (ch == '/' and next_char == '/') or (ch == '-' and next_char == '-') then
+      while index <= #chars and chars[index] ~= '\n' do
+        chars[index] = ' '
+        index = index + 1
+      end
+    elseif ch == '/' and next_char == '*' then
+      chars[index] = ' '
+      chars[index + 1] = ' '
+      index = index + 2
+      block = true
+    elseif ch == '"' or ch == "'" or ch == '`' then
+      local quote = ch
+      chars[index] = ' '
+      index = index + 1
+      while index <= #chars do
+        local current = chars[index]
+        if current == '\\' then
+          chars[index] = ' '
+          if index + 1 <= #chars then
+            chars[index + 1] = chars[index + 1] == '\n' and '\n' or ' '
+          end
+          index = index + 2
+        elseif current == quote then
+          chars[index] = ' '
+          index = index + 1
+          break
+        else
+          chars[index] = current == '\n' and '\n' or ' '
+          index = index + 1
+        end
+      end
+    else
+      index = index + 1
+    end
+  end
+  return table.concat(chars)
+end
+
+--- Extract the pattern source from a receiver expression.
+---
+--- Prefers a double/single quoted string or a backtick template (with
+--- substitutions removed), falling back to the receiver's leading identifier.
+---@param text string Receiver or prefix text.
+---@return string|nil Pattern source text.
+---@private
+local function pattern_text(text)
+  if type(text) ~= 'string' or text == '' then
+    return nil
+  end
+  local template = text:match('`([^`]*)`')
+  if template then
+    local cleaned = template:gsub('%$%b{}', ''):gsub('%s+', ' '):match('^%s*(.-)%s*$')
+    return cleaned ~= '' and cleaned or nil
+  end
+  return quoted_value(text)
+end
+
 --- Detect graphics calls by scanning the whole source text.
 --
 -- Parser-independent fallback: finds allowlisted `_`-prefixed methods with a
 -- balanced call body and a quoted pattern or a variable receiver, skipping
--- commented lines. Reports zero-based rows and columns; `_animate` with no
--- text defaults to 'animate'.
+-- commented and string-embedded lines. Reports zero-based rows and columns;
+-- `_animate` with no text defaults to 'animate'.
 ---@param code string|nil Source text to scan.
 ---@return table[] Call descriptors with `name`, `text`, `row`, `col`,
 --   `options` and `source = 'text'`.
 function M.text_detect(code)
   local source = tostring(code or '')
+  local masked = mask_non_code(source)
   local starts = line_starts(source)
   local calls = {}
   local search = 1
@@ -246,11 +325,9 @@ function M.text_detect(code)
     end
     local line_index = line_index_at(starts, start)
     local line_start = starts[line_index]
-    local before = source:sub(line_start, start - 1)
-    local commented = before:find('//', 1, true) or before:find('--', 1, true)
-    if M.GRAPHIC_METHODS[name] and body and not commented then
+    if M.GRAPHIC_METHODS[name] and body and masked:sub(start, start) ~= ' ' then
       local prefix = statement_prefix(source, start, starts)
-      local text = quoted_value(body) or quoted_value(prefix)
+      local text = pattern_text(prefix) or pattern_text(body)
       if not text or text == '' then
         -- A variable-backed or chained call has no quoted pattern; the base
         -- identifier still identifies it so it can receive its own frame.
@@ -357,7 +434,7 @@ function M.parser_detect(code)
         local name = node_text(property, code)
         if M.GRAPHIC_METHODS[name] then
           local receiver = node_text(callee:field('object')[1], code)
-          local text = quoted_value(receiver) or quoted_value(node_text(node, code)) or receiver
+          local text = pattern_text(receiver) or receiver
           if name == '_animate' and (not text or text == '') then
             text = 'animate'
           end

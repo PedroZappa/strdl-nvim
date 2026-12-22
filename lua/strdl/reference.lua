@@ -272,13 +272,16 @@ function M.word_at(bufnr, row, col)
   --- Test whether a one-based byte offset holds an identifier character.
   --
   ---@param index number One-based byte offset in the line.
-  ---@return boolean True for letters, digits and underscores in range.
+  ---@return boolean True for ASCII word characters, `$` and UTF-8 bytes.
   ---@private
   local function is_word(index)
     if index < 1 or index > #line then
       return false
     end
-    return line:sub(index, index):match('[%w_]') ~= nil
+    if line:byte(index) >= 128 then
+      return true
+    end
+    return line:sub(index, index):match('[%w_$]') ~= nil
   end
   -- A cursor on a chain separator or paren belongs to the closest identifier,
   -- not to the punctuation itself. Prefer the identifier to the left, then the

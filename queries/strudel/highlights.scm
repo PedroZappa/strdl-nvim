@@ -66,6 +66,10 @@
 ] @operator
 
 ; Literals
+; Local addition to the official 2.1.1 query: backtick template literals are
+; mini-notation strings in Strudel, so their literal text is highlighted too.
+(template_string) @string
+(template_chars) @string
 (string) @string
 (number) @number
 (mini_number) @number

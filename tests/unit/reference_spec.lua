@@ -24,7 +24,7 @@ local buffers = {}
 local function scratch(line)
   local bufnr = vim.api.nvim_create_buf(false, true)
   buffers[#buffers + 1] = bufnr
-  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, { line })
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, type(line) == 'table' and line or { line })
   return bufnr
 end
 
@@ -218,6 +218,13 @@ test.run('word_at finds chained methods around dots and parentheses', function()
   test.eq(reference.word_at(bufnr, 0, 11), 'gain', 'cursor on the method name finds gain')
   test.eq(reference.word_at(bufnr, 0, 14), 'gain', 'cursor at the end of the name finds gain')
   test.eq(reference.word_at(bufnr, 0, 15), 'gain', 'cursor on the opening paren keeps gain')
+end)
+
+test.run('word_at keeps UTF-8 identifier bytes and $ labels', function()
+  reference.setup({ path = fixture })
+  local bufnr = scratch({ 'const café = note("e4")', '$: café' })
+  test.eq(reference.word_at(bufnr, 0, 7), 'café', 'cursor inside multibyte identifier returns it whole')
+  test.eq(reference.word_at(bufnr, 1, 0), '$', 'label marker is an identifier character')
 end)
 
 test.run('reference context is bounded and anchored to the word under cursor', function()

@@ -77,6 +77,22 @@ local function define_highlights()
   end
 end
 
+--- Convert an LSP UTF-16 column into a zero-based byte column for extmarks.
+---@param line string Buffer line text.
+---@param utf16 number Zero-based UTF-16 code-unit offset.
+---@return number Zero-based byte column clamped to the line.
+---@private
+local function byte_column(line, utf16)
+  local units = math.max(0, math.floor(utf16 or 0))
+  if type(vim.str_byteindex) == 'function' then
+    local ok, byte = pcall(vim.str_byteindex, line, units, true)
+    if ok and type(byte) == 'number' then
+      return math.min(byte, #line)
+    end
+  end
+  return math.min(units, #line)
+end
+
 --- Recompute and apply semantic extmarks for a buffer.
 --
 -- Advisory, colorscheme-friendly layers from local information only: diagnostic
@@ -108,7 +124,7 @@ function M.refresh(bufnr)
       local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
       entries[#entries + 1] = {
         row = row,
-        col = math.min(diagnostic.col or 0, #line),
+        col = byte_column(line, diagnostic.col or 0),
         end_row = row,
         end_col = #line,
         hl_group = 'StrdlEditorDiagnostic',

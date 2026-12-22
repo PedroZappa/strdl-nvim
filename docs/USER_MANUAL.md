@@ -282,12 +282,26 @@ with the ABI 15 `strudel` grammar. Folding uses `vim.treesitter.foldexpr`, and
 incremental selection (`an`, `in`, `[n`, `]n`) can grow an eval target. The
 default `commentstring` is `//`.
 
-The grammar has known gaps that can produce genuine parse errors: object
-shorthand, object destructuring, rest parameters and spread arguments, `&&`,
-`||`, `??`, default imports, and mini-notation internals. Evaluation refuses
-unsafe code by default (`runtime.safety.require_parse_ok = true`); the refusal
-is a structured log entry, not a crash. Set that option to `false` only
-deliberately.
+The pinned grammar has known gaps that Acorn/krill accept: object shorthand,
+object destructuring, rest parameters and spread arguments, `%`, `&&`, `||`,
+`??`, `?.`, default imports, regex literals, non-ASCII JS identifiers, and
+mini-notation shorthands such as `c!` / `c!!` and `c(3, -8)`. The LSP can still
+show `syntax-error` warnings on those forms. Evaluation tolerates these known
+gaps while refusing structurally unsafe code
+(`runtime.safety.require_parse_ok = true`); the refusal is a structured log
+entry, not a crash. Set that option to `false` only deliberately.
+
+The `strudel-lsp-server@1.6.0` catalog also emits informational
+`unknown-global` / `unknown-pattern-method` hints for valid local names such as
+`setcps`, `S` inside `K(...)`, and the plugin-only `_animate` widget. These come
+from the published server's generated facts, not from this plugin.
+
+The hidden page unwraps `$:` and named label statements into their expression
+bodies before combining a multi-pattern buffer with `stack(...)`. The pinned
+`@strudel/web@1.3.0` bundle contains two Pattern classes, so the transpiler's
+`.p(label)` call fails on the global Pattern class. Unwrapping keeps parallel
+pattern playback working; named-label registration for `all()` / `each()` is
+therefore not available in the hidden runtime.
 
 Tree-sitter is syntax-only. The `@local.reference` capture is a blanket
 syntactic capture and must never be used for rename or definition — use the LSP.

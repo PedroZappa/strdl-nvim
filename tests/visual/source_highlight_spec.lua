@@ -391,6 +391,29 @@ test.run('real source map places a helper token range as an extmark', function()
   map.shutdown()
 end)
 
+--- Prepending definitions from later lines must keep composed offsets aligned.
+test.run('source map finds a prepended definition below the evaluated range', function()
+  local bufnr = scratch({
+    '$: s("bd")',
+    'const k = note("c4 e4")',
+    '$: k',
+  })
+  local map = require('strdl.source_map')
+  map.setup()
+  local code = 'const k = note("c4 e4")\n$: s("bd")'
+  test.eq(map.note_eval({
+    bufnr = bufnr, range = { start_row = 0 }, session = 'default', code = code,
+  }), true, 'anchor recorded')
+  local anchor = assert(map.resolve({ bufnr = bufnr, session = 'default' }))
+  test.eq(anchor.code_start_row, 1, 'first composed line resolved to its later buffer row')
+  local located = map.locate(anchor, code:find('bd') - 1, code:find('bd') + 1)
+  test.ok(located ~= nil, 'composed offset resolves')
+  located = assert(located, 'located is available')
+  test.eq(located.start_row, 0, 'bd maps to the actual pattern line')
+  test.eq(located.start_col, 6, 'bd maps to the correct column')
+  map.shutdown()
+end)
+
 --- Non-ASCII source text must not shift helper offsets into earlier columns.
 test.run('utf8 source text keeps extmarks on the helper token', function()
   local header = '-- note — here'

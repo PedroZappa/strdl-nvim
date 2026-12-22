@@ -214,7 +214,8 @@ function M.setup(bufnr, client)
   map(bufnr, created, 'n', '<leader>st', function()
     local bpm
     for _, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)) do
-      bpm = line:match('bpm%s*=%s*(%d+)') or line:match('setcpm%s*%(%s*(%d+)')
+      local code = line:gsub('%s*//.*$', ''):gsub('%s*%-%-.*$', '')
+      bpm = code:match('bpm%s*=%s*(%d+)') or code:match('setcpm%s*%(%s*(%d+)')
       if bpm then
         break
       end

@@ -108,10 +108,12 @@ test.run('LSP hover is reused rather than reimplemented', function()
     callback(nil, { contents = { 'hover text' } })
     return 1, 1
   end)
-  local sections = collect(scratch(), 3, 4)
+  local bufnr = scratch({ '', '', '', 's("♪").gain(0.5)' })
+  local sections = collect(bufnr, 3, 10)
   test.eq(requested.method, 'textDocument/hover', 'standard LSP method used')
   test.eq(requested.params.position.line, 3, 'line reaches LSP params')
-  test.eq(requested.params.position.character, 4, 'column reaches LSP params')
+  test.eq(requested.params.position.character, 8,
+    'byte column is converted to a UTF-16 LSP character offset')
   local found = false
   for _, section in ipairs(sections) do
     if section.title == 'LSP' then

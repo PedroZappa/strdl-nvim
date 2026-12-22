@@ -16,6 +16,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { combinePatternLines } from '../../runtime-helper/public/combine-patterns.mjs';
 import { createBrowser } from '../../runtime-helper/browser.mjs';
 import { createEngine } from '../../runtime-helper/engine.mjs';
 import { createDispatcher } from '../../runtime-helper/index.mjs';
@@ -476,14 +477,13 @@ export default [
       assert.ok(events.includes('widget_key: rawName'), 'helper forwards the per-widget key');
       assert.ok(html.includes('widgetFrameHeight('),
         'canvas height scales with the widget note count');
-      assert.ok(html.includes('function combinePatternLines'),
-        'multi-line buffers are combined before evaluation');
-      assert.ok(html.includes("return prefix + 'stack("),
-        'standalone expressions are stacked into one playing pattern');
+      assert.ok(html.includes("from './combine-patterns.mjs';"),
+        'multi-line buffers are combined by the pure helper before evaluation');
+      assert.ok(html.includes("return prefix + 'stack(")
+        || combinePatternLines('s("bd")\ns("hh")').includes('stack('),
+      'standalone expressions are stacked into one playing pattern');
       assert.ok(html.includes("import { logicalStatements, findCalls } from './logical-source.mjs';"),
         'the hidden page uses logical statement and call scanning');
-      assert.ok(html.includes('const statements = logicalStatements(code);'),
-        'combining uses logical statements, not physical lines');
       assert.ok(html.includes('const graphicCalls = findCalls(code, GRAPHIC_METHODS);')
         && html.includes('for (const call of graphicCalls)'),
       'widget capture scans whole-code call spans');
