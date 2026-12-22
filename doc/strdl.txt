@@ -164,7 +164,19 @@ Call strdl.setup() once during startup. Defaults:
       root_markers = { 'package.json', '.git' },
       settings = {
         strudelLsp = {
-          diagnostics = { enabled = true, severity = {} },
+          diagnostics = {
+            enabled = true,
+            -- Curated R-117 defaults downgrade informational catalog noise.
+            severity = {
+              ['syntax-error'] = 'warning',
+              ['unknown-global'] = 'hint',
+              ['unknown-pattern-method'] = 'hint',
+              ['empty-group'] = 'warning',
+              ['unmatched-close'] = 'warning',
+              ['mismatched-close'] = 'warning',
+              ['empty-step'] = 'warning',
+            },
+          },
           inlayHints = { enabled = false },
         },
       },
@@ -301,7 +313,10 @@ Key config rules and shortcuts:
   newer versions fail closed with a structured log entry; see
   |strdl-config-versioning|.
 - Only LSP settings listed below are forwarded to strudel-lsp-server@1.7.0;
-  diagnostics are conservative and inlay hints are off by default.
+  diagnostics are conservative and inlay hints are off by default. Curated
+  severity defaults downgrade unknown-global and unknown-pattern-method to hint;
+  a client-scoped publishDiagnostics filter drops exact parser-gap syntax-error
+  tokens without hiding real errors.
 - runtime.engine.autoplay_gesture = false by default. Audio requires an
   explicit per-session grant via :StrdlEnableAudio or 'prompt'; see
   |strdl-consent|.

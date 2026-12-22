@@ -157,6 +157,7 @@ exhaustive reference.
 | Helper or Chromium missing | Run `:StrdlInstallRuntime`, make Chromium available on `PATH` or set `runtime.engine.chromium`, then re-run `:checkhealth strdl` |
 | LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.7.0` / `2.2.1` |
 | Completion does not trigger while typing | Built-in identifier completion triggers on prefixes of 2+ chars (`lsp.completion.identifier_trigger = true` by default); `<C-x><C-o>` invokes omnifunc manually, `<C-s>` signature help; check `:checkhealth strdl` for competing engines or an overridden `omnifunc` |
+| False `syntax-error` / `unknown-global` on valid code | Known `tree-sitter-strdl@2.2.1` and LSP catalog gaps (R-117): curated defaults downgrade catalog noise to hints and filter exact parser-gap tokens; silence further via `lsp.settings.strudelLsp.diagnostics.severity` or `:StrdlDiagnostics mute` |
 
 ## Command summary
 

@@ -347,7 +347,18 @@ return {
   root_markers = { 'package.json', '.git' }, -- plugin-chosen convention
   settings = {
     strudelLsp = {
-      diagnostics = { enabled = true, severity = {} },
+      diagnostics = {
+        enabled = true,
+        severity = {
+          ['syntax-error'] = 'warning',
+          ['unknown-global'] = 'hint',
+          ['unknown-pattern-method'] = 'hint',
+          ['empty-group'] = 'warning',
+          ['unmatched-close'] = 'warning',
+          ['mismatched-close'] = 'warning',
+          ['empty-step'] = 'warning',
+        },
+      },
       inlayHints = { enabled = false },
     },
   },
@@ -407,7 +418,18 @@ local defaults = {
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
-        diagnostics = { enabled = true, severity = {} },
+        diagnostics = {
+          enabled = true,
+          severity = {
+            ['syntax-error'] = 'warning',
+            ['unknown-global'] = 'hint',
+            ['unknown-pattern-method'] = 'hint',
+            ['empty-group'] = 'warning',
+            ['unmatched-close'] = 'warning',
+            ['mismatched-close'] = 'warning',
+            ['empty-step'] = 'warning',
+          },
+        },
         inlayHints = { enabled = false },
       },
     },

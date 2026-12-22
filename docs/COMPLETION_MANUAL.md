@@ -87,7 +87,8 @@ At each case the wizard prompts with `[p]ass`, `[f]ail`, `[s]kip`, `[n]ote`,
 - `f` / `fail` — plugin defect; enter a short reason when prompted.
 - `s` / `skip` — environment limit (missing LSP, unsupported terminal); enter a
   short reason.
-- `n` / `note` — observation that is neither pass nor fail; recorded with a note.
+- `n` / `note` — observation that is neither pass nor fail; recorded with a
+  note.
 - `r` / `relaunch` — re-run the current case without recording a verdict.
 - `q` / `quit` — stop early; verdicts already recorded are kept.
 

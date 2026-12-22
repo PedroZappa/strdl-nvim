@@ -313,7 +313,13 @@ entry, not a crash. Set that option to `false` only deliberately.
 The `strudel-lsp-server@1.7.0` catalog also emits informational
 `unknown-global` / `unknown-pattern-method` hints for valid local names such as
 `setcps`, `S` inside `K(...)`, and the plugin-only `_animate` widget. These come
-from the published server's generated facts, not from this plugin.
+from the published server's generated facts, not from this plugin. Curated
+defaults downgrade those two codes to `hint` (overridable via
+`lsp.settings.strudelLsp.diagnostics.severity`, including `off`), and a
+client-scoped `publishDiagnostics` filter drops `syntax-error` warnings whose
+message is an exact known grammar-gap token (`%`, `??`, `&&`, `||`, `?.`, or a
+short non-ASCII identifier). Genuine syntax errors and mini-notation diagnostics
+remain visible; see R-117 in `docs/ROADMAP.md` for the upstream fixes.
 
 Tree-sitter is syntax-only. The `@local.reference` capture is a blanket
 syntactic capture and must never be used for rename or definition — use the LSP.
@@ -1328,7 +1334,18 @@ require('strdl').setup({
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
-        diagnostics = { enabled = true, severity = {} },
+        diagnostics = {
+          enabled = true,
+          severity = {
+            ['syntax-error'] = 'warning',
+            ['unknown-global'] = 'hint',
+            ['unknown-pattern-method'] = 'hint',
+            ['empty-group'] = 'warning',
+            ['unmatched-close'] = 'warning',
+            ['mismatched-close'] = 'warning',
+            ['empty-step'] = 'warning',
+          },
+        },
         inlayHints = { enabled = false },
       },
     },

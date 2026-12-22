@@ -91,23 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-117 — Local suppression of LSP diagnostic false positives
-
-- [ ] **Status:** Proposed (P1, next minor release).
-- **Problem:** `strudel-lsp-server@1.7.0` emits `unknown-global` /
-  `unknown-pattern-method` hints on valid code (`setcps`, `S` inside `K(...)`,
-  plugin-only `_animate`), and `syntax-error` warnings on known grammar gaps;
-  evaluation may refuse those forms with `require_parse_ok = true`.
-- **Outcome:** Diagnostic display clearly distinguishes upstream catalog noise
-  from real errors, and valid Strudel forms are not silently refused, without
-  weakening structural safety (ADR-0023, SPEC §9.5).
-- **Depends on:** upstream issues `PedroZappa/strudel-lsp-server#3` and
-  `PedroZappa/tree-sitter-strdl#7`; ADR if local diagnostic filtering is added.
-- **Exit criteria:** deterministic specs for the filter/tolerance rules,
-  regression tests for safety refusals, and updated `USER_MANUAL.md` §5.1.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md) §5.1, §13;
-  `lua/strdl/lsp.lua`, `lua/strdl/eval.lua`.
-
 #### R-118 — First-set onboarding and health wording consistency
 
 - [ ] **Status:** Proposed (P2, next minor release).
@@ -392,8 +375,10 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116, completed 2026-12-22, is in
-[`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md).
+R-116 and R-117, completed 2026-12-22, are in
+[`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md)
+and
+[`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

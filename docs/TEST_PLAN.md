@@ -3973,3 +3973,20 @@ the autocmd is removed on `LspDetach` / buffer unload.
   `make completion-wizard` (`docs/COMPLETION_MANUAL.md`, 9 escalating cases)
   defines that human boundary, and health reports
   `autotrigger`/`identifier_trigger` plus completion-engine conflicts.
+
+## Curated LSP diagnostic defaults (R-117, 2026-12-22)
+
+`lua/strdl/config.lua` sets curated `strudelLsp.diagnostics.severity` defaults
+(`unknown-global` and `unknown-pattern-method` → `hint`; all other codes at
+their server defaults), fully overridable through the forwarded settings.
+`lua/strdl/lsp.lua` installs a client-scoped
+`textDocument/publishDiagnostics` handler whose `M.filter_diagnostics` drops
+only exact grammar-gap `syntax-error` snippets (`%`, `??`, `&&`, `||`, `?.`,
+short non-ASCII identifier tokens), preserving real syntax errors and
+mini-notation diagnostics. Upstream patch drafts for
+`PedroZappa/strudel-lsp-server#3` and `PedroZappa/tree-sitter-strdl#7` are
+handed off separately in `/tmp/opencode/upstream-patches/`.
+
+- `NO_COLOR=1 make verify`: 1016 passed, 0 failed (65 specs), including new
+  `tests/unit/lsp_spec.lua` cases for default/override severity, handler
+  presence, exact snippet drops and retained diagnostics.

@@ -33,6 +33,11 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Security
 
+- Curated LSP diagnostic defaults downgrade `unknown-global` and
+  `unknown-pattern-method` (strudel-lsp-server@1.7.0 catalog noise) to hints,
+  and a client-scoped `publishDiagnostics` filter drops exact known
+  `tree-sitter-strdl@2.2.1` grammar-gap `syntax-error` tokens while keeping
+  real syntax errors and mini-notation diagnostics (R-117).
 - Helper `evaluate` now requires an explicit boolean `meta.autostart` and the
   hidden page defaults to `false`, so an omitted flag cannot bypass per-session
   audio consent. WAV export resumes audio only with an explicit grant.
