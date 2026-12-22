@@ -3924,3 +3924,32 @@ whole buffer; `sidebar.devicon` resolves `nvim-web-devicons` once per
 output and advances a statement cursor instead of reversing the statement list
 per call. Control `NO_COLOR=1 make perf-advisory` remained green with 0 budget
 overruns; `NO_COLOR=1 make verify` passed 1002/1002 checks across 65 specs.
+
+## Security audit remediation (2026-12-22)
+
+Static security review found no critical or high remote vulnerabilities; the
+four highest-priority local enforcement gaps were fixed with regression tests
+that fail before the fix:
+
+- Consent: helper `evaluate` requires explicit boolean `meta.autostart`; the
+  hidden page defaults to `false`; `export.wav` resumes audio only with consent.
+- Export confinement: `visual.snapshot` routes through `export.png`'s enable
+  gate and symlink-aware path check; `realpathWithMissing` now follows dangling
+  symlinks (R-128 records health-report redaction and ADR wording follow-ups).
+- Temp frames: `runtime-helper/tmp_png.mjs` writes UUID `O_EXCL` `0600` files,
+  checks the PNG signature, and unlinks replaced/teardown frames.
+- OSC host: `oscWebSocketUrl` / `config.valid_osc_host` reject URL syntax before
+  peer creation or event forwarding.
+
+Commands run and results:
+- `NO_COLOR=1 make verify`: 1008 passed, 0 failed (65 specs), typed docs,
+  strict JS types, 80-column Markdown, whitespace, structured health clean.
+- `make real-audio-consent`: PASS (audibility remains an operator verdict).
+- `make real-animate-lifecycle`: PASS (3 frames, 3 distinct hashes).
+- `make io-fake-peers`: PASS (10/10 fake peer and export checks).
+- `make real-export-wav`: FAIL with `InvalidStateError: Cannot close a closed
+  AudioContext` in vendored `@strudel/web@1.4.0` `renderPatternAudio`; observed
+  both before and after the consent fix and recorded as R-133.
+
+Remaining security and upstream-parity items are in `docs/ROADMAP.md`
+R-116–R-133.

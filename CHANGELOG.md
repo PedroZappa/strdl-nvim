@@ -21,6 +21,18 @@ published on 2026-11-30 at release commit `e330338`.
   plus cleanup on stop/quit (R-91 closed, see
   [`archive/ROADMAP-2026-12-22.md`](docs/archive/ROADMAP-2026-12-22.md)).
 
+### Security
+
+- Helper `evaluate` now requires an explicit boolean `meta.autostart` and the
+  hidden page defaults to `false`, so an omitted flag cannot bypass per-session
+  audio consent. WAV export resumes audio only with an explicit grant.
+- `visual.snapshot` now reuses `export.png`'s enable gate and symlink-aware
+  path confinement; dangling symlinks are resolved before containment checks.
+- Inline PNG frames are written to exclusive, unpredictable `0600` temp files,
+  validated for PNG signature, and unlinked on replacement and teardown.
+- OSC hosts are validated as bare hostnames or IP literals in Lua and Node so
+  URL syntax (`@`, `/`, `?`, `#`, embedded ports) cannot redirect the peer.
+
 ### Removed
 
 - Removed the opt-in `make animate-parity` wizard, its spec, manual and
