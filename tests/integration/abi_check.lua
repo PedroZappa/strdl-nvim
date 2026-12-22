@@ -2,7 +2,7 @@
 --
 -- This is an OPT-IN check that requires explicit environment gates: a Neovim
 -- build exposing Tree-sitter ABI information and the pinned
--- `tree-sitter-strudel@2.1.1` parser installed for ABI 15. It checks both the
+-- `tree-sitter-strudel@2.2.1` parser installed for ABI 15. It checks both the
 -- runtime ABI and the plugin's resolved ABI, confirms the two official query
 -- files parse, and confirms `highlights.scm` yields captures on active Strudel
 -- code. It is NEVER part of `make check` or `make verify`; run it only through

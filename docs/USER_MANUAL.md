@@ -73,9 +73,9 @@ explicit buffer number.
 | --- | --- | --- |
 | Neovim | 0.11+; built-in `vim.lsp` (no `nvim-lspconfig` required) | Everything |
 | Tree-sitter runtime | ABI 15 | Highlighting and structure-aware eval |
-| `strudel-lsp-server` | `1.6.0` over stdio | Completion, hover, diagnostics, navigation |
+| `strudel-lsp-server` | `1.7.0` over stdio | Completion, hover, diagnostics, navigation |
 | Node / npm | Node `^24 \|\| ^26`, npm `>=11 <12` (required by the published server; health reports the detected versions) | Language server and runtime helper |
-| `tree-sitter-strudel` parser | `2.1.1` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
+| `tree-sitter-strudel` parser | `2.2.1` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
 | Chromium | Local, CDP-capable, headless-capable | Hidden runtime and capture |
 | Image backend | Neovim 0.13+ `vim.ui.img` with a Kitty-protocol terminal; in tmux, `allow-passthrough on` | Inline draw canvas PNG frames |
 | `telescope.nvim` | Optional | `:Telescope strdl ...` pickers |
@@ -137,7 +137,7 @@ and call `require('strdl').setup({ config_version = 1 })` once during startup.
 Either install it globally:
 
 ```sh
-npm install --global strudel-lsp-server@1.6.0
+npm install --global strudel-lsp-server@1.7.0
 ```
 
 Or run the opt-in bootstrap command inside Neovim:
@@ -155,7 +155,7 @@ installed, or built during `setup()`. From a shell the equivalent is
 ### 3.3 Parser
 
 An existing ABI 15 `strudel` parser on `runtimepath` is detected automatically.
-To have the plugin build the pinned `2.1.1` parser, either set
+To have the plugin build the pinned `2.2.1` parser, either set
 `parser.auto_install = true` or call `require('strdl.ts').install()` (shell
 equivalent: `make parser-install`). Building needs `npm`, `tar`, and the
 `tree-sitter` CLI `>= 0.25`; it is never done implicitly.
@@ -310,7 +310,7 @@ gaps while refusing structurally unsafe code
 (`runtime.safety.require_parse_ok = true`); the refusal is a structured log
 entry, not a crash. Set that option to `false` only deliberately.
 
-The `strudel-lsp-server@1.6.0` catalog also emits informational
+The `strudel-lsp-server@1.7.0` catalog also emits informational
 `unknown-global` / `unknown-pattern-method` hints for valid local names such as
 `setcps`, `S` inside `K(...)`, and the plugin-only `_animate` widget. These come
 from the published server's generated facts, not from this plugin.
@@ -1306,7 +1306,7 @@ require('strdl').setup({
 
   parser = {
     abi = 15,
-    pin = '2.1.1',
+    pin = '2.2.1',
     language = 'strudel',
     scope = 'source.strdl',
     auto_install = false,
@@ -1315,7 +1315,7 @@ require('strdl').setup({
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.6.0',
+    pin = '1.7.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {

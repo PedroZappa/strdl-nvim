@@ -35,8 +35,8 @@ test.run('first-release compatibility pins are stable', function()
   test.eq(config.CONFIG_VERSION, 1, 'config schema version')
   test.eq(config.PROTOCOL_VERSION, 'strdl/1', 'helper protocol version')
   test.eq(defaults.parser.abi, 15, 'Tree-sitter ABI pin')
-  test.eq(defaults.parser.pin, '2.1.1', 'parser version pin')
-  test.eq(defaults.lsp.pin, '1.6.0', 'language server pin')
+  test.eq(defaults.parser.pin, '2.2.1', 'parser version pin')
+  test.eq(defaults.lsp.pin, '1.7.0', 'language server pin')
   test.eq(defaults.runtime.provider, 'headless', 'default runtime provider')
   test.eq(defaults.runtime.engine.autoplay_gesture, false, 'autoplay consent default')
   test.eq(defaults.runtime.eval.auto_eval_mode, 'refresh_only', 'auto-eval default')
@@ -61,15 +61,16 @@ test.run('Strudel pin study and ADR-0066 record the 1.4.0 refresh', function()
   test.ok(adr:find('Status:** Accepted', 1, true) ~= nil,
     'historical defer decision is recorded')
   local reopen = read(root .. '/docs/adr/0066-refresh-strudel-runtime-pins.md')
-  test.ok(reopen:find('Reopens [ADR-0063]', 1, true) ~= nil,
+  test.ok(reopen:find('Reopens', 1, true) ~= nil
+      and reopen:find('[ADR-0063]', 1, true) ~= nil,
     'ADR-0066 reopens the defer decision')
 end)
 
 test.run('release notes record the same pins', function()
   local text = read(root .. '/docs/RELEASE.md')
   for _, token in ipairs({
-    'Neovim 0.11+', 'ABI 15', 'tree-sitter-strudel@2.1.1',
-    'strudel-lsp-server@1.6.0', 'Node 24', 'config_version = 1',
+    'Neovim 0.11+', 'ABI 15', 'tree-sitter-strudel@2.2.1',
+    'strudel-lsp-server@1.7.0', 'Node 24', 'config_version = 1',
     'strdl/1', 'No telemetry',
   }) do
     test.ok(text:find(token, 1, true) ~= nil, 'RELEASE.md records ' .. token)

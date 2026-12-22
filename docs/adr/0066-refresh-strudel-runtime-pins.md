@@ -1,8 +1,16 @@
 # ADR-0066: Refresh the Strudel runtime package pins
 
-- **Status:** Accepted (2026-12-22). Reopens [ADR-0063](0063-defer-strudel-1-4-0-pin-refresh.md) after explicit operator approval of the install, vendoring, PoC and validation below.
+- **Status:** Accepted (2026-12-22). Reopens
+  [ADR-0063](0063-defer-strudel-1-4-0-pin-refresh.md) after explicit operator
+  approval of the install, vendoring, PoC and validation below.
 - **Date:** 2026-12-22
-- **Relates to:** [ADR-0020](0020-local-strudel-assets.md), [ADR-0021](0021-hydra-local-assets.md), [ADR-0023](0023-opt-in-tooling-bootstrap.md), [ADR-0025](0025-license-and-provenance-audit.md), [ADR-0063](0063-defer-strudel-1-4-0-pin-refresh.md), [ADR-0065](0065-upgrade-lsp-pin-to-1.6.0.md), [`../STRUDEL_1_4_0_PIN_STUDY.md`](../STRUDEL_1_4_0_PIN_STUDY.md).
+- **Relates to:** [ADR-0020](0020-local-strudel-assets.md),
+  [ADR-0021](0021-hydra-local-assets.md),
+  [ADR-0023](0023-opt-in-tooling-bootstrap.md),
+  [ADR-0025](0025-license-and-provenance-audit.md),
+  [ADR-0063](0063-defer-strudel-1-4-0-pin-refresh.md),
+  [ADR-0065](0065-upgrade-lsp-pin-to-1.6.0.md),
+  [`../STRUDEL_1_4_0_PIN_STUDY.md`](../STRUDEL_1_4_0_PIN_STUDY.md).
 
 ## Context
 
@@ -48,7 +56,8 @@ it satisfies `@strudel/hydra@1.3.0`'s `^1.3.29` range and retains the documented
 provenance from ADR-0021. Keep `@strudel/reference@1.2.2` and the LSP `1.6.0`
 pin unchanged. `config_version = 1` and protocol `strdl/1` are unchanged.
 `setup()` and the required deterministic gate still never install or fetch
-anything; provisioning remains opt-in via `:StrdlInstallRuntime` / `make helper-refresh`.
+anything; provisioning remains opt-in via `:StrdlInstallRuntime` /
+`make helper-refresh`.
 
 ## Alternatives
 
@@ -115,5 +124,6 @@ Validation commands and results:
   117.00 ms, PNG encoding 0.20 ms, transport 0.11 ms, Neovim update 0.03 ms).
 - `node /tmp/opencode/real_labels_check.mjs`: shipped
   `snippets/09-layered-dub-tune.strdl` and `$: s("bd*4")` both evaluated with
-  `$:` labels preserved and `protoP: "function"` (`ok: true`, `eval_error: null`).
+  `$:` labels preserved and `protoP: "function"` (`ok: true`,
+  `eval_error: null`).
 - `git diff --check`: clean.

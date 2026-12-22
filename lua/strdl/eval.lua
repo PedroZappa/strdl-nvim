@@ -760,7 +760,7 @@ local function structurally_safe(code)
   return quote == nil and #stack == 0
 end
 
---- Detect syntax that Acorn/krill accept but pinned parser 2.1.1 cannot parse.
+--- Detect syntax that Acorn/krill accept but pinned parser 2.2.1 cannot parse.
 ---
 --- The LSP suppresses mini-internal tree-sitter errors and documents `%` and
 --- `??` as upstream parser gaps. Mirror that conservatism here so valid

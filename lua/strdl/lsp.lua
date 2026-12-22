@@ -4,7 +4,7 @@
 -- namespaces and the module-local diagnostic mute flag. Registers the client
 -- with `vim.lsp.config`/`vim.lsp.enable`, applies per-buffer settings on attach
 -- and emits `StrdlStatusChanged` User autocmds on state transitions. Only
--- features available in strudel-lsp-server@1.6.0 are exposed: post-v1 additions
+-- features available in strudel-lsp-server@1.7.0 are exposed: post-v1 additions
 -- such as pull diagnostics and semantic-token deltas are explicitly disabled.
 ---@module 'strdl.lsp'
 
@@ -14,7 +14,7 @@ local config = require('strdl.config')
 local keymaps = require('strdl.keymaps')
 
 M.NAME = 'strudel_lsp'
-M.PIN = '1.6.0'
+M.PIN = '1.7.0'
 
 M.METHODS = {
   'textDocument/completion',

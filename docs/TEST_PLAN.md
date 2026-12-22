@@ -30,9 +30,9 @@ check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real
 external-I/O checks are opt-in integrations. Windows is excluded from required
 CI.
 
-**Current pins (ADR-0065):** `strudel-lsp-server@1.6.0` and
-`tree-sitter-strudel@2.1.1`. The deterministic gate asserts these pins and the
-official 2.1.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI
+**Current pins (ADR-0067):** `strudel-lsp-server@1.7.0` and
+`tree-sitter-strudel@2.2.1`. The deterministic gate asserts these pins and the
+official 2.2.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI
 checks were re-run against the installed artifacts and both passed; see the
 opt-in integration section below. On 2026-12-13, after an approved opt-in
 bootstrap, both checks passed again against installed `1.5.0` and rebuilt
@@ -3844,3 +3844,21 @@ Validation on the refreshed runtime:
   `.p` intact.
 - `git diff --check`: clean (vendored third-party whitespace exempted via
   `.gitattributes`).
+
+## LSP 1.7.0 and parser 2.2.1 pin upgrade (2026-12-22, ADR-0067)
+
+`strudel-lsp-server@1.7.0` is byte-identical to `1.6.0` in `dist/` except for
+its `tree-sitter-strudel@2.2.1` dependency; capability matrix, settings and
+generated `strudel-1.3.0` facts are unchanged. Both latest pins were installed
+locally via the opt-in path and validated:
+
+- `NO_COLOR=1 make verify`: 1002 passed, 0 failed (63/63 specs), doc coverage,
+  strict JS types, Markdown width, whitespace and structured health clean.
+- `make health`: parser pin `2.2.1` and LSP `1.7.0` OK, no warnings.
+- `STRDL_LSP_BIN=... STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh`: PASS.
+- `STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh`: PASS (ABI 15, pinned
+  parser `2.2.1`, both official queries parse, 14 highlight captures active).
+- Direct parser comparison: `note("c(3, -8)").dec(0.5)` now parses without
+  ERROR on `2.2.1`; `c!`/`c!!`, `%`, `??`, `?.` and non-ASCII identifiers
+  remain known gaps tolerated by `lua/strdl/eval.lua`.
+- `git diff --check`: clean.

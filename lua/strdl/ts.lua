@@ -1,7 +1,7 @@
 --- Tree-sitter detection, status and opt-in parser provisioning.
 --
 -- Syntax support only: semantic behavior comes from the LSP. The parser is
--- pinned to `tree-sitter-strudel@2.1.1` with ABI 15, language `strudel` and
+-- pinned to `tree-sitter-strudel@2.2.1` with ABI 15, language `strudel` and
 -- scope `source.strdl`. Only the official `highlights.scm` and `locals.scm`
 -- queries are checked; no grammar, generated parser or bindings are vendored
 -- here. Existing parsers are detected automatically, while building the
@@ -35,7 +35,7 @@ local state = {
   language = 'strudel',
   scope = 'source.strdl',
   abi = 15,
-  pin = '2.1.1',
+  pin = '2.2.1',
   ready = false,
   parser_path = nil,
   parser_version = 'unknown',
@@ -437,7 +437,7 @@ end
 --- Configure Tree-sitter state from plugin configuration and detect a parser.
 --
 -- Sets language, scope, ABI and pin from `cfg.parser` with the documented
--- defaults (`strudel`, `source.strdl`, 15 and `2.1.1`). Registers the language
+-- defaults (`strudel`, `source.strdl`, 15 and `2.2.1`). Registers the language
 -- against the configured filetype when the registration API exists, then
 -- runs detection with opt-in installation allowed.
 ---@param cfg table|nil Plugin configuration; defaults to the active config.
@@ -449,7 +449,7 @@ function M.setup(cfg)
   state.language = cfg.parser.language or 'strudel'
   state.scope = cfg.parser.scope or 'source.strdl'
   state.abi = cfg.parser.abi or 15
-  state.pin = cfg.parser.pin or '2.1.1'
+  state.pin = cfg.parser.pin or '2.2.1'
 
   if vim.treesitter.language.register then
     pcall(vim.treesitter.language.register, state.language, cfg.filetype or 'strudel')

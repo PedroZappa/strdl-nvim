@@ -7,6 +7,14 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Changed
 
+- Upgraded the LSP pin to `strudel-lsp-server@1.7.0` and the Tree-sitter parser
+  pin to `tree-sitter-strudel@2.2.1`
+  ([ADR-0067](docs/adr/0067-upgrade-lsp-and-parser-pins.md)).
+  Both latest published versions align on ABI 15; the capability matrix, three
+  forwarded settings keys, official queries, `config_version = 1` and protocol
+  `strdl/1` are unchanged. `2.2.1` fixes negative-step Euclidean parsing
+  (`c(3, -8)`) and the grammar license metadata; remaining grammar gaps are
+  still tolerated by evaluation.
 - Advanced the hidden runtime pins to `@strudel/web@1.4.0`,
   `@strudel/repl@1.4.0`, `@strudel/draw@1.3.0` and `@strudel/hydra@1.3.0`,
   reopening ADR-0063 in
@@ -69,6 +77,8 @@ published on 2026-11-30 at release commit `e330338`.
   `make visual-engine-baseline` all passed on the refreshed 1.4.0/1.3.0
   runtime; the shipped layered dub snippet and single `$:` pattern evaluated
   in real hidden Chromium with no eval error.
+- `NO_COLOR=1 make verify`: 1002 checks passed with 0 failures across 63 specs
+  on `1.7.0` / `2.2.1`; opt-in real LSP and ABI checks passed.
 
 ## [1.5.1] - 2026-12-21
 
