@@ -14,6 +14,7 @@ local status = require('strdl.status')
 local ui = require('strdl.ui')
 
 local TITLE = 'strdl.nvim dashboard'
+local FIRST_SET = 'First set:'
 local SECTION = 'Common actions:'
 local FOOTER_PREFIX = 'See :help '
 
@@ -97,6 +98,11 @@ function M.lines()
     'Muted: ' .. tostring(st.muted),
     'Visual: ' .. tostring(cfg().visual.enable),
     '',
+    FIRST_SET,
+    '  1. :StrdlInstallRuntime / :StrdlBootstrap once, then :checkhealth strdl',
+    '  2. :StrdlGo (or <leader>sg): start + consent + visuals + buffer eval',
+    '  3. eval a graphics call; visuals need Neovim 0.13+ vim.ui.img + Kitty',
+    '',
     SECTION,
     '  :StrdlStart / :StrdlQuit / :StrdlConnect / :StrdlDisconnect',
     '  :StrdlEnableAudio / :StrdlEval / :StrdlPanic',
@@ -175,7 +181,7 @@ function M.apply_highlights(bufnr, lines, title)
     local index = row - 1
     if line == (title or TITLE) then
       mark(bufnr, index, 0, #line, 'StrdlDashboardTitle')
-    elseif line == SECTION then
+    elseif line == SECTION or line == FIRST_SET then
       mark(bufnr, index, 0, #line, 'StrdlDashboardSection')
     elseif line:sub(1, #FOOTER_PREFIX) == FOOTER_PREFIX then
       mark(bufnr, index, 0, #line, 'StrdlDashboardNote')

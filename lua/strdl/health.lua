@@ -650,7 +650,7 @@ function M.check()
   if #frame_notes > 0 then
     vim_health.warn('Inline frames not placed: ' .. table.concat(frame_notes, ', '))
   end
-  vim_health.info('Visual mode: image-only inline; no text fallback and no visual windows')
+  vim_health.info('Visual mode: image-only inline; no text fallback; opt-in Hydra background (ADR-0060)')
   vim_health.info('Hydra/WebGL: assets=' .. tostring(report.visual.hydra.assets)
     .. ' browser=' .. tostring(report.visual.hydra.browser)
     .. ' background=' .. tostring(report.visual.hydra.background)

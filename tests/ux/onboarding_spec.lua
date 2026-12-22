@@ -29,6 +29,12 @@ test.run('tutorial is an offline command and shortcut cheatsheet', function()
   end
   test.ok(text:find('sidebar key list (in the sidebar)', 1, true) ~= nil,
     'sidebar keys point to ? instead of being duplicated')
+  for _, token in ipairs({
+    ':StrdlInstallRuntime', ':StrdlBootstrap', ':checkhealth strdl',
+    'visuals need 0.13+ Kitty',
+  }) do
+    test.ok(text:find(token, 1, true) ~= nil, 'cheatsheet first-set guidance names ' .. token)
+  end
 
   local bufnr = tutorial.open({})
   test.eq(vim.api.nvim_buf_get_name(bufnr), 'strdl://tutorial', 'tutorial uses a stable URI')
@@ -71,6 +77,13 @@ test.run('dashboard reports session state and common actions', function()
     test.ok(text:find(field, 1, true) ~= nil, 'dashboard shows ' .. field)
   end
   test.ok(text:find(':StrdlEnableAudio / :StrdlEval / :StrdlPanic', 1, true) ~= nil, 'common actions are listed')
+  test.ok(text:find('First set:', 1, true) ~= nil, 'dashboard has a first-set checklist')
+  for _, token in ipairs({
+    ':StrdlInstallRuntime', ':StrdlBootstrap', ':checkhealth strdl',
+    ':StrdlGo', 'Neovim 0.13+',
+  }) do
+    test.ok(text:find(token, 1, true) ~= nil, 'first-set checklist names ' .. token)
+  end
 
   local bufnr = dashboard.open({})
   test.eq(vim.api.nvim_buf_get_name(bufnr), 'strdl://dashboard', 'dashboard uses a stable URI')

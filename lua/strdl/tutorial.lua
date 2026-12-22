@@ -33,7 +33,9 @@ M.sections = {
   {
     title = 'First set',
     rows = {
-      { ':StrdlGo / <leader>sg', 'full first set' },
+      { ':StrdlInstallRuntime / :StrdlBootstrap', 'once: helper deps / pinned LSP + parser' },
+      { ':checkhealth strdl', 'clear WARN before audio or visuals' },
+      { ':StrdlGo / <leader>sg', 'first set; visuals need 0.13+ Kitty' },
       { ':StrdlStart', 'start hidden runtime, no audio' },
       { '<leader>ss', 'start + grant session audio' },
       { '<leader>sl', 'start + audio + inline visuals' },

@@ -163,6 +163,10 @@ test.run('checkhealth emits complete status', function()
   test.ok(joined:find('%@strudel/web=1%.2%.3', 1, false) ~= nil, 'package versions reported')
   test.ok(joined:find('Chromium version: test-chromium', 1, true) ~= nil, 'chromium version reported')
   test.ok(joined:find('Hydra/WebGL: assets=', 1, true) ~= nil, 'Hydra capability reported')
+  test.ok(joined:find('Visual mode: image-only inline; no text fallback; opt-in Hydra background', 1, true) ~= nil,
+    'visual mode wording matches ADR-0060')
+  test.eq(joined:find('no text fallback and no visual windows', 1, true), nil,
+    'health has no stale no-visual-windows wording')
   test.ok(joined:find('Handshake capabilities:', 1, true) ~= nil, 'capabilities reported')
   test.ok(joined:find('visual_sources=%[draw%]', 1, false) ~= nil, 'capability values reported')
   test.ok(joined:find('layouts=%[float%]', 1, false) ~= nil, 'layout capability values reported')
