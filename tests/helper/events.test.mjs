@@ -186,12 +186,13 @@ export default [
       assert.equal(params.height, 60);
       assert.equal(params.source, 'canvas');
       assert.equal(params.session, 'unit');
-      assert.match(params.path, /strdl-inline-\d+-_pianoroll\.png$/);
+      assert.match(params.path, /strdl-inline-_pianoroll-[0-9a-f-]{36}\.png$/);
       const bytes = await readFile(params.path);
       assert.equal(bytes.length, Buffer.from(TINY_PNG.slice('data:image/png;base64,'.length), 'base64').length);
 
       await detach();
       assert.equal(exposed.has('__strdlEmitInlineImage'), false, 'detach removes the image binding');
+      await assert.rejects(readFile(params.path), { code: 'ENOENT' }, 'detach removes temp frames');
     },
   },
   {

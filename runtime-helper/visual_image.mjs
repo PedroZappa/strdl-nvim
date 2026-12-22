@@ -3,19 +3,18 @@
  *
  * The hidden page already captures the tagged Hydra WebGL canvas and the visual
  * controller emits a normalised `visual_frame` carrying a base64 PNG. This
- * module performs the last hop: it bounds and writes those PNG bytes to a local
- * file, then emits a `visual_image` event with the stable path-based shape the
- * Neovim renderer consumes. Only the `hydra` source is accepted; no pixel data
- * crosses the protocol, no package is added and no browser is opened here.
+ * module performs the last hop: it bounds and writes those PNG bytes to an
+ * exclusive, unpredictable local file, then emits a `visual_image` event with
+ * the stable path-based shape the Neovim renderer consumes. Replaced frames are
+ * unlinked. Only the `hydra` source is accepted; no pixel data crosses the
+ * protocol, no package is added and no browser is opened here.
  *
  * @module strdl-helper/visual_image
  */
 
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { INLINE_IMAGE_LIMITS } from './events.mjs';
 import { ProtocolError, event } from './protocol.mjs';
+import { writeTempPng } from './tmp_png.mjs';
 import { VISUAL_WINDOWS } from './visuals.mjs';
 
 /**
@@ -37,6 +36,14 @@ const SOURCE = 'hydra';
  * Widget type the Neovim renderer anchors Hydra frames to.
  */
 const WIDGET_TYPE = 'hydra';
+
+/**
+ * Latest emitted path and sequence per `(dir, session)` stream.
+ *
+ * Enables safe reuse for an identical sequence while bounding temp files to
+ * one live frame per stream.
+ */
+const streamFrames = new Map();
 
 /**
  * Stable key shared by frames of the single Hydra canvas.
@@ -149,8 +156,9 @@ export function visualImageFrame(frame, options = {}) {
 /**
  * Write one bounded Hydra frame locally and emit its `visual_image` event.
  *
- * The PNG path is immutable for a given frame and stays inside `os.tmpdir()`
- * unless a test supplies `dir`. Local write failures propagate so a missing
+ * The PNG path is immutable for a repeated call with the same sequence number
+ * and stays inside `os.tmpdir()` unless a test supplies `dir`; earlier frames
+ * for the same stream are unlinked. Local write failures propagate so a missing
  * image is reported rather than silently producing a path to nothing. The
  * returned params include the local `path` written for the frame.
  *
@@ -163,11 +171,18 @@ export function visualImageFrame(frame, options = {}) {
 export function emitVisualImage(emit, frame, options = {}) {
   const { params, bytes } = visualImageFrame(frame, options);
   const dir = typeof options.dir === 'string' && options.dir.length > 0
-    ? options.dir
-    : os.tmpdir();
+    ? options.dir : undefined;
   const session = String(params.session).replace(/[^a-zA-Z0-9_]/g, '_');
-  const file = path.join(dir, `strdl-hydra-${session}-${process.pid}-${String(params.seq)}.png`);
-  fs.writeFileSync(file, bytes);
+  const key = `${dir || 'tmp'}|${session}`;
+  const previous = streamFrames.get(key);
+  const sameSequence = previous && previous.seq === params.seq;
+  const file = writeTempPng(bytes, {
+    dir,
+    prefix: `strdl-hydra-${session}`,
+    reuse: sameSequence ? previous.path : null,
+    previous: sameSequence ? null : (previous ? previous.path : null),
+  });
+  streamFrames.set(key, { seq: params.seq, path: file });
   const delivered = { ...params, path: file };
   emit(event('visual_image', delivered));
   return delivered;

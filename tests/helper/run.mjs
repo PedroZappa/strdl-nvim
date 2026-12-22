@@ -65,6 +65,7 @@ import chordAudioParityTests from './chord-audio-parity.test.mjs';
 import activeOnsetTests from './active-onset.test.mjs';
 import docCommentsTests from './doc-comments.test.mjs';
 import menuTests from './menu.test.mjs';
+import tmpPngTests from './tmp-png.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
 /** @type {Record<string, Array<{name: string, fn: Callable}>>} */
@@ -116,6 +117,7 @@ const suites = {
   'active-onset': activeOnsetTests,
   'doc-comments': docCommentsTests,
   menu: menuTests,
+  'tmp-png': tmpPngTests,
 };
 
 /** Comma-separated suite names requested by the environment, or unset. */

@@ -37,6 +37,7 @@
  * @typedef {object} ImageState
  * @property {Map<string, number>} last_at - Last emission time per widget.
  * @property {Set<string>} widgets - Distinct widget names already seen.
+ * @property {Map<string, string>} files - Latest temp PNG path per widget.
  * @property {() => number} now - Clock used for rate limiting.
  */
 
@@ -47,10 +48,9 @@
  * @property {() => number} [now] - Clock used for image rate limiting.
  */
 
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { unlinkSync } from 'node:fs';
 import { event } from './protocol.mjs';
+import { writeTempPng } from './tmp_png.mjs';
 
 /**
  * Name of the page-exposed function used for structured log delivery.
@@ -207,10 +207,9 @@ function installStrudelLogBridge() {
  * Registers Playwright `console` and `pageerror` listeners, exposes LOG_BINDING
  * and IMAGE_BINDING into the page, and installs the Strudel log init script.
  * Console lines containing data URLs are ignored to avoid duplicating inline
- * images. Images are written synchronously to the OS temp directory with a
- * PID-qualified name and emitted as `visual_image` events; all validation
- * failures are additive no-ops. The caller must invoke the returned function
- * during teardown to remove listeners and bindings.
+ * images. Images are written synchronously to unpredictable exclusive temp
+ * files and emitted as `visual_image` events; replaced frames and teardown
+ * remove earlier files. All validation failures are additive no-ops.
  *
  * @param {EventPage} page - Playwright page, or a test double exposing `on`,
  *   `exposeFunction` and `addInitScript`.
@@ -228,6 +227,7 @@ export async function attachPageEvents(page, emit, session = 'default', options 
   const imageState = {
     last_at: new Map(),
     widgets: new Set(),
+    files: new Map(),
     now: typeof options.now === 'function' ? options.now : Date.now,
   };
 
@@ -339,8 +339,11 @@ export async function attachPageEvents(page, emit, session = 'default', options 
           return;
         }
         imageState.last_at.set(name, current);
-        const file = path.join(os.tmpdir(), `strdl-inline-${process.pid}-${name}.png`);
-        fs.writeFileSync(file, bytes);
+        const file = writeTempPng(bytes, {
+          prefix: `strdl-inline-${name}`,
+          previous: imageState.files.get(name) || null,
+        });
+        imageState.files.set(name, file);
         params.path = file;
         emit(event('visual_image', params));
       } catch {
@@ -357,6 +360,14 @@ export async function attachPageEvents(page, emit, session = 'default', options 
   return async () => {
     imageState.last_at.clear();
     imageState.widgets.clear();
+    for (const file of imageState.files.values()) {
+      try {
+        unlinkSync(file);
+      } catch {
+        // Best-effort teardown cleanup.
+      }
+    }
+    imageState.files.clear();
     for (const detach of detachments) {
       detach();
     }
