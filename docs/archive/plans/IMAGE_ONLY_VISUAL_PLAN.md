@@ -4,12 +4,14 @@
 > **Historical record — do not use for current pins or active ownership.**
 > Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
-**Owner:** R-64 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+**Owner:** R-64 in
+[`ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md);
 design authority
-[ADR-0041](adr/0041-image-only-inline-visuals.md). **Completed 2026-12-09:**
+[ADR-0041](../../adr/0041-image-only-inline-visuals.md). **Completed
+2026-12-09:**
 all phases passed their exit criteria; evidence is in
-[`TEST_PLAN.md`](TEST_PLAN.md) and the archived roadmap record in
-[`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
+[`TEST_PLAN.md`](../../TEST_PLAN.md) and the archived roadmap record in
+[`archive/ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md).
 
 **Historical goal (R-64, pre-ADR-0044):** remove all text/ASCII pattern
 rendering and all managed visual windows; keep only inline canvas PNG visuals.

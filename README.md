@@ -110,7 +110,7 @@ Install the language server with `:StrdlBootstrap` (asks for confirmation and
 uses the network) or `npm install --global strudel-lsp-server@1.7.0`.
 
 **Before using audio, `:StrdlGo`, or inline visuals, run `:StrdlInstallRuntime`
-once in Neovim** unless the `build`/`run` step above already installed the
+once in Neovim** unless the `build` /`run` step above already installed the
 helper dependencies. It asks for confirmation, runs `npm ci --prefix
 runtime-helper` in the plugin directory, and verifies `playwright-core`.
 Editing, LSP, and the sidebar work without it. For manual installs, run

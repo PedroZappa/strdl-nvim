@@ -6,8 +6,9 @@
 
 **Owner:** this document owns the phased implementation of the in-editor
 helper-dependency installer. Detailed requirements stay in
-[ADR-0056](adr/0056-in-editor-runtime-dependency-install.md); open-work
-priority and status stay in [ROADMAP.md](ROADMAP.md). Do not duplicate them
+[ADR-0056](../../adr/0056-in-editor-runtime-dependency-install.md); open-work
+priority and status stay in [ROADMAP.md](../../ROADMAP.md). Do not duplicate
+them
 here.
 
 **Status:** Accepted by operator on 2026-12-17. Phase 0 is complete and Phase 1
@@ -17,13 +18,13 @@ is authorized. Target release: `v1.1.0` (minor, per ADR-0024).
 
 | Topic | Owner |
 | --- | --- |
-| Decision and contract | [ADR-0056](adr/0056-in-editor-runtime-dependency-install.md) |
-| Roadmap item R-107 | [ROADMAP.md](ROADMAP.md#r-107--strdlinstallruntime-command) |
-| Release targets and semver | [VERSIONING.md](VERSIONING.md) |
-| Doc-comment dialect | [DOCUMENTATION_STYLE.md](DOCUMENTATION_STYLE.md) |
-| Test gating policy | [TEST_PLAN.md](TEST_PLAN.md) |
-| Release gate and pins | [RELEASE.md](RELEASE.md) |
-| Command/API surface | [PLUGIN_SKELETON.md](PLUGIN_SKELETON.md) §5 |
+| Decision and contract | [ADR-0056](../../adr/0056-in-editor-runtime-dependency-install.md) |
+| Roadmap item R-107 | [ROADMAP.md](../../ROADMAP.md#r-107--strdlinstallruntime-command) |
+| Release targets and semver | [VERSIONING.md](../../VERSIONING.md) |
+| Doc-comment dialect | [DOCUMENTATION_STYLE.md](../../DOCUMENTATION_STYLE.md) |
+| Test gating policy | [TEST_PLAN.md](../../TEST_PLAN.md) |
+| Release gate and pins | [RELEASE.md](../../RELEASE.md) |
+| Command/API surface | [PLUGIN_SKELETON.md](../../PLUGIN_SKELETON.md) §5 |
 
 Phases are sequential: each depends on the exit criteria of the previous one.
 An exit criterion is met only when its validation command and result are
@@ -55,7 +56,7 @@ recorded. Implementation alone is not completion.
   report it ready without running npm when already installed.
 - **Documentation:** module-level LDoc block and a block above every named
   function, including private helpers, in the same change
-  ([DOCUMENTATION_STYLE.md](DOCUMENTATION_STYLE.md)).
+  ([DOCUMENTATION_STYLE.md](../../DOCUMENTATION_STYLE.md)).
 - **Exit criteria:** failures-first specs in a new
   `tests/unit/runtime_deps_spec.lua` cover plan construction, confirmation
   accept/cancel, missing `npm`, missing

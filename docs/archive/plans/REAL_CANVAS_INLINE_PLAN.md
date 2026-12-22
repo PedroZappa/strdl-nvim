@@ -4,16 +4,19 @@
 > **Historical record — do not use for current pins or active ownership.**
 > Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
-**Owner:** R-61 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+**Owner:** R-61 in
+[`ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md);
 design authority
-[ADR-0038](adr/0038-real-canvas-inline-frames.md). Accepted for development on
+[ADR-0038](../../adr/0038-real-canvas-inline-frames.md). Accepted for
+development on
 2026-12-09. Phases are sequential: do not start a phase until the previous
 phase's exit criteria are verified and recorded.
 
 **Completed 2026-12-09:** all phases passed their exit criteria; verification
-commands and results are in [`TEST_PLAN.md`](TEST_PLAN.md), and the archived
+commands and results are in [`TEST_PLAN.md`](../../TEST_PLAN.md), and the
+archived
 roadmap record is in
-[`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
+[`archive/ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md).
 
 **Historical (pre-ADR-0044):** the `image.nvim` references below describe the
 R-61 design at the time; the current renderer is `vim.ui.img`.

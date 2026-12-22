@@ -32,7 +32,7 @@ contract (ADR-0007).
 `source.strdl`, and ships byte-identical official `highlights.scm` and
 `locals.scm`. Its grammar removes six conflict rules, changing `node-types.json`
 and `parser.c`; a direct node-binding comparison confirms it fixes the
-negative-step Euclidean syntax `note("c(3, -8)").dec(0.5)` while `c!`/`c!!`,
+negative-step Euclidean syntax `note("c(3, -8)").dec(0.5)` while `c!` /`c!!`,
 `%`, `??`, `?.` and non-ASCII JS identifiers remain upstream grammar gaps
 (tolerated by evaluation in `lua/strdl/eval.lua`). It also corrects the grammar
 license header from `AGPL-3.0-only` to `AGPL-3.0-or-later`.
@@ -51,7 +51,7 @@ parser from `2.2.1` via the existing opt-in path. Nothing is installed from
 
 ## Alternatives
 
-- **Keep `1.6.0` / `2.1.1`** — rejected: misses the upstream parser fix and
+- **Keep `1.6.0` / `2.1.1` ** — rejected: misses the upstream parser fix and
   leaves the editor parser out of sync with the server's own parser dependency.
 - **Update only the parser** — rejected: `1.6.0` bundles `2.1.1`; upgrading
   both keeps editor and LSP grammars aligned.
@@ -60,7 +60,7 @@ parser from `2.2.1` via the existing opt-in path. Nothing is installed from
 
 - `:checkhealth strdl` and `make health` report `1.7.0` and `2.2.1` once the
   local installs are refreshed.
-- `lua/strdl/eval.lua`'s `known_parser_gap` tolerance is retained for syntax
+- `lua/strdl/eval.lua` 's `known_parser_gap` tolerance is retained for syntax
   still unsupported by `2.2.1`; `c(3, -8)` now parses natively.
 - Historical ADRs, archived roadmap records and past verification logs keep
   their original pins as historical evidence.
@@ -83,7 +83,7 @@ parser from `2.2.1` via the existing opt-in path. Nothing is installed from
 - `STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh`: PASS (ABI 15, pinned
   parser `2.2.1`, both official queries parse, 14 highlight captures active).
 - Direct node-binding test: `note("c(3, -8)").dec(0.5)` now parses without
-  ERROR on `2.2.1`; `c!`/`c!!`, `%`, `??`, `?.` and non-ASCII identifiers
+  ERROR on `2.2.1`; `c!` /`c!!`, `%`, `??`, `?.` and non-ASCII identifiers
   remain known upstream gaps tolerated by `lua/strdl/eval.lua`.
 - Opt-in real-engine checks from ADR-0066 (`real-engine-smoke`,
   `real-engine-controls`, `real-engine-inline`, `real-engine-hydra`,

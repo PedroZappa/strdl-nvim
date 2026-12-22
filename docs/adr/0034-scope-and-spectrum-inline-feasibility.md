@@ -13,7 +13,8 @@
 ADR-0033 accepts the six Strudel REPL inline graphics methods and sets native
 text as the parity baseline. Four of them (`_pianoroll`, `_punchcard`,
 `_spiral`, `_pitchwheel`) are driven by hap time/value data and now have native
-animated approximations (`docs/INLINE_ANIMATION_PLAN.md`, R-42/R-52). The
+animated approximations (`docs/archive/plans/INLINE_ANIMATION_PLAN.md`,
+R-42/R-52). The
 remaining two are fundamentally different:
 
 - `_scope` (time-domain oscilloscope) reads
@@ -105,4 +106,5 @@ Constraints for R-53:
 - [ADR-0028](0028-visual-performance-and-export-decisions.md) — advisory
   budgets.
 - [ADR-0033](0033-inline-visual-parity-contract.md) — inline parity contract.
-- [`../INLINE_ANIMATION_PLAN.md`](../INLINE_ANIMATION_PLAN.md) — Step 6 / R-53.
+- [`../INLINE_ANIMATION_PLAN.md`](../archive/plans/INLINE_ANIMATION_PLAN.md) —
+  Step 6 / R-53.

@@ -49,20 +49,12 @@ These are catalog-driven interactive checks in
 `SPECTRUM_PARITY_MANUAL.md`, `SPIRAL_PARITY_MANUAL.md`,
 `VISUAL_MATRIX.md`.
 
-## Historical plans, studies and archives
+## Historical records
 
 These record completed work and superseded decisions. **Do not use for current
 pins or active ownership**; use `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
-`BACKEND_CAPABILITIES.md`, `IMAGE_ONLY_VISUAL_PLAN.md`,
-`INLINE_ANIMATION_PLAN.md`, `INLINE_LOOK_PARITY_PLAN.md`,
-`JS_TYPED_ANNOTATIONS_PLAN.md`, `LUA_TYPED_ANNOTATIONS_PLAN.md`,
-`NATIVE_IMAGE_BACKEND_PLAN.md`, `REAL_CANVAS_INLINE_PLAN.md`,
-`SIDEBAR_TABS_PLAN.md`, `SIDEBAR_TREE_PLAN.md`,
-`STRDL_INSTALL_RUNTIME_PLAN.md`, `STRDL_SIDEBAR_PLAN.md`,
-`STRUDEL_1_4_0_PIN_STUDY.md`, `STRUDEL_REFERENCE_PLAN.md`,
-`VISUAL_ENGINE_PHASE0.md`, `VISUALIZATION_ENGINE_PLAN.md`,
-`VISUALIZATION_INTEGRATION.md`.
-
-Dated roadmap archives live in [`archive/`](archive/); accepted decisions live
-in [`adr/`](adr/).
+- 17 historical implementation plans, capability studies and pin studies live
+  in [`archive/plans/`](archive/plans/).
+- Dated roadmap archives live in [`archive/`](archive/).
+- Accepted architectural decisions live in [`adr/`](adr/).

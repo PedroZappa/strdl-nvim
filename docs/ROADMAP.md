@@ -91,163 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-125 — Documentation surface consolidation
-
-- [ ] **Status:** Proposed (P3, next minor release).
-- **Problem:** 17 historical plans and 16 opt-in manuals still sit alongside
-  the eight current docs in `docs/`; they are now indexed and bannered by
-  [`docs/README.md`](docs/README.md), but physical separation and a drift check
-  for the single release-status owner remain.
-- **Outcome:** Historical plans live under `docs/archive/plans/`, current docs
-  are immediately distinguishable at `docs/` root, and a deterministic spec
-  checks that README/VERSIONING/help do not contradict `RELEASE.md`.
-- **Depends on:** `AGENTS.md` §2 ownership table,
-  `tests/ux/surface_docs_spec.lua`.
-- **Exit criteria:** links and Makefile/docs references updated, drift check
-  green in `NO_COLOR=1 make verify`, and `docs/README.md` kept current.
-- **Evidence/owner:** [`docs/README.md`](docs/README.md),
-  `tests/ux/surface_docs_spec.lua`.
-
-
-#### R-126 — Chromium launch escape-hatch and CDP port policy
-
-- [ ] **Status:** Proposed (P2, next minor release; operator/ADR decision).
-- **Problem:** `runtime-helper/browser.mjs:297-308` forwards operator
-  `launch_args`, `url` and `chromium` verbatim, so
-  `--remote-debugging-port=9222` opens a local CDP TCP listener and `url` can
-  load an external page with the `window.strudelMirror` bridge attached.
-  `runtime.engine.cdp_port` is inert, implying control that does not exist.
-- **Outcome:** A documented policy plus enforcement: reject or strip dangerous
-  Chromium flags and non-loopback `url` hosts, and either wire `cdp_port`
-  explicitly to loopback-only opt-in or remove the field.
-- **Depends on:** ADR-0008 (hidden headless engine), ADR-0026; project
-  `.strdl/config.json` already cannot set these keys
-  (`lua/strdl/workspace.lua`).
-- **Exit criteria:** helper spec proving default launch opens no TCP debugging
-  port and dangerous flags are refused, plus updated `USER_MANUAL.md` §11.
-- **Evidence/owner:** `runtime-helper/browser.mjs`, `runtime-helper/index.mjs`,
-  `lua/strdl/config.lua`, `docs/adr/0008-hidden-headless-engine.md`.
-
-#### R-127 — Bound log and stdio line buffers
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** `lua/strdl/runtime/headless.lua:80-95` accumulates helper stdout
-  without a cap and `runtime-helper/index.mjs:1692` uses `readline` with no
-  line-length limit, allowing local memory growth from oversized log lines.
-- **Outcome:** Per-line and accumulator caps with a structured warning and safe
-  reset, matching the plugin's other bounded queues.
-- **Depends on:** `lua/strdl/log.lua` redaction, `runtime-helper/metrics.mjs`.
-- **Exit criteria:** helper and Lua tests with oversized lines/messages, no
-  unbounded buffering, and `NO_COLOR=1 make verify` green.
-- **Evidence/owner:** `lua/strdl/runtime/headless.lua`,
-  `runtime-helper/index.mjs`, `runtime-helper/events.mjs`.
-
-#### R-128 — Health report redaction and security-doc reconciliation
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** `lua/strdl/health.lua:385` includes raw `eval_error.message`
-  (which may contain user JS error text) in `health_report()` JSON without
-  `strdl.log` redaction. ADR-0026 says "no CDN fetch" while ADR-0031 accepts
-  seven GitHub sample-map fetches; ADR-0008 says "ephemeral CDP port" while
-  the implementation uses Playwright pipe transport.
-- **Outcome:** Redact or explicitly classify `runtime.last_error` in exported
-  health reports, amend ADR-0026 and ADR-0008 wording to match implementation,
-  and document what `strdl.health_report()` may contain.
-- **Depends on:** ADR-0026, ADR-0031, ADR-0008; `lua/strdl/log.lua` redaction.
-- **Exit criteria:** deterministic redaction test, ADR amendments, and updated
-  `USER_MANUAL.md` §13 privacy warning.
-- **Evidence/owner:** `lua/strdl/health.lua`, `lua/strdl/health_report.lua`,
-  `docs/adr/0026-privacy-and-security-boundaries.md`.
-
-#### R-129 — Pin playwright-core exactly in package.json
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** `runtime-helper/package.json:23` declares a floating
-  `">=1.50.0 <2"` range while `package-lock.json` pins `1.65.1`; `npm ci`
-  honors the lockfile, but browser.mjs and vendor-strudel.mjs suggest
-  `npm install`, which can resolve a different 1.x.
-- **Outcome:** Exact `playwright-core` pin in `package.json` matching the
-  lockfile, with no install script and unchanged CI behavior.
-- **Depends on:** `runtime-helper/package-lock.json`, ADR-0023.
-- **Exit criteria:** `npm ci --prefix runtime-helper` succeeds locally, exact
-  version asserted in a deterministic check, `NO_COLOR=1 make verify` green.
-- **Evidence/owner:** `runtime-helper/package.json`,
-  `runtime-helper/package-lock.json`.
-
-#### R-130 — Upstream REPL initialization and audio-device hook parity
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** The hidden page calls `initStrudel()` with no options
-  (`runtime-helper/public/index.html:463`), so upstream prebake
-  `registerSoundfonts` is missing; `web.getAudioDevices()` is not bridged and
-  the sidebar device picker relies on `pactl`/`aplay`/`system_profiler`;
-  `setLogger` and `evalScope` are unused; `initHydra` never enables
-  `feedStrudel` (`vendor/@strudel/hydra/dist/index.mjs:8,22-25`).
-- **Outcome:** Opt-in parity for soundfonts and `feedStrudel`, plus evaluation
-  of `initStrudel` hooks without weakening consent, loopback-only serving, or
-  the hidden-page boundary. Note: vendored `web.getAudioDevices()` calls
-  `getUserMedia({ audio: true })` (`@strudel/web/dist/index.mjs:6995-7007`), so
-  bridging it requires an explicit capture-consent decision rather than an
-  implicit call.
-- **Depends on:** ADR-0008, ADR-0012, ADR-0057/0060; `web.getAudioDevices()`
-  in `@strudel/web@1.4.0`.
-- **Exit criteria:** real-engine checks for soundfont and Hydra feed behavior,
-  deterministic source/gate tests, updated `USER_MANUAL.md` §8 and §10.
-- **Evidence/owner:** `runtime-helper/public/index.html`,
-  `lua/strdl/audio_devices.lua`, `vendor/@strudel/repl` prebake.
-
-#### R-131 — Widget option fidelity with upstream @strudel/draw
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** Upstream widget options are documented no-ops in the plugin
-  (`id`, `_pianoroll` `smear`, `_punchcard` `cycles`/`playhead`, `_spiral`
-  `steady` in refresh-only, `_spectrum` `thickness`/`speed`/`smear`), and
-  `_spectrum` renders frequency bars instead of the scrolling waterfall.
-- **Outcome:** Reduce visible divergence from the web REPL where the pinned
-  `@strudel/draw` painters and bounded `vim.ui.img` frames allow it, or record
-  exact per-option limitations.
-- **Depends on:** ADR-0038, ADR-0041, ADR-0044; `make visual-engine-baseline`
-  and widget parity checks.
-- **Exit criteria:** per-option deterministic or opt-in real evidence,
-  updated `USER_MANUAL.md` §8.3, and no frame-budget regression.
-- **Evidence/owner:** `runtime-helper/public/index.html`,
-  `docs/USER_MANUAL.md` §8.3, `docs/VISUAL_MATRIX.md`.
-
-#### R-132 — `_print` and step/debug UI parity decision
-
-- [ ] **Status:** Proposed (P2, exploratory; requires ADR amendment).
-- **Problem:** `@strudel/repl@1.4.0` registers seven widgets including `_print`
-  (`index-BLT7Ytir.js:42078-42082`), plus `slider`/`markcss` and a console
-  drawer, while the plugin excludes them (ADR-0039 R-93, ADR-0041) and
-  ADR-0033's six-widget count is stale at the 1.4.0 pin.
-- **Outcome:** An explicit operator decision to keep the exclusions (and
-  refresh ADR-0033's count) or approve an image-only `_print` /
-  step-debug presentation under a new ADR.
-- **Depends on:** ADR-0033, ADR-0039, ADR-0041; image-only visual boundary.
-- **Exit criteria:** operator decision recorded in an ADR or `SPEC.md`,
-  updated reference build and `doc/strdl.txt`, and deterministic specs for
-  whichever behavior is approved.
-- **Evidence/owner:** `docs/adr/0039-offline-strudel-reference-data.md`,
-  `scripts/build-reference.mjs`, `lua/strdl/visual/widgets.lua`.
-
-#### R-133 — Real WAV export AudioContext state at the pinned runtime
-
-- [ ] **Status:** Proposed (P1, next minor release).
-- **Problem:** `make real-export-wav` fails locally on 2026-12-22 with
-  `page.evaluate: InvalidStateError: Cannot close a closed AudioContext`
-  inside the vendored `@strudel/web@1.4.0` `renderPatternAudio` path. The
-  failure was observed before and after the helper consent-gate fix and is
-  independent of consent, so it is a pre-existing pin/environment issue.
-- **Outcome:** A real local WAV export that reliably produces a RIFF/WAVE file
-  without closing an already-closed AudioContext, or a documented pin-level
-  limitation with a verified workaround.
-- **Depends on:** `@strudel/web@1.4.0` vendored bundle, ADR-0019,
-  `runtime-helper/public/index.html:1216-1261`.
-- **Exit criteria:** `make real-export-wav` PASS with valid RIFF bytes,
-  deterministic export specs green, and `NO_COLOR=1 make verify` green.
-- **Evidence/owner:** `tests/integration/real_export_wav.mjs`,
-  `runtime-helper/export.mjs`, `runtime-helper/public/index.html`.
-
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
@@ -267,7 +110,7 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116 through R-124, completed or closed by operator decision on 2026-12-22,
+R-116 through R-125, completed or closed by operator decision on 2026-12-22,
 are in
 [`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md),
 [`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md),
@@ -276,9 +119,10 @@ are in
 [`docs/archive/ROADMAP-2026-12-22-r120.md`](archive/ROADMAP-2026-12-22-r120.md),
 [`docs/archive/ROADMAP-2026-12-22-r121.md`](archive/ROADMAP-2026-12-22-r121.md),
 [`docs/archive/ROADMAP-2026-12-22-r122.md`](archive/ROADMAP-2026-12-22-r122.md),
-[`docs/archive/ROADMAP-2026-12-22-r123.md`](archive/ROADMAP-2026-12-22-r123.md)
+[`docs/archive/ROADMAP-2026-12-22-r123.md`](archive/ROADMAP-2026-12-22-r123.md),
+[`docs/archive/ROADMAP-2026-12-22-r124.md`](archive/ROADMAP-2026-12-22-r124.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r124.md`](archive/ROADMAP-2026-12-22-r124.md).
+[`docs/archive/ROADMAP-2026-12-22-r125.md`](archive/ROADMAP-2026-12-22-r125.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

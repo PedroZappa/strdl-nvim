@@ -10,7 +10,7 @@
   [ADR-0025](0025-license-and-provenance-audit.md),
   [ADR-0063](0063-defer-strudel-1-4-0-pin-refresh.md),
   [ADR-0065](0065-upgrade-lsp-pin-to-1.6.0.md),
-  [`../STRUDEL_1_4_0_PIN_STUDY.md`](../STRUDEL_1_4_0_PIN_STUDY.md).
+  [`../STRUDEL_1_4_0_PIN_STUDY.md`](../archive/plans/STRUDEL_1_4_0_PIN_STUDY.md).
 
 ## Context
 
@@ -52,7 +52,8 @@ packages, so that license does not enter this refresh.
 Reopen ADR-0063 and advance the four optional helper pins in
 `runtime-helper/package.json` and `runtime-helper/package-lock.json` to the
 exact versions above. Keep `hydra-synth@1.4.0` as an independent exact pin:
-it satisfies `@strudel/hydra@1.3.0`'s `^1.3.29` range and retains the documented
+it satisfies `@strudel/hydra@1.3.0` 's `^1.3.29` range and retains the
+documented
 provenance from ADR-0021. Keep `@strudel/reference@1.2.2` and the LSP `1.6.0`
 pin unchanged. `config_version = 1` and protocol `strdl/1` are unchanged.
 `setup()` and the required deterministic gate still never install or fetch
@@ -107,7 +108,7 @@ Two runtime bridges were needed for the 1.4.0 bundle split:
   `evalScope` cannot overwrite the tagged local-bundle wrapper.
 - `@strudel/repl@1.4.0` registers `_pianoroll` etc. on a different Pattern
   class than `web.initStrudel()` exposes. The hidden page captures the upstream
-  `_`-prefixed methods from the REPL's Pattern prototype and bridges them onto
+  `_` -prefixed methods from the REPL's Pattern prototype and bridges them onto
   the active Pattern prototype, so both inline widgets and `.p(label)` work.
 
 Validation commands and results:

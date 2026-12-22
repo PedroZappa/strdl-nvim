@@ -9,13 +9,15 @@ extends `INLINE_ANIMATION_PLAN.md` (motion parity) with **look parity**:
 matching
 what the pinned Strudel REPL actually draws. R-54–R-58 were completed and their
 evidence is archived in
-[`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+[`ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md);
 no new dependency was added. The `visual_geometry` feed and text/virtual-line
-presentation were retired by [ADR-0041](adr/0041-image-only-inline-visuals.md);
+presentation were retired by
+[ADR-0041](../../adr/0041-image-only-inline-visuals.md);
 the renderer-free geometry calculations remain under
-[ADR-0042](adr/0042-layered-visualization-engine.md). Current visuals and
-priorities live in [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md),
-[`USER_MANUAL.md`](USER_MANUAL.md) §8, and [`ROADMAP.md`](ROADMAP.md).
+[ADR-0042](../../adr/0042-layered-visualization-engine.md). Current visuals and
+priorities live in [`PLUGIN_SKELETON.md`](../../PLUGIN_SKELETON.md),
+[`USER_MANUAL.md`](../../USER_MANUAL.md) §8, and
+[`ROADMAP.md`](../../ROADMAP.md).
 
 ## 1. What the pinned REPL actually does (verified facts)
 
@@ -180,7 +182,8 @@ missing analyser gives flat line / empty frame. Anchor block visuals at
 expression end (sorted by `to`), and replace the filled source highlight with
 a 2px outline-style decoration. Update `expected.json` from `status:'target'`
 only as each stage is verified; update `doc/strdl.txt`, `USER_MANUAL.md`,
-`CHANGELOG.md`, and `docs/INLINE_ANIMATION_PLAN.md` with the remaining
+`CHANGELOG.md`, and `docs/archive/plans/INLINE_ANIMATION_PLAN.md` with the
+remaining
 quantisation. Run `tests/run.sh`, `make test`, helper tests, and
 `NO_COLOR=1 make verify`; real hidden-engine checks remain opt-in.
 

@@ -9,7 +9,7 @@
   [ADR-0058](0058-visual-frame-transport-and-image-lifecycle.md),
   [ADR-0059](0059-visual-config-and-command-surface.md),
   [ADR-0024](0024-v1-api-stability.md),
-  [`VISUAL_ENGINE_PHASE0.md`](../VISUAL_ENGINE_PHASE0.md),
+  [`VISUAL_ENGINE_PHASE0.md`](../archive/plans/VISUAL_ENGINE_PHASE0.md),
   [`ROADMAP.md`](../ROADMAP.md) R-95.
 
 ## Context

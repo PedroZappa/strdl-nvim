@@ -128,7 +128,7 @@ test never reads a human verdict as a pass condition.
   of the 2026-12-21 failures, so rerun H001 and confirm the real check reports
   visible pixels before blaming the terminal. Only after the PNG is confirmed
   non-blank does a `skip` with the terminal name and tmux state apply. H003 only
-  proves that `available()` exposes `set`/`del`, not that the terminal draws
+  proves that `available()` exposes `set` /`del`, not that the terminal draws
   images.
 - A request to paint Hydra across the whole buffer background is outside the
   image-only inline contract (ADR-0041 and ADR-0044). Record it as an operator

@@ -4,7 +4,7 @@
   [ADR-0044](0044-native-image-backend.md). Operator-confirmed permanent
   non-goal (2026-12-22, R-119): `vim.ui.img` only, no ASCII/text fallback or
   alternate graphics protocol. Phases are tracked in
-  [`../IMAGE_ONLY_VISUAL_PLAN.md`](../IMAGE_ONLY_VISUAL_PLAN.md).
+  [`../IMAGE_ONLY_VISUAL_PLAN.md`](../archive/plans/IMAGE_ONLY_VISUAL_PLAN.md).
 - **Date:** 2026-12-09
 - **Decision needed:** whether to remove all text/ASCII pattern rendering and
   all managed visual windows, leaving only image.nvim-rendered inline visuals.
@@ -102,4 +102,5 @@ only; it does not change audio consent, LSP, parser, or transport decisions.
   [ADR-0038](0038-real-canvas-inline-frames.md).
 - Keeps [ADR-0012](0012-explicit-autoplay-consent.md) (audio consent) and
   [ADR-0023](0023-opt-in-tooling-bootstrap.md) (no implicit install).
-- [`../IMAGE_ONLY_VISUAL_PLAN.md`](../IMAGE_ONLY_VISUAL_PLAN.md) — phases.
+- [`../IMAGE_ONLY_VISUAL_PLAN.md`](../archive/plans/IMAGE_ONLY_VISUAL_PLAN.md) —
+  phases.

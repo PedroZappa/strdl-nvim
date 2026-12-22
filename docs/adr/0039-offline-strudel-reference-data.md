@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-09). Vendoring of
   `@strudel/reference@1.2.2` was explicitly approved; phases are tracked in
-  [`../STRUDEL_REFERENCE_PLAN.md`](../STRUDEL_REFERENCE_PLAN.md).
+  [`../STRUDEL_REFERENCE_PLAN.md`](../archive/plans/STRUDEL_REFERENCE_PLAN.md).
   Amended 2026-12-13: the user approved refreshing the generated dataset from
   the newer Strudel REPL docs; the published 1.2.2 artifact stays vendored.
 - **Date:** 2026-12-09
@@ -126,7 +126,7 @@ parity is claimed.
 The published `strudel-lsp-server@1.5.0` ships provenance-tagged runtime and
 Hydra facts that are absent from the vendored Strudel docs.
 `scripts/build-reference.mjs` now appends deterministic entries for
-`initHydra`, `clearHydra`, `H`, `o0`–`o3`,
+`initHydra`, `clearHydra`, `H`, `o0` –`o3`,
 `setCps` and `s_polymeter` from `languageDatabase/hydra.js` and
 `languageDatabase/strudelRuntime.js`. Descriptions and signature text are copied
 from those fact documents; each entry's `source` records the LSP document and
@@ -178,7 +178,8 @@ added. User docs state that these names have no `gd` definition target.
 - [ADR-0025](0025-license-and-provenance-audit.md) — license inventory.
 - [ADR-0029](0029-upgrade-language-tooling-pins.md) — conservative LSP gating.
 - [ADR-0032](0032-strdl-editor-engine.md) — provider-based editor engine.
-- [`../STRUDEL_REFERENCE_PLAN.md`](../STRUDEL_REFERENCE_PLAN.md) — phases.
+- [`../STRUDEL_REFERENCE_PLAN.md`](../archive/plans/STRUDEL_REFERENCE_PLAN.md) —
+  phases.
 
 ## Amendment (2026-12-22): prose and API-fact refresh
 

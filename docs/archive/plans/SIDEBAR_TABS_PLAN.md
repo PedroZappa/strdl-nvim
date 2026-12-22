@@ -5,14 +5,15 @@
 > Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
 **Owner:** roadmap R-84; design authority
-[ADR-0043](adr/0043-tabbed-native-sidebar.md), which amends the
+[ADR-0043](../../adr/0043-tabbed-native-sidebar.md), which amends the
 section/navigation
-contract of [ADR-0040](adr/0040-strudel-resource-sidebar.md). No new dependency
+contract of [ADR-0040](../../adr/0040-strudel-resource-sidebar.md). No new
+dependency
 is authorized.
 
 **Status:** In progress (2026-12-10). Phases below state dependencies and exit
 criteria; a phase is not complete until its checks are recorded in
-[`TEST_PLAN.md`](TEST_PLAN.md).
+[`TEST_PLAN.md`](../../TEST_PLAN.md).
 
 ## Phase 0 — Governance (exit: ADR + roadmap item exist)
 

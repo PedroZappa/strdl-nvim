@@ -5,13 +5,13 @@
 > Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
 **Owner:** roadmap R-92; design authority
-[ADR-0047](adr/0047-neotree-like-native-sidebar.md). No new dependency is
+[ADR-0047](../../adr/0047-neotree-like-native-sidebar.md). No new dependency is
 authorized. This plan extends the native sidebar delivered by R-63/R-84; it
 does not reopen ADR-0040 or ADR-0043's rejection of a neo-tree custom source.
 
 **Status:** Done (2026-12-15). Phases 1–3 are implemented with passing
 deterministic checks; Phase 4 documentation is updated and the validation
-results are recorded in [`TEST_PLAN.md`](TEST_PLAN.md). The manual sidebar
+results are recorded in [`TEST_PLAN.md`](../../TEST_PLAN.md). The manual sidebar
 checklist was executed on 2026-12-15 with all S001–S030 cases passing, so R-92
 is Done.
 

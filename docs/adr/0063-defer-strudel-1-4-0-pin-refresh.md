@@ -7,7 +7,7 @@
   [ADR-0023](0023-opt-in-tooling-bootstrap.md),
   [ADR-0025](0025-license-and-provenance-audit.md),
   [ADR-0029](0029-upgrade-language-tooling-pins.md),
-  [`../STRUDEL_1_4_0_PIN_STUDY.md`](../STRUDEL_1_4_0_PIN_STUDY.md).
+  [`../STRUDEL_1_4_0_PIN_STUDY.md`](../archive/plans/STRUDEL_1_4_0_PIN_STUDY.md).
 
 ## Context
 
@@ -16,7 +16,8 @@ The published Strudel package set has advanced to `@strudel/web@1.4.0`,
 new packages such as `@strudel/edo`, `@strudel/xen`, `@strudel/csound`,
 `@strudel/sampler`, `@strudel/gamepad` and `@strudel/motion`. The plugin pins
 the earlier 1.3.0 / 1.2.6 helper packages. R-113 gathered registry metadata
-and an impact matrix; `docs/STRUDEL_1_4_0_PIN_STUDY.md` owns the evidence.
+and an impact matrix; `docs/archive/plans/STRUDEL_1_4_0_PIN_STUDY.md` owns the
+evidence.
 
 ## Decision
 

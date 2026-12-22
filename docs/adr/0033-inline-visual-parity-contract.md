@@ -112,7 +112,9 @@ has a testable target.
   layouts, cleanup, accessibility.
 - [ADR-0032](0032-strdl-editor-engine.md) — editor decoration infrastructure.
 - [`../ROADMAP.md`](../ROADMAP.md) — R-39–R-44 and R-51–R-53.
-- [`../INLINE_ANIMATION_PLAN.md`](../INLINE_ANIMATION_PLAN.md) — per-method
+- [`../INLINE_ANIMATION_PLAN.md`](../archive/plans/INLINE_ANIMATION_PLAN.md) —
+  per-method
   animation inventory and step-by-step implementation order.
-- [`../INLINE_LOOK_PARITY_PLAN.md`](../INLINE_LOOK_PARITY_PLAN.md) — pinned-REPL
+- [`../INLINE_LOOK_PARITY_PLAN.md`](../archive/plans/INLINE_LOOK_PARITY_PLAN.md)
+  — pinned-REPL
   look contract, reuse options, and the staged look-parity plan.

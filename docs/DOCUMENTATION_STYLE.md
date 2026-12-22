@@ -106,8 +106,8 @@ has `@returns`, that every JSDoc type token is in the vocabulary below, and
 that `@module` agrees with the file path. Tag order is not constrained for
 JSDoc; dotted property tags (for example `@param {string} [options.root]`) and
 destructured parameters are ignored by the name comparison. See
-`docs/LUA_TYPED_ANNOTATIONS_PLAN.md` and
-`docs/JS_TYPED_ANNOTATIONS_PLAN.md`.
+`docs/archive/plans/LUA_TYPED_ANNOTATIONS_PLAN.md` and
+`docs/archive/plans/JS_TYPED_ANNOTATIONS_PLAN.md`.
 
 ## 3. JavaScript / MJS (JSDoc)
 

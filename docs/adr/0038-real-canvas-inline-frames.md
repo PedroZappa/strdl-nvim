@@ -6,7 +6,7 @@
   only the geometry-only /
   no-canvas-capture constraint of ADR-0036; the ADR-0036 backend decision
   (`image.nvim`) is unchanged. Implementation phases are tracked in
-  [`../REAL_CANVAS_INLINE_PLAN.md`](../REAL_CANVAS_INLINE_PLAN.md).
+  [`../REAL_CANVAS_INLINE_PLAN.md`](../archive/plans/REAL_CANVAS_INLINE_PLAN.md).
 - **Date:** 2026-12-09
 - **Decision needed:** whether inline draw-backed widgets may use pixel-accurate
   frames rendered by the pinned `@strudel/draw` painters on real offscreen
@@ -149,5 +149,6 @@ upstream REPL method to compare against; see
 - [ADR-0033](0033-inline-visual-parity-contract.md) — native-text baseline.
 - [ADR-0035](0035-upstream-geometry-feed.md) — bounded geometry feed.
 - [ADR-0036](0036-image-backed-inline-widgets.md) — image.nvim opt-in backend.
-- [`../INLINE_LOOK_PARITY_PLAN.md`](../INLINE_LOOK_PARITY_PLAN.md) — widget
+- [`../INLINE_LOOK_PARITY_PLAN.md`](../archive/plans/INLINE_LOOK_PARITY_PLAN.md)
+  — widget
   contract.

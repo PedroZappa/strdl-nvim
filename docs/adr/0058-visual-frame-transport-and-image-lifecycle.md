@@ -7,7 +7,7 @@
   frames), [ADR-0044](0044-native-image-backend.md) (`vim.ui.img`),
   [ADR-0028](0028-visual-performance-and-export-decisions.md) (performance),
   [ADR-0057](0057-hydra-inline-visual-source.md),
-  [`VISUAL_ENGINE_PHASE0.md`](../VISUAL_ENGINE_PHASE0.md).
+  [`VISUAL_ENGINE_PHASE0.md`](../archive/plans/VISUAL_ENGINE_PHASE0.md).
 
 ## Context
 
@@ -72,7 +72,7 @@ assuming in-place pixel replacement is possible.
   editor responsiveness before any fps or transport change is proposed.
 - The Hydra inline source (ADR-0057) reuses this contract unchanged.
 - No new config key or protocol version is introduced by this decision.
-- Unknown images after `CTRL-L`/resize remain a documented upstream limitation.
+- Unknown images after `CTRL-L` /resize remain a documented upstream limitation.
 
 ## Verification
 

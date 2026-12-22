@@ -91,7 +91,7 @@ path given by `--results`. Every line carries:
 - `note` when supplied
 
 The log is the handoff back to the agent. The agent reads it, separates
-environment `skip`s from real `fail`s, and decides whether R-114's visible
+environment `skip` s from real `fail` s, and decides whether R-114's visible
 evidence criterion is met. R-114 stays open until that evidence exists.
 
 ## 7. Triage

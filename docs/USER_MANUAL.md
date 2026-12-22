@@ -97,7 +97,7 @@ string content; semantic meaning comes from the language server.
 
 1. Add the plugin (3.1) and install the LSP (3.2).
 2. **Run `:StrdlInstallRuntime` once before audio, `:StrdlGo`, or visuals**
-   unless your package manager's `build`/`run` hook already did it (3.4).
+   unless your package manager's `build` /`run` hook already did it (3.4).
 3. Make a local Chromium available on `PATH` or set
    `runtime.engine.chromium` to its absolute path.
 4. Run `:checkhealth strdl` and clear any WARN lines before using the runtime.
@@ -377,7 +377,8 @@ or an import. Built-in functions such as `note` and runtime-injected names have
 no workspace declaration, so `gd` returns nothing for them — that is a server
 limitation, not a failed mapping. The server still offers completion, hover and
 signature help for representative runtime/Hydra names: `initHydra`,
-`clearHydra`, `H`, `o0`–`o3`, `setCps`, `s_polymeter`, `_scope` and `_spectrum`.
+`clearHydra`, `H`, `o0` –`o3`, `setCps`, `s_polymeter`, `_scope` and
+`_spectrum`.
 The offline reference carries the same facts when the LSP client is absent;
 enable the optional `editor.providers.reference` provider or use
 `:StrdlReference`. To read the Hydra implementation, open the vendored helper
@@ -1124,7 +1125,7 @@ and `<C-i>` inserts its first example at the cursor, or a generated chain call
 built from the argument types when the entry has no example. Snippet and sample
 pickers keep the
 `vim.ui.select` fallback. See ADR-0043 and
-`docs/SIDEBAR_TABS_PLAN.md`.
+`docs/archive/plans/SIDEBAR_TABS_PLAN.md`.
 
 ---
 
@@ -1224,7 +1225,7 @@ code depends on either tool.
 **Per-orbit multichannel routing.** Set
 `runtime.audio.multi_channel_orbits = true` to map each orbit to its own
 output channel, then confirm the channel count in the DAW. Both knobs remain
-default-off and are forwarded in `hello`/`connect` only at the pinned
+default-off and are forwarded in `hello` /`connect` only at the pinned
 `@strudel/web` version; `custom` and `noop` providers ignore them.
 
 **Verification.** The opt-in `node scripts/external-io-manual.mjs --tier T4

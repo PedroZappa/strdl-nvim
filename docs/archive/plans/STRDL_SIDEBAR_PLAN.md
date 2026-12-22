@@ -5,19 +5,20 @@
 > Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
 **Owner:** archived R-63 (Done 2026-12-09) in
-[`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md); design
-authority [ADR-0040](adr/0040-strudel-resource-sidebar.md) (Accepted
+[`archive/ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md); design
+authority [ADR-0040](../../adr/0040-strudel-resource-sidebar.md) (Accepted
 2026-12-09). This is a historical implementation plan; all phases below were
 completed. Release-readiness follow-up is R-73 in
-[`ROADMAP.md`](ROADMAP.md).
+[`ROADMAP.md`](../../ROADMAP.md).
 
 **Goal:** give live coders a web-REPL-like right sidebar for Strudel references
 and resources, optimised for fast recall of syntax and examples.
 
 **Completed 2026-12-09:** all phases passed their exit criteria; verification
-commands and results are in [`TEST_PLAN.md`](TEST_PLAN.md), and the archived
+commands and results are in [`TEST_PLAN.md`](../../TEST_PLAN.md), and the
+archived
 roadmap record is in
-[`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
+[`archive/ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md).
 
 **Non-goals:** no third-party sidebar/tree dependency, no visible browser, no
 network, no `strdl/1` change, no default mapping, no auto-evaluation, and no

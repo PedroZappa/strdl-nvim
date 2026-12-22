@@ -10,7 +10,7 @@ was hand-written or altered. Only the generated `*Html` display fields were
 dropped to keep the vendored dataset compact.
 
 The earlier 616-entry extract from `https://strudel.cc/_astro/index.NVpmcEpu.js`
-(Strudel 1.2.5, fetched 2026-12-13) was used for `v0.1.0`–`v1.6.0`. The same
+(Strudel 1.2.5, fetched 2026-12-13) was used for `v0.1.0` –`v1.6.0`. The same
 upstream project publishes `@strudel/reference@1.2.2` as `dist/index.mjs`, kept
 here for the original pinned artifact and its license.
 

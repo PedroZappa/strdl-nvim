@@ -5,12 +5,13 @@
 > Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
 **Status:** Research complete 2026-12-18. The architecture decisions in
-[ADR-0057](adr/0057-hydra-inline-visual-source.md),
-[ADR-0058](adr/0058-visual-frame-transport-and-image-lifecycle.md) and
-[ADR-0059](adr/0059-visual-config-and-command-surface.md) were **Accepted**
+[ADR-0057](../../adr/0057-hydra-inline-visual-source.md),
+[ADR-0058](../../adr/0058-visual-frame-transport-and-image-lifecycle.md) and
+[ADR-0059](../../adr/0059-visual-config-and-command-surface.md) were
+**Accepted**
 by operator decision on 2026-12-18. This document owns the Phase 0 evidence;
-work items are owned by [R-108](ROADMAP.md) (validation) and
-[R-95](ROADMAP.md) (Hydra inline source).
+work items are owned by [R-108](../../ROADMAP.md) (validation) and
+[R-95](../../ROADMAP.md) (Hydra inline source).
 
 ## Sources and method
 
@@ -78,7 +79,7 @@ Terminal support is Kitty-protocol only in 0.13. iTerm2 and Sixel are not in
   require a DOM canvas and WebGL.
 - State lives in the `HydraRenderer` instance. `eval(code)` re-evaluates
   expressions without restarting; `hush()` empties all outputs and resets
-  `update`/`afterUpdate`; `s0.clear()` clears one source. Re-evaluation does
+  `update` /`afterUpdate`; `s0.clear()` clears one source. Re-evaluation does
   not reset every other output or variable, so `hush()` remains necessary.
 - Capture: `getScreenImage(cb)` schedules `canvasToImage()` on the next rendered
   frame; maintainer guidance in issue #171 says direct out-of-frame capture can
@@ -180,7 +181,7 @@ Neovim. This is R-95.
 - [x] A local performance baseline records frame generation, PNG encoding,
   transport, Neovim image update and editor responsiveness in idle and active
   editing scenarios. Verified 2026-12-21 by `make visual-engine-baseline`;
-  results are in [`TEST_PLAN.md`](TEST_PLAN.md).
+  results are in [`TEST_PLAN.md`](../../TEST_PLAN.md).
 - [x] No required gate, `setup()`, CI or test installs a browser, contacts a
   network, or opens a visible window. `NO_COLOR=1 make verify` stayed green
   with 918 checks across 61 specs on 2026-12-21.
@@ -193,4 +194,4 @@ out-of-frame
 WebGL read produced a structurally valid but fully transparent Hydra PNG. The
 hidden page now retries capture across animation frames and rejects transparent
 reads, and the opt-in checks assert visible pixels. This corrected the evidence
-behind the proof of concept; see [`TEST_PLAN.md`](TEST_PLAN.md).
+behind the proof of concept; see [`TEST_PLAN.md`](../../TEST_PLAN.md).

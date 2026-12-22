@@ -103,7 +103,7 @@ supply them. The operator hands the log back after the walk.
   any real case.
 - `L002` starts a runtime or reports a non-absent state: setup has an unexpected
   side effect.
-- `L003`/`L004` fail with `Unexpected token`: composition regressed for the
+- `L003` /`L004` fail with `Unexpected token`: composition regressed for the
   simplest labelled and unlabelled buffers.
 - `L005` fails: the originally reported `setcpm` plus label case is not fixed.
   `Unexpected token` means composition wrapped the label; `s(...).p is not a

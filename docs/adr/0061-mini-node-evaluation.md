@@ -19,7 +19,7 @@ step navigation is text-based rather than syntax-node-based.
 ## Decision
 
 - Add an opt-in `mini` value to the existing eval scope set and an optional
-  `opts.mini = { kind = 'step'|'subsequence'|'euclidean'|'any', index = n,
+  `opts.mini = {kind = 'step'|'subsequence'|'euclidean'|'any', index = n,
   row = r, col = c }` selector. `:StrdlEval mini` remains a thin wrapper over
   the same API.
 - Add `strdl.eval.mini_range(opts)` as a read-only helper returning the
@@ -40,7 +40,7 @@ step navigation is text-based rather than syntax-node-based.
   defaults, error codes and read-only behavior are contractual.
 - The internal selector implementation and exact traversal depth are
   experimental and may change with a changelog note.
-- Existing scope defaults (`buffer`) and `<leader>se`'s `auto` behavior are
+- Existing scope defaults (`buffer`) and `<leader>se` 's `auto` behavior are
   unchanged, so no major version or migration is required.
 
 ## Rationale

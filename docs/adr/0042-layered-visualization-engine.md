@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-09). R-65 Phase 1 implementation is authorized;
   renderer-free core work is tracked in
-  [`../VISUALIZATION_ENGINE_PLAN.md`](../VISUALIZATION_ENGINE_PLAN.md).
+  [`../VISUALIZATION_ENGINE_PLAN.md`](../archive/plans/VISUALIZATION_ENGINE_PLAN.md).
 - **Date:** 2026-12-09
 - **Decision needed:** whether to add a backend-independent visualization core
   for `@strudel/draw` visualizers, relaxing ADR-0041's image-only restriction.
@@ -16,7 +16,8 @@ calculation of *what to draw* is still embedded in the hidden page painters and
 the helper's PNG transport. There is no normalized Lua event model, timeline,
 viewport, coordinate layer, or rendering-backend contract.
 
-[`VISUALIZATION_INTEGRATION.md`](../VISUALIZATION_INTEGRATION.md) proposes a
+[`VISUALIZATION_INTEGRATION.md`](../archive/plans/VISUALIZATION_INTEGRATION.md)
+proposes a
 layered architecture: visualizers produce backend-independent drawing
 instructions; backends decide how they are presented. The user's recommended
 order is explicit: establish the event model, timeline calculations, and backend
@@ -97,5 +98,5 @@ data**. Treating them as interchangeable would lose documented behavior.
   [ADR-0037](0037-shared-clock-and-sync-groups.md) (time base), and
   [ADR-0039](0039-offline-strudel-reference-data.md) (source data provenance).
 - Research source:
-  [`../VISUALIZATION_INTEGRATION.md`](../VISUALIZATION_INTEGRATION.md).
+  [`../VISUALIZATION_INTEGRATION.md`](../archive/plans/VISUALIZATION_INTEGRATION.md).
 - Roadmap: [`../ROADMAP.md`](../ROADMAP.md) R-65–R-71.

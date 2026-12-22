@@ -52,7 +52,7 @@ test.run('Strudel pin study and ADR-0066 record the 1.4.0 refresh', function()
   }) do
     test.ok(manifest:find(token, 1, true) ~= nil, 'helper pin set: ' .. token)
   end
-  local study = read(root .. '/docs/STRUDEL_1_4_0_PIN_STUDY.md')
+  local study = read(root .. '/docs/archive/plans/STRUDEL_1_4_0_PIN_STUDY.md')
   test.ok(study:find('Do **not** refresh', 1, true) ~= nil,
     'study retains its historical defer decision')
   test.ok(study:find('unverified', 1, true) ~= nil,
@@ -245,6 +245,7 @@ test.run('completed roadmap records are archived', function()
     .. read(root .. '/docs/archive/ROADMAP-2026-12-22-r122.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-22-r123.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-22-r124.md')
+    .. read(root .. '/docs/archive/ROADMAP-2026-12-22-r125.md')
   local roadmap = read(root .. '/docs/ROADMAP.md')
   for _, id in ipairs({
     'R-85', 'R-72', 'R-73', 'R-74', 'R-75', 'R-76', 'R-77', 'R-78', 'R-80',
@@ -253,7 +254,7 @@ test.run('completed roadmap records are archived', function()
     'R-79', 'R-94', 'R-97', 'R-99', 'R-100', 'R-101', 'R-106', 'R-111',
     'R-95', 'R-96', 'R-108', 'R-109', 'R-110', 'R-112', 'R-113', 'R-91',
     'R-116', 'R-117', 'R-118', 'R-119', 'R-120', 'R-121', 'R-122', 'R-123',
-    'R-124',
+    'R-124', 'R-125',
   }) do
     test.ok(archive:find('#### ' .. id .. ' ', 1, true) ~= nil, id .. ' is archived')
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,
@@ -311,25 +312,25 @@ test.run('current-state docs agree on the image backend and release gate', funct
     'ADR index retires the 0036 and 0038 renderer choice')
   test.ok(adr_index:find('| [0044](', 1, true) ~= nil, 'ADR index records 0044')
 
-  local sidebar_plan = read(root .. '/docs/STRDL_SIDEBAR_PLAN.md')
+  local sidebar_plan = read(root .. '/docs/archive/plans/STRDL_SIDEBAR_PLAN.md')
   test.ok(sidebar_plan:find('historical implementation plan', 1, true) ~= nil,
     'sidebar plan marks itself historical')
   test.eq(sidebar_plan:find('Proposed, not approved', 1, true), nil,
     'sidebar plan has no proposed header')
 
-  local reference_plan = read(root .. '/docs/STRUDEL_REFERENCE_PLAN.md')
+  local reference_plan = read(root .. '/docs/archive/plans/STRUDEL_REFERENCE_PLAN.md')
   test.eq(reference_plan:find('Proposed, not approved', 1, true), nil,
     'reference plan is no longer marked unapproved')
-  local image_plan = read(root .. '/docs/IMAGE_ONLY_VISUAL_PLAN.md')
+  local image_plan = read(root .. '/docs/archive/plans/IMAGE_ONLY_VISUAL_PLAN.md')
   test.ok(image_plan:find('Historical goal (R-64, pre-ADR-0044)', 1, true) ~= nil,
     'image-only plan marks its renderer historical')
-  local tree_plan = read(root .. '/docs/SIDEBAR_TREE_PLAN.md')
+  local tree_plan = read(root .. '/docs/archive/plans/SIDEBAR_TREE_PLAN.md')
   test.ok(tree_plan:find('Done (2026-12-15; manual checklist passed)', 1, true) ~= nil,
     'sidebar tree plan reports its actual status')
-  local canvas_plan = read(root .. '/docs/REAL_CANVAS_INLINE_PLAN.md')
+  local canvas_plan = read(root .. '/docs/archive/plans/REAL_CANVAS_INLINE_PLAN.md')
   test.ok(canvas_plan:find('Historical (pre-ADR-0044)', 1, true) ~= nil,
     'real-canvas plan marks its renderer historical')
-  local native_plan = read(root .. '/docs/NATIVE_IMAGE_BACKEND_PLAN.md')
+  local native_plan = read(root .. '/docs/archive/plans/NATIVE_IMAGE_BACKEND_PLAN.md')
   test.ok(native_plan:find('All six phases (0–5) are complete', 1, true) ~= nil,
     'native backend plan counts every phase')
 

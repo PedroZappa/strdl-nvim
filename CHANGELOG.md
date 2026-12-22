@@ -21,6 +21,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Changed
 
+- Consolidated the documentation surface: 17 historical plans and studies moved
+  from `docs/` to `docs/archive/plans/` with all links updated; `docs/README.md`
+  now indexes current docs, contracts, opt-in manuals and historical archives
+  (R-125).
 - Refreshed the offline reference prose to the current `strudel.cc` live REPL
   docs (624 entries, Strudel 1.3/1.4 era) and added 13 provenance-tagged
   1.3/1.4 API facts from `strudel-lsp-server@1.7.0`, keeping the 16 curated
@@ -38,8 +42,8 @@ published on 2026-11-30 at release commit `e330338`.
 ### Security
 
 - Confirmed the external audio/MIDI/OSC input limitation at the pinned Strudel
-  packages (R-121): upstream `audioin()` and `midin`/`midikeys` rely on fixed
-  `getUserMedia`/`requestMIDIAccess` calls with no consent/device/cleanup
+  packages (R-121): upstream `audioin()` and `midin` /`midikeys` rely on fixed
+  `getUserMedia` /`requestMIDIAccess` calls with no consent/device/cleanup
   boundary here, so input remains unsupported without a new ADR.
 - Confirmed `vim.ui.img` as the permanent sole visual backend (R-119): no
   ASCII/text fallback or alternate graphics protocol; upfront requirements in
@@ -66,7 +70,7 @@ published on 2026-11-30 at release commit `e330338`.
 - Helper `evaluate` now requires an explicit boolean `meta.autostart` and the
   hidden page defaults to `false`, so an omitted flag cannot bypass per-session
   audio consent. WAV export resumes audio only with an explicit grant.
-- `visual.snapshot` now reuses `export.png`'s enable gate and symlink-aware
+- `visual.snapshot` now reuses `export.png` 's enable gate and symlink-aware
   path confinement; dangling symlinks are resolved before containment checks.
 - Inline PNG frames are written to exclusive, unpredictable `0600` temp files,
   validated for PNG signature, and unlinked on replacement and teardown.
@@ -148,7 +152,7 @@ published on 2026-11-30 at release commit `e330338`.
   backtick templates, keep method chains across comment lines, ignore
   commented/URL-embedded widget calls, and convert UTF-16 ↔ byte columns for
   LSP hover, diagnostics and source-map rows.
-- Highlighted backtick template literal text, kept `import`/`export` in the
+- Highlighted backtick template literal text, kept `import` /`export` in the
   widget-capture preamble, and added 16 curated mini-notation operator entries
   to the offline reference.
 
@@ -165,7 +169,7 @@ published on 2026-11-30 at release commit `e330338`.
 ### Verified
 
 - `NO_COLOR=1 make verify`: 1004 checks passed with 0 failures across 64 specs
-  on the final pins (LSP `1.7.0`, parser `2.2.1`, runtime `1.4.0`/`1.3.0`);
+  on the final pins (LSP `1.7.0`, parser `2.2.1`, runtime `1.4.0` /`1.3.0`);
   documentation coverage, strict JS types, Markdown width, whitespace and
   structured health clean.
 - Opt-in `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh`,
@@ -298,7 +302,8 @@ published on 2026-11-30 at release commit `e330338`.
   verify` passed 932 checks across 62 specs; evidence is in `docs/TEST_PLAN.md`.
 - R-113: completed the Strudel 1.4.0 pin study with registry evidence, an
   impact matrix and ADR-0063 deferring the refresh; no pin, vendored asset or
-  lockfile changed. Evidence is in `docs/STRUDEL_1_4_0_PIN_STUDY.md`.
+  lockfile changed. Evidence is in
+  `docs/archive/plans/STRUDEL_1_4_0_PIN_STUDY.md`.
 
 ## [1.4.0] - 2026-12-21
 
@@ -351,7 +356,8 @@ published on 2026-11-30 at release commit `e330338`.
   consent passed; OSC address controls evaluate without error; WebMIDI was an
   explicit environment skip because headless Chromium exposed no output port.
 - The pinned send surface (R-99) was evaluated against the bundled
-  `@strudel/web@1.3.0`: MIDI send controls and `oschost`/`oscport` are exported,
+  `@strudel/web@1.3.0`: MIDI send controls and `oschost` /`oscport` are
+  exported,
   `.osc()` is not, and its use fails with `osc is not a function`. The offline
   reference and user docs now label that distinction.
 
@@ -398,7 +404,8 @@ published on 2026-11-30 at release commit `e330338`.
   command and target; the install is opt-in, idempotent, and reports failures
   explicitly. It never runs from `setup()`, the runtime start path, evaluation,
   or the test gate. `:checkhealth strdl` now names the command when dependencies
-  are missing. See ADR-0056 and `docs/STRDL_INSTALL_RUNTIME_PLAN.md`.
+  are missing. See ADR-0056 and
+  `docs/archive/plans/STRDL_INSTALL_RUNTIME_PLAN.md`.
 
 ### Fixed
 
@@ -2014,7 +2021,8 @@ items are superseded by the image-only removal at the top of this section.
   pitch-class and spiral views, analyser text views for `_scope` /`_spectrum`,
   labels and colour mapping, and per-event source-range highlighting.
   `editor.runtime_visual` is on by default; `reduce_motion` freezes sweeps. See
-  ADR-0033, ADR-0034, and `docs/INLINE_ANIMATION_PLAN.md`. No new dependency or
+  ADR-0033, ADR-0034, and
+  `docs/archive/plans/INLINE_ANIMATION_PLAN.md`. No new dependency or
   image backend was added.
 - Inline look parity with the pinned Strudel REPL: helper-derived cycle/phase, a
   four-cycle keyboard-style `_pianoroll` / `_punchcard` grid, C2 pitch-wheel and
@@ -2023,7 +2031,8 @@ items are superseded by the image-only removal at the top of this section.
   ADR-0035 the hidden page calls the pinned Strudel painters through a bounded
   fake 2D context and emits an additive `visual_geometry` event; no pixels,
   visible browser, image backend, or new dependency is introduced, and the local
-  renderer remains the fallback. See `docs/INLINE_LOOK_PARITY_PLAN.md`; pixel
+  renderer remains the fallback. See
+  `docs/archive/plans/INLINE_LOOK_PARITY_PLAN.md`; pixel
   fidelity and canvas antialiasing remain non-goals.
 - Inline draw images now actually render. Helper stdout callbacks are fast
   events where `nvim_buf_is_valid` is forbidden; the runtime visual handler now
@@ -2061,7 +2070,7 @@ items are superseded by the image-only removal at the top of this section.
   pixels, and no pixel bytes enter `strdl/1`. A new plugin-specific `_animate`
   inline widget drives upstream `Pattern.animate` from the helper frame clock
   with a bounded native fallback. No new dependency or visible browser. See
-  `docs/REAL_CANVAS_INLINE_PLAN.md`.
+  `docs/archive/plans/REAL_CANVAS_INLINE_PLAN.md`.
 - Developer workflow: `make dev-session` opens an isolated interactive Neovim
   session with a local Hydra/draw demo, and `make install-runtime` is the opt-in
   install for helper dependencies and vendored Strudel/Hydra assets. Neither

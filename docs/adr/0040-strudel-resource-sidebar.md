@@ -3,7 +3,7 @@
 - **Status:** Accepted (2026-12-09). The `enable = false` default below was
   superseded by [ADR-0043](0043-tabbed-native-sidebar.md) on 2026-12-10; the
   sidebar is now enabled by default. Phases are tracked in
-  [`../STRDL_SIDEBAR_PLAN.md`](../STRDL_SIDEBAR_PLAN.md).
+  [`../STRDL_SIDEBAR_PLAN.md`](../archive/plans/STRDL_SIDEBAR_PLAN.md).
 - **Date:** 2026-12-09
 - **Decision needed:** whether to add a right-hand, Neovim-native sidebar that
   gathers reference, resources, and live-set status, and whether to build it
@@ -81,4 +81,4 @@ Surveyed options:
 - [ADR-0032](0032-strdl-editor-engine.md) — editor engine boundaries are not
   changed; the sidebar is a standalone UI like tutorial/dashboard.
 - [ADR-0039](0039-offline-strudel-reference-data.md) — data source.
-- [`../STRDL_SIDEBAR_PLAN.md`](../STRDL_SIDEBAR_PLAN.md) — phases.
+- [`../STRDL_SIDEBAR_PLAN.md`](../archive/plans/STRDL_SIDEBAR_PLAN.md) — phases.

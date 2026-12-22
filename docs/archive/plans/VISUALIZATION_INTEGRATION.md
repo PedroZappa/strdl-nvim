@@ -1313,10 +1313,10 @@ After updating the project documentation, report:
 - Recommended first implementation milestone.
 
 **Roadmap status:** this research specification is now mapped to
-[`ROADMAP.md`](ROADMAP.md) items R-65–R-71, with the phased implementation
+[`ROADMAP.md`](../../ROADMAP.md) items R-65–R-71, with the phased implementation
 plan in [`VISUALIZATION_ENGINE_PLAN.md`](VISUALIZATION_ENGINE_PLAN.md) and the
 pending architecture decision in
-[`adr/0042-layered-visualization-engine.md`](adr/0042-layered-visualization-engine.md).
+[`adr/0042-layered-visualization-engine.md`](../../adr/0042-layered-visualization-engine.md).
 No visualization engine code is authorized by this document alone.
 
 **Recommended first implementation milestone: Phase 0 — Upstream Research and

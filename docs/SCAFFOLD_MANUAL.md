@@ -96,7 +96,7 @@ given by `--results`. Every line carries:
 - `note` when supplied
 
 The log is the handoff back to the agent. The agent reads it, separates
-environment `skip`s from real `fail`s, and decides whether R-103's operator
+environment `skip` s from real `fail` s, and decides whether R-103's operator
 exit criteria are met. A failure or an unexplained skip keeps the item open.
 
 ## 7. Triage

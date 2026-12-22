@@ -1,14 +1,14 @@
 # ADR-0056: In-editor installation for hidden-runtime helper dependencies
 
 - **Status:** Accepted (2026-12-17). Authorizes the implementation plan in
-  [`STRDL_INSTALL_RUNTIME_PLAN.md`](../STRDL_INSTALL_RUNTIME_PLAN.md).
+  [`STRDL_INSTALL_RUNTIME_PLAN.md`](../archive/plans/STRDL_INSTALL_RUNTIME_PLAN.md).
 - **Date:** 2026-12-17
 - **Relates to:** [ADR-0006](0006-optional-node-helper.md) (optional Node
   helper), [ADR-0023](0023-opt-in-tooling-bootstrap.md) (opt-in tooling),
   [ADR-0024](0024-v1-api-stability.md) (API stability tiers),
   [ADR-0026](0026-privacy-and-security-boundaries.md) (privacy boundary),
   [`VERSIONING.md`](../VERSIONING.md),
-  [`STRDL_INSTALL_RUNTIME_PLAN.md`](../STRDL_INSTALL_RUNTIME_PLAN.md)
+  [`STRDL_INSTALL_RUNTIME_PLAN.md`](../archive/plans/STRDL_INSTALL_RUNTIME_PLAN.md)
 
 ## Context
 
@@ -90,7 +90,7 @@ parser in the user data prefix.
 
 ## Alternatives considered
 
-- **Fold the install into `:StrdlBootstrap`:** rejected. It would hide a
+- **Fold the install into `:StrdlBootstrap` :** rejected. It would hide a
   network operation and a destructive `npm ci` behind a command whose
   documented scope is the data-prefix LSP and parser, and would amend an
   accepted ADR without a separate decision.
@@ -99,7 +99,7 @@ parser in the user data prefix.
   boundary. It could only be offered as a default-off opt-in with its own ADR.
 - **Shell-only instructions:** rejected as insufficient convenience; the
   whole point of this change is an in-editor workflow.
-- **Vendor `node_modules`:** rejected for size, platform binaries, licensing,
+- **Vendor `node_modules` :** rejected for size, platform binaries, licensing,
   and supply-chain provenance; ADR-0023 already rejects bundling artifacts.
 - **Rely only on plugin-manager `build` / `run` hooks:** kept as the primary
   path for new installs, but it does not help existing installs or source

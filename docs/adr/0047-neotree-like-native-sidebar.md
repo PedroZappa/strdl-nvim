@@ -86,7 +86,8 @@ no new dependency); `<Tab>` remains the direct section-switch key.
 
 ## Acceptance criteria
 
-- ADR-0047, R-92, and [`../SIDEBAR_TREE_PLAN.md`](../SIDEBAR_TREE_PLAN.md)
+- ADR-0047, R-92, and
+  [`../SIDEBAR_TREE_PLAN.md`](../archive/plans/SIDEBAR_TREE_PLAN.md)
   exist before code is written; nothing is installed or downloaded.
 - Tree expansion persists across `R`; file selection opens without evaluation;
   all sections stay bounded.
@@ -102,4 +103,5 @@ no new dependency); `<Tab>` remains the direct section-switch key.
   source deferred.
 - [ADR-0043](0043-tabbed-native-sidebar.md) — tabbed sidebar, neo-tree source
   rejected without approval. This ADR does not reverse that rejection.
-- [`../SIDEBAR_TREE_PLAN.md`](../SIDEBAR_TREE_PLAN.md) — implementation phases.
+- [`../SIDEBAR_TREE_PLAN.md`](../archive/plans/SIDEBAR_TREE_PLAN.md) —
+  implementation phases.

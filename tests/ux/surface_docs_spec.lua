@@ -162,4 +162,60 @@ test.run('visual backend boundary is explicit with no fallback claims', function
     'SPEC.md records the operator-confirmed non-goal')
 end)
 
+--- Return whether a repository-relative file exists without leaking its handle.
+---@param rel string Path relative to the repository root.
+---@return boolean True when the file can be opened.
+---@private
+local function exists(rel)
+  local fh = io.open(root .. '/' .. rel, 'r')
+  if not fh then
+    return false
+  end
+  fh:close()
+  return true
+end
+
+--- Release status has one owner and historical plans are physically separated.
+test.run('release status owner and historical plan separation stay consistent', function()
+  local release = read('docs/RELEASE.md')
+  local status = release:match('%*%*Status:%*%* ([^\n]+)') or ''
+  local current = status:match('(v%d+%.%d+%.%d+)')
+  test.ok(current ~= nil, 'RELEASE.md status line names the current release')
+
+  for _, path in ipairs({ 'README.md', 'docs/VERSIONING.md', 'doc/strdl.txt' }) do
+    local text = read(path)
+    test.ok(text:find('RELEASE.md', 1, true) ~= nil,
+      path .. ' points to the single release-status owner')
+    test.eq(text:find('is the current release', 1, true), nil,
+      path .. ' does not claim a competing current release')
+    test.eq(text:find('is the current published', 1, true), nil,
+      path .. ' does not claim a competing published release')
+  end
+  local help = read('doc/strdl.txt')
+  local published = help:match('(v%d+%.%d+%.%d+) is published')
+  if published then
+    test.eq(published, current, 'Vim help publication evidence matches RELEASE.md')
+  end
+
+  local plans = {
+    'BACKEND_CAPABILITIES', 'IMAGE_ONLY_VISUAL_PLAN', 'INLINE_ANIMATION_PLAN',
+    'INLINE_LOOK_PARITY_PLAN', 'JS_TYPED_ANNOTATIONS_PLAN',
+    'LUA_TYPED_ANNOTATIONS_PLAN', 'NATIVE_IMAGE_BACKEND_PLAN',
+    'REAL_CANVAS_INLINE_PLAN', 'SIDEBAR_TABS_PLAN', 'SIDEBAR_TREE_PLAN',
+    'STRDL_INSTALL_RUNTIME_PLAN', 'STRDL_SIDEBAR_PLAN',
+    'STRUDEL_1_4_0_PIN_STUDY', 'STRUDEL_REFERENCE_PLAN',
+    'VISUAL_ENGINE_PHASE0', 'VISUALIZATION_ENGINE_PLAN',
+    'VISUALIZATION_INTEGRATION',
+  }
+  for _, name in ipairs(plans) do
+    test.eq(exists('docs/' .. name .. '.md'), false,
+      name .. ' is not at docs/ root')
+    test.eq(exists('docs/archive/plans/' .. name .. '.md'), true,
+      name .. ' lives under docs/archive/plans/')
+  end
+  local index = read('docs/README.md')
+  test.ok(index:find('archive/plans/', 1, true) ~= nil,
+    'docs/README.md indexes the historical plans directory')
+end)
+
 test.finish()

@@ -7,7 +7,7 @@
   [ADR-0044](0044-native-image-backend.md),
   [ADR-0057](0057-hydra-inline-visual-source.md),
   [ADR-0058](0058-visual-frame-transport-and-image-lifecycle.md),
-  [`VISUAL_ENGINE_PHASE0.md`](../VISUAL_ENGINE_PHASE0.md),
+  [`VISUAL_ENGINE_PHASE0.md`](../archive/plans/VISUAL_ENGINE_PHASE0.md),
   [`PLUGIN_SKELETON.md`](../PLUGIN_SKELETON.md).
 
 ## Context
@@ -61,9 +61,9 @@ source that is already controlled by the helper.
 - **Add new top-level start/stop/restart commands** — rejected: the existing
   toggle and session-level controls already cover the lifecycle; extra
   commands would need their own ADR-0024 classification and command docs.
-- **Make `renderer`/backend configurable** — rejected by ADR-0044: a single
+- **Make `renderer` /backend configurable** — rejected by ADR-0044: a single
   backend keeps the contract auditable and avoids a fallback chain.
-- **Expose `position`/z-index configuration** — rejected: `vim.ui.img` has no
+- **Expose `position` /z-index configuration** — rejected: `vim.ui.img` has no
   buffer-relative positioning and its z-index semantics are unsettled upstream.
 
 ## Consequences

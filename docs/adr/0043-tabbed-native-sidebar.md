@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (2026-12-10). Amends the section/navigation contract of
   [ADR-0040](0040-strudel-resource-sidebar.md); phases are tracked in
-  [`../SIDEBAR_TABS_PLAN.md`](../SIDEBAR_TABS_PLAN.md).
+  [`../SIDEBAR_TABS_PLAN.md`](../archive/plans/SIDEBAR_TABS_PLAN.md).
 - **Date:** 2026-12-10.
 - **Decision needed:** whether the sidebar should become a neo-tree-like tabbed
   surface with patterns, sounds, reference, console, and settings sections, how
@@ -245,4 +245,5 @@ list above; the other decisions in this ADR remain in force.
 - [ADR-0031](0031-network-sample-maps.md) — network sample maps remain
   out of scope for the sounds section.
 - [ADR-0024](0024-v1-api-stability.md) — additive API/config keys.
-- [`../SIDEBAR_TABS_PLAN.md`](../SIDEBAR_TABS_PLAN.md) — implementation phases.
+- [`../SIDEBAR_TABS_PLAN.md`](../archive/plans/SIDEBAR_TABS_PLAN.md) —
+  implementation phases.

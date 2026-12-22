@@ -98,7 +98,8 @@ a later version if its walk or decision is not recorded in time.
 R-107's contract is owned by
 [ADR-0056](adr/0056-in-editor-runtime-dependency-install.md) and its phased
 design by
-[`STRDL_INSTALL_RUNTIME_PLAN.md`](STRDL_INSTALL_RUNTIME_PLAN.md). ADR-0056 was
+[`STRDL_INSTALL_RUNTIME_PLAN.md`](archive/plans/STRDL_INSTALL_RUNTIME_PLAN.md).
+ADR-0056 was
 Accepted on 2026-12-17; implementation is authorized under that plan. R-102
 and R-103 are planned for `v1.2.0` by operator decision on 2026-12-18: R-102's
 agent work is complete and only its buffer walk remains; R-103 implementation

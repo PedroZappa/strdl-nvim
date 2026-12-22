@@ -6,7 +6,7 @@
 - **Relates to:** [ADR-0023](0023-opt-in-tooling-bootstrap.md) (opt-in tooling),
   [ADR-0026](0026-privacy-and-security-boundaries.md) (no telemetry),
   [ADR-0050](0050-typed-lua-tooling.md) (Lua equivalent),
-  [`JS_TYPED_ANNOTATIONS_PLAN.md`](../JS_TYPED_ANNOTATIONS_PLAN.md),
+  [`JS_TYPED_ANNOTATIONS_PLAN.md`](../archive/plans/JS_TYPED_ANNOTATIONS_PLAN.md),
   [`DOCUMENTATION_STYLE.md`](../DOCUMENTATION_STYLE.md)
 
 ## Context

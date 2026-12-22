@@ -8,7 +8,8 @@
 
 ## Context
 
-`docs/INLINE_LOOK_PARITY_PLAN.md` records the pinned REPL's visual contract from
+`docs/archive/plans/INLINE_LOOK_PARITY_PLAN.md` records the pinned REPL's visual
+contract from
 the vendored `@strudel/repl@1.3.0`, `@strudel/draw@1.2.6`, and
 `@strudel/web@1.3.0` bundles. R-55 implemented a faithful native grid by
 re-stating the pianoroll formulas in `lua/strdl/visual/animation.lua`. R-57/R-58
@@ -104,4 +105,5 @@ Implementation constraints:
   budgets.
 - [ADR-0033](0033-inline-visual-parity-contract.md) — native-text baseline.
 - [ADR-0034](0034-scope-and-spectrum-inline-feasibility.md) — analyser feed.
-- [`../INLINE_LOOK_PARITY_PLAN.md`](../INLINE_LOOK_PARITY_PLAN.md) — Stage 2.
+- [`../INLINE_LOOK_PARITY_PLAN.md`](../archive/plans/INLINE_LOOK_PARITY_PLAN.md)
+  — Stage 2.

@@ -4,7 +4,7 @@
 - **Date:** 2026-12-16
 - **Relates to:** [ADR-0023](0023-opt-in-tooling-bootstrap.md) (opt-in tooling),
   [ADR-0026](0026-privacy-and-security-boundaries.md) (no telemetry),
-  [`LUA_TYPED_ANNOTATIONS_PLAN.md`](../LUA_TYPED_ANNOTATIONS_PLAN.md),
+  [`LUA_TYPED_ANNOTATIONS_PLAN.md`](../archive/plans/LUA_TYPED_ANNOTATIONS_PLAN.md),
   [`DOCUMENTATION_STYLE.md`](../DOCUMENTATION_STYLE.md)
 
 ## Context

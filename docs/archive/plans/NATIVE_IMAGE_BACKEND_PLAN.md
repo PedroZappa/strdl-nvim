@@ -5,8 +5,9 @@
 > Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
 **Owner:**
-[R-85 (archived)](archive/ROADMAP-2026-12-17.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
-and [ADR-0044](adr/0044-native-image-backend.md). This document owns the phases,
+[R-85 (archived)](../../archive/ROADMAP-2026-12-17.md#r-85--make-vimuiimg-the-first-class-inline-visual-backend)
+and [ADR-0044](../../adr/0044-native-image-backend.md). This document owns the
+phases,
 dependencies and exit criteria; `ROADMAP.md` owns the priority and status.
 
 **Status (2026-12-10):** All six phases (0–5) are complete. Neovim 0.13.0 is

@@ -46,7 +46,8 @@ files (`scripts/check-doc-comments.mjs`).
 `tests/helper/doc-comments.test.mjs` gates the new rules with inline fixtures
 that are accepted by the structural check and rejected by the typed check. The
 dialect and type vocabulary are owned by `docs/DOCUMENTATION_STYLE.md`; the
-phases and exit criteria are in `docs/LUA_TYPED_ANNOTATIONS_PLAN.md`.
+phases and exit criteria are in
+`docs/archive/plans/LUA_TYPED_ANNOTATIONS_PLAN.md`.
 
 A headless type checker is not part of any gate.
 [ADR-0050](adr/0050-typed-lua-tooling.md)
@@ -75,7 +76,7 @@ anonymous callbacks passed inline remain exempt.
 failures-first fixtures. The annotation sweep normalised `*` to `unknown`,
 `Function` /`function` to the `Callable` alias declared in
 `types/js-strdl.d.ts`, and `Object<K,V>` to `Record<K,V>`; see
-`docs/JS_TYPED_ANNOTATIONS_PLAN.md`.
+`docs/archive/plans/JS_TYPED_ANNOTATIONS_PLAN.md`.
 
 `jsconfig.json` runs TypeScript in check-only JS mode with `strict`,
 `allowJs`, `checkJs` and `noEmit`. After four annotation waves the strict
@@ -2750,12 +2751,14 @@ server, network, visible window, or telemetry was involved.
 Current-state documents were reconciled with ADR-0044 (the `vim.ui.img`
 backend) and the archived R-21: `SPEC.md`, `docs/COMMANDS.md`,
 `docs/LOCAL_DEVELOPMENT.md`, `docs/RELEASE.md`, `docs/adr/README.md`,
-`docs/BACKEND_CAPABILITIES.md`, and `docs/VISUALIZATION_ENGINE_PLAN.md`.
+`docs/archive/plans/BACKEND_CAPABILITIES.md`, and
+`docs/archive/plans/VISUALIZATION_ENGINE_PLAN.md`.
 A second pass cleared stale `Proposed` wording from the implemented
 `docs/PLUGIN_SKELETON.md`, completed plan headers (`STRUDEL_REFERENCE_PLAN.md`,
 `IMAGE_ONLY_VISUAL_PLAN.md`, `SIDEBAR_TREE_PLAN.md`), and ADR-0042; it also
 marked `REAL_CANVAS_INLINE_PLAN.md` historical and recorded the ADR-0029 pin
-supersession. `docs/STRDL_SIDEBAR_PLAN.md` already carried the historical
+supersession. `docs/archive/plans/STRDL_SIDEBAR_PLAN.md` already carried the
+historical
 header. A new guard in `tests/unit/release_spec.lua` asserts that current-state
 docs name `vim.ui.img`, carry no retired `image.nvim` renderer claims, stale
 R-21 pointer, or `Proposed` headers for completed work, and that the ADR index
@@ -2975,11 +2978,11 @@ the explicit buffer argument. `NO_COLOR=1 make check` is 883/883 with width and
 whitespace clean.
 
 An instrumented headless session reproduced the exact failure and identified
-two stacked causes. First, `api.hush`'s runtime callback runs in a fast event:
+two stacked causes. First, `api.hush` 's runtime callback runs in a fast event:
 `vim.api.nvim_get_current_buf()` raised `E5560` and the surrounding `pcall`
 swallowed it, so `source_highlight.clear()` was never called. Second, the
 helper's `normalizePatternPayload` stripped the `playing` field, so
-`source_highlight.ingest`'s `playing == false` clear branch could never fire
+`source_highlight.ingest` 's `playing == false` clear branch could never fire
 and post-hush batches re-applied the mark at ~12 fps. `:StrdlQuit` worked only
 because it clears synchronously from the main loop.
 
@@ -3088,7 +3091,7 @@ added. Documentation was updated in `COMMANDS.md`, `USER_MANUAL.md`,
 The pinned `@strudel/web@1.3.0` bundle exports MIDI send controls (`midi`,
 `midiport`, `midichan`, `midicmd`, `control`, `ccn`, `ccv`, `nrpnn`, `nrpv`,
 `progNum`, `sysex`, `midibend`, `miditouch`) and the OSC address controls
-`oschost`/`oscport`. It does not export `.osc()`. A real helper evaluation of
+`oschost` /`oscport`. It does not export `.osc()`. A real helper evaluation of
 `note('c4').oschost('127.0.0.1').oscport(57120).osc()` failed with
 `{"code":"eval_error","message":"...osc is not a function","retryable":false}`.
 
@@ -3175,7 +3178,7 @@ recorded 5 pass, 2 fail, 3 note. Triage on 2026-12-18:
   in a later `S011` note. The `S020` note and the follow-up report that extmarks
   flicker instead of lasting a note's full duration are recorded as unresolved
   observations, not failures. Source inspection found the hidden page emits a
-  four-cycle event window (`cycle - 2` .. `cycle + 2`) and Lua caches one batch,
+  four-cycle event window (`cycle - 2`.. `cycle + 2`) and Lua caches one batch,
   interpolating the playhead at 30 fps from an estimated `cps`; a long `arrange`
   timeline and sparse batches are a plausible cause. A headless helper run
   produced one batch because capture pauses when the stream is hidden, so this
@@ -3223,7 +3226,7 @@ Diagnosis: every wizard case launches a fresh Neovim through
 auto-starts the runtime at `VimEnter`; the session-only device picked in I007
 therefore did not carry into I008, so audio used the system output. The
 operator re-ran I008 in isolation with the device set before a
-`:StrdlQuit`/`:StrdlStart` reconnect and recorded `pass` in
+`:StrdlQuit` /`:StrdlStart` reconnect and recorded `pass` in
 `tests/fixtures/external-io-manual/results/2026-12-20T12-00-00Z-I008.jsonl`.
 That is the required I008 pass into a DAW or virtual sink; R-96 is complete.
 The local machine needed `CHROMIUM_PATH` pointed at the installed Google Chrome
@@ -3255,12 +3258,12 @@ and its record was archived in
 ## R-101 other live-coding sources evaluation (2026-12-19)
 
 `USER_MANUAL.md` section 10.4 records the source-by-source evidence table for
-OSC, MQTT, gamepad, motion, `mouseX`/`mouseY`, Kabelsalat `cc`/`clockdiv` and
+OSC, MQTT, gamepad, motion, `mouseX` /`mouseY`, Kabelsalat `cc` /`clockdiv` and
 MIDI clock/transport at the pinned versions. OSC receive and MQTT receive are
 not upstream Strudel features; adding either would be a new bridge, not a
 config toggle. Gamepad, motion, MQTT and OSC packages are not pinned
-dependencies. Kabelsalat `cc`/`clockdiv` are DSL ugens inside `K(...)`, with no
-`bpm` API; Strudel tempo is `setcpm`/`cpm`. MIDI clock/transport is `midicmd`
+dependencies. Kabelsalat `cc` /`clockdiv` are DSL ugens inside `K(...)`, with no
+`bpm` API; Strudel tempo is `setcpm` /`cpm`. MIDI clock/transport is `midicmd`
 send-only, with no slave mode.
 
 `tests/unit/release_spec.lua` guards the documented catalog and the offline
@@ -3452,7 +3455,7 @@ independently observe the terminal and does not claim these cases as verified
 either way.
 
 The probe now reports `native_img.status()` outcomes so a focused rerun can
-distinguish `offscreen`, `set_failed`, `suspended` and `placed`-but-invisible.
+distinguish `offscreen`, `set_failed`, `suspended` and `placed` -but-invisible.
 A Neovim case must be rerun with its capture prerequisite in the same walk, for
 example `node scripts/hydra-visual-manual.mjs --only H001,H004 --run`, because
 each walk uses a fresh work directory for the real PNG manifest.
@@ -3555,7 +3558,7 @@ R-95 closed on 2026-12-21 with these additional checks:
 ## R-109 LSP fact discoverability (2026-12-21)
 
 ADR-0039 was amended to record LSP-sourced reference entries. The generator
-appends `initHydra`, `clearHydra`, `H`, `o0`–`o3`, `setCps` and `s_polymeter`
+appends `initHydra`, `clearHydra`, `H`, `o0` –`o3`, `setCps` and `s_polymeter`
 from the pinned `strudel-lsp-server@1.5.0` fact documents, with descriptions
 copied verbatim and an upstream source recorded in each entry. `_scope` and
 `_spectrum` were already present as curated Visual entries and were not
@@ -3607,7 +3610,8 @@ across 62 specs with docs, types and width gates clean.
 
 ## R-113 Strudel 1.4.0 pin study (2026-12-21)
 
-`docs/STRUDEL_1_4_0_PIN_STUDY.md` records registry metadata fetched on
+`docs/archive/plans/STRUDEL_1_4_0_PIN_STUDY.md` records registry metadata
+fetched on
 2026-12-21 for the published 1.4.0 package set, the verified dependency delta,
 an impact matrix and explicit `unverified` markers where no primary release
 notes were retrievable. ADR-0063 records the accepted decision to keep the
@@ -3619,7 +3623,7 @@ or installed anything; the study's registry reads were research-only.
 ## R-115 opt-in MCP intelligence client (2026-12-21)
 
 ADR-0064 accepts a default-off, read-only client for the sibling
-`strudel-mcp` stdio server. `editor.mcp = { enable = false, command = false,
+`strudel-mcp` stdio server. `editor.mcp = {enable = false, command = false,
 timeout_ms = 5000 }` adds no config version, protocol constant, dependency or
 pin. `strdl.mcp.setup()` records settings only; the first `lookup` or `inspect`
 call lazily spawns the configured binary, performs a JSON-RPC 2.0
@@ -3692,7 +3696,7 @@ and a headless probe with a waiting event loop completed the same lookup
 successfully; M003 was later confirmed by an operator with the real binary.
 
 The operator later captured the exact failure: a literal placeholder path
-`/actual/path/to/strudel-mcp` was used, and Neovim raised `E475 ... not
+`/actual/path/to/strudel-mcp` was used, and Neovim raised `E475... not
 executable`, which `jobstart` propagated as an uncaught Lua error. `start()` now
 wraps `jobstart` in `pcall` and reports `mcp_unavailable` with the underlying
 message; a regression case injects a throwing `jobstart`. The wizard also
@@ -3795,12 +3799,12 @@ Confirmed defects fixed include real `userdata` Tree-sitter node handling in
 `node_range` / `parse_ok`, 1-based visual mark rows and UTF-8 selection
 boundaries, adjacent-line range extraction, statement-level node climbing,
 multi-line definition and import composition, grammar-valid `--` comments and
-regex literals, `import`/`export` preamble parity for widget capture,
+regex literals, `import` /`export` preamble parity for widget capture,
 comment/template/block-comment scanning in `logical-source.mjs`, comment-aware
 editor and widget scanners, UTF-16 ↔ byte conversions for LSP hover/diagnostics
 and source-map rows, template literal highlighting, and 16 curated
 mini-notation reference entries. Labelled `$:` evaluation is handled by the
-integration branch's `pattern-combiner.mjs` and `@strudel/repl`-before-web
+integration branch's `pattern-combiner.mjs` and `@strudel/repl` -before-web
 import order, preserving Strudel's own `.p(label)` registration.
 
 Remaining external limitations, documented in `docs/USER_MANUAL.md` §5.1:
@@ -3815,7 +3819,7 @@ After explicit operator approval, `make helper-refresh` installed exact
 `@strudel/hydra@1.3.0` pins while retaining `hydra-synth@1.4.0` and
 `@strudel/reference@1.2.2`. Transitive `@strudel/core@1.3.0`,
 `@strudel/pattern@1.3.0` and `fraction.js@5.3.4` (MIT) are vendored locally
-for the browser import map. The hidden page bridges upstream `_`-prefixed
+for the browser import map. The hidden page bridges upstream `_` -prefixed
 widget methods onto the active Pattern class and protects the tagged
 `initHydra` wrapper via a non-writable getter.
 
@@ -3850,7 +3854,7 @@ locally via the opt-in path and validated:
 - `STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh`: PASS (ABI 15, pinned
   parser `2.2.1`, both official queries parse, 14 highlight captures active).
 - Direct parser comparison: `note("c(3, -8)").dec(0.5)` now parses without
-  ERROR on `2.2.1`; `c!`/`c!!`, `%`, `??`, `?.` and non-ASCII identifiers
+  ERROR on `2.2.1`; `c!` /`c!!`, `%`, `??`, `?.` and non-ASCII identifiers
   remain known gaps tolerated by `lua/strdl/eval.lua`.
 - `git diff --check`: clean.
 
@@ -3933,7 +3937,7 @@ that fail before the fix:
 
 - Consent: helper `evaluate` requires explicit boolean `meta.autostart`; the
   hidden page defaults to `false`; `export.wav` resumes audio only with consent.
-- Export confinement: `visual.snapshot` routes through `export.png`'s enable
+- Export confinement: `visual.snapshot` routes through `export.png` 's enable
   gate and symlink-aware path check; `realpathWithMissing` now follows dangling
   symlinks (R-128 records health-report redaction and ADR wording follow-ups).
 - Temp frames: `runtime-helper/tmp_png.mjs` writes UUID `O_EXCL` `0600` files,
@@ -3976,7 +3980,7 @@ the autocmd is removed on `LspDetach` / buffer unload.
   `tests/helper/menu.test.mjs` index assertions were updated); `NO_COLOR=1
   ./tests/run.sh tests/unit/lsp_spec.lua` subsequently passed 359/359 checks,
   and the operator confirmed all tests pass. All 9 cases are therefore verified.
-- Health reports `autotrigger`/`identifier_trigger` plus completion-engine
+- Health reports `autotrigger` /`identifier_trigger` plus completion-engine
   conflicts; `docs/COMPLETION_MANUAL.md` owns the human procedure.
 
 ## Curated LSP diagnostic defaults (R-117, 2026-12-22)
@@ -4038,7 +4042,7 @@ GIF/video export remains deferred.
 ## External input boundary confirmation (R-121, 2026-12-22)
 
 Inspection of the pinned vendored bundles confirmed that upstream exposes
-`audioin()` (`@strudel/web`) and `midin`/`midikeys` (`@strudel/repl`), but they
+`audioin()` (`@strudel/web`) and `midin` /`midikeys` (`@strudel/repl`), but they
 depend on fixed `getUserMedia({ audio: true })` /
 `enableWebMidi({ sysex: true })` calls with no device selection, per-session
 capture consent or listener cleanup.
@@ -4057,7 +4061,7 @@ Operator decision: confirm shared-clock / phase-locked multi-session playback
 as a non-goal and retire the unwired `lua/strdl/sync.lua` prototype and
 `tests/unit/sync_spec.lua`. Named sessions (`lua/strdl/session.lua`) and opt-in
 `session.persist` (`lua/strdl/persistence.lua`) remain the supported
-multi-buffer story; no `strdl/1` `sync_group`/`sync_role`/`clock` fields were
+multi-buffer story; no `strdl/1` `sync_group` /`sync_role`/`clock` fields were
 added. `SPEC.md` §2, ADR-0037, `docs/adr/README.md`, `doc/strdl.txt`,
 `docs/PLUGIN_SKELETON.md`, and `USER_MANUAL.md` §7.1 reflect the decision.
 
@@ -4103,3 +4107,18 @@ state. No sample files are vendored (ADR-0031 unchanged).
   `tests/workspace/sample_network_spec.lua` and static hidden-page guards.
 - `make real-sample-network` (opt-in, `STRDL_REAL_SAMPLE_NETWORK=1`): PASS —
   7 URLs and startup notice by default; 0 URLs and `sample_maps=0` offline.
+
+## Documentation surface consolidation (R-125, 2026-12-22)
+
+Moved 17 historical implementation plans, capability studies and pin studies
+from `docs/` to `docs/archive/plans/`, updated every relative and `docs/...`
+reference across ADRs, archives, manuals, Makefile and specs, and simplified
+[`docs/README.md`](README.md) to point at the plans directory. A deterministic
+drift check in `tests/ux/surface_docs_spec.lua` verifies:
+`docs/RELEASE.md` is the sole current-release status owner; README, VERSIONING
+and Vim help point to it without competing claims; Vim help publication
+evidence matches `RELEASE.md`; and all 17 plans live under
+`docs/archive/plans/` with none left at `docs/` root.
+
+- `NO_COLOR=1 make verify`: 1021 passed, 0 failed (67 specs), including
+  80-column Markdown width after link reflow.

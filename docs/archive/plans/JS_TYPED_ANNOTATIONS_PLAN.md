@@ -286,11 +286,12 @@ the new gate; CI matrix green on Linux and macOS with Node 24.
    locally for now?
 3. Target strict `tsc` as the eventual required gate, or gate only the
    non-strict subset and keep strict advisory?
-4. Accept `docs/JS_TYPED_ANNOTATIONS_PLAN.md`, roadmap item R-105 and a new
+4. Accept `docs/archive/plans/JS_TYPED_ANNOTATIONS_PLAN.md`, roadmap item
+   R-105 and a new
    ADR for JS type tooling as the recorded direction?
 
 All four were approved on 2026-12-17. The accepted tooling decision is
-[ADR-0054](adr/0054-typed-js-tooling.md) and the roadmap item is R-105.
+[ADR-0054](../../adr/0054-typed-js-tooling.md) and the roadmap item is R-105.
 
 ### Recorded for phases 0–3 (2026-12-17)
 

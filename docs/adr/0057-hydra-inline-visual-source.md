@@ -8,7 +8,7 @@
   [ADR-0041](0041-image-only-inline-visuals.md) (image-only boundary),
   [ADR-0044](0044-native-image-backend.md) (`vim.ui.img` renderer),
   [ADR-0024](0024-v1-api-stability.md) (stable surface),
-  [`VISUAL_ENGINE_PHASE0.md`](../VISUAL_ENGINE_PHASE0.md),
+  [`VISUAL_ENGINE_PHASE0.md`](../archive/plans/VISUAL_ENGINE_PHASE0.md),
   [`ROADMAP.md`](../ROADMAP.md) R-95.
 
 ## Context

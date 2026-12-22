@@ -4,9 +4,10 @@
 > **Historical record — do not use for current pins or active ownership.**
 > Current state lives in `SPEC.md`, `RELEASE.md` and `ROADMAP.md`.
 
-**Owner:** R-62 in [`ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md);
+**Owner:** R-62 in
+[`ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md);
 design authority
-[ADR-0039](adr/0039-offline-strudel-reference-data.md). **Historical
+[ADR-0039](../../adr/0039-offline-strudel-reference-data.md). **Historical
 implementation plan; all phases completed 2026-12-09 and amended 2026-12-13.**
 No package is installed by `setup()` or the test gate.
 
@@ -15,15 +16,16 @@ to Neovim as opt-in, offline context for hover, without changing the hidden
 runtime, the `strdl/1` protocol, or the LSP contract.
 
 **Completed 2026-12-09:** all phases passed their exit criteria; verification
-commands and results are in [`TEST_PLAN.md`](TEST_PLAN.md), and the archived
+commands and results are in [`TEST_PLAN.md`](../../TEST_PLAN.md), and the
+archived
 roadmap record is in
-[`archive/ROADMAP-2026-12-09.md`](archive/ROADMAP-2026-12-09.md).
+[`archive/ROADMAP-2026-12-09.md`](../../archive/ROADMAP-2026-12-09.md).
 
 **Amended 2026-12-13:** the user approved refreshing the generated dataset to
 v2 from the newer Strudel REPL docs so hover shows tags, argument types, return
 types and all documented examples. This phase is historical implementation
 record, not a proposed next phase; see the ADR-0039 amendment and
-[`TEST_PLAN.md`](TEST_PLAN.md) for evidence.
+[`TEST_PLAN.md`](../../TEST_PLAN.md) for evidence.
 
 **Non-goals:** no second hover engine replacing LSP, no network access, no
 browser-side lookup, no CodeMirror- or superdirt-only entries, no `vim.ui.img`

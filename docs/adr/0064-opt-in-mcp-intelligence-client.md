@@ -53,7 +53,7 @@ copied across the boundary.
   stable, provenance-tagged feature depend on an external binary (ADR-0039).
 - **Include validate, diagnostics, explain and format now** — rejected: these
   overlap the pinned LSP and the formatter would need a buffer-write gate.
-- **Spawn during `setup()`** — rejected: it breaks the side-effect-free setup
+- **Spawn during `setup()` ** — rejected: it breaks the side-effect-free setup
   contract and would start a process for users who never call MCP tools.
 
 ## Consequences
