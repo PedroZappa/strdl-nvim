@@ -3995,3 +3995,15 @@ handed off separately in `/tmp/opencode/upstream-patches/`.
 - `NO_COLOR=1 make verify`: 1016 passed, 0 failed (65 specs), including new
   `tests/unit/lsp_spec.lua` cases for default/override severity, handler
   presence, exact snippet drops and retained diagnostics.
+
+## First-set onboarding and health consistency (R-118, 2026-12-22)
+
+`lua/strdl/health.lua` now reports `'Visual mode: image-only inline; no text
+fallback; opt-in Hydra background (ADR-0060)'`, and `doc/strdl.txt` clarifies
+the background presentation and teardown wording. `lua/strdl/dashboard.lua` and
+`lua/strdl/tutorial.lua` present a compact first-set checklist (installRuntime /
+bootstrap, checkhealth, `:StrdlGo`, Neovim 0.13+ Kitty visual prerequisite).
+
+- `NO_COLOR=1 make verify`: 1016 passed, 0 failed (65 specs), including new
+  description assertions in `tests/ux/onboarding_spec.lua` and health wording
+  assertions in `tests/unit/health_spec.lua`.

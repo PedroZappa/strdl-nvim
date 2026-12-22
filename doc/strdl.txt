@@ -700,7 +700,8 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
 - :StrdlVisual hydra starts the opt-in inline Hydra source.
   :StrdlVisual hydra background places a window-sized Hydra frame behind text
   with a negative z-index; it is off by default, needs a Kitty-protocol
-  terminal, and never opens a window or falls back to text. The API form is
+  terminal, and never opens a visible browser window or falls back to text.
+  The API form is
   strdl.set_visual_source({ source = 'hydra',
   presentation = 'background' }).
 - :StrdlVisualStop, :StrdlVisualSummary, and :StrdlVisualSnapshot are retired
@@ -710,8 +711,8 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
 - strdl.visual.status() reports { enable, backend, session, source,
   presentation, image } for the inline image path; strdl.set_visual(bool)
   sets the facade directly.
-- Inline images are cleared on stop, disconnect, :StrdlQuit, and VimLeavePre;
-  there are no managed windows or buffers to clean up.
+- Inline images and any Hydra background are cleared on stop, disconnect,
+  :StrdlQuit, and VimLeavePre; no draw/native or browser window is opened.
 - visual_image is delivered via provider callbacks, not user autocommands.
 
 REFERENCE ENTRIES                                       *strdl-visual-reference*

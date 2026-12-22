@@ -33,6 +33,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Security
 
+- Health, dashboard and tutorial now agree on visual presentation: health names
+  the opt-in Hydra background (ADR-0060) instead of claiming no visual windows,
+  and both `:Strdl` and `:StrdlTutorial` open with a compact first-set checklist
+  covering provisioning, health, consent and visual prerequisites (R-118).
 - Curated LSP diagnostic defaults downgrade `unknown-global` and
   `unknown-pattern-method` (strudel-lsp-server@1.7.0 catalog noise) to hints,
   and a client-scoped `publishDiagnostics` filter drops exact known

@@ -91,23 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-118 — First-set onboarding and health wording consistency
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** `:checkhealth strdl` still prints "no text fallback and no visual
-  windows" although ADR-0060 adds an opt-in Hydra background; the dashboard and
-  in-editor cheatsheet do not surface a compact first-set checklist with the
-  consent and visual prerequisites.
-- **Outcome:** Health, dashboard and tutorial agree on visual presentation and
-  guide a new user from install to first audible set and first inline frame.
-- **Depends on:** ADR-0060, ADR-0044; existing `:StrdlTutorial` and dashboard
-  specs.
-- **Exit criteria:** health wording updated, compact first-set guidance in the
-  dashboard or tutorial with description assertions in `tests/ux/`, and no
-  contradictions with `README.md` or `USER_MANUAL.md`.
-- **Evidence/owner:** `lua/strdl/health.lua`, `lua/strdl/dashboard.lua`,
-  `lua/strdl/tutorial.lua`, `tests/ux/onboarding_spec.lua`.
-
 #### R-119 — Visual accessibility and terminal fallback decision
 
 - [ ] **Status:** Proposed (P2, exploratory; requires operator decision).
@@ -375,10 +358,11 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116 and R-117, completed 2026-12-22, are in
-[`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md)
+R-116, R-117 and R-118, completed 2026-12-22, are in
+[`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md),
+[`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md).
+[`docs/archive/ROADMAP-2026-12-22-r118.md`](archive/ROADMAP-2026-12-22-r118.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item
