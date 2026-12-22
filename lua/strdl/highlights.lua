@@ -1,0 +1,68 @@
+--- Colorscheme-aware highlight definitions for strdl.nvim UI groups.
+--
+-- Every `Strdl*` editor UI group links to a standard Neovim highlight group
+-- instead of hardcoding RGB colors, so the sidebar, floats, picker and dashboard
+-- follow the active colorscheme. Definitions use `default = true` and skip
+-- groups the user or a colorscheme already defines. Canvas painter colors in
+-- `visualization/` are pattern data, not editor UI, and are unaffected.
+---@module 'strdl.highlights'
+
+local M = {}
+
+--- Map of plugin UI group names to standard Neovim highlight links.
+---@type table<string, table>
+M.GROUPS = {
+  StrdlGitModified = { link = 'DiagnosticWarn', bold = true },
+  StrdlGitAdded = { link = 'DiagnosticOk', bold = true },
+  StrdlGitUntracked = { link = 'DiagnosticInfo', bold = true },
+  StrdlHoverTitle = { link = 'Title', bold = true },
+  StrdlFloatComment = { link = 'Comment' },
+  StrdlFloatHeader = { link = 'Directory', bold = true },
+  StrdlFloatArgKey = { link = 'Identifier', bold = true },
+  StrdlFloatArgType = { link = 'Type', italic = true },
+  StrdlFloatTag = { link = 'Special', italic = true },
+  StrdlConsoleKey = { link = 'Identifier', bold = true },
+  StrdlConsoleSubKey = { link = 'Special' },
+  StrdlSidebarHeader = { link = 'Title', bold = true },
+  StrdlSidebarTab = { link = 'Title', bold = true, underline = true },
+  StrdlSidebarTabInactive = { link = 'Comment' },
+  StrdlSidebarFolder = { link = 'Directory' },
+  StrdlSidebarFilter = { link = 'WarningMsg' },
+  StrdlSidebarFold = { link = 'WarningMsg', bold = true, underline = true },
+  StrdlSidebarAction = { link = 'PmenuSel', bold = true },
+  StrdlSidebarReset = { link = 'ErrorMsg', bold = true },
+  StrdlSidebarFooter = { link = 'Comment' },
+  StrdlSidebarSeparator = { link = 'WinSeparator' },
+  StrdlPickerSelected = { link = 'PmenuSel', bold = true },
+  StrdlDashboardTitle = { link = 'Title', bold = true },
+  StrdlDashboardSection = { link = 'Directory', bold = true },
+  StrdlDashboardKey = { link = 'Identifier', bold = true },
+  StrdlDashboardValue = { link = 'Normal' },
+  StrdlDashboardGood = { link = 'DiagnosticOk' },
+  StrdlDashboardWarn = { link = 'DiagnosticWarn' },
+  StrdlDashboardBad = { link = 'DiagnosticError' },
+  StrdlDashboardOff = { link = 'Comment' },
+  StrdlDashboardCommand = { link = 'Function' },
+  StrdlDashboardNote = { link = 'Comment', italic = true },
+}
+
+--- Define plugin UI highlight groups as theme-linked defaults.
+--
+-- With no argument, defines every group in `M.GROUPS`; a list restricts the
+-- definition to those names. Existing user or colorscheme definitions are
+-- never overwritten.
+---@param names string[]|nil Optional subset of group names to define.
+---@return nil Nothing; the function acts through side effects.
+function M.ensure(names)
+  local wanted = names or vim.tbl_keys(M.GROUPS)
+  for _, name in ipairs(wanted) do
+    local spec = M.GROUPS[name]
+    if spec and vim.fn.hlexists(name) == 0 then
+      local hl = vim.deepcopy(spec)
+      hl.default = true
+      vim.api.nvim_set_hl(0, name, hl)
+    end
+  end
+end
+
+return M
