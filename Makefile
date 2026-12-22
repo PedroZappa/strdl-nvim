@@ -44,7 +44,7 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax shell-check md-width-check check verify health perf-advisory perf-scale \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
-	hydra-visual-manual mcp-manual label-eval-manual extmarks-wizard \
+	hydra-visual-manual mcp-manual label-eval-manual completion-wizard extmarks-wizard \
 	multi-call-wizard chord-audio-parity pianoroll-parity \
 	pitchwheel-parity real-scaffold scaffold-wizard source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
@@ -176,6 +176,7 @@ external-io-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARG
 hydra-visual-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 mcp-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 label-eval-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+completion-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 extmarks-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 multi-call-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 chord-audio-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)

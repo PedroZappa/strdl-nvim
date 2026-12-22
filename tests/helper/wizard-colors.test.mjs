@@ -43,6 +43,7 @@ const WIZARDS = [
   'pitchwheel-parity.mjs',
   'extmarks-wizard.mjs',
   'multi-call-wizard.mjs',
+  'completion-wizard.mjs',
 ];
 
 /**
