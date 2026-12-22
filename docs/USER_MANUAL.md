@@ -1304,6 +1304,19 @@ send-side MIDI controls plus the curated `midi` entry; `midin`, `midikeys`,
 the Kabelsalat MIDI ugens and `initMidi` are absent, and adding them requires an
 ADR-0039 provenance amendment before any generator or filter change.
 
+### 10.6 Local preview of exported PNG and WAV
+
+`:StrdlPreview [path]` (or `strdl.preview(path, callback)`) previews one
+exported file inside `runtime.io.export.dir` — a relative filename is resolved
+against that directory, and symlinks are resolved before containment checks.
+PNG previews open the exported image inline through the `vim.ui.img` backend
+only, in a read-only scratch buffer closed with `q` or `<Esc>`; there is no
+text fallback (R-119). WAV previews decode and play the bounded file through
+the hidden runtime's Web Audio context, so they require the same per-session
+audio consent as any other audio start (`autoplay_consent_required` otherwise)
+and never alter the Strudel pattern or scheduler. No file is written by preview
+and no new export gate is added; GIF/video export remains deferred.
+
 ---
 
 ## 11. Configuration

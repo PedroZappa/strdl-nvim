@@ -91,21 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-120 — Additional export formats and local preview
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** Only WAV, PNG and JSONL exports exist; SPEC F-31 notes GIF as a
-  future format, and exported frames/audio cannot be previewed in Neovim.
-- **Outcome:** Bounded, explicit opt-in GIF/video export and/or local preview
-  of exported PNG/WAV while preserving the export gates and no implicit writes.
-- **Depends on:** `runtime.io.export` gates, helper frame bounds, licensing of
-  any encoder dependency (AGENTS.md §6, §8).
-- **Exit criteria:** ADR if a new dependency is needed, deterministic gate and
-  opt-in real export checks, and updated `USER_MANUAL.md` §10 and
-  `doc/strdl.txt`.
-- **Evidence/owner:** [`SPEC.md`](../SPEC.md) F-31,
-  [`USER_MANUAL.md`](USER_MANUAL.md) §10, `runtime-helper/`.
-
 #### R-121 — External audio / MIDI / OSC input
 
 - [ ] **Status:** Proposed (P2, upstream-dependent).
@@ -342,13 +327,14 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116, R-117, R-118 and R-119, completed or closed by operator decision on
-2026-12-22, are in
+R-116 through R-120, completed or closed by operator decision on 2026-12-22,
+are in
 [`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md),
 [`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md),
-[`docs/archive/ROADMAP-2026-12-22-r118.md`](archive/ROADMAP-2026-12-22-r118.md)
+[`docs/archive/ROADMAP-2026-12-22-r118.md`](archive/ROADMAP-2026-12-22-r118.md),
+[`docs/archive/ROADMAP-2026-12-22-r119.md`](archive/ROADMAP-2026-12-22-r119.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r119.md`](archive/ROADMAP-2026-12-22-r119.md).
+[`docs/archive/ROADMAP-2026-12-22-r120.md`](archive/ROADMAP-2026-12-22-r120.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

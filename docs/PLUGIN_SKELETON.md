@@ -1187,6 +1187,7 @@ Methods:
 | `export.wav` | `{ path, session? }` | `{ path, bytes }` |
 | `export.png` | `{ path, source, window? }` | `{ path, bytes }` |
 | `export.events` | `{ path, session? }` | `{ path, count }` |
+| `audio.preview` | `{ path }` | `{ path, bytes, duration_ms? }` |
 | `osc.configure` | `{ enable?, host?, port? }` | `{ applied }` |
 | `midi.configure` | `{ enable? }` | `{ applied }` |
 | `status` | `{}` | `{ state, provider, session, engine, consent }` |
@@ -1654,6 +1655,9 @@ strdl.export.wav({ path?, session? }, callback)
 strdl.export.png({ path?, source?, window? }, callback)
 strdl.export.events({ path?, session? }, callback)
 
+-- Local preview of an exported PNG (vim.ui.img) or WAV (consent-gated).
+strdl.preview(path, callback)
+
 -- Opt-in external configuration; both default to disabled.
 strdl.export.configure_osc({ enable?, host?, port? }, callback)
 strdl.export.configure_midi({ enable? }, callback)
@@ -1661,8 +1665,10 @@ strdl.export.configure_midi({ enable? }, callback)
 
 The public facade exposes the same operations as `strdl.export_wav`,
 `strdl.export_png`, `strdl.export_events`, `strdl.configure_osc`, and
-`strdl.configure_midi`. The matching commands are `:StrdlExportWav [path]`,
+`strdl.configure_midi`, and `strdl.preview`. The matching commands are
+`:StrdlExportWav [path]`,
 `:StrdlExportPng [path]`, `:StrdlExportEvents [path]`,
+`:StrdlExportEvents [path]`, `:StrdlPreview [path]`,
 `:StrdlConfigureOsc on|off [host] [port]`, and `:StrdlConfigureMidi on|off`.
 
 - All export methods default to disabled (`runtime.io.export.wav/png/events =

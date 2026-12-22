@@ -7,6 +7,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Local preview of exported PNG and WAV files via `:StrdlPreview [path]` /
+  `strdl.preview(path)`: PNG uses `vim.ui.img` only (no text fallback), WAV
+  plays through the hidden runtime under per-session audio consent, and both
+  paths are confined to `runtime.io.export.dir` (R-120).
 - Built-in completion-on-typing without a third-party plugin:
   `lsp.completion.identifier_trigger = true` (default) triggers Neovim's LSP
   omnifunc on bare identifier prefixes of two or more characters outside

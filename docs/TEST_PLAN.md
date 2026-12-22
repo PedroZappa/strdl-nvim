@@ -4019,3 +4019,18 @@ effect on audio. `tests/ux/surface_docs_spec.lua` asserts this boundary across
 the surface docs.
 
 - `NO_COLOR=1 make verify`: 1017 passed, 0 failed (65 specs).
+
+## Local PNG/WAV preview (R-120, 2026-12-22)
+
+`:StrdlPreview [path]` / `strdl.preview` provides local preview of exported
+`.png` and `.wav` files without a new dependency or export gate. Lua and helper
+both enforce `runtime.io.export.dir` confinement including dangling symlinks
+(`lua/strdl/export.lua`, `runtime-helper/export.mjs` `resolveExportPath`). PNG
+preview uses `vim.ui.img` only (`lua/strdl/preview.lua`, R-119); WAV preview
+uses a consent-gated `audio.preview` control and the hidden page's
+`getAudioContext().decodeAudioData()` without touching pattern state.
+GIF/video export remains deferred.
+
+- `NO_COLOR=1 make verify`: 1020 passed, 0 failed (66 specs), including new
+  `tests/io/preview_spec.lua` and `audio.preview` cases in
+  `tests/helper/io.test.mjs`.
