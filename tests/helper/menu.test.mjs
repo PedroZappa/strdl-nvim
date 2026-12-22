@@ -77,7 +77,6 @@ export default [
         assert.ok(!new RegExp(`^${entry.id}:.*##`, 'm').test(MAKEFILE),
           `${entry.id} stays hidden from make help`);
       }
-      assert.equal(WIZARDS.find((entry) => entry.id === 'animate-parity')?.group, 'deferred');
     },
   },
   {
@@ -108,13 +107,13 @@ export default [
     name: 'resolve_entry accepts indexes, exact ids and unique id substrings',
     fn() {
       assert.equal(resolve_entry(WIZARDS, '1'), WIZARDS[0]);
-      assert.equal(resolve_entry(WIZARDS, '18'), WIZARDS[17]);
+      assert.equal(resolve_entry(WIZARDS, '17'), WIZARDS[16]);
       assert.equal(resolve_entry(WIZARDS, '  extmarks-wizard  '),
         WIZARDS.find((entry) => entry.id === 'extmarks-wizard'));
       assert.equal(resolve_entry(WIZARDS, 'SCOPE-PARITY'),
         WIZARDS.find((entry) => entry.id === 'scope-parity'));
       assert.equal(resolve_entry(WIZARDS, '0'), null);
-      assert.equal(resolve_entry(WIZARDS, '19'), null);
+      assert.equal(resolve_entry(WIZARDS, '18'), null);
       assert.equal(resolve_entry(WIZARDS, ''), null);
       assert.equal(resolve_entry(WIZARDS, 'parity'), null);
       assert.equal(resolve_entry(WIZARDS, 'missing'), null);
@@ -126,7 +125,6 @@ export default [
       const text = render_menu('wizards', WIZARDS);
       assert.ok(text.includes('== core =='));
       assert.ok(text.includes('== parity =='));
-      assert.ok(text.includes('== deferred =='));
       WIZARDS.forEach((entry, index) => {
         assert.ok(text.includes(`${String(index + 1).padStart(2)}) ${entry.id}`));
       });

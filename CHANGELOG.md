@@ -18,7 +18,15 @@ published on 2026-11-30 at release commit `e330338`.
   `Pattern.animate` from `@strudel/draw@1.3.0` with a monotonic millisecond
   clock and maps note haps to bars via its callback (ADR-0038 amendment).
   `make real-animate-lifecycle` now asserts 3 frames with 3 distinct hashes
-  plus cleanup on stop/quit; human parity verdicts remain operator-gated (R-91).
+  plus cleanup on stop/quit (R-91 closed, see
+  [`archive/ROADMAP-2026-12-22.md`](docs/archive/ROADMAP-2026-12-22.md)).
+
+### Removed
+
+- Removed the opt-in `make animate-parity` wizard, its spec, manual and
+  fixtures by operator decision: `_animate` is a plugin-only marker with no
+  upstream `@strudel/repl` method to compare against. The deterministic
+  option/lifecycle specs and `make real-animate-lifecycle` remain.
 
 ## [1.6.0] - 2026-12-22
 

@@ -3904,5 +3904,7 @@ change:
 - `make real-animate-lifecycle`: PASS — 3 frames, 3 distinct hashes; one shared
   `_animate:0` key for multiple markers; no frames after `stop_visual` or
   `quit`.
-- Human parity walk (`make animate-parity`) and operator verdicts remain
-  outstanding in R-91.
+- Operator decision (2026-12-22): `_animate` is plugin-only and has no upstream
+  REPL parity target, so the `make animate-parity` wizard was removed and R-91
+  was closed; see `docs/archive/ROADMAP-2026-12-22.md`. The agent-side
+  `make real-animate-lifecycle` check and deterministic specs remain.

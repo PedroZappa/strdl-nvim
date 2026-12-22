@@ -93,7 +93,10 @@ strings such as `c4`) to bars so `_animate` renders changing frames for ordinary
 patterns. `tests/integration/real_animate_lifecycle.mjs` hashes PNG bytes at
 emission time (the local PNG path is reused per frame) and now asserts distinct
 frames over a bounded window: 3 frames, 3 distinct hashes, with cleanup on
-stop/disconnect/quit. Human parity verdicts remain an operator-gated R-91 item.
+stop/disconnect/quit. On 2026-12-22 the operator closed R-91 and removed the
+`make animate-parity` wizard because `_animate` is plugin-only and has no
+upstream REPL method to compare against; see
+[`../archive/ROADMAP-2026-12-22.md`](../archive/ROADMAP-2026-12-22.md).
 
 ## Alternatives considered
 

@@ -41,7 +41,6 @@ const WIZARDS = [
   'spectrum-parity.mjs',
   'spiral-parity.mjs',
   'pitchwheel-parity.mjs',
-  'animate-parity.mjs',
   'extmarks-wizard.mjs',
   'multi-call-wizard.mjs',
 ];

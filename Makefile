@@ -47,7 +47,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
 	hydra-visual-manual mcp-manual label-eval-manual extmarks-wizard \
 	multi-call-wizard chord-audio-parity pianoroll-parity \
-	pitchwheel-parity animate-parity real-scaffold scaffold-wizard source-highlight-wizard \
+	pitchwheel-parity real-scaffold scaffold-wizard source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
 	visual-engine-baseline \
@@ -175,7 +175,6 @@ multi-call-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS
 chord-audio-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 pianoroll-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 pitchwheel-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
-animate-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 punchcard-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 scope-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 spectrum-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)

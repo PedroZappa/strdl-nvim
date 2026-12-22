@@ -17,7 +17,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CASES as animateCases } from '../../scripts/animate-parity.mjs';
 import { CASES as pianorollCases } from '../../scripts/pianoroll-parity.mjs';
 import { CASES as pitchwheelCases } from '../../scripts/pitchwheel-parity.mjs';
 import { CASES as punchcardCases } from '../../scripts/punchcard-parity.mjs';
@@ -102,7 +101,6 @@ export default [
         ['scope', scopeCases, 'S002-baseline'],
         ['spectrum', spectrumCases, 'X002-baseline'],
         ['spiral', spiralCases, 'S002-baseline'],
-        ['animate', animateCases, 'A002-baseline'],
         ['pianoroll', pianorollCases, 'P002-baseline'],
         ['punchcard', punchcardCases, 'C002-baseline'],
         ['pitchwheel', pitchwheelCases, 'N002-baseline'],
@@ -129,7 +127,6 @@ export default [
         'scripts/scope-parity.mjs',
         'scripts/spectrum-parity.mjs',
         'scripts/spiral-parity.mjs',
-        'scripts/animate-parity.mjs',
         'scripts/pianoroll-parity.mjs',
         'scripts/punchcard-parity.mjs',
         'scripts/pitchwheel-parity.mjs',

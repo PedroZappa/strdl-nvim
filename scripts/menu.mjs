@@ -139,9 +139,6 @@ export const WIZARDS = Object.freeze([
   makeEntry('spiral-parity', '_spiral parity', 'parity',
     'Progressive inline spiral parity walk',
     'node', ['scripts/spiral-parity.mjs', '--run']),
-  makeEntry('animate-parity', '_animate parity (deferred)', 'deferred',
-    'Held until upstream Pattern.animate is stable; not for v1.0.0',
-    'node', ['scripts/animate-parity.mjs', '--run']),
 ]);
 
 /**

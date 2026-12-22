@@ -48,8 +48,8 @@ These come from `SPEC.md` and the ADRs and apply to every item:
   gate; tooling provisioning is opt-in via `:StrdlBootstrap` (ADR-0023).
 - Hidden/headless runtime by default; audio consent is `false` or `'prompt'`
   plus an explicit per-session grant (ADR-0008, ADR-0012).
-- Published artifacts only: `strudel-lsp-server@1.6.0` and
-  `tree-sitter-strudel@2.1.1` (ADR-0065); no vendored grammar or parser binary.
+- Published artifacts only: `strudel-lsp-server@1.7.0` and
+  `tree-sitter-strudel@2.2.1` (ADR-0067); no vendored grammar or parser binary.
 - Conservative LSP capability gating; no dependence on post-v1 negotiated
   features (ADR-0007, ADR-0022, ADR-0049).
 - Linux and macOS first; Windows later/best-effort (ADR-0017).
@@ -60,45 +60,6 @@ These come from `SPEC.md` and the ADRs and apply to every item:
 These items are explicitly out of scope until an operator reopens them. Their
 problem, outcome, dependencies and exit criteria stay with the item so a future
 decision can pick them up without rediscovery.
-
-#### R-91 — Animate lifecycle parity and operator walk
-
-- [ ] **Status:** In progress (P2). Upstream `Pattern.animate` is now fully
-  implemented in `@strudel/draw@1.3.0` (ADR-0066). The hidden page drives it
-  with a monotonic millisecond clock and a note-to-bar callback, so
-  `make real-animate-lifecycle` now records changing frames (3 frames, 3
-  distinct hashes) plus cleanup on stop/disconnect/quit (ADR-0038 amendment).
-  Human parity verdicts from `make animate-parity` remain outstanding.
-- **Problem:** `_animate` is plugin-specific and currently verified by a single
-  real-inline frame plus generic detection. There is no operator walk for
-  animation over time, edits, stop/disconnect cleanup, or several animated
-  widgets in one buffer, and no systematic option checks.
-- **Outcome:** documented animation contract and operator-grade evidence that
-  frames change over time, stay anchored, and are cleaned up without ghosts.
-- **Depends on:** R-86; ADR-0041, ADR-0044; archived animate shim evidence.
-- **Exit criteria:**
-  - A deterministic spec covers helper parsing and lifecycle guards; a
-    progressive operator wizard covers baseline, options, multiple widgets,
-    edit/lifecycle, and stress.
-  - An opt-in real check records frame changes over a bounded window, one frame
-    per call, and cleanup on stop/disconnect/quit.
-  - Results and any terminal or upstream limitations recorded in
-    [`TEST_PLAN.md`](TEST_PLAN.md).
-- **Evidence/owner:**
-  [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
-  [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
-- Remaining sub-items:
-  - [x] **Agent** — Keep the option-parse and lifecycle spec plus the wizard
-        catalog green in the deterministic gate; `make real-animate-lifecycle`
-        passed with visible frame changes (3 frames, 3 distinct hashes) on
-        2026-12-22.
-  - [ ] **Operator** — Run `make animate-parity` now that upstream
-        `Pattern.animate` is implemented, then record human verdicts in
-        [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [x] **Operator decision (2026-12-22)** — Visible-change criterion satisfied
-        by real changing frames; no relaxation of the criterion was needed.
-  - [ ] **Agent** — Record the decision, results and any terminal/upstream
-        limitation, then mark R-91 `Done` only if the exit criteria are met.
 
 ### Explicitly deferred
 
@@ -144,7 +105,9 @@ R-94, R-97, R-99, R-100, R-101, R-106, R-111 and R-114, closed on
 closed on 2026-12-20, is in
 [`docs/archive/ROADMAP-2026-12-20.md`](archive/ROADMAP-2026-12-20.md); R-95,
 R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
-[`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md).
+[`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
+R-91, closed by operator decision on 2026-12-22, is in
+[`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

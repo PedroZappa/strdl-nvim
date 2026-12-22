@@ -235,23 +235,18 @@ test.run('completed roadmap records are archived', function()
     .. read(root .. '/docs/archive/ROADMAP-2026-12-19.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-20.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-21.md')
+    .. read(root .. '/docs/archive/ROADMAP-2026-12-22.md')
   local roadmap = read(root .. '/docs/ROADMAP.md')
   for _, id in ipairs({
     'R-85', 'R-72', 'R-73', 'R-74', 'R-75', 'R-76', 'R-77', 'R-78', 'R-80',
     'R-84', 'R-86', 'R-87', 'R-88', 'R-81', 'R-82', 'R-83', 'R-89',
     'R-90', 'R-92', 'R-93', 'R-104', 'R-105', 'R-102', 'R-103', 'R-114',
     'R-79', 'R-94', 'R-97', 'R-99', 'R-100', 'R-101', 'R-106', 'R-111',
-    'R-95', 'R-96', 'R-108', 'R-109', 'R-110', 'R-112', 'R-113',
+    'R-95', 'R-96', 'R-108', 'R-109', 'R-110', 'R-112', 'R-113', 'R-91',
   }) do
     test.ok(archive:find('#### ' .. id .. ' ', 1, true) ~= nil, id .. ' is archived')
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,
       id .. ' is not a live roadmap item')
-  end
-  for _, id in ipairs({
-    'R-91',
-  }) do
-    test.ok(roadmap:find('#### ' .. id .. ' ', 1, true) ~= nil,
-      id .. ' remains outstanding or deferred')
   end
   test.ok(roadmap:find('archive/ROADMAP-2026-12-21.md', 1, true) ~= nil,
     'roadmap links the current archive')
