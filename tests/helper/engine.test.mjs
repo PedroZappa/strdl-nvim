@@ -757,6 +757,8 @@ export default [
       assert.equal(calls.goto.options.waitUntil, 'domcontentloaded');
       assert.deepEqual(calls.order, ['onPage', 'goto'], 'page hooks run before navigation');
       assert.equal(calls.waits, 1);
+      const source = readFileSync(new URL('../../runtime-helper/browser.mjs', import.meta.url), 'utf8');
+      assert.match(source, /\?sample_maps=0/, 'offline startup passes sample_maps=0');
       assert.equal(await opened.version(), 'test-chromium');
       await opened.close();
       assert.equal(calls.closes, 1);

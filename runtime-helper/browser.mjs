@@ -272,6 +272,8 @@ async function closeServer(server) {
  * @param {string} [options.url] - External URL to load instead of the bundled
  *   page; no local server is started when this is set.
  * @param {string[]} [options.launch_args] - Extra Chromium launch arguments.
+ * @param {boolean} [options.sample_maps] - When false, the local page URL carries
+ *   `?sample_maps=0` to skip network sample-map registration.
  * @param {number} [options.timeout_ms=10000] - Mirror readiness timeout.
  * @param {Callable} [options.onPage] - Optional hook receiving the new page
  *   before navigation, used to attach console and event listeners.
@@ -316,7 +318,8 @@ export async function createBrowser(options = {}) {
       server = await serveLocalPage();
       const address = /** @type {import('node:net').AddressInfo} */ (
         /** @type {unknown} */ (server.address()));
-      url = `http://127.0.0.1:${address.port}/index.html`;
+      url = `http://127.0.0.1:${address.port}/index.html`
+        + (options.sample_maps === false ? '?sample_maps=0' : '');
     }
 
     const page = await browser.newPage();

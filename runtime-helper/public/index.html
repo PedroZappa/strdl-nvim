@@ -479,7 +479,8 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       }
 
       // Match the regular Strudel web REPL: register the published sample maps
-      // with the playback instance. Sample files themselves load on demand.
+      // with the playback instance, unless runtime.network.sample_maps = false
+      // disabled network access at startup. Sample files load on demand.
       const sampleMapUrls = [
         'https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json',
         'https://raw.githubusercontent.com/felixroos/dough-samples/main/Dirt-Samples.json',
@@ -489,23 +490,37 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         'https://raw.githubusercontent.com/tidalcycles/uzu-drumkit/main/strudel.json',
         'https://raw.githubusercontent.com/todepond/samples/main/tidal-drum-machines-alias.json',
       ];
-      const sampleRegistration = (async () => {
-        if (typeof web.samples !== 'function') return;
-        for (const url of sampleMapUrls) {
-          try {
-            await web.samples(url);
-          } catch (error) {
-            window.dispatchEvent(new CustomEvent('strudel.log', {
-              detail: {
-                level: 'warn',
-                message: `sample map unavailable: ${url}`,
-                data: { code: 'sample_map_unavailable', message: String(error?.message ?? error) },
-              },
-            }));
+      const sampleMapsEnabled = new URLSearchParams(location.search).get('sample_maps') !== '0';
+      let sampleRegistration = Promise.resolve();
+      if (sampleMapsEnabled) {
+        window.dispatchEvent(new CustomEvent('strudel.log', {
+          detail: {
+            level: 'info',
+            message: `Loading ${sampleMapUrls.length} network sample maps from raw.githubusercontent.com; set runtime.network.sample_maps = false for offline use`,
+            data: { code: 'sample_maps_network', count: sampleMapUrls.length },
+          },
+        }));
+        sampleRegistration = (async () => {
+          if (typeof web.samples !== 'function') return;
+          for (const url of sampleMapUrls) {
+            try {
+              await web.samples(url);
+            } catch (error) {
+              window.dispatchEvent(new CustomEvent('strudel.log', {
+                detail: {
+                  level: 'warn',
+                  message: `sample map unavailable: ${url}`,
+                  data: { code: 'sample_map_unavailable', message: String(error?.message ?? error) },
+                },
+              }));
+            }
           }
-        }
-      })();
-      globalThis.__strdlSampleMaps = { urls: sampleMapUrls, ready: sampleRegistration };
+        })();
+      }
+      globalThis.__strdlSampleMaps = {
+        urls: sampleMapsEnabled ? sampleMapUrls : [],
+        ready: sampleRegistration,
+      };
 
       // The whole-buffer REPL evaluation returns one combined pattern, so a
       // buffer with several graphics calls would otherwise draw every widget

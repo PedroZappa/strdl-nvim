@@ -23,4 +23,19 @@ M.NETWORK = {
   { name = 'tidal-drum-machines-alias', url = 'https://raw.githubusercontent.com/todepond/samples/main/tidal-drum-machines-alias.json' },
 }
 
+--- Return the pre-registered network maps for the effective configuration.
+--
+-- Returns an empty list when `runtime.network.sample_maps = false` so the
+-- sidebar Sounds section and samples picker do not advertise maps the hidden
+-- engine did not register.
+---@return table[] Network map entries with `name` and `url`.
+function M.network_entries()
+  local config = require('strdl.config')
+  local current = config.get() or config.defaults()
+  if current.runtime.network.sample_maps == false then
+    return {}
+  end
+  return M.NETWORK
+end
+
 return M

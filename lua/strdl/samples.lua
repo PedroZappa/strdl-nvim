@@ -165,7 +165,7 @@ end
 ---@private
 local function network_entries()
   local out = {}
-  for _, map in ipairs(sample_maps.NETWORK) do
+  for _, map in ipairs(sample_maps.network_entries()) do
     if type(map.name) == 'string' and type(map.url) == 'string' then
       out[#out + 1] = {
         id = 'sample:network/' .. map.name,

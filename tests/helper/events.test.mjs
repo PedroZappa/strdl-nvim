@@ -258,6 +258,10 @@ export default [
         'hidden page never calls getUserMedia');
       assert.doesNotMatch(source, /addListener\(['"]midimessage['"]/,
         'hidden page never installs MIDI input listeners');
+      assert.match(source, /get\('sample_maps'\) !== '0'/,
+        'hidden page can disable network sample maps at startup');
+      assert.match(source, /code: 'sample_maps_network'/,
+        'hidden page emits a non-modal notice before network map fetches');
     },
   },
   {

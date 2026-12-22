@@ -288,6 +288,7 @@ function M.new(options)
       multi_channel_orbits = cfg.runtime.audio.multi_channel_orbits,
       audio_device_name = cfg.runtime.audio.audio_device_name or false,
       disable_worklets = cfg.runtime.audio.disable_worklets,
+      sample_maps = cfg.runtime.network.sample_maps,
     }
   end
 

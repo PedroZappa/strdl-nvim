@@ -50,7 +50,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
 	visual-engine-baseline \
-	real-engine-inline real-native-img real-audio-consent real-export-wav \
+	real-engine-inline real-sample-network real-native-img real-audio-consent real-export-wav \
 	io-fake-peers real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
 	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
@@ -198,6 +198,7 @@ real-engine-hydra: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(
 visual-engine-baseline: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-engine-inline: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-scaffold: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-sample-network: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-native-img: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-audio-consent: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-export-wav: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)

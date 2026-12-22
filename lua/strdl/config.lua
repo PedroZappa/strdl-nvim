@@ -151,6 +151,11 @@ local defaults = {
       midi = { enable = false },
       export = { dir = '.strdl/export', wav = false, png = false, events = false },
     },
+    network = {
+      -- Startup-only: seven GitHub sample maps are registered by the hidden
+      -- engine by default (ADR-0031); false keeps the runtime fully offline.
+      sample_maps = true,
+    },
   },
 
   debug = { enable = false, level = 'info', include_code = false },
@@ -809,6 +814,9 @@ local function validate(cfg)
     if type(runtime.io.export[kind]) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'runtime.io.export.' .. kind .. ' must be a boolean'
     end
+  end
+  if type(runtime.network.sample_maps) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.network.sample_maps must be a boolean'
   end
 
   if cfg.parser.abi ~= 15 then

@@ -156,7 +156,7 @@ local SYNTH_INFO = {
 }
 -- Registered by the hidden page (runtime-helper/public/index.html) under
 -- ADR-0031. Shared with the samples picker; the plugin never fetches them.
-local SAMPLE_MAPS = require('strdl.sample_maps').NETWORK
+local SAMPLE_MAPS_MODULE = require('strdl.sample_maps')
 local MAX_RECENT_EVALS = 3
 local MAX_SOUNDS = 32
 local MAX_CUSTOM_MAPS = 16
@@ -2134,7 +2134,7 @@ local function render_sounds(lines, add, section, sound_at, sound_meta_at, key_a
   end
 
   section('Network Sample Maps')
-  for _, map in ipairs(SAMPLE_MAPS) do
+  for _, map in ipairs(SAMPLE_MAPS_MODULE.network_entries()) do
     add('    ' .. map.name .. '  ' .. first_line(map.url, 36))
     sound_at[#lines] = map.name
     sound_meta_at[#lines] = { kind = 'map', name = map.name, url = map.url }
@@ -3268,7 +3268,7 @@ function M.add_custom_map()
     ---@return boolean True when either value is already listed.
     ---@private
     local function known(name, candidate)
-      for _, map in ipairs(SAMPLE_MAPS) do
+      for _, map in ipairs(SAMPLE_MAPS_MODULE.network_entries()) do
         if map.name == name or map.url == candidate then
           return true
         end

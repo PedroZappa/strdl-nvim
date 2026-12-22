@@ -532,6 +532,10 @@ function M.check()
   vim_health.info('Completion: autotrigger=' .. tostring(completion_cfg.autotrigger)
     .. '; identifier_trigger=' .. tostring(completion_cfg.identifier_trigger)
     .. ' (built-in omnifunc; no completion plugin required)')
+  local sample_maps = config.get().runtime.network.sample_maps
+  vim_health.info('Network sample maps: ' .. (sample_maps and 'enabled' or 'disabled')
+    .. ' (startup-only runtime.network.sample_maps; '
+    .. (sample_maps and 'raw.githubusercontent.com' or 'offline') .. ')')
   if report.lsp.version and report.lsp.version ~= report.lsp.pin then
     vim_health.warn('LSP version ' .. report.lsp.version .. ' does not match pin ' .. report.lsp.pin
       .. '. Remove stdpath("data")/strdl/npm and re-run :StrdlBootstrap')
