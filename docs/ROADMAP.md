@@ -91,22 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-124 — Network sample map transparency and offline option
-
-- [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** Sample patterns such as `s("bd")` load maps from
-  `raw.githubusercontent.com` at runtime, which conflicts with the "local-first"
-  first impression even though no composition text or telemetry is sent.
-- **Outcome:** First-time users see an explicit, non-modal notice or opt-in
-  before the first network map fetch, and the docs state the network boundary
-  prominently; an offline sample option is evaluated if feasible.
-- **Depends on:** ADR-0031 (network sample maps accepted), ADR-0008 (hidden
-  runtime), no sample vendoring without approval (AGENTS.md §6, §8).
-- **Exit criteria:** deterministic consent/notice spec, opt-in real-engine
-  check, and updated README/help/manual wording.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md) §13, README
-  Troubleshooting, `runtime-helper/public/index.html`.
-
 #### R-125 — Documentation surface consolidation
 
 - [ ] **Status:** Proposed (P3, next minor release).
@@ -283,7 +267,7 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116 through R-123, completed or closed by operator decision on 2026-12-22,
+R-116 through R-124, completed or closed by operator decision on 2026-12-22,
 are in
 [`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md),
 [`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md),
@@ -291,9 +275,10 @@ are in
 [`docs/archive/ROADMAP-2026-12-22-r119.md`](archive/ROADMAP-2026-12-22-r119.md),
 [`docs/archive/ROADMAP-2026-12-22-r120.md`](archive/ROADMAP-2026-12-22-r120.md),
 [`docs/archive/ROADMAP-2026-12-22-r121.md`](archive/ROADMAP-2026-12-22-r121.md),
-[`docs/archive/ROADMAP-2026-12-22-r122.md`](archive/ROADMAP-2026-12-22-r122.md)
+[`docs/archive/ROADMAP-2026-12-22-r122.md`](archive/ROADMAP-2026-12-22-r122.md),
+[`docs/archive/ROADMAP-2026-12-22-r123.md`](archive/ROADMAP-2026-12-22-r123.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r123.md`](archive/ROADMAP-2026-12-22-r123.md).
+[`docs/archive/ROADMAP-2026-12-22-r124.md`](archive/ROADMAP-2026-12-22-r124.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

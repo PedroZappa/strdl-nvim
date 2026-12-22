@@ -239,6 +239,8 @@ Call strdl.setup() once during startup. Defaults:
         midi = { enable = false },
         export = { dir = '.strdl/export', wav = false, png = false, events = false },
       },
+      -- Startup-only: seven GitHub sample maps registered by the hidden page.
+      network = { sample_maps = true },
     },
 
     debug = { enable = false, level = 'info', include_code = false },
@@ -314,6 +316,11 @@ Key config rules and shortcuts:
 - config_version = 1; helper envelopes use version = 'strdl/1'. Unknown or
   newer versions fail closed with a structured log entry; see
   |strdl-config-versioning|.
+- runtime.network.sample_maps = true registers seven sample maps from
+  raw.githubusercontent.com at hidden-engine startup, emitting one non-modal
+  sample_maps_network log entry. Set it to false before starting the runtime
+  for a fully offline engine; it is startup-only and no sample files are
+  vendored (ADR-0031, R-124).
 - Only LSP settings listed below are forwarded to strudel-lsp-server@1.7.0;
   diagnostics are conservative and inlay hints are off by default. Curated
   severity defaults downgrade unknown-global and unknown-pattern-method to hint;

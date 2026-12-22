@@ -57,8 +57,10 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
   evaluates code.
 - **Explicit local I/O** — opt-in WAV/PNG/JSONL export under a configured
   directory, local preview of exported PNG (`vim.ui.img`) and WAV
-  (consent-gated), plus opt-in OSC and WebMIDI. Nothing records or connects
-  implicitly.
+  (consent-gated), plus opt-in OSC and WebMIDI. Seven Strudel sample maps load
+  from `raw.githubusercontent.com` at engine startup unless
+  `runtime.network.sample_maps = false`; no composition text or telemetry is
+  sent.
 
 ## Requirements
 
@@ -155,7 +157,7 @@ exhaustive reference.
 | Symptom | Fix |
 | --- | --- |
 | No audio after `:StrdlStart` | `:StrdlEnableAudio` grants consent for this session; if still silent after granting, `:StrdlQuit` then `:StrdlStart` restarts Chromium without the browser-level mute flag |
-| `s("bd")` is silent, synth patterns work | Sample maps load over the network; check connectivity to `raw.githubusercontent.com` and look for `sample_map_unavailable` in `:StrdlLogs` |
+| `s("bd")` is silent, synth patterns work | Sample maps load over the network; check connectivity to `raw.githubusercontent.com` and look for `sample_maps_network` / `sample_map_unavailable` in `:StrdlLogs`. Set `runtime.network.sample_maps = false` for offline use (synth sounds still work) |
 | No inline image but audio works | Check `:StrdlVisual on`, `vim.ui.img` (Neovim 0.13+), Kitty graphics, and tmux `allow-passthrough on`; see `:checkhealth strdl` and [`:help strdl-visual`](doc/strdl.txt) |
 | Helper or Chromium missing | Run `:StrdlInstallRuntime`, make Chromium available on `PATH` or set `runtime.engine.chromium`, then re-run `:checkhealth strdl` |
 | LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.7.0` / `2.2.1` |

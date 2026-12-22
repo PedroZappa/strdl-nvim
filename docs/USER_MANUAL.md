@@ -834,8 +834,10 @@ In the Telescope picker `<CR>` runs `new_buffer`, `<C-i>` runs
 
 - trusted local audio files under `workspace.sample_root` (default `samples`,
   relative to the project root), with `sample:<workspace-relative-path>` ids;
-- the seven network sample maps registered by the hidden runtime, whose rows
-  insert `samples('<url>')`;
+- the seven network sample maps registered by the hidden runtime when
+  `runtime.network.sample_maps = true` (default), whose rows insert
+  `samples('<url>')`; with `false` this group is absent and the sidebar Sounds
+  section lists no pre-registered maps;
 - sample-focused shipped snippets (banks, sample numbers, official sample maps);
 - sample-tagged examples from the offline Strudel reference.
 
@@ -844,7 +846,12 @@ Virtual rows need no trust grant and are sorted after local files. Passing
 view; `strdl.samples('all:', opts)` is the default used by the command and
 `:Telescope strdl samples`. `strdl.samples_available(opts)` still lists only
 local files. Browsing never fetches or evaluates; evaluating a network-map row
-may fetch audio and is an explicit user action. See
+may fetch audio and is an explicit user action. At engine startup the hidden
+page registers the seven maps from `raw.githubusercontent.com` and emits one
+non-modal `sample_maps_network` entry in `:StrdlLogs`; set
+`runtime.network.sample_maps = false` before starting the runtime to skip all
+network map registration (startup-only; synth sounds still work offline). See
+[ADR-0031](adr/0031-network-sample-maps.md) and
 [ADR-0053](adr/0053-unified-sample-picker.md).
 
 ### 9.3 Project config and trust

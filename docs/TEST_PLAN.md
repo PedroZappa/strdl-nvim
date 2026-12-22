@@ -4088,3 +4088,18 @@ hidden canvas: 0.10 ms median / 0.30 ms p95 — not a bottleneck, no change made
 - `NO_COLOR=1 make verify`: 1018 passed, 0 failed (66 specs; save-marker
   regression preserved by BufWritePost cache invalidation).
 - `make perf-scale`, `make real-engine-perf`: PASS.
+
+## Network sample-map transparency (R-124, 2026-12-22)
+
+`runtime.network.sample_maps` (default `true`, startup-only) forwards to the
+hidden browser as `?sample_maps=0` when disabled. The hidden page emits one
+non-modal `sample_maps_network` `strudel.log` entry before its seven
+`raw.githubusercontent.com` registrations and registers no URLs when disabled;
+`lua/strdl/sample_maps.lua` `network_entries()` hides the sidebar Sounds and
+samples-picker network groups in offline mode; `:checkhealth strdl` reports the
+state. No sample files are vendored (ADR-0031 unchanged).
+
+- `NO_COLOR=1 make verify`: 1020 passed, 0 failed (67 specs), including new
+  `tests/workspace/sample_network_spec.lua` and static hidden-page guards.
+- `make real-sample-network` (opt-in, `STRDL_REAL_SAMPLE_NETWORK=1`): PASS —
+  7 URLs and startup notice by default; 0 URLs and `sample_maps=0` offline.
