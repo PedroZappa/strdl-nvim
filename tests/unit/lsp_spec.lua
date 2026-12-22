@@ -632,4 +632,96 @@ test.run('tempo mapping ignores commented bpm declarations', function()
     'commented tempos are ignored and the real setcpm(140/4) is used')
 end)
 
+--- Built-in identifier completion trigger (R-116).
+test.run('identifier completion trigger invokes built-in omnifunc on prefixes', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  test.eq(config.get().lsp.completion.identifier_trigger, true,
+    'identifier trigger defaults on')
+  test.eq(config.set('lsp.completion.identifier_trigger', false), true,
+    'identifier trigger is session-settable')
+  test.eq(config.set('lsp.completion.identifier_trigger', true), true,
+    'identifier trigger can be re-enabled')
+  test.eq(config.setup({
+    config_version = 1,
+    lsp = { completion = { identifier_trigger = 'yes' } },
+  }), false, 'invalid identifier_trigger is refused')
+
+  test.eq(config.setup({ config_version = 1 }), true, 'valid config setup succeeds')
+  vim.cmd('enew!')
+  local bufnr = vim.api.nvim_get_current_buf()
+  vim.bo[bufnr].filetype = 'strudel'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, {
+    'not',
+    'note("c4 e4")._pianoroll()',
+    '-- not',
+  })
+  vim.api.nvim_win_set_cursor(0, { 1, 3 })
+
+  local fed = {}
+  protect(function(stub)
+    stub(vim.lsp.completion, 'enable', function() end)
+    stub(vim.api, 'nvim_feedkeys', function(keys)
+      fed[#fed + 1] = keys
+    end)
+    stub(vim.api, 'nvim_get_mode', function()
+      return { mode = 'i', blocking = false }
+    end)
+    stub(vim.fn, 'pumvisible', function()
+      return 0
+    end)
+
+    local client = { id = 987, supports_method = function() return true end }
+    lsp.on_attach(client, bufnr)
+    test.ok(vim.api.nvim_get_autocmds({
+      event = 'TextChangedI', buffer = bufnr,
+      group = 'strdl_identifier_completion_' .. bufnr,
+    })[1] ~= nil, 'identifier trigger autocmd registered')
+
+    vim.cmd('startinsert')
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    vim.wait(200, function() return #fed > 0 end, 10)
+    test.eq(#fed, 1, 'identifier prefix triggers built-in completion once')
+    local ctrl_x, ctrl_o = string.char(24), string.char(15)
+    test.ok(fed[1]:find(ctrl_x, 1, true) ~= nil and fed[1]:find(ctrl_o, 1, true) ~= nil,
+      'trigger feeds omnifunc completion')
+
+    -- Throttle immediate repeats on the same tick.
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    vim.wait(150, function() return false end, 10)
+    test.eq(#fed, 1, 'throttling prevents repeated triggers')
+
+    -- Cursor inside a comment or string must not trigger.
+    vim.cmd('stopinsert')
+    vim.api.nvim_win_set_cursor(0, { 3, 6 })
+    vim.cmd('startinsert')
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    vim.wait(150, function() return false end, 10)
+    test.eq(#fed, 1, 'comment position does not trigger')
+
+    -- A member prefix after '.' is left to the built-in dot autotrigger.
+    vim.cmd('stopinsert')
+    vim.api.nvim_win_set_cursor(0, { 2, 15 })
+    vim.cmd('startinsert')
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    vim.wait(150, function() return false end, 10)
+    test.eq(#fed, 1, 'member prefix does not duplicate dot trigger')
+    vim.cmd('stopinsert')
+  end)
+
+  -- Disabling the setting stops the autocmd from feeding keys.
+  test.eq(config.set('lsp.completion.identifier_trigger', false), true,
+    'identifier trigger disabled')
+  protect(function(stub)
+    stub(vim.lsp.completion, 'enable', function() end)
+    stub(vim.api, 'nvim_feedkeys', function() error('should not trigger') end)
+    lsp.on_attach({ id = 988, supports_method = function() return true end }, bufnr)
+    vim.api.nvim_win_set_cursor(0, { 1, 3 })
+    vim.cmd('startinsert')
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    vim.wait(150, function() return false end, 10)
+    vim.cmd('stopinsert')
+  end)
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.finish()

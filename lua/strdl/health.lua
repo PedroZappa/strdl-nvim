@@ -528,6 +528,10 @@ function M.check()
   vim_health.info('LSP pin ' .. report.lsp.pin .. '; enable=' .. tostring(report.lsp.enable)
     .. '; clients=' .. tostring(report.lsp.status.client_count)
     .. '; diagnostics=' .. report.lsp.status.diagnostics)
+  local completion_cfg = config.get().lsp.completion
+  vim_health.info('Completion: autotrigger=' .. tostring(completion_cfg.autotrigger)
+    .. '; identifier_trigger=' .. tostring(completion_cfg.identifier_trigger)
+    .. ' (built-in omnifunc; no completion plugin required)')
   if report.lsp.version and report.lsp.version ~= report.lsp.pin then
     vim_health.warn('LSP version ' .. report.lsp.version .. ' does not match pin ' .. report.lsp.pin
       .. '. Remove stdpath("data")/strdl/npm and re-run :StrdlBootstrap')

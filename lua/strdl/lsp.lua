@@ -350,6 +350,112 @@ local function configure_diagnostics(client)
   return ns
 end
 
+--- State for built-in identifier completion autotriggers.
+---
+--- Tracks one `TextChangedI` autocmd id and last trigger time per buffer so
+--- typing an identifier prefix can invoke Neovim's built-in omnifunc without a
+--- third-party completion plugin.
+---@type {autocmds: table<bufnr, integer>, last_at: table<bufnr, number>}
+local identifier_state = { autocmds = {}, last_at = {} }
+
+local IDENTIFIER_MIN_PREFIX = 2
+local IDENTIFIER_THROTTLE_MS = 120
+local IDENTIFIER_DEFER_MS = 60
+
+--- Extract the bare identifier prefix ending at the cursor column.
+---
+--- Returns an empty string for member chains (after `.` or `:`), punctuation,
+--- or a prefix shorter than `IDENTIFIER_MIN_PREFIX`, leaving dot-triggered
+--- server completion to Neovim's built-in autotrigger.
+---@param line string Current line text.
+---@param col number Zero-based cursor column.
+---@return string Bare identifier prefix, or '' when no trigger is warranted.
+---@private
+local function identifier_prefix(line, col)
+  local before = line:sub(1, col)
+  local prefix = before:match('[%w_]+$') or ''
+  if #prefix < IDENTIFIER_MIN_PREFIX then
+    return ''
+  end
+  local boundary = before:sub(1, #before - #prefix)
+  if boundary:sub(-1) == '.' or boundary:sub(-1) == ':' then
+    return ''
+  end
+  return prefix
+end
+
+--- Report whether the cursor sits inside a string or comment node.
+---
+--- Uses the active Tree-sitter parser when available; returns false when no
+--- parser can be found so the LSP's own empty response stays authoritative.
+---@param bufnr bufnr Target buffer.
+---@param row number Zero-based cursor row.
+---@param col number Zero-based cursor column.
+---@return boolean True when the position is inside a string or comment.
+---@private
+local function in_string_or_comment(bufnr, row, col)
+  if type(vim.treesitter.get_node) ~= 'function' then
+    return false
+  end
+  local ok, node = pcall(vim.treesitter.get_node, {
+    bufnr = bufnr, pos = { row, col },
+  })
+  if not ok or not node then
+    -- Without the pinned parser, use a conservative line-level heuristic so
+    -- typing inside strings or comments does not flash an empty menu.
+    local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+    local before = line:sub(1, col)
+    local _, quotes = before:gsub('([^\\])"', '%1')
+    return quotes % 2 == 1 or before:find('--', 1, true) ~= nil
+      or before:find('//', 1, true) ~= nil
+  end
+  while node do
+    local kind = node:type() or ''
+    if kind:find('string', 1, true) or kind:find('comment', 1, true) then
+      return true
+    end
+    node = node:parent()
+  end
+  return false
+end
+
+--- Invoke the buffer's built-in LSP omnifunc once the Insert cursor stabilises.
+---
+--- Throttles triggers, defers the feedkeys call outside fast events, and
+--- cancels stale triggers when the buffer or cursor changed in the meantime.
+---@param bufnr bufnr Target buffer.
+---@param row number Captured zero-based cursor row.
+---@param col number Captured zero-based cursor column.
+---@param tick number Captured `changedtick`.
+---@private
+---@return nil Nothing; the function acts through side effects.
+local function trigger_identifier_completion(bufnr, row, col, tick)
+  local now = (vim.uv and vim.uv.hrtime and vim.uv.hrtime()
+    or os.clock() * 1000000000) / 1000000
+  local previous = identifier_state.last_at[bufnr]
+  if previous and now - previous < IDENTIFIER_THROTTLE_MS then
+    return
+  end
+  identifier_state.last_at[bufnr] = now
+  vim.defer_fn(function()
+    if not vim.api.nvim_buf_is_valid(bufnr) then
+      return
+    end
+    if vim.api.nvim_get_mode().mode ~= 'i' or vim.fn.pumvisible() == 1 then
+      return
+    end
+    if vim.api.nvim_buf_get_changedtick(bufnr) ~= tick then
+      return
+    end
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    if cursor[1] - 1 ~= row or cursor[2] ~= col then
+      return
+    end
+    local keys = vim.api.nvim_replace_termcodes('<C-x><C-o>', true, false, true)
+    vim.api.nvim_feedkeys(keys, 'n', false)
+  end, IDENTIFIER_DEFER_MS)
+end
+
 --- Ensure `noselect` is present in a buffer's `completeopt`.
 --
 -- Appends `noselect`, or installs `menuone,noselect,popup` when the option is
@@ -390,6 +496,49 @@ local function configure_completion(client, bufnr)
   ensure_no_preselect(bufnr)
   vim.bo[bufnr].omnifunc = 'v:lua.vim.lsp.omnifunc'
   vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })
+
+  local previous = identifier_state.autocmds[bufnr]
+  if previous then
+    pcall(vim.api.nvim_del_autocmd, previous)
+    identifier_state.autocmds[bufnr] = nil
+  end
+  identifier_state.last_at[bufnr] = nil
+  if not cfg.completion.identifier_trigger then
+    return
+  end
+  local group = vim.api.nvim_create_augroup('strdl_identifier_completion_' .. bufnr, { clear = true })
+  local id = vim.api.nvim_create_autocmd('TextChangedI', {
+    group = group,
+    buffer = bufnr,
+    desc = 'Strudel: trigger built-in LSP completion for identifier prefixes',
+    callback = function()
+      local effective = current_config().lsp.completion
+      if not effective.autotrigger or not effective.identifier_trigger then
+        return
+      end
+      if vim.fn.pumvisible() == 1 then
+        return
+      end
+      local cursor = vim.api.nvim_win_get_cursor(0)
+      local row, col = cursor[1] - 1, cursor[2]
+      local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+      if identifier_prefix(line, col) == '' or in_string_or_comment(bufnr, row, col) then
+        return
+      end
+      trigger_identifier_completion(bufnr, row, col, vim.api.nvim_buf_get_changedtick(bufnr))
+    end,
+  })
+  identifier_state.autocmds[bufnr] = id
+  vim.api.nvim_create_autocmd('LspDetach', {
+    group = group,
+    buffer = bufnr,
+    desc = 'Strudel: clean up built-in identifier completion on detach',
+    callback = function()
+      pcall(vim.api.nvim_del_autocmd, id)
+      identifier_state.autocmds[bufnr] = nil
+      identifier_state.last_at[bufnr] = nil
+    end,
+  })
 end
 
 --- Switch windows of a buffer to LSP-provided folds.
