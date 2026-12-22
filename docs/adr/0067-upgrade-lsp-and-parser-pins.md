@@ -38,7 +38,8 @@ license header from `AGPL-3.0-only` to `AGPL-3.0-or-later`.
 ## Decision
 
 Set `lsp.pin = '1.7.0'` and `parser.pin = '2.2.1'` in config defaults,
-validation, `lua/strdl/lsp.lua.M.PIN`, `lua/strdl/ts.lua` defaults, current-state
+validation, `lua/strdl/lsp.lua.M.PIN`, `lua/strdl/ts.lua` defaults and
+current-state
 documents and pin assertions. Keep ABI 15, `config_version = 1`, protocol
 `strdl/1`, the three forwarded settings keys, conservative capability gating,
 and ADR-0066's runtime pins unchanged. Upgrade the locally bootstrapped LSP
