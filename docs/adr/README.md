@@ -38,7 +38,7 @@
 | [0034](0034-scope-and-spectrum-inline-feasibility.md) | Feasibility of animated `_scope` and `_spectrum` inline widgets | Accepted; native-first renderer choice superseded by 0041 |
 | [0035](0035-upstream-geometry-feed.md) | Bounded upstream geometry feed for inline visuals | Accepted; native-first renderer choice superseded by 0041 |
 | [0036](0036-image-backed-inline-widgets.md) | Image-backed inline widgets (image.nvim backend) | Renderer superseded by 0044 |
-| [0037](0037-shared-clock-and-sync-groups.md) | Opt-in shared clock and sync groups | Accepted |
+| [0037](0037-shared-clock-and-sync-groups.md) | Opt-in shared clock and sync groups | Design record; confirmed non-goal by R-122 (2026-12-22) |
 | [0038](0038-real-canvas-inline-frames.md) | Real offscreen canvas frames rendered inline via `visual_image` | Accepted (2026-12-09); renderer superseded by 0044 |
 | [0039](0039-offline-strudel-reference-data.md) | Offline Strudel reference data for editor hover context | Accepted (2026-12-09) |
 | [0040](0040-strudel-resource-sidebar.md) | Native Strudel resource sidebar | Accepted (2026-12-09) |

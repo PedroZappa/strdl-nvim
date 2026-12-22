@@ -19,7 +19,6 @@ local lsp = require('strdl.lsp')
 local runtime = require('strdl.runtime')
 local editor = require('strdl.editor')
 local mcp = require('strdl.mcp')
-local sync = require('strdl.sync')
 local workspace = require('strdl.workspace')
 local health = require('strdl.health')
 
@@ -36,7 +35,6 @@ M.workspace = api.workspace
 M.textobjects = require('strdl.textobjects')
 M.editor = editor
 M.mcp = mcp
-M.sync = sync
 M.session = require('strdl.session')
 M.persistence = require('strdl.persistence')
 M.export = api.export
@@ -133,7 +131,6 @@ function M.setup(opts)
   mcp.setup(cfg.editor and cfg.editor.mcp or nil)
   editor.setup(cfg.editor)
   editor.advanced.setup(cfg.editor)
-  sync.setup()
   require('strdl.sidebar').setup(cfg.reference and cfg.reference.sidebar or nil)
   require('strdl.visual').setup(cfg)
   require('strdl.visual.runtime').setup({

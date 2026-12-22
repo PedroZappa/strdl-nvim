@@ -116,7 +116,6 @@ strdl.nvim/
 │   │   ├── ui.lua
 │   │   ├── api.lua
 │   │   ├── session.lua
-│   │   ├── sync.lua
 │   │   ├── workspace.lua
 │   │   ├── export.lua
 │   │   ├── snippets.lua
@@ -307,7 +306,6 @@ Notes on the file tree:
 | `lua/strdl/status.lua` | Versioned runtime status schema used by `strdl.status()` and health reports. |
 | `lua/strdl/health_report.lua` | Local JSON health report with schema `strdl/health_report/1`. |
 | `lua/strdl/session.lua` | Default `default` session, lifecycle transitions, consent state, `VimLeavePre` reaping, experimental `sessions()` registry. |
-| `lua/strdl/sync.lua` | Opt-in coordinator/follower sync groups, bounded membership and drift, shared clock for runtime visuals, `VimLeavePre` cleanup. |
 | `lua/strdl/workspace.lua` | Data-only `.strdl/config.json` loading, precedence, snippet metadata, local sample root, insert/undo semantics. |
 | `lua/strdl/export.lua` | Explicit local WAV/PNG/event export and opt-in OSC/MIDI configuration through the shared runtime gates. |
 | `lua/strdl/snippets.lua` | Snippet directory discovery, entry normalization, `vim.ui.select` fallback parity, load/insert/preview actions. |

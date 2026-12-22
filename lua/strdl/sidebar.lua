@@ -2448,7 +2448,7 @@ local REPL_SETTINGS = {
   { group = 'Behaviour', label = 'Enable flashing on evaluation', path = 'ui.eval_marks', kind = 'boolean', advanced = true,
     detail = 'Toggles the short-lived eval mark on the evaluated source lines. It is visual feedback only; audio consent is unaffected.' },
   { group = 'Behaviour', label = 'Sync across Browser Tabs / Windows', value = 'per session', read_only = true, advanced = true,
-    detail = 'No browser tab state is read or written. strdl.sync clock groups share a clock across explicit Neovim sessions through a separate API.' },
+    detail = 'No browser tab state is read or written; shared-clock sync groups are a confirmed non-goal (R-122).' },
   { group = 'Behaviour', label = 'Hide action buttons', ui_field = 'repl_hide_actions', kind = 'ui', advanced = true,
     detail = 'Hides this section\'s Actions subsection. It is a sidebar-only display choice and is never persisted.' },
   { group = 'Behaviour', label = 'Disable CSS Animations', value = 'not applicable', read_only = true, advanced = true,

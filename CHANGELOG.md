@@ -66,6 +66,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Removed
 
+- Retired the unwired `lua/strdl/sync.lua` coordinator/follower shared-clock
+  prototype and `tests/unit/sync_spec.lua` after confirming multi-session
+  shared-clock / phase-locked playback as a non-goal (R-122; ADR-0037 is now a
+  design record only). Named sessions and opt-in `session.persist` remain.
 - Removed the opt-in `make animate-parity` wizard, its spec, manual and
   fixtures by operator decision: `_animate` is a plugin-only marker with no
   upstream `@strudel/repl` method to compare against. The deterministic

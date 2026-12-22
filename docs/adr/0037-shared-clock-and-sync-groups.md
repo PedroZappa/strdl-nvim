@@ -1,6 +1,9 @@
 # ADR-0037: Opt-in shared clock and sync groups
 
-- **Status:** Accepted (2026-12-08) — opt-in coordinator/follower sync groups.
+- **Status:** Design record only (Accepted 2026-12-08); shared clock and sync
+  groups confirmed as a non-goal by operator decision on 2026-12-22 (R-122).
+  The unwired `lua/strdl/sync.lua` prototype and its spec were retired; no
+  `strdl/1` protocol fields were added.
 - **Date:** 2026-12-08
 - **Context:** WP13 introduced named sessions with isolated transport, eval
   targets, and visual windows. R-51 corrected the inline time base to use

@@ -142,6 +142,10 @@ prompts during a set.
   packages (R-121 confirmed 2026-12-22). Output gates are opt-in; adding input
   requires an explicit ADR, per-session capture consent, device/sysex choice,
   gating in the evaluation path, cleanup and deterministic fakes.
+- Shared-clock / phase-locked multi-session playback (R-122 confirmed
+  2026-12-22, superseding ADR-0037 as a design record). Each named session
+  owns an isolated hidden Chromium and AudioContext; `session.persist` provides
+  opt-in data-only state, never browser-profile state.
 - Claiming the official "strudel" project name without checking upstream naming
   policy.
 

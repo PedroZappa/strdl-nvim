@@ -1282,11 +1282,6 @@ history, and log view helpers:
   strdl.transport_info(callback) -- read-only clock/pattern state
   strdl.transport()               -- cached snapshot for a statusline
   strdl.sessions()
-  strdl.sync.create(name, session) -- opt-in coordinator group
-  strdl.sync.join(session, name)
-  strdl.sync.leave(session)
-  strdl.sync.status()
-  strdl.sync.shutdown()
   strdl.perf()
   strdl.restart_lsp()
   strdl.diagnostics(action)

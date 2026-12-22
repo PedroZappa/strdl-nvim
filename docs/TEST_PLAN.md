@@ -4050,3 +4050,15 @@ limitation (no new ADR or input bridge); `SPEC.md` §2 and `USER_MANUAL.md`
 - `NO_COLOR=1 make verify`: 1022 passed, 0 failed (67 specs), including new
   `tests/io/input_boundary_spec.lua` and hidden-page static guards in
   `tests/helper/events.test.mjs`.
+
+## Multi-session boundary confirmation (R-122, 2026-12-22)
+
+Operator decision: confirm shared-clock / phase-locked multi-session playback
+as a non-goal and retire the unwired `lua/strdl/sync.lua` prototype and
+`tests/unit/sync_spec.lua`. Named sessions (`lua/strdl/session.lua`) and opt-in
+`session.persist` (`lua/strdl/persistence.lua`) remain the supported
+multi-buffer story; no `strdl/1` `sync_group`/`sync_role`/`clock` fields were
+added. `SPEC.md` §2, ADR-0037, `docs/adr/README.md`, `doc/strdl.txt`,
+`docs/PLUGIN_SKELETON.md`, and `USER_MANUAL.md` §7.1 reflect the decision.
+
+- `NO_COLOR=1 make verify`: 1018 passed, 0 failed (66 specs).

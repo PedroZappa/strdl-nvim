@@ -524,7 +524,10 @@ an experimental listing. Local session state is saved only through the explicit
 `strdl.session.save(name, state)` API, and `session.persist = true` is required
 to permit writes. Nothing is restored automatically at startup, no grant is
 persisted, and no browser profile state is stored. `strdl.session.load(name)`
-reads a previously saved state when asked.
+reads a previously saved state when asked. Named sessions own an isolated
+hidden Chromium and audio context; there is no shared clock or phase-locked
+playback between sessions (R-122 confirmed 2026-12-22, ADR-0037 is a design
+record only).
 
 ### 7.2 Playback controls
 

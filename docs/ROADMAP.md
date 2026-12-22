@@ -91,20 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-122 — Multi-session usability, persistence and shared clock
-
-- [ ] **Status:** Proposed (P2, exploratory).
-- **Problem:** `strdl.sessions()` is experimental, `session.persist` defaults
-  to `false`, and shared-clock / multi-instance sync (SPEC F-36) is deferred.
-- **Outcome:** Clear session ownership and opt-in persistence, plus a decided
-  path for multi-buffer ensembles without browser-profile state.
-- **Depends on:** ADR for session ownership and shared clock; `SPEC.md` F-20,
-  F-35, F-36; ADR-0037.
-- **Exit criteria:** operator decision, deterministic session specs and
-  updated `SPEC.md` / `USER_MANUAL.md`.
-- **Evidence/owner:** [`SPEC.md`](../SPEC.md) F-20, F-35, F-36,
-  [`docs/adr/0037-shared-clock-and-sync-groups.md`](adr/0037-shared-clock-and-sync-groups.md).
-
 #### R-123 — Remaining scale hot paths
 
 - [ ] **Status:** Proposed (P2, next minor release).
@@ -314,15 +300,16 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116 through R-121, completed or closed by operator decision on 2026-12-22,
+R-116 through R-122, completed or closed by operator decision on 2026-12-22,
 are in
 [`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md),
 [`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md),
 [`docs/archive/ROADMAP-2026-12-22-r118.md`](archive/ROADMAP-2026-12-22-r118.md),
 [`docs/archive/ROADMAP-2026-12-22-r119.md`](archive/ROADMAP-2026-12-22-r119.md),
-[`docs/archive/ROADMAP-2026-12-22-r120.md`](archive/ROADMAP-2026-12-22-r120.md)
+[`docs/archive/ROADMAP-2026-12-22-r120.md`](archive/ROADMAP-2026-12-22-r120.md),
+[`docs/archive/ROADMAP-2026-12-22-r121.md`](archive/ROADMAP-2026-12-22-r121.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r121.md`](archive/ROADMAP-2026-12-22-r121.md).
+[`docs/archive/ROADMAP-2026-12-22-r122.md`](archive/ROADMAP-2026-12-22-r122.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item
