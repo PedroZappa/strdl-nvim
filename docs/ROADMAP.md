@@ -91,26 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-116 — Completion-on-typing without a third-party engine
-
-- [ ] **Status:** Proposed (P1, next minor release).
-- **Problem:** Completion uses Neovim's omnifunc (`<C-x><C-o>`) and the server's
-  single `.` trigger; completion-on-typing requires the user to install
-  `nvim-cmp`/`blink` themselves (`USER_MANUAL.md` §5.2).
-- **Outcome:** A first-time user gets responsive completion without extra
-  plugins, or a documented, health-validated one-line setup for a completion
-  engine without adding a mandatory dependency.
-- **Depends on:** `strudel-lsp-server@1.7.0` v1 contract (ADR-0007); health
-  conflict detection; no new dependency without explicit approval.
-- **Exit criteria:** deterministic spec for the chosen path, health guidance,
-  README/help/manual updates, and recorded validation commands.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md) §5.2,
-  `lua/strdl/lsp.lua`.
-- Remaining sub-items:
-  - [ ] **Operator** — Decide between a built-in fuzzy completion adapter and
-        documented third-party engine setup.
-  - [ ] **Agent** — Implement the approved path, add tests and update docs.
-
 #### R-117 — Local suppression of LSP diagnostic false positives
 
 - [ ] **Status:** Proposed (P1, next minor release).
@@ -411,7 +391,9 @@ closed on 2026-12-20, is in
 R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
-[`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md).
+[`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
+R-116, completed 2026-12-22, is in
+[`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

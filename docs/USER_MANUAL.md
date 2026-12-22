@@ -336,9 +336,14 @@ document links, colors, code lens, linked editing, inline values, on-type
 formatting, monikers, or pull diagnostics from the server. Completion uses
 Neovim's built-in omnifunc (`<C-x><C-o>`); `<C-s>` invokes signature help. The
 published server advertises only `.` as a completion trigger character, so
-built-in autocompletion appears after a dot (for example `note("bd").`), not on
-every keystroke. There is no bundled `nvim-cmp` /`blink` engine; install one in
-your own config if you want fuzzy completion-on-typing.
+built-in autocompletion opens after a dot (for example `note("bd").`). With
+`lsp.completion.identifier_trigger = true` (the default), a throttled
+`TextChangedI` trigger also invokes the built-in omnifunc on bare identifier
+prefixes of two or more characters outside strings and comments, so typing `not`
+offers `note` without any extra plugin. Set `identifier_trigger = false` for
+dot-only and manual completion. No `nvim-cmp` /`blink` engine is bundled; health
+detects those plugins as possible conflicts, and you may install one in your own
+config if you prefer fuzzy matching and snippet expansion.
 Conventional LSP bindings are used where possible. The plugin adds buffer-local,
 capability-gated mappings for `K` (hover) and `gd` (definition). Neovim 0.11+
 already provides `grr` (references), `grn` (rename), `gra` (code action), `gO`
@@ -1327,7 +1332,7 @@ require('strdl').setup({
         inlayHints = { enabled = false },
       },
     },
-    completion = { autotrigger = true },
+    completion = { autotrigger = true, identifier_trigger = true },
     semantic_tokens = true,
     folding = 'treesitter',
   },

@@ -411,7 +411,7 @@ local defaults = {
         inlayHints = { enabled = false },
       },
     },
-    completion = { autotrigger = true },
+    completion = { autotrigger = true, identifier_trigger = true },
     semantic_tokens = true,
     folding = 'treesitter', -- 'treesitter' | 'lsp'
   },

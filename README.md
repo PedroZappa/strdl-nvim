@@ -25,7 +25,8 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
   [`strudel-lsp-server@1.7.0`](https://github.com/PedroZappa/strudel-lsp-server)
   over stdio through built-in `vim.lsp` (no mandatory `nvim-lspconfig`):
   completion, hover, signature help, conservative diagnostics, navigation,
-  refactors, semantic tokens, and mini-notation assistance.
+  refactors, semantic tokens, completion-on-typing, and mini-notation
+  assistance.
 - **Hidden runtime** — a local Node helper owns a headless Chromium running
   `@strudel/web`, Web Audio, `@strudel/draw`, and Hydra. No browser window needs
   to be opened, focused, or managed. Audio starts only after explicit,
@@ -155,7 +156,7 @@ exhaustive reference.
 | No inline image but audio works | Check `:StrdlVisual on`, `vim.ui.img` (Neovim 0.13+), Kitty graphics, and tmux `allow-passthrough on`; see `:checkhealth strdl` and [`:help strdl-visual`](doc/strdl.txt) |
 | Helper or Chromium missing | Run `:StrdlInstallRuntime`, make Chromium available on `PATH` or set `runtime.engine.chromium`, then re-run `:checkhealth strdl` |
 | LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.7.0` / `2.2.1` |
-| Completion does not trigger while typing | Built-in omnifunc needs `<C-x><C-o>` (or `<C-s>` for signature help); install `nvim-cmp`/`blink` in your own config for fuzzy completion-on-typing |
+| Completion does not trigger while typing | Built-in identifier completion triggers on prefixes of 2+ chars (`lsp.completion.identifier_trigger = true` by default); `<C-x><C-o>` invokes omnifunc manually, `<C-s>` signature help; check `:checkhealth strdl` for competing engines or an overridden `omnifunc` |
 
 ## Command summary
 

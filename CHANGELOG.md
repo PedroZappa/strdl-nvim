@@ -5,6 +5,14 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
+### Added
+
+- Built-in completion-on-typing without a third-party plugin:
+  `lsp.completion.identifier_trigger = true` (default) triggers Neovim's LSP
+  omnifunc on bare identifier prefixes of two or more characters outside
+  strings and comments, with throttling, `LspDetach` cleanup, health guidance
+  and a session-settable opt-out (R-116).
+
 ### Changed
 
 - Refreshed the offline reference prose to the current `strudel.cc` live REPL

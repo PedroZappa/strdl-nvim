@@ -168,7 +168,7 @@ Call strdl.setup() once during startup. Defaults:
           inlayHints = { enabled = false },
         },
       },
-      completion = { autotrigger = true },
+      completion = { autotrigger = true, identifier_trigger = true },
       semantic_tokens = true,
       folding = 'treesitter',
     },
@@ -456,7 +456,14 @@ The client capability payload explicitly disables declaration, type
 definition, implementation, document links, colors, code lens, linked
 editing, inline values, on-type formatting, monikers, pull diagnostics,
 semantic-token ranges, and semantic-token deltas. Completion autotrigger is
-enabled with noselect; there is no automatic formatting.
+enabled with noselect: Neovim's built-in completion opens after the server's
+"." trigger, and identifier_trigger = true (default) additionally triggers the
+built-in omnifunc on bare identifier prefixes of two or more characters outside
+strings and comments, throttled and cleaned up on LspDetach. Set
+lsp.completion.identifier_trigger = false to use only "." and manual
+<C-x><C-o>. No third-party completion plugin is required; nvim-cmp or blink.cmp
+may still be configured in your own Neovim config for fuzzy matching. There is
+no automatic formatting.
 
 There is no LSP command for eval or hush. Runtime control is client-side.
 Health output reports the configured server command, its executable and

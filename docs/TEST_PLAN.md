@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Current gate (2026-12-22):** `NO_COLOR=1 make verify` passed 1002/1002 checks
+**Current gate (2026-12-22):** `NO_COLOR=1 make verify` passed 1009/1009 checks
 across 65 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
 types, 80-column Markdown, whitespace, structured health). Current pins
 (ADR-0067): `strudel-lsp-server@1.7.0`, `tree-sitter-strudel@2.2.1`; helper
@@ -3953,3 +3953,21 @@ Commands run and results:
 
 Remaining security and upstream-parity items are in `docs/ROADMAP.md`
 R-116–R-133.
+
+## Built-in identifier completion (R-116, 2026-12-22)
+
+Operator decision: built-in identifier autotrigger with an opt-out config key,
+no new dependency. `lsp.completion.identifier_trigger = true` registers a
+throttled `TextChangedI` autocmd per attached Strudel buffer that invokes the
+built-in LSP omnifunc for bare identifier prefixes of two or more characters
+outside strings and comments (Tree-sitter node, conservative line heuristic
+fallback). Member chains after `.` stay with Neovim's built-in dot autotrigger;
+the autocmd is removed on `LspDetach` / buffer unload.
+
+- `NO_COLOR=1 make verify`: 1009 passed, 0 failed (65 specs), including the new
+  `tests/unit/lsp_spec.lua` trigger, throttle, comment/member exclusion and
+  config validation cases.
+- `STRDL_REAL_LSP=1 STRDL_LSP_BIN=<installed 1.7.0 bin> tests/integration/real_lsp.sh`:
+  PASS (published-v1 server attach and `documentSymbol`).
+- Real insert-mode popup rendering was not exercised headlessly; health reports
+  `autotrigger`/`identifier_trigger` and detected completion-engine conflicts.
