@@ -3969,10 +3969,15 @@ the autocmd is removed on `LspDetach` / buffer unload.
   config validation cases.
 - `STRDL_REAL_LSP=1 STRDL_LSP_BIN=<installed 1.7.0 bin> tests/integration/real_lsp.sh`:
   PASS (published-v1 server attach and `documentSymbol`).
-- Real insert-mode popup rendering was not exercised headlessly; the opt-in
-  `make completion-wizard` (`docs/COMPLETION_MANUAL.md`, 9 escalating cases)
-  defines that human boundary, and health reports
-  `autotrigger`/`identifier_trigger` plus completion-engine conflicts.
+- Operator human walk (`make completion-wizard`,
+  `tests/fixtures/completion-wizard/results/2026-12-22T17-12-57-180Z.jsonl`):
+  C002–C009 passed (8 operator verdicts). C001 was recorded `fail` during an
+  intermediate uncommitted state (menu catalog grew to 18 entries before
+  `tests/helper/menu.test.mjs` index assertions were updated); `NO_COLOR=1
+  ./tests/run.sh tests/unit/lsp_spec.lua` subsequently passed 359/359 checks,
+  and the operator confirmed all tests pass. All 9 cases are therefore verified.
+- Health reports `autotrigger`/`identifier_trigger` plus completion-engine
+  conflicts; `docs/COMPLETION_MANUAL.md` owns the human procedure.
 
 ## Curated LSP diagnostic defaults (R-117, 2026-12-22)
 
