@@ -287,8 +287,8 @@ set is mapped to `<leader>sg`. The sidebar's
 Tutorial row opens the same cheatsheet in a float. Run bare `:Strdl` for a
 dashboard of the current session, consent, and visual state. The dashboard
 color-codes headings, field labels, commands, and status
-values (`StrdlDashboard*` highlight groups); override any group to match your
-colorscheme.
+values (`StrdlDashboard*` highlight groups), which link to core Neovim groups
+so they follow your colorscheme; override any group to customize it.
 
 ---
 
@@ -869,7 +869,11 @@ Reference section starts on its first category folder, skipping the tab row and
 headings, while other sections keep the cursor on the active tab. The
 `strdl.sidebar.open()` API still keeps focus in the calling window, and
 `strdl.sidebar.focus()` moves it explicitly. Hover and preview floats never take
-focus. Clicking another window while the
+focus. Sidebar, float, picker and dashboard `Strdl*` highlight groups link to
+standard Neovim groups (`Title`, `Directory`, `Diagnostic*`, `PmenuSel`,
+`WinSeparator`, …) with `default = true`, so they follow the active
+colorscheme and any user override wins; canvas visualizer colours remain
+pattern data. Clicking another window while the
 sidebar holds the cursor still moves focus and the cursor to the clicked line,
 as it does anywhere else in Neovim. It needs no third-party plugin. When
 nvim-web-devicons is already installed, Patterns file rows and Reference method

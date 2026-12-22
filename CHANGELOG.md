@@ -7,6 +7,11 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Changed
 
+- Sidebar, float, picker and dashboard `Strdl*` UI highlights now link to
+  standard Neovim highlight groups (`Title`, `Directory`, `Diagnostic*`,
+  `PmenuSel`, `WinSeparator`, …) via `strdl.highlights` instead of hardcoding
+  RGB colors, so the plugin follows the active colorscheme. Existing user and
+  colorscheme overrides still win; canvas painter colors remain pattern data.
 - Upgraded the LSP pin to `strudel-lsp-server@1.7.0` and the Tree-sitter parser
   pin to `tree-sitter-strudel@2.2.1`
   ([ADR-0067](docs/adr/0067-upgrade-lsp-and-parser-pins.md)).
