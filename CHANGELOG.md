@@ -37,6 +37,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Security
 
+- Confirmed the external audio/MIDI/OSC input limitation at the pinned Strudel
+  packages (R-121): upstream `audioin()` and `midin`/`midikeys` rely on fixed
+  `getUserMedia`/`requestMIDIAccess` calls with no consent/device/cleanup
+  boundary here, so input remains unsupported without a new ADR.
 - Confirmed `vim.ui.img` as the permanent sole visual backend (R-119): no
   ASCII/text fallback or alternate graphics protocol; upfront requirements in
   README, Vim help and the user manual state the Neovim 0.13+ / Kitty boundary

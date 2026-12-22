@@ -138,6 +138,10 @@ prompts during a set.
   per session.
 - A hidden synced composition buffer; eval carries an explicit `bufnr` instead.
 - Telemetry. All timing, diagnostics, frames, and composition text stay local.
+- Audio, MIDI and OSC input in the hidden runtime at the pinned Strudel 1.4.0
+  packages (R-121 confirmed 2026-12-22). Output gates are opt-in; adding input
+  requires an explicit ADR, per-session capture consent, device/sysex choice,
+  gating in the evaluation path, cleanup and deterministic fakes.
 - Claiming the official "strudel" project name without checking upstream naming
   policy.
 

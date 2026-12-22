@@ -91,22 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-121 — External audio / MIDI / OSC input
-
-- [ ] **Status:** Proposed (P2, upstream-dependent).
-- **Problem:** OSC and WebMIDI are output-only; `audioin()` reads the Strudel
-  effects chain or calls `getUserMedia()` with fixed constraints, and the
-  hidden Chromium has no media permission (`USER_MANUAL.md` §10.3, §10.5).
-- **Outcome:** If upstream provides a safe send/receive surface, opt-in input
-  bridges with explicit consent and privacy boundaries; otherwise a confirmed
-  documented limitation.
-- **Depends on:** upstream Strudel capability; ADR-0019; consent model
-  (ADR-0008, ADR-0012).
-- **Exit criteria:** ADR for any new input surface, deterministic consent and
-  redaction specs, opt-in real-device check, and updated manual/help text.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md) §10.3–10.5,
-  [`SPEC.md`](../SPEC.md) F-32.
-
 #### R-122 — Multi-session usability, persistence and shared clock
 
 - [ ] **Status:** Proposed (P2, exploratory).
@@ -247,8 +231,11 @@ blocker.
   `setLogger` and `evalScope` are unused; `initHydra` never enables
   `feedStrudel` (`vendor/@strudel/hydra/dist/index.mjs:8,22-25`).
 - **Outcome:** Opt-in parity for soundfonts and `feedStrudel`, plus evaluation
-  of `getAudioDevices()` and `initStrudel` hooks without weakening consent,
-  loopback-only serving, or the hidden-page boundary.
+  of `initStrudel` hooks without weakening consent, loopback-only serving, or
+  the hidden-page boundary. Note: vendored `web.getAudioDevices()` calls
+  `getUserMedia({ audio: true })` (`@strudel/web/dist/index.mjs:6995-7007`), so
+  bridging it requires an explicit capture-consent decision rather than an
+  implicit call.
 - **Depends on:** ADR-0008, ADR-0012, ADR-0057/0060; `web.getAudioDevices()`
   in `@strudel/web@1.4.0`.
 - **Exit criteria:** real-engine checks for soundfont and Hydra feed behavior,
@@ -327,14 +314,15 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116 through R-120, completed or closed by operator decision on 2026-12-22,
+R-116 through R-121, completed or closed by operator decision on 2026-12-22,
 are in
 [`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md),
 [`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md),
 [`docs/archive/ROADMAP-2026-12-22-r118.md`](archive/ROADMAP-2026-12-22-r118.md),
-[`docs/archive/ROADMAP-2026-12-22-r119.md`](archive/ROADMAP-2026-12-22-r119.md)
+[`docs/archive/ROADMAP-2026-12-22-r119.md`](archive/ROADMAP-2026-12-22-r119.md),
+[`docs/archive/ROADMAP-2026-12-22-r120.md`](archive/ROADMAP-2026-12-22-r120.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r120.md`](archive/ROADMAP-2026-12-22-r120.md).
+[`docs/archive/ROADMAP-2026-12-22-r121.md`](archive/ROADMAP-2026-12-22-r121.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

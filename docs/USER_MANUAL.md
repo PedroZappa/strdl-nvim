@@ -1228,9 +1228,14 @@ real device or browser.
 At the pinned `@strudel/web@1.4.0` the core pattern language has a
 mic-oriented `audioin()` ugen (`AudioIn`). Evaluating it calls
 `navigator.mediaDevices.getUserMedia()` with hardcoded constraints and no
-device selection. Kabelsalat has a separate `audioin()` used inside `K(...)`
-patches; the offline reference documents it as an effect input, but in the
-pinned bundle `K(...)` compiles to a worklet whose input bus is fed from the
+device selection. Vendored evidence:
+`runtime-helper/public/vendor/@strudel/web/dist/index.mjs:6995-7007` shows
+`getAudioDevices()` itself calls `getUserMedia({ audio: !0 })` to enumerate
+*output* devices, so bridging that upstream API would implicitly request
+microphone permission and must not be enabled without an explicit capture
+consent decision (R-130). Kabelsalat has a separate `audioin()` used inside
+`K(...)` patches; the offline reference documents it as an effect input, but in
+the pinned bundle `K(...)` compiles to a worklet whose input bus is fed from the
 Strudel effects chain, not from a capture stream. Neither path provides a
 general, DAW-routable audio-in.
 
@@ -1291,7 +1296,10 @@ enumerated input ports, `midin()` can fall back to IAC or the first port, and
 (0.5 cycles by default) because superdough has no undetermined note durations.
 No channel filtering is applied. `configureMidi(false)` does not revoke access
 in the page, and there is no listener or port cleanup on stop, disconnect or
-`VimLeavePre`.
+`VimLeavePre`. Vendored `@strudel/repl` does expose `midin` / `midikeys`
+(`enableWebMidi`, `sysex: true` and `localStorage` state in
+`runtime-helper/public/vendor/@strudel/repl/dist/index.js`), but the plugin
+never calls them and the hidden Chromium has no MIDI input ports.
 
 The hidden Chromium here exposes no MIDI ports; the opt-in `I005-midi-device`
 case is recorded as an environment skip in `TEST_PLAN.md`. MIDI input is

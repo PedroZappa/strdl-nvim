@@ -254,6 +254,10 @@ export default [
       assert.doesNotMatch(source, /function widgetCanvasFrame[\s\S]{0,600}document\.body\.appendChild/, 'no visible canvas');
       assert.match(source, /const autostart = meta\.autostart === true;/,
         'page autostart requires an explicit boolean flag');
+      assert.doesNotMatch(source, /getUserMedia/,
+        'hidden page never calls getUserMedia');
+      assert.doesNotMatch(source, /addListener\(['"]midimessage['"]/,
+        'hidden page never installs MIDI input listeners');
     },
   },
   {

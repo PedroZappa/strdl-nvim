@@ -4034,3 +4034,19 @@ GIF/video export remains deferred.
 - `NO_COLOR=1 make verify`: 1020 passed, 0 failed (66 specs), including new
   `tests/io/preview_spec.lua` and `audio.preview` cases in
   `tests/helper/io.test.mjs`.
+
+## External input boundary confirmation (R-121, 2026-12-22)
+
+Inspection of the pinned vendored bundles confirmed that upstream exposes
+`audioin()` (`@strudel/web`) and `midin`/`midikeys` (`@strudel/repl`), but they
+depend on fixed `getUserMedia({ audio: true })` /
+`enableWebMidi({ sysex: true })` calls with no device selection, per-session
+capture consent or listener cleanup.
+`getAudioDevices()` itself calls `getUserMedia({ audio: true })`, recorded as a
+constraint on R-130. The plugin therefore confirms input as an unsupported
+limitation (no new ADR or input bridge); `SPEC.md` §2 and `USER_MANUAL.md`
+§10.3/10.5 document the evidence and requirements to revisit it.
+
+- `NO_COLOR=1 make verify`: 1022 passed, 0 failed (67 specs), including new
+  `tests/io/input_boundary_spec.lua` and hidden-page static guards in
+  `tests/helper/events.test.mjs`.
