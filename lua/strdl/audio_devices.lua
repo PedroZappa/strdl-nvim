@@ -208,20 +208,7 @@ end
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function ensure_highlight()
-  if vim.fn.hlexists('StrdlHoverTitle') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlHoverTitle', {
-      bold = true,
-      fg = '#7ec8e3',
-      default = true,
-    })
-  end
-  if vim.fn.hlexists('StrdlConsoleKey') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlConsoleKey', {
-      bold = true,
-      fg = '#d19a66',
-      default = true,
-    })
-  end
+  require('strdl.highlights').ensure({ 'StrdlHoverTitle', 'StrdlConsoleKey' })
 end
 
 --- Colour the key legend in the picker buffer.

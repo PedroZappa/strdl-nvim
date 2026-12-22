@@ -23,11 +23,7 @@ local PICKER_NS = vim.api.nvim_create_namespace('strdl_reference_picker')
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function ensure_selection_highlight()
-  if vim.fn.hlexists('StrdlPickerSelected') == 0 then
-    vim.api.nvim_set_hl(0, 'StrdlPickerSelected', {
-      bold = true, reverse = true, fg = '#7ec8e3', default = true,
-    })
-  end
+  require('strdl.highlights').ensure({ 'StrdlPickerSelected' })
 end
 
 M.ACTIONS = {

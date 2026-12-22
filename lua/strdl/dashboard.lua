@@ -20,21 +20,9 @@ local FOOTER_PREFIX = 'See :help '
 --- Namespace used for dashboard extmarks, cleared before each re-render.
 M.NS = vim.api.nvim_create_namespace('strdl_dashboard')
 
--- Same convention as the sidebar: define Strdl* groups once with default=true
--- so a colorscheme or the user's own hi definitions always win.
---- Default-only highlight definitions for dashboard text elements.
-local PALETTE = {
-  StrdlDashboardTitle = { bold = true, fg = '#7ec8e3' },
-  StrdlDashboardSection = { bold = true, fg = '#98c379' },
-  StrdlDashboardKey = { bold = true, fg = '#d19a66' },
-  StrdlDashboardValue = { fg = '#abb2bf' },
-  StrdlDashboardGood = { fg = '#98c379' },
-  StrdlDashboardWarn = { fg = '#e5c07b' },
-  StrdlDashboardBad = { fg = '#e06c75' },
-  StrdlDashboardOff = { fg = '#7f848e' },
-  StrdlDashboardCommand = { fg = '#61afef' },
-  StrdlDashboardNote = { italic = true, fg = '#7f848e' },
-}
+-- Same convention as the sidebar: link Strdl* groups to standard Neovim
+-- highlights with default=true so the active colorscheme and user definitions
+-- always win. The shared palette lives in `strdl.highlights`.
 
 --- Maps session state names to good, off, warn or bad highlight groups.
 local STATE_GROUPS = {
@@ -60,13 +48,12 @@ local CONSENT_GROUPS = {
 ---@private
 ---@return nil Nothing; the function acts through side effects.
 local function ensure_highlights()
-  for name, spec in pairs(PALETTE) do
-    if vim.fn.hlexists(name) == 0 then
-      local hl = vim.deepcopy(spec)
-      hl.default = true
-      vim.api.nvim_set_hl(0, name, hl)
-    end
-  end
+  require('strdl.highlights').ensure({
+    'StrdlDashboardTitle', 'StrdlDashboardSection', 'StrdlDashboardKey',
+    'StrdlDashboardValue', 'StrdlDashboardGood', 'StrdlDashboardWarn',
+    'StrdlDashboardBad', 'StrdlDashboardOff', 'StrdlDashboardCommand',
+    'StrdlDashboardNote',
+  })
 end
 
 --- Resolve the effective configuration table.
