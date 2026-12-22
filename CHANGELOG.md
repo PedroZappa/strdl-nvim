@@ -14,6 +14,11 @@ published on 2026-11-30 at release commit `e330338`.
   over case-insensitive collisions (for example `H` over `h`). Updated
   [ADR-0039](docs/adr/0039-offline-strudel-reference-data.md) and
   `vendor/@strudel/reference/PROVENANCE.md`.
+- `_animate` frames now change over time: the hidden page drives upstream
+  `Pattern.animate` from `@strudel/draw@1.3.0` with a monotonic millisecond
+  clock and maps note haps to bars via its callback (ADR-0038 amendment).
+  `make real-animate-lifecycle` now asserts 3 frames with 3 distinct hashes
+  plus cleanup on stop/quit; human parity verdicts remain operator-gated (R-91).
 
 ## [1.6.0] - 2026-12-22
 

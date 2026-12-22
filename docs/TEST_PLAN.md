@@ -3891,3 +3891,18 @@ prefers exact spelling over case-insensitive collisions (`H` over `h`).
 - `NO_COLOR=1 make verify`: 1005 passed, 0 failed (64/64 specs), doc coverage,
   strict JS types, Markdown width, whitespace and structured health clean.
 - `git diff --check`: clean.
+
+## `_animate` visible-change lifecycle (2026-12-22, R-91 agent work)
+
+With `@strudel/draw@1.3.0`, upstream `Pattern.animate` (`callback`, `sync`,
+`smear`) is fully implemented. The hidden page drives the captured frame
+callback with `performance.now()` and maps plain note haps to bars via its
+documented `callback` argument. `make real-animate-lifecycle` now hashes PNG
+bytes at emission time (the local PNG path is reused) and asserts visible
+change:
+
+- `make real-animate-lifecycle`: PASS — 3 frames, 3 distinct hashes; one shared
+  `_animate:0` key for multiple markers; no frames after `stop_visual` or
+  `quit`.
+- Human parity walk (`make animate-parity`) and operator verdicts remain
+  outstanding in R-91.

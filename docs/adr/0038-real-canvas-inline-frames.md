@@ -81,6 +81,20 @@ real hidden-engine check before any parity claim.
    ADR-0036 is amended to state that its geometry-only / no-canvas-capture
    constraint is superseded for this opt-in path only.
 
+## Amendment (2026-12-22): upstream `Pattern.animate` and visible frames
+
+With the `@strudel/draw@1.3.0` runtime refresh (ADR-0066), upstream
+`Pattern.animate({ callback, sync, smear })` is fully implemented: it queries
+`this.slow(1e3).queryArc(t, t)` on a millisecond clock and paints geometry haps
+with smear. The hidden page now drives the captured frame callback with
+`performance.now()` (monotonic ms) instead of static pattern time, and supplies
+a documented `callback` that maps plain note haps (including scientific pitch
+strings such as `c4`) to bars so `_animate` renders changing frames for ordinary
+patterns. `tests/integration/real_animate_lifecycle.mjs` hashes PNG bytes at
+emission time (the local PNG path is reused per frame) and now asserts distinct
+frames over a bounded window: 3 frames, 3 distinct hashes, with cleanup on
+stop/disconnect/quit. Human parity verdicts remain an operator-gated R-91 item.
+
 ## Alternatives considered
 
 - **Keep geometry replay only:** no new code and no backend requirement, but

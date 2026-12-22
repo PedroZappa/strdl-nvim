@@ -233,7 +233,42 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           return 1;
         };
         window.cancelAnimationFrame = () => {};
-        pattern.animate({ smear });
+        // Upstream Pattern.animate paints rect/ellipse geometry haps; map plain
+        // note haps to bars via its documented callback so `_animate` renders
+        // changing frames for ordinary patterns too.
+        const parse_note = (text) => {
+          const match = /^([a-gA-G])([#b]?)(-?\d+)$/.exec(String(text));
+          if (!match) {
+            return null;
+          }
+          const semis = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+          return (Number(match[3]) + 1) * 12 + semis[match[1].toLowerCase()]
+            + (match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0);
+        };
+        pattern.animate({
+          smear,
+          callback: (ctx, shape, hap) => {
+            const value = hap && hap.value;
+            if (!value || typeof value !== 'object') {
+              return;
+            }
+            const midi = typeof value.note === 'number' ? value.note
+              : typeof value.note === 'string' ? parse_note(value.note)
+                : typeof value.n === 'number' ? 48 + value.n
+                  : typeof value.freq === 'number'
+                    ? 69 + 12 * Math.log2(value.freq / 440) : null;
+            const norm = midi === null ? 0.5 : Math.max(0, Math.min(1, (midi - 36) / 48));
+            const bar_height = Math.max(2, canvas.height / 3);
+            const bar_width = Math.max(2, Number(shape.w) || 12);
+            const start = hap.whole && typeof hap.whole.begin === 'number'
+              ? hap.whole.begin : 0;
+            const x_pos = Number.isFinite(shape.x) ? shape.x
+              : ((start % 1 + 1) % 1) * (canvas.width - bar_width);
+            ctx.fillStyle = typeof value.color === 'string' ? value.color : '#75baff';
+            ctx.fillRect(x_pos, (1 - norm) * (canvas.height - bar_height),
+              bar_width, bar_height);
+          },
+        });
       } catch {
         captured = null;
       } finally {
@@ -994,7 +1029,9 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               try {
                 // Upstream animate scales the pattern by 1000 and consumes a
                 // rounded rAF timestamp, so scheduler cycles become milliseconds.
-                animateHook(Math.round(time * 1000));
+                // Upstream Pattern.animate expects a monotonic millisecond
+                // clock (this.slow(1e3) maps 1000 ms to one pattern cycle).
+                animateHook(Math.round(performance.now()));
                 window.__strdlEmitInlineImage({
                   widget_type: '_animate', widget_key: '_animate:0', seq: patternGeometrySeq++,
                   data_url: animateCanvas.toDataURL('image/png'),

@@ -5,9 +5,9 @@
  * Drives the hidden helper frame clock and requires changing canvas frames over
  * a bounded window, one shared frame key for multiple markers, and no frames
  * after the visual stream is stopped or the helper quits. No audio consent,
- * visible window, network or telemetry is involved. Pixel variation is recorded
- * as advisory information: the pinned upstream shim currently emits identical
- * refresh-only frames (ADR-0038), so it is not asserted here.
+ * visible window, network or telemetry is involved. Pixel variation is asserted
+ * from hashes captured at emission time, because the local PNG path is reused
+ * for successive frames (ADR-0038 amendment, 2026-12-22).
  *
  * @module tests.integration.real-animate-lifecycle
  */
@@ -226,7 +226,14 @@ let nextId = 1;
 function emit(envelope) {
   if (!envelope || typeof envelope.event !== 'string') return;
   if (envelope.event === 'visual_image') {
-    images.push(/** @type {VisualFrame} */ (envelope.params));
+    const params = /** @type {VisualFrame} */ (envelope.params);
+    // The local PNG path is reused for successive frames, so hash the bytes at
+    // emission time instead of reading the final file contents for every event.
+    if (typeof params.path === 'string' && fs.existsSync(params.path)) {
+      params.__hash = crypto.createHash('sha256').update(fs.readFileSync(params.path))
+        .digest('hex').slice(0, 12);
+    }
+    images.push(params);
   }
   if (envelope.event === 'pattern_events') {
     batches.push(/** @type {Record<string, unknown>} */ (envelope.params || {}));
@@ -281,6 +288,9 @@ function dispatch(method, params = {}) {
  * @returns {string} Short SHA-256 prefix.
  */
 function frameHash(frame) {
+  if (typeof frame.__hash === 'string') {
+    return frame.__hash;
+  }
   if (typeof frame.path !== 'string' || !fs.existsSync(frame.path)) {
     throw new Error('animate frame has no readable PNG path');
   }
@@ -346,8 +356,11 @@ async function main() {
     throw new Error('an animate frame has no canvas dimensions');
   }
   const distinct = new Set(single.map(frameHash));
-  console.log(`INFO: ${single.length} frames, ${distinct.size} distinct hashes (pinned shim limitation)`);
-  console.log('PASS: frames emitted on every poll with one _animate:0 key');
+  console.log(`INFO: ${single.length} frames, ${distinct.size} distinct hashes`);
+  if (distinct.size < 2) {
+    throw new Error('animate frames did not change over the bounded window');
+  }
+  console.log('PASS: frames change over time with one _animate:0 key');
 
   const beforeMultiple = animateFrames().length;
   await evaluate([

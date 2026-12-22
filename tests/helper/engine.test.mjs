@@ -565,8 +565,8 @@ export default [
         'animate imports the pure option helpers');
       assert.ok(html.includes('const smear = parseSmear(code);'),
         'animate parses and clamps the smear option');
-      assert.ok(html.includes('pattern.animate({ smear });'),
-        'animate forwards the bounded smear to the upstream painter');
+      assert.ok(html.includes('pattern.animate({') && html.includes('smear,'),
+        'animate forwards the bounded smear and callback to upstream');
       assert.ok(html.includes("assignAnalyserIds(stripAnimateCalls(code))"),
         'animate markers are removed before Strudel evaluation');
       assert.ok(html.includes("if (/_animate\\s*\\(/.test(code))"),

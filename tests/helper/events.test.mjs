@@ -259,9 +259,11 @@ export default [
       const pagePath = fileURLToPath(new URL('../../runtime-helper/public/index.html', import.meta.url));
       const source = await readFile(pagePath, 'utf8');
       assert.match(source, /function installAnimate\(pattern, code\)/, 'scoped shim helper exists');
-      assert.match(source, /pattern\.animate\(\{ smear \}\)/, 'upstream animate is invoked');
+      assert.match(source, /pattern\.animate\(\{\s*smear,\s*callback:/,
+        'upstream animate is invoked with the note-to-bar callback');
       assert.match(source, /window\.requestAnimationFrame = \(callback\)/, 'rAF is captured, not scheduled');
-      assert.match(source, /animateHook\(Math\.round\(time \* 1000\)\)/, 'frames follow scheduler time');
+      assert.match(source, /animateHook\(Math\.round\(performance\.now\(\)\)\)/,
+        'frames follow the monotonic millisecond clock');
       assert.match(source, /widget_type: '_animate'/, 'canvas frames are tagged for the inline widget');
       assert.match(source, /async stop\(\) \{\s*teardownAnimate\(\);/, 'stop tears down the hidden canvas');
       assert.match(source, /async hush\(\) \{\s*teardownAnimate\(\);/, 'hush tears down the hidden canvas');

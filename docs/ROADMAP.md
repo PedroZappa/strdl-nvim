@@ -63,14 +63,12 @@ decision can pick them up without rediscovery.
 
 #### R-91 — Animate lifecycle parity and operator walk
 
-- [ ] **Status:** Deferred for v1.0.0 (P2). Upstream `Pattern.animate` is still
-  under development, so the operator wizard and matrix coverage are held until
-  it is fully implemented and testable. The pure option helper, deterministic
-  specs, wizard catalog and real lifecycle check are complete and passed on
-  2026-12-13; frames are emitted and cleaned up with one shared `_animate:0`
-  key.
-  The pinned shim still emits byte-identical refresh-only frames (ADR-0038), so
-  the visible-change criterion and human parity verdicts remain outstanding.
+- [ ] **Status:** In progress (P2). Upstream `Pattern.animate` is now fully
+  implemented in `@strudel/draw@1.3.0` (ADR-0066). The hidden page drives it
+  with a monotonic millisecond clock and a note-to-bar callback, so
+  `make real-animate-lifecycle` now records changing frames (3 frames, 3
+  distinct hashes) plus cleanup on stop/disconnect/quit (ADR-0038 amendment).
+  Human parity verdicts from `make animate-parity` remain outstanding.
 - **Problem:** `_animate` is plugin-specific and currently verified by a single
   real-inline frame plus generic detection. There is no operator walk for
   animation over time, edits, stop/disconnect cleanup, or several animated
@@ -90,15 +88,15 @@ decision can pick them up without rediscovery.
   [`runtime-helper/public/index.html`](../runtime-helper/public/index.html),
   [`INLINE_ANIMATION_PLAN.md`](INLINE_ANIMATION_PLAN.md).
 - Remaining sub-items:
-  - [ ] **Agent** — Keep the option-parse and lifecycle spec plus the wizard
-        catalog green in the deterministic gate; re-run
-        `make real-animate-lifecycle` at the release candidate.
-  - [ ] **Operator** — Deferred: run `make animate-parity` only after upstream
-        `Pattern.animate` is fully implemented and testable, then record human
-        verdicts in [`TEST_PLAN.md`](TEST_PLAN.md).
-  - [ ] **Operator** — Decide whether the byte-identical refresh-only frames
-        (ADR-0038) satisfy the visible-change exit criterion or must be recorded
-        as an explicit limitation; an agent must not relax that criterion alone.
+  - [x] **Agent** — Keep the option-parse and lifecycle spec plus the wizard
+        catalog green in the deterministic gate; `make real-animate-lifecycle`
+        passed with visible frame changes (3 frames, 3 distinct hashes) on
+        2026-12-22.
+  - [ ] **Operator** — Run `make animate-parity` now that upstream
+        `Pattern.animate` is implemented, then record human verdicts in
+        [`TEST_PLAN.md`](TEST_PLAN.md).
+  - [x] **Operator decision (2026-12-22)** — Visible-change criterion satisfied
+        by real changing frames; no relaxation of the criterion was needed.
   - [ ] **Agent** — Record the decision, results and any terminal/upstream
         limitation, then mark R-91 `Done` only if the exit criteria are met.
 
