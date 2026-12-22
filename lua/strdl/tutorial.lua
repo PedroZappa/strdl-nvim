@@ -34,10 +34,11 @@ M.sections = {
     title = 'First set',
     rows = {
       { ':StrdlGo / <leader>sg', 'full first set' },
-      { ':StrdlStart / <leader>ss', 'start hidden runtime, no audio' },
+      { ':StrdlStart', 'start hidden runtime, no audio' },
+      { '<leader>ss', 'start + grant session audio' },
       { '<leader>sl', 'start + audio + inline visuals' },
       { ':StrdlEnableAudio', 'grant session audio consent' },
-      { ':StrdlEval [scope] / <leader>se', 'eval fragment (v: selection)' },
+      { ':StrdlEval [scope] / <leader>se', 'eval scope (default: buffer; v: selection)' },
       { '<leader>sE', 'eval whole buffer' },
       { ':StrdlPanic / <leader>sH', 'stop + hush + mute' },
     },
@@ -57,7 +58,7 @@ M.sections = {
   {
     title = 'Visuals and export',
     rows = {
-      { ':StrdlVisual <action> / <leader>sv', 'on|off|toggle inline image frames' },
+      { ':StrdlVisual <action> / <leader>sv', 'on|off|toggle|hydra [background]' },
       { ':StrdlVisualStop [source]', 'stop streams (retired no-op)' },
       { ':StrdlVisualSummary', 'print summary (retired no-op)' },
       { ':StrdlVisualSnapshot [path]', 'save PNG (retired no-op)' },
@@ -100,7 +101,7 @@ M.sections = {
     title = 'Browse and edit',
     rows = {
       { ':StrdlSnippets [filter] / <leader>sn', 'browse snippets' },
-      { ':StrdlSamples [filter]', 'browse local samples' },
+      { ':StrdlSamples [filter]', 'browse local + network samples' },
       { ':StrdlReference [filter]', 'search offline reference' },
       { ':StrdlMetadata / <leader>sM', 'add/update @strdl header' },
       { ':StrdlScaffold / <leader>sC', 'insert song scaffold' },

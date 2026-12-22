@@ -10,7 +10,7 @@ local M = {}
 
 local notify = require('strdl.notify')
 
-local SCOPES = { 'auto', 'buffer', 'node', 'line', 'selection' }
+local SCOPES = { 'auto', 'buffer', 'node', 'line', 'selection', 'mini' }
 
 --- Maximum number of lookup rows shown in a notification.
 local MCP_MAX_ROWS = 10
