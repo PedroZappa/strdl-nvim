@@ -76,8 +76,10 @@ syntax/evaluation fixes, and refreshed pins:
 No capability, configuration key, diagnostic code, platform floor or protocol
 changed. The local gate passed 1004 checks across 64 specs and the opt-in real
 LSP, ABI and hidden-engine checks passed; evidence is in
-[`TEST_PLAN.md`](TEST_PLAN.md). Merge to `main`, annotated tag and publication
-require explicit operator commands.
+[`TEST_PLAN.md`](TEST_PLAN.md). Required CI passed all four jobs in run
+`51053376542` (Linux/macOS × Neovim 0.11/stable, Node 24; advisory skipped) after
+reruns of a cancelled macOS stable runner job. Merge to `main`, annotated tag and
+publication require explicit operator commands.
 
 ## `v1.5.1` release
 

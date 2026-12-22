@@ -3862,3 +3862,16 @@ locally via the opt-in path and validated:
   ERROR on `2.2.1`; `c!`/`c!!`, `%`, `??`, `?.` and non-ASCII identifiers
   remain known gaps tolerated by `lua/strdl/eval.lua`.
 - `git diff --check`: clean.
+
+## `v1.6.0` release gate (2026-12-22)
+
+Final `dev` state after colorscheme-linked UI highlights, catalog-driven menus,
+ADR-0066/0067 pin upgrades and release metadata:
+
+- `NO_COLOR=1 make verify`: 1004 passed, 0 failed (64/64 specs), doc coverage,
+  strict JS types, Markdown width, whitespace and structured health clean.
+- Required CI run `51053376542` passed all four required jobs (Linux/macOS ×
+  Neovim 0.11/stable, Node 24; advisory skipped) after reruns of a cancelled
+  macOS stable runner job (`51050858438` and early attempts on `51053376542`
+  were cancelled with no runner assigned, not test failures).
+- `git diff --check`: clean.
