@@ -37,6 +37,7 @@ make bootstrap                     # opt-in LSP + parser install into the data d
 make parser-install                # explicit opt-in parser download/build
 make helper-refresh                # opt-in helper reinstall + re-vendor assets
 make perf-advisory                 # local advisory timing (never a CI gate)
+make perf-scale                    # scale hot-path benchmarks (never a CI gate)
 make wizard                        # choose an opt-in interactive wizard
 make wizard WIZARD=extmarks-wizard # launch one wizard directly
 make real-check                    # choose an opt-in real-engine check

@@ -364,19 +364,25 @@ function M.locate(anchor, start_offset, stop_offset)
     if not start_index or not end_index then
       return nil
     end
-    local current = vim.api.nvim_buf_get_lines(anchor.bufnr, 0, -1, false)
     local start_row = mark_row(anchor.bufnr, anchor.line_marks[start_index],
       base_row + start_index - 1)
     local end_row = mark_row(anchor.bufnr, anchor.line_marks[end_index],
       base_row + end_index - 1)
-    if start_row < 0 or start_row >= #current or end_row < 0 or end_row >= #current then
+    local line_count = vim.api.nvim_buf_line_count(anchor.bufnr)
+    if start_row < 0 or start_row >= line_count or end_row < 0 or end_row >= line_count then
       return nil
     end
+    -- Only the two resolved rows are needed; avoid a full-buffer read on every
+    -- 30 fps source-highlight tick.
+    local start_line = vim.api.nvim_buf_get_lines(anchor.bufnr,
+      start_row, start_row + 1, false)[1] or ''
+    local end_line = start_row == end_row and start_line
+      or vim.api.nvim_buf_get_lines(anchor.bufnr, end_row, end_row + 1, false)[1] or ''
     return {
       start_row = start_row,
-      start_col = byte_column(current[start_row + 1] or '', start_units),
+      start_col = byte_column(start_line, start_units),
       end_row = end_row,
-      end_col = byte_column(current[end_row + 1] or '', end_units),
+      end_col = byte_column(end_line, end_units),
     }
   end
   local lines = vim.api.nvim_buf_get_lines(anchor.bufnr, base_row, -1, false)

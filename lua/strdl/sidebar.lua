@@ -1038,6 +1038,9 @@ end
 --
 -- The plugin never installs devicons. Any lookup failure, missing module or
 -- disabled `state.icons` keeps the built-in fallback, so rendering stays local.
+-- The module is resolved at most once per `M.build()` and cached in
+-- `state.devicons` so hundreds of reference rows do not each trigger Lua module
+-- resolution.
 ---@param name string File or directory name.
 ---@param extension string|nil File extension.
 ---@param default boolean Whether devicons may use its generic default icon.
@@ -1049,8 +1052,14 @@ local function devicon(name, extension, default, fallback)
   if state.icons == false then
     return fallback, nil
   end
-  local ok, devicons = pcall(require, 'nvim-web-devicons')
-  if not ok or type(devicons) ~= 'table' or type(devicons.get_icon) ~= 'function' then
+  local devicons = state.devicons
+  if devicons == nil then
+    local ok, mod = pcall(require, 'nvim-web-devicons')
+    devicons = ok and type(mod) == 'table'
+      and type(mod.get_icon) == 'function' and mod or false
+    state.devicons = devicons
+  end
+  if not devicons then
     return fallback, nil
   end
   local found, icon, hl = pcall(devicons.get_icon, name, extension, { default = default })
@@ -2877,6 +2886,7 @@ end
 ---@return table Row-to-reference-entry map.
 ---@return table Row-to-resource map.
 function M.build()
+  state.devicons = nil
   -- Recomputed by add_tab_row (one or two tab rows plus separator); the
   -- reference renderer extends it to include the pinned Current block.
   state.header_last = 2

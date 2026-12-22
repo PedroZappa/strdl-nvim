@@ -201,12 +201,14 @@ function lineOffsets(lines) {
  * no statement is open; unterminated input is returned as one final statement.
  *
  * @param {any} code - Source text, coerced with `String(code || '')`.
+ * @param {{masked: string, openAtLineEnd: boolean[]}|null} [precomputed=null] -
+ *   Masking result from `maskNonCode` when the caller already computed it.
  * @returns {LogicalStatement[]} Statements in source order with absolute
  *   offsets and zero-based line bounds.
  */
-export function logicalStatements(code) {
+export function logicalStatements(code, precomputed = null) {
   const source = String(code || '');
-  const { masked, openAtLineEnd } = maskNonCode(source);
+  const { masked, openAtLineEnd } = precomputed || maskNonCode(source);
   const lines = source.split('\n');
   const codeLines = masked.split('\n');
   const offsets = lineOffsets(lines);
@@ -263,9 +265,11 @@ export function logicalStatements(code) {
  */
 export function findCalls(code, methods) {
   const source = String(code || '');
-  const { masked } = maskNonCode(source);
-  const statements = logicalStatements(source);
+  const maskResult = maskNonCode(source);
+  const { masked } = maskResult;
+  const statements = logicalStatements(source, maskResult);
   const calls = [];
+  let statementIdx = 0;
   for (let index = 0; index < masked.length; index++) {
     const method = methods.find((name) => masked.startsWith('.' + name, index));
     if (!method) continue;
@@ -287,8 +291,14 @@ export function findCalls(code, methods) {
       }
     }
     if (close < 0) continue;
-    const statement = [...statements].reverse()
-      .find((item) => item.start <= index && index < item.end);
+    // Calls and statements are both in source order; advance a single cursor
+    // instead of copying and reversing the statement list on every match.
+    while (statementIdx < statements.length && statements[statementIdx].end <= index) {
+      statementIdx++;
+    }
+    const candidate = statements[statementIdx];
+    const statement = candidate && candidate.start <= index && index < candidate.end
+      ? candidate : null;
     calls.push({
       name: method,
       args: source.slice(cursor + 1, close),

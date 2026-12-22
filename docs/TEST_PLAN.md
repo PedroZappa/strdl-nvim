@@ -3899,3 +3899,28 @@ change:
   REPL parity target, so the `make animate-parity` wizard was removed and R-91
   was closed; see `docs/archive/ROADMAP-2026-12-22.md`. The agent-side
   `make real-animate-lifecycle` check and deterministic specs remain.
+
+## Scale-dependent advisory benchmarks (2026-12-22)
+
+`make perf-scale` runs `tests/advisory/scale.lua` and
+`tests/advisory/scale-node.mjs` against a synthetic 6780-line buffer and the
+629-entry expanded reference sidebar. It is advisory and never gates `check`,
+`verify` or CI. All measurements are local on Linux 7.3.9-arch1-1, Neovim
+0.13.0 and Node 26.15.1; the pinned Tree-sitter parser was not loaded by the
+minimal init, so Tree-sitter-dependent paths took their text fallbacks.
+
+| Workload | Before (median / p95) | After (median / p95) |
+| --- | --- | --- |
+| `source_highlight.tick` (8 events, 6780 lines) | 10.057 / 14.414 ms | 0.467 / 1.709 ms |
+| `source_map.event_range` (6780 lines) | 0.833 / 4.036 ms | 0.040 / 0.207 ms |
+| `sidebar.refresh` (629 entries, 9 expanded) | 9.969 / — ms | 1.037 / 2.847 ms |
+| `sidebar.filter("n")` (expanded) | 7.990 / 8.848 ms | 1.094 / 1.708 ms |
+| `findCalls` (Node, 6780 lines) | 54.439 / 62.964 ms | 33.145 / 39.693 ms |
+| `findCalls` (Node, 1150 lines / 57 KB) | 6.504 / 6.917 ms | 6.089 / 7.645 ms |
+
+Changes: `source_map.locate` reads only the two resolved rows instead of the
+whole buffer; `sidebar.devicon` resolves `nvim-web-devicons` once per
+`sidebar.build` via `state.devicons`; `logical-source.mjs` reuses `maskNonCode`
+output and advances a statement cursor instead of reversing the statement list
+per call. Control `NO_COLOR=1 make perf-advisory` remained green with 0 budget
+overruns; `NO_COLOR=1 make verify` passed 1002/1002 checks across 65 specs.
