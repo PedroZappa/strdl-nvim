@@ -100,6 +100,7 @@ a later version if its walk or decision is not recorded in time.
 | `v1.4.0` | minor | I/O and control surfaces | R-96 | Published 2026-12-21 at `870eb85`: documented send path and operator I008 pass recorded 2026-12-20; R-97, R-100 and R-101 closed 2026-12-19 as documented limitations; R-106 and R-99 already Done |
 | `v1.5.0` | minor | visual sources, offline discovery and MCP lookup | R-108, R-95, R-109, R-110, R-112, R-113, R-115 | R-108 PoC/baseline recorded, R-95 inline/background operator verdicts, R-109/110/112 additive APIs and specs, R-113 pin study deferred by ADR-0063, R-115 opt-in read-only MCP client accepted by ADR-0064. ADR-0060/0061/0062 accepted. Tagged and pushed 2026-12-21 at `751ce54`; GitHub release publication not recorded here |
 | `v1.5.1` | patch | LSP compatibility pin refresh | post-v1.5.0 pin change | Published 2026-12-21: `strudel-lsp-server@1.6.0` pin, ADR-0065; no stable-surface, config-version or protocol change |
+| `v1.6.0` | minor | syntax fixes, colorscheme UI, catalog menus and pin refresh | post-v1.5.1 work | Prepared on `dev` 2026-12-22: ADR-0066 runtime 1.4.0/1.3.0 pins, ADR-0067 LSP 1.7.0/parser 2.2.1, theme-linked highlights, `make wizard` / `make real-check`; local gate 1004/1004 across 64 specs, opt-in real checks green; merge/tag pending |
 | deferred | — | animation parity | R-91 | Held until upstream `Pattern.animate` is stable |
 
 R-107's contract is owned by

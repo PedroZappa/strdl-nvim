@@ -5,6 +5,18 @@ published on 2026-11-30 at release commit `e330338`.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-22
+
+> Minor release: colorscheme-linked UI highlights, catalog-driven opt-in menus,
+> syntax/evaluation fixes, and refreshed Strudel/LSP/Tree-sitter pins.
+> `config_version = 1` and protocol `strdl/1` remain unchanged.
+
+### Added
+
+- Catalog-driven opt-in menus: `make wizard` and `make real-check` with
+  `scripts/menu.mjs`, `WIZARD=` / `CHECK=` direct launch, `ARGS` forwarding,
+  and one-line aliases for documented Make targets.
+
 ### Changed
 
 - Sidebar, float, picker and dashboard `Strdl*` UI highlights now link to
@@ -24,7 +36,7 @@ published on 2026-11-30 at release commit `e330338`.
   `@strudel/repl@1.4.0`, `@strudel/draw@1.3.0` and `@strudel/hydra@1.3.0`,
   reopening ADR-0063 in
   [ADR-0066](docs/adr/0066-refresh-strudel-runtime-pins.md).
-  `hydra-synth@1.4.0`, `@strudel/reference@1.2.2`, LSP `1.6.0`,
+  `hydra-synth@1.4.0`, `@strudel/reference@1.2.2`, LSP `1.7.0`,
   `config_version = 1` and protocol `strdl/1` are unchanged. Transitive
   `@strudel/core@1.3.0`, `@strudel/pattern@1.3.0` and `fraction.js@5.3.4`
   (MIT) are vendored locally; the hidden page bridges 1.4.0 widget methods
@@ -44,21 +56,9 @@ published on 2026-11-30 at release commit `e330338`.
   against a second Strudel core whose Pattern class lacks `.p`, so they no
   longer fail with `s(...).p is not a function`.
 
-### Documentation
-
-- Make first-time runtime provisioning explicit: run `:StrdlInstallRuntime`
-  once before audio, `:StrdlGo` or visuals unless a package-manager build hook
-  already installed the helper. Updated the README, User Manual, Vim help and
-  command references.
-- Add the opt-in `make label-eval-manual` wizard and
-  [`LABEL_EVAL_MANUAL.md`](docs/LABEL_EVAL_MANUAL.md) for human verdicts on real
-  labelled-pattern evaluation in Neovim.
-
-### Fixed
-
 - Real Tree-sitter `userdata` node handling in `eval.node_range` and the parse
   safety gate; node and `auto` eval scopes climb to enclosing statements using
-  the correct parser 2.1.1 node kinds.
+  the correct parser 2.2.1 node kinds.
 - Visual selection evaluation: 1-based mark rows, unset mark guard, linewise
   `MAXCOL`, adjacent-line range extraction and UTF-8 character boundaries.
 - Fragment composition with multi-line imports/declarations, grammar-valid
@@ -73,17 +73,28 @@ published on 2026-11-30 at release commit `e330338`.
   widget-capture preamble, and added 16 curated mini-notation operator entries
   to the offline reference.
 
+### Documentation
+
+- Make first-time runtime provisioning explicit: run `:StrdlInstallRuntime`
+  once before audio, `:StrdlGo` or visuals unless a package-manager build hook
+  already installed the helper. Updated the README, User Manual, Vim help and
+  command references.
+- Add the opt-in `make label-eval-manual` wizard and
+  [`LABEL_EVAL_MANUAL.md`](docs/LABEL_EVAL_MANUAL.md) for human verdicts on real
+  labelled-pattern evaluation in Neovim.
+
 ### Verified
 
-- `NO_COLOR=1 make verify` passed 992 checks with 0 failures across 63 specs.
+- `NO_COLOR=1 make verify`: 1004 checks passed with 0 failures across 64 specs
+  on the final pins (LSP `1.7.0`, parser `2.2.1`, runtime `1.4.0`/`1.3.0`);
+  documentation coverage, strict JS types, Markdown width, whitespace and
+  structured health clean.
 - Opt-in `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh`,
+  `STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh`,
   `make real-engine-smoke`, `make real-engine-controls`,
   `make real-engine-inline`, `make real-engine-hydra` and
-  `make visual-engine-baseline` all passed on the refreshed 1.4.0/1.3.0
-  runtime; the shipped layered dub snippet and single `$:` pattern evaluated
-  in real hidden Chromium with no eval error.
-- `NO_COLOR=1 make verify`: 1002 checks passed with 0 failures across 63 specs
-  on `1.7.0` / `2.2.1`; opt-in real LSP and ABI checks passed.
+  `make visual-engine-baseline` all passed; the shipped layered dub snippet
+  and single `$:` pattern evaluated in real hidden Chromium with no eval error.
 
 ## [1.5.1] - 2026-12-21
 

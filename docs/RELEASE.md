@@ -1,7 +1,9 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.5.1` is the current published patch release (LSP pin refresh),
-tagged on 2026-12-21; its gate evidence is recorded below. `v1.5.0` was tagged
+**Status:** `v1.6.0` is prepared on `dev` for merge to `main`; it is not yet
+tagged or published. `v1.5.1` is the current published patch release (LSP pin
+refresh), tagged on 2026-12-21; its gate evidence is recorded below.
+`v1.5.0` was tagged
 and pushed at `751ce54` on 2026-12-21 after the local gate passed 959 checks
 across 63 specs and required CI was green at pre-release commit `f7ca481` in run
 `50799367971` and candidate `ee97643` in run `50800465710`. `v1.4.0` is tagged
@@ -62,6 +64,21 @@ Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
 
+## `v1.6.0` release (prepared on `dev`)
+
+`v1.6.0` is a minor release adding catalog-driven opt-in menus
+(`make wizard` / `make real-check`), colorscheme-linked `Strdl*` UI highlights,
+syntax/evaluation fixes, and refreshed pins:
+`strudel-lsp-server@1.7.0`, `tree-sitter-strudel@2.2.1` (ABI 15),
+`@strudel/web@1.4.0`, `@strudel/repl@1.4.0`, `@strudel/draw@1.3.0`,
+`@strudel/hydra@1.3.0`, with `hydra-synth@1.4.0`, `@strudel/reference@1.2.2`,
+`config_version = 1` and protocol `strdl/1` unchanged (ADR-0066, ADR-0067).
+No capability, configuration key, diagnostic code, platform floor or protocol
+changed. The local gate passed 1004 checks across 64 specs and the opt-in real
+LSP, ABI and hidden-engine checks passed; evidence is in
+[`TEST_PLAN.md`](TEST_PLAN.md). Merge to `main`, annotated tag and publication
+require explicit operator commands.
+
 ## `v1.5.1` release
 
 `v1.5.1` is a patch release for the LSP compatibility pin refresh recorded in
@@ -72,8 +89,8 @@ included; the compatibility matrix below applies.
 
 ## Pin refresh details
 
-The compatibility matrix below records the current LSP pin,
-`strudel-lsp-server@1.6.0` (ADR-0065). This is an additive MINOR over the
+At the `v1.5.1` release the LSP pin was `strudel-lsp-server@1.6.0` (ADR-0065;
+the current pin is `1.7.0` per ADR-0067). This is an additive MINOR over the
 `1.5.0` candidate; no capability, configuration key, diagnostic code, platform
 floor or protocol changed. The `v1.5.1` release records the tag and
 publication. After an approved opt-in local install on 2026-12-22, `:checkhealth
