@@ -3951,12 +3951,12 @@ Commands run and results:
 - `make real-audio-consent`: PASS (audibility remains an operator verdict).
 - `make real-animate-lifecycle`: PASS (3 frames, 3 distinct hashes).
 - `make io-fake-peers`: PASS (10/10 fake peer and export checks).
-- `make real-export-wav`: FAIL with `InvalidStateError: Cannot close a closed
-  AudioContext` in vendored `@strudel/web@1.4.0` `renderPatternAudio`; observed
-  both before and after the consent fix and recorded as R-133.
+- `make real-export-wav`: initially failed with `InvalidStateError: Cannot close
+  a closed AudioContext` in vendored `@strudel/web@1.4.0` `renderPatternAudio`;
+  resolved under R-133 (see below).
 
 Remaining security and upstream-parity items are in `docs/ROADMAP.md`
-R-116–R-133.
+R-116–R-125 and the R-133 archive.
 
 ## Built-in identifier completion (R-116, 2026-12-22)
 
@@ -4122,3 +4122,19 @@ evidence matches `RELEASE.md`; and all 17 plans live under
 
 - `NO_COLOR=1 make verify`: 1021 passed, 0 failed (67 specs), including
   80-column Markdown width after link reflow.
+
+## Real WAV export AudioContext state (R-133, 2026-12-22)
+
+Root cause: vendored `@strudel/web@1.4.0` `renderPatternAudio`
+(`dist/index.mjs:8124-8130`) begins with `let a = getAudioContext(); await
+a.close();`, which throws `InvalidStateError: Cannot close a closed
+AudioContext` whenever the live context is already closed (first export or a
+repeat export after `.finally(setAudioContext(null))`). The plugin's hidden
+page now calls the vendored `web.setDefaultAudioContext()` before rendering
+when `getAudioContext()` is absent or `state === 'closed'`, so upstream always
+closes an open context without modifying the vendored bundle.
+
+- `NO_COLOR=1 make verify`: 1021 passed, 0 failed (67 specs), including a
+  hidden-page static guard in `tests/helper/events.test.mjs`.
+- `make real-export-wav`: PASS — first and repeat exports in one session, both
+  valid RIFF/WAVE (705644 bytes each).

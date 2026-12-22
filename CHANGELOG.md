@@ -127,6 +127,12 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Fixed
 
+- Real local WAV export no longer fails with `InvalidStateError: Cannot close a
+  closed AudioContext`: the hidden page resets the vendored audio context via
+  `web.setDefaultAudioContext()` before offline rendering, so first and repeat
+  exports in one session produce valid RIFF/WAVE files (R-133).
+
+
 - Source extmarks for patterns with a chained `.s("synth")` no longer land on
   the synth name. A primary `s("...")` mini-notation token wins over the chained
   argument, while sample-only haps still mark their sample.

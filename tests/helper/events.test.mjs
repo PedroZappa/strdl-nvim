@@ -262,6 +262,8 @@ export default [
         'hidden page can disable network sample maps at startup');
       assert.match(source, /code: 'sample_maps_network'/,
         'hidden page emits a non-modal notice before network map fetches');
+      assert.match(source, /web\.setDefaultAudioContext\(\)/,
+        'hidden page resets a closed audio context before offline WAV render');
     },
   },
   {

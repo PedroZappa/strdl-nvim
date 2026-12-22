@@ -255,6 +255,20 @@ async function main() {
       throw new Error(`exported byte count differs: ${bytes.length} vs ${exported.bytes}`);
     }
     console.log(`INFO: wav_path=${target} bytes=${bytes.length}`);
+    // A second export in the same session must also reset a closed context
+    // before vendored renderPatternAudio closes it (R-133).
+    const repeatTarget = path.join(exportDir, 'repeat.wav');
+    const repeated = /** @type {{path: string, bytes: number}} */ (expectOk(
+      await dispatch('export.wav', { path: repeatTarget, session: 'default', ...render }),
+      'export.wav',
+    ));
+    const repeatBytes = fs.readFileSync(repeatTarget);
+    if (repeated.path !== repeatTarget || repeated.bytes !== repeatBytes.length
+      || repeatBytes.subarray(0, 4).toString('ascii') !== 'RIFF'
+      || repeatBytes.subarray(8, 12).toString('ascii') !== 'WAVE') {
+      throw new Error('repeat WAV export did not produce a valid RIFF/WAVE file');
+    }
+    console.log(`INFO: repeat wav_path=${repeatTarget} bytes=${repeatBytes.length}`);
     expectOk(await dispatch('quit', {}), 'quit');
     await /** @type {DispatcherHandle} */ (dispatcher).close();
     console.log('PASS: real local WAV export produced a valid RIFF/WAVE file');

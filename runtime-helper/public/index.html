@@ -1257,6 +1257,18 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             return anchorClick.call(this);
           };
           try {
+            // Vendored renderPatternAudio unconditionally calls
+            // `await getAudioContext().close()` first, which throws
+            // InvalidStateError when the context is already closed (R-133).
+            // Reset it through the vendored setter so offline rendering can
+            // close an open context reliably.
+            if (typeof web.getAudioContext === 'function'
+              && typeof web.setDefaultAudioContext === 'function') {
+              const context = web.getAudioContext();
+              if (!context || context.state === 'closed') {
+                web.setDefaultAudioContext();
+              }
+            }
             await web.renderPatternAudio(
               pattern,
               cps,
