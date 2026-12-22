@@ -33,6 +33,10 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Security
 
+- Confirmed `vim.ui.img` as the permanent sole visual backend (R-119): no
+  ASCII/text fallback or alternate graphics protocol; upfront requirements in
+  README, Vim help and the user manual state the Neovim 0.13+ / Kitty boundary
+  and that audio is unaffected.
 - Health, dashboard and tutorial now agree on visual presentation: health names
   the opt-in Hydra background (ADR-0060) instead of claiming no visual windows,
   and both `:Strdl` and `:StrdlTutorial` open with a compact first-set checklist

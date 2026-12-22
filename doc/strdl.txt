@@ -81,8 +81,10 @@ Optional, for runtime and visuals:
 - A local Node helper process and a hidden, CDP-capable Chromium.
 - Neovim 0.13+ with vim.ui.img and a Kitty-protocol terminal for inline
   visuals. In tmux, set -g allow-passthrough on; strdl wraps its own image
-  sends in tmux DCS passthrough. No other backend is used and no text fallback
-  exists. strdl.nvim installs nothing; see |strdl-visual|.
+  sends in tmux DCS passthrough. On Neovim 0.11/0.12 or a non-Kitty terminal,
+  one notice is shown and zero visuals are drawn; there is no text fallback or
+  alternate backend, and audio is unaffected (operator-confirmed permanent
+  non-goal, R-119). strdl.nvim installs nothing; see |strdl-visual|.
 - An explicit per-session autoplay grant; see |strdl-consent|.
 
 Optional, for snippets:

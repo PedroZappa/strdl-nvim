@@ -91,22 +91,6 @@ performance audits and are **not solved in this cycle**. They are steps for the
 next minor release unless marked P2/P3 exploratory; none is a current-release
 blocker.
 
-#### R-119 — Visual accessibility and terminal fallback decision
-
-- [ ] **Status:** Proposed (P2, exploratory; requires operator decision).
-- **Problem:** Visuals require Neovim 0.13+ `vim.ui.img` and a Kitty-protocol
-  terminal; 0.11/0.12 and non-Kitty users get one notice and no visual.
-- **Outcome:** An explicit decision either confirming this as a permanent
-  non-goal with clearer upfront guidance, or approving an opt-in text/ASCII
-  fallback or alternate graphics protocol via a new ADR.
-- **Depends on:** ADR-0041, ADR-0044, ADR-0042; dependency policy
-  (AGENTS.md §6).
-- **Exit criteria:** operator decision recorded in a new ADR or `SPEC.md`,
-  deterministic tests for whichever behavior is approved, and updated
-  requirements in README/help/manual.
-- **Evidence/owner:** [`USER_MANUAL.md`](USER_MANUAL.md) §8.2,
-  [`SPEC.md`](../SPEC.md) §2.
-
 #### R-120 — Additional export formats and local preview
 
 - [ ] **Status:** Proposed (P2, next minor release).
@@ -358,11 +342,13 @@ R-108, R-109, R-110, R-112 and R-113, closed on 2026-12-21, are in
 [`docs/archive/ROADMAP-2026-12-21.md`](archive/ROADMAP-2026-12-21.md);
 R-91, closed by operator decision on 2026-12-22, is in
 [`docs/archive/ROADMAP-2026-12-22.md`](archive/ROADMAP-2026-12-22.md);
-R-116, R-117 and R-118, completed 2026-12-22, are in
+R-116, R-117, R-118 and R-119, completed or closed by operator decision on
+2026-12-22, are in
 [`docs/archive/ROADMAP-2026-12-22-r116.md`](archive/ROADMAP-2026-12-22-r116.md),
-[`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md)
+[`docs/archive/ROADMAP-2026-12-22-r117.md`](archive/ROADMAP-2026-12-22-r117.md),
+[`docs/archive/ROADMAP-2026-12-22-r118.md`](archive/ROADMAP-2026-12-22-r118.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r118.md`](archive/ROADMAP-2026-12-22-r118.md).
+[`docs/archive/ROADMAP-2026-12-22-r119.md`](archive/ROADMAP-2026-12-22-r119.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

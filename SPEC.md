@@ -128,7 +128,9 @@ prompts during a set.
   window.
 - Guaranteeing any visual output on a terminal where `vim.ui.img` cannot render;
   in that case one non-modal notice is shown and no visual is rendered. Audio is
-  unaffected.
+  unaffected. **Operator-confirmed permanent non-goal (2026-12-22, R-119):**
+  `vim.ui.img` (Neovim 0.13+, Kitty protocol) remains the only visual backend;
+  no ASCII/text fallback or alternate graphics protocol will be added.
 - Becoming a complete ECMAScript/TypeScript language server.
 - Aggressive auto-formatting on save or eval.
 - Auto-evaluating a picked snippet on open.

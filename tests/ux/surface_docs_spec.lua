@@ -142,4 +142,23 @@ test.run('tutorial descriptions match command and keymap contracts', function()
     'rendered cheatsheet includes Hydra')
 end)
 
+--- The vim.ui.img-only boundary is stated clearly on every short surface.
+test.run('visual backend boundary is explicit with no fallback claims', function()
+  local docs = {
+    'README.md', 'doc/strdl.txt', 'docs/USER_MANUAL.md',
+  }
+  for _, path in ipairs(docs) do
+    local text = read(path)
+    test.ok(text:find('vim.ui.img', 1, true) ~= nil,
+      path .. ' names vim.ui.img as the visual backend')
+    test.ok(text:find('0.13', 1, true) ~= nil,
+      path .. ' states the Neovim 0.13+ requirement')
+    test.ok(text:find('text fallback', 1, true) ~= nil,
+      path .. ' states there is no text fallback')
+  end
+  local spec = read('SPEC.md')
+  test.ok(spec:find('Operator-confirmed permanent non-goal', 1, true) ~= nil,
+    'SPEC.md records the operator-confirmed non-goal')
+end)
+
 test.finish()

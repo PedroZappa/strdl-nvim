@@ -4007,3 +4007,15 @@ bootstrap, checkhealth, `:StrdlGo`, Neovim 0.13+ Kitty visual prerequisite).
 - `NO_COLOR=1 make verify`: 1016 passed, 0 failed (65 specs), including new
   description assertions in `tests/ux/onboarding_spec.lua` and health wording
   assertions in `tests/unit/health_spec.lua`.
+
+## Visual backend boundary confirmation (R-119, 2026-12-22)
+
+Operator decision: keep `vim.ui.img` as the only visual backend permanently; no
+ASCII/text fallback or alternate graphics protocol (confirming ADR-0041/0044).
+`SPEC.md`, `docs/adr/0041-image-only-inline-visuals.md`, `README.md`,
+`doc/strdl.txt` and `docs/USER_MANUAL.md` now state the Neovim 0.13+ / Kitty
+boundary and that a failed render produces one notice, zero visuals and no
+effect on audio. `tests/ux/surface_docs_spec.lua` asserts this boundary across
+the surface docs.
+
+- `NO_COLOR=1 make verify`: 1017 passed, 0 failed (65 specs).

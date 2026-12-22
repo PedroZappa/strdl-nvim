@@ -122,7 +122,9 @@ are in the
 
 1. **Check prerequisites:** Neovim 0.11+, Node `^24 || ^26`, npm `>=11 <12`,
    and a local Chromium. Visuals additionally need Neovim 0.13+, `vim.ui.img`,
-   and a Kitty-protocol terminal (with `allow-passthrough on` in tmux).
+   and a Kitty-protocol terminal (with `allow-passthrough on` in tmux). On
+   Neovim 0.11/0.12 or a non-Kitty terminal there is one notice and zero
+   visuals — no text fallback; audio is unaffected.
 2. **Install tooling:** add the plugin with the `build` recipe above, or run
    `:StrdlInstallRuntime` once. On a fresh machine run `:StrdlBootstrap` to
    install the pinned LSP and parser. Both ask for confirmation and need network
