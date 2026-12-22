@@ -204,7 +204,7 @@ import { createVisualController, visualCapabilities } from './visuals.mjs';
 import { emitVisualImage } from './visual_image.mjs';
 import { createMetrics } from './metrics.mjs';
 import { createEventLog, createExporter } from './export.mjs';
-import { createOscController } from './osc.mjs';
+import { createOscController, oscWebSocketUrl } from './osc.mjs';
 import { createMidiController } from './midi.mjs';
 
 /**
@@ -357,14 +357,17 @@ function normalizeIo(candidate, base = DEFAULT_IO) {
   const midiConfig = isObject(source.midi)
     ? /** @type {Record<string, unknown>} */ (source.midi) : {};
 
-  if (oscConfig.host !== undefined
-    && (typeof oscConfig.host !== 'string' || oscConfig.host.length === 0)) {
-    throw new ProtocolError('invalid_params', 'io.osc.host must be a non-empty string.', false);
-  }
   const port = oscConfig.port;
   if (port !== undefined
     && (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)) {
     throw new ProtocolError('invalid_params', 'io.osc.port must be an integer between 1 and 65535.', false);
+  }
+  if (oscConfig.host !== undefined) {
+    try {
+      oscWebSocketUrl(oscConfig.host, typeof port === 'number' ? port : 8080);
+    } catch {
+      throw new ProtocolError('invalid_params', 'io.osc.host must be a bare hostname or IP address.', false);
+    }
   }
 
   return {

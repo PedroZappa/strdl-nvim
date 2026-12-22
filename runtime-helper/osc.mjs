@@ -76,25 +76,64 @@ function invalid(message) {
 }
 
 /**
+ * Validate an OSC host and build its canonical WebSocket URL.
+ *
+ * Rejects URL syntax (`@`, `/`, `?`, `#`, whitespace, embedded ports) so the
+ * configured host and port cannot be redirected by URL parsing. IPv6 literals
+ * are accepted in bracketed or bare form and normalized for WS URLs.
+ *
+ * @param {unknown} host - Candidate hostname or IP literal.
+ * @param {number} [port=8080] - Integer TCP port paired with the host.
+ * @returns {string} Canonical `ws://host:port` URL.
+ * @throws {ProtocolError} With `invalid_params` when the host is malformed.
+ */
+export function oscWebSocketUrl(host, port = 8080) {
+  if (typeof host !== 'string' || host.length === 0
+    || /[\s@/?#\\]/.test(host)) {
+    throw invalid('osc.host must be a bare hostname or IP address.');
+  }
+  const bare = host.startsWith('[') && host.endsWith(']')
+    ? host.slice(1, -1) : host;
+  const urlHost = bare.includes(':') ? `[${bare}]` : bare;
+  let url;
+  try {
+    url = new URL(`ws://${urlHost}:${port}`);
+  } catch {
+    throw invalid('osc.host must be a bare hostname or IP address.');
+  }
+  if (url.username !== '' || url.password !== '' || url.pathname !== '/'
+    || url.search !== '' || url.hash !== '' || Number(url.port) !== port) {
+    throw invalid('osc.host must be a bare hostname or IP address.');
+  }
+  const parsed = url.hostname.startsWith('[')
+    ? url.hostname.slice(1, -1) : url.hostname;
+  if (parsed.toLowerCase() !== bare.toLowerCase()) {
+    throw invalid('osc.host must be a bare hostname or IP address.');
+  }
+  return `ws://${urlHost}:${port}`;
+}
+
+/**
  * Build an OSC peer backed by a global WebSocket connection.
  *
- * A socket is opened immediately to `ws://host:port` and its `error` event is
- * observed with a no-op listener so a connection failure does not become an
- * unhandled error. Strings are sent verbatim and other values are JSON-encoded.
- * Closing is a no-op if the socket is already closing or closed.
+ * A socket is opened immediately to the validated `ws://host:port` URL and its
+ * `error` event is observed with a no-op listener so a connection failure does
+ * not become an unhandled error. Strings are sent verbatim and other values are
+ * JSON-encoded. Closing is a no-op if the socket is already closing or closed.
  *
  * @param {string} host - Target hostname.
  * @param {number} port - Target TCP port.
  * @returns {OscPeer} Peer with `send()` and `close()` methods.
- * @throws {ProtocolError} With `io_unavailable` when WebSocket is unavailable,
- *   or when send() is attempted before the socket reaches OPEN state.
+ * @throws {ProtocolError} With `invalid_params` for a malformed host,
+ *   `io_unavailable` when WebSocket is unavailable, or when send() is attempted
+ *   before the socket reaches OPEN state.
  * @private
  */
 function websocketPeer(host, port) {
   if (typeof WebSocket !== 'function') {
     throw new ProtocolError('io_unavailable', 'This Node runtime has no WebSocket client.', false);
   }
-  const socket = new WebSocket(`ws://${host}:${port}`);
+  const socket = new WebSocket(oscWebSocketUrl(host, port));
   socket.addEventListener?.('error', () => {});
   return {
     /**
@@ -147,7 +186,7 @@ export function createOscController(options = {}) {
     host: typeof configured.host === 'string' && configured.host.length > 0
       ? configured.host
       : '127.0.0.1',
-    port: Number.isInteger(configured.port) ? configured.port : 8080,
+    port: Number.isInteger(configured.port) ? /** @type {number} */ (configured.port) : 8080,
   };
   /** @type {OscPeer|null} */
   let peer = null;
@@ -190,10 +229,7 @@ export function createOscController(options = {}) {
       next.enable = params.enable;
     }
     if (params.host !== undefined) {
-      if (typeof params.host !== 'string' || params.host.length === 0) {
-        throw invalid('osc.configure host must be a non-empty string.');
-      }
-      next.host = params.host;
+      next.host = /** @type {string} */ (params.host);
     }
     if (params.port !== undefined) {
       const port = params.port;
@@ -202,6 +238,7 @@ export function createOscController(options = {}) {
       }
       next.port = port;
     }
+    oscWebSocketUrl(next.host, next.port);
 
     if (next.enable && !peer) {
       peer = /** @type {OscPeer} */ (peerFactory(next.host, next.port));

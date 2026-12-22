@@ -37,6 +37,23 @@ M.MIN_SIDEBAR_WIDTH = 36
 -- remain valid after being merged over a fresh copy. Encoded decisions include
 -- a hidden/headless runtime with opt-in audio consent, pinned LSP and parser
 -- versions, refresh-only auto-evaluation and bounded evaluation history.
+--- Check whether an OSC host is a bare hostname, IPv4 or IPv6 literal.
+--
+-- Rejects URL syntax (`@`, `/`, `?`, `#`, whitespace, embedded `:port`) so
+-- WebSocket URL construction cannot redirect the configured target.
+---@param host any Candidate host value.
+---@return boolean True when the host is safe for `ws://host:port`.
+function M.valid_osc_host(host)
+  if type(host) ~= 'string' or host == '' or host:find('[%s@/?#\\]') then
+    return false
+  end
+  if host:match('^[%w%.%-]+$') or host:match('^%[[0-9a-fA-F:%.]+%]$') then
+    return true
+  end
+  local _, colons = host:gsub(':', ':')
+  return colons >= 2 and host:match('^[0-9a-fA-F:%.]+$') ~= nil
+end
+
 local defaults = {
   config_version = 1,
 
@@ -756,8 +773,9 @@ local function validate(cfg)
   if type(runtime.io.osc.enable) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'runtime.io.osc.enable must be a boolean'
   end
-  if type(runtime.io.osc.host) ~= 'string' or runtime.io.osc.host == '' then
-    last_errors[#last_errors + 1] = 'runtime.io.osc.host must be a non-empty string'
+  if not M.valid_osc_host(runtime.io.osc.host) then
+    last_errors[#last_errors + 1]
+      = 'runtime.io.osc.host must be a bare hostname or IP address'
   end
   if type(runtime.io.osc.port) ~= 'number'
     or runtime.io.osc.port < 1 or runtime.io.osc.port > 65535

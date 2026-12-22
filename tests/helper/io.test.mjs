@@ -16,6 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createDispatcher, handleLine } from '../../runtime-helper/index.mjs';
 import { request, serialize } from '../../runtime-helper/protocol.mjs';
+import { oscWebSocketUrl } from '../../runtime-helper/osc.mjs';
 import { createOscPeer } from '../harness/osc_peer.mjs';
 
 /**
@@ -539,6 +540,40 @@ export default [
         assert.equal(invalid.ok, false);
         assert.equal(invalid.error.code, 'invalid_params');
         assert.equal(peer.attempts.length, 1);
+      } finally {
+        await dispatcher.close();
+      }
+    },
+  },
+  {
+    name: 'OSC host validation rejects URL syntax and accepts IP literals',
+    fn: async () => {
+      const peer = createOscPeer();
+      const dispatcher = dispatcherFor({ oscPeer: peer, io: { osc: { enable: false } } });
+      try {
+        await ready(dispatcher);
+        assert.equal(oscWebSocketUrl('127.0.0.1', 9002), 'ws://127.0.0.1:9002');
+        assert.equal(oscWebSocketUrl('::1', 9002), 'ws://[::1]:9002');
+        assert.equal(oscWebSocketUrl('[::1]', 9002), 'ws://[::1]:9002');
+        let id = 60;
+        for (const host of [
+          'user@evil.example', 'evil.example/#', '127.0.0.1:9002',
+          ' localhost', 'evil.example/path',
+        ]) {
+          assert.throws(() => oscWebSocketUrl(host, 9002), /bare hostname/, host);
+          const response = await call(dispatcher, id++, 'osc.configure', {
+            enable: true, host, port: 9002,
+          });
+          assert.equal(response.ok, false, host);
+          assert.equal(response.error.code, 'invalid_params', host);
+        }
+        const rejectedIo = await call(dispatcher, id++, 'connect', {
+          provider: 'headless',
+          io: { osc: { enable: true, host: 'user@evil.example', port: 9002 } },
+        });
+        assert.equal(rejectedIo.ok, false);
+        assert.equal(rejectedIo.error.code, 'invalid_params');
+        assert.equal(peer.attempts.length, 0);
       } finally {
         await dispatcher.close();
       }

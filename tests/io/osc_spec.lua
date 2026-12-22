@@ -141,6 +141,34 @@ test.run('explicit OSC configuration forwards host and port', function()
   test.eq(helper:count('osc.configure'), 1, 'the invalid request never reached the helper')
 end)
 
+test.run('OSC host validation rejects URL syntax before forwarding', function()
+  local ok, cfg = setup_config()
+  test.eq(ok, true, 'config setup succeeds')
+  local config = require('strdl.config')
+  for _, host in ipairs({ '127.0.0.1', 'localhost', '::1', '[::1]' }) do
+    test.eq(config.valid_osc_host(host), true, host .. ' is a valid host')
+  end
+  for _, host in ipairs({
+    'user@evil.example', 'evil.example/#', '127.0.0.1:9001',
+    ' localhost', 'evil.example/path', '',
+  }) do
+    test.eq(config.valid_osc_host(host), false, host .. ' is rejected')
+  end
+
+  local helper = fake_runtime.new({ auto_responder = responder })
+  new_session(helper, cfg)
+  local export = export_module()
+  for _, host in ipairs({ 'user@evil.example', 'evil.example/#', '127.0.0.1:9001' }) do
+    local err
+    export.configure_osc({ enable = true, host = host, port = 9001 }, function(e)
+      err = e
+    end)
+    test.ok(err ~= nil, 'configure_osc refuses ' .. host)
+    test.eq(err.code, 'invalid_params', host .. ' uses invalid_params')
+  end
+  test.eq(helper:count('osc.configure'), 0, 'no invalid OSC request reached the helper')
+end)
+
 test.run('noop and custom providers ignore OSC configuration safely', function()
   local ok, cfg = setup_config({ runtime = { enable = false } })
   test.eq(ok, true, 'noop config setup succeeds')

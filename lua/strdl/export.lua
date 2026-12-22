@@ -8,6 +8,7 @@
 
 local M = {}
 
+local config = require('strdl.config')
 local runtime = require('strdl.runtime')
 
 --- Build a non-retryable export error table.
@@ -298,8 +299,8 @@ local function validate_configure(opts, kind, callback)
     return nil
   end
   if kind == 'osc' then
-    if opts.host ~= nil and (type(opts.host) ~= 'string' or opts.host == '') then
-      callback(failure('invalid_params', 'osc.host must be a non-empty string.'), nil)
+    if opts.host ~= nil and not config.valid_osc_host(opts.host) then
+      callback(failure('invalid_params', 'osc.host must be a bare hostname or IP address.'), nil)
       return nil
     end
     if opts.port ~= nil and (type(opts.port) ~= 'number' or opts.port < 1
