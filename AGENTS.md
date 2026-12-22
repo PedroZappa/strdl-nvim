@@ -83,7 +83,7 @@ mark a work package complete until its exit criteria are verified.
 
 ### Tree-sitter
 
-- Use ABI 15 with parser pin `tree-sitter-strudel@2.1.1`, language `strudel`,
+- Use ABI 15 with parser pin `tree-sitter-strudel@2.2.1`, language `strudel`,
   and scope `source.strdl`.
 - Ship only the official `highlights.scm` and `locals.scm` under
   `queries/strudel/`. Do not invent upstream query files.

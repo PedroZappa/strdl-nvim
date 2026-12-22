@@ -325,7 +325,7 @@ operator result.
   counters. All results are in `docs/TEST_PLAN.md`; no timing budget gates CI.
 - `strudel-lsp-server@1.1.0` passed the same opt-in smoke as an advisory
   compatibility check while the pin was still `1.0.0`. The current pin is
-  `1.6.0` (ADR-0065); post-v1 negotiated capabilities remain unconsumed. On
+  `1.7.0` (ADR-0067); post-v1 negotiated capabilities remain unconsumed. On
   2026-12-10 the opt-in real LSP smoke passed against the installed `1.4.0`
   binary (exact settings keys and `documentSymbol`) and the ABI check passed
   against the installed `2.1.1` parser with both official queries; evidence is
