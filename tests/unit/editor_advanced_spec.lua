@@ -121,6 +121,25 @@ test.run('semantic highlights are advisory, bounded, and clearable', function()
   vim.diagnostic.get = original_diagnostics
 end)
 
+test.run('semantic diagnostics convert LSP UTF-16 columns to byte columns', function()
+  local bufnr = scratch({ 's("♪").gain(0.5)' })
+  rawset(vim.diagnostic, 'get', function()
+    return { { lnum = 0, col = 8 } }
+  end)
+  test.eq(semantic.refresh(bufnr), true, 'refresh succeeded')
+  local found = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(
+      bufnr, decorations.namespace('semantic'), 0, -1, { details = true })) do
+    if mark[4].hl_group == 'StrdlEditorDiagnostic' then
+      found[#found + 1] = mark
+    end
+  end
+  test.eq(#found, 1, 'one diagnostic decoration')
+  test.eq(found[1][3], 10, 'UTF-16 offset 8 maps to byte column 10 after a 3-byte note')
+  semantic.clear(bufnr)
+  vim.diagnostic.get = original_diagnostics
+end)
+
 test.run('interactive panel opens, renders state, and closes', function()
   test.eq(panels.open({ lines = { 'line one', 'line two' } }) ~= false, true, 'panel opened')
   test.eq(panels.is_open(), true, 'panel is visible')

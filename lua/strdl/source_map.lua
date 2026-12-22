@@ -110,6 +110,57 @@ local function refresh_anchor(anchor)
   return anchor
 end
 
+--- Locate the buffer row of the first composed code line.
+--
+-- Definitions may be prepended from anywhere in the buffer, so searches first
+-- upward from `start_row` and then downward. Returns nil when the line is
+-- absent.
+---@param lines string[] Full buffer lines.
+---@param start_row number Zero-based row to start searching from.
+---@param first string First line of composed code.
+---@return number|nil Zero-based buffer row of `first`.
+---@private
+local function first_code_row(lines, start_row, first)
+  for row = math.max(0, start_row), 0, -1 do
+    if lines[row + 1] == first then
+      return row
+    end
+  end
+  for row = start_row + 1, #lines - 1 do
+    if lines[row + 1] == first then
+      return row
+    end
+  end
+  return nil
+end
+
+--- Resolve the buffer row of one composed code line, preferring the nearest row.
+---
+--- Definitions may be prepended from non-adjacent buffer lines, so each code
+--- line gets its own row-following extmark rather than assuming consecutive rows.
+---@param lines string[] Full buffer lines.
+---@param start_row number Zero-based row of the first composed line.
+---@param text string Composed code line text.
+---@param used table<number,boolean> Rows already assigned to another code line.
+---@return number Zero-based buffer row for `text`.
+---@private
+local function code_line_row(lines, start_row, text, used)
+  local best, best_distance = nil, math.huge
+  for row = 0, #lines - 1 do
+    if lines[row + 1] == text and not used[row] then
+      local distance = math.abs(row - start_row)
+      if distance < best_distance then
+        best, best_distance = row, distance
+      end
+    end
+  end
+  if best then
+    used[best] = true
+    return best
+  end
+  return start_row
+end
+
 --- Record an evaluation's source anchor.
 --
 -- Accepts data with a valid `bufnr`, a `range` table and an optional session
@@ -132,12 +183,7 @@ function M.note_eval(data)
     local first = data.code:match('^([^\r\n]*)')
     if type(first) == 'string' and first ~= '' then
       local lines = vim.api.nvim_buf_get_lines(data.bufnr, 0, -1, false)
-      for row = code_start_row, 0, -1 do
-        if lines[row + 1] == first then
-          code_start_row = row
-          break
-        end
-      end
+      code_start_row = first_code_row(lines, code_start_row, first) or code_start_row
     end
   end
   local session = type(data.session) == 'string' and data.session or 'default'
@@ -160,10 +206,14 @@ function M.note_eval(data)
   if type(anchor.code) == 'string' then
     local code_lines = vim.split(anchor.code, '\n', { plain = true })
     if #code_lines <= MAX_CODE_LINES then
+      local buffer_lines = vim.api.nvim_buf_get_lines(data.bufnr, 0, -1, false)
+      local used = { [code_start_row] = true }
       anchor.code_lines = code_lines
       anchor.line_marks = {}
-      for index in ipairs(code_lines) do
-        anchor.line_marks[index] = place_anchor(data.bufnr, code_start_row + index - 1)
+      for index, code_line in ipairs(code_lines) do
+        local row = index == 1 and code_start_row
+          or code_line_row(buffer_lines, code_start_row, code_line, used)
+        anchor.line_marks[index] = place_anchor(data.bufnr, row)
       end
     end
   end

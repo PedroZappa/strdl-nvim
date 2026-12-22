@@ -43,6 +43,8 @@ test.run('shipped highlight query matches the official 2.1.1 method capture', fu
     'official priority directive is shipped')
   test.eq(highlights:find('(#set! "priority" 110)', 1, true), nil,
     'no local priority directive variant remains')
+  test.ok(highlights:find('(template_chars) @string', 1, true) ~= nil,
+    'backtick template literal text is captured as a string')
 end)
 
 test.run('query status follows parser availability', function()

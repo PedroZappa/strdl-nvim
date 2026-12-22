@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
  * @property {string} description - Prose description.
  * @property {Array<{type: string}>} params - Documented parameters.
  * @property {string[]} examples - Documented examples.
+ * @property {string[]} synonyms - Alternative names or notation symbols.
  * @property {string[]} tags - Attribution tags.
  * @property {string[]} returns - Documented return types.
  */
@@ -183,6 +184,23 @@ export default [
       const n = data.entries.find((entry) => entry.name === 'n');
       assert.ok(n && n.examples.some((example) => example.includes('.n("<0 1>")')),
         'Strudel alternation syntax is not stripped from code examples');
+    },
+  },
+  {
+    name: 'generated reference documents mini-notation operators',
+    async fn() {
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
+      const mini = data.entries.filter((entry) => entry.tags.includes('mini-notation'));
+      assert.ok(mini.length >= 16, 'mini-notation operator entries are curated');
+      const rest = mini.find((entry) => entry.name === 'mini_rest');
+      assert.ok(rest && rest.synonyms.includes('~') && rest.synonyms.includes('-'),
+        'rest operators ~ and - are documented');
+      const replicate = mini.find((entry) => entry.name === 'mini_replicate');
+      assert.ok(replicate && replicate.synonyms.includes('!'),
+        'replicate shorthand ! is documented');
+      const euclid = mini.find((entry) => entry.name === 'mini_euclid');
+      assert.ok(euclid && euclid.examples.some((example) => example.includes('(3,8,1)')),
+        'euclidean rhythm with rotation is documented');
     },
   },
 ];

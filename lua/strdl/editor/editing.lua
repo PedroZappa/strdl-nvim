@@ -49,46 +49,89 @@ local function check_buffer(bufnr)
   end
 end
 
---- Find quoted spans on a single line.
+--- Scan one line into comment/quote-masked code and quoted spans.
 --
--- Returns half-open, zero-based `[start_col, end_col)` spans. Escaped quotes are
--- skipped and an unclosed quote ends the scan for that line.
+-- Tracks quotes before comments so `//` inside a URL string is not mistaken
+-- for a comment. Returns a same-length string with non-code characters blanked
+-- plus half-open, zero-based `[start_col, end_col)` spans for closed quotes.
 ---@param line string The line to scan.
+---@param in_block boolean Whether a block comment is open from an earlier line.
+---@return string Same-length line with comments and quoted contents blanked.
 ---@return table[] Spans with `start_col`, `end_col` and inner `text`.
+---@return boolean Whether a block comment remains open after `line`.
 ---@private
-local function quoted_spans(line)
+local function scan_line(line, in_block)
+  local chars = vim.split(line, '', { plain = true })
   local spans = {}
   local index = 1
-  while index <= #line do
-    local char = line:sub(index, index)
-    if char == "'" or char == '"' then
+  while index <= #chars do
+    local char = chars[index]
+    local next_char = chars[index + 1]
+    if in_block then
+      if char == '*' and next_char == '/' then
+        chars[index] = ' '
+        chars[index + 1] = ' '
+        index = index + 2
+        in_block = false
+      else
+        chars[index] = ' '
+        index = index + 1
+      end
+    elseif (char == '/' and next_char == '/') or (char == '-' and next_char == '-') then
+      for pos = index, #chars do
+        chars[pos] = ' '
+      end
+      break
+    elseif char == '/' and next_char == '*' then
+      chars[index] = ' '
+      chars[index + 1] = ' '
+      index = index + 2
+      in_block = true
+    elseif char == "'" or char == '"' then
       local quote = char
-      local cursor = index + 1
+      local start = index
+      chars[index] = ' '
+      index = index + 1
       local closed = false
-      while cursor <= #line do
-        local current = line:sub(cursor, cursor)
+      while index <= #chars do
+        local current = chars[index]
         if current == '\\' then
-          cursor = cursor + 2
+          chars[index] = ' '
+          if index + 1 <= #chars then
+            chars[index + 1] = ' '
+          end
+          index = index + 2
         elseif current == quote then
+          chars[index] = ' '
+          index = index + 1
           closed = true
           break
         else
-          cursor = cursor + 1
+          chars[index] = ' '
+          index = index + 1
         end
       end
       if not closed then
         break
       end
       spans[#spans + 1] = {
-        start_col = index - 1,
-        end_col = cursor,
-        text = line:sub(index + 1, cursor - 1),
+        start_col = start - 1,
+        end_col = index - 1,
+        text = line:sub(start + 1, index - 2),
       }
-      index = cursor + 1
     else
       index = index + 1
     end
   end
+  return table.concat(chars), spans, in_block
+end
+
+--- Find quoted spans on a single line, ignoring comment regions.
+---@param line string The line to scan.
+---@return table[] Spans with `start_col`, `end_col` and inner `text`.
+---@private
+local function quoted_spans(line)
+  local _, spans = scan_line(line, false)
   return spans
 end
 
@@ -227,8 +270,8 @@ function M.select_scope(bufnr, scope)
   if not range then
     return nil
   end
-  vim.api.nvim_buf_set_mark(bufnr, '<', range.start_row, range.start_col, {})
-  vim.api.nvim_buf_set_mark(bufnr, '>', range.end_row, range.end_col, {})
+  vim.api.nvim_buf_set_mark(bufnr, '<', range.start_row + 1, range.start_col, {})
+  vim.api.nvim_buf_set_mark(bufnr, '>', range.end_row + 1, range.end_col, {})
   return range
 end
 
@@ -306,19 +349,14 @@ function M.match_bracket(bufnr, row, col)
   local depth = 0
   local step = forward and 1 or -1
   local current_row = row + 1
+  local in_block = false
   while current_row >= 1 and current_row <= #lines do
     local line = lines[current_row]
-    local quoted = quoted_spans(line)
+    local code, _, after_block = scan_line(line, in_block)
+    in_block = after_block
     local positions = {}
-    for index = 1, #line do
-      local in_quote = false
-      for _, span in ipairs(quoted) do
-        if index - 1 >= span.start_col and index - 1 < span.end_col then
-          in_quote = true
-          break
-        end
-      end
-      if not in_quote then
+    for index = 1, #code do
+      if code:sub(index, index) ~= ' ' then
         positions[#positions + 1] = index
       end
     end

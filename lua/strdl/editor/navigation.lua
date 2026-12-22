@@ -50,8 +50,8 @@ end
 
 --- Test whether a line looks like a top-level statement.
 --
--- Recognises `const`, `let`, `var`, `await`, `return`, assignments and simple
--- calls by prefix matching.
+-- Recognises declarations, imports/exports, `$:` labels, `await`, `return`,
+-- assignments and simple calls by prefix matching.
 ---@param line string The line to test.
 ---@return boolean True when the line looks like a statement.
 ---@private
@@ -60,6 +60,9 @@ local function is_statement(line)
     or line:match('^%s*var%s') ~= nil or line:match('^%s*await%s') ~= nil
     or line:match('^%s*return%s') ~= nil or line:match('^%s*[%w_$]+%s*=') ~= nil
     or line:match('^%s*[$%w_]+%s*%(') ~= nil
+    or line:match('^%s*import%s') ~= nil or line:match('^%s*export%s') ~= nil
+    or line:match('^%s*function%s') ~= nil or line:match('^%s*class%s') ~= nil
+    or line:match('^%s*[$%w_]+%s*:%s*%S') ~= nil
 end
 
 --- List structural units of a buffer.

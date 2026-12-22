@@ -476,7 +476,7 @@ export default [
       assert.ok(events.includes('widget_key: rawName'), 'helper forwards the per-widget key');
       assert.ok(html.includes('widgetFrameHeight('),
         'canvas height scales with the widget note count');
-      assert.ok(html.includes("import { combinePatternLines } from './pattern-combiner.mjs';"),
+      assert.ok(html.includes("from './pattern-combiner.mjs';"),
         'multi-line buffers are combined before evaluation');
       const replImport = html.indexOf("await import('@strudel/repl')");
       const webImport = html.indexOf("await import('@strudel/web')");

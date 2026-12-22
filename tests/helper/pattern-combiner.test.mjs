@@ -10,7 +10,7 @@
  * @module tests.helper.pattern-combiner
  */
 import assert from 'node:assert/strict';
-import { combinePatternLines } from '../../runtime-helper/public/pattern-combiner.mjs';
+import { combinePatternLines, declarationPreamble } from '../../runtime-helper/public/pattern-combiner.mjs';
 
 export default [
   {
@@ -72,6 +72,21 @@ export default [
       const composed = combinePatternLines(code);
       assert.ok(!composed.includes('stack('), 'no stack rewrite for labels');
       assert.ok(composed.includes('$: s("bd")'), 'label stays at statement level');
+    },
+  },
+  {
+    name: 'pattern-combiner declaration-preamble keeps imports and exports',
+    fn() {
+      const code = [
+        "import { myPat } from 'https://example.com/pat.mjs'",
+        'const k = 2',
+        'export const p = myPat',
+        'myPat._pianoroll()',
+      ].join('\n');
+      const preamble = declarationPreamble(code);
+      assert.ok(preamble.includes("import { myPat }"), 'import is retained');
+      assert.ok(preamble.includes('export const p'), 'export is retained');
+      assert.ok(!preamble.includes('_pianoroll'), 'expressions are excluded');
     },
   },
 ];

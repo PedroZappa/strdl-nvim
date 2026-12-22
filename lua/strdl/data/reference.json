@@ -2,7 +2,7 @@
   "version": 2,
   "source": "strudel.cc live REPL docs (Strudel 1.2.5), fetched 2026-12-13",
   "license": "AGPL-3.0-or-later",
-  "transformation": "core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable)",
+  "transformation": "core/pattern/tonal/webaudio/superdough entries plus four user-facing draw visual methods (pianoroll, pitchwheel, spiral, wordfall); noAutocomplete, superdirtOnly, CodeMirror and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js",
   "entries": [
     {
       "name": "isControlName",
@@ -13136,6 +13136,313 @@
       ],
       "source": "webaudio/webaudio.mjs",
       "category": "Web Audio"
+    },
+    {
+      "name": "mini_rest",
+      "longname": "mini:mini_rest",
+      "description": "Silence for one event slot; `~` and `-` are equivalent.",
+      "params": [],
+      "examples": [
+        "sound(\"bd - ~ sd\")"
+      ],
+      "synonyms": [
+        "~",
+        "-"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_fast",
+      "longname": "mini:mini_fast",
+      "description": "Speed up: `a*3` plays `a` three times in one slot; the amount may be patterned.",
+      "params": [],
+      "examples": [
+        "s(\"bd casio*3\")"
+      ],
+      "synonyms": [
+        "*"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_slow",
+      "longname": "mini:mini_slow",
+      "description": "Slow down: `a/2` stretches `a` over two cycles.",
+      "params": [],
+      "examples": [
+        "chord(\"<F Eb Bb F>/2\")"
+      ],
+      "synonyms": [
+        "/"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_weight",
+      "longname": "mini:mini_weight",
+      "description": "Elongation: `a@3` gives three times the duration; `@` / `@@` mean `@2` / `@3`, and `_` holds the previous event.",
+      "params": [],
+      "examples": [
+        "note(\"g1@3 _ <bb1 f1>@2\")"
+      ],
+      "synonyms": [
+        "@",
+        "_"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_replicate",
+      "longname": "mini:mini_replicate",
+      "description": "Replication: `a!3` repeats `a` three times without speeding up; `!` / `!!` mean `!2` / `!3`. Not velocity.",
+      "params": [],
+      "examples": [
+        "note(\"e!3 f\")"
+      ],
+      "synonyms": [
+        "!"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_degrade",
+      "longname": "mini:mini_degrade",
+      "description": "Seeded random deletion: `a?` drops with 50% probability, `a?0.8` with 80%, and extra `?` halve the keep probability.",
+      "params": [],
+      "examples": [
+        "note(\"[f4 f5 c5 a4]?0.2*4\")"
+      ],
+      "synonyms": [
+        "?"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_parallel",
+      "longname": "mini:mini_parallel",
+      "description": "Parallel stack: `a,b` plays both at the same time; inside `[]` it forms a chord.",
+      "params": [],
+      "examples": [
+        "note(\"<[g3,b3,e4]>\")"
+      ],
+      "synonyms": [
+        ","
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_choice",
+      "longname": "mini:mini_choice",
+      "description": "Seeded random choice among alternatives per visit.",
+      "params": [],
+      "examples": [
+        "note(\"c4|e4|g4\")"
+      ],
+      "synonyms": [
+        "|"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_tail",
+      "longname": "mini:mini_tail",
+      "description": "Multiple values per event, e.g. sound:n:gain or control parameter lists.",
+      "params": [],
+      "examples": [
+        "sound(\"bd hh:1 hh:4:0.8\")"
+      ],
+      "synonyms": [
+        ":"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_range",
+      "longname": "mini:mini_range",
+      "description": "Inclusive numeric range between endpoints.",
+      "params": [],
+      "examples": [
+        "n(\"0 .. 4\")"
+      ],
+      "synonyms": [
+        ".."
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_feet",
+      "longname": "mini:mini_feet",
+      "description": "Feet shorthand: `a . b c` equals `a [b c]`; whitespace around `.` changes its meaning.",
+      "params": [],
+      "examples": [
+        "s(\"a . b c\")"
+      ],
+      "synonyms": [
+        "."
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_euclid",
+      "longname": "mini:mini_euclid",
+      "description": "Euclidean rhythm `a(p,s[,rot])`: negative pulses invert, negative steps are legato.",
+      "params": [],
+      "examples": [
+        "sound(\"bd,rim(3,8,1)\")"
+      ],
+      "synonyms": [
+        "(3,8)"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_subsequence",
+      "longname": "mini:mini_subsequence",
+      "description": "Groups nested steps into one outer slot.",
+      "params": [],
+      "examples": [
+        "note(\"e5 [b4 c5] d5\")"
+      ],
+      "synonyms": [
+        "[]"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_alternation",
+      "longname": "mini:mini_alternation",
+      "description": "Plays one alternative per visit (one per cycle at the top level).",
+      "params": [],
+      "examples": [
+        "sound(\"<bd sd>\")"
+      ],
+      "synonyms": [
+        "<>"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_polymeter",
+      "longname": "mini:mini_polymeter",
+      "description": "Layers patterns of different lengths at a shared step rate; `{...}%n` is deprecated in favour of `<...>*n`.",
+      "params": [],
+      "examples": [
+        "note(\"<d5 g4 e4>*8\")"
+      ],
+      "synonyms": [
+        "{}%",
+        "<>*"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
+    },
+    {
+      "name": "mini_step_marker",
+      "longname": "mini:mini_step_marker",
+      "description": "Marks the first step of a sequence for `_steps` timing.",
+      "params": [],
+      "examples": [
+        "s(\"^[a b] c\")"
+      ],
+      "synonyms": [
+        "^"
+      ],
+      "tags": [
+        "mini-notation",
+        "syntax"
+      ],
+      "returns": [],
+      "source": "strudel/mini-notation.mjs",
+      "category": "Pattern"
     },
     {
       "name": "_pianoroll",

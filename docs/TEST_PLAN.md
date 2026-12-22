@@ -2202,6 +2202,9 @@ interactive image-only inline check for observation, not assertion.
   On 2026-12-13 it passed against the **installed `strudel-lsp-server@1.5.0` **
   binary at the same path after an approved opt-in bootstrap:
   `PASS: published-v1 server attached with exact settings and answered documentSymbol`.
+  On 2026-12-22 it passed against the **installed `strudel-lsp-server@1.6.0` **
+  binary at the same path after an approved targeted install:
+  `PASS: published-v1 server attached with exact settings and answered documentSymbol`.
   This closes roadmap R-74.
 - `make bootstrap` (explicit opt-in, ADR-0023/ROADMAP R-02): installs the pinned
   LSP into `stdpath('data')/strdl/npm` and builds the pinned parser into
@@ -3742,11 +3745,9 @@ pin. Helper pins, offline reference data, `config_version = 1` and protocol
 Validation after the code, test and documentation changes: `NO_COLOR=1 make
 verify` passed 959 checks across 63 specs, with 289 documented files,
 JavaScript types, Markdown width and whitespace clean; the structured health
-report completed. Health now warns that the locally installed server is
-`1.5.0` and does not match the new pin, which is expected until an approved
-opt-in bootstrap refresh. No real `1.6.0` server smoke was run and no
-real-server verdict is claimed; `make real-lsp` must be rerun after that
-refresh.
+report completed. Health then warned that the locally installed server was
+`1.5.0` and did not match the new pin; the opt-in refresh and real-server
+smoke were completed on 2026-12-22 and are recorded below.
 
 Required CI at the release-prep commit `e7cd45b` ran as `50816831645`: after
 the first macOS jobs were cancelled around the runner timeout and an approved
@@ -3754,3 +3755,64 @@ rerun, all four required jobs passed (Linux and macOS, Neovim 0.11 and stable,
 Node 24; advisory skipped). The earlier run `50815561676` at the pin commit
 `9f322a9` is superseded: its macOS jobs were cancelled when the newer run
 started.
+
+## Real `1.6.0` server smoke and health resolution (2026-12-22)
+
+With explicit operator approval, the installed LSP was upgraded from `1.5.0`
+to `1.6.0` using the same npm command as `:StrdlBootstrap`, without touching
+the verified `2.1.1` parser:
+
+```sh
+npm install --prefix /home/zedro/.local/share/nvim/strdl/npm \
+  --no-audit --no-fund strudel-lsp-server@1.6.0
+```
+
+`package.json` then reported `1.6.0` and `make health` reported OK for the
+LSP command at version `1.6.0` with no version-mismatch warning. The opt-in
+real-server smoke then passed against that binary:
+
+```sh
+STRDL_LSP_BIN=/home/zedro/.local/share/nvim/strdl/npm/node_modules/.bin/strudel-lsp-server \
+  STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh
+# INFO: real strudel-lsp-server smoke (...)
+# PASS: published-v1 server attached with exact settings and answered documentSymbol
+```
+
+This closes the recorded `v1.5.1` real-server verdict gap. No repository code,
+pin, config version or protocol changed; the install was local to this machine
+and the required deterministic gate remains unchanged.
+
+## Syntax correctness audit and fixes (2026-12-22)
+
+A full syntax survey of the official Strudel docs, `@strudel/mini` krill
+grammar, `tree-sitter-strudel@2.1.1`, `strudel-lsp-server@1.6.0`, vendored
+runtime bundles and the `strdl` MCP atlas drove a deterministic bug hunt across
+evaluation, hidden-page combination, logical-source scanning, editor helpers,
+visual anchors and the offline reference. Failing-first regression specs were
+added before each fix. The deterministic gate and opt-in real checks passed:
+
+- `NO_COLOR=1 make verify`: **992 passed, 0 failed (63/63 specs)**; Lua syntax,
+  module/function doc coverage (291 files), strict JS types, Markdown width,
+  whitespace and structured health all clean.
+- `STRDL_LSP_BIN=/home/zedro/.local/share/nvim/strdl/npm/node_modules/.bin/strudel-lsp-server STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh`:
+  PASS against published `1.6.0`.
+- `make real-engine-controls`: PASS (`eval_errors=0`, no telemetry).
+- Opt-in hidden-Chromium check of `snippets/09-layered-dub-tune.strdl` and
+  `$: s("bd*4")`: both returned `ok: true` with `eval_error: null`.
+
+Confirmed defects fixed include real `userdata` Tree-sitter node handling in
+`node_range` / `parse_ok`, 1-based visual mark rows and UTF-8 selection
+boundaries, adjacent-line range extraction, statement-level node climbing,
+multi-line definition and import composition, grammar-valid `--` comments and
+regex literals, `import`/`export` preamble parity for widget capture,
+comment/template/block-comment scanning in `logical-source.mjs`, comment-aware
+editor and widget scanners, UTF-16 ↔ byte conversions for LSP hover/diagnostics
+and source-map rows, template literal highlighting, and 16 curated
+mini-notation reference entries. Labelled `$:` evaluation is handled by the
+integration branch's `pattern-combiner.mjs` and `@strudel/repl`-before-web
+import order, preserving Strudel's own `.p(label)` registration.
+
+Remaining external limitations, documented in `docs/USER_MANUAL.md` §5.1:
+`strudel-lsp-server@1.6.0` informational hints for `setcps`, `S` and `_animate`;
+`tree-sitter-strudel@2.1.1` grammar gaps on `%`, `??`, `?.`, `c!`, `c(3, -8)`
+and non-ASCII JS identifiers (tolerated by evaluation, still warned by the LSP).

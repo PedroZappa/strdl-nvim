@@ -108,4 +108,46 @@ export default [
       assert.equal(calls.length, 0, 'unterminated calls are ignored, not guessed');
     },
   },
+  {
+    name: 'logical-source skips template literals containing quotes',
+    fn() {
+      const code = "note(`it's c4`)._pianoroll()";
+      const statements = logicalStatements(code);
+      assert.equal(statements.length, 1);
+      assert.deepEqual(findCalls(code, METHODS).map((call) => call.name),
+        ['_pianoroll'], 'widget call after a template literal is found');
+    },
+  },
+  {
+    name: 'logical-source ignores block comments and their brackets',
+    fn() {
+      const code = '/* ( */\n/* s("bd")._pianoroll() */\nnote("c4")._scope()';
+      const statements = logicalStatements(code);
+      assert.equal(statements.length, 1, 'comment-only lines are skipped');
+      assert.equal(statements[0].startLine, 2);
+      assert.deepEqual(findCalls(code, METHODS).map((call) => call.name),
+        ['_scope'], 'commented widget calls are ignored');
+    },
+  },
+  {
+    name: 'logical-source keeps a method chain across a comment line',
+    fn() {
+      const code = 'note("c4 e4")\n  // leading comment\n  ._pianoroll()';
+      const statements = logicalStatements(code);
+      assert.equal(statements.length, 1, 'comment does not split the chain');
+      const calls = findCalls(code, METHODS);
+      assert.equal(calls.length, 1);
+      assert.ok(calls[0].statement.startsWith('note("c4 e4")'),
+        'statement includes the receiver before the graphics call');
+    },
+  },
+  {
+    name: 'logical-source treats a multiline template as one statement',
+    fn() {
+      const code = 'const x = `c4 e4\n g4 b4`;\ns("bd")';
+      const statements = logicalStatements(code);
+      assert.equal(statements.length, 2);
+      assert.equal(statements[0].endLine, 1, 'template literal stays one statement');
+    },
+  },
 ];

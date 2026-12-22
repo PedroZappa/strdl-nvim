@@ -20,6 +20,22 @@ const DECLARATION = /^(const|let|var|function|class|import|export)\b/;
 const LABEL = /^\$[\w$]*\s*:/;
 
 /**
+ * Collect declaration and import/export statements for a shared preamble.
+ *
+ * Used by per-widget capture so imported bindings stay in scope when a
+ * graphics call is evaluated in isolation.
+ *
+ * @param {string} code - Source text to scan.
+ * @returns {string} Declaration statements joined by newlines.
+ */
+export function declarationPreamble(code) {
+  return logicalStatements(code)
+    .map((statement) => statement.text.trim())
+    .filter((text) => DECLARATION.test(text))
+    .join('\n');
+}
+
+/**
  * Compose source text for Strudel evaluation.
  *
  * Labelled buffers are returned verbatim so Strudel's own transpiler keeps the

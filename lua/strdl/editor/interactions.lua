@@ -130,6 +130,24 @@ local function hover_client(bufnr)
   return nil
 end
 
+--- Convert a zero-based byte column into an LSP UTF-16 character offset.
+---@param bufnr bufnr Source buffer.
+---@param row number Zero-based line index.
+---@param col number Zero-based byte column.
+---@return number UTF-16 code-unit offset clamped to the line.
+---@private
+local function utf16_column(bufnr, row, col)
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+  local byte = math.max(0, math.min(math.floor(col or 0), #line))
+  if type(vim.str_utfindex) == 'function' then
+    local ok, units = pcall(vim.str_utfindex, line, byte, true)
+    if ok and type(units) == 'number' then
+      return units
+    end
+  end
+  return byte
+end
+
 --- Request LSP hover lines for a position.
 --
 -- LSP hover is requested through the protocol; the plugin does not parse
@@ -149,7 +167,7 @@ local function lsp_lines(bufnr, row, col, done)
   end
   local params = {
     textDocument = vim.lsp.util.make_text_document_params(bufnr),
-    position = { line = row, character = col },
+    position = { line = row, character = utf16_column(bufnr, row, col) },
   }
   local ok, err = pcall(vim.lsp.buf_request, bufnr, 'textDocument/hover', params, function(lsp_err, result)
     local lines = {}

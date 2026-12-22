@@ -26,7 +26,7 @@
   <div id="host"></div>
   <script type="module">
     import { logicalStatements, findCalls } from './logical-source.mjs';
-    import { combinePatternLines } from './pattern-combiner.mjs';
+    import { combinePatternLines, declarationPreamble } from './pattern-combiner.mjs';
     import { analyserSilent } from './analyser-silence.mjs';
     import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
@@ -585,10 +585,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         // The REPL evaluates each capture in its own block, so declarations
         // from the buffer are not in scope. Carry them into every capture so
         // variable-backed graphics calls can be evaluated.
-        const preamble = logicalStatements(code)
-          .map((statement) => statement.text.trim())
-          .filter((text) => /^(const|let|var|function|class)\b/.test(text))
-          .join('\n');
+        const preamble = declarationPreamble(code);
         for (const call of graphicCalls) {
           const index = counts[call.name] || 0;
           counts[call.name] = index + 1;

@@ -29,6 +29,32 @@ published on 2026-11-30 at release commit `e330338`.
   [`LABEL_EVAL_MANUAL.md`](docs/LABEL_EVAL_MANUAL.md) for human verdicts on real
   labelled-pattern evaluation in Neovim.
 
+### Fixed
+
+- Real Tree-sitter `userdata` node handling in `eval.node_range` and the parse
+  safety gate; node and `auto` eval scopes climb to enclosing statements using
+  the correct parser 2.1.1 node kinds.
+- Visual selection evaluation: 1-based mark rows, unset mark guard, linewise
+  `MAXCOL`, adjacent-line range extraction and UTF-8 character boundaries.
+- Fragment composition with multi-line imports/declarations, grammar-valid
+  `--` comments and regex literals; known upstream parser gaps (`%`, `??`,
+  `c!`, `c(3, -8)`, `?.`, Unicode identifiers) no longer cause false
+  `parse_unsafe` refusals while broken JavaScript is still rejected.
+- Logical-source, editor and widget scanners now skip `/* */` comments and
+  backtick templates, keep method chains across comment lines, ignore
+  commented/URL-embedded widget calls, and convert UTF-16 ↔ byte columns for
+  LSP hover, diagnostics and source-map rows.
+- Highlighted backtick template literal text, kept `import`/`export` in the
+  widget-capture preamble, and added 16 curated mini-notation operator entries
+  to the offline reference.
+
+### Verified
+
+- `NO_COLOR=1 make verify` passed 992 checks with 0 failures across 63 specs.
+- Opt-in `STRDL_REAL_LSP=1 sh tests/integration/real_lsp.sh` and
+  `make real-engine-controls` passed; the shipped layered dub snippet and
+  single `$:` pattern evaluated in real hidden Chromium with no eval error.
+
 ## [1.5.1] - 2026-12-21
 
 > Patch release: LSP compatibility pin refresh. No stable-surface change;

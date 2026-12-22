@@ -60,35 +60,113 @@ const OPENERS = { '(': ')', '[': ']', '{': '}' };
 const CLOSERS = new Set(Object.values(OPENERS));
 
 /**
+ * Replace comments and quoted/template contents with spaces, preserving offsets.
+ *
+ * Covers `//`, `--` and `/* *\/` comments plus `"..."`, `'...'` and backtick
+ * template literals with their escape sequences. Keeping newlines and exact
+ * character offsets lets every scanner work on the masked text while slicing
+ * the original source for statement text and call arguments.
+ *
+ * @param {any} code - Source text, coerced with `String(code || '')`.
+ * @returns {{masked: string, openAtLineEnd: boolean[]}} Masked code and a
+ *   per-line flag marking an unclosed string, template or block comment.
+ * @private
+ */
+function maskNonCode(code) {
+  const source = String(code || '');
+  let out = '';
+  let line = 0;
+  /** @type {boolean[]} */
+  const openAtLineEnd = [];
+  /** @type {string|null} */
+  let open = null;
+  /**
+   * Append text while recording whether a quote or block comment is open at
+   * each physical line break.
+   *
+   * @param {string} text - Text to emit, possibly containing newlines.
+   * @returns {void}
+   */
+  const emit = (text) => {
+    for (const ch of text) {
+      if (ch === '\n') {
+        openAtLineEnd[line] = open !== null;
+        line++;
+      }
+      out += ch;
+    }
+  };
+  let index = 0;
+  while (index < source.length) {
+    const ch = source[index];
+    const next = source[index + 1];
+    if (!open && ((ch === '/' && next === '/') || (ch === '-' && next === '-'))) {
+      while (index < source.length && source[index] !== '\n') {
+        emit(' ');
+        index++;
+      }
+      continue;
+    }
+    if (!open && ch === '/' && next === '*') {
+      open = '/*';
+      emit('  ');
+      index += 2;
+      while (index < source.length) {
+        if (source[index] === '*' && source[index + 1] === '/') {
+          open = null;
+          emit('  ');
+          index += 2;
+          break;
+        }
+        emit(source[index] === '\n' ? '\n' : ' ');
+        index++;
+      }
+      continue;
+    }
+    if (!open && (ch === '"' || ch === "'" || ch === '`')) {
+      open = ch;
+      emit(' ');
+      index++;
+      while (index < source.length) {
+        const value = source[index];
+        if (value === '\\' && index + 1 < source.length) {
+          emit(source[index + 1] === '\n' ? ' \n' : '  ');
+          index += 2;
+          continue;
+        }
+        if (value === ch) {
+          open = null;
+          emit(' ');
+          index++;
+          break;
+        }
+        emit(value === '\n' ? '\n' : ' ');
+        index++;
+      }
+      continue;
+    }
+    emit(ch);
+    index++;
+  }
+  openAtLineEnd[line] = open !== null;
+  return { masked: out, openAtLineEnd };
+}
+
+/**
  * Compute the net bracket depth change across one physical line.
  *
- * Quoted strings and their escape sequences are skipped, and both `//` and
- * `--` comments terminate the scan, so brackets inside strings or comments do
- * not affect depth.
+ * Expects masked text from `maskNonCode()`, so brackets inside strings,
+ * templates and comments are already excluded.
  *
- * @param {string} line - One physical source line.
+ * @param {string} line - One masked physical source line.
  * @returns {number} Net open-minus-close bracket count for the line.
  * @private
  */
 function bracketDelta(line) {
   let depth = 0;
-  let quote = null;
-  for (let index = 0; index < line.length; index++) {
-    const ch = line[index];
-    if (quote) {
-      if (ch === '\\') index++;
-      else if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '/' && line[index + 1] === '/') break;
-    if (ch === '-' && line[index + 1] === '-') break;
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (OPENERS[ch]) {
-      depth++;
-    } else if (CLOSERS.has(ch)) {
-      depth--;
-    }
+  for (const ch of line) {
+    if (OPENERS[ch]) depth++;
+    else if (CLOSERS.has(ch)) depth--;
   }
   return depth;
 }
@@ -127,15 +205,16 @@ function lineOffsets(lines) {
  *   offsets and zero-based line bounds.
  */
 export function logicalStatements(code) {
-  const lines = String(code || '').split('\n');
+  const source = String(code || '');
+  const { masked, openAtLineEnd } = maskNonCode(source);
+  const lines = source.split('\n');
+  const codeLines = masked.split('\n');
   const offsets = lineOffsets(lines);
   const statements = [];
   let current = null;
   let depth = 0;
   for (const [index, raw] of lines.entries()) {
-    const trimmed = raw.trim();
-    const comment = trimmed.startsWith('//') || trimmed.startsWith('--');
-    if (!current && (trimmed === '' || comment)) {
+    if (!current && codeLines[index].trim() === '') {
       continue;
     }
     if (!current) {
@@ -151,11 +230,14 @@ export function logicalStatements(code) {
       current.end = offsets[index] + raw.length;
       current.endLine = index;
     }
-    depth += bracketDelta(raw);
-    const next = lines[index + 1];
-    const nextTrimmed = typeof next === 'string' ? next.trim() : '';
+    depth += bracketDelta(codeLines[index]);
+    let nextIndex = index + 1;
+    while (nextIndex < codeLines.length && codeLines[nextIndex].trim() === '') {
+      nextIndex++;
+    }
+    const nextTrimmed = codeLines[nextIndex]?.trim() ?? '';
     const chainContinues = nextTrimmed.startsWith('.') && !nextTrimmed.startsWith('..');
-    if (depth <= 0 && !chainContinues) {
+    if (depth <= 0 && !chainContinues && !openAtLineEnd[index]) {
       statements.push(current);
       current = null;
       depth = 0;
@@ -181,46 +263,20 @@ export function logicalStatements(code) {
  */
 export function findCalls(code, methods) {
   const source = String(code || '');
+  const { masked } = maskNonCode(source);
   const statements = logicalStatements(source);
   const calls = [];
-  let quote = null;
-  for (let index = 0; index < source.length; index++) {
-    const ch = source[index];
-    if (quote) {
-      if (ch === '\\') index++;
-      else if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '/' && source[index + 1] === '/') {
-      while (index < source.length && source[index] !== '\n') index++;
-      continue;
-    }
-    if (ch === '-' && source[index + 1] === '-') {
-      while (index < source.length && source[index] !== '\n') index++;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      continue;
-    }
-    const method = methods.find((name) => source.startsWith('.' + name, index));
+  for (let index = 0; index < masked.length; index++) {
+    const method = methods.find((name) => masked.startsWith('.' + name, index));
     if (!method) continue;
     let cursor = index + method.length + 1;
-    while (/\s/.test(source[cursor] || '')) cursor++;
-    if (source[cursor] !== '(') continue;
+    while (/\s/.test(masked[cursor] || '')) cursor++;
+    if (masked[cursor] !== '(') continue;
     let depth = 0;
-    let innerQuote = null;
     let close = -1;
-    for (let at = cursor; at < source.length; at++) {
-      const value = source[at];
-      if (innerQuote) {
-        if (value === '\\') at++;
-        else if (value === innerQuote) innerQuote = null;
-        continue;
-      }
-      if (value === '"' || value === "'") {
-        innerQuote = value;
-      } else if (OPENERS[value]) {
+    for (let at = cursor; at < masked.length; at++) {
+      const value = masked[at];
+      if (OPENERS[value]) {
         depth++;
       } else if (CLOSERS.has(value)) {
         depth--;
