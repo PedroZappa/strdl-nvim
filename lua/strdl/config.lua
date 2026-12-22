@@ -75,7 +75,21 @@ local defaults = {
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
-        diagnostics = { enabled = true, severity = {} },
+        diagnostics = {
+          enabled = true,
+          -- Curated R-117 defaults: downgrade informational catalog noise from
+          -- strudel-lsp-server@1.7.0 to hints until upstream facts include
+          -- setcps/S and editor-owned markers such as _animate.
+          severity = {
+            ['syntax-error'] = 'warning',
+            ['unknown-global'] = 'hint',
+            ['unknown-pattern-method'] = 'hint',
+            ['empty-group'] = 'warning',
+            ['unmatched-close'] = 'warning',
+            ['mismatched-close'] = 'warning',
+            ['empty-step'] = 'warning',
+          },
+        },
         inlayHints = { enabled = false },
       },
     },

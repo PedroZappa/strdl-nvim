@@ -245,7 +245,11 @@ test.run('settings sync sends exactly the whitelisted keys', function()
     lsp = {
       settings = {
         strudelLsp = {
-          diagnostics = { enabled = false, severity = { 'warning' }, bogus = 1 },
+          diagnostics = {
+            enabled = false,
+            severity = { ['syntax-error'] = 'info' },
+            bogus = 1,
+          },
           extra = true,
         },
       },
@@ -273,7 +277,8 @@ test.run('settings sync sends exactly the whitelisted keys', function()
     test.eq(notifications[1].method, 'workspace/didChangeConfiguration', 'configuration notification')
     local settings = notifications[1].params.settings
     test.eq(settings.strudelLsp.diagnostics.enabled, false, 'enabled setting forwarded')
-    test.eq(settings.strudelLsp.diagnostics.severity[1], 'warning', 'severity forwarded')
+    test.eq(settings.strudelLsp.diagnostics.severity['syntax-error'], 'info',
+      'severity forwarded')
     test.eq(settings.strudelLsp.diagnostics.bogus, nil, 'unknown diagnostics key not forwarded')
     test.eq(settings.strudelLsp.extra, nil, 'unknown namespace not forwarded')
   end)
@@ -630,6 +635,62 @@ test.run('tempo mapping ignores commented bpm declarations', function()
   test.eq(ok, true, 'tempo mapping callback succeeds: ' .. tostring(err))
   test.ok(type(keys) == 'string' and keys:find(':StrdlTempo 140 ', 1, true) ~= nil,
     'commented tempos are ignored and the real setcpm(140/4) is used')
+end)
+
+--- Curated diagnostic defaults and parser-gap filter (R-117).
+test.run('diagnostics downgrade catalog noise and filter known parser gaps', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  local cfg = lsp.config()
+  test.eq(cfg.settings.strudelLsp.diagnostics.severity['unknown-global'], 'hint',
+    'unknown-global is downgraded to hint by default')
+  test.eq(cfg.settings.strudelLsp.diagnostics.severity['unknown-pattern-method'], 'hint',
+    'unknown-pattern-method is downgraded to hint by default')
+  test.eq(cfg.settings.strudelLsp.diagnostics.severity['syntax-error'], 'warning',
+    'syntax-error keeps its server default severity')
+  test.eq(type(cfg.handlers['textDocument/publishDiagnostics']), 'function',
+    'scoped publishDiagnostics handler is installed')
+
+  test.eq(config.setup({
+    config_version = 1,
+    lsp = { settings = { strudelLsp = { diagnostics = {
+      severity = { ['unknown-global'] = 'off', ['syntax-error'] = 'info' },
+    } } } },
+  }), true, 'user severity override is accepted')
+  local overridden = config.lsp_settings()
+  test.eq(overridden.strudelLsp.diagnostics.severity['unknown-global'], 'off',
+    'user may silence unknown-global entirely')
+  test.eq(overridden.strudelLsp.diagnostics.severity['syntax-error'], 'info',
+    'user may adjust syntax-error severity')
+
+  local function diag(code, message, source)
+    return { code = code, message = message, source = source or 'strudel', severity = 'warning' }
+  end
+  local dropped = {
+    diag('syntax-error', 'Unexpected syntax near `%`'),
+    diag('syntax-error', 'Unexpected syntax near `?? 0`'),
+    diag('syntax-error', 'Unexpected syntax near `&&`'),
+    diag('syntax-error', 'Unexpected syntax near `||`'),
+    diag('syntax-error', 'Unexpected syntax near `?.`'),
+    diag('syntax-error', 'Unexpected syntax near `é`'),
+    diag('syntax-error', 'Unexpected syntax near `café`'),
+  }
+  local kept = {
+    diag('syntax-error', 'Unexpected syntax near `let x = (`'),
+    diag('syntax-error', 'Unexpected syntax near `const a = 1 % {`'),
+    diag('syntax-error', 'Unexpected syntax near `%`', 'other-lsp'),
+    diag('empty-group', 'Unexpected syntax near `%`'),
+    diag('unknown-global', "Unknown Strudel function 'setcps'"),
+    diag('unknown-pattern-method', "Unknown pattern method '_animate'"),
+  }
+  local input = {}
+  for _, item in ipairs(dropped) do input[#input + 1] = item end
+  for _, item in ipairs(kept) do input[#input + 1] = item end
+  local filtered = lsp.filter_diagnostics(input)
+  test.eq(#filtered, #kept, 'only exact parser-gap snippets are dropped')
+  for index, item in ipairs(kept) do
+    test.eq(filtered[index], item, 'kept diagnostic ' .. index .. ' is unchanged')
+  end
+  test.eq(#lsp.filter_diagnostics(nil), 0, 'nil diagnostics yield an empty list')
 end)
 
 --- Built-in identifier completion trigger (R-116).

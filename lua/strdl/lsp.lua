@@ -270,10 +270,68 @@ function M.config()
     root_markers = vim.deepcopy(cfg.lsp.root_markers),
     settings = config.lsp_settings(),
     capabilities = M.client_capabilities(),
+    handlers = {
+      ['textDocument/publishDiagnostics'] = function(err, result, ctx, handler_config)
+        if type(result) == 'table' and type(result.diagnostics) == 'table' then
+          result.diagnostics = M.filter_diagnostics(result.diagnostics)
+        end
+        if type(DEFAULT_PUBLISH_DIAGNOSTICS) == 'function' then
+          DEFAULT_PUBLISH_DIAGNOSTICS(err, result, ctx, handler_config)
+        end
+      end,
+    },
     on_attach = function(client, bufnr)
       M.on_attach(client, bufnr)
     end,
   }
+end
+
+local DEFAULT_PUBLISH_DIAGNOSTICS = vim.lsp.handlers['textDocument/publishDiagnostics']
+local SYNTAX_ERROR_SNIPPET = '^Unexpected syntax near `([^`]+)`$'
+local GAP_OPERATORS = { '%', '??', '&&', '||', '?.' }
+
+--- Report whether a syntax-error snippet is a known upstream grammar gap.
+---
+--- Matches only single-operator snippets (`%`, `??`, `&&`, `||`, `?.` with an
+--- optional following space) or short single non-ASCII identifier tokens so
+--- genuine multi-token syntax errors are never suppressed.
+---@param snippet string Text captured from a `syntax-error` diagnostic message.
+---@return boolean True when the snippet matches a documented grammar gap.
+---@private
+local function is_grammar_gap_snippet(snippet)
+  local text = vim.trim(snippet)
+  for _, operator in ipairs(GAP_OPERATORS) do
+    if text == operator or text:sub(1, #operator + 1) == operator .. ' ' then
+      return true
+    end
+  end
+  return #text <= 24 and text:find('[\x80-\xFF]') ~= nil
+    and text:find('[%s%p]') == nil
+end
+
+--- Remove known parser-gap false positives from published LSP diagnostics.
+---
+--- `strudel-lsp-server@1.7.0` emits `syntax-error` directly from Tree-sitter
+--- ERROR nodes, so documented `tree-sitter-strdl@2.2.1` gaps appear as warnings
+--- on valid Strudel/Acorn syntax. This filter drops only those exact snippets;
+--- mini-notation codes, other syntax errors and all other diagnostics pass
+--- through unchanged.
+---@param diagnostics table[]|nil Diagnostics from `textDocument/publishDiagnostics`.
+---@return table[] Filtered diagnostics in their original order.
+function M.filter_diagnostics(diagnostics)
+  local out = {}
+  for _, diagnostic in ipairs(diagnostics or {}) do
+    local snippet = nil
+    if diagnostic.code == 'syntax-error'
+      and (diagnostic.source == nil or diagnostic.source == 'strudel')
+      and type(diagnostic.message) == 'string' then
+      snippet = diagnostic.message:match(SYNTAX_ERROR_SNIPPET)
+    end
+    if not (snippet and is_grammar_gap_snippet(snippet)) then
+      out[#out + 1] = diagnostic
+    end
+  end
+  return out
 end
 
 --- Resolve the diagnostic namespace for a client.
