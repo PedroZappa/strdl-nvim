@@ -303,6 +303,9 @@ export default [
           io: { export: { dir: root, wav: true, png: false, events: false } },
         });
         assert.equal(connect.ok, true);
+        const consent = await call(dispatcher, 30, 'consent', { autoplay: true });
+        assert.equal(consent.ok, true);
+        engine.reinitCount = 0;
         const result = await call(dispatcher, 3, 'export.wav', { path: path.join(root, 'hello.wav') });
         assert.equal(result.ok, true);
         assert.equal(engine.reinitCount, 1);
@@ -392,6 +395,10 @@ export default [
       });
       try {
         await ready(dispatcher);
+        const consent = await call(dispatcher, 30, 'consent', { autoplay: true });
+        assert.equal(consent.ok, true);
+        engine.reinitCount = 0;
+        engine.calls.length = 0;
         const target = path.join(root, 'set.wav');
         const result = await call(dispatcher, 3, 'export.wav', { path: target, session: 'default' });
         assert.equal(result.ok, true);
@@ -405,6 +412,29 @@ export default [
         const escaped = await call(dispatcher, 4, 'export.wav', { path: '/tmp/outside.wav' });
         assert.equal(escaped.ok, false);
         assert.equal(escaped.error.code, 'path_outside_export_dir');
+      } finally {
+        await dispatcher.close();
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'WAV export without consent does not resume the audio context',
+    fn: async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-wav-consent-'));
+      const engine = makeEngine();
+      const dispatcher = dispatcherFor({
+        engine,
+        io: { export: { dir: root, wav: true }, osc: { enable: false }, midi: { enable: false } },
+      });
+      try {
+        await ready(dispatcher);
+        const result = await call(dispatcher, 31, 'export.wav', {
+          path: path.join(root, 'silent.wav'),
+        });
+        assert.equal(result.ok, true);
+        assert.equal(result.result.audio_reinitialized, false);
+        assert.equal(engine.reinitCount, 0);
       } finally {
         await dispatcher.close();
         await rm(root, { recursive: true, force: true });

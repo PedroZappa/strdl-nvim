@@ -238,7 +238,7 @@ export default [
 
       const evaluatePromise = dispatcher.dispatch(request(3, 'evaluate', {
         code: 'note("bd")',
-        meta: { bufnr: 1 },
+        meta: { bufnr: 1, autostart: false },
       }));
       const stopPromise = dispatcher.dispatch(request(4, 'stop', {}));
       const [evaluation, stopped] = await Promise.all([evaluatePromise, stopPromise]);
@@ -275,7 +275,7 @@ export default [
 
       const evaluationPromise = dispatcher.dispatch(request(3, 'evaluate', {
         code: 'note("bd")',
-        meta: { bufnr: 1 },
+        meta: { bufnr: 1, autostart: false },
       }));
       await flush();
       assert.equal(typeof resolveEvaluate, 'function', 'the engine evaluation started');
@@ -325,14 +325,14 @@ export default [
 
       const firstPromise = dispatcher.dispatch(request(3, 'evaluate', {
         code: 'first',
-        meta: { bufnr: 1 },
+        meta: { bufnr: 1, autostart: false },
       }));
       await flush();
       assert.equal(evaluateCalls, 1, 'the first evaluation is active');
 
       const secondPromise = dispatcher.dispatch(request(4, 'evaluate', {
         code: 'second',
-        meta: { bufnr: 2 },
+        meta: { bufnr: 2, autostart: false },
       }));
       const stopPromise = dispatcher.dispatch(request(5, 'stop', {}));
       await flush();

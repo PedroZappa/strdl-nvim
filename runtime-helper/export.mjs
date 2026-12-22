@@ -82,6 +82,7 @@
  * @property {ExportEngine} [engine] - Engine used to render audio.
  * @property {string} [session] - Fallback session identifier.
  * @property {object} [audio] - Audio configuration forwarded to the engine.
+ * @property {boolean} [consent] - Whether per-session audio consent was granted.
  */
 
 /**
@@ -445,8 +446,8 @@ export function createExporter(options = {}) {
    * @param {WavExportParams} params - Export parameters including an optional
    *   `path`, session, cps, begin, end and sample_rate.
    * @param {WavContext} [context={}] - Collaborators supplied by the dispatcher:
-   *   `engine` renders audio, `session` is the fallback identifier, and `audio`
-   *   configures rendering and reinitialisation.
+   *   `engine` renders audio, `session` is the fallback identifier, `audio`
+   *   configures rendering, and `consent` gates post-render audio resume.
    * @returns {Promise<object>} `{ path, bytes, audio_reinitialized }`.
    * @throws {ProtocolError} If disabled, the path escapes the root, the engine
    *   is unsupported, the payload is invalid, or audio reinit fails.
@@ -475,7 +476,9 @@ export function createExporter(options = {}) {
     await writeFile(target, bytes);
 
     let audioReinitialized = false;
-    if (typeof engine.initAudio === 'function') {
+    // Offline rendering needs no AudioContext resume; only restore audio when
+    // the session already has an explicit autoplay grant.
+    if (context.consent === true && typeof engine.initAudio === 'function') {
       try {
         await engine.initAudio(context.audio || {});
         audioReinitialized = true;

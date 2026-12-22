@@ -1207,6 +1207,7 @@ export function createDispatcher(options = {}) {
         engine,
         session,
         audio: audioConfig,
+        consent: consentGranted,
       });
     }
 
@@ -1259,6 +1260,9 @@ export function createDispatcher(options = {}) {
     }
     if (!Number.isInteger(meta.bufnr)) {
       throw new ProtocolError('invalid_params', 'evaluate requires an explicit meta.bufnr.', false);
+    }
+    if (typeof meta.autostart !== 'boolean') {
+      throw new ProtocolError('invalid_params', 'evaluate requires an explicit boolean meta.autostart.', false);
     }
     if (meta.autostart === true && !consentGranted) {
       throw new ProtocolError(

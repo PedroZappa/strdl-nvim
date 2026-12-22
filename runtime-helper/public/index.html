@@ -1093,7 +1093,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           globalThis.__strdlSourceOffsetMap = buildSourceOffsetMap(code, evalCode);
           lastPatternEventTime = null;
           const meta = payload.meta ?? {};
-          const autostart = meta.autostart !== false;
+          const autostart = meta.autostart === true;
           const shouldHush = meta.should_hush === true;
 
           try {

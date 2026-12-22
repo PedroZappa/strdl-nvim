@@ -675,7 +675,24 @@ export default [
       assert.equal(deniedEval.error.code, 'autoplay_consent_required');
       assert.equal(engine.calls.evaluate.length, 0);
 
+      // A missing autostart flag must not fall through to the page's implicit
+      // autostart default; fail closed at the helper boundary.
+      const missingAutostart = await dispatcher.dispatch(request(40, 'evaluate', {
+        code: 'note("bd")',
+        meta: { bufnr: 10 },
+      }));
+      assert.equal(missingAutostart.ok, false);
+      assert.equal(missingAutostart.error.code, 'invalid_params');
+      assert.equal(engine.calls.evaluate.length, 0);
+
       const granted = await dispatcher.dispatch(request(5, 'consent', { autoplay: true }));
+
+      const missingAfterGrant = await dispatcher.dispatch(request(41, 'evaluate', {
+        code: 'note("bd")',
+        meta: { bufnr: 10 },
+      }));
+      assert.equal(missingAfterGrant.ok, false);
+      assert.equal(missingAfterGrant.error.code, 'invalid_params');
       assert.equal(granted.result.granted, true);
       assert.equal(dispatcher.consent, 'granted');
 
