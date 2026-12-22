@@ -201,6 +201,35 @@ function realpathWithMissing(target) {
 }
 
 /**
+ * Resolve and confine a path under an export root.
+ *
+ * Applies lexical containment plus `realpathWithMissing` symlink checks so a
+ * dangling symlink cannot escape the configured directory.
+ *
+ * @param {string|undefined} candidate - Caller-supplied path.
+ * @param {string} defaultName - Filename used when `candidate` is undefined.
+ * @param {string} baseDir - Configured export root directory.
+ * @returns {string} Absolute, confined target path.
+ * @throws {ProtocolError} For an invalid path or a path escaping the root.
+ */
+export function resolveExportPath(candidate, defaultName, baseDir) {
+  if (candidate !== undefined && (typeof candidate !== 'string' || candidate.length === 0)) {
+    throw invalid('Export path must be a non-empty string.');
+  }
+  const base = path.resolve(baseDir);
+  const target = path.resolve(candidate || path.join(base, defaultName));
+  if (target !== base && !target.startsWith(`${base}${path.sep}`)) {
+    throw invalid('Export path escaped runtime.io.export.dir.', 'path_outside_export_dir');
+  }
+  const realBase = realpathWithMissing(base);
+  const realTarget = realpathWithMissing(target);
+  if (realTarget !== realBase && !realTarget.startsWith(`${realBase}${path.sep}`)) {
+    throw invalid('Export path escaped runtime.io.export.dir through a symlink.', 'path_outside_export_dir');
+  }
+  return target;
+}
+
+/**
  * Construct a non-retryable protocol error for invalid export input.
  *
  * @param {string} message - Human-readable explanation.
@@ -420,20 +449,7 @@ export function createExporter(options = {}) {
    * @private
    */
   function resolvePath(candidate, defaultName) {
-    if (candidate !== undefined && (typeof candidate !== 'string' || candidate.length === 0)) {
-      throw invalid('Export path must be a non-empty string.');
-    }
-    const base = root();
-    const target = path.resolve(candidate || path.join(base, defaultName));
-    if (target !== base && !target.startsWith(`${base}${path.sep}`)) {
-      throw invalid('Export path escaped runtime.io.export.dir.', 'path_outside_export_dir');
-    }
-    const realBase = realpathWithMissing(base);
-    const realTarget = realpathWithMissing(target);
-    if (realTarget !== realBase && !realTarget.startsWith(`${realBase}${path.sep}`)) {
-      throw invalid('Export path escaped runtime.io.export.dir through a symlink.', 'path_outside_export_dir');
-    }
-    return target;
+    return resolveExportPath(candidate, defaultName, root());
   }
 
   /**

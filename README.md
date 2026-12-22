@@ -56,7 +56,8 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
   pickers with action-identical `vim.ui.select` fallbacks; picking never
   evaluates code.
 - **Explicit local I/O** — opt-in WAV/PNG/JSONL export under a configured
-  directory, plus opt-in OSC and WebMIDI. Nothing records or connects
+  directory, local preview of exported PNG (`vim.ui.img`) and WAV
+  (consent-gated), plus opt-in OSC and WebMIDI. Nothing records or connects
   implicitly.
 
 ## Requirements
@@ -163,7 +164,7 @@ exhaustive reference.
 
 ## Command summary
 
-All 43 `:Strdl*` commands are thin wrappers over the Lua API; see the
+All 44 `:Strdl*` commands are thin wrappers over the Lua API; see the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api) and
 [`:help strdl-commands`](doc/strdl.txt) for the full tables.
 
@@ -182,6 +183,7 @@ All 43 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlVisual [on\|off\|toggle]` / `:StrdlVisual hydra [background]` | Inline image visuals (off = audio-only) / opt-in Hydra presentation |
 | `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
 | `:StrdlExportWav [path] [key=value ...]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Explicit local exports; WAV accepts bounded render knobs |
+| `:StrdlPreview [path]` | Preview an exported PNG (`vim.ui.img`) or WAV (consent-gated) locally |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | Explicit external I/O opt-ins |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Pickers (Telescope or fallback) |
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback and save-triggered eval toggle |

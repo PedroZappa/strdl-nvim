@@ -11,7 +11,7 @@
  * @module tests.helper.io
  */
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createDispatcher, handleLine } from '../../runtime-helper/index.mjs';
@@ -23,12 +23,13 @@ import { createOscPeer } from '../harness/osc_peer.mjs';
  * Recording fake engine used by the I/O specs.
  *
  * @typedef {object} IoEngine
- * @property {Array<{method: string, options: object}>} calls - Recorded method calls.
+ * @property {Array<{method: string, options?: object, payload?: {data?: string, mime?: string}}>} calls - Recorded method calls.
  * @property {object[]} audioApplied - Audio option tables received by the engine.
  * @property {number} reinitCount - Audio reinitialisation count.
  * @property {Callable} configureAudio - Apply audio options.
  * @property {Callable} renderPatternAudio - Render one pattern to WAV bytes.
  * @property {Callable} initAudio - Reinitialise audio.
+ * @property {Callable} playAudioPreview - Play one WAV preview.
  * @property {Callable} logs - Read engine logs.
  * @property {Callable} stop - Stop the current set.
  * @property {Callable} pause - Pause the current set.
@@ -63,6 +64,7 @@ import { createOscPeer } from '../harness/osc_peer.mjs';
  * @property {{applied: object, ignored: string[]}} audio - Applied and ignored audio knobs.
  * @property {boolean} audio_reinitialized - Whether audio was reinitialised.
  * @property {number} count - Event-log entry count.
+ * @property {number} [duration_ms] - WAV preview duration.
  */
 
 /**
@@ -130,8 +132,8 @@ function wavBytes() {
  * Build a recording fake engine for dispatcher I/O specs.
  *
  * `configureAudio()` records each options object, `renderPatternAudio()`
- * returns `wavBytes()` and records the call, and `initAudio()` counts audio
- * reinitialisations. The remaining transport methods are no-ops that satisfy
+ * returns `wavBytes()`, `playAudioPreview()` records preview payloads, and
+ * `initAudio()` counts audio reinitialisations. The remaining transport methods are no-ops that satisfy
  * the engine surface; no browser or audio work is performed.
  *
  * @returns {IoEngine} Fake engine exposing `calls`, `audioApplied`,
@@ -152,6 +154,10 @@ function makeEngine() {
     },
     async initAudio() {
       this.reinitCount += 1;
+    },
+    async playAudioPreview(/** @type {object} */ payload) {
+      this.calls.push({ method: 'playAudioPreview', payload });
+      return { duration_ms: 500 };
     },
     async logs() {
       return [];
@@ -436,6 +442,60 @@ export default [
         assert.equal(result.ok, true);
         assert.equal(result.result.audio_reinitialized, false);
         assert.equal(engine.reinitCount, 0);
+      } finally {
+        await dispatcher.close();
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'audio.preview enforces consent, confinement and WAV bounds',
+    fn: async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), 'strdl-wav-preview-'));
+      const engine = makeEngine();
+      const dispatcher = dispatcherFor({
+        engine,
+        io: { export: { dir: root, wav: true }, osc: { enable: false }, midi: { enable: false } },
+      });
+      try {
+        await ready(dispatcher);
+        const wav = path.join(root, 'set.wav');
+        await writeFile(wav, wavBytes());
+
+        const denied = await call(dispatcher, 70, 'audio.preview', { path: wav });
+        assert.equal(denied.ok, false);
+        assert.equal(denied.error.code, 'autoplay_consent_required');
+
+        const consent = await call(dispatcher, 71, 'consent', { autoplay: true });
+        assert.equal(consent.ok, true);
+
+        const outside = await call(dispatcher, 72, 'audio.preview', {
+          path: path.join(os.tmpdir(), 'strdl-outside.wav'),
+        });
+        assert.equal(outside.ok, false);
+        assert.equal(outside.error.code, 'path_outside_export_dir');
+
+        const badExt = path.join(root, 'events.jsonl');
+        await writeFile(badExt, '{}');
+        const extension = await call(dispatcher, 73, 'audio.preview', { path: badExt });
+        assert.equal(extension.ok, false);
+        assert.equal(extension.error.code, 'invalid_params');
+
+        const badWav = path.join(root, 'broken.wav');
+        await writeFile(badWav, 'not a wav');
+        const invalid = await call(dispatcher, 74, 'audio.preview', { path: badWav });
+        assert.equal(invalid.ok, false);
+        assert.equal(invalid.error.code, 'invalid_export');
+
+        const preview = await call(dispatcher, 75, 'audio.preview', { path: wav });
+        const errInfo = /** @type {{message?: string}} */ (preview.error || {});
+        assert.equal(preview.ok, true, errInfo.message);
+        const previewResult = /** @type {{path?: string, duration_ms?: number}} */ (preview.result || {});
+        assert.equal(previewResult.path, wav);
+        assert.equal(previewResult.duration_ms, 500);
+        const play = engine.calls.find((item) => item.method === 'playAudioPreview');
+        assert.ok(play && typeof play.payload?.data === 'string', 'base64 WAV forwarded to engine');
+        assert.equal(play?.payload?.mime, 'audio/wav');
       } finally {
         await dispatcher.close();
         await rm(root, { recursive: true, force: true });

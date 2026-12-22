@@ -649,6 +649,28 @@ function M.setup(api)
   define('StrdlExportEvents', export_command('export_events', 'event log'), {
     nargs = '?', desc = 'Export redacted runtime events to a local JSONL file',
   })
+  --- Preview a confined exported PNG or WAV file locally.
+  ---@note Proxies `api.preview(path, callback)`.
+  define('StrdlPreview', function(args)
+    local path = vim.trim(args.args or '')
+    if path == '' then
+      notify.safe('Usage: :StrdlPreview <export-dir>/<file>.png|.wav',
+        vim.log.levels.INFO, { title = 'strdl.nvim' })
+      return
+    end
+    api.preview(path, function(err, result)
+      if err then
+        notify_error(err)
+        return
+      end
+      if result and result.kind == 'wav' and result.duration_ms then
+        notify.safe('previewed WAV: ' .. result.duration_ms .. ' ms',
+          vim.log.levels.INFO, { title = 'strdl.nvim' })
+      end
+    end)
+  end, {
+    nargs = '?', desc = 'Preview an exported PNG (vim.ui.img) or WAV (consent-gated) locally',
+  })
 
   --- Opt in or out of local OSC output (off by default).
   --

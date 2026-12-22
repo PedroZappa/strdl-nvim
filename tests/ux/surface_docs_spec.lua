@@ -100,7 +100,7 @@ test.run('surface command indexes cover every registered command', function()
     end
   end
   table.sort(names)
-  test.eq(#names, 43, 'all 43 registered commands exist')
+  test.eq(#names, 44, 'all 44 registered commands exist')
   test.ok(read('lua/strdl/commands.lua'):find("local SCOPES = .*'mini'", 1, false) ~= nil,
     'command scope completion includes mini')
 
@@ -110,7 +110,8 @@ test.run('surface command indexes cover every registered command', function()
   test.ok(readme:find(':StrdlEval .*mini', 1, false) ~= nil,
     'README lists the mini eval scope')
   for _, text in ipairs({ readme, help, index }) do
-    test.ok(text:find('43', 1, true) ~= nil, 'surface index states the command count')
+    test.ok(text:find(tostring(#names), 1, true) ~= nil,
+      'surface index states the command count')
     for _, name in ipairs(names) do
       test.ok(text:find(':' .. name, 1, true) ~= nil,
         'index lists :' .. name)

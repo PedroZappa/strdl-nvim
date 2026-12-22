@@ -484,6 +484,14 @@ function M.new(options)
       request('export.events', opts, callback)
     end,
 
+    --- Play a local WAV preview through the helper after consent is granted.
+    ---@param opts table Preview options including the confined WAV path.
+    ---@param callback callback|nil Called as `(err, result)`.
+    ---@return nil Nothing; completion is delivered through `callback`.
+    ['audio.preview'] = function(opts, callback)
+      request('audio.preview', opts, callback)
+    end,
+
     --- Configure OSC output on the helper.
     ---@param opts table OSC `enable`, `host` and `port` options.
     ---@param callback callback|nil Called as `(err, result)`.

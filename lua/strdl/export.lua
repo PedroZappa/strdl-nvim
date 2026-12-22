@@ -84,6 +84,7 @@ local function realpath_with_missing(path)
   local normalized = vim.fs.normalize(path)
   local missing = {}
   local current = normalized
+  local links = 0
   while true do
     local real = vim.uv.fs_realpath(current)
     if real then
@@ -92,12 +93,23 @@ local function realpath_with_missing(path)
       end
       return vim.fs.normalize(real)
     end
-    local parent = vim.fs.dirname(current)
-    if not parent or parent == current or parent == '' then
-      return normalized
+    -- Follow dangling symlinks explicitly so they cannot bypass containment.
+    local target = vim.uv.fs_readlink(current)
+    if target then
+      links = links + 1
+      if links > 40 then
+        return normalized
+      end
+      current = target:match('^/') and vim.fs.normalize(target)
+        or vim.fs.normalize(vim.fs.joinpath(vim.fs.dirname(current), target))
+    else
+      local parent = vim.fs.dirname(current)
+      if not parent or parent == current or parent == '' then
+        return normalized
+      end
+      missing[#missing + 1] = vim.fs.basename(current)
+      current = parent
     end
-    missing[#missing + 1] = vim.fs.basename(current)
-    current = parent
   end
 end
 
@@ -276,6 +288,39 @@ end
 ---@see strdl.export.request_export
 function M.events(opts, callback)
   return request_export('export.events', opts, 'events', 'events.jsonl', nil, callback)
+end
+
+--- Validate a local preview target inside the configured export directory.
+--
+-- Requires an explicit `.png` or `.wav` path; no implicit latest-file guess is
+-- made. Resolution applies the same symlink-aware confinement as exports.
+---@param path string|nil Candidate preview path.
+---@param callback callback|nil Called as `(err, nil)` on failure.
+---@return table|nil `{ path, kind }` on success, or nil on failure.
+function M.resolve_preview_path(path, callback)
+  local fail = function(err)
+    if type(callback) == 'function' then callback(err, nil) end
+    return nil
+  end
+  local session = session_for(callback)
+  if not session then
+    return nil
+  end
+  if type(path) == 'string' and not path:match('^/') and not path:match('^%a:') then
+    path = vim.fs.joinpath(export_root(session), path)
+  end
+  local abs, path_err = resolve_path(session, path, '')
+  if path_err then
+    return fail(path_err)
+  end
+  local kind = abs:lower():match('%.([%w]+)$')
+  if kind ~= 'png' and kind ~= 'wav' then
+    return fail(failure('invalid_params', 'Preview requires a .png or .wav path.'))
+  end
+  if vim.fn.filereadable(abs) ~= 1 then
+    return fail(failure('file_not_found', 'Preview file is not readable: ' .. abs))
+  end
+  return { path = abs, kind = kind }
 end
 
 --- Validate OSC or MIDI configuration parameters.

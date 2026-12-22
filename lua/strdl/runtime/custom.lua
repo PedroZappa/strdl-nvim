@@ -26,6 +26,7 @@ local IO_METHODS = {
   'export.wav',
   'export.png',
   'export.events',
+  'audio.preview',
   'osc.configure',
   'midi.configure',
 }
@@ -35,6 +36,7 @@ local EXPORT_METHODS = {
   ['export.wav'] = true,
   ['export.png'] = true,
   ['export.events'] = true,
+  ['audio.preview'] = true,
 }
 
 --- Core control methods every custom adapter must implement.

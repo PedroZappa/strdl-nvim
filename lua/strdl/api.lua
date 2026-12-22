@@ -446,6 +446,18 @@ function M.export_events(opts, callback)
   return export_module.events(opts, callback)
 end
 
+--- Preview a confined exported PNG or WAV locally.
+--
+-- Delegates to `strdl.preview.preview`: PNG frames use `vim.ui.img` only, WAV
+-- playback uses the hidden runtime and requires per-session audio consent.
+---@param path string|nil Path inside `runtime.io.export.dir`.
+---@param callback callback|nil Called as `(err, result)` on completion.
+---@return any Preview result, or nil/false on validation failure.
+---@see strdl.preview.preview
+function M.preview(path, callback)
+  return require('strdl.preview').preview(path, callback)
+end
+
 --- Configure OSC output on the active session.
 --
 -- Delegates to `strdl.export.configure_osc`. `enable` must be boolean, `host`

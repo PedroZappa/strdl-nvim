@@ -8,7 +8,7 @@
 > guided tour. `:Telescope strdl snippets` / `samples` are optional third-party
 > extension entries, not plugin-owned commands.
 
-There are **43** `:Strdl*` commands (42 named plus bare `:Strdl`); all are
+There are **44** `:Strdl*` commands (42 named plus bare `:Strdl`); all are
 implemented. Keymaps call the API directly
 ([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)) and own their buffer-local
 keys in a Strudel buffer.
@@ -53,6 +53,7 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | `:StrdlExportWav [path] [k=v ...]` | Render active pattern to local WAV; bounded knobs | `export_wav()` |
 | `:StrdlExportPng [path]` | Export a draw/hydra PNG locally | `export_png()` |
 | `:StrdlExportEvents [path]` | Export redacted JSONL events | `export_events()` |
+| `:StrdlPreview [path]` | Preview an exported PNG (`vim.ui.img`) or WAV (consent-gated) | `preview()` |
 | `:StrdlConfigureOsc on\|off [host] [port]` | Opt in/out of local OSC output (off) | `configure_osc()` |
 | `:StrdlConfigureMidi on\|off` | Opt in/out of WebMIDI output (off) | `configure_midi()` |
 

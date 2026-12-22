@@ -67,6 +67,7 @@ M.sections = {
       { ':StrdlExportPng [path]', 'export active visual source to PNG' },
       { ':StrdlExportWav [path]', 'export active pattern to WAV' },
       { ':StrdlExportEvents [path]', 'export redacted events to JSONL' },
+      { ':StrdlPreview [path]', 'preview exported PNG/WAV locally' },
       { ':StrdlConfigureOsc on|off', 'OSC output; [host] [port] (off)' },
       { ':StrdlConfigureMidi on|off', 'WebMIDI output (off)' },
     },

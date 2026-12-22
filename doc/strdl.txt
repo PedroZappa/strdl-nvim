@@ -716,6 +716,9 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
 - Inline images and any Hydra background are cleared on stop, disconnect,
   :StrdlQuit, and VimLeavePre; no draw/native or browser window is opened.
 - visual_image is delivered via provider callbacks, not user autocommands.
+- :StrdlPreview [path] previews an exported PNG via vim.ui.img (no text
+  fallback) or plays a WAV through the hidden runtime after per-session audio
+  consent; paths are confined to runtime.io.export.dir.
 
 REFERENCE ENTRIES                                       *strdl-visual-reference*
 
@@ -1036,7 +1039,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 43 :Strdl* commands below are live thin wrappers over the Lua API in
+All 44 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1091,6 +1094,9 @@ command index see docs/COMMANDS.md.
                                   .
 :StrdlExportEvents [path]          Export redacted JSONL events locally
                                   .
+:StrdlPreview [path]               Preview an exported PNG (vim.ui.img) or
+                                   WAV (consent-gated) locally; path is
+                                   confined to runtime.io.export.dir.
 :StrdlConfigureOsc on|off [host] [port]
                                    Opt in/out of OSC output; off by default
                                   .

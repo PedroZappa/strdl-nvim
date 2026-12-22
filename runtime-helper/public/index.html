@@ -1267,6 +1267,31 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           await web.initAudio({ ...audioConfig, ...options });
           return { applied: true };
         },
+        async playAudioPreview(payload = {}) {
+          if (typeof payload.data !== 'string' || payload.data.length === 0) {
+            throw new Error('audio.preview requires base64 WAV data');
+          }
+          if (typeof web.getAudioContext !== 'function'
+            || typeof web.initAudio !== 'function') {
+            throw new Error('audio.preview is unavailable in this runtime');
+          }
+          await web.initAudio({ ...audioConfig });
+          const ctx = web.getAudioContext();
+          if (!ctx || typeof ctx.decodeAudioData !== 'function') {
+            throw new Error('audio context is unavailable for preview');
+          }
+          const binary = atob(payload.data);
+          const bytes = new Uint8Array(binary.length);
+          for (let index = 0; index < binary.length; index++) {
+            bytes[index] = binary.charCodeAt(index);
+          }
+          const buffer = await ctx.decodeAudioData(bytes.buffer);
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          source.start();
+          return { duration_ms: Math.round(buffer.duration * 1000) };
+        },
         configureAudio(options = {}) {
           for (const key of [
             'maxPolyphony',

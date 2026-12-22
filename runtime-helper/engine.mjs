@@ -25,6 +25,8 @@
  * @property {Callable} [logs] - Read accumulated logs.
  * @property {Callable} [renderPatternAudio] - Render WAV bytes.
  * @property {Callable} [initAudio] - Initialise audio after consent.
+ * @property {Callable} [playAudioPreview] - Decode and play a WAV preview.
+ * @property {Callable} [playAudioPreview] - Decode and play a WAV preview.
  * @property {Callable} [configureAudio] - Apply audio settings.
  * @property {Callable} [configureMidi] - Apply MIDI settings.
  * @property {Callable} [captureFrame] - Capture a visual frame.
@@ -91,6 +93,7 @@
  * @property {Callable} logs - Read accumulated logs.
  * @property {Callable} renderPatternAudio - Render WAV bytes.
  * @property {Callable} initAudio - Initialise audio after consent.
+ * @property {Callable} playAudioPreview - Play a bounded WAV preview.
  * @property {Callable} configureAudio - Apply audio settings.
  * @property {Callable} configureMidi - Apply MIDI settings.
  * @property {Callable} captureFrame - Capture a visual frame.
@@ -346,6 +349,22 @@ export function createEngine(page, options = {}) {
     async initAudio(options = {}) {
       await callMirror('initAudio', [options]);
       return {};
+    },
+
+    /**
+     * Decode and play a bounded base64 WAV preview through the hidden engine.
+     *
+     * Callers must enforce per-session audio consent before invoking this;
+     * playback does not touch the Strudel pattern or scheduler state.
+     *
+     * @param {{data: string, mime?: string}} payload - Base64 WAV payload.
+     * @returns {Promise<object>} Mirror result including `duration_ms`.
+     * @throws {ProtocolError} If the transport is detached or the payload fails.
+     */
+    async playAudioPreview(payload) {
+      requireConnected();
+      return /** @type {Promise<object>} */ (
+        /** @type {unknown} */ (await callMirror('playAudioPreview', [payload])));
     },
 
     /**

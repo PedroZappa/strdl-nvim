@@ -75,6 +75,8 @@
  *   knobs.
  * @property {(options?: object) => Promise<object>} [initAudio] - Initialise
  *   audio after consent.
+ * @property {(payload: object) => Promise<object>} [playAudioPreview] - Play a
+ *   bounded WAV preview after consent.
  * @property {() => Promise<object>} attach - Re-enable the transport.
  * @property {() => void} [detach] - Detach the transport.
  * @property {() => Promise<object>} [close] - Mark the transport closed.
@@ -203,7 +205,7 @@ import { attachPageEvents, emitLog } from './events.mjs';
 import { createVisualController, visualCapabilities } from './visuals.mjs';
 import { emitVisualImage } from './visual_image.mjs';
 import { createMetrics } from './metrics.mjs';
-import { createEventLog, createExporter } from './export.mjs';
+import { createEventLog, createExporter, resolveExportPath } from './export.mjs';
 import { createOscController, oscWebSocketUrl } from './osc.mjs';
 import { createMidiController } from './midi.mjs';
 
@@ -1222,6 +1224,35 @@ export function createDispatcher(options = {}) {
 
     if (method === 'export.events') {
       return requireExporter().events(params);
+    }
+
+    if (method === 'audio.preview') {
+      if (!consentGranted) {
+        throw new ProtocolError(
+          'autoplay_consent_required',
+          'Explicit autoplay consent is required to preview audio.',
+          true,
+        );
+      }
+      const target = resolveExportPath(
+        /** @type {string|undefined} */ (params.path), 'pattern.wav', io.export.dir);
+      if (!target.toLowerCase().endsWith('.wav')) {
+        throw new ProtocolError('invalid_params', 'audio.preview requires a .wav file.', false);
+      }
+      const engine = requireEngine();
+      if (typeof engine.playAudioPreview !== 'function') {
+        throw new ProtocolError('method_not_found', 'The engine does not implement playAudioPreview.', false);
+      }
+      const bytes = await readFile(target);
+      if (bytes.length > 16 * 1024 * 1024 || bytes.length < 44
+        || bytes.subarray(0, 4).toString('ascii') !== 'RIFF'
+        || bytes.subarray(8, 12).toString('ascii') !== 'WAVE') {
+        throw new ProtocolError('invalid_export', 'audio.preview requires a bounded valid WAV file.', false);
+      }
+      const result = await engine.playAudioPreview({
+        data: bytes.toString('base64'), mime: 'audio/wav',
+      });
+      return { path: target, bytes: bytes.length, ...(result || {}) };
     }
 
     if (method === 'osc.configure') {

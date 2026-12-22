@@ -189,6 +189,9 @@ function M.new()
     ['export.events'] = function(_, callback)
       unavailable('export.events', callback)
     end,
+    ['audio.preview'] = function(_, callback)
+      unavailable('audio.preview', callback)
+    end,
     --- Accept OSC configuration without opening an output port.
     ---@param _ any Unused configuration options.
     ---@param callback callback|nil Called with `(nil, { applied = { enable = false } })`.
