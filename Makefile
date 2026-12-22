@@ -12,6 +12,7 @@
 #==============================================================================#
 
 NVIM ?= nvim
+export NVIM
 # Extra arguments forwarded to Neovim by `make dev-nvim`, e.g. NVIM_ARGS='file.strudel'
 NVIM_ARGS ?=
 TEST_RUNNER := tests/run.sh
@@ -45,7 +46,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
 	hydra-visual-manual mcp-manual label-eval-manual extmarks-wizard \
-	multi-call-wizard pianoroll-parity \
+	multi-call-wizard chord-audio-parity pianoroll-parity \
 	pitchwheel-parity animate-parity real-scaffold scaffold-wizard source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
@@ -54,6 +55,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	io-fake-peers real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
 	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
+	wizard real-check \
 	helper-refresh install-runtime install-dev-deps vendor-strudel \
 	reference-refresh bootstrap parser-install docs-tags docs-check types-check clean
 
@@ -146,149 +148,63 @@ visual-session: ## Launch an isolated interactive Neovim image-only visual check
 	@echo "$(YEL)Starting controlled strdl.nvim visual session...$(D)"
 	@sh scripts/visual-session.sh
 
-visual-matrix: ## Opt-in interactive visual widget matrix wizard; never part of check or verify
-	@node scripts/visual-matrix.mjs --run
-
 visual-matrix-generate: ## Regenerate visual matrix .strudel fixtures and manifest
 	@node scripts/visual-matrix.mjs --generate
 
 sidebar-session: ## Launch an isolated Neovim session with the opt-in sidebar enabled
 	@sh scripts/sidebar-session.sh
 
-sidebar-manual: ## Opt-in interactive sidebar UX checklist wizard; never part of check or verify
-	@node scripts/sidebar-manual.mjs --run
+##@ Interactive menus 🧭
 
-external-io-manual: ## Opt-in interactive external I/O checklist wizard; never part of check or verify
-	@node scripts/external-io-manual.mjs --run
+wizard: ## Choose an opt-in interactive wizard; WIZARD=<id> launches one directly
+	@node scripts/menu.mjs --menu wizards $(if $(WIZARD),--select $(WIZARD)) -- $(ARGS)
 
-hydra-visual-manual: ## Opt-in human walk of real Hydra inline frames; never part of check or verify
-	@node scripts/hydra-visual-manual.mjs --run
+real-check: ## Choose an opt-in real-engine check; CHECK=<id> launches one directly
+	@node scripts/menu.mjs --menu real-checks $(if $(CHECK),--select $(CHECK)) -- $(ARGS)
 
-mcp-manual: ## Opt-in human walk of the real strudel-mcp client; never part of check or verify
-	@node scripts/mcp-manual.mjs --run
+# Backward-compatible aliases for documented wizard targets. Hidden from `make
+# help`; all descriptions and commands live in scripts/menu.mjs.
+visual-matrix: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+sidebar-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+external-io-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+hydra-visual-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+mcp-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+label-eval-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+extmarks-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+multi-call-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+chord-audio-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+pianoroll-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+pitchwheel-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+animate-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+punchcard-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+scope-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+spectrum-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+spiral-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+scaffold-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+source-highlight-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 
-label-eval-manual: ## Opt-in human walk of labelled-pattern evaluation; never part of check or verify
-	@node scripts/label-eval-manual.mjs --run
-
-extmarks-wizard: ## Opt-in progressive current-note extmark walk, ending in stress; never part of check or verify
-	@node scripts/extmarks-wizard.mjs --run
-
-multi-call-wizard: ## Opt-in progressive multi-call-per-line visual walk, ending in stress; never part of check or verify
-	@node scripts/multi-call-wizard.mjs --run
-
-chord-audio-parity: ## Opt-in chord-sound and extmark parity walk; never part of check or verify
-	@node scripts/chord-audio-parity.mjs --run
-
-pianoroll-parity: ## Opt-in progressive piano-roll parity walk, ending in stress; never part of check or verify
-	@node scripts/pianoroll-parity.mjs --run
-
-pitchwheel-parity: ## Opt-in progressive pitchwheel parity walk, ending in stress; never part of check or verify
-	@node scripts/pitchwheel-parity.mjs --run
-
-animate-parity: ## Deferred: opt-in animate parity walk held until upstream Pattern.animate is stable; not for v1.0.0
-	@node scripts/animate-parity.mjs --run
-
-punchcard-parity: ## Opt-in progressive punchcard parity walk, ending in stress; never part of check or verify
-	@node scripts/punchcard-parity.mjs --run
-
-scope-parity: ## Opt-in progressive inline scope parity walk, ending in stress; never part of check or verify
-	@node scripts/scope-parity.mjs --run
-
-spectrum-parity: ## Opt-in progressive inline spectrum parity walk, ending in stress; never part of check or verify
-	@node scripts/spectrum-parity.mjs --run
-
-spiral-parity: ## Opt-in progressive inline spiral parity walk, ending in stress; never part of check or verify
-	@node scripts/spiral-parity.mjs --run
-
-##@ Opt-in real-engine checks 🔬
-
-real-engine-smoke: ## Opt-in real hidden-engine smoke; never part of check or verify
-	@echo "$(YEL)Running opt-in real headless engine smoke...$(D)"
-	@STRDL_REAL_ENGINE=1 sh tests/integration/real_headless_engine.sh
-
-real-engine-perf: ## Opt-in real frame/eval/metrics verification; never part of check or verify
-	@echo "$(YEL)Running opt-in real engine performance verification...$(D)"
-	@STRDL_REAL_ENGINE=1 node tests/integration/real_engine_perf.mjs
-
-real-engine-controls: ## Opt-in real eval/stop/panic verification; never part of check or verify
-	@echo "$(YEL)Running opt-in real engine control verification...$(D)"
-	@STRDL_REAL_ENGINE=1 node tests/integration/real_engine_controls.mjs
-
-real-engine-hydra: ## Opt-in real Hydra capture verification; never part of check or verify
-	@echo "$(YEL)Running opt-in real Hydra capture verification...$(D)"
-	@STRDL_REAL_ENGINE=1 node tests/integration/real_engine_hydra.mjs
-
-visual-engine-baseline: ## Opt-in real-frame and Neovim image baseline; advisory, never gates
-	@echo "$(YEL)Running opt-in visual engine baseline...$(D)"
-	@STRDL_REAL_ENGINE=1 node tests/integration/visual_engine_baseline.mjs
-
-real-engine-inline: ## Opt-in real inline visual verification; never part of check or verify
-	@echo "$(YEL)Running opt-in real inline visual verification...$(D)"
-	@STRDL_REAL_ENGINE=1 node tests/integration/real_inline.mjs
-
-real-scaffold: ## Opt-in real-engine scaffold evaluation check; never part of check or verify
-	@echo "$(YEL)Running opt-in real scaffold verification...$(D)"
-	@STRDL_REAL_ENGINE=1 node tests/integration/real_scaffold.mjs
-
-scaffold-wizard: ## Opt-in human scaffold walk; never part of check or verify
-	@echo "$(YEL)Starting opt-in scaffold wizard...$(D)"
-	@node scripts/scaffold-wizard.mjs --run
-
-source-highlight-wizard: ## Opt-in human source-highlight walk; never part of check or verify
-	@echo "$(YEL)Starting opt-in source-highlight wizard...$(D)"
-	@node scripts/source-highlight-wizard.mjs --run
-
-real-native-img: ## Opt-in Neovim 0.13 vim.ui.img contract check; never part of check or verify
-	@echo "$(YEL)Running opt-in native image check...$(D)"
-	@STRDL_REAL_NATIVE_IMG=1 sh tests/integration/real_native_img.sh
-
-real-audio-consent: ## Opt-in real audio consent and audible-set check; operator confirms sound; never gated
-	@echo "$(YEL)Running opt-in real audio consent check...$(D)"
-	@STRDL_REAL_AUDIO=1 node tests/integration/real_audio_consent.mjs
-
-real-export-wav: ## Opt-in real local WAV export check; never part of check or verify
-	@echo "$(YEL)Running opt-in real WAV export check...$(D)"
-	@STRDL_REAL_EXPORT_WAV=1 node tests/integration/real_export_wav.mjs
-
-io-fake-peers: ## Opt-in fake-peer OSC/MIDI/export gate smoke; never part of check or verify
-	@echo "$(YEL)Running opt-in fake I/O peer smoke...$(D)"
-	@STRDL_IO_PEERS=1 $(NVIM) --headless --noplugin -u NONE -i NONE -l tests/integration/io_fake_peers.lua
-
-real-pianoroll-matrix: ## Opt-in systematic _pianoroll settings render check; never part of check or verify
-	@echo "$(YEL)Running opt-in pianoroll settings matrix...$(D)"
-	@STRDL_REAL_PIANOROLL=1 node tests/integration/real_pianoroll_matrix.mjs
-
-real-punchcard-matrix: ## Opt-in systematic _punchcard settings render check; never part of check or verify
-	@echo "$(YEL)Running opt-in punchcard settings matrix...$(D)"
-	@STRDL_REAL_PUNCHCARD=1 node tests/integration/real_punchcard_matrix.mjs
-
-real-scope-matrix: ## Opt-in systematic _scope settings render check; never part of check or verify
-	@echo "$(YEL)Running opt-in scope settings matrix...$(D)"
-	@STRDL_REAL_SCOPE=1 node tests/integration/real_scope_matrix.mjs
-
-real-scope-waveform: ## Opt-in live two-scope waveform check with session audio consent; never part of check or verify
-	@echo "$(YEL)Running opt-in scope waveform check...$(D)"
-	@STRDL_REAL_SCOPE_WAVEFORM=1 node tests/integration/real_scope_waveform.mjs
-
-real-spectrum-matrix: ## Opt-in systematic _spectrum settings render check; never part of check or verify
-	@echo "$(YEL)Running opt-in spectrum settings matrix...$(D)"
-	@STRDL_REAL_SPECTRUM=1 node tests/integration/real_spectrum_matrix.mjs
-
-real-spectrum-bars: ## Opt-in live two-spectrum bar check with session audio consent; never part of check or verify
-	@echo "$(YEL)Running opt-in spectrum bars check...$(D)"
-	@STRDL_REAL_SPECTRUM_BARS=1 node tests/integration/real_spectrum_bars.mjs
-
-real-spiral-matrix: ## Opt-in systematic _spiral settings render check; never part of check or verify
-	@echo "$(YEL)Running opt-in spiral settings matrix...$(D)"
-	@STRDL_REAL_SPIRAL=1 node tests/integration/real_spiral_matrix.mjs
-
-real-pitchwheel-matrix: ## Opt-in systematic _pitchwheel settings render check; never part of check or verify
-	@echo "$(YEL)Running opt-in pitchwheel settings matrix...$(D)"
-	@STRDL_REAL_PITCHWHEEL=1 node tests/integration/real_pitchwheel_matrix.mjs
-
-real-animate-lifecycle: ## Opt-in animated frame change and cleanup check; never part of check or verify
-	@echo "$(YEL)Running opt-in animate lifecycle check...$(D)"
-	@STRDL_REAL_ANIMATE=1 node tests/integration/real_animate_lifecycle.mjs
+# Backward-compatible aliases for documented real-engine checks. Hidden from
+# `make help`; all commands and STRDL_* opt-in flags live in scripts/menu.mjs.
+real-engine-smoke: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-engine-perf: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-engine-controls: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-engine-hydra: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+visual-engine-baseline: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-engine-inline: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-scaffold: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-native-img: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-audio-consent: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-export-wav: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+io-fake-peers: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-pianoroll-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-punchcard-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-scope-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-scope-waveform: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-spectrum-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-spectrum-bars: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-spiral-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-pitchwheel-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-animate-lifecycle: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 
 ##@ Runtime & tooling 📦
 

@@ -44,6 +44,10 @@ make bootstrap                     # opt-in LSP + parser install into the data d
 make parser-install                # explicit opt-in parser download/build
 make helper-refresh                # opt-in helper reinstall + re-vendor assets
 make perf-advisory                 # local advisory timing (never a CI gate)
+make wizard                        # choose an opt-in interactive wizard
+make wizard WIZARD=extmarks-wizard # launch one wizard directly
+make real-check                    # choose an opt-in real-engine check
+make real-check CHECK=io-fake-peers # launch one real check directly
 ```
 
 `make install-runtime` installs the helper dependencies from the lockfile and
@@ -106,18 +110,22 @@ set it themselves.
 
 ## Opt-in interactive checks
 
-The interactive wizards — `make sidebar-manual`, `make visual-matrix`,
-`make scaffold-wizard`, `make source-highlight-wizard`, `make mcp-manual`,
-`make label-eval-manual`, the widget parity walks, and the audio and
-external-I/O checks — are operator checks owned by
-[TEST_PLAN.md](TEST_PLAN.md) and their `docs/*_MANUAL.md` procedures. They
+`make wizard` opens a numbered picker for the opt-in interactive wizards —
+`sidebar-manual`, `visual-matrix`, `scaffold-wizard`,
+`source-highlight-wizard`, `mcp-manual`, `label-eval-manual`, the widget
+parity walks, and the audio and external-I/O checks. `scripts/menu.mjs` owns
+the catalog, and hidden Make aliases keep documented names such as
+`make sidebar-manual` working. Both menus are operator checks owned by
+[TEST_PLAN.md](TEST_PLAN.md) and their `docs/*_MANUAL.md` procedures; they
 record human verdicts locally and never gate CI.
 
-Integration scripts under `tests/integration/` are opt-in
-(`STRDL_REAL_ENGINE`, `STRDL_REAL_LSP`, `STRDL_REAL_TELESCOPE`,
-`STRDL_ABI_CHECK`) and never run in the required gate. `make real-scaffold`
-evaluates the committed scaffold fixture in the hidden engine and checks that
-it produces pattern events with no evaluation error. Pixel-level visual
+`make real-check` provides the same picker for the opt-in integration scripts
+under `tests/integration/` (`STRDL_REAL_ENGINE`, `STRDL_REAL_LSP`,
+`STRDL_REAL_TELESCOPE`, `STRDL_ABI_CHECK`), which never run in the required
+gate. Set `CHECK=<id>` to launch one directly; existing target names such as
+`make real-scaffold` remain as hidden aliases. `make real-scaffold` evaluates
+the committed scaffold fixture in the hidden engine and checks that it
+produces pattern events with no evaluation error. Pixel-level visual
 correctness lives in these checks; the deterministic gate does not verify real
 frames or terminal rendering.
 
