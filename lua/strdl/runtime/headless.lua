@@ -65,10 +65,13 @@ function M.new(options)
     return { type = kind, params = params or {} }
   end
 
+  --- Maximum retained helper stdout bytes before an incomplete line is dropped.
+  local MAX_OUTPUT_BUFFER = 8 * 1024 * 1024
+
   --- Buffer helper stdout and feed each complete line to the protocol client.
   -- Handles partial lines across callbacks and strips CRLF endings; incomplete
   -- trailing data is retained for the next call. Lines are ignored when no
-  -- client exists.
+  -- client exists; an oversized partial buffer is dropped with a warning.
   ---@param _ any Unused job id supplied by `vim.system`.
   ---@param data string|nil Stdout chunk, possibly containing several lines.
   ---@return nil Nothing; side effect is `client:receive(line)`.
@@ -77,7 +80,16 @@ function M.new(options)
     if not data then
       return
     end
-    output_buffer = output_buffer .. tostring(data)
+    local chunk = tostring(data)
+    if #output_buffer + #chunk > MAX_OUTPUT_BUFFER then
+      output_buffer = ''
+      if client and type(client.log) == 'function' then
+        client:log('warn', 'dropped oversized helper stdout chunk',
+          { kind = 'stdio_overflow', bytes = #chunk })
+      end
+      return
+    end
+    output_buffer = output_buffer .. chunk
     while true do
       local newline = output_buffer:find('\n', 1, true)
       if not newline then

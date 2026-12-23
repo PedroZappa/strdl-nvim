@@ -127,6 +127,22 @@ function logLevel(value) {
   return 'info';
 }
 
+/** Maximum length of a normalised log message before truncation. */
+const MAX_LOG_MESSAGE = 8192;
+
+/**
+ * Bound an unstructured log message before it enters the event stream.
+ *
+ * @param {string} message - Raw log message.
+ * @returns {string} Message truncated to MAX_LOG_MESSAGE characters.
+ * @private
+ */
+function truncateLogMessage(message) {
+  return message.length > MAX_LOG_MESSAGE
+    ? `${message.slice(0, MAX_LOG_MESSAGE)}... [truncated]`
+    : message;
+}
+
 /**
  * Normalise a page log detail into level, message and data fields.
  *
@@ -141,16 +157,18 @@ function logLevel(value) {
  */
 function normalizeLogDetail(detail) {
   if (typeof detail === 'string') {
-    return { level: 'info', message: detail, data: null };
+    return { level: 'info', message: truncateLogMessage(detail), data: null };
   }
   if (!detail || typeof detail !== 'object') {
-    return { level: 'info', message: String(detail ?? ''), data: null };
+    return { level: 'info', message: truncateLogMessage(String(detail ?? '')), data: null };
   }
 
   const record = /** @type {Record<string, unknown>} */ (detail);
   const level = logLevel(record.level ?? record.type);
   const rawMessage = record.message ?? record.text ?? record;
-  const message = typeof rawMessage === 'string' ? rawMessage : String(rawMessage);
+  const message = truncateLogMessage(
+    typeof rawMessage === 'string' ? rawMessage : String(rawMessage),
+  );
   let data = record.data ?? null;
   if (record.type !== undefined) {
     const extra = data && typeof data === 'object' && !Array.isArray(data)

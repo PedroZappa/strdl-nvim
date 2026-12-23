@@ -290,4 +290,30 @@ test.run('public health helpers are exposed', function()
   test.eq(type(strdl.checkhealth), 'function', 'checkhealth')
 end)
 
+test.run('exported health reports redact runtime last_error messages', function()
+  local health = require('strdl.health')
+  local health_report = require('strdl.health_report')
+  local original = health.report
+  local secret = 'token-from-evaluated-js'
+  rawset(health, 'report', function()
+    local result = original()
+    result.runtime.last_error = {
+      code = 'eval_error', retryable = false, message = secret,
+    }
+    return result
+  end)
+  local ok, err = pcall(function()
+    local built = health_report.build()
+    test.eq(built.health.runtime.last_error.code, 'eval_error',
+      'machine-readable error code survives redaction')
+    test.eq(built.health.runtime.last_error.message, '[redacted]',
+      'free-form error text is redacted')
+    local encoded = vim.json.encode(built)
+    test.eq(encoded:find(secret, 1, true), nil,
+      'exported JSON contains no evaluated error text')
+  end)
+  health.report = original
+  test.ok(ok, 'health report redaction succeeds: ' .. tostring(err))
+end)
+
 test.finish()

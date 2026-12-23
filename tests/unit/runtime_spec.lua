@@ -866,4 +866,14 @@ test.run('public runtime API and commands are wired', function()
   test.eq(type(strdl.status()), 'table', 'status returns a table')
 end)
 
+test.run('helper stdout accumulator is bounded against oversized chunks', function()
+  local fh = assert(io.open(root .. '/lua/strdl/runtime/headless.lua', 'r'))
+  local source = fh:read('*a')
+  fh:close()
+  test.ok(source:find('MAX_OUTPUT_BUFFER = 8 %* 1024 %* 1024', 1, false) ~= nil,
+    'a bounded stdout accumulator constant exists')
+  test.ok(source:find('dropped oversized helper stdout chunk', 1, true) ~= nil,
+    'overflow is reported rather than silently buffered')
+end)
+
 test.finish()

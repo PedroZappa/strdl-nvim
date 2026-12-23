@@ -69,6 +69,8 @@ import docCommentsTests from './doc-comments.test.mjs';
 import menuTests from './menu.test.mjs';
 import tmpPngTests from './tmp-png.test.mjs';
 import fullWindowOptionsTests from './full-window-options.test.mjs';
+import depsTests from './deps.test.mjs';
+import stdioBoundsTests from './stdio-bounds.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
 /** @type {Record<string, Array<{name: string, fn: Callable}>>} */
@@ -124,6 +126,8 @@ const suites = {
   menu: menuTests,
   'tmp-png': tmpPngTests,
   'full-window-options': fullWindowOptionsTests,
+  deps: depsTests,
+  'stdio-bounds': stdioBoundsTests,
 };
 
 /** Comma-separated suite names requested by the environment, or unset. */

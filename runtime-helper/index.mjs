@@ -310,6 +310,9 @@ const AUDIO_KNOB_MIN_WEB_VERSION = '1.3.0';
  * All outputs are disabled by default; OSC uses loopback port 8080 and exports
  * are confined to `.strdl/export`.
  */
+/** Maximum accepted length of one stdio protocol line (8 MiB). */
+const MAX_STDIO_LINE_BYTES = 8 * 1024 * 1024;
+
 const DEFAULT_IO = Object.freeze({
   export: Object.freeze({
     dir: '.strdl/export',
@@ -1691,6 +1694,11 @@ export function createDispatcher(options = {}) {
  * @see startStdio
  */
 export async function handleLine(line, dispatcher, emit = () => {}) {
+  if (typeof line === 'string' && line.length > MAX_STDIO_LINE_BYTES) {
+    emitLog(emit, 'default', 'warn', 'dropped oversized helper stdin line',
+      { code: 'line_too_large', bytes: line.length });
+    return;
+  }
   let message;
   try {
     message = decode(line);
