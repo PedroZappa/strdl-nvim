@@ -246,6 +246,7 @@ test.run('completed roadmap records are archived', function()
     .. read(root .. '/docs/archive/ROADMAP-2026-12-22-r123.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-22-r124.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-22-r125.md')
+    .. read(root .. '/docs/archive/ROADMAP-2026-12-23-r127-r129.md')
     .. read(root .. '/docs/archive/ROADMAP-2026-12-22-r133.md')
   local roadmap = read(root .. '/docs/ROADMAP.md')
   for _, id in ipairs({
@@ -255,7 +256,7 @@ test.run('completed roadmap records are archived', function()
     'R-79', 'R-94', 'R-97', 'R-99', 'R-100', 'R-101', 'R-106', 'R-111',
     'R-95', 'R-96', 'R-108', 'R-109', 'R-110', 'R-112', 'R-113', 'R-91',
     'R-116', 'R-117', 'R-118', 'R-119', 'R-120', 'R-121', 'R-122', 'R-123',
-    'R-124', 'R-125', 'R-133',
+    'R-124', 'R-125', 'R-127', 'R-128', 'R-129', 'R-133',
   }) do
     test.ok(archive:find('#### ' .. id .. ' ', 1, true) ~= nil, id .. ' is archived')
     test.eq(roadmap:find('#### ' .. id .. ' ', 1, true), nil,

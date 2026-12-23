@@ -1,6 +1,7 @@
 # ADR-0026: Privacy and security boundaries for `v1.0.0`
 
-- **Status:** Accepted
+- **Status:** Accepted; network wording reconciled with ADR-0031 on
+  2026-12-23 (R-128).
 - **Date:** 2026-12-03
 - **Relates to:** [ADR-0006](0006-optional-node-helper.md),
   [ADR-0012](0012-explicit-autoplay-consent.md),
@@ -18,9 +19,13 @@ installs, local exports, workspace trust, and evaluation of buffer text.
 
 - **Network:** the only outbound registry access is the explicit, confirmed
   bootstrap (`npm install` for the pinned LSP and `npm pack` for the pinned
-  parser). The runtime helper serves its bundled page on `127.0.0.1` only and
-  uses a local import map; no CDN fetch, remote evaluation, or plugin telemetry
-  exists. External OSC/WebMIDI targets are default-off and require explicit
+  parser) and, when `runtime.network.sample_maps = true` (default), the seven
+  `raw.githubusercontent.com` sample-map URLs accepted by
+  [ADR-0031](0031-network-sample-maps.md) and announced via a non-modal
+  `sample_maps_network` log entry. The runtime helper serves its bundled page
+  on `127.0.0.1` only and uses a local import map; there is no CDN fetch,
+  remote evaluation, or plugin telemetry, and composition text never leaves the
+  machine. External OSC/WebMIDI targets are default-off and require explicit
   configuration.
 - **Filesystem:** exports are confined to the configured export directory with
   path containment checks. Snippet and sample roots outside trusted directories

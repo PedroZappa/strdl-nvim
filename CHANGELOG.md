@@ -26,8 +26,18 @@ published release (2026-12-22, `bdbfc2b`).
   `make completion-wizard` (`docs/COMPLETION_MANUAL.md`) for human insert-mode
   verification.
 
+### Security
+
+- Bounded helper stdio and log lines (8 MiB stdin/stdout buffers, 8192-char log
+  messages), redacted `runtime.last_error.message` in exported health JSON, and
+  pinned `playwright-core@1.65.1` exactly in `runtime-helper/package.json`
+  (R-127–R-129).
+
 ### Changed
 
+- Restored R-126–R-132 to `docs/ROADMAP.md` after accidental removal by the
+  R-125 archive cleanup; reconciled ADR-0026 network wording with ADR-0031 and
+  ADR-0008 transport wording with the pipe-based implementation.
 - Consolidated the documentation surface: 17 historical plans and studies moved
   from `docs/` to `docs/archive/plans/` with all links updated; `docs/README.md`
   now indexes current docs, contracts, opt-in manuals and historical archives

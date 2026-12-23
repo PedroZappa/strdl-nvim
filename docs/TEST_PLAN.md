@@ -4161,3 +4161,16 @@ shared with Hydra (ADR-0060). Teardown on stop/pause/hush/re-eval/quit.
   and full-window background presentation.
 - Human presentation boundary is owned by the opt-in
   `make full-window-wizard` (`docs/FULL_WINDOW_MANUAL.md`, 18 cases).
+
+## Small security follow-ups and v1.7.0 prep (2026-12-23, R-127–R-129)
+
+- R-127: bounded stdio/log buffers (`MAX_STDIO_LINE_BYTES`,
+  `MAX_OUTPUT_BUFFER`, `truncateLogMessage`) with
+  `tests/helper/stdio-bounds.test.mjs` and a Lua source guard.
+- R-128: redacted `runtime.last_error.message` in `health_report.build()`
+  (`tests/unit/health_spec.lua`) and reconciled ADR-0026 / ADR-0008 wording.
+- R-129: exact `playwright-core@1.65.1` pin in `runtime-helper/package.json`
+  with lockfile/integrity assertions in `tests/helper/deps.test.mjs`.
+- Advisory `make perf-scale` now measures a 960×540 full-window temp PNG write
+  plus envelope JSON: 0.019 ms median / 0.469 ms p95.
+- `NO_COLOR=1 make verify`: 1037 passed, 0 failed (67 specs).

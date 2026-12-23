@@ -1,6 +1,7 @@
 # ADR-0008: Run Strudel in a hidden headless engine
 
-- **Status:** Accepted
+- **Status:** Accepted; transport wording reconciled with pipe-based
+  implementation on 2026-12-23 (R-128).
 - **Date:** 2026-11-29
 - **Supersedes:** [ADR-0004](0004-browser-cdp-runtime-bridge.md)
 
@@ -19,9 +20,10 @@ plugin-owned headless Chromium process may run as a local sidecar.
 ## Decision
 
 - Default provider is `headless`; `custom` and `noop` remain supported.
-- A local Node helper launches Chromium headlessly on an ephemeral CDP port and
-  loads a bundled Strudel page based on `@strudel/web` (or `@strudel/repl`). No
-  public website is required by default.
+- A local Node helper launches Chromium headlessly via Playwright pipe
+  transport (no TCP CDP debugging port) and loads a bundled Strudel page based
+  on `@strudel/web` (or `@strudel/repl`). No public website is required by
+  default.
 - Web Audio via `superdough` runs inside the hidden page. Evaluation goes
   through Strudel's transpiler path, never raw `Function()`.
 - `@strudel/draw` and Hydra are available in the same hidden page for frame
