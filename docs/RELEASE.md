@@ -66,7 +66,7 @@ Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
 
-## `v1.6.0` release (prepared on `dev`)
+## `v1.6.0` release (published)
 
 `v1.6.0` is a minor release adding catalog-driven opt-in menus
 (`make wizard` / `make real-check`), colorscheme-linked `Strdl*` UI highlights,
@@ -80,8 +80,9 @@ changed. The local gate passed 1004 checks across 64 specs and the opt-in real
 LSP, ABI and hidden-engine checks passed; evidence is in
 [`TEST_PLAN.md`](TEST_PLAN.md). Required CI passed all four jobs in run
 `51053376542` (Linux/macOS × Neovim 0.11/stable, Node 24; advisory skipped)
-after reruns of a cancelled macOS stable runner job. Merge to `main`, annotated
-tag and publication require explicit operator commands.
+after reruns of a cancelled macOS stable runner job. Merged to `main`,
+annotated tag `v1.6.0`, pushed and published on 2026-12-22 at `bdbfc2b`
+(required CI `51065263788` passed all four required jobs).
 
 ## `v1.5.1` release
 
@@ -586,7 +587,7 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] Required CI matrix green at `e7cd45b` in run `50816831645` (Linux and
       macOS, Neovim 0.11 and stable, Node 24; all four required jobs green,
       advisory skipped after an approved rerun of the cancelled macOS jobs).
-- [ ] Merged `dev` into `main` with a fast-forward, created annotated tag
+- [x] Merged `dev` into `main` with a fast-forward, created annotated tag
       `v1.5.1`, pushed `main` and the tag, and published the GitHub release.
-      Each Git-mutating step needs its own explicit operator approval.
-- [ ] `main` HEAD equals the published `v1.5.1` tag after publication.
+      Each Git-mutating step needed its own explicit operator approval.
+- [x] `main` HEAD equals the published `v1.5.1` tag after publication.
