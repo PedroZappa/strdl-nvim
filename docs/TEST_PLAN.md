@@ -8,7 +8,9 @@ runtime pins are in `runtime-helper/package-lock.json` (ADR-0066). Required CI
 is defined in `.github/workflows/test.yml` (Linux/macOS, Neovim 0.11/stable,
 Node 24); Windows and nightly versions are advisory. Required CI run
 `51065263788` passed all four required jobs at release commit `bdbfc2b`
-(`v1.6.0`). Gating specs are deterministic and local: no real browser, visible
+(`v1.6.0`); required run `51343236625` passed all four jobs at release commit
+`5ea3d45` (`v1.7.0`, after reruns of cancelled macOS runner jobs). Gating specs
+are deterministic and local: no real browser, visible
 window, real LSP server, real Telescope, network access, or telemetry. Advisory
 timing and real-browser/real-server checks are opt-in and never gate CI.
 

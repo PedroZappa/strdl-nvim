@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to `strdl.nvim` are recorded here. `v1.7.0` is prepared on
-`dev` (2026-12-23); `v1.6.0` is the current published release (2026-12-22,
-`bdbfc2b`).
+All notable changes to `strdl.nvim` are recorded here. `v1.7.0` is the current
+published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
+2026-12-22 (`bdbfc2b`).
 
 ## [1.7.0] - 2026-12-23
 

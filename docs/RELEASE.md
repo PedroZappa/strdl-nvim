@@ -1,12 +1,13 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.6.0` is the current published release (2026-12-22, `bdbfc2b`;
-required CI run `51065263788` passed all four required jobs). `v1.7.0` is
-prepared on `dev` (2026-12-23) for merge to `main`, tagging and publication.
-This is the sole authority for current release status and compatibility pins;
-earlier release
-records below are historical. `v1.5.1` was the preceding patch release (LSP pin
-refresh), tagged on 2026-12-21; its gate evidence is recorded below.
+**Status:** `v1.7.0` is the current published release (2026-12-23, `5ea3d45`;
+required CI run `51343236625` passed all four required jobs after reruns of
+cancelled macOS runner jobs, advisory skipped). `v1.6.0` was the preceding
+published release (2026-12-22, `bdbfc2b`; required CI run `51065263788` passed
+all four required jobs). This is the sole authority for current release status
+and compatibility pins; earlier release records below are historical.
+`v1.5.1` was the preceding patch release (LSP pin refresh), tagged on
+2026-12-21; its gate evidence is recorded below.
 `v1.5.0` was tagged
 and pushed at `751ce54` on 2026-12-21 after the local gate passed 959 checks
 across 63 specs and required CI was green at pre-release commit `f7ca481` in run
@@ -86,7 +87,7 @@ after reruns of a cancelled macOS stable runner job. Merged to `main`,
 annotated tag `v1.6.0`, pushed and published on 2026-12-22 at `bdbfc2b`
 (required CI `51065263788` passed all four required jobs).
 
-## `v1.7.0` release (prepared on `dev`)
+## `v1.7.0` release (published)
 
 `v1.7.0` is a minor release adding built-in completion-on-typing
 (`lsp.completion.identifier_trigger`), curated LSP diagnostic defaults and
@@ -102,10 +103,11 @@ specs, the opt-in real full-window, Hydra, sample-network, WAV export,
 animate-lifecycle and I/O-peer checks passed, and the operator
 `make full-window-wizard` walk passed 18/18 with 0 skip and 0 note
 (`tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl`).
-Required CI passed all four jobs at committed `dev` HEAD `23cc6b0` in run
-`51210804972` (advisory skipped); a fresh run is needed after landing the
-prepared release edits, before merge, tag and publication. Evidence is in
-[`TEST_PLAN.md`](TEST_PLAN.md).
+Required CI passed all four jobs at release commit `5ea3d45` in run
+`51343236625` (after reruns of cancelled macOS runner jobs; advisory skipped).
+Merged `dev` into `main`, created annotated tag `v1.7.0` at `5ea3d45`, pushed
+`main` and the tag, and published the GitHub release on 2026-12-23. Evidence is
+in [`TEST_PLAN.md`](TEST_PLAN.md).
 
 ## `v1.5.1` release
 
@@ -636,9 +638,10 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       `make full-window-wizard` passed 18/18 (0 skip, 0 note) in
       `tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl`;
       evidence in `TEST_PLAN.md`.
-- [x] Required CI matrix green at committed `dev` HEAD `23cc6b0` in run
-      `51210804972` (advisory skipped); a fresh run is needed after landing the
-      prepared release edits, before merge/tag.
-- [ ] Merge `dev` into `main`, create annotated tag `v1.7.0`, push `main` and
-      the tag, and publish the GitHub release. Each Git-mutating step needs its
-      own explicit operator approval; `main` HEAD must equal the tag.
+- [x] Required CI matrix green at release commit `5ea3d45` in run
+      `51343236625` (all four Linux/macOS, Neovim 0.11/stable, Node 24 jobs
+      after reruns of cancelled macOS runner jobs; advisory skipped).
+- [x] Merged `dev` into `main` with a fast-forward, created annotated tag
+      `v1.7.0` at `5ea3d45`, pushed `main` and the tag, and published the GitHub
+      release on 2026-12-23. Each Git-mutating step had explicit operator
+      approval; `main` HEAD equals the published `v1.7.0` tag.

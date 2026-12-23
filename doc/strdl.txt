@@ -1606,5 +1606,5 @@ Opt-in scripts under tests/integration/ are never called by the required gate:
   STRDL_ABI_CHECK=1     tests/integration/abi_check.sh
 
 Compatibility pins and release status are owned by docs/RELEASE.md; changes
-are in CHANGELOG.md. No telemetry is emitted. Required CI run 51065263788
-passed all four required jobs at release commit bdbfc2b; v1.6.0 is published.
+are in CHANGELOG.md. No telemetry is emitted. Required CI run 51343236625
+passed all four required jobs at release commit 5ea3d45; v1.7.0 is published.
