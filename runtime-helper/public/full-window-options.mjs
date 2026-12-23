@@ -22,6 +22,17 @@ export const FULL_WINDOW_WIDTH = 960;
 /** Bounded full-window frame height (within INLINE_IMAGE_LIMITS). */
 export const FULL_WINDOW_HEIGHT = 540;
 
+/**
+ * Full-window methods whose frames read live Web Audio analyser samples.
+ *
+ * These upstream methods attach an analyser through `.analyze(id)` before
+ * drawing; stripping their calls for offscreen painting must preserve that
+ * analyser attachment so `getAnalyzerData` does not return undefined.
+ */
+export const FULL_WINDOW_ANALYSER_METHODS = Object.freeze([
+  'scope', 'tscope', 'fscope', 'spectrum',
+]);
+
 const METHOD_PATTERN = FULL_WINDOW_METHODS.join('|');
 const GLOBAL_METHODS = ['pianoroll', 'pitchwheel'];
 
@@ -137,7 +148,7 @@ export function detectFullWindowMethods(code) {
  * Remove underscoreless full-window calls from code handed to `repl.evaluate`.
  *
  * Chained `.method(...)` calls are removed (they return `this` upstream);
- * global `pianoroll(expr)` / `pitchwheel(expr)` calls become `(expr)` so the
+ * global `pianoroll(expr)` / `pitchwheel(expr)` calls become `expr` so the
  * contained pattern is preserved. Detection uses `maskNonCode`, while removal
  * operates on the original text; line breaks are kept verbatim.
  *
@@ -149,23 +160,33 @@ export function stripFullWindowCalls(code) {
     return code;
   }
   const masked = maskNonCode(code);
+  /** @type {Array<{start: number, end: number, replacement: string}>} */
   const edits = [];
   const chained = new RegExp(`\\.(${METHOD_PATTERN})\\s*\\(`, 'g');
   for (const match of masked.matchAll(chained)) {
     const open = match.index + match[0].lastIndexOf('(');
-    const end = closingParen(code, open);
+    const end = closingParen(masked, open);
     if (end > 0) edits.push({ start: match.index, end, replacement: '' });
   }
   const globalCall = new RegExp(`(^|[^.\\w$])(${GLOBAL_METHODS.join('|')})\\s*\\(`, 'g');
   for (const match of masked.matchAll(globalCall)) {
     const nameOffset = match.index + match[1].length;
-    const open = nameOffset + match[0].lastIndexOf('(');
-    const end = open < 0 ? -1 : closingParen(code, open);
-    if (end > 0) edits.push({ start: nameOffset, end: open, replacement: '' });
+    const open = match.index + match[0].lastIndexOf('(');
+    const end = open < 0 ? -1 : closingParen(masked, open);
+    if (end > 0) {
+      // Remove the wrapper name and both of its parentheses, preserving expr.
+      edits.push({ start: nameOffset, end: open + 1, replacement: '' });
+      edits.push({ start: end - 1, end, replacement: '' });
+    }
   }
-  edits.sort((a, b) => b.start - a.start);
+  // Nested calls produce overlapping edits against the original offsets; keep
+  // only the outermost edit so offsets stay valid when applied in reverse.
+  const outer = edits.filter((edit) => !edits.some((other) => other !== edit
+    && other.start <= edit.start && other.end >= edit.end
+    && (other.start !== edit.start || other.end !== edit.end)));
+  outer.sort((a, b) => b.start - a.start);
   let out = code;
-  for (const edit of edits) {
+  for (const edit of outer) {
     out = out.slice(0, edit.start) + edit.replacement + out.slice(edit.end);
   }
   return out;
@@ -198,6 +219,82 @@ export function extractFullWindowArgs(code, method) {
   if (open < 0) {
     return '';
   }
-  const end = closingParen(code, open);
+  const end = closingParen(maskNonCode(code), open);
   return end > 0 ? code.slice(open + 1, end - 1) : '';
+}
+
+/**
+ * Build the analyser attachment appended to the evaluated pattern.
+ *
+ * Full-window `scope`/`tscope`/`fscope`/`spectrum` calls are stripped from the
+ * code sent to the REPL so the hidden page can paint them on its own canvas,
+ * but upstream still needs an `.analyze(1)` control for the Web Audio output
+ * to populate analyser 1. Returns `.analyze(1)` once when any of those calls
+ * appears outside strings and comments, or an empty string otherwise.
+ *
+ * @param {any} code - Original user source text.
+ * @returns {string} `.analyze(1)` or an empty string.
+ */
+export function fullWindowAnalyserSuffix(code) {
+  if (typeof code !== 'string' || code.length === 0) {
+    return '';
+  }
+  const masked = maskNonCode(code);
+  const chained = new RegExp(`\\.(${FULL_WINDOW_ANALYSER_METHODS.join('|')})\\s*\\(`, 'g');
+  return chained.test(masked) ? '.analyze(1)' : '';
+}
+
+/**
+ * Choose the background widget key for one full-window frame set.
+ *
+ * A full-window placement occupies a single negative-z layer. Multiple
+ * detected methods are composited into one frame under `'composite'` instead of
+ * emitting competing `<method>:background` placements that would clear each
+ * other on every poll. `'animate'` is handled by its own hook and ignored.
+ *
+ * @param {any} methods - Detected full-window method names.
+ * @returns {string} Single method name, `'composite'`, or `''` when none paint.
+ */
+export function fullWindowCompositeKey(methods) {
+  const painters = Array.isArray(methods)
+    ? methods.filter((method) => method !== 'animate') : [];
+  if (painters.length === 0) return '';
+  return painters.length === 1 ? painters[0] : 'composite';
+}
+
+/**
+ * Attach analyser 1 to the last code line of a stripped pattern.
+ *
+ * Evaluated buffers keep trailing comments and metadata lines, so appending
+ * `.analyze(1)` to the end of the whole buffer would place it on a new line
+ * after comments and fail to attach. Trailing blank/comment-only lines (using
+ * the shared non-code mask) are dropped and the suffix is appended to the last
+ * code line, unless that line is a declaration or block end.
+ *
+ * @param {any} targetCode - Stripped code to modify.
+ * @param {any} [sourceCode=targetCode] - Original source used for detection.
+ * @returns {any} The target code with `.analyze(1)` attached when required;
+ *   non-string input is returned unchanged.
+ */
+export function attachFullWindowAnalyser(targetCode, sourceCode = targetCode) {
+  if (typeof targetCode !== 'string' || targetCode.length === 0) {
+    return targetCode;
+  }
+  const suffix = fullWindowAnalyserSuffix(sourceCode);
+  if (suffix === '') {
+    return targetCode;
+  }
+  const lines = targetCode.split('\n');
+  const masked = maskNonCode(targetCode).split('\n');
+  let last = lines.length - 1;
+  while (last >= 0 && masked[last].trim() === '') {
+    last -= 1;
+  }
+  if (last < 0
+    || /^\s*(const|let|var|function|class)\b/.test(masked[last])
+    || /[}\]]\s*$/.test(masked[last])) {
+    return targetCode;
+  }
+  lines[last] = lines[last].replace(/[,;\s]+$/, '') + suffix;
+  return lines.slice(0, last + 1).join('\n');
 }

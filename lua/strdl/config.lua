@@ -190,8 +190,8 @@ local defaults = {
 
   reference = {
     sidebar = {
-      enable = true, width = 54, follow_cursor = true, default_section = 'reference',
-      icons = true, relative_numbers = true,
+      enable = true, auto_open = true, width = 54, follow_cursor = true,
+      default_section = 'reference', icons = true, relative_numbers = true,
     },
   },
 
@@ -637,6 +637,10 @@ local function validate(cfg)
   else
     if type(cfg.reference.sidebar.enable) ~= 'boolean' then
       last_errors[#last_errors + 1] = 'reference.sidebar.enable must be a boolean'
+    end
+    if cfg.reference.sidebar.auto_open ~= nil
+      and type(cfg.reference.sidebar.auto_open) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'reference.sidebar.auto_open must be a boolean'
     end
     if not positive_number(cfg.reference.sidebar.width)
       or cfg.reference.sidebar.width < M.MIN_SIDEBAR_WIDTH or cfg.reference.sidebar.width > 100 then

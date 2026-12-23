@@ -290,7 +290,8 @@ export function triggerIndex(samples, trigger, align) {
  * sample is non-finite, or fewer than two plottable points remain, a two-point
  * flat baseline at `pos * height` is returned instead of inventing data; meta
  * reports the reason. Otherwise points are spaced across `width` starting at
- * the trigger index.
+ * the trigger index, filling the full width so a moving trigger never leaves a
+ * flickering empty gap at the right edge.
  *
  * @param {any} samples - Indexed analyser samples, or another value.
  * @param {ScopeOptions} [options={}] - User option table for `_scope`.
@@ -321,10 +322,11 @@ export function scopeGeometry(samples, options = {}) {
     return baseline('non-finite');
   }
   const start = triggerIndex(values, trigger, align);
+  const span = Math.max(1, values.length - start);
   const points = [];
   for (let index = start; index < values.length; index++) {
     points.push({
-      x: (index - start) * width / values.length,
+      x: (index - start) * width / span,
       y: (pos - scale * Number(values[index])) * height,
     });
   }

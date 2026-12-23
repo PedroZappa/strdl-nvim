@@ -242,7 +242,7 @@ reference-refresh: vendor-strudel ## Opt-in: rebuild the offline editor referenc
 	@node scripts/build-reference.mjs
 	@echo "$(YEL)* $(_SUCCESS) Offline reference data rebuilt$(D)"
 
-bootstrap: ## Opt-in install of pinned LSP + parser into the Neovim data directory
+bootstrap: ## Opt-in install of pinned LSP, parser and helper deps (assumes yes)
 	@echo "$(YEL)Bootstrapping pinned Strudel tooling (network access required)...$(D)"
 	@$(NVIM) --headless --noplugin -u NONE --cmd 'set rtp+=.' \
 		-c 'lua require("strdl").setup({ config_version = 1 })' \

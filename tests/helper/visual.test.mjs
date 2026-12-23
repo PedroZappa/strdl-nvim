@@ -1195,4 +1195,40 @@ export default [
       }
     },
   },
+  {
+    name: 'default hydra capture bounds keep 1280x720 frames within visual_image limits',
+    async fn() {
+      const clock = makeClock();
+      /** @type {Array<{source: string, view: string, options: Record<string, unknown>}>} */
+      const captureOptions = [];
+      const controller = makeController({
+        emit: () => {},
+        now: clock.now,
+        scheduler: clock.scheduler,
+        cancel: clock.cancel,
+        /**
+         * @param {string} source - Capture source.
+         * @param {string} view - Capture view.
+         * @param {Record<string, unknown>} [options={}] - Capture bounds.
+         * @returns {Promise<object>} A minimal PNG frame.
+         */
+        captureFrame: async (source, view, options = {}) => {
+          captureOptions.push({ source, view, options });
+          return frame();
+        },
+      });
+      controller.start({
+        source: 'hydra', view: 'hydra', window: 'strdl://visual/hydra', fps: 4,
+      });
+      await settle();
+      clock.runDue();
+      await settle();
+      assert.ok(captureOptions.length > 0, 'a hydra frame was captured');
+      assert.deepEqual(captureOptions[0].options.max_width, 960,
+        'default hydra width cap is within the 1024px image bound');
+      assert.deepEqual(captureOptions[0].options.max_height, 540,
+        'default hydra height cap is within the 1024px image bound');
+      controller.close();
+    },
+  },
 ];

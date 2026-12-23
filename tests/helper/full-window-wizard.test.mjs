@@ -1,5 +1,5 @@
 /**
- * Structural gate for the opt-in built-in completion wizard catalog.
+ * Structural gate for the opt-in full-window visual wizard catalog.
  *
  * Checks tier/step/complexity escalation, case completeness, rendered buffer
  * contents, launch seams, CLI filters and result records. The human walk itself
@@ -83,8 +83,13 @@ export default [
       }
       assert.ok(CASES.some((item) => item.lines.some((line) => line.includes('.pianoroll('))),
         'pianoroll() is a catalog case');
-      assert.ok(CASES.some((item) => item.lines.some((line) => line.includes('osc('))),
+      const hydra = CASES.find((item) => item.id === 'FW014-hydra-background');
+      assert.ok(hydra && hydra.lines.some((line) => line.includes('osc(')),
         'Hydra background is a catalog case');
+      const initAt = hydra.lines.findIndex((line) => line.includes('initHydra('));
+      const oscAt = hydra.lines.findIndex((line) => line.includes('osc('));
+      assert.ok(initAt >= 0 && initAt < oscAt,
+        'the Hydra case calls initHydra before osc()');
     },
   },
   {

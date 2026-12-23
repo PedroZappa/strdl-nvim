@@ -119,21 +119,26 @@ For manual runtimepath installs, run ":helptags doc" (or "make docs-tags") so
 ":help strdl" resolves. Omitting config_version defaults to 1 with a startup
 notice.
 
-Install the language server separately (or use :StrdlBootstrap):
+Run :StrdlBootstrap once on a fresh machine. It asks for confirmation and
+installs whatever is missing: strudel-lsp-server@1.7.0 into
+stdpath('data')/strdl/npm, the tree-sitter-strudel@2.2.1 parser, and the
+hidden-runtime helper dependencies (npm ci --prefix runtime-helper) when the
+plugin directory is writable. Parser builds need the tree-sitter CLI >= 0.25
+and tar. Nothing is installed during setup().
+
+Alternatively install the server globally and use :StrdlInstallRuntime for
+helper-only setup:
 
 >sh
   npm install --global strudel-lsp-server@1.7.0
 <
 
-The hidden runtime needs its own Node dependency. Before using audio,
-:StrdlGo or visuals, run :StrdlInstallRuntime once in Neovim unless the lazy
-spec above has already installed it with build. The command confirms, runs
-"npm ci --prefix runtime-helper" in the plugin directory and verifies
-playwright-core. From a source checkout use npm ci --prefix runtime-helper or
-make install-runtime instead. :StrdlBootstrap installs only the language
-server and parser. A local Chromium on PATH (or at runtime.engine.chromium) is
-also required for the hidden engine; editing, Tree-sitter, LSP and the sidebar
-work without it.
+:StrdlInstallRuntime confirms and verifies playwright-core; the lazy build
+recipe above performs the same helper install on plugin install/update. From a
+source checkout use npm ci --prefix runtime-helper or make install-runtime
+instead. A local Chromium on PATH (or at runtime.engine.chromium) is also
+required for the hidden engine; editing, Tree-sitter, LSP and the sidebar work
+without it.
 
 Run :StrdlHealth (an alias of ":checkhealth strdl") after setup. Helper
 startup is lazy: opening a buffer attaches Tree-sitter and LSP without
@@ -268,9 +273,9 @@ Call strdl.setup() once during startup. Defaults:
     session = { persist = false }, -- opt-in; explicit strdl.session.save() writes state
 
     reference = {
-      sidebar = { enable = true, width = 54, follow_cursor = true,
-                  default_section = 'reference', icons = true,
-                  relative_numbers = true },
+      sidebar = { enable = true, auto_open = true, width = 54,
+                  follow_cursor = true, default_section = 'reference',
+                  icons = true, relative_numbers = true },
     },
 
     editor = {
@@ -339,8 +344,10 @@ Key config rules and shortcuts:
 - editor.mcp is off by default; set editor.mcp.enable = true and
   editor.mcp.command to a local strudel-mcp binary to enable read-only
   :StrdlMcpLookup and :StrdlMcpInspect. setup() never starts it.
-- The sidebar is enabled by default (54 columns); :StrdlSidebar opens six
-  tabs: Patterns, Sounds, Reference, Console, Settings, Export. Press '?' in
+- The sidebar is enabled and auto-opens on Strudel filetypes by default (54
+  columns); set reference.sidebar.auto_open = false to disable auto-open while
+  keeping :StrdlSidebar available. :StrdlSidebar opens six tabs: Patterns,
+  Sounds, Reference, Console, Settings, Export. Press '?' in
   the sidebar for its full key list; see docs/USER_MANUAL.md section 9.4 for
   the detailed sidebar walkthrough.
 
@@ -1171,16 +1178,17 @@ command index see docs/COMMANDS.md.
                                     to the code buffer it replaced; never quickfix
                                     and independent of ui.logs.
 :StrdlHealth                       Alias of ":checkhealth strdl".
-:StrdlBootstrap                    Confirm, then install the pinned LSP into
-                                   stdpath("data")/strdl/npm and build the
-                                   pinned parser. Opt-in; uses the network.
-:StrdlInstallRuntime                Confirm, then install the hidden-runtime
+:StrdlBootstrap                    Confirm once, then install any missing
+                                   pinned LSP (stdpath("data")/strdl/npm),
+                                   pinned parser, and hidden-runtime helper
+                                   npm dependencies when the plugin directory
+                                   is writable. Opt-in; uses the network.
+:StrdlInstallRuntime                Helper-only subset of :StrdlBootstrap:
+                                   confirm, then install the hidden-runtime
                                    helper npm dependencies with
                                    "npm ci --prefix runtime-helper" in the
-                                   plugin directory. Run once before audio,
-                                   :StrdlGo or visuals unless a build hook did
-                                   it. Opt-in; uses the network and never runs
-                                   from setup() or tests.
+                                   plugin directory. Opt-in; uses the network
+                                   and never runs from setup() or tests.
 
 ==============================================================================
 KEYMAPS                                                        *strdl-keymaps*
@@ -1316,6 +1324,7 @@ history, and log view helpers:
   strdl.health()
   strdl.health_report()
   strdl.bootstrap(opts)
+  strdl.install_runtime(opts)
   strdl.checkhealth()
   strdl.on_filetype(bufnr)
 <
@@ -1327,10 +1336,12 @@ strdl.grant_autoplay() grants consent for the current session only.
 strdl.info_lines(info) formats the same report as strdl.show_info() without
 opening a buffer; it accepts the table from strdl.info() or takes a fresh
 snapshot. strdl.health() runs the interactive check; strdl.health_report()
-returns a local JSON string with schema strdl/health_report/1. strdl.bootstrap(opts)
-prompts, installs the pinned LSP under stdpath("data")/strdl/npm, and builds
-the pinned parser; pass { assume_yes = true } to skip the prompt. It never runs
-during setup and emits no plugin telemetry.
+returns a local JSON string with schema strdl/health_report/1.
+strdl.bootstrap(opts) prompts once, installs the pinned LSP under
+stdpath("data")/strdl/npm, builds the pinned parser, and installs helper npm
+dependencies when the plugin directory is writable; pass { assume_yes = true }
+to skip the prompt. strdl.install_runtime(opts) is the helper-only subset.
+Neither runs during setup and neither emits plugin telemetry.
 
 strdl.set_visual(bool) and strdl.toggle_visual() enable, disable, or toggle
 inline image frames; evaluation is audio-only while they are off and disabling

@@ -6045,6 +6045,7 @@ test.run('follow cursor stops its timer without errors', function()
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_name(bufnr, 'follow.strudel')
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'note("c4")' })
+  vim.bo[bufnr].buftype = ''
   vim.bo[bufnr].filetype = 'strudel'
   vim.api.nvim_set_current_buf(bufnr)
   sidebar.open()
@@ -7679,6 +7680,50 @@ test.run('opening a pattern from the tree keeps a way back to the code buffer', 
   workspace.is_trusted = original_trusted
   workspace.root = original_root
   config.setup({ config_version = 1 })
+end)
+
+test.run('sidebar auto_open is enabled by default and validated', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  test.eq(config.get().reference.sidebar.auto_open, true,
+    'sidebar auto-opens on Strudel filetypes by default')
+  test.eq(config.setup({ config_version = 1, reference = {
+    sidebar = { auto_open = false },
+  } }), true, 'auto_open can be disabled')
+  test.eq(config.setup({ config_version = 1, reference = {
+    sidebar = { auto_open = 'yes' },
+  } }), false, 'non-boolean auto_open is rejected')
+  config.setup({ config_version = 1 })
+end)
+
+test.run('FileType autocmd opens the sidebar without stealing focus', function()
+  config.setup({ config_version = 1 })
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  local original_schedule = vim.schedule
+  local scheduled = {}
+  vim.schedule = function(fn) scheduled[#scheduled + 1] = fn end
+  local original_open = sidebar.open
+  local opened = 0
+  sidebar.open = function() opened = opened + 1; return true end
+  sidebar.setup({ enable = true, auto_open = true })
+  vim.bo[bufnr].buftype = ''
+  vim.bo[bufnr].filetype = 'strudel'
+  vim.api.nvim_exec_autocmds('FileType', { pattern = 'strudel' })
+  for _, fn in ipairs(scheduled) do fn() end
+  test.eq(opened, 1, 'FileType opens the sidebar once')
+  test.eq(vim.api.nvim_get_current_buf(), bufnr, 'focus stays in the code buffer')
+  scheduled = {}
+  opened = 0
+  sidebar.setup({ enable = true, auto_open = false })
+  vim.bo[bufnr].buftype = ''
+  vim.bo[bufnr].filetype = 'strudel'
+  vim.api.nvim_exec_autocmds('FileType', { pattern = 'strudel' })
+  for _, fn in ipairs(scheduled) do fn() end
+  test.eq(opened, 0, 'auto_open=false disables the FileType autocmd')
+  sidebar.open = original_open
+  vim.schedule = original_schedule
+  sidebar.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
 sidebar.shutdown()

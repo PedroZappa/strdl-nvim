@@ -1,8 +1,10 @@
 # Release notes and checklist — `strdl.nvim`
 
 **Status:** `v1.6.0` is the current published release (2026-12-22, `bdbfc2b`;
-required CI run `51065263788` passed all four required jobs). This is the sole
-authority for current release status and compatibility pins; earlier release
+required CI run `51065263788` passed all four required jobs). `v1.7.0` is
+prepared on `dev` (2026-12-23) for merge to `main`, tagging and publication.
+This is the sole authority for current release status and compatibility pins;
+earlier release
 records below are historical. `v1.5.1` was the preceding patch release (LSP pin
 refresh), tagged on 2026-12-21; its gate evidence is recorded below.
 `v1.5.0` was tagged
@@ -91,13 +93,18 @@ annotated tag `v1.6.0`, pushed and published on 2026-12-22 at `bdbfc2b`
 parser-gap filtering, `:StrdlPreview [path]` for exported PNG/WAV, a network
 sample-map notice and `runtime.network.sample_maps = false` offline switch,
 full-window `vim.ui.img` backgrounds for the nine underscoreless REPL draw
-methods plus Hydra (ADR-0068), and local security/performance hardening.
+methods plus Hydra (ADR-0068), sidebar auto-open (ADR-0069), unified one-step
+bootstrap (ADR-0023/0056 amendments), and local security/performance hardening.
 `config_version = 1`, protocol `strdl/1`, pins and AGPL-3.0-or-later remain
-unchanged. Local `NO_COLOR=1 make verify` passed 1037/1037 checks across 67
-specs and the opt-in real full-window, Hydra, sample-network, WAV export,
-animate-lifecycle and I/O-peer checks passed; operator verdicts from
-`make full-window-wizard` and required CI at the final release commit are
-pending before merge, tag and publication. Evidence is in
+unchanged; sidebar auto-open adds one additive boolean key (ADR-0069). Local
+`NO_COLOR=1 make verify` passed 1063/1063 checks across 67
+specs, the opt-in real full-window, Hydra, sample-network, WAV export,
+animate-lifecycle and I/O-peer checks passed, and the operator
+`make full-window-wizard` walk passed 18/18 with 0 skip and 0 note
+(`tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl`).
+Required CI passed all four jobs at committed `dev` HEAD `23cc6b0` in run
+`51210804972` (advisory skipped); a fresh run is needed after landing the
+prepared release edits, before merge, tag and publication. Evidence is in
 [`TEST_PLAN.md`](TEST_PLAN.md).
 
 ## `v1.5.1` release
@@ -165,8 +172,9 @@ packages `1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
 
 The helper lockfile and local Strudel/Hydra ESM assets are present in the
 repository. Exact versions come from `runtime-helper/package-lock.json` and the
-vendored `package.json` files; each vendored package includes its AGPL license
-file. See [ADR-0020](adr/0020-local-strudel-assets.md) and
+vendored `package.json` files; each vendored package includes its upstream
+license file (AGPL-3.0-or-later, except MIT `fraction.js`). See
+[ADR-0020](adr/0020-local-strudel-assets.md) and
 [ADR-0021](adr/0021-hydra-local-assets.md) for the accepted provenance
 decisions. Chromium remains a locally discovered executable and is reported by
 the handshake, so no machine-specific version is fabricated as a release pin.
@@ -182,7 +190,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | Chromium for the hidden engine | Auto-detected from macOS app paths or PATH when no path is configured; an explicit path or `CHROMIUM_PATH` wins; version reported in handshake | No exact release pin; opt-in real smoke passed on this machine (see `TEST_PLAN.md`) |
 | `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
 | `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived. Full-window backgrounds for underscoreless draw methods and Hydra (ADR-0060/0068) use the same backend; ADR-0068 documents fidelity deviations |
-| `v1.7.0` additive surface | `lsp.completion.identifier_trigger = true`, `runtime.network.sample_maps = true`, `:StrdlPreview [path]` | `config_version = 1` and `strdl/1` unchanged; curated LSP diagnostic severity and buffered full-window PNG frames; opt-in `make full-window-wizard` verdicts pending |
+| `v1.7.0` additive surface | `lsp.completion.identifier_trigger = true`, `runtime.network.sample_maps = true`, `reference.sidebar.auto_open = true`, `:StrdlPreview [path]` | `config_version = 1` and `strdl/1` unchanged; curated LSP diagnostic severity, one-step bootstrap, sidebar auto-open and buffered full-window PNG frames; 18/18 operator full-window wizard verdicts in `tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl` |
 
 See [ADR-0024](adr/0024-v1-api-stability.md) for the stable, opt-in-stable, and
 experimental surface tiers.
@@ -406,9 +414,9 @@ operator result.
   editor-visible annotation/API defects and 408 test-double and nil-check
   findings. All were fixed without suppressing a diagnostic or changing
   `.luarc.json`; the local Warning-level check is now clean. At that point
-  `make verify` passed 811 checks across 55 specs; the current deterministic
-  gate is 836 checks across 58 specs. A fresh advisory dispatch awaits operator
-  approval for the CI verdict.
+  `make verify` passed 811 checks across 55 specs; the deterministic gate at
+  that point was 836 checks across 58 specs. A fresh advisory dispatch awaits
+  operator approval for the CI verdict.
 - R-78 and R-86 were closed on 2026-12-16 operator attestation; their per-walk
   JSONL logs are operator-held rather than committed, so no agent claims to have
   reproduced the browser sessions. The Kitty, WezTerm and iTerm2 rows of the
@@ -429,8 +437,9 @@ operator result.
   a warning. No new root config key is required by the pin upgrade or bootstrap.
 - **Pins:** update installs to `strudel-lsp-server@1.7.0` and
   `tree-sitter-strudel@2.2.1`. Existing bootstrapped installs can be refreshed
-  with `:StrdlBootstrap` after removing the old data-prefix artifacts; the
-  detailed rollback procedure is an open v1.0.0 item (ROADMAP R-36).
+  with `:StrdlBootstrap` after removing the old data-prefix artifacts; see
+  [Dependency install, update, and rollback](#dependency-install-update-and-rollback)
+  below.
 - **LSP behavior:** capability gating is unchanged. Formatter-backed formatting
   and additive negotiated features from newer servers are not enabled by this
   release.
@@ -445,19 +454,23 @@ operator result.
 
 `:StrdlBootstrap` / `make bootstrap` installs exact top-level pins from
 `lua/strdl/config.lua`: `strudel-lsp-server@1.7.0` into
-`stdpath('data')/strdl/npm` and `tree-sitter-strudel@2.2.1` into
-`stdpath('data')/strdl/parser`. npm resolves transitive dependencies; the plugin
-does not vendor a consumer lockfile. The helper's own dependencies remain pinned
-by `runtime-helper/package-lock.json`; `make helper-refresh` reinstalls them
-from
-that lockfile and re-vendors the Strudel assets. It is explicitly opt-in and is
-never part of `check`, `verify`, or CI.
+`stdpath('data')/strdl/npm`, `tree-sitter-strudel@2.2.1` into
+`stdpath('data')/strdl/parser`, and hidden-runtime helper dependencies via
+`npm ci --prefix runtime-helper` when the plugin directory is writable
+(ADR-0023 amendment, ADR-0056 amendment). `:StrdlInstallRuntime` /
+`make install-runtime` remains the helper-only subset. npm resolves transitive
+dependencies for the LSP; the plugin does not vendor a consumer lockfile. The
+helper's own dependencies remain pinned by `runtime-helper/package-lock.json`;
+`make helper-refresh` reinstalls them from that lockfile and re-vendors the
+Strudel assets. Everything is explicitly opt-in and never part of `check`,
+`verify`, or CI.
 
 - **Update:** edit the validated pins in `config.lua` (with an ADR), remove the
   old data-prefix artifacts, and re-run `:StrdlBootstrap`.
 - **Rollback:** remove `stdpath('data')/strdl/npm` and
-  `stdpath('data')/strdl/parser`, restore the previous pins, and re-run the
-  bootstrap. No global npm state is changed.
+  `stdpath('data')/strdl/parser`, and (if helper deps were installed by
+  `:StrdlBootstrap`) `runtime-helper/node_modules`; restore the previous pins,
+  then re-run `:checkhealth strdl`. No global npm state is changed.
 - **Mismatch:** `:checkhealth strdl` reports installed vs expected versions and
   names the exact directory to remove before re-running the bootstrap.
 - **Offline users:** install the published artifacts manually and leave
@@ -608,3 +621,24 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       `v1.5.1`, pushed `main` and the tag, and published the GitHub release.
       Each Git-mutating step needed its own explicit operator approval.
 - [x] `main` HEAD equals the published `v1.5.1` tag after publication.
+
+### `v1.7.0` release artifacts
+
+- [x] `CHANGELOG.md` has a `1.7.0` section; `VERSIONING.md` records the group
+      and its release-commit/CI status.
+- [x] `NO_COLOR=1 make verify` green at the release candidate: 1063/1063
+      checks across 67 specs, 313 documented files, JavaScript types, Markdown
+      width, whitespace and structured health clean.
+- [x] `make docs-tags && make clean`, shell syntax (`sh -n`) and
+      `git diff --check` verified.
+- [x] Opt-in real full-window, Hydra, sample-network, WAV export,
+      animate-lifecycle, audio-consent and I/O-peer checks PASS; operator
+      `make full-window-wizard` passed 18/18 (0 skip, 0 note) in
+      `tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl`;
+      evidence in `TEST_PLAN.md`.
+- [x] Required CI matrix green at committed `dev` HEAD `23cc6b0` in run
+      `51210804972` (advisory skipped); a fresh run is needed after landing the
+      prepared release edits, before merge/tag.
+- [ ] Merge `dev` into `main`, create annotated tag `v1.7.0`, push `main` and
+      the tag, and publish the GitHub release. Each Git-mutating step needs its
+      own explicit operator approval; `main` HEAD must equal the tag.

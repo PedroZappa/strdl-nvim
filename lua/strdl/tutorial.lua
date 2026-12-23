@@ -33,7 +33,7 @@ M.sections = {
   {
     title = 'First set',
     rows = {
-      { ':StrdlInstallRuntime / :StrdlBootstrap', 'once: helper deps / pinned LSP + parser' },
+      { ':StrdlBootstrap', 'once: pinned LSP + parser + helper deps' },
       { ':checkhealth strdl', 'clear WARN before audio or visuals' },
       { ':StrdlGo / <leader>sg', 'first set; visuals need 0.13+ Kitty' },
       { ':StrdlStart', 'start hidden runtime, no audio' },
@@ -118,7 +118,7 @@ M.sections = {
       { ':StrdlTutorial', 'this cheatsheet in a buffer' },
       { ':Strdl / :StrdlInfo', 'dashboard / session and state' },
       { ':StrdlHealth', 'run :checkhealth strdl' },
-      { ':StrdlBootstrap', 'opt-in LSP and parser install' },
+      { ':StrdlBootstrap', 'one-step opt-in LSP, parser and helper deps' },
       { ':StrdlInstallRuntime', 'opt-in hidden-runtime helper deps install' },
     },
   },

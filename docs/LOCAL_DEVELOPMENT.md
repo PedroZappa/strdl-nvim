@@ -21,13 +21,17 @@ Use it only as a `-u` init file, not as a fragment in a normal user config.
 
 The fastest path is the explicit bootstrap (ADR-0023):
 
+```vim
+:StrdlBootstrap     " in Neovim; confirms before doing any work
+```
+
 ```sh
-:StrdlBootstrap     # in Neovim; confirms before doing any work
 make bootstrap      # same flow from a shell, non-interactive
 ```
 
-It installs the pinned LSP into `stdpath('data')/strdl/npm` and builds the
-pinned parser; later sessions find the server automatically. Nothing is
+It installs the pinned LSP into `stdpath('data')/strdl/npm`, builds the pinned
+parser, and installs hidden-runtime helper dependencies when the plugin
+directory is writable; later sessions find the server automatically. Nothing is
 installed during `setup()`. If you prefer to install manually, the commands
 below are what the script prints:
 

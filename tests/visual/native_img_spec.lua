@@ -648,6 +648,25 @@ test.run('background presentation fills the window without reserving rows', func
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('background presentation forwards an explicit z-index', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  with_screenpos(1, function()
+    test.eq(native.render(bufnr, 0, {
+      path = png(), widget_key = 'pianoroll:background',
+      presentation = 'background', zindex = -9, seq = 1,
+    }), true, 'layered background frame renders')
+  end)
+  test.eq(calls[1].opts.zindex, -9, 'explicit negative z-index is forwarded')
+  test.eq(calls[1].opts.width, vim.api.nvim_win_get_width(vim.api.nvim_get_current_win()),
+    'width still fills the window')
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.run('an older seq is ignored by the renderer', function()
   native.shutdown()
   local calls = {}
@@ -662,6 +681,38 @@ test.run('an older seq is ignored by the renderer', function()
     }), true, 'older frame is a safe no-op')
   end)
   test.eq(#calls, 1, 'the stale frame caused no new placement')
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('background frames do not shift inline row-0 placements', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'note("c4")._pianoroll()' })
+  with_screenpos(1, function()
+    for step = 1, 2 do
+      test.eq(native.render(bufnr, 0, {
+        path = png('bg' .. step), widget_key = 'pianoroll:background',
+        presentation = 'background', seq = step * 2 - 1,
+        pixel_width = 960, pixel_height = 540,
+      }), true, 'background frame renders')
+      test.eq(native.render(bufnr, 0, {
+        path = png('inline' .. step), widget_key = '_pianoroll:1',
+        seq = step * 2, pixel_width = 500, pixel_height = 60,
+      }), true, 'inline frame renders')
+    end
+  end)
+  local rows = {}
+  for _, call in ipairs(calls) do
+    if call.kind == 'create' and (call.opts.zindex or 0) > 0 then
+      rows[#rows + 1] = call.opts.row
+    end
+  end
+  test.eq(#rows, 2, 'two inline placements were sent')
+  test.eq(rows[1], rows[2], 'inline row-0 placement never shifts from background seq')
   native.shutdown()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)

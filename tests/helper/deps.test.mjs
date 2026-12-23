@@ -28,6 +28,8 @@ export default [
         assert.equal(typeof locked.integrity, 'string', `${name} has integrity metadata`);
       }
       assert.equal(optional['playwright-core'], '1.65.1', 'playwright-core is pinned exactly');
+      assert.deepEqual(lock.packages?.['']?.optionalDependencies, optional,
+        'lockfile root declares the same exact optional pins as package.json');
     },
   },
 ];

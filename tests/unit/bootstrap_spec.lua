@@ -160,5 +160,105 @@ test.run('LSP config uses a bootstrapped server when present', function()
   bootstrap.lsp_bin = original
 end)
 
+test.run('confirmation text uses the injected plan', function()
+  local original_select = vim.ui.select
+  local prompt = nil
+  rawset(vim.ui, 'select', function(_, opts, callback)
+    prompt = opts.prompt
+    callback('Cancel')
+  end)
+  local plan = fake_plan()
+  plan.lsp.cmd = { 'npm', 'install', '--prefix', '/custom/prefix', 'strudel-lsp-server@1.7.0' }
+  bootstrap.run({ plan = plan })
+  vim.ui.select = original_select
+  test.ok(prompt ~= nil and prompt:find('/custom/prefix', 1, true) ~= nil,
+    'prompt reflects the injected plan commands and target')
+end)
+
+test.run('plan includes the helper dependency step', function()
+  local plan = bootstrap.plan()
+  test.ok(type(plan.helper) == 'table', 'helper plan is included')
+  test.ok(table.concat(plan.helper.cmd, ' '):find('npm ci --ignore-scripts --prefix', 1, true) ~= nil,
+    'helper install uses npm ci without lifecycle scripts')
+  test.ok(bootstrap.summary():find('Helper deps:', 1, true) ~= nil
+    or plan.helper.installed == true, 'summary names helper deps when pending')
+end)
+
+test.run('bootstrap installs LSP, parser and helper deps in one run', function()
+  local plan = fake_plan()
+  plan.helper = {
+    installed = false,
+    helper_root = '/fake/plugin/runtime-helper',
+    cmd = { 'npm', 'ci', '--prefix', '/fake/plugin/runtime-helper' },
+  }
+  local helper_calls = 0
+  local result = bootstrap.run({
+    plan = plan,
+    assume_yes = true,
+    mkdir = function() end,
+    verify_lsp = function() return '/fake/bin' end,
+    runner = function() return 0, '', '' end,
+    parser_install = function() return true end,
+    helper_install = function()
+      helper_calls = helper_calls + 1
+      return { ok = true, installed = true }
+    end,
+    restart = function() end,
+  })
+  test.eq(result.ok, true, 'bootstrap succeeds')
+  test.eq(helper_calls, 1, 'helper deps are installed once')
+  test.eq(result.helper.installed, true, 'helper result is reported')
+  test.ok(result.message:find('Helper deps: ready', 1, true) ~= nil,
+    'final message includes helper status')
+end)
+
+test.run('unwritable plugin dir skips helper deps without failing bootstrap', function()
+  local plan = fake_plan()
+  plan.helper = {
+    installed = false,
+    helper_root = '/fake/plugin/runtime-helper',
+    cmd = { 'npm', 'ci', '--prefix', '/fake/plugin/runtime-helper' },
+  }
+  local result = bootstrap.run({
+    plan = plan,
+    assume_yes = true,
+    mkdir = function() end,
+    verify_lsp = function() return '/fake/bin' end,
+    runner = function() return 0, '', '' end,
+    parser_install = function() return true end,
+    helper_install = function()
+      return { ok = false, installed = false, error = 'Missing prerequisites: writable' }
+    end,
+    restart = function() end,
+  })
+  test.eq(result.ok, true, 'LSP and parser still succeed')
+  test.eq(result.helper.installed, false, 'helper step is skipped')
+  test.ok(result.message:find('Missing prerequisites: writable', 1, true) ~= nil,
+    'skip reason is reported')
+end)
+
+test.run('helper npm failure fails bootstrap', function()
+  local plan = fake_plan()
+  plan.helper = {
+    installed = false,
+    helper_root = '/fake/plugin/runtime-helper',
+    cmd = { 'npm', 'ci', '--prefix', '/fake/plugin/runtime-helper' },
+  }
+  local result = bootstrap.run({
+    plan = plan,
+    assume_yes = true,
+    mkdir = function() end,
+    verify_lsp = function() return '/fake/bin' end,
+    runner = function() return 0, '', '' end,
+    parser_install = function() return true end,
+    helper_install = function()
+      return { ok = false, installed = false, error = 'npm ci failed' }
+    end,
+    restart = function() end,
+  })
+  test.eq(result.ok, false, 'helper npm failure fails bootstrap')
+  test.ok(result.message:find('npm ci failed', 1, true) ~= nil, 'npm error is reported')
+end)
+
 vim.notify = original_notify
 test.finish()

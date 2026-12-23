@@ -318,6 +318,16 @@ local function apply_enabled()
   end
 end
 
+--- Clear cached full-window background placements.
+---
+--- Delegates to the visual runtime so stop/pause/hush/panic remove stale
+--- background frames without touching inline widget placements.
+---@return boolean Always true.
+---@note Side effect: deletes renderer background placements and cached state.
+function M.clear_backgrounds()
+  return runtime_visual.clear_backgrounds()
+end
+
 --- Enable or disable inline visuals at runtime.
 --
 -- Updates the flag and applies the bridge/autocmd changes. When called from a
@@ -360,6 +370,8 @@ function M.set_source(opts, callback)
   local fail = function(code, message)
     if callback then
       callback(visual_error(code, message), nil)
+    elseif code == 'visual_disabled' then
+      notify('strdl.nvim: enable visuals with :StrdlVisual on before selecting a source')
     end
     return false
   end

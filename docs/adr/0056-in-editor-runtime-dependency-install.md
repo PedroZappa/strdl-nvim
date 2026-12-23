@@ -35,8 +35,14 @@ gate (ADR-0023).
 ## Decision
 
 - Add `strdl.install_runtime(opts)` and a thin `:StrdlInstallRuntime` command
-  wrapper. Keep it separate from `:StrdlBootstrap`; the two installers have
-  different targets and different scopes.
+  wrapper. Keep it as a helper-only subset for users with a global LSP or a
+  manager `build` hook; it has a different target (`<plugin>/runtime-helper`)
+  and scope than `:StrdlBootstrap`.
+- **Amendment (2026-12-23):** `:StrdlBootstrap` now includes the helper
+  dependency step under its single confirmation (skipping missing/unwritable
+  plugin directories with a warning), so a fresh install needs only one
+  in-editor command. `:StrdlInstallRuntime` keeps its standalone contract and
+  remains non-destructive when helper deps are already satisfied.
 - The operation installs only the helper's npm dependencies with
   `npm ci --prefix runtime-helper`, run in the plugin directory. It never
   downloads a browser, uses `sudo`, changes global npm, downloads the parser,
@@ -90,10 +96,11 @@ parser in the user data prefix.
 
 ## Alternatives considered
 
-- **Fold the install into `:StrdlBootstrap` :** rejected. It would hide a
-  network operation and a destructive `npm ci` behind a command whose
-  documented scope is the data-prefix LSP and parser, and would amend an
-  accepted ADR without a separate decision.
+- **Fold the install into `:StrdlBootstrap` :** originally rejected to preserve
+  a narrow consent scope; **accepted by the 2026-12-23 amendment** above with an
+  explicit amendment to ADR-0023, a single confirmation listing the exact
+  `npm ci --ignore-scripts` command, and a non-fatal skip for unwritable plugin
+  directories. `:StrdlInstallRuntime` remains available as a helper-only subset.
 - **Auto-install on first `:StrdlStart` / evaluation:** rejected. It puts a
   registry call inside the live-coding path and weakens the explicit-consent
   boundary. It could only be offered as a default-off opt-in with its own ADR.

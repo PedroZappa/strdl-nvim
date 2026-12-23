@@ -91,10 +91,11 @@ Open follow-ups from the 2026-12-22 security, parity and release audits
 decision and are linked under Completed records. R-126–R-132 were accidentally
 dropped by the R-125 archive cleanup in `3ee1410` and restored here on
 2026-12-23 before the `v1.7.0` release.
+
 #### R-126 — Chromium launch escape-hatch and CDP port policy
 
 - [ ] **Status:** Proposed (P2, next minor release; operator/ADR decision).
-- **Problem:** `runtime-helper/browser.mjs:297-308` forwards operator
+- **Problem:** `runtime-helper/browser.mjs:303-310` forwards operator
   `launch_args`, `url` and `chromium` verbatim, so
   `--remote-debugging-port=9222` opens a local CDP TCP listener and `url` can
   load an external page with the `window.strudelMirror` bridge attached.
@@ -113,9 +114,10 @@ dropped by the R-125 archive cleanup in `3ee1410` and restored here on
 #### R-130 — Upstream REPL initialization and audio-device hook parity
 
 - [ ] **Status:** Proposed (P2, next minor release).
-- **Problem:** The hidden page calls `initStrudel()` with no options
-  (`runtime-helper/public/index.html:463`), so upstream prebake
-  `registerSoundfonts` is missing; `web.getAudioDevices()` is not bridged and
+- **Problem:** The hidden page calls `web.initStrudel({ audioContext })` with
+  one suspended context (`runtime-helper/public/index.html:639`), so upstream
+  prebake `registerSoundfonts` is still missing; `web.getAudioDevices()` is not
+  bridged and
   the sidebar device picker relies on `pactl`/`aplay`/`system_profiler`;
   `setLogger` and `evalScope` are unused; `initHydra` never enables
   `feedStrudel` (`vendor/@strudel/hydra/dist/index.mjs:8,22-25`).
@@ -197,7 +199,9 @@ are in
 [`docs/archive/ROADMAP-2026-12-22-r123.md`](archive/ROADMAP-2026-12-22-r123.md),
 [`docs/archive/ROADMAP-2026-12-22-r124.md`](archive/ROADMAP-2026-12-22-r124.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r125.md`](archive/ROADMAP-2026-12-22-r125.md);
+[`docs/archive/ROADMAP-2026-12-22-r125.md`](archive/ROADMAP-2026-12-22-r125.md)
+and
+[`docs/archive/ROADMAP-2026-12-22-r133.md`](archive/ROADMAP-2026-12-22-r133.md);
 R-127, R-128 and R-129, closed 2026-12-23, are in
 [`docs/archive/ROADMAP-2026-12-23-r127-r129.md`](archive/ROADMAP-2026-12-23-r127-r129.md).
 Nothing in any archive is reopened by this document.

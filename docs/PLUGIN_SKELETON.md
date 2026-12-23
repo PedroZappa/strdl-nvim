@@ -268,7 +268,7 @@ Notes on the file tree:
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, Formatter, and Reference adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
 | `lua/strdl/mcp.lua` | Default-off, read-only JSON-RPC 2.0 client for the external `strudel-mcp` stdio server (ADR-0064): lazy spawn, `initialize` handshake, bounded request ids and timeouts, line framing, `strudel_lookup` / `strudel_inspect`, explicit error tables, and `stop()` / `status()`. Injected fake transport in tests. |
 | `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context, read-only entries/categories, and full detail; opt-in and never replaces LSP hover. |
-| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with five tabbed sections (patterns, sounds, reference, console, settings), resizable split, immediate left-side hover, and session-only validated settings; pattern folders are foldable with a folder icon, and the Reference catalogue lists every method in foldable, folder-icon-prefixed categories (no entry is omitted); the Reference catalogue fits as many method columns as the sidebar width allows (one up to four), all navigable with `<Left>`/`<Right>`, with long names shortened only when more than one column fits; file and method rows optionally use already-installed nvim-web-devicons icons with a built-in glyph fallback (ADR-0048); no required dependency and no auto-evaluation. |
+| `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with six tabbed sections (patterns, sounds, reference, console, settings, export), resizable split, immediate left-side hover, and session-only validated settings; pattern folders are foldable with a folder icon, and the Reference catalogue lists every method in foldable, folder-icon-prefixed categories (no entry is omitted); the Reference catalogue fits as many method columns as the sidebar width allows (one up to four), all navigable with `<Left>`/`<Right>`, with long names shortened only when more than one column fits; file and method rows optionally use already-installed nvim-web-devicons icons with a built-in glyph fallback (ADR-0048); no required dependency and no auto-evaluation. |
 | `lua/strdl/data/reference.json` | Generated, attributed subset of the vendored `@strudel/reference@1.2.2` dataset; rebuilt only by `make reference-refresh`. |
 | `lua/strdl/source_map.lua` | Shared Strudel intelligence: records `StrdlEvalPre` source anchors per session and resolves them for runtime consumers; row-following anchor and per-code-line extmarks keep stored rows and offset-to-line mapping current after line insertions or deletions above or inside the evaluated code. |
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
@@ -513,6 +513,7 @@ local defaults = {
   reference = {
     sidebar = {
       enable = true,
+      auto_open = true, -- open automatically on Strudel FileType; false opts out
       width = 54,
       follow_cursor = true, -- Current row follows the code word; false pins only via the API
       default_section = 'reference', -- patterns|sounds|reference|console|settings
@@ -859,7 +860,7 @@ canonical surface contract.
 :StrdlHistory                       Open eval history (bounded to 200).
 :StrdlInfo                          Show session/LSP/parser/runtime/visual status.
 :StrdlHealth                        Alias of :checkhealth strdl.
-:StrdlBootstrap                     Confirm, then install the pinned LSP and parser into the Neovim data directory (opt-in, network).
+:StrdlBootstrap                     Confirm once, then install missing pinned LSP, parser and helper npm dependencies (opt-in, network).
 :StrdlInstallRuntime                Confirm, then install the hidden-runtime helper npm dependencies in the plugin directory; run once before audio, :StrdlGo or visuals unless a build hook did it (opt-in, network).
 :Strdl                              Show command/API overview.
 ```

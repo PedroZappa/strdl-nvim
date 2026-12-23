@@ -87,6 +87,53 @@ test.run('hush clears source-highlight marks after a successful runtime hush', f
   test.eq(cleared[1], current, 'clear targets the buffer captured at call time')
 end)
 
+test.run('selecting a visual source while disabled emits a non-modal notice', function()
+  local visual = require('strdl.visual')
+  local original_notify = vim.notify
+  local notices = {}
+  vim.notify = function(message, level)
+    notices[#notices + 1] = { message = message, level = level }
+  end
+  visual.set_enabled(false)
+  local ok = visual.set_source({ source = 'hydra', presentation = 'background' })
+  vim.notify = original_notify
+  test.eq(ok, false, 'source selection is refused while visuals are disabled')
+  test.eq(#notices, 1, 'one non-modal notice is raised')
+  test.ok(notices[1].message:find(':StrdlVisual on', 1, true) ~= nil,
+    'the notice names the enabling command')
+end)
+
+test.run('stop, pause, hush and panic clear full-window backgrounds', function()
+  local api = require('strdl.api')
+  local runtime = require('strdl.runtime')
+  local visual = require('strdl.visual')
+  local original_instance = runtime.instance
+  local original_clear = visual.clear_backgrounds
+  local cleared = 0
+  local calls = {}
+  runtime.instance = function()
+    return {
+      stop = function(_, cb) calls[#calls + 1] = 'stop'; if cb then cb(nil, {}) end end,
+      pause = function(_, cb) calls[#calls + 1] = 'pause'; if cb then cb(nil, {}) end end,
+      hush = function(_, cb) calls[#calls + 1] = 'hush'; if cb then cb(nil, {}) end end,
+      panic = function(_, cb) calls[#calls + 1] = 'panic'; if cb then cb(false, {}) end end,
+    }
+  end
+  visual.clear_backgrounds = function()
+    cleared = cleared + 1
+    return true
+  end
+  api.stop()
+  api.pause()
+  api.hush()
+  api.panic()
+  runtime.instance = original_instance
+  visual.clear_backgrounds = original_clear
+  test.eq(cleared, 4, 'every control path clears background placements')
+  test.eq(table.concat(calls, ','), 'stop,pause,hush,panic',
+    'all four control requests still reach the runtime')
+end)
+
 test.run('show_info renders a highlighted scratch buffer instead of quickfix', function()
   local api = require('strdl.api')
   local config = require('strdl.config')

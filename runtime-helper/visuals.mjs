@@ -862,8 +862,16 @@ export function createVisualController(options = {}) {
    */
   const onWarning = typeof options.onWarning === 'function' ? options.onWarning : null;
 
+  // Upstream Hydra renders a 1280x720 canvas, which exceeds the 1024px
+  // visual_image bound. Bound it by default so `:StrdlVisual hydra
+  // background` works without an explicit configure_visual call; clients may
+  // still override these caps through configure_visual.
   /** @type {VisualConfig} */
-  let config = { ...DEFAULT_CONFIG, sources: {}, accessible: {} };
+  let config = {
+    ...DEFAULT_CONFIG,
+    sources: { hydra: { max_width: 960, max_height: 540 } },
+    accessible: {},
+  };
   /** @type {Map<string, StreamState>} */
   const streams = new Map();
   /** @type {Map<string, number>} */

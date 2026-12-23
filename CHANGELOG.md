@@ -1,12 +1,22 @@
 # Changelog
 
-All notable changes to `strdl.nvim` are recorded here. `v1.6.0` is the current
-published release (2026-12-22, `bdbfc2b`).
+All notable changes to `strdl.nvim` are recorded here. `v1.7.0` is prepared on
+`dev` (2026-12-23); `v1.6.0` is the current published release (2026-12-22,
+`bdbfc2b`).
 
-## [Unreleased]
+## [1.7.0] - 2026-12-23
 
 ### Added
 
+- One-step setup: `:StrdlBootstrap` now installs any missing pinned LSP,
+  parser, and hidden-runtime helper dependencies behind one confirmation,
+  skipping helper deps with a warning when the plugin directory is read-only.
+  `:StrdlInstallRuntime` remains the helper-only subset (ADR-0023/0056
+  amendments); `:checkhealth strdl` prints one consolidated setup hint.
+- Sidebar auto-open on Strudel filetypes via `reference.sidebar.auto_open =
+  true` (default): opening a `.strudel` / `.strdl` file opens the right-hand
+  sidebar without taking focus. Set `auto_open = false` to keep `:StrdlSidebar`
+  on demand without auto-opening (ADR-0069).
 - Full-window `vim.ui.img` background presentation for the nine underscoreless
   Strudel REPL draw methods (`pianoroll`, `punchcard`, `wordfall`, `spiral`,
   `pitchwheel`, `scope`/`tscope`, `fscope`, `spectrum`, `animate`) and global
@@ -25,13 +35,6 @@ published release (2026-12-22, `bdbfc2b`).
   and a session-settable opt-out (R-116). Added the opt-in
   `make completion-wizard` (`docs/COMPLETION_MANUAL.md`) for human insert-mode
   verification.
-
-### Security
-
-- Bounded helper stdio and log lines (8 MiB stdin/stdout buffers, 8192-char log
-  messages), redacted `runtime.last_error.message` in exported health JSON, and
-  pinned `playwright-core@1.65.1` exactly in `runtime-helper/package.json`
-  (R-127–R-129).
 
 ### Changed
 
@@ -55,9 +58,6 @@ published release (2026-12-22, `bdbfc2b`).
   `make real-animate-lifecycle` now asserts 3 frames with 3 distinct hashes
   plus cleanup on stop/quit (R-91 closed, see
   [`archive/ROADMAP-2026-12-22.md`](docs/archive/ROADMAP-2026-12-22.md)).
-
-### Security
-
 - Confirmed the external audio/MIDI/OSC input limitation at the pinned Strudel
   packages (R-121): upstream `audioin()` and `midin` /`midikeys` rely on fixed
   `getUserMedia` /`requestMIDIAccess` calls with no consent/device/cleanup
@@ -93,6 +93,58 @@ published release (2026-12-22, `bdbfc2b`).
   validated for PNG signature, and unlinked on replacement and teardown.
 - OSC hosts are validated as bare hostnames or IP literals in Lua and Node so
   URL syntax (`@`, `/`, `?`, `#`, embedded ports) cannot redirect the peer.
+
+### Security
+
+- Bounded helper stdio and log lines (8 MiB stdin/stdout buffers, 8192-char log
+  messages), redacted `runtime.last_error.message` in exported health JSON, and
+  pinned `playwright-core@1.65.1` exactly in `runtime-helper/package.json` and
+  its lockfile root (R-127–R-129).
+- Hidden Chromium holds one `AudioContext` in `suspended` state until explicit
+  per-session consent resumes it; the helper independently gates audible
+  autostart and audio preview. Operator-only Chromium `launch_args` / `url`
+  escape-hatch risks are documented in `USER_MANUAL.md` §11 (R-126).
+
+### Fixed
+
+- Real audio playback after `:StrdlGo` / `:StrdlEnableAudio`: the hidden page
+  holds one explicit `AudioContext` in `suspended` state so upstream
+  `@strudel/web@1.4.0` `webaudioRepl` cannot close its shared context before
+  consent. Only the helper's consent control resumes it (FW003 regression).
+- `punchcard()` / `wordfall()` full-window and inline frames now query haps in
+  a continuous sliding window with one extra lookbehind cycle and keep
+  partial left-edge haps until their end leaves the canvas, so notes scroll in
+  one by one and slide off instead of popping out as whole cycles or whole
+  notes (FW004 regression).
+- Full-window `scope()` / `tscope()` / `fscope()` / `spectrum()` now keep an
+  `.analyze(1)` attachment in the evaluated pattern after their own calls are
+  stripped for offscreen painting, so live Web Audio samples reach the painter
+  instead of a flat baseline (FW008 regression). Scope geometry now spans the
+  full canvas width after trigger alignment, removing a flickering empty gap
+  at the right edge.
+- Global `pianoroll(expr)` / `pitchwheel(expr)` full-window calls strip both
+  wrapper parentheses instead of leaving a dangling `)` that broke evaluation
+  (FW012 regression).
+- Full-window background frames are cleared on stop, pause, hush, panic and
+  method switches, so a stopped pattern or a new method never leaves a stale
+  previous-method frame behind (FW015/FW016/FW018 regressions). The
+  `FW014-hydra-background` wizard case now calls `initHydra` before `osc()`.
+- `:StrdlVisual hydra background` now renders with default configuration:
+  helper Hydra capture bounds upstream 1280×720 canvases to 960×540 so they
+  pass the 1024px `visual_image` limit without an explicit `configure_visual`
+  call (FW014 regression).
+- Appending multiple full-window visual methods now composites them onto one
+  `composite:background` frame instead of emitting competing per-method
+  background placements that cleared each other and flickered. Hydra and
+  `animate` backgrounds and any full-window draw method now coexist on ordered
+  negative-z layers (`-10` base, `-9` overlay) instead of clearing each other.
+- Real local WAV export no longer fails with `InvalidStateError: Cannot close a
+  closed AudioContext`: the hidden page resets the vendored audio context via
+  `web.setDefaultAudioContext()` before offline rendering, so first and repeat
+  exports in one session produce valid RIFF/WAVE files (R-133).
+- `:checkhealth strdl` no longer throws when config validation fails (missing
+  `lsp`/`runtime` sections); selecting a Hydra visual source while visuals are
+  disabled now emits one non-modal notice naming `:StrdlVisual on`.
 
 ### Removed
 
@@ -143,12 +195,6 @@ published release (2026-12-22, `bdbfc2b`).
   onto the active Pattern class and protects the tagged `initHydra` wrapper.
 
 ### Fixed
-
-- Real local WAV export no longer fails with `InvalidStateError: Cannot close a
-  closed AudioContext`: the hidden page resets the vendored audio context via
-  `web.setDefaultAudioContext()` before offline rendering, so first and repeat
-  exports in one session produce valid RIFF/WAVE files (R-133).
-
 
 - Source extmarks for patterns with a chained `.s("synth")` no longer land on
   the synth name. A primary `s("...")` mini-notation token wins over the chained
@@ -407,7 +453,7 @@ published release (2026-12-22, `bdbfc2b`).
   handoff; controlled sessions use Space as `<leader>`. No config key,
   dependency or protocol change.
 
-## [1.1.1] - 2026-12-17
+## [1.1.1] - 2026-12-18
 
 ### Fixed
 

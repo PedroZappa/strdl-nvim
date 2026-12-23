@@ -8,7 +8,7 @@
 > guided tour. `:Telescope strdl snippets` / `samples` are optional third-party
 > extension entries, not plugin-owned commands.
 
-There are **44** `:Strdl*` commands (42 named plus bare `:Strdl`); all are
+There are **44** `:Strdl*` commands (43 named plus bare `:Strdl`); all are
 implemented. Keymaps call the API directly
 ([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)) and own their buffer-local
 keys in a Strudel buffer.
@@ -71,7 +71,7 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | `:StrdlReference [filter]` | Search the offline Strudel reference | `reference.*` |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Browse snippets / all sample sources | `snippets` / `samples()` |
 | `:StrdlLogs` / `:StrdlPerf` | Structured logs / advisory budgets and counters | `logs()` / `perf()` |
-| `:StrdlBootstrap` | Opt-in pinned LSP + parser install (network) | `bootstrap()` |
+| `:StrdlBootstrap` | One-step opt-in pinned LSP + parser + helper deps install (network) | `bootstrap()` |
 | `:StrdlInstallRuntime` | Opt-in helper dependency install (network) | `install_runtime()` |
 
 ## Keymaps

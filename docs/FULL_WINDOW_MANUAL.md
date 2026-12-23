@@ -73,12 +73,15 @@ Useful flags:
 node scripts/full-window-wizard.mjs --list
 node scripts/full-window-wizard.mjs --only FW014 --run
 node scripts/full-window-wizard.mjs --tier T2 --run
+make full-window-wizard ARGS='--resume'
 node scripts/full-window-wizard.mjs --resume --run
 node scripts/full-window-wizard.mjs --no-launch --results /tmp/opencode/fw.jsonl --run
 ```
 
 `--run` requires a TTY. `--no-launch` repeats case details without launching
-Neovim.
+Neovim. Through Make, pass wizard flags in `ARGS='...'`; a trailing flag after
+the target (such as `make full-window-wizard --resume`) is parsed by `make`
+itself and never reaches the wizard.
 
 ## 5. Response protocol
 
@@ -103,10 +106,15 @@ Each verdict appends one JSON line to a local timestamped file under
 | Observation | Likely cause | Action |
 | --- | --- | --- |
 | No background frame | `:StrdlVisual off`, missing `vim.ui.img`/Kitty, or no LSP/runtime | Check `:checkhealth strdl`, `:StrdlVisual on`, terminal passthrough; `skip` for environment limits |
+| No motion and no audio | consent not granted, hidden AudioContext closed, or no pattern started | Check `:StrdlGo` notice, `:StrdlHealth` consent, `:StrdlLogs` (`session_not_ready`, `audio_init_failed`); `skip` only for a missing audio device, otherwise `fail` |
+| Next cycle pops in all at once | haps queried on integer cycles instead of continuous time | `fail` with method and timing; check `punchcardVisibleHaps` sliding window |
+| Notes leave left edge in steps, not pixel by pixel | default `visual.image.fps = 12` (~20px/frame at 960px) | Record `note` citing ADR-0068/R-131; `visual.image.fps` is tunable locally |
 | Background hides text | terminal `zindex` semantics differ | `fail` with terminal name/version and ADR-0060/0068 note |
 | Stale ghost after switching methods or stop | teardown or cache key regression | `fail` with the exact edit/eval sequence |
-| `scope`/`spectrum` flat with audio playing | silence gate or audio consent | Check `:StrdlEnableAudio` and `:StrdlLogs` for `sample_maps_network` / `full_window_paint_error` |
-| Hydra background missing | `:StrdlVisual hydra background` not selected or WebGL unavailable | Check `make real-engine-hydra`, `skip` if WebGL unavailable |
+| `scope`/`spectrum` flat with audio playing | silence gate, audio consent, or missing `.analyze(1)` attachment | Check `:StrdlEnableAudio`, `:StrdlLogs` for `sample_maps_network` / `full_window_paint_error`, and `attachFullWindowAnalyser` wiring |
+| Right edge of `scope` flickers | trigger-aligned samples divided by total count | `fail` with method and timing; check `scopeGeometry` full-width span |
+| Stale background after stop or method switch | background cache key not cleared | `fail` with exact command sequence; check `clear_backgrounds` wiring |
+| Hydra background missing | `initHydra` not called, background not selected, or WebGL unavailable | Call `await initHydra({ detectAudio: false })` first, check `make real-engine-hydra`, `skip` if WebGL unavailable |
 
 Related: [`USER_MANUAL.md`](USER_MANUAL.md) §8,
 [`ADR-0068`](adr/0068-full-window-draw-background.md).

@@ -217,6 +217,7 @@ local function stack_offset(record)
   end
   for _, other in pairs(state.images) do
     if other ~= record and other.bufnr == record.bufnr
+      and other.presentation ~= 'background'
       and type(other.seq) == 'number' and other.seq < record.seq
       and current_row(other) == row then
       offset = offset + (tonumber(other.height) or 0)
@@ -546,7 +547,8 @@ end
 local function build_reflow(bufnr, row)
   local group = {}
   for _, record in pairs(state.images) do
-    if record.bufnr == bufnr and current_row(record) == row and type(record.seq) == 'number' then
+    if record.bufnr == bufnr and current_row(record) == row
+      and record.presentation ~= 'background' and type(record.seq) == 'number' then
       group[#group + 1] = record
     end
   end
@@ -702,10 +704,11 @@ end
 --- its current cell dimensions. No virtual rows or extmarks are reserved, so
 --- buffer text keeps its own layout. Returns nil when no usable window exists.
 ---@param bufnr bufnr Buffer whose window hosts the background image.
+---@param zindex number|nil Negative stacking order; defaults to BACKGROUND_ZINDEX.
 ---@return table|nil Placement with `row`, `col`, `width`, `height` and a
 ---   negative `zindex`, or nil when it cannot be computed.
 ---@private
-local function background_placement(bufnr)
+local function background_placement(bufnr, zindex)
   local window = vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win()
   if not window or vim.api.nvim_win_is_valid(window) ~= true then
     return nil
@@ -722,7 +725,7 @@ local function background_placement(bufnr)
     col = screen_col + pane_left,
     width = math.max(1, vim.api.nvim_win_get_width(window)),
     height = math.max(1, vim.api.nvim_win_get_height(window)),
-    zindex = BACKGROUND_ZINDEX,
+    zindex = type(zindex) == 'number' and zindex or BACKGROUND_ZINDEX,
   }
 end
 
@@ -875,7 +878,7 @@ local function apply(record)
     return true
   end
   if record.presentation == 'background' then
-    local geometry = background_placement(record.bufnr)
+    local geometry = background_placement(record.bufnr, record.zindex)
     if not geometry then
       record_outcome(record, 'offscreen')
       if record.id and M.available() then
@@ -953,7 +956,8 @@ end
 ---@param bufnr bufnr Target buffer.
 ---@param row number Zero-based source row for inline frames.
 ---@param opts table Render options: `path`, `width`, `height`, `pixel_width`,
---   `pixel_height`, `widget_key`, `widget_type`, `seq` and `presentation`.
+--   `pixel_height`, `widget_key`, `widget_type`, `seq`, `presentation` and
+--   optional background `zindex`.
 ---@return boolean True when the frame was applied or intentionally ignored.
 ---@note Side effect: creates/updates extmarks and terminal image placements.
 function M.render(bufnr, row, opts)
@@ -989,6 +993,8 @@ function M.render(bufnr, row, opts)
     next_sequence = next_sequence + 1
   end
   record.presentation = opts.presentation == 'background' and 'background' or 'inline'
+  record.zindex = type(opts.zindex) == 'number' and opts.zindex < 0
+    and opts.zindex or nil
   record.row = math.max(0, math.floor(tonumber(row) or 0))
   record.width = width
   record.height = height

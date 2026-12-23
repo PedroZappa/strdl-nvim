@@ -553,8 +553,8 @@ require('strdl').setup({
 
   reference = {
     sidebar = {
-      enable = true, width = 54, follow_cursor = true, default_section = 'reference',
-      icons = true, relative_numbers = true,
+      enable = true, auto_open = true, width = 54, follow_cursor = true,
+      default_section = 'reference', icons = true, relative_numbers = true,
     },
   },
 
@@ -687,7 +687,7 @@ This is the canonical command/API table; the same table appears in the
 | `:StrdlDiagnostics mute|unmute|toggle` | `strdl.diagnostics(action)` | Control diagnostic display without stopping the server. |
 | `:StrdlHealth` (alias of `:checkhealth strdl`) | `strdl.health()`, `strdl.health_report()` | Run health checks / export a health report. |
 | — | `strdl.setup(opts)` | Configure the plugin once at startup. |
-| `:StrdlBootstrap` | `strdl.bootstrap()` | Opt-in install of the pinned LSP and parser into the data directory. |
+| `:StrdlBootstrap` | `strdl.bootstrap()` | One-step opt-in install of missing pinned LSP, parser and helper dependencies after confirmation. |
 
 Autocommands implemented: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`,
 `StrdlLog`, `StrdlStatusChanged`, with stable payload schemas and a documented

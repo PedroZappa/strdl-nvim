@@ -42,8 +42,9 @@ test.run('plan names the exact pinned install command and target', function()
   manifest:write('{}')
   manifest:close()
   local plan = runtime_deps.plan(base)
-  test.eq(table.concat(plan.cmd, ' '), 'npm ci --prefix ' .. helper,
-    'command targets the plugin helper directory')
+  test.eq(table.concat(plan.cmd, ' '),
+    'npm ci --ignore-scripts --prefix ' .. helper,
+    'command targets the plugin helper directory without install scripts')
   test.eq(plan.installed, true, 'manifest marks dependencies ready')
   test.eq(plan.prerequisites.helper, true, 'helper manifest is found')
   test.eq(plan.prerequisites.writable, true, 'helper directory is writable')

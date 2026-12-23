@@ -77,17 +77,18 @@ end
 
 --- Compute the current provisioning plan.
 --
--- Compares the installed LSP version and parser status with the configured
--- pins and probes required executables. This is a read-only calculation:
--- nothing is installed.
+-- Compares the installed LSP version, parser status and helper dependencies
+-- with the configured pins and probes required executables. This is a read-only
+-- calculation: nothing is installed.
 ---@param installed_version string|nil Override for the LSP version; otherwise read from disk.
----@return table With `lsp`, `parser` and `prerequisites` sub-tables.
+---@return table With `lsp`, `parser`, `helper` and `prerequisites` sub-tables.
 ---@see strdl.bootstrap.run
 function M.plan(installed_version)
-  local cfg = config.get() or config.defaults()
+  local cfg = vim.tbl_deep_extend('force', config.defaults(), config.get() or {})
   local paths = M.paths()
   local parser = ts.status()
   local version = installed_version ~= nil and installed_version or M.installed_version()
+  local helper = require('strdl.runtime_deps').plan()
   return {
     lsp = {
       installed = version == cfg.lsp.pin,
@@ -103,6 +104,7 @@ function M.plan(installed_version)
       installed = parser.ready == true and parser.parser_version == cfg.parser.pin,
       pin = cfg.parser.pin,
     },
+    helper = helper,
     prerequisites = {
       node = vim.fn.executable('node') == 1,
       npm = vim.fn.executable('npm') == 1,
@@ -113,16 +115,22 @@ function M.plan(installed_version)
 end
 
 --- Describe the pending installation in one human-readable string.
+---@param plan table|nil Plan from `M.plan()`; defaults to the current plan.
 ---@return string Multi-line summary shown in the confirmation prompt.
 ---@see strdl.bootstrap.run
-function M.summary()
-  local plan = M.plan()
+function M.summary(plan)
+  plan = plan or M.plan()
   local lines = {
     'Install Strudel tooling into ' .. plan.lsp.bin:gsub('/node_modules/.bin/.*$', ''),
     'LSP: ' .. table.concat(plan.lsp.cmd, ' '),
     'Parser: tree-sitter-strudel@' .. plan.parser.pin .. ' via npm pack + tree-sitter build',
-    'Requires tree-sitter >= 0.25, npm, tar and node. npm contacts the registry; no plugin telemetry.',
   }
+  if plan.helper and not plan.helper.installed then
+    lines[#lines + 1] = 'Helper deps: ' .. table.concat(plan.helper.cmd, ' ')
+    lines[#lines + 1] = 'Helper deps need a writable plugin directory; skipped if unavailable.'
+  end
+  lines[#lines + 1] =
+    'Requires tree-sitter >= 0.25, npm, tar and node. npm contacts the registry; no plugin telemetry.'
   return table.concat(lines, '\n')
 end
 
@@ -163,6 +171,13 @@ local function message_for(result)
   else
     lines[#lines + 1] = 'Parser ' .. result.parser.pin .. ': ' .. tostring(result.parser.error or 'not installed')
   end
+  if result.helper then
+    if result.helper.installed then
+      lines[#lines + 1] = 'Helper deps: ready'
+    else
+      lines[#lines + 1] = 'Helper deps: ' .. tostring(result.helper.error or 'not installed')
+    end
+  end
   return table.concat(lines, '\n')
 end
 
@@ -171,11 +186,13 @@ end
 -- This is the only entry point that installs software. Unless `assume_yes` is
 -- true, `vim.ui.select` requires the user to choose Install; cancelling warns
 -- and changes nothing. On confirmation it checks prerequisites, creates the
--- npm prefix, installs the pinned LSP, builds the pinned parser and restarts
--- the LSP client on success. Every step is injectable for deterministic tests.
--- Never called from `setup()` or the test gate (ADR-0023). Notifications are
--- emitted and npm may contact the registry, but no plugin telemetry is sent.
----@param opts table|nil Options: `assume_yes`, `plan`, `runner`, `parser_install`, `restart`, `verify_lsp`, `mkdir`.
+-- npm prefix, installs the pinned LSP, builds the pinned parser, installs
+-- helper dependencies when the plugin directory is writable, and restarts the
+-- LSP client on success. Every step is injectable for deterministic tests.
+-- Never called from `setup()` or the test gate (ADR-0023, ADR-0056).
+-- Notifications are emitted and npm may contact the registry, but no plugin
+-- telemetry is sent.
+---@param opts table|nil Options: `assume_yes`, `plan`, `runner`, `parser_install`, `helper_install`, `restart`, `verify_lsp`, `mkdir`.
 ---@return table Result with `ok`, per-tool state and `message`, or `pending` when awaiting confirmation.
 ---@see strdl.bootstrap.plan
 ---@see strdl.bootstrap.summary
@@ -196,6 +213,13 @@ function M.run(opts)
     return M.installed_version() == plan.lsp.pin and M.lsp_bin() or nil
   end
   local mkdir = opts.mkdir or vim.fn.mkdir
+  local helper_install = opts.helper_install or function(helper_plan)
+    return require('strdl.runtime_deps').run({
+      assume_yes = true,
+      plan = helper_plan,
+      notify = function() end,
+    })
+  end
 
   --- Execute the confirmed provisioning steps.
   --
@@ -229,6 +253,12 @@ function M.run(opts)
       lsp = { installed = plan.lsp.installed, pin = plan.lsp.pin },
       parser = { installed = plan.parser.installed, pin = plan.parser.pin },
     }
+    if plan.helper then
+      result.helper = {
+        installed = plan.helper.installed == true,
+        root = plan.helper.helper_root,
+      }
+    end
 
     if not result.lsp.installed then
       mkdir(plan.lsp.prefix or plan.lsp.bin, 'p')
@@ -255,6 +285,17 @@ function M.run(opts)
       end
     end
 
+    if plan.helper and not result.helper.installed then
+      local helper_result = helper_install(plan.helper) or {}
+      result.helper.installed = helper_result.installed == true
+      result.helper.error = helper_result.error
+      if not result.helper.installed
+        and not (type(helper_result.error) == 'string'
+          and helper_result.error:find('Missing prerequisites:', 1, true)) then
+        result.ok = false
+      end
+    end
+
     if result.ok then
       pcall(restart)
     end
@@ -267,7 +308,7 @@ function M.run(opts)
     return execute()
   end
 
-  vim.ui.select({ 'Install', 'Cancel' }, { prompt = M.summary() }, function(choice)
+  vim.ui.select({ 'Install', 'Cancel' }, { prompt = M.summary(plan) }, function(choice)
     if choice ~= 'Install' then
       notify('Bootstrap cancelled', vim.log.levels.WARN)
       return

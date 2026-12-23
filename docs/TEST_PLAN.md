@@ -1,7 +1,7 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Current gate (2026-12-22):** `NO_COLOR=1 make verify` passed 1009/1009 checks
-across 65 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
+**Current gate (2026-12-23):** `NO_COLOR=1 make verify` passed 1063/1063 checks
+across 67 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
 types, 80-column Markdown, whitespace, structured health). Current pins
 (ADR-0067): `strudel-lsp-server@1.7.0`, `tree-sitter-strudel@2.2.1`; helper
 runtime pins are in `runtime-helper/package-lock.json` (ADR-0066). Required CI
@@ -2488,6 +2488,8 @@ gating):
 | ubuntu-latest | nightly | 24 | full deterministic gate, advisory |
 | ubuntu-latest | current stable | 26 | runtime Lua and Node helper layers, advisory |
 | windows-latest | current stable | 24 | deterministic gate, advisory (`continue-on-error`) |
+| ubuntu-latest | current stable | 24 | LuaLS type diagnosis, advisory |
+| ubuntu-latest | current stable | 24 | TypeScript JSDoc diagnosis, advisory |
 
 Recorded required run: GitHub Actions run 46315070324 passed all four matrix
 jobs at candidate commit `670e07a`. The Node 26 and nightly advisory jobs were
@@ -4174,3 +4176,296 @@ shared with Hydra (ADR-0060). Teardown on stop/pause/hush/re-eval/quit.
 - Advisory `make perf-scale` now measures a 960×540 full-window temp PNG write
   plus envelope JSON: 0.019 ms median / 0.469 ms p95.
 - `NO_COLOR=1 make verify`: 1037 passed, 0 failed (67 specs).
+
+## Hidden-page AudioContext self-close fix (FW003, 2026-12-23)
+
+Operator `make full-window-wizard` recorded `FW003-pianoroll` as `fail` with
+"the piano roll does not move or any audio play" in
+`tests/fixtures/full-window-wizard/results/2026-12-23T09-12-32-648Z.jsonl`
+(FW001/FW002 passed). Diagnosis in the hidden Chromium showed a fresh
+`new AudioContext()` is `running` at 48 kHz, while
+`@strudel/web@1.4.0`'s shared `web.getAudioContext()` was `closed` after page
+load, after `initAudio`, and after `evaluate` with `started: true`. Passing no
+options to `web.initStrudel()` made `webaudioRepl` close its own newly created
+shared context; upstream `initAudio` does not call `resume()` on a live
+context. Pattern evaluation and PNG frames still worked, so FW001 passed, but
+Web Audio output was dead.
+
+`runtime-helper/public/index.html` now calls
+`web.initStrudel({ audioContext: new AudioContext() })` and exposes
+`strudelMirror.audioState()` for real-engine diagnostics.
+
+Regression checks that failed before the fix and passed after it:
+
+- `NO_COLOR=1 node tests/helper/run.mjs tests/helper/engine.test.mjs`: before,
+  355/356 with the explicit-live-context source assertion failing; after,
+  356/356.
+- `make real-full-window`: before, `FAIL: hidden page AudioContext was closed
+  during REPL init`; after, `PASS` with `AudioContext state=running` and all
+  nine background methods valid.
+
+Additional checks after the fix: `NO_COLOR=1 make verify` 1037/1037 (67 specs),
+`STRDL_REAL_AUDIO=1 node tests/integration/real_audio_consent.mjs` PASS
+(audibility remains an operator verdict), `make real-engine-hydra` PASS, and
+`make real-animate-lifecycle` PASS. A fresh operator
+`make full-window-wizard --resume` walk is pending to replace the pre-fix
+FW003 failure and complete FW004–FW018. Operator rerun recorded FW003 `pass`
+in `tests/fixtures/full-window-wizard/results/2026-12-23T09-35-02-086Z.jsonl`,
+confirming audible playback and motion.
+
+## Continuous punchcard sliding window (FW004, 2026-12-23)
+
+Operator `make full-window-wizard` recorded `FW004-punchcard` as `fail` in
+`tests/fixtures/full-window-wizard/results/2026-12-23T09-35-02-086Z.jsonl`:
+"the next cycle is popping into the visual all at once instead of the notes
+appearing one by one as there is space for them". `paintFullWindow` passed the
+integer-cycle `haps` array (`queryArc(cycle - 2, cycle + 2)`) to the pinned
+punchcard painter while passing continuous scheduler `time`, so the visible
+range jumped by a whole cycle at each rollover. The upstream `Drawer` queries
+a sliding `[now - 2, now + 2]` arc and keeps only onset haps.
+
+`runtime-helper/public/punchcard-options.mjs` now exports
+`punchcardVisibleHaps(pattern, fallbackHaps, time)` and the hidden page uses
+it for both full-window and inline `punchcard` / `wordfall` frames before
+applying `hideNegativeHaps`.
+
+Regression checks that failed before the fix and passed after it:
+
+- `NO_COLOR=1 node tests/helper/run.mjs tests/helper/engine.test.mjs`: before,
+  357/358 with the sliding-window source assertion failing; after, 358/358.
+  New pure specs in `tests/helper/punchcard-options.test.mjs` assert the exact
+  continuous query bounds (`0.75 → [-1.25, 2.75]`, `1.25 → [-0.75, 3.25]`),
+  onset filtering and fallback behavior.
+- After the fix: `NO_COLOR=1 make verify` 1039/1039 (67 specs),
+  `make real-full-window` PASS (`AudioContext state=running`), and
+  `STRDL_REAL_AUDIO=1 node tests/integration/real_audio_consent.mjs` PASS.
+  A fresh operator `make full-window-wizard --resume` walk is pending to
+  replace the FW004 failure and complete FW005–FW018. Operator rerun recorded
+  FW004–FW007 `pass` in
+  `tests/fixtures/full-window-wizard/results/2026-12-23T09-48-53-372Z.jsonl`,
+  confirming smooth punchcard/wordfall scrolling.
+
+## Full-window analyser attachment (FW008, 2026-12-23)
+
+Operator `make full-window-wizard` recorded `FW008-scope` as `fail` in
+`tests/fixtures/full-window-wizard/results/2026-12-23T09-48-53-372Z.jsonl`:
+"the base line does not move with the sound". Because `stripFullWindowCalls`
+removes `.scope()` / `tscope()` / `fscope()` / `spectrum()` before
+`repl.evaluate`, no sounding hap carried the upstream `analyze` control, so
+`web.getAnalyzerData('time', 1)` returned `undefined` and the painter always
+substituted a flat baseline.
+
+`runtime-helper/public/full-window-options.mjs` now exports
+`fullWindowAnalyserSuffix(code)` and `attachFullWindowAnalyser(target, source)`:
+the suffix detects those four underscoreless methods outside strings/comments
+and the attach helper drops trailing comment/blank lines and appends
+`.analyze(1)` to the last code line. The first attempt appended the suffix to
+the whole buffer, which placed `.analyze(1)` on a new line after the wizard's
+trailing comments and still failed FW008; attaching it to the code line fixed
+the regression.
+
+Regression checks that failed before the fix and passed after it:
+
+- `NO_COLOR=1 node tests/helper/run.mjs
+  tests/helper/full-window-options.test.mjs tests/helper/engine.test.mjs`:
+  before, 358/359 with the analyser-attachment
+  source guard failing; after, 360/360. New pure specs assert `.analyze(1)`
+  for all four methods, no attachment for comments, strings, inline
+  `_scope()` or non-analyser methods, and attachment past trailing comments.
+- End-to-end real-page probe evaluating the exact `render_case_buffer` output
+  for `FW008-scope` with consent: `getAnalyzerData('time', 1)` yields 4096
+  samples with peak magnitude 0.2929 (previously `undefined`). Captured
+  960x540 PNG frames show a moving waveform spanning y 190–349 instead of a
+  4px flat baseline.
+- After the fix: `NO_COLOR=1 make verify` 1041/1041 (67 specs),
+  `make real-full-window` PASS, and
+  `STRDL_REAL_AUDIO=1 node tests/integration/real_audio_consent.mjs` PASS.
+  A fresh operator `make full-window-wizard ARGS='--resume'` walk is pending to
+  replace the FW008 failure and complete FW009–FW018.
+
+## Full-window wizard triage and defect fixes (2026-12-23, FW004–FW018)
+
+Operator walk
+`tests/fixtures/full-window-wizard/results/2026-12-23T10-05-38-965Z.jsonl`
+recorded 5 pass / 10 fail. Reproducible defects were fixed:
+
+- **FW012** (`Unexpected token (7:26)`): `stripFullWindowCalls` computed the
+  opening-paren offset relative to the wrong base when a global call followed
+  a newline, leaving a dangling `)` in `pianoroll(note(...).gain(0.5))`.
+  Now removes the wrapper name and both parentheses; pure spec updated to
+  assert valid output, and a real-page probe of `FW012-global-composition`
+  evaluates with `ok=true`.
+- **FW014** (`osc is not defined`): the wizard case omitted upstream's
+  required `await initHydra({ detectAudio: false });`, unlike
+  `make real-engine-hydra`. Added to the fixture; real-page probe of
+  `FW014-hydra-background` now evaluates with `ok=true`.
+- **FW015 / FW016 / FW018** (background persists on `:StrdlStop` and stale
+  frames remain after method switches): each method caches a distinct
+  `<method>:background` placement; stop/pause/hush/panic keep session state
+  `ready` so no `stopped` status event triggers `clear()`. Added
+  `clear_backgrounds` to `lua/strdl/visual/runtime.lua` and
+  `lua/strdl/visual.lua`,
+  called on full-window method switches and from `api.stop` / `pause` / `hush` /
+  `panic`; deterministic specs in `tests/visual/runtime_spec.lua` cover both.
+- **FW008 right-edge flicker**: `scopeGeometry` divided x by the total sample
+  count even after trigger alignment, shrinking the drawn waveform on the
+  right as `start` jumped between frames (right-third visible pixels
+  oscillated ~1267–3965 while left/middle stayed ~2600–3650). Now divides by
+  `values.length - start` so aligned frames span the full width; a new
+  `tests/helper/scope-frame.test.mjs` assertion fails before the fix, and
+  captured right-third pixel counts now track the other thirds.
+
+A later `FW004-punchcard` report ("the note to the left most flickers out
+instead of disappearing pixel by pixel") traced to `punchcardVisibleHaps`
+requiring `hasOnset()`, which dropped a note as soon as its onset left
+`time - 2` even though its body still overlapped the left edge. The helper now
+queries one extra lookbehind cycle and keeps haps whose `whole.begin < time - 2`
+while `endClipped >= time - 2`; a real-page probe shows 4 partial left-edge
+haps retained on every frame and `tests/helper/punchcard-options.test.mjs`
+asserts their survival. The remaining coarse step (~20px per frame at the
+default `visual.image.fps = 12`) is a frame-rate fidelity boundary documented
+in ADR-0068/R-131 rather than a missing-hap defect.
+
+Remaining reports (FW009/FW010 frame rate and resolution versus the web REPL,
+FW011 `.animate()` parity) are documented
+fidelity boundaries under ADR-0068 and deferred roadmap item R-131; FW011's
+expectation also conflicts with the plugin-side `.animate()` extension
+(ADR-0038 amendment). Verification: `NO_COLOR=1 make verify` 1043/1043
+(67 specs), `make real-full-window`, `make real-audio-consent` and
+`make real-engine-hydra` PASS. A later wizard walk
+`tests/fixtures/full-window-wizard/results/2026-12-23T10-33-11-267Z.jsonl`
+passed FW004–FW013 and failed `FW014-hydra-background` ("no hydra visuals
+where rendered"). Diagnosis: with no `configure_visual` source caps, upstream
+Hydra produced 1280×720 frames, exceeding the 1024px `visual_image` bound;
+36 `visual_frame` events were emitted but every `visual_image` bridge failed
+with `Hydra visual_image requires a bounded integer width`. `visuals.mjs`
+now defaults `sources.hydra` to `max_width: 960, max_height: 540` (clients
+can still override via `configure_visual`); `tests/helper/visual.test.mjs`
+asserts those defaults, and a real-page probe of the FW014 buffer now emits
+36 bounded 960×540 `visual_image` frames with zero bridge warnings while
+`make real-engine-hydra` stays PASS. An operator focused rerun recorded
+`FW014-hydra-background` `pass` in
+`tests/fixtures/full-window-wizard/results/2026-12-23T11-06-24-391Z.jsonl`.
+The operator also noted that images disappear when leaving terminal focus;
+this is intentional `native_img.suspend()` / `resume()` behavior on Neovim
+`FocusLost` / `FocusGained` (tmux `focus-events`) plus helper
+`pause_when_hidden = true`, now documented in `USER_MANUAL.md` §8. A full
+operator wizard walk recorded **18 pass, 0 fail, 0 skip, 0 note** in
+`tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl`.
+
+## Multi-method full-window compositing (2026-12-23)
+
+Operator reported bad flicker when appending two full-window visual methods.
+Each detected method emitted its own `<method>:background` frame; because
+full-window backgrounds share one negative-z layer, `render_full_window`'s
+stale-background cleanup deleted the other method's placement on every frame.
+`fullWindowCompositeKey()` in `runtime-helper/public/full-window-options.mjs`
+now keeps single-method keys unchanged and composites multiple painters onto
+one `composite:background` canvas (each painter on its own layer so painters
+that call `clearRect` cannot erase earlier ones). A real-page probe evaluating
+`note("c4 e4").pianoroll().spiral()` emitted 18 `composite:background` frames
+with zero errors and no competing keys. `NO_COLOR=1 make verify` passed
+1063/1063 (67 specs), `make real-full-window` and `make real-audio-consent`
+PASS.
+
+Operator also reported flicker when pairing Hydra background with `pianoroll()`
+(or any full-window draw method): both used the same `<method>:background`
+clear rule, so each frame deleted the other layer. Full-window draw frames now
+use z-index `-9` over the Hydra base layer at `-10`, and `render_full_window`
+clears only other draw backgrounds while preserving `hydra:background`;
+`clear_backgrounds()` on stop/pause/hush/panic still removes both. Deterministic
+specs in `tests/visual/runtime_spec.lua` and `tests/visual/native_img_spec.lua`
+assert the layered z-indices and coexistence; `NO_COLOR=1 make verify` passed
+1063/1063 (67 specs), `make real-full-window`, `make real-engine-hydra` and
+`make real-audio-consent` PASS.
+
+## Pre-release audit resolutions (2026-12-23)
+
+A four-area audit (code review, security, tests/CI, release docs) preceded the
+`v1.7.0` release cut. Resolved before tagging:
+
+- **Consent boundary:** hidden page now creates one `AudioContext` in
+  `suspended` state at startup and resumes it only in `strudelMirror.initAudio`,
+  called by the helper's `consent` control. `make real-full-window` asserts
+  `pre-consent state=suspended`; `real-audio-consent` confirms post-grant
+  playback. ADR-0012 and ADR-0026 record the contract.
+- **Background layering:** `animate:background` joins `hydra:background` on the
+  `-10` base layer; draw backgrounds stay `-9`; `clear_backgrounds` preserves
+  base layers during polls and removes all on stop/pause/hush/panic. New specs
+  cover animate + painter coexistence and inline row-0 placement stability
+  (background records excluded from `stack_offset` / `build_reflow`).
+- **Parser/attachment robustness:** `closingParen` scans the non-code mask so
+  parentheses in strings or comments cannot break stripping or option
+  extraction; nested calls keep only the outermost edit.
+  `attachFullWindowAnalyser` skips trailing block comments and refuses to
+  append to a declaration or block end; failed evaluations tear down detected
+  full-window methods.
+- **Security hardening:** `emitLog` bounds console/pageerror messages to the
+  8192-char limit (new `stdio-bounds` spec), `native_img` rejects non-negative
+  background `zindex`, `package-lock.json` root matches the exact
+  `playwright-core@1.65.1` pin (`deps` spec), and `USER_MANUAL.md` §11 warns
+  about the operator-only Chromium `launch_args`/`url` escape hatch and inert
+  `cdp_port` (R-126 remains proposed).
+- **Gate/docs consistency:** added deterministic specs for `api.stop` /
+  `pause` / `hush` / `panic` background clearing and the FW014 `initHydra`
+  fixture; updated `TEST_PLAN.md` current-gate header, CI advisory job table,
+  `RELEASE.md` CI evidence/artifact checklist, `VERSIONING.md`, `ROADMAP.md`
+  R-126/R-130 links, `CHANGELOG.md` section structure and R-133 placement,
+  `COMMANDS.md` command count, and `USER_MANUAL.md` focus-loss documentation.
+  Final local gate: 1063/1063 checks across 67 specs.
+- Operator `make dev-nvim` with stale user-config pins (`lsp.pin = 1.5.0`,
+  `parser.pin = 2.1.1`) exposed a `:checkhealth strdl` crash on invalid config
+  (`health.lua:531` / `:337` / `:257` indexing missing sections). Health now
+  merges defaults before inspecting fields and guards completion/network reads;
+  a regression spec simulates the invalid config. `:StrdlVisual hydra
+  background` while visuals are disabled now emits a notice naming
+  `:StrdlVisual on` instead of silently no-oping.
+- ADR-0069 added `reference.sidebar.auto_open = true` (default) with a
+  `FileType` autocmd on normal Strudel file buffers that opens the sidebar
+  without taking focus and coalesces duplicate callbacks; `auto_open = false`
+  opts out. `tests/unit/sidebar_spec.lua` asserts the default, validation,
+  focus preservation and opt-out. Final local gate: 1063/1063 checks across
+  67 specs.
+- Unified installation: `:StrdlBootstrap` now includes helper dependency
+  installation under its single confirmation (ADR-0023/0056 amendments);
+  unwritable plugin directories skip helper deps with a warning, while npm
+  failures fail bootstrap. `tests/unit/bootstrap_spec.lua` covers plan,
+  summary, combined install, non-fatal prerequisite skip and fatal npm error;
+  `:checkhealth strdl` prints one consolidated setup hint. README,
+  `USER_MANUAL.md` §3, `doc/strdl.txt`, `PLUGIN_SKELETON.md` and `RELEASE.md`
+  were streamlined around the single-command flow, plus fixes for a broken
+  `LOCAL_DEVELOPMENT.md` shell fence, ADR-0022's supersession chain, and a
+  stale R-36 claim.
+
+## Final pre-release audit and performance (2026-12-23)
+
+Four parallel pre-release audits (code, security, tests/CI, performance) closed
+the remaining release-precondition defects:
+
+- `:checkhealth strdl` now survives `config.get() == nil` and malformed
+  `report.lsp.cmd` (defaults merge + guards), with `sidebar.setup()` guarding
+  uninitialized config; regression spec added.
+- Helper `npm ci` now passes `--ignore-scripts`, `bootstrap.summary(plan)`
+  honors an injected plan so consent text matches executed commands, and
+  stale LSP/parser-only command/API/help descriptions, ADR-0026
+  network/filesystem inventory, ADR-0056 alternatives, `Makefile` help,
+  `COMMANDS.md`, `SPEC.md`,
+  tutorial rows, rollback guidance and `CHROMIUM_PATH` warning were reconciled.
+- `docs/adr/0069-sidebar-auto-open.md` wrapped to 80 columns so
+  `md-width-check` stays green once the untracked ADR is staged.
+- Accepted non-blocking residual risks: R-126 Chromium `launch_args` / `url` /
+  `CHROMIUM_PATH` escape hatches (operator-only, documented warning in
+  `USER_MANUAL.md` §11), helper readiness checks manifest presence rather than
+  `playwright-core` version, and global bootstrap prerequisite checks require
+  `tar` + `tree-sitter` CLI even when the parser is already installed.
+- Performance (advisory, same host as R-81 baseline, no regressions):
+  `make perf-advisory` eval 0.034/0.085 ms median/p95, frame 0.001/0.002 ms,
+  135975.3 fps, 0 overruns, peak RSS 18388 KiB; `make perf-scale` medians equal
+  to or better than baseline, 960×540 temp write + envelope 0.019/0.583 ms;
+  `make real-engine-perf` PASS (140 frames, heavy eval 7 ms observed / 5 ms
+  helper-reported median); `make real-full-window` PASS. Sidebar auto-open adds
+  ~0.04 ms p50 synchronous and ~1.3 ms p50 deferred first open; unified
+  `bootstrap.plan()` ~0.07 ms p50 read-only. Real 960×540 composite frames cost
+  ~+1.7–1.9 ms median per additional painter (2-painter 3.9–4.1 ms; 3-painter
+  6.9 ms, p99 15.3 ms), within the 12 fps cadence and ADR-0068 bounds.
+  Final local gate: 1063/1063 checks across 67 specs.

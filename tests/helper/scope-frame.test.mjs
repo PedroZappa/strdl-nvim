@@ -186,6 +186,8 @@ export default [
       const aligned = scopeGeometry([0.5, -0.5, 0.5, 0.5], { width: 400, trigger: 0 });
       assert.equal(aligned.meta.start, 1, 'the waveform starts at the trigger crossing');
       assert.equal(aligned.points[0].x, 0, 'the aligned sample becomes x zero');
+      assert.ok(aligned.points[aligned.points.length - 1].x > 250,
+        'aligned samples still fill the full width without a right-edge gap');
     },
   },
   {

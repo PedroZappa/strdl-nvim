@@ -95,9 +95,9 @@ string content; semantic meaning comes from the language server.
 
 ### 3.0 First-time checklist
 
-1. Add the plugin (3.1) and install the LSP (3.2).
-2. **Run `:StrdlInstallRuntime` once before audio, `:StrdlGo`, or visuals**
-   unless your package manager's `build` /`run` hook already did it (3.4).
+1. Add the plugin (3.1).
+2. **Run `:StrdlBootstrap` once** (3.2): it installs any missing LSP, parser
+   and hidden-runtime helper dependencies after one confirmation.
 3. Make a local Chromium available on `PATH` or set
    `runtime.engine.chromium` to its absolute path.
 4. Run `:checkhealth strdl` and clear any WARN lines before using the runtime.
@@ -146,11 +146,12 @@ Or run the opt-in bootstrap command inside Neovim:
 :StrdlBootstrap
 ```
 
-`:StrdlBootstrap` asks for confirmation, installs the pinned server into
-`stdpath('data')/strdl/npm` without changing global npm, and builds the pinned
-Tree-sitter parser through the existing opt-in path. Nothing is downloaded,
-installed, or built during `setup()`. From a shell the equivalent is
-`make bootstrap` (which assumes yes).
+`:StrdlBootstrap` asks for confirmation once and installs whatever is missing:
+the pinned server into `stdpath('data')/strdl/npm` without changing global npm,
+the pinned Tree-sitter parser, and the hidden-runtime helper dependencies into
+`<plugin>/runtime-helper` (skipped with a warning when the plugin directory is
+read-only). Nothing is downloaded, installed, or built during `setup()`. From a
+shell the equivalent is `make bootstrap` (which assumes yes).
 
 ### 3.3 Parser
 
@@ -163,7 +164,9 @@ equivalent: `make parser-install`). Building needs `npm`, `tar`, and the
 ### 3.4 Runtime helper and bundled Strudel assets
 
 The runtime is optional, but **audio, `:StrdlGo` and inline visuals do not work
-until the helper dependency is installed**. From an installed plugin, run once:
+until the helper dependency is installed**. `:StrdlBootstrap` (3.2) installs it
+alongside the LSP and parser. If you only need helper dependencies — for
+example with a global LSP or an existing parser — run once:
 
 ```vim
 :StrdlInstallRuntime
@@ -634,6 +637,13 @@ the outer terminal, restart the tmux pane or run
 `:lua vim.ui.img.del(math.huge)`
 once; the latter also clears images belonging to other programs.
 
+Kitty placements belong to the outer terminal, so on Neovim `FocusLost` (for
+example switching tmux windows or panes) the renderer deletes all placements
+while keeping the cached frames, and restores them on `FocusGained`. Enable
+tmux `focus-events` (`set -g focus-events on`) so those events arrive; the
+hidden engine also pauses visual streams while hidden (`pause_when_hidden =
+true`). This applies to both inline and full-window/Hydra images.
+
 If Neovim is older than 0.13, the terminal is unsupported, visuals are disabled,
 or a render fails, the plugin shows one non-modal notice per session and draws
 zero visuals. Audio evaluation is unaffected, and there is no text fallback.
@@ -895,9 +905,13 @@ disable writing them.
 
 ### 9.4 Sidebar
 
-The sidebar is enabled by default. Run `:StrdlSidebar` to open the right-hand
-`strdl://sidebar` as a normal vertical split; set
-`reference.sidebar.enable = false` in `setup()` if you want to disable it. It is
+The sidebar is enabled and opens automatically on `.strudel` / `.strdl`
+buffers by default (`reference.sidebar.auto_open = true`, ADR-0069); it opens
+without stealing focus and skips scratch buffers. Set
+`reference.sidebar.auto_open = false` to keep it available on demand through
+`:StrdlSidebar`, or `reference.sidebar.enable = false` in `setup()` to disable
+it completely. Run `:StrdlSidebar` to open the right-hand `strdl://sidebar` as a
+normal vertical split. It is
 resizable with `:vertical resize 52`, `<C-w>>` /`<C-w><`, dragging the split
 border or the sidebar's own left edge, mouse
 drags, or `+` /`-` while the cursor is in the sidebar. Widths below 36 columns
@@ -1528,6 +1542,15 @@ Important rules:
   `visual.image.fps` and `visual.image.max_frame_bytes` bound inline frames.
   Sources, layouts, native views, and accessibility glyph options were removed
   by ADR-0041 and are ignored with warnings.
+- `runtime.engine.launch_args`, `runtime.engine.url`, and
+  `runtime.engine.chromium` are operator-only escape hatches forwarded verbatim
+  to hidden Chromium; they cannot be set from project config. Do not pass
+  `--remote-debugging-*` flags or an external `url`: a debugging flag opens an
+  unauthenticated local CDP listener, and an external page loads with the
+  plugin's `window.strudelMirror` bridge attached. `CHROMIUM_PATH` likewise
+  selects which executable is launched. `runtime.engine.cdp_port` is currently
+  inert (no CDP port is opened by default). R-126 tracks strict flag and URL
+  enforcement.
 - `ui.logs` accepts `quickfix` or `scratch`; `debug.level` accepts `debug`,
   `info`, `warn`, or `error`.
 - Unknown keys produce a non-modal warning and are dropped — they are never
@@ -1650,7 +1673,8 @@ strdl.restart_lsp(); strdl.diagnostics('toggle')
 strdl.toggle_auto_eval(); strdl.auto_eval_enabled()
 strdl.set_save_eval(true); strdl.toggle_save_eval(); strdl.save_eval_enabled()
 strdl.muted()
-strdl.tutorial(); strdl.dashboard(); strdl.bootstrap()
+strdl.tutorial(); strdl.dashboard()
+strdl.bootstrap({ assume_yes = true }); strdl.install_runtime({ assume_yes = true })
 strdl.sessions() -- experimental listing
 strdl.session.list(); strdl.session.get(name)
 strdl.session.start(name); strdl.session.quit(name)

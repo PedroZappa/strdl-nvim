@@ -34,6 +34,13 @@ and widen the supply-chain surface without a consent boundary.
   never into the global npm prefix. The plugin does not mutate `PATH`.
 - Build the pinned parser with the existing `ts.install()` path (npm pack +
   `tree-sitter build`, ABI 15 guard, version marker).
+- **Amendment (2026-12-23, ADR-0056 reconciliation):** the same confirmation
+  also installs optional hidden-runtime helper dependencies (`npm ci --prefix
+  runtime-helper`, verified via `playwright-core@1.65.1`) when the plugin
+  directory is writable. Missing or unwritable plugin-directory prerequisites
+  are skipped with a clear warning rather than failing LSP/parser provisioning;
+  `strdl.install_runtime()` / `:StrdlInstallRuntime` remain available as a
+  helper-only subset. One `:StrdlBootstrap` therefore covers a fresh setup.
 - Resolve a bootstrapped server automatically: when `lsp.cmd` is the default
   bare command and the pinned binary exists under the data prefix, the LSP
   client and health report use that absolute path. No new config key or

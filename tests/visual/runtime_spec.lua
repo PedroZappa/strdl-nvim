@@ -72,16 +72,19 @@ end
 -- forced without a real `vim.ui.img` backend.
 ---@param calls table Accumulator for recorded render call tables.
 ---@param result boolean|nil Result returned by `render`; defaults to true.
+---@param clears table|nil Optional accumulator for recorded `clear` calls.
 ---@return table Fake image renderer with a `status` reporting recorded calls.
 ---@private
-local function renderer(calls, result)
+local function renderer(calls, result, clears)
   return {
     setup = function() end,
     render = function(bufnr, row, opts)
       calls[#calls + 1] = { bufnr = bufnr, row = row, opts = opts }
       return result == nil and true or result
     end,
-    clear = function() end,
+    clear = function(bufnr, key)
+      if clears then clears[#clears + 1] = { bufnr = bufnr, key = key } end
+    end,
     clear_all = function() end,
     status = function() return { images = #calls } end,
   }
@@ -176,6 +179,114 @@ test.run('full-window background frames render without a widget anchor', functio
   test.eq(calls[1].opts.pixel_height, 540, 'height forwarded')
   test.eq(calls[1].opts.seq, 7, 'sequence forwarded')
   test.eq(extmark_count(bufnr), 0, 'no source extmark was added')
+  runtime_visual.shutdown()
+end)
+
+--- Switching full-window methods removes the previous background placement.
+test.run('switching full-window methods clears stale background frames', function()
+  local session = fake_session()
+  local calls, clears = {}, {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'vim.ui.img', image_renderer = renderer(calls, nil, clears),
+  })
+  local bufnr = scratch({ 'note("c4 e4").pianoroll()' })
+  vim.api.nvim_set_current_buf(bufnr)
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = 'pianoroll',
+    widget_key = 'pianoroll:background', presentation = 'background',
+    path = '/tmp/strdl-roll.png', seq = 1, width = 960, height = 540,
+  } })
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = 'spiral',
+    widget_key = 'spiral:background', presentation = 'background',
+    path = '/tmp/strdl-spiral.png', seq = 2, width = 960, height = 540,
+  } })
+  test.eq(#calls, 2, 'both method frames rendered')
+  test.eq(#clears, 1, 'previous background cleared once')
+  test.eq(clears[1].key, 'pianoroll:background', 'stale method key was removed')
+  runtime_visual.shutdown()
+end)
+
+--- Stop, pause, hush and panic clear backgrounds without touching inline frames.
+test.run('clear_backgrounds removes backgrounds and keeps inline placements', function()
+  local session = fake_session()
+  local calls, clears = {}, {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'vim.ui.img', image_renderer = renderer(calls, nil, clears),
+  })
+  local bufnr = scratch({ 'note("c4")._pianoroll()', 'note("c4").pianoroll()' })
+  vim.api.nvim_set_current_buf(bufnr)
+  runtime_visual.note_widgets(bufnr, { { name = '_pianoroll', row = 0 } })
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = '_pianoroll',
+    widget_key = '_pianoroll:1', path = '/tmp/strdl-inline.png', seq = 1,
+    width = 500, height = 60,
+  } })
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = 'pianoroll',
+    widget_key = 'pianoroll:background', presentation = 'background',
+    path = '/tmp/strdl-full.png', seq = 2, width = 960, height = 540,
+  } })
+  test.eq(runtime_visual.clear_backgrounds(), true, 'clear_backgrounds succeeds')
+  test.eq(#clears, 1, 'one background placement removed')
+  test.eq(clears[1].key, 'pianoroll:background', 'background key cleared')
+  runtime_visual.shutdown()
+end)
+
+--- Hydra and full-window draw backgrounds coexist on ordered negative-z layers.
+test.run('hydra and draw backgrounds coexist on ordered layers', function()
+  local session = fake_session()
+  local calls, clears = {}, {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'vim.ui.img', image_renderer = renderer(calls, nil, clears),
+  })
+  local bufnr = scratch({ 'await initHydra();', 'note("c4").pianoroll()' })
+  vim.api.nvim_set_current_buf(bufnr)
+  test.eq(runtime_visual.set_source('hydra', 'background'), true, 'hydra selected')
+  session:emit({ type = 'visual_image', params = {
+    source = 'hydra', path = '/tmp/strdl-hydra.png', seq = 1, width = 960, height = 540,
+  } })
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = 'pianoroll',
+    widget_key = 'pianoroll:background', presentation = 'background',
+    path = '/tmp/strdl-roll.png', seq = 2, width = 960, height = 540,
+  } })
+  test.eq(#calls, 2, 'both background layers rendered')
+  test.eq(calls[1].opts.zindex, -10, 'hydra uses the base negative-z layer')
+  test.eq(calls[2].opts.zindex, -9, 'draw frames overlay the hydra layer')
+  test.eq(#clears, 0, 'neither layer clears the other')
+  test.eq(runtime_visual.clear_backgrounds(), true, 'stop clears both layers')
+  test.eq(#clears, 2, 'stop removed both background placements')
+  runtime_visual.shutdown()
+end)
+
+--- Animate and painter backgrounds coexist on ordered negative-z layers.
+test.run('animate and painter backgrounds do not clear each other', function()
+  local session = fake_session()
+  local calls, clears = {}, {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'vim.ui.img', image_renderer = renderer(calls, nil, clears),
+  })
+  local bufnr = scratch({ 'note("c4").pianoroll().animate()' })
+  vim.api.nvim_set_current_buf(bufnr)
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = 'animate',
+    widget_key = 'animate:background', presentation = 'background',
+    path = '/tmp/strdl-animate.png', seq = 1, width = 960, height = 540,
+  } })
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = 'pianoroll',
+    widget_key = 'pianoroll:background', presentation = 'background',
+    path = '/tmp/strdl-roll.png', seq = 2, width = 960, height = 540,
+  } })
+  test.eq(#calls, 2, 'both background layers rendered')
+  test.eq(calls[1].opts.zindex, -10, 'animate uses the base negative-z layer')
+  test.eq(calls[2].opts.zindex, -9, 'painter overlays animate')
+  test.eq(#clears, 0, 'animate and painter frames never clear each other')
   runtime_visual.shutdown()
 end)
 

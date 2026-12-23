@@ -59,4 +59,34 @@ export default [
       }
     },
   },
+  {
+    name: 'Playwright console and pageerror lines obey the log message bound',
+    fn: async () => {
+      const handlers = new Map();
+      /** @type {Array<Record<string, any>>} */
+      const emitted = [];
+      const page = {
+        on(/** @type {string} */ name, /** @type {Callable} */ handler) {
+          handlers.set(name, handler);
+        },
+        off() {},
+        async exposeFunction() {},
+        async addInitScript() {},
+        async removeExposedFunction() {},
+      };
+      const detach = await attachPageEvents(page, (e) => emitted.push(e), 'unit');
+      try {
+        handlers.get('console')?.({ text: () => 'c'.repeat(10000) });
+        handlers.get('pageerror')?.(new Error('p'.repeat(10000)));
+        const logs = emitted.filter((e) => e.event === 'log');
+        assert.equal(logs.length, 2, 'both page events emitted a log');
+        for (const log of logs) {
+          assert.ok(log.params.message.length < 9000, 'console log is bounded');
+          assert.ok(log.params.message.endsWith('[truncated]'), 'truncation is explicit');
+        }
+      } finally {
+        await detach();
+      }
+    },
+  },
 ];

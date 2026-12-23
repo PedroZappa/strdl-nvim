@@ -135,6 +135,13 @@ async function main() {
     console.log(`INFO: real full-window check (Node ${process.versions.node})`);
     await call('hello', {});
     await call('connect', { provider: 'headless' });
+    const audioState = await page.evaluate(() =>
+      /** @type {{strudelMirror?: {audioState: () => string}}} */ (window)
+        .strudelMirror?.audioState());
+    if (audioState !== 'suspended') {
+      throw new Error(`unexpected pre-consent AudioContext state: ${String(audioState)}`);
+    }
+    console.log(`INFO: pre-consent hidden page AudioContext state=${String(audioState)}`);
     await call('start_visual', {
       source: 'native', view: 'steps', window: 'strdl://visual/native', fps: 4,
     });

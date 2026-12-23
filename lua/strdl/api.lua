@@ -220,34 +220,39 @@ end
 
 --- Stop the currently playing pattern.
 --
--- Cancels pending auto-evaluation with reason `'stop'`, then delegates to
--- `session:stop(callback)`.
+-- Cancels pending auto-evaluation with reason `'stop'`, clears full-window
+-- background placements, then delegates to `session:stop(callback)`.
 ---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `stop` result, or `false` when unavailable.
 function M.stop(callback)
   eval_module.cancel_auto_eval('stop')
+  visual.clear_backgrounds()
   return with_runtime('stop', callback)
 end
 
 --- Pause pattern playback.
 --
--- Delegates to `session:pause(callback)`; auto-evaluation is not cancelled.
+-- Clears full-window background placements and delegates to
+-- `session:pause(callback)`; auto-evaluation is not cancelled.
 ---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `pause` result, or `false` when unavailable.
 function M.pause(callback)
+  visual.clear_backgrounds()
   return with_runtime('pause', callback)
 end
 
 --- Hush all active sounds without changing transport state.
 --
--- Delegates to `session:hush(callback)`. A successful hush also clears source
--- highlights, since no status transition accompanies it and stale marks would
--- otherwise survive the hushed set. The buffer is captured at call time and the
+-- Delegates to `session:hush(callback)`. Hush clears full-window backgrounds
+-- and, on success, source highlights, since no status transition accompanies
+-- it and stale marks would otherwise survive the hushed set. The buffer is
+-- captured at call time and the
 -- clear is scheduled: the runtime callback runs in a fast event where buffer
 -- APIs raise E5560.
 ---@param callback callback|nil Called as `(err, result)` on completion.
 ---@return any The session `hush` result, or `false` when unavailable.
 function M.hush(callback)
+  visual.clear_backgrounds()
   local bufnr = vim.api.nvim_get_current_buf()
   local done = type(callback) == 'function' and callback or function() end
   return with_runtime('hush', function(err, result)
@@ -305,6 +310,7 @@ end
 function M.panic(callback)
   callback = callback or function() end
   eval_module.cancel_auto_eval('panic')
+  visual.clear_backgrounds()
 
   local session = runtime.instance()
   if not session then
@@ -916,7 +922,7 @@ function M.health()
   return health.check()
 end
 
---- Provision optional LSP and parser tooling.
+--- Provision optional LSP, parser and hidden-runtime helper dependencies.
 --
 -- Delegates to `strdl.bootstrap.run`. Downloading and building are opt-in and
 -- require confirmation; this function never installs anything implicitly.

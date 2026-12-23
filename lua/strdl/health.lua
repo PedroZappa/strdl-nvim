@@ -325,7 +325,7 @@ end
 ---@return table A report consumed by `check()` and the health-report module.
 ---@see strdl.health.check
 function M.report()
-  local cfg = config.get() or config.defaults()
+  local cfg = vim.tbl_deep_extend('force', config.defaults(), config.get() or {})
   local parser = ts.status()
   local session = runtime.instance()
   local session_status = session and session:status() or nil
@@ -333,7 +333,7 @@ function M.report()
   local helper_path = vim.fs.joinpath(plugin_root, 'runtime-helper', 'index.mjs')
   local helper_deps_missing = missing_helper_deps(plugin_root)
   local chromium = find_chromium()
-  local lsp_cmd = vim.deepcopy(cfg.lsp.cmd)
+  local lsp_cmd = vim.deepcopy((cfg.lsp or {}).cmd or config.defaults().lsp.cmd)
   if lsp_cmd[1] == 'strudel-lsp-server' then
     local bootstrapped = bootstrap.lsp_bin()
     if bootstrapped then
@@ -517,7 +517,7 @@ function M.check()
     vim_health.warn('npm is not on PATH; parser installation is unavailable')
   end
 
-  local lsp_command = table.concat(report.lsp.cmd, ' ')
+  local lsp_command = table.concat(report.lsp.cmd or {}, ' ')
   if report.lsp.executable then
     vim_health.ok('LSP command ' .. lsp_command .. ' found at ' .. report.lsp.executable
       .. ' (version ' .. health_value(report.lsp.version) .. ')')
@@ -528,11 +528,12 @@ function M.check()
   vim_health.info('LSP pin ' .. report.lsp.pin .. '; enable=' .. tostring(report.lsp.enable)
     .. '; clients=' .. tostring(report.lsp.status.client_count)
     .. '; diagnostics=' .. report.lsp.status.diagnostics)
-  local completion_cfg = config.get().lsp.completion
+  local cfg = config.get() or config.defaults()
+  local completion_cfg = (cfg.lsp or {}).completion or {}
   vim_health.info('Completion: autotrigger=' .. tostring(completion_cfg.autotrigger)
     .. '; identifier_trigger=' .. tostring(completion_cfg.identifier_trigger)
     .. ' (built-in omnifunc; no completion plugin required)')
-  local sample_maps = config.get().runtime.network.sample_maps
+  local sample_maps = ((cfg.runtime or {}).network or {}).sample_maps
   vim_health.info('Network sample maps: ' .. (sample_maps and 'enabled' or 'disabled')
     .. ' (startup-only runtime.network.sample_maps; '
     .. (sample_maps and 'raw.githubusercontent.com' or 'offline') .. ')')
@@ -669,6 +670,12 @@ function M.check()
     .. ' midi=' .. tostring(report.io.midi.enable)
     .. ' export=' .. table.concat(enabled_exports, ',')
     .. ' dir=' .. report.io.export.dir)
+  local bootstrap_plan = bootstrap.plan()
+  if not bootstrap_plan.lsp.installed or not bootstrap_plan.parser.installed
+    or not bootstrap_plan.helper.installed then
+    vim_health.info('One-step setup: run :StrdlBootstrap once to install any missing '
+      .. 'LSP, parser and helper dependencies after confirmation')
+  end
 end
 
 return M

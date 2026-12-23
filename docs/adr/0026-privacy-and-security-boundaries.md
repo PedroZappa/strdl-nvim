@@ -18,8 +18,10 @@ installs, local exports, workspace trust, and evaluation of buffer text.
 ## Decision
 
 - **Network:** the only outbound registry access is the explicit, confirmed
-  bootstrap (`npm install` for the pinned LSP and `npm pack` for the pinned
-  parser) and, when `runtime.network.sample_maps = true` (default), the seven
+  bootstrap (`npm install` for the pinned LSP, `npm pack` for the pinned parser,
+  and `npm ci --ignore-scripts --prefix runtime-helper` for optional helper
+  dependencies when the plugin directory is writable; ADR-0023/0056 amendments)
+  and, when `runtime.network.sample_maps = true` (default), the seven
   `raw.githubusercontent.com` sample-map URLs accepted by
   [ADR-0031](0031-network-sample-maps.md) and announced via a non-modal
   `sample_maps_network` log entry. The runtime helper serves its bundled page
@@ -30,12 +32,15 @@ installs, local exports, workspace trust, and evaluation of buffer text.
 - **Filesystem:** exports are confined to the configured export directory with
   path containment checks. Snippet and sample roots outside trusted directories
   require explicit per-session acceptance, and symlink escapes are rejected.
-  Parser and LSP artifacts are written only under `stdpath('data')/strdl`. No
-  project config file is executed as code.
+  Parser and LSP artifacts are written only under `stdpath('data')/strdl`;
+  confirmed helper dependencies may also write
+  `<plugin>/runtime-helper/node_modules`.
+  No project config file is executed as code.
 - **Consent:** `runtime.engine.autoplay_gesture = false` never simulates a
   gesture; `'prompt'` asks on first audio start. `:StrdlEnableAudio` /
   `strdl.grant_autoplay()` grants per session, and the helper enforces consent
-  independently. Health reports the state in all cases.
+  independently. The hidden page keeps one `AudioContext` suspended until the
+  helper's consent control resumes it. Health reports the state in all cases.
 - **Processes:** helper and Chromium are owned by the plugin, quit and
   `VimLeavePre` reap them, and `disconnect` never kills a user-attached helper.
 - **Commands:** bootstrap and parser installation pass argument arrays to

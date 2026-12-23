@@ -23,6 +23,11 @@ bypassing a browser policy and surprising a user during a set.
   `AUTOPLAY_CONSENT_REQUIRED` until the session is granted.
 - Health output reports one of `not granted`, `prompt configured`, or
   `granted`.
+- The hidden page holds one explicit `AudioContext` in `suspended` state from
+  startup (avoiding an upstream `@strudel/web@1.4.0` self-close of its shared
+  context). Only the helper's `consent { autoplay: true }` control calls
+  `initAudio`, which resumes that context; `strudelMirror.audioState()` exposes
+  the state for opt-in real checks.
 
 This supersedes the ambiguous default in earlier documentation; the retained
 "ask before simulating a gesture" lesson of

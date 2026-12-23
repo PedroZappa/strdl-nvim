@@ -26,7 +26,7 @@ function M.plan(plugin_root)
   return {
     plugin_root = root,
     helper_root = helper_root,
-    cmd = { 'npm', 'ci', '--prefix', helper_root },
+    cmd = { 'npm', 'ci', '--ignore-scripts', '--prefix', helper_root },
     manifest = manifest,
     installed = vim.fn.filereadable(manifest) == 1,
     prerequisites = {

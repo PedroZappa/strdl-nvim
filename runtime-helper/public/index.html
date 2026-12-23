@@ -33,14 +33,15 @@
     import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';
     import {
       FULL_WINDOW_HEIGHT, FULL_WINDOW_METHODS, FULL_WINDOW_WIDTH,
-      detectFullWindowMethods, extractFullWindowArgs, stripFullWindowCalls,
+      attachFullWindowAnalyser, detectFullWindowMethods, extractFullWindowArgs,
+      fullWindowCompositeKey, stripFullWindowCalls,
     } from './full-window-options.mjs';
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
     import { sortHapsByOnset } from './pianoroll-order.mjs';
-    import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
+    import { punchcardOptions, punchcardVisibleHaps, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
     import { pitchwheelOptions } from './pitchwheel-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
-import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
+    import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
     import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
     import { selectMiniLocation } from './mini-location.mjs';
@@ -252,8 +253,10 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       const dpr = Number(window.devicePixelRatio) || 1;
       const canvas = document.createElement('canvas');
       canvas.id = 'test-canvas';
-      canvas.width = Math.max(1, Math.floor(ANIMATE_WIDTH * dpr));
-      canvas.height = Math.max(1, Math.floor(ANIMATE_HEIGHT * dpr));
+      canvas.width = Math.min(INLINE_CANVAS_MAX_DIMENSION,
+        Math.max(1, Math.floor(ANIMATE_WIDTH * dpr)));
+      canvas.height = Math.min(INLINE_CANVAS_MAX_DIMENSION,
+        Math.max(1, Math.floor(ANIMATE_HEIGHT * dpr)));
       canvas.style = `position:absolute;left:-10000px;top:0;width:${ANIMATE_WIDTH}px;height:${ANIMATE_HEIGHT}px;pointer-events:none`;
       document.body.appendChild(canvas);
       const originalQuerySelector = document.querySelector;
@@ -326,8 +329,10 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       const dpr = Number(window.devicePixelRatio) || 1;
       const canvas = document.createElement('canvas');
       canvas.id = 'test-canvas';
-      canvas.width = Math.max(1, Math.floor(FULL_WINDOW_WIDTH * dpr));
-      canvas.height = Math.max(1, Math.floor(FULL_WINDOW_HEIGHT * dpr));
+      canvas.width = Math.min(INLINE_CANVAS_MAX_DIMENSION,
+        Math.max(1, Math.floor(FULL_WINDOW_WIDTH * dpr)));
+      canvas.height = Math.min(INLINE_CANVAS_MAX_DIMENSION,
+        Math.max(1, Math.floor(FULL_WINDOW_HEIGHT * dpr)));
       canvas.style = `position:absolute;left:-10000px;top:0;width:${FULL_WINDOW_WIDTH}px;height:${FULL_WINDOW_HEIGHT}px;pointer-events:none`;
       document.body.appendChild(canvas);
       const originalQuerySelector = document.querySelector;
@@ -387,7 +392,8 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         && typeof drawModule?.getPunchcardPainter === 'function') {
         const preset = method === 'wordfall'
           ? { vertical: 1, labels: 1, stroke: 0, fillActive: 1, active: 'white' } : {};
-        const visible = hideNegativeHaps(haps, options);
+        const visible = hideNegativeHaps(
+          punchcardVisibleHaps(pattern, haps, time), options);
         const painter = drawModule.getPunchcardPainter(punchcardOptions({ ...preset, ...options }));
         painter(ctx, time, visible, PUNCHCARD_TIMEFRAME);
       } else if (method === 'spiral' && typeof pattern?.spiral === 'function') {
@@ -626,7 +632,11 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         }
       };
       if (typeof web.initStrudel === 'function') {
-        repl = await web.initStrudel();
+        // Pass one explicit context to avoid upstream webaudioRepl closing its
+        // own shared context, but keep it suspended until consent is granted.
+        const audioContext = new AudioContext();
+        await audioContext.suspend();
+        repl = await web.initStrudel({ audioContext });
         globalThis.__strdlRepl = repl;
       }
       // The 1.4.0 REPL registers `_pianoroll` etc. on its own Pattern class,
@@ -1116,8 +1126,11 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                 if ((!widgetType || widgetType === '_punchcard')
                   && typeof drawModule.getPunchcardPainter === 'function') {
                   // The raw painter ignores hideNegative too; apply the same
-                  // wrapper-level onset filter as the piano-roll path.
-                  const punchHaps = hideNegativeHaps(widgetHaps, widgetOptionsForFrame);
+                  // wrapper-level onset filter as the piano-roll path, against
+                  // the continuous sliding window rather than integer cycles.
+                  const punchHaps = hideNegativeHaps(
+                    punchcardVisibleHaps(widgetPattern, widgetHaps, time),
+                    widgetOptionsForFrame);
                   if (punchHaps.length > 0) {
                     emitCanvasFrame('_punchcard', widgetKey, 500, widgetFrameHeight(punchHaps), (ctx) => {
                       // Drop the REPL tag: captured haps carry no tag, so a user
@@ -1242,15 +1255,33 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                   // Additive visuals never affect audio or evaluation.
                 }
               }
-              for (const method of fullWindowMethods) {
-                if (method === 'animate') {
-                  continue;
-                }
-                const options = fullWindowOptionsMap[method] || {};
+              const painterMethods = fullWindowMethods.filter((method) => method !== 'animate');
+              const widgetType = fullWindowCompositeKey(fullWindowMethods);
+              if (widgetType) {
+                const single = painterMethods.length === 1;
+                const options = single ? (fullWindowOptionsMap[widgetType] || {}) : {};
                 emitCanvasFrame(
-                  method, `${method}:background`,
+                  widgetType, `${widgetType}:background`,
                   FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT,
-                  (ctx) => paintFullWindow(method, ctx, options, cycle, time, haps, pattern),
+                  (ctx) => {
+                    ctx.clearRect(0, 0, FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT);
+                    for (const method of painterMethods) {
+                      const methodOptions = fullWindowOptionsMap[method] || {};
+                      if (single) {
+                        paintFullWindow(method, ctx, methodOptions, cycle, time, haps, pattern);
+                      } else {
+                        // Some pinned painters clear their own canvas; composite
+                        // each method on its own layer so none erases earlier ones.
+                        const layer = document.createElement('canvas');
+                        layer.width = FULL_WINDOW_WIDTH;
+                        layer.height = FULL_WINDOW_HEIGHT;
+                        const layerCtx = layer.getContext('2d');
+                        if (!layerCtx) continue;
+                        paintFullWindow(method, layerCtx, methodOptions, cycle, time, haps, pattern);
+                        ctx.drawImage(layer, 0, 0);
+                      }
+                    }
+                  },
                   options, 'background',
                 );
               }
@@ -1306,6 +1337,10 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             height: FULL_WINDOW_HEIGHT,
           };
         },
+        audioState() {
+          return typeof web.getAudioContext === 'function'
+            ? web.getAudioContext().state : 'unavailable';
+        },
         async evaluate(payload = {}) {
           const code = typeof payload.code === 'string' ? payload.code : '';
           const detectedFullWindow = detectFullWindowMethods(code);
@@ -1320,8 +1355,9 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           } else {
             teardownFullWindow();
           }
-          const visualCode = assignAnalyserIds(
-            stripAnimateCalls(stripFullWindowCalls(code)),
+          const visualCode = attachFullWindowAnalyser(
+            assignAnalyserIds(stripAnimateCalls(stripFullWindowCalls(code))),
+            code,
           );
           const evalCode = combinePatternLines(visualCode);
           globalThis.__strdlEvalCode = evalCode;
@@ -1395,6 +1431,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               ?? globalThis.__strdlRepl?.state?.evalError
               ?? editor?.repl?.state?.evalError;
             if (engineError) {
+              teardownFullWindow();
               const message = String(engineError?.message ?? engineError);
               this.repl.state.evalError = message;
               return { ok: false, eval_error: message };
@@ -1403,6 +1440,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             log('evaluated', meta.scope ?? 'buffer');
             return { ok: true, eval_error: null };
           } catch (error) {
+            teardownFullWindow();
             this.repl.state.evalError = error?.message ?? String(error);
             return { ok: false, eval_error: this.repl.state.evalError };
           }
@@ -1521,7 +1559,14 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             return { applied: false };
           }
           await web.initAudio({ ...audioConfig, ...options });
-          return { applied: true };
+          // Upstream initAudio never resumes a live context; consent is the
+          // only path that may move the hidden AudioContext to 'running'.
+          const context = typeof web.getAudioContext === 'function'
+            ? web.getAudioContext() : null;
+          if (context && context.state === 'suspended') {
+            await context.resume();
+          }
+          return { applied: true, state: context?.state ?? 'unavailable' };
         },
         async playAudioPreview(payload = {}) {
           if (typeof payload.data !== 'string' || payload.data.length === 0) {

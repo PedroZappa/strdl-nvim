@@ -877,6 +877,7 @@ local RESOURCES = {
 
 state = {
   enabled = false,
+  auto_open = true,
   width = 54,
   follow_cursor = true,
   section = DEFAULT_SECTION,
@@ -6664,18 +6665,19 @@ end
 
 --- Configure and enable or disable the sidebar.
 --
--- Shuts down any existing state, applies width, section, follow-cursor and
--- icon options, and when enabled registers `VimLeavePre` cleanup,
--- `StrdlStatusChanged` refresh/close, and trusted-pattern `BufWritePost`
--- refresh autocmds. A stop state closes the sidebar; other states refresh the
--- console panel.
----@param opts table|nil Options: `enable`, `width`, `default_section`,
---   `follow_cursor`, `icons`.
+-- Shuts down any existing state, applies width, section, follow-cursor,
+-- auto-open and icon options, and when enabled registers `VimLeavePre` cleanup,
+-- `StrdlStatusChanged` refresh/close, `FileType` auto-open, and trusted-pattern
+-- `BufWritePost` refresh autocmds. A stop state closes the sidebar; other states
+-- refresh the console panel.
+---@param opts table|nil Options: `enable`, `auto_open`, `width`,
+--   `default_section`, `follow_cursor`, `icons`.
 ---@return boolean The resulting enabled state.
 function M.setup(opts)
   M.shutdown()
   opts = type(opts) == 'table' and opts or {}
   state.enabled = opts.enable == true
+  state.auto_open = opts.auto_open ~= false
   state.width = type(opts.width) == 'number'
     and clamp_width(opts.width) or 54
   -- Follow-cursor is on by default; only an explicit false disables it.
@@ -6702,6 +6704,31 @@ function M.setup(opts)
           M.refresh()
         end
       end,
+    })
+    -- Open the sidebar when a normal Strudel buffer receives its filetype,
+    -- without taking focus. Deferred to keep FileType handlers re-entrant-safe.
+    local filetype = (config.get() or config.defaults()).filetype or 'strudel'
+    local filetype_pattern = filetype == 'strudel' and 'strudel,strdl' or filetype
+    local auto_open_pending = false
+    vim.api.nvim_create_autocmd('FileType', {
+      group = state.augroup,
+      pattern = filetype_pattern,
+      callback = function(args)
+        if not state.auto_open or auto_open_pending or M.is_open()
+          or vim.bo[args.buf].buftype ~= '' then
+          return
+        end
+        auto_open_pending = true
+        vim.schedule(function()
+          auto_open_pending = false
+          if state.auto_open and not M.is_open()
+            and vim.api.nvim_buf_is_valid(args.buf)
+            and vim.api.nvim_get_current_buf() == args.buf then
+            M.open()
+          end
+        end)
+      end,
+      desc = 'strdl.nvim open sidebar for Strudel buffers',
     })
     -- Local git and diagnostic markers are derived from current file state;
     -- re-read them after a save so the patterns tree stays current.

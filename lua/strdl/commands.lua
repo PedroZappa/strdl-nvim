@@ -462,13 +462,13 @@ function M.setup(api)
     api.health()
   end, { nargs = 0, desc = 'Run :checkhealth strdl' })
 
-  --- Provision pinned LSP and parser tooling into the data directory.
+  --- Provision missing pinned LSP, parser and helper dependencies in one step.
   --
   -- Installation is opt-in and requires confirmation inside the API.
   ---@note Proxies `api.bootstrap()` with no arguments.
   define('StrdlBootstrap', function()
     api.bootstrap()
-  end, { nargs = 0, desc = 'Install pinned Strudel LSP and parser into the Neovim data directory' })
+  end, { nargs = 0, desc = 'Install missing pinned Strudel LSP, parser and helper dependencies' })
 
   --- Install hidden-runtime helper npm dependencies after confirmation.
   ---

@@ -74,7 +74,7 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
 | Neovim | 0.11+ with built-in `vim.lsp` |
 | Tree-sitter runtime | ABI 15 |
 | LSP server | `strudel-lsp-server@1.7.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
-| Parser | `tree-sitter-strudel@2.2.1` (language `strudel`, scope `source.strdl`) |
+| Parser | `tree-sitter-strudel@2.2.1` (language `strudel`, scope `source.strdl`); `:StrdlBootstrap` also needs the `tree-sitter` CLI `>= 0.25` and `tar` |
 | Runtime/visuals (optional) | Local Node helper and headless CDP-capable Chromium on `PATH` (or `runtime.engine.chromium`); inline visuals need Neovim 0.13+ `vim.ui.img` and a Kitty-protocol terminal (Ghostty + tmux verified; in tmux `allow-passthrough on` is required); no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
 | Platforms | Linux and macOS first; Windows later / best-effort |
@@ -111,18 +111,18 @@ use({
 Manually: clone onto `runtimepath` and call
 `require('strdl').setup({ config_version = 1 })`.
 
-Install the language server with `:StrdlBootstrap` (asks for confirmation and
-uses the network) or `npm install --global strudel-lsp-server@1.7.0`.
+**One-step setup:** run `:StrdlBootstrap` once in Neovim. It asks for
+confirmation (showing every command and target) and installs whatever is
+missing: `strudel-lsp-server@1.7.0` into `stdpath('data')/strdl/npm`,
+`tree-sitter-strudel@2.2.1`, and the hidden-runtime helper dependencies
+(`playwright-core@1.65.1`) into `runtime-helper/node_modules`. The `build` /
+`run` recipe above pre-installs helper dependencies at package-manager time, so
+`:StrdlBootstrap` then only handles LSP/parser. If the plugin directory is
+read-only, helper dependencies are skipped with a warning and
+`:StrdlInstallRuntime` remains available as a helper-only command.
 
-**Before using audio, `:StrdlGo`, or inline visuals, run `:StrdlInstallRuntime`
-once in Neovim** unless the `build` /`run` step above already installed the
-helper dependencies. It asks for confirmation, runs `npm ci --prefix
-runtime-helper` in the plugin directory, and verifies `playwright-core`.
-Editing, LSP, and the sidebar work without it. For manual installs, run
-`:helptags doc` (or `make docs-tags`) so `:help strdl` resolves.
-
-Parser setup, helper assets, source checkouts, and the full first-time flow
-are in the
+For manual installs, run `:helptags doc` (or `make docs-tags`) so `:help strdl`
+resolves. Full options, offline installs, and source checkouts are in the
 [User Manual](docs/USER_MANUAL.md#3-installation-and-first-time-setup) and
 [Development and testing](docs/DEVELOPMENT.md).
 
@@ -133,10 +133,11 @@ are in the
    and a Kitty-protocol terminal (with `allow-passthrough on` in tmux). On
    Neovim 0.11/0.12 or a non-Kitty terminal there is one notice and zero
    visuals — no text fallback; audio is unaffected.
-2. **Install tooling:** add the plugin with the `build` recipe above, or run
-   `:StrdlInstallRuntime` once. On a fresh machine run `:StrdlBootstrap` to
-   install the pinned LSP and parser. Both ask for confirmation and need network
-   access.
+2. **Install tooling:** add the plugin with the `build` recipe above (optional
+   pre-install of helper deps), then run `:StrdlBootstrap` once on a fresh
+   machine to install any missing LSP, parser and helper dependencies. It asks
+   for confirmation and needs network access plus the `tree-sitter` CLI and
+   `tar` for parser builds.
 3. **Verify:** run `:checkhealth strdl` and clear any WARN lines before
    starting the runtime.
 4. **First sound:** open a `.strudel` file and run `:StrdlGo` (or `<leader>sg`),
@@ -164,8 +165,8 @@ exhaustive reference.
 | No audio after `:StrdlStart` | `:StrdlEnableAudio` grants consent for this session; if still silent after granting, `:StrdlQuit` then `:StrdlStart` restarts Chromium without the browser-level mute flag |
 | `s("bd")` is silent, synth patterns work | Sample maps load over the network; check connectivity to `raw.githubusercontent.com` and look for `sample_maps_network` / `sample_map_unavailable` in `:StrdlLogs`. Set `runtime.network.sample_maps = false` for offline use (synth sounds still work) |
 | No inline image but audio works | Check `:StrdlVisual on`, `vim.ui.img` (Neovim 0.13+), Kitty graphics, and tmux `allow-passthrough on`; see `:checkhealth strdl` and [`:help strdl-visual`](doc/strdl.txt) |
-| Helper or Chromium missing | Run `:StrdlInstallRuntime`, make Chromium available on `PATH` or set `runtime.engine.chromium`, then re-run `:checkhealth strdl` |
-| LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.7.0` / `2.2.1` |
+| Helper or Chromium missing | Run `:StrdlBootstrap` (or helper-only `:StrdlInstallRuntime`), make Chromium available on `PATH` or set `runtime.engine.chromium`, then re-run `:checkhealth strdl` |
+| LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.7.0` / `2.2.1`. Avoid hardcoding older `lsp.pin` / `parser.pin` values in your config — omit them to use the current pins |
 | Completion does not trigger while typing | Built-in identifier completion triggers on prefixes of 2+ chars (`lsp.completion.identifier_trigger = true` by default); `<C-x><C-o>` invokes omnifunc manually, `<C-s>` signature help; check `:checkhealth strdl` for competing engines or an overridden `omnifunc` |
 | False `syntax-error` / `unknown-global` on valid code | Known `tree-sitter-strdl@2.2.1` and LSP catalog gaps (R-117): curated defaults downgrade catalog noise to hints and filter exact parser-gap tokens; silence further via `lsp.settings.strudelLsp.diagnostics.severity` or `:StrdlDiagnostics mute` |
 

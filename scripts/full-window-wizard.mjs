@@ -109,7 +109,7 @@ export const CASES = Object.freeze([
       'Confirm the deterministic specs and real full-window check pass',
       'confirm no browser window, install or network fetch is triggered by the wizard',
     ],
-    check: '1026+ gate checks and all nine real full-window methods pass',
+    check: 'deterministic gate and all real full-window methods pass',
     launch: 'shell',
     command: 'NO_COLOR=1 make verify && make real-full-window && make real-engine-hydra',
     shell_commands: ['NO_COLOR=1 make verify && make real-full-window && make real-engine-hydra'],
@@ -194,9 +194,10 @@ export const CASES = Object.freeze([
   {
     id: 'FW014-hydra-background', tier: 'T4', step: 3, complexity: 14,
     title: 'Hydra full-window background keeps working',
-    lines: ['osc(10, 0.1, 1.2).out(o0)'],
+    lines: ['await initHydra({ detectAudio: false });', 'osc(10, 0.1, 1.2).out(o0)'],
     steps: [
       'In the generated dev session, run :StrdlVisual on and :StrdlGo',
+      'Confirm the initHydra line installs upstream osc/o0 globals locally',
       'Select the background presentation with :StrdlVisual hydra background',
       'Confirm a window-sized Hydra frame renders behind the code text and changes over time',
       'Confirm q or :StrdlVisual off clears it without touching buffer text',
@@ -374,17 +375,17 @@ function usage() {
     'Usage: node scripts/full-window-wizard.mjs [options]',
     '',
     'Progressive human checks of full-window visual presentation (ADR-0068). T1 is',
-    'the deterministic baseline, T2 identifier prefixes, T3 exclusions, T4',
-    'lifecycle, and STRESS rapid mixed typing. Confirm :checkhealth strdl and a',
-    'published LSP before --run. Opt-in only: never part of tests/run.sh,',
-    'make check, make verify or CI.',
+    'the deterministic baseline, T2 piano and grid, T3 analyser and animate, T4',
+    'composition and Hydra, T5 lifecycle, and STRESS rapid mixed typing. Confirm',
+    ':checkhealth strdl and a published LSP before --run. Opt-in only: never part',
+    'of tests/run.sh, make check, make verify or CI.',
     '',
     '  --run               interactive wizard (default action with no flags)',
     '  --list              list cases grouped by tier',
     '  --no-launch         record responses without launching a case',
     '  --resume            skip cases already passed in the latest result log',
     '  --only <id>         restrict by case id (substring); comma-separate ids',
-    '  --tier <id>         restrict to one tier (T1..T4 or STRESS)',
+    '  --tier <id>         restrict to one tier (T1..T5 or STRESS)',
     '  --results <path>    result JSONL path (default: timestamped local file)',
     '  -h, --help          show this help',
     '',
@@ -578,7 +579,10 @@ async function wizard(options) {
         }
         if (answer === 'n' || answer === 'note') {
           const note = await prompt.question(magenta('  note: '));
-          append_result(resultsFile, { case_id: testCase.id, status: 'note', note });
+          append_result(resultsFile, {
+            case_id: testCase.id, status: 'note', note,
+            title: testCase.title, tier: testCase.tier,
+          });
           totals.note += 1;
           continue;
         }

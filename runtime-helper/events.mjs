@@ -100,7 +100,13 @@ export const INLINE_IMAGE_LIMITS = Object.freeze({
  * @returns {void} No value; the event is delivered through `emit`.
  */
 export function emitLog(emit, session, level, message, data = null) {
-  emit(event('log', { level, message, data, session }));
+  const text = typeof message === 'string' ? message : String(message ?? '');
+  emit(event('log', {
+    level,
+    message: truncateLogMessage(text),
+    data,
+    session,
+  }));
 }
 
 /**

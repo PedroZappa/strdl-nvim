@@ -172,6 +172,50 @@ test.run('checkhealth emits complete status', function()
   test.ok(joined:find('layouts=%[float%]', 1, false) ~= nil, 'layout capability values reported')
 end)
 
+test.run('checkhealth survives an uninstalled config without throwing', function()
+  local config = require('strdl.config')
+  local original_get = config.get
+  local messages = {}
+  local original_health = vim.health
+  config.get = function() return nil end
+  vim.health = {
+    start = function(name) messages[#messages + 1] = 'start:' .. name end,
+    ok = function(message) messages[#messages + 1] = 'ok:' .. message end,
+    warn = function(message) messages[#messages + 1] = 'warn:' .. message end,
+    error = function(message) messages[#messages + 1] = 'error:' .. message end,
+    info = function(message) messages[#messages + 1] = 'info:' .. message end,
+  }
+  local ok, err = pcall(health.check)
+  vim.health = original_health
+  config.get = original_get
+  test.ok(ok, 'health.check does not throw with nil config: ' .. tostring(err))
+  test.ok(table.concat(messages, '\n'):find('Completion: autotrigger=', 1, true) ~= nil,
+    'health still reports defaults')
+end)
+
+test.run('checkhealth survives an invalid config with missing lsp/network sections', function()
+  local config = require('strdl.config')
+  local original_get = config.get
+  local messages = {}
+  local original_health = vim.health
+  config.get = function()
+    return { config_version = 1, lsp = {}, runtime = {} }
+  end
+  vim.health = {
+    start = function(name) messages[#messages + 1] = 'start:' .. name end,
+    ok = function(message) messages[#messages + 1] = 'ok:' .. message end,
+    warn = function(message) messages[#messages + 1] = 'warn:' .. message end,
+    error = function(message) messages[#messages + 1] = 'error:' .. message end,
+    info = function(message) messages[#messages + 1] = 'info:' .. message end,
+  }
+  local ok, err = pcall(health.check)
+  vim.health = original_health
+  config.get = original_get
+  test.ok(ok, 'health.check does not throw on invalid config: ' .. tostring(err))
+  test.ok(table.concat(messages, '\n'):find('Completion: autotrigger=', 1, true) ~= nil,
+    'completion status still reported')
+end)
+
 test.run('health flags version mismatches with recovery guidance', function()
   local original_report = health.report
   rawset(health, 'report', function()

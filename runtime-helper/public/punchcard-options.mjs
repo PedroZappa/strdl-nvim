@@ -12,6 +12,21 @@
  */
 
 /**
+ * Minimal pattern interface needed to query visible haps.
+ *
+ * @typedef {object} PunchcardPattern
+ * @property {(from: number, to: number) => any[]} [queryArc] - Query haps in
+ *   an absolute cycle range.
+ */
+
+/**
+ * One computed punchcard hap with a tag or onset check.
+ *
+ * @typedef {object} PunchcardHap
+ * @property {() => boolean} [hasOnset] - Whether the hap starts in its span.
+ */
+
+/**
  * Loose option table accepted by `_punchcard`; all values are forwarded as-is.
  *
  * @typedef {Record<string, unknown>} PunchcardOptions
@@ -65,4 +80,37 @@ export function punchcardOptions(options = {}) {
     ? options : {};
   const { id: _tag, ...rest } = source;
   return { fold: PUNCHCARD_DEFAULTS.fold, ...rest };
+}
+
+/**
+ * Select visible haps for one continuous, sliding punchcard frame.
+ *
+ * The pinned REPL painter scrolls notes one by one using the continuous
+ * scheduler time. Querying a window snapped to integer cycles would make a
+ * whole cycle's notes pop in at once and leave empty space between rollovers,
+ * so this queries one extra cycle behind `[time - 2, time + 2]` on the active
+ * pattern. Onset haps are kept, and a hap whose onset is before `time - 2`
+ * survives while its clipped end still overlaps that left edge, so it slides
+ * off pixel by pixel instead of flickering out as a whole note. When no
+ * pattern can be queried, `fallbackHaps` is filtered to onsets instead.
+ *
+ * @param {PunchcardPattern|null|undefined} pattern - Active Strudel pattern.
+ * @param {any} fallbackHaps - Haps to use when the pattern cannot be queried.
+ * @param {number} time - Continuous cycle time from the scheduler.
+ * @returns {PunchcardHap[]} Visible onset and sliding-off haps.
+ */
+export function punchcardVisibleHaps(pattern, fallbackHaps, time) {
+  const leftEdge = time + PUNCHCARD_TIMEFRAME[0];
+  const source = typeof pattern?.queryArc === 'function' && Number.isFinite(time)
+    ? pattern.queryArc(leftEdge - 1, time + PUNCHCARD_TIMEFRAME[1])
+    : fallbackHaps;
+  if (!Array.isArray(source)) return [];
+  return source.filter((hap) => {
+    if (!hap || typeof hap !== 'object') return false;
+    if (typeof hap.hasOnset !== 'function' || hap.hasOnset()) return true;
+    const begin = Number(hap.whole?.begin?.valueOf?.() ?? hap.part?.begin?.valueOf?.());
+    const end = Number(hap.endClipped?.valueOf?.() ?? hap.part?.end?.valueOf?.());
+    return Number.isFinite(begin) && Number.isFinite(end)
+      && begin < leftEdge && end >= leftEdge;
+  });
 }

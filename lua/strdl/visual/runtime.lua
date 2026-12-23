@@ -18,6 +18,11 @@ local STOP_STATES = { stopped = true, disconnected = true, absent = true, error 
 local HYDRA_SOURCE = 'hydra'
 local HYDRA_INLINE_KEY = 'hydra:0'
 local HYDRA_BACKGROUND_KEY = 'hydra:background'
+local ANIMATE_BACKGROUND_KEY = 'animate:background'
+-- Hydra and animate are base background layers; full-window draw frames
+-- overlay them so all can run together without clearing each other on polls.
+local BASE_BACKGROUND_ZINDEX = -10
+local DRAW_BACKGROUND_ZINDEX = -9
 
 local state = {
   enabled = false,
@@ -73,12 +78,56 @@ local function clear()
   end
 end
 
+--- Clear cached full-window background placements for one buffer.
+---
+--- `keep_key` preserves the frame about to be replaced. When `keep_base` is
+--- true, the base `hydra:background` and `animate:background` placements
+--- survive so draw overlays can coexist with them; otherwise all backgrounds
+--- are removed (stop/panic).
+---@param bufnr bufnr Buffer owning the placements.
+---@param keep_key string|nil Background key to preserve, if any.
+---@param keep_base boolean|nil Whether to preserve the base background layers.
+---@private
+---@return nil Nothing; deletes renderer placements and cached state.
+local function clear_backgrounds(bufnr, keep_key, keep_base)
+  local active = state.image_active[bufnr]
+  if type(active) ~= 'table'
+    or not state.image_renderer
+    or type(state.image_renderer.clear) ~= 'function' then
+    return
+  end
+  for key in pairs(active) do
+    if key ~= keep_key and key:match(':background$')
+      and not (keep_base and (key == HYDRA_BACKGROUND_KEY
+        or key == ANIMATE_BACKGROUND_KEY)) then
+      pcall(state.image_renderer.clear, bufnr, key)
+      active[key] = nil
+      state.image_paths[key] = nil
+      state.image_params[key] = nil
+    end
+  end
+end
+
 --- Clear rendered images and reset tracked visual state.
 ---@return boolean Always true.
 ---@note Side effect: clears renderer placements and widget state.
 ---@see strdl.visual.runtime.clear
 function M.clear_images()
   clear()
+  return true
+end
+
+--- Clear all cached full-window background placements.
+---
+--- Called on stop, pause, hush and panic, which keep the runtime session
+--- `ready` and therefore never emit a `stopped` status change to `clear()`.
+--- Inline widget placements are left intact.
+---@return boolean Always true.
+---@note Side effect: deletes renderer background placements and cached state.
+function M.clear_backgrounds()
+  for bufnr in pairs(state.image_active) do
+    clear_backgrounds(bufnr, nil)
+  end
   return true
 end
 
@@ -260,6 +309,7 @@ local function render_hydra(params)
     widget_type = HYDRA_SOURCE,
     widget_key = key,
     presentation = state.presentation,
+    zindex = BASE_BACKGROUND_ZINDEX,
   })
   state.image_paths[key] = params.path
   state.image_params[key] = vim.deepcopy(params)
@@ -289,6 +339,9 @@ local function render_full_window(params)
     return nil
   end
   local key = tostring(params.widget_type or 'background') .. ':background'
+  clear_backgrounds(bufnr, key, true)
+  local zindex = key == ANIMATE_BACKGROUND_KEY
+    and BASE_BACKGROUND_ZINDEX or DRAW_BACKGROUND_ZINDEX
   local ok = state.image_renderer.render(bufnr, 0, {
     path = params.path,
     pixel_width = params.width,
@@ -298,6 +351,7 @@ local function render_full_window(params)
     widget_type = params.widget_type,
     widget_key = key,
     presentation = 'background',
+    zindex = zindex,
   })
   state.image_paths[key] = params.path
   state.image_params[key] = vim.deepcopy(params)

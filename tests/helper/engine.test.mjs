@@ -521,12 +521,12 @@ export default [
         'pianoroll haps are shifted into the current cycle');
       assert.ok(html.includes('time: rollTime, haps: rollHaps'),
         'pianoroll painter receives the relative clock and haps');
-      assert.ok(html.includes("import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';"),
-        'punchcard imports the pure option helper');
+      assert.ok(html.includes("import { punchcardOptions, punchcardVisibleHaps, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';"),
+        'punchcard imports the pure option and sliding-window helpers');
       assert.ok(html.includes('drawModule.getPunchcardPainter(punchcardOptions(widgetOptionsForFrame))'),
         'punchcard drops the tag filter before creating the painter');
-      assert.ok(html.includes('hideNegativeHaps(widgetHaps, widgetOptionsForFrame)'),
-        'punchcard applies the wrapper-level hideNegative filter to captured haps');
+      assert.match(html, /hideNegativeHaps\(\s*punchcardVisibleHaps\(widgetPattern, widgetHaps, time\),\s*widgetOptionsForFrame\)/,
+        'punchcard applies the wrapper-level hideNegative filter to sliding-window haps');
       assert.ok(html.includes('const smearCanvases = new Map()'),
         'smear keeps a persistent canvas per widget');
       assert.ok(html.includes('smear: Number(options.smear) || 0'),
@@ -567,7 +567,7 @@ export default [
         'animate parses and clamps the smear option');
       assert.ok(html.includes('pattern.animate({') && html.includes('smear,'),
         'animate forwards the bounded smear and callback to upstream');
-      assert.ok(html.includes("assignAnalyserIds(\n            stripAnimateCalls(stripFullWindowCalls(code)),\n          )"),
+      assert.ok(html.includes('assignAnalyserIds(stripAnimateCalls(stripFullWindowCalls(code)))'),
         'animate markers are removed before Strudel evaluation');
       assert.ok(html.includes("if (/_animate\\s*\\(/.test(code))"),
         'animate installation is gated by the marker');
@@ -614,6 +614,22 @@ export default [
       assert.ok(html.includes("const ANALYSER_METHODS = ['_scope', '_spectrum'];")
         && html.includes('ANALYSER_METHODS.includes(call.name)'),
       'each analyser widget is captured up to its own call site');
+      assert.ok(html.includes('const audioContext = new AudioContext();')
+        && html.includes('await audioContext.suspend();')
+        && html.includes('web.initStrudel({ audioContext })'),
+        'initStrudel receives one explicit suspended context so it stays silent before consent');
+      assert.ok(html.includes("if (context && context.state === 'suspended') {\n            await context.resume();"),
+        'consent is the only path that resumes the hidden AudioContext');
+      assert.ok(html.includes('audioState() {'),
+        'the hidden mirror exposes AudioContext state for real-engine diagnostics');
+      assert.ok(html.includes('punchcardVisibleHaps(pattern, haps, time)'),
+        'full-window punchcard and wordfall use the continuous sliding window');
+      assert.ok(html.includes('punchcardVisibleHaps(widgetPattern, widgetHaps, time)'),
+        'inline punchcard and wordfall use the continuous sliding window');
+      assert.ok(html.includes('attachFullWindowAnalyser('),
+        'full-window analyser methods attach to the code line, past comments');
+      assert.ok(html.includes('fullWindowCompositeKey(fullWindowMethods)'),
+        'multiple full-window methods composite into one background placement');
     },
   },
   {
