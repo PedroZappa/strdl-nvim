@@ -332,6 +332,9 @@ export async function attachPageEvents(page, emit, session = 'default', options 
           }
           params.source = detail.source;
         }
+        if (detail?.presentation === 'background') {
+          params.presentation = 'background';
+        }
         const current = imageState.now();
         const previous = imageState.last_at.get(name);
         if (previous !== undefined && Number.isFinite(previous)

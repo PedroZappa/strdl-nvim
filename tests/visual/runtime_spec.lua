@@ -154,6 +154,31 @@ test.run('hydra background frames render without a widget anchor', function()
   runtime_visual.shutdown()
 end)
 
+--- Underscoreless full-window draw frames render without a widget anchor.
+test.run('full-window background frames render without a widget anchor', function()
+  local session = fake_session()
+  local calls = {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'vim.ui.img', image_renderer = renderer(calls),
+  })
+  local bufnr = scratch({ 'note("c4 e4").pianoroll({ cycles: 2 })' })
+  vim.api.nvim_set_current_buf(bufnr)
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = 'pianoroll',
+    widget_key = 'pianoroll:background', presentation = 'background',
+    path = '/tmp/strdl-full.png', seq = 7, width = 960, height = 540,
+  } })
+  test.eq(#calls, 1, 'full-window background frame rendered')
+  test.eq(calls[1].opts.presentation, 'background', 'background presentation forwarded')
+  test.eq(calls[1].opts.widget_key, 'pianoroll:background', 'method-specific cache key used')
+  test.eq(calls[1].opts.pixel_width, 960, 'width forwarded')
+  test.eq(calls[1].opts.pixel_height, 540, 'height forwarded')
+  test.eq(calls[1].opts.seq, 7, 'sequence forwarded')
+  test.eq(extmark_count(bufnr), 0, 'no source extmark was added')
+  runtime_visual.shutdown()
+end)
+
 --- Duplicate graphic methods render once at every recorded source row.
 test.run('duplicate graphic methods render at every source row', function()
   local session = fake_session()

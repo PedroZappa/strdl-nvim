@@ -31,6 +31,10 @@
     import { combinePatternLines, declarationPreamble } from './pattern-combiner.mjs';
     import { analyserSilent } from './analyser-silence.mjs';
     import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';
+    import {
+      FULL_WINDOW_HEIGHT, FULL_WINDOW_METHODS, FULL_WINDOW_WIDTH,
+      detectFullWindowMethods, extractFullWindowArgs, stripFullWindowCalls,
+    } from './full-window-options.mjs';
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
     import { sortHapsByOnset } from './pianoroll-order.mjs';
     import { punchcardOptions, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
@@ -207,6 +211,38 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
       }
     }
 
+    const parseNoteName = (text) => {
+      const match = /^([a-gA-G])([#b]?)(-?\d+)$/.exec(String(text));
+      if (!match) {
+        return null;
+      }
+      const semis = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+      return (Number(match[3]) + 1) * 12 + semis[match[1].toLowerCase()]
+        + (match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0);
+    };
+    const animateBarCallback = (ctx, shape, hap) => {
+      const value = hap && hap.value;
+      if (!value || typeof value !== 'object') {
+        return;
+      }
+      const midi = typeof value.note === 'number' ? value.note
+        : typeof value.note === 'string' ? parseNoteName(value.note)
+          : typeof value.n === 'number' ? 48 + value.n
+            : typeof value.freq === 'number'
+              ? 69 + 12 * Math.log2(value.freq / 440) : null;
+      const norm = midi === null ? 0.5 : Math.max(0, Math.min(1, (midi - 36) / 48));
+      const height = ctx.canvas.height;
+      const bar_height = Math.max(2, height / 3);
+      const bar_width = Math.max(2, Number(shape.w) || 12);
+      const start = hap.whole && typeof hap.whole.begin === 'number'
+        ? hap.whole.begin : 0;
+      const x_pos = Number.isFinite(shape.x) ? shape.x
+        : ((start % 1 + 1) % 1) * (ctx.canvas.width - bar_width);
+      ctx.fillStyle = typeof value.color === 'string' ? value.color : '#75baff';
+      ctx.fillRect(x_pos, (1 - norm) * (height - bar_height),
+        bar_width, bar_height);
+    };
+
     function installAnimate(pattern, code) {
       teardownAnimate();
       if (!pattern || typeof pattern.animate !== 'function') {
@@ -233,41 +269,9 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
           return 1;
         };
         window.cancelAnimationFrame = () => {};
-        // Upstream Pattern.animate paints rect/ellipse geometry haps; map plain
-        // note haps to bars via its documented callback so `_animate` renders
-        // changing frames for ordinary patterns too.
-        const parse_note = (text) => {
-          const match = /^([a-gA-G])([#b]?)(-?\d+)$/.exec(String(text));
-          if (!match) {
-            return null;
-          }
-          const semis = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
-          return (Number(match[3]) + 1) * 12 + semis[match[1].toLowerCase()]
-            + (match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0);
-        };
         pattern.animate({
           smear,
-          callback: (ctx, shape, hap) => {
-            const value = hap && hap.value;
-            if (!value || typeof value !== 'object') {
-              return;
-            }
-            const midi = typeof value.note === 'number' ? value.note
-              : typeof value.note === 'string' ? parse_note(value.note)
-                : typeof value.n === 'number' ? 48 + value.n
-                  : typeof value.freq === 'number'
-                    ? 69 + 12 * Math.log2(value.freq / 440) : null;
-            const norm = midi === null ? 0.5 : Math.max(0, Math.min(1, (midi - 36) / 48));
-            const bar_height = Math.max(2, canvas.height / 3);
-            const bar_width = Math.max(2, Number(shape.w) || 12);
-            const start = hap.whole && typeof hap.whole.begin === 'number'
-              ? hap.whole.begin : 0;
-            const x_pos = Number.isFinite(shape.x) ? shape.x
-              : ((start % 1 + 1) % 1) * (canvas.width - bar_width);
-            ctx.fillStyle = typeof value.color === 'string' ? value.color : '#75baff';
-            ctx.fillRect(x_pos, (1 - norm) * (canvas.height - bar_height),
-              bar_width, bar_height);
-          },
+          callback: animateBarCallback,
         });
       } catch {
         captured = null;
@@ -282,6 +286,167 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         animateHook = captured;
       } else if (canvas.parentNode) {
         canvas.parentNode.removeChild(canvas);
+      }
+    }
+
+    // Underscoreless full-window draw methods: stripped before evaluation so
+    // upstream never starts its own #test-canvas/rAF loop; pinned painters are
+    // driven on a bounded hidden canvas by the helper poll and emitted as
+    // background-presentation visual_image frames (ADR-0068).
+    let fullWindowMethods = [];
+    let fullWindowOptionsMap = {};
+    // Module-scope references shared with paintFullWindow(); assigned inside
+    // the async startup try block below.
+    let drawModule = null;
+    let webApi = null;
+    let fullWindowAnimateHook = null;
+    let fullWindowAnimateCanvas = null;
+
+    function teardownFullWindowAnimate() {
+      fullWindowAnimateHook = null;
+      if (fullWindowAnimateCanvas) {
+        if (fullWindowAnimateCanvas.parentNode) {
+          fullWindowAnimateCanvas.parentNode.removeChild(fullWindowAnimateCanvas);
+        }
+        fullWindowAnimateCanvas = null;
+      }
+    }
+
+    function teardownFullWindow() {
+      fullWindowMethods = [];
+      fullWindowOptionsMap = {};
+      teardownFullWindowAnimate();
+    }
+
+    function installFullWindowAnimate(pattern, options = {}) {
+      teardownFullWindowAnimate();
+      if (!pattern || typeof pattern.animate !== 'function') {
+        return;
+      }
+      const dpr = Number(window.devicePixelRatio) || 1;
+      const canvas = document.createElement('canvas');
+      canvas.id = 'test-canvas';
+      canvas.width = Math.max(1, Math.floor(FULL_WINDOW_WIDTH * dpr));
+      canvas.height = Math.max(1, Math.floor(FULL_WINDOW_HEIGHT * dpr));
+      canvas.style = `position:absolute;left:-10000px;top:0;width:${FULL_WINDOW_WIDTH}px;height:${FULL_WINDOW_HEIGHT}px;pointer-events:none`;
+      document.body.appendChild(canvas);
+      const originalQuerySelector = document.querySelector;
+      const originalRaf = window.requestAnimationFrame;
+      const originalCaf = window.cancelAnimationFrame;
+      const originalFrame = window.frame;
+      let captured = null;
+      try {
+        document.querySelector = (selector) =>
+          (selector === '#test-canvas' ? canvas : originalQuerySelector.call(document, selector));
+        window.requestAnimationFrame = (callback) => {
+          captured = callback;
+          return 1;
+        };
+        window.cancelAnimationFrame = () => {};
+        const smear = Number(options.smear);
+        pattern.animate({
+          smear: Number.isFinite(smear) ? Math.min(1, Math.max(0, smear)) : 0.5,
+          callback: animateBarCallback,
+        });
+      } catch {
+        captured = null;
+      } finally {
+        document.querySelector = originalQuerySelector;
+        window.requestAnimationFrame = originalRaf;
+        window.cancelAnimationFrame = originalCaf;
+        window.frame = originalFrame;
+      }
+      if (typeof captured === 'function') {
+        fullWindowAnimateCanvas = canvas;
+        fullWindowAnimateHook = captured;
+      } else if (canvas.parentNode) {
+        canvas.parentNode.removeChild(canvas);
+      }
+    }
+
+    function paintFullWindow(method, ctx, options, cycle, time, haps, pattern) {
+      try {
+      const width = ctx.canvas.width;
+      const height = ctx.canvas.height;
+      if (method === 'pianoroll' && typeof drawModule?.__pianoroll === 'function') {
+        const rollWindow = pianorollWindow(options);
+        const sourceHaps = pattern && typeof pattern.queryArc === 'function'
+          ? pattern.queryArc(time + rollWindow.lookbehind, time + rollWindow.lookahead) || []
+          : haps;
+        const visible = hideNegativeHaps(sourceHaps, options);
+        const rollCycle = Math.floor(time);
+        const rollHaps = sortHapsByOnset(visible).map((hap) => hap.withSpan(
+          (span) => span.withTime((t) => t.sub(rollCycle)),
+        ));
+        const { id: _tag, ...painterOptions } = options;
+        drawModule.__pianoroll({
+          cycles: 4, playhead: 0.5, fold: 1,
+          ...painterOptions, time: time - rollCycle, haps: rollHaps, ctx,
+        });
+      } else if ((method === 'punchcard' || method === 'wordfall')
+        && typeof drawModule?.getPunchcardPainter === 'function') {
+        const preset = method === 'wordfall'
+          ? { vertical: 1, labels: 1, stroke: 0, fillActive: 1, active: 'white' } : {};
+        const visible = hideNegativeHaps(haps, options);
+        const painter = drawModule.getPunchcardPainter(punchcardOptions({ ...preset, ...options }));
+        painter(ctx, time, visible, PUNCHCARD_TIMEFRAME);
+      } else if (method === 'spiral' && typeof pattern?.spiral === 'function') {
+        const painters = [];
+        pattern.spiral(spiralOptions(options)).queryArc(0, 0, { painters });
+        const painter = painters[painters.length - 1];
+        if (painter) {
+          painter(ctx, time, haps, [-2, 2]);
+        }
+      } else if (method === 'pitchwheel' && typeof drawModule?.pitchwheel === 'function') {
+        const active = haps.filter((hap) => typeof hap.isActive === 'function'
+          ? hap.isActive(time) : false);
+        drawModule.pitchwheel({ ...pitchwheelOptions(options), haps: active, ctx });
+      } else if (method === 'scope' || method === 'tscope') {
+        let samples = [];
+        try {
+          const data = typeof webApi?.getAnalyzerData === 'function'
+            ? webApi.getAnalyzerData('time', 1) : null;
+          if (!analyserSilent(data)) {
+            samples = data || [];
+          }
+        } catch {
+          samples = [];
+        }
+        paintScope(ctx, scopeGeometry(samples, { ...options, width, height }), options);
+      } else if (method === 'fscope' || method === 'spectrum') {
+        let samples = [];
+        try {
+          const data = typeof webApi?.getAnalyzerData === 'function'
+            ? webApi.getAnalyzerData('frequency', 1) : null;
+          if (!analyserSilent(data)) {
+            samples = data || [];
+          }
+        } catch {
+          samples = [];
+        }
+        const geometry = spectrumGeometry(samples, { ...options, width, height });
+        if (geometry.bars.length === 0) {
+          const settings = spectrumOptions(options);
+          ctx.strokeStyle = settings.color;
+          ctx.lineWidth = 3;
+          const y = settings.pos * height;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+          ctx.stroke();
+        } else {
+          paintSpectrum(ctx, geometry, options);
+        }
+      }
+      // 'animate' is driven separately by fullWindowAnimateHook.
+      } catch (error) {
+        window.dispatchEvent(new CustomEvent('strudel.log', {
+          detail: {
+            level: 'warn',
+            message: `full-window paint failed: ${method}`,
+            data: { code: 'full_window_paint_error', message: String(error?.message ?? error) },
+          },
+        }));
       }
     }
 
@@ -414,8 +579,9 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         widgetDescriptors = {};
       }
 
-      const web = await import('@strudel/web');
-      let drawModule = null;
+      webApi = await import('@strudel/web');
+      const web = webApi;
+      drawModule = null;
       try {
         drawModule = await import('@strudel/draw');
       } catch {
@@ -857,7 +1023,8 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
               }
               return Math.max(60, Math.min(480, Math.max(1, seen.size) * 20));
             };
-            const emitCanvasFrame = (widgetType, widgetKey, width, height, paint, options = {}) => {
+            const emitCanvasFrame = (widgetType, widgetKey, width, height, paint,
+              options = {}, presentation = null) => {
               if (typeof window.__strdlEmitInlineImage !== 'function') {
                 return;
               }
@@ -874,6 +1041,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                   widget_key: widgetKey || widgetType, seq: patternGeometrySeq++,
                   data_url: frame.data_url,
                   width: frame.width, height: frame.height, source: 'canvas',
+                  ...(presentation ? { presentation } : {}),
                 });
               } catch {
                 // Additive visuals never affect audio or evaluation.
@@ -1057,6 +1225,36 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
                 // Additive visuals never affect audio or evaluation.
               }
             }
+            if (fullWindowMethods.length > 0
+              && typeof window.__strdlEmitInlineImage === 'function') {
+              if (fullWindowAnimateHook && fullWindowAnimateCanvas) {
+                try {
+                  fullWindowAnimateHook(Math.round(performance.now()));
+                  window.__strdlEmitInlineImage({
+                    widget_type: 'animate', widget_key: 'animate:background',
+                    seq: patternGeometrySeq++,
+                    data_url: fullWindowAnimateCanvas.toDataURL('image/png'),
+                    width: fullWindowAnimateCanvas.width,
+                    height: fullWindowAnimateCanvas.height,
+                    source: 'canvas', presentation: 'background',
+                  });
+                } catch {
+                  // Additive visuals never affect audio or evaluation.
+                }
+              }
+              for (const method of fullWindowMethods) {
+                if (method === 'animate') {
+                  continue;
+                }
+                const options = fullWindowOptionsMap[method] || {};
+                emitCanvasFrame(
+                  method, `${method}:background`,
+                  FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT,
+                  (ctx) => paintFullWindow(method, ctx, options, cycle, time, haps, pattern),
+                  options, 'background',
+                );
+              }
+            }
             const batch = { cycle, phase, events };
             batch.time = time;
             // The editor clears the current-note mark when no set is playing;
@@ -1100,9 +1298,31 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
 
       window.strudelMirror = {
         unavailable: false,
+        fullWindowStatus() {
+          return {
+            methods: [...fullWindowMethods],
+            animate: Boolean(fullWindowAnimateHook),
+            width: FULL_WINDOW_WIDTH,
+            height: FULL_WINDOW_HEIGHT,
+          };
+        },
         async evaluate(payload = {}) {
           const code = typeof payload.code === 'string' ? payload.code : '';
-          const visualCode = assignAnalyserIds(stripAnimateCalls(code));
+          const detectedFullWindow = detectFullWindowMethods(code);
+          const fullWindowOptions = {};
+          for (const method of detectedFullWindow) {
+            fullWindowOptions[method] = widgetOptions(extractFullWindowArgs(code, method));
+          }
+          if (detectedFullWindow.length > 0) {
+            fullWindowMethods = detectedFullWindow;
+            fullWindowOptionsMap = fullWindowOptions;
+            teardownFullWindowAnimate();
+          } else {
+            teardownFullWindow();
+          }
+          const visualCode = assignAnalyserIds(
+            stripAnimateCalls(stripFullWindowCalls(code)),
+          );
           const evalCode = combinePatternLines(visualCode);
           globalThis.__strdlEvalCode = evalCode;
           globalThis.__strdlSourceOffsetMap = buildSourceOffsetMap(code, evalCode);
@@ -1163,6 +1383,12 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
             } else {
               teardownAnimate();
             }
+            if (fullWindowMethods.includes('animate')) {
+              installFullWindowAnimate(
+                globalThis.__strdlPattern || repl?.state?.pattern || editor?.repl?.state?.pattern,
+                fullWindowOptionsMap.animate || {},
+              );
+            }
             // Strudel records engine failures in repl state instead of throwing.
             // Surface them so the client does not report a silent no-op as success.
             const engineError = repl?.state?.evalError
@@ -1183,6 +1409,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         },
         async stop() {
           teardownAnimate();
+          teardownFullWindow();
           if (repl && typeof repl.stop === 'function') {
             await repl.stop();
           }
@@ -1195,6 +1422,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         },
         async pause() {
           teardownAnimate();
+          teardownFullWindow();
           if (repl && typeof repl.pause === 'function') {
             await repl.pause();
           }
@@ -1204,6 +1432,7 @@ import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-fra
         },
         async hush() {
           teardownAnimate();
+          teardownFullWindow();
           if (repl && typeof repl.stop === 'function') {
             await repl.stop();
           }

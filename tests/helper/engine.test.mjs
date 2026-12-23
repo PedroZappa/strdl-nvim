@@ -567,7 +567,7 @@ export default [
         'animate parses and clamps the smear option');
       assert.ok(html.includes('pattern.animate({') && html.includes('smear,'),
         'animate forwards the bounded smear and callback to upstream');
-      assert.ok(html.includes("assignAnalyserIds(stripAnimateCalls(code))"),
+      assert.ok(html.includes("assignAnalyserIds(\n            stripAnimateCalls(stripFullWindowCalls(code)),\n          )"),
         'animate markers are removed before Strudel evaluation');
       assert.ok(html.includes("if (/_animate\\s*\\(/.test(code))"),
         'animate installation is gated by the marker');
@@ -599,7 +599,7 @@ export default [
         'scope no longer relies on a rAF draw loop that queryArc cannot retrieve');
       assert.ok(html.includes('const analyserId = Number.isInteger(explicitId) && explicitId > 0 ? explicitId : occurrence;'),
         'scope and spectrum read the numeric id assigned to their occurrence');
-      assert.ok(html.includes('const visualCode = assignAnalyserIds(stripAnimateCalls(code));'),
+      assert.ok(html.includes('stripAnimateCalls(stripFullWindowCalls(code))'),
         'user code is rewritten with numeric analyser ids in playing and captured patterns');
       assert.ok(html.includes('...pianorollOptions, time: rollTime, haps: rollHaps, ctx'),
         'pianoroll forwards user settings to the raw draw painter');

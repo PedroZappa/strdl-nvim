@@ -53,6 +53,7 @@ import hydraVisualManualTests from './hydra-visual-manual.test.mjs';
 import mcpManualTests from './mcp-manual.test.mjs';
 import labelEvalManualTests from './label-eval-manual.test.mjs';
 import completionWizardTests from './completion-wizard.test.mjs';
+import fullWindowWizardTests from './full-window-wizard.test.mjs';
 import extmarksWizardTests from './extmarks-wizard.test.mjs';
 import scaffoldWizardTests from './scaffold-wizard.test.mjs';
 import sourceHighlightWizardTests from './source-highlight-wizard.test.mjs';
@@ -67,6 +68,7 @@ import activeOnsetTests from './active-onset.test.mjs';
 import docCommentsTests from './doc-comments.test.mjs';
 import menuTests from './menu.test.mjs';
 import tmpPngTests from './tmp-png.test.mjs';
+import fullWindowOptionsTests from './full-window-options.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
 /** @type {Record<string, Array<{name: string, fn: Callable}>>} */
@@ -106,6 +108,7 @@ const suites = {
   'mcp-manual': mcpManualTests,
   'label-eval-manual': labelEvalManualTests,
   'completion-wizard': completionWizardTests,
+  'full-window-wizard': fullWindowWizardTests,
   'extmarks-wizard': extmarksWizardTests,
   'scaffold-wizard': scaffoldWizardTests,
   'source-highlight-wizard': sourceHighlightWizardTests,
@@ -120,6 +123,7 @@ const suites = {
   'doc-comments': docCommentsTests,
   menu: menuTests,
   'tmp-png': tmpPngTests,
+  'full-window-options': fullWindowOptionsTests,
 };
 
 /** Comma-separated suite names requested by the environment, or unset. */

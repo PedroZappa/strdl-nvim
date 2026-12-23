@@ -247,7 +247,7 @@ export default [
       assert.match(source, /function widgetCanvasFrame\(width, height, paint, options = \{\}\)/, 'offscreen canvas helper exists');
       assert.match(source, /canvas\.getContext\('2d'\)/, 'real 2D context is used');
       assert.match(source, /source: 'canvas'/, 'canvas frames are marked additively');
-      assert.match(source, /const emitCanvasFrame = \(widgetType, widgetKey, width, height, paint, options = \{\}\)/,
+      assert.match(source, /const emitCanvasFrame = \(widgetType, widgetKey, width, height, paint,\s*options = \{\}, presentation = null\)/,
         'canvas-only emitter with per-widget key');
       assert.doesNotMatch(source, /__strdlEmitGeometry|geometryContext|geometryToPng/,
         'geometry rendering is removed');
@@ -283,7 +283,7 @@ export default [
       assert.ok(source.includes('/_animate\\s*\\(/'), 'evaluation opts in from source code');
       assert.ok(source.includes("stripAnimateCalls } from './animate-options.mjs'"),
         'plugin-only call stripping uses the pure helper');
-      assert.ok(source.includes('assignAnalyserIds(stripAnimateCalls(code))'),
+      assert.ok(source.includes('stripAnimateCalls(stripFullWindowCalls(code))'),
         'stripped code is what Strudel evaluates');
       assert.match(source, /repl\.evaluate\(evalCode/, 'REPL receives the stripped code');
       assert.ok(source.includes('editor.setCode(evalCode)'), 'editor receives the stripped code');

@@ -270,6 +270,44 @@ local function render_hydra(params)
   return ok
 end
 
+--- Render a full-window background frame for an underscoreless draw method.
+---
+--- Uses `native_img.render`'s window-geometry branch with a dedicated cache
+--- key, requiring no widget anchor and reserving no virtual rows.
+---@param params table Event params with `path`, `widget_type`, optional
+---   `width`, `height`, `source`, `seq`.
+---@return boolean|nil True when rendered, false on backend failure, nil when
+---   no usable buffer exists.
+---@note Side effects: renderer calls and `state.image_active` updates.
+---@private
+local function render_full_window(params)
+  if not state.image_renderer or type(params.path) ~= 'string' then
+    return false
+  end
+  local bufnr = vim.api.nvim_get_current_buf()
+  if not vim.api.nvim_buf_is_valid(bufnr) then
+    return nil
+  end
+  local key = tostring(params.widget_type or 'background') .. ':background'
+  local ok = state.image_renderer.render(bufnr, 0, {
+    path = params.path,
+    pixel_width = params.width,
+    pixel_height = params.height,
+    source = params.source,
+    seq = params.seq,
+    widget_type = params.widget_type,
+    widget_key = key,
+    presentation = 'background',
+  })
+  state.image_paths[key] = params.path
+  state.image_params[key] = vim.deepcopy(params)
+  if ok then
+    state.image_active[bufnr] = state.image_active[bufnr] or {}
+    state.image_active[bufnr][key] = true
+  end
+  return ok
+end
+
 --- Select the active visual source and presentation mode.
 ---
 --- Only the opt-in `hydra` source is accepted. The inline presentation remains
@@ -291,7 +329,8 @@ end
 --
 -- Defers the whole handler to the main loop when called from a fast event
 -- context. `visual_image` events need a string `path`; inline frames also need
--- `widget_type`, while the selected Hydra source renders without an anchor.
+-- `widget_type`, while the selected Hydra source and `presentation =
+-- 'background'` frames render without an anchor.
 -- The latest path and params are cached for later redraws.
 ---@param event table|nil Runtime event payload.
 ---@return boolean True for a deferred event or a rendered frame; false for
@@ -318,6 +357,13 @@ function M.on_event(event)
   end
   if params.source == HYDRA_SOURCE and state.source == HYDRA_SOURCE then
     local result = render_hydra(params)
+    if result == false then
+      unavailable()
+    end
+    return result == true
+  end
+  if params.presentation == 'background' and params.widget_type ~= HYDRA_SOURCE then
+    local result = render_full_window(params)
     if result == false then
       unavailable()
     end
