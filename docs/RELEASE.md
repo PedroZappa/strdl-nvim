@@ -84,6 +84,22 @@ after reruns of a cancelled macOS stable runner job. Merged to `main`,
 annotated tag `v1.6.0`, pushed and published on 2026-12-22 at `bdbfc2b`
 (required CI `51065263788` passed all four required jobs).
 
+## `v1.7.0` release (prepared on `dev`)
+
+`v1.7.0` is a minor release adding built-in completion-on-typing
+(`lsp.completion.identifier_trigger`), curated LSP diagnostic defaults and
+parser-gap filtering, `:StrdlPreview [path]` for exported PNG/WAV, a network
+sample-map notice and `runtime.network.sample_maps = false` offline switch,
+full-window `vim.ui.img` backgrounds for the nine underscoreless REPL draw
+methods plus Hydra (ADR-0068), and local security/performance hardening.
+`config_version = 1`, protocol `strdl/1`, pins and AGPL-3.0-or-later remain
+unchanged. Local `NO_COLOR=1 make verify` passed 1037/1037 checks across 67
+specs and the opt-in real full-window, Hydra, sample-network, WAV export,
+animate-lifecycle and I/O-peer checks passed; operator verdicts from
+`make full-window-wizard` and required CI at the final release commit are
+pending before merge, tag and publication. Evidence is in
+[`TEST_PLAN.md`](TEST_PLAN.md).
+
 ## `v1.5.1` release
 
 `v1.5.1` is a patch release for the LSP compatibility pin refresh recorded in
@@ -142,7 +158,7 @@ packages `1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
 | Root config | `config_version = 1` |
 | Helper envelope | `strdl/1` |
 | Helper package | `strdl-runtime-helper` 0.1.0 (see `runtime-helper/package.json`) |
-| Helper browser dependency | `playwright-core >=1.50.0 <2` (optional) |
+| Helper browser dependency | `playwright-core@1.65.1` (pinned exact; optional) |
 | Helper Strudel packages | `@strudel/web@1.4.0`, `@strudel/repl@1.4.0`, `@strudel/draw@1.3.0` (exact optional dependencies; transitive `@strudel/core@1.3.0`, `@strudel/pattern@1.3.0` and `fraction.js@5.3.4` vendored locally) |
 | Helper Hydra packages | `@strudel/hydra@1.3.0`, `hydra-synth@1.4.0` (exact optional dependencies, vendored locally) |
 | Platforms | Linux and macOS required; Windows later/best-effort |
@@ -165,7 +181,8 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | Windows | Best-effort, advisory | Opt-in `windows-latest` job with `continue-on-error`; audio/graphics behavior is not validated enough to gate `v1.0.0` (ADR-0017). Run `49879615761` at `22ebff7` failed before the gate because PowerShell cannot parse `NO_COLOR=1 make verify`. Run `49884022309` at `dff6b3a` reached the gate with 781/791 checks passing; ten Windows-specific failures were fixed. Run `49890215585` at `fe446b4` left one failure: `nvim-dev.sh` passed Git Bash MSYS paths to native Neovim. That conversion is fixed. Run `49897561478` at `be8283a` found a Windows symlink fixture and an empty LuaLS runtime, both fixed. Run `49898874612` at `8bc5e45` had the Windows gate green; the LuaLS advisory job then exposed the full annotation baseline, now fixed locally to zero Warning findings. A fresh advisory dispatch is pending operator approval. |
 | Chromium for the hidden engine | Auto-detected from macOS app paths or PATH when no path is configured; an explicit path or `CHROMIUM_PATH` wins; version reported in handshake | No exact release pin; opt-in real smoke passed on this machine (see `TEST_PLAN.md`) |
 | `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
-| `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived |
+| `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived. Full-window backgrounds for underscoreless draw methods and Hydra (ADR-0060/0068) use the same backend; ADR-0068 documents fidelity deviations |
+| `v1.7.0` additive surface | `lsp.completion.identifier_trigger = true`, `runtime.network.sample_maps = true`, `:StrdlPreview [path]` | `config_version = 1` and `strdl/1` unchanged; curated LSP diagnostic severity and buffered full-window PNG frames; opt-in `make full-window-wizard` verdicts pending |
 
 See [ADR-0024](adr/0024-v1-api-stability.md) for the stable, opt-in-stable, and
 experimental surface tiers.

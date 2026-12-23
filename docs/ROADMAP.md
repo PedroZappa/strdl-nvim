@@ -86,9 +86,85 @@ work above.
 
 ### Active items
 
-None. The 2026-12-22 documentation, feature-gap, security and performance
-audit items R-116–R-125 and R-133 were completed or closed by operator
-decision; their records are linked under Completed records.
+Open follow-ups from the 2026-12-22 security, parity and release audits
+(R-126–R-132). R-116–R-125 and R-133 were completed or closed by operator
+decision and are linked under Completed records. R-126–R-132 were accidentally
+dropped by the R-125 archive cleanup in `3ee1410` and restored here on
+2026-12-23 before the `v1.7.0` release.
+#### R-126 — Chromium launch escape-hatch and CDP port policy
+
+- [ ] **Status:** Proposed (P2, next minor release; operator/ADR decision).
+- **Problem:** `runtime-helper/browser.mjs:297-308` forwards operator
+  `launch_args`, `url` and `chromium` verbatim, so
+  `--remote-debugging-port=9222` opens a local CDP TCP listener and `url` can
+  load an external page with the `window.strudelMirror` bridge attached.
+  `runtime.engine.cdp_port` is inert, implying control that does not exist.
+- **Outcome:** A documented policy plus enforcement: reject or strip dangerous
+  Chromium flags and non-loopback `url` hosts, and either wire `cdp_port`
+  explicitly to loopback-only opt-in or remove the field.
+- **Depends on:** ADR-0008 (hidden headless engine), ADR-0026; project
+  `.strdl/config.json` already cannot set these keys
+  (`lua/strdl/workspace.lua`).
+- **Exit criteria:** helper spec proving default launch opens no TCP debugging
+  port and dangerous flags are refused, plus updated `USER_MANUAL.md` §11.
+- **Evidence/owner:** `runtime-helper/browser.mjs`, `runtime-helper/index.mjs`,
+  `lua/strdl/config.lua`, `docs/adr/0008-hidden-headless-engine.md`.
+
+#### R-130 — Upstream REPL initialization and audio-device hook parity
+
+- [ ] **Status:** Proposed (P2, next minor release).
+- **Problem:** The hidden page calls `initStrudel()` with no options
+  (`runtime-helper/public/index.html:463`), so upstream prebake
+  `registerSoundfonts` is missing; `web.getAudioDevices()` is not bridged and
+  the sidebar device picker relies on `pactl`/`aplay`/`system_profiler`;
+  `setLogger` and `evalScope` are unused; `initHydra` never enables
+  `feedStrudel` (`vendor/@strudel/hydra/dist/index.mjs:8,22-25`).
+- **Outcome:** Opt-in parity for soundfonts and `feedStrudel`, plus evaluation
+  of `initStrudel` hooks without weakening consent, loopback-only serving, or
+  the hidden-page boundary. Note: vendored `web.getAudioDevices()` calls
+  `getUserMedia({ audio: true })` (`@strudel/web/dist/index.mjs:6995-7007`), so
+  bridging it requires an explicit capture-consent decision.
+- **Depends on:** ADR-0008, ADR-0012, ADR-0057/0060; `web.getAudioDevices()`
+  in `@strudel/web@1.4.0`.
+- **Exit criteria:** real-engine checks for soundfont and Hydra feed behavior,
+  deterministic source/gate tests, updated `USER_MANUAL.md` §8 and §10.
+- **Evidence/owner:** `runtime-helper/public/index.html`,
+  `lua/strdl/audio_devices.lua`, `vendor/@strudel/repl` prebake.
+
+#### R-131 — Widget option fidelity with upstream @strudel/draw
+
+- [ ] **Status:** Proposed (P2, next minor release).
+- **Problem:** Upstream widget options are documented no-ops in the plugin
+  (`id`, `_pianoroll` `smear`, `_punchcard` `cycles`/`playhead`, `_spiral`
+  `steady` in refresh-only, `_spectrum` `thickness`/`speed`/`smear`), and
+  `_spectrum` renders frequency bars instead of the scrolling waterfall.
+- **Outcome:** Reduce visible divergence from the web REPL where the pinned
+  `@strudel/draw` painters and bounded `vim.ui.img` frames allow it, or record
+  exact per-option limitations.
+- **Depends on:** ADR-0038, ADR-0041, ADR-0044; `make visual-engine-baseline`
+  and widget parity checks.
+- **Exit criteria:** per-option deterministic or opt-in real evidence,
+  updated `USER_MANUAL.md` §8.3, and no frame-budget regression.
+- **Evidence/owner:** `runtime-helper/public/index.html`,
+  `docs/USER_MANUAL.md` §8.3, `docs/VISUAL_MATRIX.md`.
+
+#### R-132 — `_print` and step/debug UI parity decision
+
+- [ ] **Status:** Proposed (P2, exploratory; requires ADR amendment).
+- **Problem:** `@strudel/repl@1.4.0` registers seven widgets including `_print`
+  (`index-BLT7Ytir.js:42078-42082`), plus `slider`/`markcss` and a console
+  drawer, while the plugin excludes them (ADR-0039 R-93, ADR-0041) and
+  ADR-0033's six-widget count is stale at the 1.4.0 pin.
+- **Outcome:** An explicit operator decision to keep the exclusions (and
+  refresh ADR-0033's count) or approve an image-only `_print` /
+  step-debug presentation under a new ADR.
+- **Depends on:** ADR-0033, ADR-0039, ADR-0041; image-only visual boundary.
+- **Exit criteria:** operator decision recorded in an ADR or `SPEC.md`,
+  updated reference build and `doc/strdl.txt`, and deterministic specs for
+  whichever behavior is approved.
+- **Evidence/owner:** `docs/adr/0039-offline-strudel-reference-data.md`,
+  `scripts/build-reference.mjs`, `lua/strdl/visual/widgets.lua`.
+
 
 ## Completed records
 
@@ -121,7 +197,9 @@ are in
 [`docs/archive/ROADMAP-2026-12-22-r123.md`](archive/ROADMAP-2026-12-22-r123.md),
 [`docs/archive/ROADMAP-2026-12-22-r124.md`](archive/ROADMAP-2026-12-22-r124.md)
 and
-[`docs/archive/ROADMAP-2026-12-22-r125.md`](archive/ROADMAP-2026-12-22-r125.md).
+[`docs/archive/ROADMAP-2026-12-22-r125.md`](archive/ROADMAP-2026-12-22-r125.md);
+R-127, R-128 and R-129, closed 2026-12-23, are in
+[`docs/archive/ROADMAP-2026-12-23-r127-r129.md`](archive/ROADMAP-2026-12-23-r127-r129.md).
 Nothing in any archive is reopened by this document.
 
 ## How to add an item

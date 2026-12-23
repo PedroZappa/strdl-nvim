@@ -38,9 +38,14 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
   the source buffer while visuals are on. No text/ASCII renderer or backend
   fallback exists. An opt-in Hydra presentation draws inline or as a
   window-sized background behind text
-  ([ADR-0060](docs/adr/0060-hydra-background-presentation.md)). If `vim.ui.img`
-  cannot render, one notice is shown, no visual is drawn, and audio is
-  unaffected ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md),
+  ([ADR-0060](docs/adr/0060-hydra-background-presentation.md)). The
+  underscoreless REPL methods (`pianoroll()`, `punchcard()`, `wordfall()`,
+  `spiral()`, `pitchwheel()`, `scope()`, `fscope()`, `spectrum()`, `animate()`)
+  render as full-window backgrounds behind text through `vim.ui.img`
+  ([ADR-0068](docs/adr/0068-full-window-draw-background.md)); opt-in human walk
+  via `make full-window-wizard`. If `vim.ui.img` cannot render, one notice is
+  shown, no visual is drawn, and audio is unaffected
+  ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md),
   [ADR-0044](docs/adr/0044-native-image-backend.md)).
 - **Sidebar and offline reference** — a six-tab `strdl://sidebar`
   (`patterns`, `sounds`, `reference`, `console`, `settings`, `export`) with a
