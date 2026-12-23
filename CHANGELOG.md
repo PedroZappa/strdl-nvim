@@ -4,6 +4,17 @@ All notable changes to `strdl.nvim` are recorded here. `v1.7.0` is the current
 published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
 2026-12-22 (`bdbfc2b`).
 
+## [Unreleased]
+
+### Added
+
+- Editor-side live slider controls (ADR-0070): `slider(v, min, max, step)`
+  calls render inline virtual-text bars via extmarks without mutating buffer
+  text, and `<Left>`/`<Right>` (or `<C-Left>`/`<C-Right>`) push updates through
+  an additive `slider.set` `strdl/1` control so a running set responds at query
+  time without re-evaluation. `:StrdlSlider` toggles the controls;
+  `visual.slider.enable = false` disables them.
+
 ## [1.7.0] - 2026-12-23
 
 ### Added

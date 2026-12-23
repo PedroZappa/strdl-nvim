@@ -71,3 +71,4 @@
 | [0067](0067-upgrade-lsp-and-parser-pins.md) | Upgrade LSP pin to `1.7.0` and parser pin to `2.2.1` | Accepted (2026-12-22) |
 | [0068](0068-full-window-draw-background.md) | Full-window background presentation for underscoreless draw methods | Accepted (2026-12-22); amends 0041 background clause with 0060 |
 | [0069](0069-sidebar-auto-open.md) | Opt-out sidebar auto-open on Strudel buffers | Accepted (2026-12-23) |
+| [0070](0070-editor-slider-controls.md) | Editor-side live slider controls via extmarks and `slider.set` | Accepted (2026-12-23) |

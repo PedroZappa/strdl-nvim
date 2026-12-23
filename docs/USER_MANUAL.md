@@ -652,6 +652,14 @@ Hydra may still run in the hidden engine when WebGL is available. An opt-in
 `hydra` source can render its real frames inline or across the whole window
 behind the text; see ADR-0060. The inline presentation remains the default.
 
+Live slider controls (`visual.slider.enable = true` by default, ADR-0070)
+render a virtual-text bar on lines containing `slider(value, min, max, step)`
+without editing the buffer. With the cursor on that line, `<Left>` / `<Right>`
+adjust by one step and `<C-Left>` / `<C-Right>` by ten steps; the new value is
+sent through `slider.set` and read by the hidden engine at query time, so a
+playing set changes immediately without re-evaluation. Use `:StrdlSlider` to
+toggle the controls.
+
 ### 8.3 Visual commands and status
 
 - `:StrdlVisual on|off|toggle` enables, disables, or toggles inline image
@@ -1470,6 +1478,7 @@ require('strdl').setup({
     enable = false,
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
+    slider = { enable = true },
     source_highlight = {
       enable = true,
       highlight = 'StrdlVisualSource',

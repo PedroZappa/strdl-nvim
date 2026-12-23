@@ -495,6 +495,7 @@ local defaults = {
     enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'vim.ui.img' }, -- vim.ui.img only; false disables visuals
     image = { fps = 12, max_frame_bytes = 1048576 },
+    slider = { enable = true },
     source_highlight = { enable = true, highlight = 'StrdlVisualSource', max_entries = 256, fps = 30 },
   },
 
@@ -895,6 +896,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlTutorial` / bare `:Strdl` | offline command and shortcut cheatsheet / `strdl.info()` plus overview |
 | `:StrdlHealth` | `strdl.health()`; identical to `:checkhealth strdl` |
 | `:StrdlBootstrap` | `strdl.bootstrap()`; opt-in install, never automatic |
+| `:StrdlSlider` | `strdl.toggle_slider()`, `strdl.set_slider()`; live slider controls |
 | `:StrdlInstallRuntime` | `strdl.install_runtime()`; opt-in helper npm install, never automatic |
 
 Implemented keymaps (leader-scoped; Neovim 0.11 built-ins are left alone). The
@@ -1256,6 +1258,10 @@ disconnected unless enabled.
 
 ```json
 {"version":"strdl/1","id":9,"method":"export.events","params":{"path":".strdl/export/events.jsonl","session":"default"}}
+```
+
+```json
+{"version":"strdl/1","id":11,"method":"slider.set","params":{"id":"slider_buf_26","value":0.6}}
 ```
 
 ```json

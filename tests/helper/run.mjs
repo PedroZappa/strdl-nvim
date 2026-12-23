@@ -71,6 +71,8 @@ import tmpPngTests from './tmp-png.test.mjs';
 import fullWindowOptionsTests from './full-window-options.test.mjs';
 import depsTests from './deps.test.mjs';
 import stdioBoundsTests from './stdio-bounds.test.mjs';
+import sliderOptionsTests from './slider-options.test.mjs';
+import sliderWizardTests from './slider-wizard.test.mjs';
 
 /** Registry of discovered spec modules keyed by suite name. */
 /** @type {Record<string, Array<{name: string, fn: Callable}>>} */
@@ -128,6 +130,8 @@ const suites = {
   'full-window-options': fullWindowOptionsTests,
   deps: depsTests,
   'stdio-bounds': stdioBoundsTests,
+  'slider-options': sliderOptionsTests,
+  'slider-wizard': sliderWizardTests,
 };
 
 /** Comma-separated suite names requested by the environment, or unset. */

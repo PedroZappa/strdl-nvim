@@ -114,7 +114,7 @@ function M.ensure_inline_stream(bufnr)
     view = VIEW,
     window = WINDOW,
     layout = 'buffer',
-    fps = current.cfg.visual.image and current.cfg.visual.image.fps or 15,
+    fps = current.cfg.visual.image and current.cfg.visual.image.fps or 12,
     bufnr = bufnr,
   })
 end
@@ -256,8 +256,8 @@ end
 --- Initialise the visual module and its autocmds.
 --
 -- Shuts down previous state, resolves `cfg.visual` and creates the augroup when
--- visuals are enabled (the default, disabled only by `visual.enable == false`).
--- Disabled mode skips all autocmd setup.
+-- visuals are enabled (`visual.enable == true`; the config default is false,
+-- opt-in via `:StrdlVisual on` or `:StrdlGo`). Disabled mode skips autocmd setup.
 ---@param cfg table|nil Plugin config; `cfg.visual` is the visual subsystem config.
 ---@param options table|nil Options; `session` selects a runtime session.
 ---@return boolean Whether visuals are enabled.

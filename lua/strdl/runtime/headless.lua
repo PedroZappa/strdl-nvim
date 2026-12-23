@@ -410,6 +410,15 @@ function M.new(options)
       request('mute', { state = state }, callback)
     end,
 
+    --- Update one live slider value in the hidden page.
+    ---@param id string Stable buffer-derived slider id.
+    ---@param value number Finite slider value.
+    ---@param callback callback|nil Called as `(err, result)`.
+    ---@return nil Nothing; completion is delivered through `callback`.
+    set_slider = function(id, value, callback)
+      request('slider.set', { id = id, value = value }, callback)
+    end,
+
     --- Fetch recent helper log entries.
     ---@param callback callback|nil Called as `(err, result)` with an `entries` list.
     ---@return nil Nothing; completion is delivered through `callback`.

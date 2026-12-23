@@ -903,6 +903,19 @@ function Session:hush(callback)
   self:control('hush', {}, callback, { priority = CONTROL_PRIORITY.hush })
 end
 
+--- Update one live slider value on the helper without re-evaluating.
+---
+--- The hidden page reads `sliderValues[id]` at query time, so a running set
+--- picks up the new value immediately.
+---@param self table The session instance.
+---@param id string Stable buffer-derived slider id (`slider_buf_<offset>`).
+---@param value number Finite numeric value.
+---@param callback callback|nil Called as `(err, result)`.
+---@return nil Nothing; the outcome arrives through `callback`.
+function Session:set_slider(id, value, callback)
+  self:control('slider.set', { id = id, value = value }, callback)
+end
+
 --- Coordinate mute, stop and hush at panic priority.
 -- Cancels evaluation, issues all three control calls and invokes `callback`
 -- once with `(all_ok, results)` after the last one completes. The immediate

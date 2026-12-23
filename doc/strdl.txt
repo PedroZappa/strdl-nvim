@@ -254,6 +254,7 @@ Call strdl.setup() once during startup. Defaults:
       enable = false, -- :StrdlVisual on enables inline frames
       inline = { image_backend = 'vim.ui.img' },
       image = { fps = 12, max_frame_bytes = 1048576 },
+    slider = { enable = true },
       -- Decoration of the currently sounding mini-notation token; only draws
       -- while visuals are on.
       source_highlight = {
@@ -730,6 +731,11 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
   The API form is
   strdl.set_visual_source({ source = 'hydra',
   presentation = 'background' }).
+- :StrdlSlider toggles inline live slider controls. A slider(value, min, max,
+  step) call shows a virtual-text bar on its line without editing the buffer;
+  <Left>/<Right> and <C-Left>/<C-Right> adjust the value by one or ten steps
+  and send slider.set to the hidden runtime, which reads it at query time
+  (ADR-0070).
 - :StrdlVisualStop, :StrdlVisualSummary, and :StrdlVisualSnapshot are retired
   compatibility no-ops that print guidance; they open no UI and write no
   file. strdl.visual.show/stop/summary/snapshot/visibility are retired the
@@ -1063,7 +1069,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 44 :Strdl* commands below are live thin wrappers over the Lua API in
+All 45 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1106,6 +1112,8 @@ command index see docs/COMMANDS.md.
                                    eval is audio-only while visuals are off.
 :StrdlVisual hydra [background]   Select opt-in Hydra inline or whole-window
                                    background presentation (ADR-0060).
+:StrdlSlider                       Toggle inline live slider controls
+                                   (ADR-0070); <Left>/<Right> adjust.
 :StrdlVisualStop [source]          Retired no-op; prints image-only guidance.
 :StrdlVisualSummary                Retired no-op; prints image-only guidance.
 :StrdlVisualSnapshot [path]        Retired no-op; writes no PNG.
@@ -1325,6 +1333,8 @@ history, and log view helpers:
   strdl.health_report()
   strdl.bootstrap(opts)
   strdl.install_runtime(opts)
+  strdl.toggle_slider()
+  strdl.set_slider(id, value, callback)
   strdl.checkhealth()
   strdl.on_filetype(bufnr)
 <
@@ -1343,6 +1353,9 @@ dependencies when the plugin directory is writable; pass { assume_yes = true }
 to skip the prompt. strdl.install_runtime(opts) is the helper-only subset.
 Neither runs during setup and neither emits plugin telemetry.
 
+strdl.toggle_slider() toggles inline live slider controls, and
+strdl.set_slider(id, value, cb) pushes a value to the hidden page through
+slider.set without re-evaluating (ADR-0070).
 strdl.set_visual(bool) and strdl.toggle_visual() enable, disable, or toggle
 inline image frames; evaluation is audio-only while they are off and disabling
 clears images. strdl.visual.status() reports { enable, backend, session,

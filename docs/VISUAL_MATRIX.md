@@ -3,9 +3,10 @@
 **Status:** opt-in manual testing procedure. This document owns the matrix
 definition, response protocol, and coverage contract. It is **not** a required
 gate: `tests/run.sh`, `make check`, `make verify`, and CI never run it. The
-The v1.0.0 run covers six of the seven implemented visuals; `_animate` stays
-detected by the plugin but is deferred from this walk while upstream
-`Pattern.animate` is still under development. The renderer contracts the matrix
+The v1.0.0 run covers the six upstream inline graphics calls; the plugin-only
+`_animate` marker is driven from upstream `Pattern.animate` (ADR-0038 amendment)
+and verified in `make real-animate-lifecycle` rather than this combination
+matrix (R-91 closed 2026-12-22). The renderer contracts the matrix
 does exercise are owned by
 [`PLUGIN_SKELETON.md`](PLUGIN_SKELETON.md) §4/§6 and
 [`USER_MANUAL.md`](USER_MANUAL.md) §8; real-browser coverage remains the opt-in
@@ -21,9 +22,9 @@ that human-visible boundary: every combination of 1–5 inline visuals in a
 person with a working terminal image backend.
 
 The "instruments" in this matrix are the **graphics calls**, not drum voices.
-The six v1.0.0 calls are listed below; the hidden page's `GRAPHIC_METHODS` also
-contains `_animate`, which is deferred from this matrix and its parity walk
-until upstream `Pattern.animate` is fully implemented and testable. `draw`,
+The six upstream v1.0.0 calls are listed below; the hidden page's
+`GRAPHIC_METHODS` also contains the plugin-only `_animate` marker, verified in
+`make real-animate-lifecycle` (R-91 closed). `draw`,
 `hydra`, `.color()`, and `note()` are not visual triggers and are deliberately
 absent.
 
@@ -205,9 +206,9 @@ Failure triage:
 - Deterministic layer: `tests/visual/` (fake `visual_image` placement) and
   `tests/visualization/` (renderer-free geometry). Always run with `make test`.
 - Real helper smoke: `make real-engine-inline` verifies real canvas PNG paths,
-  including `_animate` and `_pitchwheel`, without a human. `_animate` remains
-  outside this matrix and its parity walk until upstream support is stable; see
-  [`ROADMAP.md`](ROADMAP.md) R-91.
+  including `_animate` and `_pitchwheel`, without a human. `_animate` is a
+  plugin-only marker verified in `make real-animate-lifecycle`; R-91 was closed
+  by operator decision on 2026-12-22.
 - This procedure: human-visible correctness across the full widget-combination
   space, with one call per source line. Cases with several calls on one line are
   owned by [`MULTI_CALL_MANUAL.md`](MULTI_CALL_MANUAL.md) so this matrix stays

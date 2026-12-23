@@ -99,6 +99,7 @@
  * @property {Callable} captureFrame - Capture a visual frame.
  * @property {Callable} patternEvents - Read native pattern events.
  * @property {Callable} status - Read transport status.
+ * @property {Callable} setSlider - Update a live slider value.
  * @property {Callable} attach - Re-enable the transport.
  * @property {Callable} detach - Detach the transport.
  * @property {Callable} close - Mark the transport closed.
@@ -474,6 +475,20 @@ export function createEngine(page, options = {}) {
      */
     async status() {
       return callMirror('status');
+    },
+
+    /**
+     * Update one registered slider value in the hidden page at query time.
+     *
+     * @param {string} id - Stable buffer-derived slider id.
+     * @param {number} value - Finite slider value.
+     * @returns {Promise<object>} Mirror result with `ok`, `id` and `value`.
+     * @throws {ProtocolError} If the transport is detached or the mirror fails.
+     */
+    async setSlider(id, value) {
+      requireConnected();
+      const result = await callMirror('setSlider', [id, value]);
+      return /** @type {object} */ (/** @type {unknown} */ (result));
     },
 
     /**

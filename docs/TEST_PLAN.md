@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Current gate (2026-12-23):** `NO_COLOR=1 make verify` passed 1063/1063 checks
+**Current gate (2026-12-23):** `NO_COLOR=1 make verify` passed 1070/1070 checks
 across 67 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
 types, 80-column Markdown, whitespace, structured health). Current pins
 (ADR-0067): `strudel-lsp-server@1.7.0`, `tree-sitter-strudel@2.2.1`; helper
@@ -4471,3 +4471,22 @@ the remaining release-precondition defects:
   ~+1.7–1.9 ms median per additional painter (2-painter 3.9–4.1 ms; 3-painter
   6.9 ms, p99 15.3 ms), within the 12 fps cadence and ADR-0068 bounds.
   Final local gate: 1063/1063 checks across 67 specs.
+
+## Editor-side live slider controls (ADR-0070, 2026-12-23)
+
+- Pure `runtime-helper/public/slider-options.mjs` detects `slider(v, min, max,
+  step)` calls outside strings/comments, clamps metadata and rewrites evaluated
+  code to `sliderWithID(<utf16-offset>, v, min, max)` so `sliderValues[offset]`
+  uses stable buffer-derived ids without mutating buffer text. `tests/helper/
+  slider-options.test.mjs` covers detection, offsets, clamping and bounds.
+- `lua/strdl/slider.lua` renders virtual-text bars via extmarks, adjusts values
+  with `<Left>`/`<Right>` / `<C-Left>`/`<C-Right>` on the slider line, and
+  pushes `slider.set` through `strdl.api.set_slider()`. `:StrdlSlider` toggles
+  controls; `visual.slider.enable = false` disables them.
+  `tests/unit/slider_spec.lua` asserts id alignment, extmarks, clamping,
+  unicode prefixes and no buffer edits.
+- Additive `slider.set` control validated in `runtime-helper/index.mjs` and
+  `strudelMirror.setSlider` in `index.html`; `tests/helper/engine.test.mjs`
+  covers validation and hidden-page wiring. Real hidden-engine probe confirmed
+  `slider.set` changes queried hap gains from `0.5` to `0.12` without
+  re-evaluation. Local gate: 1070/1070 checks across 68 specs.

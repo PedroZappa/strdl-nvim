@@ -26,9 +26,10 @@ negative `zindex` (`lua/strdl/visual/native_img.lua` `background_placement`).
 
 ## Decision
 
-- Extend ADR-0060's full-window background presentation to the nine
-  underscoreless `@strudel/draw` / analyser canvas methods. Underscore-prefixed
-  methods keep their inline-under-code-line placement.
+- Extend ADR-0060's full-window background presentation to the ten
+  underscoreless `@strudel/draw` / analyser canvas methods (including the
+  `tscope` alias for `scope`). Underscore-prefixed methods keep their
+  inline-under-code-line placement.
 - Detection and evaluation stay in the hidden page: `full-window-options.mjs`
   detects underscoreless calls outside comments/strings, strips those calls
   from the code sent to `repl.evaluate` (they return `this` upstream, so

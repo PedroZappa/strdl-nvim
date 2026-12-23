@@ -8,7 +8,7 @@
 > guided tour. `:Telescope strdl snippets` / `samples` are optional third-party
 > extension entries, not plugin-owned commands.
 
-There are **44** `:Strdl*` commands (43 named plus bare `:Strdl`); all are
+There are **45** `:Strdl*` commands (44 named plus bare `:Strdl`); all are
 implemented. Keymaps call the API directly
 ([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)) and own their buffer-local
 keys in a Strudel buffer.
@@ -49,6 +49,7 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | --- | --- | --- |
 | `:StrdlVisual [on\|off\|toggle]` | Enable, disable or toggle inline frames | `set_visual()` / `toggle_visual()` |
 | `:StrdlVisual hydra [background]` | Select Hydra inline or background presentation | `set_visual_source()` |
+| `:StrdlSlider` | Toggle inline live slider controls (`<Left>`/`<Right>` adjust) | `toggle_slider()` / `set_slider()` |
 | `:StrdlVisualStop` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot` | Retired compatibility no-ops (image-only guidance) | `visual.*` |
 | `:StrdlExportWav [path] [k=v ...]` | Render active pattern to local WAV; bounded knobs | `export_wav()` |
 | `:StrdlExportPng [path]` | Export a draw/hydra PNG locally | `export_png()` |

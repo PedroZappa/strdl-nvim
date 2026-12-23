@@ -43,13 +43,14 @@ M.sidebar = api.sidebar
 M.health = health
 
 local api_names = {
-  'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute', 'muted',
+  'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute', 'muted', 'set_slider',
   'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'go',
   'logs', 'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
   'toggle_auto_eval', 'auto_eval_enabled', 'set_save_eval', 'toggle_save_eval',
   'save_eval_enabled', 'history', 'info', 'info_lines', 'show_info',
   'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual',
-  'set_visual_source', 'transport_info', 'transport', 'health', 'health_report', 'bootstrap',
+  'set_visual_source', 'toggle_slider', 'set_slider',
+  'transport_info', 'transport', 'health', 'health_report', 'bootstrap',
   'mcp_lookup', 'mcp_inspect',
   'install_runtime',
   'samples_available',
@@ -154,6 +155,9 @@ function M.setup(opts)
     highlight = cfg.visual.source_highlight.highlight,
     max_entries = cfg.visual.source_highlight.max_entries,
     fps = cfg.visual.source_highlight.fps,
+  })
+  require('strdl.slider').setup({
+    enabled = cfg.visual.slider.enable == true,
   })
   commands.setup(M)
   setup_complete = true

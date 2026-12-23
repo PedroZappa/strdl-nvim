@@ -520,10 +520,16 @@ function M.setup(api)
     desc = 'Toggle visuals or select the opt-in Hydra inline/background source',
   })
 
-  --- Stop Strudel visual streams.
+  --- Toggle editor-side live slider controls.
+  ---@note Proxies `api.toggle_slider()`.
+  define('StrdlSlider', function()
+    api.toggle_slider()
+  end, { nargs = 0, desc = 'Toggle live slider controls in Strudel buffers' })
+
+  --- Retired visual-stream stop shim (prints image-only guidance).
   --
-  -- Defaults to source `all` when no argument is given; `draw`/`hydra`/
-  -- `native`/`all` are completed.
+  -- Kept for compatibility with older configs and mappings; use `:StrdlVisual
+  -- off` to disable inline frames and `:StrdlStop` to stop playback.
   ---@note Proxies `api.visual.stop({ source = args or 'all' })`.
   define('StrdlVisualStop', function(args)
     api.visual.stop({ source = args.args == '' and 'all' or args.args })
@@ -532,7 +538,7 @@ function M.setup(api)
     complete = function()
       return { 'draw', 'hydra', 'native', 'all' }
     end,
-    desc = 'Stop Strudel visual streams',
+    desc = 'Retired visual stop shim (prints image-only guidance)',
   })
 
   --- Print the textual Strudel visual summary.

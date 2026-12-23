@@ -95,11 +95,14 @@ export function maskNonCode(code) {
 /**
  * Find the end of a balanced parenthesised argument list starting at `open`.
  *
- * @param {string} code - Source text.
+ * Accepts a non-code-masked string of equal length so parentheses inside
+ * strings and comments never affect bracket matching.
+ *
+ * @param {string} code - Source text or its non-code mask.
  * @param {number} open - Zero-based index of the opening `(`.
  * @returns {number} Index just past the matching `)`, or -1 when unbalanced.
  */
-function closingParen(code, open) {
+export function closingParen(code, open) {
   let depth = 0;
   for (let at = open; at < code.length; at += 1) {
     if (code[at] === '(') depth += 1;

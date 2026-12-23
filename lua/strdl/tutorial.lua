@@ -120,6 +120,7 @@ M.sections = {
       { ':StrdlHealth', 'run :checkhealth strdl' },
       { ':StrdlBootstrap', 'one-step opt-in LSP, parser and helper deps' },
       { ':StrdlInstallRuntime', 'opt-in hidden-runtime helper deps install' },
+      { ':StrdlSlider', 'toggle live sliders; <Left>/<Right> adjust' },
     },
   },
 }

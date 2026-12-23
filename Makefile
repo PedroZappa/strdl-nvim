@@ -45,6 +45,7 @@ _INFO    = [$(BLU)INFO$(D)]
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
 	hydra-visual-manual mcp-manual label-eval-manual completion-wizard full-window-wizard extmarks-wizard \
+	slider-wizard \
 	multi-call-wizard chord-audio-parity pianoroll-parity \
 	pitchwheel-parity real-scaffold scaffold-wizard source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
@@ -178,6 +179,7 @@ mcp-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 label-eval-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 completion-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 full-window-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+slider-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 extmarks-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 multi-call-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 chord-audio-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)

@@ -12,19 +12,23 @@
 
 ## Verified inline graphics methods
 
-The vendored Strudel REPL bundle registers exactly six inline graphics widget
-methods
-(`runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:46347-46387`):
+At the `1.2.x` pin the vendored Strudel REPL bundle registered six inline
+graphics widget methods
+(`runtime-helper/public/vendor/@strudel/repl/dist/index-1NNF4L0p.js:46347-46387`).
+The pinned `@strudel/repl@1.4.0` adds a seventh registered widget, `_print`
+(`dist/index-BLT7Ytir.js:42078-42082`), so the current upstream count is seven:
 
-`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`
+`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`,
+`_print` (text/debug; excluded from the graphics allowlist)
 
 They are chained Pattern methods (`note("c4 e4")._pianoroll({ cycles: 4 })`).
-The REPL transpiler detects only these `CallExpression` callee names and gives
-each occurrence its own widget id (`index-1NNF4L0p.js:14070-14090`). `_print`
+The REPL transpiler detects these `CallExpression` callee names and gives each
+occurrence its own widget id (`index-1NNF4L0p.js:14070-14090`). `_print`
 (1.4.0+) is a text widget, not graphics; `wordfall` is a non-inline draw view;
-`slider` is a control widget; `.color()`, `.label()`, `.s()`, and `.note()` do
-not render graphics. The plugin's inline renderer therefore uses this allowlist
-and renders nothing for other code.
+`slider` is a control widget now implemented editor-side (ADR-0070);
+`.color()`, `.label()`, `.s()`, and `.note()` do not render graphics. The
+plugin's inline renderer therefore uses the six graphics methods as its
+allowlist and renders nothing for other code (R-132 tracks `_print` parity).
 
 ## Context
 

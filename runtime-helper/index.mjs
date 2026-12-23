@@ -65,6 +65,8 @@
  * @typedef {object} SessionEngine
  * @property {(code: string, meta: object) => Promise<object>} evaluate -
  *   Evaluate source text.
+ * @property {(id: string, value: number) => Promise<object>} [setSlider] -
+ *   Update a live slider value.
  * @property {(source: string, view: string, options: object) => Promise<object|null>}
  *   [captureFrame] - Capture a visual frame.
  * @property {(source: string, view: string, options: object) => Promise<object|null>}
@@ -1178,6 +1180,30 @@ export function createDispatcher(options = {}) {
       }
       await requireEngine().mute(params.state);
       return {};
+    }
+
+    if (method === 'slider.set') {
+      requireHello();
+      const id = params.id;
+      const value = params.value;
+      if (typeof id !== 'string' || !/^slider_buf_\d{1,9}$/.test(id)) {
+        throw new ProtocolError('invalid_params', 'slider.set requires a valid slider id.', false);
+      }
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        throw new ProtocolError('invalid_params', 'slider.set requires a finite numeric value.', false);
+      }
+      const engine = requireEngine();
+      if (typeof engine.setSlider !== 'function') {
+        throw new ProtocolError('provider_method_unavailable',
+          'The active engine does not support slider.set.', false);
+      }
+      const result = /** @type {{ok?: boolean}} */ (
+        /** @type {unknown} */ (await engine.setSlider(id, value)));
+      if (!result || result.ok !== true) {
+        throw new ProtocolError('slider_not_found',
+          `slider ${id} is not registered in the active pattern.`, false);
+      }
+      return { ok: true, id, value };
     }
 
     if (method === 'quit') {

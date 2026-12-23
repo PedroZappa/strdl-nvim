@@ -1136,4 +1136,57 @@ export default [
       await dispatcher.close();
     },
   },
+  {
+    name: 'slider.set validates the id and value before reaching the engine',
+    async fn() {
+      /** @type {Array<object>} */
+      const calls = [];
+      const engine = {
+        evaluate: async () => ({ ok: true }),
+        /** @param {string} id @param {number} value */
+        setSlider: async (id, value) => {
+          calls.push({ id, value });
+          return { ok: true, id, value };
+        },
+        close: async () => ({}),
+      };
+      const dispatcher = makeDispatcher({
+        emit: () => {},
+        engineFactory: async () => /** @type {any} */ (engine),
+      });
+      try {
+        dispatcher.dispatch(request(1, 'hello', {}));
+        await dispatcher.dispatch(request(2, 'connect', { provider: 'headless' }));
+        const badId = await dispatcher.dispatch(request(3, 'slider.set', {
+          id: 'evil', value: 0.5,
+        }));
+        assert.equal(badId.ok, false);
+        assert.equal(badId.error.code, 'invalid_params');
+        const badValue = await dispatcher.dispatch(request(4, 'slider.set', {
+          id: 'slider_buf_26', value: 'half',
+        }));
+        assert.equal(badValue.ok, false);
+        assert.equal(badValue.error.code, 'invalid_params');
+        const ok = await dispatcher.dispatch(request(5, 'slider.set', {
+          id: 'slider_buf_26', value: 0.6,
+        }));
+        assert.equal(ok.ok, true);
+        assert.deepEqual(calls, [{ id: 'slider_buf_26', value: 0.6 }]);
+      } finally {
+        await dispatcher.close();
+      }
+    },
+  },
+  {
+    name: 'hidden page rewrites slider calls and exposes the live slider mirror method',
+    fn() {
+      const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
+      assert.ok(html.includes("import { rewriteSliderCalls } from './slider-options.mjs';"),
+        'hidden page imports the slider rewrite helper');
+      assert.ok(html.includes('const sliderRewrite = rewriteSliderCalls(code, visualCode);'),
+        'evaluated code uses stable buffer-derived slider ids');
+      assert.ok(html.includes('setSlider(id, value)'),
+        'hidden mirror exposes setSlider for live control');
+    },
+  },
 ];

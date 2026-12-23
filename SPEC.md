@@ -191,8 +191,8 @@ later/optional.
 | F-06 | Headless runtime engine | P0 | Start a hidden Chromium-backed Strudel engine through a local Node helper. |
 | F-07 | Structure-aware evaluation | P0 | Evaluate buffer (no-argument default), node, line, or selection with explicit `bufnr`. |
 | F-08 | Stop, hush, panic, tempo, status | P0 | Distinguish stop from hush; hardened panic also cancels queued/auto eval. |
-| F-09 | Inline and full-window draw-canvas images | P0 | Render real `@strudel/draw` canvas PNG frames inline for underscore graphics calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, `_animate`), and as full-window `vim.ui.img` backgrounds for the underscoreless REPL methods (`pianoroll`, `punchcard`, `wordfall`, `spiral`, `pitchwheel`, `scope`, `fscope`, `spectrum`, `animate`) plus Hydra (ADR-0068). |
-| F-10 | Hydra runtime support | P0 | Hydra/WebGL runs in the hidden engine; there is no Hydra visual stream, window, or snapshot. |
+| F-09 | Inline and full-window draw-canvas images | P0 | Render real `@strudel/draw` canvas PNG frames inline for underscore graphics calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, `_animate`), and as full-window `vim.ui.img` backgrounds for the ten underscoreless REPL methods (`pianoroll`, `punchcard`, `wordfall`, `spiral`, `pitchwheel`, `scope`, `tscope`, `fscope`, `spectrum`, `animate`) plus Hydra (ADR-0068). |
+| F-10 | Hydra runtime support | P0 | Hydra/WebGL runs in the hidden engine with opt-in inline or whole-window `vim.ui.img` background presentation (`:StrdlVisual hydra`, `:StrdlVisual hydra background`); `feedStrudel` parity remains open (R-130, ADR-0057/0060). |
 | F-11 | Native pattern renderer | Removed (ADR-0041) | No `steps` view, extmark grid, or text renderer; the helper's `native` stream is a transport-only event pump. |
 | F-12 | Image backend | P0 | `vim.ui.img` only on Neovim 0.13+; no `image.nvim`/ueberzugpp/ANSI/ASCII detection or fallback. |
 | F-13 | Telescope snippets extension | P0 | Optional `:Telescope strdl snippets`; `vim.ui.select` fallback has identical actions. |
@@ -210,7 +210,7 @@ later/optional.
 | F-25 | Eval policy and live-safety | P0/P1 | Latest-only in-flight policy, non-modal refresh-only auto-eval, strict ordering, cancellation. |
 | F-26 | Performance budgets and metrics | P1 | `eval_budget_ms = 16`, `frame_budget_ms = 4`, metrics, `strdl.perf()` / `:StrdlPerf`. |
 | F-27 | Observability and errors | P1 | Structured logs with levels/source/time/redaction, stable event/status schemas, `health_report()`. |
-| F-28 | Visual configuration | Reduced (ADR-0041) | Only `visual.enable`, `visual.inline.image_backend`, `visual.image.fps`, and `visual.image.max_frame_bytes`; no layouts, windows, snapshots, summaries, or glyph/palette options. |
+| F-28 | Visual configuration | Reduced (ADR-0041) | `visual.enable`, `visual.slider.enable`, `visual.inline.image_backend`, `visual.image.fps`, `visual.image.max_frame_bytes`, and `visual.source_highlight.*`; no layouts, snapshots, summaries, or glyph/palette options. |
 | F-29 | Workspace config and snippet trust | P1 | `.strdl/config.json` data-only precedence, `@strdl` metadata, recents/favorites, external-dir warning. |
 | F-30 | Local samples and browsing | P2 | `samples('local:')` root and sample browser. |
 | F-31 | Capture and export | P2 | WAV via `renderPatternAudio()` with audio reinit, event-log JSON; PNG now, GIF later. |
@@ -372,10 +372,11 @@ toggle it session-only and write no config file.
   `:StrdlMcpLookup` / `:StrdlMcpInspect` commands. It never evaluates code,
   writes a buffer, installs or downloads anything, or changes a version pin.
   The offline reference (ADR-0039) remains the deterministic default.
-- Visual output is one path only: real `@strudel/draw` canvas PNG frames emitted
+- Visual output is image-only: real `@strudel/draw` canvas PNG frames emitted
   as `visual_image` events and placed inline by `vim.ui.img` under the line that
-  evaluated the graphics call. There is no Hydra visual stream, no text
-  renderer, and no window. See
+  evaluated the graphics call, plus opt-in window-sized negative-z backgrounds
+  for underscoreless draw methods and Hydra (ADR-0060/0068). There is no text
+  renderer or managed visual window. See
   [ADR-0041](docs/adr/0041-image-only-inline-visuals.md) for the image-only
   boundary and [ADR-0044](docs/adr/0044-native-image-backend.md) for the
   backend.
@@ -531,7 +532,8 @@ require('strdl').setup({
   },
 
   visual = {
-    enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
+    enable = false,
+    slider = { enable = true }, -- inline live slider extmarks -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
     -- Editor decoration for the currently sounding mini-notation token.
@@ -688,6 +690,7 @@ This is the canonical command/API table; the same table appears in the
 | `:StrdlHealth` (alias of `:checkhealth strdl`) | `strdl.health()`, `strdl.health_report()` | Run health checks / export a health report. |
 | — | `strdl.setup(opts)` | Configure the plugin once at startup. |
 | `:StrdlBootstrap` | `strdl.bootstrap()` | One-step opt-in install of missing pinned LSP, parser and helper dependencies after confirmation. |
+| `:StrdlSlider` | `strdl.toggle_slider()`, `strdl.set_slider()` | Toggle inline live slider controls (ADR-0070). |
 
 Autocommands implemented: `StrdlEvalPre`, `StrdlEvalPost`, `StrdlRuntimeError`,
 `StrdlLog`, `StrdlStatusChanged`, with stable payload schemas and a documented
@@ -964,8 +967,9 @@ deterministic eval composition/safety/history, refresh-only auto-eval
 cancellation, versioned eval autocommands, eval marks, log display, canonical
 API, and thin commands; opt-in real evaluation/control verification and advisory
 latency/fps measurement passed, onboarding UX is WP12, so WP5 is DONE. Hydra
-assets are vendored locally for the hidden engine (there is no Hydra visual
-surface); WP9 is DONE historically with its visual/window contracts superseded
+assets are vendored locally for the hidden engine with opt-in inline and
+background presentation (ADR-0057/0060); WP9 is DONE historically with its
+visual/window contracts superseded
 by ADR-0041; WP11's deterministic export/OSC/MIDI layer is implemented with
 local fakes and no implicit external I/O. See
 [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
@@ -1172,7 +1176,8 @@ its field contract is owned by
   canvases and emits `visual_image` with a local PNG `path`, `widget_type`,
   optional `seq`, `width`, `height`, and `source = 'canvas'`. No pixel bytes or
   remote URLs cross `strdl/1`; paths and dimensions are bounded by the helper.
-- `vim.ui.img` places each PNG inline under the matching source row. The source
+- `vim.ui.img` places each PNG inline under the matching source row, or as a
+  window-sized negative-z background for full-window/Hydra frames. The source
   buffer is never mutated and no floating/split/buffer/focus window is opened.
 - `visual.image.fps` and `visual.image.max_frame_bytes` bound capture and
   transport cost. `editor.runtime_visual` is the image-only inline switch.
@@ -1396,9 +1401,10 @@ opt-in external I/O, and no grammar or parser vendoring.
 - **Eval fairness:** latest-only coalescing can starve earlier requests; strict
   ordering plus bounded history must make behavior predictable. `refresh_only`
   must never start a set accidentally. (ADR 0015)
-- **Hydra/WebGL compatibility:** Hydra may fail on machines without GPU/WebGL
-  support, but it is no longer a visual surface: no frame is rendered in Neovim.
-  Local vendoring avoids network dependence but increases repo size.
+- **Hydra/WebGL compatibility:** opt-in Hydra inline/background frames require
+  WebGL support on the local Chromium; when unavailable,
+  `make real-engine-hydra` cannot capture frames and the wizard records a
+  `skip`. Local vendoring avoids network dependence but increases repo size.
 - **Inline image performance:** local PNG capture and inline placement are
   expensive; keep `visual.image.fps` low by default, bound frame bytes, and
   treat budget numbers as targets until measured. A failed render must never

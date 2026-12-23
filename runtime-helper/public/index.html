@@ -39,6 +39,7 @@
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
     import { sortHapsByOnset } from './pianoroll-order.mjs';
     import { punchcardOptions, punchcardVisibleHaps, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
+    import { rewriteSliderCalls } from './slider-options.mjs';
     import { pitchwheelOptions } from './pitchwheel-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
     import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
@@ -1341,6 +1342,19 @@
           return typeof web.getAudioContext === 'function'
             ? web.getAudioContext().state : 'unavailable';
         },
+        setSlider(id, value) {
+          const values = globalThis.sliderValues;
+          const match = typeof id === 'string' && /^slider_buf_(\d{1,9})$/.exec(id);
+          const key = match ? Number(match[1]) : id;
+          if (!values || !Object.prototype.hasOwnProperty.call(values, key)) {
+            return { ok: false, code: 'slider_not_found', id };
+          }
+          if (typeof value !== 'number' || !Number.isFinite(value)) {
+            return { ok: false, code: 'invalid_value', id };
+          }
+          values[key] = value;
+          return { ok: true, id, value };
+        },
         async evaluate(payload = {}) {
           const code = typeof payload.code === 'string' ? payload.code : '';
           const detectedFullWindow = detectFullWindowMethods(code);
@@ -1359,7 +1373,9 @@
             assignAnalyserIds(stripAnimateCalls(stripFullWindowCalls(code))),
             code,
           );
-          const evalCode = combinePatternLines(visualCode);
+          const sliderRewrite = rewriteSliderCalls(code, visualCode);
+          globalThis.__strdlSliders = sliderRewrite.sliders;
+          const evalCode = combinePatternLines(sliderRewrite.code);
           globalThis.__strdlEvalCode = evalCode;
           globalThis.__strdlSourceOffsetMap = buildSourceOffsetMap(code, evalCode);
           lastPatternEventTime = null;

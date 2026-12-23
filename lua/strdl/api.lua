@@ -322,6 +322,27 @@ function M.panic(callback)
   return session:panic(callback)
 end
 
+--- Toggle editor-side live slider controls.
+---
+---@return boolean The resulting enabled state.
+---@note Side effect: refreshes or clears slider extmarks and mappings.
+function M.toggle_slider()
+  local slider = require('strdl.slider')
+  return slider.set_enabled(not slider.is_enabled())
+end
+
+--- Update one live slider value without re-evaluating the buffer.
+---
+--- Delegates to `session:set_slider(id, value, callback)`; the hidden page
+--- reads `sliderValues` at query time so a playing set picks up the change.
+---@param id string Stable buffer-derived slider id.
+---@param value number Finite numeric value.
+---@param callback callback|nil Called as `(err, result)`.
+---@return any The session `set_slider` result, or `false` when unavailable.
+function M.set_slider(id, value, callback)
+  return with_runtime('set_slider', id, value, callback)
+end
+
 --- Set the runtime tempo in beats per minute.
 --
 -- Converts `bpm` with `tonumber` and rejects non-numeric, zero or negative

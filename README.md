@@ -47,6 +47,10 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
   shown, no visual is drawn, and audio is unaffected
   ([ADR-0041](docs/adr/0041-image-only-inline-visuals.md),
   [ADR-0044](docs/adr/0044-native-image-backend.md)).
+- **Live sliders** — `slider(value, min, max, step)` renders an inline
+  virtual-text bar in your buffer without mutating it; `<Left>`/`<Right>` on the
+  slider line push live values to the hidden engine so a playing set responds
+  without re-evaluation (ADR-0070). `:StrdlSlider` toggles the controls.
 - **Sidebar and offline reference** — a six-tab `strdl://sidebar`
   (`patterns`, `sounds`, `reference`, `console`, `settings`, `export`) with a
   trusted workspace tree, local git and diagnostic markers, sound and map
@@ -172,7 +176,7 @@ exhaustive reference.
 
 ## Command summary
 
-All 44 `:Strdl*` commands are thin wrappers over the Lua API; see the
+All 45 `:Strdl*` commands are thin wrappers over the Lua API; see the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api) and
 [`:help strdl-commands`](doc/strdl.txt) for the full tables.
 
@@ -189,6 +193,7 @@ All 44 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlEnableAudio` | Per-session audio consent |
 | `:StrdlGo` | One-command first set: visuals on, start, audio consent, buffer eval |
 | `:StrdlVisual [on\|off\|toggle]` / `:StrdlVisual hydra [background]` | Inline image visuals (off = audio-only) / opt-in Hydra presentation |
+| `:StrdlSlider` | Toggle inline live slider controls (`<Left>`/`<Right>` on a slider line) |
 | `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
 | `:StrdlExportWav [path] [key=value ...]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Explicit local exports; WAV accepts bounded render knobs |
 | `:StrdlPreview [path]` | Preview an exported PNG (`vim.ui.img`) or WAV (consent-gated) locally |
