@@ -44,6 +44,7 @@ const WIZARDS = [
   'extmarks-wizard.mjs',
   'multi-call-wizard.mjs',
   'completion-wizard.mjs',
+  'full-window-wizard.mjs',
 ];
 
 /**
