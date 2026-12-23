@@ -69,3 +69,4 @@
 | [0065](0065-upgrade-lsp-pin-to-1.6.0.md) | Upgrade LSP compatibility pin to `1.6.0` | Accepted (2026-12-21); pin superseded by 0067 |
 | [0066](0066-refresh-strudel-runtime-pins.md) | Refresh Strudel runtime package pins to 1.4.0/1.3.0 (reopens 0063) | Accepted (2026-12-22) |
 | [0067](0067-upgrade-lsp-and-parser-pins.md) | Upgrade LSP pin to `1.7.0` and parser pin to `2.2.1` | Accepted (2026-12-22) |
+| [0068](0068-full-window-draw-background.md) | Full-window background presentation for underscoreless draw methods | Accepted (2026-12-22); amends 0041 background clause with 0060 |

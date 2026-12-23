@@ -4138,3 +4138,26 @@ closes an open context without modifying the vendored bundle.
   hidden-page static guard in `tests/helper/events.test.mjs`.
 - `make real-export-wav`: PASS — first and repeat exports in one session, both
   valid RIFF/WAVE (705644 bytes each).
+
+## Full-window draw background presentation (ADR-0068, 2026-12-23)
+
+`runtime-helper/public/full-window-options.mjs` detects and strips
+underscoreless
+canvas methods outside comments/strings; the hidden page paints the matching
+pinned `@strudel/draw` / analyser painter on a bounded hidden 960×540 canvas
+and emits `visual_image` frames with `presentation = 'background'` and key
+`<method>:background`. `runtime-helper/events.mjs` forwards the optional
+presentation field and `lua/strdl/visual/runtime.lua` routes it through
+`native_img.render`'s window-sized negative-z-index `background_placement`,
+shared with Hydra (ADR-0060). Teardown on stop/pause/hush/re-eval/quit.
+
+- `NO_COLOR=1 make verify`: 1026 passed, 0 failed (67 specs), including
+  `tests/helper/full-window-options.test.mjs`,
+  `tests/helper/full-window-wizard.test.mjs`, and `render_full_window` in
+  `tests/visual/runtime_spec.lua`.
+- `make real-full-window`: PASS — all nine methods + global form emit valid
+  960×540 background PNGs with zero paint/eval errors and no frames after stop.
+- `make real-engine-hydra`: PASS — real Hydra frames verified for both inline
+  and full-window background presentation.
+- Human presentation boundary is owned by the opt-in
+  `make full-window-wizard` (`docs/FULL_WINDOW_MANUAL.md`, 18 cases).

@@ -41,6 +41,7 @@ These are catalog-driven interactive checks in
 `make real-check`); they are never part of `make verify` or CI.
 
 `CHORD_AUDIO_PARITY_MANUAL.md`, `COMPLETION_MANUAL.md`,
+`FULL_WINDOW_MANUAL.md`,
 `EXTERNAL_IO_MANUAL.md`,
 `EXTMARKS_MANUAL.md`, `HYDRA_VISUAL_MANUAL.md`, `LABEL_EVAL_MANUAL.md`,
 `MCP_MANUAL.md`, `MULTI_CALL_MANUAL.md`, `PIANOROLL_PARITY_MANUAL.md`,

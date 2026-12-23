@@ -7,6 +7,13 @@ published on 2026-11-30 at release commit `e330338`.
 
 ### Added
 
+- Full-window `vim.ui.img` background presentation for the nine underscoreless
+  Strudel REPL draw methods (`pianoroll`, `punchcard`, `wordfall`, `spiral`,
+  `pitchwheel`, `scope`/`tscope`, `fscope`, `spectrum`, `animate`) and global
+  `pianoroll(...)` / `pitchwheel(...)` (ADR-0068), alongside the existing Hydra
+  background. Underscore-prefixed calls stay inline. Includes the opt-in
+  `make full-window-wizard` and `make real-full-window` checks; Hydra background
+  verified in `make real-engine-hydra`.
 - Local preview of exported PNG and WAV files via `:StrdlPreview [path]` /
   `strdl.preview(path)`: PNG uses `vim.ui.img` only (no text fallback), WAV
   plays through the hidden runtime under per-session audio consent, and both

@@ -606,6 +606,20 @@ and `visual.image.max_frame_bytes` bound capture and transport cost.
 
 ### 8.2 Backend and failure behavior
 
+Underscoreless Strudel REPL visual methods (`pianoroll()`, `punchcard()`,
+`wordfall()`, `spiral()`, `pitchwheel()`, `scope()`/`tscope()`, `fscope()`,
+`spectrum()`, `animate()`, plus global `pianoroll(expr)` / `pitchwheel(expr)`)
+render as full-window `vim.ui.img` backgrounds with a negative z-index when
+`:StrdlVisual on` is active (ADR-0068). They are stripped from the code sent to
+Strudel (they return `this` upstream, so composition is preserved) and painted
+on a bounded hidden 960×540 canvas driven by the helper poll; upstream's own
+`#test-canvas`/rAF loops are never started. Underscore-prefixed calls stay
+inline under the code line. Teardown on stop, pause, hush, disconnect and quit
+clears both hidden canvases and Neovim placements. Known deviations:
+`spectrum()` uses fscope-style bars rather than the scrolling waterfall, and
+`scope()`/`fscope()` use the bounded 64-sample analyser.
+
+
 `visual.inline.image_backend` accepts only `'vim.ui.img'` (default) or `false`.
 There is no backend detection chain: no external image plugin, `ueberzugpp`,
 ANSI, or ASCII renderer is used. `vim.ui.img` is built into Neovim 0.13+ and

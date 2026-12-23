@@ -110,7 +110,7 @@ set it themselves.
 `make wizard` opens a numbered picker for the opt-in interactive wizards —
 `sidebar-manual`, `visual-matrix`, `scaffold-wizard`,
 `source-highlight-wizard`, `mcp-manual`, `label-eval-manual`,
-`completion-wizard`, the widget
+`completion-wizard`, `full-window-wizard`, the widget
 parity walks, and other `docs/*_MANUAL.md` procedures. `scripts/menu.mjs` owns
 the catalog, and hidden Make aliases keep documented names such as
 `make sidebar-manual` working. Wizards are operator checks owned by

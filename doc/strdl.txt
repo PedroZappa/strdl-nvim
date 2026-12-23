@@ -671,9 +671,12 @@ EVALUATION POLICY                                        *strdl-eval-policy*
 ==============================================================================
 VISUAL OUTPUT                                                   *strdl-visual*
 
-Visuals are image-only and inline under ADR-0041, with one opt-in exception:
-ADR-0060 adds a whole-window Hydra background behind text. There are no visual
-windows/layouts, no ASCII/native renderer, and no text summary or snapshot.
+Visuals are image-only and inline under ADR-0041, with opt-in whole-window
+background presentation behind text: ADR-0060 adds Hydra, and ADR-0068 extends
+it to the underscoreless REPL draw methods (pianoroll, punchcard, wordfall,
+spiral, pitchwheel, scope/tscope, fscope, spectrum, animate). There are no
+visual windows/layouts, no ASCII/native renderer, and no text summary or
+snapshot.
 No visual_geometry event is delivered to Neovim; the helper's native stream is
 transport only.
 
@@ -706,6 +709,13 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
   frames. Bare :StrdlVisual toggles. Evaluation is audio-only while visuals
   are off; disable also clears active images. The command never opens a
   managed window, split, or buffer.
+- Underscoreless draw methods (pianoroll, punchcard, wordfall, spiral,
+  pitchwheel, scope/tscope, fscope, spectrum, animate) and global
+  pianoroll(...)/pitchwheel(...) emit bounded 960x540 PNG frames with
+  presentation='background' when :StrdlVisual is on, placed behind the window
+  text with a negative z-index. Underscore-prefixed calls stay inline
+  (ADR-0068). spectrum uses fscope-style bars rather than a scrolling
+  waterfall; scope/fscope use the bounded 64-sample analyser.
 - :StrdlVisual hydra starts the opt-in inline Hydra source.
   :StrdlVisual hydra background places a window-sized Hydra frame behind text
   with a negative z-index; it is off by default, needs a Kitty-protocol

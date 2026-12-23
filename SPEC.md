@@ -191,7 +191,7 @@ later/optional.
 | F-06 | Headless runtime engine | P0 | Start a hidden Chromium-backed Strudel engine through a local Node helper. |
 | F-07 | Structure-aware evaluation | P0 | Evaluate buffer (no-argument default), node, line, or selection with explicit `bufnr`. |
 | F-08 | Stop, hush, panic, tempo, status | P0 | Distinguish stop from hush; hardened panic also cancels queued/auto eval. |
-| F-09 | Inline draw-canvas images | P0 | Render real `@strudel/draw` canvas PNG frames inline for graphics calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, `_animate`). |
+| F-09 | Inline and full-window draw-canvas images | P0 | Render real `@strudel/draw` canvas PNG frames inline for underscore graphics calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, `_animate`), and as full-window `vim.ui.img` backgrounds for the underscoreless REPL methods (`pianoroll`, `punchcard`, `wordfall`, `spiral`, `pitchwheel`, `scope`, `fscope`, `spectrum`, `animate`) plus Hydra (ADR-0068). |
 | F-10 | Hydra runtime support | P0 | Hydra/WebGL runs in the hidden engine; there is no Hydra visual stream, window, or snapshot. |
 | F-11 | Native pattern renderer | Removed (ADR-0041) | No `steps` view, extmark grid, or text renderer; the helper's `native` stream is a transport-only event pump. |
 | F-12 | Image backend | P0 | `vim.ui.img` only on Neovim 0.13+; no `image.nvim`/ueberzugpp/ANSI/ASCII detection or fallback. |
