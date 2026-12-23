@@ -79,12 +79,55 @@ for _, frame in ipairs(frames) do
 end
 
 local last = calls[#calls]
-local ok = #calls > 0 and last.opts.widget_key == 'hydra:0'
+local inline_ok = #calls > 0 and last.opts.widget_key == 'hydra:0'
   and last.opts.seq == frames[#frames].seq
+
+-- Replay the same real frame in the full-window background presentation so
+-- the Hydra background path is verified against real captured pixels too.
+runtime_visual.set_source('hydra', 'background')
+local background_calls = {}
+runtime_visual.shutdown()
+runtime_visual.setup({
+  enable = true,
+  editor = {},
+  image_backend = 'vim.ui.img',
+  image_renderer = {
+    setup = function() end,
+    render = function(_, row, opts)
+      background_calls[#background_calls + 1] = { row = row, opts = opts }
+      return true
+    end,
+    clear = function() end,
+    clear_all = function() end,
+    status = function() return { images = #background_calls } end,
+  },
+})
+runtime_visual.set_source('hydra', 'background')
+local bg_frame = frames[#frames]
+runtime_visual.on_event({
+  type = 'visual_image',
+  params = {
+    source = 'hydra',
+    widget_type = 'hydra',
+    widget_key = 'hydra:background',
+    path = bg_frame.path,
+    seq = bg_frame.seq,
+    width = bg_frame.width,
+    height = bg_frame.height,
+  },
+})
+local bg_last = background_calls[#background_calls]
+local background_ok = bg_last ~= nil
+  and bg_last.opts.presentation == 'background'
+  and bg_last.opts.widget_key == 'hydra:background'
+
+local ok = inline_ok and background_ok
 finish({
   version = 'strdl/hydra-inline/1',
   frames = #frames,
   renders = #calls,
   last_seq = last and last.opts.seq or 0,
   widget_key = last and last.opts.widget_key or '',
+  background_renders = #background_calls,
+  background_presentation = bg_last and bg_last.opts.presentation or '',
 }, ok)

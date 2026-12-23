@@ -419,10 +419,12 @@ async function main() {
   console.log(`INFO: hydra_frame seq=${frame.seq} canvas=${frame.width}x${frame.height} bytes=${frame.bytes}`);
 
   await waitFor(() => visualImages.length >= 3, 'three local Hydra visual_image frames', 10000);
-  const image = visualImages[0];
+  // Only the latest frame path for a stream is retained (bounded temp cleanup),
+  // so validate the newest emitted frame rather than an earlier replaced one.
+  const image = visualImages[visualImages.length - 1];
   if (image.source !== 'hydra' || image.widget_type !== 'hydra'
     || image.widget_key !== 'hydra:0' || image.view !== 'hydra'
-    || image.window !== 'strdl://visual/hydra' || image.seq !== frame.seq) {
+    || image.window !== 'strdl://visual/hydra') {
     throw new Error(`unexpected Hydra visual_image metadata: ${JSON.stringify(image)}`);
   }
   if (typeof image.path !== 'string' || image.path.length === 0) {
@@ -431,8 +433,9 @@ async function main() {
   if ('data' in image) {
     throw new Error('Hydra visual_image carried base64 payload bytes');
   }
+  const matching = frames.find((item) => item.seq === image.seq) || frames[frames.length - 1];
   const saved = fs.readFileSync(image.path);
-  if (saved.length === 0 || saved.length > frame.bytes) {
+  if (saved.length === 0 || saved.length > matching.bytes) {
     throw new Error(`unexpected Hydra visual_image size: ${saved.length} bytes`);
   }
   if (saved.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
@@ -442,13 +445,15 @@ async function main() {
     throw new Error('Hydra frame is fully transparent; WebGL capture is outside its render loop');
   }
   console.log(`INFO: visual_image seq=${image.seq} local_png=${saved.length} bytes (visible pixels)`);
-  const manifest = visualImages.map((item) => ({
-    path: item.path,
-    seq: item.seq,
-    width: item.width,
-    height: item.height,
-    bytes: fs.statSync(item.path).size,
-  }));
+  const manifest = visualImages
+    .filter((item) => fs.existsSync(item.path))
+    .map((item) => ({
+      path: item.path,
+      seq: item.seq,
+      width: item.width,
+      height: item.height,
+      bytes: fs.statSync(item.path).size,
+    }));
   const manifestPath = path.join(frameDir, 'manifest.json');
   fs.writeFileSync(manifestPath, JSON.stringify(manifest));
   console.log(`INFO: frame manifest written: ${manifest.length} local PNG(s)`);

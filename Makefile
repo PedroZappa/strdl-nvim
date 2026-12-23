@@ -44,13 +44,13 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax shell-check md-width-check check verify health perf-advisory perf-scale \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
-	hydra-visual-manual mcp-manual label-eval-manual completion-wizard extmarks-wizard \
+	hydra-visual-manual mcp-manual label-eval-manual completion-wizard full-window-wizard extmarks-wizard \
 	multi-call-wizard chord-audio-parity pianoroll-parity \
 	pitchwheel-parity real-scaffold scaffold-wizard source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
 	visual-engine-baseline \
-	real-engine-inline real-sample-network real-native-img real-audio-consent real-export-wav \
+	real-engine-inline real-full-window real-sample-network real-native-img real-audio-consent real-export-wav \
 	io-fake-peers real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
 	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
@@ -177,6 +177,7 @@ hydra-visual-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(AR
 mcp-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 label-eval-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 completion-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+full-window-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 extmarks-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 multi-call-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 chord-audio-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
@@ -199,6 +200,7 @@ visual-engine-baseline: ; @node scripts/menu.mjs --menu real-checks --select $@ 
 real-engine-inline: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-scaffold: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-sample-network: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-full-window: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-native-img: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-audio-consent: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-export-wav: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)

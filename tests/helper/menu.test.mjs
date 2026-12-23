@@ -107,13 +107,13 @@ export default [
     name: 'resolve_entry accepts indexes, exact ids and unique id substrings',
     fn() {
       assert.equal(resolve_entry(WIZARDS, '1'), WIZARDS[0]);
-      assert.equal(resolve_entry(WIZARDS, '18'), WIZARDS[17]);
+      assert.equal(resolve_entry(WIZARDS, '19'), WIZARDS[18]);
       assert.equal(resolve_entry(WIZARDS, '  extmarks-wizard  '),
         WIZARDS.find((entry) => entry.id === 'extmarks-wizard'));
       assert.equal(resolve_entry(WIZARDS, 'SCOPE-PARITY'),
         WIZARDS.find((entry) => entry.id === 'scope-parity'));
       assert.equal(resolve_entry(WIZARDS, '0'), null);
-      assert.equal(resolve_entry(WIZARDS, '19'), null);
+      assert.equal(resolve_entry(WIZARDS, '20'), null);
       assert.equal(resolve_entry(WIZARDS, ''), null);
       assert.equal(resolve_entry(WIZARDS, 'parity'), null);
       assert.equal(resolve_entry(WIZARDS, 'missing'), null);
