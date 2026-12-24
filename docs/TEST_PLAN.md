@@ -4772,3 +4772,69 @@ the remaining release-precondition defects:
   `tests/fixtures/slider-wizard/results/2026-12-24T12-01-54-922Z.jsonl`
   (7 pass, 0 fail, 0 skip, 0 note) passed SL005, SL009–SL014. Every case
   SL001–SL014 now has an operator pass verdict across the saved logs.
+
+- Completed visual-matrix walk:
+  `tests/fixtures/visual-matrix/results/2026-12-24T15-21-52-741Z.jsonl`
+  (66 pass, 0 fail, 0 skip, 3 note). C025 noted that source-highlight extmarks
+  on mini-notation notes inside `note()` seemed short; C027 then noted the
+  duration was proper and the earlier observation did not apply, and C032
+  carried an empty note. No source-highlight defect is confirmed by this log;
+  the notes are recorded as operator observations only.
+
+- Completed browser-policy walk:
+  `tests/fixtures/browser-policy-wizard/results/2026-12-24T15-36-18-294Z.jsonl`
+  (7 pass, 0 fail, 0 skip, 1 note). BP006 first noted stale and doubled visual
+  frames when focus moves to the sidebar or another split while full-window
+  visuals are active, then passed on relaunch. The cause is that screen-absolute
+  background placements were only cleared on stop/hush/panic, not when leaving
+  the window showing their buffer (ADR-0060/0068). `strdl.visual` now clears
+  buffer background placements on `WinLeave` via
+  `strdl.visual.runtime.clear_backgrounds_for()`, leaving inline frames intact;
+  `tests/visual/runtime_spec.lua` covers the hook. BP006 has not been re-run by
+  an operator after this fix.
+
+- Multi-call walk log
+  (`tests/fixtures/multi-call-wizard/results/2026-12-24T15-54-03-451Z.jsonl`):
+  20 pass, 1 fail, 2 note. M023-nested-add and M030-stack-two noted that
+  source-highlight extmarks appeared on ghost reflow virtual text rather than
+  the normal source line; no failure verdict was recorded for either. M031
+  failed ("the second punchcard is rendering three notes instead of just one
+  on the visual"): `_punchcard` capture evaluated its entire enclosing logical
+  statement, so sibling `stack(...)` arguments leaked into the widget pattern.
+  A pure `argumentOfCall()` helper in `logical-source.mjs` now isolates the
+  call's own stack argument while retaining later chained transformations;
+  `runtime-helper/public/index.html` uses it for `_punchcard` and
+  `tests/helper/logical-source.test.mjs` covers the isolation. M031 and the
+  two extmark notes have not been re-run by an operator. A later operator run
+  (`tests/fixtures/multi-call-wizard/results/2026-12-24T16-21-25-969Z.jsonl`)
+  passed 21/21, confirming M031; M023 and M030 still noted that source-highlight
+  extmarks appear only on some mini-notation occurrences or on ghost reflow
+  text, recorded as an unresolved source-highlight observation.
+
+- Completed completion walk:
+  `tests/fixtures/completion-wizard/results/2026-12-24T16-13-42-852Z.jsonl`
+  (9 pass, 0 fail, 0 skip, 0 note); C001 now has an operator pass.
+- Hydra visual walk log
+  (`tests/fixtures/hydra-visual-manual/results/2026-12-24T16-08-11-935Z.jsonl`):
+  7 pass, 2 fail. H002-baseline failed with ENOENT on an earlier bridged PNG
+  path: the helper unlinks replaced frames for the same stream, while
+  `tests/integration/visual_engine_baseline.mjs` read `images.slice(0, 24)`
+  paths after later frames had removed them. The baseline now snapshots PNG
+  bytes on `visual_image` arrival and writes stable manifest files; a real
+  `make visual-engine-baseline` run passes. H007-edit-cleanup failed because
+  its printed clear command passed literal `0` as `bufnr` to
+  `native_img.clear()`, targeting `0:hydra:0` instead of the rendered
+  `bufnr:hydra:0`. H007 and H009 clear commands now resolve
+  `vim.api.nvim_get_current_buf()`, with regression coverage in
+  `tests/helper/hydra-visual-manual.test.mjs`. H002 and H007 have not been
+  re-run by an operator after these fixes.
+
+- Widget option-key completion (`lsp.completion.widget_options`, default true)
+  and single documentation float on `(`: `scripts/build-reference.mjs` now
+  generates `lua/strdl/data/widget-options.json` from the same curated widget
+  params as `reference.json`; `lua/strdl/completion.lua` detects `{ ... }`
+  option blocks for `_method` and bare method spellings and feeds option keys
+  to Neovim's built-in `complete()`. Typing `(` closes the completion popup so
+  only signature help shows documentation. `tests/unit/completion_spec.lua`,
+  `tests/unit/lsp_spec.lua` and `tests/helper/reference.test.mjs` cover the
+  schema, detection, popup suppression and candidate items.

@@ -236,7 +236,7 @@ export const CASES = Object.freeze([
     shell_commands: [],
     nvim_commands: [
       ':luafile tests/integration/hydra_visual_render.lua',
-      ":lua require('strdl.visual.native_img').clear(0, 'hydra:0')",
+      ":lua require('strdl.visual.native_img').clear(vim.api.nvim_get_current_buf(), 'hydra:0')",
       ':q',
     ],
     mode: 'edit',
@@ -277,7 +277,7 @@ export const CASES = Object.freeze([
     shell_commands: [],
     nvim_commands: [
       ':luafile tests/integration/hydra_visual_render.lua',
-      ":lua require('strdl.visual.native_img').clear(0, 'hydra:background')",
+      ":lua require('strdl.visual.native_img').clear(vim.api.nvim_get_current_buf(), 'hydra:background')",
       ':q',
     ],
     mode: 'background',

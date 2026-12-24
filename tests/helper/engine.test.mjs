@@ -488,7 +488,7 @@ export default [
       );
       assert.ok(combiner.includes("return prefix + 'stack("),
         'standalone expressions are stacked into one playing pattern');
-      assert.ok(html.includes("import { logicalStatements, findCalls } from './logical-source.mjs';"),
+      assert.ok(html.includes("import { argumentOfCall, logicalStatements, findCalls } from './logical-source.mjs';"),
         'the hidden page uses logical statement and call scanning');
       assert.ok(combiner.includes('const statements = logicalStatements(source)'),
         'combining uses logical statements, not physical lines');

@@ -313,3 +313,64 @@ export function findCalls(code, methods) {
   }
   return calls;
 }
+
+/**
+ * Extract the enclosing call argument containing one graphics call.
+ *
+ * For a widget call nested in `stack(a, b, c)`, the enclosing logical
+ * statement spans all sibling arguments; evaluating the whole statement would
+ * render the siblings' notes in that widget. This helper scans backwards to
+ * the argument's `(` or `,` and forwards past its chained transformations to
+ * the next `,` or closing bracket, keeping later transformations on the same
+ * argument while excluding sibling arguments.
+ *
+ * @param {any} code - Full source passed to the capture scanner.
+ * @param {GraphicsCall} call - Call discovered by `findCalls()`.
+ * @returns {string} The argument expression containing the call.
+ */
+export function argumentOfCall(code, call) {
+  const statement = typeof call.statement === 'string' ? call.statement : '';
+  const statementStart = Number(call.statementStart) || 0;
+  const callStart = Number(call.start) || 0;
+  const callEnd = Number(call.end) || 0;
+  if (callStart < statementStart || callEnd < callStart) return statement;
+  const { masked } = maskNonCode(String(code || ''));
+  const local = masked.slice(statementStart, statementStart + statement.length);
+  const from = Math.max(0, callStart - statementStart);
+  const end = Math.min(local.length, callEnd - statementStart);
+
+  let depth = 0;
+  let argStart = 0;
+  for (let index = from - 1; index >= 0; index -= 1) {
+    const ch = local[index];
+    if (CLOSERS.has(ch)) depth += 1;
+    else if (OPENERS[ch]) {
+      if (depth === 0) {
+        argStart = index + 1;
+        break;
+      }
+      depth -= 1;
+    } else if (ch === ',' && depth === 0) {
+      argStart = index + 1;
+      break;
+    }
+  }
+
+  depth = 0;
+  let argEnd = local.length;
+  for (let index = end; index < local.length; index += 1) {
+    const ch = local[index];
+    if (OPENERS[ch]) depth += 1;
+    else if (CLOSERS.has(ch)) {
+      if (depth === 0) {
+        argEnd = index;
+        break;
+      }
+      depth -= 1;
+    } else if (ch === ',' && depth === 0) {
+      argEnd = index;
+      break;
+    }
+  }
+  return statement.slice(argStart, argEnd).trim();
+}

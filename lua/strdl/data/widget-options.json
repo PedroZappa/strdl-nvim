@@ -1,0 +1,404 @@
+{
+  "version": 1,
+  "source": "strdl/visual.mjs",
+  "entries": {
+    "_pianoroll": [
+      {
+        "label": "cycles",
+        "detail": "number",
+        "documentation": "Total cycles shown, default 4."
+      },
+      {
+        "label": "playhead",
+        "detail": "number",
+        "documentation": "Playhead position as a fraction of cycles, default 0.5."
+      },
+      {
+        "label": "overscan",
+        "detail": "number",
+        "documentation": "Cycles added to both window ends, default 0."
+      },
+      {
+        "label": "hideNegative",
+        "detail": "boolean",
+        "documentation": "Drop haps with a negative onset."
+      },
+      {
+        "label": "vertical",
+        "detail": "boolean",
+        "documentation": "Draw the roll vertically."
+      },
+      {
+        "label": "flipTime",
+        "detail": "boolean",
+        "documentation": "Reverse the time axis."
+      },
+      {
+        "label": "labels",
+        "detail": "boolean",
+        "documentation": "Label note rows."
+      },
+      {
+        "label": "fold",
+        "detail": "number",
+        "documentation": "Octave fold factor, default 1."
+      }
+    ],
+    "pianoroll": [
+      {
+        "label": "cycles",
+        "detail": "number",
+        "documentation": "Total cycles shown, default 4."
+      },
+      {
+        "label": "playhead",
+        "detail": "number",
+        "documentation": "Playhead position as a fraction of cycles, default 0.5."
+      },
+      {
+        "label": "overscan",
+        "detail": "number",
+        "documentation": "Cycles added to both window ends, default 0."
+      },
+      {
+        "label": "hideNegative",
+        "detail": "boolean",
+        "documentation": "Drop haps with a negative onset."
+      },
+      {
+        "label": "vertical",
+        "detail": "boolean",
+        "documentation": "Draw the roll vertically."
+      },
+      {
+        "label": "flipTime",
+        "detail": "boolean",
+        "documentation": "Reverse the time axis."
+      },
+      {
+        "label": "labels",
+        "detail": "boolean",
+        "documentation": "Label note rows."
+      },
+      {
+        "label": "fold",
+        "detail": "number",
+        "documentation": "Octave fold factor, default 1."
+      }
+    ],
+    "_punchcard": [
+      {
+        "label": "fold",
+        "detail": "number",
+        "documentation": "Octave fold factor, default 1."
+      },
+      {
+        "label": "cycles",
+        "detail": "number",
+        "documentation": "No-op: the painter timeframe fixes the window."
+      },
+      {
+        "label": "playhead",
+        "detail": "number",
+        "documentation": "No-op: the painter timeframe fixes the playhead."
+      },
+      {
+        "label": "hideNegative",
+        "detail": "boolean",
+        "documentation": "Drop haps with a negative onset."
+      },
+      {
+        "label": "vertical",
+        "detail": "boolean",
+        "documentation": "Draw the card vertically."
+      },
+      {
+        "label": "flipTime",
+        "detail": "boolean",
+        "documentation": "Reverse the time axis."
+      },
+      {
+        "label": "labels",
+        "detail": "boolean",
+        "documentation": "Label note rows."
+      }
+    ],
+    "punchcard": [
+      {
+        "label": "fold",
+        "detail": "number",
+        "documentation": "Octave fold factor, default 1."
+      },
+      {
+        "label": "cycles",
+        "detail": "number",
+        "documentation": "No-op: the painter timeframe fixes the window."
+      },
+      {
+        "label": "playhead",
+        "detail": "number",
+        "documentation": "No-op: the painter timeframe fixes the playhead."
+      },
+      {
+        "label": "hideNegative",
+        "detail": "boolean",
+        "documentation": "Drop haps with a negative onset."
+      },
+      {
+        "label": "vertical",
+        "detail": "boolean",
+        "documentation": "Draw the card vertically."
+      },
+      {
+        "label": "flipTime",
+        "detail": "boolean",
+        "documentation": "Reverse the time axis."
+      },
+      {
+        "label": "labels",
+        "detail": "boolean",
+        "documentation": "Label note rows."
+      }
+    ],
+    "_spiral": [
+      {
+        "label": "size",
+        "detail": "number",
+        "documentation": "Canvas size in pixels, default 275."
+      },
+      {
+        "label": "stretch",
+        "detail": "number",
+        "documentation": "Turns the spiral winds, default 1."
+      },
+      {
+        "label": "thickness",
+        "detail": "number",
+        "documentation": "Line thickness in pixels."
+      },
+      {
+        "label": "steady",
+        "detail": "number",
+        "documentation": "Steady rotation multiplier, default 1."
+      },
+      {
+        "label": "fade",
+        "detail": "boolean",
+        "documentation": "Fade distant segments, default true."
+      },
+      {
+        "label": "inset",
+        "detail": "number",
+        "documentation": "Radial inset in pixels, default 3."
+      },
+      {
+        "label": "playheadColor",
+        "detail": "string",
+        "documentation": "Colour of the playhead marker."
+      }
+    ],
+    "spiral": [
+      {
+        "label": "size",
+        "detail": "number",
+        "documentation": "Canvas size in pixels, default 275."
+      },
+      {
+        "label": "stretch",
+        "detail": "number",
+        "documentation": "Turns the spiral winds, default 1."
+      },
+      {
+        "label": "thickness",
+        "detail": "number",
+        "documentation": "Line thickness in pixels."
+      },
+      {
+        "label": "steady",
+        "detail": "number",
+        "documentation": "Steady rotation multiplier, default 1."
+      },
+      {
+        "label": "fade",
+        "detail": "boolean",
+        "documentation": "Fade distant segments, default true."
+      },
+      {
+        "label": "inset",
+        "detail": "number",
+        "documentation": "Radial inset in pixels, default 3."
+      },
+      {
+        "label": "playheadColor",
+        "detail": "string",
+        "documentation": "Colour of the playhead marker."
+      }
+    ],
+    "_scope": [
+      {
+        "label": "width",
+        "detail": "number",
+        "documentation": "Canvas width in pixels, default 500."
+      },
+      {
+        "label": "height",
+        "detail": "number",
+        "documentation": "Canvas height in pixels, default 60."
+      },
+      {
+        "label": "pos",
+        "detail": "number",
+        "documentation": "Waveform position, default 0.5."
+      },
+      {
+        "label": "scale",
+        "detail": "number",
+        "documentation": "Waveform amplitude scale, default 1."
+      }
+    ],
+    "scope": [
+      {
+        "label": "width",
+        "detail": "number",
+        "documentation": "Canvas width in pixels, default 500."
+      },
+      {
+        "label": "height",
+        "detail": "number",
+        "documentation": "Canvas height in pixels, default 60."
+      },
+      {
+        "label": "pos",
+        "detail": "number",
+        "documentation": "Waveform position, default 0.5."
+      },
+      {
+        "label": "scale",
+        "detail": "number",
+        "documentation": "Waveform amplitude scale, default 1."
+      }
+    ],
+    "_spectrum": [
+      {
+        "label": "size",
+        "detail": "number",
+        "documentation": "Canvas size in pixels, default 200."
+      },
+      {
+        "label": "smooth",
+        "detail": "number",
+        "documentation": "Smoothing applied to the spectrum."
+      }
+    ],
+    "spectrum": [
+      {
+        "label": "size",
+        "detail": "number",
+        "documentation": "Canvas size in pixels, default 200."
+      },
+      {
+        "label": "smooth",
+        "detail": "number",
+        "documentation": "Smoothing applied to the spectrum."
+      }
+    ],
+    "_pitchwheel": [
+      {
+        "label": "mode",
+        "detail": "string",
+        "documentation": "flake or polygon."
+      },
+      {
+        "label": "root",
+        "detail": "number",
+        "documentation": "Root note in [0, 127]."
+      },
+      {
+        "label": "edo",
+        "detail": "number",
+        "documentation": "Notes per octave in [1, 24]."
+      },
+      {
+        "label": "thickness",
+        "detail": "number",
+        "documentation": "Wheel thickness in [1, 200]."
+      },
+      {
+        "label": "hapRadius",
+        "detail": "number",
+        "documentation": "Hap marker radius in [1, 64]."
+      },
+      {
+        "label": "margin",
+        "detail": "number",
+        "documentation": "Canvas margin in [0, 100]."
+      },
+      {
+        "label": "hapcircles",
+        "detail": "boolean",
+        "documentation": "No-op in a refresh-only frame."
+      },
+      {
+        "label": "circle",
+        "detail": "boolean",
+        "documentation": "Draw the outer circle."
+      }
+    ],
+    "pitchwheel": [
+      {
+        "label": "mode",
+        "detail": "string",
+        "documentation": "flake or polygon."
+      },
+      {
+        "label": "root",
+        "detail": "number",
+        "documentation": "Root note in [0, 127]."
+      },
+      {
+        "label": "edo",
+        "detail": "number",
+        "documentation": "Notes per octave in [1, 24]."
+      },
+      {
+        "label": "thickness",
+        "detail": "number",
+        "documentation": "Wheel thickness in [1, 200]."
+      },
+      {
+        "label": "hapRadius",
+        "detail": "number",
+        "documentation": "Hap marker radius in [1, 64]."
+      },
+      {
+        "label": "margin",
+        "detail": "number",
+        "documentation": "Canvas margin in [0, 100]."
+      },
+      {
+        "label": "hapcircles",
+        "detail": "boolean",
+        "documentation": "No-op in a refresh-only frame."
+      },
+      {
+        "label": "circle",
+        "detail": "boolean",
+        "documentation": "Draw the outer circle."
+      }
+    ],
+    "_animate": [
+      {
+        "label": "smear",
+        "detail": "number",
+        "documentation": "Frame blend in [0, 1], default 0.5."
+      }
+    ],
+    "animate": [
+      {
+        "label": "smear",
+        "detail": "number",
+        "documentation": "Frame blend in [0, 1], default 0.5."
+      }
+    ]
+  }
+}

@@ -27,7 +27,7 @@
   <div id="status">strdl hidden engine: loading</div>
   <div id="host"></div>
   <script type="module">
-    import { logicalStatements, findCalls } from './logical-source.mjs';
+    import { argumentOfCall, logicalStatements, findCalls } from './logical-source.mjs';
     import { combinePatternLines, declarationPreamble } from './pattern-combiner.mjs';
     import { analyserSilent } from './analyser-silence.mjs';
     import { ANIMATE_HEIGHT, ANIMATE_WIDTH, parseSmear, stripAnimateCalls } from './animate-options.mjs';
@@ -1005,15 +1005,17 @@
           // wrongly recolour its haps; truncate after the call. The spiral
           // wrapper attaches a painter with a baked DOM canvas context and its
           // own tag, so evaluate only the pattern before the call and attach
-          // our own painter below. Punchcard keeps later transformations
-          // because its haps need them.
+          // our own painter below. Punchcard keeps later transformations on its
+          // own stack argument, excluding sibling arguments.
           const truncated = call.name === '_spiral'
             ? (call.start > call.statementStart
               ? call.statement.slice(0, call.start - call.statementStart)
               : call.statement.slice(0, call.end - call.statementStart))
             : call.name === '_pianoroll' || ANALYSER_METHODS.includes(call.name)
               ? call.statement.slice(0, call.end - call.statementStart)
-              : call.statement;
+              : call.name === '_punchcard'
+                ? argumentOfCall(code, call)
+                : call.statement;
           // A preceding widget wrapper tags haps for that widget, so the
           // spiral painter would receive no visible haps. Drop any graphics
           // call before the spiral; non-graphics transformations stay.

@@ -93,7 +93,7 @@ local defaults = {
         inlayHints = { enabled = false },
       },
     },
-    completion = { autotrigger = true, identifier_trigger = true },
+    completion = { autotrigger = true, identifier_trigger = true, widget_options = true },
     semantic_tokens = true,
     folding = 'treesitter',
   },
@@ -639,6 +639,9 @@ local function validate(cfg)
   if type(cfg.lsp.completion.identifier_trigger) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'lsp.completion.identifier_trigger must be a boolean'
   end
+  if type(cfg.lsp.completion.widget_options) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'lsp.completion.widget_options must be a boolean'
+  end
   if type(cfg.lsp.semantic_tokens) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'lsp.semantic_tokens must be a boolean'
   end
@@ -1091,6 +1094,7 @@ local SETTABLE = {
   ['diagnostics.update_in_insert'] = true,
   ['lsp.completion.autotrigger'] = true,
   ['lsp.completion.identifier_trigger'] = true,
+  ['lsp.completion.widget_options'] = true,
   ['ui.statusline'] = true,
   ['ui.eval_marks'] = true,
   ['ui.logs'] = true,

@@ -131,6 +131,19 @@ function M.clear_backgrounds()
   return true
 end
 
+--- Clear full-window background placements for one buffer.
+---
+--- Used when the window showing the buffer is left (for example focus moves to
+--- the sidebar or another split), so screen-absolute background frames do not
+--- linger as stale or doubled visuals. Inline placements are left intact.
+---@param bufnr bufnr Buffer whose window was left.
+---@return boolean Always true.
+---@note Side effect: deletes renderer background placements for `bufnr`.
+function M.clear_backgrounds_for(bufnr)
+  clear_backgrounds(bufnr, nil)
+  return true
+end
+
 --- Subscribe to a runtime session's event stream.
 --
 -- Unsubscribes from any previous session first, then subscribes to its events

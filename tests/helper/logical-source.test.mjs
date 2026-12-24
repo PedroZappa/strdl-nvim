@@ -9,12 +9,12 @@
  * @module tests.helper.logical-source
  */
 import assert from 'node:assert/strict';
-import { findCalls, logicalStatements } from '../../runtime-helper/public/logical-source.mjs';
+import { argumentOfCall, findCalls, logicalStatements } from '../../runtime-helper/public/logical-source.mjs';
 
 /**
  * Graphics method names passed to `findCalls()` by these specs.
  */
-const METHODS = ['_pianoroll', '_punchcard', '_scope', '_spectrum'];
+const METHODS = ['_pianoroll', '_punchcard', '_spiral', '_scope', '_spectrum'];
 
 /**
  * Multi-line chained pattern used to exercise logical statement boundaries.
@@ -148,6 +148,27 @@ export default [
       const statements = logicalStatements(code);
       assert.equal(statements.length, 2);
       assert.equal(statements[0].endLine, 1, 'template literal stays one statement');
+    },
+  },
+  {
+    name: 'argumentOfCall isolates one widget argument inside a stack',
+    fn() {
+      const code = [
+        'stack(note("c4 e4").gain(0.02)._pianoroll(),',
+        '  note("g4 b4").gain(0.02)._punchcard(),',
+        '  note("e4 g4").gain(0.02)._spiral())',
+      ].join('\n');
+      const calls = findCalls(code, METHODS);
+      assert.equal(calls.length, 3);
+      const punchcard = calls.find((call) => call.name === '_punchcard');
+      assert.ok(punchcard);
+      assert.equal(argumentOfCall(code, punchcard),
+        'note("g4 b4").gain(0.02)._punchcard()',
+        'punchcard captures only its own stack argument');
+      const chained = 'note("c4 e4").gain(0.02)._punchcard().gain(0.5)';
+      const chainCall = findCalls(chained, METHODS)[0];
+      assert.equal(argumentOfCall(chained, chainCall), chained,
+        'later transformations on the same argument are kept');
     },
   },
 ];

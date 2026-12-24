@@ -21,6 +21,14 @@ numbered steps and repeatable commands embedded as comments, so instructions
 survive Neovim's alternate screen. It never installs, downloads or builds
 anything.
 
+Widget option-key completion inside `{ ... }` is editor-side (ADR-0079
+follow-up):
+`strdl.completion` reads the shared `widget-options.json` schema generated from
+the curated widget reference entries and feeds option keys to Neovim's built-in
+`complete()`. `lsp.completion.widget_options` defaults to true. Typing `(`
+closes the completion popup so signature help remains the single documentation
+float.
+
 ## 2. Tiers
 
 | Tier | Name | Cases | What it adds |

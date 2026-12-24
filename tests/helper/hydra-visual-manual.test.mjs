@@ -218,4 +218,18 @@ export default [
       assert.ok(help.stdout.includes('[r]elaunch'), '--help lists relaunch');
     },
   },
+  {
+    name: 'clear commands resolve the real buffer instead of literal 0',
+    fn() {
+      for (const id of ['H007-edit-cleanup', 'H009-background']) {
+        const testCase = CASES.find((item) => item.id === id);
+        assert.ok(testCase, `${id} exists`);
+        const commands = testCase.nvim_commands || [];
+        const clear = commands.find((command) => command.includes('clear('));
+        assert.ok(clear && clear.includes('vim.api.nvim_get_current_buf()'),
+          `${id} clears the current buffer's placement`);
+        assert.ok(!/clear\(0,/.test(clear || ''), `${id} does not pass literal 0 as bufnr`);
+      }
+    },
+  },
 ];

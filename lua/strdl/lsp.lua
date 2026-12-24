@@ -532,6 +532,24 @@ local function ensure_no_preselect(bufnr)
   pcall(vim.api.nvim_set_option_value, 'completeopt', value, { buf = bufnr })
 end
 
+--- Close the completion popup and its doc when `(` is typed.
+---
+--- Neovim's completion popup info and LSP signature help can both show the
+--- same method documentation after `method(`. Closing the popup leaves the
+--- signature help float as the single documentation window.
+---@param bufnr bufnr Target buffer.
+---@param row number Zero-based cursor row.
+---@param col number Zero-based cursor column.
+---@private
+---@return nil Nothing; closes the popup when the last typed char is `(`.
+local function close_completion_doc_on_paren(bufnr, row, col)
+  if vim.fn.pumvisible() ~= 1 then return end
+  local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+  if line:sub(col, col) ~= '(' then return end
+  pcall(vim.fn.complete, 1, {})
+  pcall(vim.cmd, 'pclose')
+end
+
 --- Enable LSP-triggered completion for a buffer when configured.
 --
 -- No-op unless `lsp.completion.autotrigger` is set, the client supports
@@ -561,24 +579,22 @@ local function configure_completion(client, bufnr)
     identifier_state.autocmds[bufnr] = nil
   end
   identifier_state.last_at[bufnr] = nil
-  if not cfg.completion.identifier_trigger then
-    return
-  end
   local group = vim.api.nvim_create_augroup('strdl_identifier_completion_' .. bufnr, { clear = true })
   local id = vim.api.nvim_create_autocmd('TextChangedI', {
     group = group,
     buffer = bufnr,
-    desc = 'Strudel: trigger built-in LSP completion for identifier prefixes',
+    desc = 'Strudel: completion for options blocks, identifier prefixes and single call docs',
     callback = function()
       local effective = current_config().lsp.completion
-      if not effective.autotrigger or not effective.identifier_trigger then
-        return
-      end
-      if vim.fn.pumvisible() == 1 then
-        return
-      end
+      if not effective.autotrigger then return end
       local cursor = vim.api.nvim_win_get_cursor(0)
       local row, col = cursor[1] - 1, cursor[2]
+      close_completion_doc_on_paren(bufnr, row, col)
+      if vim.fn.pumvisible() == 1 then return end
+      if effective.widget_options and require('strdl.completion').complete(bufnr) then
+        return
+      end
+      if not effective.identifier_trigger then return end
       local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
       if identifier_prefix(line, col) == '' or in_string_or_comment(bufnr, row, col) then
         return

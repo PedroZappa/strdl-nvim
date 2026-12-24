@@ -187,7 +187,8 @@ Call strdl.setup() once during startup. Defaults:
           inlayHints = { enabled = false },
         },
       },
-      completion = { autotrigger = true, identifier_trigger = true },
+      completion = { autotrigger = true, identifier_trigger = true,
+                     widget_options = true },
       semantic_tokens = true,
       folding = 'treesitter',
     },
@@ -501,9 +502,14 @@ enabled with noselect: Neovim's built-in completion opens after the server's
 built-in omnifunc on bare identifier prefixes of two or more characters outside
 strings and comments, throttled and cleaned up on LspDetach. Set
 lsp.completion.identifier_trigger = false to use only "." and manual
-<C-x><C-o>. No third-party completion plugin is required; nvim-cmp or blink.cmp
-may still be configured in your own Neovim config for fuzzy matching. There is
-no automatic formatting.
+<C-x><C-o>. Inside a widget call's "{ ... }" options block,
+widget_options = true (default) suggests the curated option keys from
+lua/strdl/data/widget-options.json via Neovim's built-in complete(). Typing
+"(" closes the completion popup so signature help is the single documentation
+float. Set lsp.completion.widget_options = false to disable option-key
+suggestions. No third-party completion plugin is required; nvim-cmp or
+blink.cmp may still be configured in your own Neovim config for fuzzy
+matching. There is no automatic formatting.
 
 There is no LSP command for eval or hush. Runtime control is client-side.
 Health output reports the configured server command, its executable and

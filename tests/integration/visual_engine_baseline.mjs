@@ -120,6 +120,7 @@ if (!chromium) {
  * @property {number} width - Frame width in pixels.
  * @property {number} height - Frame height in pixels.
  * @property {string} path - Local PNG path for the bridged image.
+ * @property {Buffer} [png] - Snapshotted PNG bytes for visual_image frames.
  */
 
 /**
@@ -236,6 +237,10 @@ function emit(envelope) {
       path: '',
     });
   } else if (envelope.event === 'visual_image') {
+    const filePath = /** @type {string} */ (params.path);
+    // The helper unlinks replaced frames for the same stream, so snapshot the
+    // PNG bytes while this emitted path still exists.
+    const png = /** @type {Buffer} */ (fs.readFileSync(filePath));
     images.push({
       seq: /** @type {number} */ (params.seq),
       ts_ms: 0,
@@ -243,7 +248,8 @@ function emit(envelope) {
       bytes: /** @type {number} */ (params.bytes ?? 0),
       width: /** @type {number} */ (params.width),
       height: /** @type {number} */ (params.height),
-      path: /** @type {string} */ (params.path),
+      path: filePath,
+      png,
     });
   }
 }
@@ -395,17 +401,25 @@ async function main() {
     }
 
     for (const image of images.slice(0, FRAME_TARGET)) {
-      if (!pngHasVisiblePixels(fs.readFileSync(image.path))) {
+      const png = /** @type {Buffer} */ (image.png);
+      if (!pngHasVisiblePixels(png)) {
         throw new Error('a Hydra frame was fully transparent; capture is outside its render loop');
       }
     }
-    const manifest = images.slice(0, FRAME_TARGET).map((image) => ({
-      path: image.path,
-      seq: image.seq,
-      width: image.width,
-      height: image.height,
-      bytes: fs.statSync(image.path).size,
-    }));
+    // Persist snapshotted frame bytes to stable paths: the helper unlinks
+    // replaced stream frames, but the Neovim baseline reads manifest paths.
+    const manifest = images.slice(0, FRAME_TARGET).map((image, index) => {
+      const png = /** @type {Buffer} */ (image.png);
+      const stable = path.join(dir, `baseline-${String(index + 1).padStart(3, '0')}.png`);
+      fs.writeFileSync(stable, png);
+      return {
+        path: stable,
+        seq: image.seq,
+        width: image.width,
+        height: image.height,
+        bytes: png.length,
+      };
+    });
     const manifestPath = path.join(dir, 'manifest.json');
     fs.writeFileSync(manifestPath, JSON.stringify(manifest));
 

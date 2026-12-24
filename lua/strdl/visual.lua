@@ -245,6 +245,15 @@ local function install_autocmds()
     end,
     desc = 'strdl.nvim visual refresh and source-event transport',
   })
+  vim.api.nvim_create_autocmd('WinLeave', {
+    group = group,
+    callback = function(args)
+      if vim.api.nvim_buf_is_valid(args.buf) then
+        runtime_visual.clear_backgrounds_for(args.buf)
+      end
+    end,
+    desc = 'strdl.nvim clear full-window backgrounds when leaving a window',
+  })
   vim.api.nvim_create_autocmd('VimLeavePre', {
     group = group,
     callback = function() return M.shutdown() end,

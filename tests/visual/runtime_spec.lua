@@ -670,6 +670,40 @@ test.run('visual toggle from a fast event is deferred to the main loop', functio
   runtime_visual.shutdown()
 end)
 
+test.run('WinLeave clears full-window backgrounds without touching inline frames', function()
+  local session = fake_session()
+  local calls, clears = {}, {}
+  runtime_visual.setup({
+    editor = {}, session = session, enable = true,
+    image_backend = 'vim.ui.img', image_renderer = renderer(calls, nil, clears),
+  })
+  local bufnr = scratch({ 'note("c4")._pianoroll()', 'note("c4").pianoroll()' })
+  vim.api.nvim_set_current_buf(bufnr)
+  runtime_visual.note_widgets(bufnr, { { name = '_pianoroll', row = 0 } })
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = '_pianoroll',
+    widget_key = '_pianoroll:0', path = '/tmp/strdl-inline.png', seq = 1,
+    width = 500, height = 60,
+  } })
+  session:emit({ type = 'visual_image', params = {
+    source = 'canvas', widget_type = 'pianoroll',
+    widget_key = 'pianoroll:background', presentation = 'background',
+    path = '/tmp/strdl-full.png', seq = 2, width = 960, height = 540,
+  } })
+  visual.setup({ visual = { enable = true, inline = { image_backend = 'vim.ui.img' } } })
+  test.eq(#calls, 2, 'inline and background frames render')
+  test.eq(#clears, 0, 'no clearance before leaving the window')
+
+  vim.api.nvim_exec_autocmds('WinLeave', { buffer = bufnr })
+  test.eq(#clears, 1, 'leaving the window clears the background placement')
+  test.eq(clears[1].key, 'pianoroll:background', 'stale background key was removed')
+  test.eq(runtime_visual.status().enable, true, 'visual bridge remains enabled')
+  test.eq(#clears, 1, 'inline placement was not cleared on WinLeave')
+
+  visual.shutdown()
+  runtime_visual.shutdown()
+end)
+
 for _, bufnr in ipairs(buffers) do
   if vim.api.nvim_buf_is_valid(bufnr) then
     vim.api.nvim_buf_delete(bufnr, { force = true })

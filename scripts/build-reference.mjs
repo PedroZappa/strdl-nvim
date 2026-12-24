@@ -785,3 +785,28 @@ const result = {
 fs.mkdirSync(path.dirname(TARGET), { recursive: true });
 fs.writeFileSync(TARGET, JSON.stringify(result, null, 2) + '\n', 'utf8');
 console.log(`${green('Wrote')} ${filtered.length} reference entries to ${cyan(path.relative(ROOT, TARGET))}`);
+
+/**
+ * Shared widget option schema for editor-side completion inside `{ ... }`.
+ *
+ * Derived from the same curated `VISUAL_WIDGET_ENTRIES` params as the offline
+ * reference, keyed by both `_method` and bare `method` spellings so a single
+ * source of truth drives hover docs and option-key suggestions.
+ */
+const WIDGET_OPTIONS_TARGET = path.join(ROOT, 'lua', 'strdl', 'data', 'widget-options.json');
+/** @type {Record<string, Array<{label: string, detail: string, documentation: string}>>} */
+const widgetOptions = {};
+for (const entry of VISUAL_WIDGET_ENTRIES) {
+  const options = entry.params.map((param) => ({
+    label: param.name,
+    detail: param.type,
+    documentation: param.description,
+  }));
+  widgetOptions[entry.name] = options;
+  const alias = entry.name.startsWith('_') ? entry.name.slice(1) : `_${entry.name}`;
+  widgetOptions[alias] = options;
+}
+fs.writeFileSync(WIDGET_OPTIONS_TARGET,
+  JSON.stringify({ version: 1, source: 'strdl/visual.mjs', entries: widgetOptions }, null, 2) + '\n',
+  'utf8');
+console.log(`${green('Wrote')} ${Object.keys(widgetOptions).length} widget option sets to ${cyan(path.relative(ROOT, WIDGET_OPTIONS_TARGET))}`);

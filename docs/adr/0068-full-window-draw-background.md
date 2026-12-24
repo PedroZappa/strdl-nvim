@@ -73,4 +73,6 @@ underscoreless draw methods and the Hydra background (ADR-0060). All other
 no-window, no-text-fallback and single-backend constraints remain in force.
 An opt-in human wizard (`make full-window-wizard`) covers the real-terminal
 presentation boundary; the deterministic gate verifies detection, stripping,
-frame routing, bounds and teardown.
+frame routing, bounds and teardown. Screen-absolute background placements are
+cleared on `WinLeave` as well as on stop/hush/panic, so moving focus to the
+sidebar or another split does not leave stale or doubled frames behind.

@@ -785,4 +785,46 @@ test.run('identifier completion trigger invokes built-in omnifunc on prefixes', 
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('one doc on call paren and widget option suggestions inside options blocks', function()
+  config.set('lsp.completion.identifier_trigger', true)
+  config.set('lsp.completion.widget_options', true)
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  vim.bo[bufnr].filetype = 'strudel'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+    'note("c4").gain(x)',
+    'note("c4")._pianoroll({ pl)',
+  })
+  local closed, completed = 0, {}
+  protect(function(stub)
+    stub(vim.lsp.completion, 'enable', function() end)
+    stub(vim.fn, 'pumvisible', function() return 1 end)
+    stub(vim.fn, 'complete', function(startcol, items)
+      closed = closed + 1
+      if #items > 0 then completed[#completed + 1] = { startcol = startcol, items = items } end
+      return 0
+    end)
+    stub(vim.api, 'nvim_feedkeys', function() end)
+    lsp.on_attach({ id = 989, supports_method = function() return true end }, bufnr)
+
+    vim.api.nvim_win_set_cursor(0, { 1, 16 })
+    vim.cmd('startinsert')
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    test.eq(closed, 1, 'opening a call closes the duplicate completion popup')
+    test.eq(#completed, 0, 'no option suggestions offered outside an options block')
+
+    stub(vim.fn, 'pumvisible', function() return 0 end)
+    vim.cmd('stopinsert')
+    vim.api.nvim_win_set_cursor(0, { 2, 25 })
+    vim.cmd('startinsert')
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    test.eq(#completed, 1, 'options block opens widget option suggestions')
+    test.ok(#completed[1].items > 0, 'widget option items are non-empty')
+    vim.cmd('stopinsert')
+  end)
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+  config.set('lsp.completion.widget_options', true)
+  config.set('lsp.completion.identifier_trigger', true)
+end)
+
 test.finish()

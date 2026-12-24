@@ -41,6 +41,7 @@ import { fileURLToPath } from 'node:url';
  */
 
 const DATA = fileURLToPath(new URL('../../lua/strdl/data/reference.json', import.meta.url));
+const WIDGET_OPTIONS = fileURLToPath(new URL('../../lua/strdl/data/widget-options.json', import.meta.url));
 
 /** Generated reference dataset structure and prose-fidelity cases. */
 export default [
@@ -269,6 +270,27 @@ export default [
       assert.ok(osc, 'osc entry exists');
       assert.ok(osc.description.includes(':StrdlConfigureOsc'),
         'osc points to the helper WebSocket transport');
+    },
+  },
+  {
+    name: 'widget option schema matches the curated reference entries',
+    async fn() {
+      /** @type {{version: number, entries: Record<string, {label: string}[]>}} */
+      const schema = JSON.parse(await readFile(WIDGET_OPTIONS, 'utf8'));
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
+      assert.equal(schema.version, 1, 'widget option schema version');
+      for (const name of ['_pianoroll', '_punchcard', '_spiral', '_scope',
+        '_spectrum', '_pitchwheel', '_animate']) {
+        const entry = data.entries.find((item) => item.name === name);
+        assert.ok(entry, `${name} has a reference entry`);
+        const expected = entry.params.map((param) => /** @type {{name: string}} */ (
+          /** @type {unknown} */ (param)).name);
+        assert.deepEqual(schema.entries[name].map((item) => item.label), expected,
+          `${name} option keys match its reference params`);
+        const bare = name.startsWith('_') ? name.slice(1) : `_${name}`;
+        assert.deepEqual(schema.entries[bare], schema.entries[name],
+          `${name} and ${bare} share one option schema`);
+      }
     },
   },
 ];
