@@ -381,6 +381,9 @@ function launch_case(testCase, file, workDir) {
     if (result.status !== 0) return `command exited with status ${result.status}`;
     return null;
   }
+  const probe_path = join(REPO_ROOT, PROBE);
+  if (!existsSync(probe_path)) return `probe missing: ${probe_path}`;
+  if (!existsSync(file)) return `generated case buffer missing: ${file}`;
   const result = spawnSync('sh', ['scripts/dev-session.sh'], {
     cwd: REPO_ROOT, stdio: 'inherit',
     env: {
@@ -388,6 +391,7 @@ function launch_case(testCase, file, workDir) {
       STRDL_SESSION_FILE: file,
       STRDL_ROOT: REPO_ROOT,
       STRDL_LABEL_MODE: testCase.mode || 'health',
+      STRDL_SESSION_NO_AUTOSTART: '1',
     },
   });
   if (result.error) return `launch failed: ${result.error.message}`;
@@ -512,6 +516,7 @@ async function wizard(options) {
   process.stdout.write(`${cyan('Results:')} ${resultsFile}\n`);
   process.stdout.write('Tiers escalate from the deterministic baseline to queued evals. Do not skip ahead.\n');
   process.stdout.write('Record skip, not fail, for missing runtime assets, Chromium or audio.\n');
+  process.stdout.write('Use the exact absolute :luafile command printed for each case; a relative or mistyped probe path gives "No such file or directory".\n');
   process.stdout.write('Case details print before and after each launch. Procedure: docs/LABEL_EVAL_MANUAL.md\n\n');
 
   try {

@@ -911,7 +911,7 @@ end
 ---@param callback callback|nil Called as `(err, result)`.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:grant_audio_capture(callback)
-  self:control('audio.capture_consent', { grant = true }, callback)
+  self:control('capture_consent', { { grant = true } }, callback)
 end
 
 --- Enumerate hidden Chromium audio output devices after capture consent.
@@ -919,7 +919,7 @@ end
 ---@param callback callback|nil Called as `(err, result)` with `result.devices`.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:audio_devices(callback)
-  self:control('audio.devices', {}, callback)
+  self:control('audio_devices', {}, callback)
 end
 
 --- Update one live slider value on the helper without re-evaluating.
@@ -932,7 +932,7 @@ end
 ---@param callback callback|nil Called as `(err, result)`.
 ---@return nil Nothing; the outcome arrives through `callback`.
 function Session:set_slider(id, value, callback)
-  self:control('slider.set', { id = id, value = value }, callback)
+  self:control('set_slider', { id, value }, callback)
 end
 
 --- Coordinate mute, stop and hush at panic priority.

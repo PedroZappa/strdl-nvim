@@ -111,21 +111,33 @@ test.run('multi-slider lines choose the nearest column and reject invalid values
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
-test.run('opt-in mouse drag updates the nearest slider without buffer edits', function()
+test.run('opt-in mouse drag operates on the visual bar without buffer edits', function()
   slider.setup({ enabled = true, mouse = true })
   local bufnr = vim.api.nvim_create_buf(false, true)
   local line = 'note("c4").gain(slider(0.5, 0, 1, 0.1))'
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { line })
   local found = slider.refresh(bufnr)
+  local bar_col = vim.fn.strdisplaywidth(line)
+  local first_col = vim.fn.screenpos(vim.api.nvim_get_current_win(), 1, 1).col
   local original_getmousepos = vim.fn.getmousepos
-  local mouse = { line = 1, column = 1, winid = 1000 }
+  local mouse = { line = 1, column = 1, screencol = 1, wincol = 1,
+    winid = vim.api.nvim_get_current_win() }
   vim.fn.getmousepos = function() return mouse end
+  local set_mouse_col = function(col)
+    mouse.column = col + 1
+    mouse.screencol = first_col + col
+    mouse.wincol = first_col + col
+  end
   local bufnr_before = vim.api.nvim_get_current_buf()
   vim.api.nvim_set_current_buf(bufnr)
-  mouse.column = found[1].col + 11
-  test.eq(slider.mouse_down(bufnr), true, 'mouse_down captures the slider')
+
+  set_mouse_col(found[1].col)
+  test.eq(slider.mouse_down(bufnr), false,
+    'clicking inside the slider() call passes through to native mouse')
+  set_mouse_col(bar_col + 11)
+  test.eq(slider.mouse_down(bufnr), true, 'mouse_down captures the visual bar')
   test.ok(math.abs(found[1].value - 1) < 1e-9, 'drag right reaches the max')
-  mouse.column = found[1].col + 2
+  set_mouse_col(bar_col + 1)
   test.eq(slider.mouse_drag(bufnr), true, 'mouse_drag updates the active slider')
   test.ok(math.abs(found[1].value - 0.1) < 1e-9, 'drag left moves by quantized steps')
   test.eq(slider.mouse_release(bufnr), true, 'mouse_release ends the drag')
@@ -135,6 +147,72 @@ test.run('opt-in mouse drag updates the nearest slider without buffer edits', fu
   vim.api.nvim_set_current_buf(bufnr_before)
   vim.api.nvim_buf_delete(bufnr, { force = true })
   slider.setup({ enabled = true, mouse = false })
+end)
+
+test.run('saves keep slider arguments while extmark feedback tracks live values', function()
+  slider.setup({ enabled = true })
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(bufnr, 'slider-save.strudel')
+  vim.bo[bufnr].filetype = 'strudel'
+  local line = 'note("c4 e4").gain(slider(0.5, 0, 1, 0.1))'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+    '// slider(0.9, 0, 1)',
+    line,
+  })
+  local found = slider.refresh(bufnr)
+  local id = found[1].id
+  vim.api.nvim_exec_autocmds('BufWritePre', { buffer = bufnr })
+  test.eq(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)[2], line,
+    'a save with no live adjustment leaves the buffer unchanged')
+
+  test.eq(slider.set_value(bufnr, id, 0.9), true, 'live value is set to 0.9')
+  vim.api.nvim_exec_autocmds('BufWritePre', { buffer = bufnr })
+  test.eq(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)[2], line,
+    'save never rewrites slider() arguments')
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, { details = true })
+  test.eq(#marks, 1, 'one extmark bar remains')
+  test.ok(marks[1][4].virt_text[1][1]:find('0%.9', 1, false) ~= nil,
+    'visual feedback stays synced with the audible live value')
+  local refreshed = slider.refresh(bufnr)
+  test.eq(refreshed[1].id, id, 'slider id stays stable across save')
+  local tracked = slider.hit_test(bufnr, 1, found[1].col)
+  test.ok(tracked ~= nil and math.abs(tracked.value - 0.9) < 1e-9,
+    'refresh preserves the live value rather than the source default')
+  local after_marks = vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, { details = true })
+  test.ok(after_marks[1][4].virt_text[1][1]:find('0%.9', 1, false) ~= nil,
+    'the bar stays synced with the live value after refresh')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+test.run('editing a slider value adopts the new source value on TextChanged', function()
+  slider.setup({ enabled = true })
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_name(bufnr, 'slider-edit.strudel')
+  vim.bo[bufnr].filetype = 'strudel'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+    'note("c4 e4").gain(slider(0.5, 0, 1, 0.1))',
+  })
+  local found = slider.refresh(bufnr)
+  test.eq(slider.set_value(bufnr, found[1].id, 0.9), true, 'live value is 0.9')
+  local marks = vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, { details = true })
+  test.ok(marks[1][4].virt_text[1][1]:find('0%.9', 1, false) ~= nil,
+    'bar shows the live value before the edit')
+
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+    'note("c4 e4").gain(slider(0.8, 0, 1, 0.1))',
+  })
+  vim.api.nvim_exec_autocmds('TextChanged', { buffer = bufnr })
+  local tracked = slider.hit_test(bufnr, 0, found[1].col)
+  test.ok(tracked ~= nil and math.abs(tracked.value - 0.8) < 1e-9,
+    'TextChanged adopts the edited source value')
+  marks = vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, { details = true })
+  test.ok(marks[1][4].virt_text[1][1]:find('0%.8', 1, false) ~= nil,
+    'bar reflects the edited value')
+  vim.api.nvim_exec_autocmds('User', { pattern = 'StrdlEvalPost', data = { bufnr = bufnr } })
+  marks = vim.api.nvim_buf_get_extmarks(bufnr, NS, 0, -1, { details = true })
+  test.ok(marks[1][4].virt_text[1][1]:find('0%.8', 1, false) ~= nil,
+    'save-eval refresh keeps the edited value')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
 slider.shutdown()

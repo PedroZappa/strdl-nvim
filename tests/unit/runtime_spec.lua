@@ -876,4 +876,40 @@ test.run('helper stdout accumulator is bounded against oversized chunks', functi
     'overflow is reported rather than silently buffered')
 end)
 
+test.run('slider and audio device controls use real provider methods', function()
+  local cfg = setup_config()
+  local state = { granted = true }
+  local helper = fake_runtime.new({ auto_responder = standard_responder(state) })
+  local session = new_session(helper, cfg)
+
+  local start_err
+  session:start(function(err)
+    start_err = err
+  end)
+  test.eq(start_err, nil, 'start succeeds')
+
+  local slider_err
+  session:set_slider('slider_buf_10', 0.9, function(err)
+    slider_err = err
+  end)
+  test.eq(slider_err, nil, 'slider.set succeeds instead of provider_method_unavailable')
+  local slider = helper:find('slider.set')
+  test.ok(slider ~= nil, 'slider.set request reached the helper')
+  test.eq(slider.params.id, 'slider_buf_10', 'slider id is forwarded')
+  test.eq(slider.params.value, 0.9, 'slider value is forwarded')
+
+  local capture_err, devices_err
+  session:grant_audio_capture(function(err)
+    capture_err = err
+  end)
+  session:audio_devices(function(err)
+    devices_err = err
+  end)
+  test.eq(capture_err, nil, 'audio.capture_consent succeeds')
+  test.eq(devices_err, nil, 'audio.devices succeeds')
+  test.ok(helper:find('audio.capture_consent') ~= nil, 'capture consent reached the helper')
+  test.ok(helper:find('audio.devices') ~= nil, 'audio device enumeration reached the helper')
+  session:quit()
+end)
+
 test.finish()

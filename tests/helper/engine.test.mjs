@@ -495,8 +495,8 @@ export default [
       assert.ok(html.includes('const graphicCalls = findCalls(code, GRAPHIC_METHODS);')
         && html.includes('for (const call of graphicCalls)'),
       'widget capture scans whole-code call spans');
-      assert.ok(html.includes('captureWidgetPatterns(visualCode)'),
-        'visuals are captured from original lines with analyser ids, not the stacked code');
+      assert.ok(html.includes('captureWidgetPatterns(sliderRewrite.code)'),
+        'visuals are captured from slider-rewritten lines so live slider values apply');
       assert.ok(html.includes('even when evaluation is refresh-only'),
         'per-widget patterns are also captured without an audio grant');
       assert.ok(!html.includes('} else {\n              globalThis.__strdlWidgetPatterns = {};'),
@@ -1231,10 +1231,12 @@ export default [
     name: 'hidden page rewrites slider calls and exposes the live slider mirror method',
     fn() {
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
-      assert.ok(html.includes("import { rewriteSliderCalls } from './slider-options.mjs';"),
-        'hidden page imports the slider rewrite helper');
+      assert.ok(html.includes("import { restoreSliderValues, rewriteSliderCalls } from './slider-options.mjs';"),
+        'hidden page imports the slider rewrite and value-restore helpers');
       assert.ok(html.includes('const sliderRewrite = rewriteSliderCalls(code, visualCode);'),
         'evaluated code uses stable buffer-derived slider ids');
+      assert.ok(html.includes('restoreSliderValues(previousSliderValues, previousSliders,'),
+        're-evaluation restores live slider values for unchanged calls');
       assert.ok(html.includes('setSlider(id, value)'),
         'hidden mirror exposes setSlider for live control');
       assert.ok(html.includes("get('feed_strudel') === '1'"),

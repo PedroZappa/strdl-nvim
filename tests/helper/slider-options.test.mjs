@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import {
-  SLIDER_ID_PREFIX, findSliderCalls, rewriteSliderCalls, sliderId,
+  SLIDER_ID_PREFIX, findSliderCalls, restoreSliderValues, rewriteSliderCalls, sliderId,
 } from '../../runtime-helper/public/slider-options.mjs';
 
 export default [
@@ -55,6 +55,28 @@ export default [
       const many = Array.from({ length: 40 }, (_, i) => `gain(slider(${i}, 0, 40))`).join('\n');
       assert.ok(findSliderCalls(many).length <= 32, 'slider count is bounded');
       assert.equal(findSliderCalls(42).length, 0, 'non-string input is safe');
+    },
+  },
+  {
+    name: 're-evaluation restores live slider values for unchanged calls',
+    fn() {
+      const code = 'note("c4 e4").gain(slider(0.5, 0, 1)).pianoroll()';
+      const target = 'note("c4 e4").gain(slider(0.5, 0, 1))';
+      const previous = rewriteSliderCalls(code, target).sliders;
+      const offset = String(/** @type {any} */ (previous[0]).offset);
+      const values = { [offset]: 0.5 };
+      const next = rewriteSliderCalls(code, target).sliders;
+
+      values[offset] = 0.5;
+      restoreSliderValues({ [offset]: 0.9 }, previous, next, values);
+      assert.equal(values[offset], 0.9, 'live gain survives a re-evaluation');
+
+      const edited = 'note("c4 e4").gain(slider(0.8, 0, 1))';
+      const editedSliders = rewriteSliderCalls(edited, edited).sliders;
+      const editedValues = { [offset]: 0.8 };
+      restoreSliderValues({ [offset]: 0.9 }, previous, editedSliders, editedValues);
+      assert.equal(editedValues[offset], 0.8,
+        'an edited initial slider value is not overwritten by the old live value');
     },
   },
 ];

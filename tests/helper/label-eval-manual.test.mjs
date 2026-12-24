@@ -10,13 +10,14 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
   CASES,
   CHECKLIST_VERSION,
+  PROBE,
   REPO_ROOT,
   TIERS,
   append_result,
@@ -30,6 +31,105 @@ import {
  * @type {function(object=, object=): Array<{id: string}>}
  */
 const selectCases = /** @type {function(object=, object=): Array<{id: string}>} */ (/** @type {unknown} */ (select_cases));
+
+/**
+ * Expand the dev-session init with a fake Neovim executable.
+ *
+ * Copies the generated `-u` init path to a temporary file so its Lua source can
+ * be asserted without launching an editor, runtime or browser.
+ *
+ * @param {string|null} noAutostart - Value for STRDL_SESSION_NO_AUTOSTART, or
+ * null to leave the variable unset.
+ * @returns {string} Generated init.lua source.
+ * @private
+ */
+function generated_dev_init(noAutostart) {
+  const dir = mkdtempSync(join(tmpdir(), 'strdl-label-init-'));
+  try {
+    const fakeNvim = join(dir, 'fake-nvim');
+    const output = join(dir, 'init.lua');
+    writeFileSync(fakeNvim, [
+      '#!/bin/sh',
+      'while [ "$#" -gt 0 ]; do',
+      '  if [ "$1" = "-u" ]; then cp "$2" "$OUT"; exit 0; fi',
+      '  shift',
+      'done',
+    ].join('\n'));
+    const chmod = spawnSync('chmod', ['+x', fakeNvim]);
+    assert.equal(chmod.status, 0, chmod.stderr && chmod.stderr.toString());
+    /** @type {Record<string, string>} */
+    const env = {
+      ...process.env,
+      NVIM: fakeNvim,
+      OUT: output,
+      XDG_STATE_HOME: join(dir, 'state'),
+      STRDL_SESSION_SKIP_PREREQS: '1',
+    };
+    if (noAutostart === null) delete env.STRDL_SESSION_NO_AUTOSTART;
+    else env.STRDL_SESSION_NO_AUTOSTART = noAutostart;
+    const result = spawnSync('sh', [join(REPO_ROOT, 'scripts/dev-session.sh')], {
+      env, encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return readFileSync(output, 'utf8');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Run the real probe in headless Neovim against a fast-event stub runtime.
+ *
+ * The stub delivers `start` and `grant_autoplay` callbacks from a `vim.system`
+ * stdout callback (a fast event context) and calls a buffer API during `eval`,
+ * matching Neovim's E5560 restriction. No real browser, LSP, helper or network
+ * is involved.
+ *
+ * @returns {string} Captured probe output.
+ * @private
+ */
+function probe_fast_event_output() {
+  const dir = mkdtempSync(join(tmpdir(), 'strdl-label-probe-'));
+  try {
+    const stub = join(dir, 'stub');
+    mkdirSync(join(stub, 'lua', 'strdl'), { recursive: true });
+    writeFileSync(join(stub, 'lua', 'strdl', 'init.lua'), [
+      'local M = {}',
+      'local function fast(callback)',
+      '  vim.system({ "printf", "ok" }, { stdout = function(_, data)',
+      '    if data then callback(nil, {}) end',
+      '  end })',
+      'end',
+      'function M.info()',
+      '  return { runtime = { state = "absent", provider = "stub" } }',
+      'end',
+      'function M.start(_, callback) fast(callback) end',
+      'function M.grant_autoplay(callback) fast(callback) end',
+      'function M.eval(opts, callback)',
+      '  local lines = vim.api.nvim_buf_line_count(opts.bufnr)',
+      '  callback(nil, { reason = "ok", lines = lines })',
+      'end',
+      'function M.stop(callback) callback(nil, {}) end',
+      'return M',
+    ].join('\n'));
+    const buffer = join(dir, 'case.strudel');
+    writeFileSync(buffer, 'note("c3")\n');
+    const nvim = process.env.NVIM || 'nvim';
+    const result = spawnSync(nvim, [
+      '--headless', '-u', 'NONE', '-i', 'NONE', buffer,
+      '-c', `luafile ${join(REPO_ROOT, PROBE)}`,
+      '-c', 'lua vim.wait(3000)',
+      '-c', 'qall!',
+    ], {
+      env: { ...process.env, STRDL_ROOT: stub, STRDL_LABEL_MODE: 'eval' },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 export default [
   {
@@ -149,6 +249,42 @@ export default [
       assert.equal(help.status, 0, help.stderr);
       assert.ok(help.stdout.includes('--no-launch'));
       assert.ok(help.stdout.includes('docs/LABEL_EVAL_MANUAL.md'));
+    },
+  },
+  {
+    name: 'labelled-eval wizard launches an inert session and preflights the probe',
+    fn() {
+      const source = readFileSync(join(REPO_ROOT, 'scripts/label-eval-manual.mjs'), 'utf8');
+      assert.ok(source.includes("STRDL_SESSION_NO_AUTOSTART: '1'"),
+        'the wizard suppresses the dev session auto-start');
+      assert.ok(source.includes('if (!existsSync(probe_path))'),
+        'the wizard preflights the probe path before launch');
+      assert.ok(source.includes('if (!existsSync(file))'),
+        'the wizard preflights the generated case buffer');
+      assert.ok(join(REPO_ROOT, PROBE).endsWith('tests/integration/label_eval_probe.lua'),
+        'the probe path is resolved from the repository root');
+
+      const guarded = "if not no_autostart then\n      require('strdl').start(function(err)";
+      const defaultInit = generated_dev_init(null);
+      assert.ok(defaultInit.includes('local no_autostart = "0" == "1"'),
+        'the dev session starts the runtime by default');
+      assert.ok(defaultInit.includes(guarded), 'the auto-start call is guarded');
+      const inertInit = generated_dev_init('1');
+      assert.ok(inertInit.includes('local no_autostart = "1" == "1"'),
+        'the opt-out disables the VimEnter auto-start');
+      assert.ok(inertInit.includes(guarded), 'the inert session keeps the guarded call');
+    },
+  },
+  {
+    name: 'labelled-eval probe schedules buffer work out of fast event callbacks',
+    fn() {
+      const output = probe_fast_event_output();
+      assert.ok(output.includes('LABEL_WALK mode=eval ok=true eval=1/1'),
+        `eval reaches the main loop without E5560: ${output}`);
+      assert.ok(output.includes('LABEL_WALK mode=eval lines=1->1 buffer_unchanged=true'),
+        'the buffer line count is read on the main loop');
+      assert.ok(output.includes('LABEL_WALK mode=eval stopped=true'),
+        'the probe completes the stop stage');
     },
   },
 ];

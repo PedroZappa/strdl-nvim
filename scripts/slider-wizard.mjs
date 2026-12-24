@@ -164,7 +164,7 @@ export const CASES = Object.freeze([
     id: 'SL006-two-sliders', tier: 'T3', step: 1, complexity: 6,
     title: 'two sliders on separate lines stay independent',
     lines: [
-      'note("bd sd").gain(slider(0.4, 0, 1))',
+      's("bd sd").gain(slider(0.4, 0, 1))',
       'note("c4 e4").lpf(slider(800, 100, 4000, 100))',
     ],
     steps: [
@@ -197,7 +197,7 @@ export const CASES = Object.freeze([
     title: 'slider calls in comments and strings are ignored',
     lines: [
       '// slider(0.9, 0, 1)',
-      'note("a.slider(0.3)")',
+      "const masked = 'a.slider(0.3)'",
       'note("c4 e4").gain(slider(0.5, 0, 1))',
     ],
     steps: [
@@ -246,7 +246,7 @@ export const CASES = Object.freeze([
     lines: ['note("c4 e4").gain(slider(0.5, 0, 1, 0.1))'],
     steps: [
       'Confirm the generated dev session started with STRDL_SESSION_SLIDER_MOUSE=1 (visual.slider.mouse = true)',
-      'Run :StrdlGo, then drag across the slider call with the left mouse button',
+      'Run :StrdlGo, then drag across the virtual-text slider bar at the end of the line with the left mouse button',
       'Confirm the bar and audio follow the drag while buffer text stays unchanged; click away to verify normal cursor placement',
     ],
     check: 'visual.slider.mouse = true enables bounded drag; default remains off',

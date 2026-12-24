@@ -54,3 +54,16 @@ extmarks and additive `slider.set` control. Three limitations remained:
   gestures for all Strudel buffers.
 - **Quantize drag by arbitrary pixels:** rejected; column-based mapping stays
   independent of font size and terminal cell geometry.
+
+## Amendment (2026-12-24)
+
+Operator walk SL011 showed that mapping `<LeftMouse>`/`<LeftDrag>` from
+`slider.col` put the hit region inside the `slider(...)` call text instead of
+the rendered virtual-text bar. `M.refresh()` now records each bar's EOL display
+column (`bar_col`), `M.hit_test_bar()` hits that visual bar, and
+`value_from_col()` maps `[bar_col, bar_col + BAR_WIDTH]` to `[min, max]`.
+Clicks elsewhere pass through to native mouse behavior. A follow-up operator
+run showed `getmousepos().column` stays on the last real buffer character when
+the pointer is over EOL virtual text, so mouse coordinates are resolved from
+`screencol` relative to `screenpos(win, line, 1).col`; dragging across the bar
+now tracks the pointer instead of sticking at the minimum.

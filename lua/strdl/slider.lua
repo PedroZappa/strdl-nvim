@@ -242,6 +242,7 @@ local function find_slider_calls(lines)
           row = row - 1,
           col = from - 1,
           value = clamp(finite_or(args[1], low), low, high),
+          initial = clamp(finite_or(args[1], low), low, high),
           min = low,
           max = high,
           step = step,
@@ -315,6 +316,8 @@ end
 
 --- Refresh slider extmarks and mappings for one buffer.
 ---
+--- Preserves live slider values across unrelated edits, but adopts edited
+--- source values or bounds and forwards them to the runtime.
 ---@param bufnr bufnr Target buffer.
 ---@return table[] Detected slider descriptors.
 ---@note Side effect: creates extmarks and buffer-local mappings; never edits buffer text.
@@ -322,21 +325,47 @@ function M.refresh(bufnr)
   if not vim.api.nvim_buf_is_valid(bufnr) then return {} end
   local tracked = state.buffers[bufnr] or {}
   state.buffers[bufnr] = tracked
-  local sliders = find_slider_calls(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local sliders = find_slider_calls(lines)
   local active = {}
+  local edited = {}
+  --- @type table<number, number> Cumulative EOL virtual-text width per row.
+  local row_offsets = {}
   for _, slider in ipairs(sliders) do
     active[slider.id] = true
     local previous = tracked[slider.id]
-    local value = previous and previous.slider.value or slider.value
+    local current = previous and previous.slider or slider
+    if previous then
+      local source_changed = current.initial ~= slider.value
+        or current.min ~= slider.min or current.max ~= slider.max
+        or current.step ~= slider.step
+      current.row = slider.row
+      current.col = slider.col
+      current.min = slider.min
+      current.max = slider.max
+      current.step = slider.step
+      if source_changed then
+        current.initial = slider.value
+        current.value = slider.value
+        edited[#edited + 1] = { id = slider.id, value = slider.value }
+      else
+        current.value = clamp(current.value, current.min, current.max)
+      end
+    end
+    local label = format_bar(current)
     local opts = {
-      virt_text = { { format_bar(slider), 'StrdlSlider' } },
+      virt_text = { { label, 'StrdlSlider' } },
       virt_text_pos = 'eol',
       hl_mode = 'combine',
     }
     if previous and previous.extmark then opts.id = previous.extmark end
     local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, slider.row, 0, opts)
     if ok then
-      tracked[slider.id] = { slider = slider, extmark = mark }
+      local eol = vim.fn.strdisplaywidth(lines[slider.row + 1] or '')
+      local bar_col = eol + (row_offsets[slider.row] or 0)
+      row_offsets[slider.row] = (row_offsets[slider.row] or 0)
+        + vim.fn.strdisplaywidth(label) + 1
+      tracked[slider.id] = { slider = current, extmark = mark, bar_col = bar_col }
     end
   end
   for id, entry in pairs(tracked) do
@@ -369,6 +398,9 @@ function M.refresh(bufnr)
       { buffer = bufnr, silent = true, desc = 'Drag strdl.nvim live slider' })
     vim.keymap.set('n', '<LeftRelease>', function() M.mouse_release(bufnr) end,
       { buffer = bufnr, silent = true, desc = 'Finish strdl.nvim slider drag' })
+  end
+  for _, item in ipairs(edited) do
+    M.set_value(bufnr, item.id, item.value)
   end
   return sliders
 end
@@ -447,14 +479,37 @@ function M.adjust(bufnr, direction, multiplier)
   return M.set_value(bufnr, slider.id, next_value)
 end
 
---- Map a 0-based column to a stepped value for one slider.
+--- Find the tracked slider whose virtual-text bar covers a screen column.
+---@param bufnr bufnr Target buffer.
+---@param row number 0-based row.
+---@param col number 0-based screen column from `getmousepos()`.
+---@return table|nil Tracked entry with `bar_col`, or nil outside any bar.
+function M.hit_test_bar(bufnr, row, col)
+  if not state.enabled or not vim.api.nvim_buf_is_valid(bufnr) then return nil end
+  local hit, best_distance = nil, nil
+  for _, entry in pairs(state.buffers[bufnr] or {}) do
+    if entry.slider.row == row and entry.bar_col then
+      local center = entry.bar_col + BAR_WIDTH / 2
+      local in_bar = col >= entry.bar_col - 2 and col <= entry.bar_col + BAR_WIDTH + 3
+      local distance = math.abs(col - center)
+      if in_bar and (not hit or distance < best_distance
+        or (distance == best_distance and entry.bar_col < hit.bar_col)) then
+        hit, best_distance = entry, distance
+      end
+    end
+  end
+  return hit
+end
+
+--- Map a 0-based screen column on the virtual-text bar to a stepped value.
 ---@param slider table Slider descriptor.
----@param col number 0-based byte column.
+---@param bar_col number 0-based screen column of the bar start.
+---@param col number 0-based screen column.
 ---@return number Clamped, step-quantized value.
 ---@private
-local function value_from_col(slider, col)
+local function value_from_col(slider, bar_col, col)
   local span = slider.max - slider.min
-  local ratio = clamp((col - slider.col) / BAR_WIDTH, 0, 1)
+  local ratio = clamp((col - bar_col) / BAR_WIDTH, 0, 1)
   local value = slider.min + ratio * span
   if slider.step > 0 then
     local steps = math.floor((value - slider.min) / slider.step + 0.5)
@@ -472,7 +527,20 @@ local function feed_native(key)
   vim.api.nvim_feedkeys(term, 'n!', false)
 end
 
---- Begin an opt-in mouse drag on the slider nearest the click column.
+--- Resolve the mouse pointer's 0-based display column within its window.
+---
+--- `getmousepos().column` stays on the last real character while the pointer
+--- moves across EOL virtual text; `screencol` and `coladd` carry the motion.
+---@param pos table Dictionary returned by `vim.fn.getmousepos()`.
+---@param win window Window containing the pointer.
+---@return number 0-based display column relative to the window's text start.
+---@private
+local function mouse_display_col(pos, win)
+  local first_col = vim.fn.screenpos(win, pos.line or 1, 1).col
+  return (pos.screencol or pos.wincol or 1) - first_col
+end
+
+--- Begin an opt-in mouse drag on the virtual-text bar under the click.
 ---@param bufnr bufnr Target buffer.
 ---@return boolean True when a slider drag started.
 function M.mouse_down(bufnr)
@@ -481,14 +549,18 @@ function M.mouse_down(bufnr)
     return false
   end
   local pos = vim.fn.getmousepos()
-  local row, col = (pos.line or 1) - 1, (pos.column or 1) - 1
-  local hit = M.hit_test(bufnr, row, col)
+  local win = pos.winid and vim.api.nvim_win_is_valid(pos.winid)
+    and pos.winid or vim.api.nvim_get_current_win()
+  local target = vim.api.nvim_win_get_buf(win)
+  if not state.buffers[target] then target = bufnr end
+  local row, col = (pos.line or 1) - 1, mouse_display_col(pos, win)
+  local hit = M.hit_test_bar(target, row, col)
   if not hit then
     feed_native('<LeftMouse>')
     return false
   end
-  state.drag = { bufnr = bufnr, id = hit.id }
-  return M.set_value(bufnr, hit.id, value_from_col(hit, col))
+  state.drag = { bufnr = target, id = hit.slider.id }
+  return M.set_value(target, hit.slider.id, value_from_col(hit.slider, hit.bar_col, col))
 end
 
 --- Continue an active mouse drag, passing through when no drag is active.
@@ -500,9 +572,12 @@ function M.mouse_drag(bufnr)
     return false
   end
   local entry = (state.buffers[bufnr] or {})[state.drag.id]
-  if not entry then return false end
+  if not entry or not entry.bar_col then return false end
   local pos = vim.fn.getmousepos()
-  return M.set_value(bufnr, state.drag.id, value_from_col(entry.slider, (pos.column or 1) - 1))
+  local win = pos.winid and vim.api.nvim_win_is_valid(pos.winid)
+    and pos.winid or vim.api.nvim_get_current_win()
+  return M.set_value(bufnr, state.drag.id,
+    value_from_col(entry.slider, entry.bar_col, mouse_display_col(pos, win)))
 end
 
 --- Finish an active mouse drag, passing through when no drag is active.

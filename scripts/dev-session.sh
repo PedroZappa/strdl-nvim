@@ -13,6 +13,9 @@ nvim_bin=${NVIM:-nvim}
 demo="$plugin_root/examples/visual-demo.strudel"
 # Controlled wizards can open a generated case buffer instead of the demo.
 target="${STRDL_SESSION_FILE:-$demo}"
+# Probe-driven wizards opt out of the VimEnter auto-start so their first case
+# can observe an inert runtime (state=absent).
+no_autostart=${STRDL_SESSION_NO_AUTOSTART:-0}
 # Test-only: deterministic specs generate the init with a fake Neovim and do
 # not install runtime assets. Production sessions keep every prereq check.
 skip_prereqs=${STRDL_SESSION_SKIP_PREREQS:-0}
@@ -25,6 +28,7 @@ usage() {
     'local Hydra/draw demo buffer. Extra arguments are passed to Neovim.' \
     'Ex command history is shared across controlled sessions; set' \
     'STRDL_SESSION_SHADA=NONE to disable, or a path to use another file.' \
+    'Set STRDL_SESSION_NO_AUTOSTART=1 to skip the VimEnter runtime start.' \
     'Run "make install-runtime" once before using this script.'
 }
 
@@ -134,6 +138,7 @@ require('strdl').setup({
   $slider_mouse_runtime
   runtime = { engine = { autoplay_gesture = false } },
 })
+local no_autostart = $(lua_string "$no_autostart") == "1"
 local lsp_bin = require('strdl.bootstrap').lsp_bin()
 if not lsp_bin and vim.fn.exepath('strudel-lsp-server') == '' then
   vim.notify('strdl.nvim: no strudel-lsp-server found; run make bootstrap to install it', vim.log.levels.WARN, { title = 'strdl.nvim' })
@@ -164,13 +169,15 @@ vim.api.nvim_create_autocmd('VimEnter', {
       'completion: type "." or press <C-x><C-o>/<C-space>',
     }, '\\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
     local safe_notify = require('strdl.notify').safe
-    require('strdl').start(function(err)
-      if err then
-        safe_notify('strdl.nvim: runtime failed to start: ' .. tostring(err.message or err), vim.log.levels.ERROR, { title = 'strdl.nvim' })
-      else
-        safe_notify('strdl.nvim: runtime ready; run :StrdlEnableAudio for sound', vim.log.levels.INFO, { title = 'strdl.nvim' })
-      end
-    end)
+    if not no_autostart then
+      require('strdl').start(function(err)
+        if err then
+          safe_notify('strdl.nvim: runtime failed to start: ' .. tostring(err.message or err), vim.log.levels.ERROR, { title = 'strdl.nvim' })
+        else
+          safe_notify('strdl.nvim: runtime ready; run :StrdlEnableAudio for sound', vim.log.levels.INFO, { title = 'strdl.nvim' })
+        end
+      end)
+    end
   end,
 })
 EOF

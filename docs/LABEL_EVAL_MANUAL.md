@@ -69,10 +69,21 @@ L001 runs its focused helper spec with inherited output. L002–STRESS open an
 isolated Neovim dev session on the generated case buffer, not the demo pattern:
 the wizard passes `STRDL_SESSION_FILE`, the selected mode as
 `STRDL_LABEL_MODE` and the repository root as `STRDL_ROOT`. The probe is loaded
-with `:luafile` and an absolute path printed in the case buffer. Each mode
-prints one or more bounded `LABEL_WALK` lines. Case details print before the
-launch and again after it closes, because the alternate screen can erase the
-first print.
+with `:luafile` and an absolute path printed in the case buffer. The wizard
+exports `STRDL_SESSION_NO_AUTOSTART=1` so the dev session's `VimEnter` callback
+does not start the runtime behind the probe's back; `L002` therefore observes
+`state=absent` until the operator acts. Each mode prints one or more bounded
+`LABEL_WALK` lines, starting with `stage=loaded` so a successful probe load is
+distinguishable from a command error. Case details print before the launch and
+again after it closes, because the alternate screen can erase the first print.
+
+If `:luafile` reports `No such file or directory` or `E484`, type the absolute
+command printed at the top of the generated case buffer; a relative path such as
+`tests/integration/label_eval_probe.lua` can fail when the editor's working
+directory differs from the repository root. Identical ENOENT notes on several
+consecutive cases point to command entry rather than a case-specific defect:
+copy the exact absolute command from the case buffer and record the full error
+line if the problem persists.
 
 Useful flags:
 
@@ -102,7 +113,9 @@ supply them. The operator hands the log back after the walk.
 - `L001` fails: the deterministic regression is broken; stop and fix it before
   any real case.
 - `L002` starts a runtime or reports a non-absent state: setup has an unexpected
-  side effect.
+  side effect. A `No such file or directory` / `E484` error on `:luafile` means
+  the probe path was not the absolute command printed in the case buffer;
+  capture the exact error text if it persists with that command.
 - `L003` /`L004` fail with `Unexpected token`: composition regressed for the
   simplest labelled and unlabelled buffers.
 - `L005` fails: the originally reported `setcpm` plus label case is not fixed.

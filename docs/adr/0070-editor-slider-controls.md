@@ -63,3 +63,23 @@ update path are missing.
 - **Embed `<input type="range">` in the hidden page and forward clicks:** would
   require a managed window or browser-side UI, violating the image-only /
   hidden-engine boundary (ADR-0041).
+
+## Amendment (2026-12-24)
+
+Operator walk case SL007 showed two gaps in the original implementation:
+
+- Full-window widget patterns were captured from `visualCode` before slider id
+  rewriting, so they read fixed initial values while the audio pattern read
+  `sliderValues`. Captures now use `sliderRewrite.code`, so both audio and
+  visuals query the same live map.
+- Upstream `sliderWithID` assigns `sliderValues[id] = value` whenever an
+  expression is evaluated, resetting live values on re-evaluation. The hidden
+  page now calls `restoreSliderValues()` after evaluation to reapply live
+  values for unchanged slider calls; an edited initial value in the buffer wins.
+
+`restoreSliderValues()` is a pure helper in `slider-options.mjs` covered by
+`tests/helper/slider-options.test.mjs`.
+
+ADR-0079 supersedes the later ADR-0078 save-rewrite experiment: source slider
+arguments stay fixed and the extmark bar is kept in sync with `sliderValues`
+across refreshes and re-evaluation.

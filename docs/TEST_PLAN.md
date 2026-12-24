@@ -4620,3 +4620,155 @@ the remaining release-precondition defects:
   A new regression case in `tests/helper/label-eval-manual.test.mjs` uses a
   fast-event stub runtime and fails on the unpatched probe with E5560.
   L003 has not been re-run by an operator; no human verdict is claimed.
+
+- Operator log
+  `tests/fixtures/label-eval-manual/results/2026-12-24T10-12-17-178Z.jsonl`
+  passed L001–L004 and failed L005–L008, all four with the identical note "no
+  such file or directory". Interactive pseudo-terminal runs of L005–L008 with
+  the exact absolute `:luafile` command printed in each generated case buffer
+  produced `ok=true` for every planned eval, unchanged buffers and
+  `stopped=true`; no case-specific ENOENT was reproduced. The probe now prints
+  a `stage=loaded` line on load and the wizard and
+  `docs/LABEL_EVAL_MANUAL.md` clarify that repeated identical ENOENT notes
+  point to probe command entry. A focused operator run in
+  `tests/fixtures/label-eval-manual/results/2026-12-24T10-20-14-280Z.jsonl`
+  passed L005 with the exact absolute `:luafile` command, confirming the ENOENT
+  notes were command-entry errors rather than a case defect. L006–L008 still
+  have no operator pass verdict; `--resume --run` will present only those three
+  cases.
+
+- Completed operator walk:
+  `tests/fixtures/label-eval-manual/results/2026-12-24T10-21-17-405Z.jsonl`
+  (7 pass, 0 fail, 0 skip, 1 note). Every case L001–L008 has an operator
+  pass verdict across the saved logs. L008 first recorded the note "the output
+  tdidn have the ok= line" and then passed on relaunch; three subsequent
+  interactive stress-mode reproductions each printed all three
+  `LABEL_WALK mode=stress ok=true` lines, unchanged buffer and `stopped=true`,
+  so the note is treated as missed screen output rather than a stress defect.
+
+## Slider wizard walk (2026-12-24)
+
+- Operator log
+  `tests/fixtures/slider-wizard/results/2026-12-24T10-29-32-755Z.jsonl`
+  passed SL001–SL006 and failed SL007 ("the audio and animation doesnt change
+  with the gain level changes in the slider as it should even after saving and
+  re eval, when re eval the slider resets to the original value").
+- Two real defects were found and fixed in `runtime-helper/public/index.html`
+  and `runtime-helper/public/slider-options.mjs`: widget-capture patterns used
+  unreleased raw `slider()` calls, so full-window visuals ignored live
+  `sliderValues`; and `sliderWithID` re-registered initial values on every
+  evaluation, resetting live values on re-eval. Captures now use
+  `sliderRewrite.code`, and a new pure `restoreSliderValues()` reapplies live
+  values for unchanged slider calls after evaluation while letting edited
+  initial values win (ADR-0070 amendment, `docs/SLIDER_MANUAL.md` triage).
+- `tests/helper/slider-options.test.mjs` and `tests/helper/engine.test.mjs`
+  carry regression coverage. A real hidden-Chromium protocol run of the SL007
+  buffer confirmed `slider.set` to `0.9` followed by re-evaluation reported
+  `SLIDER_VALUES {"26":0.9}`. SL007 has not been re-run by an operator; no
+  human verdict is claimed for the fix.
+
+- A second operator log
+  (`tests/fixtures/slider-wizard/results/2026-12-24T10-46-29-776Z.jsonl`)
+  still failed SL007: "the sound doesnt change if I change the slider, not even
+  when I save. When I save and reeval the slider resets to the original
+  position with no audio or visual change." End-to-end reproduction with the
+  real plugin and hidden Chromium surfaced
+  `slider update failed: Provider has no slider.set`. `Session:control()` takes
+  provider method names and positional argument arrays, but
+  `Session:set_slider()`, `Session:grant_audio_capture()` and
+  `Session:audio_devices()` passed dotted protocol names and map arguments, so
+  `slider.set`, `audio.capture_consent` and `audio.devices` never reached the
+  helper and their control queue stalled. All three now pass the provider
+  method name (`set_slider`, `capture_consent`, `audio_devices`) with positional
+  argument arrays. `tests/unit/runtime_spec.lua` adds a regression case that
+  asserts the wire methods and parameters through the fake helper. An
+  end-to-end headless Neovim run of the SL007 buffer no longer reports a slider
+  update failure. A focused operator run in
+  `tests/fixtures/slider-wizard/results/2026-12-24T10-56-18-033Z.jsonl`
+  passed SL007, confirming both fixes. SL001–SL007 now have operator passes;
+  SL008–SL014 remain to be walked.
+
+- A later operator run
+  (`tests/fixtures/slider-wizard/results/2026-12-24T10-58-08-942Z.jsonl`)
+  passed SL001–SL005 (plus a SL004 note about no sidebar hover reference for
+  `slider()`, which is an upstream CodeMirror widget helper absent from the
+  offline Atlas dataset) and failed SL006 ("the first line with drums didnt
+  make sound"). The SL006 fixture used `note("bd sd")`, which Strudel rejects
+  with `not a note: "bd"` / `"sd"`; `bd`/`sd` are sample names for `s()`.
+  `scripts/slider-wizard.mjs` now uses `s("bd sd").gain(slider(0.4, 0, 1))`,
+  with regression coverage in `tests/helper/slider-wizard.test.mjs` and triage
+  rows in `docs/SLIDER_MANUAL.md`. A later operator run
+  (`tests/fixtures/slider-wizard/results/2026-12-24T11-07-10-774Z.jsonl`)
+  passed SL006 and SL007, and failed SL008 with "eval error". The SL008
+  fixture used `note("a.slider(0.3)")`, which Strudel parses as mini notation
+  and rejects with `[mini] parse error`; it now uses a single-quoted JS string
+  `const masked = 'a.slider(0.3)'` so the string still exercises slider masking
+  without a mini-notation parse error. `tests/helper/slider-wizard.test.mjs`
+  asserts the fixture form and single detected slider; real hidden-engine
+  evaluation of the revised fixture returns `ok=true` with no eval error.
+  SL008 has not been re-run by an operator.
+
+- Operator log
+  (`tests/fixtures/slider-wizard/results/2026-12-24T11-13-39-347Z.jsonl`)
+  passed SL001–SL004 and recorded a note on SL005: "on save the parameters
+  from the slide reset to the original value, the original value should be
+  updated so that the current edited state isnt lost". Current design keeps
+  live slider values in extmark state and `sliderValues` and deliberately never
+  mutates buffer text (AGENTS.md §3, ADR-0070); restoring values on re-eval
+  keeps runtime and editor state in sync without writing to the file. The
+  operator then decided saves should mutate source, but a follow-up walk
+  rejected that: "the visual feedback of the slider is not synced with what is
+  being hear as it should. The values in the args of the slider() should stay
+  the same" (`2026-12-24T11-13-39-347Z.jsonl` note, reversed in ADR-0079).
+  The save rewrite from ADR-0078 was reverted. The real desync was in
+  `M.refresh()`: it computed the preserved live value but stored the fresh
+  source descriptor, so `TextChanged`, `StrdlEvalPost` or save-eval reset the
+  extmark bar while `sliderValues` kept the live audio value. `M.refresh()`
+  now reuses the tracked descriptor and preserves the live value.
+  `tests/unit/slider_spec.lua` asserts unchanged source args and a synced bar
+  across saves and refreshes; an end-to-end headless run with save-eval enabled
+  kept source `slider(0.5, 0, 1)` and bar `0.9` through save and re-eval.
+  SL005 has not been re-run by an operator after this change.
+
+- A later operator run
+  (`tests/fixtures/slider-wizard/results/2026-12-24T11-32-32-864Z.jsonl`)
+  passed SL001–SL004, SL006–SL008 and failed SL009 ("when I edit the slider
+  value and save the visual sslider and the audio do not uupdate"). Preserving
+  the live value in `M.refresh()` had over-preserved it across explicit source
+  edits: editing `slider(0.5, ...)` to `slider(0.8, ...)` left the extmark bar
+  on the old live value while hidden-page `restoreSliderValues()` adopted the
+  new source value on eval. `find_slider_calls()` now records `initial`
+  alongside live `value`, and `M.refresh()` adopts changed source values or
+  bounds and forwards them with `slider.set` while keeping live values across
+  unrelated edits. `tests/unit/slider_spec.lua` covers the edit path; an
+  end-to-end headless run editing `0.5` to `0.8` with save-eval enabled ended
+  with source and bar both at `0.8`. SL009 has not been re-run by an operator.
+
+- A later operator run
+  (`tests/fixtures/slider-wizard/results/2026-12-24T11-41-03-944Z.jsonl`)
+  passed SL005, SL009 and SL010, and failed SL011 ("the slider moving with the
+  mouse does work on top of the visual extmark slider, it only works inside
+  the slider() call this should be fixed to work on the visual"). Mouse hit
+  testing used `slider.col` and `BAR_WIDTH`, placing the drag region inside the
+  call text rather than over the EOL virtual-text bar. `M.refresh()` now
+  records each bar's EOL display column, `M.hit_test_bar()` targets the visual
+  bar and `value_from_col()` maps the bar span to `[min, max]`; clicks elsewhere
+  pass through (ADR-0075 amendment). `tests/unit/slider_spec.lua` covers bar
+  dragging and pass-through inside `slider()`, and SL011's step now names the
+  virtual-text bar. A further operator run
+  (`tests/fixtures/slider-wizard/results/2026-12-24T11-48-45-630Z.jsonl`)
+  passed SL001–SL004, SL006–SL008 and failed SL011 ("now when I click the
+  slider it resets to 0 and does not move anymore with the mouse input"). Two
+  coordinate bugs were found and fixed: the bar column was one cell too far
+  right, and `getmousepos().column` stays pinned to the last real character
+  while the pointer crosses EOL virtual text (the motion lives in `screencol`
+  and `coladd`). `M.refresh()` now uses the exact EOL display column, and
+  mouse handling maps `screencol` relative to `screenpos(win, line, 1).col`
+  into `[min, max]`. A real terminal mouse simulation produced `0`, `0.4`,
+  `0.9` across a drag; `tests/unit/slider_spec.lua` covers the mapping.
+  SL011 has not been re-run by an operator after this fix.
+
+- Completed slider walk:
+  `tests/fixtures/slider-wizard/results/2026-12-24T12-01-54-922Z.jsonl`
+  (7 pass, 0 fail, 0 skip, 0 note) passed SL005, SL009–SL014. Every case
+  SL001–SL014 now has an operator pass verdict across the saved logs.

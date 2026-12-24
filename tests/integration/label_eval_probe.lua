@@ -58,6 +58,22 @@ local function report_error(stage, err, index, count)
   log_line(fields)
 end
 
+--- Run a callback on Neovim's main loop when a control callback is fast.
+---
+--- Runtime control replies arrive through `vim.system` in a fast event context
+--- where buffer APIs such as `nvim_buf_is_valid` are forbidden. `strdl.eval`
+--- and the final line count both need the main loop.
+---@param fn fun() Work requiring the main loop.
+---@return nil Nothing; the work runs immediately or via `vim.schedule`.
+---@private
+local function on_main_loop(fn)
+  if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
+    vim.schedule(fn)
+  else
+    fn()
+  end
+end
+
 --- Run a bounded number of whole-buffer evaluations in sequence.
 ---@param count number Number of evaluations to dispatch.
 ---@param done fun() Called after the last evaluation settles.
@@ -71,24 +87,28 @@ local function run_evals(count, done)
   local function next_eval()
     index = index + 1
     if index > count then
-      done()
+      on_main_loop(done)
       return
     end
-    strdl.eval({ bufnr = bufnr, scope = 'buffer' }, function(err, result)
-      if err then
-        report_error('eval', err, index, count)
-      else
-        log_line({
-          'ok=true',
-          'eval=' .. tostring(index) .. '/' .. tostring(count),
-          'reason=' .. tostring(result and result.reason or '-'),
-        })
-      end
-      next_eval()
+    on_main_loop(function()
+      strdl.eval({ bufnr = bufnr, scope = 'buffer' }, function(err, result)
+        if err then
+          report_error('eval', err, index, count)
+        else
+          log_line({
+            'ok=true',
+            'eval=' .. tostring(index) .. '/' .. tostring(count),
+            'reason=' .. tostring(result and result.reason or '-'),
+          })
+        end
+        next_eval()
+      end)
     end)
   end
   next_eval()
 end
+
+log_line({ 'stage=loaded', 'root=' .. short(root) })
 
 if mode == 'health' then
   local info = strdl.info() or {}

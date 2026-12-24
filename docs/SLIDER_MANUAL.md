@@ -62,7 +62,9 @@ isolated dev session on the generated `.strudel` fixture with
 `STRDL_SESSION_FILE` and `STRDL_ROOT`. SL011 also sets
 `STRDL_SESSION_SLIDER_MOUSE=1` so mouse dragging is enabled for that session
 only. Case details print before and after each launch because Neovim's
-alternate screen can erase the first print.
+alternate screen can erase the first print. Per ADR-0079, slider arguments in
+source stay fixed while the extmark bar, audio and full-window visuals share
+the live session value; saving never mutates the buffer.
 
 ## Response protocol
 
@@ -87,7 +89,15 @@ Verdicts append one JSON line per case under
 | Observation | Likely cause | Action |
 | --- | --- | --- |
 | No extmark bar on a `slider(...)` line | slider controls disabled, wrong filetype, or call in comment/string | Check `:StrdlSlider`, `visual.slider.enable`, `:checkhealth strdl` |
-| Bar changes but audio/gain does not | runtime not ready, no consent, or `slider.set` rejected | Confirm `:StrdlGo` readiness; check `:StrdlLogs` for `slider_not_found` or protocol errors |
+| Bar changes but audio/gain does not | runtime not ready, no consent, or `slider.set` rejected | Confirm `:StrdlGo` readiness; check `:StrdlLogs` for `slider_not_found` or `Provider has no slider.set` |
+| `Provider has no slider.set` | session control dispatch called with a dotted protocol name instead of a provider method | Fixed: `Session:set_slider()` uses the `set_slider` provider method with positional args |
+| Gain changes but a full-window visual (for example `.pianoroll()`) does not respond | widget-capture patterns used unreleased raw `slider()` calls | Fixed: widget patterns are captured from slider-rewritten code and read live `sliderValues` |
+| Live slider value resets to the buffer default on re-eval | `sliderWithID` re-registers the initial value during evaluation | Fixed: unchanged slider calls restore their live value after re-eval; editing the initial value still wins |
+| First slider line is silent with `note("bd sd")` | `bd`/`sd` are sample names, not pitch names; Strudel reports `not a note: "bd"` | Fixed SL006 fixture to `s("bd sd")` |
+| No sidebar reference entry when hovering `slider()` | upstream CodeMirror widget helper is not in the offline Atlas reference dataset | Expected; hover reference covers Atlas patterns only |
+| `eval error` on the comment/string masking case | double-quoted `a.slider(0.3)` is parsed as Strudel mini notation | Fixed SL008 fixture to use a single-quoted JS string |
+| Edited source value does not update bar or audio | refresh preserved a stale live value across source edits | Fixed: `M.refresh()` adopts edited source values and forwards them via `slider.set` |
+| Mouse drag only works inside `slider()` call text | hit region was derived from `slider.col` instead of the EOL extmark bar | Fixed: drag targets the virtual-text bar at end of line; clicks elsewhere pass through |
 | Arrow keys do not adjust slider | cursor is not on the slider line or slider UI is disabled | Move cursor onto the line, run `:StrdlSlider` |
 | Buffer text changes during adjustment | unexpected editor plugin or mapping | `fail` with exact steps; the plugin must not mutate buffer text |
 | Duplicate or stale bars after re-eval | refresh/cleanup regression | `fail` with exact command sequence |

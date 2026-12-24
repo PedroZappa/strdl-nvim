@@ -39,7 +39,7 @@
     import { pianorollWindow, hideNegativeHaps } from './pianoroll-window.mjs';
     import { sortHapsByOnset } from './pianoroll-order.mjs';
     import { punchcardOptions, punchcardVisibleHaps, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
-    import { rewriteSliderCalls } from './slider-options.mjs';
+    import { restoreSliderValues, rewriteSliderCalls } from './slider-options.mjs';
     import { waterfallFrame, waterfallOptions } from './spectrum-waterfall.mjs';
     import {
       MAX_PRINT_LINES, PRINT_LOG_CODE, createPrintSink, normalizePrintLine,
@@ -1582,6 +1582,8 @@
             assignAnalyserIds(stripAnimateCalls(stripFullWindowCalls(code))),
             code,
           );
+          const previousSliders = globalThis.__strdlSliders || [];
+          const previousSliderValues = { ...(globalThis.sliderValues || {}) };
           const sliderRewrite = rewriteSliderCalls(code, visualCode);
           globalThis.__strdlSliders = sliderRewrite.sliders;
           const evalCode = combinePatternLines(sliderRewrite.code);
@@ -1608,7 +1610,7 @@
               smearCanvases.clear();
               waterfallBaselines.clear();
               compositeLayers.clear();
-              globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(visualCode);
+              globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(sliderRewrite.code);
             } catch {
               globalThis.__strdlWidgetPatterns = {};
             }
@@ -1642,6 +1644,10 @@
             } else {
               throw new Error('no Strudel evaluation entrypoint is available');
             }
+            // sliderWithID re-registers buffer defaults on each evaluation;
+            // restore live values so re-eval keeps both audio and visuals live.
+            restoreSliderValues(previousSliderValues, previousSliders,
+              sliderRewrite.sliders, globalThis.sliderValues || {});
             if (/_animate\s*\(/.test(code)) {
               installAnimate(
                 globalThis.__strdlPattern || repl?.state?.pattern || editor?.repl?.state?.pattern,

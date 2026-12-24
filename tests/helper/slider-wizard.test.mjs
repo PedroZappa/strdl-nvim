@@ -14,6 +14,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
+import { findSliderCalls } from '../../runtime-helper/public/slider-options.mjs';
+
 import {
   CASES,
   CHECKLIST_VERSION,
@@ -110,6 +112,33 @@ export default [
           assert.ok(text.includes(command), `${testCase.id} embeds its nvim command`);
         }
       }
+    },
+  },
+  {
+    name: 'multi-slider case uses audible drum and synth lines',
+    fn() {
+      const twoSliders = CASES.find((item) => item.id === 'SL006-two-sliders');
+      assert.ok(twoSliders, 'the two-slider case exists');
+      assert.equal(twoSliders.lines.length, 2, 'two slider lines are present');
+      assert.ok(twoSliders.lines[0].startsWith('s("bd sd")'),
+        'drums use s() for sample playback; note("bd sd") is not a note');
+      assert.ok(twoSliders.lines[1].startsWith('note("c4 e4")'),
+        'the second line uses pitched notes');
+      assert.equal(twoSliders.lines.filter((line) => line.includes('slider(')).length, 2,
+        'each line carries one independent slider');
+    },
+  },
+  {
+    name: 'comment and string masking case evaluates without mini-notation errors',
+    fn() {
+      const masking = CASES.find((item) => item.id === 'SL008-comments-and-strings');
+      assert.ok(masking, 'the masking case exists');
+      assert.equal(masking.lines.length, 3, 'comment, string and slider lines are present');
+      assert.ok(masking.lines[1].includes("'a.slider(0.3)'"),
+        'the string uses single quotes; double quotes are parsed as Strudel mini notation and raise a syntax error');
+      const sliders = findSliderCalls(masking.lines.join('\n'));
+      assert.equal(sliders.length, 1, 'exactly one real slider is detected');
+      assert.equal(sliders[0].args[0], '0.5', 'the real slider keeps its value');
     },
   },
   {

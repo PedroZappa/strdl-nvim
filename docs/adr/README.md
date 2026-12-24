@@ -79,3 +79,5 @@
 | [0075](0075-slider-refinements.md) | Slider text refresh, nearest column and opt-in mouse drag | Accepted (2026-12-24) |
 | [0076](0076-bounded-websocket-parity.md) | Opt-in bounded `websocket(url)` parity (amends ADR-0026) | Accepted (2026-12-24) |
 | [0077](0077-composite-layer-reuse.md) | Full-window composite layer reuse (amends ADR-0068) | Accepted (2026-12-24) |
+| [0078](0078-save-live-slider-values.md) | Persist live slider values on save | Superseded by 0079 |
+| [0079](0079-slider-visual-audio-sync.md) | Keep slider source args fixed and sync visual feedback with audio | Accepted (2026-12-24) |

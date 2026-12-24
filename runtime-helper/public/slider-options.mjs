@@ -176,3 +176,40 @@ export function rewriteSliderCalls(code, targetCode = code) {
   }
   return { code: out, sliders };
 }
+
+/**
+ * Restore live slider values after a re-evaluation re-registers defaults.
+ *
+ * Upstream `sliderWithID(id, value, ...)` assigns `sliderValues[id] = value`
+ * each time an expression is evaluated, and returns a pattern that reads the
+ * map at query time. Re-evaluating a buffer therefore resets live values
+ * unless they are reapplied afterwards. Only keys whose slider arguments did
+ * not change are restored; edited initial values win.
+ *
+ * @param {Record<string, unknown>} previousValues - Slider values before evaluation.
+ * @param {Array<object>} previousSliders - Slider descriptors before evaluation.
+ * @param {Array<object>} nextSliders - Slider descriptors from the new evaluation.
+ * @param {Record<string, unknown>} target - The active `sliderValues` map.
+ * @returns {void} Mutates `target` in place for unchanged sliders.
+ */
+export function restoreSliderValues(previousValues, previousSliders, nextSliders, target) {
+  /** @type {Map<string, string>} */
+  const next = new Map();
+  for (const slider of nextSliders) {
+    const item = /** @type {any} */ (slider);
+    const args = Array.isArray(item.args) ? item.args.slice(0, 3).join(',') : '';
+    next.set(item.id, args);
+  }
+  for (const [key, value] of Object.entries(previousValues || {})) {
+    const id = `${SLIDER_ID_PREFIX}${key}`;
+    const before = /** @type {any} */ (
+      previousSliders.find((slider) => /** @type {any} */ (slider).id === id)
+    );
+    const beforeArgs = before && Array.isArray(before.args)
+      ? before.args.slice(0, 3).join(',') : '';
+    if (before && next.get(id) === beforeArgs
+      && Object.prototype.hasOwnProperty.call(target, key)) {
+      target[key] = value;
+    }
+  }
+}
