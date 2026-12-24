@@ -4838,3 +4838,17 @@ the remaining release-precondition defects:
   only signature help shows documentation. `tests/unit/completion_spec.lua`,
   `tests/unit/lsp_spec.lua` and `tests/helper/reference.test.mjs` cover the
   schema, detection, popup suppression and candidate items.
+
+- Full-window background readability (ADR-0080): opt-in `visual.background`
+  adds a translucent dark scrim PNG at `zindex = -1` above the `-10`/`-9`
+  background visuals and a saved/restored high-contrast `winhighlight` profile.
+  `tests/visual/scrim_spec.lua`, `tests/visual/native_img_spec.lua` and
+  `tests/unit/config_spec.lua` cover the embedded PNG, placement reuse and
+  cleanup, highlight restore, and config validation. The incidental
+  `stress-five.strudel` line committed in `a25cd07` was removed after it broke
+  `tests/visual/widgets_spec.lua` corpus counts.
+
+- Completed Hydra visual walk:
+  `tests/fixtures/hydra-visual-manual/results/2026-12-24T17-18-00-923Z.jsonl`
+  (9 pass, 0 fail, 0 skip, 0 note), confirming H002, H007 and H009 after the
+  baseline PNG snapshot, clear-command and background readability fixes.

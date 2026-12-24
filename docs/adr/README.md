@@ -81,3 +81,4 @@
 | [0077](0077-composite-layer-reuse.md) | Full-window composite layer reuse (amends ADR-0068) | Accepted (2026-12-24) |
 | [0078](0078-save-live-slider-values.md) | Persist live slider values on save | Superseded by 0079 |
 | [0079](0079-slider-visual-audio-sync.md) | Keep slider source args fixed and sync visual feedback with audio | Accepted (2026-12-24) |
+| [0080](0080-background-readability.md) | Readability scrim and high-contrast code profile over full-window visuals | Accepted (2026-12-24) |

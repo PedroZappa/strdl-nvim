@@ -638,13 +638,19 @@ test.run('background presentation fills the window without reserving rows', func
       path = png(), widget_key = 'hydra:background', presentation = 'background', seq = 1,
     }), true, 'background frame renders')
   end)
-  test.eq(#calls, 1, 'one placement was sent')
+  test.eq(#calls, 2, 'background and readability scrim were sent')
   local opts = calls[1].opts
   test.eq(opts.zindex, -10, 'background uses a negative z-index')
   test.eq(opts.width, vim.api.nvim_win_get_width(window), 'width fills the window')
   test.eq(opts.height, vim.api.nvim_win_get_height(window), 'height fills the window')
+  test.eq(calls[2].opts.zindex, -1, 'scrim sits just behind text above the visual')
+  test.eq(calls[2].opts.width, opts.width, 'scrim covers the same window')
+  test.ok(vim.wo[window].winhighlight:find('StrdlVisualOnBg', 1, true) ~= nil,
+    'high-contrast foreground profile is applied to the code window')
   test.eq(vim.api.nvim_buf_line_count(bufnr), 1, 'no virtual rows were added')
   native.shutdown()
+  test.eq(vim.wo[window].winhighlight:find('StrdlVisualOnBg', 1, true), nil,
+    'shutdown restores the previous window highlights')
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 

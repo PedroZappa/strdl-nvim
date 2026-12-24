@@ -140,6 +140,7 @@ function M.setup(opts)
     session = runtime.instance(),
     enable = cfg.editor.runtime_visual == true and cfg.visual.enable ~= false,
     image_backend = cfg.visual.inline and cfg.visual.inline.image_backend or false,
+    background = cfg.visual.background,
   })
   -- Source-range highlighting is opt-in with the Editor Engine and reuses its
   -- decorations, source_map and mini-notation spans. It adds no visual window.

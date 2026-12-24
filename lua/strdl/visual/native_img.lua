@@ -13,6 +13,7 @@
 local M = {}
 
 local widgets = require('strdl.visual.widgets')
+local scrim = require('strdl.visual.scrim')
 
 local MAX_WIDTH = 100
 local MAX_HEIGHT = 24
@@ -23,6 +24,8 @@ local NS = vim.api.nvim_create_namespace('strdl_native_img')
 -- Kitty draws negative z-index placements under terminal text. Neovim does not
 -- document this yet, so the opt-in background mode is the only caller.
 local BACKGROUND_ZINDEX = -10
+local SCRIM_KEY = 'strdl:scrim'
+local SCRIM_ZINDEX = -1
 
 local state = {
   enabled = false,
@@ -909,6 +912,51 @@ local function apply(record)
   return place_image(record, geometry)
 end
 
+--- Place or reposition the translucent readability scrim above background art.
+---
+--- Uses a static 1x1 RGBA PNG scaled to the window behind terminal text at
+--- `SCRIM_ZINDEX` (-1), above the -10/-9 visual layers. Also applies the
+--- high-contrast foreground profile to the code window.
+---@param bufnr bufnr Buffer displaying the background visual.
+---@return boolean True when the scrim was placed or repositioned.
+---@note Side effect: image placement and window-local `winhighlight` override.
+function M.apply_scrim(bufnr)
+  if not M.available() or not scrim.enabled() then return false end
+  local bytes = scrim.png()
+  local geometry = bytes and background_placement(bufnr, SCRIM_ZINDEX) or nil
+  if not bytes or not geometry then return false end
+  local key = image_key(bufnr, SCRIM_KEY)
+  local record = state.images[key]
+  if record and record.id and record.sent_bytes == bytes then
+    pcall(state.api.set, record.id, geometry)
+    scrim.highlight(vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win())
+    return true
+  end
+  record = {
+    bufnr = bufnr, widget_key = SCRIM_KEY, bytes = bytes,
+    presentation = 'background', zindex = SCRIM_ZINDEX,
+  }
+  if not place_image(record, geometry) then return false end
+  state.images[key] = record
+  scrim.highlight(vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win())
+  return true
+end
+
+--- Remove the readability scrim and restore the code window's highlights.
+---@param bufnr bufnr Buffer owning the scrim.
+---@return boolean Always true.
+---@note Side effect: deletes the terminal image and restores `winhighlight`.
+function M.clear_scrim(bufnr)
+  local key = image_key(bufnr, SCRIM_KEY)
+  local record = state.images[key]
+  if record and record.id and M.available() then
+    pcall(state.api.del, record.id)
+  end
+  state.images[key] = nil
+  scrim.clear_highlight(vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win())
+  return true
+end
+
 --- Configure the native image backend.
 --
 -- Enables the backend only when `opts.backend == 'vim.ui.img'`; when enabled it
@@ -922,6 +970,7 @@ end
 function M.setup(opts, api_module)
   opts = type(opts) == 'table' and opts or {}
   invalidate_pane_offset()
+  scrim.setup(opts.background)
   state.suspended = false
   state.enabled = opts.backend == 'vim.ui.img'
   if state.enabled and in_tmux() then
@@ -1002,6 +1051,9 @@ function M.render(bufnr, row, opts)
     state.images[key] = nil
     return false
   end
+  if record.presentation == 'background' then
+    M.apply_scrim(bufnr)
+  end
   return true
 end
 
@@ -1014,6 +1066,9 @@ end
 ---@return boolean True when a record existed and was removed.
 ---@note Side effect: extmark and image deletion.
 function M.clear(bufnr, widget_key)
+  if widget_key == SCRIM_KEY then
+    return M.clear_scrim(bufnr)
+  end
   local key = image_key(bufnr, widget_key)
   local record = state.images[key]
   local reflow_row = record and current_row(record) or nil
@@ -1057,6 +1112,7 @@ function M.clear_all()
   state.images = {}
   state.outcomes = {}
   state.chunk_cache = {}
+  scrim.shutdown()
 end
 
 --- Re-apply every valid cached frame.

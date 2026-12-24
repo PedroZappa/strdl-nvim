@@ -170,6 +170,8 @@ local defaults = {
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
     slider = { enable = true, mouse = false },
+    -- Readability aids for opt-in full-window background visuals (ADR-0080).
+    background = { scrim = true, high_contrast = true },
     -- Editor decoration for the currently sounding mini-notation token.
     source_highlight = {
       enable = true,
@@ -937,6 +939,17 @@ local function validate(cfg)
   elseif type(cfg.visual.slider.mouse) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'visual.slider.mouse must be a boolean'
   end
+  if type(cfg.visual.background) ~= 'table' then
+    last_errors[#last_errors + 1] = 'visual.background must be a table'
+  else
+    if type(cfg.visual.background.scrim) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'visual.background.scrim must be a boolean'
+    end
+    if type(cfg.visual.background.high_contrast) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'visual.background.high_contrast must be a boolean'
+    end
+  end
+
   if type(cfg.visual.source_highlight) ~= 'table' then
     last_errors[#last_errors + 1] = 'visual.source_highlight must be a table'
   else
@@ -1084,6 +1097,8 @@ local SETTABLE = {
   ['visual.image.fps'] = true,
   ['visual.image.max_frame_bytes'] = true,
   ['visual.source_highlight.enable'] = true,
+  ['visual.background.scrim'] = true,
+  ['visual.background.high_contrast'] = true,
   ['runtime.eval.auto_eval_mode'] = true,
   ['runtime.eval.debounce_ms'] = true,
   ['runtime.history.max_entries'] = true,

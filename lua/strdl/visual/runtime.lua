@@ -97,14 +97,19 @@ local function clear_backgrounds(bufnr, keep_key, keep_base)
     return
   end
   for key in pairs(active) do
-    if key ~= keep_key and key:match(':background$')
+    local is_scrim = key == 'strdl:scrim'
+    local is_background = key:match(':background$') ~= nil
       and not (keep_base and (key == HYDRA_BACKGROUND_KEY
-        or key == ANIMATE_BACKGROUND_KEY)) then
+        or key == ANIMATE_BACKGROUND_KEY))
+    if key ~= keep_key and (is_background or (is_scrim and not keep_base)) then
       pcall(state.image_renderer.clear, bufnr, key)
       active[key] = nil
       state.image_paths[key] = nil
       state.image_params[key] = nil
     end
+  end
+  if not keep_base and type(state.image_renderer.clear_scrim) == 'function' then
+    pcall(state.image_renderer.clear_scrim, bufnr)
   end
 end
 
@@ -537,7 +542,7 @@ function M.setup(opts)
   state.enabled = true
   state.image_renderer = opts.image_renderer or native_img
   if state.image_renderer == native_img then
-    state.image_renderer.setup({ backend = opts.image_backend })
+    state.image_renderer.setup({ backend = opts.image_backend, background = opts.background })
     if type(state.image_renderer.install_autocmds) == 'function' then
       state.image_renderer.install_autocmds()
     end

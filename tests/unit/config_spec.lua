@@ -254,6 +254,23 @@ test.run('visual.slider.mouse is opt-in and validated (R-134)', function()
   config.setup({ config_version = 1 })
 end)
 
+test.run('visual.background readability aids default on and validate (ADR-0080)', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  test.eq(config.get().visual.background.scrim, true, 'scrim defaults on')
+  test.eq(config.get().visual.background.high_contrast, true,
+    'high-contrast profile defaults on')
+  test.eq(config.set('visual.background.scrim', false), true,
+    'scrim is session-settable')
+  test.eq(config.get().visual.background.scrim, false, 'scrim toggle stored')
+  test.eq(config.setup({ config_version = 1, visual = {
+    background = { scrim = 'yes' },
+  } }), false, 'non-boolean scrim is rejected')
+  test.eq(config.setup({ config_version = 1, visual = {
+    background = { high_contrast = 'yes' },
+  } }), false, 'non-boolean high_contrast is rejected')
+  config.setup({ config_version = 1 })
+end)
+
 test.run('runtime.network.websocket is default-off and validated (R-135)', function()
   test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
   test.eq(config.get().runtime.network.websocket, false,

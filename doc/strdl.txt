@@ -258,6 +258,8 @@ Call strdl.setup() once during startup. Defaults:
       inline = { image_backend = 'vim.ui.img' },
       image = { fps = 12, max_frame_bytes = 1048576 },
     slider = { enable = true },
+      -- Readability aids for opt-in full-window background visuals (ADR-0080).
+      background = { scrim = true, high_contrast = true },
       -- Decoration of the currently sounding mini-notation token; only draws
       -- while visuals are on.
       source_highlight = {
@@ -754,6 +756,12 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
   with a leftmost tie. visual.slider.mouse = false (default) can be set true
   to enable opt-in <LeftMouse>/<LeftDrag> slider dragging without buffer
   edits or weaker slider.set validation (R-134, ADR-0075).
+- Opt-in full-window background visuals place a translucent dark scrim at
+  zindex -1 above the visual layers and a high-contrast window-local
+  winhighlight profile so source stays legible over any colour; both default on
+  and can be disabled with visual.background.scrim = false and
+  visual.background.high_contrast = false (ADR-0080). Terminal alpha
+  compositing is required for the scrim to dim the visuals.
 - :StrdlVisualStop, :StrdlVisualSummary, and :StrdlVisualSnapshot are retired
   compatibility no-ops that print guidance; they open no UI and write no
   file. strdl.visual.show/stop/summary/snapshot/visibility are retired the
