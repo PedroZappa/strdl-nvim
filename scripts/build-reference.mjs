@@ -260,7 +260,9 @@ const LSP_FACT_ENTRIES = [
  * These were added to the generated artifact on 2026-12-19 but were missing
  * from this script, so an explicit refresh would silently drop them. Keeping
  * them here makes regeneration deterministic and preserves the documented
- * distinction between reachable MIDI sends and unavailable `.osc()`.
+ * distinction between the reachable MIDI/OSC address controls and the
+ * unavailable `.midi()` / `.osc()` send methods at @strudel/web@1.4.0.
+ * See docs/USER_MANUAL.md section 10.1 for the pinned send surface.
  *
  * @type {ReferenceEntry[]}
  */
@@ -268,25 +270,25 @@ const SEND_SURFACE_ENTRIES = [
   {
     name: 'midi',
     longname: 'Pattern#midi',
-    description: 'Send the pattern as MIDI notes. Available at the pinned @strudel/web@1.3.0; requires an explicitly enabled WebMIDI output.',
-    params: [],
-    examples: ['note("c4 e4").midi()'],
-    synonyms: [],
-    tags: ['external_io'],
-    returns: ['Pattern'],
-    source: 'core/controls.mjs (pinned bundle audit 2026-12-19)',
-    category: 'Controls',
-  },
-  {
-    name: 'osc',
-    longname: 'Pattern#osc',
-    description: 'Upstream SuperDirt/OSC send method shown in older examples. Not available at the pinned @strudel/web@1.3.0: the bundle exports oschost/oscport but not .osc(), so evaluating .osc() fails with "osc is not a function". The helper WebSocket OSC path via :StrdlConfigureOsc is a separate, opt-in transport.',
+    description: 'Upstream SuperDirt/CodeMirror MIDI send method shown in older examples. Not available at the pinned @strudel/web@1.4.0: the bundle exports midiport, midichan, midicmd, control, ccn, ccv, nrpnn, nrpv, progNum, sysex, midibend and miditouch, but not .midi(), so evaluating .midi() fails with "midi is not a function". WebMIDI access is opt-in via :StrdlConfigureMidi and defaults off.',
     params: [],
     examples: [],
     synonyms: [],
     tags: ['external_io', 'unavailable'],
     returns: [],
-    source: 'core/controls.mjs (pinned bundle audit 2026-12-19)',
+    source: 'core/controls.mjs (@strudel/web@1.4.0 pinned bundle audit)',
+    category: 'Controls',
+  },
+  {
+    name: 'osc',
+    longname: 'Pattern#osc',
+    description: 'Upstream SuperDirt/OSC send method shown in older examples. Not available at the pinned @strudel/web@1.4.0: the bundle exports oschost/oscport but not .osc(), so evaluating .osc() fails with "osc is not a function". The helper WebSocket OSC path via :StrdlConfigureOsc is a separate, opt-in transport.',
+    params: [],
+    examples: [],
+    synonyms: [],
+    tags: ['external_io', 'unavailable'],
+    returns: [],
+    source: 'core/controls.mjs (@strudel/web@1.4.0 pinned bundle audit)',
     category: 'Controls',
   },
 ];
@@ -776,7 +778,7 @@ const result = {
   version: 2,
   source: 'strudel.cc live REPL docs (Strudel 1.3/1.4 family), fetched 2026-12-22',
   license: 'AGPL-3.0-or-later',
-  transformation: 'current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and print included as a bounded :StrdlLogs bridge per ADR-0074; opt-in websocket included per ADR-0076; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry',
+  transformation: 'current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and print included as a bounded :StrdlLogs bridge per ADR-0074; opt-in websocket included per ADR-0076; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries documenting unavailable .midi() and .osc() at @strudel/web@1.4.0; sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry',
   entries: filtered,
 };
 

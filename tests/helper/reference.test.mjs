@@ -225,4 +225,50 @@ export default [
         'current xen.mjs prose is included');
     },
   },
+  {
+    name: 'reference documents slider and cat user-facing methods',
+    async fn() {
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
+      const slider = data.entries.find((entry) => entry.name === 'slider');
+      assert.ok(slider, 'slider has a reference entry');
+      const sliderParams = /** @type {Array<{name: string}>} */ (
+        /** @type {unknown} */ (slider.params));
+      assert.deepEqual(sliderParams.map((param) => param.name),
+        ['value', 'min', 'max', 'step'], 'slider parameters are documented');
+      assert.ok(slider.description.includes('extmark'),
+        'slider describes the strdl.nvim live control contract');
+      assert.ok(slider.source.startsWith('strudel-lsp-server@1.7.0/'),
+        'slider records upstream LSP provenance');
+      const cat = data.entries.find((entry) => entry.name === 'cat');
+      assert.ok(cat, 'cat has a reference entry');
+      assert.ok(cat.examples.some((example) => example.includes('cat("e5"')),
+        'cat keeps the documented example');
+      assert.ok(cat.source.startsWith('strudel-lsp-server@1.7.0/'),
+        'cat records upstream LSP provenance');
+    },
+  },
+  {
+    name: 'send-surface entries reflect the pinned 1.4.0 unavailable methods',
+    async fn() {
+      const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
+      for (const name of ['midi', 'osc']) {
+        const entry = data.entries.find((item) => item.name === name);
+        assert.ok(entry, `${name} has a reference entry`);
+        assert.ok(entry.tags.includes('unavailable'), `${name} is marked unavailable`);
+        assert.deepEqual(entry.examples, [], `${name} carries no failing example`);
+        assert.deepEqual(entry.returns, [], `${name} records no Pattern return`);
+        assert.ok(entry.description.includes('@strudel/web@1.4.0'),
+          `${name} names the pinned version`);
+      }
+      const midi = data.entries.find((item) => item.name === 'midi');
+      assert.ok(midi, 'midi entry exists');
+      assert.ok(midi.description.includes('midiport')
+        && midi.description.includes(':StrdlConfigureMidi'),
+      'midi points to the reachable MIDI controls and opt-in enable command');
+      const osc = data.entries.find((item) => item.name === 'osc');
+      assert.ok(osc, 'osc entry exists');
+      assert.ok(osc.description.includes(':StrdlConfigureOsc'),
+        'osc points to the helper WebSocket transport');
+    },
+  },
 ];

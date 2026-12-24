@@ -3,7 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-24
 - **Relates to:** [ADR-0070](0070-editor-slider-controls.md),
-  [ADR-0075](0075-slider-refinements.md), [ADR-0078](0078-save-live-slider-values.md)
+  [ADR-0075](0075-slider-refinements.md),
+  [ADR-0078](0078-save-live-slider-values.md)
 
 ## Context
 

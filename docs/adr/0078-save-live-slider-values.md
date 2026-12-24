@@ -17,7 +17,7 @@ otherwise the live performance would sound wrong."
 
 ## Decision
 
-- Register a `BufWritePre` autocmd in `strdl.slider` for `filetype == 'strudel'`.
+- Register a `BufWritePre` autocmd in `strdl.slider` for Strudel buffers.
   On save, rewrite only the first argument of each `slider(...)` call whose
   tracked live value differs from the source initial value.
 - Keep the replacement byte-width identical whenever the value fits, preferring

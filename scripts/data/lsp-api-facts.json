@@ -277,5 +277,73 @@
     "returns": [],
     "source": "strudel-lsp-server@1.7.0/dough.mjs",
     "category": "Controls"
+  },
+  {
+    "name": "slider",
+    "longname": "slider",
+    "description": "Displays a slider widget to allow the user manipulate a value. Upstream documents it in packages/codemirror; strdl.nvim implements the same parameter with extmark bars and live slider.set updates without mutating buffer text (ADR-0070, ADR-0079). Arrow keys or opt-in mouse drag adjust the value; slider() source arguments stay authored.",
+    "params": [
+      {
+        "name": "value",
+        "type": "number",
+        "description": "Initial value."
+      },
+      {
+        "name": "min",
+        "type": "number",
+        "description": "Minimum value, default 0."
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "description": "Maximum value, default 1."
+      },
+      {
+        "name": "step",
+        "type": "number",
+        "description": "Step size, optional."
+      }
+    ],
+    "examples": [
+      "note(\"c4 e4\").gain(slider(0.5, 0, 1))",
+      "note(\"c4 e4\").lpf(slider(800, 100, 4000, 100))"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact",
+      "external_io",
+      "visualization",
+      "plugin"
+    ],
+    "returns": [
+      "Pattern"
+    ],
+    "source": "strudel-lsp-server@1.7.0/codemirror/slider.mjs (strdl/ ADR-0070)",
+    "category": "Controls"
+  },
+  {
+    "name": "cat",
+    "longname": "cat",
+    "description": "The given items are concatenated, where each one takes one cycle. Available as a standalone function or chained method.",
+    "params": [
+      {
+        "name": "items",
+        "type": "Pattern[]",
+        "description": "Patterns to concatenate, one cycle each."
+      }
+    ],
+    "examples": [
+      "cat(\"e5\", \"b4\", [\"d5\", \"c5\"]).note()",
+      "s(\"hh*4\").cat(note(\"c4(5,8)\"))"
+    ],
+    "synonyms": [],
+    "tags": [
+      "lsp-api-fact"
+    ],
+    "returns": [
+      "Pattern"
+    ],
+    "source": "strudel-lsp-server@1.7.0/generated.js (cat)",
+    "category": "Pattern"
   }
 ]
