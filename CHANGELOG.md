@@ -8,6 +8,21 @@ published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
 
 ### Added
 
+- Upstream init-hook parity (ADR-0072, R-130): opt-in
+  `runtime.engine.feed_strudel = true`, user-supplied loopback soundfont
+  directory (`runtime.engine.soundfonts = { enable = true, dir = ... }`, no
+  vendored assets or CDN fetch), and explicit per-session
+  `:StrdlEnableAudioCapture` / `strdl.audio_devices()` bridging
+  `web.getAudioDevices()` with `audio_capture_consent_required` enforcement.
+
+### Security
+
+- Hidden Chromium launch policy (ADR-0071, R-126): `setup()` and the helper
+  reject `--remote-debugging-*` / isolation-weakening flags, non-loopback `url`
+  values, and nonzero inert `runtime.engine.cdp_port` before any browser launch.
+
+### Added
+
 - Editor-side live slider controls (ADR-0070): `slider(v, min, max, step)`
   calls render inline virtual-text bars via extmarks without mutating buffer
   text, and `<Left>`/`<Right>` (or `<C-Left>`/`<C-Right>`) push updates through

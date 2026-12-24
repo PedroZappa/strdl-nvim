@@ -8,7 +8,7 @@
 > guided tour. `:Telescope strdl snippets` / `samples` are optional third-party
 > extension entries, not plugin-owned commands.
 
-There are **45** `:Strdl*` commands (44 named plus bare `:Strdl`); all are
+There are **46** `:Strdl*` commands (45 named plus bare `:Strdl`); all are
 implemented. Keymaps call the API directly
 ([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)) and own their buffer-local
 keys in a Strudel buffer.
@@ -33,6 +33,7 @@ keys in a Strudel buffer.
 | `:StrdlHistory` | Bounded evaluation history (200 entries) | `history()` |
 | `:StrdlStart` | Start owned helper + hidden Chromium to `ready`, no audio | `start()` |
 | `:StrdlEnableAudio` | Grant per-session autoplay consent (no default keymap) | `grant_autoplay()` |
+| `:StrdlEnableAudioCapture` | Grant per-session hidden audio capture consent for device enumeration | `grant_audio_capture()` / `audio_devices()` |
 | `:StrdlStop` / `:StrdlPause` | Stop scheduler / pause keeping phase | `stop()` / `pause()` |
 | `:StrdlHush` / `:StrdlPanic` | Clear patterns / cancel work then mute + stop + hush | `hush()` / `panic()` |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Set tempo / toggle mute | `tempo()` / `mute()` |

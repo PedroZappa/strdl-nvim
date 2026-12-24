@@ -377,6 +377,21 @@ function M.setup(api)
     api.disconnect()
   end, { nargs = 0, desc = 'Detach the strdl runtime transport' })
 
+  --- Grant hidden-page microphone-capture consent for device enumeration.
+  ---@note Proxies `api.grant_audio_capture(callback)`.
+  define('StrdlEnableAudioCapture', function()
+    api.grant_audio_capture(function(err, result)
+      if err then
+        notify_error(err)
+        return
+      end
+      if result and result.granted then
+        notify.safe('strdl.nvim: audio capture consent granted for this session',
+          vim.log.levels.INFO, { title = 'strdl.nvim' })
+      end
+    end)
+  end, { nargs = 0, desc = 'Grant per-session hidden audio capture consent' })
+
   --- Grant autoplay consent for this session.
   --
   -- Notifies success only when the API reports `granted`; errors are notified

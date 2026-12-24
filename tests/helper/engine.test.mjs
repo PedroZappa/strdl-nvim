@@ -752,7 +752,7 @@ export default [
       };
 
       const opened = await makeBrowser({
-        url: 'about:blank',
+        url: 'http://127.0.0.1:8765/page',
         findChromium: async () => null,
         chromiumFactory: async (/** @type {LaunchOptions} */ options) => {
           calls.launch = options;
@@ -769,7 +769,7 @@ export default [
       assert.deepEqual(calls.launch.args, []);
       assert.deepEqual(calls.launch.ignoreDefaultArgs, ['--mute-audio'],
         'headless Chromium must not be launched with Playwright\'s default mute flag');
-      assert.equal(calls.goto.url, 'about:blank');
+      assert.equal(calls.goto.url, 'http://127.0.0.1:8765/page');
       assert.equal(calls.goto.options.waitUntil, 'domcontentloaded');
       assert.deepEqual(calls.order, ['onPage', 'goto'], 'page hooks run before navigation');
       assert.equal(calls.waits, 1);
@@ -801,7 +801,7 @@ export default [
       };
       try {
         await makeBrowser({
-          url: 'about:blank',
+          url: 'http://127.0.0.1:8765/page',
           findChromium: async () => '/opt/test/chromium',
           chromiumFactory: async (/** @type {LaunchOptions} */ options) => {
             launch = options;
@@ -878,7 +878,7 @@ export default [
       };
 
       const error = await makeBrowser({
-        url: 'about:blank',
+        url: 'http://127.0.0.1:8765/page',
         chromiumFactory: async () => browser,
       }).catch((/** @type {unknown} */ failure) => failure);
 
@@ -1178,6 +1178,45 @@ export default [
     },
   },
   {
+    name: 'audio.devices requires explicit capture consent',
+    async fn() {
+      /** @type {number} */
+      let deviceCalls = 0;
+      const engine = {
+        evaluate: async () => ({ ok: true }),
+        getAudioDevices: async () => {
+          deviceCalls += 1;
+          return { ok: true, devices: [{ label: 'Null Sink', id: 'null' }] };
+        },
+        close: async () => ({}),
+      };
+      const dispatcher = makeDispatcher({
+        emit: () => {},
+        engineFactory: async () => /** @type {any} */ (engine),
+      });
+      try {
+        dispatcher.dispatch(request(1, 'hello', {}));
+        await dispatcher.dispatch(request(2, 'connect', { provider: 'headless' }));
+        const denied = await dispatcher.dispatch(request(3, 'audio.devices', {}));
+        assert.equal(denied.ok, false);
+        assert.equal(denied.error.code, 'audio_capture_consent_required');
+        assert.equal(deviceCalls, 0);
+        const granted = await dispatcher.dispatch(request(4, 'audio.capture_consent', {
+          grant: true,
+        }));
+        assert.equal(granted.ok, true);
+        assert.equal(granted.result.granted, true);
+        const devices = await dispatcher.dispatch(request(5, 'audio.devices', {}));
+        assert.equal(devices.ok, true);
+        assert.equal(/** @type {{devices: unknown[]}} */ (
+          /** @type {unknown} */ (devices.result)).devices.length, 1);
+        assert.equal(deviceCalls, 1);
+      } finally {
+        await dispatcher.close();
+      }
+    },
+  },
+  {
     name: 'hidden page rewrites slider calls and exposes the live slider mirror method',
     fn() {
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
@@ -1187,6 +1226,20 @@ export default [
         'evaluated code uses stable buffer-derived slider ids');
       assert.ok(html.includes('setSlider(id, value)'),
         'hidden mirror exposes setSlider for live control');
+      assert.ok(html.includes("get('feed_strudel') === '1'"),
+        'hidden page wires opt-in Hydra feedStrudel parity (R-130)');
+      assert.ok(html.includes('async getAudioDevices()'),
+        'hidden mirror exposes consent-gated audio device enumeration (R-130)');
+      assert.ok(html.includes("get('soundfont_url')")
+        && html.includes('replModule.setSoundfontUrl(soundfontUrl)')
+        && html.includes('await replModule.registerSoundfonts()'),
+        'hidden page registers upstream soundfonts from the loopback URL only (R-130)');
+      const browserSource = readFileSync(
+        new URL('../../runtime-helper/browser.mjs', import.meta.url), 'utf8');
+      assert.ok(browserSource.includes('async function serveSoundfonts(dir)')
+        && browserSource.includes('await realpath(')
+        && browserSource.includes("query.set('soundfont_url'"),
+        'operator soundfont directory is confined and served over loopback (R-130)');
     },
   },
 ];

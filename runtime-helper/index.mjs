@@ -67,6 +67,8 @@
  *   Evaluate source text.
  * @property {(id: string, value: number) => Promise<object>} [setSlider] -
  *   Update a live slider value.
+ * @property {() => Promise<object>} [getAudioDevices] - Enumerate hidden audio
+ *   output devices after capture consent.
  * @property {(source: string, view: string, options: object) => Promise<object|null>}
  *   [captureFrame] - Capture a visual frame.
  * @property {(source: string, view: string, options: object) => Promise<object|null>}
@@ -534,6 +536,8 @@ export function createDispatcher(options = {}) {
   let connectedState = 'disconnected';
   let helloDone = false;
   let consentGranted = false;
+  /** Explicit per-session permission for hidden-page getUserMedia audio capture. */
+  let captureConsentGranted = false;
   /** @type {SessionBrowser|null} */
   let browser = null;
   /** @type {SessionPage|null} */
@@ -1140,6 +1144,7 @@ export function createDispatcher(options = {}) {
         session,
         engine: engine ? 'hidden' : 'absent',
         consent: consentGranted ? 'granted' : 'not granted',
+        audio_capture: captureConsentGranted ? 'granted' : 'not granted',
         clock: normalizeClock(rawStatus),
         visual: {
           streams: visual
@@ -1180,6 +1185,37 @@ export function createDispatcher(options = {}) {
       }
       await requireEngine().mute(params.state);
       return {};
+    }
+
+    if (method === 'audio.capture_consent') {
+      requireHello();
+      if (typeof params.grant !== 'boolean') {
+        throw new ProtocolError('invalid_params',
+          'audio.capture_consent requires a boolean grant.', false);
+      }
+      captureConsentGranted = params.grant;
+      emitStatus(state, { audio_capture: captureConsentGranted ? 'granted' : 'not granted' });
+      return { granted: captureConsentGranted, scope: 'session' };
+    }
+
+    if (method === 'audio.devices') {
+      requireHello();
+      if (!captureConsentGranted) {
+        throw new ProtocolError('audio_capture_consent_required',
+          'Explicit capture consent is required before enumerating hidden audio devices.', true);
+      }
+      const active = /** @type {SessionEngine} */ (requireEngine());
+      if (typeof active.getAudioDevices !== 'function') {
+        throw new ProtocolError('provider_method_unavailable',
+          'The active engine does not support audio.devices.', false);
+      }
+      const result = /** @type {{ok?: boolean, devices?: unknown[], code?: string, message?: string}} */ (
+        /** @type {unknown} */ (await active.getAudioDevices()));
+      if (!result || result.ok !== true) {
+        throw new ProtocolError(result?.code || 'audio_devices_failed',
+          result?.message || 'Hidden audio device enumeration failed.', false);
+      }
+      return { devices: Array.isArray(result.devices) ? result.devices : [] };
     }
 
     if (method === 'slider.set') {
@@ -1663,6 +1699,7 @@ export function createDispatcher(options = {}) {
     browser = null;
     helloDone = false;
     consentGranted = false;
+    captureConsentGranted = false;
     state = 'absent';
     connectedState = 'disconnected';
   }

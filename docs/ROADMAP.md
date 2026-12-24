@@ -87,52 +87,11 @@ work above.
 ### Active items
 
 Open follow-ups planned for `v1.8.0` from the 2026-12-22/23 security, parity,
-performance and upstream-REPL audits (R-126, R-130–R-132, R-134–R-136).
-R-116–R-125 and R-133 were completed or closed by operator decision and are
-linked under Completed records. R-126–R-132 were accidentally dropped by the
-R-125 archive cleanup in `3ee1410` and restored here on 2026-12-23 before the
-`v1.7.0` release.
-
-#### R-126 — Chromium launch escape-hatch and CDP port policy
-
-- [ ] **Status:** Proposed (P2, v1.8.0; operator/ADR decision).
-- **Problem:** `runtime-helper/browser.mjs:303-310` forwards operator
-  `launch_args`, `url` and `chromium` verbatim, so
-  `--remote-debugging-port=9222` opens a local CDP TCP listener and `url` can
-  load an external page with the `window.strudelMirror` bridge attached.
-  `runtime.engine.cdp_port` is inert, implying control that does not exist.
-- **Outcome:** A documented policy plus enforcement: reject or strip dangerous
-  Chromium flags and non-loopback `url` hosts, and either wire `cdp_port`
-  explicitly to loopback-only opt-in or remove the field.
-- **Depends on:** ADR-0008 (hidden headless engine), ADR-0026; project
-  `.strdl/config.json` already cannot set these keys
-  (`lua/strdl/workspace.lua`).
-- **Exit criteria:** helper spec proving default launch opens no TCP debugging
-  port and dangerous flags are refused, plus updated `USER_MANUAL.md` §11.
-- **Evidence/owner:** `runtime-helper/browser.mjs`, `runtime-helper/index.mjs`,
-  `lua/strdl/config.lua`, `docs/adr/0008-hidden-headless-engine.md`.
-
-#### R-130 — Upstream REPL initialization and audio-device hook parity
-
-- [ ] **Status:** Proposed (P2, v1.8.0).
-- **Problem:** The hidden page calls `web.initStrudel({ audioContext })` with
-  one suspended context (`runtime-helper/public/index.html:639`), so upstream
-  prebake `registerSoundfonts` is still missing; `web.getAudioDevices()` is not
-  bridged and
-  the sidebar device picker relies on `pactl`/`aplay`/`system_profiler`;
-  `setLogger` and `evalScope` are unused; `initHydra` never enables
-  `feedStrudel` (`vendor/@strudel/hydra/dist/index.mjs:8,22-25`).
-- **Outcome:** Opt-in parity for soundfonts and `feedStrudel`, plus evaluation
-  of `initStrudel` hooks without weakening consent, loopback-only serving, or
-  the hidden-page boundary. Note: vendored `web.getAudioDevices()` calls
-  `getUserMedia({ audio: true })` (`@strudel/web/dist/index.mjs:6995-7007`), so
-  bridging it requires an explicit capture-consent decision.
-- **Depends on:** ADR-0008, ADR-0012, ADR-0057/0060; `web.getAudioDevices()`
-  in `@strudel/web@1.4.0`.
-- **Exit criteria:** real-engine checks for soundfont and Hydra feed behavior,
-  deterministic source/gate tests, updated `USER_MANUAL.md` §8 and §10.
-- **Evidence/owner:** `runtime-helper/public/index.html`,
-  `lua/strdl/audio_devices.lua`, `vendor/@strudel/repl` prebake.
+performance and upstream-REPL audits (R-131, R-132, R-134–R-136).
+R-116–R-126, R-130 and R-133 were completed or closed by operator decision and
+are linked under Completed records. R-126–R-132 were accidentally dropped by
+the R-125 archive cleanup in `3ee1410` and restored here on 2026-12-23 before
+the `v1.7.0` release.
 
 #### R-131 — Widget option fidelity with upstream @strudel/draw
 
@@ -256,6 +215,10 @@ and
 [`docs/archive/ROADMAP-2026-12-22-r125.md`](archive/ROADMAP-2026-12-22-r125.md)
 and
 [`docs/archive/ROADMAP-2026-12-22-r133.md`](archive/ROADMAP-2026-12-22-r133.md);
+R-126, closed 2026-12-23, is in
+[`docs/archive/ROADMAP-2026-12-23-r126.md`](archive/ROADMAP-2026-12-23-r126.md);
+R-130, closed 2026-12-24, is in
+[`docs/archive/ROADMAP-2026-12-24-r130.md`](archive/ROADMAP-2026-12-24-r130.md);
 R-127, R-128 and R-129, closed 2026-12-23, are in
 [`docs/archive/ROADMAP-2026-12-23-r127-r129.md`](archive/ROADMAP-2026-12-23-r127-r129.md).
 Nothing in any archive is reopened by this document.

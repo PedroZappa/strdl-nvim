@@ -176,7 +176,7 @@ exhaustive reference.
 
 ## Command summary
 
-All 45 `:Strdl*` commands are thin wrappers over the Lua API; see the
+All 46 `:Strdl*` commands are thin wrappers over the Lua API; see the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api) and
 [`:help strdl-commands`](doc/strdl.txt) for the full tables.
 
@@ -194,6 +194,7 @@ All 45 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlGo` | One-command first set: visuals on, start, audio consent, buffer eval |
 | `:StrdlVisual [on\|off\|toggle]` / `:StrdlVisual hydra [background]` | Inline image visuals (off = audio-only) / opt-in Hydra presentation |
 | `:StrdlSlider` | Toggle inline live slider controls (`<Left>`/`<Right>` on a slider line) |
+| `:StrdlEnableAudioCapture` | Per-session consent for hidden-page audio device enumeration (R-130) |
 | `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
 | `:StrdlExportWav [path] [key=value ...]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | Explicit local exports; WAV accepts bounded render knobs |
 | `:StrdlPreview [path]` | Preview an exported PNG (`vim.ui.img`) or WAV (consent-gated) locally |

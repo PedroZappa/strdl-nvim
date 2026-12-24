@@ -4490,3 +4490,31 @@ the remaining release-precondition defects:
   covers validation and hidden-page wiring. Real hidden-engine probe confirmed
   `slider.set` changes queried hap gains from `0.5` to `0.12` without
   re-evaluation. Local gate: 1070/1070 checks across 68 specs.
+
+## Hidden Chromium launch policy (R-126 / ADR-0071, 2026-12-23)
+
+- Two-layer enforcement: `lua/strdl/config.lua` validation and
+  `runtime-helper/browser-policy.mjs` called by `createBrowser` before launch,
+  rejecting `--remote-debugging-*` / isolation-weakening flags, non-loopback
+  `url` values and nonzero inert `cdp_port` with `browser_policy_violation`.
+- `tests/helper/browser-policy.test.mjs` asserts no browser is launched for a
+  policy violation and checks loopback-only URLs; `tests/unit/config_spec.lua`
+  and `tests/unit/runtime_spec.lua` assert Lua validation and safe handshake
+  fixtures. `NO_COLOR=1 make verify` 1079/1079 checks across 68 specs.
+
+## Upstream init hooks parity (R-130 / ADR-0072, 2026-12-24)
+
+- `runtime.engine.feed_strudel = true` forwards `?feed_strudel=1` to the hidden
+  page and enables `initHydra({ feedStrudel: true })`.
+- `runtime.engine.soundfonts = { enable = true, dir }` serves an operator-owned
+  directory of upstream soundfont `.js` files on an ephemeral `127.0.0.1` port
+  with realpath confinement, `.js`-only and 4 MiB bounds; the hidden page calls
+  `setSoundfontUrl(loopback)` and `registerSoundfonts()`. No soundfont assets
+  are vendored and no CDN is contacted.
+- `audio.capture_consent` / `audio.devices` gate upstream
+  `web.getAudioDevices()` behind `:StrdlEnableAudioCapture` /
+  `strdl.grant_audio_capture()` with `audio_capture_consent_required` and a
+  32-device sanitized list. `tests/helper/engine.test.mjs`,
+  `tests/unit/config_spec.lua` and `tests/unit/api_spec.lua` cover both paths;
+  `NO_COLOR=1 make verify` 1086/1086 checks across 68 specs;
+  `make real-audio-consent` and `make real-engine-hydra` PASS.

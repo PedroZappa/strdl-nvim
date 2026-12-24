@@ -233,6 +233,8 @@ local fake_api = {
   tempo = recorder('tempo'),
   mute = recorder('mute'),
   set_slider = recorder('set_slider'),
+  grant_audio_capture = recorder('grant_audio_capture'),
+  audio_devices = recorder('audio_devices'),
   start = recorder('start'),
   quit = recorder('quit'),
   connect = recorder('connect'),
@@ -340,6 +342,7 @@ test.run('public strdl surface delegates to the canonical API', function()
 
   local names = {
     'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute', 'set_slider',
+    'grant_audio_capture', 'audio_devices',
     'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'go', 'logs',
     'status', 'transport_info', 'transport', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
     'toggle_auto_eval', 'set_save_eval', 'toggle_save_eval', 'save_eval_enabled',

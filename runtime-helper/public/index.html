@@ -557,11 +557,12 @@
 
     try {
       let editor = null;
+      let replModule = null;
       // Import @strudel/repl before web so its inline widget methods can be
       // captured before web.initStrudel() installs the evaluation globals.
       let widgetDescriptors = {};
       try {
-        await import('@strudel/repl');
+        replModule = await import('@strudel/repl');
         if (customElements.get('strudel-editor')) {
           const element = document.createElement('strudel-editor');
           document.getElementById('host').append(element);
@@ -639,6 +640,14 @@
         await audioContext.suspend();
         repl = await web.initStrudel({ audioContext });
         globalThis.__strdlRepl = repl;
+        const soundfontUrl = new URLSearchParams(location.search).get('soundfont_url');
+        if (soundfontUrl && replModule
+          && typeof replModule.setSoundfontUrl === 'function'
+          && typeof replModule.registerSoundfonts === 'function') {
+          // Operator-supplied assets are served over loopback only (R-130).
+          replModule.setSoundfontUrl(soundfontUrl);
+          await replModule.registerSoundfonts();
+        }
       }
       // The 1.4.0 REPL registers `_pianoroll` etc. on its own Pattern class,
       // while web.initStrudel() installs a different Pattern class with `.p()`.
@@ -1305,7 +1314,10 @@
         const hydra = await import('@strudel/hydra');
         if (typeof hydra.initHydra === 'function') {
           localInitHydra = async (options = {}) => {
-            const result = await hydra.initHydra({ ...options, src: hydraSynthSrc });
+            const feedStrudel = new URLSearchParams(location.search).get('feed_strudel') === '1';
+            const result = await hydra.initHydra({
+              ...options, src: hydraSynthSrc, feedStrudel,
+            });
             const canvas = document.getElementById('hydra-canvas');
             if (canvas) {
               canvas.dataset.strdlSource = 'hydra';
@@ -1341,6 +1353,31 @@
         audioState() {
           return typeof web.getAudioContext === 'function'
             ? web.getAudioContext().state : 'unavailable';
+        },
+        async getAudioDevices() {
+          if (typeof web.getAudioDevices !== 'function') {
+            return { ok: false, code: 'unavailable', devices: [] };
+          }
+          try {
+            const map = await web.getAudioDevices();
+            /** @type {Array<{label: string, id: string}>} */
+            const devices = [];
+            for (const [label, id] of map.entries()) {
+              if (devices.length >= 32) break;
+              devices.push({
+                label: String(label).slice(0, 128),
+                id: String(id).slice(0, 128),
+              });
+            }
+            return { ok: true, devices };
+          } catch (error) {
+            return {
+              ok: false,
+              code: 'capture_failed',
+              message: String(error?.message ?? error).slice(0, 256),
+              devices: [],
+            };
+          }
         },
         setSlider(id, value) {
           const values = globalThis.sliderValues;

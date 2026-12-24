@@ -45,6 +45,7 @@ M.health = health
 local api_names = {
   'eval', 'stop', 'pause', 'hush', 'panic', 'tempo', 'mute', 'muted', 'set_slider',
   'start', 'quit', 'connect', 'disconnect', 'grant_autoplay', 'go',
+  'grant_audio_capture', 'audio_devices',
   'logs', 'status', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
   'toggle_auto_eval', 'auto_eval_enabled', 'set_save_eval', 'toggle_save_eval',
   'save_eval_enabled', 'history', 'info', 'info_lines', 'show_info',

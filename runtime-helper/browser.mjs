@@ -52,12 +52,13 @@
  */
 
 import { execFile } from 'node:child_process';
-import { access, constants, readFile } from 'node:fs/promises';
+import { access, constants, readFile, realpath } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { ProtocolError } from './protocol.mjs';
+import { validateLaunchArgs, validatePageUrl } from './browser-policy.mjs';
 
 /**
  * Promise-returning form of execFile, used only for `--version` probes.
@@ -196,6 +197,11 @@ export async function resolveChromiumVersion(options = {}) {
   }
 }
 
+/** @typedef {object} SoundfontOptions
+ * @property {boolean} [enable] - Whether to serve operator-supplied soundfonts.
+ * @property {string|false} [dir] - Local directory with upstream soundfont JS.
+ */
+
 /**
  * Start an ephemeral loopback HTTP server for the bundled static site.
  *
@@ -240,6 +246,56 @@ async function serveLocalPage() {
 }
 
 /**
+ * Serve an operator-supplied directory of soundfont JS files over loopback.
+ *
+ * Binds an ephemeral `127.0.0.1` port and confines reads to the directory with
+ * realpath-based symlink checks. Only bounded `.js` files are served; no
+ * directory listing or external fetch is possible. The caller must close the
+ * returned server.
+ *
+ * @param {string} dir - Directory containing upstream soundfont `.js` files.
+ * @returns {Promise<import('node:http').Server>} Listening loopback server.
+ * @throws {Error} If the directory is missing or the server cannot bind.
+ * @private
+ */
+async function serveSoundfonts(dir) {
+  const root = await realpath(dir);
+  const max_bytes = 4 * 1024 * 1024;
+  const server = http.createServer(async (request, response) => {
+    try {
+      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
+      const relative = pathname.replace(/^\/+/, '');
+      if (!/^[A-Za-z0-9_.-]+\.js$/.test(relative)) {
+        response.writeHead(403).end('forbidden');
+        return;
+      }
+      const file = await realpath(path.resolve(root, relative));
+      if (!file.startsWith(`${root}${path.sep}`)) {
+        response.writeHead(403).end('forbidden');
+        return;
+      }
+      const body = await readFile(file);
+      if (body.length > max_bytes) {
+        response.writeHead(413).end('too large');
+        return;
+      }
+      response.writeHead(200, {
+        'content-type': 'application/javascript; charset=utf-8',
+        'cache-control': 'no-store',
+      });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end('not found');
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(undefined));
+  });
+  return server;
+}
+
+/**
  * Close a local asset server if it is still listening.
  *
  * Safe to call with `null` or an already-closed server; in either case it
@@ -274,6 +330,11 @@ async function closeServer(server) {
  * @param {string[]} [options.launch_args] - Extra Chromium launch arguments.
  * @param {boolean} [options.sample_maps] - When false, the local page URL carries
  *   `?sample_maps=0` to skip network sample-map registration.
+ * @param {boolean} [options.feed_strudel] - When true, the local page URL
+ *   carries `?feed_strudel=1` for opt-in Hydra feedStrudel parity (R-130).
+ * @param {SoundfontOptions} [options.soundfonts] - Opt-in operator-supplied
+ *   soundfont `.js` directory served over loopback; its URL is passed as
+ *   `?soundfont_url=` (R-130).
  * @param {number} [options.timeout_ms=10000] - Mirror readiness timeout.
  * @param {Callable} [options.onPage] - Optional hook receiving the new page
  *   before navigation, used to attach console and event listeners.
@@ -288,6 +349,17 @@ async function closeServer(server) {
  * @see resolveChromiumVersion
  */
 export async function createBrowser(options = {}) {
+  /** @type {string[]} */
+  let launchArgs;
+  /** @type {string|false|undefined} */
+  let url;
+  try {
+    launchArgs = validateLaunchArgs(options.launch_args);
+    url = /** @type {string|false|undefined} */ (validatePageUrl(options.url));
+  } catch (error) {
+    throw new ProtocolError('browser_policy_violation',
+      error instanceof Error ? error.message : String(error), false);
+  }
   const launch = /** @type {Callable} */ (
     /** @type {unknown} */ (options.chromiumFactory ?? defaultChromiumFactory()));
   const findChromium = /** @type {Callable} */ (
@@ -296,7 +368,8 @@ export async function createBrowser(options = {}) {
   let browser;
   /** @type {import('node:http').Server|null} */
   let server = null;
-  let url = options.url;
+  /** @type {import('node:http').Server|null} */
+  let soundfontServer = null;
   const executablePath = options.chromium || process.env.CHROMIUM_PATH
     || await findChromium() || undefined;
 
@@ -304,7 +377,7 @@ export async function createBrowser(options = {}) {
     browser = /** @type {BrowserHandle} */ (await launch({
       headless: true,
       executablePath,
-      args: Array.isArray(options.launch_args) ? options.launch_args : [],
+      args: launchArgs,
       // Playwright mutes headless Chromium by default; consent still gates audio.
       ignoreDefaultArgs: ['--mute-audio'],
     }));
@@ -318,8 +391,18 @@ export async function createBrowser(options = {}) {
       server = await serveLocalPage();
       const address = /** @type {import('node:net').AddressInfo} */ (
         /** @type {unknown} */ (server.address()));
-      url = `http://127.0.0.1:${address.port}/index.html`
-        + (options.sample_maps === false ? '?sample_maps=0' : '');
+      const query = new URLSearchParams();
+      if (options.sample_maps === false) query.set('sample_maps', '0');
+      if (options.feed_strudel === true) query.set('feed_strudel', '1');
+      if (options.soundfonts && options.soundfonts.enable === true
+        && typeof options.soundfonts.dir === 'string' && options.soundfonts.dir !== '') {
+        soundfontServer = await serveSoundfonts(options.soundfonts.dir);
+        const address = /** @type {import('node:net').AddressInfo} */ (
+          /** @type {unknown} */ (soundfontServer.address()));
+        query.set('soundfont_url', `http://127.0.0.1:${address.port}`);
+      }
+      const suffix = query.toString();
+      url = `http://127.0.0.1:${address.port}/index.html` + (suffix ? `?${suffix}` : '');
     }
 
     const page = await browser.newPage();
@@ -370,6 +453,7 @@ export async function createBrowser(options = {}) {
           await browser.close();
         } finally {
           await closeServer(server);
+          await closeServer(soundfontServer);
         }
       },
     };
@@ -380,6 +464,7 @@ export async function createBrowser(options = {}) {
     }
     await browser.close().catch(() => {});
     await closeServer(server).catch(() => {});
+    await closeServer(soundfontServer).catch(() => {});
     throw error;
   }
 }

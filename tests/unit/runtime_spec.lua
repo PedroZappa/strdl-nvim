@@ -219,7 +219,7 @@ end)
 
 test.run('headless handshake sends engine options for version resolution', function()
   local cfg = setup_config({
-    runtime = { engine = { chromium = '/tmp/test-chromium', launch_args = { '--no-sandbox' } } },
+    runtime = { engine = { chromium = '/tmp/test-chromium', launch_args = { '--enable-webgl' } } },
   })
   local helper = fake_runtime.new({ auto_responder = standard_responder({ granted = false }) })
   local session = new_session(helper, cfg)
@@ -233,7 +233,7 @@ test.run('headless handshake sends engine options for version resolution', funct
   local hello = helper:find('hello')
   test.ok(hello ~= nil, 'hello was sent')
   test.eq(hello.params.engine.chromium, '/tmp/test-chromium', 'configured Chromium is in handshake')
-  test.eq(hello.params.engine.launch_args[1], '--no-sandbox', 'launch args are in handshake')
+  test.eq(hello.params.engine.launch_args[1], '--enable-webgl', 'launch args are in handshake')
   session:quit()
 end)
 

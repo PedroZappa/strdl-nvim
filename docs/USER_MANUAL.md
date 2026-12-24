@@ -563,6 +563,14 @@ one silently.
   independently: autostarting evaluation fails with
   `autoplay_consent_required` until consent is granted. `connect` never checks
   consent or performs a gesture.
+- Enumerating hidden Chromium audio output devices via upstream
+  `web.getAudioDevices()` requires `getUserMedia({ audio: true })` (microphone
+  permission). It is **opt-in and separate from audio playback consent**:
+  `:StrdlEnableAudioCapture` / `strdl.grant_audio_capture()` grant
+  per-session capture consent, then `strdl.audio_devices()` returns up to 32
+  bounded `{ label, id }` entries. Without the grant, `audio.devices` fails
+  with `audio_capture_consent_required`; the OS-based sidebar device picker
+  remains available without microphone access (R-130).
 - Health reports `not granted`, `prompt configured`, or `granted`.
 
 The `<leader>ss` and `<leader>sl` mappings request consent only as a direct
@@ -651,6 +659,14 @@ zero visuals. Audio evaluation is unaffected, and there is no text fallback.
 Hydra may still run in the hidden engine when WebGL is available. An opt-in
 `hydra` source can render its real frames inline or across the whole window
 behind the text; see ADR-0060. The inline presentation remains the default.
+
+Upstream init-hook parity is opt-in (ADR-0072): set
+`runtime.engine.feed_strudel = true` to feed Strudel's draw canvas into Hydra,
+and `runtime.engine.soundfonts = { enable = true, dir = '/path/to/sound' }` to
+serve your own legally obtained upstream soundfont `.js` files over loopback
+(no CDN fetch; this plugin vendors no soundfont assets). Grant hidden audio
+capture with `:StrdlEnableAudioCapture` before calling `strdl.audio_devices()`
+for Chromium's device list.
 
 Live slider controls (`visual.slider.enable = true` by default, ADR-0070)
 render a virtual-text bar on lines containing `slider(value, min, max, step)`
@@ -1444,6 +1460,8 @@ require('strdl').setup({
       chromium = false, -- false = auto-detect a system browser; or an explicit path
       launch_args = {},
       cdp_port = 0,
+      feed_strudel = false, -- opt-in Hydra feedStrudel (R-130)
+      soundfonts = { enable = false, dir = false },
       autoplay_gesture = false, -- false | 'prompt'
       headless_browser = true,
     },
@@ -1557,9 +1575,10 @@ Important rules:
   `--remote-debugging-*` flags or an external `url`: a debugging flag opens an
   unauthenticated local CDP listener, and an external page loads with the
   plugin's `window.strudelMirror` bridge attached. `CHROMIUM_PATH` likewise
-  selects which executable is launched. `runtime.engine.cdp_port` is currently
-  inert (no CDP port is opened by default). R-126 tracks strict flag and URL
-  enforcement.
+  selects which executable is launched. Since `v1.8.0`, `setup()` and the helper
+  reject `--remote-debugging-*` / sandbox-weakening flags, non-loopback `url`
+  values, and nonzero `runtime.engine.cdp_port` (which remains inert; no CDP
+  TCP port is opened, ADR-0071 / R-126).
 - `ui.logs` accepts `quickfix` or `scratch`; `debug.level` accepts `debug`,
   `info`, `warn`, or `error`.
 - Unknown keys produce a non-modal warning and are dropped — they are never
@@ -1650,6 +1669,7 @@ strdl.stop(); strdl.pause(); strdl.hush(); strdl.panic()
 strdl.tempo(bpm); strdl.mute(state)
 strdl.start(); strdl.quit(); strdl.connect(); strdl.disconnect()
 strdl.grant_autoplay()
+strdl.grant_audio_capture(); strdl.audio_devices()
 
 strdl.visual.status()                 -- { enable, backend, session, image }
 -- Retired compatibility no-ops (legacy args ignored; guidance only):

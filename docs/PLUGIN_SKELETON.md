@@ -453,6 +453,8 @@ local defaults = {
       chromium = false, -- false = auto-detect a system browser; string = explicit path
       launch_args = {},
       cdp_port = 0,
+      feed_strudel = false,
+      soundfonts = { enable = false, dir = false },
       autoplay_gesture = false, -- false | 'prompt'; never auto-granted
       headless_browser = true,
     },

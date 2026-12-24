@@ -486,7 +486,9 @@ require('strdl').setup({
       url = false, -- false = bundled local engine page
       chromium = false, -- false = discover a system browser; string = explicit path
       launch_args = {},
-      cdp_port = 0, -- 0 = ephemeral port
+      cdp_port = 0, -- inert; no CDP TCP port is opened (ADR-0008, ADR-0071)
+      feed_strudel = false, -- opt-in Hydra feedStrudel parity (R-130)
+      soundfonts = { enable = false, dir = false }, -- user-supplied loopback SF2 JS
       -- false = never simulate a gesture; 'prompt' = ask on first audio start.
       autoplay_gesture = false,
       headless_browser = true,

@@ -296,6 +296,11 @@ function M.new(options)
       chromium = cfg.runtime.engine.chromium or false,
       launch_args = vim.deepcopy(cfg.runtime.engine.launch_args or {}),
       cdp_port = cfg.runtime.engine.cdp_port,
+      feed_strudel = cfg.runtime.engine.feed_strudel,
+      soundfonts = {
+        enable = cfg.runtime.engine.soundfonts.enable,
+        dir = cfg.runtime.engine.soundfonts.dir or false,
+      },
       max_polyphony = cfg.runtime.audio.max_polyphony,
       multi_channel_orbits = cfg.runtime.audio.multi_channel_orbits,
       audio_device_name = cfg.runtime.audio.audio_device_name or false,
@@ -408,6 +413,21 @@ function M.new(options)
     ---@return nil Nothing; completion is delivered through `callback`.
     mute = function(state, callback)
       request('mute', { state = state }, callback)
+    end,
+
+    --- Explicit per-session permission for hidden-page getUserMedia capture.
+    ---@param grant boolean True to grant capture consent for this session.
+    ---@param callback callback|nil Called as `(err, result)`.
+    ---@return nil Nothing; completion is delivered through `callback`.
+    capture_consent = function(grant, callback)
+      request('audio.capture_consent', { grant = grant }, callback)
+    end,
+
+    --- Enumerate hidden Chromium audio output devices after capture consent.
+    ---@param callback callback|nil Called as `(err, result)`.
+    ---@return nil Nothing; completion is delivered through `callback`.
+    audio_devices = function(callback)
+      request('audio.devices', {}, callback)
     end,
 
     --- Update one live slider value in the hidden page.

@@ -903,6 +903,25 @@ function Session:hush(callback)
   self:control('hush', {}, callback, { priority = CONTROL_PRIORITY.hush })
 end
 
+--- Grant explicit per-session microphone-capture consent on the helper.
+---
+--- Required before hidden-page `getUserMedia({ audio: true })` can enumerate
+--- audio output devices via `audio.devices`. Session-only; never implicit.
+---@param self table The session instance.
+---@param callback callback|nil Called as `(err, result)`.
+---@return nil Nothing; the outcome arrives through `callback`.
+function Session:grant_audio_capture(callback)
+  self:control('audio.capture_consent', { grant = true }, callback)
+end
+
+--- Enumerate hidden Chromium audio output devices after capture consent.
+---@param self table The session instance.
+---@param callback callback|nil Called as `(err, result)` with `result.devices`.
+---@return nil Nothing; the outcome arrives through `callback`.
+function Session:audio_devices(callback)
+  self:control('audio.devices', {}, callback)
+end
+
 --- Update one live slider value on the helper without re-evaluating.
 ---
 --- The hidden page reads `sliderValues[id]` at query time, so a running set

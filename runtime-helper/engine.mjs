@@ -100,6 +100,8 @@
  * @property {Callable} patternEvents - Read native pattern events.
  * @property {Callable} status - Read transport status.
  * @property {Callable} setSlider - Update a live slider value.
+ * @property {Callable} getAudioDevices - Enumerate audio output devices after
+ *   explicit capture consent.
  * @property {Callable} attach - Re-enable the transport.
  * @property {Callable} detach - Detach the transport.
  * @property {Callable} close - Mark the transport closed.
@@ -488,6 +490,18 @@ export function createEngine(page, options = {}) {
     async setSlider(id, value) {
       requireConnected();
       const result = await callMirror('setSlider', [id, value]);
+      return /** @type {object} */ (/** @type {unknown} */ (result));
+    },
+
+    /**
+     * Enumerate hidden-browser audio output devices with capture consent.
+     *
+     * @returns {Promise<object>} Mirror result with `ok` and bounded `devices`.
+     * @throws {ProtocolError} If the transport is detached or the mirror fails.
+     */
+    async getAudioDevices() {
+      requireConnected();
+      const result = await callMirror('getAudioDevices');
       return /** @type {object} */ (/** @type {unknown} */ (result));
     },
 

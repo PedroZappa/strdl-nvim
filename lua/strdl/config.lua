@@ -116,6 +116,8 @@ local defaults = {
       chromium = false,
       launch_args = {},
       cdp_port = 0,
+      feed_strudel = false,
+      soundfonts = { enable = false, dir = false },
       autoplay_gesture = false,
       headless_browser = true,
     },
@@ -562,6 +564,45 @@ local function nonnegative_number(value)
   return type(value) == 'number' and value >= 0
 end
 
+-- Chromium flags that would expose CDP or weaken process isolation (R-126).
+local FORBIDDEN_LAUNCH_FLAGS = {
+  ['--remote-allow-origins'] = true,
+  ['--no-sandbox'] = true,
+  ['--disable-web-security'] = true,
+  ['--disable-site-isolation-trials'] = true,
+  ['--user-data-dir'] = true,
+  ['--headless'] = true,
+  ['--headless=new'] = true,
+  ['--headless=old'] = true,
+}
+
+--- Report whether a URL uses an http loopback host with no credentials.
+---@param url string|false Candidate URL.
+---@return boolean True for false or an http://127.0.0.1 / http://localhost URL.
+---@private
+local function loopback_url(url)
+  if url == false then return true end
+  local scheme, rest = url:match('^(https?)://(.*)$')
+  if scheme ~= 'http' or not rest then return false end
+  local host = rest:match('^([^/:?#@]+)')
+  return host == '127.0.0.1' or host == 'localhost'
+end
+
+--- Report whether Chromium launch arguments obey the launch policy.
+---@param args string[] Launch argument array.
+---@return boolean True when no forbidden flag is present.
+---@private
+local function safe_launch_args(args)
+  for _, arg in ipairs(args) do
+    local flag = arg:match('^([^=]+)')
+    if flag and (flag:find('^%-%-remote%-debugging%-', 1, false)
+      or FORBIDDEN_LAUNCH_FLAGS[flag]) then
+      return false
+    end
+  end
+  return true
+end
+
 --- Validate a fully merged configuration tree.
 --
 -- Appends one error string per violated rule to module-local `last_errors`
@@ -726,8 +767,10 @@ local function validate(cfg)
   end
   if not optional_string_or_false(runtime.engine.url) then
     last_errors[#last_errors + 1] = 'runtime.engine.url must be false or a string'
-  elseif type(runtime.engine.url) == 'string' and runtime.engine.url == '' then
-    last_errors[#last_errors + 1] = 'runtime.engine.url must not be empty'
+  elseif type(runtime.engine.url) == 'string'
+    and not loopback_url(runtime.engine.url) then
+    last_errors[#last_errors + 1] =
+      'runtime.engine.url must be an http://127.0.0.1 or http://localhost loopback URL (R-126)'
   end
   if not optional_string_or_false(runtime.engine.chromium) then
     last_errors[#last_errors + 1] = 'runtime.engine.chromium must be false or a string'
@@ -736,9 +779,36 @@ local function validate(cfg)
   end
   if not string_array(runtime.engine.launch_args) then
     last_errors[#last_errors + 1] = 'runtime.engine.launch_args must be a string list'
+  elseif not safe_launch_args(runtime.engine.launch_args) then
+    last_errors[#last_errors + 1] =
+      'runtime.engine.launch_args contains a CDP or isolation-weakening flag (R-126)'
   end
   if not nonnegative_number(runtime.engine.cdp_port) then
     last_errors[#last_errors + 1] = 'runtime.engine.cdp_port must be non-negative'
+  elseif runtime.engine.cdp_port ~= 0 then
+    last_errors[#last_errors + 1] =
+      'runtime.engine.cdp_port is inert; no CDP TCP port is opened (ADR-0008, R-126)'
+  end
+  if type(runtime.engine.feed_strudel) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.engine.feed_strudel must be a boolean'
+  end
+  if type(runtime.engine.soundfonts) ~= 'table' then
+    last_errors[#last_errors + 1] = 'runtime.engine.soundfonts must be a table'
+  else
+    if type(runtime.engine.soundfonts.enable) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'runtime.engine.soundfonts.enable must be a boolean'
+    end
+    if not optional_string_or_false(runtime.engine.soundfonts.dir) then
+      last_errors[#last_errors + 1] = 'runtime.engine.soundfonts.dir must be false or a string'
+    elseif type(runtime.engine.soundfonts.dir) == 'string'
+      and runtime.engine.soundfonts.dir == '' then
+      last_errors[#last_errors + 1] = 'runtime.engine.soundfonts.dir must not be empty'
+    end
+    if runtime.engine.soundfonts.enable == true
+      and type(runtime.engine.soundfonts.dir) ~= 'string' then
+      last_errors[#last_errors + 1] =
+        'runtime.engine.soundfonts.dir is required when soundfonts.enable is true (R-130)'
+    end
   end
   if type(runtime.safety.require_parse_ok) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'runtime.safety.require_parse_ok must be a boolean'

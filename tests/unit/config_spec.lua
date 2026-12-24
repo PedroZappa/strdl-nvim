@@ -187,6 +187,59 @@ test.run('config.set applies validated session-only edits', function()
   config.setup({})
 end)
 
+test.run('hidden Chromium launch options obey the R-126 policy', function()
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { url = 'http://127.0.0.1:8765/page', launch_args = { '--enable-webgl' } },
+  } }), true, 'loopback URL and safe launch args are accepted')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { url = 'https://example.com/strudel' },
+  } }), false, 'external URL is rejected')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { launch_args = { '--remote-debugging-port=9222' } },
+  } }), false, 'CDP flag is rejected')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { launch_args = { '--no-sandbox' } },
+  } }), false, 'sandbox-weakening flag is rejected')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { cdp_port = 9222 },
+  } }), false, 'nonzero inert cdp_port is rejected')
+  local errors = table.concat(config.errors(), '\n')
+  test.ok(errors:find('R%-126', 1, false) ~= nil, 'errors cite the R-126 policy')
+  config.setup({ config_version = 1 })
+end)
+
+test.run('feed_strudel parity is opt-in and validated', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  test.eq(config.get().runtime.engine.feed_strudel, false,
+    'Hydra feedStrudel parity is off by default')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { feed_strudel = true },
+  } }), true, 'feed_strudel can be enabled')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { feed_strudel = 'yes' },
+  } }), false, 'non-boolean feed_strudel is rejected')
+  config.setup({ config_version = 1 })
+end)
+
+test.run('user-supplied soundfont directory is opt-in and validated', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  test.eq(config.get().runtime.engine.soundfonts.enable, false,
+    'soundfonts are disabled by default')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { soundfonts = { enable = true, dir = '/tmp/sf2' } },
+  } }), true, 'explicit local soundfont directory is accepted')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { soundfonts = { enable = true } },
+  } }), false, 'enable without a directory is rejected')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { soundfonts = { enable = false, dir = '' } },
+  } }), false, 'empty directory string is rejected')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    engine = { soundfonts = { enable = 'yes' } },
+  } }), false, 'non-boolean enable is rejected')
+  config.setup({ config_version = 1 })
+end)
+
 vim.notify = original_notify
 
 test.finish()

@@ -201,10 +201,12 @@ Call strdl.setup() once during startup. Defaults:
       adapter = false, -- false | custom provider table
       engine = {
         mode = 'hidden',
-        url = false, -- false = bundled local engine page
+        url = false, -- false = bundled page; else http loopback only (ADR-0071)
         chromium = false,
-        launch_args = {},
-        cdp_port = 0,
+        launch_args = {}, -- CDP / isolation-weakening flags rejected (ADR-0071)
+        cdp_port = 0, -- inert; nonzero rejected (ADR-0008, ADR-0071)
+        feed_strudel = false, -- opt-in Hydra feedStrudel parity (R-130)
+        soundfonts = { enable = false, dir = false }, -- loopback-only user assets
         autoplay_gesture = false, -- false | 'prompt'
         headless_browser = true,
       },
@@ -1069,7 +1071,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 45 :Strdl* commands below are live thin wrappers over the Lua API in
+All 46 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1112,6 +1114,8 @@ command index see docs/COMMANDS.md.
                                    eval is audio-only while visuals are off.
 :StrdlVisual hydra [background]   Select opt-in Hydra inline or whole-window
                                    background presentation (ADR-0060).
+:StrdlEnableAudioCapture           Grant per-session hidden-page capture
+                                   consent for audio.devices (R-130).
 :StrdlSlider                       Toggle inline live slider controls
                                    (ADR-0070); <Left>/<Right> adjust.
 :StrdlVisualStop [source]          Retired no-op; prints image-only guidance.
@@ -1278,6 +1282,8 @@ history, and log view helpers:
   strdl.connect()
   strdl.disconnect()
   strdl.grant_autoplay()
+  strdl.grant_audio_capture()
+  strdl.audio_devices()
   strdl.go()                    -- start + audio + visuals on + eval buffer, in order
 
   strdl.visual.status()         -- { enable, backend, session, source,
@@ -1343,6 +1349,9 @@ strdl.restart_lsp() re-registers and re-enables the built-in config;
 strdl.diagnostics('mute'|'unmute'|'toggle') changes only namespace-scoped
 display. strdl.eval() with no arguments evaluates the buffer.
 strdl.grant_autoplay() grants consent for the current session only.
+strdl.grant_audio_capture() grants explicit per-session hidden-page
+getUserMedia permission; strdl.audio_devices(callback) then returns up to 32
+bounded { label, id } output devices without contacting any external service.
 strdl.info_lines(info) formats the same report as strdl.show_info() without
 opening a buffer; it accepts the table from strdl.info() or takes a fresh
 snapshot. strdl.health() runs the interactive check; strdl.health_report()

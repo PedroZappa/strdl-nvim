@@ -322,6 +322,24 @@ function M.panic(callback)
   return session:panic(callback)
 end
 
+--- Grant explicit per-session hidden-page audio-capture consent.
+---
+--- Delegates to `session:grant_audio_capture(callback)`. Required before
+--- `strdl.audio_devices()` may call upstream `getUserMedia({ audio: true })`.
+---@param callback callback|nil Called as `(err, result)`.
+---@return any The session result, or `false` when unavailable.
+function M.grant_audio_capture(callback)
+  return with_runtime('grant_audio_capture', callback)
+end
+
+--- Enumerate hidden Chromium audio output devices after capture consent.
+---
+---@param callback callback|nil Called as `(err, result)`.
+---@return any The session result with `devices`, or `false` when unavailable.
+function M.audio_devices(callback)
+  return with_runtime('audio_devices', callback)
+end
+
 --- Toggle editor-side live slider controls.
 ---
 ---@return boolean The resulting enabled state.
