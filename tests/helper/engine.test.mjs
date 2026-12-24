@@ -527,6 +527,13 @@ export default [
         'punchcard drops the tag filter before creating the painter');
       assert.match(html, /hideNegativeHaps\(\s*punchcardVisibleHaps\(widgetPattern, widgetHaps, time\),\s*widgetOptionsForFrame\)/,
         'punchcard applies the wrapper-level hideNegative filter to sliding-window haps');
+      assert.ok(html.includes('const compositeLayers = new Map()')
+        && html.includes('function acquireCompositeLayer(method)')
+        && html.includes('ctx.drawImage(reused.layer, 0, 0)')
+        && html.includes('compositeLayers.clear()'),
+        'multi-painter full-window layers are reused and cleared per frame (R-136)');
+      assert.ok(html.includes('compositeMetrics: () =>'),
+        'hidden page exposes bounded composite paint metrics (R-136)');
       assert.ok(html.includes('const smearCanvases = new Map()'),
         'smear keeps a persistent canvas per widget');
       assert.ok(html.includes('smear: Number(options.smear) || 0'),
@@ -1242,6 +1249,13 @@ export default [
       assert.ok(html.includes('installPrintBridge(activeProto)')
         && html.includes('return this.print({ ...options, id: key, el: sink });'),
         'hidden page bridges _print() to a bounded log sink without a DOM widget');
+      assert.ok(html.includes("from './websocket-bridge.mjs';"),
+        'hidden page imports the bounded websocket bridge (R-135)');
+      assert.ok(html.includes("get('websocket') === '1'")
+        && html.includes('createWebsocketRegistry({')
+        && html.includes('installWebsocketScope()')
+        && html.includes('websocketRegistry.closeAll()'),
+        'hidden page gates, installs and tears down websocket sources');
       assert.ok(html.includes('async getAudioDevices()'),
         'hidden mirror exposes consent-gated audio device enumeration (R-130)');
       assert.ok(html.includes("get('soundfont_url')")

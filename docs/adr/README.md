@@ -77,3 +77,5 @@
 | [0073](0073-widget-option-fidelity.md) | Upstream spectrum waterfall, fscope smear and exact option boundaries | Accepted (2026-12-24) |
 | [0074](0074-print-log-bridge.md) | `print`/`_print` bounded `:StrdlLogs` bridge and `markcss` exclusion | Accepted (2026-12-24) |
 | [0075](0075-slider-refinements.md) | Slider text refresh, nearest column and opt-in mouse drag | Accepted (2026-12-24) |
+| [0076](0076-bounded-websocket-parity.md) | Opt-in bounded `websocket(url)` parity (amends ADR-0026) | Accepted (2026-12-24) |
+| [0077](0077-composite-layer-reuse.md) | Full-window composite layer reuse (amends ADR-0068) | Accepted (2026-12-24) |

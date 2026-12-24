@@ -35,6 +35,7 @@ import scopeParityTests from './scope-parity.test.mjs';
 import spectrumFrameTests from './spectrum-frame.test.mjs';
 import spectrumWaterfallTests from './spectrum-waterfall.test.mjs';
 import printSinkTests from './print-sink.test.mjs';
+import websocketBridgeTests from './websocket-bridge.test.mjs';
 import spectrumParityTests from './spectrum-parity.test.mjs';
 import spectrumWaterfallWizardTests from './spectrum-waterfall-wizard.test.mjs';
 import spiralOptionsTests from './spiral-options.test.mjs';
@@ -99,6 +100,7 @@ const suites = {
   'spectrum-frame': spectrumFrameTests,
   'spectrum-waterfall': spectrumWaterfallTests,
   'print-sink': printSinkTests,
+  'websocket-bridge': websocketBridgeTests,
   'spectrum-parity': spectrumParityTests,
   'spectrum-waterfall-wizard': spectrumWaterfallWizardTests,
   'spiral-options': spiralOptionsTests,

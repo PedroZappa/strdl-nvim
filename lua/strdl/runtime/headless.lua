@@ -306,6 +306,7 @@ function M.new(options)
       audio_device_name = cfg.runtime.audio.audio_device_name or false,
       disable_worklets = cfg.runtime.audio.disable_worklets,
       sample_maps = cfg.runtime.network.sample_maps,
+      websocket = cfg.runtime.network.websocket,
     }
   end
 

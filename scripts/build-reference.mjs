@@ -99,7 +99,7 @@ if (!Array.isArray(entries)) {
  */
 const ALLOWED_PACKAGES = new Set([
   'core', 'pattern', 'tonal', 'webaudio', 'superdough', 'draw',
-  'xen', 'mini', 'edo',
+  'xen', 'mini', 'edo', 'websocket',
 ]);
 /**
  * Upstream names excluded by scope rather than by tag.
@@ -681,6 +681,17 @@ for (const entry of entries) {
         : package_of(entry) === 'webaudio' ? 'Web Audio'
           : package_of(entry) === 'superdough' ? 'Samples' : 'Pattern'),
   };
+  if (item.name === 'websocket') {
+    item.description = 'Connects to a ws: or wss: server and returns the latest '
+      + 'JSON message as a signal pattern. Disabled by default: set '
+      + 'runtime.network.websocket = true to enable external WebSocket '
+      + 'sources (ADR-0076). Use single-quoted URLs, e.g. '
+      + "websocket('ws://127.0.0.1:3000/state').note('c4'), because double-quoted "
+      + 'strings are parsed as mini-notation. Bounded to 8 addresses, 64 KiB '
+      + 'messages, 5 reconnects, with sockets closed on stop, hush and '
+      + 're-evaluation.';
+    item.category = 'Runtime';
+  }
   if (item.name === 'print') {
     item.description = 'Prints event values to bounded :StrdlLogs lines with the '
       + 'strdl_print log code. Both print() and _print() use a log sink in '
@@ -765,7 +776,7 @@ const result = {
   version: 2,
   source: 'strudel.cc live REPL docs (Strudel 1.3/1.4 family), fetched 2026-12-22',
   license: 'AGPL-3.0-or-later',
-  transformation: 'current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and print included as a bounded :StrdlLogs bridge per ADR-0074; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry',
+  transformation: 'current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and print included as a bounded :StrdlLogs bridge per ADR-0074; opt-in websocket included per ADR-0076; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry',
   entries: filtered,
 };
 

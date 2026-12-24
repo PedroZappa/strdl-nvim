@@ -6,6 +6,20 @@ published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
 
 ## [Unreleased]
 
+### Performance
+
+- Multi-painter full-window compositing reuses bounded `960×540` layer canvases
+  per painter, cutting 3-painter composite paint median from 3.1–3.2 ms to
+  1.7–1.8 ms and p95 from 3.4–3.6 ms to 2.0–2.2 ms (R-136, ADR-0077).
+
+### Added
+
+- Opt-in `runtime.network.websocket = true` bridges upstream `websocket(addr)`
+  as a bounded JSON signal source (arbitrary `ws:`/`wss:` hosts, 8-connection /
+  64 KiB / 5-reconnect caps, teardown on stop/hush/re-evaluation, structured
+  `websocket_event` logs). Default remains off with a fail-loud ADR-0076
+  policy error; `websocket` added to offline reference data (R-135, ADR-0076).
+
 ### Changed
 
 - Slider controls now refresh on text changes, resolve shared-line sliders by

@@ -4562,3 +4562,61 @@ the remaining release-precondition defects:
   `STRDL_SESSION_SLIDER_MOUSE=1` session seam. `NO_COLOR=1 make verify`
   1103/1103 checks across 68 specs; `make perf-advisory` and
   `make real-engine-perf` PASS.
+
+## Bounded WebSocket parity (R-135 / ADR-0076, 2026-12-24)
+
+- `runtime-helper/public/websocket-bridge.mjs` mirrors upstream
+  `websocket(addr)` when `runtime.network.websocket = true`, with arbitrary
+  `ws:`/`wss:` hosts, scheme/credential/fragment validation, 8 connections,
+  64 KiB messages, 5 reconnects per address, bounded `websocket_event` logs,
+  and cleanup on stop, hush and re-evaluation. Default-off policy fails loudly
+  with `ADR-0076`.
+- `tests/helper/websocket-bridge.test.mjs` (5 cases), config/browser-URL specs
+  and `tests/helper/engine.test.mjs` wiring assertions; `NO_COLOR=1 make verify`
+  1110/1110 checks across 68 specs. Opt-in `make real-websocket-bridge` PASS
+  against a dependency-free loopback RFC6455 server with verified close on
+  `:StrdlStop`.
+
+## Composite layer reuse (R-136 / ADR-0077, 2026-12-24)
+
+- `runtime-helper/public/index.html` caches one `960×540` layer canvas per
+  full-window painter (`compositeLayers` / `acquireCompositeLayer`), clears it
+  before each composite frame and clears the map on evaluation. Compositing
+  semantics are unchanged.
+- Bounded advisory `strudelMirror.compositeMetrics()` feeds the opt-in
+  `make real-composite-perf` (60 frames of a 3-painter
+  `pianoroll().spiral().punchcard()` composite). Same-host before/after:
+  baseline median 3.10–3.20 ms / p95 3.40–3.60 ms → after median 1.70–1.80 ms
+  / p95 2.00–2.20 ms (~40–45% reduction). `make real-full-window`,
+  `make perf-advisory` and `make real-engine-perf` PASS.
+
+## Labelled-pattern evaluation walk (2026-12-24)
+
+- Operator log
+  `tests/fixtures/label-eval-manual/results/2026-12-24T09-29-57-723Z.jsonl`
+  recorded L001 pass and L002 fail with the note "when running the probe i get
+  a no such file or directory". The exact error text was not captured, so the
+  ENOENT source remains unconfirmed; a relative `:luafile` path fails because
+  the dev session's working directory is not the repository root, and
+  `docs/LABEL_EVAL_MANUAL.md` now spells out the absolute command requirement.
+- Reproducing L002 in an interactive pseudo-terminal exposed a real inertness
+  defect: `scripts/dev-session.sh` started the runtime on `VimEnter`, so the
+  probe reported `state=starting` instead of `state=absent`. The wizard now
+  exports `STRDL_SESSION_NO_AUTOSTART=1` and preflights the probe and case
+  buffer paths; the dev session suppresses its `VimEnter` start on that flag.
+  A headless reproduction after the fix reports
+  `LABEL_WALK mode=health state=absent provider=headless`.
+- `tests/helper/label-eval-manual.test.mjs` covers the launch seam and generated
+  init with a fake Neovim. An operator re-run in
+  `tests/fixtures/label-eval-manual/results/2026-12-24T09-38-52-266Z.jsonl`
+  passed L001 and L002.
+- L003 failed with "the command gave no feedback". Reproduction showed the probe
+  called `strdl.eval` from `vim.system`'s fast event callback, where Neovim
+  raises `E5560: nvim_buf_is_valid must not be called in a fast event context`;
+  `strdl.api.go()` already defers that call with `vim.schedule`.
+  `tests/integration/label_eval_probe.lua` now runs eval dispatch and the final
+  line count on the main loop. An interactive pseudo-terminal run prints
+  `LABEL_WALK mode=eval ok=true eval=1/1`, `lines=21->21` and `stopped=true`.
+  A new regression case in `tests/helper/label-eval-manual.test.mjs` uses a
+  fast-event stub runtime and fails on the unpatched probe with E5560.
+  L003 has not been re-run by an operator; no human verdict is claimed.

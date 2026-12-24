@@ -86,42 +86,11 @@ work above.
 
 ### Active items
 
-Open follow-ups planned for `v1.8.0` from the 2026-12-22/23 security, parity,
-performance and upstream-REPL audits (R-135–R-136).
-R-116–R-126, R-130–R-132, R-133 and R-134 were completed or closed by operator
-decision and are linked under Completed records. R-126–R-132 were accidentally
-dropped by the R-125 archive cleanup in `3ee1410` and restored here on
-2026-12-23 before the `v1.7.0` release.
-
-#### R-135 — Upstream `websocket(url)` external data source decision
-
-- [ ] **Status:** Proposed (P2, v1.8.0; requires ADR/security decision).
-- **Problem:** `@strudel/repl@1.4.0` prebake includes a `websocket(url)` source
-  (`dist/index.js:437`, `index-BLT7Ytir.js:176`) that opens a live WebSocket to
-  arbitrary hosts; the hidden engine does not bridge or expose it.
-- **Outcome:** Explicitly decide to keep it excluded (default, matching the
-  local-first/no-telemetry boundary) or approve a loopback-only opt-in with
-  auditable host validation.
-- **Depends on:** ADR-0026 (privacy and security boundaries), ADR-0031.
-- **Exit criteria:** operator decision recorded in an ADR or `SPEC.md`, plus
-  deterministic specs if an opt-in surface is approved.
-- **Evidence/owner:** `docs/adr/0026-privacy-and-security-boundaries.md`,
-  `runtime-helper/public/index.html`.
-
-#### R-136 — Full-window composite layer reuse
-
-- [ ] **Status:** Proposed (P3, v1.8.0; performance follow-up).
-- **Problem:** Multi-method full-window compositing allocates one fresh
-  `960×540` layer canvas per painter per frame, adding ~1.7–1.9 ms median per
-  extra painter (3-painter p99 15.3 ms); this remains within the 12 fps cadence
-  and ADR-0068 bounds but approaches the 60 fps per-key cap.
-- **Outcome:** Reuse bounded layer canvases across frames when safe, with a
-  measured before/after benchmark and no frame-budget regression.
-- **Depends on:** ADR-0068, `make perf-scale`, `make real-engine-perf`.
-- **Exit criteria:** controlled benchmark showing reduced median/p95 composite
-  paint time, deterministic specs unchanged, and updated `TEST_PLAN.md`.
-- **Evidence/owner:** `runtime-helper/public/index.html`,
-  `docs/TEST_PLAN.md` (final audit performance section).
+All `v1.8.0` follow-ups from the 2026-12-22/23 security, parity, performance
+and upstream-REPL audits (R-126, R-130–R-132, R-134–R-136) are Done, alongside
+R-116–R-125 and R-133, and are linked under Completed records. R-126–R-132 were
+accidentally dropped by the R-125 archive cleanup in `3ee1410` and restored
+here on 2026-12-23 before the `v1.7.0` release.
 
 ## Completed records
 
@@ -167,6 +136,10 @@ R-132, closed 2026-12-24, is in
 [`docs/archive/ROADMAP-2026-12-24-r132.md`](archive/ROADMAP-2026-12-24-r132.md);
 R-134, closed 2026-12-24, is in
 [`docs/archive/ROADMAP-2026-12-24-r134.md`](archive/ROADMAP-2026-12-24-r134.md);
+R-135, closed 2026-12-24, is in
+[`docs/archive/ROADMAP-2026-12-24-r135.md`](archive/ROADMAP-2026-12-24-r135.md);
+R-136, closed 2026-12-24, is in
+[`docs/archive/ROADMAP-2026-12-24-r136.md`](archive/ROADMAP-2026-12-24-r136.md);
 R-127, R-128 and R-129, closed 2026-12-23, are in
 [`docs/archive/ROADMAP-2026-12-23-r127-r129.md`](archive/ROADMAP-2026-12-23-r127-r129.md).
 Nothing in any archive is reopened by this document.

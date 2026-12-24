@@ -254,6 +254,20 @@ test.run('visual.slider.mouse is opt-in and validated (R-134)', function()
   config.setup({ config_version = 1 })
 end)
 
+test.run('runtime.network.websocket is default-off and validated (R-135)', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  test.eq(config.get().runtime.network.websocket, false,
+    'external WebSocket sources are off by default')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    network = { websocket = true },
+  } }), true, 'websocket can be enabled explicitly')
+  test.eq(config.get().runtime.network.websocket, true, 'websocket toggle is stored')
+  test.eq(config.setup({ config_version = 1, runtime = {
+    network = { websocket = 'yes' },
+  } }), false, 'non-boolean websocket toggle is rejected')
+  config.setup({ config_version = 1 })
+end)
+
 vim.notify = original_notify
 
 test.finish()

@@ -924,6 +924,19 @@ network map registration (startup-only; synth sounds still work offline). See
 [ADR-0031](adr/0031-network-sample-maps.md) and
 [ADR-0053](adr/0053-unified-sample-picker.md).
 
+`runtime.network.websocket = false` by default (R-135, ADR-0076). Set it to
+`true` before starting the runtime to opt into upstream `websocket(addr)`,
+which exposes the latest JSON message from a `ws:` or `wss:` server as a Strudel
+signal. Any host is allowed when enabled, so treat enabled sessions as
+outbound-network capable. Use **single-quoted** URLs (or `// mini-off`), for
+example `websocket('ws://127.0.0.1:3000/state').note('c4')`, because
+double-quoted strings are parsed as mini-notation by the pinned transpiler.
+The bridge caps connections at 8, messages at 64 KiB and reconnects at 5 per
+address, emits `websocket_event` lifecycle lines in `:StrdlLogs` (no payload
+contents), and closes sockets on `:StrdlStop`, `:StrdlHush` and re-evaluation
+that no longer references the address. When disabled, calling `websocket()`
+fails loudly with an `ADR-0076` policy error and opens no socket.
+
 ### 9.3 Project config and trust
 
 A project may contain a data-only `.strdl/config.json` (configurable through

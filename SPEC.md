@@ -525,6 +525,7 @@ require('strdl').setup({
       in_flight = 'latest', -- latest manual eval supersedes queued work; never concurrent
       debounce_ms = 250,
     },
+    network = { sample_maps = true, websocket = false }, -- opt-in ws/wss signal
     history = { max_entries = 200 },
     performance = { eval_budget_ms = 16, frame_budget_ms = 4, track_metrics = true },
     safety = {

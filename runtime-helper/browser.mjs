@@ -332,6 +332,8 @@ async function closeServer(server) {
  *   `?sample_maps=0` to skip network sample-map registration.
  * @param {boolean} [options.feed_strudel] - When true, the local page URL
  *   carries `?feed_strudel=1` for opt-in Hydra feedStrudel parity (R-130).
+ * @param {boolean} [options.websocket] - When true, the local page URL carries
+ *   `?websocket=1` for opt-in external WebSocket sources (R-135, ADR-0076).
  * @param {SoundfontOptions} [options.soundfonts] - Opt-in operator-supplied
  *   soundfont `.js` directory served over loopback; its URL is passed as
  *   `?soundfont_url=` (R-130).
@@ -394,6 +396,7 @@ export async function createBrowser(options = {}) {
       const query = new URLSearchParams();
       if (options.sample_maps === false) query.set('sample_maps', '0');
       if (options.feed_strudel === true) query.set('feed_strudel', '1');
+      if (options.websocket === true) query.set('websocket', '1');
       if (options.soundfonts && options.soundfonts.enable === true
         && typeof options.soundfonts.dir === 'string' && options.soundfonts.dir !== '') {
         soundfontServer = await serveSoundfonts(options.soundfonts.dir);

@@ -116,6 +116,20 @@ export default [
       assert.ok((/** @type {string|null} */ (navigated) || '').includes('feed_strudel=1'),
         'opt-in feed_strudel reaches the hidden page URL');
       await opened.close();
+      navigated = null;
+      const wsOpened = await createBrowser({
+        chromium: '/fake/chromium',
+        chromiumFactory: async () => ({
+          newPage: async () => page,
+          close: async () => {},
+          version: async () => 'test',
+        }),
+        findChromium: async () => '/fake/chromium',
+        websocket: true,
+      });
+      assert.ok((/** @type {string|null} */ (navigated) || '').includes('websocket=1'),
+        'opt-in websocket reaches the hidden page URL (R-135)');
+      await wsOpened.close();
     },
   },
 ];

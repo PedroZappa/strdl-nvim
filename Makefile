@@ -55,7 +55,8 @@ _INFO    = [$(BLU)INFO$(D)]
 	real-engine-inline real-full-window real-sample-network real-native-img real-audio-consent real-export-wav \
 	io-fake-peers real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
-	real-spectrum-waterfall real-print-bridge \
+	real-spectrum-waterfall real-print-bridge real-websocket-bridge \
+	real-composite-perf \
 	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
 	wizard real-check \
 	helper-refresh install-runtime install-dev-deps vendor-strudel \
@@ -219,6 +220,8 @@ real-spectrum-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ --
 real-spectrum-bars: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-spectrum-waterfall: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-print-bridge: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-websocket-bridge: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-composite-perf: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-spiral-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-pitchwheel-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-animate-lifecycle: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)

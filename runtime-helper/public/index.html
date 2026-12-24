@@ -45,6 +45,9 @@
       MAX_PRINT_LINES, PRINT_LOG_CODE, createPrintSink, normalizePrintLine,
       printLogDetail, printWidgetKey,
     } from './print-sink.mjs';
+    import {
+      createWebsocketRegistry, extractWebsocketAddresses,
+    } from './websocket-bridge.mjs';
     import { pitchwheelOptions } from './pitchwheel-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
     import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
@@ -170,6 +173,33 @@
     // survive across frames for that widget or the effect is invisible.
     const smearCanvases = new Map();
     const waterfallBaselines = new Set();
+    /** Bounded advisory samples of multi-painter composite paint time (ms). */
+    const compositeSamples = [];
+    const COMPOSITE_SAMPLE_CAP = 256;
+    /** Reused 960x540 layer canvases keyed by full-window painter (R-136). */
+    const compositeLayers = new Map();
+    /**
+     * Reuse a bounded offscreen layer canvas and clear it before painting.
+     *
+     * @param {string} method - Full-window painter name used as the cache key.
+     * @returns {{layer: object, ctx: object}|null} Cleared layer and its 2D
+     *   context, or null when the context is unavailable.
+     * @private
+     */
+    function acquireCompositeLayer(method) {
+      let layer = compositeLayers.get(method);
+      if (!layer || layer.width !== FULL_WINDOW_WIDTH
+        || layer.height !== FULL_WINDOW_HEIGHT) {
+        layer = document.createElement('canvas');
+        layer.width = FULL_WINDOW_WIDTH;
+        layer.height = FULL_WINDOW_HEIGHT;
+        compositeLayers.set(method, layer);
+      }
+      const ctx = layer.getContext('2d');
+      if (!ctx) return null;
+      ctx.clearRect(0, 0, FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT);
+      return { layer, ctx };
+    }
     function widgetCanvasFrame(width, height, paint, options = {}) {
       try {
         const w = Math.floor(Number(width));
@@ -598,6 +628,8 @@
         tempo: fail,
         mute: fail,
         logs: () => [],
+        closeWebSocketConnections: () => ({ closed: true }),
+        websocketStatus: () => ({ enabled: false, connections: 0, values: 0 }),
         status: () => ({ state: 'unavailable', reason: message }),
         captureFrame: () => null,
         patternEvents: () => null,
@@ -612,8 +644,23 @@
 
     // R-132: replace the REPL's DOM-widget `_print` with a bounded log sink;
     // print() without an underscore is routed via the console.log hook below.
-    /** @type {(detail: object) => void} */
-    let logDetail = () => {};
+    /** @type {object[]} */
+    const logs = [];
+    /**
+     * Append one bounded structured log entry and notify the helper.
+     *
+     * @param {object} detail - `strudel.log` detail payload.
+     * @returns {void} No return value.
+     * @private
+     */
+    let logDetail = (detail) => {
+      const message = /** @type {{message?: string}} */ (detail).message || '';
+      logs.push(message);
+      if (logs.length > 200) logs.shift();
+      window.dispatchEvent(new CustomEvent('strudel.log', { detail }));
+    };
+    /** @type {object|null} */
+    let websocketRegistry = null;
     let printSequence = 0;
     function installPrintBridge(targetProto) {
       if (!targetProto || typeof targetProto.print !== 'function') return;
@@ -665,6 +712,28 @@
 
       webApi = await import('@strudel/web');
       const web = webApi;
+      const websocketEnabled = new URLSearchParams(location.search).get('websocket') === '1';
+      websocketRegistry = createWebsocketRegistry({
+        enabled: websocketEnabled,
+        /** @param {string} url @returns {object} */
+        WebSocketCtor: (url) => new WebSocket(url),
+        signal: web.signal,
+        log: logDetail,
+      });
+      /**
+       * Install the bounded upstream-compatible `websocket(addr)` eval global.
+       *
+       * @returns {void} No return value.
+       * @private
+       */
+      const installWebsocketScope = () => {
+        if (!websocketRegistry) return;
+        if (web.strudelScope && typeof web.strudelScope === 'object') {
+          web.strudelScope.websocket = websocketRegistry.websocket;
+        }
+        globalThis.websocket = websocketRegistry.websocket;
+      };
+      installWebsocketScope();
       drawModule = null;
       try {
         drawModule = await import('@strudel/draw');
@@ -973,14 +1042,6 @@
       };
 
 
-      const logs = [];
-      logDetail = (detail) => {
-        logs.push(detail.message);
-        if (logs.length > 200) {
-          logs.shift();
-        }
-        window.dispatchEvent(new CustomEvent('strudel.log', { detail }));
-      };
       const log = (...parts) => {
         logDetail({
           level: 'info', message: parts.map((part) => String(part)).join(' '), data: null,
@@ -1379,6 +1440,7 @@
                   widgetType, `${widgetType}:background`,
                   FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT,
                   (ctx) => {
+                    const started = single || waterfallOnly ? 0 : performance.now();
                     if (!waterfallOnly) {
                       ctx.clearRect(0, 0, FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT);
                     }
@@ -1388,15 +1450,18 @@
                         paintFullWindow(method, ctx, methodOptions, cycle, time, haps, pattern);
                       } else {
                         // Some pinned painters clear their own canvas; composite
-                        // each method on its own layer so none erases earlier ones.
-                        const layer = document.createElement('canvas');
-                        layer.width = FULL_WINDOW_WIDTH;
-                        layer.height = FULL_WINDOW_HEIGHT;
-                        const layerCtx = layer.getContext('2d');
-                        if (!layerCtx) continue;
-                        paintFullWindow(method, layerCtx, methodOptions, cycle, time, haps, pattern);
-                        ctx.drawImage(layer, 0, 0);
+                        // each method on its own reused layer so none erases
+                        // earlier ones (R-136).
+                        const reused = acquireCompositeLayer(method);
+                        if (!reused) continue;
+                        paintFullWindow(method, reused.ctx, methodOptions,
+                          cycle, time, haps, pattern);
+                        ctx.drawImage(reused.layer, 0, 0);
                       }
+                    }
+                    if (started) {
+                      compositeSamples.push(performance.now() - started);
+                      if (compositeSamples.length > COMPOSITE_SAMPLE_CAP) compositeSamples.shift();
                     }
                   },
                   waterfallOnly ? { ...options, persist: true } : options, 'background',
@@ -1542,6 +1607,7 @@
               // only meaningful across frames of the same evaluation.
               smearCanvases.clear();
               waterfallBaselines.clear();
+              compositeLayers.clear();
               globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(visualCode);
             } catch {
               globalThis.__strdlWidgetPatterns = {};
@@ -1551,6 +1617,10 @@
                 // web.initStrudel() installs its own initHydra global; restore
                 // the tagged local-bundle wrapper before each evaluation.
                 globalThis.initHydra = localInitHydra;
+              }
+              installWebsocketScope();
+              if (websocketRegistry) {
+                websocketRegistry.retainOnly(extractWebsocketAddresses(evalCode));
               }
               const evaluatedPattern = await repl.evaluate(evalCode, autostart, shouldHush);
               globalThis.__strdlPattern = evaluatedPattern || repl.state?.pattern || null;
@@ -1609,6 +1679,7 @@
         async stop() {
           teardownAnimate();
           teardownFullWindow();
+          if (websocketRegistry) websocketRegistry.closeAll();
           if (repl && typeof repl.stop === 'function') {
             await repl.stop();
           }
@@ -1632,6 +1703,7 @@
         async hush() {
           teardownAnimate();
           teardownFullWindow();
+          if (websocketRegistry) websocketRegistry.closeAll();
           if (repl && typeof repl.stop === 'function') {
             await repl.stop();
           }
@@ -1782,6 +1854,23 @@
           }
         },
         logs: () => logs.slice(),
+        closeWebSocketConnections: () => {
+          if (websocketRegistry) websocketRegistry.closeAll();
+          return { closed: true };
+        },
+        websocketStatus: () => websocketRegistry
+          ? websocketRegistry.status() : { enabled: false, connections: 0, values: 0 },
+        compositeMetrics: () => {
+          const sorted = compositeSamples.slice().sort((a, b) => a - b);
+          const at = (q) => sorted.length
+            ? sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * q))] : 0;
+          return {
+            count: sorted.length,
+            median_ms: at(0.5),
+            p95_ms: at(0.95),
+            max_ms: sorted.length ? sorted[sorted.length - 1] : 0,
+          };
+        },
         status: () => {
           // Read-only clock/pattern introspection. Unknown or unavailable
           // values stay null so clients can distinguish them from zero/false.

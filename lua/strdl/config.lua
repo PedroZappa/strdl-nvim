@@ -157,6 +157,8 @@ local defaults = {
       -- Startup-only: seven GitHub sample maps are registered by the hidden
       -- engine by default (ADR-0031); false keeps the runtime fully offline.
       sample_maps = true,
+      -- Default-off: opt-in external WebSocket signal source (ADR-0076).
+      websocket = false,
     },
   },
 
@@ -892,6 +894,9 @@ local function validate(cfg)
   end
   if type(runtime.network.sample_maps) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'runtime.network.sample_maps must be a boolean'
+  end
+  if type(runtime.network.websocket) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'runtime.network.websocket must be a boolean'
   end
 
   if cfg.parser.abi ~= 15 then

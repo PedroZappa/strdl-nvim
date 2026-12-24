@@ -247,7 +247,7 @@ Call strdl.setup() once during startup. Defaults:
         export = { dir = '.strdl/export', wav = false, png = false, events = false },
       },
       -- Startup-only: seven GitHub sample maps registered by the hidden page.
-      network = { sample_maps = true },
+      network = { sample_maps = true, websocket = false },
     },
 
     debug = { enable = false, level = 'info', include_code = false },
@@ -329,6 +329,12 @@ Key config rules and shortcuts:
   sample_maps_network log entry. Set it to false before starting the runtime
   for a fully offline engine; it is startup-only and no sample files are
   vendored (ADR-0031, R-124).
+- runtime.network.websocket = false by default. Setting it to true before
+  :StrdlStart exposes upstream websocket(addr) on ws:/wss: hosts with scheme
+  validation, 8-connection / 64 KiB / 5-reconnect bounds, structured
+  websocket_event logs, and teardown on stop/hush/re-evaluation. Use
+  single-quoted URLs because double quotes are parsed as mini-notation
+  (ADR-0076, R-135).
 - Only LSP settings listed below are forwarded to strudel-lsp-server@1.7.0;
   diagnostics are conservative and inlay hints are off by default. Curated
   severity defaults downgrade unknown-global and unknown-pattern-method to hint;

@@ -488,7 +488,7 @@ local defaults = {
       export = { dir = '.strdl/export', wav = false, png = false, events = false },
     },
     -- Startup-only: seven GitHub sample maps; false keeps the runtime offline.
-    network = { sample_maps = true },
+    network = { sample_maps = true, websocket = false },
   },
 
   debug = { enable = false, level = 'info', include_code = false },
