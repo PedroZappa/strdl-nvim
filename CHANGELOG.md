@@ -6,6 +6,16 @@ published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
 
 ## [Unreleased]
 
+### Changed
+
+- Upstream `print()` and `_print()` now route to bounded `:StrdlLogs` entries
+  with `strdl_print` log code; `print` is included in the offline reference
+  dataset. `markcss` remains excluded (R-132, ADR-0074).
+- `_spectrum` now renders the pinned upstream scrolling waterfall (`speed`,
+  `min`/`max`, `color`) with persistent canvas history, and full-window
+  `fscope` honors `smear`; remaining option no-ops are documented exactly
+  (R-131, ADR-0073).
+
 ### Added
 
 - Upstream init-hook parity (ADR-0072, R-130): opt-in

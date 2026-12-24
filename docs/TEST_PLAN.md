@@ -4518,3 +4518,33 @@ the remaining release-precondition defects:
   `tests/unit/config_spec.lua` and `tests/unit/api_spec.lua` cover both paths;
   `NO_COLOR=1 make verify` 1086/1086 checks across 68 specs;
   `make real-audio-consent` and `make real-engine-hydra` PASS.
+
+## Widget option fidelity (R-131 / ADR-0073, 2026-12-24)
+
+- `runtime-helper/public/spectrum-waterfall.mjs` mirrors upstream `Kx`
+  (`speed`, `min`/`max`, `color`, logarithmic column) with explicit
+  `persist: true` canvas history for `_spectrum` inline and single-method
+  full-window `spectrum`; full-window `fscope` honors `smear` fade.
+- `tests/helper/spectrum-waterfall.test.mjs` (5 cases) and
+  `tests/helper/engine.test.mjs` cover the pure geometry and hidden-page wiring;
+  `NO_COLOR=1 make verify` 1091/1091 checks across 68 specs.
+- Opt-in real evidence: `make real-spectrum-matrix` (15 cases, baseline
+  `a9568a21ec58`), `make real-spectrum-bars` (36 unique frames per widget),
+  `make real-spectrum-waterfall` (30 unique frames per key with speed and
+  dB-window divergence on one identical signal), `make real-pianoroll-matrix`
+  (42 cases), `make perf-advisory` (eval p95 0.074 ms, frame p95 0.001 ms) and
+  `make real-engine-perf` all PASS. The opt-in
+  `make spectrum-waterfall-wizard` (7 cases, T1 → STRESS) provides the human
+  waterfall walk under `docs/SPECTRUM_WATERFALL_MANUAL.md`; it never gates CI.
+
+## Print log bridge (R-132 / ADR-0074, 2026-12-24)
+
+- `runtime-helper/public/print-sink.mjs` normalizes `%c[print(line:N)]` logger
+  output and emulates upstream `et()`'s DOM-shaped sink with 500-line and
+  512-character caps; hidden page emits `strudel.log` detail with
+  `data.code = 'strdl_print'` and bounded `widget_key`.
+- `tests/helper/print-sink.test.mjs` (4 cases), `tests/helper/engine.test.mjs`
+  wiring assertions, `tests/helper/reference.test.mjs` and
+  `tests/unit/reference_spec.lua` cover the bridge and reference inclusion;
+  `markcss` stays excluded. Opt-in `make real-print-bridge` PASS (2 clean
+  `strdl_print` lines from `print()` and `_print()` in Chromium).

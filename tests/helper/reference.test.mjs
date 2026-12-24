@@ -57,7 +57,8 @@ export default [
         && data.entries.length < 1000, 'entry count is bounded');
 
       const excluded = ['codemirror', 'midi', 'motion', 'osc', 'csound'];
-      const excludedNames = ['print'];
+      /** @type {string[]} */
+      const excludedNames = [];
       const categories = ['Controls', 'Hydra', 'Pattern', 'Runtime', 'Signal', 'Tonal',
         'Visual', 'Web Audio', 'Samples'];
       for (const entry of data.entries) {
@@ -130,8 +131,9 @@ export default [
         assert.ok(entry.params.length <= 8 && entry.examples.length <= 4,
           `${name} keeps bounded params and examples`);
       }
-      assert.equal(data.entries.some((entry) => entry.name === 'print'), false,
-        'console-debugging print is excluded');
+      assert.ok(data.entries.some((entry) => entry.name === 'print'
+        && entry.description.includes('strdl_print')),
+        'print is documented as a bounded :StrdlLogs bridge (R-132)');
     },
   },
   {

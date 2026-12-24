@@ -176,10 +176,14 @@ Known boundaries that are **not** failures:
   `gain(0.02)` to keep playback quiet, so even live analyser traces are small;
   `make real-scope-waveform` owns the live-fidelity check.
 - `_pianoroll` reads its source options, but `id` is a no-op (each widget uses
-  its
-  own captured pattern) and `smear` does not accumulate traces across frames
-  because each frame uses a fresh offscreen canvas. The painter options for the
-  other widgets are forwarded where their upstream painters accept them.
+  its own captured pattern). `smear > 0` keeps a persistent canvas per widget
+  key and accumulates traces across frames of one evaluation. `_punchcard`
+  `cycles`/`playhead`, `_spectrum` `thickness`/`smear` and `_spiral` `steady`
+  in a static snapshot are exact upstream/pinned-painter limitations (R-131,
+  ADR-0073). The other painter options are forwarded where their upstream
+  painters accept them.
+- `_print` / `print()` send bounded `strdl_print` lines to `:StrdlLogs` rather
+  than image frames (ADR-0074); `markcss` is excluded as CodeMirror-only CSS.
 - Hydra is opt-in and outside this six-widget matrix.
   `:StrdlVisual hydra` renders its captured frames inline;
   `:StrdlVisual hydra background` places a window-sized frame behind text via

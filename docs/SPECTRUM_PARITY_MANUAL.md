@@ -29,11 +29,16 @@ not a failure. The wizard grants audio consent by default but keeps its opening
 evaluation refresh-only, so the first frame is still a baseline until you run
 `:StrdlEval`.
 
-**Contract choice (R-88):** this widget renders instantaneous frequency bars,
-not Strudel's scrolling `drawSpectrum()` waterfall. `thickness`, `speed` and
-`smear` are accepted but are deliberate no-ops on a fresh canvas; cases X015,
-X016, X017 and X021 prove that. The measured accumulation boundary is documented
-in [`USER_MANUAL.md`](USER_MANUAL.md).
+**Contract update (R-131 / ADR-0073, 2026-12-24):** `_spectrum` now renders the
+pinned upstream scrolling waterfall using
+`runtime-helper/public/spectrum-waterfall.mjs`; `speed`, `min`/`max` and
+`color` reach the frame, while `thickness` and `smear` remain exact upstream
+`Kx` no-ops. Cases X015–X017 and X021 in this older wizard still assert the
+pre-R-131 no-op contract for `speed`; use the dedicated opt-in
+`make spectrum-waterfall-wizard` and
+[`SPECTRUM_WATERFALL_MANUAL.md`](SPECTRUM_WATERFALL_MANUAL.md) for current
+waterfall verdicts. The measured boundaries are documented in
+[`USER_MANUAL.md`](USER_MANUAL.md) §8.3.
 
 ## 2. Tiers
 

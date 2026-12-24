@@ -48,12 +48,14 @@ _INFO    = [$(BLU)INFO$(D)]
 	slider-wizard browser-policy-wizard \
 	multi-call-wizard chord-audio-parity pianoroll-parity \
 	pitchwheel-parity real-scaffold scaffold-wizard source-highlight-wizard \
-	punchcard-parity scope-parity spectrum-parity spiral-parity \
+	punchcard-parity scope-parity spectrum-parity spectrum-waterfall-wizard \
+	spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
 	visual-engine-baseline \
 	real-engine-inline real-full-window real-sample-network real-native-img real-audio-consent real-export-wav \
 	io-fake-peers real-pianoroll-matrix real-punchcard-matrix \
 	real-scope-matrix real-scope-waveform real-spectrum-matrix real-spectrum-bars \
+	real-spectrum-waterfall real-print-bridge \
 	real-spiral-matrix real-pitchwheel-matrix real-animate-lifecycle \
 	wizard real-check \
 	helper-refresh install-runtime install-dev-deps vendor-strudel \
@@ -189,6 +191,7 @@ pitchwheel-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS
 punchcard-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 scope-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 spectrum-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+spectrum-waterfall-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 spiral-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 scaffold-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 source-highlight-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
@@ -214,6 +217,8 @@ real-scope-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(
 real-scope-waveform: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-spectrum-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-spectrum-bars: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-spectrum-waterfall: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
+real-print-bridge: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-spiral-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-pitchwheel-matrix: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)
 real-animate-lifecycle: ; @node scripts/menu.mjs --menu real-checks --select $@ -- $(ARGS)

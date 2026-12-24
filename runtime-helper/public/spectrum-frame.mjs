@@ -4,10 +4,11 @@
  * The hidden page draws its own offscreen canvas frame because upstream
  * spectrum() installs its own requestAnimationFrame loop and publishes no
  * painter that queryArc can fetch. This module renders the pinned fscope
- * frequency bars (reached through @strudel/web), not the scrolling
- * drawSpectrum waterfall; `min`/`max` differ from the painter and stay at
+ * frequency bars (reached through @strudel/web) and supplies baseline options;
+ * the `_spectrum` scrolling waterfall now lives in `spectrum-waterfall.mjs`
+ * (R-131). `min`/`max` here differ from the waterfall painter and stay at
  * -80..0. It is dependency-free so the deterministic gate can check it without
- * a browser, and its geometry and meta feed the inline `_spectrum` visual.
+ * a browser, and its geometry and meta feed the fscope visual.
  *
  * @module strdl-helper/public/spectrum-frame
  */

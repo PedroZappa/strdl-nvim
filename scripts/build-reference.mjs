@@ -104,11 +104,11 @@ const ALLOWED_PACKAGES = new Set([
 /**
  * Upstream names excluded by scope rather than by tag.
  *
- * `print` is a console-debugging helper: its documented examples use `_print`,
- * which strdl.nvim does not detect or paint. Including it would advertise an
- * unsupported visual widget; see the R-93 decision record in ADR-0039.
+ * `print` is included since R-132 / ADR-0074: both `print()` and `_print()` are
+ * routed to bounded `:StrdlLogs` lines without a managed window or text canvas.
+ * `markcss` remains excluded as a CodeMirror-only CSS widget.
  */
-const EXCLUDED_NAMES = new Set(['print']);
+const EXCLUDED_NAMES = new Set();
 /**
  * Bounds applied while normalising each docs entry.
  *
@@ -681,6 +681,14 @@ for (const entry of entries) {
         : package_of(entry) === 'webaudio' ? 'Web Audio'
           : package_of(entry) === 'superdough' ? 'Samples' : 'Pattern'),
   };
+  if (item.name === 'print') {
+    item.description = 'Prints event values to bounded :StrdlLogs lines with the '
+      + 'strdl_print log code. Both print() and _print() use a log sink in '
+      + 'strdl.nvim: no inline text widget, managed window or canvas is created. '
+      + 'Options round (default 4), padding (default 3) and maxLines '
+      + '(default 500) are accepted; upstream logger deduplication may collapse '
+      + 'identical lines emitted within 250 ms (R-132, ADR-0074).';
+  }
   filtered.push(item);
 }
 
@@ -757,7 +765,7 @@ const result = {
   version: 2,
   source: 'strudel.cc live REPL docs (Strudel 1.3/1.4 family), fetched 2026-12-22',
   license: 'AGPL-3.0-or-later',
-  transformation: 'current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry',
+  transformation: 'current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and print included as a bounded :StrdlLogs bridge per ADR-0074; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry',
   entries: filtered,
 };
 

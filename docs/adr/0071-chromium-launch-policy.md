@@ -25,8 +25,9 @@ misconfigure it silently.
   validation and `runtime-helper/browser-policy.mjs` called by `createBrowser`
   before launching (fail-loud `browser_policy_violation`, non-retryable).
 - Reject `--remote-debugging-*` flags, `--remote-allow-origins`, `--no-sandbox`,
-  `--disable-web-security`, `--disable-site-isolation-trials`, `--user-data-dir`,
-  and `--headless` / `--headless=new` / `--headless=old`. Both `--flag` and
+  `--disable-web-security`, `--disable-site-isolation-trials`,
+  `--user-data-dir`, and `--headless` / `--headless=new` / `--headless=old`.
+  Both `--flag` and
   `--flag=value` forms are checked. Other flags remain allowed.
 - Restrict operator `runtime.engine.url` (and `createBrowser({ url })`) to
   `http://127.0.0.1...` or `http://localhost...` with no credentials; the

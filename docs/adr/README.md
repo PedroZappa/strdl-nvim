@@ -74,3 +74,5 @@
 | [0070](0070-editor-slider-controls.md) | Editor-side live slider controls via extmarks and `slider.set` | Accepted (2026-12-23) |
 | [0071](0071-chromium-launch-policy.md) | Hidden Chromium launch-flag, loopback URL and inert CDP port policy | Accepted (2026-12-23) |
 | [0072](0072-upstream-init-hooks-parity.md) | Opt-in feedStrudel, user-supplied loopback soundfonts and audio-capture consent | Accepted (2026-12-24) |
+| [0073](0073-widget-option-fidelity.md) | Upstream spectrum waterfall, fscope smear and exact option boundaries | Accepted (2026-12-24) |
+| [0074](0074-print-log-bridge.md) | `print`/`_print` bounded `:StrdlLogs` bridge and `markcss` exclusion | Accepted (2026-12-24) |

@@ -2,7 +2,7 @@
   "version": 2,
   "source": "strudel.cc live REPL docs (Strudel 1.3/1.4 family), fetched 2026-12-22",
   "license": "AGPL-3.0-or-later",
-  "transformation": "current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and console-debugging print entries removed; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry",
+  "transformation": "current core/pattern/tonal/webaudio/superdough/mini/xen/edo/draw prose from the live REPL docs; editor-only, superdirt-only and print included as a bounded :StrdlLogs bridge per ADR-0074; HTML prose converted to structured plain text with entities decoded and source soft wraps joined so sentences stay intact; Strudel code examples preserved verbatim; types, tags, returns and examples bounded; seven inline visual widget entries curated from the pinned REPL widget contract (not upstream prose); runtime and Hydra facts sourced from strudel-lsp-server@1.5.0 languageDatabase documents with upstream provenance in each source field; two pinned-bundle send-surface entries curated 2026-12-19 (midi reachable, osc unavailable); sixteen mini-notation operator entries curated 2026-12-22 from strudel.cc/learn/mini-notation and strudel-lsp-server@1.6.0 miniNotation/documentation.js; 1.3/1.4 API facts sourced from strudel-lsp-server@1.7.0 generated languageDatabase/generated.js with upstream provenance per entry",
   "entries": [
     {
       "name": "createParam",
@@ -6909,6 +6909,57 @@
       ],
       "source": "draw/pitchwheel.mjs",
       "category": "Visual"
+    },
+    {
+      "name": "print",
+      "longname": "print",
+      "description": "Prints event values to bounded :StrdlLogs lines with the strdl_print log code. Both print() and _print() use a log sink in strdl.nvim: no inline text widget, managed window or canvas is created. Options round (default 4), padding (default 3) and maxLines (default 500) are accepted; upstream logger deduplication may collapse identical lines emitted within 250 ms (R-132, ADR-0074).",
+      "params": [
+        {
+          "name": "options",
+          "type": "object",
+          "description": "object that may have the following arguments"
+        },
+        {
+          "name": "options.width",
+          "type": "number",
+          "description": "widget width in px, _print only. defaults to 600"
+        },
+        {
+          "name": "options.height",
+          "type": "number",
+          "description": "widget height in px, _print only. defaults to 100"
+        },
+        {
+          "name": "options.maxLines",
+          "type": "number",
+          "description": "max lines kept, _print only. defaults to 500"
+        },
+        {
+          "name": "options.round",
+          "type": "number",
+          "description": "decimal digits for the event time. defaults to 4. 0 shows only the cycle"
+        },
+        {
+          "name": "options.padding",
+          "type": "number",
+          "description": "integer digits reserved for the cycle, so it stays aligned once cycles reach 10 or 100. defaults to 3"
+        }
+      ],
+      "examples": [
+        "s(\"bd sd hh cp\").print()",
+        "s(\"bd sd hh*2 cp\")._print({ round: 5 })"
+      ],
+      "synonyms": [],
+      "tags": [
+        "visualization",
+        "draw"
+      ],
+      "returns": [
+        "Pattern"
+      ],
+      "source": "draw/print.mjs",
+      "category": "Pattern"
     },
     {
       "name": "spiral",

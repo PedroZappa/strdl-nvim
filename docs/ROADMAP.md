@@ -87,51 +87,11 @@ work above.
 ### Active items
 
 Open follow-ups planned for `v1.8.0` from the 2026-12-22/23 security, parity,
-performance and upstream-REPL audits (R-131, R-132, R-134–R-136).
-R-116–R-126, R-130 and R-133 were completed or closed by operator decision and
-are linked under Completed records. R-126–R-132 were accidentally dropped by
-the R-125 archive cleanup in `3ee1410` and restored here on 2026-12-23 before
-the `v1.7.0` release.
-
-#### R-131 — Widget option fidelity with upstream @strudel/draw
-
-- [ ] **Status:** Proposed (P2, v1.8.0).
-- **Problem:** Upstream widget options are documented no-ops in the plugin
-  (`id`, `_pianoroll` `smear`, `_punchcard` `cycles`/`playhead`, `_spiral`
-  `steady` in refresh-only, `_spectrum` `thickness`/`speed`/`smear`), and
-  `_spectrum` renders frequency bars instead of the scrolling waterfall.
-- **Outcome:** Reduce visible divergence from the web REPL where the pinned
-  `@strudel/draw` painters and bounded `vim.ui.img` frames allow it, or record
-  exact per-option limitations.
-- **Depends on:** ADR-0038, ADR-0041, ADR-0044; `make visual-engine-baseline`
-  and widget parity checks.
-- **Exit criteria:** per-option deterministic or opt-in real evidence,
-  updated `USER_MANUAL.md` §8.3, and no frame-budget regression.
-- **Evidence/owner:** `runtime-helper/public/index.html`,
-  `docs/USER_MANUAL.md` §8.3, `docs/VISUAL_MATRIX.md`.
-
-#### R-132 — `_print` and step/debug UI parity decision
-
-- [ ] **Status:** Proposed (P2, v1.8.0; requires ADR amendment).
-- **Problem:** `@strudel/repl@1.4.0` registers seven widgets including `_print`
-  (`index-BLT7Ytir.js:42078-42082`), plus `slider`/`markcss`, while the plugin
-  excludes them (ADR-0039 R-93, ADR-0041) and ADR-0033's six-widget count was
-  stale at the 1.4.0 pin (now refreshed). Live `slider()` controls were
-  implemented as extmark controls with `slider.set` (ADR-0070). `_print`,
-  `markcss` per-event CSS highlight, and the step/debug UI remain open. The
-  console drawer and preset browser are **not** in the pinned `@strudel/*`
-  packages (strudel.cc website UI consuming `strudel.log`), so there is no
-  upstream console drawer to port. `_print` has a no-`el` logger path
-  (`@strudel/draw/dist/index.mjs:649-665`) usable in Neovim's `:StrdlLogs`.
-- **Outcome:** An explicit operator decision to keep the exclusions or approve
-  `_print`-to-`:StrdlLogs` and `markcss`-to-Neovim-highlight presentation under
-  a new ADR, with no managed window or text canvas renderer.
-- **Depends on:** ADR-0033, ADR-0039, ADR-0041; image-only visual boundary.
-- **Exit criteria:** operator decision recorded in an ADR or `SPEC.md`,
-  updated reference build and `doc/strdl.txt`, and deterministic specs for
-  whichever behavior is approved.
-- **Evidence/owner:** `docs/adr/0039-offline-strudel-reference-data.md`,
-  `scripts/build-reference.mjs`, `lua/strdl/visual/widgets.lua`.
+performance and upstream-REPL audits (R-134–R-136).
+R-116–R-126, R-130–R-132 and R-133 were completed or closed by operator
+decision and are linked under Completed records. R-126–R-132 were accidentally
+dropped by the R-125 archive cleanup in `3ee1410` and restored here on
+2026-12-23 before the `v1.7.0` release.
 
 #### R-134 — Slider control refinements
 
@@ -219,6 +179,10 @@ R-126, closed 2026-12-23, is in
 [`docs/archive/ROADMAP-2026-12-23-r126.md`](archive/ROADMAP-2026-12-23-r126.md);
 R-130, closed 2026-12-24, is in
 [`docs/archive/ROADMAP-2026-12-24-r130.md`](archive/ROADMAP-2026-12-24-r130.md);
+R-131, closed 2026-12-24, is in
+[`docs/archive/ROADMAP-2026-12-24-r131.md`](archive/ROADMAP-2026-12-24-r131.md);
+R-132, closed 2026-12-24, is in
+[`docs/archive/ROADMAP-2026-12-24-r132.md`](archive/ROADMAP-2026-12-24-r132.md);
 R-127, R-128 and R-129, closed 2026-12-23, are in
 [`docs/archive/ROADMAP-2026-12-23-r127-r129.md`](archive/ROADMAP-2026-12-23-r127-r129.md).
 Nothing in any archive is reopened by this document.

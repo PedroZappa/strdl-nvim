@@ -1,0 +1,16 @@
+// @strdl title: Widget spectrum waterfall
+// @strdl tags: visual, widget, analyser, waterfall
+// @strdl description: Three spectra with identical signal and distinct options
+// Manual test sequence:
+//   1. Open with this checkout on runtimepath and :StrdlVisual on.
+//   2. :StrdlStart then :StrdlEval; expect one flat baseline frame per call.
+//   3. Grant :StrdlEnableAudio, restart if Chromium was already launched, then
+//      re-evaluate to see scrolling waterfall columns.
+//   4. Confirm the speed: 8 and min/max variants differ from the default while
+//      the underlying sound is identical, then :StrdlVisual off / :StrdlQuit.
+//
+// Self-contained synth voices: no sample maps or network required.
+
+note("<[c3,e3,g3] ~ b3 ~>").s("sawtooth").gain(0.5)._spectrum({ speed: 1, color: "#ffffff" })
+note("<[c3,e3,g3] ~ b3 ~>").s("sawtooth").gain(0.5)._spectrum({ speed: 8, color: "#ffffff" })
+note("<[c3,e3,g3] ~ b3 ~>").s("sawtooth").gain(0.5)._spectrum({ min: -60, max: -20, color: "#ffdd00" })

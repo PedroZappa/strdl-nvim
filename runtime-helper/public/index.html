@@ -40,6 +40,11 @@
     import { sortHapsByOnset } from './pianoroll-order.mjs';
     import { punchcardOptions, punchcardVisibleHaps, PUNCHCARD_TIMEFRAME } from './punchcard-options.mjs';
     import { rewriteSliderCalls } from './slider-options.mjs';
+    import { waterfallFrame, waterfallOptions } from './spectrum-waterfall.mjs';
+    import {
+      MAX_PRINT_LINES, PRINT_LOG_CODE, createPrintSink, normalizePrintLine,
+      printLogDetail, printWidgetKey,
+    } from './print-sink.mjs';
     import { pitchwheelOptions } from './pitchwheel-options.mjs';
     import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';
     import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
@@ -164,6 +169,7 @@
     // `smear` makes the painter skip its per-frame clear, so the canvas has to
     // survive across frames for that widget or the effect is invisible.
     const smearCanvases = new Map();
+    const waterfallBaselines = new Set();
     function widgetCanvasFrame(width, height, paint, options = {}) {
       try {
         const w = Math.floor(Number(width));
@@ -173,8 +179,9 @@
           return null;
         }
         const smear = Number(options.smear) || 0;
+        const persist = options.persist === true || smear > 0;
         const key = typeof options.key === 'string' && options.key ? options.key : null;
-        let canvas = smear > 0 && key ? smearCanvases.get(key) : null;
+        let canvas = persist && key ? smearCanvases.get(key) : null;
         if (canvas && (canvas.width !== w || canvas.height !== h)) {
           canvas = null;
         }
@@ -182,7 +189,7 @@
           canvas = document.createElement('canvas');
           canvas.width = w;
           canvas.height = h;
-          if (smear > 0 && key) {
+          if (persist && key) {
             smearCanvases.set(key, canvas);
           }
         }
@@ -195,6 +202,33 @@
       } catch {
         return null;
       }
+    }
+
+    // Upstream Pattern.prototype.spectrum draws a scrolling waterfall: shift
+    // the previous canvas left by `speed` px, then paint one frequency column
+    // at the right edge using logarithmic bin spacing (R-131).
+    function paintWaterfall(ctx, width, height, samples, options) {
+      const settings = waterfallOptions(options);
+      const frame = waterfallFrame(samples, options);
+      const snapshot = document.createElement('canvas');
+      snapshot.width = width;
+      snapshot.height = height;
+      const snapCtx = snapshot.getContext('2d');
+      if (snapCtx) {
+        snapCtx.drawImage(ctx.canvas, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(snapshot, -frame.shift, 0);
+      } else {
+        ctx.clearRect(0, 0, width, height);
+      }
+      const scaleY = height / frame.height;
+      ctx.fillStyle = settings.color;
+      ctx.lineWidth = settings.thickness;
+      for (const bar of frame.bars) {
+        ctx.globalAlpha = bar.alpha;
+        ctx.fillRect(width - frame.shift, bar.y * scaleY, bar.width, bar.height);
+      }
+      ctx.globalAlpha = 1;
     }
 
     // Upstream Pattern.animate owns a full-screen DOM canvas and a rAF loop.
@@ -431,18 +465,39 @@
         } catch {
           samples = [];
         }
-        const geometry = spectrumGeometry(samples, { ...options, width, height });
-        if (geometry.bars.length === 0) {
-          const settings = spectrumOptions(options);
-          ctx.strokeStyle = settings.color;
-          ctx.lineWidth = 3;
-          const y = settings.pos * height;
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
-          ctx.stroke();
+        if (method === 'spectrum') {
+          paintWaterfall(ctx, width, height, samples, options);
+          if (samples.length === 0) {
+            const settings = spectrumOptions(options);
+            ctx.strokeStyle = settings.color;
+            ctx.lineWidth = 3;
+            const y = settings.pos * height;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(width, y);
+            ctx.stroke();
+          }
         } else {
-          paintSpectrum(ctx, geometry, options);
+          const smear = Number(options.smear) || 0;
+          if (smear > 0) {
+            ctx.fillStyle = `rgba(0,0,0,${Math.min(0.98, Math.max(0.02, 1 - smear))})`;
+            ctx.fillRect(0, 0, width, height);
+          } else {
+            ctx.clearRect(0, 0, width, height);
+          }
+          const geometry = spectrumGeometry(samples, { ...options, width, height });
+          if (geometry.bars.length === 0) {
+            const settings = spectrumOptions(options);
+            ctx.strokeStyle = settings.color;
+            ctx.lineWidth = 3;
+            const y = settings.pos * height;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(width, y);
+            ctx.stroke();
+          } else {
+            paintSpectrum(ctx, geometry, options);
+          }
         }
       }
       // 'animate' is driven separately by fullWindowAnimateHook.
@@ -555,6 +610,26 @@
       status.textContent = `strdl hidden engine: ${message}`;
     }
 
+    // R-132: replace the REPL's DOM-widget `_print` with a bounded log sink;
+    // print() without an underscore is routed via the console.log hook below.
+    /** @type {(detail: object) => void} */
+    let logDetail = () => {};
+    let printSequence = 0;
+    function installPrintBridge(targetProto) {
+      if (!targetProto || typeof targetProto.print !== 'function') return;
+      Object.defineProperty(targetProto, '_print', {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: function strdlPrint(options = {}) {
+          const key = printWidgetKey(printSequence++);
+          const sink = createPrintSink((line) => logDetail(
+            printLogDetail(line, key)), options?.maxLines ?? MAX_PRINT_LINES);
+          return this.print({ ...options, id: key, el: sink });
+        },
+      });
+    }
+
     try {
       let editor = null;
       let replModule = null;
@@ -577,10 +652,11 @@
         const proto = sample && Object.getPrototypeOf(sample);
         if (proto) {
           for (const key of Object.getOwnPropertyNames(proto)) {
-            if (key.startsWith('_')) {
+            if (key.startsWith('_') && key !== '_print') {
               widgetDescriptors[key] = Object.getOwnPropertyDescriptor(proto, key);
             }
           }
+          installPrintBridge(proto);
         }
       } catch {
         editor = null;
@@ -662,6 +738,7 @@
             Object.defineProperty(activeProto, key, descriptor);
           }
         }
+        installPrintBridge(activeProto);
       }
 
       // Match the regular Strudel web REPL: register the published sample maps
@@ -897,16 +974,39 @@
 
 
       const logs = [];
-      const log = (...parts) => {
-        const line = parts.map((part) => String(part)).join(' ');
-        logs.push(line);
+      logDetail = (detail) => {
+        logs.push(detail.message);
         if (logs.length > 200) {
           logs.shift();
         }
-        window.dispatchEvent(new CustomEvent('strudel.log', {
-          detail: { level: 'info', message: line, data: null },
-        }));
+        window.dispatchEvent(new CustomEvent('strudel.log', { detail }));
       };
+      const log = (...parts) => {
+        logDetail({
+          level: 'info', message: parts.map((part) => String(part)).join(' '), data: null,
+        });
+      };
+      // Route upstream print() console output and _print() DOM-sink lines into
+      // bounded strudel.log events (R-132). No window or text canvas is created.
+      const nativeConsoleLog = console.log.bind(console);
+      console.log = (...parts) => {
+        const first = typeof parts[0] === 'string' ? parts[0] : '';
+        if (first.startsWith('%c[print(line:')) {
+          logDetail(printLogDetail(normalizePrintLine(parts)));
+          return;
+        }
+        nativeConsoleLog(...parts);
+      };
+      // Upstream logger also dispatches a DOM strudel.log event for the same
+      // line; suppress that duplicate so only the tagged strdl_print entry
+      // reaches the editor log bridge.
+      window.addEventListener('strudel.log', (event) => {
+        const message = /** @type {{detail?: {message?: unknown}}} */ (
+          /** @type {unknown} */ (event)).detail?.message;
+        if (typeof message === 'string' && message.startsWith('[print(line:')) {
+          event.stopPropagation();
+        }
+      }, true);
 
       // Feed the native visual stream from the pattern that Strudel last
       // evaluated. The helper polls __strdlPatternEvents; without this hook it
@@ -1051,6 +1151,7 @@
               try {
                 const frame = widgetCanvasFrame(width, height, paint, {
                   smear: Number(options.smear) || 0,
+                  persist: options.persist === true,
                   key: widgetKey || widgetType,
                 });
                 if (!frame) {
@@ -1222,13 +1323,15 @@
                     samples = [];
                   }
                 }
-                const geometry = spectrumGeometry(samples, {
-                  ...widgetOptionsForFrame, width: 200, height: 200,
-                });
+                // Persistent canvas keeps the waterfall history across frames.
                 emitCanvasFrame('_spectrum', widgetKey, 200, 200, (ctx) => {
-                  if (geometry.bars.length === 0) drawBaseline(ctx, widgetOptionsForFrame);
-                  else paintSpectrum(ctx, geometry, widgetOptionsForFrame);
-                }, widgetOptionsForFrame);
+                  paintWaterfall(ctx, 200, 200, samples, widgetOptionsForFrame);
+                  if (samples.length > 0) {
+                    waterfallBaselines.add(widgetKey);
+                  } else if (!waterfallBaselines.has(widgetKey)) {
+                    drawBaseline(ctx, widgetOptionsForFrame);
+                  }
+                }, { ...widgetOptionsForFrame, persist: true });
               }
             }
             if (animateHook && animateCanvas && typeof window.__strdlEmitInlineImage === 'function') {
@@ -1270,11 +1373,15 @@
               if (widgetType) {
                 const single = painterMethods.length === 1;
                 const options = single ? (fullWindowOptionsMap[widgetType] || {}) : {};
+                const waterfallOnly = painterMethods.length === 1
+                  && painterMethods[0] === 'spectrum';
                 emitCanvasFrame(
                   widgetType, `${widgetType}:background`,
                   FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT,
                   (ctx) => {
-                    ctx.clearRect(0, 0, FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT);
+                    if (!waterfallOnly) {
+                      ctx.clearRect(0, 0, FULL_WINDOW_WIDTH, FULL_WINDOW_HEIGHT);
+                    }
                     for (const method of painterMethods) {
                       const methodOptions = fullWindowOptionsMap[method] || {};
                       if (single) {
@@ -1292,7 +1399,7 @@
                       }
                     }
                   },
-                  options, 'background',
+                  waterfallOnly ? { ...options, persist: true } : options, 'background',
                 );
               }
             }
@@ -1434,6 +1541,7 @@
               // Each evaluation starts a fresh smear history; accumulation is
               // only meaningful across frames of the same evaluation.
               smearCanvases.clear();
+              waterfallBaselines.clear();
               globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(visualCode);
             } catch {
               globalThis.__strdlWidgetPatterns = {};

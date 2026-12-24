@@ -577,14 +577,18 @@ export default [
         'spectrum forwards colour to the silent baseline');
       assert.ok(html.includes("import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';"),
         'spectrum imports the pure frame helpers');
+      assert.ok(html.includes("import { waterfallFrame, waterfallOptions } from './spectrum-waterfall.mjs';"),
+        'spectrum imports the upstream waterfall helpers (R-131)');
       assert.ok(html.includes('const y = settings.pos * ctx.canvas.height;'),
         'the silent baseline uses the configured pos, not mid-canvas');
       assert.ok(html.includes("web.getAnalyzerData('frequency', analyserId)"),
         'spectrum paints frequency data for its own key');
-      assert.ok(html.includes('spectrumGeometry(samples, {'),
-        'spectrum derives bar geometry from those samples');
-      assert.ok(html.includes('paintSpectrum(ctx, geometry, widgetOptionsForFrame)'),
-        'spectrum forwards user settings to the canvas painter');
+      assert.ok(html.includes('paintWaterfall(ctx, 200, 200, samples, widgetOptionsForFrame)'),
+        'spectrum paints the scrolling waterfall with user settings');
+      assert.ok(html.includes('persist: true'),
+        'waterfall keeps a persistent canvas across frames');
+      assert.ok(html.includes("smear = Number(options.smear) || 0"),
+        'fscope full-window painter forwards smear fade (R-131)');
       assert.ok(!html.includes('min: -80, max: 0'),
         'spectrum no longer overwrites user min/max with hardcoded values');
       assert.ok(html.includes("import { assignAnalyserIds, scopeGeometry, paintScope } from './scope-frame.mjs';"),
@@ -1228,6 +1232,16 @@ export default [
         'hidden mirror exposes setSlider for live control');
       assert.ok(html.includes("get('feed_strudel') === '1'"),
         'hidden page wires opt-in Hydra feedStrudel parity (R-130)');
+      assert.ok(html.includes("import {\n      MAX_PRINT_LINES, PRINT_LOG_CODE, createPrintSink, normalizePrintLine,\n      printLogDetail, printWidgetKey,\n    } from './print-sink.mjs';"),
+        'hidden page imports the print log sink helpers (R-132)');
+      assert.ok(html.includes("first.startsWith('%c[print(line:')"),
+        'hidden page routes print() console output into strudel.log');
+      assert.ok(html.includes("message.startsWith('[print(line:')")
+        && html.includes('event.stopPropagation()'),
+        'hidden page suppresses the duplicate DOM strudel.log print event');
+      assert.ok(html.includes('installPrintBridge(activeProto)')
+        && html.includes('return this.print({ ...options, id: key, el: sink });'),
+        'hidden page bridges _print() to a bounded log sink without a DOM widget');
       assert.ok(html.includes('async getAudioDevices()'),
         'hidden mirror exposes consent-gated audio device enumeration (R-130)');
       assert.ok(html.includes("get('soundfont_url')")

@@ -705,22 +705,25 @@ toggle the controls.
 To check interactively from a checkout, run `make visual-session` (an opt-in
 image-only session, not part of `make verify`). The opt-in
 `make real-engine-inline` renders real canvas PNG frames including `_animate`.
-`make real-pianoroll-matrix` renders 41 systematic `_pianoroll()` settings cases
+`make real-pianoroll-matrix` renders 42 systematic `_pianoroll()` settings cases
 and asserts that visible settings change the PNG. Source options such as
 `cycles`, `playhead`, `overscan`, `fold`, `labels`, `vertical`, `flipTime`,
 `flipValues`, colours and `hideNegative` reach the captured frame; the hidden
 page also applies the upstream wrapper's query window and negative-onset filter
 that the raw painter skips. The `id` option remains a no-op because each widget
-already uses its own captured pattern. `smear` is accepted but does not
-accumulate traces across frames, since each frame uses a fresh offscreen canvas.
+already uses its own captured pattern. `smear > 0` retains a persistent canvas
+per widget key and suppresses the painter's per-frame clear, so traces
+accumulate across frames of one evaluation and reset on the next evaluation.
 Running the LSP formatter is safe: a graphics call split across several lines is
 still treated as one statement, so options such as `vertical` and `labels` reach
 the captured frame and evaluation no longer fails with `Unexpected token`.
 `_punchcard()` now drops the REPL tag option before creating its painter, so an
 `id` in the call no longer filters out every note; `cycles` and `playhead` are
-documented no-ops because the pinned painter derives its window from a fixed
-timeframe. `make real-punchcard-matrix` renders 28 systematic settings cases and
-`make punchcard-parity` is a progressive human walk; see
+documented no-ops because the pinned upstream `getPunchcardPainter` derives both
+from the supplied `[-2, 2]` timeframe and overrides any user values, so our
+capture matches the web REPL exactly. `make real-punchcard-matrix` renders 28
+systematic settings cases and `make punchcard-parity` is a progressive human
+walk; see
 [`PUNCHCARD_PARITY_MANUAL.md`](PUNCHCARD_PARITY_MANUAL.md).
 `_scope()` now draws a real waveform from the analyser signal. Without an audio
 grant it draws a flat baseline; with `:StrdlEnableAudio` it follows the sound.
@@ -731,32 +734,30 @@ buffer do not share a signal. An explicit `id` in the call is respected instead.
 `make real-scope-waveform` checks two live scopes with audio consent;
 `make scope-parity` is a progressive human walk from baseline to stress; see
 [`SCOPE_PARITY_MANUAL.md`](SCOPE_PARITY_MANUAL.md).
-`_spectrum()` draws frequency bars from the analyser signal, not the scrolling
-waterfall used by Strudel's own `_spectrum()` widget. Without an audio grant it
-draws a flat baseline; with `:StrdlEnableAudio` it follows the sound. `color`,
-`min`, `max`, `scale`, `pos` and `lean` reach the frame; invalid or out-of-range
-values fall back to the documented defaults instead of hiding the bars. Lower
-windows such as `min: -120, max: -60` reveal more bins and taller bars than the
-default `-80..0`; a window entirely above the signal produces no bars. Each
-call gets its own analyser id, so two spectra in one buffer do not share a
-signal. An explicit
-`id` in the call is respected. `thickness`, `speed` and `smear` are accepted but
-are no-ops: the widget renders a fresh 200×200 snapshot on each frame, so it
-cannot shift old bars left by `speed` pixels or fade them with `smear` the way
-upstream's waterfall and fscope trail do. The silent baseline uses the
-configured
-colour and `pos` (white at 0.75 by default). On 2026-12-11
-`make real-spectrum-matrix`
-printed `PASS: 15 spectrum settings cases rendered`: the default baseline hash
-`a9568a21ec58` was identical for `min` /`max`, `scale`, `lean`, `thickness`,
-`speed`, `smear` and invalid-value cases, while `pos` (`4f544d080dec`) and the
-colour cases differed (`6cf05917ca13` red, `daecac43e75b` green,
-`b8e4e4ba57a7` combined yellow); that is measured evidence that the baseline
-forwards `pos` and colour, bar geometry is forwarded into the helper, and the
-three no-op keys are not. `make real-spectrum-bars` printed
-`PASS: two spectra animate independently ({"_spectrum:0":26,"_spectrum:1":23} unique frames)`,
-with both returning to the shared empty baseline during rests. `make
-spectrum-parity` is a progressive human walk from baseline to stress; see
+`_spectrum()` now renders the pinned upstream scrolling waterfall: each frame
+shifts the previous canvas left by `speed` pixels and paints one logarithmic
+frequency column at the right edge using `min`/`max` dB bounds and `color`
+(R-131, ADR-0073). Without an audio grant it draws a flat baseline; with
+`:StrdlEnableAudio` it follows the sound. Invalid or out-of-range values fall
+back to the documented defaults instead of hiding the column. Each call gets
+its own analyser id and a persistent canvas key, so two spectra in one buffer
+do not share a signal or history; an explicit `id` in the call is respected.
+`thickness` only sets `ctx.lineWidth` and `smear` is ignored by upstream's
+`Kx`, so both remain exact upstream no-ops for `_spectrum`; in a composite
+full-window background, spectrum layers use a fresh canvas per frame and show
+only the current column. The silent baseline uses the configured colour and
+`pos` (white at 0.75 by default). `make real-spectrum-matrix` prints
+`PASS: 15 spectrum settings cases rendered` with baseline hash
+`a9568a21ec58` (identical for silent `min`/`max`, `scale`, `lean`, `thickness`,
+`speed`, `smear` and invalid values, while `pos` and colour cases differ).
+`make real-spectrum-bars` verified 36 unique live frames per widget, and
+`make real-spectrum-waterfall` prints
+`PASS: waterfall options diverge on identical signal` with 30 unique frames
+per key, confirming `speed` and dB-window differences against one shared
+synth signal. For progressive human walks, use
+`make spectrum-waterfall-wizard` (current waterfall contract, see
+[`SPECTRUM_WATERFALL_MANUAL.md`](SPECTRUM_WATERFALL_MANUAL.md)) or the older
+`make spectrum-parity`; see
 [`SPECTRUM_PARITY_MANUAL.md`](SPECTRUM_PARITY_MANUAL.md).
 `_spiral()` now forwards its documented options to the pinned painter. `size`
 sets the canvas dimension (275 by default) and the painter receives `size / 5`;
@@ -765,7 +766,8 @@ sets the canvas dimension (275 by default) and the painter receives `size / 5`;
 `playheadThickness` and `playheadColor` are bounded and forwarded. Invalid or
 out-of-range numeric values fall back to the pinned defaults rather than
 producing degenerate geometry. `steady` changes the rotation from the live
-clock, so it has no visible effect on a refresh-only snapshot; the playhead
+clock, so it has no visible effect on a refresh-only snapshot (a real
+limitation of static frames, not a dropped option); the playhead
 sits outside the canvas at the default `inset: 3`, so a smaller inset is needed
 to see playhead colour and thickness. The REPL's `id` tag filter is dropped
 because each call already has its own captured pattern. On 2026-12-12
@@ -778,6 +780,14 @@ that escalates from one frame to stress, use `make pianoroll-parity`; see
 [`PIANOROLL_PARITY_MANUAL.md`](PIANOROLL_PARITY_MANUAL.md). For an exhaustive
 human check of every 1–5 widget combination, use `make visual-matrix`; see
 [`VISUAL_MATRIX.md`](VISUAL_MATRIX.md).
+
+Upstream `print()` and `_print()` (R-132, ADR-0074) are routed to bounded
+`:StrdlLogs` entries with `data.code = 'strdl_print'`; `_print` also carries a
+bounded `widget_key`. No inline text widget, managed window or canvas is
+created. `markcss` and the website-only console drawer / preset browser remain
+excluded (`markcss` injects arbitrary CodeMirror CSS with no portable Neovim
+extmark mapping). Upstream's 250 ms logger deduplication may collapse identical
+lines emitted in quick succession.
 
 ### 8.4 Current-note highlight
 

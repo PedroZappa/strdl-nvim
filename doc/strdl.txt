@@ -937,7 +937,9 @@ are not hard gates. The current behavior is:
   explicit opt-in that emits a one-time warning and never includes frames.
   With ui.logs = 'quickfix' (default) the log view opens in quickfix; with
   'scratch' it opens in a dedicated non-listed buffer. No modal prompts are
-  used during a set.
+  used during a set. Upstream print() and _print() are bridged to bounded
+  :StrdlLogs lines with code strdl_print; markcss remains excluded as a
+  CodeMirror-only CSS widget (ADR-0074).
 - ui.eval_marks draws a temporary highlight over the evaluated range, cleared
   at completion or after ui.eval_mark_ttl_ms (default 1500).
 

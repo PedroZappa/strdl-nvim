@@ -33,7 +33,10 @@ import punchcardParityTests from './punchcard-parity.test.mjs';
 import scopeFrameTests from './scope-frame.test.mjs';
 import scopeParityTests from './scope-parity.test.mjs';
 import spectrumFrameTests from './spectrum-frame.test.mjs';
+import spectrumWaterfallTests from './spectrum-waterfall.test.mjs';
+import printSinkTests from './print-sink.test.mjs';
 import spectrumParityTests from './spectrum-parity.test.mjs';
+import spectrumWaterfallWizardTests from './spectrum-waterfall-wizard.test.mjs';
 import spiralOptionsTests from './spiral-options.test.mjs';
 import spiralParityTests from './spiral-parity.test.mjs';
 import sourceOffsetMapTests from './source-offset-map.test.mjs';
@@ -94,7 +97,10 @@ const suites = {
   'scope-frame': scopeFrameTests,
   'scope-parity': scopeParityTests,
   'spectrum-frame': spectrumFrameTests,
+  'spectrum-waterfall': spectrumWaterfallTests,
+  'print-sink': printSinkTests,
   'spectrum-parity': spectrumParityTests,
+  'spectrum-waterfall-wizard': spectrumWaterfallWizardTests,
   'spiral-options': spiralOptionsTests,
   'spiral-parity': spiralParityTests,
   'source-offset-map': sourceOffsetMapTests,

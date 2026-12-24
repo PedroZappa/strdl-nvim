@@ -152,7 +152,10 @@ test.run('offline reference documents upstream draw visual methods', function()
     local detail = reference.detail(name)
     test.ok(detail ~= nil and #detail > 1, name .. ' has detail')
   end
-  test.eq(reference.lookup('print'), nil, 'console-debugging print is excluded')
+  local print_entry = reference.lookup('print')
+  test.ok(print_entry ~= nil, 'print is available as a :StrdlLogs bridge (R-132)')
+  test.ok(print_entry.description:find('strdl_print', 1, true) ~= nil,
+    'print documents its bounded log code')
   reference.setup({ path = fixture })
 end)
 
