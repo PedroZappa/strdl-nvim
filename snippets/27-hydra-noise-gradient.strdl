@@ -1,0 +1,10 @@
+// @strdl title: Hydra noise and gradient threshold
+// @strdl tags: hydra, visual, noise, gradient
+// @strdl description: Adds animated noise to a gradient and thresholds the result into high-contrast bands.
+// Source: https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/src (Hydra official docs, AGPL-3.0)
+// Source: noise(scale=10, offset=0.1), gradient(speed=0), add(amount=1), thresh(threshold=0.5, tolerance=0.04) from hydra-synth@1.4.0
+await initHydra({ detectAudio: false });
+noise(8, 0.12)
+  .add(gradient(0.2), 0.4)
+  .thresh(0.45, 0.06)
+  .out(o0)

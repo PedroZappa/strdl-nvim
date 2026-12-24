@@ -1,0 +1,11 @@
+// @strdl title: Hydra geometric shapes
+// @strdl tags: hydra, visual, shapes, geometry
+// @strdl description: Repeating rotating polygons with posterised colour; change sides, radius and repeat counts live.
+// Source: https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/src (Hydra official docs, AGPL-3.0)
+// Source: shape(sides=3, radius=0.3, smoothing=0.01), repeat(repeatX=3, repeatY=3), rotate(angle=10, speed=0), posterize(bins=3, gamma=0.6) from hydra-synth@1.4.0
+await initHydra({ detectAudio: false });
+shape(4, 0.3, 0.01)
+  .repeat(3, 3)
+  .rotate(0.1, 0.02)
+  .posterize(4, 0.6)
+  .out(o0)

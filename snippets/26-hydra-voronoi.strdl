@@ -1,0 +1,10 @@
+// @strdl title: Hydra voronoi cells
+// @strdl tags: hydra, visual, voronoi, pixelate
+// @strdl description: Cellular Voronoi field pixelated and hue-shifted for a mosaic look.
+// Source: https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/src (Hydra official docs, AGPL-3.0)
+// Source: voronoi(scale=5, speed=0.3, blending=0.3), pixelate(pixelX=20, pixelY=20), hue(hue=0.4) from hydra-synth@1.4.0
+await initHydra({ detectAudio: false });
+voronoi(5, 0.3, 0.3)
+  .pixelate(24, 24)
+  .hue(0.08)
+  .out(o0)

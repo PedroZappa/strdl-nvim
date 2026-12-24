@@ -1,0 +1,10 @@
+// @strdl title: Hydra modulated oscillator
+// @strdl tags: hydra, visual, oscillator, modulate
+// @strdl description: Two oscillators modulated together with a colour shift; palette of frequency, sync and modulation amount.
+// Source: https://strudel.cc/learn/hydra/ (Strudel official docs, AGPL-3.0-or-later)
+// Source: https://hydra.ojack.xyz/docs/docs/learning/getting-started (Hydra official tutorial, AGPL-3.0); modulate(amount=0.1), color(r=1,g=1,b=1,a=1) from hydra-synth@1.4.0
+await initHydra({ detectAudio: false });
+osc(20, 0.1, 1.2)
+  .modulate(osc(4, 0.05, 0.4), 0.2)
+  .color(1.0, 0.6, 0.9)
+  .out(o0)

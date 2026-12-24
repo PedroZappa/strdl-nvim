@@ -21,9 +21,11 @@ tags, and for reference rows also the example code itself, so
 ## Curated file provenance
 
 Each file carries a `// Source:` comment naming the page it came from. Strudel
-is AGPL-3.0-or-later; this repository is AGPL-3.0, and the original source and
-attribution are preserved in each file. Contributed showcase tracks are
-deliberately not copied.
+is AGPL-3.0-or-later and Hydra / `hydra-synth` are AGPL-3.0; this repository is
+AGPL-3.0, and the original source and attribution are preserved in each file.
+Contributed showcase tracks are deliberately not copied. Hydra starters call
+`await initHydra({ detectAudio: false })`, so no microphone capture is
+requested; audible patterns still require explicit audio consent.
 
 | File group | Official source |
 | --- | --- |
@@ -34,6 +36,7 @@ deliberately not copied.
 | `13`–`15` | [Samples](https://strudel.cc/learn/samples/) |
 | `16`–`21` | [`docs/VISUAL_MATRIX.md`](../docs/VISUAL_MATRIX.md) |
 | `22` | [`examples/visual-demo.strudel`](../examples/visual-demo.strudel) |
+| `23`–`30` | [Strudel Hydra docs](https://strudel.cc/learn/hydra/), [Hydra official API](https://hydra.ojack.xyz/api), [Hydra video-synth basics](https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/src), [Hydra getting started](https://hydra.ojack.xyz/docs/docs/learning/getting-started), and `hydra-synth@1.4.0` GLSL function defaults (vendored) |
 
 The `13` and `14` entries load official sample maps from URLs. They are tagged
 `network` and their descriptions say so: evaluating those patterns needs

@@ -1,0 +1,11 @@
+// @strdl title: Hydra kaleidoscope
+// @strdl tags: hydra, visual, kaleid, symmetry
+// @strdl description: Rotating oscillator folded into a six-way kaleidoscope with a gentle colour drift.
+// Source: https://hydra.ojack.xyz/docs/docs/learning/getting-started (Hydra official tutorial, AGPL-3.0)
+// Source: osc(frequency=60, sync=0.1, offset=0), kaleid(nSides=4), rotate(angle=10, speed=0), colorama(amount=0.005) from hydra-synth@1.4.0
+await initHydra({ detectAudio: false });
+osc(20, 0.1, 1.2)
+  .kaleid(6)
+  .rotate(0.1, 0.02)
+  .colorama(0.008)
+  .out(o0)

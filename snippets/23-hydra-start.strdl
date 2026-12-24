@@ -1,0 +1,7 @@
+// @strdl title: Hydra starter (oscillator)
+// @strdl tags: hydra, visual, background, starter
+// @strdl description: Minimal Hydra starter: initHydra without audio capture plus one oscillator on output o0.
+// Source: https://strudel.cc/learn/hydra/ (Strudel official docs, AGPL-3.0-or-later)
+// Source: https://hydra.ojack.xyz/api (Hydra official API, AGPL-3.0); osc(frequency=60, sync=0.1, offset=0) from hydra-synth@1.4.0 GLSL functions
+await initHydra({ detectAudio: false });
+osc(10, 0.1, 1.2).out(o0)

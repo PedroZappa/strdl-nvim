@@ -11,6 +11,8 @@ vim.opt.rtp:prepend(root)
 package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 
 local test = require('tests.testutil')
+-- Register the already-installed pinned parser so parser-first detection works.
+require('strdl.ts').setup()
 local widgets = require('strdl.visual.widgets')
 
 local original_parser = vim.treesitter.get_string_parser

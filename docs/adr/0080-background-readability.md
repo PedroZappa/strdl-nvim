@@ -1,4 +1,4 @@
-# ADR-0080: Readability scrim and high-contrast code profile over full-window visuals
+# ADR-0080: Readability scrim and high-contrast profile over full-window visuals
 
 - **Status:** Accepted
 - **Date:** 2026-12-24

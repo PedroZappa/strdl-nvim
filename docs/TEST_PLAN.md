@@ -4852,3 +4852,15 @@ the remaining release-precondition defects:
   `tests/fixtures/hydra-visual-manual/results/2026-12-24T17-18-00-923Z.jsonl`
   (9 pass, 0 fail, 0 skip, 0 note), confirming H002, H007 and H009 after the
   baseline PNG snapshot, clear-command and background readability fixes.
+
+- Hydra starter snippets `snippets/23`–`30` add eight on-the-fly templates
+  (starter oscillator, modulated oscillator, shapes, voronoi, noise/gradient,
+  kaleidoscope, o0 feedback, `H(pattern)` bridge). Function signatures and
+  defaults follow the official Hydra API/docs (`hydra.ojack.xyz`), the official
+  Strudel Hydra page (`strudel.cc/learn/hydra/`), and the vendored
+  `hydra-synth@1.4.0` GLSL definitions; each file carries `// Source:` lines and
+  `snippets/README.md` records the provenance table and AGPL-3.0 attribution.
+  All eight evaluate cleanly against the real hidden engine. The `stress-five`
+  fixture underscore prefixes were restored after a concurrent edit broke the
+  widget corpus spec, `widgets_spec.lua` now registers the pinned parser, and
+  ADR-0080's title was wrapped to 80 columns.

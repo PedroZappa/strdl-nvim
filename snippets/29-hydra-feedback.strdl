@@ -1,0 +1,10 @@
+// @strdl title: Hydra o0 feedback loop
+// @strdl tags: hydra, visual, feedback, o0
+// @strdl description: Reads output o0 back into modulate() to build a rotating feedback trail; clearHydra() resets it.
+// Source: https://hydra.ojack.xyz/docs/docs/learning/getting-started (Hydra official tutorial, AGPL-3.0); feedback pattern osc().modulate(o0).rotate(0.1).out(o0)
+// Source: modulate(amount=0.1), rotate(angle=10, speed=0) from hydra-synth@1.4.0
+await initHydra({ detectAudio: false });
+osc(10, 0.1, 1.2)
+  .modulate(o0, 0.25)
+  .rotate(0.02, 0.01)
+  .out(o0)
