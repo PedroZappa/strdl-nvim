@@ -20,8 +20,10 @@ local MAX_SLIDERS = 32
 
 local state = {
   enabled = true,
+  mouse_enabled = false,
   augroup = nil,
   buffers = {}, -- bufnr -> { [id] = { slider, extmark } }
+  drag = nil, -- { bufnr, id } while an opt-in mouse drag is active
 }
 
 --- Coerce a value to a finite number or fall back.
@@ -265,6 +267,29 @@ local function format_bar(slider)
   return string.format('[%s] %.3g', bar, slider.value)
 end
 
+--- Pick the slider closest to a column on a given 0-based row.
+---
+--- Ties resolve to the leftmost slider column so multi-slider lines behave
+--- deterministically regardless of `pairs()` iteration order (R-134).
+---@param tracked table Active slider entries for one buffer.
+---@param row number 0-based buffer row.
+---@param col number 0-based byte column, or nil to ignore column distance.
+---@return table|nil Nearest slider entry on that row.
+---@private
+local function nearest_on_row(tracked, row, col)
+  local hit, best_distance = nil, nil
+  for _, entry in pairs(tracked) do
+    if entry.slider.row == row then
+      local distance = col and math.abs((col or 0) - entry.slider.col) or 0
+      if not hit or distance < best_distance
+        or (distance == best_distance and entry.slider.col < hit.slider.col) then
+        hit, best_distance = entry, distance
+      end
+    end
+  end
+  return hit
+end
+
 --- Clear slider extmarks and mappings for one buffer.
 ---@param bufnr bufnr Target buffer.
 ---@return nil Nothing; removes extmarks and buffer-local mappings.
@@ -279,10 +304,13 @@ local function clear_buffer(bufnr)
     end
   end
   state.buffers[bufnr] = {}
-  pcall(vim.keymap.del, 'n', '<Left>', { buffer = bufnr })
-  pcall(vim.keymap.del, 'n', '<Right>', { buffer = bufnr })
-  pcall(vim.keymap.del, 'n', '<C-Left>', { buffer = bufnr })
-  pcall(vim.keymap.del, 'n', '<C-Right>', { buffer = bufnr })
+  if state.drag and state.drag.bufnr == bufnr then state.drag = nil end
+  for _, key in ipairs({
+    '<Left>', '<Right>', '<C-Left>', '<C-Right>',
+    '<LeftMouse>', '<LeftDrag>', '<LeftRelease>',
+  }) do
+    pcall(vim.keymap.del, 'n', key, { buffer = bufnr })
+  end
 end
 
 --- Refresh slider extmarks and mappings for one buffer.
@@ -334,39 +362,45 @@ function M.refresh(bufnr)
       end
     end, { buffer = bufnr, silent = true, desc = 'Adjust strdl.nvim live slider' })
   end
+  if state.mouse_enabled then
+    vim.keymap.set('n', '<LeftMouse>', function() M.mouse_down(bufnr) end,
+      { buffer = bufnr, silent = true, desc = 'Start strdl.nvim slider drag' })
+    vim.keymap.set('n', '<LeftDrag>', function() M.mouse_drag(bufnr) end,
+      { buffer = bufnr, silent = true, desc = 'Drag strdl.nvim live slider' })
+    vim.keymap.set('n', '<LeftRelease>', function() M.mouse_release(bufnr) end,
+      { buffer = bufnr, silent = true, desc = 'Finish strdl.nvim slider drag' })
+  end
   return sliders
 end
 
---- Adjust the slider on the current cursor line and push the new value.
+--- Send a bounded value update for one tracked slider to the hidden runtime.
 ---
+--- Non-finite values are rejected before any extmark or protocol update; the
+--- runtime's `slider.set` validation remains authoritative (R-134).
 ---@param bufnr bufnr Target buffer.
----@param direction number -1 to decrease, 1 to increase.
----@param multiplier number|nil Step multiplier; defaults to 1.
----@return boolean True when a slider on the current line was adjusted.
+---@param id string Slider id from `find_slider_calls()`.
+---@param raw_value any Candidate numeric value.
+---@return boolean True when the value was finite, applied and forwarded.
 ---@note Side effect: updates the extmark and sends `slider.set` to the runtime.
-function M.adjust(bufnr, direction, multiplier)
+function M.set_value(bufnr, id, raw_value)
   if not state.enabled or not vim.api.nvim_buf_is_valid(bufnr) then return false end
-  local row = vim.api.nvim_win_get_cursor(0)[1] - 1
-  local tracked = state.buffers[bufnr] or {}
-  local hit = nil
-  for _, entry in pairs(tracked) do
-    if entry.slider.row == row then
-      hit = entry
-      break
-    end
+  local entry = (state.buffers[bufnr] or {})[id]
+  if not entry then return false end
+  local number = tonumber(raw_value)
+  if type(number) ~= 'number' or number ~= number
+    or number == math.huge or number == -math.huge then
+    return false
   end
-  if not hit then return false end
-  local slider = hit.slider
-  local next_value = clamp(slider.value + direction * slider.step * (multiplier or 1),
-    slider.min, slider.max)
+  local slider = entry.slider
+  local next_value = clamp(number, slider.min, slider.max)
   slider.value = next_value
   local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, slider.row, 0, {
-    id = hit.extmark,
+    id = entry.extmark,
     virt_text = { { format_bar(slider), 'StrdlSlider' } },
     virt_text_pos = 'eol',
     hl_mode = 'combine',
   })
-  if ok and mark then hit.extmark = mark end
+  if ok and mark then entry.extmark = mark end
   pcall(require, 'strdl.api')
   local api = package.loaded['strdl.api']
   if type(api) == 'table' and type(api.set_slider) == 'function' then
@@ -382,6 +416,105 @@ function M.adjust(bufnr, direction, multiplier)
     end
   end
   return true
+end
+
+--- Find the nearest slider to a 0-based buffer position.
+---@param bufnr bufnr Target buffer.
+---@param row number 0-based row.
+---@param col number 0-based byte column.
+---@return table|nil Slider descriptor, or nil when no slider is on that row.
+function M.hit_test(bufnr, row, col)
+  if not state.enabled or not vim.api.nvim_buf_is_valid(bufnr) then return nil end
+  local hit = nearest_on_row(state.buffers[bufnr] or {}, row, col)
+  return hit and hit.slider or nil
+end
+
+--- Adjust the slider nearest the cursor column on the current line.
+---
+---@param bufnr bufnr Target buffer.
+---@param direction number -1 to decrease, 1 to increase.
+---@param multiplier number|nil Step multiplier; defaults to 1.
+---@return boolean True when a slider on the current line was adjusted.
+---@note Side effect: updates the extmark and sends `slider.set` to the runtime.
+function M.adjust(bufnr, direction, multiplier)
+  if not state.enabled or not vim.api.nvim_buf_is_valid(bufnr) then return false end
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local hit = nearest_on_row(state.buffers[bufnr] or {}, cursor[1] - 1, cursor[2])
+  if not hit then return false end
+  local slider = hit.slider
+  local next_value = clamp(slider.value + direction * slider.step * (multiplier or 1),
+    slider.min, slider.max)
+  return M.set_value(bufnr, slider.id, next_value)
+end
+
+--- Map a 0-based column to a stepped value for one slider.
+---@param slider table Slider descriptor.
+---@param col number 0-based byte column.
+---@return number Clamped, step-quantized value.
+---@private
+local function value_from_col(slider, col)
+  local span = slider.max - slider.min
+  local ratio = clamp((col - slider.col) / BAR_WIDTH, 0, 1)
+  local value = slider.min + ratio * span
+  if slider.step > 0 then
+    local steps = math.floor((value - slider.min) / slider.step + 0.5)
+    value = slider.min + steps * slider.step
+  end
+  return clamp(value, slider.min, slider.max)
+end
+
+--- Feed a built-in mouse key without re-entering the buffer mapping.
+---@param key string Key name such as `<LeftMouse>`.
+---@return nil Nothing; feeds the termcode directly.
+---@private
+local function feed_native(key)
+  local term = vim.api.nvim_replace_termcodes(key, true, false, true)
+  vim.api.nvim_feedkeys(term, 'n!', false)
+end
+
+--- Begin an opt-in mouse drag on the slider nearest the click column.
+---@param bufnr bufnr Target buffer.
+---@return boolean True when a slider drag started.
+function M.mouse_down(bufnr)
+  if not state.enabled or not state.mouse_enabled then
+    feed_native('<LeftMouse>')
+    return false
+  end
+  local pos = vim.fn.getmousepos()
+  local row, col = (pos.line or 1) - 1, (pos.column or 1) - 1
+  local hit = M.hit_test(bufnr, row, col)
+  if not hit then
+    feed_native('<LeftMouse>')
+    return false
+  end
+  state.drag = { bufnr = bufnr, id = hit.id }
+  return M.set_value(bufnr, hit.id, value_from_col(hit, col))
+end
+
+--- Continue an active mouse drag, passing through when no drag is active.
+---@param bufnr bufnr Target buffer.
+---@return boolean True when a slider value was updated.
+function M.mouse_drag(bufnr)
+  if not state.drag or state.drag.bufnr ~= bufnr then
+    feed_native('<LeftDrag>')
+    return false
+  end
+  local entry = (state.buffers[bufnr] or {})[state.drag.id]
+  if not entry then return false end
+  local pos = vim.fn.getmousepos()
+  return M.set_value(bufnr, state.drag.id, value_from_col(entry.slider, (pos.column or 1) - 1))
+end
+
+--- Finish an active mouse drag, passing through when no drag is active.
+---@param bufnr bufnr Target buffer.
+---@return boolean True when an active drag ended.
+function M.mouse_release(bufnr)
+  if state.drag and state.drag.bufnr == bufnr then
+    state.drag = nil
+    return true
+  end
+  feed_native('<LeftRelease>')
+  return false
 end
 
 --- Enable or disable live slider controls.
@@ -407,12 +540,13 @@ end
 
 --- Install slider autocmds and highlight group.
 ---
----@param opts table|nil Options: `enabled` (defaults true).
+---@param opts table|nil Options: `enabled` (defaults true), `mouse` (defaults false).
 ---@return boolean The resulting enabled state.
 ---@note Side effect: creates the `strdl_slider` augroup and highlight group.
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   state.enabled = opts.enabled ~= false
+  state.mouse_enabled = opts.mouse == true
   if state.augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil
@@ -425,6 +559,13 @@ function M.setup(opts)
     callback = function(args)
       local bufnr = (args.data or {}).bufnr or vim.api.nvim_get_current_buf()
       M.refresh(bufnr)
+    end,
+  })
+  -- R-134: keep extmarks synchronized with live editing, not just evaluation.
+  vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'FileType' }, {
+    group = state.augroup,
+    callback = function(args)
+      if vim.bo[args.buf].filetype == 'strudel' then M.refresh(args.buf) end
     end,
   })
   vim.api.nvim_create_autocmd({ 'BufWipeout', 'BufDelete' }, {
@@ -457,6 +598,7 @@ function M.shutdown()
   for bufnr in pairs(state.buffers) do
     if vim.api.nvim_buf_is_valid(bufnr) then clear_buffer(bufnr) end
   end
+  state.drag = nil
   state.buffers = {}
 end
 

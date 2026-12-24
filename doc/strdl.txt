@@ -737,7 +737,11 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
   step) call shows a virtual-text bar on its line without editing the buffer;
   <Left>/<Right> and <C-Left>/<C-Right> adjust the value by one or ten steps
   and send slider.set to the hidden runtime, which reads it at query time
-  (ADR-0070).
+  (ADR-0070). Extmarks refresh on TextChanged/TextChangedI/FileType as well as
+  StrdlEvalPost, and shared-line sliders resolve to the nearest cursor column
+  with a leftmost tie. visual.slider.mouse = false (default) can be set true
+  to enable opt-in <LeftMouse>/<LeftDrag> slider dragging without buffer
+  edits or weaker slider.set validation (R-134, ADR-0075).
 - :StrdlVisualStop, :StrdlVisualSummary, and :StrdlVisualSnapshot are retired
   compatibility no-ops that print guidance; they open no UI and write no
   file. strdl.visual.show/stop/summary/snapshot/visibility are retired the

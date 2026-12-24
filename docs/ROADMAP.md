@@ -87,29 +87,11 @@ work above.
 ### Active items
 
 Open follow-ups planned for `v1.8.0` from the 2026-12-22/23 security, parity,
-performance and upstream-REPL audits (R-134–R-136).
-R-116–R-126, R-130–R-132 and R-133 were completed or closed by operator
+performance and upstream-REPL audits (R-135–R-136).
+R-116–R-126, R-130–R-132, R-133 and R-134 were completed or closed by operator
 decision and are linked under Completed records. R-126–R-132 were accidentally
 dropped by the R-125 archive cleanup in `3ee1410` and restored here on
 2026-12-23 before the `v1.7.0` release.
-
-#### R-134 — Slider control refinements
-
-- [ ] **Status:** Proposed (P2, v1.8.0).
-- **Problem:** ADR-0070 sliders refresh on `StrdlEvalPost` only (not
-  `TextChanged`), `M.adjust` picks the first tracked slider on a cursor row via
-  unordered `pairs` (ambiguous when several sliders share a line), and mouse
-  dragging is deferred (`lua/strdl/slider.lua:347-358,422-429`).
-- **Outcome:** Refresh sliders on text changes, choose the nearest slider
-  column on a shared line, and optionally support mouse dragging without
-  mutating buffer contents or weakening `slider.set` validation.
-- **Depends on:** ADR-0070, ADR-0024; `docs/SLIDER_MANUAL.md` and
-  `make slider-wizard`.
-- **Exit criteria:** deterministic specs for text refresh, multi-slider line
-  selection and any mouse path; operator `make slider-wizard` verdicts; no
-  performance or consent regression.
-- **Evidence/owner:** `lua/strdl/slider.lua`, `scripts/slider-wizard.mjs`,
-  `runtime-helper/public/slider-options.mjs`.
 
 #### R-135 — Upstream `websocket(url)` external data source decision
 
@@ -183,6 +165,8 @@ R-131, closed 2026-12-24, is in
 [`docs/archive/ROADMAP-2026-12-24-r131.md`](archive/ROADMAP-2026-12-24-r131.md);
 R-132, closed 2026-12-24, is in
 [`docs/archive/ROADMAP-2026-12-24-r132.md`](archive/ROADMAP-2026-12-24-r132.md);
+R-134, closed 2026-12-24, is in
+[`docs/archive/ROADMAP-2026-12-24-r134.md`](archive/ROADMAP-2026-12-24-r134.md);
 R-127, R-128 and R-129, closed 2026-12-23, are in
 [`docs/archive/ROADMAP-2026-12-23-r127-r129.md`](archive/ROADMAP-2026-12-23-r127-r129.md).
 Nothing in any archive is reopened by this document.

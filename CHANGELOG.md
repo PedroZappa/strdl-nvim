@@ -8,6 +8,10 @@ published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
 
 ### Changed
 
+- Slider controls now refresh on text changes, resolve shared-line sliders by
+  nearest cursor column, and support opt-in `visual.slider.mouse = true` mouse
+  dragging without buffer edits or weaker `slider.set` validation (R-134,
+  ADR-0075).
 - Upstream `print()` and `_print()` now route to bounded `:StrdlLogs` entries
   with `strdl_print` log code; `print` is included in the offline reference
   dataset. `markcss` remains excluded (R-132, ADR-0074).

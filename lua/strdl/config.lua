@@ -167,7 +167,7 @@ local defaults = {
     enable = false,
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
-    slider = { enable = true },
+    slider = { enable = true, mouse = false },
     -- Editor decoration for the currently sounding mini-notation token.
     source_highlight = {
       enable = true,
@@ -926,6 +926,8 @@ local function validate(cfg)
     last_errors[#last_errors + 1] = 'visual.slider must be a table'
   elseif type(cfg.visual.slider.enable) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'visual.slider.enable must be a boolean'
+  elseif type(cfg.visual.slider.mouse) ~= 'boolean' then
+    last_errors[#last_errors + 1] = 'visual.slider.mouse must be a boolean'
   end
   if type(cfg.visual.source_highlight) ~= 'table' then
     last_errors[#last_errors + 1] = 'visual.source_highlight must be a table'

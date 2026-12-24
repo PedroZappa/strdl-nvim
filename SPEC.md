@@ -535,7 +535,7 @@ require('strdl').setup({
 
   visual = {
     enable = false,
-    slider = { enable = true }, -- inline live slider extmarks -- :StrdlVisual on enables inline frames; eval is audio-only while off
+    slider = { enable = true, mouse = false }, -- live extmarks; opt-in mouse drag -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
     -- Editor decoration for the currently sounding mini-notation token.

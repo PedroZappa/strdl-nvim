@@ -497,7 +497,7 @@ local defaults = {
     enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'vim.ui.img' }, -- vim.ui.img only; false disables visuals
     image = { fps = 12, max_frame_bytes = 1048576 },
-    slider = { enable = true },
+    slider = { enable = true, mouse = false },
     source_highlight = { enable = true, highlight = 'StrdlVisualSource', max_entries = 256, fps = 30 },
   },
 

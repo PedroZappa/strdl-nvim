@@ -159,6 +159,7 @@ function M.setup(opts)
   })
   require('strdl.slider').setup({
     enabled = cfg.visual.slider.enable == true,
+    mouse = cfg.visual.slider.mouse == true,
   })
   commands.setup(M)
   setup_complete = true

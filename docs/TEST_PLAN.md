@@ -4548,3 +4548,17 @@ the remaining release-precondition defects:
   `tests/unit/reference_spec.lua` cover the bridge and reference inclusion;
   `markcss` stays excluded. Opt-in `make real-print-bridge` PASS (2 clean
   `strdl_print` lines from `print()` and `_print()` in Chromium).
+
+## Slider refinements (R-134 / ADR-0075, 2026-12-24)
+
+- `lua/strdl/slider.lua` adds `TextChanged` / `TextChangedI` / `FileType`
+  refresh, nearest-column selection with leftmost tie-breaking, `M.set_value()`
+  finite validation and opt-in `visual.slider.mouse` drag mappings with native
+  pass-through on misses.
+- `tests/unit/slider_spec.lua` (5 cases) and `tests/unit/config_spec.lua` cover
+  text refresh, shared-line targeting, non-finite rejection and mouse drag;
+  `tests/helper/slider-wizard.test.mjs` asserts the three new opt-in wizard
+  cases (SL009–SL011, 14 total); SL011 uses the
+  `STRDL_SESSION_SLIDER_MOUSE=1` session seam. `NO_COLOR=1 make verify`
+  1103/1103 checks across 68 specs; `make perf-advisory` and
+  `make real-engine-perf` PASS.

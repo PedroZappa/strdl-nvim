@@ -57,6 +57,7 @@ export const TIERS = Object.freeze([
  * @property {string} check - Expected-result summary printed by the wizard.
  * @property {'shell'|'nvim'} launch - How the case is launched.
  * @property {string|null} command - Repeatable shell command, if any.
+ * @property {Record<string, string>} [env] - Extra dev-session environment flags.
  */
 
 /** @typedef {object} WizardOptions
@@ -210,7 +211,52 @@ export const CASES = Object.freeze([
     nvim_commands: [':StrdlGo', ':StrdlStop', ':q'],
   },
   {
-    id: 'SL009-disable-and-reenable', tier: 'T4', step: 1, complexity: 9,
+    id: 'SL009-text-change-refresh', tier: 'T4', step: 3, complexity: 9,
+    title: 'extmarks follow live text edits without re-evaluation',
+    lines: ['note("c4 e4").gain(slider(0.5, 0, 1, 0.1))'],
+    steps: [
+      'In the generated dev session, run :StrdlGo and wait for "runtime ready"',
+      'Edit the slider value or delete the slider call directly in the buffer',
+      'Confirm the inline extmark bar updates or disappears immediately on TextChanged, with no :StrdlEval',
+    ],
+    check: 'TextChanged / TextChangedI keep extmarks synchronized with buffer text',
+    launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [':StrdlGo', ':StrdlStop', ':q'],
+  },
+  {
+    id: 'SL010-nearest-column', tier: 'T4', step: 4, complexity: 10,
+    title: 'two sliders on one row choose the nearest cursor column',
+    lines: [
+      'note("c4 e4").gain(slider(0.2, 0, 1, 0.1)).lpf(slider(0.8, 100, 4000, 100))',
+    ],
+    steps: [
+      'In the generated dev session, run :StrdlGo and wait for "runtime ready"',
+      'Place the cursor inside the first slider(...) and press <Right>; confirm only the first bar advances',
+      'Place the cursor inside the second slider(...) and press <Right>; confirm only the second bar advances',
+    ],
+    check: 'shared-line sliders resolve by nearest column with a deterministic leftmost tie',
+    launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [':StrdlGo', ':StrdlStop', ':q'],
+  },
+  {
+    id: 'SL011-opt-in-mouse-drag', tier: 'T4', step: 5, complexity: 11,
+    title: 'opt-in mouse dragging moves a slider without editing text',
+    lines: ['note("c4 e4").gain(slider(0.5, 0, 1, 0.1))'],
+    steps: [
+      'Confirm the generated dev session started with STRDL_SESSION_SLIDER_MOUSE=1 (visual.slider.mouse = true)',
+      'Run :StrdlGo, then drag across the slider call with the left mouse button',
+      'Confirm the bar and audio follow the drag while buffer text stays unchanged; click away to verify normal cursor placement',
+    ],
+    check: 'visual.slider.mouse = true enables bounded drag; default remains off',
+    launch: 'nvim', command: null,
+    shell_commands: [],
+    nvim_commands: [':StrdlGo', ':StrdlStop', ':q'],
+    env: { STRDL_SESSION_SLIDER_MOUSE: '1' },
+  },
+  {
+    id: 'SL012-disable-and-reenable', tier: 'T4', step: 6, complexity: 12,
     title: 'disabling slider controls leaves audio intact',
     lines: ['note("c4 e4").gain(slider(0.5, 0, 1))'],
     steps: [
@@ -225,7 +271,7 @@ export const CASES = Object.freeze([
     nvim_commands: [':StrdlGo', ':lua require("strdl.slider").set_enabled(false)', ':StrdlSlider', ':q'],
   },
   {
-    id: 'SL010-stop-and-reeval', tier: 'T4', step: 2, complexity: 10,
+    id: 'SL013-stop-and-reeval', tier: 'T4', step: 7, complexity: 13,
     title: 'stop, panic and re-evaluation preserve slider state',
     lines: ['note("c4 e4").gain(slider(0.5, 0, 1))'],
     steps: [
@@ -240,7 +286,7 @@ export const CASES = Object.freeze([
     nvim_commands: [':StrdlGo', ':StrdlStop', ':StrdlGo', ':StrdlPanic', ':q'],
   },
   {
-    id: 'SL011-rapid-adjust-stress', tier: 'STRESS', step: 1, complexity: 11,
+    id: 'SL014-rapid-adjust-stress', tier: 'STRESS', step: 1, complexity: 14,
     title: 'rapid adjustments and repeated evaluations stay responsive',
     lines: ['note("c4 e4").gain(slider(0.5, 0, 1, 0.05))'],
     steps: [
@@ -272,6 +318,8 @@ export function render_case_buffer(testCase) {
     ...testCase.shell_commands.map((command) =>
       `//   shell (separate terminal, not Neovim): ${command}`),
     ...testCase.nvim_commands.map((command) => `//   nvim:  ${command}`),
+    ...Object.entries(testCase.env || {}).map(([key, value]) =>
+      `//   env:   ${key}=${value}`),
     '',
     '// SLIDER WIZARD: no install or download happens here',
     ...testCase.lines,
@@ -450,7 +498,10 @@ function launch_case(testCase, file) {
   }
   const result = spawnSync('sh', ['scripts/dev-session.sh'], {
     cwd: REPO_ROOT, stdio: 'inherit',
-    env: { ...process.env, STRDL_SESSION_FILE: file, STRDL_ROOT: REPO_ROOT },
+    env: {
+      ...process.env, STRDL_SESSION_FILE: file, STRDL_ROOT: REPO_ROOT,
+      ...(testCase.env || {}),
+    },
   });
   if (result.error) return `launch failed: ${result.error.message}`;
   if (result.status !== 0) return `Neovim exited with status ${result.status}`;

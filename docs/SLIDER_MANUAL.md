@@ -14,10 +14,10 @@ in `tests/helper/slider-wizard.test.mjs`.
 | T1 | baseline | 2 | deterministic gate, `:StrdlSlider` toggle, `:checkhealth strdl` |
 | T2 | single slider | 3 | defaults, `<Right>`/`<Left>`, step/clamping, custom range |
 | T3 | composition | 3 | two independent sliders, visual coexistence, comment/string masking |
-| T4 | lifecycle | 2 | disable toggle, stop/panic/re-eval persistence |
+| T4 | lifecycle and refinements | 7 | text refresh, nearest column, opt-in mouse drag, disable/re-eval |
 | STRESS | stress | 1 | 20+ rapid adjustments with repeated evaluation |
 
-Total: **11 cases**, complexity 1–11. Tiers escalate in order; an early failure
+Total: **14 cases**, complexity 1–14. Tiers escalate in order; an early failure
 makes later results hard to interpret. Do not skip ahead.
 
 ## Prerequisites (explicit, one-time)
@@ -57,10 +57,12 @@ node scripts/slider-wizard.mjs --no-launch --results /tmp/opencode/sl.json --run
 Neovim. Through Make, pass wizard flags in `ARGS='...'`; a trailing flag after
 the target is parsed by `make` itself and never reaches the wizard.
 
-SL001 runs its shell command with inherited output; SL002–SL011 open an
+SL001 runs its shell command with inherited output; SL002–SL014 open an
 isolated dev session on the generated `.strudel` fixture with
-`STRDL_SESSION_FILE` and `STRDL_ROOT`. Case details print before and after each
-launch because Neovim's alternate screen can erase the first print.
+`STRDL_SESSION_FILE` and `STRDL_ROOT`. SL011 also sets
+`STRDL_SESSION_SLIDER_MOUSE=1` so mouse dragging is enabled for that session
+only. Case details print before and after each launch because Neovim's
+alternate screen can erase the first print.
 
 ## Response protocol
 

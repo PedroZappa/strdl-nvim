@@ -81,6 +81,14 @@ export default [
         'slider() is a catalog case');
       assert.ok(CASES.some((item) => item.nvim_commands.includes(':StrdlSlider')),
         'the toggle command is exercised');
+      assert.ok(CASES.some((item) => item.id === 'SL009-text-change-refresh'
+        && item.check.includes('TextChanged')), 'text-change refresh is exercised');
+      assert.ok(CASES.some((item) => item.id === 'SL010-nearest-column'
+        && item.lines[0].split('slider(').length - 1 === 2),
+        'nearest-column selection on a shared line is exercised');
+      assert.ok(CASES.some((item) => item.id === 'SL011-opt-in-mouse-drag'
+        && item.env?.STRDL_SESSION_SLIDER_MOUSE === '1'),
+        'opt-in mouse dragging is launched with the session flag');
     },
   },
   {

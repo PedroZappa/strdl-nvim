@@ -30,14 +30,16 @@ Inspecting the pinned source showed two separable paths:
 
 ## Decision
 
-- **Approve `print` / `_print` → `:StrdlLogs`:** `runtime-helper/public/print-sink.mjs`
-  normalizes the `%c` logger prefix and emulates the minimal DOM-shaped sink
+- **Approve `print` / `_print` → `:StrdlLogs`:**
+  `runtime-helper/public/print-sink.mjs` normalizes the `%c` logger prefix and
+  emulates the minimal DOM-shaped sink
   expected by upstream `et()`, capped at 500 lines and 512 characters per line.
   The hidden page routes both paths as bounded `strudel.log` entries with
   `data.code = 'strdl_print'`; `_print` gets a bounded per-call `widget_key`.
   The existing console listener remains unchanged for non-print lines.
-- **Include `print` in the offline reference dataset** (`scripts/build-reference.mjs`)
-  with a description stating the `:StrdlLogs` bridge; `markcss` stays excluded
+- **Include `print` in the offline reference dataset**
+  (`scripts/build-reference.mjs`) with a description stating the `:StrdlLogs`
+  bridge; `markcss` stays excluded
   by package scope.
 - **Decline `markcss` parity** and keep the image-only visual allowlist
   (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`,

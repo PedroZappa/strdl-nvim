@@ -240,6 +240,20 @@ test.run('user-supplied soundfont directory is opt-in and validated', function()
   config.setup({ config_version = 1 })
 end)
 
+test.run('visual.slider.mouse is opt-in and validated (R-134)', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  test.eq(config.get().visual.slider.mouse, false,
+    'mouse slider dragging is off by default')
+  test.eq(config.setup({ config_version = 1, visual = {
+    slider = { mouse = true },
+  } }), true, 'mouse slider dragging can be enabled')
+  test.eq(config.get().visual.slider.mouse, true, 'mouse toggle is stored')
+  test.eq(config.setup({ config_version = 1, visual = {
+    slider = { mouse = 'yes' },
+  } }), false, 'non-boolean mouse toggle is rejected')
+  config.setup({ config_version = 1 })
+end)
+
 vim.notify = original_notify
 
 test.finish()

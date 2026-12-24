@@ -676,6 +676,17 @@ sent through `slider.set` and read by the hidden engine at query time, so a
 playing set changes immediately without re-evaluation. Use `:StrdlSlider` to
 toggle the controls.
 
+R-134 refinements (ADR-0075): extmarks refresh on `TextChanged`,
+`TextChangedI` and `FileType` for `strudel` buffers, so editing a slider call
+updates or clears its bar without re-evaluation. When multiple sliders share
+one line, `<Left>` / `<Right>` pick the slider nearest the cursor column,
+breaking ties to the leftmost call. `visual.slider.mouse = false` by default;
+set it to `true` to enable opt-in `<LeftMouse>` / `<LeftDrag>` /
+`<LeftRelease>` dragging (column mapped across 10 cells to `[min, max]`,
+quantized to `step`). Mouse events outside a slider pass through to normal
+editing, buffer text is never modified, and `slider.set` validation is
+unchanged.
+
 ### 8.3 Visual commands and status
 
 - `:StrdlVisual on|off|toggle` enables, disables, or toggles inline image
@@ -1506,7 +1517,7 @@ require('strdl').setup({
     enable = false,
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
-    slider = { enable = true },
+    slider = { enable = true, mouse = false },
     source_highlight = {
       enable = true,
       highlight = 'StrdlVisualSource',
