@@ -1,10 +1,10 @@
 # Changelog
 
-All notable changes to `strdl.nvim` are recorded here. `v1.7.0` is the current
-published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
-2026-12-22 (`bdbfc2b`).
+All notable changes to `strdl.nvim` are recorded here. `v1.8.0` is prepared on
+`dev` (2026-12-25); `v1.7.0` is the current published release (2026-12-23,
+`5ea3d45`).
 
-## [Unreleased]
+## [1.8.0] - 2026-12-25
 
 ### Performance
 
@@ -19,6 +19,25 @@ published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
   64 KiB / 5-reconnect caps, teardown on stop/hush/re-evaluation, structured
   `websocket_event` logs). Default remains off with a fail-loud ADR-0076
   policy error; `websocket` added to offline reference data (R-135, ADR-0076).
+- Upstream init-hook parity (ADR-0072, R-130): opt-in
+  `runtime.engine.feed_strudel = true`, user-supplied loopback soundfont
+  directory (`runtime.engine.soundfonts = { enable = true, dir = ... }`, no
+  vendored assets or CDN fetch), and explicit per-session
+  `:StrdlEnableAudioCapture` / `strdl.audio_devices()` bridging
+  `web.getAudioDevices()` with `audio_capture_consent_required` enforcement.
+- Editor-side live slider controls (ADR-0070): `slider(v, min, max, step)`
+  calls render inline virtual-text bars via extmarks without mutating buffer
+  text, and `<Left>`/`<Right>` (or `<C-Left>`/`<C-Right>`) push updates through
+  an additive `slider.set` `strdl/1` control so a running set responds at query
+  time without re-evaluation. `:StrdlSlider` toggles the controls;
+  `visual.slider.enable = false` disables them.
+- Widget option-key completion (`lsp.completion.widget_options`, default true)
+  and a single documentation float on `(`.
+- Full-window background readability (ADR-0080): opt-in `visual.background`
+  adds a translucent dark scrim and a restored high-contrast `winhighlight`
+  profile above full-window visuals.
+- Eight provenance-annotated Hydra starter snippets (`snippets/23`–`30`) with
+  upstream API sources and AGPL-3.0 attribution.
 
 ### Changed
 
@@ -34,29 +53,21 @@ published release (2026-12-23, `5ea3d45`); `v1.6.0` was published on
   `fscope` honors `smear`; remaining option no-ops are documented exactly
   (R-131, ADR-0073).
 
-### Added
-
-- Upstream init-hook parity (ADR-0072, R-130): opt-in
-  `runtime.engine.feed_strudel = true`, user-supplied loopback soundfont
-  directory (`runtime.engine.soundfonts = { enable = true, dir = ... }`, no
-  vendored assets or CDN fetch), and explicit per-session
-  `:StrdlEnableAudioCapture` / `strdl.audio_devices()` bridging
-  `web.getAudioDevices()` with `audio_capture_consent_required` enforcement.
-
 ### Security
 
 - Hidden Chromium launch policy (ADR-0071, R-126): `setup()` and the helper
   reject `--remote-debugging-*` / isolation-weakening flags, non-loopback `url`
   values, and nonzero inert `runtime.engine.cdp_port` before any browser launch.
 
-### Added
+### Fixed
 
-- Editor-side live slider controls (ADR-0070): `slider(v, min, max, step)`
-  calls render inline virtual-text bars via extmarks without mutating buffer
-  text, and `<Left>`/`<Right>` (or `<C-Left>`/`<C-Right>`) push updates through
-  an additive `slider.set` `strdl/1` control so a running set responds at query
-  time without re-evaluation. `:StrdlSlider` toggles the controls;
-  `visual.slider.enable = false` disables them.
+- Voiced chord symbols now anchor source-highlight extmarks to their own chord
+  tokens rather than chained synth or colour arguments; active chord wizard
+  cases use `C7` because pinned `@strudel/web@1.4.0` does not voice `Cmaj7`.
+  Operator walks passed 11/11 (`make chord-audio-parity`) and 30/30
+  (`make extmarks-wizard`).
+- Full-window backgrounds use the window's screen origin instead of the first
+  text cell after the gutter, so visuals and scrim stay inside the code window.
 
 ## [1.7.0] - 2026-12-23
 

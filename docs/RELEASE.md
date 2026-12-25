@@ -2,10 +2,12 @@
 
 **Status:** `v1.7.0` is the current published release (2026-12-23, `5ea3d45`;
 required CI run `51343236625` passed all four required jobs after reruns of
-cancelled macOS runner jobs, advisory skipped). `v1.6.0` was the preceding
-published release (2026-12-22, `bdbfc2b`; required CI run `51065263788` passed
-all four required jobs). This is the sole authority for current release status
-and compatibility pins; earlier release records below are historical.
+cancelled macOS runner jobs, advisory skipped). `v1.8.0` is prepared on `dev`
+(2026-12-25) for merge to `main`, tagging and publication. `v1.6.0` was the
+preceding published release (2026-12-22, `bdbfc2b`; required CI run
+`51065263788` passed all four required jobs). This is the sole authority for
+current release status and compatibility pins; earlier release records below
+are historical.
 `v1.5.1` was the preceding patch release (LSP pin refresh), tagged on
 2026-12-21; its gate evidence is recorded below.
 `v1.5.0` was tagged
@@ -68,6 +70,28 @@ operator approval.
 Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
+
+## `v1.8.0` release (prepared on `dev`)
+
+`v1.8.0` is a minor release adding upstream REPL parity, live slider controls,
+widget option completion, readability aids for full-window backgrounds,
+provenance-annotated Hydra starter snippets, and security/performance hardening
+(R-126, R-130–R-132, R-134–R-136; ADR-0070–0080). `config_version = 1`,
+protocol `strdl/1`, published pins and AGPL-3.0-or-later remain unchanged;
+additive config keys are the default-off `runtime.engine.feed_strudel`,
+`runtime.engine.soundfonts`, `runtime.network.websocket` and
+`visual.slider.mouse`, plus the default-on `lsp.completion.widget_options`
+and `visual.background` (`scrim`, `high_contrast`). Local
+`NO_COLOR=1 make verify` passed 1135/1135
+checks across 71 specs, with documentation coverage, JavaScript types,
+Markdown width, whitespace and structured health clean. Operator walks passed
+11/11 (`make chord-audio-parity`,
+`tests/fixtures/chord-audio-parity/results/2026-12-25T10-41-42-980Z.jsonl`)
+and 30/30 (`make extmarks-wizard`,
+`tests/fixtures/extmarks-wizard/results/2026-12-25T10-51-16-132Z.jsonl`).
+Required CI at the final release commit, merge to `main`, tagging and
+publication are pending operator approval; evidence is in
+[`TEST_PLAN.md`](TEST_PLAN.md).
 
 ## `v1.6.0` release (published)
 
@@ -193,6 +217,7 @@ the handshake, so no machine-specific version is fabricated as a release pin.
 | `vim.ui.img` backend | Requires Neovim 0.13+, experimental | Stub-tested; no real terminal protocol in CI |
 | `vim.ui.img` terminal support (Ghostty+tmux, Kitty, WezTerm, iTerm2) | Best-effort; no text fallback | Native backend and tmux passthrough recorded in [`TEST_PLAN.md`](TEST_PLAN.md) (R-85); R-21 is archived. Full-window backgrounds for underscoreless draw methods and Hydra (ADR-0060/0068) use the same backend; ADR-0068 documents fidelity deviations |
 | `v1.7.0` additive surface | `lsp.completion.identifier_trigger = true`, `runtime.network.sample_maps = true`, `reference.sidebar.auto_open = true`, `:StrdlPreview [path]` | `config_version = 1` and `strdl/1` unchanged; curated LSP diagnostic severity, one-step bootstrap, sidebar auto-open and buffered full-window PNG frames; 18/18 operator full-window wizard verdicts in `tests/fixtures/full-window-wizard/results/2026-12-23T11-10-42-447Z.jsonl` |
+| `v1.8.0` additive surface | live `slider()` extmarks, `runtime.engine.feed_strudel`, `runtime.engine.soundfonts`, `runtime.network.websocket`, `visual.slider.mouse`, `visual.background`, `lsp.completion.widget_options`, `:StrdlEnableAudioCapture` | `config_version = 1`, `strdl/1` and pins unchanged; bounded websocket signals, Chromium launch policy, waterfall `_spectrum` parity, composite layer reuse and chord-mark fixes; 11/11 chord-audio and 30/30 extmarks operator walks passed |
 
 See [ADR-0024](adr/0024-v1-api-stability.md) for the stable, opt-in-stable, and
 experimental surface tiers.
@@ -645,3 +670,21 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
       `v1.7.0` at `5ea3d45`, pushed `main` and the tag, and published the GitHub
       release on 2026-12-23. Each Git-mutating step had explicit operator
       approval; `main` HEAD equals the published `v1.7.0` tag.
+
+### `v1.8.0` release artifacts (prepared)
+
+- [x] `CHANGELOG.md` has a `1.8.0` section; `VERSIONING.md` records the group
+      and its candidate status.
+- [x] `NO_COLOR=1 make verify` green at the prepared candidate on `dev`:
+      1135/1135 checks across 71 specs, 340 documented files, JavaScript types,
+      Markdown width, whitespace and structured health clean.
+- [x] Operator walks: `make chord-audio-parity` 11/11
+      (`tests/fixtures/chord-audio-parity/results/2026-12-25T10-41-42-980Z.jsonl`)
+      and `make extmarks-wizard` 30/30
+      (`tests/fixtures/extmarks-wizard/results/2026-12-25T10-51-16-132Z.jsonl`).
+- [ ] Required CI matrix green at the candidate `dev` commit (Linux and macOS,
+      Neovim 0.11/stable, Node 24; advisory skipped); a fresh run is needed
+      after landing the prepared release edits.
+- [ ] Merge `dev` into `main`, create annotated tag `v1.8.0`, push `main` and
+      the tag, and publish the GitHub release. Each Git-mutating step needs its
+      own explicit operator approval; `main` HEAD must equal the tag.
