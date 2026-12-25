@@ -199,4 +199,28 @@ test.run('built-in snippets from the official docs are discovered by default', f
   test.eq(#snippets.available({}), 0, 'shipped snippets can be disabled')
 end)
 
+--- Shipped Hydra starter snippets carry upstream provenance and consent-safe init.
+test.run('shipped Hydra starter snippets record provenance and skip audio capture', function()
+  local dir = vim.fs.joinpath(root, 'snippets')
+  local found = vim.fn.glob(dir .. '/2[3-9]-*.strdl', true, true)
+  local extra = vim.fn.glob(dir .. '/30-*.strdl', true, true)
+  for _, path in ipairs(extra) do found[#found + 1] = path end
+  test.eq(#found, 8, 'eight Hydra starter snippets ship in snippets/23-30')
+  for _, path in ipairs(found) do
+    local fh = assert(io.open(path, 'r'))
+    local text = fh:read('*a')
+    fh:close()
+    test.ok(text:find('// Source: https?://', 1, false) ~= nil,
+      vim.fn.fnamemodify(path, ':t') .. ' cites its official upstream source')
+    test.ok(text:find('await initHydra({ detectAudio: false });', 1, true) ~= nil,
+      vim.fn.fnamemodify(path, ':t') .. ' avoids implicit audio capture')
+  end
+  local readme = assert(io.open(vim.fs.joinpath(dir, 'README.md'), 'r'))
+  local provenance = readme:read('*a')
+  readme:close()
+  test.ok(provenance:find('23.*30', 1, false) ~= nil
+    and provenance:find('AGPL', 1, true) ~= nil,
+    'snippets/README.md records the Hydra starter provenance table and license')
+end)
+
 test.finish()

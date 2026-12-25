@@ -52,7 +52,7 @@
  */
 
 import { execFile } from 'node:child_process';
-import { access, constants, readFile, realpath } from 'node:fs/promises';
+import { access, constants, readFile, realpath, stat } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -202,27 +202,75 @@ export async function resolveChromiumVersion(options = {}) {
  * @property {string|false} [dir] - Local directory with upstream soundfont JS.
  */
 
+/** Maximum bytes accepted from one operator-supplied soundfont file. */
+const MAX_SOUNDFONT_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Read one confined, bounded operator-supplied soundfont `.js` file.
+ *
+ * Note that upstream evaluates these `.js` files in the hidden page; the
+ * directory is a code-trust boundary, not passive asset data.
+ *
+ * @param {string} root - Realpath of the confined soundfont directory.
+ * @param {string} relative - Relative `.js` filename from the request path.
+ * @returns {Promise<Buffer>} Bounded soundfont file bytes.
+ * @throws {Error} With `code = 'forbidden'` or `'too large'` on rejection.
+ * @private
+ */
+async function readSoundfontFile(root, relative) {
+  if (!/^[A-Za-z0-9_.-]+\.js$/.test(relative)) {
+    const error = /** @type {Error & {code?: string}} */ (new Error('forbidden'));
+    error.code = 'forbidden';
+    throw error;
+  }
+  const file = await realpath(path.resolve(root, relative));
+  if (!file.startsWith(`${root}${path.sep}`)) {
+    const error = /** @type {Error & {code?: string}} */ (new Error('forbidden'));
+    error.code = 'forbidden';
+    throw error;
+  }
+  const info = await stat(file);
+  if (info.size > MAX_SOUNDFONT_BYTES) {
+    const error = /** @type {Error & {code?: string}} */ (new Error('too large'));
+    error.code = 'too large';
+    throw error;
+  }
+  return readFile(file);
+}
+
 /**
  * Start an ephemeral loopback HTTP server for the bundled static site.
  *
  * Binds port 0 on `127.0.0.1`, so the OS chooses a free port. Requests are
- * confined to PUBLIC_ROOT via a resolved-path prefix check; a path that
- * escapes the root receives 403 and any read/stat failure receives 404.
- * Responses disable caching. The returned server is listening and must be
- * closed by the caller.
+ * confined via `realpath`; a path that escapes the root receives 403 and any
+ * read/stat failure receives 404. When `soundfontDir` is supplied, same-origin
+ * `/soundfonts/*.js` requests serve bounded `.js` files from that directory
+ * without CORS headers or a separate origin. Responses disable caching. The
+ * returned server is listening and must be closed by the caller.
  *
+ * @param {string|null} [soundfontDir=null] - Optional operator soundfont dir.
  * @returns {Promise<import('node:http').Server>} A listening HTTP server; its
  *   assigned port is available through `server.address().port`.
  * @throws {Error} If the server cannot bind or emits an `error` before listening.
  * @private
  */
-async function serveLocalPage() {
-  const root = path.resolve(PUBLIC_ROOT);
+async function serveLocalPage(soundfontDir = null) {
+  const root = await realpath(PUBLIC_ROOT);
+  const soundfontRoot = soundfontDir ? await realpath(soundfontDir) : null;
   const server = http.createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
+      if (soundfontRoot && pathname.startsWith('/soundfonts/')) {
+        const body = await readSoundfontFile(soundfontRoot, pathname.slice('/soundfonts/'.length));
+        response.writeHead(200, {
+          'content-type': 'application/javascript; charset=utf-8',
+          'cache-control': 'no-store',
+        });
+        response.end(body);
+        return;
+      }
       const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-      const file = path.resolve(root, relative);
+      const file = await realpath(path.resolve(root, relative));
       if (file !== root && !file.startsWith(`${root}${path.sep}`)) {
         response.writeHead(403).end('forbidden');
         return;
@@ -233,61 +281,17 @@ async function serveLocalPage() {
         'cache-control': 'no-store',
       });
       response.end(body);
-    } catch {
-      response.writeHead(404).end('not found');
+    } catch (error) {
+      const code = /** @type {Error & {code?: string}} */ (error).code;
+      if (!['ENOENT', 'ENOTDIR', 'ERR_INVALID_URL', 'forbidden', 'too large'].includes(code ?? '')) {
+        console.error('strdl local asset error:', String(code ?? 'unknown'),
+          error instanceof Error ? error.message : String(error));
+      }
+      response.writeHead(code === 'forbidden' ? 403 : code === 'too large' ? 413 : 404)
+        .end(code === 'forbidden' ? 'forbidden' : code === 'too large' ? 'too large' : 'not found');
     }
   });
 
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => resolve(undefined));
-  });
-  return server;
-}
-
-/**
- * Serve an operator-supplied directory of soundfont JS files over loopback.
- *
- * Binds an ephemeral `127.0.0.1` port and confines reads to the directory with
- * realpath-based symlink checks. Only bounded `.js` files are served; no
- * directory listing or external fetch is possible. The caller must close the
- * returned server.
- *
- * @param {string} dir - Directory containing upstream soundfont `.js` files.
- * @returns {Promise<import('node:http').Server>} Listening loopback server.
- * @throws {Error} If the directory is missing or the server cannot bind.
- * @private
- */
-async function serveSoundfonts(dir) {
-  const root = await realpath(dir);
-  const max_bytes = 4 * 1024 * 1024;
-  const server = http.createServer(async (request, response) => {
-    try {
-      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
-      const relative = pathname.replace(/^\/+/, '');
-      if (!/^[A-Za-z0-9_.-]+\.js$/.test(relative)) {
-        response.writeHead(403).end('forbidden');
-        return;
-      }
-      const file = await realpath(path.resolve(root, relative));
-      if (!file.startsWith(`${root}${path.sep}`)) {
-        response.writeHead(403).end('forbidden');
-        return;
-      }
-      const body = await readFile(file);
-      if (body.length > max_bytes) {
-        response.writeHead(413).end('too large');
-        return;
-      }
-      response.writeHead(200, {
-        'content-type': 'application/javascript; charset=utf-8',
-        'cache-control': 'no-store',
-      });
-      response.end(body);
-    } catch {
-      response.writeHead(404).end('not found');
-    }
-  });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => resolve(undefined));
@@ -335,8 +339,8 @@ async function closeServer(server) {
  * @param {boolean} [options.websocket] - When true, the local page URL carries
  *   `?websocket=1` for opt-in external WebSocket sources (R-135, ADR-0076).
  * @param {SoundfontOptions} [options.soundfonts] - Opt-in operator-supplied
- *   soundfont `.js` directory served over loopback; its URL is passed as
- *   `?soundfont_url=` (R-130).
+ *   soundfont `.js` directory served same-origin under `/soundfonts/`; its URL
+ *   is passed as `?soundfont_url=` (R-130).
  * @param {number} [options.timeout_ms=10000] - Mirror readiness timeout.
  * @param {Callable} [options.onPage] - Optional hook receiving the new page
  *   before navigation, used to attach console and event listeners.
@@ -370,8 +374,6 @@ export async function createBrowser(options = {}) {
   let browser;
   /** @type {import('node:http').Server|null} */
   let server = null;
-  /** @type {import('node:http').Server|null} */
-  let soundfontServer = null;
   const executablePath = options.chromium || process.env.CHROMIUM_PATH
     || await findChromium() || undefined;
 
@@ -390,22 +392,20 @@ export async function createBrowser(options = {}) {
 
   try {
     if (!url) {
-      server = await serveLocalPage();
+      const soundfontDir = options.soundfonts && options.soundfonts.enable === true
+        && typeof options.soundfonts.dir === 'string' && options.soundfonts.dir !== ''
+        ? options.soundfonts.dir : null;
+      server = await serveLocalPage(soundfontDir);
       const address = /** @type {import('node:net').AddressInfo} */ (
         /** @type {unknown} */ (server.address()));
+      const pageOrigin = `http://127.0.0.1:${address.port}`;
       const query = new URLSearchParams();
       if (options.sample_maps === false) query.set('sample_maps', '0');
       if (options.feed_strudel === true) query.set('feed_strudel', '1');
       if (options.websocket === true) query.set('websocket', '1');
-      if (options.soundfonts && options.soundfonts.enable === true
-        && typeof options.soundfonts.dir === 'string' && options.soundfonts.dir !== '') {
-        soundfontServer = await serveSoundfonts(options.soundfonts.dir);
-        const address = /** @type {import('node:net').AddressInfo} */ (
-          /** @type {unknown} */ (soundfontServer.address()));
-        query.set('soundfont_url', `http://127.0.0.1:${address.port}`);
-      }
+      if (soundfontDir) query.set('soundfont_url', `${pageOrigin}/soundfonts`);
       const suffix = query.toString();
-      url = `http://127.0.0.1:${address.port}/index.html` + (suffix ? `?${suffix}` : '');
+      url = `${pageOrigin}/index.html` + (suffix ? `?${suffix}` : '');
     }
 
     const page = await browser.newPage();
@@ -456,7 +456,6 @@ export async function createBrowser(options = {}) {
           await browser.close();
         } finally {
           await closeServer(server);
-          await closeServer(soundfontServer);
         }
       },
     };
@@ -467,7 +466,6 @@ export async function createBrowser(options = {}) {
     }
     await browser.close().catch(() => {});
     await closeServer(server).catch(() => {});
-    await closeServer(soundfontServer).catch(() => {});
     throw error;
   }
 }

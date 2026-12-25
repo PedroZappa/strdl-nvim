@@ -192,8 +192,11 @@ function M.pick(opts)
   ---@return nil No value is returned.
   ---@private
   local function pick_action(entry, action)
-    local result = load(entry, { action = action, bufnr = source_bufnr })
-    if result ~= false and opts.record_recent ~= false then
+    local result, err = load(entry, { action = action, bufnr = source_bufnr })
+    if result == false then
+      vim.notify(err and err.message or 'Picker action failed',
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+    elseif opts.record_recent ~= false then
       workspace.record_recent(entry)
     end
   end

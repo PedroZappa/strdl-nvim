@@ -13,6 +13,27 @@ local M = {}
 local config = require('strdl.config')
 local notify = require('strdl.notify')
 
+--- Report a keymap-triggered runtime or evaluation failure non-modally.
+---
+--- Suppresses benign supersession/cancellation results that are part of
+--- latest-wins evaluation and auto-eval teardown.
+---@param err table|string|nil Error from an API callback.
+---@return nil Nothing; a warning is emitted when the error is actionable.
+---@private
+local function keymap_error(err)
+  if not err then
+    return
+  end
+  local code = type(err) == 'table' and err.code or nil
+  if code == 'eval_cancelled' or code == 'eval_superseded' then
+    return
+  end
+  local message = (type(err) == 'table' and (err.message or code)) or tostring(err)
+  if message ~= '' then
+    notify.warn(message)
+  end
+end
+
 --- Resolve the public Lua API module lazily.
 --
 -- Deferring `require` avoids a load-time cycle between keymaps and api.
@@ -140,6 +161,8 @@ function M.setup(bufnr, client)
     local ok, textobjects = pcall(require, 'strdl.textobjects')
     if ok then
       textobjects.setup({ enable = true })
+    else
+      notify.warn('strdl.nvim textobjects unavailable: ' .. tostring(textobjects))
     end
   end
 
@@ -164,7 +187,7 @@ function M.setup(bufnr, client)
   ---@return nil
   ---@private
   local function eval_scope(scope)
-    get_api().eval({ scope = scope, bufnr = vim.api.nvim_get_current_buf() })
+    get_api().eval({ scope = scope, bufnr = vim.api.nvim_get_current_buf() }, keymap_error)
   end
   map(bufnr, created, 'n', '<leader>se', function()
     eval_scope('auto')
@@ -174,13 +197,13 @@ function M.setup(bufnr, client)
     eval_scope('buffer')
   end, 'Strudel: evaluate whole buffer')
   map(bufnr, created, 'n', '<leader>sS', function()
-    get_api().stop()
+    get_api().stop(keymap_error)
   end, 'Strudel: stop scheduler')
   map(bufnr, created, 'n', '<leader>sH', function()
-    get_api().panic()
+    get_api().panic(keymap_error)
   end, 'Strudel: panic mute, stop, and hush')
   map(bufnr, created, 'n', '<leader>sm', function()
-    get_api().mute(nil)
+    get_api().mute(nil, keymap_error)
   end, 'Strudel: toggle mute')
   map(bufnr, created, 'n', '<leader>sa', function()
     get_api().toggle_auto_eval()

@@ -93,6 +93,7 @@ export function printLogDetail(line, widgetKey) {
 export function createPrintSink(emitLine, maxLines = MAX_PRINT_LINES) {
   const limit = Math.max(1, Math.min(5000, Math.floor(Number(maxLines) || MAX_PRINT_LINES)));
   let count = 0;
+  let emitted = 0;
   return {
     style: {},
     follow: true,
@@ -109,7 +110,10 @@ export function createPrintSink(emitLine, maxLines = MAX_PRINT_LINES) {
     appendChild(child) {
       const text = String(child?.textContent ?? '')
         .replace(/\s+/g, ' ').trim().slice(0, MAX_PRINT_LINE_LENGTH);
-      if (text !== '') emitLine(text);
+      if (text !== '' && emitted < limit) {
+        emitted += 1;
+        emitLine(text);
+      }
       count += 1;
       while (count > limit) count -= 1;
       return child;

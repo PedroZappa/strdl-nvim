@@ -34,20 +34,36 @@ test.run('ensure defines theme-linked defaults and preserves user highlights', f
 
   highlights.ensure({ 'StrdlHoverTitle' })
   local linked = vim.api.nvim_get_hl(0, { name = 'StrdlHoverTitle' })
-  test.eq(linked.link, 'Title', 'missing group links to Title')
+  test.eq(linked.link, 'Statement', 'missing group links to Statement')
   test.eq(linked.default, true, 'definition is a default so themes win')
 
   local first = 0x112233
   local second = 0x445566
-  vim.api.nvim_set_hl(0, 'Title', { fg = first })
+  vim.api.nvim_set_hl(0, 'Statement', { fg = first })
   test.eq(vim.api.nvim_get_hl(0, { name = linked.link }).fg, first,
-    'sidebar header follows the active Title foreground')
-  vim.api.nvim_set_hl(0, 'Title', { fg = second })
+    'sidebar header follows the active Statement foreground')
+  vim.api.nvim_set_hl(0, 'Statement', { fg = second })
   test.eq(vim.api.nvim_get_hl(0, { name = linked.link }).fg, second,
     'changing the colorscheme propagates without re-defining Strdl groups')
 
   vim.api.nvim_set_hl(0, 'StrdlSidebarHeader', {})
-  vim.api.nvim_set_hl(0, 'Title', {})
+  vim.api.nvim_set_hl(0, 'Statement', {})
+end)
+
+test.run('section headers and console keys use distinct core highlight links', function()
+  for _, name in ipairs({
+    'StrdlSidebarHeader', 'StrdlSidebarTab', 'StrdlFloatHeader',
+    'StrdlHoverTitle', 'StrdlDashboardTitle', 'StrdlDashboardSection',
+  }) do
+    test.eq(highlights.GROUPS[name].link, 'Statement',
+      name .. ' uses a header colour distinct from keys')
+  end
+  for _, name in ipairs({
+    'StrdlConsoleKey', 'StrdlFloatArgKey', 'StrdlDashboardKey',
+  }) do
+    test.eq(highlights.GROUPS[name].link, 'Identifier',
+      name .. ' keeps the key colour')
+  end
 end)
 
 test.finish()

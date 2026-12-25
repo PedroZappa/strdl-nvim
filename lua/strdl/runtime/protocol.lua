@@ -254,6 +254,23 @@ function Client:subscribe(handler)
   end
 end
 
+--- Report a failing protocol callback without aborting transport processing.
+---
+--- Uses `on_malformed` when configured (so headless sessions log a `StrdlLog`
+--- entry) and falls back to a non-modal warning for bare `Client` instances.
+---@param client table The protocol client.
+---@param err any Error raised by a request callback.
+---@return nil Nothing; the failure is reported as a side effect.
+---@private
+local function report_callback_error(client, err)
+  local message = 'protocol callback failed: ' .. tostring(err)
+  if type(client.on_malformed) == 'function' then
+    client.on_malformed(message)
+  else
+    require('strdl.notify').warn(message)
+  end
+end
+
 --- Deliver an event to all subscribers, reporting handler failures.
 ---@param self table The client instance.
 ---@param event table Event delivered to each subscriber.
@@ -309,10 +326,11 @@ function Client:receive(line)
     callback.timer = nil
   end
 
-  if message.ok == true then
-    callback.fn(nil, message.result or {})
-  else
-    callback.fn(normalize_error(message.error), nil)
+  local ok, cb_err = message.ok == true
+    and pcall(callback.fn, nil, message.result or {})
+    or pcall(callback.fn, normalize_error(message.error), nil)
+  if not ok then
+    report_callback_error(self, cb_err)
   end
 end
 
@@ -354,7 +372,10 @@ function Client:request(method, params, callback)
       end
       self.pending[id] = nil
       entry.timer = nil
-      entry.fn(protocol_error('timeout', 'request timed out: ' .. method, true), nil)
+      local ok, cb_err = pcall(entry.fn, protocol_error('timeout', 'request timed out: ' .. method, true), nil)
+      if not ok then
+        report_callback_error(self, cb_err)
+      end
     end, self.timeout_ms)
   end
 
@@ -365,7 +386,11 @@ function Client:request(method, params, callback)
       stop_timer(entry.timer)
       entry.timer = nil
     end
-    entry.fn(protocol_error('transport_write_failed', tostring(write_err), false), nil)
+    local ok, cb_err = pcall(entry.fn,
+      protocol_error('transport_write_failed', tostring(write_err), false), nil)
+    if not ok then
+      report_callback_error(self, cb_err)
+    end
     return nil
   end
 
@@ -396,7 +421,10 @@ function Client:close(reason)
       stop_timer(entry.timer)
       entry.timer = nil
     end
-    entry.fn(protocol_error(code, message, lost), nil)
+    local ok, cb_err = pcall(entry.fn, protocol_error(code, message, lost), nil)
+    if not ok then
+      report_callback_error(self, cb_err)
+    end
   end
 
   if type(self.transport.close) == 'function' then

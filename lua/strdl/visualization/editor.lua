@@ -12,6 +12,22 @@ local M = {}
 local events = require('strdl.visualization.core.events')
 local source_map = require('strdl.source_map')
 local runtime = require('strdl.runtime')
+local notify = require('strdl.notify')
+
+local decoration_errors = 0
+local decoration_warned = false
+
+--- Record a provider decoration failure and warn once.
+---@param err any Error raised by the visualization provider.
+---@return nil Nothing; the error counter and notice are updated.
+---@private
+local function note_decoration_error(err)
+  decoration_errors = decoration_errors + 1
+  if not decoration_warned then
+    decoration_warned = true
+    notify.warn('strdl.nvim visualization decoration failed: ' .. tostring(err))
+  end
+end
 
 M.PROVIDER = 'visualization'
 M.HIGHLIGHT = 'StrdlVisualSource'
@@ -216,10 +232,12 @@ function M.ingest(batch)
   state.bufnr = anchor.bufnr
   state.entries = entries
   state.dropped = dropped
-  if #entries == 0 then
-    pcall(function() state.provider:clear(anchor.bufnr) end)
-  else
-    pcall(function() state.provider:apply(anchor.bufnr, entries) end)
+  local ok, err = #entries == 0
+    and pcall(state.provider.clear, state.provider, anchor.bufnr)
+    or pcall(state.provider.apply, state.provider, anchor.bufnr, entries)
+  if not ok then
+    note_decoration_error(err)
+    return 0
   end
   return #entries
 end
@@ -353,6 +371,7 @@ function M.status()
     bufnr = state.bufnr,
     entries = #state.entries,
     dropped = state.dropped,
+    errors = decoration_errors,
     highlight = state.highlight,
     attached = state.unsubscribe ~= nil,
   }

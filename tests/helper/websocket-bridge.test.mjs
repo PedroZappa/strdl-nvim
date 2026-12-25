@@ -52,10 +52,13 @@ class FakeSocket {
   }
 
   /**
+   * Close like a real browser WebSocket: asynchronously emit `close`.
+   *
    * @returns {void} No return value.
    */
   close() {
     this.closed = true;
+    queueMicrotask(() => this.emit('close'));
   }
 }
 
@@ -100,6 +103,7 @@ export default [
         'note("websocket(\'ws://in-string:3\')")',
         'websocket("ws://127.0.0.1:4").note("c4")',
         'websocket(\'wss://example.org:5\')',
+        'const t = `websocket("ws://template:6")`',
       ].join('\n'));
       assert.deepEqual(addresses, ['ws://127.0.0.1:4', 'wss://example.org:5']);
     },
@@ -190,6 +194,79 @@ export default [
       registry.closeAll();
       assert.equal(/** @type {{connections: number}} */ (registry.status()).connections, 0);
       assert.equal(/** @type {{values: number}} */ (registry.status()).values, 0);
+    },
+  },
+  {
+    name: 'intentional teardown does not reconnect or leak query secrets in logs',
+    async fn() {
+      /** @type {FakeSocket[]} */
+      const opened = [];
+      /** @type {Array<object>} */
+      const logs = [];
+      /**
+       * @param {string} url - Normalized address.
+       * @returns {FakeSocket} Fake socket instance.
+       */
+      function WebSocketCtor(url) {
+        const socket = new FakeSocket(url);
+        opened.push(socket);
+        return socket;
+      }
+      const registry = createWebsocketRegistry({
+        enabled: true,
+        WebSocketCtor,
+        signal: (fn) => fn,
+        log: (detail) => logs.push(detail),
+      });
+      const ws = /** @type {function(unknown): function(): unknown} */ (
+        /** @type {unknown} */ (registry.websocket));
+      const read = ws('ws://127.0.0.1:3000/state?token=secret');
+      const socket = opened[0];
+      socket.emit('open');
+      socket.emit('message', { data: '{"note":60}' });
+      assert.deepEqual(read(), { note: 60 });
+      assert.ok(logs.every((item) => !String(
+        /** @type {{message?: string}} */ (item).message || '').includes('token=secret')),
+      'WebSocket lifecycle logs omit query strings');
+      registry.closeAll();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      assert.equal(opened.length, 1, 'closing a socket never schedules a reconnect');
+      assert.equal(/** @type {{connections: number}} */ (registry.status()).connections, 0);
+      assert.deepEqual(read(), {}, 'closed socket values are cleared');
+    },
+  },
+  {
+    name: 'retainOnly normalizes literal addresses and cancels pending reconnects',
+    async fn() {
+      /** @type {FakeSocket[]} */
+      const opened = [];
+      /**
+       * @param {string} url - Normalized address.
+       * @returns {FakeSocket} Fake socket instance.
+       */
+      function WebSocketCtor(url) {
+        const socket = new FakeSocket(url);
+        opened.push(socket);
+        return socket;
+      }
+      const registry = createWebsocketRegistry({
+        enabled: true,
+        WebSocketCtor,
+        signal: (fn) => fn,
+        log: () => {},
+      });
+      const ws = /** @type {function(unknown): function(): unknown} */ (
+        /** @type {unknown} */ (registry.websocket));
+      ws('ws://127.0.0.1:3000');
+      const socket = opened[0];
+      registry.retainOnly(['ws://127.0.0.1:3000']);
+      assert.equal(socket.closed, false, 'host-only literal matches its normalized URL');
+      socket.emit('close');
+      assert.equal(/** @type {{connections: number}} */ (registry.status()).connections, 0);
+      registry.retainOnly([]);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      assert.equal(opened.length, 1, 'pending reconnect timer is cancelled by retainOnly');
+      assert.equal(/** @type {{connections: number}} */ (registry.status()).connections, 0);
     },
   },
 ];

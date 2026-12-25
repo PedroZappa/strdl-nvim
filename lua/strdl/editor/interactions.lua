@@ -175,6 +175,10 @@ local function lsp_lines(bufnr, row, col, done)
       local converted_ok, converted = pcall(vim.lsp.util.convert_input_to_markdown_lines, result.contents)
       if converted_ok and type(converted) == 'table' then
         lines = trim_empty_lines(converted)
+      else
+        local detail = converted_ok and 'unsupported hover contents' or tostring(converted)
+        vim.notify('strdl.nvim: LSP hover conversion failed: ' .. detail,
+          vim.log.levels.WARN, { title = 'strdl.nvim' })
       end
     end
     done(lines)

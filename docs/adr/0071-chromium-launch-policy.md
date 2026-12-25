@@ -30,8 +30,10 @@ misconfigure it silently.
   Both `--flag` and
   `--flag=value` forms are checked. Other flags remain allowed.
 - Restrict operator `runtime.engine.url` (and `createBrowser({ url })`) to
-  `http://127.0.0.1...` or `http://localhost...` with no credentials; the
-  bundled local loopback page remains the default.
+  `http://127.0.0.1...` or `http://localhost...` with no credentials and a
+  valid port; the bundled local loopback page remains the default. An
+  operator-supplied loopback URL is trusted, including any redirect target it
+  serves.
 - Keep `runtime.engine.cdp_port = 0` as a reserved inert key under
   `config_version = 1` (ADR-0024 deprecation policy) and reject any nonzero
   value with a message naming ADR-0008 and R-126. No CDP TCP listener is opened.

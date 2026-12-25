@@ -36,7 +36,7 @@ requested; audible patterns still require explicit audio consent.
 | `13`–`15` | [Samples](https://strudel.cc/learn/samples/) |
 | `16`–`21` | [`docs/VISUAL_MATRIX.md`](../docs/VISUAL_MATRIX.md) |
 | `22` | [`examples/visual-demo.strudel`](../examples/visual-demo.strudel) |
-| `23`–`30` | [Strudel Hydra docs](https://strudel.cc/learn/hydra/), [Hydra official API](https://hydra.ojack.xyz/api), [Hydra video-synth basics](https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/src), [Hydra getting started](https://hydra.ojack.xyz/docs/docs/learning/getting-started), and `hydra-synth@1.4.0` GLSL function defaults (vendored) |
+| `23`–`30` | [Strudel Hydra docs](https://strudel.cc/learn/hydra/), [Hydra official API](https://hydra.ojack.xyz/api), [Hydra video-synth basics](https://hydra.ojack.xyz/docs/docs/learning/video-synth-basics/src), [Hydra getting started](https://hydra.ojack.xyz/docs/docs/learning/getting-started), and `hydra-synth@1.4.0` GLSL function defaults (compiled into vendored `dist/hydra-synth.js`) |
 
 The `13` and `14` entries load official sample maps from URLs. They are tagged
 `network` and their descriptions say so: evaluating those patterns needs

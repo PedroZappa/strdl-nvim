@@ -39,8 +39,12 @@ end
 ---@return nil
 ---@private
 local function notify_error(err)
-  if err and err.message then
-    notify.safe(err.message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+  if not err then
+    return
+  end
+  local message = (type(err) == 'table' and (err.message or err.code)) or tostring(err)
+  if message ~= '' then
+    notify.safe(message, vim.log.levels.WARN, { title = 'strdl.nvim' })
   end
 end
 
@@ -302,37 +306,37 @@ function M.setup(api)
   --- Stop the scheduler.
   ---@note Proxies `api.stop()` with no arguments.
   define('StrdlStop', function()
-    api.stop()
+    api.stop(notify_error)
   end, { nargs = 0, desc = 'Stop the scheduler' })
 
   --- Pause while preserving phase where possible.
-  ---@note Proxies `api.pause()` with no arguments.
+  ---@note Proxies `api.pause()` and notifies control failures.
   define('StrdlPause', function()
-    api.pause()
+    api.pause(notify_error)
   end, { nargs = 0, desc = 'Pause while preserving phase where possible' })
 
   --- Clear named patterns and transforms.
-  ---@note Proxies `api.hush()` with no arguments.
+  ---@note Proxies `api.hush()` and notifies control failures.
   define('StrdlHush', function()
-    api.hush()
+    api.hush(notify_error)
   end, { nargs = 0, desc = 'Clear named patterns and transforms' })
 
   --- Stop, hush and mute immediately.
-  ---@note Proxies `api.panic()` with no arguments.
+  ---@note Proxies `api.panic()` and notifies control failures.
   define('StrdlPanic', function()
-    api.panic()
+    api.panic(notify_error)
   end, { nargs = 0, desc = 'Stop, hush, and mute immediately' })
 
   --- Set the tempo in beats per minute.
-  ---@note Proxies `api.tempo(args.args)`; invalid values are notified by the API.
+  ---@note Proxies `api.tempo(args.args)` and notifies control failures.
   define('StrdlTempo', function(args)
-    api.tempo(args.args)
+    api.tempo(args.args, notify_error)
   end, { nargs = 1, desc = 'Set tempo in BPM' })
 
   --- Toggle the editor-side mute flag.
-  ---@note Proxies `api.mute(nil)`; a nil state toggles.
+  ---@note Proxies `api.mute(nil)` and notifies control failures; nil toggles.
   define('StrdlMute', function()
-    api.mute(nil)
+    api.mute(nil, notify_error)
   end, { nargs = 0, desc = 'Toggle mute' })
 
   --- Restart the Strudel language server.
@@ -356,25 +360,25 @@ function M.setup(api)
   --- Start the hidden runtime without audio.
   ---@note Proxies `api.start()` with no arguments.
   define('StrdlStart', function()
-    api.start()
+    api.start(notify_error)
   end, { nargs = 0, desc = 'Start the hidden strdl runtime without audio' })
 
   --- Stop and clean up the runtime.
   ---@note Proxies `api.quit()` with no arguments.
   define('StrdlQuit', function()
-    api.quit()
+    api.quit(notify_error)
   end, { nargs = 0, desc = 'Stop and clean up the strdl runtime' })
 
   --- Attach the runtime transport.
   ---@note Proxies `api.connect()` with no arguments.
   define('StrdlConnect', function()
-    api.connect()
+    api.connect(notify_error)
   end, { nargs = 0, desc = 'Attach the strdl runtime transport' })
 
   --- Detach the runtime transport without killing the helper.
   ---@note Proxies `api.disconnect()` with no arguments.
   define('StrdlDisconnect', function()
-    api.disconnect()
+    api.disconnect(notify_error)
   end, { nargs = 0, desc = 'Detach the strdl runtime transport' })
 
   --- Grant hidden-page microphone-capture consent for device enumeration.
@@ -523,7 +527,7 @@ function M.setup(api)
       api.set_visual_source({
         source = 'hydra',
         presentation = parts[2] == 'background' and 'background' or 'inline',
-      })
+      }, notify_error)
     else
       api.toggle_visual()
     end

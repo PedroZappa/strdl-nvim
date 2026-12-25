@@ -59,7 +59,7 @@ Tree-sitter APIs.
 Locked decisions: `strdl.nvim`; Lua module `strdl`; commands `:Strdl*` with
 health at `:checkhealth strdl` (`:StrdlHealth` is an alias); filetype `strudel`
 for `.strudel` /`.strdl`; Neovim 0.11+ built-in `vim.lsp` with no mandatory
-`nvim-lspconfig`; published `strudel-lsp-server@1.7.0` over stdio with only
+`nvim-lspconfig`; published `strudel-lsp-server@1.8.0` over stdio with only
 `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and
 `strudelLsp.inlayHints.enabled`; Tree-sitter ABI 15 with parser pin
 `tree-sitter-strudel@2.2.1`, language `strudel`, scope `source.strdl`, and only
@@ -185,7 +185,7 @@ later/optional.
 | --- | --- | --- | --- |
 | F-01 | Filetype and buffer setup | P0 | Detect `.strudel` / `.strdl`, set options, start Tree-sitter and LSP. |
 | F-02 | Tree-sitter highlighting and structure | P0 | Register the ABI 15 parser, load official queries, folds, incremental selection. |
-| F-03 | LSP lifecycle | P0 | Launch `strudel-lsp-server@1.7.0` over stdio, attach per root, sync settings. |
+| F-03 | LSP lifecycle | P0 | Launch `strudel-lsp-server@1.8.0` over stdio, attach per root, sync settings. |
 | F-04 | Completion, hover, signature help | P0 | Surface LSP features with live-coding-friendly mappings. |
 | F-05 | Diagnostics UX | P0 | Conservative, non-blocking diagnostics with mute/toggle controls. |
 | F-06 | Headless runtime engine | P0 | Start a hidden Chromium-backed Strudel engine through a local Node helper. |
@@ -226,7 +226,7 @@ later/optional.
 Neovim buffer (filetype=strudel)
   ├── ftplugin / autocmds ───── buffer options, keymaps, statusline
   ├── Tree-sitter ───────────── highlighting, folds, eval node range
-  ├── vim.lsp ───────────────── strudel-lsp-server@1.7.0 over stdio
+  ├── vim.lsp ───────────────── strudel-lsp-server@1.8.0 over stdio
   │     └── completion, hover, diagnostics, symbols, semantic tokens, mini notation
   ├── snippets ──────────────── Telescope extension (optional)
   │     └── vim.ui.select fallback
@@ -320,7 +320,7 @@ tests/
   CLI >= 0.25 and is opt-in via `parser.auto_install = true` or
   `require('strdl.ts').install()`; no network or compiler side effect occurs by
   default.
-- The LSP contract targets the **published `1.7.0` ** server. Its additive
+- The LSP contract targets the **published `1.8.0` ** server. Its additive
   negotiated features (pull diagnostics, semantic-token range/delta,
   signature-help range) are deliberately not depended on; client gating stays
   conservative. Formatter-backed formatting is used only through
@@ -452,7 +452,7 @@ require('strdl').setup({
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.7.0',
+    pin = '1.8.0',
     -- Plugin convention only; the server does not define root markers.
     root_markers = { 'package.json', '.git' },
     settings = {
@@ -464,7 +464,11 @@ require('strdl').setup({
         inlayHints = { enabled = false },
       },
     },
-    completion = { autotrigger = true },
+    completion = {
+      autotrigger = true,
+      identifier_trigger = true, -- built-in omnifunc on identifier prefixes
+      widget_options = true, -- option-key completion inside widget { ... }
+    },
     semantic_tokens = true,
     folding = 'treesitter',
   },
@@ -535,8 +539,10 @@ require('strdl').setup({
   },
 
   visual = {
-    enable = false,
-    slider = { enable = true, mouse = false }, -- live extmarks; opt-in mouse drag -- :StrdlVisual on enables inline frames; eval is audio-only while off
+    enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
+    slider = { enable = true, mouse = false }, -- live extmarks; opt-in mouse drag
+    -- Readability aids for opt-in full-window background visuals (ADR-0080).
+    background = { scrim = true, high_contrast = true },
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
     -- Editor decoration for the currently sounding mini-notation token.
@@ -772,7 +778,7 @@ for onboarding, not enabled by default.
 
 ### 9.2 LSP integration
 
-- Launch `strudel-lsp-server@1.7.0` over **stdio only**; there is no packaged
+- Launch `strudel-lsp-server@1.8.0` over **stdio only**; there is no packaged
   TCP mode.
 - Health check requires Node `^24 || ^26` and npm `>=11 <12`.
 - Resolve one client per plugin-chosen root; the server does not define root
@@ -1292,7 +1298,7 @@ its field contract is owned by
   `^24 || ^26` and npm `>=11 <12`, Node 24 is the CI baseline, and Node 26 is
   accepted/opt-in. Health reports detected versions rather than enforcing the
   range itself.
-- `strudel-lsp-server@1.7.0` executable path and version, and LSP attach status
+- `strudel-lsp-server@1.8.0` executable path and version, and LSP attach status
   for the current buffer.
 - Config schema version (`config_version = 1`), protocol version (`strdl/1`),
   helper release, bundled `@strudel` package versions from the lockfile,
@@ -1349,7 +1355,7 @@ its field contract is owned by
 - Fragment-composition tests proving declarations are included, `$:` labels are
   preserved, and no duplicate declarations are emitted.
 - A first-release contract spec pins `config_version = 1`, protocol `strdl/1`,
-  Tree-sitter ABI 15 / parser `2.2.1`, LSP `1.7.0`, Node 24 release notes, and
+  Tree-sitter ABI 15 / parser `2.2.1`, LSP `1.8.0`, Node 24 release notes, and
   the required gate's exclusion of opt-in integrations.
 - Opt-in real LSP, Telescope, ABI, and hidden-engine scripts are documented in
   `docs/TEST_PLAN.md` and never called by `tests/run.sh`.
@@ -1420,7 +1426,7 @@ opt-in external I/O, and no grammar or parser vendoring.
 - **Fragment semantics:** partial eval is not native to Strudel; declarations
   and `$:` labels must be composed carefully. Prefer whole-buffer fallback when
   uncertain.
-- **LSP version drift:** the published `1.7.0` server includes additive
+- **LSP version drift:** the published `1.8.0` server includes additive
   negotiated features; the plugin keeps conservative capability gating so editor
   behavior does not depend on them (ADR-0022).
 - **Parser ABI:** ABI 15 requires a modern Neovim/Tree-sitter runtime; do not

@@ -19,6 +19,7 @@ local noop = require('strdl.runtime.noop')
 local events = require('strdl.events')
 local log = require('strdl.log')
 local perf = require('strdl.perf')
+local notify = require('strdl.notify')
 
 --- Re-exported runtime subsystems so one `require` reaches every backend.
 M.protocol = protocol
@@ -457,7 +458,12 @@ function Session:schedule_reconnect(reason)
     end
     fired = true
     self.reconnect_timer = nil
-    self:attempt_reconnect(reason, attempt)
+    local ok, err = pcall(self.attempt_reconnect, self, reason, attempt)
+    if not ok then
+      self.reconnecting = false
+      self:log('error', 'reconnect attempt failed: ' .. tostring(err),
+        { reason = reason, attempt = attempt })
+    end
   end, delay)
   if not fired and timer ~= nil then
     self.reconnect_timer = timer
@@ -642,6 +648,11 @@ function Session:control(method, args, callback, options)
       called = true
       if current_entry.barrier then
         self.control_barrier = math.max(0, self.control_barrier - 1)
+      end
+      if err then
+        self:log('error', 'runtime control failed: '
+          .. tostring((type(err) == 'table' and (err.message or err.code)) or err),
+          { method = current_entry.method, code = (type(err) == 'table' and err.code) or nil })
       end
       local ok, handler_err = pcall(current_entry.callback, err, result)
       if not ok then
@@ -849,7 +860,10 @@ function Session:cancel_eval(reason, bufnr)
     if not self.eval_current.notified then
       self.eval_current.notified = true
       cancelled = true
-      self.eval_current.callback(err, nil)
+      local ok, cb_err = pcall(self.eval_current.callback, err, nil)
+      if not ok then
+        self:log('error', 'evaluation cancellation callback failed: ' .. tostring(cb_err))
+      end
     end
     self.eval_current = nil
   end
@@ -858,7 +872,10 @@ function Session:cancel_eval(reason, bufnr)
     if not self.pending_eval.notified then
       self.pending_eval.notified = true
       cancelled = true
-      self.pending_eval.callback(err, nil)
+      local ok, cb_err = pcall(self.pending_eval.callback, err, nil)
+      if not ok then
+        self:log('error', 'pending evaluation cancellation callback failed: ' .. tostring(cb_err))
+      end
     end
     self.pending_eval = nil
   end
@@ -1109,9 +1126,15 @@ function Session:prompt_for_autoplay(callback)
     local waiters = self.consent_prompt_waiters
     self.consent_prompt_waiters = {}
     for _, waiter in ipairs(waiters) do
-      waiter(err, granted)
+      local ok, waiter_err = pcall(waiter, err, granted)
+      if not ok then
+        self:log('error', 'consent prompt waiter failed: ' .. tostring(waiter_err))
+      end
     end
-    callback(err, granted)
+    local ok, cb_err = pcall(callback, err, granted)
+    if not ok then
+      self:log('error', 'consent prompt callback failed: ' .. tostring(cb_err))
+    end
   end
 
   local ok, prompt_err = pcall(self.autoplay_prompt, function(granted)
@@ -1232,7 +1255,7 @@ function Session:evaluate(code, meta, callback)
   self.eval_current = entry
   self:transition('evaluating')
 
-  self.provider.evaluate(code, meta, function(err, result)
+  local function finish(err, result)
     if self.eval_current ~= entry then
       return
     end
@@ -1247,15 +1270,31 @@ function Session:evaluate(code, meta, callback)
       if err then
         self.last_error = err
       end
-      entry.callback(err, result)
+      local ok, cb_err = pcall(entry.callback, err, result)
+      if not ok then
+        self:log('error', 'evaluation callback failed: ' .. tostring(cb_err))
+      end
     end
 
     if self.pending_eval then
       local pending = self.pending_eval
       self.pending_eval = nil
-      self:evaluate(pending.code, pending.meta, pending.callback)
+      local ok, eval_err = pcall(self.evaluate, self, pending.code, pending.meta, pending.callback)
+      if not ok then
+        self:log('error', 'pending evaluation failed: ' .. tostring(eval_err))
+        local cb_ok, cb_err = pcall(pending.callback,
+          runtime_error('provider_error', tostring(eval_err), false), nil)
+        if not cb_ok then
+          self:log('error', 'pending evaluation callback failed: ' .. tostring(cb_err))
+        end
+      end
     end
-  end)
+  end
+
+  local ok, call_err = pcall(self.provider.evaluate, code, meta, finish)
+  if not ok then
+    finish(runtime_error('provider_error', tostring(call_err), false), nil)
+  end
 end
 
 --- Return a snapshot of this session's observable state.
@@ -1352,7 +1391,11 @@ function M.setup(options)
     callback = function()
       for _, session in pairs(sessions) do
         if session and type(session.quit) == 'function' then
-          session:quit()
+          local ok, err = pcall(session.quit, session)
+          if not ok then
+            notify.warn('strdl.nvim cleanup failed for session '
+              .. tostring(session.name) .. ': ' .. tostring(err))
+          end
         end
       end
     end,

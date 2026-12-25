@@ -31,8 +31,10 @@ All notable changes to `strdl.nvim` are recorded here. `v1.8.0` is prepared on
   an additive `slider.set` `strdl/1` control so a running set responds at query
   time without re-evaluation. `:StrdlSlider` toggles the controls;
   `visual.slider.enable = false` disables them.
-- Widget option-key completion (`lsp.completion.widget_options`, default true)
-  and a single documentation float on `(`.
+- Option-key completion (`lsp.completion.widget_options`, default true) for
+  any method with documented object parameters (visual widgets, Hydra's
+  `initHydra`, `lfo`, `env`, `print`), with comma-triggered remaining keys, a
+  seven-entry cap and a single documentation float on `(`.
 - Full-window background readability (ADR-0080): opt-in `visual.background`
   adds a translucent dark scrim and a restored high-contrast `winhighlight`
   profile above full-window visuals.
@@ -41,6 +43,9 @@ All notable changes to `strdl.nvim` are recorded here. `v1.8.0` is prepared on
 
 ### Changed
 
+- Raised the LSP pin to `strudel-lsp-server@1.8.0` (ADR-0081), an additive
+  MINOR with unchanged capability matrix, settings keys and diagnostic codes;
+  offline reference data keeps its `1.7.0` generation provenance.
 - Slider controls now refresh on text changes, resolve shared-line sliders by
   nearest cursor column, and support opt-in `visual.slider.mouse = true` mouse
   dragging without buffer edits or weaker `slider.set` validation (R-134,
@@ -52,6 +57,15 @@ All notable changes to `strdl.nvim` are recorded here. `v1.8.0` is prepared on
   `min`/`max`, `color`) with persistent canvas history, and full-window
   `fscope` honors `smear`; remaining option no-ops are documented exactly
   (R-131, ADR-0073).
+- Sidebar Settings is compact and deduplicated: redundant browser-editor
+  placeholders and mirrored editable keys are gone, Editable Settings values
+  align in one column, and every sidebar hover/detail float clears the custom
+  relative-number `statuscolumn`. Section headers and document titles now link
+  to `Statement` instead of `Title`/`Directory`, keeping them distinct from
+  `Identifier`-linked setting and console keys in themes that share colours.
+- Fixed a save-eval Lua callback error when evaluation failed: the warning
+  helper shadowed the `strdl.notify` module, so `notify.warn` indexed a
+  function. Eval warnings now use a distinct local helper.
 
 ### Security
 
@@ -68,6 +82,19 @@ All notable changes to `strdl.nvim` are recorded here. `v1.8.0` is prepared on
   (`make extmarks-wizard`).
 - Full-window backgrounds use the window's screen origin instead of the first
   text cell after the gutter, so visuals and scrim stay inside the code window.
+- Silent-error remediation: user commands, keymaps, save/auto eval, protocol
+  callbacks, option-schema/preview/decoration/slider/sidebar failures, and
+  hidden-page/helper startup, visual, MIDI, OSC and status failures now emit
+  titled non-modal notices, rate-limited `StrdlLog` warnings, or protocol
+  errors; benign cleanup and null-available probes remain best-effort.
+- Pre-release audit fixes: `:StrdlEnableAudioCapture` now sends the boolean
+  `grant` required by the helper; `audio_device_name` is withheld until capture
+  consent so playback consent cannot trigger upstream `getUserMedia`;
+  WebSocket teardown no longer schedules reconnects and normalizes addresses
+  before reuse checks; soundfonts are served same-origin under `/soundfonts/`
+  with pre-read size checks; `print()` emissions are capped; loopback URL
+  validation matches the helper policy; and typing `method(` suppresses late
+  duplicate completion documentation beside signature help.
 
 ## [1.7.0] - 2026-12-23
 

@@ -18,6 +18,7 @@ local mini = require('strdl.mini')
 local ui = require('strdl.ui')
 local events = require('strdl.events')
 local perf = require('strdl.perf')
+local notify = require('strdl.notify')
 
 local AUTOGROUP = 'strdl_eval_auto'
 local SCOPES = {
@@ -104,7 +105,7 @@ end
 ---@return nil
 ---@note Emits a `vim.notify` warning titled `strdl.nvim`.
 ---@private
-local function notify(message)
+local function notify_warn(message)
   vim.notify(message, vim.log.levels.WARN, { title = 'strdl.nvim' })
 end
 
@@ -963,7 +964,7 @@ function M.eval(opts, callback)
         should_hush = current_cfg.runtime.eval.should_hush.buffer == true
         range = whole_range(bufnr)
         err = nil
-        notify('Unsafe fragment composition; evaluating the whole buffer instead.')
+        notify_warn('Unsafe fragment composition; evaluating the whole buffer instead.')
         log(node_session, 'warn', 'Unsafe fragment composition; fell back to buffer', {
           kind = 'safety_refusal',
           code = fallback_reason,
@@ -975,7 +976,7 @@ function M.eval(opts, callback)
     end
 
     if err then
-      notify(err.message)
+      notify_warn(err.message)
       log(node_session, 'warn', err.message, {
         kind = 'safety_refusal',
         code = err.code,
@@ -1082,7 +1083,7 @@ function M.eval(opts, callback)
     or vim.g.strdl_autoplay_granted == true
   if autostart and not consent_granted then
     autostart = false
-    notify('Audio consent not granted; evaluated without starting a set. Use :StrdlEnableAudio for playback.')
+    notify_warn('Audio consent not granted; evaluated without starting a set. Use :StrdlEnableAudio for playback.')
     log(node_session, 'info', 'Evaluated in refresh-only mode without audio consent', {
       kind = 'autostart_downgraded',
       reason = 'autoplay_consent_required',
@@ -1091,7 +1092,7 @@ function M.eval(opts, callback)
   if opts.auto_eval then
     autostart = false
     if current_cfg.runtime.eval.auto_eval_mode == 'refresh_only' then
-      notify('Auto-eval refresh_only skipped starting a set.')
+      notify_warn('Auto-eval refresh_only skipped starting a set.')
     end
     log(node_session, 'info', 'Auto-eval cannot start a set', {
       kind = 'auto_eval_skip',
@@ -1157,6 +1158,40 @@ end
 
 -- A save-triggered eval refreshes the sidebar the same way pressing R does,
 -- after the run has been recorded. Defer out of fast helper-event contexts.
+local AUTO_ERROR_COOLDOWN_MS = 10000
+local auto_error_state = { code = nil, at = 0 }
+
+--- Report an evaluation error from a save or auto-eval autocmd.
+---
+--- Benign latest-wins cancellation and supersession are ignored. Auto-eval
+--- errors are throttled per code to avoid a notice on every edit.
+---@param err table|string|nil Evaluation error.
+---@param auto boolean True for debounced auto-eval, false for save-eval.
+---@return nil Nothing; an actionable error emits a non-modal warning.
+---@private
+local function report_eval_error(err, auto)
+  if not err then
+    return
+  end
+  local code = type(err) == 'table' and err.code or nil
+  if code == 'eval_cancelled' or code == 'eval_superseded' then
+    return
+  end
+  if auto then
+    local now = (vim.uv and vim.uv.hrtime and vim.uv.hrtime()
+      or os.clock() * 1000000000) / 1000000
+    if code ~= nil and code == auto_error_state.code
+      and now - auto_error_state.at < AUTO_ERROR_COOLDOWN_MS then
+      return
+    end
+    auto_error_state = { code = code, at = now }
+  end
+  local message = (type(err) == 'table' and (err.message or code)) or tostring(err)
+  if message ~= '' then
+    notify.warn(message)
+  end
+end
+
 --- Refresh the sidebar after a save-triggered evaluation.
 --
 -- Resolves `strdl.sidebar` lazily and defers to the main loop when invoked from
@@ -1205,7 +1240,9 @@ local function ensure_autocmds()
       auto_timer = vim.fn.timer_start(delay, function()
         auto_timer = nil
         if auto_eval_enabled and vim.api.nvim_buf_is_valid(args.buf) then
-          M.eval({ scope = 'auto', bufnr = args.buf, auto_eval = true })
+          M.eval({ scope = 'auto', bufnr = args.buf, auto_eval = true }, function(err)
+            report_eval_error(err, true)
+          end)
         end
       end)
     end,
@@ -1224,7 +1261,11 @@ local function ensure_autocmds()
       end
       -- A save-triggered eval is a manual-style eval: it honours consent and
       -- runtime.eval.autostart so playback can actually update on save.
-      M.eval({ scope = 'buffer', bufnr = args.buf }, refresh_sidebar_after_eval)
+      M.eval({ scope = 'buffer', bufnr = args.buf }, function(err, result)
+        report_eval_error(err, false)
+        refresh_sidebar_after_eval()
+        return result
+      end)
     end,
     desc = 'strdl.nvim evaluate the buffer after a Strudel file is saved',
   })

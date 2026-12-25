@@ -22,7 +22,7 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
 - **Editing** — filetype `strudel` for `.strudel` / `.strdl`, ABI 15 Tree-sitter
   highlighting with the official queries, folds, and incremental selection.
 - **Language server** — the published
-  [`strudel-lsp-server@1.7.0`](https://github.com/PedroZappa/strudel-lsp-server)
+  [`strudel-lsp-server@1.8.0`](https://github.com/PedroZappa/strudel-lsp-server)
   over stdio through built-in `vim.lsp` (no mandatory `nvim-lspconfig`):
   completion, hover, signature help, conservative diagnostics, navigation,
   refactors, semantic tokens, completion-on-typing, and mini-notation
@@ -50,7 +50,15 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
 - **Live sliders** — `slider(value, min, max, step)` renders an inline
   virtual-text bar in your buffer without mutating it; `<Left>`/`<Right>` on the
   slider line push live values to the hidden engine so a playing set responds
-  without re-evaluation (ADR-0070). `:StrdlSlider` toggles the controls.
+  without re-evaluation (ADR-0070). `:StrdlSlider` toggles the controls; opt-in
+  `visual.slider.mouse = true` enables dragging.
+- **Completion and readability** — built-in identifier completion, widget
+  option-key suggestions inside `{ ... }`, and opt-in `visual.background` scrim
+  and high-contrast profile for full-window backgrounds (ADR-0079, ADR-0080).
+- **Explicit opt-in engine surfaces** — `runtime.network.websocket` for bounded
+  `websocket(addr)` signals (ADR-0076), user-supplied loopback soundfonts
+  (runtime.engine.soundfonts), and `:StrdlEnableAudioCapture` for explicit
+  per-session audio device enumeration (ADR-0072); all default off.
 - **Sidebar and offline reference** — a six-tab `strdl://sidebar`
   (`patterns`, `sounds`, `reference`, `console`, `settings`, `export`) with a
   trusted workspace tree, local git and diagnostic markers, sound and map
@@ -77,7 +85,7 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
 | --- | --- |
 | Neovim | 0.11+ with built-in `vim.lsp` |
 | Tree-sitter runtime | ABI 15 |
-| LSP server | `strudel-lsp-server@1.7.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
+| LSP server | `strudel-lsp-server@1.8.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
 | Parser | `tree-sitter-strudel@2.2.1` (language `strudel`, scope `source.strdl`); `:StrdlBootstrap` also needs the `tree-sitter` CLI `>= 0.25` and `tar` |
 | Runtime/visuals (optional) | Local Node helper and headless CDP-capable Chromium on `PATH` (or `runtime.engine.chromium`); inline visuals need Neovim 0.13+ `vim.ui.img` and a Kitty-protocol terminal (Ghostty + tmux verified; in tmux `allow-passthrough on` is required); no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
@@ -117,7 +125,7 @@ Manually: clone onto `runtimepath` and call
 
 **One-step setup:** run `:StrdlBootstrap` once in Neovim. It asks for
 confirmation (showing every command and target) and installs whatever is
-missing: `strudel-lsp-server@1.7.0` into `stdpath('data')/strdl/npm`,
+missing: `strudel-lsp-server@1.8.0` into `stdpath('data')/strdl/npm`,
 `tree-sitter-strudel@2.2.1`, and the hidden-runtime helper dependencies
 (`playwright-core@1.65.1`) into `runtime-helper/node_modules`. The `build` /
 `run` recipe above pre-installs helper dependencies at package-manager time, so
@@ -170,7 +178,7 @@ exhaustive reference.
 | `s("bd")` is silent, synth patterns work | Sample maps load over the network; check connectivity to `raw.githubusercontent.com` and look for `sample_maps_network` / `sample_map_unavailable` in `:StrdlLogs`. Set `runtime.network.sample_maps = false` for offline use (synth sounds still work) |
 | No inline image but audio works | Check `:StrdlVisual on`, `vim.ui.img` (Neovim 0.13+), Kitty graphics, and tmux `allow-passthrough on`; see `:checkhealth strdl` and [`:help strdl-visual`](doc/strdl.txt) |
 | Helper or Chromium missing | Run `:StrdlBootstrap` (or helper-only `:StrdlInstallRuntime`), make Chromium available on `PATH` or set `runtime.engine.chromium`, then re-run `:checkhealth strdl` |
-| LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.7.0` / `2.2.1`. Avoid hardcoding older `lsp.pin` / `parser.pin` values in your config — omit them to use the current pins |
+| LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.8.0` / `2.2.1`. Avoid hardcoding older `lsp.pin` / `parser.pin` values in your config — omit them to use the current pins |
 | Completion does not trigger while typing | Built-in identifier completion triggers on prefixes of 2+ chars (`lsp.completion.identifier_trigger = true` by default); `<C-x><C-o>` invokes omnifunc manually, `<C-s>` signature help; check `:checkhealth strdl` for competing engines or an overridden `omnifunc` |
 | False `syntax-error` / `unknown-global` on valid code | Known `tree-sitter-strdl@2.2.1` and LSP catalog gaps (R-117): curated defaults downgrade catalog noise to hints and filter exact parser-gap tokens; silence further via `lsp.settings.strudelLsp.diagnostics.severity` or `:StrdlDiagnostics mute` |
 

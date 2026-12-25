@@ -36,7 +36,7 @@ test.run('first-release compatibility pins are stable', function()
   test.eq(config.PROTOCOL_VERSION, 'strdl/1', 'helper protocol version')
   test.eq(defaults.parser.abi, 15, 'Tree-sitter ABI pin')
   test.eq(defaults.parser.pin, '2.2.1', 'parser version pin')
-  test.eq(defaults.lsp.pin, '1.7.0', 'language server pin')
+  test.eq(defaults.lsp.pin, '1.8.0', 'language server pin')
   test.eq(defaults.runtime.provider, 'headless', 'default runtime provider')
   test.eq(defaults.runtime.engine.autoplay_gesture, false, 'autoplay consent default')
   test.eq(defaults.runtime.eval.auto_eval_mode, 'refresh_only', 'auto-eval default')
@@ -70,7 +70,7 @@ test.run('release notes record the same pins', function()
   local text = read(root .. '/docs/RELEASE.md')
   for _, token in ipairs({
     'Neovim 0.11+', 'ABI 15', 'tree-sitter-strudel@2.2.1',
-    'strudel-lsp-server@1.7.0', 'Node 24', 'config_version = 1',
+    'strudel-lsp-server@1.8.0', 'Node 24', 'config_version = 1',
     'strdl/1', 'No telemetry',
   }) do
     test.ok(text:find(token, 1, true) ~= nil, 'RELEASE.md records ' .. token)
@@ -211,8 +211,8 @@ test.run('docs point to the roadmap and avoid stale status wording', function()
   local release = read(root .. '/docs/RELEASE.md')
   test.ok(release:find('Compatibility matrix', 1, true) ~= nil, 'release notes define a compatibility matrix')
   test.ok(release:find('Do not tag `v1.0.0`', 1, true) ~= nil, 'release notes link the v1.0.0 gate')
-  test.ok(release:find('installed `1.5.0`', 1, true) ~= nil,
-    'release notes record the verified installed-server run at the current pin')
+  test.ok(release:find('current pins are `1.8.0`', 1, true) ~= nil,
+    'release notes state the current server pin without stale wording')
   for _, path in ipairs({ 'README.md', 'docs/RELEASE.md', 'docs/PLUGIN_SKELETON.md', 'doc/strdl.txt' }) do
     local text = read(root .. '/' .. path)
     test.eq(text:find('implemented stub', 1, true), nil, path .. ' has no implemented-stub wording')

@@ -44,7 +44,8 @@ _INFO    = [$(BLU)INFO$(D)]
 .PHONY: help test test-layer syntax shell-check md-width-check check verify health perf-advisory perf-scale \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
-	hydra-visual-manual mcp-manual label-eval-manual completion-wizard full-window-wizard extmarks-wizard \
+	hydra-visual-manual mcp-manual label-eval-manual completion-wizard completion-doc-wizard \
+	full-window-wizard extmarks-wizard \
 	slider-wizard browser-policy-wizard \
 	multi-call-wizard chord-audio-parity pianoroll-parity \
 	pitchwheel-parity real-scaffold scaffold-wizard source-highlight-wizard \
@@ -181,6 +182,7 @@ hydra-visual-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(AR
 mcp-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 label-eval-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 completion-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+completion-doc-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 full-window-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 slider-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 browser-policy-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)

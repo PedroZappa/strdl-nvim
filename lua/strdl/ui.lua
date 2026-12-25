@@ -17,6 +17,7 @@ local EVAL_NS = vim.api.nvim_create_namespace('strdl_eval')
 
 --- Active evaluation-mark timers keyed by buffer number.
 local mark_timers = {}
+local perf_snapshot_warned = false
 
 --- Resolve the effective configuration table.
 ---@return table The active configuration or plugin defaults.
@@ -108,7 +109,13 @@ function M.statusline(opts)
   local snapshot = opts.perf_snapshot
   if snapshot == nil then
     local ok, value = pcall(perf.snapshot, {})
-    snapshot = ok and value or nil
+    if ok then
+      snapshot = value
+    elseif not perf_snapshot_warned then
+      perf_snapshot_warned = true
+      vim.notify('strdl.nvim: perf snapshot failed: ' .. tostring(value),
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+    end
   end
   if type(snapshot) == 'table' then
     local counters = snapshot.counters or {}

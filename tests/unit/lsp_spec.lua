@@ -807,19 +807,90 @@ test.run('one doc on call paren and widget option suggestions inside options blo
     stub(vim.api, 'nvim_feedkeys', function() end)
     lsp.on_attach({ id = 989, supports_method = function() return true end }, bufnr)
 
-    vim.api.nvim_win_set_cursor(0, { 1, 16 })
     vim.cmd('startinsert')
+    vim.api.nvim_win_set_cursor(0, { 1, 16 })
     vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
     test.eq(closed, 1, 'opening a call closes the duplicate completion popup')
     test.eq(#completed, 0, 'no option suggestions offered outside an options block')
 
     stub(vim.fn, 'pumvisible', function() return 0 end)
     vim.cmd('stopinsert')
-    vim.api.nvim_win_set_cursor(0, { 2, 25 })
     vim.cmd('startinsert')
+    vim.api.nvim_win_set_cursor(0, { 2, 25 })
     vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
     test.eq(#completed, 1, 'options block opens widget option suggestions')
     test.ok(#completed[1].items > 0, 'widget option items are non-empty')
+    vim.cmd('stopinsert')
+  end)
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+  config.set('lsp.completion.widget_options', true)
+  config.set('lsp.completion.identifier_trigger', true)
+end)
+
+test.run('late completion docs after call paren are closed on deferred checks', function()
+  config.set('lsp.completion.identifier_trigger', true)
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  vim.bo[bufnr].filetype = 'strudel'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'note("c4").gain(' })
+  local closed, visible = 0, 1
+  protect(function(stub)
+    stub(vim.lsp.completion, 'enable', function() end)
+    stub(vim.fn, 'pumvisible', function() return visible end)
+    stub(vim.fn, 'complete', function()
+      closed = closed + 1
+      visible = 0
+      return 0
+    end)
+    stub(vim.api, 'nvim_feedkeys', function() end)
+    lsp.on_attach({ id = 990, supports_method = function() return true end }, bufnr)
+
+    vim.cmd('startinsert')
+    vim.api.nvim_win_set_cursor(0, { 1, 16 })
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    test.eq(closed, 1, 'opening a call closes the immediate completion popup')
+    visible = 1
+    vim.wait(260, function() return closed >= 2 end)
+    test.ok(closed >= 2, 'a late completion response after the call paren is closed')
+    test.eq(visible, 0, 'only one documentation window remains')
+    visible = 0
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    test.ok(closed >= 3, 'a lingering doc popup closes even when pumvisible is 0')
+    vim.cmd('stopinsert')
+  end)
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+  config.set('lsp.completion.identifier_trigger', true)
+end)
+
+test.run('comma retriggers remaining widget options despite an open popup', function()
+  config.set('lsp.completion.identifier_trigger', true)
+  config.set('lsp.completion.widget_options', true)
+  local line = 'note("c4").pianoroll({ labels: 1,'
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  vim.bo[bufnr].filetype = 'strudel'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { line })
+  local completed = {}
+  protect(function(stub)
+    stub(vim.lsp.completion, 'enable', function() end)
+    stub(vim.fn, 'pumvisible', function() return 1 end)
+    stub(vim.fn, 'complete', function(startcol, items)
+      if #items > 0 then completed[#completed + 1] = { startcol = startcol, items = items } end
+      return 0
+    end)
+    stub(vim.api, 'nvim_feedkeys', function() end)
+    lsp.on_attach({ id = 991, supports_method = function() return true end }, bufnr)
+
+    vim.cmd('startinsert')
+    vim.api.nvim_win_set_cursor(0, { 1, #line })
+    vim.api.nvim_exec_autocmds('TextChangedI', { buffer = bufnr })
+    test.eq(#completed, 1, 'comma reopens widget option completion with pum visible')
+    test.eq(completed[1].startcol, #line + 1, 'replacement inserts after the comma')
+    local labels = vim.tbl_map(function(item)
+      return (item.word:gsub(':$', ''))
+    end, completed[1].items)
+    test.ok(not vim.tbl_contains(labels, 'labels'), 'used option key is excluded')
+    test.ok(vim.tbl_contains(labels, 'cycles'), 'remaining option key is offered')
     vim.cmd('stopinsert')
   end)
   vim.api.nvim_buf_delete(bufnr, { force = true })

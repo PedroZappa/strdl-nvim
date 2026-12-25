@@ -168,7 +168,7 @@ test.run('confirmation text uses the injected plan', function()
     callback('Cancel')
   end)
   local plan = fake_plan()
-  plan.lsp.cmd = { 'npm', 'install', '--prefix', '/custom/prefix', 'strudel-lsp-server@1.7.0' }
+  plan.lsp.cmd = { 'npm', 'install', '--prefix', '/custom/prefix', 'strudel-lsp-server@1.8.0' }
   bootstrap.run({ plan = plan })
   vim.ui.select = original_select
   test.ok(prompt ~= nil and prompt:find('/custom/prefix', 1, true) ~= nil,

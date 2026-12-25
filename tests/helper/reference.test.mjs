@@ -273,9 +273,9 @@ export default [
     },
   },
   {
-    name: 'widget option schema matches the curated reference entries',
+    name: 'option-key schema covers curated widgets and documented option params',
     async fn() {
-      /** @type {{version: number, entries: Record<string, {label: string}[]>}} */
+      /** @type {{version: number, source: string, entries: Record<string, {label: string}[]>}} */
       const schema = JSON.parse(await readFile(WIDGET_OPTIONS, 'utf8'));
       const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
       assert.equal(schema.version, 1, 'widget option schema version');
@@ -291,6 +291,18 @@ export default [
         assert.deepEqual(schema.entries[bare], schema.entries[name],
           `${name} and ${bare} share one option schema`);
       }
+      for (const [name, expected] of Object.entries({
+        initHydra: ['detectAudio', 'feedStrudel', 'src', 'contextType',
+          'pixelRatio', 'pixelated'],
+        lfo: ['control', 'subControl', 'rate', 'sync', 'depth', 'depthabs',
+          'dcoffset'],
+        print: ['width', 'height', 'maxLines', 'round', 'padding'],
+      })) {
+        assert.deepEqual((schema.entries[name] || []).map((item) => item.label),
+          expected, `${name} option keys come from its documented params`);
+      }
+      assert.ok(schema.source.includes('reference.json'),
+        'schema records both curated widget and reference provenance');
     },
   },
 ];

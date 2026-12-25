@@ -1573,6 +1573,7 @@ local function sync_footer()
     state.footer_win = vim.api.nvim_open_win(state.footer_buf, false, floater)
     vim.wo[state.footer_win].number = false
     vim.wo[state.footer_win].relativenumber = false
+    vim.wo[state.footer_win].statuscolumn = ''
     vim.wo[state.footer_win].signcolumn = 'no'
     vim.wo[state.footer_win].cursorline = false
     vim.wo[state.footer_win].cursorcolumn = false
@@ -1627,6 +1628,7 @@ local function sync_header()
     state.header_win = vim.api.nvim_open_win(state.bufnr, false, floater)
     vim.wo[state.header_win].number = false
     vim.wo[state.header_win].relativenumber = false
+    vim.wo[state.header_win].statuscolumn = ''
     vim.wo[state.header_win].signcolumn = 'no'
     vim.wo[state.header_win].cursorline = false
     vim.wo[state.header_win].cursorcolumn = false
@@ -2423,11 +2425,12 @@ for _, setting in ipairs(EDITABLE_SETTINGS) do
   setting.detail = SETTING_DETAIL[setting.path]
 end
 
--- Web REPL settings mirrored in the sidebar. A `path` is a live, validated,
--- session-only edit through config.set; every other row is display-only and
--- says which Neovim facility replaces the browser setting. Audio knobs reach
--- the hidden engine only on the next hello/connect (ADR-0029 packet contract).
-local REPL_GROUPS = { 'Audio', 'Editor', 'Behaviour' }
+-- Web REPL settings mirrored in the sidebar. Only actionable or uniquely
+-- informative rows are listed: browser-editor placeholders handled by Neovim
+-- and paths already offered under Editable Settings are omitted so every
+-- setting appears once. Audio knobs reach the hidden engine only on the next
+-- hello/connect (ADR-0029 packet contract).
+local REPL_GROUPS = { 'Audio', 'Behaviour' }
 local REPL_SETTINGS = {
   { group = 'Audio', label = 'Audio Output Device', path = 'runtime.audio.audio_device_name', kind = 'device',
     detail = 'Enter opens a float picker of detected system audio outputs. Choose Default to clear the override, or type a sink name the local probe missed. The value is sent on the next hello/connect, not to an already connected session.' },
@@ -2439,38 +2442,8 @@ local REPL_SETTINGS = {
   { group = 'Audio', label = 'Multi Channel Orbits', path = 'runtime.audio.multi_channel_orbits', kind = 'boolean',
     detail = 'Toggles multiChannelOrbits on the next hello/connect. A connected session keeps its current value until it reconnects.' },
 
-  { group = 'Editor', label = 'Enable bracket matching', value = 'Neovim', read_only = true, advanced = true,
-    detail = 'Handled by Neovim (matchparen or your matching plugin), not by a browser editor.' },
-  { group = 'Editor', label = 'Auto close brackets', value = 'Neovim', read_only = true, advanced = true,
-    detail = 'Handled by Neovim autoindent/auto-pairs configuration, not by a browser editor.' },
-  { group = 'Editor', label = 'Display line numbers', value = 'Neovim "number"', read_only = true, advanced = true,
-    detail = 'Set the Neovim "number" option for Strudel buffers. The sidebar has its own relative-number toggle: press N or edit reference.sidebar.relative_numbers.' },
-  { group = 'Editor', label = 'Highlight active line', value = 'Neovim "cursorline"', read_only = true, advanced = true,
-    detail = 'Set the Neovim "cursorline" option. strdl does not alter it.' },
-  { group = 'Editor', label = 'Highlight events in code', path = 'visual.source_highlight.enable', kind = 'boolean', advanced = true,
-    detail = 'Toggles the current-note source highlight on Strudel code lines. This is strdl\'s equivalent of event highlighting; it does not edit the buffer.' },
-  { group = 'Editor', label = 'Enable auto-completion', path = 'lsp.completion.autotrigger', kind = 'boolean', advanced = true,
-    detail = 'Toggles built-in LSP completion auto-triggering for Strudel buffers.' },
-  { group = 'Editor', label = 'Enable tooltips on Ctrl and hover', value = 'Neovim LSP', read_only = true, advanced = true,
-    detail = 'Use K for hover and <leader>si for signature help; mappings are gated on server capabilities. The CodeMirror tooltip switch does not apply here.' },
-  { group = 'Editor', label = 'Enable line wrapping', value = 'Neovim "wrap"', read_only = true, advanced = true,
-    detail = 'Set the Neovim "wrap" option for Strudel buffers. strdl floats wrap independently.' },
-  { group = 'Editor', label = 'Enable Tab indentation', value = 'Neovim "expandtab"', read_only = true, advanced = true,
-    detail = 'Set Neovim "expandtab", "tabstop" and "shiftwidth". strdl does not change indentation options.' },
-  { group = 'Editor', label = 'Enable Multi-Cursor (Cmd/Ctrl+Click)', value = 'not available', read_only = true, advanced = true,
-    detail = 'CodeMirror multi-cursor is a browser-editor feature. Neovim has no native equivalent exposed by this plugin.' },
-
-  { group = 'Behaviour', label = 'Enable flashing on evaluation', path = 'ui.eval_marks', kind = 'boolean', advanced = true,
-    detail = 'Toggles the short-lived eval mark on the evaluated source lines. It is visual feedback only; audio consent is unaffected.' },
-  { group = 'Behaviour', label = 'Sync across Browser Tabs / Windows', value = 'per session', read_only = true, advanced = true,
-    detail = 'No browser tab state is read or written; shared-clock sync groups are a confirmed non-goal (R-122).' },
   { group = 'Behaviour', label = 'Hide action buttons', ui_field = 'repl_hide_actions', kind = 'ui', advanced = true,
     detail = 'Hides this section\'s Actions subsection. It is a sidebar-only display choice and is never persisted.' },
-  { group = 'Behaviour', label = 'Disable CSS Animations', value = 'not applicable', read_only = true, advanced = true,
-    detail = 'There is no browser CSS in Neovim. Inline frame pacing is controlled separately by visual.image.fps.' },
-  { group = 'Behaviour', label = 'Auto-start pattern on pattern change', path = 'runtime.eval.auto_eval_mode', kind = 'choice',
-    choices = { 'refresh_only', 'autostart' }, advanced = true,
-    detail = 'Enter accepts refresh_only or autostart. Auto-eval never starts a set: it can only refresh an already running one. Manual and save-triggered eval use runtime.eval.autostart with explicit consent.' },
   { group = 'Behaviour', label = 'Zen Mode', ui_field = 'repl_zen', kind = 'ui', advanced = true,
     detail = 'Shows only the Web REPL settings and the More Settings control, hiding the config overview, plugin-only settings and actions.' },
 }
@@ -2518,9 +2491,6 @@ end
 local function add_repl_setting(lines, add, setting_at, setting, key_at)
   local value = repl_value(setting)
   local line = '  ' .. setting.label .. ': ' .. value
-  if setting.read_only then
-    line = line .. ' (read-only)'
-  end
   add(line, { setting.label })
   if key_at and setting.kind == 'choice' then
     local row = #lines
@@ -2682,12 +2652,15 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
   ---@param hl string|nil Optional highlight group.
   ---@param path string|nil Configuration path for hover info.
   ---@param kind string|nil Setting kind for hover info.
+  ---@param pad_to number|nil Target column for the colon, aligning values.
   ---@private
-  local function add_pair(indent, key, value, hl, path, kind)
-    add(indent .. key .. ': ' .. tostring(value))
+  local function add_pair(indent, key, value, hl, path, kind, pad_to)
+    local key_width = pad_to and math.max(#key, pad_to - #indent) or #key
+    local pad = string.rep(' ', key_width - #key)
+    add(indent .. key .. pad .. ': ' .. tostring(value))
     key_at[#lines] = { col = #indent, len = #key, hl = hl }
     if kind == 'choice' then
-      append_mark(#lines, #indent + #key + 2, #tostring(value), 'StrdlSidebarAction')
+      append_mark(#lines, #indent + key_width + 2, #tostring(value), 'StrdlSidebarAction')
     end
     if path then
       setting_at[#lines] = {
@@ -2774,7 +2747,7 @@ local function render_settings(lines, add, section, toggle_at, setting_at, key_a
 
   section('Editable Settings (Enter to Change)')
   for _, setting in ipairs(EDITABLE_SETTINGS) do
-    add_pair('    ', setting.label, config_value(setting.path), nil, nil, setting.kind)
+    add_pair('    ', setting.label, config_value(setting.path), nil, nil, setting.kind, 28)
     setting_at[#lines] = setting
   end
   for _, part in ipairs(wrap_note('  session-only; width, relative numbers and visuals apply immediately; persistent changes belong in setup() or .strdl/config.json', M.content_width())) do
@@ -3153,6 +3126,7 @@ local function open_input_float(opts, on_confirm)
   })
   vim.wo[winid].number = false
   vim.wo[winid].relativenumber = false
+  vim.wo[winid].statuscolumn = ''
   vim.wo[winid].signcolumn = 'no'
   -- Colour the owned border title like other float titles; the prompt text
   -- itself stays plain so typed values are not restyled while editing. Define
@@ -3690,6 +3664,10 @@ open_float = function(lines, filetype, name, placement_for, max_width)
     border = 'rounded', focusable = true, style = 'minimal',
   }
   local winid = vim.api.nvim_open_win(bufnr, true, config)
+  vim.wo[winid].number = false
+  vim.wo[winid].relativenumber = false
+  vim.wo[winid].statuscolumn = ''
+  vim.wo[winid].signcolumn = 'no'
   vim.wo[winid].wrap = true
   vim.wo[winid].linebreak = true
   for _, key in ipairs({ 'q', '<Esc>' }) do
@@ -3951,6 +3929,7 @@ function M.open_filter()
   state.filter_buf, state.filter_win = bufnr, winid
   vim.wo[winid].number = false
   vim.wo[winid].relativenumber = false
+  vim.wo[winid].statuscolumn = ''
   vim.wo[winid].signcolumn = 'no'
   ensure_ui_highlight()
   ensure_hover_highlight()
@@ -5100,6 +5079,7 @@ local function open_preview(lines, placement, code_first)
   local winid = vim.api.nvim_open_win(bufnr, false, placement)
   vim.wo[winid].number = false
   vim.wo[winid].relativenumber = false
+  vim.wo[winid].statuscolumn = ''
   vim.wo[winid].signcolumn = 'no'
   vim.wo[winid].wrap = true
   vim.wo[winid].linebreak = true
@@ -5689,7 +5669,11 @@ local function reset_session_settings()
       value = value[key]
     end
     if value ~= nil then
-      pcall(config.set, path, value)
+      local ok, err = config.set(path, value)
+      if not ok then
+        vim.notify('strdl.nvim: could not reset ' .. path .. ': ' .. tostring(err),
+          vim.log.levels.WARN, { title = 'strdl.nvim' })
+      end
     end
   end
   local cfg = config.get() or defaults
@@ -5700,10 +5684,20 @@ local function reset_session_settings()
   state.repl_hide_actions = false
   state.repl_zen = false
   M.resize(cfg.reference.sidebar.width)
-  pcall(function() require('strdl.visual').set_enabled(cfg.visual.enable) end)
-  pcall(function()
+  local visual_ok, visual_err = pcall(function()
+    require('strdl.visual').set_enabled(cfg.visual.enable)
+  end)
+  if not visual_ok then
+    vim.notify('strdl.nvim: could not restore visuals after reset: ' .. tostring(visual_err),
+      vim.log.levels.WARN, { title = 'strdl.nvim' })
+  end
+  local source_ok, source_err = pcall(function()
     require('strdl.visual.source_highlight').set_enabled(cfg.visual.source_highlight.enable)
   end)
+  if not source_ok then
+    vim.notify('strdl.nvim: could not restore source highlight after reset: '
+      .. tostring(source_err), vim.log.levels.WARN, { title = 'strdl.nvim' })
+  end
   M.refresh()
 end
 

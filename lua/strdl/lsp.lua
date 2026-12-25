@@ -4,7 +4,7 @@
 -- namespaces and the module-local diagnostic mute flag. Registers the client
 -- with `vim.lsp.config`/`vim.lsp.enable`, applies per-buffer settings on attach
 -- and emits `StrdlStatusChanged` User autocmds on state transitions. Only
--- features available in strudel-lsp-server@1.7.0 are exposed: post-v1 additions
+-- features available in strudel-lsp-server@1.8.0 are exposed: post-v1 additions
 -- such as pull diagnostics and semantic-token deltas are explicitly disabled.
 ---@module 'strdl.lsp'
 
@@ -14,7 +14,7 @@ local config = require('strdl.config')
 local keymaps = require('strdl.keymaps')
 
 M.NAME = 'strudel_lsp'
-M.PIN = '1.7.0'
+M.PIN = '1.8.0'
 
 M.METHODS = {
   'textDocument/completion',
@@ -311,7 +311,7 @@ end
 
 --- Remove known parser-gap false positives from published LSP diagnostics.
 ---
---- `strudel-lsp-server@1.7.0` emits `syntax-error` directly from Tree-sitter
+--- `strudel-lsp-server@1.8.0` emits `syntax-error` directly from Tree-sitter
 --- ERROR nodes, so documented `tree-sitter-strdl@2.2.1` gaps appear as warnings
 --- on valid Strudel/Acorn syntax. This filter drops only those exact snippets;
 --- mini-notation codes, other syntax errors and all other diagnostics pass
@@ -412,13 +412,15 @@ end
 ---
 --- Tracks one `TextChangedI` autocmd id and last trigger time per buffer so
 --- typing an identifier prefix can invoke Neovim's built-in omnifunc without a
---- third-party completion plugin.
----@type {autocmds: table<bufnr, integer>, last_at: table<bufnr, number>}
-local identifier_state = { autocmds = {}, last_at = {} }
+--- third-party completion plugin. `paren_timers` holds bounded deferred cleanup
+--- timers that suppress a late completion doc after `method(`.
+---@type {autocmds: table<bufnr, integer>, last_at: table<bufnr, number>, paren_timers: table<bufnr, (number|userdata)[]>}
+local identifier_state = { autocmds = {}, last_at = {}, paren_timers = {} }
 
 local IDENTIFIER_MIN_PREFIX = 2
 local IDENTIFIER_THROTTLE_MS = 120
 local IDENTIFIER_DEFER_MS = 60
+local PAREN_DOC_DEFER_MS = { 40, 180 }
 
 --- Extract the bare identifier prefix ending at the cursor column.
 ---
@@ -532,22 +534,57 @@ local function ensure_no_preselect(bufnr)
   pcall(vim.api.nvim_set_option_value, 'completeopt', value, { buf = bufnr })
 end
 
+--- Cancel pending deferred completion-doc cleanup timers for a buffer.
+---
+--- Called whenever the cursor moves to another character or insert mode ends,
+--- so a stale timer never closes an unrelated completion popup.
+---@param bufnr bufnr Target buffer.
+---@private
+---@return nil Nothing; timers are stopped as a side effect.
+local function cancel_paren_doc_cleanup(bufnr)
+  for _, timer in ipairs(identifier_state.paren_timers[bufnr] or {}) do
+    if type(timer) == 'number' then
+      pcall(vim.fn.timer_stop, timer)
+    elseif type(timer) == 'userdata' and type(timer.stop) == 'function' then
+      pcall(timer.stop, timer)
+    end
+  end
+  identifier_state.paren_timers[bufnr] = {}
+end
+
 --- Close the completion popup and its doc when `(` is typed.
 ---
---- Neovim's completion popup info and LSP signature help can both show the
---- same method documentation after `method(`. Closing the popup leaves the
---- signature help float as the single documentation window.
+--- The pinned LSP returns identical documentation for a method's completion
+--- item and its signature help. Neovim can apply an in-flight completion
+--- response or `completionItem/resolve` after the `TextChangedI` event that
+--- typed `(`, reopening the popup info window beside signature help. Close
+--- immediately and re-check on bounded deferred timers while the cursor stays
+--- on that `(`, so only one documentation window remains.
 ---@param bufnr bufnr Target buffer.
 ---@param row number Zero-based cursor row.
 ---@param col number Zero-based cursor column.
 ---@private
 ---@return nil Nothing; closes the popup when the last typed char is `(`.
 local function close_completion_doc_on_paren(bufnr, row, col)
-  if vim.fn.pumvisible() ~= 1 then return end
   local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
   if line:sub(col, col) ~= '(' then return end
-  pcall(vim.fn.complete, 1, {})
-  pcall(vim.cmd, 'pclose')
+  local function close_popup()
+    pcall(vim.fn.complete, 1, {})
+    pcall(vim.cmd, 'pclose')
+  end
+  close_popup()
+  local tick = vim.api.nvim_buf_get_changedtick(bufnr)
+  local timers = identifier_state.paren_timers[bufnr] or {}
+  identifier_state.paren_timers[bufnr] = timers
+  for _, delay in ipairs(PAREN_DOC_DEFER_MS) do
+    timers[#timers + 1] = vim.defer_fn(function()
+        if not vim.api.nvim_buf_is_valid(bufnr) then return end
+        if vim.api.nvim_buf_get_changedtick(bufnr) ~= tick then return end
+        local cursor = vim.api.nvim_win_get_cursor(0)
+        if cursor[1] - 1 ~= row or cursor[2] ~= col then return end
+        close_popup()
+      end, delay)
+  end
 end
 
 --- Enable LSP-triggered completion for a buffer when configured.
@@ -579,23 +616,32 @@ local function configure_completion(client, bufnr)
     identifier_state.autocmds[bufnr] = nil
   end
   identifier_state.last_at[bufnr] = nil
+  cancel_paren_doc_cleanup(bufnr)
   local group = vim.api.nvim_create_augroup('strdl_identifier_completion_' .. bufnr, { clear = true })
   local id = vim.api.nvim_create_autocmd('TextChangedI', {
     group = group,
     buffer = bufnr,
     desc = 'Strudel: completion for options blocks, identifier prefixes and single call docs',
     callback = function()
+      cancel_paren_doc_cleanup(bufnr)
       local effective = current_config().lsp.completion
       if not effective.autotrigger then return end
       local cursor = vim.api.nvim_win_get_cursor(0)
       local row, col = cursor[1] - 1, cursor[2]
       close_completion_doc_on_paren(bufnr, row, col)
+      local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
+      -- A comma after an option value reopens the menu with remaining keys,
+      -- even when a prior completion popup is still open.
+      if line:sub(1, col):match(',%s*$') ~= nil
+        and effective.widget_options
+        and require('strdl.completion').complete(bufnr) then
+        return
+      end
       if vim.fn.pumvisible() == 1 then return end
       if effective.widget_options and require('strdl.completion').complete(bufnr) then
         return
       end
       if not effective.identifier_trigger then return end
-      local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1] or ''
       if identifier_prefix(line, col) == '' or in_string_or_comment(bufnr, row, col) then
         return
       end
@@ -603,14 +649,17 @@ local function configure_completion(client, bufnr)
     end,
   })
   identifier_state.autocmds[bufnr] = id
-  vim.api.nvim_create_autocmd('LspDetach', {
+  vim.api.nvim_create_autocmd({ 'InsertLeave', 'LspDetach' }, {
     group = group,
     buffer = bufnr,
-    desc = 'Strudel: clean up built-in identifier completion on detach',
-    callback = function()
-      pcall(vim.api.nvim_del_autocmd, id)
-      identifier_state.autocmds[bufnr] = nil
-      identifier_state.last_at[bufnr] = nil
+    desc = 'Strudel: clean up built-in completion and paren doc timers',
+    callback = function(ev)
+      cancel_paren_doc_cleanup(bufnr)
+      if ev.event == 'LspDetach' then
+        pcall(vim.api.nvim_del_autocmd, id)
+        identifier_state.autocmds[bufnr] = nil
+        identifier_state.last_at[bufnr] = nil
+      end
     end,
   })
 end

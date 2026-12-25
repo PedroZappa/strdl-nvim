@@ -585,7 +585,7 @@ end
 -- float is closed first. Nothing is evaluated.
 ---@param entry table Snippet entry carrying a `path`.
 ---@param lines string[] Source lines to display.
----@return table Result with `bufnr` and `win` fields; `win` may be nil.
+---@return table|boolean Result with `bufnr` and `win` fields, or `false` on failure.
 ---@note Snippet pick actions never evaluate automatically.
 ---@private
 local function preview_only(entry, lines)
@@ -613,16 +613,18 @@ local function preview_only(entry, lines)
     pcall(vim.api.nvim_win_close, preview_win, false)
   end
   preview_win = nil
-  pcall(function()
-    preview_win = vim.api.nvim_open_win(bufnr, false, {
-      relative = 'editor',
-      width = math.min(80, math.max(20, vim.o.columns - 4)),
-      height = math.min(20, math.max(5, vim.o.lines - 4)),
-      row = 1,
-      col = 1,
-      border = 'rounded',
-    })
-  end)
+  local ok, win = pcall(vim.api.nvim_open_win, bufnr, false, {
+    relative = 'editor',
+    width = math.min(80, math.max(20, vim.o.columns - 4)),
+    height = math.min(20, math.max(5, vim.o.lines - 4)),
+    row = 1,
+    col = 1,
+    border = 'rounded',
+  })
+  if not ok or not win then
+    return false, { code = 'preview_unavailable', message = tostring(win or 'could not open preview float') }
+  end
+  preview_win = win
   return { bufnr = bufnr, win = preview_win }
 end
 
@@ -733,8 +735,11 @@ function M.fallback_pick(opts)
   ---@param action string Action name to apply.
   ---@private
   local function load_entry(entry, action)
-    local result = source.load(entry, { action = action, bufnr = source_bufnr })
-    if result ~= false and opts.record_recent ~= false then
+    local result, err = source.load(entry, { action = action, bufnr = source_bufnr })
+    if result == false then
+      vim.notify(err and err.message or 'Snippet action failed',
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+    elseif opts.record_recent ~= false then
       workspace.record_recent(entry)
     end
   end

@@ -130,11 +130,12 @@ export function createMidiController(options = {}) {
    *
    * @param {MidiConfigureParams} [params={}] - Parameters containing a boolean
    *   `enable`; omitted values keep the current state.
-   * @returns {object} `{ applied: { enable } }` snapshot of the new state.
+   * @returns {Promise<object>} `{ applied: { enable } }` snapshot of the new state.
    * @throws {ProtocolError} With `invalid_params` for non-object params or a
-   *   non-boolean `enable`, and `io_unavailable` when enabling without a peer.
+   *   non-boolean `enable`, and `io_unavailable` when enabling without a peer
+   *   or when the page refuses WebMIDI access.
    */
-  function configure(params = {}) {
+  async function configure(params = {}) {
     if (!isObject(params)) {
       throw invalid('midi.configure params must be an object.');
     }
@@ -148,7 +149,12 @@ export function createMidiController(options = {}) {
       if (!peer || typeof peer.configure !== 'function') {
         throw new ProtocolError('io_unavailable', 'WebMIDI is not available in this runtime.', false);
       }
-      peer.configure({ enable: true });
+      const result = /** @type {{applied?: {enable?: boolean, reason?: string}}|null} */ (
+        /** @type {unknown} */ (await peer.configure({ enable: true })));
+      if (result && result.applied && result.applied.enable === false) {
+        throw new ProtocolError('io_unavailable',
+          `WebMIDI enable refused: ${result.applied.reason || 'denied'}`, false);
+      }
       active = true;
     } else if (!enable && active) {
       target()?.close?.();

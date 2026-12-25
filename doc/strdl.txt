@@ -72,7 +72,7 @@ Required:
 - Neovim 0.11 or newer; built-in vim.lsp is used, and nvim-lspconfig is not
   required.
 - A Tree-sitter runtime supporting ABI 15.
-- strudel-lsp-server 1.7.0 over stdio.
+- strudel-lsp-server 1.8.0 over stdio.
 - Node ^24 or ^26 and npm >=11 <12, as required by the published language
   server. Health reports the locally detected versions; it does not enforce
   the range itself.
@@ -120,7 +120,7 @@ For manual runtimepath installs, run ":helptags doc" (or "make docs-tags") so
 notice.
 
 Run :StrdlBootstrap once on a fresh machine. It asks for confirmation and
-installs whatever is missing: strudel-lsp-server@1.7.0 into
+installs whatever is missing: strudel-lsp-server@1.8.0 into
 stdpath('data')/strdl/npm, the tree-sitter-strudel@2.2.1 parser, and the
 hidden-runtime helper dependencies (npm ci --prefix runtime-helper) when the
 plugin directory is writable. Parser builds need the tree-sitter CLI >= 0.25
@@ -130,7 +130,7 @@ Alternatively install the server globally and use :StrdlInstallRuntime for
 helper-only setup:
 
 >sh
-  npm install --global strudel-lsp-server@1.7.0
+  npm install --global strudel-lsp-server@1.8.0
 <
 
 :StrdlInstallRuntime confirms and verifies playwright-core; the lazy build
@@ -167,7 +167,7 @@ Call strdl.setup() once during startup. Defaults:
     lsp = {
       enable = true,
       cmd = { 'strudel-lsp-server' },
-      pin = '1.7.0',
+      pin = '1.8.0',
       root_markers = { 'package.json', '.git' },
       settings = {
         strudelLsp = {
@@ -257,7 +257,7 @@ Call strdl.setup() once during startup. Defaults:
       enable = false, -- :StrdlVisual on enables inline frames
       inline = { image_backend = 'vim.ui.img' },
       image = { fps = 12, max_frame_bytes = 1048576 },
-    slider = { enable = true },
+      slider = { enable = true, mouse = false },
       -- Readability aids for opt-in full-window background visuals (ADR-0080).
       background = { scrim = true, high_contrast = true },
       -- Decoration of the currently sounding mini-notation token; only draws
@@ -338,7 +338,7 @@ Key config rules and shortcuts:
   websocket_event logs, and teardown on stop/hush/re-evaluation. Use
   single-quoted URLs because double quotes are parsed as mini-notation
   (ADR-0076, R-135).
-- Only LSP settings listed below are forwarded to strudel-lsp-server@1.7.0;
+- Only LSP settings listed below are forwarded to strudel-lsp-server@1.8.0;
   diagnostics are conservative and inlay hints are off by default. Curated
   severity defaults downgrade unknown-global and unknown-pattern-method to hint;
   a client-scoped publishDiagnostics filter drops exact parser-gap syntax-error
@@ -504,11 +504,15 @@ enabled with noselect: Neovim's built-in completion opens after the server's
 built-in omnifunc on bare identifier prefixes of two or more characters outside
 strings and comments, throttled and cleaned up on LspDetach. Set
 lsp.completion.identifier_trigger = false to use only "." and manual
-<C-x><C-o>. Inside a widget call's "{ ... }" options block,
-widget_options = true (default) suggests the curated option keys from
-lua/strdl/data/widget-options.json via Neovim's built-in complete(). Typing
-"(" closes the completion popup so signature help is the single documentation
-float. Set lsp.completion.widget_options = false to disable option-key
+<C-x><C-o>. Inside a call's "{ ... }" options block,
+widget_options = true (default) suggests up to seven documented option keys
+from lua/strdl/data/widget-options.json via Neovim's built-in complete(), for
+visual widgets and any other method with named option parameters such as
+initHydra, lfo, env or print. After an option's value and a comma, the
+dropdown reopens with the remaining keys for that method. Typing "(" closes
+the completion popup so signature help is
+the single documentation float. Set lsp.completion.widget_options = false
+to disable option-key
 suggestions. No third-party completion plugin is required; nvim-cmp or
 blink.cmp may still be configured in your own Neovim config for fuzzy
 matching. There is no automatic formatting.
@@ -738,8 +742,8 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
   pianoroll(...)/pitchwheel(...) emit bounded 960x540 PNG frames with
   presentation='background' when :StrdlVisual is on, placed behind the window
   text with a negative z-index. Underscore-prefixed calls stay inline
-  (ADR-0068). spectrum uses fscope-style bars rather than a scrolling
-  waterfall; scope/fscope use the bounded 64-sample analyser.
+  (ADR-0068). spectrum uses the pinned upstream scrolling waterfall
+  (speed/min/max/color); scope/fscope use the bounded 64-sample analyser.
 - :StrdlVisual hydra starts the opt-in inline Hydra source.
   :StrdlVisual hydra background places a window-sized Hydra frame behind text
   with a negative z-index; it is off by default, needs a Kitty-protocol
@@ -828,7 +832,9 @@ package version or an external SuperDirt/OSC bridge and are not supported here.
 Receiving external audio is unsupported at the pin: the core audioin() ugen
 calls getUserMedia() with fixed microphone constraints, while Kabelsalat's
 audioin() inside K(...) reads the Strudel effects chain rather than a capture
-stream, and the hidden Chromium has no media permission. OSC receive and MQTT
+stream. Only the opt-in `:StrdlEnableAudioCapture` / `strdl.grant_audio_capture()`
+path grants hidden-page media permission for device enumeration; it does not
+make `audioin()` a DAW-routable capture input. OSC receive and MQTT
 receive are not upstream Strudel features; gamepad, motion, MQTT and OSC are
 not pinned dependencies, and mouseX/mouseY are not live-driveable without a
 pointer path. MIDI clock/transport (midicmd) is send-only; no slave mode exists.

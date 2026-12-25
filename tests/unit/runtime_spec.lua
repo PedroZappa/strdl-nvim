@@ -907,7 +907,11 @@ test.run('slider and audio device controls use real provider methods', function(
   end)
   test.eq(capture_err, nil, 'audio.capture_consent succeeds')
   test.eq(devices_err, nil, 'audio.devices succeeds')
-  test.ok(helper:find('audio.capture_consent') ~= nil, 'capture consent reached the helper')
+  local capture = helper:find('audio.capture_consent')
+  test.ok(capture ~= nil, 'capture consent reached the helper')
+  test.eq(type(capture.params.grant), 'boolean',
+    'capture consent sends the boolean required by the helper dispatcher')
+  test.eq(capture.params.grant, true, 'capture consent grants explicitly')
   test.ok(helper:find('audio.devices') ~= nil, 'audio device enumeration reached the helper')
   session:quit()
 end)

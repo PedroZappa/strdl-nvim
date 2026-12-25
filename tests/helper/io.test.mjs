@@ -366,7 +366,16 @@ export default [
         const supportedConnect = await call(supported, 2, 'connect', { provider: 'headless' });
         assert.equal(supportedConnect.ok, true);
         assert.ok(supportedEngine.audioApplied.length > 0);
-        assert.deepEqual(supportedEngine.audioApplied.at(-1), expected);
+        assert.deepEqual(supportedEngine.audioApplied.at(-1), {
+          maxPolyphony: 24,
+          multiChannelOrbits: true,
+          audioDeviceName: undefined,
+          disableWorklets: true,
+        }, 'audio device name stays withheld until capture consent');
+        const capture = await call(supported, 3, 'audio.capture_consent', { grant: true });
+        assert.equal(capture.ok, true);
+        assert.deepEqual(supportedEngine.audioApplied.at(-1), expected,
+          'capture consent activates the configured output device');
 
         const legacyHello = await call(legacy, 1, 'hello', { engine: engineParams });
         assert.equal(legacyHello.ok, true);

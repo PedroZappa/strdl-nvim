@@ -83,10 +83,12 @@ function M.new(options)
     local chunk = tostring(data)
     if #output_buffer + #chunk > MAX_OUTPUT_BUFFER then
       output_buffer = ''
-      if client and type(client.log) == 'function' then
-        client:log('warn', 'dropped oversized helper stdout chunk',
-          { kind = 'stdio_overflow', bytes = #chunk })
-      end
+      publish(handlers, event('log', {
+        level = 'warn',
+        message = 'dropped oversized helper stdout chunk',
+        data = { code = 'stdio_overflow', bytes = #chunk },
+        session = cfg.runtime.default_session,
+      }))
       return
     end
     output_buffer = output_buffer .. chunk
@@ -101,7 +103,15 @@ function M.new(options)
         line = line:sub(1, -2)
       end
       if line ~= '' and client then
-        client:receive(line)
+        local received, receive_err = pcall(client.receive, client, line)
+        if not received then
+          publish(handlers, event('log', {
+            level = 'error',
+            message = 'helper response handler failed: ' .. tostring(receive_err),
+            data = { code = 'helper_response_failed' },
+            session = cfg.runtime.default_session,
+          }))
+        end
       end
     end
   end
@@ -417,11 +427,11 @@ function M.new(options)
     end,
 
     --- Explicit per-session permission for hidden-page getUserMedia capture.
-    ---@param grant boolean True to grant capture consent for this session.
+    ---@param opts table Capture options; `grant` must be boolean true to grant.
     ---@param callback callback|nil Called as `(err, result)`.
     ---@return nil Nothing; completion is delivered through `callback`.
-    capture_consent = function(grant, callback)
-      request('audio.capture_consent', { grant = grant }, callback)
+    capture_consent = function(opts, callback)
+      request('audio.capture_consent', { grant = opts.grant == true }, callback)
     end,
 
     --- Enumerate hidden Chromium audio output devices after capture consent.

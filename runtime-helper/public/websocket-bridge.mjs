@@ -121,7 +121,7 @@ export function extractWebsocketAddresses(code) {
       if (ch === quote) { stringRanges.push([stringStart, index]); quote = ''; }
       continue;
     }
-    if (ch === '"' || ch === "'") { quote = ch; stringStart = index; continue; }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; stringStart = index; continue; }
     if (ch === '/' && next === '/') {
       while (index < code.length && code[index] !== '\n') { chars[index] = ' '; index += 1; }
       index -= 1;
@@ -205,9 +205,13 @@ export function createWebsocketRegistry(options) {
   const retries = new Map();
   /** @type {Map<string, object>} */
   const timers = new Map();
+  /** @type {Map<string, number>} */
+  const generations = new Map();
+  /** @type {Set<string>} */
+  const closing = new Set();
 
   /**
-   * Emit one bounded structured lifecycle log line.
+   * Emit one bounded structured lifecycle log line without query secrets.
    *
    * @param {string} action - Short lifecycle action name.
    * @param {string} url - Normalized WebSocket URL.
@@ -215,15 +219,16 @@ export function createWebsocketRegistry(options) {
    * @private
    */
   const emitLog = (action, url) => {
+    const safe = url.replace(/[?#].*$/, '').slice(0, WEBSOCKET_MAX_ADDR_LENGTH);
     logDetail({
       level: 'info',
-      message: `[websocket] ${action} ${url.slice(0, WEBSOCKET_MAX_ADDR_LENGTH)}`,
+      message: `[websocket] ${action} ${safe}`,
       data: { code: WEBSOCKET_LOG_CODE, action },
     });
   };
 
   /**
-   * Close and forget one address.
+   * Close and forget one address without scheduling a reconnect.
    *
    * @param {string} url - Normalized WebSocket URL.
    * @returns {void} No return value.
@@ -239,7 +244,11 @@ export function createWebsocketRegistry(options) {
     sockets.delete(url);
     values.delete(url);
     retries.delete(url);
-    if (typeof ws.close === 'function') ws.close();
+    generations.set(url, (generations.get(url) || 0) + 1);
+    if (typeof ws.close === 'function') {
+      closing.add(url);
+      ws.close();
+    }
   };
 
   /**
@@ -263,8 +272,10 @@ export function createWebsocketRegistry(options) {
       const ws = WebSocketCtor(url);
       sockets.set(url, ws);
       retries.set(url, 0);
+      const generation = (generations.get(url) || 0) + 1;
+      generations.set(url, generation);
       /**
-       * Schedule a bounded reconnect after an error or close.
+       * Schedule a bounded reconnect after an unexpected error or close.
        *
        * @returns {void} No return value.
        * @private
@@ -283,7 +294,9 @@ export function createWebsocketRegistry(options) {
           try {
             const next = WebSocketCtor(url);
             sockets.set(url, next);
-            attach(next);
+            const nextGeneration = (generations.get(url) || 0) + 1;
+            generations.set(url, nextGeneration);
+            attach(next, nextGeneration);
             emitLog('reconnected', url);
           } catch {
             emitLog('reconnect_failed', url);
@@ -292,23 +305,34 @@ export function createWebsocketRegistry(options) {
         timers.set(url, timer);
       };
       /**
-       * Attach bounded lifecycle listeners to one socket.
+       * Attach bounded lifecycle listeners to one socket generation.
        *
        * @param {object} socket - WebSocket instance with addEventListener.
+       * @param {number} socketGeneration - Generation token for this socket.
        * @returns {void} No return value.
        * @private
        */
-      const attach = (socket) => {
+      const attach = (socket, socketGeneration) => {
         if (typeof /** @type {{addEventListener?: Callable}} */ (socket).addEventListener !== 'function') {
           return;
         }
+        /**
+         * Report whether this socket is still the registered generation.
+         *
+         * @returns {boolean} True for live events from the current socket.
+         * @private
+         */
+        const current = () => generations.get(url) === socketGeneration
+          && sockets.get(url) === socket;
         /** @type {{addEventListener: Callable}} */ (socket).addEventListener('open', () => {
+          if (!current()) return;
           retries.set(url, 0);
           emitLog('connected', url);
         });
         /** @type {{addEventListener: Callable}} */ (socket).addEventListener('message',
           /** @param {object} event @returns {void} */
           (event) => {
+            if (!current()) return;
             const parsed = parseWebsocketMessage(/** @type {{data?: unknown}} */ (event || {}).data);
             if (!parsed.ok) {
               emitLog(parsed.reason === 'message_too_large' ? 'message_too_large' : 'invalid_json', url);
@@ -317,14 +341,19 @@ export function createWebsocketRegistry(options) {
             values.set(url, parsed.value);
           });
         /** @type {{addEventListener: Callable}} */ (socket).addEventListener('close', () => {
+          if (closing.has(url)) {
+            closing.delete(url);
+            return;
+          }
           emitLog('disconnected', url);
           scheduleReconnect();
         });
         /** @type {{addEventListener: Callable}} */ (socket).addEventListener('error', () => {
+          if (!current()) return;
           emitLog('failed', url);
         });
       };
-      attach(ws);
+      attach(ws, generation);
       emitLog('connecting', url);
     }
     return signal(() => values.get(url) ?? {});
@@ -336,8 +365,8 @@ export function createWebsocketRegistry(options) {
    * @returns {void} No return value.
    */
   const closeAll = () => {
-    for (const url of [...sockets.keys()]) closeOne(url);
-    for (const url of [...timers.keys()]) closeOne(url);
+    const all = new Set([...sockets.keys(), ...timers.keys(), ...retries.keys()]);
+    for (const url of all) closeOne(url);
     retries.clear();
   };
 
@@ -348,8 +377,13 @@ export function createWebsocketRegistry(options) {
    * @returns {void} No return value.
    */
   const retainOnly = (addresses) => {
-    const keep = new Set(addresses);
-    for (const url of [...sockets.keys()]) {
+    const keep = new Set();
+    for (const addr of addresses) {
+      const checked = normalizeWebsocketAddress(addr);
+      if (checked.ok) keep.add(/** @type {string} */ (checked.url));
+    }
+    const all = new Set([...sockets.keys(), ...timers.keys(), ...retries.keys()]);
+    for (const url of all) {
       if (!keep.has(url)) closeOne(url);
     }
   };

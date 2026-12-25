@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "source": "strdl/visual.mjs",
+  "source": "strdl/visual.mjs + reference.json option params",
   "entries": {
     "_pianoroll": [
       {
@@ -398,6 +398,306 @@
         "label": "smear",
         "detail": "number",
         "documentation": "Frame blend in [0, 1], default 0.5."
+      }
+    ],
+    "lfo": [
+      {
+        "label": "control",
+        "detail": "string | Pattern",
+        "documentation": "Node to modulate. Aliases: c"
+      },
+      {
+        "label": "subControl",
+        "detail": "string | Pattern",
+        "documentation": "Sub-control name to append to the control key. Aliases: sc"
+      },
+      {
+        "label": "rate",
+        "detail": "number | Pattern",
+        "documentation": "Modulation rate. Aliases: r"
+      },
+      {
+        "label": "sync",
+        "detail": "number | Pattern",
+        "documentation": "Tempo-synced modulation rate. Aliases: s"
+      },
+      {
+        "label": "depth",
+        "detail": "number | Pattern",
+        "documentation": "Relative modulation depth. Aliases: dep, dr"
+      },
+      {
+        "label": "depthabs",
+        "detail": "number | Pattern",
+        "documentation": "Absolute modulation depth. Aliases: da"
+      },
+      {
+        "label": "dcoffset",
+        "detail": "number | Pattern",
+        "documentation": "DC offset / bias for the waveform. Aliases: dc"
+      }
+    ],
+    "env": [
+      {
+        "label": "control",
+        "detail": "string | Pattern",
+        "documentation": "Node to modulate. Aliases: c"
+      },
+      {
+        "label": "subControl",
+        "detail": "string | Pattern",
+        "documentation": "Sub-control name to append to the control key. Aliases: sc"
+      },
+      {
+        "label": "depth",
+        "detail": "number | Pattern",
+        "documentation": "Relative modulation depth. Aliases: dep, dr"
+      },
+      {
+        "label": "depthabs",
+        "detail": "number | Pattern",
+        "documentation": "Absolute modulation depth. Aliases: da"
+      },
+      {
+        "label": "attack",
+        "detail": "number | Pattern",
+        "documentation": "Time to reach depth. Aliases: att, a"
+      },
+      {
+        "label": "decay",
+        "detail": "number | Pattern",
+        "documentation": "Time to reach sustain. Aliases: dec, d"
+      },
+      {
+        "label": "sustain",
+        "detail": "number | Pattern",
+        "documentation": "Sustain depth. Aliases: sus, s"
+      }
+    ],
+    "bmod": [
+      {
+        "label": "bus",
+        "detail": "string | Pattern",
+        "documentation": "Bus to get modulation signal from"
+      },
+      {
+        "label": "control",
+        "detail": "string | Pattern",
+        "documentation": "Node to modulate. Aliases: c"
+      },
+      {
+        "label": "subControl",
+        "detail": "string | Pattern",
+        "documentation": "Sub-control name to append to the control key. Aliases: sc"
+      },
+      {
+        "label": "depth",
+        "detail": "number | Pattern",
+        "documentation": "Relative modulation depth. Aliases: dep, dr"
+      },
+      {
+        "label": "depthabs",
+        "detail": "number | Pattern",
+        "documentation": "Absolute modulation depth. Aliases: da"
+      },
+      {
+        "label": "dc",
+        "detail": "number | Pattern",
+        "documentation": "DC offset prior to application"
+      },
+      {
+        "label": "fxi",
+        "detail": "number | Pattern",
+        "documentation": "FX index to target"
+      }
+    ],
+    "NeoCyclist": [
+      {
+        "label": "getTime",
+        "detail": "function",
+        "documentation": "get absolute time"
+      },
+      {
+        "label": "onSchedule",
+        "detail": "function",
+        "documentation": "onSchedule(hap, time, cps)"
+      },
+      {
+        "label": "onToggle",
+        "detail": "function",
+        "documentation": ""
+      },
+      {
+        "label": "onTrigger",
+        "detail": "function",
+        "documentation": "Deprecated use onSchedule(hap, time, cps) instead"
+      }
+    ],
+    "repl": [
+      {
+        "label": "onSchedule",
+        "detail": "*",
+        "documentation": ""
+      },
+      {
+        "label": "defaultOutput",
+        "detail": "*",
+        "documentation": ""
+      },
+      {
+        "label": "onEvalError",
+        "detail": "*",
+        "documentation": ""
+      },
+      {
+        "label": "beforeEval",
+        "detail": "*",
+        "documentation": ""
+      },
+      {
+        "label": "beforeStart",
+        "detail": "*",
+        "documentation": ""
+      },
+      {
+        "label": "afterEval",
+        "detail": "*",
+        "documentation": ""
+      },
+      {
+        "label": "getTime",
+        "detail": "*",
+        "documentation": ""
+      }
+    ],
+    "backgroundImage": [
+      {
+        "label": "style",
+        "detail": "string",
+        "documentation": "CSS styling added to the dom element"
+      },
+      {
+        "label": "className",
+        "detail": "string",
+        "documentation": "classes added to the dom element"
+      }
+    ],
+    "wordfall": [
+      {
+        "label": "vertical",
+        "detail": "number",
+        "documentation": ""
+      },
+      {
+        "label": "labels",
+        "detail": "number",
+        "documentation": ""
+      },
+      {
+        "label": "stroke",
+        "detail": "number",
+        "documentation": ""
+      },
+      {
+        "label": "fillActive",
+        "detail": "number",
+        "documentation": ""
+      },
+      {
+        "label": "active",
+        "detail": "string",
+        "documentation": ""
+      }
+    ],
+    "print": [
+      {
+        "label": "width",
+        "detail": "number",
+        "documentation": "widget width in px, _print only. defaults to 600"
+      },
+      {
+        "label": "height",
+        "detail": "number",
+        "documentation": "widget height in px, _print only. defaults to 100"
+      },
+      {
+        "label": "maxLines",
+        "detail": "number",
+        "documentation": "max lines kept, _print only. defaults to 500"
+      },
+      {
+        "label": "round",
+        "detail": "number",
+        "documentation": "decimal digits for the event time. defaults to 4. 0 shows only the cycle"
+      },
+      {
+        "label": "padding",
+        "detail": "number",
+        "documentation": "integer digits reserved for the cycle, so it stays aligned once cycles reach 10 or 100. defaults to 3"
+      }
+    ],
+    "fscope": [
+      {
+        "label": "color",
+        "detail": "string",
+        "documentation": "line color as hex or color name. defaults to white."
+      },
+      {
+        "label": "scale",
+        "detail": "number",
+        "documentation": "scales the y-axis. Defaults to 0.25"
+      },
+      {
+        "label": "pos",
+        "detail": "number",
+        "documentation": "y-position relative to screen height. 0 = top, 1 = bottom of screen"
+      },
+      {
+        "label": "lean",
+        "detail": "number",
+        "documentation": "y-axis alignment where 0 = top and 1 = bottom"
+      },
+      {
+        "label": "min",
+        "detail": "number",
+        "documentation": "min value"
+      },
+      {
+        "label": "max",
+        "detail": "number",
+        "documentation": "max value"
+      }
+    ],
+    "initHydra": [
+      {
+        "label": "detectAudio",
+        "detail": "boolean",
+        "documentation": "Enable Hydra audio capture; default false."
+      },
+      {
+        "label": "feedStrudel",
+        "detail": "boolean",
+        "documentation": "Feed the Strudel draw canvas into Hydra; default false."
+      },
+      {
+        "label": "src",
+        "detail": "string",
+        "documentation": "Hydra synth module URL; default https://unpkg.com/hydra-synth."
+      },
+      {
+        "label": "contextType",
+        "detail": "string",
+        "documentation": "Canvas context type, webgl or 2d; default webgl."
+      },
+      {
+        "label": "pixelRatio",
+        "detail": "number",
+        "documentation": "Canvas pixel ratio; default 1."
+      },
+      {
+        "label": "pixelated",
+        "detail": "boolean",
+        "documentation": "Disable canvas smoothing; default true."
       }
     ]
   }

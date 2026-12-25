@@ -590,6 +590,23 @@ test.run('save eval uses manual semantics and can be disabled', function()
   ui.clear_all()
 end)
 
+test.run('save eval failures warn instead of raising a Lua callback error', function()
+  local adapter, requests = make_adapter(false)
+  adapter.evaluate = function(code, meta, callback)
+    requests[#requests + 1] = { code = code, meta = vim.deepcopy(meta) }
+    callback({ code = 'eval_failed', message = 'hidden engine rejected pattern' })
+  end
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("bd")' })
+  local messages = silence(function()
+    vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  end)
+  test.eq(#requests, 1, 'save eval dispatched the failing request')
+  test.ok(vim.tbl_contains(messages, 'hidden engine rejected pattern'),
+    'save eval error is reported as a non-modal warning')
+  ui.clear_all()
+end)
+
 test.run('config on_save installs the save eval gate', function()
   local adapter, requests = make_adapter(false)
   setup_runtime(adapter, { eval = { on_save = true } })

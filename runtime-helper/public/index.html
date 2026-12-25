@@ -130,7 +130,9 @@
       }
       try {
         return { data_url: target.toDataURL('image/png'), width, height };
-      } catch {
+      } catch (error) {
+        logWarnOnce('canvas_capture_failed',
+          `canvas PNG capture failed: ${error?.message ?? error}`);
         return null;
       }
     }
@@ -659,9 +661,34 @@
       if (logs.length > 200) logs.shift();
       window.dispatchEvent(new CustomEvent('strudel.log', { detail }));
     };
+    /**
+     * Emit a rate-limited structured warning to Neovim's `:StrdlLogs`.
+     *
+     * Persistent failures in hot visual or event hooks are reported once per
+     * code within the cooldown window rather than flooding the log channel.
+     *
+     * @param {string} code - Stable diagnostic code.
+     * @param {string} message - Human-readable failure detail.
+     * @param {number} [cooldownMs=5000] - Minimum interval per code.
+     * @returns {void} No return value.
+     * @private
+     */
+    const warnLogAt = new Map();
+    function logWarnOnce(code, message, cooldownMs = 5000) {
+      const now = Date.now();
+      const last = warnLogAt.get(code) ?? 0;
+      if (now - last < cooldownMs) return;
+      warnLogAt.set(code, now);
+      logDetail({
+        level: 'warn',
+        message: `[${code}] ${String(message).slice(0, 400)}`,
+        data: { code },
+      });
+    }
     /** @type {object|null} */
     let websocketRegistry = null;
     let printSequence = 0;
+    let printLogEmissions = 0;
     function installPrintBridge(targetProto) {
       if (!targetProto || typeof targetProto.print !== 'function') return;
       Object.defineProperty(targetProto, '_print', {
@@ -705,9 +732,11 @@
           }
           installPrintBridge(proto);
         }
-      } catch {
+      } catch (error) {
         editor = null;
         widgetDescriptors = {};
+        logWarnOnce('repl_init_degraded',
+          `REPL layer unavailable, falling back to web evaluate: ${error?.message ?? error}`);
       }
 
       webApi = await import('@strudel/web');
@@ -737,8 +766,10 @@
       drawModule = null;
       try {
         drawModule = await import('@strudel/draw');
-      } catch {
+      } catch (error) {
         drawModule = null;
+        logWarnOnce('draw_unavailable',
+          `@strudel/draw unavailable, draw widgets disabled: ${error?.message ?? error}`);
       }
       const webEvaluate = typeof web.evaluate === 'function' ? web.evaluate : null;
 
@@ -786,11 +817,24 @@
         repl = await web.initStrudel({ audioContext });
         globalThis.__strdlRepl = repl;
         const soundfontUrl = new URLSearchParams(location.search).get('soundfont_url');
-        if (soundfontUrl && replModule
+        let localSoundfontUrl = null;
+        if (soundfontUrl) {
+          try {
+            const parsed = new URL(soundfontUrl, location.href);
+            if (parsed.origin === location.origin && parsed.pathname === '/soundfonts') {
+              localSoundfontUrl = parsed.href.replace(/\/+$/, '');
+            }
+          } catch (error) {
+            localSoundfontUrl = null;
+            logWarnOnce('soundfont_url_invalid',
+              `soundfont_url rejected: ${error?.message ?? error}`);
+          }
+        }
+        if (localSoundfontUrl && replModule
           && typeof replModule.setSoundfontUrl === 'function'
           && typeof replModule.registerSoundfonts === 'function') {
-          // Operator-supplied assets are served over loopback only (R-130).
-          replModule.setSoundfontUrl(soundfontUrl);
+          // Operator-supplied assets stay same-origin over loopback (R-130).
+          replModule.setSoundfontUrl(localSoundfontUrl);
           await replModule.registerSoundfonts();
         }
       }
@@ -1036,8 +1080,10 @@
             if (pattern && typeof pattern.queryArc === 'function') {
               patterns[call.name + ':' + index] = { pattern, options };
             }
-          } catch {
+          } catch (error) {
             // Visual capture is additive; never block evaluation or audio.
+            logWarnOnce('widget_capture_failed',
+              `widget pattern capture failed for ${call.name}: ${error?.message ?? error}`);
           }
         }
         return patterns;
@@ -1055,7 +1101,10 @@
       console.log = (...parts) => {
         const first = typeof parts[0] === 'string' ? parts[0] : '';
         if (first.startsWith('%c[print(line:')) {
-          logDetail(printLogDetail(normalizePrintLine(parts)));
+          if (printLogEmissions < MAX_PRINT_LINES) {
+            printLogEmissions += 1;
+            logDetail(printLogDetail(normalizePrintLine(parts)));
+          }
           return;
         }
         nativeConsoleLog(...parts);
@@ -1227,8 +1276,10 @@
                   width: frame.width, height: frame.height, source: 'canvas',
                   ...(presentation ? { presentation } : {}),
                 });
-              } catch {
+              } catch (error) {
                 // Additive visuals never affect audio or evaluation.
+                logWarnOnce('inline_frame_failed',
+                  `inline visual frame failed for ${widgetType}: ${error?.message ?? error}`);
               }
             };
             const analyzer = typeof globalThis.__strdlAnalyzer === 'function'
@@ -1476,7 +1527,9 @@
             // a refresh-only evaluation still sends events for static frames.
             batch.playing = Boolean(globalThis.__strdlRepl?.state?.started);
             return batch;
-          } catch {
+          } catch (error) {
+            logWarnOnce('pattern_events_failed',
+              `pattern event stream failed: ${error?.message ?? error}`);
             return null;
           }
         };
@@ -1610,11 +1663,14 @@
               // Each evaluation starts a fresh smear history; accumulation is
               // only meaningful across frames of the same evaluation.
               smearCanvases.clear();
+              printLogEmissions = 0;
               waterfallBaselines.clear();
               compositeLayers.clear();
               globalThis.__strdlWidgetPatterns = await captureWidgetPatterns(sliderRewrite.code);
-            } catch {
+            } catch (error) {
               globalThis.__strdlWidgetPatterns = {};
+              logWarnOnce('widget_capture_failed',
+                `widget pattern capture failed: ${error?.message ?? error}`);
             }
             if (repl && typeof repl.evaluate === 'function') {
               if (localInitHydra) {
@@ -1841,7 +1897,13 @@
             'audioDeviceName',
             'disableWorklets',
           ]) {
-            if (options[key] !== undefined) {
+            if (key === 'audioDeviceName') {
+              if (typeof options[key] === 'string' && options[key].length > 0) {
+                audioConfig[key] = options[key];
+              } else {
+                delete audioConfig[key];
+              }
+            } else if (options[key] !== undefined) {
               audioConfig[key] = options[key];
             }
           }

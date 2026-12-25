@@ -219,6 +219,17 @@ export default [
     },
   },
   {
+    name: 'baseline snapshots PNG bytes before the helper unlinks replaced frames',
+    fn() {
+      const source = readFileSync(
+        new URL('../integration/visual_engine_baseline.mjs', import.meta.url), 'utf8');
+      const handler = source.slice(source.indexOf("envelope.event === 'visual_image'"));
+      assert.ok(handler.includes('readFileSync(filePath)'),
+        'visual_image handler snapshots PNG bytes on arrival');
+      assert.ok(handler.includes('png,'), 'snapshot bytes are retained in the manifest');
+    },
+  },
+  {
     name: 'clear commands resolve the real buffer instead of literal 0',
     fn() {
       for (const id of ['H007-edit-cleanup', 'H009-background']) {

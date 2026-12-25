@@ -120,6 +120,22 @@ local function with_runtime(method, ...)
   end
   local session = resolve_session(session_opts or {})
   if not session or type(session[method]) ~= 'function' then
+    local err = {
+      code = 'session_unavailable',
+      message = 'strdl.nvim runtime session is unavailable for ' .. method,
+    }
+    local callback
+    for _, value in ipairs({ ... }) do
+      if type(value) == 'function' then
+        callback = value
+        break
+      end
+    end
+    if callback then
+      callback(err, nil)
+    else
+      require('strdl.notify').warn(err.message)
+    end
     return false
   end
   -- strip session-only opts? pass through
@@ -174,6 +190,12 @@ function M.start(opts, callback)
   opts = type(opts) == 'table' and opts or {}
   local session = runtime.ensure_session(opts.session, { config = cfg() })
   if not session or type(session.start) ~= 'function' then
+    local err = { code = 'session_unavailable', message = 'strdl.nvim runtime session is unavailable' }
+    if type(callback) == 'function' then
+      callback(err, nil)
+    else
+      require('strdl.notify').warn(err.message)
+    end
     return false
   end
   return session:start(callback)

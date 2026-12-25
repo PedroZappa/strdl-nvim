@@ -240,7 +240,10 @@ local function install_autocmds()
         }
       end
       if #descriptors > 0 then
-        pcall(runtime_visual.note_widgets, bufnr, descriptors)
+        local ok, err = pcall(runtime_visual.note_widgets, bufnr, descriptors)
+        if not ok then
+          require('strdl.notify').warn('strdl.nvim widget descriptor sync failed: ' .. tostring(err))
+        end
       end
     end,
     desc = 'strdl.nvim visual refresh and source-event transport',

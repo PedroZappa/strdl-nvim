@@ -97,6 +97,8 @@ function M.setup(opts)
 
   local ok, cfg = workspace.setup(opts or {})
   if not ok then
+    vim.notify('strdl.nvim setup aborted: ' .. table.concat(config.errors(), '; '),
+      vim.log.levels.ERROR, { title = 'strdl.nvim' })
     return false
   end
 

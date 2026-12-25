@@ -71,14 +71,14 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.7.0',
+    pin = '1.8.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
         diagnostics = {
           enabled = true,
           -- Curated R-117 defaults: downgrade informational catalog noise from
-          -- strudel-lsp-server@1.7.0 to hints until upstream facts include
+          -- strudel-lsp-server@1.8.0 to hints until upstream facts include
           -- setcps/S and editor-owned markers such as _animate.
           severity = {
             ['syntax-error'] = 'warning',
@@ -588,8 +588,17 @@ local function loopback_url(url)
   if url == false then return true end
   local scheme, rest = url:match('^(https?)://(.*)$')
   if scheme ~= 'http' or not rest then return false end
-  local host = rest:match('^([^/:?#@]+)')
-  return host == '127.0.0.1' or host == 'localhost'
+  local authority = rest:match('^([^/?#]+)')
+  if not authority or authority:find('@', 1, true) then return false end
+  local host, port = authority:match('^([^:]+):(%d+)$')
+  if not host then host = authority end
+  if host ~= '127.0.0.1' and host ~= 'localhost' then return false end
+  if port then
+    local number = tonumber(port)
+    if not number or number < 1 or number > 65535 then return false end
+  end
+  local tail = rest:sub(#authority + 1)
+  return tail == '' or tail:sub(1, 1) == '/'
 end
 
 --- Report whether Chromium launch arguments obey the launch policy.
@@ -629,8 +638,8 @@ local function validate(cfg)
   if not string_list(cfg.lsp.cmd) then
     last_errors[#last_errors + 1] = 'lsp.cmd must be a non-empty string list'
   end
-  if cfg.lsp.pin ~= '1.7.0' then
-    last_errors[#last_errors + 1] = 'lsp.pin must be 1.7.0'
+  if cfg.lsp.pin ~= '1.8.0' then
+    last_errors[#last_errors + 1] = 'lsp.pin must be 1.8.0'
   end
   if not string_list(cfg.lsp.root_markers) then
     last_errors[#last_errors + 1] = 'lsp.root_markers must be a non-empty string list'

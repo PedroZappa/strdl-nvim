@@ -57,6 +57,8 @@ import hydraVisualManualTests from './hydra-visual-manual.test.mjs';
 import mcpManualTests from './mcp-manual.test.mjs';
 import labelEvalManualTests from './label-eval-manual.test.mjs';
 import completionWizardTests from './completion-wizard.test.mjs';
+import completionDocWizardTests from './completion-doc-wizard.test.mjs';
+import errorVisibilityTests from './error_visibility.test.mjs';
 import fullWindowWizardTests from './full-window-wizard.test.mjs';
 import extmarksWizardTests from './extmarks-wizard.test.mjs';
 import scaffoldWizardTests from './scaffold-wizard.test.mjs';
@@ -122,6 +124,8 @@ const suites = {
   'mcp-manual': mcpManualTests,
   'label-eval-manual': labelEvalManualTests,
   'completion-wizard': completionWizardTests,
+  'completion-doc-wizard': completionDocWizardTests,
+  'error-visibility': errorVisibilityTests,
   'full-window-wizard': fullWindowWizardTests,
   'extmarks-wizard': extmarksWizardTests,
   'scaffold-wizard': scaffoldWizardTests,

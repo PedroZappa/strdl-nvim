@@ -7,6 +7,9 @@
  * @module tests.helper.browser-policy
  */
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createBrowser } from '../../runtime-helper/browser.mjs';
 import {
   FORBIDDEN_LAUNCH_FLAGS, validateLaunchArgs, validatePageUrl,
@@ -130,6 +133,52 @@ export default [
       assert.ok((/** @type {string|null} */ (navigated) || '').includes('websocket=1'),
         'opt-in websocket reaches the hidden page URL (R-135)');
       await wsOpened.close();
+    },
+  },
+  {
+    name: 'soundfonts are served same-origin with realpath and size confinement',
+    async fn() {
+      const dir = await mkdtemp(join(tmpdir(), 'strdl-soundfonts-'));
+      /** @type {string|null} */
+      let navigated = null;
+      const page = {
+        /** @param {string} url @returns {Promise<void>} */
+        async goto(url) { navigated = String(url); },
+        async waitForFunction() {},
+        on() {}, off() {}, evaluate: async () => null,
+      };
+      let opened = null;
+      try {
+        await writeFile(join(dir, 'GM.js'), 'export const zones = {};\n');
+        await writeFile(join(dir, 'big.js'), 'x'.repeat(4 * 1024 * 1024 + 1));
+        opened = await createBrowser({
+          chromium: '/fake/chromium',
+          chromiumFactory: async () => ({
+            newPage: async () => page,
+            close: async () => {},
+            version: async () => 'test',
+          }),
+          findChromium: async () => '/fake/chromium',
+          soundfonts: { enable: true, dir },
+        });
+        assert.ok(typeof navigated === 'string', 'page URL was captured');
+        const target = new URL(/** @type {string} */ (navigated));
+        const soundfontBase = new URLSearchParams(target.search).get('soundfont_url');
+        assert.equal(soundfontBase, `${target.origin}/soundfonts`,
+          'soundfont URL shares the bundled page origin (no CORS fetch)');
+        const ok = await fetch(`${soundfontBase}/GM.js`);
+        assert.equal(ok.status, 200);
+        assert.equal(ok.headers.get('access-control-allow-origin'), null);
+        assert.match(await ok.text(), /zones/);
+        const escape = await fetch(`${soundfontBase}/../outside.js`);
+        assert.ok(escape.status === 403 || escape.status === 404,
+          'path escape outside the soundfont directory is refused');
+        const oversize = await fetch(`${soundfontBase}/big.js`);
+        assert.equal(oversize.status, 413, 'oversized soundfont file is rejected before reading');
+      } finally {
+        if (opened) await opened.close();
+        await rm(dir, { recursive: true, force: true });
+      }
     },
   },
 ];

@@ -9,8 +9,10 @@
   [ADR-0049](0049-upgrade-lsp-pin-to-1.5.0.md) (LSP pin `1.5.0`),
   [ADR-0065](0065-upgrade-lsp-pin-to-1.6.0.md) (LSP pin `1.6.0`; parser
   `2.1.1`),
-  [ADR-0067](0067-upgrade-lsp-and-parser-pins.md) (current pins `1.7.0` /
-  `2.2.1`; capability matrix unchanged)
+  [ADR-0067](0067-upgrade-lsp-and-parser-pins.md) (pins `1.7.0` / `2.2.1`;
+  capability matrix unchanged),
+  [ADR-0081](0081-upgrade-lsp-pin-to-1.8.0.md) (current LSP pin `1.8.0`,
+  parser `2.2.1`; capability matrix unchanged)
 
 ## Context
 

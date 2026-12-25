@@ -197,6 +197,15 @@ test.run('hidden Chromium launch options obey the R-126 policy', function()
   test.eq(config.setup({ config_version = 1, runtime = {
     engine = { launch_args = { '--remote-debugging-port=9222' } },
   } }), false, 'CDP flag is rejected')
+  for _, url in ipairs({
+    'http://localhost@evil.test/',
+    'http://localhost?x=1',
+    'http://127.0.0.1:99999/',
+    'http://localhost:80:90/',
+  }) do
+    test.eq(config.setup({ config_version = 1, runtime = { engine = { url = url } } }),
+      false, 'loopback validator rejects ' .. url)
+  end
   test.eq(config.setup({ config_version = 1, runtime = {
     engine = { launch_args = { '--no-sandbox' } },
   } }), false, 'sandbox-weakening flag is rejected')
@@ -282,6 +291,24 @@ test.run('runtime.network.websocket is default-off and validated (R-135)', funct
   test.eq(config.setup({ config_version = 1, runtime = {
     network = { websocket = 'yes' },
   } }), false, 'non-boolean websocket toggle is rejected')
+  config.setup({ config_version = 1 })
+end)
+
+test.run('setup failure notifies the pin/config errors loudly', function()
+  local before = #notices
+  local ok = require('strdl').setup({ config_version = 1, lsp = { pin = '1.7.0' } })
+  test.eq(ok, false, 'stale lsp.pin aborts setup before commands register')
+  local found = false
+  for index = before + 1, #notices do
+    local item = notices[index]
+    if item.level == vim.log.levels.ERROR
+      and item.message:find('lsp.pin must be 1.8.0', 1, true) then
+      found = true
+    end
+  end
+  test.ok(found, 'setup emits an ERROR notification naming the pin mismatch')
+  test.eq(vim.api.nvim_get_commands({}).StrdlEval, nil,
+    'no commands are registered after an aborted setup')
   config.setup({ config_version = 1 })
 end)
 

@@ -76,22 +76,23 @@ guide, and release artifact checklist for the version being cut.
 `v1.8.0` is a minor release adding upstream REPL parity, live slider controls,
 widget option completion, readability aids for full-window backgrounds,
 provenance-annotated Hydra starter snippets, and security/performance hardening
-(R-126, R-130–R-132, R-134–R-136; ADR-0070–0080). `config_version = 1`,
-protocol `strdl/1`, published pins and AGPL-3.0-or-later remain unchanged;
+(R-126, R-130–R-132, R-134–R-136; ADR-0070–0081). `config_version = 1`,
+protocol `strdl/1`, parser pin `2.2.1`, runtime pins and AGPL-3.0-or-later
+remain unchanged; ADR-0081 raises the LSP pin to `strudel-lsp-server@1.8.0`
+(additive MINOR with unchanged capability matrix, settings keys and diagnostic
+codes);
 additive config keys are the default-off `runtime.engine.feed_strudel`,
 `runtime.engine.soundfonts`, `runtime.network.websocket` and
 `visual.slider.mouse`, plus the default-on `lsp.completion.widget_options`
 and `visual.background` (`scrim`, `high_contrast`). Local
-`NO_COLOR=1 make verify` passed 1135/1135
-checks across 71 specs, with documentation coverage, JavaScript types,
+`NO_COLOR=1 make verify` passed 1164/1164
+checks across 72 specs, with 344 documented files, strict JavaScript types,
 Markdown width, whitespace and structured health clean. Operator walks passed
-11/11 (`make chord-audio-parity`,
-`tests/fixtures/chord-audio-parity/results/2026-12-25T10-41-42-980Z.jsonl`)
-and 30/30 (`make extmarks-wizard`,
-`tests/fixtures/extmarks-wizard/results/2026-12-25T10-51-16-132Z.jsonl`).
-Required CI at the final release commit, merge to `main`, tagging and
-publication are pending operator approval; evidence is in
-[`TEST_PLAN.md`](TEST_PLAN.md).
+11/11 (`make chord-audio-parity`) and 30/30 (`make extmarks-wizard`), attested
+by the operator on 2026-12-25; wizard result logs are operator-held and
+gitignored rather than committed per [`TEST_PLAN.md`](TEST_PLAN.md). Required
+CI at the final release commit, merge to `main`, tagging and publication are
+pending operator approval.
 
 ## `v1.6.0` release (published)
 
@@ -144,7 +145,7 @@ included; the compatibility matrix below applies.
 ## Pin refresh details
 
 At the `v1.5.1` release the LSP pin was `strudel-lsp-server@1.6.0` (ADR-0065;
-the current pin is `1.7.0` per ADR-0067). This is an additive MINOR over the
+the current pin is `1.8.0` per ADR-0081). This is an additive MINOR over the
 `1.5.0` candidate; no capability, configuration key, diagnostic code, platform
 floor or protocol changed. The `v1.5.1` release records the tag and
 publication. After an approved opt-in local install on 2026-12-22, `:checkhealth
@@ -184,7 +185,7 @@ packages `1.3.0` / `1.2.6`, `config_version = 1` and protocol `strdl/1`.
 | Lua | Lua embedded in the tested Neovim versions (LuaJIT on the required matrix); CI prints `jit.version` / `_VERSION`; no standalone Lua toolchain in the gate |
 | Tree-sitter | ABI 15 |
 | Parser | `tree-sitter-strudel@2.2.1`, language `strudel`, scope `source.strdl` |
-| LSP server | `strudel-lsp-server@1.7.0` over stdio |
+| LSP server | `strudel-lsp-server@1.8.0` over stdio |
 | Node | Node 24 required in CI; Node 26 opt-in |
 | JS type checker | `typescript@6.0.3` and `@types/node@22.20.1` pinned in `runtime-helper/package-lock.json`; `make types-check` gates `make verify` and required CI (ADR-0054 amendment) |
 | npm | `>=11 <12` for the published LSP server |
@@ -349,11 +350,12 @@ operator result.
   stop cancellation, and the panic control sequence are verified locally with
   bundled local Strudel assets. WP9 adds verified opt-in real Hydra PNG capture
   from the same local origin with no network fetch.
-- The opt-in real LSP smoke passed against the currently pinned **installed
-  `1.5.0` ** server: client attach, exact settings keys, and a
-  `textDocument/documentSymbol` response; the ABI check passed against the
-  rebuilt `2.1.1` parser. Earlier historical runs used `1.2.0` /`1.2.1`; those
-  results are point-in-time and do not establish the current pin. Real Telescope
+- The opt-in real LSP smoke passed against the installed `1.5.0` server during
+  the v1.5.0 candidate and against installed `1.6.0` on 2026-12-22: client
+  attach, exact settings keys, and a `textDocument/documentSymbol` response.
+  The ABI check passed against the installed `2.1.1` parser. These are dated
+  point-in-time results; the current pins are `1.8.0` (ADR-0081) and `2.2.1`,
+  and post-v1 negotiated capabilities remain unconsumed. Real Telescope
   registration and action verification passed locally. See
   [`Known limitations`](#known-limitations) for the dated evidence.
 - The pinned parser is installed locally and active Tree-sitter highlighting was
@@ -399,7 +401,7 @@ operator result.
   counters. All results are in `docs/TEST_PLAN.md`; no timing budget gates CI.
 - `strudel-lsp-server@1.1.0` passed the same opt-in smoke as an advisory
   compatibility check while the pin was still `1.0.0`. The current pin is
-  `1.7.0` (ADR-0067); post-v1 negotiated capabilities remain unconsumed. On
+  `1.8.0` (ADR-0081); post-v1 negotiated capabilities remain unconsumed. On
   2026-12-10 the opt-in real LSP smoke passed against the installed `1.4.0`
   binary (exact settings keys and `documentSymbol`) and the ABI check passed
   against the installed `2.1.1` parser with both official queries; evidence is
@@ -462,7 +464,7 @@ operator result.
   `parser.install`, and `parser.filetypes` keys are still migrated in memory
   with
   a warning. No new root config key is required by the pin upgrade or bootstrap.
-- **Pins:** update installs to `strudel-lsp-server@1.7.0` and
+- **Pins:** update installs to `strudel-lsp-server@1.8.0` and
   `tree-sitter-strudel@2.2.1`. Existing bootstrapped installs can be refreshed
   with `:StrdlBootstrap` after removing the old data-prefix artifacts; see
   [Dependency install, update, and rollback](#dependency-install-update-and-rollback)
@@ -480,7 +482,7 @@ operator result.
 ## Dependency install, update, and rollback
 
 `:StrdlBootstrap` / `make bootstrap` installs exact top-level pins from
-`lua/strdl/config.lua`: `strudel-lsp-server@1.7.0` into
+`lua/strdl/config.lua`: `strudel-lsp-server@1.8.0` into
 `stdpath('data')/strdl/npm`, `tree-sitter-strudel@2.2.1` into
 `stdpath('data')/strdl/parser`, and hidden-runtime helper dependencies via
 `npm ci --prefix runtime-helper` when the plugin directory is writable
@@ -676,12 +678,11 @@ Do not tag `v1.0.0` while any P0 item in `docs/ROADMAP.md` remains unchecked.
 - [x] `CHANGELOG.md` has a `1.8.0` section; `VERSIONING.md` records the group
       and its candidate status.
 - [x] `NO_COLOR=1 make verify` green at the prepared candidate on `dev`:
-      1135/1135 checks across 71 specs, 340 documented files, JavaScript types,
+      1164/1164 checks across 72 specs, 344 documented files, JavaScript types,
       Markdown width, whitespace and structured health clean.
-- [x] Operator walks: `make chord-audio-parity` 11/11
-      (`tests/fixtures/chord-audio-parity/results/2026-12-25T10-41-42-980Z.jsonl`)
-      and `make extmarks-wizard` 30/30
-      (`tests/fixtures/extmarks-wizard/results/2026-12-25T10-51-16-132Z.jsonl`).
+- [x] Operator walks attested 2026-12-25: `make chord-audio-parity` 11/11 and
+      `make extmarks-wizard` 30/30; wizard result logs are operator-held and
+      gitignored per `tests/unit/release_spec.lua`.
 - [ ] Required CI matrix green at the candidate `dev` commit (Linux and macOS,
       Neovim 0.11/stable, Node 24; advisory skipped); a fresh run is needed
       after landing the prepared release edits.

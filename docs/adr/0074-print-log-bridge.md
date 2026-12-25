@@ -4,7 +4,7 @@
 - **Date:** 2026-12-24
 - **Relates to:** [ADR-0033](0033-inline-visual-parity-contract.md),
   [ADR-0039](0039-offline-strudel-reference-data.md),
-  [ADR-0041](0041-inline-image-visuals.md), [ROADMAP R-132](../ROADMAP.md)
+  [ADR-0041](0041-image-only-inline-visuals.md), [ROADMAP R-132](../ROADMAP.md)
 
 ## Context
 
@@ -33,7 +33,9 @@ Inspecting the pinned source showed two separable paths:
 - **Approve `print` / `_print` → `:StrdlLogs`:**
   `runtime-helper/public/print-sink.mjs` normalizes the `%c` logger prefix and
   emulates the minimal DOM-shaped sink
-  expected by upstream `et()`, capped at 500 lines and 512 characters per line.
+  expected by upstream `et()`, capped at 500 emitted lines per `maxLines`
+  setting and 512 characters per line; the hidden page also bounds console-path
+  `print()` emissions to 500 per evaluation.
   The hidden page routes both paths as bounded `strudel.log` entries with
   `data.code = 'strdl_print'`; `_print` gets a bounded per-call `widget_key`.
   The existing console listener remains unchanged for non-print lines.

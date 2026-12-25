@@ -30,7 +30,9 @@ precautions** rather than loopback-only restriction or blanket exclusion.
     are rejected;
   - at most 8 distinct connections, 64 KiB per JSON message, 5 reconnect
     attempts per address, and bounded `websocket_event` lifecycle logs (no
-    composition text or payload contents);
+    composition text, payload contents or URL query strings); intentional
+    teardown suppresses reconnect and extracted addresses are normalized before
+    reuse checks;
   - sockets are closed on `stop`, `hush` and re-evaluation when their address
     is no longer referenced in the new buffer, improving on upstream's
     unclosed connections;

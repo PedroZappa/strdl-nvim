@@ -50,6 +50,7 @@ import { ProtocolError } from './protocol.mjs';
  * @property {OscIoConfig} [io] - Runtime IO configuration containing `osc`.
  * @property {Callable} [oscPeerFactory] - Factory receiving host and port.
  * @property {OscPeerAdapter} [oscPeer] - Peer exposing connect(host, port).
+ * @property {function(string): void} [onPeerError] - Optional peer error sink.
  */
 
 /**
@@ -117,24 +118,32 @@ export function oscWebSocketUrl(host, port = 8080) {
  * Build an OSC peer backed by a global WebSocket connection.
  *
  * A socket is opened immediately to the validated `ws://host:port` URL and its
- * `error` event is observed with a no-op listener so a connection failure does
- * not become an unhandled error. Strings are sent verbatim and other values are
- * JSON-encoded. Closing is a no-op if the socket is already closing or closed.
+ * `error` event is observed so a connection failure does not become an unhandled
+ * error and is reported through `onError` when supplied. Strings are sent
+ * verbatim and other values are JSON-encoded. Closing is a no-op if the socket
+ * is already closing or closed.
  *
  * @param {string} host - Target hostname.
  * @param {number} port - Target TCP port.
+ * @param {function(string): void} [onError] - Optional connection error sink.
  * @returns {OscPeer} Peer with `send()` and `close()` methods.
  * @throws {ProtocolError} With `invalid_params` for a malformed host,
  *   `io_unavailable` when WebSocket is unavailable, or when send() is attempted
  *   before the socket reaches OPEN state.
  * @private
  */
-function websocketPeer(host, port) {
+function websocketPeer(host, port, onError) {
   if (typeof WebSocket !== 'function') {
     throw new ProtocolError('io_unavailable', 'This Node runtime has no WebSocket client.', false);
   }
   const socket = new WebSocket(oscWebSocketUrl(host, port));
-  socket.addEventListener?.('error', () => {});
+  socket.addEventListener?.('error',
+    /** @param {Event & {message?: string}} error @returns {void} */
+    (error) => {
+      if (typeof onError === 'function') {
+        onError(`OSC WebSocket connection failed: ${error?.message ?? 'connection error'}`);
+      }
+    });
   return {
     /**
      * Send a message once the socket is open.
@@ -200,9 +209,18 @@ export function createOscController(options = {}) {
    * @returns {unknown} Peer returned by the injected adapter.
    */
   const connectPeer = (host, port) => /** @type {OscPeerAdapter} */ (oscPeer).connect(host, port);
+  /**
+   * Open a default WebSocket OSC peer with the optional error sink.
+   *
+   * @param {string} host - Target hostname.
+   * @param {number} port - Target TCP port.
+   * @returns {unknown} Peer created by websocketPeer().
+   * @private
+   */
+  const defaultPeerFactory = (host, port) => websocketPeer(host, port, options.onPeerError);
   const peerFactory = typeof options.oscPeerFactory === 'function'
     ? options.oscPeerFactory
-    : (oscPeer && typeof oscPeer.connect === 'function' ? connectPeer : websocketPeer);
+    : (oscPeer && typeof oscPeer.connect === 'function' ? connectPeer : defaultPeerFactory);
 
   /**
    * Validate and apply OSC configuration, opening or closing the peer.

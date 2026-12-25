@@ -23,7 +23,7 @@ a deferred, advanced-only path.
 ## Locked baseline for this skeleton
 
 - Neovim **0.11+** with built-in `vim.lsp`; no required `nvim-lspconfig`.
-- LSP target: published **`strudel-lsp-server@1.7.0`**, **stdio only**. Only
+- LSP target: published **`strudel-lsp-server@1.8.0`**, **stdio only**. Only
   `strudelLsp.diagnostics.enabled`, `strudelLsp.diagnostics.severity`, and
   `strudelLsp.inlayHints.enabled` are forwarded.
 - Tree-sitter: **ABI 15**, parser pin **`2.2.1`**, language `strudel`, scope
@@ -256,7 +256,7 @@ Notes on the file tree:
 | `ftdetect/strudel.lua` | Runtimepath file-detection hook calling into `lua/strdl/filetype.lua`. |
 | `ftplugin/strudel.lua` | Per-buffer options, comments, folds, Tree-sitter start, keymaps, LSP attach hooks. |
 | `lua/strdl/ts.lua` | ABI 15 guard, parser `2.2.1` pin, language `strudel` registration, `source.strdl` scope, query loading, node/range helpers. |
-| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.7.0` over stdio. |
+| `lsp/strudel_lsp.lua` | Export a `vim.lsp.Config`-compatible table for `strudel-lsp-server@1.8.0` over stdio. |
 | `lua/strdl/lsp.lua` | `vim.lsp.config()` / `vim.lsp.enable()` lifecycle, attach hooks, capability gating, exact settings sync, diagnostics policy. |
 | `lua/strdl/editor/editing.lua` | Mini-notation spans and step navigation in the opt-in editor engine; mini-notation completion and hover stay with the LSP and are never reparsed with a custom parser. |
 | `lua/strdl/keymaps.lua` | Leader mappings including `<leader>se` (auto eval) plus standard LSP `K` (hover) and `gd` (definition); rely on Neovim 0.11 built-in `grr` for references and never map bare `gr`. |
@@ -412,7 +412,7 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.7.0',
+    pin = '1.8.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -431,7 +431,11 @@ local defaults = {
         inlayHints = { enabled = false },
       },
     },
-    completion = { autotrigger = true, identifier_trigger = true },
+    completion = {
+      autotrigger = true,
+      identifier_trigger = true,
+      widget_options = true,
+    },
     semantic_tokens = true,
     folding = 'treesitter', -- 'treesitter' | 'lsp'
   },
@@ -498,6 +502,8 @@ local defaults = {
     inline = { image_backend = 'vim.ui.img' }, -- vim.ui.img only; false disables visuals
     image = { fps = 12, max_frame_bytes = 1048576 },
     slider = { enable = true, mouse = false },
+    -- Readability aids for opt-in full-window background visuals (ADR-0080).
+    background = { scrim = true, high_contrast = true },
     source_highlight = { enable = true, highlight = 'StrdlVisualSource', max_entries = 256, fps = 30 },
   },
 
@@ -826,6 +832,7 @@ canonical surface contract.
 :StrdlMetadata                      Insert or update the @strdl metadata header in the current buffer.
 :StrdlScaffold                      Insert the fixed song-structure scaffold at the cursor in the current buffer.
 :StrdlEnableAudio                   Grant per-session autoplay consent.
+:StrdlEnableAudioCapture            Grant per-session hidden-page capture consent for audio device enumeration (ADR-0072).
 :StrdlGo                            Enable visuals, start runtime, grant audio, evaluate the buffer.
 :StrdlStop                          Stop the scheduler.
 :StrdlPause                         Pause while preserving phase where supported.
@@ -876,6 +883,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlMetadata` | `strdl.metadata()` |
 | `:StrdlScaffold` | `strdl.scaffold()` |
 | `:StrdlEnableAudio` | `strdl.grant_autoplay()` |
+| `:StrdlEnableAudioCapture` | `strdl.grant_audio_capture()` (ADR-0072) |
 | `:StrdlGo` | `strdl.go()` (visuals on, then `start()` → `grant_autoplay()` → `eval({ scope = 'buffer', bufnr = current })`) |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | `strdl.stop()` / `strdl.pause()` / `strdl.hush()` / `strdl.panic()` |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | `strdl.tempo(bpm)` / `strdl.mute(nil)` (nil toggles) |

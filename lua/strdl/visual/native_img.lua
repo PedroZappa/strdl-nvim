@@ -26,6 +26,7 @@ local NS = vim.api.nvim_create_namespace('strdl_native_img')
 local BACKGROUND_ZINDEX = -10
 local SCRIM_KEY = 'strdl:scrim'
 local SCRIM_ZINDEX = -1
+local scrim_reposition_warned = false
 
 local state = {
   enabled = false,
@@ -929,7 +930,12 @@ function M.apply_scrim(bufnr)
   local key = image_key(bufnr, SCRIM_KEY)
   local record = state.images[key]
   if record and record.id and record.sent_bytes == bytes then
-    pcall(state.api.set, record.id, geometry)
+    local ok, set_err = pcall(state.api.set, record.id, geometry)
+    if not ok and not scrim_reposition_warned then
+      scrim_reposition_warned = true
+      vim.notify('strdl.nvim: background scrim reposition failed: ' .. tostring(set_err),
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+    end
     scrim.highlight(vim.fn.win_findbuf(bufnr)[1] or vim.api.nvim_get_current_win())
     return true
   end

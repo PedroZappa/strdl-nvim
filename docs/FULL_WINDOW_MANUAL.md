@@ -41,7 +41,7 @@ the walk, and that STRESS runs last. Do not skip ahead.
 ## 3. Prerequisites (explicit, one-time)
 
 1. Run `make install-runtime` once and make a local Chromium available.
-2. Install `strudel-lsp-server@1.7.0` via `:StrdlBootstrap`; clear any
+2. Install `strudel-lsp-server@1.8.0` via `:StrdlBootstrap`; clear any
    `:checkhealth strdl` WARN before starting.
 3. Use Neovim 0.13+ with `vim.ui.img` and a Kitty-protocol terminal (in tmux,
    `set -g allow-passthrough on`). Background frames are `vim.ui.img`-only;

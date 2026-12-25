@@ -20,6 +20,22 @@ local source_map = require('strdl.source_map')
 local decorations = require('strdl.editor.decorations')
 local current_token = require('strdl.visual.current_token')
 local scheduler = require('strdl.visualization.core.scheduler')
+local notify = require('strdl.notify')
+
+local decoration_errors = 0
+local decoration_warned = false
+
+--- Record a decoration apply/clear failure and warn once.
+---@param err any Error raised by the decoration backend.
+---@return nil Nothing; the error counter and notice are updated.
+---@private
+local function note_decoration_error(err)
+  decoration_errors = decoration_errors + 1
+  if not decoration_warned then
+    decoration_warned = true
+    notify.warn('strdl.nvim source highlight decoration failed: ' .. tostring(err))
+  end
+end
 
 M.PROVIDER = 'strdl_source_highlight'
 M.HIGHLIGHT = 'StrdlVisualSource'
@@ -307,10 +323,12 @@ local function apply_entries(entries)
   end
   state.entries = entries
   if not unchanged then
-    if #entries == 0 then
-      pcall(function() state.decorations.clear(state.bufnr, M.PROVIDER) end)
-    else
-      pcall(function() state.decorations.apply(state.bufnr, M.PROVIDER, entries) end)
+    local ok, err = #entries == 0
+      and pcall(state.decorations.clear, state.bufnr, M.PROVIDER)
+      or pcall(state.decorations.apply, state.bufnr, M.PROVIDER, entries)
+    if not ok then
+      note_decoration_error(err)
+      return 0
     end
   end
   return #entries
@@ -610,7 +628,7 @@ end
 
 --- Report source-highlight state.
 ---@return table Status with `enable`, `provider`, `bufnr`, `entries`,
---   `dropped`, `highlight` and `attached`.
+--   `dropped`, `errors`, `highlight` and `attached`.
 function M.status()
   return {
     enable = state.enabled,
@@ -618,6 +636,7 @@ function M.status()
     bufnr = state.bufnr,
     entries = #state.entries,
     dropped = state.dropped,
+    errors = decoration_errors,
     highlight = state.highlight,
     attached = state.unsubscribe ~= nil,
   }

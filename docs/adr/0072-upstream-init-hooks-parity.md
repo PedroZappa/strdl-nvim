@@ -34,19 +34,28 @@ prebake hooks our hidden page did not use:
   URL carries `?feed_strudel=1` and `initHydra()` receives
   `feedStrudel: true` (2026-12-23).
 - **`runtime.engine.soundfonts = { enable = false, dir = false }` (opt-in):**
-  when enabled with a local directory, the helper serves that directory over
-  an ephemeral `127.0.0.1` port with realpath-based path confinement,
-  `.js`-only and 4 MiB per-file bounds, passing `?soundfont_url=` to the
-  hidden page. The page calls `replModule.setSoundfontUrl(url)` and
-  `registerSoundfonts()`; no CDN fetch occurs. Users supply their own legally
-  obtained soundfont JS files and remain responsible for their licenses; this
-  repository vendors no soundfont assets.
+  when enabled with a local directory, the helper serves that directory
+  same-origin under `/soundfonts/` on the bundled loopback page with
+  `realpath`-based path confinement, `.js`-only and 4 MiB pre-read size bounds,
+  passing `?soundfont_url=` (validated against the page origin) to the hidden
+  page. The page calls `replModule.setSoundfontUrl(url)` and
+  `registerSoundfonts()`; no CDN fetch or cross-origin CORS exposure occurs.
+  Upstream evaluates served `.js` files in the hidden page, so this directory
+  is a **code-trust** boundary, not passive asset data. Users supply their own
+  legally obtained soundfont JS files and remain responsible for their
+  licenses; this repository vendors no soundfont assets.
 - **Explicit capture consent:** `:StrdlEnableAudioCapture` /
   `strdl.grant_audio_capture()` grant per-session hidden-page
   `getUserMedia` permission; `audio.devices` / `strdl.audio_devices()`
   refuse with `audio_capture_consent_required` until then and return at most
   32 sanitized `{ label, id }` output devices. Playback consent
   (`audio_capture` vs `consent`) stays separate; neither is persisted.
+  Upstream's `web.initAudio({ audioDeviceName })` path calls
+  `navigator.mediaDevices.getUserMedia({ audio: true })` to enumerate output
+  devices, so `audio_device_name` is withheld from `configureAudio` and the
+  hidden page until capture consent is granted, and removed if it is revoked.
+  Consequently the sidebar output-device picker cannot request microphone
+  permission implicitly on playback consent alone.
 - **No direct `setLogger` / `evalScope` bridge:** the hidden page already
   collects `strudel.log` events and `web.initStrudel()` owns the prebake.
 
@@ -56,7 +65,8 @@ prebake hooks our hidden page did not use:
   adopting mixed third-party licenses, at the cost of requiring the operator to
   supply the asset directory.
 - Microphone capture is never implicit; the OS-based sidebar device picker
-  remains available with no capture permission.
+  remains available with no capture permission, and applying a named output
+  device requires explicit capture consent.
 - Loopback-only serving and realpath confinement preserve the ADR-0026 /
   ADR-0071 network and filesystem boundaries.
 

@@ -1,10 +1,11 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Current gate (2026-12-23):** `NO_COLOR=1 make verify` passed 1070/1070 checks
-across 67 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
+**Current gate (2026-12-25):** `NO_COLOR=1 make verify` passed 1164/1164 checks
+across 72 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
 types, 80-column Markdown, whitespace, structured health). Current pins
-(ADR-0067): `strudel-lsp-server@1.7.0`, `tree-sitter-strudel@2.2.1`; helper
-runtime pins are in `runtime-helper/package-lock.json` (ADR-0066). Required CI
+(ADR-0081, ADR-0067): `strudel-lsp-server@1.8.0`,
+`tree-sitter-strudel@2.2.1`; helper runtime pins are in
+`runtime-helper/package-lock.json` (ADR-0066). Required CI
 is defined in `.github/workflows/test.yml` (Linux/macOS, Neovim 0.11/stable,
 Node 24); Windows and nightly versions are advisory. Required CI run
 `51065263788` passed all four required jobs at release commit `bdbfc2b`
@@ -21,7 +22,7 @@ check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real
 external-I/O checks are opt-in integrations. Windows is excluded from required
 CI.
 
-**Current pins (ADR-0067):** `strudel-lsp-server@1.7.0` and
+**Current pins (ADR-0081, ADR-0067):** `strudel-lsp-server@1.8.0` and
 `tree-sitter-strudel@2.2.1`. The deterministic gate asserts these pins and the
 official 2.2.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI
 checks were re-run against the installed artifacts and both passed; see the
@@ -542,7 +543,7 @@ Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
 - Missing parser, missing queries, ABI mismatch, missing Node/npm, missing
-  `strudel-lsp-server@1.7.0`, missing helper, and missing hidden Chromium are
+  `strudel-lsp-server@1.8.0`, missing helper, and missing hidden Chromium are
   reported distinctly.
 - Image backend status is reported as vim.ui.img availability/configured backend
   with guidance; a missing/unusable backend produces one notice and no text
@@ -2177,7 +2178,7 @@ and `make visual-session`) are also outside the gate: `visual-session` is an
 interactive image-only inline check for observation, not assertion.
 
 - `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned
-  `strudel-lsp-server` (currently `@1.7.0`); open a local fixture; assert client
+  `strudel-lsp-server` (currently `@1.8.0`); open a local fixture; assert client
   attach, exact settings keys, and a `textDocument/documentSymbol` response.
   Full completion/diagnostics UX remains covered by the deterministic fake.
   Historically this check passed against pinned `1.0.0` and, advisory only,
@@ -4829,13 +4830,16 @@ the remaining release-precondition defects:
   `tests/helper/hydra-visual-manual.test.mjs`. H002 and H007 have not been
   re-run by an operator after these fixes.
 
-- Widget option-key completion (`lsp.completion.widget_options`, default true)
+- Option-key completion (`lsp.completion.widget_options`, default true)
   and single documentation float on `(`: `scripts/build-reference.mjs` now
-  generates `lua/strdl/data/widget-options.json` from the same curated widget
-  params as `reference.json`; `lua/strdl/completion.lua` detects `{ ... }`
+  generates `lua/strdl/data/widget-options.json` from curated visual widget
+  params and documented option-object params in `reference.json` (including
+  Hydra's `initHydra`); `lua/strdl/completion.lua` detects `{ ... }`
   option blocks for `_method` and bare method spellings and feeds option keys
-  to Neovim's built-in `complete()`. Typing `(` closes the completion popup so
-  only signature help shows documentation. `tests/unit/completion_spec.lua`,
+  to Neovim's built-in `complete()`, excluding keys already used in the block
+  so a comma after an option value reopens the dropdown with remaining keys.
+  Typing `(` closes the completion popup so only signature help shows
+  documentation. `tests/unit/completion_spec.lua`,
   `tests/unit/lsp_spec.lua` and `tests/helper/reference.test.mjs` cover the
   schema, detection, popup suppression and candidate items.
 
@@ -4908,14 +4912,50 @@ the remaining release-precondition defects:
   argument (not only `.s()`) for `.voicing()` chains so `.color("#ff0000")` in
   A004 cannot take the mark. Real probes of A003/A004/A008 emit exactly
   `["C7","Am7","Dm7","G7"]`, `["C7","Am7"]` and `["C7","Am7"]`.
-- Completed chord-audio parity walk
-  (`tests/fixtures/chord-audio-parity/results/2026-12-25T10-41-42-980Z.jsonl`):
-  11 pass, 0 fail, 0 skip, 0 note. The operator confirmed audible chords and
-  exact source marks across T1–T4 and STRESS, including A003-chord-symbols,
+- Completed chord-audio parity walk: 11 pass, 0 fail, 0 skip, 0 note, attested
+  by the operator on 2026-12-25 (operator-held log
+  `chord-audio-parity/results/2026-12-25T10-41-42-980Z.jsonl`, gitignored like
+  all wizard results). The operator confirmed audible chords and exact source
+  marks across T1–T4 and STRESS, including A003-chord-symbols,
   A004-chord-colour and A010-chord-variable with `C7` voicings, closing the
   chord-symbol failures recorded above.
-- Completed extmarks-wizard walk
-  (`tests/fixtures/extmarks-wizard/results/2026-12-25T10-51-16-132Z.jsonl`):
-  30 pass, 0 fail, 0 skip, 0 note. Confirms the `C7` chord cases E021 and
-  E034 and the full extmark catalog after the `selectMiniLocation()` and
-  `Cmaj7` → `C7` fixes above.
+- Completed extmarks-wizard walk: 30 pass, 0 fail, 0 skip, 0 note, attested by
+  the operator on 2026-12-25 (operator-held log
+  `extmarks-wizard/results/2026-12-25T10-51-16-132Z.jsonl`). Confirms the `C7`
+  chord cases E021 and E034 and the full extmark catalog after the
+  `selectMiniLocation()` and `Cmaj7` → `C7` fixes above.
+
+- Pre-release audit remediation (2026-12-25): deterministic regressions added
+  for boolean capture consent, capture-gated `audio_device_name`, WebSocket
+  teardown and address normalization, same-origin soundfont serving, print
+  emission cap, loopback URL parity, H002 PNG byte-snapshotting, Hydra starter
+  provenance, and late duplicate call-paren documentation. Final
+  `NO_COLOR=1 make verify` passed 1142/1142 checks across 71 specs with 340
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean; `make shell-check` and `sh -n` over tracked test
+  scripts also passed.
+
+## LSP 1.8.0 pin upgrade (2026-12-25, ADR-0081)
+
+- `npm view strudel-lsp-server@1.8.0` reports `dist.integrity`
+  `sha512-hopMUTjgLQOTTXsv0/wKuKadFXJRjbXYIDRiMmTicZ5dQXMqRyjppGhRL6ZA7E35Pb5DO4RGsgcn+e/Grx90hQ==`,
+  unchanged engines (`node ^24 || ^26`, `npm >=11 <12`), and unchanged
+  dependencies (`tree-sitter-strudel@2.2.1`, `strudel-formatter@0.2.0`).
+- Direct tarball comparison against installed `1.7.0`: `initialize` capability
+  matrix, `strudelLsp` settings keys and diagnostic codes are identical;
+  `1.8.0` adds language-database facts and bounded stdio handling. Post-v1
+  negotiated capabilities remain unconsumed (ADR-0007).
+- Silent-error remediation (2026-12-25): user commands, keymaps, save/auto
+  eval, protocol callbacks, schema/preview/decoration/slider/sidebar errors and
+  hidden-page/helper startup, visual, MIDI, OSC and status failures now emit
+  titled non-modal notices, rate-limited `StrdlLog` warnings, or protocol
+  errors; benign cleanup and null-available probes remain best-effort.
+  Regression
+  coverage in `tests/unit/error_visibility_spec.lua` (5 checks) and
+  `tests/helper/error_visibility.test.mjs` (5 checks).
+- `NO_COLOR=1 make verify` passed 1164/1164 checks across 72 specs with 344
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean. `make health` reports the expected version-mismatch
+  warning while the local install is still `1.7.0`; refreshing via
+  `:StrdlBootstrap` is an explicit operator action. The opt-in real LSP smoke
+  against an installed `1.8.0` server is pending that bootstrap.

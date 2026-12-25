@@ -73,7 +73,7 @@ explicit buffer number.
 | --- | --- | --- |
 | Neovim | 0.11+; built-in `vim.lsp` (no `nvim-lspconfig` required) | Everything |
 | Tree-sitter runtime | ABI 15 | Highlighting and structure-aware eval |
-| `strudel-lsp-server` | `1.7.0` over stdio | Completion, hover, diagnostics, navigation |
+| `strudel-lsp-server` | `1.8.0` over stdio | Completion, hover, diagnostics, navigation |
 | Node / npm | Node `^24 \|\| ^26`, npm `>=11 <12` (required by the published server; health reports the detected versions) | Language server and runtime helper |
 | `tree-sitter-strudel` parser | `2.2.1` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
 | Chromium | Local, CDP-capable, headless-capable | Hidden runtime and capture |
@@ -137,7 +137,7 @@ and call `require('strdl').setup({ config_version = 1 })` once during startup.
 Either install it globally:
 
 ```sh
-npm install --global strudel-lsp-server@1.7.0
+npm install --global strudel-lsp-server@1.8.0
 ```
 
 Or run the opt-in bootstrap command inside Neovim:
@@ -316,7 +316,7 @@ gaps while refusing structurally unsafe code
 (`runtime.safety.require_parse_ok = true`); the refusal is a structured log
 entry, not a crash. Set that option to `false` only deliberately.
 
-The `strudel-lsp-server@1.7.0` catalog also emits informational
+The `strudel-lsp-server@1.8.0` catalog also emits informational
 `unknown-global` / `unknown-pattern-method` hints for valid local names such as
 `setcps`, `S` inside `K(...)`, and the plugin-only `_animate` widget. These come
 from the published server's generated facts, not from this plugin. Curated
@@ -627,9 +627,12 @@ on a bounded hidden 960×540 canvas driven by the helper poll; upstream's own
 `#test-canvas`/rAF loops are never started. Underscore-prefixed calls stay
 inline under the code line. Teardown on stop, pause, hush, disconnect and quit
 clears both hidden canvases and Neovim placements. Known deviations:
-`spectrum()` uses fscope-style bars rather than the scrolling waterfall, and
-`scope()`/`fscope()` use the bounded 64-sample analyser.
-
+`spectrum()` uses the pinned upstream scrolling waterfall
+(`speed`/`min`/`max`/`color`), and `scope()`/`fscope()` use the bounded
+64-sample analyser. `visual.background` (ADR-0080) adds a translucent dark
+scrim at `zindex = -1` above background visuals and a saved/restored
+high-contrast `winhighlight` profile for readability; both default on and
+clean up with the visual placement.
 
 `visual.inline.image_backend` accepts only `'vim.ui.img'` (default) or `false`.
 There is no backend detection chain: no external image plugin, `ueberzugpp`,
@@ -1086,32 +1089,31 @@ six sections:
 
   Every settings row, including the config overview, opens the same hover
   float as Reference when the cursor rests on it or on `K`: the config path,
-  type, current value and a local explanation. Overview rows are marked
-  display-only.
+  type, current value and a local explanation. Hover and detail floats clear
+  the sidebar's relative-number statuscolumn, so no line digits appear in
+  them. Overview rows are marked display-only.
 
-  Web REPL rows with a real equivalent are editable on `<CR>`: boolean rows
-  toggle and number/text rows prompt. Choice rows — logs target, sidebar
-  default_section, auto-eval mode and the read-only audio engine target — open
-  the same float picker with the current choice highlighted; only the three
-  editable ones change config. The audio device row opens a float picker
-  of detected system outputs instead: `j` /`k`, arrows and the mouse move and
-  scroll the selection, `i` opens a filter row for incremental typing, `<CR>`
-  selects, and `Esc` /`q` cancel. `Default` clears the override, and an
-  unmatched
-  typed name is used verbatim. Outputs are
-  discovered with local read-only commands (`pactl list sinks`, then `aplay -l`
-  on Linux, `system_profiler SPAudioDataType` on macOS); no browser or network
-  is involved, so the picker works with `runtime.enable = false`.
+  The Settings tab is compact and deduplicated: browser-editor placeholder
+  rows handled by Neovim are omitted, and paths already listed under Editable
+  Settings appear once. Web REPL audio rows with a real equivalent are editable
+  on `<CR>`: boolean rows toggle and number/text rows prompt. Choice rows —
+  logs target, sidebar default_section, auto-eval mode and the display-only
+  audio engine target — open the same float picker with the current choice
+  highlighted; only the editable ones change config. The audio device row opens
+  a float picker of detected system outputs instead: `j` /`k`, arrows and the
+  mouse move and scroll the selection, `i` opens a filter row for incremental
+  typing, `<CR>` selects, and `Esc` /`q` cancel. `Default` clears the override,
+  and an unmatched typed name is used verbatim. Outputs are discovered with
+  local read-only commands (`pactl list sinks`, then `aplay -l` on Linux,
+  `system_profiler SPAudioDataType` on macOS); no browser or network is
+  involved, so the picker works with `runtime.enable = false`.
   Audio output device, maximum polyphony and multi-channel orbits are
   session-only `config.set` edits; the hidden engine receives them on the next
   `hello` /`connect`, so a connected session keeps its current values until it
-  reconnects. Event highlight, auto-completion, eval flash and auto-eval mode
-  map to their existing plugin settings (auto-eval can only refresh a running
-  set, never start one). Browser-only settings are labelled `(read-only)` and
-  their hover explains the Neovim equivalent: editor chrome from
-  Neovim options, and the CodeMirror tooltip/multi-cursor/tab-sync switches do
-  not apply here. `More Settings` is a highlighted fold control (▸/▾) that
-  reports how many rows are hidden and folds the editor/behaviour groups;
+  reconnects. Editable Settings values are aligned in one column; auto-eval can
+  only refresh a running set, never start one. `More Settings` is a highlighted
+  fold control (▸/▾) that reports how many rows are hidden and folds the two
+  behaviour UI toggles;
   `Hide action buttons` hides the Actions subsection; `Zen Mode` shows only the
   web REPL rows; and `Reset Settings`, shown in red at the bottom of the
   section, restores session-only edits to `setup()` defaults. It is not pinned
@@ -1336,20 +1338,23 @@ the pinned bundle `K(...)` compiles to a worklet whose input bus is fed from the
 Strudel effects chain, not from a capture stream. Neither path provides a
 general, DAW-routable audio-in.
 
-The hidden Chromium is granted no media permission and the helper has no
-capture config or consent RPC. `:StrdlEnableAudio` grants only the output
-gesture (ADR-0012). The plugin never calls `getUserMedia()` itself, and no
+The hidden Chromium grants media permission only through the explicit,
+per-session `:StrdlEnableAudioCapture` / `strdl.grant_audio_capture()`
+consent RPC (ADR-0072), which gates `audio.devices()` / `strdl.audio_devices()`
+and the `audio_device_name` output-device path. `:StrdlEnableAudio` grants only
+the output gesture (ADR-0012); playback consent alone never requests
+microphone capture. The plugin never calls `getUserMedia()` itself, and no
 input device is opened by `setup()`, the required test gate or CI. An
 `audioin()` / `K(audioin()...)` pattern evaluated by the operator may prompt
 or fail inside the browser, which has no visible window.
 
 Conclusion: feeding DAW or virtual-input audio into Strudel is **not a
 supported feature** at this pin. Adding it would require an explicit operator
-decision, a new per-session capture consent and config surface, a media
-permission grant for the hidden page, track cleanup, and a new ADR; the
-`K(...)` worklet would also need a structural change. None of that is
-implemented. The offline reference carries the `K` entry with its `audioin()`
-effect example but no standalone `audioin` entry.
+decision, a per-session capture stream and track cleanup, and a structural
+change to the `K(...)` worklet; the existing consent RPC grants device
+enumeration only, not a DAW-routable input bus. The offline reference carries
+the `K` entry with its `audioin()` effect example but no standalone `audioin`
+entry.
 
 ### 10.4 Other live-coding input sources
 
@@ -1451,7 +1456,7 @@ require('strdl').setup({
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.7.0',
+    pin = '1.8.0',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -1470,7 +1475,11 @@ require('strdl').setup({
         inlayHints = { enabled = false },
       },
     },
-    completion = { autotrigger = true, identifier_trigger = true },
+    completion = {
+      autotrigger = true,
+      identifier_trigger = true,
+      widget_options = true,
+    },
     semantic_tokens = true,
     folding = 'treesitter',
   },
@@ -1531,6 +1540,8 @@ require('strdl').setup({
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
     slider = { enable = true, mouse = false },
+    -- Readability aids for opt-in full-window background visuals (ADR-0080).
+    background = { scrim = true, high_contrast = true },
     source_highlight = {
       enable = true,
       highlight = 'StrdlVisualSource',
@@ -1639,6 +1650,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
 | `:StrdlEnableAudio` | Grant per-session audio consent |
+| `:StrdlEnableAudioCapture` | Grant per-session hidden-page capture consent for audio device enumeration |
 | `:StrdlGo` | One-command first set: visuals on, start, audio consent, buffer eval |
 | `:StrdlVisual [on\|off\|toggle\|hydra\|hydra background]` | Toggle visuals or select the opt-in Hydra inline/background source |
 | `:StrdlVisualStop [source]` / `:StrdlVisualSummary` / `:StrdlVisualSnapshot [path]` | Retired no-ops (image-only guidance; no summary or PNG) |
@@ -1649,6 +1661,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback, save eval, and history |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance and health |
+| `:StrdlMcpLookup` / `:StrdlMcpInspect` | Read-only Strudel docs lookup and parse via opt-in MCP client |
 | `:StrdlPerf` | Advisory budgets, counters, and queue depths |
 | `:StrdlTutorial` | Offline command and shortcut cheatsheet |
 | `:StrdlBootstrap` | Opt-in install of pinned LSP and parser |

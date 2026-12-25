@@ -416,7 +416,10 @@ function M.on_event(event)
   -- forbidden. Defer the whole handler to Neovim's main loop.
   if type(vim.in_fast_event) == 'function' and vim.in_fast_event() then
     vim.schedule(function()
-      M.on_event(event)
+      local ok, err = pcall(M.on_event, event)
+      if not ok then
+        require('strdl.notify').warn('strdl.nvim visual event failed: ' .. tostring(err))
+      end
     end)
     return true
   end

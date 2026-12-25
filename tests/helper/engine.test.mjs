@@ -1228,6 +1228,49 @@ export default [
     },
   },
   {
+    name: 'audio output device name is withheld until capture consent (ADR-0072)',
+    async fn() {
+      /** @type {Array<object>} */
+      const applied = [];
+      let initCalls = 0;
+      const engine = {
+        evaluate: async () => ({ ok: true }),
+        initAudio: async () => { initCalls += 1; },
+        configureAudio: async (/** @type {object} */ options) => {
+          applied.push({ ...options });
+          return { applied: options };
+        },
+        close: async () => ({}),
+      };
+      const dispatcher = makeDispatcher({
+        emit: () => {},
+        engineFactory: async () => /** @type {any} */ (engine),
+      });
+      try {
+        dispatcher.dispatch(request(1, 'hello', {}));
+        await dispatcher.dispatch(request(2, 'connect', {
+          provider: 'headless',
+          engine: { audio_device_name: 'Null Sink' },
+        }));
+        await dispatcher.dispatch(request(3, 'consent', { autoplay: true }));
+        assert.equal(initCalls, 1, 'playback consent initialises audio');
+        assert.equal(/** @type {{audioDeviceName?: unknown}} */ (applied.at(-1) || {}).audioDeviceName,
+          undefined, 'playback consent never passes audioDeviceName to upstream initAudio');
+        const granted = await dispatcher.dispatch(request(4, 'audio.capture_consent', {
+          grant: true,
+        }));
+        assert.equal(granted.ok, true);
+        assert.equal(/** @type {{audioDeviceName?: unknown}} */ (applied.at(-1) || {}).audioDeviceName,
+          'Null Sink', 'capture consent activates the configured output device');
+        await dispatcher.dispatch(request(5, 'audio.capture_consent', { grant: false }));
+        assert.equal(/** @type {{audioDeviceName?: unknown}} */ (applied.at(-1) || {}).audioDeviceName,
+          undefined, 'revoking capture consent removes the output device name');
+      } finally {
+        await dispatcher.close();
+      }
+    },
+  },
+  {
     name: 'hidden page rewrites slider calls and exposes the live slider mirror method',
     fn() {
       const html = readFileSync(new URL('../../runtime-helper/public/index.html', import.meta.url), 'utf8');
@@ -1261,15 +1304,17 @@ export default [
       assert.ok(html.includes('async getAudioDevices()'),
         'hidden mirror exposes consent-gated audio device enumeration (R-130)');
       assert.ok(html.includes("get('soundfont_url')")
-        && html.includes('replModule.setSoundfontUrl(soundfontUrl)')
+        && html.includes("parsed.origin === location.origin && parsed.pathname === '/soundfonts'")
+        && html.includes('replModule.setSoundfontUrl(localSoundfontUrl)')
         && html.includes('await replModule.registerSoundfonts()'),
-        'hidden page registers upstream soundfonts from the loopback URL only (R-130)');
+        'hidden page registers upstream soundfonts from the same-origin loopback route only (R-130)');
       const browserSource = readFileSync(
         new URL('../../runtime-helper/browser.mjs', import.meta.url), 'utf8');
-      assert.ok(browserSource.includes('async function serveSoundfonts(dir)')
-        && browserSource.includes('await realpath(')
+      assert.ok(browserSource.includes('async function readSoundfontFile(')
+        && browserSource.includes('await stat(file)')
+        && browserSource.includes('pathname.startsWith(\'/soundfonts/\')')
         && browserSource.includes("query.set('soundfont_url'"),
-        'operator soundfont directory is confined and served over loopback (R-130)');
+        'operator soundfont directory is confined, size-checked and served same-origin (R-130)');
     },
   },
 ];

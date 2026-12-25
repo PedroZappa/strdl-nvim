@@ -35,4 +35,20 @@ function M.safe(message, level, opts)
   end
 end
 
+--- Emit a user-visible warning with the plugin title from any event context.
+---
+---@param message string|any Text to display.
+---@return nil Nothing; the notification is emitted as a side effect.
+function M.warn(message)
+  M.safe(message, vim.log.levels.WARN, { title = 'strdl.nvim' })
+end
+
+--- Emit a user-visible error with the plugin title from any event context.
+---
+---@param message string|any Text to display.
+---@return nil Nothing; the notification is emitted as a side effect.
+function M.error(message)
+  M.safe(message, vim.log.levels.ERROR, { title = 'strdl.nvim' })
+end
+
 return M

@@ -294,6 +294,7 @@ export async function attachPageEvents(page, emit, session = 'default', options 
   }
 
   let bindingInstalled = false;
+  let lastInlineImageWarn = 0;
   if (typeof page?.exposeFunction === 'function') {
     await page.exposeFunction(LOG_BINDING,
       /**
@@ -373,8 +374,15 @@ export async function attachPageEvents(page, emit, session = 'default', options 
         imageState.files.set(name, file);
         params.path = file;
         emit(event('visual_image', params));
-      } catch {
+      } catch (error) {
         // Image output is additive; a failed local write never affects audio.
+        const now = Date.now();
+        if (now - lastInlineImageWarn >= 5000) {
+          lastInlineImageWarn = now;
+          emitLog(emit, session, 'warn',
+            `inline image failed: ${error instanceof Error ? error.message : String(error)}`,
+            { code: 'inline_image_failed' });
+        }
       }
     });
     bindingInstalled = true;

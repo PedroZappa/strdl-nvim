@@ -55,7 +55,8 @@ export default [
         const child = { textContent: `line ${index}` };
         assert.equal(sink.appendChild(child), child);
       }
-      assert.deepEqual(emitted, ['line 1', 'line 2', 'line 3', 'line 4', 'line 5']);
+      assert.deepEqual(emitted, ['line 1', 'line 2', 'line 3'],
+        'emission count matches the bounded line cap');
       assert.equal(sink.childElementCount, 3);
       sink.removeChild({});
       assert.equal(sink.childElementCount, 2);

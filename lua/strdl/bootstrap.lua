@@ -297,10 +297,18 @@ function M.run(opts)
     end
 
     if result.ok then
-      pcall(restart)
+      local restarted, restart_err = pcall(restart)
+      if not restarted then
+        result.restart_error = tostring(restart_err)
+      end
     end
     result.message = message_for(result)
-    notify(result.message, result.ok and vim.log.levels.INFO or vim.log.levels.ERROR)
+    if result.restart_error then
+      result.message = result.message .. '; LSP restart failed: ' .. result.restart_error
+    end
+    local level = not result.ok and vim.log.levels.ERROR
+      or (result.restart_error and vim.log.levels.WARN or vim.log.levels.INFO)
+    notify(result.message, level)
     return result
   end
 

@@ -2,14 +2,14 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-24
-- **Relates to:** [ADR-0038](0038-image-only-visuals.md),
-  [ADR-0041](0041-inline-image-visuals.md),
-  [ADR-0044](0044-strudel-draw-bridge.md), [ROADMAP R-131](../ROADMAP.md)
+- **Relates to:** [ADR-0038](0038-real-canvas-inline-frames.md),
+  [ADR-0041](0041-image-only-inline-visuals.md),
+  [ADR-0044](0044-native-image-backend.md), [ROADMAP R-131](../ROADMAP.md)
 
 ## Context
 
 The six inline widgets exposed several options as documented no-ops. Auditing
-the pinned `@strudel/web@1.4.0` and `@strudel/draw@1.4.0` painters showed two
+the pinned `@strudel/web@1.4.0` and `@strudel/draw@1.3.0` painters showed two
 distinct causes:
 
 - **Bridge gaps we could close:** `_spectrum` rendered fscope-style frequency

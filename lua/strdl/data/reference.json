@@ -15946,6 +15946,36 @@
           "name": "options",
           "type": "object",
           "description": "Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated."
+        },
+        {
+          "name": "options.detectAudio",
+          "type": "boolean",
+          "description": "Enable Hydra audio capture; default false."
+        },
+        {
+          "name": "options.feedStrudel",
+          "type": "boolean",
+          "description": "Feed the Strudel draw canvas into Hydra; default false."
+        },
+        {
+          "name": "options.src",
+          "type": "string",
+          "description": "Hydra synth module URL; default https://unpkg.com/hydra-synth."
+        },
+        {
+          "name": "options.contextType",
+          "type": "string",
+          "description": "Canvas context type, webgl or 2d; default webgl."
+        },
+        {
+          "name": "options.pixelRatio",
+          "type": "number",
+          "description": "Canvas pixel ratio; default 1."
+        },
+        {
+          "name": "options.pixelated",
+          "type": "boolean",
+          "description": "Disable canvas smoothing; default true."
         }
       ],
       "examples": [],

@@ -662,6 +662,9 @@ export function createDispatcher(options = {}) {
         io,
         oscPeer: options.oscPeer,
         oscPeerFactory: options.oscPeerFactory,
+        /** @param {string} message @returns {void} */
+        onPeerError: (message) =>
+          emitLog(emit, session, 'warn', message, { code: 'osc_connection_failed' }),
       })));
     }
     return osc;
@@ -1013,8 +1016,13 @@ export function createDispatcher(options = {}) {
    * @private
    */
   async function applyAudioConfig() {
+    const effective = { ...audioConfig };
+    if (!captureConsentGranted || typeof effective.audioDeviceName !== 'string'
+      || effective.audioDeviceName.length === 0) {
+      effective.audioDeviceName = undefined;
+    }
     if (engine && Object.keys(audioConfig).length > 0 && typeof engine.configureAudio === 'function') {
-      await engine.configureAudio({ ...audioConfig });
+      await engine.configureAudio(effective);
     }
   }
 
@@ -1134,8 +1142,12 @@ export function createDispatcher(options = {}) {
       if (engine && typeof engine.status === 'function') {
         try {
           rawStatus = await engine.status();
-        } catch {
+        } catch (error) {
           rawStatus = null;
+          log('warn', 'engine status probe failed', {
+            code: 'status_probe_failed',
+            message: error instanceof Error ? error.message : String(error),
+          });
         }
       }
       return {
@@ -1194,6 +1206,7 @@ export function createDispatcher(options = {}) {
           'audio.capture_consent requires a boolean grant.', false);
       }
       captureConsentGranted = params.grant;
+      await applyAudioConfig();
       emitStatus(state, { audio_capture: captureConsentGranted ? 'granted' : 'not granted' });
       return { granted: captureConsentGranted, scope: 'session' };
     }
@@ -1809,7 +1822,13 @@ export function startStdio(options = {}) {
   });
 
   input.on('close', () => {
-    dispatcher.close().finally(() => process.exit(0));
+    dispatcher.close()
+      .catch((error) => {
+        emitLog(emit, 'default', 'warn',
+          `helper teardown failed: ${error instanceof Error ? error.message : String(error)}`,
+          { code: 'helper_teardown_failed' });
+      })
+      .finally(() => process.exit(0));
   });
 
   return dispatcher;

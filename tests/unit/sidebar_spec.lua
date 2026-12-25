@@ -45,6 +45,22 @@ local function contains(lines, needle)
   return false
 end
 
+--- Report whether a settings row renders `label` and `value` with alignment padding.
+---@param lines table|nil Lines to scan; nil is treated as empty.
+---@param label string Setting label.
+---@param value string Display value.
+---@return boolean True when a row matches the aligned `label: value` form.
+---@private
+local function contains_setting(lines, label, value)
+  local pattern = '^%s*' .. vim.pesc(label) .. '%s*: ' .. vim.pesc(value) .. '$'
+  for _, line in ipairs(lines or {}) do
+    if line:match(pattern) then
+      return true
+    end
+  end
+  return false
+end
+
 -- A method sits in the left column ("    <icon> <name>") or, when the sidebar
 -- is wide enough, in the right column ("<padding><icon> <name>").
 --- Report whether a rendered line is a method row for `name`.
@@ -767,7 +783,8 @@ test.run('sidebar tab row switches between six sections', function()
   lines = sidebar.build()
   test.eq(contains(lines, '## Settings'), true, 'settings section is rendered')
   test.eq(contains(lines, '## Editable Settings (Enter to Change)'), true, 'editable settings are rendered')
-  test.eq(contains(lines, 'sidebar width: 54'), true, 'editable values show current config')
+  test.eq(contains_setting(lines, 'sidebar width', '54'), true,
+    'editable values show current config')
   test.eq(contains(lines, '## Actions (Enter to Apply)'), true, 'safe actions are rendered')
   test.eq(config.get().reference.sidebar.follow_cursor, before, 'rendering settings does not mutate config')
 
@@ -818,7 +835,7 @@ test.run('sidebar ## headers and the selected tab are highlighted', function()
   test.eq(tabs, 1, 'the selected tab is highlighted')
   local header = vim.api.nvim_get_hl(0, { name = 'StrdlSidebarHeader' })
   test.eq(header.bold, true, 'header highlight is bold')
-  test.eq(header.link, 'Title', 'header follows the theme Title highlight')
+  test.eq(header.link, 'Statement', 'header follows the theme Statement highlight')
   sidebar.close()
 end)
 
@@ -918,7 +935,7 @@ test.run('sidebar floats colour both titles and sub headings', function()
 
   local header = vim.api.nvim_get_hl(0, { name = 'StrdlFloatHeader' })
   test.eq(header.bold, true, 'float sub heading highlight is bold')
-  test.eq(header.link, 'Directory', 'float sub heading follows the theme Directory')
+  test.eq(header.link, 'Statement', 'float sub heading follows the theme Statement')
 
   local before = vim.api.nvim_tabpage_list_wins(0)
   test.eq(sidebar.detail('s'), true, 'detail float opens')
@@ -1105,6 +1122,8 @@ test.run('hover floats keep relative line numbers off', function()
   test.ok(hover ~= nil, 'hover float exists')
   test.eq(vim.wo[hover].number, false, 'hover float has no absolute numbers')
   test.eq(vim.wo[hover].relativenumber, false, 'hover float has no relative numbers')
+  test.eq(vim.wo[hover].statuscolumn, '',
+    'hover float clears the sidebar relative-number statuscolumn')
   vim.api.nvim_win_close(hover, true)
   vim.api.nvim_set_current_win(original)
   sidebar.close()
@@ -3086,7 +3105,7 @@ test.run('Esc dismisses setting and custom-map input floats without applying', f
   local line = vim.api.nvim_win_get_buf(winid)
   local row
   for index, text in ipairs(vim.api.nvim_buf_get_lines(line, 0, -1, false)) do
-    if text:find('sidebar width:', 1, true) then
+    if text:match('^%s*sidebar width%s*: ') then
       row = index
       break
     end
@@ -3530,7 +3549,7 @@ test.run('sidebar settings toggle file icons without writing config', function()
   local bufnr = vim.api.nvim_win_get_buf(winid)
   local row
   for index, line in ipairs(sidebar.build()) do
-    if line:find('sidebar file icons: true', 1, true) then
+    if line:match('^%s*sidebar file icons%s*: true$') then
       row = index
       break
     end
@@ -3545,7 +3564,8 @@ test.run('sidebar settings toggle file icons without writing config', function()
   end
   test.eq(sidebar.status().icons, false, 'sidebar state follows the toggle')
   test.eq(config.get().reference.sidebar.icons, false, 'session config is updated')
-  test.eq(contains(sidebar.build(), 'sidebar file icons: false'), true, 'setting row shows the new value')
+  test.eq(contains_setting(sidebar.build(), 'sidebar file icons', 'false'), true,
+    'setting row shows the new value')
   sidebar.close()
   sidebar.shutdown()
   package.loaded['nvim-web-devicons'] = original_devicons
@@ -3820,8 +3840,8 @@ test.run('audio engine target opens a display-only choice picker', function()
   test.ok(captured.note ~= nil, 'picker explains the row is display-only')
   test.eq(captured.allow_typed, false, 'no typed target is accepted')
   callback('webaudio')
-  test.eq(contains(sidebar.build(), 'Audio Engine Target: webaudio (read-only)'), true,
-    'row stays read-only')
+  test.eq(contains(sidebar.build(), 'Audio Engine Target: webaudio'), true,
+    'display-only row stays selectable but shows a clean value')
   sidebar.close()
   audio_devices.pick = original_pick
 end)
@@ -3842,32 +3862,47 @@ test.run('sidebar settings mirror the web REPL settings with advanced rows folde
   test.eq(contains(lines, 'Font Family: monospace (read-only)'), false, 'font rows are removed')
   test.eq(contains(lines, 'Keybindings: vim (read-only)'), false, 'keybinding row is removed')
   test.eq(contains(lines, 'Panel Position: right (read-only)'), false, 'panel position row is removed')
-  test.eq(contains(lines, 'More Settings ('), true, 'advanced rows are folded behind More Settings')
-  test.eq(contains(lines, 'hidden — Enter to show advanced'), true, 'the fold reports how many rows are hidden')
-  test.eq(contains(lines, 'Enable bracket matching'), false, 'advanced rows stay hidden by default')
+  test.eq(contains(lines, 'More Settings (2 hidden'), true,
+    'only the two UI advanced rows stay folded behind More Settings')
+  test.eq(contains(lines, 'hidden — Enter to show advanced'), true,
+    'the fold reports how many rows are hidden')
+  test.eq(contains(lines, '## Web REPL — Editor'), false,
+    'the empty placeholder Editor group is removed')
+  for _, placeholder in ipairs({
+    'Enable bracket matching', 'Auto close brackets', 'Display line numbers',
+    'Highlight active line', 'Enable tooltips on Ctrl and hover',
+    'Enable line wrapping', 'Enable Tab indentation',
+    'Enable Multi-Cursor', 'Sync across Browser Tabs / Windows',
+    'Disable CSS Animations', '(read-only)',
+  }) do
+    test.eq(contains(lines, placeholder), false,
+      'redundant read-only placeholder is omitted: ' .. placeholder)
+  end
+  for _, duplicate in ipairs({
+    'Highlight events in code', 'Enable auto-completion',
+    'Enable flashing on evaluation', 'Auto-start pattern on pattern change',
+  }) do
+    test.eq(contains(lines, duplicate), false,
+      'editable key is not duplicated in the REPL mirror: ' .. duplicate)
+  end
+  test.eq(contains_setting(lines, 'current-note highlight', 'true'), true,
+    'interactive source highlight remains under Editable Settings')
+  test.eq(contains_setting(lines, 'LSP autotrigger', 'true'), true,
+    'interactive LSP autotrigger remains under Editable Settings')
+  test.eq(contains_setting(lines, 'eval marks', 'true'), true,
+    'interactive eval marks remain under Editable Settings')
+  test.eq(contains_setting(lines, 'auto-eval mode', 'refresh_only'), true,
+    'interactive auto-eval mode remains under Editable Settings')
 
   local winid = sidebar.open()
   test.ok(winid ~= nil, 'sidebar opened on settings')
   vim.api.nvim_set_current_win(winid)
   cr_on_row(winid, 'More Settings')
   lines = sidebar.build()
-  test.eq(contains(lines, '## Web REPL — Editor'), true, 'advanced editor group is revealed')
-  test.eq(contains(lines, '## Web REPL — Behaviour'), true, 'advanced behaviour group is revealed')
-  test.eq(contains(lines, 'Enable bracket matching'), true, 'bracket matching row is listed')
-  test.eq(contains(lines, 'Auto close brackets'), true, 'auto close brackets row is listed')
-  test.eq(contains(lines, 'Display line numbers'), true, 'line numbers row is listed')
-  test.eq(contains(lines, 'Highlight active line'), true, 'active line row is listed')
-  test.eq(contains(lines, 'Highlight events in code: true'), true, 'event highlight maps to a live setting')
-  test.eq(contains(lines, 'Enable auto-completion: true'), true, 'auto-completion maps to a live setting')
-  test.eq(contains(lines, 'Enable tooltips on Ctrl and hover'), true, 'tooltips row is listed')
-  test.eq(contains(lines, 'Enable line wrapping'), true, 'line wrapping row is listed')
-  test.eq(contains(lines, 'Enable Tab indentation'), true, 'tab indentation row is listed')
-  test.eq(contains(lines, 'Enable Multi-Cursor'), true, 'multi-cursor row is listed')
-  test.eq(contains(lines, 'Enable flashing on evaluation: true'), true, 'eval flash maps to a live setting')
-  test.eq(contains(lines, 'Sync across Browser Tabs / Windows'), true, 'tab sync row is listed')
-  test.eq(contains(lines, 'Disable CSS Animations'), true, 'CSS animation row is listed')
-  test.eq(contains(lines, 'Auto-start pattern on pattern change: refresh_only'), true, 'auto-start maps to a live setting')
-  test.eq(contains(lines, 'Hide action buttons: off'), true, 'hide action buttons is a real toggle')
+  test.eq(contains(lines, '## Web REPL — Behaviour'), true,
+    'advanced behaviour group is revealed')
+  test.eq(contains(lines, 'Hide action buttons: off'), true,
+    'hide action buttons is a real toggle')
   test.eq(contains(lines, 'Zen Mode: off'), true, 'zen mode is a real toggle')
   test.eq(contains(lines, 'Reset Settings'), true, 'reset action is listed')
 
@@ -4887,7 +4922,7 @@ test.run('sidebar floats colour key hints and owned prompt titles', function()
   sidebar.set_section('settings')
   local row
   for index, text in ipairs(vim.api.nvim_buf_get_lines(sidebar_buf, 0, -1, false)) do
-    if text:find('sidebar width:', 1, true) then
+    if text:match('^%s*sidebar width%s*: ') then
       row = index
       break
     end
@@ -7030,7 +7065,7 @@ test.run('settings action rows and active choices have visible feedback', functi
     if line:find('mute / unmute', 1, true) then
       toggle_row = index
     end
-    if line:find('auto-eval mode:', 1, true) then
+    if line:match('^%s*auto%-eval mode%s*: ') then
       choice_row = index
     end
   end

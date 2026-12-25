@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (amends ADR-0068)
 - **Date:** 2026-12-24
-- **Relates to:** [ADR-0068](0068-full-window-background-presentation.md),
+- **Relates to:** [ADR-0068](0068-full-window-draw-background.md),
   [ROADMAP R-136](../ROADMAP.md)
 
 ## Context

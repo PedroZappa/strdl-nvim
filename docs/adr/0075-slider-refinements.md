@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-24
-- **Relates to:** [ADR-0024](0024-editor-decorations.md),
+- **Relates to:** [ADR-0024](0024-v1-api-stability.md),
   [ADR-0070](0070-editor-slider-controls.md), [ROADMAP R-134](../ROADMAP.md)
 
 ## Context

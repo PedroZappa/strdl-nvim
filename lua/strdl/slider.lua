@@ -17,6 +17,7 @@ local DEFAULT_MIN = 0
 local DEFAULT_MAX = 1
 local DEFAULT_STEP_DIVISOR = 1000
 local MAX_SLIDERS = 32
+local refresh_extmark_warned = false
 
 local state = {
   enabled = true,
@@ -366,6 +367,10 @@ function M.refresh(bufnr)
       row_offsets[slider.row] = (row_offsets[slider.row] or 0)
         + vim.fn.strdisplaywidth(label) + 1
       tracked[slider.id] = { slider = current, extmark = mark, bar_col = bar_col }
+    elseif not ok and not refresh_extmark_warned then
+      refresh_extmark_warned = true
+      vim.notify('strdl.nvim: slider bar extmark failed: ' .. tostring(mark),
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
     end
   end
   for id, entry in pairs(tracked) do
@@ -432,20 +437,34 @@ function M.set_value(bufnr, id, raw_value)
     virt_text_pos = 'eol',
     hl_mode = 'combine',
   })
-  if ok and mark then entry.extmark = mark end
-  pcall(require, 'strdl.api')
-  local api = package.loaded['strdl.api']
-  if type(api) == 'table' and type(api.set_slider) == 'function' then
-    local sent, send_err = pcall(api.set_slider, slider.id, next_value, function(cb_err)
-      if cb_err then
-        vim.notify('strdl.nvim: slider update failed: '
-          .. tostring(cb_err.message or cb_err), vim.log.levels.WARN)
-      end
-    end)
-    if not sent then
+  if ok and mark then
+    entry.extmark = mark
+  elseif not ok then
+    vim.notify('strdl.nvim: slider extmark update failed: ' .. tostring(mark),
+      vim.log.levels.WARN, { title = 'strdl.nvim' })
+  end
+  local loaded, load_err = pcall(require, 'strdl.api')
+  if not loaded then
+    vim.notify('strdl.nvim: slider update failed: ' .. tostring(load_err),
+      vim.log.levels.WARN, { title = 'strdl.nvim' })
+    return false
+  end
+  local api = loaded and package.loaded['strdl.api'] or nil
+  if type(api) ~= 'table' or type(api.set_slider) ~= 'function' then
+    vim.notify('strdl.nvim: slider update failed: strdl.api.set_slider unavailable',
+      vim.log.levels.WARN, { title = 'strdl.nvim' })
+    return false
+  end
+  local sent, send_err = pcall(api.set_slider, slider.id, next_value, function(cb_err)
+    if cb_err then
       vim.notify('strdl.nvim: slider update failed: '
-        .. tostring(send_err), vim.log.levels.WARN)
+        .. tostring(cb_err.message or cb_err), vim.log.levels.WARN, { title = 'strdl.nvim' })
     end
+  end)
+  if not sent then
+    vim.notify('strdl.nvim: slider update failed: '
+      .. tostring(send_err), vim.log.levels.WARN, { title = 'strdl.nvim' })
+    return false
   end
   return true
 end

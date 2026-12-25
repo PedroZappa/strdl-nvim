@@ -182,6 +182,12 @@ const LSP_FACT_ENTRIES = [
     description: 'Initialises Hydra inside a Strudel buffer. Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated. This fact does not claim that Hydra is running.',
     params: [
       { name: 'options', type: 'object', description: 'Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated.' },
+      { name: 'options.detectAudio', type: 'boolean', description: 'Enable Hydra audio capture; default false.' },
+      { name: 'options.feedStrudel', type: 'boolean', description: 'Feed the Strudel draw canvas into Hydra; default false.' },
+      { name: 'options.src', type: 'string', description: 'Hydra synth module URL; default https://unpkg.com/hydra-synth.' },
+      { name: 'options.contextType', type: 'string', description: 'Canvas context type, webgl or 2d; default webgl.' },
+      { name: 'options.pixelRatio', type: 'number', description: 'Canvas pixel ratio; default 1.' },
+      { name: 'options.pixelated', type: 'boolean', description: 'Disable canvas smoothing; default true.' },
     ],
     examples: [],
     synonyms: [],
@@ -787,13 +793,18 @@ fs.writeFileSync(TARGET, JSON.stringify(result, null, 2) + '\n', 'utf8');
 console.log(`${green('Wrote')} ${filtered.length} reference entries to ${cyan(path.relative(ROOT, TARGET))}`);
 
 /**
- * Shared widget option schema for editor-side completion inside `{ ... }`.
+ * Shared option-key schema for editor-side completion inside `{ ... }`.
  *
- * Derived from the same curated `VISUAL_WIDGET_ENTRIES` params as the offline
- * reference, keyed by both `_method` and bare `method` spellings so a single
- * source of truth drives hover docs and option-key suggestions.
+ * Visual widget methods come from the curated `VISUAL_WIDGET_ENTRIES` params,
+ * keyed by both `_method` and bare `method` spellings. Every other method with
+ * documented object-option params (`options.*`, `config.*`, `animateOptions.*`,
+ * including Hydra's `initHydra`) gets its keys from the same offline reference
+ * entries that drive hover docs, so one source of truth covers any call with
+ * named parameters inside an options block.
  */
 const WIDGET_OPTIONS_TARGET = path.join(ROOT, 'lua', 'strdl', 'data', 'widget-options.json');
+/** @type {Set<string>} */
+const OPTION_PARAM_ROOTS = new Set(['options', 'config', 'animateOptions']);
 /** @type {Record<string, Array<{label: string, detail: string, documentation: string}>>} */
 const widgetOptions = {};
 for (const entry of VISUAL_WIDGET_ENTRIES) {
@@ -806,7 +817,31 @@ for (const entry of VISUAL_WIDGET_ENTRIES) {
   const alias = entry.name.startsWith('_') ? entry.name.slice(1) : `_${entry.name}`;
   widgetOptions[alias] = options;
 }
+for (const entry of filtered) {
+  if (widgetOptions[entry.name]) continue;
+  /** @type {Array<{label: string, detail: string, documentation: string}>} */
+  const options = [];
+  const seen = new Set();
+  for (const param of entry.params) {
+    const dot = param.name.indexOf('.');
+    if (dot <= 0) continue;
+    const root = param.name.slice(0, dot);
+    const label = param.name.slice(dot + 1);
+    if (!OPTION_PARAM_ROOTS.has(root) || label === '' || seen.has(label)) continue;
+    seen.add(label);
+    options.push({
+      label,
+      detail: param.type || 'any',
+      documentation: param.description || '',
+    });
+  }
+  if (options.length > 0) widgetOptions[entry.name] = options;
+}
 fs.writeFileSync(WIDGET_OPTIONS_TARGET,
-  JSON.stringify({ version: 1, source: 'strdl/visual.mjs', entries: widgetOptions }, null, 2) + '\n',
+  JSON.stringify({
+    version: 1,
+    source: 'strdl/visual.mjs + reference.json option params',
+    entries: widgetOptions,
+  }, null, 2) + '\n',
   'utf8');
 console.log(`${green('Wrote')} ${Object.keys(widgetOptions).length} widget option sets to ${cyan(path.relative(ROOT, WIDGET_OPTIONS_TARGET))}`);

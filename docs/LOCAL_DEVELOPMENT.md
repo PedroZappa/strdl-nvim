@@ -36,7 +36,7 @@ installed during `setup()`. If you prefer to install manually, the commands
 below are what the script prints:
 
 ```sh
-npm install --global strudel-lsp-server@1.7.0   # version read from config.lua
+npm install --global strudel-lsp-server@1.8.0   # version read from config.lua
 ```
 
 - Node `^24 || ^26` and npm `>=11 <12`, matching the server's declared engines.
@@ -75,7 +75,7 @@ The generated config uses the default `lsp.cmd = { 'strudel-lsp-server' }` from
 reads its version from package metadata rather than running `--version`, which
 the server does not implement.
 
-The pinned server is `1.7.0` (ADR-0067); its `dist/` tree is byte-identical
+The pinned server is `1.8.0` (ADR-0067); its `dist/` tree is byte-identical
 to `1.6.0` except for the parser dependency and metadata, so the conservative
 v1 capability matrix, three-key settings payload and generated language facts
 are unchanged. Earlier pin decisions are recorded in
