@@ -18,7 +18,9 @@ were not extmark failures:
 - E034 put the same kind of string in a variable and passed it to `note(chords)`
   with `.gain(0.02)`, so nothing was audible.
 
-Chord symbols need a voicing path: `"<Cmaj7 Am7>".voicing().s("sawtooth")`. The
+Chord symbols need a voicing path: `"<C7 Am7>".voicing().s("sawtooth")`. The
+pinned `@strudel/web@1.4.0` voicing dictionary has no `Cmaj7` entry (it voices
+`C7`, `Cm7`, `Am7`, `Dm7` and `G7`), so the active cases use `C7`. The
 extmarks cases now use that path, and this walk checks that the sound and the
 source marks agree for those cases and their adjacent T3/T4 cases. Marks come
 from `:StrdlExtmarkProbe`, shared with the extmarks wizard; sound remains a

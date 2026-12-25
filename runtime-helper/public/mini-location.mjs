@@ -158,6 +158,33 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
     }
     return match || named(pool) || (keepFirst ? pool[0] : undefined) || narrowest(pool);
   };
+  // Voiced chords report a computed note label (for example "A3") that does not
+  // spell any source token. Their hap locations carry the chord symbol, while
+  // the first symbol can be a coarse `<C` range that snaps onto the exact
+  // miniLocation token (for example Cmaj7 in a synthetic range fixture).
+  // Exclude chained method arguments such as .s("sawtooth")
+  // or .color("#ff0000").
+  const sourceText = hints.source;
+  if (typeof sourceText === 'string' && /\.voicing\s*\(/.test(sourceText)
+    && !candidates.some(labelled)) {
+    /** @type {Array<number[]|SourceRange>} */
+    const mini = Array.isArray(miniLocations)
+      ? miniLocations.filter((range) => key_for(range) !== null) : [];
+    const chordPool = candidates.filter(
+      (range) => !chained_argument(range, '[\\w$]+'));
+    const direct = chordPool.find((range) =>
+      !sourceText.slice(range.start, range.end).includes('<'));
+    const chosen = direct || chordPool[0];
+    if (chosen) {
+      const snap = mini.find((range) =>
+        (Array.isArray(range) ? range[0] : range.start) < chosen.end
+        && (Array.isArray(range) ? range[1] : range.end) > chosen.start);
+      return snap
+        ? { start: Array.isArray(snap) ? snap[0] : snap.start,
+          end: Array.isArray(snap) ? snap[1] : snap.end }
+        : chosen;
+    }
+  }
   if (!Array.isArray(miniLocations) || miniLocations.length === 0) {
     return preferred(candidates) || narrowest(candidates);
   }

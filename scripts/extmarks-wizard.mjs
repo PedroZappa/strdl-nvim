@@ -257,8 +257,8 @@ export const CASES = Object.freeze([
   {
     id: 'E021-chord-symbols', tier: 'T3', step: 2, complexity: 12,
     title: 'chord symbols voiced from a string pattern',
-    lines: ['"<Cmaj7 Am7 Dm7 G7>".voicing().s("sawtooth")'],
-    expected: ['Cmaj7', 'Am7', 'Dm7', 'G7'], forbidden: ['<'],
+    lines: ['"<C7 Am7 Dm7 G7>".voicing().s("sawtooth")'],
+    expected: ['C7', 'Am7', 'Dm7', 'G7'], forbidden: ['<'],
     steps: [
       'Evaluate and probe across two cycles',
       'Confirm four distinct voiced chords are audible',
@@ -371,8 +371,8 @@ export const CASES = Object.freeze([
   {
     id: 'E034-variable-chain', tier: 'T4', step: 5, complexity: 21,
     title: 'chord variable with voicing and gain chain',
-    lines: ['const chords = "<Cmaj7 Am7>";', 'chords.voicing().s("sawtooth").gain(0.4)'],
-    expected: ['Cmaj7', 'Am7'], forbidden: ['0.4'],
+    lines: ['const chords = "<C7 Am7>";', 'chords.voicing().s("sawtooth").gain(0.4)'],
+    expected: ['C7', 'Am7'], forbidden: ['0.4'],
     steps: [
       'Evaluate and probe across two cycles',
       'Confirm two distinct voiced chords are audible',
@@ -469,10 +469,10 @@ export const CASES = Object.freeze([
       'const low = "c4 e4";',
       'const high = "g4 b4";',
       'const drums = "bd [hh sd]*2";',
-      'const chords = "<Cmaj7 Am7>";',
+      'const chords = "<C7 Am7>";',
       'stack(note(low), note(high), s(drums), note(chords))',
     ],
-    expected: ['c4', 'e4', 'g4', 'b4', 'bd', 'hh', 'sd', 'Cmaj7', 'Am7'],
+    expected: ['c4', 'e4', 'g4', 'b4', 'bd', 'hh', 'sd', 'C7', 'Am7'],
     forbidden: ['2', 'stack'],
     steps: [
       'Evaluate and probe through two cycles',

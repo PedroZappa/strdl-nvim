@@ -4881,3 +4881,41 @@ the remaining release-precondition defects:
   structural guard check in `tests/helper/label-eval-manual.test.mjs`. The Lua
   spec fails on the pre-fix probe and passes on the current one without version
   dependence.
+
+- Chord-audio walk log
+  (`tests/fixtures/chord-audio-parity/results/2026-12-25T09-47-30-426Z.jsonl`):
+  A001 and A002 passed; A003-chord-symbols failed with "extmark is happening
+  on sawtooth word". A real hidden-engine probe showed voiced-chord haps report
+  a computed note label (`"A3"`, `"C4"`) that spells no source token, so
+  `selectMiniLocation()` picked the first named range — the chained
+  `.s("sawtooth")` argument — over the chord symbol locations (with the first
+  symbol reported as a coarse `<C` range). `selectMiniLocation()` now skips the
+  chained synth argument for `.voicing()` chains, picks the hap's chord range,
+  and snaps a coarse `<C` range to the exact `Cmaj7` miniLocation. A real
+  A003 probe now emits chord-symbol ranges `(8,11)`, `(12,15)`, `(16,18)`
+  rather than `(34,42)`; `tests/helper/mini-location.test.mjs` covers all four
+  symbols. A003 has not been re-run by an operator. Before that rerun, the
+  operator flagged uncommented manual steps in the generated
+  `chord-audio-parity` buffers; `render_case_buffer()` now prefixes every step
+  with `//   N. ` and `tests/helper/chord-audio-parity.test.mjs` asserts no
+  uncommented instruction lines exist in any generated buffer. The next
+  operator run still failed A003 ("Cmaj7 is failing to play audio or render
+  extmark"): a real hidden-engine probe showed pinned `@strudel/web@1.4.0`
+  `voicing()` produces zero events for `Cmaj7` (and `Cmaj9`) while voicing
+  `C7`, `Cm7`, `Am7`, `Dm7` and `G7`. Active chord cases in
+  `scripts/chord-audio-parity.mjs` and `scripts/extmarks-wizard.mjs` now use
+  `C7` instead of `Cmaj7`, and `selectMiniLocation()` skips any chained method
+  argument (not only `.s()`) for `.voicing()` chains so `.color("#ff0000")` in
+  A004 cannot take the mark. Real probes of A003/A004/A008 emit exactly
+  `["C7","Am7","Dm7","G7"]`, `["C7","Am7"]` and `["C7","Am7"]`.
+- Completed chord-audio parity walk
+  (`tests/fixtures/chord-audio-parity/results/2026-12-25T10-41-42-980Z.jsonl`):
+  11 pass, 0 fail, 0 skip, 0 note. The operator confirmed audible chords and
+  exact source marks across T1–T4 and STRESS, including A003-chord-symbols,
+  A004-chord-colour and A010-chord-variable with `C7` voicings, closing the
+  chord-symbol failures recorded above.
+- Completed extmarks-wizard walk
+  (`tests/fixtures/extmarks-wizard/results/2026-12-25T10-51-16-132Z.jsonl`):
+  30 pass, 0 fail, 0 skip, 0 note. Confirms the `C7` chord cases E021 and
+  E034 and the full extmark catalog after the `selectMiniLocation()` and
+  `Cmaj7` → `C7` fixes above.

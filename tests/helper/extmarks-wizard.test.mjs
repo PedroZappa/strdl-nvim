@@ -226,7 +226,7 @@ export default [
       const direct = e021.lines.join('\n');
       const chained = e034.lines.join('\n');
       // Strudel's note() regex treats G7 as note G in octave 7 and rejects
-      // Cmaj7/Am7 outright, so chord symbols must go through voicing().
+      // C7/Am7 outright, so chord symbols must go through voicing().
       assert.ok(!/\bnote\s*\(\s*["']/.test(direct),
         'E021 does not pass chord symbols to note()');
       assert.match(direct, /\.voicing\(\)/, 'E021 voices its chord symbols');

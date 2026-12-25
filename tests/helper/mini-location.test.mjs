@@ -92,6 +92,44 @@ export default [
     },
   },
   {
+    name: 'mini-location selection marks voiced chord symbols, not the chained synth',
+    fn() {
+      const source = '"<C7 Am7 Dm7 G7>".voicing().s("sawtooth")';
+      const c7 = source.indexOf('C7');
+      const am7 = source.indexOf('Am7');
+      const dm7 = source.indexOf('Dm7');
+      const g7 = source.indexOf('G7');
+      const saw = source.indexOf('sawtooth');
+      const miniLocations = [
+        [c7, c7 + 2], [am7, am7 + 3], [dm7, dm7 + 3], [g7, g7 + 2], [saw, saw + 8],
+      ];
+      const synthetic = { start: source.indexOf('<'), end: source.indexOf('<') + 2 };
+      const synth = { start: saw, end: saw + 8 };
+      const am7Hap = [synth, { start: am7, end: am7 + 3 }, synthetic];
+      const dm7Hap = [synth, { start: dm7, end: dm7 + 3 }, synthetic];
+      const g7Hap = [synth, { start: g7, end: g7 + 2 }, synthetic];
+      const c7Hap = [synth, synthetic];
+      assert.deepEqual(pickMini(am7Hap, miniLocations, { source, label: 'A3' }),
+        { start: am7, end: am7 + 3 }, 'Am7 hap marks its own chord symbol');
+      assert.deepEqual(pickMini(dm7Hap, miniLocations, { source, label: 'D4' }),
+        { start: dm7, end: dm7 + 3 }, 'Dm7 hap marks its own chord symbol');
+      assert.deepEqual(pickMini(g7Hap, miniLocations, { source, label: 'B4' }),
+        { start: g7, end: g7 + 2 }, 'G7 hap marks its own chord symbol');
+      assert.deepEqual(pickMini(c7Hap, miniLocations, { source, label: 'C4' }),
+        { start: c7, end: c7 + 2 }, 'coarse <C range snaps to whole C7 without <');
+      const colour = '"<C7 Am7>".voicing().s("sawtooth").color("#ff0000")';
+      const hash = colour.indexOf('#ff0000');
+      const colourHap = [
+        { start: colour.indexOf('sawtooth'), end: colour.indexOf('sawtooth') + 8 },
+        { start: colour.indexOf('C7'), end: colour.indexOf('C7') + 2 },
+        { start: hash, end: hash + 7 },
+      ];
+      assert.deepEqual(pickMini(colourHap, null, { source: colour, label: 'C4' }),
+        { start: colour.indexOf('C7'), end: colour.indexOf('C7') + 2 },
+        'chained .color() argument does not take the chord mark');
+    },
+  },
+  {
     name: 'mini-location selection keeps a note token ahead of a repeat count',
     fn() {
       const locations = [{ start: 619, end: 621 }, { start: 632, end: 633 }];

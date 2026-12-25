@@ -123,9 +123,9 @@ export const CASES = Object.freeze([
   {
     id: 'A003-chord-symbols', tier: 'T2', step: 1, complexity: 3,
     title: 'four chord symbols voice as audible chords',
-    lines: ['"<Cmaj7 Am7 Dm7 G7>".voicing().s("sawtooth")'],
+    lines: ['"<C7 Am7 Dm7 G7>".voicing().s("sawtooth")'],
     sound: 'four distinct voiced chords, no stray high single note',
-    expected: ['Cmaj7', 'Am7', 'Dm7', 'G7'], forbidden: ['<'],
+    expected: ['C7', 'Am7', 'Dm7', 'G7'], forbidden: ['<'],
     steps: [
       'Run :StrdlEval and confirm four distinct chords are audible',
       'Confirm no single very high note replaces a chord',
@@ -137,9 +137,9 @@ export const CASES = Object.freeze([
   {
     id: 'A004-chord-colour', tier: 'T2', step: 2, complexity: 4,
     title: 'colour chain does not mask a voiced chord',
-    lines: ['"<Cmaj7 Am7>".voicing().s("sawtooth").color("#ff0000")'],
+    lines: ['"<C7 Am7>".voicing().s("sawtooth").color("#ff0000")'],
     sound: 'two distinct voiced chords',
-    expected: ['Cmaj7', 'Am7'], forbidden: ['ff0000'],
+    expected: ['C7', 'Am7'], forbidden: ['ff0000'],
     steps: [
       'Run :StrdlEval and confirm two chords are audible',
       'Run :StrdlExtmarkProbe and confirm only the chord symbols are marked',
@@ -209,9 +209,9 @@ export const CASES = Object.freeze([
   {
     id: 'A010-chord-variable', tier: 'T4', step: 3, complexity: 10,
     title: 'chord variable with voicing and gain is audible',
-    lines: ['const chords = "<Cmaj7 Am7>";', 'chords.voicing().s("sawtooth").gain(0.4)'],
+    lines: ['const chords = "<C7 Am7>";', 'chords.voicing().s("sawtooth").gain(0.4)'],
     sound: 'two distinct voiced chords',
-    expected: ['Cmaj7', 'Am7'], forbidden: ['0.4'],
+    expected: ['C7', 'Am7'], forbidden: ['0.4'],
     steps: [
       'Run :StrdlEval and confirm two distinct chords are audible',
       'Confirm no chord is silent because it was passed to note()',
@@ -257,7 +257,7 @@ export function render_case_buffer(testCase) {
     `// Expected mark tokens: ${testCase.expected.join(', ')}`,
     `// Must never mark: ${testCase.forbidden.length > 0 ? testCase.forbidden.join(', ') : 'none'}`,
     '// Manual test sequence:',
-    ...testCase.steps,
+    ...testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`),
     `// Check: ${testCase.check}`,
     '// Full procedure: docs/CHORD_AUDIO_PARITY_MANUAL.md',
     '// Commands to test this buffer:',

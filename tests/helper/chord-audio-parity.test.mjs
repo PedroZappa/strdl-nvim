@@ -127,9 +127,9 @@ export default [
       assert.ok(direct && variable, 'both reported chord cases exist');
       const directCode = direct.lines.join('\n');
       const variableCode = variable.lines.join('\n');
-      assert.equal(directCode, '"<Cmaj7 Am7 Dm7 G7>".voicing().s("sawtooth")',
+      assert.equal(directCode, '"<C7 Am7 Dm7 G7>".voicing().s("sawtooth")',
         'the four-chord case voices its symbols');
-      assert.equal(variableCode, 'const chords = "<Cmaj7 Am7>";\nchords.voicing().s("sawtooth").gain(0.4)',
+      assert.equal(variableCode, 'const chords = "<C7 Am7>";\nchords.voicing().s("sawtooth").gain(0.4)',
         'the chord-variable case voices and amplifies its symbols');
       for (const testCase of CASES) {
         const code = testCase.lines.join('\n');
@@ -241,6 +241,25 @@ export default [
       assert.equal(help.status, 0, help.stderr);
       assert.ok(help.stdout.includes('--resume'), 'help documents resume');
       assert.ok(help.stdout.includes('CHORD_AUDIO_PARITY_MANUAL.md'), 'help links the manual');
+    },
+  },
+  {
+    name: 'chord-audio case buffers comment out all instructions',
+    fn() {
+      for (const testCase of CASES) {
+        const text = render_case_buffer(testCase);
+        const lines = text.split('\n');
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed === '' || trimmed.startsWith('//')) continue;
+          assert.ok(testCase.lines.includes(line),
+            `${testCase.id} has no uncommented instruction line: ${line}`);
+        }
+        for (const step of testCase.steps) {
+          assert.ok(lines.some((line) => line.includes(step) && line.trim().startsWith('//')),
+            `${testCase.id} comments out step: ${step}`);
+        }
+      }
     },
   },
 ];
