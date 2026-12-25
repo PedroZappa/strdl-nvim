@@ -4871,3 +4871,13 @@ the remaining release-precondition defects:
   screen origin while keeping `nvim_win_get_width()` so the visual and scrim
   stay inside the code window. `tests/visual/native_img_spec.lua` covers the
   gutter-offset regression.
+
+- Neovim 0.11 CI: the helper `labelled-eval probe schedules buffer work out of
+  fast event callbacks` spawned a nested headless Neovim and relied on an async
+  `vim.system` stdout callback firing before exit; CI 0.11 jobs produced empty
+  probe stdout while stable passed. Replaced it with
+  `tests/unit/label_eval_probe_spec.lua`, which loads the real probe with a fake
+  `strdl` module and controlled `vim.in_fast_event`/`vim.schedule` stubs, plus a
+  structural guard check in `tests/helper/label-eval-manual.test.mjs`. The Lua
+  spec fails on the pre-fix probe and passes on the current one without version
+  dependence.
