@@ -703,9 +703,10 @@ end
 
 --- Compute window-relative geometry for an opt-in full-window background image.
 ---
---- Uses the first window displaying the buffer, its upper-left screen cell and
---- its current cell dimensions. No virtual rows or extmarks are reserved, so
---- buffer text keeps its own layout. Returns nil when no usable window exists.
+--- Uses `win_screenpos()` for the window's upper-left screen cell (including
+--- signcolumn/numbercolumn), not `screenpos(window, 1, 1)` which points at the
+--- first text cell and would shift the image right into the neighbouring split.
+--- No virtual rows or extmarks are reserved, so buffer text keeps its layout.
 ---@param bufnr bufnr Buffer whose window hosts the background image.
 ---@param zindex number|nil Negative stacking order; defaults to BACKGROUND_ZINDEX.
 ---@return table|nil Placement with `row`, `col`, `width`, `height` and a
@@ -716,10 +717,10 @@ local function background_placement(bufnr, zindex)
   if not window or vim.api.nvim_win_is_valid(window) ~= true then
     return nil
   end
-  local position = vim.fn.screenpos(window, 1, 1)
-  local screen_row = tonumber(position.row) or 0
-  local screen_col = tonumber(position.col) or 1
-  if screen_row <= 0 then
+  local origin = vim.fn.win_screenpos(window)
+  local screen_row = tonumber(origin and origin[1]) or 0
+  local screen_col = tonumber(origin and origin[2]) or 1
+  if screen_row <= 0 or screen_col <= 0 then
     return nil
   end
   local pane_left, pane_top = tmux_offset()

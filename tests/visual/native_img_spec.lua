@@ -654,6 +654,39 @@ test.run('background presentation fills the window without reserving rows', func
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+test.run('background starts at the window screen origin despite number gutter', function()
+  native.shutdown()
+  local calls = {}
+  native.setup({ backend = 'vim.ui.img' }, fake_api(calls))
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_set_current_buf(bufnr)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { 'osc(10).out(o0)' })
+  local window = vim.api.nvim_get_current_win()
+  local origin = vim.fn.win_screenpos(window)
+  local width = vim.api.nvim_win_get_width(window)
+  local original_screenpos = vim.fn.screenpos
+  local original_win_screenpos = vim.fn.win_screenpos
+  -- A numbercolumn shifts screenpos(window, 1, 1) by four cells; the image
+  -- must still start at the window's screen origin and stay inside its width.
+  rawset(vim.fn, 'screenpos', function() return { row = 1, col = 5 } end)
+  rawset(vim.fn, 'win_screenpos', function() return origin end)
+  local ok, err = pcall(function()
+    test.eq(native.render(bufnr, 0, {
+      path = png(), widget_key = 'hydra:background',
+      presentation = 'background', seq = 1,
+    }), true, 'background frame renders')
+  end)
+  vim.fn.screenpos = original_screenpos
+  vim.fn.win_screenpos = original_win_screenpos
+  if not ok then error(err, 0) end
+  test.eq(calls[1].opts.col, origin[2], 'col uses win_screenpos, not text col')
+  test.eq(calls[1].opts.width, width, 'width stays within the code window')
+  test.eq(calls[2].opts.col, origin[2], 'scrim shares the same origin')
+  test.eq(calls[2].opts.width, width, 'scrim does not cover adjacent splits')
+  native.shutdown()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.run('background presentation forwards an explicit z-index', function()
   native.shutdown()
   local calls = {}

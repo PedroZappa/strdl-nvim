@@ -4864,3 +4864,10 @@ the remaining release-precondition defects:
   fixture underscore prefixes were restored after a concurrent edit broke the
   widget corpus spec, `widgets_spec.lua` now registers the pinned parser, and
   ADR-0080's title was wrapped to 80 columns.
+- Background geometry fix: `native_img.background_placement()` used
+  `screenpos(window, 1, 1)` (first text cell after signcolumn/numbercolumn),
+  shifting Hydra/full-window backgrounds right by the gutter width and spilling
+  into adjacent splits. It now uses `win_screenpos(window)` for the window's
+  screen origin while keeping `nvim_win_get_width()` so the visual and scrim
+  stay inside the code window. `tests/visual/native_img_spec.lua` covers the
+  gutter-offset regression.
