@@ -118,7 +118,7 @@ function probe_fast_event_output() {
     const result = spawnSync(nvim, [
       '--headless', '-u', 'NONE', '-i', 'NONE', buffer,
       '-c', `luafile ${join(REPO_ROOT, PROBE)}`,
-      '-c', 'lua vim.wait(3000)',
+      '-c', 'sleep 300m',
       '-c', 'qall!',
     ], {
       env: { ...process.env, STRDL_ROOT: stub, STRDL_LABEL_MODE: 'eval' },
@@ -280,7 +280,7 @@ export default [
     fn() {
       const output = probe_fast_event_output();
       assert.ok(output.includes('LABEL_WALK mode=eval ok=true eval=1/1'),
-        `eval reaches the main loop without E5560: ${output}`);
+        `eval reaches the main loop without E5560: stdout=${output}`);
       assert.ok(output.includes('LABEL_WALK mode=eval lines=1->1 buffer_unchanged=true'),
         'the buffer line count is read on the main loop');
       assert.ok(output.includes('LABEL_WALK mode=eval stopped=true'),
