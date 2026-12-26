@@ -124,6 +124,25 @@ elseif mode == 'stop' then
   end)
   mcp.stop()
   log_line(mode, { 'stopped=true' })
+elseif mode == 'doc' then
+  mcp.doc('concept.learn.accumulation.echo', function(err, result)
+    if err then
+      log_line(mode, { 'ok=false', 'err=' .. tostring(err.code),
+        'reason=' .. tostring(err.message) })
+      return
+    end
+    local entry = type(result.entry) == 'table' and result.entry or {}
+    local details = type(entry.details) == 'table' and entry.details or {}
+    log_line(mode, {
+      'ok=true',
+      'id=' .. tostring(entry.id or '-'),
+      'name=' .. tostring(entry.name or '-'),
+      'sources=' .. tostring(type(details.sources) == 'table' and #details.sources or 0),
+      'attribution=' .. tostring(type(details.attribution) == 'string'),
+      'buffer_lines=' .. tostring(before_lines) .. '->'
+        .. tostring(vim.api.nvim_buf_line_count(bufnr)),
+    })
+  end)
 elseif mode == 'stress' then
   local completed = 0
   local failed = 0

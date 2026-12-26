@@ -29,10 +29,11 @@ offline reference (ADR-0039) remains the deterministic default.
 | T2 | lookup | 2 | real Atlas hits, then bounded filters |
 | T3 | inspect | 2 | real parse tree, then invalid source diagnostics |
 | T4 | failure and lifecycle | 3 | invalid input, missing binary, `stop()` |
+| T5 | guide docs | 1 | full guide prose via `resources/read` and `:StrdlMcpDoc` |
 | STRESS | concurrency | 1 | three queued lookups under editing |
 
-Total: **10 cases**. The deterministic test asserts tier order, increasing
-steps inside a tier, strictly increasing complexity across the walk and that
+Total: **11 cases**, complexity 1–11. The deterministic test asserts tier
+order, increasing steps inside a tier, strictly increasing complexity and that
 STRESS runs last. Do not skip ahead: an early failure makes later verdicts hard
 to interpret. Every case's steps and repeatable commands are embedded as
 comments in its generated `.strudel` buffer, so the instructions survive
@@ -80,12 +81,11 @@ directory. Each mode prints one or more bounded `MCP_WALK` lines. Case details
 print before the launch and again after it closes, because the alternate screen
 can erase the first print.
 
-For the Phase 4 guide-docs check, additionally run `:StrdlMcpDoc
-concept.mini-notation` (or a guide id from `:StrdlMcpLookup <query>`) in a real
-dev session with `STRDL_MCP_COMMAND` set. Confirm a bounded, number-free float
-shows the prose, `Sources:` and `Attribution:` lines, LSP `K` hover is
-unchanged, and `:checkhealth strdl` is clean. Record the verdict with the other
-MCP walk results.
+M011 covers the Phase 4 guide-docs check: `MCP_WALK mode=doc` reads the full
+entity via `resources/read`, then `:StrdlMcpDoc
+concept.learn.accumulation.echo` renders a bounded, number-free float with
+prose, `Sources:` and `Attribution:` lines. Also confirm LSP `K` hover is
+unchanged and `:checkhealth strdl` is clean.
 
 Useful flags:
 

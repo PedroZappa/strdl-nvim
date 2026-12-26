@@ -74,6 +74,7 @@ export const TIERS = Object.freeze([
   { id: 'T2', title: 'lookup', focus: 'real Atlas hits and bounded filters' },
   { id: 'T3', title: 'inspect', focus: 'structural parse with no evaluation' },
   { id: 'T4', title: 'failure and lifecycle', focus: 'invalid input, bad command, stop' },
+  { id: 'T5', title: 'guide docs', focus: 'full guide prose via resources/read' },
   { id: 'STRESS', title: 'concurrency', focus: 'queued lookups and editor responsiveness' },
 ]);
 
@@ -276,7 +277,27 @@ export const CASES = Object.freeze([
     mode: 'stop',
   },
   {
-    id: 'M010-concurrent-stress', tier: 'STRESS', step: 1, complexity: 10,
+    id: 'M011-mcp-doc', tier: 'T5', step: 1, complexity: 10,
+    title: 'full guide prose and attribution render through resources/read',
+    lines: ['note("c3")'],
+    steps: [
+      'Run :luafile tests/integration/mcp_probe.lua from the command block',
+      'Read MCP_WALK mode=doc ok=true with id=concept.learn.accumulation.echo',
+      'Run :StrdlMcpDoc concept.learn.accumulation.echo and confirm a read-only',
+      'number-free float shows prose, Sources: and Attribution: lines',
+      'Confirm K hover and the buffer text are unchanged, then press q to close the float',
+    ],
+    check: 'full Atlas guide prose is readable in Neovim without duplicating docs or mutating buffers',
+    launch: 'nvim', command: null,
+    shell_commands: [], nvim_commands: [
+      ':luafile tests/integration/mcp_probe.lua',
+      ':StrdlMcpDoc concept.learn.accumulation.echo',
+      ':q',
+    ],
+    mode: 'doc',
+  },
+  {
+    id: 'M010-concurrent-stress', tier: 'STRESS', step: 1, complexity: 11,
     title: 'three queued lookups complete without blocking the editor',
     lines: ['note("c3")'],
     steps: [

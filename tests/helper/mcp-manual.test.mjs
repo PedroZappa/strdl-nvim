@@ -41,7 +41,7 @@ export default [
     name: 'MCP client catalog escalates through tiers and ends in stress',
     fn() {
       const order = TIERS.map((tier) => tier.id);
-      assert.deepEqual(order, ['T1', 'T2', 'T3', 'T4', 'STRESS']);
+      assert.deepEqual(order, ['T1', 'T2', 'T3', 'T4', 'T5', 'STRESS']);
       assert.equal(new Set(CASES.map((item) => item.id)).size, CASES.length);
       let previousTier = -1;
       let previousStep = 0;
@@ -85,6 +85,10 @@ export default [
       }
       const bad = CASES.find((item) => item.badCommand);
       assert.equal(bad?.id, 'M008-bad-command', 'only the bad-command case uses a fake path');
+      const doc = CASES.find((item) => item.mode === 'doc');
+      assert.equal(doc?.id, 'M011-mcp-doc', 'the guide-doc case has a doc probe mode');
+      assert.ok((doc?.nvim_commands || []).some((command) =>
+        command.includes(':StrdlMcpDoc ')), 'the guide-doc case exercises :StrdlMcpDoc');
     },
   },
   {
