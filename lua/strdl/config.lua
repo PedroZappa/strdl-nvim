@@ -217,6 +217,12 @@ local defaults = {
       enable = false,
       command = false,
       timeout_ms = 5000,
+      context = {
+        enable = false,
+        path = false,
+        throttle_ms = 250,
+        max_excerpt_bytes = 16384,
+      },
     },
   },
 
@@ -688,6 +694,26 @@ local function validate(cfg)
     end
     if not positive_number(mcp.timeout_ms) then
       last_errors[#last_errors + 1] = 'editor.mcp.timeout_ms must be positive'
+    end
+    if type(mcp.context) ~= 'table' then
+      last_errors[#last_errors + 1] = 'editor.mcp.context must be a table'
+    else
+      local context = mcp.context
+      if type(context.enable) ~= 'boolean' then
+        last_errors[#last_errors + 1] = 'editor.mcp.context.enable must be a boolean'
+      end
+      if not optional_string_or_false(context.path) then
+        last_errors[#last_errors + 1] = 'editor.mcp.context.path must be false or a string'
+      elseif type(context.path) == 'string' and context.path == '' then
+        last_errors[#last_errors + 1] = 'editor.mcp.context.path must not be empty'
+      end
+      if not positive_number(context.throttle_ms) then
+        last_errors[#last_errors + 1] = 'editor.mcp.context.throttle_ms must be positive'
+      end
+      if not positive_number(context.max_excerpt_bytes)
+        or context.max_excerpt_bytes > 16384 then
+        last_errors[#last_errors + 1] = 'editor.mcp.context.max_excerpt_bytes must be 1..16384'
+      end
     end
   end
   if type(cfg.reference) ~= 'table' or type(cfg.reference.sidebar) ~= 'table' then

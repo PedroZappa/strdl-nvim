@@ -7,6 +7,13 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
 
 ### Added
 
+- Opt-in live editor context writer (ADR-0082): `editor.mcp.context`
+  (default off) publishes an allow-listed, `0600` atomic snapshot of the
+  active Strudel buffer (`uri`, `version`, UTF-16 cursor/selection, bounded
+  excerpt, ≤ 50 diagnostics, timestamp) on throttled edits/cursor/diagnostic
+  events with a 15-second heartbeat. Point `STRUDEL_MCP_CONTEXT_FILE` at the
+  same path to feed `strudel://session/{buffer,selection,diagnostics}` in
+  `strudel-mcp`; cleanup removes the snapshot on disable and `VimLeavePre`.
 - Opt-in MCP guide-doc reading (R-137 Phase 3): `lua/strdl/mcp.lua` supports
   `resources/list`, `resources/read` and `doc()` with bounded JSON and explicit
   error codes; `strdl.mcp_doc` and `:StrdlMcpDoc <id|uri>` render full Strudel

@@ -356,6 +356,11 @@ Key config rules and shortcuts:
 - editor.mcp is off by default; set editor.mcp.enable = true and
   editor.mcp.command to a local strudel-mcp binary to enable read-only
   :StrdlMcpLookup, :StrdlMcpInspect and :StrdlMcpDoc. setup() never starts it.
+- editor.mcp.context is off by default (ADR-0082). When enabled, it writes an
+  allow-listed, 0600 atomic snapshot of the active Strudel buffer to
+  editor.mcp.context.path (or stdpath('run')/strdl-mcp-context.json). Point
+  STRUDEL_MCP_CONTEXT_FILE at that path to expose live session resources to
+  strudel-mcp. The snapshot is removed on disable and VimLeavePre.
 - The sidebar is enabled and auto-opens on Strudel filetypes by default (54
   columns); set reference.sidebar.auto_open = false to disable auto-open while
   keeping :StrdlSidebar available. :StrdlSidebar opens six tabs: Patterns,

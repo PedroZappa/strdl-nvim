@@ -83,3 +83,4 @@
 | [0079](0079-slider-visual-audio-sync.md) | Keep slider source args fixed and sync visual feedback with audio | Accepted (2026-12-24) |
 | [0080](0080-background-readability.md) | Readability scrim and high-contrast code profile over full-window visuals | Accepted (2026-12-24) |
 | [0081](0081-upgrade-lsp-pin-to-1.8.0.md) | Upgrade LSP pin to `strudel-lsp-server@1.8.0` | Accepted (2026-12-25) |
+| [0082](0082-live-editor-context-writer.md) | Opt-in live editor context writer for `strudel-mcp` | Accepted (2026-12-26) |

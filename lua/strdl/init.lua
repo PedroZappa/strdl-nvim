@@ -19,6 +19,7 @@ local lsp = require('strdl.lsp')
 local runtime = require('strdl.runtime')
 local editor = require('strdl.editor')
 local mcp = require('strdl.mcp')
+local context_writer = require('strdl.context_writer')
 local workspace = require('strdl.workspace')
 local health = require('strdl.health')
 
@@ -35,6 +36,7 @@ M.workspace = api.workspace
 M.textobjects = require('strdl.textobjects')
 M.editor = editor
 M.mcp = mcp
+M.context_writer = context_writer
 M.session = require('strdl.session')
 M.persistence = require('strdl.persistence')
 M.export = api.export
@@ -133,6 +135,18 @@ function M.setup(opts)
   api.setup(cfg)
   -- MCP settings are recorded here; the server is started only on first use.
   mcp.setup(cfg.editor and cfg.editor.mcp or nil)
+  -- The live context writer is opt-in and never starts the MCP server.
+  context_writer.setup(cfg.editor and cfg.editor.mcp and cfg.editor.mcp.context or nil)
+  if context_writer.status().enabled then
+    context_writer.start()
+  end
+  local cleanup_group = vim.api.nvim_create_augroup('strdl_mcp_context_cleanup', { clear = true })
+  vim.api.nvim_create_autocmd('VimLeavePre', {
+    group = cleanup_group,
+    callback = function()
+      context_writer.stop()
+    end,
+  })
   editor.setup(cfg.editor)
   editor.advanced.setup(cfg.editor)
   require('strdl.sidebar').setup(cfg.reference and cfg.reference.sidebar or nil)

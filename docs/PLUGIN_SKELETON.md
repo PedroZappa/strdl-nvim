@@ -542,7 +542,12 @@ local defaults = {
     semantic_highlights = false,
     panels = false,
     -- ADR-0064: opt-in read-only MCP client; `command` stays in local config.
-    mcp = { enable = false, command = false, timeout_ms = 5000 },
+    -- ADR-0082: opt-in live context writer; `path` defaults to a run-dir path.
+    mcp = {
+      enable = false, command = false, timeout_ms = 5000,
+      context = { enable = false, path = false, throttle_ms = 250,
+        max_excerpt_bytes = 16384 },
+    },
   },
 
   diagnostics = {

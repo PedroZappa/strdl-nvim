@@ -138,3 +138,20 @@ test never reads a human verdict as a pass condition.
 
 After a human run, the agent reads the JSONL log, separates environment skips
 from real failures, and records which checks a person actually executed.
+
+## 7. Optional live editor context (ADR-0082)
+
+`editor.mcp.context.enable = false` by default. Opt in to publish an
+allow-listed snapshot of the active Strudel buffer (URI, version, UTF-16
+cursor/selection, bounded excerpt, ≤ 50 diagnostics, timestamp) as a `0600`
+atomic file at `editor.mcp.context.path` (or
+`stdpath('run')/strdl-mcp-context.json`). Set `STRUDEL_MCP_CONTEXT_FILE` to the
+same path when launching `strudel-mcp` to expose
+`strudel://session/{buffer,selection,diagnostics}` and the
+`diagnose_live_context` prompt to AI clients.
+
+Writes are throttled to `editor.mcp.context.throttle_ms` (default 250 ms) with
+a 15-second heartbeat; the server rejects snapshots older than 30 seconds.
+No other files are read, no code is executed, and disabling the writer or
+leaving Neovim removes the snapshot. The writer does not start the MCP client
+and never replaces LSP `K` hover or the offline reference (ADR-0039).
