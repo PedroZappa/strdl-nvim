@@ -35,6 +35,14 @@ float; if personal plugins such as `noice.nvim` and `blink.cmp` both auto-open
 signature help, disable one of them as described in
 `docs/COMPLETION_DOC_MANUAL.md`.
 
+Hydra generator methods such as `osc`, `shape` and `voronoi` take positional
+arguments in the pinned `hydra-synth@1.4.0` (`osc(10, 0.1, 1.2)`), not object
+options. They intentionally do not offer `{ key: value }` keys; typing `(`
+shows their named parameters in signature help (for example
+`osc(frequency, sync, offset)`) via `<leader>si` or your editor's signature
+trigger. Only calls with real option objects (`initHydra({ ... })`,
+`lfo({ ... })`, visual widgets, etc.) get option-key completion.
+
 ## 2. Tiers
 
 | Tier | Name | Cases | What it adds |

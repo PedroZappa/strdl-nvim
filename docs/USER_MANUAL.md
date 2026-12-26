@@ -355,7 +355,13 @@ prefixes of two or more characters outside strings and comments, so typing `not`
 offers `note` without any extra plugin. Set `identifier_trigger = false` for
 dot-only and manual completion. No `nvim-cmp` /`blink` engine is bundled; health
 detects those plugins as possible conflicts, and you may install one in your own
-config if you prefer fuzzy matching and snippet expansion.
+config if you prefer fuzzy matching and snippet expansion. Inside `{ ... }`,
+`lsp.completion.widget_options = true` (default) offers up to seven documented
+option keys with comma-triggered remaining keys; only calls with real option
+objects (visual widgets, `initHydra`, `lfo`, `env`, `print`) participate. Hydra
+generators such as `osc`, `shape` and `voronoi` take positional arguments in
+`hydra-synth@1.4.0`, so they show named parameters in signature help
+(`osc(frequency, sync, offset)`) instead of `{ key: value }` keys.
 Conventional LSP bindings are used where possible. The plugin adds buffer-local,
 capability-gated mappings for `K` (hover) and `gd` (definition). Neovim 0.11+
 already provides `grr` (references), `grn` (rename), `gra` (code action), `gO`
