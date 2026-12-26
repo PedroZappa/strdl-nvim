@@ -84,3 +84,4 @@
 | [0080](0080-background-readability.md) | Readability scrim and high-contrast code profile over full-window visuals | Accepted (2026-12-24) |
 | [0081](0081-upgrade-lsp-pin-to-1.8.0.md) | Upgrade LSP pin to `strudel-lsp-server@1.8.0` | Accepted (2026-12-25) |
 | [0082](0082-live-editor-context-writer.md) | Opt-in live editor context writer for `strudel-mcp` | Accepted (2026-12-26) |
+| [0083](0083-opt-in-muted-runtime-evaluation-endpoint.md) | Opt-in muted runtime evaluation endpoint for `strdl-mcp` | Accepted (2026-12-26) |
