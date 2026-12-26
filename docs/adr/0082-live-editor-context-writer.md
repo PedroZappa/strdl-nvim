@@ -42,9 +42,9 @@ Add `editor.mcp.context` (default `enable = false`) and a dedicated
   snapshot file. Failures notify non-modally and are reported through
   `M.status()`; nothing is silently swallowed.
 
-Users point `STRUDEL_MCP_CONTEXT_FILE` at the same path (`editor.mcp.context.path`,
-or the derived `stdpath('run')/strdl-mcp-context.json`) when launching
-`strudel-mcp`.
+Users point `STRUDEL_MCP_CONTEXT_FILE` at the same path
+(`editor.mcp.context.path`, or the derived
+`stdpath('run')/strdl-mcp-context.json`) when launching `strudel-mcp`.
 
 ## Alternatives
 
