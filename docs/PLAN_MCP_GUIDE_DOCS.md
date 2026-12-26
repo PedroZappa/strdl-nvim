@@ -1,7 +1,7 @@
 # Plan: read Strudel guides from MCP in Neovim
 
-**Status:** proposed Phase 3 handoff, not implemented. Not a roadmap item until
-the operator approves it. This document is a task handoff, not a competing
+**Status:** Phase 3 implemented 2026-12-26 (R-137, In progress); Phase 4
+operator verdicts pending. This document is a task handoff, not a competing
 source of truth; see `../AGENTS.md` §2 for the authoritative document table.
 
 Feed this file to the `strdl.nvim` agent after Phase 2 passes in

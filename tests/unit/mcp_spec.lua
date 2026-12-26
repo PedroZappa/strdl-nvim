@@ -630,4 +630,37 @@ test.run('StrdlMcpDoc renders a bounded number-free float with attribution', fun
   mcp_doc_handler = nil
 end)
 
+test.run('StrdlMcpDoc ignores JSON null fields instead of printing vim.NIL', function()
+  mcp_doc_handler = function(_, callback)
+    callback(nil, {
+      uri = 'strudel://atlas/entities/guide.null',
+      entry = {
+        id = vim.NIL,
+        name = vim.NIL,
+        entity_type = vim.NIL,
+        description = vim.NIL,
+        details = {
+          detail = vim.NIL,
+          examples = { { code = vim.NIL } },
+          sources = { { source_id = vim.NIL } },
+          attribution = vim.NIL,
+        },
+      },
+    })
+  end
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  vim.cmd('StrdlMcpDoc guide.null')
+  local float = nil
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if not vim.tbl_contains(before, win) then float = win end
+  end
+  test.ok(float ~= nil, 'doc float opens for an entity with null fields')
+  local bufnr = vim.api.nvim_win_get_buf(float)
+  local text = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+  test.eq(text:find('vim.NIL', 1, true), nil, 'JSON null never leaks into rendered lines')
+  test.ok(text:find('# MCP document', 1, true) ~= nil, 'title falls back cleanly')
+  vim.api.nvim_win_close(float, true)
+  mcp_doc_handler = nil
+end)
+
 test.finish()

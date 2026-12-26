@@ -127,6 +127,9 @@ test never reads a human verdict as a pass condition.
   and is not a client failure.
 - `MCP_WALK ... err=mcp_tool_error` means the server answered with a structured
   tool error; check the printed reason before treating it as a client defect.
+- `M011` resource failures map to `mcp_invalid_uri`, `resource_not_found`,
+  `mcp_invalid_doc`, `mcp_doc_too_large` or `mcp_timeout`. A missing guide id is
+  a server-side `resource_not_found`, not a client regression.
 - `err=mcp_unavailable` with a valid command usually means the binary could not
   be spawned; check the path and its executable bit.
 - A raw JSON-RPC stack trace, a modal prompt, a changed buffer or a frozen

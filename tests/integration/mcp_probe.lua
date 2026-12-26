@@ -133,10 +133,13 @@ elseif mode == 'doc' then
     end
     local entry = type(result.entry) == 'table' and result.entry or {}
     local details = type(entry.details) == 'table' and entry.details or {}
+    local function text(value)
+      return type(value) == 'string' and value or '-'
+    end
     log_line(mode, {
       'ok=true',
-      'id=' .. tostring(entry.id or '-'),
-      'name=' .. tostring(entry.name or '-'),
+      'id=' .. text(entry.id),
+      'name=' .. text(entry.name),
       'sources=' .. tostring(type(details.sources) == 'table' and #details.sources or 0),
       'attribution=' .. tostring(type(details.attribution) == 'string'),
       'buffer_lines=' .. tostring(before_lines) .. '->'

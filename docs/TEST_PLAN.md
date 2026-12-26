@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Current gate (2026-12-25):** `NO_COLOR=1 make verify` passed 1168/1168 checks
+**Current gate (2026-12-25):** `NO_COLOR=1 make verify` passed 1169/1169 checks
 across 72 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
 types, 80-column Markdown, whitespace, structured health). Current pins
 (ADR-0081, ADR-0067): `strudel-lsp-server@1.8.0`,
@@ -4953,7 +4953,7 @@ the remaining release-precondition defects:
   Regression
   coverage in `tests/unit/error_visibility_spec.lua` (5 checks) and
   `tests/helper/error_visibility.test.mjs` (5 checks).
-- `NO_COLOR=1 make verify` passed 1168/1168 checks across 72 specs with 344
+- `NO_COLOR=1 make verify` passed 1169/1169 checks across 72 specs with 344
   documented files, strict JS types, 80-column Markdown, whitespace and
   structured health clean. After an approved opt-in bootstrap on 2026-12-26,
   `make health` reports LSP `1.8.0` with no version-mismatch warning and the
@@ -4974,3 +4974,12 @@ the remaining release-precondition defects:
   missing entity to `resource_not_found`. A `make dev-nvim` check rendered
   `concept.learn.accumulation.echo` with prose, sources and attribution. Phase
   4 operator `make mcp-manual` verdicts remain pending.
+- Full opt-in real-check sweep on 2026-12-26: all 26 catalog entries in
+  `scripts/menu.mjs --menu real-checks` passed (hidden engine, Hydra capture,
+  inline/full-window visuals, visual matrices for pianoroll, punchcard, scope,
+  spectrum, waterfall, spiral, pitchwheel and animate, composite performance,
+  print/WebSocket bridges, audio consent, WAV export, fake I/O peers,
+  sample-network gate, scaffold, native `vim.ui.img` and baseline).
+  Advisory `make perf-advisory` (eval median 0.037 ms / p95 0.086 ms; frame
+  median 0.001 ms / p95 0.002 ms; 0 budget overruns) and `make perf-scale`
+  passed with no regressions.

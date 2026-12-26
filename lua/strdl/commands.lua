@@ -128,6 +128,14 @@ local function append_wrapped(lines, text, width)
   end
 end
 
+--- Return trimmed prose only for string values, ignoring JSON null (`vim.NIL`).
+---@param value any Candidate value from a decoded MCP document.
+---@return string Trimmed text, or '' when the value is not a string.
+---@private
+local function safe_text(value)
+  return type(value) == 'string' and vim.trim(value) or ''
+end
+
 --- Format one MCP document into bounded, readable lines with attribution.
 ---@param result table Parsed result from `strdl.mcp.doc`.
 ---@return string[] Lines suitable for a documentation float.
@@ -135,19 +143,26 @@ end
 local function mcp_doc_lines(result)
   local entry = type(result.entry) == 'table' and result.entry or {}
   local details = type(entry.details) == 'table' and entry.details or {}
+  local title = safe_text(entry.name)
+  if title == '' then title = safe_text(entry.id) end
+  if title == '' then title = 'MCP document' end
+  local entity_id = safe_text(entry.id)
+  if entity_id == '' then entity_id = '-' end
+  local entity_type = safe_text(entry.entity_type)
+  if entity_type == '' then entity_type = '-' end
   local lines = {
-    '# ' .. tostring(entry.name or entry.id or 'MCP document'),
+    '# ' .. title,
     '',
-    'Source: ' .. tostring(result.uri or ''),
-    'Entity: ' .. tostring(entry.id or '') .. ' ('
-      .. tostring(entry.entity_type or '') .. ')',
+    'Source: ' .. safe_text(result.uri),
+    'Entity: ' .. entity_id .. ' (' .. entity_type .. ')',
   }
-  local description = vim.trim(tostring(entry.description or details.description or ''))
+  local description = safe_text(entry.description)
+  if description == '' then description = safe_text(details.description) end
   if description ~= '' then
     lines[#lines + 1] = ''
     append_wrapped(lines, description, MCP_DOC_LINE_WIDTH)
   end
-  local detail = vim.trim(tostring(details.detail or ''))
+  local detail = safe_text(details.detail)
   if detail ~= '' and detail ~= description then
     lines[#lines + 1] = ''
     append_wrapped(lines, detail, MCP_DOC_LINE_WIDTH)
@@ -155,11 +170,12 @@ local function mcp_doc_lines(result)
   local examples = type(details.examples) == 'table' and details.examples or {}
   for index = 1, math.min(#examples, 5) do
     local example = examples[index]
-    local code = type(example) == 'table' and (example.code or example.source) or example
-    if type(code) == 'string' and vim.trim(code) ~= '' then
+    local code = safe_text(type(example) == 'table'
+      and (example.code or example.source) or example)
+    if code ~= '' then
       lines[#lines + 1] = ''
       lines[#lines + 1] = '## Example ' .. tostring(index)
-      for _, line in ipairs(vim.split(vim.trim(code), '\n', { trim = false })) do
+      for _, line in ipairs(vim.split(code, '\n', { trim = false })) do
         lines[#lines + 1] = line
       end
     end
@@ -169,15 +185,20 @@ local function mcp_doc_lines(result)
   local names = {}
   for index = 1, math.min(#sources, 10) do
     local source = sources[index]
-    names[#names + 1] = tostring(type(source) == 'table'
-      and (source.source_id or source.name or source) or source)
+    local name = type(source) == 'table'
+      and safe_text(source.source_id) ~= '' and safe_text(source.source_id)
+      or (type(source) == 'table' and safe_text(source.name) or safe_text(source))
+    if name ~= '' then
+      names[#names + 1] = name
+    end
   end
   if #names > 0 then
     lines[#lines + 1] = ''
     lines[#lines + 1] = 'Sources: ' .. table.concat(names, ', ')
   end
-  if type(details.attribution) == 'string' and details.attribution ~= '' then
-    lines[#lines + 1] = 'Attribution: ' .. details.attribution
+  local attribution = safe_text(details.attribution)
+  if attribution ~= '' then
+    lines[#lines + 1] = 'Attribution: ' .. attribution
   end
   if #lines > MCP_DOC_MAX_LINES then
     local trimmed = vim.list_slice(lines, 1, MCP_DOC_MAX_LINES)

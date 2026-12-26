@@ -36,6 +36,16 @@ and visuals untouched. The server binary is never installed, downloaded,
 vendored or added to the required test gate; no `config_version`, helper
 `strdl/1` envelope, dependency pin or protocol constant changes.
 
+## Amendment (2026-12-26, R-137)
+
+Phase 3 adds read-only `resources/list` and `resources/read` support
+(`strdl.mcp.list_resources/read_resource/doc`, `strdl.mcp_doc` and
+`:StrdlMcpDoc <id|uri>`) under the same `editor.mcp` opt-in gate, handshake,
+timeout and explicit error-table rules. Full guide prose renders in a bounded,
+read-only float with sources and attribution; no Atlas data is vendored into
+Lua, no code is evaluated, and `K` hover plus the offline reference remain
+authoritative.
+
 ## Rationale
 
 Lookup and inspection are read-only and map to existing domain types in the
