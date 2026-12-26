@@ -92,6 +92,37 @@ R-116–R-125 and R-133, and are linked under Completed records. R-126–R-132 w
 accidentally dropped by the R-125 archive cleanup in `3ee1410` and restored
 here on 2026-12-23 before the `v1.7.0` release.
 
+#### R-137 — Read full Strudel guide docs from MCP (Blocked, P2)
+
+- [ ] **Status:** Blocked (P2; proposed Phase 3 handoff, not part of `v1.8.0`).
+- **Problem:** `lua/strdl/mcp.lua` only supports `tools/call` for
+  `strudel_lookup` and `strudel_inspect`, and `:StrdlMcpLookup` prints bounded
+  summaries; full Strudel guide prose and attribution cannot be read in Neovim
+  without duplicating Atlas data in Lua.
+- **Outcome:** opt-in `resources/list`, `resources/read` and `M.doc(id_or_uri)`
+  in `lua/strdl/mcp.lua`, plus `:StrdlMcpDoc <id|uri>` exposed through
+  `lua/strdl/api.lua`, rendering bounded prose with source and attribution.
+  `editor.mcp` stays disabled by default; LSP `K` hover and the offline
+  reference (ADR-0039) stay authoritative.
+- **Depends on:** parent
+  [`PLAN_GUIDE_DOCS.md`](../PLAN_GUIDE_DOCS.md) Phase 0 operator decisions
+  (page scope, distribution route, UI surface, MCP access method), then
+  `strudel-atlas` Phase 1 and `strudel-mcp` Phase 2 passing their exit
+  criteria. [`docs/PLAN_MCP_GUIDE_DOCS.md`](PLAN_MCP_GUIDE_DOCS.md) owns the
+  Phase 3 implementation tasks.
+- **Agent:** extend `mcp.lua`, `commands.lua` and `api.lua`; add fake-transport
+  specs in `tests/unit/mcp_spec.lua`; update `doc/strdl.txt`,
+  `docs/COMMANDS.md`, `docs/MCP_MANUAL.md` and `docs/PLUGIN_SKELETON.md`;
+  keep `make docs-check` and `make types-check` green.
+- **Operator:** approve Phase 0 decisions and supply the built `strudel-mcp`
+  binary path; run `STRDL_MCP_COMMAND=... make mcp-manual` and record human
+  verdicts for `:StrdlMcpLookup`, `:StrdlMcpDoc`, `K` hover and
+  `:checkhealth strdl`.
+- **Exit criteria:** `NO_COLOR=1 make check`, `NO_COLOR=1 make verify`,
+  `tests/run.sh` (including new MCP resource specs), `make docs-check` and
+  `make types-check` green; Phase 4 operator end-to-end verdicts recorded with
+  environment skips separated from failures.
+
 ## Completed records
 
 All completed, superseded and released items from the v1.0.0 readiness cycle
