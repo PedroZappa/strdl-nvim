@@ -71,7 +71,7 @@ Planned release grouping and the `dev` / `main` branch flow are owned by
 [`VERSIONING.md`](VERSIONING.md); this document owns the gate, pins, upgrade
 guide, and release artifact checklist for the version being cut.
 
-## `v1.8.0` release (prepared on `dev`)
+## `v1.8.0` release (published)
 
 `v1.8.0` is a minor release adding upstream REPL parity, live slider controls,
 widget option completion, readability aids for full-window backgrounds,
@@ -92,9 +92,11 @@ Markdown width, whitespace and structured health clean. Operator walks passed
 by the operator on 2026-12-25; wizard result logs are operator-held and
 gitignored rather than committed per [`TEST_PLAN.md`](TEST_PLAN.md). Local
 bootstrap refreshed the LSP to `1.8.0` on 2026-12-26; `make health` is warning
-free and the opt-in real LSP and hidden-engine checks passed. Required CI at the
-final release commit, merge to `main`, tagging and publication are pending
-operator approval.
+free and the opt-in real LSP and hidden-engine checks passed. Required CI passed
+all four jobs at release commit `0844381` in run `51935801830` (after reruns of
+cancelled macOS runner jobs; advisory skipped). Merged `dev` into `main`,
+created annotated tag `v1.8.0` at `0844381`, pushed `main` and the tag, and
+published the GitHub release on 2026-12-26.
 
 ## `v1.6.0` release (published)
 
