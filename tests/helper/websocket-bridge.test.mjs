@@ -231,6 +231,11 @@ export default [
       registry.closeAll();
       await new Promise((resolve) => setTimeout(resolve, 300));
       assert.equal(opened.length, 1, 'closing a socket never schedules a reconnect');
+      assert.ok(logs.some((item) => {
+        const detail = /** @type {{data?: {code?: string, action?: string}}} */ (item);
+        return detail.data?.code === WEBSOCKET_LOG_CODE
+          && detail.data?.action === 'disconnected';
+      }), 'intentional teardown still emits the disconnected lifecycle log');
       assert.equal(/** @type {{connections: number}} */ (registry.status()).connections, 0);
       assert.deepEqual(read(), {}, 'closed socket values are cleared');
     },

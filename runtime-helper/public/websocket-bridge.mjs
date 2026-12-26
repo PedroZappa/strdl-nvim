@@ -341,12 +341,10 @@ export function createWebsocketRegistry(options) {
             values.set(url, parsed.value);
           });
         /** @type {{addEventListener: Callable}} */ (socket).addEventListener('close', () => {
-          if (closing.has(url)) {
-            closing.delete(url);
-            return;
-          }
+          const intentional = closing.has(url);
+          if (intentional) closing.delete(url);
           emitLog('disconnected', url);
-          scheduleReconnect();
+          if (!intentional) scheduleReconnect();
         });
         /** @type {{addEventListener: Callable}} */ (socket).addEventListener('error', () => {
           if (!current()) return;

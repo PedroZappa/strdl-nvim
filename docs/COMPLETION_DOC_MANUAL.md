@@ -17,6 +17,12 @@ reappear asynchronously. Two documentation windows showing identical method
 docs have been reported when typing `method(` after a `pianoroll` statement,
 while opening `{}` correctly shows widget option keys in the lower popup.
 
+**Resolution (2026-12-25):** the duplicate floats no longer appear after
+disabling `noice` `lsp.signature.auto_open` in the reporter's personal config;
+`blink.cmp` supplies the single signature reference while `{}` still shows
+widget option keys. The deterministic gate and a real `make dev-nvim` probe
+confirmed one `ft=blink-cmp-signature` float.
+
 **Confirmed root cause (2026-12-25):** in the reporter's personal Neovim config,
 `noice.nvim` (`lsp.signature.auto_open.enabled = true`) and `blink.cmp`
 (`signature.enabled = true`) both auto-opened signature help on the LSP `(`
