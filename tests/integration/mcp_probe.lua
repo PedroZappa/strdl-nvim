@@ -13,12 +13,12 @@ package.path = root .. '/?.lua;' .. root .. '/lua/?.lua;' .. package.path
 
 local mcp = require('strdl.mcp')
 
+local mode = os.getenv('STRDL_MCP_MODE') or 'status'
 local command = os.getenv('STRDL_MCP_COMMAND')
 if type(command) ~= 'string' or command == '' then
-  print('MCP_WALK mode=setup ok=false reason=no_command')
+  print('MCP_WALK mode=' .. mode .. ' ok=false reason=no_command')
   return
 end
-local mode = os.getenv('STRDL_MCP_MODE') or 'status'
 local bufnr = vim.api.nvim_get_current_buf()
 local before_lines = vim.api.nvim_buf_line_count(bufnr)
 

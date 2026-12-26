@@ -118,7 +118,7 @@ test never reads a human verdict as a pass condition.
   `skip`, not a `fail`.
 - `skip`: state the exact environment limitation in the reason. The agent
   separates environment skips from real failures when reading the log.
-  `MCP_WALK mode=setup ok=false reason=no_command` is an unset
+  `MCP_WALK ... reason=no_command` (for any requested mode) is an unset
   `STRDL_MCP_COMMAND`, never a client regression. For M002, the expected line is
   `mode=status enabled=true ready=false pending=0`; `:checkhealth strdl` only
   needs to succeed, since it has no MCP-specific health section.

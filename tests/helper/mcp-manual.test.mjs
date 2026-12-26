@@ -176,6 +176,8 @@ export default [
         'the probe reads only the local server path from the environment');
       assert.ok(probe.includes('MCP_WALK mode='),
         'the probe prints bounded verdict lines for the operator');
+      assert.ok(probe.includes("'MCP_WALK mode=' .. mode .. ' ok=false reason=no_command'"),
+        'the no-command observation reports the requested mode');
       assert.ok(probe.includes('source = \'note("c3"\''),
         'the invalid-source case uses a real syntax error, not an unknown name');
       assert.ok(!probe.includes("require('strdl.runtime')"),
