@@ -4972,8 +4972,12 @@ the remaining release-precondition defects:
   contracts and delegation; a headless real-binary check against locally built
   `strudel-mcp` listed 13 resources, read `concept.mini-notation`, and mapped a
   missing entity to `resource_not_found`. A `make dev-nvim` check rendered
-  `concept.learn.accumulation.echo` with prose, sources and attribution. Phase
-  4 operator `make mcp-manual` verdicts remain pending.
+  `concept.learn.accumulation.echo` with prose, sources and attribution.
+  Operator `make mcp-manual` passed 11/11 (M001–M011, 0 skip, 0 note) across
+  `tests/fixtures/mcp-manual/results/2026-12-26T12-02-29-152Z.jsonl` (M001–M002)
+  and `tests/fixtures/mcp-manual/results/2026-12-26T12-10-26-753Z.jsonl`
+  (M003–M011); earlier `reason=no_command` results were environment misses of
+  `STRDL_MCP_COMMAND`, fixed in the probe's observation line.
 - Full opt-in real-check sweep on 2026-12-26: all 26 catalog entries in
   `scripts/menu.mjs --menu real-checks` passed (hidden engine, Hydra capture,
   inline/full-window visuals, visual matrices for pianoroll, punchcard, scope,

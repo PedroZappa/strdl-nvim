@@ -12,6 +12,8 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
   error codes; `strdl.mcp_doc` and `:StrdlMcpDoc <id|uri>` render full Strudel
   guide prose, sources and attribution in a read-only, number-free float,
   keeping LSP `K` hover authoritative and the offline default unchanged.
+  Operator `make mcp-manual` passed 11/11 (M001–M011), including the dedicated
+  `M011-mcp-doc` guide-prose case; R-137 completed 2026-12-26.
 
 ## [1.8.0] - 2026-12-26
 

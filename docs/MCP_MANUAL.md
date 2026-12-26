@@ -1,7 +1,8 @@
 # MCP client integration (manual)
 
-**Status:** opt-in, human-executed procedure. The catalog, probe and wizard are
-committed; verdicts are recorded locally by the person running them. This
+**Status:** opt-in, human-executed procedure; the latest operator walk passed
+11/11 (M001–M011, 0 skip, 0 note) on 2026-12-26. The catalog, probe and wizard
+are committed; verdicts are recorded locally by the person running them. This
 document owns the tier definition, prerequisites, response protocol, result
 contract and triage. It is **not** a required gate: `tests/run.sh`,
 `make check`, `make verify` and CI never run the wizard. The deterministic
