@@ -1,10 +1,19 @@
 # Changelog
 
-All notable changes to `strdl.nvim` are recorded here. `v1.8.0` is prepared on
-`dev` (2026-12-25); `v1.7.0` is the current published release (2026-12-23,
-`5ea3d45`).
+All notable changes to `strdl.nvim` are recorded here. `v1.8.0` was published
+on 2026-12-26 (`0844381`); post-release work is on `main`.
 
-## [1.8.0] - 2026-12-25
+## [Unreleased]
+
+### Added
+
+- Opt-in MCP guide-doc reading (R-137 Phase 3): `lua/strdl/mcp.lua` supports
+  `resources/list`, `resources/read` and `doc()` with bounded JSON and explicit
+  error codes; `strdl.mcp_doc` and `:StrdlMcpDoc <id|uri>` render full Strudel
+  guide prose, sources and attribution in a read-only, number-free float,
+  keeping LSP `K` hover authoritative and the offline default unchanged.
+
+## [1.8.0] - 2026-12-26
 
 ### Performance
 

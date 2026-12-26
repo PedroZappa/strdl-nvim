@@ -1661,7 +1661,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlToggleAutoEval` / `:StrdlToggleSaveEval` / `:StrdlHistory` / `:StrdlLogs` | Eval feedback, save eval, and history |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Diagnostic display |
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance and health |
-| `:StrdlMcpLookup` / `:StrdlMcpInspect` | Read-only Strudel docs lookup and parse via opt-in MCP client |
+| `:StrdlMcpLookup` / `:StrdlMcpInspect` / `:StrdlMcpDoc <id\|uri>` | Read-only Strudel docs lookup, parse and full guide prose via opt-in MCP client |
 | `:StrdlPerf` | Advisory budgets, counters, and queue depths |
 | `:StrdlTutorial` | Offline command and shortcut cheatsheet |
 | `:StrdlBootstrap` | Opt-in install of pinned LSP and parser |

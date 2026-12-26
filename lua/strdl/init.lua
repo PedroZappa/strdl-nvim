@@ -52,7 +52,7 @@ local api_names = {
   'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual',
   'set_visual_source', 'toggle_slider', 'set_slider',
   'transport_info', 'transport', 'health', 'health_report', 'bootstrap',
-  'mcp_lookup', 'mcp_inspect',
+  'mcp_lookup', 'mcp_inspect', 'mcp_doc',
   'install_runtime',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',

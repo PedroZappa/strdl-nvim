@@ -347,7 +347,7 @@ test.run('public strdl surface delegates to the canonical API', function()
     'status', 'transport_info', 'transport', 'sessions', 'perf', 'restart_lsp', 'diagnostics',
     'toggle_auto_eval', 'set_save_eval', 'toggle_save_eval', 'save_eval_enabled',
     'history', 'reference_pick', 'set_visual', 'toggle_visual', 'health', 'health_report',
-    'metadata', 'bootstrap', 'install_runtime',
+    'metadata', 'bootstrap', 'install_runtime', 'mcp_lookup', 'mcp_inspect', 'mcp_doc',
   }
   for _, name in ipairs(names) do
     test.eq(strdl[name], fake_api[name], 'strdl.' .. name .. ' uses the canonical API')

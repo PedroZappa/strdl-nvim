@@ -18,6 +18,11 @@ local MCP_MAX_ROWS = 10
 --- String-valued MCP lookup filters accepted by `:StrdlMcpLookup`.
 local MCP_LOOKUP_FILTERS = { entity_type = true, category = true, package = true, tag = true }
 
+--- Bounds for the `:StrdlMcpDoc` float.
+local MCP_DOC_MAX_LINES = 200
+local MCP_DOC_LINE_WIDTH = 120
+local MCP_DOC_MAX_URI_BYTES = 512
+
 --- Define a user command only when it does not already exist.
 --
 -- Guards with `nvim_get_commands` so an existing user or plugin command is
@@ -98,6 +103,146 @@ local function mcp_inspect_lines(result)
       .. tostring(coverage.grammar_version or '') .. ' / parser '
       .. tostring(coverage.parser_version or ''),
   }
+end
+
+--- Append prose wrapped to a fixed display width.
+---@param lines string[] Output accumulator.
+---@param text string Prose to wrap.
+---@param width number Maximum display width per added line.
+---@return nil Nothing; `lines` is mutated in place.
+---@private
+local function append_wrapped(lines, text, width)
+  local current = ''
+  for word in tostring(text):gmatch('%S+') do
+    if current == '' then
+      current = word
+    elseif vim.fn.strdisplaywidth(current) + 1 + vim.fn.strdisplaywidth(word) <= width then
+      current = current .. ' ' .. word
+    else
+      lines[#lines + 1] = current
+      current = word
+    end
+  end
+  if current ~= '' then
+    lines[#lines + 1] = current
+  end
+end
+
+--- Format one MCP document into bounded, readable lines with attribution.
+---@param result table Parsed result from `strdl.mcp.doc`.
+---@return string[] Lines suitable for a documentation float.
+---@private
+local function mcp_doc_lines(result)
+  local entry = type(result.entry) == 'table' and result.entry or {}
+  local details = type(entry.details) == 'table' and entry.details or {}
+  local lines = {
+    '# ' .. tostring(entry.name or entry.id or 'MCP document'),
+    '',
+    'Source: ' .. tostring(result.uri or ''),
+    'Entity: ' .. tostring(entry.id or '') .. ' ('
+      .. tostring(entry.entity_type or '') .. ')',
+  }
+  local description = vim.trim(tostring(entry.description or details.description or ''))
+  if description ~= '' then
+    lines[#lines + 1] = ''
+    append_wrapped(lines, description, MCP_DOC_LINE_WIDTH)
+  end
+  local detail = vim.trim(tostring(details.detail or ''))
+  if detail ~= '' and detail ~= description then
+    lines[#lines + 1] = ''
+    append_wrapped(lines, detail, MCP_DOC_LINE_WIDTH)
+  end
+  local examples = type(details.examples) == 'table' and details.examples or {}
+  for index = 1, math.min(#examples, 5) do
+    local example = examples[index]
+    local code = type(example) == 'table' and (example.code or example.source) or example
+    if type(code) == 'string' and vim.trim(code) ~= '' then
+      lines[#lines + 1] = ''
+      lines[#lines + 1] = '## Example ' .. tostring(index)
+      for _, line in ipairs(vim.split(vim.trim(code), '\n', { trim = false })) do
+        lines[#lines + 1] = line
+      end
+    end
+  end
+  local sources = type(details.sources) == 'table' and details.sources
+    or (type(entry.sources) == 'table' and entry.sources or {})
+  local names = {}
+  for index = 1, math.min(#sources, 10) do
+    local source = sources[index]
+    names[#names + 1] = tostring(type(source) == 'table'
+      and (source.source_id or source.name or source) or source)
+  end
+  if #names > 0 then
+    lines[#lines + 1] = ''
+    lines[#lines + 1] = 'Sources: ' .. table.concat(names, ', ')
+  end
+  if type(details.attribution) == 'string' and details.attribution ~= '' then
+    lines[#lines + 1] = 'Attribution: ' .. details.attribution
+  end
+  if #lines > MCP_DOC_MAX_LINES then
+    local trimmed = vim.list_slice(lines, 1, MCP_DOC_MAX_LINES)
+    trimmed[#trimmed + 1] = '... truncated (use the Lua API for the full document)'
+    return trimmed
+  end
+  return lines
+end
+
+--- Open a read-only, number-free float for a full MCP document.
+---@param lines string[] Bounded document lines.
+---@return number Window id of the created float.
+---@private
+local function open_mcp_doc_float(lines)
+  local bufnr = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+  vim.bo[bufnr].buftype = 'nofile'
+  vim.bo[bufnr].bufhidden = 'wipe'
+  vim.bo[bufnr].modifiable = false
+  vim.bo[bufnr].filetype = 'markdown'
+  local width = math.min(MCP_DOC_LINE_WIDTH + 2, math.max(40, vim.o.columns - 8))
+  local height = math.min(#lines, math.max(8, vim.o.lines - 6))
+  local winid = vim.api.nvim_open_win(bufnr, true, {
+    relative = 'editor',
+    row = 2,
+    col = math.max(0, math.floor((vim.o.columns - width) / 2)),
+    width = width,
+    height = height,
+    border = 'rounded',
+    style = 'minimal',
+    focusable = true,
+    title = ' StrdlMcpDoc ',
+  })
+  vim.wo[winid].number = false
+  vim.wo[winid].relativenumber = false
+  vim.wo[winid].statuscolumn = ''
+  vim.wo[winid].signcolumn = 'no'
+  vim.wo[winid].wrap = true
+  vim.wo[winid].linebreak = true
+  for _, key in ipairs({ 'q', '<Esc>' }) do
+    vim.keymap.set('n', key, function()
+      if vim.api.nvim_win_is_valid(winid) then
+        vim.api.nvim_win_close(winid, true)
+      end
+    end, { buffer = bufnr, silent = true, nowait = true, desc = 'Close StrdlMcpDoc' })
+  end
+  return winid
+end
+
+--- Parse `:StrdlMcpDoc` arguments into an entity id or resource URI.
+---@param args table Command arguments from `fargs`.
+---@return string|nil Entity id or URI, or nil on bad input.
+---@return table|nil Error table for malformed arguments.
+---@private
+local function parse_mcp_doc(args)
+  local value = vim.trim(args.args)
+  if value == '' or #value > MCP_DOC_MAX_URI_BYTES then
+    return nil, {
+      code = 'invalid_params',
+      message = 'expected one guide id or strudel:// URI (max '
+        .. MCP_DOC_MAX_URI_BYTES .. ' bytes)',
+      retryable = false,
+    }
+  end
+  return value, nil
 end
 
 --- Parse `:StrdlMcpLookup` arguments into MCP lookup options.
@@ -282,6 +427,32 @@ function M.setup(api)
       })
     end)
   end, { nargs = '+', desc = 'Inspect Strudel source via the opt-in MCP client (read-only)' })
+
+  --- Read a full Strudel guide or entity document via the opt-in MCP client.
+  --
+  -- Accepts a bare entity id or a `strudel://` resource URI and renders
+  -- bounded prose with source and attribution in a read-only float.
+  ---@note Proxies `api.mcp_doc(id_or_uri, callback)`; errors are notified.
+  define('StrdlMcpDoc', function(args)
+    local target, invalid = parse_mcp_doc(args)
+    if invalid then
+      notify_error(invalid)
+      return
+    end
+    api.mcp_doc(target, function(err, result)
+      if err then
+        notify_error(err)
+        return
+      end
+      local lines = mcp_doc_lines(result)
+      local ok, float_err = pcall(open_mcp_doc_float, lines)
+      if not ok then
+        notify.safe(table.concat(lines, '\n'), vim.log.levels.INFO, { title = 'strdl.nvim' })
+        notify.safe('strdl.nvim: MCP doc float unavailable: ' .. tostring(float_err),
+          vim.log.levels.WARN, { title = 'strdl.nvim' })
+      end
+    end)
+  end, { nargs = 1, desc = 'Read a full Strudel guide/entity doc via the opt-in MCP client' })
 
   --- Evaluate a scope in an explicit buffer.
   --

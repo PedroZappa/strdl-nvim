@@ -184,7 +184,7 @@ exhaustive reference.
 
 ## Command summary
 
-All 46 `:Strdl*` commands are thin wrappers over the Lua API; see the
+All 47 `:Strdl*` commands are thin wrappers over the Lua API; see the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api) and
 [`:help strdl-commands`](doc/strdl.txt) for the full tables.
 
@@ -213,7 +213,7 @@ All 46 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlRestartLsp` / `:StrdlHealth` | LSP maintenance / health |
 | `:StrdlPerf` / `:StrdlTutorial` / `:StrdlBootstrap` | Advisory metrics / cheatsheet / opt-in LSP and parser install |
 | `:StrdlInstallRuntime` | Opt-in hidden-runtime helper dependencies install |
-| `:StrdlMcpLookup <query>` / `:StrdlMcpInspect <source>` | Read-only lookup / parse via the opt-in local MCP client |
+| `:StrdlMcpLookup <query>` / `:StrdlMcpInspect <source>` / `:StrdlMcpDoc <id\|uri>` | Read-only lookup / parse / full guide prose via the opt-in local MCP client |
 
 Default keymaps are leader-scoped (`<leader>s`): `<leader>se` (auto eval),
 `<leader>sE` (buffer eval), `<leader>sS` (stop), `<leader>sH` (panic),

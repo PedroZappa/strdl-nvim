@@ -11,9 +11,10 @@ structure checks live in `tests/helper/mcp-manual.test.mjs`.
 
 The deterministic gate proves the MCP client's wire behavior with an injected
 fake transport. It cannot prove that a real `strudel-mcp` binary speaks the
-same JSON-RPC contracts, that its Atlas lookups produce useful hits, or that a
-Neovim user still has a responsive editor while calls are in flight. This walk
-closes that boundary.
+same JSON-RPC contracts, that its Atlas lookups produce useful hits, that
+`:StrdlMcpDoc` renders full guide prose with attribution, or that a Neovim user
+still has a responsive editor while calls are in flight. This walk closes that
+boundary.
 
 The wizard does not install, download or build the server. The operator supplies
 a locally available binary in `STRDL_MCP_COMMAND`; the probe configures only
@@ -78,6 +79,13 @@ is also exported so the probe resolves paths independently of Neovim's current
 directory. Each mode prints one or more bounded `MCP_WALK` lines. Case details
 print before the launch and again after it closes, because the alternate screen
 can erase the first print.
+
+For the Phase 4 guide-docs check, additionally run `:StrdlMcpDoc
+concept.mini-notation` (or a guide id from `:StrdlMcpLookup <query>`) in a real
+dev session with `STRDL_MCP_COMMAND` set. Confirm a bounded, number-free float
+shows the prose, `Sources:` and `Attribution:` lines, LSP `K` hover is
+unchanged, and `:checkhealth strdl` is clean. Record the verdict with the other
+MCP walk results.
 
 Useful flags:
 

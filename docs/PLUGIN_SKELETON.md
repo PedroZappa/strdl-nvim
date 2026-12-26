@@ -266,7 +266,7 @@ Notes on the file tree:
 | `lua/strdl/editor/interactions.lua` | Cursor-aware context aggregation from provider handlers and `textDocument/hover`; one managed float with explicit close/lifecycle rules. |
 | `lua/strdl/editor/editing.lua` | Opt-in mini-notation spans and step navigation, structural scope selection reusing `eval.node_range`, bracket matching, and single-line indent. No default mappings. |
 | `lua/strdl/editor/providers.lua` | Independently enableable LSP, Tree-sitter, Inspector, Formatter, and Reference adapters over the shared context interface; formatter is a capability-gated LSP adapter, not a shim. |
-| `lua/strdl/mcp.lua` | Default-off, read-only JSON-RPC 2.0 client for the external `strudel-mcp` stdio server (ADR-0064): lazy spawn, `initialize` handshake, bounded request ids and timeouts, line framing, `strudel_lookup` / `strudel_inspect`, explicit error tables, and `stop()` / `status()`. Injected fake transport in tests. |
+| `lua/strdl/mcp.lua` | Default-off, read-only JSON-RPC 2.0 client for the external `strudel-mcp` stdio server (ADR-0064): lazy spawn, `initialize` handshake, bounded request ids and timeouts, line framing, `strudel_lookup` / `strudel_inspect` tools and `resources/list` / `resources/read` (including `doc()` for full guide/entity documents), explicit error tables, and `stop()` / `status()`. Injected fake transport in tests. |
 | `lua/strdl/reference.lua` | Lazily decodes the offline `@strudel/reference` dataset and supplies bounded hover context, read-only entries/categories, and full detail; opt-in and never replaces LSP hover. |
 | `lua/strdl/sidebar.lua` | Enabled-by-default native right-hand `strdl://sidebar` with six tabbed sections (patterns, sounds, reference, console, settings, export), resizable split, immediate left-side hover, and session-only validated settings; pattern folders are foldable with a folder icon, and the Reference catalogue lists every method in foldable, folder-icon-prefixed categories (no entry is omitted); the Reference catalogue fits as many method columns as the sidebar width allows (one up to four), all navigable with `<Left>`/`<Right>`, with long names shortened only when more than one column fits; file and method rows optionally use already-installed nvim-web-devicons icons with a built-in glyph fallback (ADR-0048); no required dependency and no auto-evaluation. |
 | `lua/strdl/data/reference.json` | Generated, attributed subset of the vendored `@strudel/reference@1.2.2` dataset; rebuilt only by `make reference-refresh`. |
@@ -858,6 +858,7 @@ canonical surface contract.
 :StrdlConfigureMidi on|off          Opt in/out of WebMIDI access (off by default).
 :StrdlMcpLookup <query> [k=v ...]   Read-only Strudel docs lookup via opt-in MCP client.
 :StrdlMcpInspect <source>           Read-only structural parse via opt-in MCP client.
+:StrdlMcpDoc <id|uri>                Read full Strudel guide/entity prose via opt-in MCP resources/read.
 :StrdlPerf                          Show advisory eval/frame budgets and collected metrics.
 :StrdlSnippets [filter]             Open the snippet picker.
 :StrdlSamples [filter]              Open the local sample picker.
@@ -896,7 +897,7 @@ Command-to-API mapping (WP5/WP6 deterministic core):
 | `:StrdlVisualSnapshot [path]` | `strdl.visual.snapshot(opts)` (retired no-op; no file written) |
 | `:StrdlExportWav [path] [k=v ...]` / `:StrdlExportPng [path]` / `:StrdlExportEvents [path]` | `strdl.export_wav({ path, cps?, begin?, end?, sample_rate? })` / `strdl.export_png({ path })` / `strdl.export_events({ path })` |
 | `:StrdlConfigureOsc on\|off [host] [port]` / `:StrdlConfigureMidi on\|off` | `strdl.configure_osc({ enable, host?, port? })` / `strdl.configure_midi({ enable })` |
-| `:StrdlMcpLookup <query> [k=v ...]` / `:StrdlMcpInspect <source>` | `strdl.mcp_lookup(opts, callback)` / `strdl.mcp_inspect(opts, callback)`; read-only, off by default (ADR-0064) |
+| `:StrdlMcpLookup <query> [k=v ...]` / `:StrdlMcpInspect <source>` / `:StrdlMcpDoc <id\|uri>` | `strdl.mcp_lookup(opts, callback)` / `strdl.mcp_inspect(opts, callback)` / `strdl.mcp_doc(id_or_uri, callback)`; read-only, off by default (ADR-0064) |
 | `:StrdlPerf` | `strdl.perf()` |
 | `:StrdlSnippets [filter]` | `strdl.snippets.pick({ filter = filter })` |
 | `:StrdlSamples [filter]` | `strdl.samples('local:', { filter = filter })` |

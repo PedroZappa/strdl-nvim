@@ -355,7 +355,7 @@ Key config rules and shortcuts:
   the sounding mini-notation token while visuals are on.
 - editor.mcp is off by default; set editor.mcp.enable = true and
   editor.mcp.command to a local strudel-mcp binary to enable read-only
-  :StrdlMcpLookup and :StrdlMcpInspect. setup() never starts it.
+  :StrdlMcpLookup, :StrdlMcpInspect and :StrdlMcpDoc. setup() never starts it.
 - The sidebar is enabled and auto-opens on Strudel filetypes by default (54
   columns); set reference.sidebar.auto_open = false to disable auto-open while
   keeping :StrdlSidebar available. :StrdlSidebar opens six tabs: Patterns,
@@ -1103,7 +1103,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 46 :Strdl* commands below are live thin wrappers over the Lua API in
+All 47 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1216,6 +1216,12 @@ command index see docs/COMMANDS.md.
                                     opt-in MCP client and show a bounded
                                     structural summary. Read-only; no buffer,
                                     LSP, runtime or audio state is touched.
+:StrdlMcpDoc <id|uri>               Read a full Strudel guide or entity document
+                                    via MCP resources/read and show bounded
+                                    prose with sources and attribution in a
+                                    read-only float. A bare id resolves to
+                                    strudel://atlas/entities/<id>. LSP K hover
+                                    stays authoritative; nothing is evaluated.
 :StrdlInfo                         Show session, LSP, parser, and runtime status in
                                     the read-only strdl://info scratch buffer with
                                     Dashboard-style highlights; q or <Esc> returns

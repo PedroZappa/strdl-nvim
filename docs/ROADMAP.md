@@ -92,9 +92,12 @@ R-116–R-125 and R-133, and are linked under Completed records. R-126–R-132 w
 accidentally dropped by the R-125 archive cleanup in `3ee1410` and restored
 here on 2026-12-23 before the `v1.7.0` release.
 
-#### R-137 — Read full Strudel guide docs from MCP (Blocked, P2)
+#### R-137 — Read full Strudel guide docs from MCP (In progress, P2)
 
-- [ ] **Status:** Blocked (P2; proposed Phase 3 handoff, not part of `v1.8.0`).
+- [ ] **Status:** In progress (P2; post-`v1.8.0`). Phase 0 decisions and Phases
+  1–2 (`strudel-atlas 0.2.0`, `strudel-mcp` guide resources) were verified on
+  2026-12-26; Phase 3 client and `:StrdlMcpDoc` are implemented. Phase 4
+  operator end-to-end verdicts are pending.
 - **Problem:** `lua/strdl/mcp.lua` only supports `tools/call` for
   `strudel_lookup` and `strudel_inspect`, and `:StrdlMcpLookup` prints bounded
   summaries; full Strudel guide prose and attribution cannot be read in Neovim
@@ -106,10 +109,10 @@ here on 2026-12-23 before the `v1.7.0` release.
   reference (ADR-0039) stay authoritative.
 - **Depends on:** parent
   [`PLAN_GUIDE_DOCS.md`](../PLAN_GUIDE_DOCS.md) Phase 0 operator decisions
-  (page scope, distribution route, UI surface, MCP access method), then
-  `strudel-atlas` Phase 1 and `strudel-mcp` Phase 2 passing their exit
-  criteria. [`docs/PLAN_MCP_GUIDE_DOCS.md`](PLAN_MCP_GUIDE_DOCS.md) owns the
-  Phase 3 implementation tasks.
+  (page scope, distribution route, UI surface, MCP access method) and Phases
+  1–2 (`strudel-atlas`, `strudel-mcp`), now verified.
+  [`docs/PLAN_MCP_GUIDE_DOCS.md`](PLAN_MCP_GUIDE_DOCS.md) owns the Phase 3
+  implementation tasks.
 - **Agent:** extend `mcp.lua`, `commands.lua` and `api.lua`; add fake-transport
   specs in `tests/unit/mcp_spec.lua`; update `doc/strdl.txt`,
   `docs/COMMANDS.md`, `docs/MCP_MANUAL.md` and `docs/PLUGIN_SKELETON.md`;

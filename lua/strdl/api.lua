@@ -976,6 +976,20 @@ function M.mcp_inspect(opts, callback)
   mcp.inspect(opts, callback)
 end
 
+--- Read a full Strudel guide or entity document via the opt-in MCP client.
+---
+--- Delegates to `strdl.mcp.doc`; resolves a bare entity id to
+--- `strudel://atlas/entities/<id>` and returns bounded parsed text. No buffer
+--- is read or written and no code is evaluated.
+---@param id_or_uri string Entity id, alias or `strudel://` resource URI.
+---@param callback callback Receives `(err, result)` with `uri`, `mime_type`,
+--   `text` and parsed `entry`.
+---@return nil Nothing; the result is delivered through `callback`.
+---@see strdl.mcp.doc
+function M.mcp_doc(id_or_uri, callback)
+  mcp.doc(id_or_uri, callback)
+end
+
 --- Run the plugin health checks.
 ---@return any The `strdl.health.check` result.
 ---@see strdl.health.check

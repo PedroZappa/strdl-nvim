@@ -88,6 +88,7 @@ M.sections = {
       { ':StrdlRestartLsp', 'restart the Strudel LSP' },
       { ':StrdlMcpLookup <query>', 'read-only docs lookup via opt-in MCP client' },
       { ':StrdlMcpInspect <source>', 'read-only structural parse via opt-in MCP' },
+      { ':StrdlMcpDoc <id|uri>', 'read full guide prose via opt-in MCP' },
     },
   },
   {

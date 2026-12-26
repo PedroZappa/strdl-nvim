@@ -15,6 +15,9 @@ local mcp = require('strdl.mcp')
 local commands = require('strdl.commands')
 
 local notices = {}
+--- Overridable `:StrdlMcpDoc` handler for later specs; commands are defined once.
+---@type function|nil
+local mcp_doc_handler = nil
 --- Capture notifications emitted by command wrappers during the spec.
 ---@param message any Notification text, coerced with `tostring`.
 ---@param level number|nil Vim log level.
@@ -432,6 +435,13 @@ test.run('commands proxy to the API and show bounded summaries', function()
         truncated = false,
       })
     end,
+    mcp_doc = function(target, callback)
+      if mcp_doc_handler then
+        mcp_doc_handler(target, callback)
+      else
+        callback({ code = 'mcp_unavailable', message = 'unused in this spec' })
+      end
+    end,
   })
   vim.cmd('StrdlMcpLookup jux limit=5 package=strudel')
   test.eq(seen.lookup.query, 'jux', 'query is passed through the command')
@@ -461,6 +471,163 @@ test.run('malformed responses warn but do not crash callbacks', function()
   test.eq(err_result, 'unset', 'malformed line does not complete the request')
   respond(fake, sent(fake, 3).id, { structuredContent = { results = {} } })
   test.eq(err_result, nil, 'a valid response still completes the request')
+end)
+
+test.run('resources/list and resources/read use the MCP handshake and shape', function()
+  local fake = new_fake()
+  setup_client(fake)
+  local listed, read_err, read_result = 'unset', 'unset', nil
+  mcp.list_resources(function(err, value)
+    listed = err or value
+  end)
+  respond(fake, sent(fake, 1).id, { serverInfo = { name = 'strudel-mcp' } })
+  local list_call = sent(fake, 3)
+  test.eq(list_call.method, 'resources/list', 'resources/list is sent after initialize')
+  respond(fake, list_call.id, {
+    resources = { { uri = 'strudel://atlas/guides', name = 'Guides' } },
+  })
+  test.eq(listed.resources[1].uri, 'strudel://atlas/guides', 'resource list reaches the caller')
+
+  mcp.read_resource('strudel://atlas/guides', function(err, value)
+    read_err, read_result = err, value
+  end)
+  local read_call = sent(fake, 4)
+  test.eq(read_call.method, 'resources/read', 'resources/read is sent')
+  test.eq(read_call.params.uri, 'strudel://atlas/guides', 'URI is forwarded')
+  respond(fake, read_call.id, {
+    contents = { { uri = 'strudel://atlas/guides', text = '{"dataset_version":"0.2.0"}' } },
+  })
+  test.eq(read_err, nil, 'resource read succeeds without structuredContent')
+  test.eq(read_result.contents[1].text, '{"dataset_version":"0.2.0"}', 'contents reach the caller')
+end)
+
+test.run('doc resolves bare ids to entity URIs and bounds parsed text', function()
+  local fake = new_fake()
+  setup_client(fake)
+  local err_result, result = 'unset', nil
+  mcp.doc('concept.mini-notation', function(err, value)
+    err_result, result = err, value
+  end)
+  respond(fake, sent(fake, 1).id, { serverInfo = { name = 'strudel-mcp' } })
+  local call = sent(fake, 3)
+  test.eq(call.method, 'resources/read', 'doc uses resources/read')
+  test.eq(call.params.uri, 'strudel://atlas/entities/concept.mini-notation',
+    'bare entity id resolves to the atlas entity URI')
+  respond(fake, call.id, {
+    contents = { {
+      uri = 'strudel://atlas/entities/concept.mini-notation',
+      mimeType = 'application/json',
+      text = vim.json.encode({ id = 'concept.mini-notation', name = 'Mini-Notation' }),
+    } },
+  })
+  test.eq(err_result, nil, 'full document succeeds')
+  test.eq(result.entry.name, 'Mini-Notation', 'parsed entry reaches the caller')
+  test.eq(result.uri, 'strudel://atlas/entities/concept.mini-notation', 'URI is preserved')
+
+  local full_err = 'unset'
+  mcp.doc('strudel://atlas/entities/guide.learn.intro', function(err)
+    full_err = err
+  end)
+  test.eq(sent(fake, 4).params.uri, 'strudel://atlas/entities/guide.learn.intro',
+    'full entity URI is accepted verbatim')
+  respond(fake, sent(fake, 4).id, { contents = { { text = '{"id":"guide.learn.intro"}' } } })
+  test.eq(full_err, nil, 'full URI request succeeds')
+end)
+
+test.run('doc rejects invalid URIs and reports resource, JSON and size failures', function()
+  local fake = new_fake()
+  setup_client(fake)
+  local err_result = nil
+  for _, bad in ipairs({ '', 'http://example.com/doc', '../escape', string.rep('a', 200) }) do
+    mcp.doc(bad, function(err)
+      err_result = err
+    end)
+    test.eq(err_result.code, 'mcp_invalid_uri', 'invalid doc target is rejected')
+  end
+  local uri_err = nil
+  mcp.read_resource('file:///etc/passwd', function(err)
+    uri_err = err
+  end)
+  test.eq(uri_err.code, 'mcp_invalid_uri', 'non-strudel resource URI is rejected')
+  test.eq(#fake.jobstarts, 0, 'invalid inputs never spawn a server')
+
+  mcp.doc('guide.missing', function(err)
+    err_result = err
+  end)
+  respond(fake, sent(fake, 1).id, { serverInfo = { name = 'strudel-mcp' } })
+  respond(fake, sent(fake, 3).id, nil,
+    { code = -32002, message = 'resource_not_found', data = { uri = 'strudel://x' } })
+  test.eq(err_result.code, 'resource_not_found', 'missing resource has a stable code')
+
+  mcp.doc('guide.bad', function(err)
+    err_result = err
+  end)
+  respond(fake, sent(fake, 4).id, { contents = { { text = 'not-json' } } })
+  test.eq(err_result.code, 'mcp_invalid_doc', 'malformed document JSON is reported')
+
+  mcp.doc('guide.big', function(err)
+    err_result = err
+  end)
+  respond(fake, sent(fake, 5).id, { contents = { { text = string.rep('x', 262145) } } })
+  test.eq(err_result.code, 'mcp_doc_too_large', 'oversized document is bounded')
+
+  mcp.doc('guide.slow', function(err)
+    err_result = err
+  end)
+  fake.timers[#fake.timers].fn()
+  test.eq(err_result.code, 'mcp_timeout', 'doc request honors the timeout')
+end)
+
+test.run('StrdlMcpDoc renders a bounded number-free float with attribution', function()
+  local seen = nil
+  mcp_doc_handler = function(target, callback)
+    seen = target
+    callback(nil, {
+      uri = 'strudel://atlas/entities/guide.learn.intro',
+      mime_type = 'application/json',
+      text = '{}',
+      entry = {
+        id = 'guide.learn.intro',
+        name = 'Introduction',
+        entity_type = 'tutorial',
+        description = 'A short introduction to Strudel.',
+        details = {
+          detail = 'Detailed guide prose.',
+          sources = { { source_id = 'official.learn' } },
+          attribution = 'strudel.cc (AGPL-3.0-or-later)',
+        },
+      },
+    })
+  end
+  local before = vim.api.nvim_tabpage_list_wins(0)
+  vim.cmd('StrdlMcpDoc guide.learn.intro')
+  test.eq(seen, 'guide.learn.intro', 'document target is passed through the API')
+  local float = nil
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    if not vim.tbl_contains(before, win) then float = win end
+  end
+  test.ok(float ~= nil, 'a read-only doc float opened')
+  local bufnr = vim.api.nvim_win_get_buf(float)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local text = table.concat(lines, '\n')
+  test.ok(text:find('# Introduction', 1, true) ~= nil, 'title is rendered')
+  test.ok(text:find('A short introduction to Strudel.', 1, true) ~= nil,
+    'description prose is rendered')
+  test.ok(text:find('Sources: official.learn', 1, true) ~= nil, 'sources are preserved')
+  test.ok(text:find('Attribution: strudel.cc', 1, true) ~= nil, 'attribution is preserved')
+  test.eq(vim.wo[float].statuscolumn, '', 'hover float clears relative-number statuscolumn')
+  test.eq(vim.wo[float].relativenumber, false, 'hover float has no relative numbers')
+  test.eq(vim.bo[bufnr].modifiable, false, 'document float is read-only')
+
+  local count = #notices
+  local ok_missing = pcall(vim.cmd, 'StrdlMcpDoc')
+  test.eq(ok_missing, false, 'Neovim requires one argument')
+  vim.cmd('StrdlMcpDoc ' .. string.rep('x', 600))
+  test.eq(#notices, count + 1, 'oversized argument produces an explicit notice')
+  test.ok(notices[#notices]:find('expected one guide id', 1, true) ~= nil,
+    'bad argument is explained')
+  vim.api.nvim_win_close(float, true)
+  mcp_doc_handler = nil
 end)
 
 test.finish()

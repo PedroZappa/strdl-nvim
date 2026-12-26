@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Current gate (2026-12-25):** `NO_COLOR=1 make verify` passed 1164/1164 checks
+**Current gate (2026-12-25):** `NO_COLOR=1 make verify` passed 1168/1168 checks
 across 72 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
 types, 80-column Markdown, whitespace, structured health). Current pins
 (ADR-0081, ADR-0067): `strudel-lsp-server@1.8.0`,
@@ -4953,7 +4953,7 @@ the remaining release-precondition defects:
   Regression
   coverage in `tests/unit/error_visibility_spec.lua` (5 checks) and
   `tests/helper/error_visibility.test.mjs` (5 checks).
-- `NO_COLOR=1 make verify` passed 1164/1164 checks across 72 specs with 344
+- `NO_COLOR=1 make verify` passed 1168/1168 checks across 72 specs with 344
   documented files, strict JS types, 80-column Markdown, whitespace and
   structured health clean. After an approved opt-in bootstrap on 2026-12-26,
   `make health` reports LSP `1.8.0` with no version-mismatch warning and the
@@ -4963,3 +4963,14 @@ the remaining release-precondition defects:
   `real-audio-consent`, `real-export-wav`, `real-composite-perf`,
   `real-engine-inline` and `real-websocket-bridge` (the latter caught and
   fixed a suppressed `disconnected` lifecycle log on intentional teardown).
+- Post-release MCP guide-doc integration (R-137 Phase 3, 2026-12-26):
+  `lua/strdl/mcp.lua` adds `resources/list`, `resources/read` and `doc()` with
+  bounded JSON and explicit error codes (`mcp_invalid_uri`,
+  `resource_not_found`, `mcp_timeout`, `mcp_unavailable`), exposed through
+  `strdl.mcp_doc` and `:StrdlMcpDoc <id|uri>` in a read-only number-free float.
+  `tests/unit/mcp_spec.lua` and `tests/unit/api_spec.lua` cover the wire
+  contracts and delegation; a headless real-binary check against locally built
+  `strudel-mcp` listed 13 resources, read `concept.mini-notation`, and mapped a
+  missing entity to `resource_not_found`. A `make dev-nvim` check rendered
+  `concept.learn.accumulation.echo` with prose, sources and attribution. Phase
+  4 operator `make mcp-manual` verdicts remain pending.
