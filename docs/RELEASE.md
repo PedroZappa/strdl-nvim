@@ -90,9 +90,11 @@ checks across 72 specs, with 344 documented files, strict JavaScript types,
 Markdown width, whitespace and structured health clean. Operator walks passed
 11/11 (`make chord-audio-parity`) and 30/30 (`make extmarks-wizard`), attested
 by the operator on 2026-12-25; wizard result logs are operator-held and
-gitignored rather than committed per [`TEST_PLAN.md`](TEST_PLAN.md). Required
-CI at the final release commit, merge to `main`, tagging and publication are
-pending operator approval.
+gitignored rather than committed per [`TEST_PLAN.md`](TEST_PLAN.md). Local
+bootstrap refreshed the LSP to `1.8.0` on 2026-12-26; `make health` is warning
+free and the opt-in real LSP and hidden-engine checks passed. Required CI at the
+final release commit, merge to `main`, tagging and publication are pending
+operator approval.
 
 ## `v1.6.0` release (published)
 

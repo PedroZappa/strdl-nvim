@@ -4955,7 +4955,11 @@ the remaining release-precondition defects:
   `tests/helper/error_visibility.test.mjs` (5 checks).
 - `NO_COLOR=1 make verify` passed 1164/1164 checks across 72 specs with 344
   documented files, strict JS types, 80-column Markdown, whitespace and
-  structured health clean. `make health` reports the expected version-mismatch
-  warning while the local install is still `1.7.0`; refreshing via
-  `:StrdlBootstrap` is an explicit operator action. The opt-in real LSP smoke
-  against an installed `1.8.0` server is pending that bootstrap.
+  structured health clean. After an approved opt-in bootstrap on 2026-12-26,
+  `make health` reports LSP `1.8.0` with no version-mismatch warning and the
+  opt-in real LSP smoke passed (`PASS: published-v1 server attached with exact
+  settings and answered documentSymbol`). Opt-in real engine checks passed:
+  `real-engine-smoke`, `real-print-bridge`, `io-fake-peers`,
+  `real-audio-consent`, `real-export-wav`, `real-composite-perf`,
+  `real-engine-inline` and `real-websocket-bridge` (the latter caught and
+  fixed a suppressed `disconnected` lifecycle log on intentional teardown).
