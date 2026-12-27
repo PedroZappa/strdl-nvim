@@ -20,6 +20,7 @@ local runtime = require('strdl.runtime')
 local editor = require('strdl.editor')
 local mcp = require('strdl.mcp')
 local context_writer = require('strdl.context_writer')
+local mcp_runtime = require('strdl.mcp_runtime')
 local workspace = require('strdl.workspace')
 local health = require('strdl.health')
 
@@ -37,6 +38,7 @@ M.textobjects = require('strdl.textobjects')
 M.editor = editor
 M.mcp = mcp
 M.context_writer = context_writer
+M.mcp_runtime = mcp_runtime
 M.session = require('strdl.session')
 M.persistence = require('strdl.persistence')
 M.export = api.export
@@ -54,7 +56,7 @@ local api_names = {
   'overview', 'dashboard', 'tutorial', 'reference_pick', 'set_visual', 'toggle_visual',
   'set_visual_source', 'toggle_slider', 'set_slider',
   'transport_info', 'transport', 'health', 'health_report', 'bootstrap',
-  'mcp_lookup', 'mcp_inspect', 'mcp_doc',
+  'mcp_lookup', 'mcp_inspect', 'mcp_doc', 'mcp_grant_eval', 'mcp_revoke_eval',
   'install_runtime',
   'samples_available',
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
@@ -140,11 +142,13 @@ function M.setup(opts)
   if context_writer.status().enabled then
     context_writer.start()
   end
+  mcp_runtime.setup(cfg.editor and cfg.editor.mcp and cfg.editor.mcp.runtime_eval or nil)
   local cleanup_group = vim.api.nvim_create_augroup('strdl_mcp_context_cleanup', { clear = true })
   vim.api.nvim_create_autocmd('VimLeavePre', {
     group = cleanup_group,
     callback = function()
       context_writer.stop()
+      mcp_runtime.revoke()
     end,
   })
   editor.setup(cfg.editor)

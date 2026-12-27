@@ -223,6 +223,14 @@ local defaults = {
         throttle_ms = 250,
         max_excerpt_bytes = 16384,
       },
+      -- ADR-0083: opt-in muted runtime evaluation for strudel-mcp.
+      runtime_eval = {
+        enable = false,
+        endpoint = false,
+        grant_ttl_ms = 60000,
+        max_events = 200,
+        max_ms = 2000,
+      },
     },
   },
 
@@ -713,6 +721,35 @@ local function validate(cfg)
       if not positive_number(context.max_excerpt_bytes)
         or context.max_excerpt_bytes > 16384 then
         last_errors[#last_errors + 1] = 'editor.mcp.context.max_excerpt_bytes must be 1..16384'
+      end
+    end
+    if type(mcp.runtime_eval) ~= 'table' then
+      last_errors[#last_errors + 1] = 'editor.mcp.runtime_eval must be a table'
+    else
+      local runtime_eval = mcp.runtime_eval
+      if type(runtime_eval.enable) ~= 'boolean' then
+        last_errors[#last_errors + 1] = 'editor.mcp.runtime_eval.enable must be a boolean'
+      end
+      if not optional_string_or_false(runtime_eval.endpoint) then
+        last_errors[#last_errors + 1] =
+          'editor.mcp.runtime_eval.endpoint must be false or a string'
+      elseif type(runtime_eval.endpoint) == 'string'
+        and not runtime_eval.endpoint:match('^127%.0%.0%.1:%d+$') then
+        last_errors[#last_errors + 1] =
+          'editor.mcp.runtime_eval.endpoint must be 127.0.0.1:<port>'
+      end
+      if not positive_number(runtime_eval.grant_ttl_ms)
+        or runtime_eval.grant_ttl_ms > 60000 then
+        last_errors[#last_errors + 1] =
+          'editor.mcp.runtime_eval.grant_ttl_ms must be 1..60000'
+      end
+      if not positive_number(runtime_eval.max_events)
+        or runtime_eval.max_events > 200 then
+        last_errors[#last_errors + 1] =
+          'editor.mcp.runtime_eval.max_events must be 1..200'
+      end
+      if not positive_number(runtime_eval.max_ms) or runtime_eval.max_ms > 5000 then
+        last_errors[#last_errors + 1] = 'editor.mcp.runtime_eval.max_ms must be 1..5000'
       end
     end
   end

@@ -547,6 +547,9 @@ local defaults = {
       enable = false, command = false, timeout_ms = 5000,
       context = { enable = false, path = false, throttle_ms = 250,
         max_excerpt_bytes = 16384 },
+      -- ADR-0083: opt-in muted runtime evaluation for strudel-mcp.
+      runtime_eval = { enable = false, endpoint = false,
+        grant_ttl_ms = 60000, max_events = 200, max_ms = 2000 },
     },
   },
 

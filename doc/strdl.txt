@@ -1108,7 +1108,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 47 :Strdl* commands below are live thin wrappers over the Lua API in
+All 49 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1227,6 +1227,14 @@ command index see docs/COMMANDS.md.
                                     read-only float. A bare id resolves to
                                     strudel://atlas/entities/<id>. LSP K hover
                                     stays authoritative; nothing is evaluated.
+:StrdlGrantMcpEval                 Grant a short-lived muted runtime evaluation
+                                    token to strudel-mcp (ADR-0083). Off by
+                                    default; requires editor.mcp.runtime_eval
+                                    enable and endpoint=127.0.0.1:<port>.
+                                    Starts the dedicated muted helper; the
+                                    token is written privately and never shown.
+:StrdlRevokeMcpEval                Revoke the muted runtime grant and stop its
+                                    helper immediately.
 :StrdlInfo                         Show session, LSP, parser, and runtime status in
                                     the read-only strdl://info scratch buffer with
                                     Dashboard-style highlights; q or <Esc> returns

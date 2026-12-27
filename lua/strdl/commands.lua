@@ -475,6 +475,33 @@ function M.setup(api)
     end)
   end, { nargs = 1, desc = 'Read a full Strudel guide/entity doc via the opt-in MCP client' })
 
+  --- Grant an opt-in muted runtime evaluation token for strudel-mcp.
+  --
+  -- Starts the dedicated muted helper on the configured loopback endpoint;
+  -- the token is written to a private grant file and never printed.
+  ---@note Proxies `api.mcp_grant_eval()`; failures are notified.
+  define('StrdlGrantMcpEval', function()
+    local ok, result = api.mcp_grant_eval()
+    if not ok then
+      notify_error(tostring(result))
+      return
+    end
+    notify.safe('strdl.nvim: muted runtime eval granted until ' ..
+      tostring(result.expires_at_ms), vim.log.levels.INFO, { title = 'strdl.nvim' })
+  end, { nargs = 0, desc = 'Grant short-lived muted runtime evaluation to strudel-mcp' })
+
+  --- Revoke the active muted runtime evaluation grant.
+  ---@note Proxies `api.mcp_revoke_eval()`; failures are notified.
+  define('StrdlRevokeMcpEval', function()
+    local ok, reason = api.mcp_revoke_eval()
+    if not ok then
+      notify_error(tostring(reason))
+      return
+    end
+    notify.safe('strdl.nvim: muted runtime eval revoked', vim.log.levels.INFO,
+      { title = 'strdl.nvim' })
+  end, { nargs = 0, desc = 'Revoke muted runtime evaluation and stop its helper' })
+
   --- Evaluate a scope in an explicit buffer.
   --
   -- First argument is the scope (defaults to `buffer`); second is an explicit

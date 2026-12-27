@@ -8,7 +8,7 @@
 > guided tour. `:Telescope strdl snippets` / `samples` are optional third-party
 > extension entries, not plugin-owned commands.
 
-There are **47** `:Strdl*` commands (46 named plus bare `:Strdl`); all are
+There are **49** `:Strdl*` commands (48 named plus bare `:Strdl`); all are
 implemented. Keymaps call the API directly
 ([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)) and own their buffer-local
 keys in a Strudel buffer.
@@ -70,6 +70,8 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | `:StrdlMcpLookup <query> [k=v ...]` | Read-only lookup via opt-in local MCP client | `mcp_lookup()` |
 | `:StrdlMcpInspect <source>` | Read-only structural parse via opt-in MCP client | `mcp_inspect()` |
 | `:StrdlMcpDoc <id\|uri>` | Read full Strudel guide/entity prose via opt-in MCP resources/read | `mcp_doc()` |
+| `:StrdlGrantMcpEval` | Grant short-lived muted runtime evaluation to `strudel-mcp` (ADR-0083) | `mcp_grant_eval()` |
+| `:StrdlRevokeMcpEval` | Revoke muted runtime evaluation and stop its helper | `mcp_revoke_eval()` |
 | `:StrdlSidebar [section\|word]` | Toggle/focus six-tab sidebar or show a word popup | `sidebar.*` |
 | `:StrdlReference [filter]` | Search the offline Strudel reference | `reference.*` |
 | `:StrdlSnippets [filter]` / `:StrdlSamples [filter]` | Browse snippets / all sample sources | `snippets` / `samples()` |

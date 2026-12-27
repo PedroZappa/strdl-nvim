@@ -37,6 +37,7 @@ local ts = require('strdl.ts')
 local metadata_mod = require('strdl.metadata')
 local scaffold_mod = require('strdl.scaffold')
 local mcp = require('strdl.mcp')
+local mcp_runtime = require('strdl.mcp_runtime')
 
 M.ui = ui
 M.snippets = snippets
@@ -988,6 +989,25 @@ end
 ---@see strdl.mcp.doc
 function M.mcp_doc(id_or_uri, callback)
   mcp.doc(id_or_uri, callback)
+end
+
+--- Grant an opt-in, short-lived muted runtime evaluation token (ADR-0083).
+---
+--- Delegates to `strdl.mcp_runtime.grant`; starts the dedicated muted helper
+--- on the configured loopback endpoint. Never returns or logs the token.
+---@return boolean True when the grant and listener are active.
+---@return table|string|nil Public status or an error reason.
+---@see strdl.mcp_runtime.grant
+function M.mcp_grant_eval()
+  return mcp_runtime.grant()
+end
+
+--- Revoke the active muted runtime grant and stop its helper (ADR-0083).
+---@return boolean True when revocation completed.
+---@return string|nil Reason when revocation failed.
+---@see strdl.mcp_runtime.revoke
+function M.mcp_revoke_eval()
+  return mcp_runtime.revoke()
 end
 
 --- Run the plugin health checks.
