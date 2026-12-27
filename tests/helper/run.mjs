@@ -56,6 +56,7 @@ import externalIoManualTests from './external-io-manual.test.mjs';
 import hydraVisualManualTests from './hydra-visual-manual.test.mjs';
 import mcpManualTests from './mcp-manual.test.mjs';
 import mcpContextManualTests from './mcp-context-manual.test.mjs';
+import mcpRuntimeTests from './mcp-runtime.test.mjs';
 import labelEvalManualTests from './label-eval-manual.test.mjs';
 import completionWizardTests from './completion-wizard.test.mjs';
 import completionDocWizardTests from './completion-doc-wizard.test.mjs';
@@ -124,6 +125,7 @@ const suites = {
   'hydra-visual-manual': hydraVisualManualTests,
   'mcp-manual': mcpManualTests,
   'mcp-context-manual': mcpContextManualTests,
+  'mcp-runtime': mcpRuntimeTests,
   'label-eval-manual': labelEvalManualTests,
   'completion-wizard': completionWizardTests,
   'completion-doc-wizard': completionDocWizardTests,

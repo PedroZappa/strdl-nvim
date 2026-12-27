@@ -318,10 +318,17 @@ export async function evaluateMuted(page, source, maxEvents) {
         if (events.length >= limit) break;
         const begin = Number(hap.whole?.begin?.valueOf?.() ?? hap.part?.begin?.valueOf?.() ?? 0);
         const duration = Number(hap.duration?.valueOf?.() ?? 0);
+        let valueText;
+        try {
+          valueText = typeof hap.value === 'string'
+            ? hap.value : (JSON.stringify(hap.value) ?? String(hap.value));
+        } catch {
+          valueText = String(hap.value);
+        }
         events.push({
           onset: Number.isFinite(begin) ? begin : 0,
           cycle: 0,
-          value: String(hap.value ?? '').slice(0, 256),
+          value: String(valueText ?? '').slice(0, 256),
           kind: 'event',
           duration: Number.isFinite(duration) ? duration : 0,
         });
