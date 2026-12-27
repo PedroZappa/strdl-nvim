@@ -5,7 +5,29 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
 
 ## [Unreleased]
 
+### Security
+
+- A1 implementation security audit fixes (ADR-0083): `revoke` now sends the
+  token-authenticated control message before clearing the `0600` grant file
+  and waits for the listener's ack; the listener tracks browser-level blocked
+  egress and reports `network_samples_blocked`/`truncated` instead of silent
+  success; generation and absolute expiry are rechecked before response
+  commit; grant reads use `O_NOFOLLOW|O_CLOEXEC` + `fstat` uid/mode/size;
+  process-group kill/reap with exponential respawn backoff; strict request
+  key allowlists, invalid-token backoff, pre-concat size cap and strict
+  loopback port grammar; explicit error propagation on grant clearing.
+
 ### Added
+
+- Opt-in `make mcp-runtime-manual` wizard with 5 escalating cases
+  (`docs/MCP_RUNTIME_MANUAL.md`), `scripts/mcp-runtime-query.mjs` and
+  `tests/integration/mcp_runtime_probe.lua`.
+- Opt-in muted runtime evaluation grant (A1 / ADR-0083):
+  `:StrdlGrantMcpEval` / `:StrdlRevokeMcpEval` with default-off
+  `editor.mcp.runtime_eval`, dedicated muted Chromium listener over raw TCP
+  NDJSON on `127.0.0.1:<port>`, `0600` grant in `0700` dir with ≤ 60 s absolute
+  TTL and 256-bit token. Never shares the operator's REPL page or audio
+  consent.
 
 - Opt-in live editor context writer (ADR-0082): `editor.mcp.context`
   (default off) publishes an allow-listed, `0600` atomic snapshot of the

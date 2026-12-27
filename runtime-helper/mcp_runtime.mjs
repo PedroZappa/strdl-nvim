@@ -87,12 +87,33 @@ const NETWORK_PATTERNS = [
   /\bsamples\s*\(\s*['"`][^'"`]*(github:|shabda:)/i,
 ];
 
-/** Playback entrypoints rejected before muted evaluation. */
+/** Playback entrypoints rejected before muted evaluation (coarse prefilter). */
 const PLAYBACK_PATTERNS = [
   /\.play\s*\(/,
   /\binitAudio\b/,
   /\bsetPattern\s*\(/,
+  /\bstart\s*\(\s*\)/,
+  /\[\s*['"`](play|initAudio|setPattern|start)['"`]\s*\]/,
 ];
+
+/** Exact allowed request and params keys (unknown fields rejected). */
+const REQUEST_KEYS = Object.freeze(['version', 'method', 'token', 'generation', 'params']);
+const PARAMS_KEYS = Object.freeze(['source', 'max_events', 'max_ms']);
+
+/** Pure page init script: no Node bridge; counts CSP violations and audio starts. */
+const MUTED_PAGE_INIT = `(() => {
+  window.__strdlBlockedEgress = 0;
+  document.addEventListener('securitypolicyviolation', () => {
+    window.__strdlBlockedEgress += 1;
+  });
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (AudioCtor) {
+    AudioCtor.prototype.resume = function () {
+      window.__strdlBlockedEgress += 1;
+      return Promise.reject(new Error('muted runtime: audio blocked'));
+    };
+  }
+})();`;
 
 /**
  * Reject a server response after JSON.parse when nesting exceeds CAPS.
@@ -136,17 +157,24 @@ export function hasPlaybackEntrypoint(source) {
  * @throws {Error} On symlink, bad permissions, bad owner or invalid JSON.
  */
 export function readGrant(grantFile) {
-  const stat = fs.lstatSync(grantFile);
-  if (stat.isSymbolicLink()) throw new Error('grant_symlink_rejected');
-  const fd = fs.openSync(grantFile, 'r');
+  const fd = fs.openSync(grantFile,
+    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | 0o2000000);
   try {
     const opened = fs.fstatSync(fd);
-    if ((opened.mode & 0o777) !== 0o600) throw new Error('grant_mode_invalid');
+    if (!opened.isFile()) throw new Error('grant_not_regular_file');
+    if ((opened.mode & 0o7777) !== 0o600) throw new Error('grant_mode_invalid');
     if (typeof process.getuid === 'function' && opened.uid !== process.getuid()) {
       throw new Error('grant_owner_invalid');
     }
-    const raw = fs.readFileSync(fd, 'utf8');
-    const grant = JSON.parse(raw);
+    if (opened.size <= 0 || opened.size > 4096) throw new Error('grant_size_invalid');
+    const buffer = Buffer.alloc(opened.size);
+    let read = 0;
+    while (read < opened.size) {
+      const n = fs.readSync(fd, buffer, read, opened.size - read, null);
+      if (n === 0) throw new Error('grant_short_read');
+      read += n;
+    }
+    const grant = JSON.parse(buffer.toString('utf8'));
     if (typeof grant.token !== 'string' || grant.token.length < 32
       || grant.token.length > 256 || !Number.isInteger(grant.generation)
       || !Number.isFinite(grant.expires_at_ms)) {
@@ -235,14 +263,22 @@ export function sanitizedEnv() {
 }
 
 /**
+ * Dedicated muted browser session handle.
+ *
+ * @typedef {{browser: {process?: Callable, close?: Callable},
+ *   page: {evaluate: Callable}, version: string,
+ *   takeBlocked: Callable}} MutedSession
+ */
+
+/**
  * Launch the dedicated muted browser with strict routes and CSP.
  *
  * @param {string} origin Local asset origin.
  * @param {{chromiumFactory?: Callable}} [options] Test seams.
- * @returns {Promise<{browser: {process?: Callable, close?: Callable, version?: Callable},
- *   page: {evaluate: Callable}, version: string}>} Muted session.
+ * @returns {Promise<MutedSession>} Muted session.
  */
 export async function launchMutedBrowser(origin, options = {}) {
+  let blockedEgress = false;
   /** @type {{chromium: {launch: Callable}}} */
   let playwright;
   if (typeof options.chromiumFactory === 'function') {
@@ -265,31 +301,70 @@ export async function launchMutedBrowser(origin, options = {}) {
     ignoreDefaultArgs: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
   })));
   const context = /** @type {{route: Callable, routeWebSocket?: Callable,
-    newPage: Callable}} */ (/** @type {unknown} */ (await browser.newContext({
+    newPage: Callable, addInitScript?: Callable}} */ (
+    /** @type {unknown} */ (await browser.newContext({
     serviceWorkers: 'block',
     acceptDownloads: false,
   })));
+  if (typeof context.addInitScript === 'function') {
+    await context.addInitScript({ content: MUTED_PAGE_INIT });
+  }
   await context.route('**/*', (/** @type {{request: Callable, continue: Callable, abort: Callable}} */ route) => {
     const url = /** @type {string} */ (
       (/** @type {{url: Callable}} */ (route.request())).url());
     if (url.startsWith(origin + '/')) return route.continue();
+    blockedEgress = true;
     return route.abort();
   });
   if (typeof context.routeWebSocket === 'function') {
-    await context.routeWebSocket('**/*', (/** @type {{close: Callable}} */ ws) => ws.close());
+    await context.routeWebSocket('**/*', (/** @type {{close: Callable}} */ ws) => {
+      blockedEgress = true;
+      return ws.close();
+    });
   }
   const page = /** @type {{goto: Callable, waitForFunction: Callable,
-    evaluate: Callable}} */ (/** @type {unknown} */ (await context.newPage()));
-  await page.goto(`${origin}/index.html?sample_maps=0`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => {
-    const mirror = /** @type {{unavailable?: boolean}} */ (
-      /** @type {unknown} */ (/** @type {any} */ (window).strudelMirror)
-    );
-    return Boolean(mirror) && mirror.unavailable !== true;
-  }, null, { timeout: 15000 });
+    evaluate: Callable, on?: Callable}} */ (
+    /** @type {unknown} */ (await context.newPage()));
+  if (typeof page.on === 'function') {
+    page.on('requestfailed', () => { blockedEgress = true; });
+  }
+  try {
+    await page.goto(`${origin}/index.html?sample_maps=0`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => {
+      const mirror = /** @type {{unavailable?: boolean}} */ (
+        /** @type {unknown} */ (/** @type {any} */ (window).strudelMirror)
+      );
+      return Boolean(mirror) && mirror.unavailable !== true;
+    }, null, { timeout: 15000 });
+  } catch (error) {
+    await killBrowser(browser);
+    throw error;
+  }
   const version = typeof browser.version === 'function'
     ? /** @type {string} */ (browser.version()) : 'unknown';
-  return { browser, page, version };
+  /**
+   * Read and reset the per-session blocked-egress flag.
+   *
+   * @returns {boolean} True when any egress was aborted since the last check.
+   */
+  const takeBlocked = () => {
+    const blocked = blockedEgress;
+    blockedEgress = false;
+    return blocked;
+  };
+  // Default sample maps are blocked by CSP during page boot; clear boot noise
+  // so blocked-egress reporting reflects only the current evaluation. Strip
+  // audio/websocket globals only after the REPL has finished booting.
+  takeBlocked();
+  await page.evaluate(() => {
+    for (const name of ['initAudio', 'renderPatternAudio', 'getAudioDevices', 'websocket']) {
+      try {
+        Object.defineProperty(window, name, { value: undefined, configurable: true });
+      } catch {}
+    }
+    /** @type {any} */ (window).__strdlBlockedEgress = 0;
+  });
+  return { browser, page, version, takeBlocked };
 }
 
 /**
@@ -298,7 +373,7 @@ export async function launchMutedBrowser(origin, options = {}) {
  * @param {{evaluate: Callable}} page Playwright page handle.
  * @param {string} source Strudel source.
  * @param {number} maxEvents Event cap.
- * @returns {Promise<{events: object[], truncated: boolean, network_samples_blocked: boolean}>}
+ * @returns {Promise<{events: object[], truncated: boolean, blocked: boolean}>}
  *   Bounded muted result.
  */
 export async function evaluateMuted(page, source, maxEvents) {
@@ -307,8 +382,11 @@ export async function evaluateMuted(page, source, maxEvents) {
   ) => {
     /** @type {any} */
     const win = window;
+    win.__strdlBlockedEgress = 0;
     const mirror = /** @type {{evaluate: Callable}} */ (win.strudelMirror);
     await mirror.evaluate({ code, meta: { autostart: false, should_hush: false } });
+    // CSP violation / requestfailed events are dispatched asynchronously.
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const pattern = win.__strdlPattern;
     /** @type {object[]} */
     const events = [];
@@ -334,10 +412,11 @@ export async function evaluateMuted(page, source, maxEvents) {
         });
       }
     }
-    return { events, truncated: events.length >= limit };
+    return { events, truncated: events.length >= limit,
+      blocked: Number(win.__strdlBlockedEgress || 0) > 0 };
   }, { code: source, limit: maxEvents });
-  return { .../** @type {{events: object[], truncated: boolean}} */ (
-    /** @type {unknown} */ (response)), network_samples_blocked: false };
+  return /** @type {{events: object[], truncated: boolean, blocked: boolean}} */ (
+    /** @type {unknown} */ (response));
 }
 
 /**
@@ -355,18 +434,61 @@ export async function killBrowser(browser) {
     await Promise.race([
       browser.close && browser.close(),
       new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
-        setTimeout(() => resolve(undefined), 1000)),
+        setTimeout(() => resolve(undefined), 500)),
     ]);
   } catch {
     // Fall through to signal escalation.
   }
-  if (pid) {
-    for (const signal of ['SIGTERM', 'SIGKILL']) {
+  if (!pid) return;
+  /** @type {number|null} */
+  let group = null;
+  try {
+    if (typeof /** @type {any} */ (process).getpgid === 'function'
+      && /** @type {any} */ (process).getpgid(pid) === pid) {
+      group = -pid;
+    }
+  } catch {
+    group = null;
+  }
+  const targets = group ? [group, pid] : [pid];
+  /**
+   * Send one signal to the browser process and its group.
+   *
+   * @param {string} signal Signal name.
+   * @returns {void}
+   */
+  const signalTree = (/** @type {any} */ signal) => {
+    for (const target of targets) {
       try {
-        process.kill(pid, signal);
+        process.kill(target, signal);
       } catch {
-        // Process already exited.
+        // Process or group already gone.
       }
+    }
+  };
+  /**
+   * Check whether the browser root process still exists.
+   *
+   * @returns {boolean} True while the process responds to signal 0.
+   */
+  const alive = () => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  signalTree('SIGTERM');
+  for (let i = 0; i < 10 && alive(); i += 1) {
+    await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+      setTimeout(() => resolve(undefined), 50));
+  }
+  if (alive()) {
+    signalTree('SIGKILL');
+    for (let i = 0; i < 20 && alive(); i += 1) {
+      await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+        setTimeout(() => resolve(undefined), 50));
     }
   }
 }
@@ -401,30 +523,42 @@ export async function startListener(options) {
   const [host, port] = endpoint.split(':');
   const assetRoot = options.assetRoot || PUBLIC_ROOT;
   const { server: assetServer, origin } = await startAssetServer(assetRoot);
-  /** @type {{browser: {process?: Callable, close?: Callable},
-   *   page: {evaluate: Callable}, version: string}|null} */
+  /** @type {MutedSession|null} */
   let session = null;
   let busy = false;
+  let revoked = false;
   let respawnFailures = 0;
   let lastRespawn = 0;
   let rateWindow = 0;
   let rateCount = 0;
+  let preAuthWindow = 0;
+  let preAuthCount = 0;
+  /** @type {Map<string, {until: number, failures: number}>} */
+  const tokenBackoff = new Map();
   let generation = options.generation;
 
   /**
-   * Ensure the dedicated muted browser session is running.
+   * Ensure the dedicated muted browser session is running with backoff.
    *
    * @returns {Promise<{evaluate: Callable}>} Playwright page handle.
    */
   async function ensureSession() {
     if (session) return session.page;
-    if (respawnFailures >= 3 || Date.now() - lastRespawn < 500) {
+    const backoff = Math.min(200 * (2 ** respawnFailures), 3000);
+    if (respawnFailures >= 3 || Date.now() - lastRespawn < backoff) {
       throw new Error('sandbox_unavailable');
     }
     try {
-      session = await launchMutedBrowser(origin, {
-        chromiumFactory: options.chromiumFactory,
-      });
+      /** @type {ReturnType<typeof setTimeout>|null} */
+      let timer = null;
+      session = /** @type {MutedSession} */ (/** @type {unknown} */ (await Promise.race([
+        launchMutedBrowser(origin, { chromiumFactory: options.chromiumFactory }),
+        new Promise((/** @type {(value?: unknown) => void} */ _resolve, reject) => {
+          timer = setTimeout(() => reject(new Error('browser launch timeout')), 4000);
+        }),
+      ]).finally(() => {
+        if (timer) clearTimeout(timer);
+      })));
       respawnFailures = 0;
       return session.page;
     } catch (error) {
@@ -446,24 +580,64 @@ export async function startListener(options) {
   }
 
   /**
+   * Verify exact request key allowlists (unknown fields rejected).
+   *
+   * @param {MutedRequest} request Parsed request.
+   * @returns {boolean} True when only allowlisted keys are present.
+   */
+  function keysAllowed(request) {
+    if (Object.keys(request).some((key) => !REQUEST_KEYS.includes(key))) return false;
+    if (request.params !== undefined) {
+      if (!request.params || typeof request.params !== 'object') return false;
+      if (Object.keys(request.params).some((key) => !PARAMS_KEYS.includes(key))) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Verify grant token, generation and absolute expiry still hold.
+   *
+   * @param {{token: string, generation: number}} expected Token and generation.
+   * @returns {string|null} Error code when stale, otherwise null.
+   */
+  function grantState(expected) {
+    if (revoked) return 'generation_stale';
+    try {
+      const current = readGrant(options.grantFile);
+      if (!tokenMatches(current.token, expected.token)) return 'consent_denied';
+      if (current.generation !== expected.generation || expected.generation < generation) {
+        return 'generation_stale';
+      }
+      return null;
+    } catch {
+      return 'token_expired';
+    }
+  }
+
+  /**
    * Handle one parsed NDJSON request and return its response object.
    *
    * @param {MutedRequest} request Parsed request.
+   * @param {string} peer Remote address for invalid-token backoff.
    * @returns {Promise<MutedResponse>} Structured result or error.
    */
-  async function handle(request) {
+  async function handle(request, peer) {
     assertDepth(request);
+    if (!keysAllowed(request)) {
+      return { error: { code: 'invalid_params', message: 'unknown request field' } };
+    }
     if (request.version !== 'strdl/1') {
       return { error: { code: 'invalid_params', message: 'version must be strdl/1' } };
     }
     const now = Date.now();
-    if (now - rateWindow >= 1000) {
-      rateWindow = now;
-      rateCount = 0;
+    const backoff = tokenBackoff.get(peer);
+    if (backoff && now < backoff.until) {
+      return { error: { code: 'busy', message: 'invalid-token backoff active' } };
     }
-    rateCount += 1;
-    if (rateCount > CAPS.maxRequestsPerSecond) {
-      return { error: { code: 'busy', message: 'rate limit exceeded' } };
+    if (preAuthWindow !== now) { preAuthWindow = now; preAuthCount = 0; }
+    preAuthCount += 1;
+    if (preAuthCount > 20) {
+      return { error: { code: 'busy', message: 'pre-auth rate limit exceeded' } };
     }
     let grant;
     try {
@@ -474,14 +648,22 @@ export async function startListener(options) {
         message: 'no active runtime grant' } };
     }
     if (!tokenMatches(grant.token, request.token)) {
+      const failures = (backoff && now < backoff.until + 2000 ? backoff.failures : 0) + 1;
+      tokenBackoff.set(peer, { until: now + Math.min(200 * (2 ** failures), 5000), failures });
       return { error: { code: 'consent_denied', message: 'invalid grant token' } };
+    }
+    tokenBackoff.delete(peer);
+    if (rateWindow !== now) { rateWindow = now; rateCount = 0; }
+    rateCount += 1;
+    if (rateCount > CAPS.maxRequestsPerSecond) {
+      return { error: { code: 'busy', message: 'rate limit exceeded' } };
     }
     if (request.generation !== grant.generation || request.generation < generation) {
       return { error: { code: 'generation_stale', message: 'grant generation is stale' } };
     }
     if (request.method === 'revoke') {
+      revoked = true;
       generation = grant.generation + 1;
-      busy = false;
       await teardown();
       setImmediate(async () => {
         await close();
@@ -489,6 +671,7 @@ export async function startListener(options) {
       });
       return { result: { revoked: true, generation } };
     }
+    if (revoked) return { error: { code: 'generation_stale', message: 'grant revoked' } };
     if (request.method !== 'evaluate_muted') {
       return { error: { code: 'invalid_params', message: 'unknown method' } };
     }
@@ -509,27 +692,31 @@ export async function startListener(options) {
     }
     if (busy) return { error: { code: 'busy', message: 'evaluation in flight' } };
     busy = true;
-    const eventLimit = maxEvents;
-    const timeoutMs = maxMs;
+    const expected = { token: grant.token, generation: grant.generation };
     try {
       const page = await ensureSession();
       /** @type {ReturnType<typeof setTimeout>|null} */
       let timer = null;
-      const result = /** @type {{events: object[], truncated: boolean,
-        network_samples_blocked: boolean}} */ (/** @type {unknown} */ (await Promise.race([
-        evaluateMuted(page, source, eventLimit),
+      const result = /** @type {{events: object[], truncated: boolean, blocked: boolean}} */ (
+        /** @type {unknown} */ (await Promise.race([
+        evaluateMuted(page, source, maxEvents),
         new Promise((/** @type {(value?: unknown) => void} */ _resolve, reject) => {
-          timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+          timer = setTimeout(() => reject(new Error('timeout')), maxMs);
         }),
       ]).finally(() => {
         if (timer) clearTimeout(timer);
       })));
+      const stale = grantState(expected);
+      if (stale) return { error: { code: stale, message: 'grant changed during evaluation' } };
+      const blocked = Boolean(result.blocked) || Boolean(session && /** @type {boolean} */ (session.takeBlocked()));
       return { result: { evaluated: true, audible: false,
         runtime_version: session?.version || 'unknown',
         events: result.events, cycle_duration: 1,
-        truncated: Boolean(result.truncated),
-        network_samples_blocked: Boolean(result.network_samples_blocked) } };
+        truncated: blocked || Boolean(result.truncated),
+        network_samples_blocked: blocked } };
     } catch (error) {
+      respawnFailures += 1;
+      lastRespawn = Date.now();
       await teardown();
       const code = error instanceof Error && error.message === 'timeout'
         ? 'timeout' : 'sandbox_failure';
@@ -542,6 +729,7 @@ export async function startListener(options) {
   /** @type {Set<import('node:net').Socket>} */
   const sockets = new Set();
   const server = net.createServer((socket) => {
+    const peer = socket.remoteAddress || 'unknown';
     if (sockets.size >= CAPS.maxConnections) {
       socket.destroy();
       return;
@@ -551,12 +739,16 @@ export async function startListener(options) {
     /** @type {Buffer} */
     let buffer = Buffer.alloc(0);
     let requests = 0;
+    let inFlight = false;
+    socket.on('timeout', () => {
+      if (!inFlight) socket.destroy();
+    });
     socket.on('data', async (chunk) => {
-      buffer = Buffer.concat([buffer, chunk]);
-      if (buffer.length > CAPS.maxLineBytes) {
+      if (chunk.length + buffer.length > CAPS.maxLineBytes) {
         socket.destroy();
         return;
       }
+      buffer = Buffer.concat([buffer, chunk]);
       let index;
       while ((index = buffer.indexOf(0x0a)) !== -1) {
         const line = buffer.subarray(0, index).toString('utf8');
@@ -568,11 +760,14 @@ export async function startListener(options) {
         }
         /** @type {MutedResponse} */
         let response;
+        inFlight = true;
         try {
-          response = await handle(/** @type {MutedRequest} */ (JSON.parse(line)));
+          response = await handle(/** @type {MutedRequest} */ (JSON.parse(line)), peer);
         } catch (error) {
           response = { error: { code: 'invalid_params',
             message: error instanceof Error ? error.message : 'malformed request' } };
+        } finally {
+          inFlight = false;
         }
         socket.write(`${JSON.stringify(response)}\n`, () => {
           const result = /** @type {{revoked?: boolean}|undefined} */ (response.result);
@@ -580,7 +775,6 @@ export async function startListener(options) {
         });
       }
     });
-    socket.on('timeout', () => socket.destroy());
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => sockets.delete(socket));
   });

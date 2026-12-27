@@ -181,6 +181,7 @@ external-io-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARG
 hydra-visual-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 mcp-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 mcp-context-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+mcp-runtime-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 label-eval-manual: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 completion-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 completion-doc-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)

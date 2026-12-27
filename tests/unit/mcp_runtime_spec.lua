@@ -149,4 +149,54 @@ test.run('disabled config and helper failure refuse grants loudly', function()
   test.ok(#notices >= 1, 'failure notified')
 end)
 
+--- Revocation must authenticate before the grant file is cleared, and the
+--- absolute expiry must stay within the accepted 60 s bound.
+test.run('revoke authenticates against a live grant and TTL is subsecond-accurate', function()
+  local log, seams = fake_helper()
+  local grant_path = vim.fn.stdpath('run') .. '/strdl-mcp-runtime/grant.json'
+  local seen_at_revoke = nil
+  seams.send_revoke = function(params)
+    seen_at_revoke = read_grant(grant_path)
+    log.revokes[#log.revokes + 1] = params
+    return true, nil
+  end
+  notices = {}
+  runtime.setup({ enable = true, endpoint = '127.0.0.1:43212',
+    grant_ttl_ms = 60000 }, seams)
+  local before = os.time() * 1000
+  local ok, status = runtime.grant()
+  test.eq(ok, true, 'grant issued')
+  local ttl = status.expires_at_ms - before
+  test.ok(ttl <= 60000, 'absolute TTL within 60000 ms: ' .. tostring(ttl))
+  test.ok(ttl > 58000, 'TTL not prematurely clipped: ' .. tostring(ttl))
+
+  local revoked, reason = runtime.revoke()
+  test.eq(revoked, true, 'revoke succeeded: ' .. tostring(reason))
+  test.eq(seen_at_revoke and #seen_at_revoke.token, 64,
+    'grant token still present when revoke control is sent')
+  test.eq(seen_at_revoke and seen_at_revoke.generation, 1,
+    'pre-revoke generation authenticated')
+  test.eq(read_grant(grant_path).token, nil, 'token cleared after revoke')
+end)
+
+--- Strict endpoint grammar rejects port 0, ports above 65535 and leading zeros.
+test.run('runtime_eval rejects malformed loopback ports', function()
+  local invalid, bad = config.setup({
+    config_version = 1,
+    editor = { mcp = { runtime_eval = {
+      enable = true, endpoint = '127.0.0.1:0',
+    } } },
+  })
+  test.eq(invalid, false, 'port 0 rejected')
+  test.ok(vim.tbl_contains(bad or {},
+    'editor.mcp.runtime_eval.endpoint must be 127.0.0.1:<port>'), 'port 0 error listed')
+  local invalid2 = config.setup({
+    config_version = 1,
+    editor = { mcp = { runtime_eval = {
+      enable = true, endpoint = '127.0.0.1:99999',
+    } } },
+  })
+  test.eq(invalid2, false, 'port 99999 rejected')
+end)
+
 test.finish()

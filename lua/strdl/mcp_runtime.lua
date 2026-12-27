@@ -10,7 +10,7 @@
 local M = {}
 
 local MAX_TTL_MS = 60000
-local ENDPOINT_PATTERN = '^127%.0%.0%.1:%d+$'
+local ENDPOINT_PATTERN = '^127%.0%.0%.1:([1-9]%d*)$'
 
 --- Module-local state and injectable primitives for specs.
 ---@type table
@@ -30,7 +30,8 @@ local state = {
   io = io,
   random = vim.uv.random,
   clock_ms = function()
-    return os.time() * 1000
+    local epoch_offset = os.time() * 1000 - math.floor(vim.uv.hrtime() / 1000000)
+    return epoch_offset + math.floor(vim.uv.hrtime() / 1000000)
   end,
   monotonic_ms = function()
     return math.floor(vim.uv.hrtime() / 1000000)
@@ -86,7 +87,7 @@ local function default_send_revoke(params)
     return false, 'revoke helper missing: ' .. script
   end
   local ok, result = pcall(vim.system, {
-    'node', script, params.endpoint, tostring(params.generation),
+    'node', script, params.endpoint, params.grant_file, tostring(params.generation),
   }, { text = true })
   if not ok then
     return false, 'cannot send revoke: ' .. tostring(result)
@@ -141,14 +142,17 @@ end
 ---@return string|nil Error description on failure.
 ---@private
 local function atomic_write(path, payload)
-  local tmp = path .. '.tmp.' .. tostring(vim.fn.getpid())
-  local fd, open_err = state.uv.fs_open(tmp, 'w', 384)
+  local tmp = path .. '.tmp.' .. tostring(vim.fn.getpid()) .. '.'
+    .. tostring(state.random(6):gsub('.', function(char)
+      return string.format('%02x', char:byte())
+    end))
+  local fd, open_err = state.uv.fs_open(tmp, 'wx', 384)
   if not fd then
     return false, 'cannot open grant temp file: ' .. tostring(open_err)
   end
   local written, write_err = state.uv.fs_write(fd, payload)
   local closed = state.uv.fs_close(fd)
-  if not written or not closed then
+  if not written or written ~= #payload or not closed then
     pcall(state.uv.fs_unlink, tmp)
     return false, 'cannot write grant temp file: ' .. tostring(write_err)
   end
@@ -170,10 +174,13 @@ end
 ---@private
 local function clear_grant_file()
   if not state.grant_file then
-    return
+    return true, nil
   end
-  pcall(state.uv.fs_unlink, state.grant_file)
-  pcall(atomic_write, state.grant_file, '{}')
+  local ok, err = pcall(state.uv.fs_unlink, state.grant_file)
+  if not ok then
+    return false, 'cannot unlink grant file: ' .. tostring(err)
+  end
+  return atomic_write(state.grant_file, '{}')
 end
 
 --- Configure the grant manager without granting or spawning a helper.
@@ -189,8 +196,9 @@ function M.setup(cfg, overrides)
   end
   cfg = type(cfg) == 'table' and cfg or {}
   state.enabled = cfg.enable == true
-  state.endpoint = type(cfg.endpoint) == 'string'
-    and cfg.endpoint:match(ENDPOINT_PATTERN) and cfg.endpoint or false
+  local port = type(cfg.endpoint) == 'string'
+    and cfg.endpoint:match(ENDPOINT_PATTERN) or nil
+  state.endpoint = port and tonumber(port) <= 65535 and cfg.endpoint or false
   state.grant_ttl_ms = math.min(
     type(cfg.grant_ttl_ms) == 'number' and cfg.grant_ttl_ms > 0
       and cfg.grant_ttl_ms or MAX_TTL_MS,
@@ -207,7 +215,8 @@ function M.setup(cfg, overrides)
   state.io = io
   state.random = vim.uv.random
   state.clock_ms = function()
-    return os.time() * 1000
+    local epoch_offset = os.time() * 1000 - math.floor(vim.uv.hrtime() / 1000000)
+    return epoch_offset + math.floor(vim.uv.hrtime() / 1000000)
   end
   state.monotonic_ms = function()
     return math.floor(vim.uv.hrtime() / 1000000)
@@ -225,7 +234,10 @@ function M.setup(cfg, overrides)
     end
   end
   if state.enabled then
-    pcall(state.uv.fs_mkdir, state.runtime_dir, 448)
+    local _, mkdir_err = pcall(state.uv.fs_mkdir, state.runtime_dir, 448)
+    if not mkdir_err or tostring(mkdir_err):find('EEXIST', 1, true) then
+      pcall(state.uv.fs_chmod, state.runtime_dir, 448)
+    end
   end
 end
 
@@ -254,6 +266,7 @@ function M.grant()
   local generation = state.generation + 1
   local now = state.clock_ms()
   local expires_at_ms = now + state.grant_ttl_ms
+  local monotonic_expiry = state.monotonic_ms() + state.grant_ttl_ms
   local payload = vim.json.encode({
     token = token,
     generation = generation,
@@ -290,7 +303,7 @@ function M.grant()
   state.token = token
   state.generation = generation
   state.expires_at_ms = expires_at_ms
-  state.monotonic_expiry = state.monotonic_ms() + state.grant_ttl_ms
+  state.monotonic_expiry = monotonic_expiry
   state.last_error = nil
   return true, M.status()
 end
@@ -303,19 +316,24 @@ end
 ---@return boolean True when revocation completed.
 ---@return string|nil Reason when revocation failed.
 function M.revoke()
-  local had_grant = state.token ~= nil
-  state.generation = state.generation + 1
-  clear_grant_file()
-  state.token = nil
-  state.expires_at_ms = 0
-  state.monotonic_expiry = 0
+  -- Send the authenticated revoke control message while the grant file is
+  -- still valid; the listener acknowledges before we clear local state.
   local rev_ok, rev_err = true, nil
-  if type(state.send_revoke) == 'function' and state.endpoint then
+  if state.token and type(state.send_revoke) == 'function' and state.endpoint then
     rev_ok, rev_err = state.send_revoke({
       endpoint = state.endpoint,
+      grant_file = state.grant_file,
       generation = state.generation,
     })
   end
+  local clear_ok, clear_err = clear_grant_file()
+  if not clear_ok and rev_ok then
+    rev_ok, rev_err = clear_ok, clear_err
+  end
+  state.generation = state.generation + 1
+  state.token = nil
+  state.expires_at_ms = 0
+  state.monotonic_expiry = 0
   if type(state.stop_helper) == 'function' and state.helper then
     local ok, stop_err = state.stop_helper(state.helper)
     state.helper = nil

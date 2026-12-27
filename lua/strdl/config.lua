@@ -574,6 +574,18 @@ local function optional_string_or_false(value)
   return value == false or type(value) == 'string'
 end
 
+--- Validate the literal loopback endpoint grammar for muted runtime eval.
+---@param value any Candidate endpoint.
+---@return boolean True for `127.0.0.1:<1..65535>` without leading zeros.
+---@private
+local function valid_runtime_endpoint(value)
+  if type(value) ~= 'string' then
+    return false
+  end
+  local port = value:match('^127%.0%.0%.1:([1-9]%d*)$')
+  return port ~= nil and tonumber(port) <= 65535
+end
+
 --- Report whether a value is a number greater than or equal to zero.
 ---@param value any Candidate value.
 ---@return boolean True for non-negative numbers.
@@ -734,7 +746,7 @@ local function validate(cfg)
         last_errors[#last_errors + 1] =
           'editor.mcp.runtime_eval.endpoint must be false or a string'
       elseif type(runtime_eval.endpoint) == 'string'
-        and not runtime_eval.endpoint:match('^127%.0%.0%.1:%d+$') then
+        and not valid_runtime_endpoint(runtime_eval.endpoint) then
         last_errors[#last_errors + 1] =
           'editor.mcp.runtime_eval.endpoint must be 127.0.0.1:<port>'
       end

@@ -79,6 +79,8 @@ export default [
       assert.equal(hasNetworkSampleMap('samples("github:kit")'), true);
       assert.equal(hasPlaybackEntrypoint('s("bd").play()'), true);
       assert.equal(hasPlaybackEntrypoint('initAudio()'), true);
+      assert.equal(hasPlaybackEntrypoint('s("bd").start()'), true);
+      assert.equal(hasPlaybackEntrypoint('globalThis["initAudio"]()'), true);
       assert.equal(hasPlaybackEntrypoint('s("bd sd")'), false);
       const token = 'a'.repeat(64);
       assert.equal(tokenMatches(token, token), true);
@@ -102,7 +104,7 @@ export default [
         chmodSync(path, 0o600);
         const link = join(dir, 'link.json');
         symlinkSync(path, link);
-        assert.throws(() => readGrant(link), /grant_symlink_rejected/);
+        assert.throws(() => readGrant(link), /ELOOP|grant_symlink_rejected/);
         writeFileSync(path, JSON.stringify({ ...grant, expires_at_ms: Date.now() - 1000 }));
         assert.throws(() => readGrant(path), /grant_expired/);
       } finally {
@@ -173,6 +175,101 @@ export default [
         assert.equal(stale.error?.code, 'generation_stale');
         const revoked = await ask(endpoint, { ...base, method: 'revoke' });
         assert.equal(revoked.result.revoked, true);
+        await listener.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'browser-blocked egress is reported with truncated=true, never silent success',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-blocked-'));
+      try {
+        const grantFile = join(dir, 'grant.json');
+        const token = 'd'.repeat(64);
+        writeFileSync(grantFile, JSON.stringify({ token, generation: 1,
+          expires_at_ms: Date.now() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        /**
+         * Fake chromium whose page reports blocked egress.
+         *
+         * @returns {Promise<object>} Fake chromium factory.
+         */
+        const fakeChromium = async () => ({
+          launch: async () => ({
+            newContext: async () => ({
+              route: async () => {},
+              routeWebSocket: async () => {},
+              newPage: async () => ({
+                goto: async () => {},
+                waitForFunction: async () => true,
+                evaluate: async () => ({
+                  events: [{ onset: 0, cycle: 0, value: '{"s":"bd"}',
+                    kind: 'event', duration: 0.5 }],
+                  truncated: false,
+                  blocked: true,
+                }),
+              }),
+            }),
+            version: () => 'test-chromium',
+          }),
+        });
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        const listener = await startListener({
+          endpoint, grantFile, generation: 1,
+          chromiumFactory: fakeChromium, exitOnRevoke: false,
+        });
+        const response = await ask(endpoint, {
+          version: 'strdl/1', token, generation: 1, method: 'evaluate_muted',
+          params: { source: 's("bd")', max_events: 50, max_ms: 4000 },
+        });
+        assert.equal(response.result.network_samples_blocked, true);
+        assert.equal(response.result.truncated, true);
+        assert.equal(response.result.audible, false);
+        await listener.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'unknown fields, invalid tokens and oversized chunks are rejected before evaluation',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-frame-'));
+      try {
+        const grantFile = join(dir, 'grant.json');
+        const token = 'e'.repeat(64);
+        writeFileSync(grantFile, JSON.stringify({ token, generation: 1,
+          expires_at_ms: Date.now() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        const listener = await startListener({
+          endpoint, grantFile, generation: 1, exitOnRevoke: false,
+        });
+        const base = { version: 'strdl/1', token, generation: 1 };
+        const extra = await ask(endpoint, { ...base, method: 'evaluate_muted',
+          audio: true, params: { source: 's("bd")', max_events: 1, max_ms: 100 } });
+        assert.equal(extra.error?.code, 'invalid_params');
+        const badToken = await ask(endpoint, { ...base, token: 'f'.repeat(64),
+          method: 'evaluate_muted',
+          params: { source: 's("bd")', max_events: 1, max_ms: 100 } });
+        assert.equal(badToken.error?.code, 'consent_denied');
+        const backoff = await ask(endpoint, { ...base, method: 'evaluate_muted',
+          params: { source: 's("bd")', max_events: 1, max_ms: 100 } });
+        assert.equal(backoff.error?.code, 'busy', 'invalid-token backoff active');
         await listener.close();
       } finally {
         rmSync(dir, { recursive: true, force: true });
