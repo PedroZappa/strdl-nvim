@@ -390,6 +390,7 @@ function M.report()
       hidden_chromium = chromium,
       consent = consent_state(cfg),
     },
+    mcp_runtime = require('strdl.mcp_runtime').status(),
     visual = {
       enable = cfg.visual.enable,
       backends = image_backends(),
@@ -640,6 +641,14 @@ function M.check()
     vim_health.info('Handshake capabilities: ' .. (#capabilities > 0 and table.concat(capabilities, ', ') or 'none'))
   else
     vim_health.info('Runtime handshake: not negotiated')
+  end
+  local muted = report.mcp_runtime or {}
+  vim_health.info('Muted MCP runtime: enable=' .. tostring(muted.enabled)
+    .. '; endpoint=' .. health_value(muted.endpoint)
+    .. '; granted=' .. tostring(muted.granted)
+    .. '; generation=' .. tostring(muted.generation))
+  if muted.last_error then
+    vim_health.warn('Muted MCP runtime error: ' .. tostring(muted.last_error))
   end
 
   vim_health.info('Image backends: ' .. table.concat(report.visual.backends, ', '))

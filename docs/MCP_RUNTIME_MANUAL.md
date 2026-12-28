@@ -40,9 +40,14 @@ before and after each launch.
 ## 3. Prerequisites (explicit, one-time)
 
 1. A locally built `strudel-mcp` binary supporting
-   `STRUDEL_MCP_RUNTIME_ENDPOINT` and `strudel_pattern_events`.
+   `STRUDEL_MCP_RUNTIME_ENDPOINT` and `strudel_pattern_events`. The query
+   helper defaults to a sibling `strudel-mcp/target/debug/strudel-mcp`
+   checkout; set `STRDL_MCP_CONTEXT_SERVER` for any other location (no
+   machine-specific path is assumed).
 2. `STRDL_MCP_CONTEXT_SERVER` set to that executable and
    `STRUDEL_MCP_RUNTIME_ENDPOINT` set to a literal `127.0.0.1:<port>`.
+   Both the wizard and `scripts/mcp-runtime-query.mjs` default to
+   `127.0.0.1:43995` when the variable is unset.
 3. Neovim 0.11+ with `strdl.nvim` on `runtimepath` and Playwright bundled
    Chromium installed. No audio device, network or visible window is needed.
 

@@ -95,7 +95,7 @@ export const CASES = Object.freeze([
     mode: null,
     shell_commands: [
       'NO_COLOR=1 tests/run.sh tests/unit/mcp_runtime_spec.lua',
-      'node tests/helper/run.mjs mcp-runtime',
+      'STRDL_HELPER_TESTS=mcp-runtime,mcp-runtime-manual NO_COLOR=1 node tests/helper/run.mjs',
     ],
     nvim_commands: [],
   },
@@ -118,7 +118,7 @@ export const CASES = Object.freeze([
     title: 'grant issues a private token and muted evaluation returns events',
     lines: ['s("bd sd")'],
     steps: [
-      'Set STRDL_MCP_RUNTIME_ENDPOINT to a literal 127.0.0.1:<port> in the session',
+      'Note the literal loopback Endpoint printed by the wizard (default 127.0.0.1:43995); shell queries use it by default or via STRUDEL_MCP_RUNTIME_ENDPOINT',
       'Run :luafile tests/integration/mcp_runtime_probe.lua with mode=grant',
       'Confirm RT_WALK mode=grant ok=true and no token is printed',
       'Run the shell query; confirm evaluated=true, audible=false and two events',
@@ -170,18 +170,18 @@ export const CASES = Object.freeze([
  */
 export function render_case_buffer(testCase) {
   return [
-    `# Case: ${testCase.id} [${testCase.tier}]`,
-    `# Title: ${testCase.title}`,
-    `# Pass when: ${testCase.check}`,
+    `// Case: ${testCase.id} [${testCase.tier}]`,
+    `// Title: ${testCase.title}`,
+    `// Pass when: ${testCase.check}`,
     '',
-    'DO THESE STEPS:',
-    ...testCase.steps.map((step, index) => `${index + 1}. ${step}`),
+    '// DO THESE STEPS:',
+    ...testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`),
     '',
-    'REPEATABLE COMMANDS:',
-    ...testCase.shell_commands.map((command) => `# sh: ${command}`),
-    ...testCase.nvim_commands.map((command) => `# nvim: ${command}`),
+    '// REPEATABLE COMMANDS:',
+    ...testCase.shell_commands.map((command) => `//   sh: ${command}`),
+    ...testCase.nvim_commands.map((command) => `//   nvim: ${command}`),
     '',
-    'SOURCE:',
+    '// SOURCE:',
     ...testCase.lines.map((line) => (line.startsWith('//') ? line : `-- ${line}`)),
     '',
   ].join('\n');
@@ -299,6 +299,26 @@ export function append_result(file, record) {
 }
 
 /**
+ * Collect case ids with a recorded passing verdict from JSONL records.
+ *
+ * Accepts both the single-letter `p` verdict written by this wizard and the
+ * expanded `pass` spelling used by older wizards.
+ *
+ * @param {Array<{status?: string, case_id?: string}>} records - Parsed JSONL result records.
+ * @returns {Set<string>} Ids of cases already marked passed.
+ */
+export function passed_ids(records) {
+  /** @type {Set<string>} */
+  const ids = new Set();
+  for (const record of records) {
+    if ((record.status === 'p' || record.status === 'pass') && record.case_id) {
+      ids.add(record.case_id);
+    }
+  }
+  return ids;
+}
+
+/**
  * Launch one case by running its shell command or opening the dev session.
  *
  * @param {RuntimeCase} testCase - Case to launch.
@@ -336,6 +356,17 @@ function launch_case(testCase, file, workDir, endpoint) {
 }
 
 /**
+ * Render a shell env prefix for the locally built MCP server binary.
+ *
+ * @param {string|undefined} server - Configured `STRDL_MCP_CONTEXT_SERVER`.
+ * @returns {string} Copyable `VAR='...' ` prefix, or empty when unset.
+ */
+export function server_env_prefix(server) {
+  if (!server) return '';
+  return `STRDL_MCP_CONTEXT_SERVER='${server.replace(/'/g, "'\\''")}' `;
+}
+
+/**
  * Print case details before and after a launch.
  *
  * @param {RuntimeCase} testCase - Active case.
@@ -355,8 +386,11 @@ function print_details(testCase, phase, file, endpoint) {
   }
   process.stdout.write(`  ${testCase.steps.length + 1}. Compare what you saw with PASS WHEN below.\n`);
   process.stdout.write(`${green('PASS WHEN:')} ${testCase.check}\n`);
+  const serverPrefix = server_env_prefix(process.env.STRDL_MCP_CONTEXT_SERVER);
   for (const command of testCase.shell_commands) {
-    process.stdout.write(`${dim(`SH: ${command}`)}\n`);
+    const full = command.includes('mcp-runtime-query.mjs')
+      ? `${serverPrefix}${command}` : command;
+    process.stdout.write(`${dim(`SH: ${full}`)}\n`);
   }
 }
 
@@ -447,16 +481,16 @@ async function main(options) {
     RESULTS_DIR, `${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`,
   );
   mkdirSync(dirname(resultsFile), { recursive: true });
-  let passed = new Set();
+  /** @type {Array<{ status?: string, case_id?: string }>} */
+  const records = [];
   if (options.resume) {
     for (const file of result_files()) {
       for (const line of readFileSync(file, 'utf8').split('\n')) {
-        if (!line.trim()) continue;
-        const record = JSON.parse(line);
-        if (record.status === 'pass') passed.add(record.case_id);
+        if (line.trim()) records.push(JSON.parse(line));
       }
     }
   }
+  const passed = passed_ids(records);
   const workDir = mkdtempSync(join(tmpdir(), 'strdl-mcp-runtime-wizard-'));
   const endpoint = process.env.STRUDEL_MCP_RUNTIME_ENDPOINT || '127.0.0.1:43995';
   try {

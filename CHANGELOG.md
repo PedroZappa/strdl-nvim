@@ -21,7 +21,9 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
 
 - Opt-in `make mcp-runtime-manual` wizard with 5 escalating cases
   (`docs/MCP_RUNTIME_MANUAL.md`), `scripts/mcp-runtime-query.mjs` and
-  `tests/integration/mcp_runtime_probe.lua`.
+  `tests/integration/mcp_runtime_probe.lua`; 5/5 human verdicts recorded on
+  2026-12-28 (R001–R005: baseline, default-off, muted evaluation, explicit
+  failures, revocation stress).
 - Opt-in muted runtime evaluation grant (A1 / ADR-0083):
   `:StrdlGrantMcpEval` / `:StrdlRevokeMcpEval` with default-off
   `editor.mcp.runtime_eval`, dedicated muted Chromium listener over raw TCP
@@ -43,6 +45,44 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
   keeping LSP `K` hover authoritative and the offline default unchanged.
   Operator `make mcp-manual` passed 11/11 (M001–M011), including the dedicated
   `M011-mcp-doc` guide-prose case; R-137 completed 2026-12-26.
+
+### Fixed
+
+- The `mcp-runtime-manual` baseline case (R001) ran
+  `node tests/helper/run.mjs mcp-runtime`, but `run.mjs` ignores positional
+  arguments and selected suites only from `STRDL_HELPER_TESTS`, so the command
+  executed every helper suite. In a colour terminal the launch then failed on
+  colour-fragile suites (for example the `menu` suite's `render_menu` output
+  assertions). The command now sets
+  `STRDL_HELPER_TESTS=mcp-runtime,mcp-runtime-manual` and `NO_COLOR=1`,
+  matching the `label-eval-manual` pattern, with a regression spec asserting
+  the scoped, colour-free contract. `--resume` now recognizes the wizard's
+  single-letter `p` verdict (previously only `pass`), so passed cases are
+  actually skipped. Generated `mcp-runtime-manual` case buffers now comment
+  all instruction and command lines with `//` (previously `#` or bare text),
+  so the Strudel LSP reports no syntax errors on the fixture buffer.
+  `scripts/mcp-runtime-query.mjs` now unwraps `structuredContent` (or a JSON
+  text block) so `evaluated`, `audible`, `events` and structured error codes
+  appear at top level instead of inside the raw MCP `tools/call` envelope, and
+  now defaults to the wizard's literal `127.0.0.1:43995` endpoint when unset;
+  the R003 step text now names the real `STRUDEL_MCP_RUNTIME_ENDPOINT` variable.
+- Independent security re-review fixes (ADR-0083): `evaluateMuted` checks
+  `mirror.evaluate` success and returns `sandbox_failure` on evaluation errors
+  instead of `evaluated: true` with stale events, while blocked network
+  sample-map loads report `network_samples_blocked: true` with
+  `truncated: true`; the muted listener's NDJSON framing and request counters
+  are now per-connection and serialized, closing a `maxRequestsPerConnection`
+  bypass. Non-blocking review follow-ups F-4–F-11 fixed: per-connection
+  invalid-token backoff; platform-specific `O_CLOEXEC` and macOS fd/uid checks;
+  portable process-group detection and unconditional `SIGKILL` escalation;
+  no spurious revoke warning on TTL expiry; revoke ack flushed before shutdown;
+  `:checkhealth strdl` reports the muted endpoint and status without the token;
+  monotonic listener expiry, grant unlink and parent-death watchdog; cumulative
+  blocked-egress counter with delta attribution. Hardened `MUTED_CSP` with
+  explicit `object-src`/`base-uri`/`frame-src` `'none'` directives and
+  replaced the machine-specific default `strudel-mcp` path in
+  `scripts/mcp-runtime-query.mjs` with a portable sibling-checkout default
+  and `STRDL_MCP_CONTEXT_SERVER` override.
 
 ## [1.8.0] - 2026-12-26
 

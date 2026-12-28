@@ -9,17 +9,22 @@
  */
 
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import fs, { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
 
 import {
   CAPS,
+  GRANT_OPEN_FLAGS,
+  evaluateMuted,
   MUTED_CSP,
   MUTED_LAUNCH_ARGS,
   hasNetworkSampleMap,
   hasPlaybackEntrypoint,
+  killBrowser,
   readGrant,
   startListener,
   tokenMatches,
@@ -50,8 +55,60 @@ async function ask(endpoint, request) {
   });
 }
 
+/**
+ * Send several NDJSON requests over one connection and collect responses.
+ *
+ * @param {string} endpoint Literal `127.0.0.1:<port>`.
+ * @param {object[]} requests Parsed request objects in order.
+ * @returns {Promise<Array<{result?: any, error?: {code: string}}>>} Responses.
+ */
+async function ask_many(endpoint, requests) {
+  const [host, port] = endpoint.split(':');
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(Number(port), host);
+    /** @type {Array<{result?: any, error?: {code: string}}>} */
+    const responses = [];
+    let buffer = '';
+    socket.on('connect', () => {
+      for (const request of requests) socket.write(`${JSON.stringify(request)}\n`);
+    });
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString();
+      let index;
+      while ((index = buffer.indexOf('\n')) !== -1) {
+        responses.push(JSON.parse(buffer.slice(0, index)));
+        buffer = buffer.slice(index + 1);
+        if (responses.length === requests.length) {
+          socket.destroy();
+          resolve(responses);
+        }
+      }
+    });
+    socket.on('error', reject);
+  });
+}
+
 /** Policy constants and pure validation helpers. */
 export default [
+  {
+    name: 'grant readers select platform-specific O_CLOEXEC flags',
+    fn() {
+      // Regression: 0o2000000 is Linux-only O_CLOEXEC; macOS uses 0o1000000.
+      const expectedCloexec = process.platform === 'darwin' ? 0o1000000 : 0o2000000;
+      assert.equal(GRANT_OPEN_FLAGS,
+        fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | expectedCloexec);
+      const runtimeSource = readFileSync(
+        new URL('../../runtime-helper/mcp_runtime.mjs', import.meta.url), 'utf8');
+      assert.ok(runtimeSource.includes('linux: 0o2000000'), 'Linux flag is mapped');
+      assert.ok(runtimeSource.includes('darwin: 0o1000000'), 'macOS flag is mapped');
+      for (const rel of ['runtime-helper/mcp_runtime.mjs',
+        'runtime-helper/mcp_runtime_revoke.mjs']) {
+        const source = readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
+        assert.ok(source.includes('fs.openSync(grantFile, GRANT_OPEN_FLAGS)'),
+          `${rel} uses shared open flags`);
+      }
+    },
+  },
   {
     name: 'muted runtime policy pins flags, CSP, caps and endpoint grammar',
     fn() {
@@ -61,6 +118,9 @@ export default [
       assert.ok(MUTED_LAUNCH_ARGS.includes(
         '--host-resolver-rules=MAP * 0.0.0.0, EXCLUDE 127.0.0.1'));
       assert.ok(MUTED_CSP.includes("connect-src 'none'"));
+      assert.ok(MUTED_CSP.includes("object-src 'none'"));
+      assert.ok(MUTED_CSP.includes("base-uri 'none'"));
+      assert.ok(MUTED_CSP.includes("frame-src 'none'"));
       assert.equal(CAPS.maxLineBytes, 65536);
       assert.equal(CAPS.maxConnections, 4);
       assert.equal(CAPS.idleMs, 5000);
@@ -136,6 +196,7 @@ export default [
                 goto: async () => {},
                 waitForFunction: async () => true,
                 evaluate: async () => ({
+                  ok: true,
                   events: [{ onset: 0, cycle: 0, value: '{"s":"bd"}',
                     kind: 'event', duration: 0.5 }],
                   truncated: false,
@@ -205,6 +266,7 @@ export default [
                 goto: async () => {},
                 waitForFunction: async () => true,
                 evaluate: async () => ({
+                  ok: true,
                   events: [{ onset: 0, cycle: 0, value: '{"s":"bd"}',
                     kind: 'event', duration: 0.5 }],
                   truncated: false,
@@ -263,16 +325,512 @@ export default [
         const extra = await ask(endpoint, { ...base, method: 'evaluate_muted',
           audio: true, params: { source: 's("bd")', max_events: 1, max_ms: 100 } });
         assert.equal(extra.error?.code, 'invalid_params');
-        const badToken = await ask(endpoint, { ...base, token: 'f'.repeat(64),
+        const invalid = { version: 'strdl/1', generation: 1, token: 'f'.repeat(64),
           method: 'evaluate_muted',
-          params: { source: 's("bd")', max_events: 1, max_ms: 100 } });
+          params: { source: 's("bd")', max_events: 1, max_ms: 100 } };
+        const validShape = { ...base, method: 'evaluate_muted',
+          params: { source: '', max_events: 1, max_ms: 100 } };
+        const [badToken, backoff] = await ask_many(endpoint, [invalid, validShape]);
         assert.equal(badToken.error?.code, 'consent_denied');
-        const backoff = await ask(endpoint, { ...base, method: 'evaluate_muted',
-          params: { source: 's("bd")', max_events: 1, max_ms: 100 } });
-        assert.equal(backoff.error?.code, 'busy', 'invalid-token backoff active');
+        assert.equal(backoff.error?.code, 'busy', 'same-connection backoff active');
+        const otherPeer = await ask(endpoint, validShape);
+        assert.equal(otherPeer.error?.code, 'invalid_params',
+          'invalid-token backoff must not throttle another loopback connection');
         await listener.close();
       } finally {
         rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'second-granularity rate cap bounds unauthenticated requests',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-rate-'));
+      try {
+        const grantFile = join(dir, 'grant.json');
+        writeFileSync(grantFile, JSON.stringify({ token: 'e'.repeat(64), generation: 1,
+          expires_at_ms: Date.now() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        const listener = await startListener({
+          endpoint, grantFile, generation: 1, exitOnRevoke: false,
+        });
+        const bad = { version: 'strdl/1', method: 'evaluate_muted', token: 'f'.repeat(64),
+          generation: 1, params: { source: 's("bd")', max_events: 1, max_ms: 100 } };
+        // Fresh connections bypass per-connection backoff, so only the
+        // listener-wide second-granularity cap can bound readGrant disk I/O.
+        const responses = [];
+        for (let i = 0; i < 25; i += 1) responses.push(await ask(endpoint, bad));
+        const denied = responses.filter((item) => item.error?.code === 'consent_denied').length;
+        const busy = responses.filter((item) => item.error?.code === 'busy').length;
+        assert.ok(denied >= 10 && denied <= 20, `bounded readGrant calls: ${denied}`);
+        assert.ok(busy >= 5, `second-granularity cap rejected excess requests: ${busy}`);
+        await listener.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'expired grant releases the listener port',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-expiry-release-'));
+      try {
+        const grantFile = join(dir, 'grant.json');
+        writeFileSync(grantFile, JSON.stringify({ token: 'a'.repeat(64), generation: 1,
+          expires_at_ms: Date.now() + 60 }));
+        chmodSync(grantFile, 0o600);
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        const listener = await startListener({
+          endpoint, grantFile, generation: 1, exitOnRevoke: false,
+        });
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          setTimeout(resolve, 90));
+        const response = await ask(endpoint, { version: 'strdl/1', method: 'evaluate_muted',
+          token: 'a'.repeat(64), generation: 1,
+          params: { source: 's("bd")', max_events: 1, max_ms: 100 } });
+        assert.equal(response.error?.code, 'token_expired');
+        // The listener closes itself after flushing the expired-grant error.
+        let released = false;
+        for (let i = 0; i < 20 && !released; i += 1) {
+          await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+            setTimeout(resolve, 25));
+          const next = net.createServer();
+          released = await new Promise((/** @type {(value: boolean) => void} */ resolve) => {
+            next.once('error', () => resolve(false));
+            next.listen({ port, host: '127.0.0.1' }, () => {
+              next.close(() => resolve(true));
+            });
+          });
+        }
+        assert.equal(released, true, 'stale listener released the port on expiry');
+        await listener.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'evaluation failure reports sandbox_failure instead of stale events',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-eval-fail-'));
+      try {
+        const grantFile = join(dir, 'grant.json');
+        const token = 'a'.repeat(64);
+        writeFileSync(grantFile, JSON.stringify({ token, generation: 1,
+          expires_at_ms: Date.now() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        /**
+         * Fake chromium whose evaluation reports an error.
+         *
+         * @returns {Promise<object>} Fake chromium factory.
+         */
+        const fakeChromium = async () => ({
+          launch: async () => ({
+            newContext: async () => ({
+              route: async () => {},
+              routeWebSocket: async () => {},
+              newPage: async () => ({
+                goto: async () => {},
+                waitForFunction: async () => true,
+                evaluate: async () => ({ ok: false, eval_error: 'syntax error' }),
+              }),
+            }),
+            version: () => 'test-chromium',
+          }),
+        });
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        const listener = await startListener({
+          endpoint, grantFile, generation: 1,
+          chromiumFactory: fakeChromium, exitOnRevoke: false,
+        });
+        const response = await ask(endpoint, {
+          version: 'strdl/1', token, generation: 1, method: 'evaluate_muted',
+          params: { source: 's("bd")', max_events: 50, max_ms: 4000 },
+        });
+        assert.equal(response.result, undefined, 'no evaluated success on failure');
+        assert.equal(response.error?.code, 'sandbox_failure');
+        await listener.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'blocked network sample load reports truncated partial events',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-blocked-load-'));
+      try {
+        const grantFile = join(dir, 'grant.json');
+        const token = '9'.repeat(64);
+        writeFileSync(grantFile, JSON.stringify({ token, generation: 1,
+          expires_at_ms: Date.now() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        /**
+         * Fake chromium whose sample loader fails on blocked egress.
+         *
+         * @returns {Promise<object>} Fake chromium factory.
+         */
+        const fakeChromium = async () => ({
+          launch: async () => ({
+            newContext: async () => ({
+              route: async () => {},
+              routeWebSocket: async () => {},
+              newPage: async () => ({
+                goto: async () => {},
+                waitForFunction: async () => true,
+                evaluate: async () => ({
+                  ok: false,
+                  eval_error: 'error loading "https://raw.githubusercontent.com/x/strudel.json"',
+                }),
+              }),
+            }),
+            version: () => 'test-chromium',
+          }),
+        });
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        const listener = await startListener({
+          endpoint, grantFile, generation: 1,
+          chromiumFactory: fakeChromium, exitOnRevoke: false,
+        });
+        const response = await ask(endpoint, {
+          version: 'strdl/1', token, generation: 1, method: 'evaluate_muted',
+          params: { source: 's("bd sd")', max_events: 50, max_ms: 4000 },
+        });
+        assert.equal(response.result.evaluated, true);
+        assert.equal(response.result.network_samples_blocked, true);
+        assert.equal(response.result.truncated, true);
+        assert.equal(response.error, undefined);
+        await listener.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'listener enforces per-connection request cap across separate chunks',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-cap-chunks-'));
+      try {
+        const grantFile = join(dir, 'grant.json');
+        const token = 'b'.repeat(64);
+        writeFileSync(grantFile, JSON.stringify({ token, generation: 1,
+          expires_at_ms: Date.now() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        /**
+         * Fake chromium returning a bounded success result.
+         *
+         * @returns {Promise<object>} Fake chromium factory.
+         */
+        const fakeChromium = async () => ({
+          launch: async () => ({
+            newContext: async () => ({
+              route: async () => {},
+              routeWebSocket: async () => {},
+              newPage: async () => ({
+                goto: async () => {},
+                waitForFunction: async () => true,
+                evaluate: async () => ({ ok: true, events: [], truncated: false }),
+              }),
+            }),
+            version: () => 'test-chromium',
+          }),
+        });
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        const listener = await startListener({
+          endpoint, grantFile, generation: 1,
+          chromiumFactory: fakeChromium, exitOnRevoke: false,
+        });
+        const [host, listenPort] = endpoint.split(':');
+        const socket = net.connect(Number(listenPort), host);
+        socket.on('error', () => {});
+        /** @type {object[]} */
+        const lines = [];
+        let buffer = '';
+        socket.on('data', (chunk) => {
+          buffer += chunk.toString();
+          let index;
+          while ((index = buffer.indexOf('\n')) !== -1) {
+            lines.push(JSON.parse(buffer.slice(0, index)));
+            buffer = buffer.slice(index + 1);
+          }
+        });
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          socket.once('connect', () => resolve(undefined)));
+        const request = JSON.stringify({
+          version: 'strdl/1', token, generation: 1, method: 'evaluate_muted',
+          params: { source: 's("bd")', max_events: 1, max_ms: 1000 },
+        });
+        for (let index = 0; index < 3; index += 1) {
+          if (socket.destroyed) break;
+          socket.write(`${request}\n`);
+          await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+            setTimeout(resolve, 40));
+        }
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          setTimeout(resolve, 120));
+        socket.destroy();
+        assert.equal(lines.length, CAPS.maxRequestsPerConnection,
+          'cap counts requests across separate data events');
+        await listener.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'killBrowser reaps group members that ignore SIGTERM',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-kill-group-'));
+      const pidsFile = join(dir, 'pids.json');
+      /** @type {number|null} */
+      let groupPid = null;
+      try {
+        const parentCode = [
+          'const fs = require("node:fs");',
+          'const { spawn } = require("node:child_process");',
+          'const child = spawn(process.execPath, ["-e",',
+          '  "process.on(\'SIGTERM\', () => {}); setInterval(() => {}, 1000)"],',
+          '  { stdio: "ignore" });',
+          'fs.writeFileSync(process.argv[1],',
+          '  JSON.stringify({ parent: process.pid, child: child.pid }));',
+          'process.on("SIGTERM", () => process.exit(0));',
+          'setInterval(() => {}, 1000);',
+        ].join('\n');
+        const proc = spawn(process.execPath, ['-e', parentCode, pidsFile],
+          { detached: true, stdio: 'ignore' });
+        proc.unref();
+        groupPid = proc.pid ?? null;
+        /** @type {{parent: number, child: number}|null} */
+        let pids = null;
+        for (let i = 0; i < 40 && !pids; i += 1) {
+          try {
+            pids = JSON.parse(readFileSync(pidsFile, 'utf8'));
+          } catch {
+            await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+              setTimeout(resolve, 50));
+          }
+        }
+        assert.ok(pids, 'detached group wrote child pid');
+        await killBrowser({
+          process: () => ({ pid: pids.parent }),
+          close: async () => {},
+        });
+        assert.throws(() => process.kill(pids.child, 0),
+          'SIGTERM-ignoring group member was reaped');
+      } finally {
+        if (groupPid) {
+          try { process.kill(-groupPid, 'SIGKILL'); } catch {}
+        }
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'revoke acknowledgement flushes before listener shutdown',
+    async fn() {
+      // Regression: setImmediate(close()) could destroy the ack socket before
+      // the ack bytes flushed, causing spurious revoke failures.
+      for (let round = 0; round < 12; round += 1) {
+        const dir = mkdtempSync(join(tmpdir(), 'strdl-ack-'));
+        try {
+          const grantFile = join(dir, 'grant.json');
+          const token = String(round + 10).repeat(16);
+          writeFileSync(grantFile, JSON.stringify({ token, generation: 1,
+            expires_at_ms: Date.now() + 60000 }));
+          chmodSync(grantFile, 0o600);
+          const probe = net.createServer();
+          await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+            probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+          const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+          await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+            probe.close(() => resolve(undefined)));
+          const endpoint = `127.0.0.1:${port}`;
+          const listener = await startListener({
+            endpoint, grantFile, generation: 1, exitOnRevoke: false,
+          });
+          const response = await ask(endpoint, {
+            version: 'strdl/1', token, generation: 1, method: 'revoke',
+          });
+          assert.equal(response.result?.revoked, true,
+            `round ${round} received revoke ack before shutdown`);
+          await listener.close();
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      }
+    },
+  },
+  {
+    name: 'grant expiry uses a monotonic deadline and close unlinks the grant',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-monotonic-'));
+      const grantFile = join(dir, 'grant.json');
+      const originalNow = Date.now;
+      try {
+        const token = '1'.repeat(64);
+        writeFileSync(grantFile, JSON.stringify({ token, generation: 1,
+          expires_at_ms: originalNow() + 120 }));
+        chmodSync(grantFile, 0o600);
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          setTimeout(resolve, 150));
+        // Simulate a backward wall-clock jump after the real TTL elapsed.
+        Date.now = () => originalNow() - 60000;
+        assert.throws(() => readGrant(grantFile), /grant_expired/,
+          'monotonic deadline prevents wall-clock rollback from extending a grant');
+        Date.now = originalNow;
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        writeFileSync(grantFile, JSON.stringify({ token, generation: 1,
+          expires_at_ms: originalNow() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        const listener = await startListener({
+          endpoint: `127.0.0.1:${port}`, grantFile, generation: 1, exitOnRevoke: false,
+        });
+        await listener.close();
+        assert.equal(existsSync(grantFile), false, 'listener close removes its grant');
+      } finally {
+        Date.now = originalNow;
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'listener watchdog cleans up after an abrupt parent death',
+    async fn() {
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-parent-death-'));
+      const grantFile = join(dir, 'grant.json');
+      const pidFile = join(dir, 'listener.pid');
+      /** @type {number|null} */
+      let parentPid = null;
+      /** @type {number|null} */
+      let listenerPid = null;
+      try {
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        writeFileSync(grantFile, JSON.stringify({ token: '7'.repeat(64), generation: 1,
+          expires_at_ms: Date.now() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        const parentCode = [
+          'const fs = require("node:fs");',
+          'const { spawn } = require("node:child_process");',
+          'const child = spawn(process.execPath,',
+          '  [process.argv[1], "--endpoint", process.argv[2],',
+          '   "--grant-file", process.argv[3], "--generation", "1"],',
+          '  { stdio: "ignore" });',
+          'fs.writeFileSync(process.argv[4], String(child.pid));',
+          'setTimeout(() => process.kill(process.pid, "SIGKILL"), 1500);',
+        ].join('\n');
+        const script = new URL('../../runtime-helper/mcp_runtime.mjs', import.meta.url)
+          .pathname;
+        const parent = spawn(process.execPath, ['-e', parentCode, script, endpoint,
+          grantFile, pidFile], { detached: true, stdio: 'ignore' });
+        parentPid = parent.pid ?? null;
+        parent.unref();
+        for (let i = 0; i < 40 && !existsSync(pidFile); i += 1) {
+          await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+            setTimeout(resolve, 50));
+        }
+        assert.ok(existsSync(pidFile), 'listener pid written');
+        listenerPid = Number(readFileSync(pidFile, 'utf8').trim());
+        let cleaned = false;
+        for (let i = 0; i < 80 && !cleaned; i += 1) {
+          let alive = true;
+          try { process.kill(listenerPid, 0); } catch { alive = false; }
+          cleaned = !alive && !existsSync(grantFile);
+          if (!cleaned) {
+            await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+              setTimeout(resolve, 100));
+          }
+        }
+        assert.equal(cleaned, true, 'listener exits and unlinks grant after parent SIGKILL');
+      } finally {
+        if (listenerPid) {
+          try { process.kill(listenerPid, 'SIGKILL'); } catch {}
+        }
+        if (parentPid) {
+          try { process.kill(parentPid, 'SIGKILL'); } catch {}
+        }
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: 'late blocked egress is attributed to the next evaluation',
+    async fn() {
+      // Regression: resetting __strdlBlockedEgress at the start of each
+      // evaluation discarded violations dispatched after its 100 ms wait.
+      /** @type {{__strdlBlockedEgress: number, __strdlPattern: any, strudelMirror: object}} */
+      const win = {
+        __strdlBlockedEgress: 0,
+        __strdlPattern: null,
+        strudelMirror: { evaluate: async () => ({ ok: true }) },
+      };
+      const context = vm.createContext({
+        window: win, setTimeout, Number, String, Boolean, JSON, Promise,
+      });
+      let calls = 0;
+      const page = {
+        evaluate: async (/** @type {Callable} */ fn, /** @type {object} */ arg) => {
+          calls += 1;
+          if (calls === 3) {
+            setTimeout(() => { win.__strdlBlockedEgress += 1; }, 30);
+          }
+          return vm.runInContext(`(${fn.toString()})`, context)(arg);
+        },
+      };
+      const first = await evaluateMuted(page, 's("bd sd")', 10);
+      assert.equal(first.ok, true);
+      if (first.ok) assert.equal(first.blocked, false, 'first evaluation is clean');
+      const second = await evaluateMuted(page, 's("bd sd")', 10);
+      // A violation dispatched after previous evaluations must surface in the
+      // following evaluation rather than being erased by a counter reset.
+      const third = await evaluateMuted(page, 's("bd sd")', 10);
+      assert.equal(second.ok, true);
+      assert.equal(third.ok, true);
+      if (second.ok && third.ok) {
+        assert.equal(second.blocked, false);
+        assert.equal(third.blocked, true, 'late violation attributed to next evaluation');
+        assert.equal(third.truncated, true);
       }
     },
   },

@@ -27,6 +27,29 @@ import { fileURLToPath } from 'node:url';
 /** Absolute path of the local asset root served to the muted page. */
 export const PUBLIC_ROOT = path.resolve(dirname(fileURLToPath(import.meta.url)), 'public');
 
+/**
+ * Platform-specific `O_CLOEXEC` values; Node's `fs.constants` omits it.
+ *
+ * @type {Readonly<Record<string, number>>}
+ */
+const O_CLOEXEC_BY_PLATFORM = Object.freeze({
+  linux: 0o2000000,
+  darwin: 0o1000000,
+});
+
+const CLOEXEC = O_CLOEXEC_BY_PLATFORM[process.platform];
+if (typeof CLOEXEC !== 'number') {
+  throw new Error(`O_CLOEXEC is unsupported on ${process.platform}`);
+}
+
+/** Open flags for private grant reads (`O_RDONLY|O_NOFOLLOW|O_CLOEXEC`). */
+export const GRANT_OPEN_FLAGS =
+  fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | CLOEXEC;
+
+/** Wall-clock and monotonic origin for absolute grant expiry. */
+const EXPIRY_ORIGIN_WALL_MS = Date.now();
+const EXPIRY_ORIGIN_UPTIME_MS = process.uptime() * 1000;
+
 /** Strict muted Chromium flag allowlist; operator flags are never inherited. */
 export const MUTED_LAUNCH_ARGS = Object.freeze([
   '--mute-audio',
@@ -45,11 +68,21 @@ export const MUTED_CSP = Object.freeze([
   "default-src 'self'",
   "connect-src 'none'",
   "worker-src 'none'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-src 'none'",
   "form-action 'none'",
   "img-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   "script-src 'self' 'unsafe-inline'",
 ].join('; '));
+
+/**
+ * Mutable per-connection state for invalid-token backoff.
+ *
+ * @typedef {object} ConnectionState
+ * @property {{until: number, failures: number}|null} backoff Backoff window, or null.
+ */
 
 /** Hard listener caps pinned in RUNTIME_A1_THREAT_MODEL.md. */
 export const CAPS = Object.freeze({
@@ -157,8 +190,7 @@ export function hasPlaybackEntrypoint(source) {
  * @throws {Error} On symlink, bad permissions, bad owner or invalid JSON.
  */
 export function readGrant(grantFile) {
-  const fd = fs.openSync(grantFile,
-    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | 0o2000000);
+  const fd = fs.openSync(grantFile, GRANT_OPEN_FLAGS);
   try {
     const opened = fs.fstatSync(fd);
     if (!opened.isFile()) throw new Error('grant_not_regular_file');
@@ -180,7 +212,12 @@ export function readGrant(grantFile) {
       || !Number.isFinite(grant.expires_at_ms)) {
       throw new Error('grant_payload_invalid');
     }
-    if (Date.now() >= grant.expires_at_ms) throw new Error('grant_expired');
+    const monotonicDeadline = EXPIRY_ORIGIN_UPTIME_MS
+      + (grant.expires_at_ms - EXPIRY_ORIGIN_WALL_MS);
+    if (Date.now() >= grant.expires_at_ms
+      || process.uptime() * 1000 >= monotonicDeadline) {
+      throw new Error('grant_expired');
+    }
     return grant;
   } finally {
     fs.closeSync(fd);
@@ -368,13 +405,19 @@ export async function launchMutedBrowser(origin, options = {}) {
 }
 
 /**
+ * Result of one muted evaluation inside the isolated page.
+ *
+ * @typedef {{ok: true, events: object[], truncated: boolean, blocked: boolean}
+ *   |{ok: false, eval_error: string}} MutedEvaluation
+ */
+
+/**
  * Evaluate bounded pattern events in the dedicated muted page.
  *
  * @param {{evaluate: Callable}} page Playwright page handle.
  * @param {string} source Strudel source.
  * @param {number} maxEvents Event cap.
- * @returns {Promise<{events: object[], truncated: boolean, blocked: boolean}>}
- *   Bounded muted result.
+ * @returns {Promise<MutedEvaluation>} Bounded muted result or evaluation failure.
  */
 export async function evaluateMuted(page, source, maxEvents) {
   const response = await page.evaluate(async (
@@ -382,9 +425,23 @@ export async function evaluateMuted(page, source, maxEvents) {
   ) => {
     /** @type {any} */
     const win = window;
-    win.__strdlBlockedEgress = 0;
+    // Keep the counter cumulative so violations after this evaluation's wait
+    // window are attributed to the next evaluation rather than discarded.
+    const blockedBefore = Number(win.__strdlBlockedEgress || 0);
+    win.__strdlPattern = null;
     const mirror = /** @type {{evaluate: Callable}} */ (win.strudelMirror);
-    await mirror.evaluate({ code, meta: { autostart: false, should_hush: false } });
+    const outcome = /** @type {{ok?: boolean, eval_error?: string}|undefined} */ (
+      /** @type {unknown} */ (await mirror.evaluate({
+        code, meta: { autostart: false, should_hush: false },
+      })));
+    // Strudel's network sample loader throws `error loading "<url>"` when
+    // egress is denied; report bounded partial events instead of a fake error.
+    const blockedLoad = typeof outcome?.eval_error === 'string'
+      && /error loading .*https?:\/\//i.test(outcome.eval_error);
+    if (outcome?.ok !== true && !blockedLoad) {
+      return { ok: false,
+        eval_error: String(outcome?.eval_error || 'muted evaluation failed').slice(0, 256) };
+    }
     // CSP violation / requestfailed events are dispatched asynchronously.
     await new Promise((resolve) => setTimeout(resolve, 100));
     const pattern = win.__strdlPattern;
@@ -412,11 +469,16 @@ export async function evaluateMuted(page, source, maxEvents) {
         });
       }
     }
-    return { events, truncated: events.length >= limit,
-      blocked: Number(win.__strdlBlockedEgress || 0) > 0 };
+    const blockedDelta = Number(win.__strdlBlockedEgress || 0) > blockedBefore;
+    return { ok: true, events,
+      truncated: Boolean(blockedLoad) || blockedDelta || events.length >= limit,
+      blocked: Boolean(blockedLoad) || blockedDelta };
   }, { code: source, limit: maxEvents });
-  return /** @type {{events: object[], truncated: boolean, blocked: boolean}} */ (
-    /** @type {unknown} */ (response));
+  const outcome = /** @type {MutedEvaluation} */ (/** @type {unknown} */ (response));
+  if (outcome.ok === false && /error loading .*https?:\/\//i.test(outcome.eval_error)) {
+    return { ok: true, events: [], truncated: true, blocked: true };
+  }
+  return outcome;
 }
 
 /**
@@ -443,10 +505,9 @@ export async function killBrowser(browser) {
   /** @type {number|null} */
   let group = null;
   try {
-    if (typeof /** @type {any} */ (process).getpgid === 'function'
-      && /** @type {any} */ (process).getpgid(pid) === pid) {
-      group = -pid;
-    }
+    // A live group with pgid == pid proves pid is the group leader.
+    process.kill(-pid, 0);
+    group = -pid;
   } catch {
     group = null;
   }
@@ -467,29 +528,30 @@ export async function killBrowser(browser) {
     }
   };
   /**
-   * Check whether the browser root process still exists.
+   * Check whether the browser root process or any group member still exists.
    *
-   * @returns {boolean} True while the process responds to signal 0.
+   * @returns {boolean} True while any target responds to signal 0.
    */
   const alive = () => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch {
-      return false;
+    for (const target of targets) {
+      try {
+        process.kill(target, 0);
+        return true;
+      } catch {
+        // Target already gone.
+      }
     }
+    return false;
   };
   signalTree('SIGTERM');
   for (let i = 0; i < 10 && alive(); i += 1) {
     await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
       setTimeout(() => resolve(undefined), 50));
   }
-  if (alive()) {
-    signalTree('SIGKILL');
-    for (let i = 0; i < 20 && alive(); i += 1) {
-      await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
-        setTimeout(() => resolve(undefined), 50));
-    }
+  signalTree('SIGKILL');
+  for (let i = 0; i < 20 && alive(); i += 1) {
+    await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+      setTimeout(() => resolve(undefined), 50));
   }
 }
 
@@ -531,10 +593,7 @@ export async function startListener(options) {
   let lastRespawn = 0;
   let rateWindow = 0;
   let rateCount = 0;
-  let preAuthWindow = 0;
-  let preAuthCount = 0;
-  /** @type {Map<string, {until: number, failures: number}>} */
-  const tokenBackoff = new Map();
+  let grantExpired = false;
   let generation = options.generation;
 
   /**
@@ -618,10 +677,10 @@ export async function startListener(options) {
    * Handle one parsed NDJSON request and return its response object.
    *
    * @param {MutedRequest} request Parsed request.
-   * @param {string} peer Remote address for invalid-token backoff.
+   * @param {ConnectionState} conn Per-connection invalid-token backoff state.
    * @returns {Promise<MutedResponse>} Structured result or error.
    */
-  async function handle(request, peer) {
+  async function handle(request, conn) {
     assertDepth(request);
     if (!keysAllowed(request)) {
       return { error: { code: 'invalid_params', message: 'unknown request field' } };
@@ -630,34 +689,33 @@ export async function startListener(options) {
       return { error: { code: 'invalid_params', message: 'version must be strdl/1' } };
     }
     const now = Date.now();
-    const backoff = tokenBackoff.get(peer);
+    const second = Math.floor(now / 1000);
+    const backoff = conn.backoff;
     if (backoff && now < backoff.until) {
       return { error: { code: 'busy', message: 'invalid-token backoff active' } };
     }
-    if (preAuthWindow !== now) { preAuthWindow = now; preAuthCount = 0; }
-    preAuthCount += 1;
-    if (preAuthCount > 20) {
-      return { error: { code: 'busy', message: 'pre-auth rate limit exceeded' } };
+    // One second-granularity budget covers all requests, including invalid
+    // tokens, so unauthenticated traffic cannot bypass readGrant disk I/O caps.
+    if (rateWindow !== second) { rateWindow = second; rateCount = 0; }
+    rateCount += 1;
+    if (rateCount > CAPS.maxRequestsPerSecond) {
+      return { error: { code: 'busy', message: 'rate limit exceeded' } };
     }
     let grant;
     try {
       grant = readGrant(options.grantFile);
     } catch (error) {
       const code = error instanceof Error ? error.message : 'consent_denied';
+      if (code === 'grant_expired') grantExpired = true;
       return { error: { code: code === 'grant_expired' ? 'token_expired' : 'consent_denied',
         message: 'no active runtime grant' } };
     }
     if (!tokenMatches(grant.token, request.token)) {
       const failures = (backoff && now < backoff.until + 2000 ? backoff.failures : 0) + 1;
-      tokenBackoff.set(peer, { until: now + Math.min(200 * (2 ** failures), 5000), failures });
+      conn.backoff = { until: now + Math.min(200 * (2 ** failures), 5000), failures };
       return { error: { code: 'consent_denied', message: 'invalid grant token' } };
     }
-    tokenBackoff.delete(peer);
-    if (rateWindow !== now) { rateWindow = now; rateCount = 0; }
-    rateCount += 1;
-    if (rateCount > CAPS.maxRequestsPerSecond) {
-      return { error: { code: 'busy', message: 'rate limit exceeded' } };
-    }
+    conn.backoff = null;
     if (request.generation !== grant.generation || request.generation < generation) {
       return { error: { code: 'generation_stale', message: 'grant generation is stale' } };
     }
@@ -665,10 +723,6 @@ export async function startListener(options) {
       revoked = true;
       generation = grant.generation + 1;
       await teardown();
-      setImmediate(async () => {
-        await close();
-        if (options.exitOnRevoke !== false) process.exit(0);
-      });
       return { result: { revoked: true, generation } };
     }
     if (revoked) return { error: { code: 'generation_stale', message: 'grant revoked' } };
@@ -697,8 +751,8 @@ export async function startListener(options) {
       const page = await ensureSession();
       /** @type {ReturnType<typeof setTimeout>|null} */
       let timer = null;
-      const result = /** @type {{events: object[], truncated: boolean, blocked: boolean}} */ (
-        /** @type {unknown} */ (await Promise.race([
+      const result = /** @type {{ok: true, events: object[], truncated: boolean, blocked: boolean}
+        |{ok: false, eval_error: string}} */ (/** @type {unknown} */ (await Promise.race([
         evaluateMuted(page, source, maxEvents),
         new Promise((/** @type {(value?: unknown) => void} */ _resolve, reject) => {
           timer = setTimeout(() => reject(new Error('timeout')), maxMs);
@@ -706,6 +760,9 @@ export async function startListener(options) {
       ]).finally(() => {
         if (timer) clearTimeout(timer);
       })));
+      if (!result.ok) {
+        return { error: { code: 'sandbox_failure', message: result.eval_error } };
+      }
       const stale = grantState(expected);
       if (stale) return { error: { code: stale, message: 'grant changed during evaluation' } };
       const blocked = Boolean(result.blocked) || Boolean(session && /** @type {boolean} */ (session.takeBlocked()));
@@ -729,13 +786,14 @@ export async function startListener(options) {
   /** @type {Set<import('node:net').Socket>} */
   const sockets = new Set();
   const server = net.createServer((socket) => {
-    const peer = socket.remoteAddress || 'unknown';
     if (sockets.size >= CAPS.maxConnections) {
       socket.destroy();
       return;
     }
     sockets.add(socket);
     socket.setTimeout(CAPS.idleMs);
+    /** @type {ConnectionState} */
+    const conn = { backoff: null };
     /** @type {Buffer} */
     let buffer = Buffer.alloc(0);
     let requests = 0;
@@ -743,37 +801,64 @@ export async function startListener(options) {
     socket.on('timeout', () => {
       if (!inFlight) socket.destroy();
     });
-    socket.on('data', async (chunk) => {
-      if (chunk.length + buffer.length > CAPS.maxLineBytes) {
-        socket.destroy();
-        return;
-      }
-      buffer = Buffer.concat([buffer, chunk]);
+    /**
+     * Handle buffered NDJSON lines sequentially on this connection.
+     *
+     * @param {import('node:net').Socket} sock - Active client socket.
+     * @param {ConnectionState} state - Per-connection backoff state.
+     * @returns {Promise<void>} Resolves after buffered lines are processed.
+     */
+    const drain = async (sock, state) => {
       let index;
       while ((index = buffer.indexOf(0x0a)) !== -1) {
         const line = buffer.subarray(0, index).toString('utf8');
         buffer = buffer.subarray(index + 1);
         requests += 1;
         if (requests > CAPS.maxRequestsPerConnection) {
-          socket.destroy();
+          sock.destroy();
           return;
         }
         /** @type {MutedResponse} */
         let response;
         inFlight = true;
         try {
-          response = await handle(/** @type {MutedRequest} */ (JSON.parse(line)), peer);
+          response = await handle(/** @type {MutedRequest} */ (JSON.parse(line)), state);
         } catch (error) {
           response = { error: { code: 'invalid_params',
             message: error instanceof Error ? error.message : 'malformed request' } };
         } finally {
           inFlight = false;
         }
-        socket.write(`${JSON.stringify(response)}\n`, () => {
+        sock.write(`${JSON.stringify(response)}\n`, () => {
           const result = /** @type {{revoked?: boolean}|undefined} */ (response.result);
-          if (result && result.revoked) socket.end();
+          if (result && result.revoked) {
+            // Flush the ack and FIN before close() destroys other sockets.
+            sock.end(() => {
+              setImmediate(async () => {
+                await close();
+                if (options.exitOnRevoke !== false) process.exit(0);
+              });
+            });
+          } else if (grantExpired) {
+            // Defense in depth: an expired grant must not leave a stale
+            // listener holding the port after the response has been flushed.
+            setImmediate(async () => {
+              await close();
+              if (options.exitOnRevoke !== false) process.exit(0);
+            });
+          }
         });
       }
+    };
+    /** @type {Promise<void>} */
+    let queue = Promise.resolve();
+    socket.on('data', (chunk) => {
+      if (chunk.length + buffer.length > CAPS.maxLineBytes) {
+        socket.destroy();
+        return;
+      }
+      buffer = Buffer.concat([buffer, chunk]);
+      queue = queue.then(() => drain(socket, conn));
     });
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => sockets.delete(socket));
@@ -782,17 +867,40 @@ export async function startListener(options) {
     server.once('error', reject);
     server.listen({ port: Number(port), host }, () => resolve());
   });
+  /** @type {ReturnType<typeof setInterval>|null} */
+  let watchdog = null;
   /**
-   * Tear down the browser, active sockets and both loopback servers.
+   * Tear down the browser, sockets, servers and this generation's grant file.
    *
    * @returns {Promise<void>} Resolves when all resources are released.
    */
   const close = async () => {
+    if (watchdog) {
+      clearInterval(watchdog);
+      watchdog = null;
+    }
     await teardown();
     for (const socket of sockets) socket.destroy();
     await new Promise((/** @type {(value?: unknown) => void} */ resolve) => server.close(() => resolve()));
     await new Promise((/** @type {(value?: unknown) => void} */ resolve) => assetServer.close(() => resolve()));
+    try {
+      const current = JSON.parse(fs.readFileSync(options.grantFile, 'utf8'));
+      if (current.generation === options.generation) fs.unlinkSync(options.grantFile);
+    } catch {
+      // Grant already removed, expired or unreadable.
+    }
   };
+  if (options.exitOnRevoke !== false && typeof process.ppid === 'number') {
+    const parent = process.ppid;
+    watchdog = setInterval(() => {
+      try {
+        process.kill(parent, 0);
+      } catch {
+        void close().finally(() => process.exit(0));
+      }
+    }, 1000);
+    watchdog.unref();
+  }
   return { server, close };
 }
 

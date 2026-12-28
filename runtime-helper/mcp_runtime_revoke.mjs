@@ -18,6 +18,8 @@
 import fs from 'node:fs';
 import net from 'node:net';
 
+import { GRANT_OPEN_FLAGS } from './mcp_runtime.mjs';
+
 /**
  * Read and verify the private grant file without following symlinks.
  *
@@ -26,8 +28,7 @@ import net from 'node:net';
  * @throws {Error} On symlink, bad mode, bad owner, bad size or bad payload.
  */
 function readGrant(grantFile) {
-  const fd = fs.openSync(grantFile,
-    fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | 0o2000000);
+  const fd = fs.openSync(grantFile, GRANT_OPEN_FLAGS);
   try {
     const opened = fs.fstatSync(fd);
     if (!opened.isFile()) throw new Error('grant not a regular file');

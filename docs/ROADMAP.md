@@ -86,11 +86,109 @@ work above.
 
 ### Active items
 
-All `v1.8.0` follow-ups from the 2026-12-22/23 security, parity, performance
-and upstream-REPL audits (R-126, R-130–R-132, R-134–R-136) are Done, alongside
-R-116–R-125 and R-133, and are linked under Completed records. R-126–R-132 were
-accidentally dropped by the R-125 archive cleanup in `3ee1410` and restored
-here on 2026-12-23 before the `v1.7.0` release.
+Opened 2026-12-28 from a cross-project status review of the Strudel
+ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
+`v1.8.0` follow-ups are Done and listed under Completed records.
+
+#### R-138 — Reconcile R-137 status (P0, Blocked)
+
+- **Problem:** The Completed record below says R-137 is Done (2026-12-26). The
+  `v1.8.0` tag commit (`0844381`) adds R-137 as a blocked item. The
+  cross-project plan [`PLAN_MCP_GUIDE_DOCS.md`](PLAN_MCP_GUIDE_DOCS.md) says
+  Phase 3 is implemented and Phase 4 operator verdicts are pending.
+- **Outcome:** One status across this file and the plan, backed by recorded
+  operator verdicts.
+- **Dependencies:** A `strudel-mcp` binary built from `main` (Atlas `0.2.0`).
+- **Exit criteria:**
+  - [ ] **Agent:** Correct the Completed wording and the plan status line to
+    match the evidence that is actually recorded.
+  - [ ] **Operator:** Run the Phase 4 checks in the plan (`make mcp-manual`):
+    `:StrdlMcpLookup mini-notation`
+    returns `source=strudel-atlas` and the bumped `dataset_version`;
+    `:StrdlMcpDoc <guide-id>` shows bounded prose with attribution; `K` hover
+    and reference providers are unchanged; `:checkhealth strdl` is clean.
+    Record verdicts in the wizard JSONL log.
+
+#### R-139 — Verify and release the muted runtime path (P0, In progress)
+
+- **Problem:** `main` has unreleased work under ADR-0083: the grant commands
+  (`:StrdlGrantMcpEval`, `:StrdlRevokeMcpEval`), the dedicated muted listener
+  and the audit fixes. The `strudel-mcp` plan
+  (`docs/development/RUNTIME_A1_PLAN.md` in that repository) records a
+  2026-12-27 end-to-end check against this listener. The manual wizard
+  `make mcp-runtime-manual` (5 cases) has no recorded operator verdicts.
+  The audit recorded in that plan was internal to the project workflow.
+- **Outcome:** Operator-verified behaviour, a recorded residual-risk
+  decision, and a release grouping chosen under `docs/VERSIONING.md`.
+- **Dependencies:** ADR-0083 (Accepted); `strudel-mcp` D-12 (Accepted).
+- **Exit criteria:**
+  - [x] **Agent:** `NO_COLOR=1 make verify` passes on the working tree (460
+    helper checks and 1212 correctness checks); commit-candidate gate remains
+    pending commit authorization. The CHANGELOG `Unreleased` entry matches
+    shipped behaviour, and `docs/MCP_RUNTIME_MANUAL.md` matches the wizard.
+  - [x] **Agent:** Fixed findings F-1..F-11, F-A1 and F-A2 and residual risk
+    are recorded in ADR-0083, not in this roadmap.
+  - [x] **Operator:** `make mcp-runtime-manual` recorded 5/5 passing verdicts
+    (R001–R005) in `tests/fixtures/mcp-runtime-manual/results/`.
+  - [x] **Operator:** Independent security re-review commissioned and
+    completed 2026-12-28; no High/Critical issue, F-A1/F-A2 fixed.
+  - [ ] **Operator:** Record explicit residual-risk acceptance in
+    `strudel-mcp` `RUNTIME_A1_THREAT_MODEL.md` with name and date, choose the
+    release grouping, and authorize the tag.
+
+#### R-140 — Verify the live context writer (ADR-0082) (P1, Proposed)
+
+- **Problem:** ADR-0082 is Accepted (2026-12-26) and the
+  `editor.mcp.context.{enable,path}` options are validated in
+  `lua/strdl/config.lua`. The 2026-12-28 review did not locate the snapshot
+  writer module under `lua/`. `strudel-mcp` D-11 expects an allow-listed JSON
+  snapshot at `STRUDEL_MCP_CONTEXT_FILE`.
+- **Outcome:** Either the writer is implemented and tested against ADR-0082,
+  or the ADR status and configuration are corrected.
+- **Dependencies:** `strudel-mcp` D-11 consumer (R-18 in that roadmap).
+- **Exit criteria:**
+  - [ ] **Agent:** Locate or implement the writer. Add tests for default-off
+    behaviour, the allow-list, payload bounds, atomic writes and no snapshot
+    when disabled. Document new functions per `DOCUMENTATION_STYLE.md`.
+  - [ ] **Operator:** Run `make mcp-context-manual` and record verdicts.
+
+#### R-141 — Reconcile the branch flow (P1, Proposed)
+
+- **Problem:** `main` has 14 commits that `dev` lacks, and `dev` has none that
+  `main` lacks. `docs/VERSIONING.md` describes a `dev` → `main` flow.
+- **Outcome:** A documented branch flow that matches the git history.
+- **Exit criteria:**
+  - [ ] **Operator:** Choose between fast-forwarding `dev` to `main` and
+    changing the documented flow. Each Git command needs its own approval;
+    none has been run.
+  - [ ] **Agent:** Update `docs/VERSIONING.md` to the chosen flow.
+
+#### R-142 — Measure live-coding responsiveness (P1, Proposed)
+
+- **Problem:** The docs reviewed contain no p50/p95/p99 record for evaluation,
+  auto-evaluation or the muted endpoint. Latency appears only in ADRs and
+  archives.
+- **Outcome:** A reproducible local baseline, measured before any budget is set
+  (per `AGENTS.md` §12.6).
+- **Exit criteria:**
+  - [ ] **Agent:** Define a harness outside `check`, `verify` and CI. Record
+    workloads and hardware.
+  - [ ] **Agent:** Record p50/p95/p99 in the evidence owner, which is
+    `docs/TEST_PLAN.md` by default.
+  - [ ] **Operator:** Run the harness on the target machine. Approve any
+    threshold before it gates anything.
+
+#### R-143 — Decide on a minimal muted entrypoint (P2, Blocked)
+
+- **Problem:** The muted browser loads the operator page, with `--mute-audio`,
+  `autostart: false`, CSP and post-boot removal of audio globals, rather than a
+  minimal HTML entrypoint. The `strudel-mcp` plan lists this as a known
+  limitation.
+- **Outcome:** A decision on a minimal entrypoint, which would reduce the
+  attack surface. It changes the helper runtime, so it needs an ADR first.
+- **Exit criteria:**
+  - [ ] **Agent:** Write the options and trade-offs as an ADR draft.
+  - [ ] **Operator:** Approve or decline.
 
 ## Completed records
 

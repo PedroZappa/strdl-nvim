@@ -199,4 +199,51 @@ test.run('runtime_eval rejects malformed loopback ports', function()
   test.eq(invalid2, false, 'port 99999 rejected')
 end)
 
+--- Automatic TTL expiry must skip the listener revoke control (which would
+--- reject the expired grant) while still clearing state and stopping the helper
+--- without emitting a spurious revocation warning.
+test.run('automatic TTL expiry cleans up without a spurious revoke failure', function()
+  local log, seams = fake_helper()
+  seams.send_revoke = function(params)
+    log.revokes[#log.revokes + 1] = params
+    return false, 'token_expired'
+  end
+  notices = {}
+  runtime.setup({ enable = true, endpoint = '127.0.0.1:43213',
+    grant_ttl_ms = 20 }, seams)
+  local ok = runtime.grant()
+  test.eq(ok, true, 'short-lived grant issued')
+  vim.uv.sleep(40)
+  local status = runtime.status()
+  test.eq(status.granted, false, 'expired grant cleared')
+  test.eq(status.last_error, nil, 'no expiry error recorded')
+  test.eq(#log.revokes, 0, 'no revoke control sent after expiry')
+  test.eq(#log.stops, 1, 'helper stopped on expiry')
+  for _, message in ipairs(notices) do
+    test.ok(not message:find('revocation failed', 1, true),
+      'no spurious revocation warning: ' .. message)
+  end
+end)
+
+--- Direct renewal after TTL expiry must rotate the stale listener before
+--- starting a new one; otherwise start_helper fails with EADDRINUSE.
+test.run('direct grant after TTL expiry rotates the stale listener', function()
+  local log, seams = fake_helper()
+  local grant_path = vim.fn.stdpath('run') .. '/strdl-mcp-runtime/grant.json'
+  notices = {}
+  runtime.setup({ enable = true, endpoint = '127.0.0.1:43214',
+    grant_ttl_ms = 20 }, seams)
+  local ok = runtime.grant()
+  test.eq(ok, true, 'initial short-lived grant issued')
+  local first = read_grant(grant_path)
+  vim.uv.sleep(40)
+  local renewed, status = runtime.grant()
+  test.eq(renewed, true, 'direct renewal succeeds without status()')
+  test.eq(#log.stops, 1, 'stale helper stopped before renewal')
+  test.eq(#log.starts, 2, 'new helper started')
+  test.ok(status.generation > first.generation, 'generation advanced')
+  test.ok(read_grant(grant_path).token ~= first.token, 'token rotated')
+  test.eq(#notices, 0, 'no warnings on renewal')
+end)
+
 test.finish()

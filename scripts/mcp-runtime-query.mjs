@@ -10,13 +10,22 @@
  *
  * Usage: node scripts/mcp-runtime-query.mjs <source> [endpoint] [grant-file]
  *
+ * `STRDL_MCP_CONTEXT_SERVER` overrides the portable default of a sibling
+ * `strudel-mcp/target/debug/strudel-mcp` build; no machine-specific path is
+ * assumed. The endpoint defaults to the wizard's `127.0.0.1:43995` when
+ * neither a positional argument nor `STRUDEL_MCP_RUNTIME_ENDPOINT` is supplied.
+ *
  * @module scripts.mcp-runtime-query
  * @see docs/MCP_RUNTIME_MANUAL.md
  */
 
 import { spawn } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const DEFAULT_SERVER = '/home/zedro/C0D3/STRUDEL/strudel-mcp/target/debug/strudel-mcp';
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DEFAULT_SERVER = resolve(REPO_ROOT, '..', 'strudel-mcp', 'target', 'debug', 'strudel-mcp');
+const DEFAULT_ENDPOINT = '127.0.0.1:43995';
 
 /**
  * Spawned stdio server handle with stderr discarded.
@@ -27,18 +36,29 @@ const DEFAULT_SERVER = '/home/zedro/C0D3/STRUDEL/strudel-mcp/target/debug/strude
  */
 
 /**
- * One parsed JSON-RPC response.
+ * MCP `tools/call` result envelope.
  *
- * @typedef {{id?: number, result?: object, error?: object}} RuntimeQueryResponse
+ * @typedef {object} RuntimeToolResult
+ * @property {Record<string, unknown>} [structuredContent] Structured tool payload.
+ * @property {Array<{type?: string, text?: string}>} [content] Text result blocks.
+ * @property {boolean} [isError] Whether the tool reported an error.
  */
 
 /**
- * Resolve the MCP server binary from the environment or local build default.
+ * One parsed JSON-RPC response.
  *
- * @returns {string} Path to the locally built strudel-mcp binary.
+ * @typedef {{id?: number, result?: RuntimeToolResult, error?: object}} RuntimeQueryResponse
  */
-function server_command() {
-  return process.env.STRDL_MCP_CONTEXT_SERVER || DEFAULT_SERVER;
+
+/**
+ * Resolve the locally built MCP server binary from the environment or the
+ * portable sibling-checkout default.
+ *
+ * @param {Record<string, string|undefined>} [base=process.env] - Environment to read.
+ * @returns {string} Path to the locally built binary.
+ */
+export function server_command(base = process.env) {
+  return base.STRDL_MCP_CONTEXT_SERVER || DEFAULT_SERVER;
 }
 
 /**
@@ -92,6 +112,50 @@ function response_for(child, id) {
 }
 
 /**
+ * Unwrap a MCP `tools/call` result into its structured JSON payload.
+ *
+ * Prefers `structuredContent`, then parses the first JSON text block, and
+ * finally returns the envelope unchanged so errors remain visible.
+ *
+ * @param {RuntimeToolResult} result - Raw `tools/call` result envelope.
+ * @returns {Record<string, unknown>} Structured tool payload or error object.
+ */
+export function extract_payload(result) {
+  if (result.structuredContent) return result.structuredContent;
+  const text = result.content?.find((item) => item.type === 'text')?.text;
+  if (text) {
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      return { text };
+    }
+  }
+  return result;
+}
+
+/**
+ * Build the child environment for the local MCP server binary.
+ *
+ * Prefers explicit positional overrides, then `STRUDEL_MCP_RUNTIME_ENDPOINT`,
+ * then the wizard's literal loopback default.
+ *
+ * @param {string|undefined} endpoint - Optional positional endpoint override.
+ * @param {string|undefined} grantFile - Optional positional grant file override.
+ * @param {Record<string, string|undefined>} [base=process.env] - Base environment to extend.
+ * @returns {Record<string, string|undefined>} Child environment with the endpoint set.
+ */
+export function query_env(endpoint, grantFile, base = process.env) {
+  /** @type {Record<string, string|undefined>} */
+  const env = { ...base };
+  env.STRUDEL_MCP_RUNTIME_ENDPOINT = endpoint
+    || base.STRUDEL_MCP_RUNTIME_ENDPOINT
+    || DEFAULT_ENDPOINT;
+  if (grantFile) env.STRUDEL_MCP_RUNTIME_GRANT_FILE = grantFile;
+  return env;
+}
+
+/**
  * Query `strudel_pattern_events` and print the JSON result or error.
  *
  * @param {string[]} argv CLI arguments: `<source> [endpoint] [grant-file]`.
@@ -105,9 +169,7 @@ async function main(argv) {
     return;
   }
   const command = server_command();
-  const env = { ...process.env };
-  if (endpoint) env.STRUDEL_MCP_RUNTIME_ENDPOINT = endpoint;
-  if (grantFile) env.STRUDEL_MCP_RUNTIME_GRANT_FILE = grantFile;
+  const env = query_env(endpoint, grantFile);
   const child = spawn(command, [], { env, stdio: ['pipe', 'pipe', 'ignore'] });
   try {
     send(child, {
@@ -131,7 +193,10 @@ async function main(argv) {
       },
     });
     const called = await response_for(child, 2);
-    process.stdout.write(`${JSON.stringify(called.result ?? { error: called.error })}\n`);
+    const payload = extract_payload(called.result ?? {});
+    process.stdout.write(`${JSON.stringify(
+      called.error && !Object.keys(payload).length ? { error: called.error } : payload,
+    )}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({
       error: { message: String(error), command },
@@ -141,4 +206,8 @@ async function main(argv) {
   }
 }
 
-await main(process.argv.slice(2));
+const invokedDirectly = process.argv[1]
+  && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  await main(process.argv.slice(2));
+}

@@ -170,6 +170,12 @@ test.run('checkhealth emits complete status', function()
   test.ok(joined:find('Handshake capabilities:', 1, true) ~= nil, 'capabilities reported')
   test.ok(joined:find('visual_sources=%[draw%]', 1, false) ~= nil, 'capability values reported')
   test.ok(joined:find('layouts=%[float%]', 1, false) ~= nil, 'layout capability values reported')
+  local muted = health.report().mcp_runtime
+  test.eq(type(muted), 'table', 'muted MCP runtime status in health report')
+  test.eq(muted.enabled, false, 'muted runtime default-off reported')
+  test.eq(muted.token, nil, 'health report never contains the grant token')
+  test.ok(joined:find('Muted MCP runtime: enable=false; endpoint=missing; granted=false',
+    1, true) ~= nil, 'muted MCP runtime endpoint and status reported')
 end)
 
 test.run('checkhealth survives an uninstalled config without throwing', function()

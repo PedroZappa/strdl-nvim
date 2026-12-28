@@ -257,6 +257,14 @@ function M.grant()
   if state.token and state.monotonic_ms() < state.monotonic_expiry then
     return true, M.status()
   end
+  -- An expired grant still owns its listener and port; rotate it before
+  -- issuing a new grant so start_helper cannot fail with EADDRINUSE.
+  if state.token then
+    local rev_ok, rev_err = M.revoke()
+    if not rev_ok then
+      return false, rev_err
+    end
+  end
   local ok_dir, dir_err = state.uv.fs_mkdir(state.runtime_dir, 448)
   if not ok_dir and not tostring(dir_err):find('EEXIST', 1, true) then
     state.last_error = 'cannot create runtime directory: ' .. tostring(dir_err)
@@ -317,9 +325,11 @@ end
 ---@return string|nil Reason when revocation failed.
 function M.revoke()
   -- Send the authenticated revoke control message while the grant file is
-  -- still valid; the listener acknowledges before we clear local state.
+  -- still valid; after absolute TTL expiry the listener would reject it, so
+  -- rely on grant clearing, generation rotation and helper teardown instead.
   local rev_ok, rev_err = true, nil
-  if state.token and type(state.send_revoke) == 'function' and state.endpoint then
+  if state.token and state.monotonic_ms() < state.monotonic_expiry
+    and type(state.send_revoke) == 'function' and state.endpoint then
     rev_ok, rev_err = state.send_revoke({
       endpoint = state.endpoint,
       grant_file = state.grant_file,
