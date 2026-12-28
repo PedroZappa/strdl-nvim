@@ -142,7 +142,9 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
   `editor.mcp.context.{enable,path}` options are validated in
   `lua/strdl/config.lua`. The 2026-12-28 review did not locate the snapshot
   writer module under `lua/`. `strudel-mcp` D-11 expects an allow-listed JSON
-  snapshot at `STRUDEL_MCP_CONTEXT_FILE`.
+  snapshot at `STRUDEL_MCP_CONTEXT_FILE`. Status note (2026-12-28): recent
+  commits appear to add an opt-in writer and manual wizard; verify HEAD before
+  treating the "did not locate" finding as current.
 - **Outcome:** Either the writer is implemented and tested against ADR-0082,
   or the ADR status and configuration are corrected.
 - **Dependencies:** `strudel-mcp` D-11 consumer (R-18 in that roadmap).
@@ -189,6 +191,49 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 - **Exit criteria:**
   - [ ] **Agent:** Write the options and trade-offs as an ADR draft.
   - [ ] **Operator:** Approve or decline.
+
+#### R-144 — Reconcile issue #3 diagnostic hint defaults (P1, Proposed)
+
+- **Problem:** `strudel-lsp-server` published `1.8.0` fixed `setcps`, and
+  ADR-201 on its `main` branch fixes the documented Kabelsalat `S` helper.
+  This plugin's default `unknown-global` and `unknown-pattern-method` hint
+  remap (`lua/strdl/config.lua:82-86`) still cites all three names, while
+  `docs/USER_MANUAL.md:319-328` describes them as `1.8.0` gaps and links to
+  archived R-117. Only `strdl.nvim`'s `_animate` marker remains an
+  editor-owned exception (server ADR-202).
+- **Outcome:** updated user manual and diagnostic-default comments reflecting
+  what the server now resolves, with `_animate` still remapped by the client.
+- **Exit criteria:**
+  - [ ] **Agent:** Reconcile `USER_MANUAL.md` and `config.lua` comments
+        against server ADR-188/200/201/202.
+  - [ ] **Operator:** Decide whether to keep the broad hint remap for other
+        runtime-injected names.
+
+#### R-145 — Reconcile post-v1 capability wording (P2, Proposed)
+
+- **Problem:** `SPEC.md:323-327,792-794`, `docs/USER_MANUAL.md:346-348`,
+  `docs/ROADMAP.md:71-72` and `tests/harness/fake_lsp.lua:17-48` describe
+  pull diagnostics and semantic-token range/delta as post-v1 or unused, but
+  those behaviours were published additively in server `1.1.0` (ADR-138)
+  and are negotiated only when the client requests them (server ADR-198).
+- **Outcome:** conservative wording that states this plugin does not depend on
+  the negotiated additions while acknowledging they are published.
+- **Exit criteria:**
+  - [ ] **Agent:** Update docs and note the fake-LSP capability matrix scope;
+        keep negative capability assertions intact.
+
+#### R-146 — Server release pin coordination (P2, Proposed)
+
+- **Problem:** This plugin pins `strudel-lsp-server@1.8.0`. Server `main`
+  carries A-1 narrow formatting edits (ADR-196), A-2/A-5 hardening and CI,
+  and issue #3's Kabelsalat `S` fact (ADR-201); none is released yet.
+- **Outcome:** a pin-bump decision only after a separate server release
+  authorization, plus verification of narrow `TextEdit` cursor/undo behaviour
+  and `S` hover/completion in this client.
+- **Exit criteria:**
+  - [ ] **Operator:** Approve a future server release and the resulting pin
+        bump here.
+  - [ ] **Agent:** Exercise formatting and `K(...)` diagnostics after the bump.
 
 ## Completed records
 
