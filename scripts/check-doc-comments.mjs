@@ -46,7 +46,7 @@ const JS_BASE_TYPES = new Set([
   'string', 'number', 'boolean', 'bigint', 'symbol', 'undefined', 'null',
   'void', 'never', 'unknown', 'any', 'object',
   'Buffer', 'Error', 'Date', 'Map', 'Set', 'Array', 'Record', 'Promise',
-  'Callable',
+  'AsyncIterableIterator', 'Callable',
 ]);
 
 const LUA_FUNCTION = /^(?:local\s+function\s+\w[\w.]*|function\s+\w[\w.:]*|\w[\w.]*\s*=\s*function\b)/;

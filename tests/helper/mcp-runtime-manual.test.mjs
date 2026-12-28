@@ -11,7 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -227,6 +227,34 @@ export default [
         { cwd: REPO_ROOT, encoding: 'utf8', env });
       assert.equal(result.status, 0, 'scoped baseline passes with colour forced');
       assert.ok(result.stdout.includes('failed=0'), 'no scoped spec fails with colour forced');
+    },
+  },
+  {
+    name: 'MCP runtime verdicts advance the walk until quit',
+    fn() {
+      // Regression: a recorded verdict ended run_case with false, and main
+      // broke out of the case loop after the first case.
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-rt-walk-'));
+      try {
+        const resultsFile = join(dir, 'results.jsonl');
+        const pass = spawnSync(process.execPath,
+          ['scripts/mcp-runtime-manual.mjs', '--run', '--no-launch', '--results', resultsFile],
+          { cwd: REPO_ROOT, input: 'p\n'.repeat(CASES.length), encoding: 'utf8' });
+        assert.equal(pass.status, 0, 'walk completes');
+        const records = readFileSync(resultsFile, 'utf8').trim().split('\n')
+          .map((line) => JSON.parse(line));
+        assert.equal(records.length, CASES.length, 'every case is recorded');
+        assert.deepEqual(records.map((item) => item.case_id),
+          CASES.map((item) => item.id), 'cases advance in catalog order');
+        const quitFile = join(dir, 'quit.jsonl');
+        const quit = spawnSync(process.execPath,
+          ['scripts/mcp-runtime-manual.mjs', '--run', '--no-launch', '--results', quitFile],
+          { cwd: REPO_ROOT, input: 'q\n', encoding: 'utf8' });
+        assert.equal(quit.status, 0, 'quit completes');
+        assert.equal(existsSync(quitFile), false, 'quit records no verdict');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     },
   },
 ];

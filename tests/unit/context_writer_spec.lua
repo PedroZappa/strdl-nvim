@@ -174,4 +174,190 @@ test.run('start is quiet on an unnamed buffer', function()
   writer.stop()
 end)
 
+--- Default-off configuration writes nothing and installs no editor hooks.
+test.run('disabled writer writes nothing and registers no autocmds', function()
+  local path = temp_path()
+  local queued = {}
+  local notices = {}
+  writer.setup({ enable = false, path = path }, {
+    defer_fn = function(fn, ms) queued[#queued + 1] = { fn = fn, ms = ms } end,
+    notify = function(message) notices[#notices + 1] = tostring(message) end,
+  })
+  writer.on_event()
+  writer.on_event()
+  test.eq(#queued, 0, 'events ignored while disabled')
+  local started, reason = writer.start()
+  test.eq(started, false, 'start refuses when disabled')
+  test.ok(reason:find('enable is false', 1, true), 'explicit start reason')
+  test.eq(vim.uv.fs_stat(path), nil, 'no snapshot while disabled')
+  test.eq(vim.fn.exists('#strdl_mcp_context'), 0, 'no autocmds while disabled')
+  test.eq(writer.status().enabled, false, 'status reports disabled')
+  test.eq(#notices, 0, 'no spurious notices')
+  writer.stop()
+end)
+
+--- Excerpt, diagnostics and diagnostic messages stay within ADR-0082 bounds.
+test.run('payload bounds cap excerpt, diagnostics and message bytes', function()
+  local path = temp_path()
+  writer.setup({ enable = true, path = path, max_excerpt_bytes = 10 }, {
+    clock_ms = function() return 1766750000456 end,
+  })
+  local bufnr = scratch_buffer(path:gsub('%.[^./]+$', '') .. '.strudel', {
+    '😀😀😀😀😀 s("bd")',
+  })
+  local diagnostics = {}
+  for index = 1, 65 do
+    diagnostics[#diagnostics + 1] = {
+      lnum = 0, col = 0, severity = vim.diagnostic.severity.ERROR,
+      code = 'code-' .. index, message = string.rep('x', 600) .. index,
+    }
+  end
+  vim.diagnostic.set(vim.api.nvim_create_namespace('strdl_ctx_bounds'), bufnr,
+    diagnostics)
+  local ok, written = writer.write_now(bufnr)
+  test.eq(ok, true, 'bounded snapshot written: ' .. tostring(written))
+  local snap = read_snapshot(path)
+  test.eq(snap.pattern_excerpt, '😀😀', 'excerpt truncated at UTF-8 boundary')
+  test.eq(#snap.diagnostics, 50, 'diagnostics capped at 50')
+  test.ok(#snap.diagnostics[1].message <= 500, 'diagnostic message bounded')
+  for key in pairs(snap.diagnostics[1]) do
+    test.ok(vim.tbl_contains({ 'severity', 'code', 'message' }, key),
+      'allow-listed diagnostic key: ' .. tostring(key))
+  end
+  writer.stop()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Failed atomic writes remove the temp file, leave no partial target and warn.
+test.run('failed atomic replace cleans temp file and reports error', function()
+  local path = temp_path()
+  local notices = {}
+  local unlinked = {}
+  writer.setup({ enable = true, path = path }, {
+    notify = function(message) notices[#notices + 1] = tostring(message) end,
+    uv = {
+      fs_chmod = function() return nil, 'chmod denied' end,
+      fs_unlink = function(target)
+        unlinked[#unlinked + 1] = target
+        return vim.uv.fs_unlink(target)
+      end,
+      fs_rename = function(from, to) return vim.uv.fs_rename(from, to) end,
+    },
+  })
+  local bufnr = scratch_buffer(path:gsub('%.[^./]+$', '') .. '.strudel', {
+    's("bd sd")',
+  })
+  local ok, reason = writer.write_now(bufnr)
+  test.eq(ok, false, 'write fails when chmod fails')
+  test.ok(reason:find('chmod denied', 1, true), 'underlying error propagated')
+  test.eq(#notices, 1, 'one warning emitted')
+  test.eq(writer.status().last_write_ok, false, 'status records failure')
+  test.eq(writer.status().last_error, reason, 'status records reason')
+  local tmp = path .. '.tmp.' .. vim.fn.getpid()
+  test.ok(vim.tbl_contains(unlinked, tmp), 'temp file unlinked')
+  test.eq(vim.uv.fs_stat(tmp), nil, 'no leftover temp file')
+  test.eq(vim.uv.fs_stat(path), nil, 'no partial snapshot at target')
+  writer.stop()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Pending events, re-setup and stop must never leave a stale snapshot.
+test.run('pending event and re-setup cleanup prevent stale snapshots', function()
+  local path = temp_path()
+  local queued = {}
+  writer.setup({ enable = true, path = path }, {
+    defer_fn = function(fn, ms) queued[#queued + 1] = { fn = fn, ms = ms } end,
+  })
+  writer.on_event()
+  writer.stop()
+  test.eq(#queued, 1, 'one callback queued before stop')
+  queued[1].fn()
+  test.eq(vim.uv.fs_stat(path), nil, 'pending callback does not write after stop')
+
+  writer.setup({ enable = true, path = path })
+  local bufnr = scratch_buffer(path:gsub('%.[^./]+$', '') .. '.strudel', {
+    's("bd")',
+  })
+  local ok = writer.write_now(bufnr)
+  test.eq(ok, true, 'snapshot written after re-enable')
+  test.ok(vim.uv.fs_stat(path) ~= nil, 'snapshot present')
+  writer.setup({ enable = true, path = path })
+  test.eq(vim.uv.fs_stat(path), nil, 're-setup removes previous snapshot')
+  writer.stop()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Start installs exactly the five ADR-0082 autocmd events.
+test.run('start registers the five ADR-0082 autocmd events', function()
+  local path = temp_path()
+  writer.setup({ enable = true, path = path })
+  local started = writer.start()
+  test.eq(started, true, 'writer starts')
+  local events = {}
+  for _, autocmd in ipairs(vim.api.nvim_get_autocmds({
+    group = 'strdl_mcp_context',
+  })) do
+    events[#events + 1] = autocmd.event
+  end
+  table.sort(events)
+  test.eq(table.concat(events, ','),
+    'CursorMoved,CursorMovedI,DiagnosticChanged,TextChanged,TextChangedI',
+    'ADR-0082 event set registered')
+  test.eq(writer.status().enabled, true, 'status reports enabled')
+  writer.stop()
+  test.eq(vim.fn.exists('#strdl_mcp_context'), 0, 'stop clears autocmds')
+end)
+
+--- The integration probe must preserve an operator-moved cursor (C005).
+test.run('write probe preserves the operator cursor and reports it', function()
+  local path = temp_path()
+  local bufnr = scratch_buffer(path:gsub('%.[^./]+$', '') .. '.strudel', {
+    '// Case: C005-live-editing-stress [STRESS]',
+    '-- s("bd sd")',
+    '-- stack(s("hh"))',
+  })
+  vim.api.nvim_win_set_cursor(0, { 3, 5 })
+  local printed = {}
+  local original_print = print
+  local prev_mode = vim.env.STRDL_MCP_CONTEXT_MODE
+  local prev_file = vim.env.STRUDEL_MCP_CONTEXT_FILE
+  print = function(...) printed[#printed + 1] = table.concat({ ... }, ' ') end
+  vim.env.STRDL_MCP_CONTEXT_MODE = 'write'
+  vim.env.STRUDEL_MCP_CONTEXT_FILE = path
+  local ok, err = pcall(dofile, root .. '/tests/integration/context_probe.lua')
+  print = original_print
+  vim.env.STRDL_MCP_CONTEXT_MODE = prev_mode
+  vim.env.STRUDEL_MCP_CONTEXT_FILE = prev_file
+  test.ok(ok, 'probe ran: ' .. tostring(err))
+  local line = printed[#printed] or ''
+  test.ok(line:find('cursor_line=2', 1, true), 'reports moved line: ' .. line)
+  test.ok(line:find('cursor_utf16=5', 1, true), 'reports moved column: ' .. line)
+  local snap = read_snapshot(path)
+  test.eq(snap.cursor.line, 2, 'snapshot has moved line')
+  test.eq(snap.cursor.utf16_column, 5, 'snapshot has moved column')
+  writer.stop()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Default writer clock must advance within one second (C005 freshness).
+test.run('default clock uses millisecond epoch precision', function()
+  local path = temp_path()
+  writer.setup({ enable = true, path = path })
+  local bufnr = scratch_buffer(path:gsub('%.[^./]+$', '') .. '.strudel', {
+    's("bd")',
+  })
+  local ok = writer.write_now(bufnr)
+  test.eq(ok, true, 'snapshot written with default clock')
+  local snap = read_snapshot(path)
+  test.ok(snap.captured_at_ms >= os.time() * 1000 - 1000,
+    'epoch timestamp is current')
+  local source = assert(io.open(root .. '/lua/strdl/context_writer.lua', 'rb'))
+  local text = source:read('*a')
+  source:close()
+  test.ok(text:find('vim.uv.gettimeofday', 1, true),
+    'default clock has sub-second epoch precision')
+  writer.stop()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.finish()

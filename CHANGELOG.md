@@ -48,6 +48,18 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
 
 ### Fixed
 
+- The live context probe used by `make mcp-context-manual` reset the cursor to
+  `(0, 2)` on every `:luafile` run, so C005 could never observe a moved cursor.
+  The probe now preserves an existing cursor position, reports the actual
+  `cursor_line`/`cursor_utf16` from the written snapshot, and the writer's
+  default clock uses `vim.uv.gettimeofday()` for millisecond `captured_at_ms`
+  freshness.
+- The opt-in `make mcp-context-manual` and `make mcp-runtime-manual` wizards
+  stopped after the first recorded verdict: `run_case()` returned `false` on
+  `p`/`f`/`s`/`n`, which `main()` read as "quit", and each case created a new
+  readline interface that dropped buffered input. Both now return false only
+  on `q` and share one stdin line iterator across cases; regression specs
+  assert every case is recorded and `q` stops early.
 - `killBrowser` in `runtime-helper/mcp_runtime.mjs` no longer treats `EPERM`
   from `process.kill(-pgid, 0)` as a gone process group: macOS returns EPERM
   for an orphaned group while members are still terminating. Teardown now

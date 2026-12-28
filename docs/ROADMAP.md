@@ -117,24 +117,6 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
     `strudel-mcp` `RUNTIME_A1_THREAT_MODEL.md` with name and date, choose the
     release grouping, and authorize the tag.
 
-#### R-140 — Verify the live context writer (ADR-0082) (P1, Proposed)
-
-- **Problem:** ADR-0082 is Accepted (2026-12-26) and the
-  `editor.mcp.context.{enable,path}` options are validated in
-  `lua/strdl/config.lua`. The 2026-12-28 review did not locate the snapshot
-  writer module under `lua/`. `strudel-mcp` D-11 expects an allow-listed JSON
-  snapshot at `STRUDEL_MCP_CONTEXT_FILE`. Status note (2026-12-28): recent
-  commits appear to add an opt-in writer and manual wizard; verify HEAD before
-  treating the "did not locate" finding as current.
-- **Outcome:** Either the writer is implemented and tested against ADR-0082,
-  or the ADR status and configuration are corrected.
-- **Dependencies:** `strudel-mcp` D-11 consumer (R-18 in that roadmap).
-- **Exit criteria:**
-  - [ ] **Agent:** Locate or implement the writer. Add tests for default-off
-    behaviour, the allow-list, payload bounds, atomic writes and no snapshot
-    when disabled. Document new functions per `DOCUMENTATION_STYLE.md`.
-  - [ ] **Operator:** Run `make mcp-context-manual` and record verdicts.
-
 #### R-141 — Reconcile the branch flow (P1, Proposed)
 
 - **Problem:** `main` has 14 commits that `dev` lacks, and `dev` has none that
@@ -218,6 +200,8 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 
 ## Completed records
 
+- R-140 — Verify the live context writer (ADR-0082) (Done 2026-12-28):
+  [`ROADMAP-2026-12-28-r140.md`](archive/ROADMAP-2026-12-28-r140.md).
 - R-138 — Reconcile R-137 status (Done 2026-12-28):
   [`ROADMAP-2026-12-28-r138.md`](archive/ROADMAP-2026-12-28-r138.md).
 - R-137 — Read full Strudel guide docs from MCP (Done 2026-12-26):

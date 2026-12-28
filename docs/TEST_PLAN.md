@@ -5009,3 +5009,37 @@ the remaining release-precondition defects:
 - `NO_COLOR=1 make verify` passed 1216/1216 checks across 74 specs, with 359
   documented files, strict JS types, 80-column Markdown, whitespace and
   structured health clean; `git diff --check` clean.
+- R-140 agent audit (2026-12-28): located `lua/strdl/context_writer.lua` and
+  verified its wiring in `lua/strdl/init.lua` against ADR-0082. Expanded
+  `tests/unit/context_writer_spec.lua` from 5 to 10 checks covering default-off
+  behaviour, allow-listed fields and diagnostic keys, UTF-8 excerpt and
+  diagnostic message bounds, `0600` atomic write failure and temp cleanup,
+  pending-event/re-setup cleanup and the five ADR-0082 autocmd events.
+  `NO_COLOR=1 make verify` passed 1221/1221 checks across 74 specs with all
+  coverage gates clean; operator `make mcp-context-manual` verdicts remain
+  pending.
+- Wizard continuation fix (2026-12-28): `scripts/mcp-context-manual.mjs` and
+  `scripts/mcp-runtime-manual.mjs` stopped after C001/R001 because `run_case()`
+  conflated a recorded verdict with operator quit, and creating a fresh
+  readline interface per case dropped buffered stdin. Both now return false
+  only on `q` and share one `readline/promises` async iterator;
+  `scripts/check-doc-comments.mjs` allows the `AsyncIterableIterator` JSDoc
+  token. Regression specs in `tests/helper/mcp-context-manual.test.mjs` and
+  `tests/helper/mcp-runtime-manual.test.mjs` failed before the fix and passed
+  after it. `NO_COLOR=1 make verify` passed 1223/1223 checks across 74 specs.
+- Live context probe fix (2026-12-28): `tests/integration/context_probe.lua`
+  no longer forces the cursor to `{1, 2}` when an operator has already moved it,
+  and emits actual `cursor_line`/`cursor_utf16` read from the written snapshot.
+  `lua/strdl/context_writer.lua` now uses `vim.uv.gettimeofday()` for
+  millisecond epoch `captured_at_ms`. Regression specs in
+  `tests/unit/context_writer_spec.lua` failed before the fix (probe reported
+  `cursor_line=0 cursor_utf16=2` for a moved cursor) and pass after it.
+  `NO_COLOR=1 make verify` passed 1225/1225 checks across 74 specs.
+- R-140 operator walk (2026-12-28): `make mcp-context-manual` passed 5/5
+  (C001–C005, 0 skip, 0 note) with a locally built `../strudel-mcp` binary and
+  the pinned helper tooling. Logs: `2026-12-28T16-34-41-450Z.jsonl` (C001),
+  `2026-12-28T16-55-35-216Z.jsonl` (C002 plus an earlier C003 `f` caused by a
+  missing `strudel-mcp` binary), `2026-12-28T17-33-26-085Z.jsonl` (C003 `p`,
+  C004 `p`) and `2026-12-28T17-50-44-527Z.jsonl` (C005 `p`) under
+  `tests/fixtures/mcp-context-manual/results/` (operator-held, gitignored).
+  R-140 is archived in `docs/archive/ROADMAP-2026-12-28-r140.md`.

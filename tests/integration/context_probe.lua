@@ -53,17 +53,28 @@ local function probe_write()
   local path = setup_writer(true)
   local bufnr = vim.api.nvim_get_current_buf()
   vim.api.nvim_buf_set_option(bufnr, 'filetype', 'strudel')
-  vim.api.nvim_win_set_cursor(0, { 1, 2 })
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  if cursor[1] == 1 and cursor[2] == 0 then
+    vim.api.nvim_win_set_cursor(0, { 1, 2 })
+  end
   local ok, err = writer.write_now(bufnr)
   local stats = vim.uv.fs_stat(path)
+  local snap = nil
+  if ok then
+    local file = io.open(path, 'rb')
+    if file then
+      snap = vim.json.decode(file:read('*a'))
+      file:close()
+    end
+  end
   emit({
     'mode=write',
     'ok=' .. tostring(ok),
     'err=' .. tostring(err or 'nil'),
     'path=' .. tostring(path),
     'mode_bits=' .. tostring(stats and stats.mode or 'none'),
-    'cursor_line=0',
-    'cursor_utf16=2',
+    'cursor_line=' .. tostring(snap and snap.cursor.line or 'none'),
+    'cursor_utf16=' .. tostring(snap and snap.cursor.utf16_column or 'none'),
   })
 end
 

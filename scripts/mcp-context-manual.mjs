@@ -458,6 +458,20 @@ function print_details(testCase, phase, file, contextFile) {
 }
 
 /**
+ * Print a prompt and read the next line from the shared stdin iterator.
+ *
+ * @param {string} prompt - Text printed before waiting for input.
+ * @param {AsyncIterableIterator<string>} lines - Shared stdin line iterator.
+ * @returns {Promise<string>} Trimmed input line, or `'q'` on EOF.
+ * @private
+ */
+async function ask_line(prompt, lines) {
+  process.stdout.write(prompt);
+  const next = await lines.next();
+  return next.done ? 'q' : next.value.trim();
+}
+
+/**
  * Prompt for one verdict and append its JSONL record.
  *
  * @param {ContextCase} testCase - Active case.
@@ -465,53 +479,49 @@ function print_details(testCase, phase, file, contextFile) {
  * @param {string} workDir - Generated per-run working directory.
  * @param {string} resultsFile - Target JSONL log.
  * @param {boolean} noLaunch - Skip launching when true.
+ * @param {AsyncIterableIterator<string>} lines - Shared stdin line iterator.
  * @returns {Promise<boolean>} False when the operator quits early.
  * @private
  */
-async function run_case(testCase, file, workDir, resultsFile, noLaunch) {
+async function run_case(testCase, file, workDir, resultsFile, noLaunch, lines) {
   const contextFile = context_path_for_case(testCase, process.env.STRUDEL_MCP_CONTEXT_FILE || '', workDir);
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  let keepGoing = true;
-  try {
-    while (keepGoing) {
-      print_details(testCase, 'BEFORE LAUNCH', file, contextFile);
-      if (noLaunch) {
-        process.stdout.write(`${yellow('Launch skipped (--no-launch). Run the steps yourself.')}\n`);
-      } else {
-        const problem = launch_case(testCase, file, workDir, contextFile);
-        if (problem) process.stdout.write(`${red(`Launch problem: ${problem}`)}\n`);
-      }
-      print_details(testCase, 'AFTER LAUNCH', file, contextFile);
-      const verdict = (await rl.question(verdict_prompt())).trim().toLowerCase();
-      const status = verdict[0];
-      if (status === 'r') continue;
-      if (status === 'q') {
-        keepGoing = false;
-        continue;
-      }
-      let note;
-      if (['f', 's', 'n'].includes(status)) {
-        const label = status === 'f' ? 'Short reason for FAIL'
-          : status === 's' ? 'Environment limit for SKIP' : 'Note';
-        note = (await rl.question(`${label}: `)).trim() || undefined;
-      }
-      if (['p', 'f', 's', 'n'].includes(status)) {
-        /** @type {ResultRecord} */
-        const record = {
-          case_id: testCase.id, status, title: testCase.title, tier: testCase.tier,
-        };
-        if (note) record.note = note;
-        append_result(resultsFile, record);
-        process.stdout.write(`Recorded ${bold(status.toUpperCase())} ${testCase.id}\n`);
-        keepGoing = false;
-      } else {
-        process.stdout.write(`${red(`Unknown verdict: ${verdict}. Use p, f, s, n, r, or q.`)}\n`);
-      }
+  let quit = false;
+  while (!quit) {
+    print_details(testCase, 'BEFORE LAUNCH', file, contextFile);
+    if (noLaunch) {
+      process.stdout.write(`${yellow('Launch skipped (--no-launch). Run the steps yourself.')}\n`);
+    } else {
+      const problem = launch_case(testCase, file, workDir, contextFile);
+      if (problem) process.stdout.write(`${red(`Launch problem: ${problem}`)}\n`);
     }
-  } finally {
-    rl.close();
+    print_details(testCase, 'AFTER LAUNCH', file, contextFile);
+    const verdict = (await ask_line(verdict_prompt(), lines)).toLowerCase();
+    const status = verdict[0];
+    if (status === 'r') continue;
+    if (status === 'q') {
+      quit = true;
+      continue;
+    }
+    let note;
+    if (['f', 's', 'n'].includes(status)) {
+      const label = status === 'f' ? 'Short reason for FAIL'
+        : status === 's' ? 'Environment limit for SKIP' : 'Note';
+      note = await ask_line(`${label}: `, lines) || undefined;
+    }
+    if (['p', 'f', 's', 'n'].includes(status)) {
+      /** @type {ResultRecord} */
+      const record = {
+        case_id: testCase.id, status, title: testCase.title, tier: testCase.tier,
+      };
+      if (note) record.note = note;
+      append_result(resultsFile, record);
+      process.stdout.write(`Recorded ${bold(status.toUpperCase())} ${testCase.id}\n`);
+      break;
+    } else {
+      process.stdout.write(`${red(`Unknown verdict: ${verdict}. Use p, f, s, n, r, or q.`)}\n`);
+    }
   }
-  return keepGoing;
+  return !quit;
 }
 
 /**
@@ -551,6 +561,8 @@ async function main(options) {
   }
   const passed = passed_ids(records);
   const workDir = mkdtempSync(join(tmpdir(), 'strdl-mcp-context-wizard-'));
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const lines = rl[Symbol.asyncIterator]();
   try {
     const cases = select_cases(options, passed);
     for (const testCase of cases) {
@@ -559,11 +571,13 @@ async function main(options) {
       const file = join(dir, 'case.strudel');
       writeFileSync(file, render_case_buffer(testCase,
         context_path_for_case(testCase, process.env.STRUDEL_MCP_CONTEXT_FILE || '', dir)));
-      const continueWalk = await run_case(testCase, file, workDir, resultsFile, options.noLaunch);
+      const continueWalk = await run_case(testCase, file, workDir, resultsFile,
+        options.noLaunch, lines);
       if (!continueWalk) break;
     }
     process.stdout.write(`\nSaved: ${resultsFile}\n`);
   } finally {
+    rl.close();
     rmSync(workDir, { recursive: true, force: true });
   }
 }

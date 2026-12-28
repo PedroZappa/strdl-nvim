@@ -35,9 +35,19 @@ local io_impl = io
 local uv_impl = vim.uv
 local defer_impl = vim.defer_fn
 local notify_impl = vim.notify
-local clock_ms = function()
-  return os.time() * 1000
+
+--- Current Unix epoch time in milliseconds with sub-second precision.
+---
+--- Uses `vim.uv.gettimeofday()` so consecutive snapshots taken within one
+--- second still show an advancing `captured_at_ms`.
+---@return number Unix epoch milliseconds.
+---@private
+local function epoch_ms()
+  local seconds, microseconds = vim.uv.gettimeofday()
+  return seconds * 1000 + math.floor(microseconds / 1000)
 end
+
+local clock_ms = epoch_ms
 
 --- Compute the UTF-16 code-unit length of UTF-8 text.
 --
@@ -247,9 +257,7 @@ function M.setup(cfg, overrides)
   uv_impl = vim.uv
   defer_impl = vim.defer_fn
   notify_impl = vim.notify
-  clock_ms = function()
-    return os.time() * 1000
-  end
+  clock_ms = epoch_ms
   if type(overrides) == 'table' then
     if type(overrides.io) == 'table' then
       io_impl = overrides.io
