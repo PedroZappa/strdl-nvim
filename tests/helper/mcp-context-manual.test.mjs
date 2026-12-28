@@ -22,9 +22,12 @@ import {
   TIERS,
   append_result,
   context_path_for_case,
+  passed_ids,
   render_case_buffer,
   select_cases,
+  with_context_file,
 } from '../../scripts/mcp-context-manual.mjs';
+import { extract_resource } from '../../scripts/mcp-context-query.mjs';
 
 /** Structural, CLI and result-helper cases for the MCP context wizard. */
 export default [
@@ -85,11 +88,16 @@ export default [
     fn() {
       for (const testCase of CASES) {
         const text = render_case_buffer(testCase, '/tmp/strdl-context.json');
-        assert.ok(text.includes(`# Case: ${testCase.id}`), `${testCase.id} names the case`);
-        assert.ok(text.includes(`# Pass when: ${testCase.check}`), `${testCase.id} embeds the check`);
-        assert.ok(text.includes('DO THESE STEPS:'), `${testCase.id} embeds numbered steps`);
+        assert.ok(text.includes(`// Case: ${testCase.id}`), `${testCase.id} names the case`);
+        assert.ok(text.includes(`// Pass when: ${testCase.check}`),
+          `${testCase.id} embeds the check`);
+        assert.ok(text.includes('// DO THESE STEPS:'), `${testCase.id} embeds numbered steps`);
         for (const command of [...testCase.shell_commands, ...testCase.nvim_commands]) {
           assert.ok(text.includes(command), `${testCase.id} embeds ${command}`);
+        }
+        for (const line of text.split('\n')) {
+          assert.ok(line === '' || line.startsWith('//') || line.startsWith('--'),
+            `${testCase.id} keeps every instruction line commented for the LSP: ${line}`);
         }
       }
     },
@@ -119,6 +127,57 @@ export default [
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
+    },
+  },
+  {
+    name: 'MCP context resume recognizes single-letter pass verdicts',
+    fn() {
+      // Regression: verdicts are recorded as "p", so a resume that only looked
+      // for "pass" never skipped already-passed cases.
+      assert.deepEqual([...passed_ids([
+        { case_id: 'C001-deterministic-writer', status: 'p' },
+        { case_id: 'C002-inert-default', status: 'f' },
+        { case_id: 'C003-live-snapshot', status: 'pass' },
+        { case_id: 'C004-stale-snapshot', status: 's' },
+      ])], ['C001-deterministic-writer', 'C003-live-snapshot']);
+    },
+  },
+  {
+    name: 'MCP context printed shell commands embed the snapshot path',
+    fn() {
+      // Regression: "$STRUDEL_MCP_CONTEXT_FILE" is only set in wizard child
+      // processes, so copied SH lines expanded to an empty path in a terminal.
+      const cmd = 'node scripts/mcp-context-query.mjs strudel://session/buffer "$STRUDEL_MCP_CONTEXT_FILE"';
+      assert.ok(CASES.some((item) => item.shell_commands.includes(cmd)));
+      assert.equal(with_context_file(cmd, '/tmp/strdl-context.json'),
+        "node scripts/mcp-context-query.mjs strudel://session/buffer '/tmp/strdl-context.json'");
+      assert.ok(with_context_file(cmd, "/tmp/a'b.json").includes("'/tmp/a'\\''b.json'"));
+    },
+  },
+  {
+    name: 'MCP context query unwraps the session resource and is portable',
+    fn() {
+      // Regression: pattern_excerpt was nested inside contents[0].text, and
+      // C003 wrongly expected source=editor-context on the buffer resource.
+      const payload = extract_resource({
+        contents: [{ uri: 'strudel://session/buffer', mimeType: 'application/json',
+          text: JSON.stringify({
+          uri: 'file:///pattern.strdl',
+          cursor: { line: 0, utf16_column: 2 },
+          pattern_excerpt: 's("bd sd")',
+          resource: 'strudel://session/buffer',
+        }) }],
+      });
+      assert.equal(payload.pattern_excerpt, 's("bd sd")');
+      assert.deepEqual(payload.cursor, { line: 0, utf16_column: 2 });
+      assert.equal(payload.resource, 'strudel://session/buffer');
+      const source = readFileSync(
+        new URL('../../scripts/mcp-context-query.mjs', import.meta.url), 'utf8');
+      assert.ok(!source.includes('/home/'), 'no machine-specific default binary path');
+      const c003 = CASES.find((item) => item.id === 'C003-live-snapshot');
+      assert.ok(c003, 'C003 case exists');
+      assert.ok(c003.steps.join(' ').includes('resource=strudel://session/buffer'));
+      assert.ok(!c003.steps.join(' ').includes('source=editor-context'));
     },
   },
   {

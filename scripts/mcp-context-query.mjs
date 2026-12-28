@@ -15,8 +15,15 @@
  */
 
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const DEFAULT_SERVER = '/home/zedro/C0D3/STRUDEL/strudel-mcp/target/release/strudel-mcp';
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const SIBLING_BINARIES = ['release', 'debug'].map((profile) =>
+  resolve(REPO_ROOT, '..', 'strudel-mcp', 'target', profile, 'strudel-mcp'));
+const DEFAULT_SERVER = SIBLING_BINARIES.find((candidate) => existsSync(candidate))
+  || SIBLING_BINARIES[0];
 
 /**
  * Spawned stdio server handle with stderr discarded.
@@ -27,10 +34,36 @@ const DEFAULT_SERVER = '/home/zedro/C0D3/STRUDEL/strudel-mcp/target/release/stru
  */
 
 /**
+ * MCP `resources/read` result envelope.
+ *
+ * @typedef {object} ContextReadResult
+ * @property {Array<{type?: string, text?: string, uri?: string, mimeType?: string}>} [contents] Content blocks.
+ */
+
+/**
  * One parsed JSON-RPC response.
  *
- * @typedef {{id?: number, result?: object, error?: object}} ContextQueryResponse
+ * @typedef {{id?: number, result?: ContextReadResult, error?: object}} ContextQueryResponse
  */
+
+/**
+ * Unwrap the structured JSON payload from a `resources/read` result.
+ *
+ * @param {ContextReadResult} result - Raw `resources/read` result envelope.
+ * @returns {Record<string, unknown>} Structured resource JSON, or the envelope.
+ */
+export function extract_resource(result) {
+  const text = result.contents?.find((item) => typeof item.text === 'string')?.text;
+  if (text) {
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      return { text };
+    }
+  }
+  return result;
+}
 
 /**
  * Resolve the MCP server binary from the environment or local build default.
@@ -126,7 +159,8 @@ async function main(argv) {
       jsonrpc: '2.0', id: 2, method: 'resources/read', params: { uri },
     });
     const read = await response_for(child, 2);
-    process.stdout.write(`${JSON.stringify(read.result ?? { error: read.error })}\n`);
+    const payload = read.result ? extract_resource(read.result) : { error: read.error };
+    process.stdout.write(`${JSON.stringify(payload)}\n`);
   } catch (error) {
     process.stdout.write(`${JSON.stringify({ error: { message: String(error), command } })}\n`);
   } finally {
@@ -134,4 +168,8 @@ async function main(argv) {
   }
 }
 
-await main(process.argv.slice(2));
+const invokedDirectly = process.argv[1]
+  && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  await main(process.argv.slice(2));
+}

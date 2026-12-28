@@ -146,7 +146,7 @@ export const CASES = Object.freeze([
       'Keep this Neovim session open while running the shell command below',
       'Run :luafile tests/integration/context_probe.lua; expect mode=write ok=true',
       'While the session is open, run `node scripts/mcp-context-query.mjs strudel://session/buffer "$STRUDEL_MCP_CONTEXT_FILE"`',
-      'Confirm uri, cursor.utf16_column=2 (after the emoji), pattern_excerpt and source=editor-context',
+      'Confirm uri, cursor.utf16_column=2 (after the emoji), pattern_excerpt and resource=strudel://session/buffer',
       'Confirm :q removes the snapshot and the buffer text was never mutated',
     ],
     check: 'real writer output satisfies the Rust SessionContext schema and session resource',
@@ -201,19 +201,19 @@ export const CASES = Object.freeze([
  */
 export function render_case_buffer(testCase, contextFile) {
   const lines = [
-    `# Case: ${testCase.id} [${testCase.tier}]`,
-    `# Title: ${testCase.title}`,
-    `# Pass when: ${testCase.check}`,
-    `# Context file: ${contextFile}`,
+    `// Case: ${testCase.id} [${testCase.tier}]`,
+    `// Title: ${testCase.title}`,
+    `// Pass when: ${testCase.check}`,
+    `// Context file: ${contextFile}`,
     '',
-    'DO THESE STEPS:',
-    ...testCase.steps.map((step, index) => `${index + 1}. ${step}`),
+    '// DO THESE STEPS:',
+    ...testCase.steps.map((step, index) => `//   ${index + 1}. ${step}`),
     '',
-    'REPEATABLE COMMANDS:',
-    ...testCase.shell_commands.map((command) => `# sh: ${command}`),
-    ...testCase.nvim_commands.map((command) => `# nvim: ${command}`),
+    '// REPEATABLE COMMANDS:',
+    ...testCase.shell_commands.map((command) => `//   sh: ${command}`),
+    ...testCase.nvim_commands.map((command) => `//   nvim: ${command}`),
     '',
-    'SOURCE:',
+    '// SOURCE:',
     ...testCase.lines.map((line) => (line.startsWith('//') ? line : `-- ${line}`)),
     '',
   ];
@@ -366,6 +366,26 @@ function list_cases() {
 }
 
 /**
+ * Collect case ids with a recorded passing verdict from JSONL records.
+ *
+ * Accepts both the single-letter `p` verdict written by this wizard and the
+ * expanded `pass` spelling used by older wizards.
+ *
+ * @param {Array<{status?: string, case_id?: string}>} records - Parsed result records.
+ * @returns {Set<string>} Ids of cases already marked passed.
+ */
+export function passed_ids(records) {
+  /** @type {Set<string>} */
+  const ids = new Set();
+  for (const record of records) {
+    if ((record.status === 'p' || record.status === 'pass') && record.case_id) {
+      ids.add(record.case_id);
+    }
+  }
+  return ids;
+}
+
+/**
  * Launch one case by running its shell command or opening the dev session.
  *
  * @param {ContextCase} testCase - Case to launch.
@@ -401,6 +421,18 @@ function launch_case(testCase, file, workDir, contextFile) {
 }
 
 /**
+ * Render a copyable shell command with the case's snapshot path substituted.
+ *
+ * @param {string} command - Catalog shell command.
+ * @param {string} contextFile - Absolute snapshot path for this case.
+ * @returns {string} Command with `$STRUDEL_MCP_CONTEXT_FILE` expanded safely.
+ */
+export function with_context_file(command, contextFile) {
+  return command.replaceAll('"$STRUDEL_MCP_CONTEXT_FILE"',
+    `'${contextFile.replace(/'/g, "'\\''")}'`);
+}
+
+/**
  * Print case details before and after a launch.
  *
  * @param {ContextCase} testCase - Case being described.
@@ -421,7 +453,7 @@ function print_details(testCase, phase, file, contextFile) {
   process.stdout.write(`  ${testCase.steps.length + 1}. Compare what you saw with PASS WHEN below.\n`);
   process.stdout.write(`${green('PASS WHEN:')} ${testCase.check}\n`);
   for (const command of testCase.shell_commands) {
-    process.stdout.write(`${dim(`SH: ${command}`)}\n`);
+    process.stdout.write(`${dim(`SH: ${with_context_file(command, contextFile)}`)}\n`);
   }
 }
 
@@ -508,16 +540,16 @@ async function main(options) {
     `${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl`,
   );
   mkdirSync(dirname(resultsFile), { recursive: true });
-  let passed = new Set();
+  /** @type {Array<{status?: string, case_id?: string}>} */
+  const records = [];
   if (options.resume) {
     for (const file of result_files()) {
       for (const line of readFileSync(file, 'utf8').split('\n')) {
-        if (!line.trim()) continue;
-        const record = JSON.parse(line);
-        if (record.status === 'pass') passed.add(record.case_id);
+        if (line.trim()) records.push(JSON.parse(line));
       }
     }
   }
+  const passed = passed_ids(records);
   const workDir = mkdtempSync(join(tmpdir(), 'strdl-mcp-context-wizard-'));
   try {
     const cases = select_cases(options, passed);

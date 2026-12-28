@@ -82,7 +82,14 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
   explicit `object-src`/`base-uri`/`frame-src` `'none'` directives and
   replaced the machine-specific default `strudel-mcp` path in
   `scripts/mcp-runtime-query.mjs` with a portable sibling-checkout default
-  and `STRDL_MCP_CONTEXT_SERVER` override.
+  and `STRDL_MCP_CONTEXT_SERVER` override. Applied the same `--resume` (`p`
+  verdict), commented case-buffer and snapshot-path command substitution fixes
+  to `scripts/mcp-context-manual.mjs`. `scripts/mcp-context-query.mjs` now
+  unwraps `resources/read` content blocks (including ones without `type`) so
+  `pattern_excerpt` and `resource` appear at top level, and uses a portable
+  sibling-checkout default binary path; the C003 step now expects
+  `resource=strudel://session/buffer` instead of the nonexistent
+  `source=editor-context`.
 
 ## [1.8.0] - 2026-12-26
 
