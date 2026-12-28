@@ -48,6 +48,11 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
 
 ### Fixed
 
+- `killBrowser` in `runtime-helper/mcp_runtime.mjs` no longer treats `EPERM`
+  from `process.kill(-pgid, 0)` as a gone process group: macOS returns EPERM
+  for an orphaned group while members are still terminating. Teardown now
+  waits until every group and root-process probe returns `ESRCH`, fixing the
+  macOS `killBrowser reaps group members that ignore SIGTERM` gate failure.
 - The `mcp-runtime-manual` baseline case (R001) ran
   `node tests/helper/run.mjs mcp-runtime`, but `run.mjs` ignores positional
   arguments and selected suites only from `STRDL_HELPER_TESTS`, so the command

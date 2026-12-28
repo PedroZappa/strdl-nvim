@@ -90,25 +90,6 @@ Opened 2026-12-28 from a cross-project status review of the Strudel
 ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 `v1.8.0` follow-ups are Done and listed under Completed records.
 
-#### R-138 — Reconcile R-137 status (P0, Blocked)
-
-- **Problem:** The Completed record below says R-137 is Done (2026-12-26). The
-  `v1.8.0` tag commit (`0844381`) adds R-137 as a blocked item. The
-  cross-project plan [`PLAN_MCP_GUIDE_DOCS.md`](PLAN_MCP_GUIDE_DOCS.md) says
-  Phase 3 is implemented and Phase 4 operator verdicts are pending.
-- **Outcome:** One status across this file and the plan, backed by recorded
-  operator verdicts.
-- **Dependencies:** A `strudel-mcp` binary built from `main` (Atlas `0.2.0`).
-- **Exit criteria:**
-  - [ ] **Agent:** Correct the Completed wording and the plan status line to
-    match the evidence that is actually recorded.
-  - [ ] **Operator:** Run the Phase 4 checks in the plan (`make mcp-manual`):
-    `:StrdlMcpLookup mini-notation`
-    returns `source=strudel-atlas` and the bumped `dataset_version`;
-    `:StrdlMcpDoc <guide-id>` shows bounded prose with attribution; `K` hover
-    and reference providers are unchanged; `:checkhealth strdl` is clean.
-    Record verdicts in the wizard JSONL log.
-
 #### R-139 — Verify and release the muted runtime path (P0, In progress)
 
 - **Problem:** `main` has unreleased work under ADR-0083: the grant commands
@@ -237,6 +218,8 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 
 ## Completed records
 
+- R-138 — Reconcile R-137 status (Done 2026-12-28):
+  [`ROADMAP-2026-12-28-r138.md`](archive/ROADMAP-2026-12-28-r138.md).
 - R-137 — Read full Strudel guide docs from MCP (Done 2026-12-26):
   [`docs/archive/ROADMAP-2026-12-26-r137.md`](archive/ROADMAP-2026-12-26-r137.md).
 

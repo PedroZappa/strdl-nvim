@@ -543,15 +543,18 @@ export async function killBrowser(browser) {
   /**
    * Check whether the browser root process or any group member still exists.
    *
-   * @returns {boolean} True while any target responds to signal 0.
+   * @returns {boolean} True while any target responds to signal 0 or reports
+   * EPERM, which macOS returns for an orphaned group while members exit.
    */
   const alive = () => {
     for (const target of targets) {
       try {
         process.kill(target, 0);
         return true;
-      } catch {
-        // Target already gone.
+      } catch (error) {
+        const code = /** @type {NodeJS.ErrnoException} */ (error).code;
+        if (code === 'EPERM') return true;
+        // ESRCH: target already gone.
       }
     }
     return false;

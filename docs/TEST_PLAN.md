@@ -4987,3 +4987,25 @@ the remaining release-precondition defects:
   Advisory `make perf-advisory` (eval median 0.037 ms / p95 0.086 ms; frame
   median 0.001 ms / p95 0.002 ms; 0 budget overruns) and `make perf-scale`
   passed with no regressions.
+
+## R-138 acceptance and muted runtime gate fix (2026-12-28)
+
+- Operator accepted R-138 on 2026-12-28, closing the R-137 status
+  reconciliation: `docs/PLAN_MCP_GUIDE_DOCS.md` and `docs/ROADMAP.md` now agree
+  with the recorded 11/11 `make mcp-manual` operator walk (2026-12-26,
+  `docs/TEST_PLAN.md` and `docs/MCP_MANUAL.md`; JSONL logs operator-held and
+  gitignored). R-138's full record is archived in
+  `docs/archive/ROADMAP-2026-12-28-r138.md`.
+- Fixed a macOS-only `killBrowser` teardown race in
+  `runtime-helper/mcp_runtime.mjs`: `alive()` now treats `EPERM` on
+  `process.kill(-pgid, 0)` as still alive so SIGKILL escalation waits for
+  `ESRCH` instead of returning while a SIGTERM-ignoring group member is still
+  terminating. The existing regression spec
+  `killBrowser reaps group members that ignore SIGTERM`
+  (`tests/helper/mcp-runtime.test.mjs`) failed before the fix (12/15 failures
+  in a focused reproduction) and passed 5/5 consecutive
+  `NO_COLOR=1 STRDL_HELPER_TESTS=mcp-runtime node tests/helper/run.mjs` runs
+  after it.
+- `NO_COLOR=1 make verify` passed 1216/1216 checks across 74 specs, with 359
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean; `git diff --check` clean.

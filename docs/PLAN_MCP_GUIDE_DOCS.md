@@ -1,8 +1,11 @@
 # Plan: read Strudel guides from MCP in Neovim
 
-**Status:** Phase 3 implemented 2026-12-26 (R-137, In progress); Phase 4
-operator verdicts pending. This document is a task handoff, not a competing
-source of truth; see `../AGENTS.md` §2 for the authoritative document table.
+**Status:** Phase 3 implemented and Phase 4 operator verdicts recorded
+2026-12-26: R-137 is Done (11/11, M001–M011, 0 skip, 0 note). The JSONL logs
+are operator-held and gitignored; evidence is recorded in `TEST_PLAN.md` and
+`docs/archive/ROADMAP-2026-12-26-r137.md`. This document is a task handoff,
+not a competing source of truth; see `../AGENTS.md` §2 for the authoritative
+document table.
 
 Feed this file to the `strdl.nvim` agent after Phase 2 passes in
 [`../../strudel-mcp/docs/development/GUIDE_DOCS_HANDOFF.md`](../../strudel-mcp/docs/development/GUIDE_DOCS_HANDOFF.md).
