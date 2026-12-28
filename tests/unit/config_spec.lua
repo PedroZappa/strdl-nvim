@@ -302,7 +302,7 @@ test.run('setup failure notifies the pin/config errors loudly', function()
   for index = before + 1, #notices do
     local item = notices[index]
     if item.level == vim.log.levels.ERROR
-      and item.message:find('lsp.pin must be 1.8.0', 1, true) then
+      and item.message:find('lsp.pin must be 1.9.4', 1, true) then
       found = true
     end
   end

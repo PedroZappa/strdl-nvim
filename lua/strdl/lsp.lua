@@ -4,7 +4,7 @@
 -- namespaces and the module-local diagnostic mute flag. Registers the client
 -- with `vim.lsp.config`/`vim.lsp.enable`, applies per-buffer settings on attach
 -- and emits `StrdlStatusChanged` User autocmds on state transitions. Only
--- features available in strudel-lsp-server@1.8.0 are exposed: post-v1 additions
+-- features available in strudel-lsp-server@1.9.4 are exposed: post-v1 additions
 -- such as pull diagnostics and semantic-token deltas are explicitly disabled.
 ---@module 'strdl.lsp'
 
@@ -14,7 +14,7 @@ local config = require('strdl.config')
 local keymaps = require('strdl.keymaps')
 
 M.NAME = 'strudel_lsp'
-M.PIN = '1.8.0'
+M.PIN = '1.9.4'
 
 M.METHODS = {
   'textDocument/completion',
@@ -287,49 +287,20 @@ function M.config()
 end
 
 local DEFAULT_PUBLISH_DIAGNOSTICS = vim.lsp.handlers['textDocument/publishDiagnostics']
-local SYNTAX_ERROR_SNIPPET = '^Unexpected syntax near `([^`]+)`$'
-local GAP_OPERATORS = { '%', '??', '&&', '||', '?.' }
 
---- Report whether a syntax-error snippet is a known upstream grammar gap.
+--- Pass `publishDiagnostics` results through unchanged (ADR-0085).
 ---
---- Matches only single-operator snippets (`%`, `??`, `&&`, `||`, `?.` with an
---- optional following space) or short single non-ASCII identifier tokens so
---- genuine multi-token syntax errors are never suppressed.
----@param snippet string Text captured from a `syntax-error` diagnostic message.
----@return boolean True when the snippet matches a documented grammar gap.
----@private
-local function is_grammar_gap_snippet(snippet)
-  local text = vim.trim(snippet)
-  for _, operator in ipairs(GAP_OPERATORS) do
-    if text == operator or text:sub(1, #operator + 1) == operator .. ' ' then
-      return true
-    end
-  end
-  return #text <= 24 and text:find('[\x80-\xFF]') ~= nil
-    and text:find('[%s%p]') == nil
-end
-
---- Remove known parser-gap false positives from published LSP diagnostics.
----
---- `strudel-lsp-server@1.8.0` emits `syntax-error` directly from Tree-sitter
---- ERROR nodes, so documented `tree-sitter-strdl@2.2.1` gaps appear as warnings
---- on valid Strudel/Acorn syntax. This filter drops only those exact snippets;
---- mini-notation codes, other syntax errors and all other diagnostics pass
---- through unchanged.
+--- `strudel-lsp-server@1.9.4` bundles `tree-sitter-strudel@3.0.2`, closing the
+--- `%`, `??`, `&&`, `||`, `?.` and non-ASCII identifier parser gaps. The former
+--- server-1.8.0 exact-token suppression is removed so genuine syntax errors on
+--- those tokens are no longer hidden. This identity pass-through keeps the
+--- handler wiring and the public function surface stable.
 ---@param diagnostics table[]|nil Diagnostics from `textDocument/publishDiagnostics`.
----@return table[] Filtered diagnostics in their original order.
+---@return table[] Diagnostics in their original order.
 function M.filter_diagnostics(diagnostics)
   local out = {}
   for _, diagnostic in ipairs(diagnostics or {}) do
-    local snippet = nil
-    if diagnostic.code == 'syntax-error'
-      and (diagnostic.source == nil or diagnostic.source == 'strudel')
-      and type(diagnostic.message) == 'string' then
-      snippet = diagnostic.message:match(SYNTAX_ERROR_SNIPPET)
-    end
-    if not (snippet and is_grammar_gap_snippet(snippet)) then
-      out[#out + 1] = diagnostic
-    end
+    out[#out + 1] = diagnostic
   end
   return out
 end

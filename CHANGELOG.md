@@ -46,6 +46,27 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
   Operator `make mcp-manual` passed 11/11 (M001–M011), including the dedicated
   `M011-mcp-doc` guide-prose case; R-137 completed 2026-12-26.
 
+### Changed
+
+- Upgraded the Tree-sitter parser pin from `tree-sitter-strudel@2.2.1` to
+  `3.0.2` (ADR-0084): `parser.pin` validation rejects anything other than
+  `3.0.2`, `highlights.scm` captures the twelve new operator tokens, and
+  `lua/strdl/eval.lua` narrows `known_parser_gap` to remaining regex and
+  mini-notation internals. The `3.0.2` CST adds an
+  `assignment_expression.operator` field and widens binary operators.
+  Opt-in `make parser-install` / ABI verification against the published `3.0.2`
+  package follows its npm release.
+- Raised the LSP pin from `strudel-lsp-server@1.8.0` to `1.9.4` (ADR-0085):
+  `lsp.pin` validation and `strdl.lsp.M.PIN` now require `1.9.4`. Server `1.9.4`
+  bundles `tree-sitter-strudel@3.0.2` and `strudel-formatter@0.3.1`, closing
+  the former `%`, `??`, `&&`, `||`, `?.` and non-ASCII identifier parser gaps.
+  Removed the server-1.8.0 exact-token `publishDiagnostics` compatibility filter
+  (`GAP_OPERATORS`, `is_grammar_gap_snippet`), leaving `filter_diagnostics` as
+  an identity pass-through so genuine `syntax-error` diagnostics are no longer
+  suppressed; curated R-117 severity defaults for catalog noise remain. Current
+  pins, help, troubleshooting and docs were updated while preserving historical
+  ADRs and archived records.
+
 ### Fixed
 
 - The `mcp-runtime-manual` baseline case (R001) ran

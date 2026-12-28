@@ -72,7 +72,7 @@ Required:
 - Neovim 0.11 or newer; built-in vim.lsp is used, and nvim-lspconfig is not
   required.
 - A Tree-sitter runtime supporting ABI 15.
-- strudel-lsp-server 1.8.0 over stdio.
+- strudel-lsp-server 1.9.4 over stdio.
 - Node ^24 or ^26 and npm >=11 <12, as required by the published language
   server. Health reports the locally detected versions; it does not enforce
   the range itself.
@@ -120,8 +120,8 @@ For manual runtimepath installs, run ":helptags doc" (or "make docs-tags") so
 notice.
 
 Run :StrdlBootstrap once on a fresh machine. It asks for confirmation and
-installs whatever is missing: strudel-lsp-server@1.8.0 into
-stdpath('data')/strdl/npm, the tree-sitter-strudel@2.2.1 parser, and the
+installs whatever is missing: strudel-lsp-server@1.9.4 into
+stdpath('data')/strdl/npm, the tree-sitter-strudel@3.0.2 parser, and the
 hidden-runtime helper dependencies (npm ci --prefix runtime-helper) when the
 plugin directory is writable. Parser builds need the tree-sitter CLI >= 0.25
 and tar. Nothing is installed during setup().
@@ -130,7 +130,7 @@ Alternatively install the server globally and use :StrdlInstallRuntime for
 helper-only setup:
 
 >sh
-  npm install --global strudel-lsp-server@1.8.0
+  npm install --global strudel-lsp-server@1.9.4
 <
 
 :StrdlInstallRuntime confirms and verifies playwright-core; the lazy build
@@ -160,14 +160,14 @@ Call strdl.setup() once during startup. Defaults:
       abi = 15,
       language = 'strudel',
       scope = 'source.strdl',
-      pin = '2.2.1',
+      pin = '3.0.2',
       auto_install = false,
     },
 
     lsp = {
       enable = true,
       cmd = { 'strudel-lsp-server' },
-      pin = '1.8.0',
+      pin = '1.9.4',
       root_markers = { 'package.json', '.git' },
       settings = {
         strudelLsp = {
@@ -338,11 +338,11 @@ Key config rules and shortcuts:
   websocket_event logs, and teardown on stop/hush/re-evaluation. Use
   single-quoted URLs because double quotes are parsed as mini-notation
   (ADR-0076, R-135).
-- Only LSP settings listed below are forwarded to strudel-lsp-server@1.8.0;
+- Only LSP settings listed below are forwarded to strudel-lsp-server@1.9.4;
   diagnostics are conservative and inlay hints are off by default. Curated
-  severity defaults downgrade unknown-global and unknown-pattern-method to hint;
-  a client-scoped publishDiagnostics filter drops exact parser-gap syntax-error
-  tokens without hiding real errors.
+  severity defaults downgrade unknown-global and unknown-pattern-method to hint.
+  Server syntax-error diagnostics pass through unchanged; the former
+  server-1.8.0 legacy parser-gap token filter was removed with ADR-0085.
 - runtime.engine.autoplay_gesture = false by default. Audio requires an
   explicit per-session grant via :StrdlEnableAudio or 'prompt'; see
   |strdl-consent|.
@@ -452,7 +452,7 @@ FILETYPE AND TREESITTER                                      *strdl-treesitter*
 
 Files ending in .strudel or .strdl get filetype "strudel". The Tree-sitter
 language is also named "strudel"; the grammar scope is "source.strdl". The
-parser is pinned to tree-sitter-strudel 2.2.1 with ABI 15.
+parser is pinned to tree-sitter-strudel 3.0.2 with ABI 15.
 
 The official grammar is syntax-only. Mini-notation remains opaque string
 content. The plugin ships only the two upstream queries:
@@ -468,16 +468,19 @@ Locals are syntactic. The @local.reference capture applies to every
 identifier and must not be used for rename or definition. Use LSP for
 semantics.
 
-The grammar has known gaps. These constructs can produce real parse errors:
+Parser 3.0.2 closes the former %, &&, ||, ??, ?., and non-ASCII identifier
+gaps. Remaining grammar gaps that can produce real parse errors:
 - object shorthand
 - object destructuring
 - rest parameters and spread arguments
-- &&, ||, and ??
 - default imports
+- JS regex literals
 - mini-notation internals
 
-Set runtime.safety.require_parse_ok = false only to intentionally work with
-these constructs. Refusals are structured log entries, not new user
+strudel-lsp-server@1.9.4 bundles the same 3.0.2 grammar, so its syntax-error
+diagnostics are no longer filtered by the client. Set
+runtime.safety.require_parse_ok = false only to intentionally work with the
+remaining grammar gaps. Refusals are structured log entries, not new user
 autocommands (see |strdl-autocommands|).
 
 ==============================================================================

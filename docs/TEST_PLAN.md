@@ -1,10 +1,9 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Current gate (2026-12-25):** `NO_COLOR=1 make verify` passed 1169/1169 checks
-across 72 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict JS
-types, 80-column Markdown, whitespace, structured health). Current pins
-(ADR-0081, ADR-0067): `strudel-lsp-server@1.8.0`,
-`tree-sitter-strudel@2.2.1`; helper runtime pins are in
+**Last recorded gate (2026-12-28):** `NO_COLOR=1 make verify` passed 1217/1217
+checks across 74 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict
+JS types, 80-column Markdown, whitespace, structured health) after the ADR-0084
+parser pin; helper runtime pins are in
 `runtime-helper/package-lock.json` (ADR-0066). Required CI
 is defined in `.github/workflows/test.yml` (Linux/macOS, Neovim 0.11/stable,
 Node 24); Windows and nightly versions are advisory. Required CI run
@@ -22,9 +21,9 @@ check.** Real-server, real-hidden-browser, real-Telescope, Node 26, and real
 external-I/O checks are opt-in integrations. Windows is excluded from required
 CI.
 
-**Current pins (ADR-0081, ADR-0067):** `strudel-lsp-server@1.8.0` and
-`tree-sitter-strudel@2.2.1`. The deterministic gate asserts these pins and the
-official 2.2.1 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI
+**Current pins (ADR-0084, ADR-0085):** `strudel-lsp-server@1.9.4` and
+`tree-sitter-strudel@3.0.2`. The deterministic gate asserts these pins and the
+official 3.0.2 highlight-query form. On 2026-12-10 the opt-in real LSP and ABI
 checks were re-run against the installed artifacts and both passed; see the
 opt-in integration section below. On 2026-12-13, after an approved opt-in
 bootstrap, both checks passed again against installed `1.5.0` and rebuilt
@@ -276,7 +275,7 @@ Verify:
   buffer mutation.
 - `has_error()` handling on the recovery corpus; known grammar gaps are treated
   as graceful-degradation cases.
-- Parser pin `2.2.1` is reflected in health/config reporting.
+- Parser pin `3.0.2` is reflected in health/config reporting.
 
 ### 3. LSP tests with a fake server
 
@@ -543,7 +542,7 @@ Implemented file: `tests/unit/health_spec.lua`.
 
 Verify:
 - Missing parser, missing queries, ABI mismatch, missing Node/npm, missing
-  `strudel-lsp-server@1.8.0`, missing helper, and missing hidden Chromium are
+  `strudel-lsp-server@1.9.4`, missing helper, and missing hidden Chromium are
   reported distinctly.
 - Image backend status is reported as vim.ui.img availability/configured backend
   with guidance; a missing/unusable backend produces one notice and no text
@@ -2178,7 +2177,7 @@ and `make visual-session`) are also outside the gate: `visual-session` is an
 interactive image-only inline check for observation, not assertion.
 
 - `tests/integration/real_lsp.sh` (`STRDL_REAL_LSP=1`): use the published pinned
-  `strudel-lsp-server` (currently `@1.8.0`); open a local fixture; assert client
+  `strudel-lsp-server` (currently `@1.9.4`); open a local fixture; assert client
   attach, exact settings keys, and a `textDocument/documentSymbol` response.
   Full completion/diagnostics UX remains covered by the deterministic fake.
   Historically this check passed against pinned `1.0.0` and, advisory only,
@@ -4987,3 +4986,24 @@ the remaining release-precondition defects:
   Advisory `make perf-advisory` (eval median 0.037 ms / p95 0.086 ms; frame
   median 0.001 ms / p95 0.002 ms; 0 budget overruns) and `make perf-scale`
   passed with no regressions.
+
+## LSP 1.9.4 pin upgrade (2026-12-28, ADR-0085)
+
+- `strudel-lsp-server@1.9.4` is published from tag `v1.9.4` with
+  `tree-sitter-strudel@3.0.2` and `strudel-formatter@0.3.1`, closing the former
+  `%`, `??`, `&&`, `||`, `?.` and non-ASCII identifier parser gaps (real corpus:
+  484 clean parses, 0 parser gaps).
+- `lua/strdl/lsp.lua` drops `GAP_OPERATORS`, `is_grammar_gap_snippet` and
+  `SYNTAX_ERROR_SNIPPET`; `M.filter_diagnostics` is an identity pass-through.
+  `tests/unit/lsp_spec.lua` asserts all diagnostics pass through and adds a
+  regression case that `syntax-error` diagnostics for `%`, `??`, `&&`, `||`,
+  `?.`, `é` and `café` are no longer suppressed. Curated R-117 severity defaults
+  and the three-key settings whitelist are unchanged.
+- `NO_COLOR=1 make verify` and `NO_COLOR=1 make check` passed 1218/1218 checks
+  across 74 specs with 359 documented files, strict JS types, 80-column Markdown
+  width, whitespace and structured health clean. `STRDL_ABI_CHECK=1 sh
+  tests/integration/abi_check.sh` passed (ABI 15, parser `3.0.2`, both official
+  queries, 14 highlight captures).
+- Structured health reports an expected WARN for the locally installed `1.8.0`
+  server versus the `1.9.4` pin; no dependency was installed by this change.
+  A real-server `1.9.4` smoke and local bootstrap refresh remain opt-in checks.

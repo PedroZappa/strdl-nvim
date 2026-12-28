@@ -11,7 +11,7 @@ checks live in `tests/helper/completion-doc-wizard.test.mjs`.
 
 Deterministic specs can prove that `lua/strdl/lsp.lua` closes completion
 popups on `(`, but they cannot prove what a human sees in a real terminal with
-the published `strudel-lsp-server@1.8.0`: Neovim's completion documentation
+the published `strudel-lsp-server@1.9.4`: Neovim's completion documentation
 popup, signature help float and LSP `completionItem/resolve` can stack or
 reappear asynchronously. Two documentation windows showing identical method
 docs have been reported when typing `method(` after a `pianoroll` statement,
@@ -65,7 +65,7 @@ a missing LSP server, not `fail`.
 ## 3. Prerequisites (one-time, explicit)
 
 1. Neovim 0.11+ with `vim.ui.img` and an interactive Kitty-protocol terminal.
-2. Installed `strudel-lsp-server@1.8.0` and helper assets (`:StrdlBootstrap`
+2. Installed `strudel-lsp-server@1.9.4` and helper assets (`:StrdlBootstrap`
    / `make install-runtime` require explicit approval).
 3. Run `make completion-doc-wizard` (or `make wizard` and choose
    `completion-doc-wizard`). `--only D004 --run` focuses the reported case.

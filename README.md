@@ -22,7 +22,7 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
 - **Editing** — filetype `strudel` for `.strudel` / `.strdl`, ABI 15 Tree-sitter
   highlighting with the official queries, folds, and incremental selection.
 - **Language server** — the published
-  [`strudel-lsp-server@1.8.0`](https://github.com/PedroZappa/strudel-lsp-server)
+  [`strudel-lsp-server@1.9.4`](https://github.com/PedroZappa/strudel-lsp-server)
   over stdio through built-in `vim.lsp` (no mandatory `nvim-lspconfig`):
   completion, hover, signature help, conservative diagnostics, navigation,
   refactors, semantic tokens, completion-on-typing, and mini-notation
@@ -85,8 +85,8 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
 | --- | --- |
 | Neovim | 0.11+ with built-in `vim.lsp` |
 | Tree-sitter runtime | ABI 15 |
-| LSP server | `strudel-lsp-server@1.8.0`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
-| Parser | `tree-sitter-strudel@2.2.1` (language `strudel`, scope `source.strdl`); `:StrdlBootstrap` also needs the `tree-sitter` CLI `>= 0.25` and `tar` |
+| LSP server | `strudel-lsp-server@1.9.4`; it requires Node `^24 \|\| ^26` and npm `>=11 <12` |
+| Parser | `tree-sitter-strudel@3.0.2` (language `strudel`, scope `source.strdl`); `:StrdlBootstrap` also needs the `tree-sitter` CLI `>= 0.25` and `tar` |
 | Runtime/visuals (optional) | Local Node helper and headless CDP-capable Chromium on `PATH` (or `runtime.engine.chromium`); inline visuals need Neovim 0.13+ `vim.ui.img` and a Kitty-protocol terminal (Ghostty + tmux verified; in tmux `allow-passthrough on` is required); no text fallback |
 | Snippets (optional) | `telescope.nvim`; otherwise the built-in fallback picker is used |
 | Platforms | Linux and macOS first; Windows later / best-effort |
@@ -125,8 +125,8 @@ Manually: clone onto `runtimepath` and call
 
 **One-step setup:** run `:StrdlBootstrap` once in Neovim. It asks for
 confirmation (showing every command and target) and installs whatever is
-missing: `strudel-lsp-server@1.8.0` into `stdpath('data')/strdl/npm`,
-`tree-sitter-strudel@2.2.1`, and the hidden-runtime helper dependencies
+missing: `strudel-lsp-server@1.9.4` into `stdpath('data')/strdl/npm`,
+`tree-sitter-strudel@3.0.2`, and the hidden-runtime helper dependencies
 (`playwright-core@1.65.1`) into `runtime-helper/node_modules`. The `build` /
 `run` recipe above pre-installs helper dependencies at package-manager time, so
 `:StrdlBootstrap` then only handles LSP/parser. If the plugin directory is
@@ -178,9 +178,9 @@ exhaustive reference.
 | `s("bd")` is silent, synth patterns work | Sample maps load over the network; check connectivity to `raw.githubusercontent.com` and look for `sample_maps_network` / `sample_map_unavailable` in `:StrdlLogs`. Set `runtime.network.sample_maps = false` for offline use (synth sounds still work) |
 | No inline image but audio works | Check `:StrdlVisual on`, `vim.ui.img` (Neovim 0.13+), Kitty graphics, and tmux `allow-passthrough on`; see `:checkhealth strdl` and [`:help strdl-visual`](doc/strdl.txt) |
 | Helper or Chromium missing | Run `:StrdlBootstrap` (or helper-only `:StrdlInstallRuntime`), make Chromium available on `PATH` or set `runtime.engine.chromium`, then re-run `:checkhealth strdl` |
-| LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.8.0` / `2.2.1`. Avoid hardcoding older `lsp.pin` / `parser.pin` values in your config — omit them to use the current pins |
+| LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.9.4` / `3.0.2`. Avoid hardcoding older `lsp.pin` / `parser.pin` values in your config — omit them to use the current pins |
 | Completion does not trigger while typing | Built-in identifier completion triggers on prefixes of 2+ chars (`lsp.completion.identifier_trigger = true` by default); `<C-x><C-o>` invokes omnifunc manually, `<C-s>` signature help; check `:checkhealth strdl` for competing engines or an overridden `omnifunc` |
-| False `syntax-error` / `unknown-global` on valid code | Known `tree-sitter-strdl@2.2.1` and LSP catalog gaps (R-117): curated defaults downgrade catalog noise to hints and filter exact parser-gap tokens; silence further via `lsp.settings.strudelLsp.diagnostics.severity` or `:StrdlDiagnostics mute` |
+| False `unknown-global` / `unknown-pattern-method` on valid code | LSP `1.9.4` catalog gaps (R-117 / R-144): curated defaults downgrade catalog noise to hints; silence further via `lsp.settings.strudelLsp.diagnostics.severity` or `:StrdlDiagnostics mute`. Real `syntax-error` diagnostics, including on `%`, `??`, `&&`, `||`, `?.` and non-ASCII identifiers, are no longer filtered |
 
 ## Command summary
 

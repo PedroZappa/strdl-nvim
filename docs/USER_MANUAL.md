@@ -73,9 +73,9 @@ explicit buffer number.
 | --- | --- | --- |
 | Neovim | 0.11+; built-in `vim.lsp` (no `nvim-lspconfig` required) | Everything |
 | Tree-sitter runtime | ABI 15 | Highlighting and structure-aware eval |
-| `strudel-lsp-server` | `1.8.0` over stdio | Completion, hover, diagnostics, navigation |
+| `strudel-lsp-server` | `1.9.4` over stdio | Completion, hover, diagnostics, navigation |
 | Node / npm | Node `^24 \|\| ^26`, npm `>=11 <12` (required by the published server; health reports the detected versions) | Language server and runtime helper |
-| `tree-sitter-strudel` parser | `2.2.1` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
+| `tree-sitter-strudel` parser | `3.0.2` (language `strudel`, scope `source.strdl`) | Tree-sitter highlighting |
 | Chromium | Local, CDP-capable, headless-capable | Hidden runtime and capture |
 | Image backend | Neovim 0.13+ `vim.ui.img` with a Kitty-protocol terminal; in tmux, `allow-passthrough on` | Inline draw canvas PNG frames |
 | `telescope.nvim` | Optional | `:Telescope strdl ...` pickers |
@@ -137,7 +137,7 @@ and call `require('strdl').setup({ config_version = 1 })` once during startup.
 Either install it globally:
 
 ```sh
-npm install --global strudel-lsp-server@1.8.0
+npm install --global strudel-lsp-server@1.9.4
 ```
 
 Or run the opt-in bootstrap command inside Neovim:
@@ -156,7 +156,7 @@ shell the equivalent is `make bootstrap` (which assumes yes).
 ### 3.3 Parser
 
 An existing ABI 15 `strudel` parser on `runtimepath` is detected automatically.
-To have the plugin build the pinned `2.2.1` parser, either set
+To have the plugin build the pinned `3.0.2` parser, either set
 `parser.auto_install = true` or call `require('strdl.ts').install()` (shell
 equivalent: `make parser-install`). Building needs `npm`, `tar`, and the
 `tree-sitter` CLI `>= 0.25`; it is never done implicitly.
@@ -307,25 +307,27 @@ with the ABI 15 `strudel` grammar. Folding uses `vim.treesitter.foldexpr`, and
 incremental selection (`an`, `in`, `[n`, `]n`) can grow an eval target. The
 default `commentstring` is `//`.
 
-The pinned grammar has known gaps that Acorn/krill accept: object shorthand,
-object destructuring, rest parameters and spread arguments, `%`, `&&`, `||`,
-`??`, `?.`, default imports, regex literals, non-ASCII JS identifiers, and
-mini-notation shorthands such as `c!` / `c!!` and `c(3, -8)`. The LSP can still
-show `syntax-error` warnings on those forms. Evaluation tolerates these known
-gaps while refusing structurally unsafe code
-(`runtime.safety.require_parse_ok = true`); the refusal is a structured log
-entry, not a crash. Set that option to `false` only deliberately.
+Parser `3.0.2` closes the former `%`, `&&`, `||`, `??`, `?.`, and non-ASCII JS
+identifier gaps. Remaining grammar gaps that Acorn/krill accept: object
+shorthand, object destructuring, rest parameters and spread arguments, default
+imports, regex literals, and mini-notation shorthands such as `c!` / `c!!` and
+`c(3, -8)`. Evaluation tolerates these remaining gaps while refusing
+structurally unsafe code (`runtime.safety.require_parse_ok = true`); the refusal
+is a structured log entry, not a crash. Set that option to `false` only
+deliberately.
 
-The `strudel-lsp-server@1.8.0` catalog also emits informational
-`unknown-global` / `unknown-pattern-method` hints for valid local names such as
-`setcps`, `S` inside `K(...)`, and the plugin-only `_animate` widget. These come
-from the published server's generated facts, not from this plugin. Curated
-defaults downgrade those two codes to `hint` (overridable via
-`lsp.settings.strudelLsp.diagnostics.severity`, including `off`), and a
-client-scoped `publishDiagnostics` filter drops `syntax-error` warnings whose
-message is an exact known grammar-gap token (`%`, `??`, `&&`, `||`, `?.`, or a
-short non-ASCII identifier). Genuine syntax errors and mini-notation diagnostics
-remain visible; see R-117 in `docs/ROADMAP.md` for the upstream fixes.
+`strudel-lsp-server@1.9.4` depends on `tree-sitter-strudel@3.0.2` and
+`strudel-formatter@0.3.1`, closing the former `%`, `??`, `&&`, `||`, `?.` and
+non-ASCII identifier parser gaps on both sides. The catalog can still emit
+informational `unknown-global` / `unknown-pattern-method` hints for valid local
+names such as editor-owned markers like `_animate`. These come from the
+published server's generated facts, not from this plugin. Curated defaults
+downgrade those two codes to `hint` (overridable via
+`lsp.settings.strudelLsp.diagnostics.severity`, including `off`). All
+`syntax-error` diagnostics now pass through unchanged, including genuine errors
+on those formerly gapped tokens; see archived R-117 and active R-144 in
+`docs/ROADMAP.md`, ADR-0084 for the parser upgrade, and ADR-0085 for the LSP
+upgrade.
 
 Tree-sitter is syntax-only. The `@local.reference` capture is a blanket
 syntactic capture and must never be used for rename or definition — use the LSP.
@@ -1453,7 +1455,7 @@ require('strdl').setup({
 
   parser = {
     abi = 15,
-    pin = '2.2.1',
+    pin = '3.0.2',
     language = 'strudel',
     scope = 'source.strdl',
     auto_install = false,
@@ -1462,7 +1464,7 @@ require('strdl').setup({
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.8.0',
+    pin = '1.9.4',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
@@ -1816,6 +1818,7 @@ start it prints the full negotiated handshake rather than guessing versions.
 | No audio after `:StrdlStart` | Consent state in health; run `:StrdlEnableAudio`, or configure `'prompt'` and accept. If consent is granted but playback is silent, restart the session (`:StrdlQuit` then `:StrdlStart`) so the helper relaunches Chromium without the browser-level mute flag |
 | Sample patterns are silent (e.g. `s("bd")`) | The hidden engine registers upstream sample maps over the network; check connectivity to `raw.githubusercontent.com` and look for `sample_map_unavailable` in `StrdlLogs`. Synth sounds such as `s("sine")` still work without network |
 | Completion does not work | `'omnifunc'` should be `v:lua.vim.lsp.omnifunc`; verify the LSP attach state |
+| False `unknown-global` hints | Curated severity defaults downgrade catalog noise to hint; override via `lsp.settings.strudelLsp.diagnostics.severity` or `:StrdlDiagnostics mute`. Real `syntax-error` diagnostics are never filtered (ADR-0085) |
 | Highlighting looks wrong | Use `:Inspect` / `:InspectTree`; check parser ABI and active queries |
 | Evaluation refused for valid-looking code | Known grammar gaps; `runtime.safety.require_parse_ok` is `true` by default |
 | Auto-eval changed playback | `auto_eval_mode` defaults to `refresh_only`; it cannot start a set |

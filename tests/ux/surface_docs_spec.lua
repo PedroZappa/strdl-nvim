@@ -68,8 +68,12 @@ test.run('surface-doc pins match config and helper dependencies', function()
       path .. ' states the current parser pin')
     test.ok(text:find('strudel-lsp-server 1.6.0', 1, true) == nil,
       path .. ' has no stale LSP requirement')
+    test.eq(text:find('strudel%-lsp%-server[@ ]1.8.0', 1, false), nil,
+      path .. ' has no previous LSP requirement')
     test.ok(text:find('tree-sitter-strudel@2.1.1', 1, true) == nil,
       path .. ' has no stale parser requirement')
+    test.ok(text:find('tree-sitter-strudel@2.2.1', 1, true) == nil,
+      path .. ' has no previous parser requirement')
     assert_pin_versions(text, 'strudel%-lsp%-server[@ ]([%d.]+)',
       lsp_pin, path .. ' LSP version')
     assert_pin_versions(text, 'tree%-sitter%-strudel[@ ]([%d.]+)',

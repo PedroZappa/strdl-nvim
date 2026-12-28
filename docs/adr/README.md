@@ -8,7 +8,7 @@
 | [0004](0004-browser-cdp-runtime-bridge.md) | Attach to a browser Strudel session via CDP | Superseded by 0008 |
 | [0005](0005-whole-buffer-eval-and-fragment-composition.md) | Whole-buffer evaluation by default, explicit fragment composition | Accepted |
 | [0006](0006-optional-node-helper.md) | Make the Node helper optional | Accepted |
-| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022, 0029, 0049, 0065, 0067, 0081 (now 1.8.0) |
+| [0007](0007-published-lsp-v1-contract.md) | Target the published LSP v1 contract | Accepted; pin superseded by 0022, 0029, 0049, 0065, 0067, 0081, 0085 (now 1.9.4) |
 | [0008](0008-hidden-headless-engine.md) | Run Strudel in a hidden headless engine | Accepted |
 | [0009](0009-in-neovim-visual-pipeline.md) | Stream Strudel visuals into Neovim and keep a native fallback | Superseded by 0041 (image-only; no native fallback) |
 | [0010](0010-auto-detected-image-backend.md) | Auto-detect the in-Neovim image backend | Superseded by 0041/0044 (no detection chain) |
@@ -30,7 +30,7 @@
 | [0026](0026-privacy-and-security-boundaries.md) | Privacy and security boundaries for v1.0.0 | Accepted |
 | [0027](0027-language-tooling-evolution-decisions.md) | Language tooling evolution decisions for v1.0.0 | Accepted |
 | [0028](0028-visual-performance-and-export-decisions.md) | Visual performance and export decisions for v1.0.0 | Accepted |
-| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade compatibility pins to `1.4.0` / `2.1.1` | LSP pin superseded by 0049, 0065, 0067, 0081 (now 1.8.0); parser superseded by 0067 (now 2.2.1) |
+| [0029](0029-upgrade-language-tooling-pins.md) | Upgrade compatibility pins to `1.4.0` / `2.1.1` | LSP pin superseded by 0049, 0065, 0067, 0081, 0085 (now 1.9.4); parser superseded by 0067, 0084 (now 3.0.2) |
 | [0030](0030-offline-synth-only-audio.md) | Offline synth-only audio for the Neovim REPL | Accepted; superseded by 0031 |
 | [0031](0031-network-sample-maps.md) | Network sample maps for the Strudel REPL | Accepted |
 | [0032](0032-strdl-editor-engine.md) | Strdl Editor Engine as internal Neovim-native infrastructure | Accepted |
@@ -68,7 +68,7 @@
 | [0064](0064-opt-in-mcp-intelligence-client.md) | Opt-in MCP intelligence client | Accepted (2026-12-21) |
 | [0065](0065-upgrade-lsp-pin-to-1.6.0.md) | Upgrade LSP compatibility pin to `1.6.0` | Accepted (2026-12-21); pin superseded by 0067 |
 | [0066](0066-refresh-strudel-runtime-pins.md) | Refresh Strudel runtime package pins to 1.4.0/1.3.0 (reopens 0063) | Accepted (2026-12-22) |
-| [0067](0067-upgrade-lsp-and-parser-pins.md) | Upgrade LSP pin to `1.7.0` and parser pin to `2.2.1` | Accepted (2026-12-22); LSP pin superseded by 0081, parser active |
+| [0067](0067-upgrade-lsp-and-parser-pins.md) | Upgrade LSP pin to `1.7.0` and parser pin to `2.2.1` | Accepted (2026-12-22); LSP pin superseded by 0081, parser pin superseded by 0084 |
 | [0068](0068-full-window-draw-background.md) | Full-window background presentation for underscoreless draw methods | Accepted (2026-12-22); amends 0041 background clause with 0060 |
 | [0069](0069-sidebar-auto-open.md) | Opt-out sidebar auto-open on Strudel buffers | Accepted (2026-12-23) |
 | [0070](0070-editor-slider-controls.md) | Editor-side live slider controls via extmarks and `slider.set` | Accepted (2026-12-23) |
@@ -82,6 +82,8 @@
 | [0078](0078-save-live-slider-values.md) | Persist live slider values on save | Superseded by 0079 |
 | [0079](0079-slider-visual-audio-sync.md) | Keep slider source args fixed and sync visual feedback with audio | Accepted (2026-12-24) |
 | [0080](0080-background-readability.md) | Readability scrim and high-contrast code profile over full-window visuals | Accepted (2026-12-24) |
-| [0081](0081-upgrade-lsp-pin-to-1.8.0.md) | Upgrade LSP pin to `strudel-lsp-server@1.8.0` | Accepted (2026-12-25) |
+| [0081](0081-upgrade-lsp-pin-to-1.8.0.md) | Upgrade LSP pin to `strudel-lsp-server@1.8.0` | Accepted (2026-12-25); LSP pin superseded by 0085 |
 | [0082](0082-live-editor-context-writer.md) | Opt-in live editor context writer for `strudel-mcp` | Accepted (2026-12-26) |
 | [0083](0083-opt-in-muted-runtime-evaluation-endpoint.md) | Opt-in muted runtime evaluation endpoint for `strdl-mcp` | Accepted (2026-12-26) |
+| [0084](0084-upgrade-parser-pin-to-3.0.2.md) | Upgrade Tree-sitter parser pin to `tree-sitter-strudel@3.0.2` | Accepted (2026-12-28); supersedes 0067 parser pin |
+| [0085](0085-upgrade-lsp-pin-to-1.9.4.md) | Upgrade LSP pin to `strudel-lsp-server@1.9.4` | Accepted (2026-12-28); supersedes 0081 LSP pin |
