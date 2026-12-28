@@ -192,4 +192,17 @@ export default [
       }
     },
   },
+  {
+    name: 'context probe starts the heartbeat writer and cleans up on exit',
+    fn() {
+      const probe = readFileSync(
+        new URL('../../tests/integration/context_probe.lua', import.meta.url), 'utf8');
+      const write = probe.slice(probe.indexOf('local function probe_write'),
+        probe.indexOf('local function probe_stale'));
+      assert.ok(write.includes('writer.start()'),
+        'mode=write starts autocmds and the 15-second heartbeat');
+      assert.ok(write.includes("'VimLeavePre'") && write.includes('writer.stop()'),
+        'VimLeavePre removes the snapshot on exit');
+    },
+  },
 ];

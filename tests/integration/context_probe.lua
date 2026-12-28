@@ -46,7 +46,9 @@ local function probe_status()
   })
 end
 
---- Write an allow-listed snapshot from the active Strudel buffer.
+--- Start the allow-listed context writer on the active Strudel buffer.
+--- Starts the 15-second heartbeat and autocmds so the snapshot stays fresh
+--- during interactive wizard cases, and removes it on VimLeavePre.
 ---@return nil Nothing; the result is printed as a CTX_WALK line.
 ---@private
 local function probe_write()
@@ -54,7 +56,13 @@ local function probe_write()
   local bufnr = vim.api.nvim_get_current_buf()
   vim.api.nvim_buf_set_option(bufnr, 'filetype', 'strudel')
   vim.api.nvim_win_set_cursor(0, { 1, 2 })
-  local ok, err = writer.write_now(bufnr)
+  local ok, err = writer.start()
+  vim.api.nvim_create_autocmd('VimLeavePre', {
+    group = vim.api.nvim_create_augroup('strdl_mcp_context_probe_cleanup', { clear = true }),
+    callback = function()
+      writer.stop()
+    end,
+  })
   local stats = vim.uv.fs_stat(path)
   emit({
     'mode=write',
