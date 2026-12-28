@@ -244,12 +244,15 @@ release-blocking issues, both now fixed:
 component) and the D-12 arbitrary-JS caveat were fixed in `strudel-mcp`
 commit `792ffeb`. F-A4 (Chromium orphan on launch timeout and Lua SIGKILL stop
 path) and F-A5 (remaining documentation drift) are recorded as lower-severity
-follow-ups. H-1 (`speechSynthesis.speak` TTS audio path) and H-2 (OS proxy /
-WebRTC-over-TCP egress) remain unverified hypotheses requiring authorized
-opt-in checks.
+follow-ups. H-1 (`speechSynthesis.speak` TTS audio path) is mitigated in
+`MUTED_PAGE_INIT` by stubbing `speechSynthesis.speak` to count a blocked audio
+attempt; H-2 (OS proxy / WebRTC-over-TCP egress) is mitigated by adding
+`--no-proxy-server` to the strict launch allowlist alongside CSP,
+route/WebSocket abort, host-resolver rules and WebRTC UDP policy. Specs cover
+both; live TTS-audio and active proxy/WebRTC probing remains unverified.
 
 **Verification:** `NO_COLOR=1 make verify` green on the working tree (8/8 Lua
-muted-runtime specs, 460/460 helper checks, type check and health report).
+muted-runtime specs, 461/461 helper checks, type check and health report).
 
 ## Independent re-review release blockers F-A1 and F-A2 (fixed 2026-12-28)
 

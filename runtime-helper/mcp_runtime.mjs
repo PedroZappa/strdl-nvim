@@ -57,6 +57,7 @@ export const MUTED_LAUNCH_ARGS = Object.freeze([
   '--disable-features=WebMidi,WebHID,WebUSB,WebSerial,WebBluetooth,MediaCapture',
   '--host-resolver-rules=MAP * 0.0.0.0, EXCLUDE 127.0.0.1',
   '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+  '--no-proxy-server',
   '--js-flags=--max-old-space-size=256',
 ]);
 
@@ -134,7 +135,7 @@ const REQUEST_KEYS = Object.freeze(['version', 'method', 'token', 'generation', 
 const PARAMS_KEYS = Object.freeze(['source', 'max_events', 'max_ms']);
 
 /** Pure page init script: no Node bridge; counts CSP violations and audio starts. */
-const MUTED_PAGE_INIT = `(() => {
+export const MUTED_PAGE_INIT = `(() => {
   window.__strdlBlockedEgress = 0;
   document.addEventListener('securitypolicyviolation', () => {
     window.__strdlBlockedEgress += 1;
@@ -145,6 +146,18 @@ const MUTED_PAGE_INIT = `(() => {
       window.__strdlBlockedEgress += 1;
       return Promise.reject(new Error('muted runtime: audio blocked'));
     };
+  }
+  // Strudel's speak() and direct TTS calls bypass AudioContext; stub the
+  // speech synthesis entrypoint so audio cannot start via TTS voices.
+  if (window.speechSynthesis) {
+    try {
+      Object.defineProperty(window.speechSynthesis, 'speak', {
+        value: function () {
+          window.__strdlBlockedEgress += 1;
+        },
+        configurable: true,
+      });
+    } catch {}
   }
 })();`;
 

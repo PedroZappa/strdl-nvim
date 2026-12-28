@@ -22,6 +22,7 @@ import {
   evaluateMuted,
   MUTED_CSP,
   MUTED_LAUNCH_ARGS,
+  MUTED_PAGE_INIT,
   hasNetworkSampleMap,
   hasPlaybackEntrypoint,
   killBrowser,
@@ -117,6 +118,7 @@ export default [
         '--force-webrtc-ip-handling-policy=disable_non_proxied_udp'));
       assert.ok(MUTED_LAUNCH_ARGS.includes(
         '--host-resolver-rules=MAP * 0.0.0.0, EXCLUDE 127.0.0.1'));
+      assert.ok(MUTED_LAUNCH_ARGS.includes('--no-proxy-server'));
       assert.ok(MUTED_CSP.includes("connect-src 'none'"));
       assert.ok(MUTED_CSP.includes("object-src 'none'"));
       assert.ok(MUTED_CSP.includes("base-uri 'none'"));
@@ -129,6 +131,22 @@ export default [
         '[::1]:43999', '127.0.0.1:0', '127.0.0.1:43999/path']) {
         assert.throws(() => validateEndpoint(bad), `rejects ${bad}`);
       }
+    },
+  },
+  {
+    name: 'page init stubs speech synthesis TTS audio',
+    fn() {
+      /** @type {{__strdlBlockedEgress: number, speechSynthesis: {speak: Callable}}} */
+      const win = { __strdlBlockedEgress: 0, speechSynthesis: { speak: () => {
+        throw new Error('real TTS called');
+      } } };
+      const context = vm.createContext({
+        window: win, document: { addEventListener: () => {} },
+      });
+      vm.runInContext(MUTED_PAGE_INIT, context);
+      assert.equal(win.__strdlBlockedEgress, 0);
+      win.speechSynthesis.speak('hello');
+      assert.equal(win.__strdlBlockedEgress, 1, 'TTS attempt counted as blocked audio');
     },
   },
   {
