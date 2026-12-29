@@ -5088,3 +5088,45 @@ the remaining release-precondition defects:
   structured health clean. Structured health reported the expected local
   parser-version query warning against the `3.0.2` pin; no dependency was
   installed by this change.
+
+## Offline reference provenance check (2026-12-29)
+
+- `lua/strdl/data/reference.json` currently holds 633 entries from the
+  vendored Strudel 1.3/1.4 REPL `live-docs.json`, plus curated visual-widget,
+  send-surface, mini-notation and LSP-sourced facts (ADR-0039). The historical
+  629/631 counts in archived records describe earlier refreshes.
+- `node scripts/build-reference.mjs` reproduced `lua/strdl/data/reference.json`
+  and `lua/strdl/data/widget-options.json` byte-for-byte with no working-tree
+  diff; 24 widget option sets were emitted. Provenance and consolidation with
+  `strudel-atlas` remain an operator decision (new ADR overriding ADR-0039).
+
+## Atlas-derived offline reference (2026-12-29, ADR-0086)
+
+- `node scripts/build-reference.mjs` now reads
+  `../strudel-atlas/generated/live-docs-normalized.json`,
+  `../strudel-atlas/generated/dataset.json`, `dataset.meta.json` and
+  `scripts/data/editor-runtime-facts.json`, producing 633 entries and 24 widget
+  option sets with byte-for-byte parity on core function prose (`fm`, `note`,
+  `s`, `transpose`), examples, params, tags and returns against the prior
+  vendored-docs generator.
+- `tests/helper/reference.test.mjs`, `tests/unit/reference_spec.lua` and
+  `tests/unit/sidebar_spec.lua` assert Atlas provenance, editor-owned runtime
+  facts and position-independent sidebar column lookup.
+- `NO_COLOR=1 make verify` passed 1228/1228 checks across 74 specs with 360
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean.
+
+## Reference cleanup and Atlas A-14/A-16 alignment (2026-12-29)
+
+- Atlas verified all 13 previously absent entities against `uzu/strudel` main
+  tree `e1928d26` and added `function.kabelsalat-s` (ADR-201); the local Atlas
+  dataset is now 985 entities / 45 sources, with `dataset_version` still
+  `0.2.0` pending a separate release decision.
+- Retired `scripts/data/lsp-api-facts.json` and
+  `runtime-helper/public/vendor/@strudel/reference/dist/live-docs.json` with
+  operator approval; `PROVENANCE.md` now records ADR-0086. Atlas's `S` fact is
+  not mirrored into the case-insensitive offline index to avoid an `s`/`S`
+  collision; LSP `1.9.4` hover remains authoritative.
+- `NO_COLOR=1 make verify` passed 1228/1228 checks across 74 specs with 360
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean.

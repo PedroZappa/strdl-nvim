@@ -6809,8 +6809,10 @@ test.run('i appends a chain call when a method has no example', function()
     end
   end
   test.ok(row ~= nil, 'a method without examples is listed')
+  row = assert(row, 'row is available')
+  local col = assert(lines[row]:find('wtattack', 1, true)) - 1
   vim.api.nvim_set_current_win(winid)
-  vim.api.nvim_win_set_cursor(winid, { row, 4 })
+  vim.api.nvim_win_set_cursor(winid, { row, col })
   for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(vim.api.nvim_win_get_buf(winid), 'n')) do
     if mapping.lhs == 'i' and type(mapping.callback) == 'function' then
       mapping.callback()
@@ -6818,7 +6820,7 @@ test.run('i appends a chain call when a method has no example', function()
     end
   end
   local inserted = vim.api.nvim_buf_get_lines(code_buf, 0, -1, false)
-  test.eq(inserted[1], 's("bd sd").wtenv(1)', 'a minimal chain call is appended')
+  test.eq(inserted[1], 's("bd sd").wtattack(1)', 'a minimal chain call is appended')
   test.eq(vim.api.nvim_get_current_win(), code, 'focus returns to the code window')
   sidebar.close()
   reference.setup({ path = fixture })

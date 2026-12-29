@@ -159,15 +159,15 @@ test.run('offline reference documents upstream draw visual methods', function()
   reference.setup({ path = fixture })
 end)
 
-test.run('offline reference documents LSP runtime and Hydra facts', function()
+test.run('offline reference documents editor-owned runtime and Hydra facts', function()
   reference.setup({})
   for _, name in ipairs({ 'initHydra', 'clearHydra', 'H', 'o0', 'o1', 'o2', 'o3' }) do
     local entry = reference.lookup(name)
     test.ok(entry ~= nil, name .. ' resolves offline')
     entry = assert(entry, 'entry is available')
     test.eq(entry.category, 'Hydra', name .. ' is in the Hydra category')
-    test.ok(entry.source:find('strudel-lsp-server@1.5.0 languageDatabase/hydra.js', 1, true) ~= nil,
-      name .. ' records LSP hydra provenance')
+    test.ok(entry.source:find('strdl/editor-runtime-fact', 1, true) ~= nil,
+      name .. ' records editor-owned runtime provenance')
     test.eq(reference.matches(entry, 'runtime-injected'), true,
       name .. ' is marked as runtime injected')
   end
@@ -176,8 +176,8 @@ test.run('offline reference documents LSP runtime and Hydra facts', function()
     test.ok(entry ~= nil, name .. ' resolves offline')
     entry = assert(entry, 'entry is available')
     test.eq(entry.category, 'Runtime', name .. ' is in the Runtime category')
-    test.ok(entry.source:find('strudel-lsp-server@1.5.0 languageDatabase/strudelRuntime.js',
-      1, true) ~= nil, name .. ' records LSP runtime provenance')
+    test.ok(entry.source:find('strdl/editor-runtime-fact', 1, true) ~= nil,
+      name .. ' records editor-owned runtime provenance')
     test.eq(reference.matches(entry, 'runtime-injected'), true,
       name .. ' is marked as runtime injected')
   end

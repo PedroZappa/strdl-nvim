@@ -87,3 +87,4 @@
 | [0083](0083-opt-in-muted-runtime-evaluation-endpoint.md) | Opt-in muted runtime evaluation endpoint for `strdl-mcp` | Accepted (2026-12-26) |
 | [0084](0084-upgrade-parser-pin-to-3.0.2.md) | Upgrade Tree-sitter parser pin to `tree-sitter-strudel@3.0.2` | Accepted (2026-12-28); supersedes 0067 parser pin |
 | [0085](0085-upgrade-lsp-pin-to-1.9.4.md) | Upgrade LSP pin to `strudel-lsp-server@1.9.4` | Accepted (2026-12-28); supersedes 0081 LSP pin |
+| [0086](0086-atlas-canonical-offline-reference.md) | Canonical offline reference from `strudel-atlas` | Accepted (2026-12-29); supersedes 0039 vendored prose clause |

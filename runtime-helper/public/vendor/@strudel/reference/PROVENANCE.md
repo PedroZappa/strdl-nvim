@@ -1,6 +1,7 @@
-# Provenance of `dist/live-docs.json`
+# Provenance of vendored `@strudel/reference` assets
 
-`dist/live-docs.json` is the 624-entry Strudel function-documentation dataset
+The retired `dist/live-docs.json` was the 624-entry Strudel function
+documentation dataset
 embedded in the live REPL page at `https://strudel.cc/` (the `Repl`
 astro-island's `props.docs` object, devalue-decoded verbatim into a JSON
 array). It was fetched
@@ -18,7 +19,9 @@ Upstream: `https://codeberg.org/uzu/strudel` (AGPL-3.0-or-later; see
 `LICENSE`). Strudel is the copyright holder of the generated documentation.
 
 `dist/index.mjs` remains the source described by ADR-0039 for the original
-offline dataset. `dist/live-docs.json` is the current docs source used by
-`scripts/build-reference.mjs` for the v2 generated dataset, which adds tags,
-argument types, return types, and all examples. Regeneration is opt-in via
-`node scripts/build-reference.mjs`; nothing fetches this file at runtime.
+offline dataset. The former `dist/live-docs.json` snapshot was retired on
+2026-12-29 under ADR-0086: normalized upstream prose and mini-notation operator
+records now come from `strudel-atlas/generated/live-docs-normalized.json` and
+`strudel-atlas/generated/dataset.json`, so Atlas owns HTML normalization and no
+second copy of the REPL docs is vendored here. Regeneration is opt-in via
+`node scripts/build-reference.mjs`; nothing fetches external data at runtime.

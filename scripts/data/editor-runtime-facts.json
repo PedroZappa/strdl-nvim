@@ -1,5 +1,205 @@
 [
   {
+    "name": "initHydra",
+    "longname": "initHydra",
+    "description": "Initialises Hydra inside a Strudel buffer. Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated. This fact does not claim that Hydra is running.",
+    "params": [
+      {
+        "name": "options",
+        "type": "object",
+        "description": "Pinned option keys include detectAudio, feedStrudel, src, contextType, pixelRatio and pixelated."
+      },
+      {
+        "name": "options.detectAudio",
+        "type": "boolean",
+        "description": "Enable Hydra audio capture; default false."
+      },
+      {
+        "name": "options.feedStrudel",
+        "type": "boolean",
+        "description": "Feed the Strudel draw canvas into Hydra; default false."
+      },
+      {
+        "name": "options.src",
+        "type": "string",
+        "description": "Hydra synth module URL; default https://unpkg.com/hydra-synth."
+      },
+      {
+        "name": "options.contextType",
+        "type": "string",
+        "description": "Canvas context type, webgl or 2d; default webgl."
+      },
+      {
+        "name": "options.pixelRatio",
+        "type": "number",
+        "description": "Canvas pixel ratio; default 1."
+      },
+      {
+        "name": "options.pixelated",
+        "type": "boolean",
+        "description": "Disable canvas smoothing; default true."
+      }
+    ],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "hydra",
+      "editor-runtime-fact"
+    ],
+    "returns": [],
+    "source": "strdl/editor-runtime-fact (@strudel/hydra@1.2.6 hydra.mjs:7)",
+    "category": "Hydra"
+  },
+  {
+    "name": "clearHydra",
+    "longname": "clearHydra",
+    "description": "Tears down the current Hydra instance and restores Strudel globals such as `shape`.",
+    "params": [],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "hydra",
+      "editor-runtime-fact"
+    ],
+    "returns": [],
+    "source": "strdl/editor-runtime-fact (@strudel/hydra@1.2.6 hydra.mjs:38)",
+    "category": "Hydra"
+  },
+  {
+    "name": "H",
+    "longname": "H",
+    "description": "Bridge from a Strudel pattern into Hydra. `H(pattern)` accepts a Strudel-pattern argument; the language server does not evaluate it.",
+    "params": [
+      {
+        "name": "pattern",
+        "type": "Pattern",
+        "description": "Strudel-pattern argument."
+      }
+    ],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "hydra",
+      "editor-runtime-fact"
+    ],
+    "returns": [],
+    "source": "strdl/editor-runtime-fact (@strudel/hydra@1.2.6 hydra.mjs:49)",
+    "category": "Hydra"
+  },
+  {
+    "name": "o0",
+    "longname": "o0",
+    "description": "Hydra output source. `o0` is the default target of `.out()`.",
+    "params": [],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "hydra",
+      "editor-runtime-fact"
+    ],
+    "returns": [],
+    "source": "strdl/editor-runtime-fact (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)",
+    "category": "Hydra"
+  },
+  {
+    "name": "o1",
+    "longname": "o1",
+    "description": "Hydra output source.",
+    "params": [],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "hydra",
+      "editor-runtime-fact"
+    ],
+    "returns": [],
+    "source": "strdl/editor-runtime-fact (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)",
+    "category": "Hydra"
+  },
+  {
+    "name": "o2",
+    "longname": "o2",
+    "description": "Hydra output source.",
+    "params": [],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "hydra",
+      "editor-runtime-fact"
+    ],
+    "returns": [],
+    "source": "strdl/editor-runtime-fact (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)",
+    "category": "Hydra"
+  },
+  {
+    "name": "o3",
+    "longname": "o3",
+    "description": "Hydra output source.",
+    "params": [],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "hydra",
+      "editor-runtime-fact"
+    ],
+    "returns": [],
+    "source": "strdl/editor-runtime-fact (hydra-synth@1.4.0 src/hydra-synth.js:360; src/eval-sandbox.js:16)",
+    "category": "Hydra"
+  },
+  {
+    "name": "setCps",
+    "longname": "setCps",
+    "description": "Sets the global tempo of a Strudel REPL session. Injected into the evaluation scope at runtime; this fact does not claim that the REPL is running.",
+    "params": [
+      {
+        "name": "cps",
+        "type": "number | Pattern",
+        "description": "cps: number | Pattern"
+      }
+    ],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "time",
+      "editor-runtime-fact"
+    ],
+    "returns": [],
+    "source": "strdl/editor-runtime-fact (@strudel/repl@1.3.0 dist/index.js evalScope)",
+    "category": "Runtime"
+  },
+  {
+    "name": "s_polymeter",
+    "longname": "s_polymeter",
+    "description": "Polyrhythmic layering helper exported by the Strudel REPL bundle. The bundle aliases the `polymeter` Pattern method to this name.",
+    "params": [
+      {
+        "name": "...patterns",
+        "type": "Pattern[]",
+        "description": "...patterns: Pattern[]"
+      }
+    ],
+    "examples": [],
+    "synonyms": [],
+    "tags": [
+      "runtime-injected",
+      "pattern",
+      "editor-runtime-fact"
+    ],
+    "returns": [
+      "Pattern"
+    ],
+    "source": "strdl/editor-runtime-fact (@strudel/web@1.3.0 dist/index.mjs:2496)",
+    "category": "Runtime"
+  },
+  {
     "name": "accelerate",
     "longname": "accelerate",
     "description": "A pattern of numbers that speed up (or slow down) samples while they play. Currently only supported by osc / superdirt.",
@@ -15,10 +215,10 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -37,10 +237,10 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -51,10 +251,10 @@
     "examples": [],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/worklets.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/worklets.mjs)",
     "category": "Runtime"
   },
   {
@@ -67,10 +267,10 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/pattern.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/pattern.mjs)",
     "category": "Pattern"
   },
   {
@@ -97,12 +297,12 @@
     "examples": [],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [
       "number"
     ],
-    "source": "strudel-lsp-server@1.7.0/dough.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/dough.mjs)",
     "category": "Signal"
   },
   {
@@ -124,10 +324,10 @@
       "dt"
     ],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -146,10 +346,10 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -168,10 +368,10 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -190,10 +390,10 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -212,10 +412,10 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -236,10 +436,10 @@
       "oct"
     ],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -258,10 +458,10 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/controls.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/controls.mjs)",
     "category": "Controls"
   },
   {
@@ -272,10 +472,10 @@
     "examples": [],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [],
-    "source": "strudel-lsp-server@1.7.0/dough.mjs",
+    "source": "strdl/editor-runtime-fact (upstream/dough.mjs)",
     "category": "Controls"
   },
   {
@@ -310,15 +510,15 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact",
       "external_io",
       "visualization",
-      "plugin"
+      "plugin",
+      "editor-runtime-fact"
     ],
     "returns": [
       "Pattern"
     ],
-    "source": "strudel-lsp-server@1.7.0/codemirror/slider.mjs (strdl/ ADR-0070)",
+    "source": "strdl/editor-runtime-fact (upstream/codemirror/slider.mjs (strdl/ ADR-0070))",
     "category": "Controls"
   },
   {
@@ -338,12 +538,12 @@
     ],
     "synonyms": [],
     "tags": [
-      "lsp-api-fact"
+      "editor-runtime-fact"
     ],
     "returns": [
       "Pattern"
     ],
-    "source": "strudel-lsp-server@1.7.0/generated.js (cat)",
+    "source": "strdl/editor-runtime-fact (upstream/generated.js (cat))",
     "category": "Pattern"
   }
 ]

@@ -50,7 +50,7 @@ export default [
     async fn() {
       const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
       assert.equal(data.version, 2, 'versioned dataset');
-      assert.ok(data.source.includes('strudel.cc live REPL docs'), 'source is recorded');
+      assert.ok(data.source.includes('strudel-atlas'), 'Atlas provenance is recorded');
       assert.equal(data.license, 'AGPL-3.0-or-later', 'license is recorded');
       assert.ok(typeof data.transformation === 'string' && data.transformation.length > 0,
         'transformation is documented');
@@ -208,22 +208,26 @@ export default [
     },
   },
   {
-    name: 'generated reference includes refreshed 1.3/1.4 prose and API facts',
+    name: 'generated reference includes Atlas prose and editor-owned runtime facts',
     async fn() {
       const data = /** @type {ReferenceData} */ (JSON.parse(await readFile(DATA, 'utf8')));
-      assert.ok(data.source.includes('2026-12-22'), 'refreshed docs source is recorded');
-      assert.ok(data.transformation.includes('strudel-lsp-server@1.7.0'),
-        'LSP 1.7.0 fact provenance is recorded');
+      assert.ok(data.transformation.includes('generated/live-docs-normalized.json'),
+        'Atlas normalized prose provenance is recorded');
+      assert.ok(data.transformation.includes('ADR-0086'), 'ADR-0086 is referenced');
       for (const name of ['amp', 'squiz', 'unit', 'cpm', 'crossfade']) {
         const entry = data.entries.find((item) => item.name === name);
         assert.ok(entry, `${name} 1.3/1.4 API fact is present`);
-        assert.ok(entry.source.startsWith('strudel-lsp-server@1.7.0/'),
-          `${name} records upstream LSP provenance`);
-        assert.ok(entry.tags.includes('lsp-api-fact'), `${name} is tagged as an LSP fact`);
+        assert.ok(entry.source.startsWith('strdl/editor-runtime-fact'),
+          `${name} records editor-owned runtime provenance`);
+        assert.ok(entry.tags.includes('editor-runtime-fact'),
+          `${name} is tagged as an editor runtime fact`);
       }
       const ftranspose = data.entries.find((entry) => entry.name === 'ftranspose');
       assert.ok(ftranspose && ftranspose.source.includes('xen/'),
         'current xen.mjs prose is included');
+      const mini = data.entries.find((entry) => entry.name === 'mini_euclid');
+      assert.ok(mini && mini.source.startsWith('strudel-atlas/operator.mini.'),
+        'mini-notation operator prose comes from Atlas');
     },
   },
   {
@@ -238,14 +242,14 @@ export default [
         ['value', 'min', 'max', 'step'], 'slider parameters are documented');
       assert.ok(slider.description.includes('extmark'),
         'slider describes the strdl.nvim live control contract');
-      assert.ok(slider.source.startsWith('strudel-lsp-server@1.7.0/'),
-        'slider records upstream LSP provenance');
+      assert.ok(slider.source.startsWith('strdl/editor-runtime-fact'),
+        'slider records editor-owned runtime provenance');
       const cat = data.entries.find((entry) => entry.name === 'cat');
       assert.ok(cat, 'cat has a reference entry');
       assert.ok(cat.examples.some((example) => example.includes('cat("e5"')),
         'cat keeps the documented example');
-      assert.ok(cat.source.startsWith('strudel-lsp-server@1.7.0/'),
-        'cat records upstream LSP provenance');
+      assert.ok(cat.source.startsWith('strdl/editor-runtime-fact'),
+        'cat records editor-owned runtime provenance');
     },
   },
   {

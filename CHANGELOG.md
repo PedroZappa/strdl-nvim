@@ -5,6 +5,17 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- Offline reference data now derives upstream prose and mini-notation operator
+  records from `strudel-atlas` canonical exports
+  (`generated/live-docs-normalized.json` and `generated/dataset.json`) under
+  ADR-0086, removing the second HTML
+  normalizer, vendored live-docs reader, copied LSP fact entries and duplicated
+  mini-notation rows from `scripts/build-reference.mjs`. Editor-owned visual
+  widget, send-surface and runtime facts remain in `strdl.nvim`; no MCP binary
+  or network access is required at runtime.
+
 ### Fixed
 
 - `strdl.editor.editing.mini_spans` now derives mini-notation spans from the
