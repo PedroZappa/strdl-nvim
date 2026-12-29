@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Last recorded gate (2026-12-28):** `NO_COLOR=1 make verify` passed 1217/1217
+**Last recorded gate (2026-12-29):** `NO_COLOR=1 make verify` passed 1227/1227
 checks across 74 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict
 JS types, 80-column Markdown, whitespace, structured health) after the ADR-0084
 parser pin; helper runtime pins are in
@@ -5046,7 +5046,9 @@ the remaining release-precondition defects:
   now combines `writer.start()` (autocmds, 15-second heartbeat and
   `VimLeavePre` cleanup) with an immediate `writer.write_now()` and the actual
   snapshot cursor values, preserving the live-snapshot fix from `main` and the
-  cursor-precision fix from `dev`.
+  cursor-precision fix from `dev`. Both structural specs pass, and
+  `NO_COLOR=1 make verify` passed 1227/1227 checks across 74 specs on the
+  reconciled tree.
 
 ## LSP 1.9.4 pin upgrade (2026-12-28, ADR-0085)
 

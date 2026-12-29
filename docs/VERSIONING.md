@@ -49,6 +49,14 @@ short-lived branches based on `dev`. `dev` always passes `NO_COLOR=1 make
 verify`; it is never tagged and is never pushed to `main` except at a release.
 `main` is release-only: its HEAD always equals the latest published tag.
 
+**Current-state note (2026-12-29):** Release preparation `e53566f` (LSP/parser
+pins) and probe fix `302e5ea` landed on `main` after `v1.8.0`, so `main` and
+`dev` diverged 2/2. Both `main` commits were merged back into `dev` at
+`bcabe5c` together with the R-138/R-140 closures, and `main` was then
+fast-forwarded to that merge commit. Both branches now point at the same
+unreleased integration commit; `main` returns to matching the latest published
+tag when the next release is cut from this line.
+
 To cut a release:
 
 1. Every item assigned to that release is `Done` in

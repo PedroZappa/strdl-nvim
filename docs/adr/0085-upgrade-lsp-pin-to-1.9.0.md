@@ -69,9 +69,9 @@ gate never install or download a server (ADR-0023).
 - **Keep `1.8.0` and the exact-token filter** — rejected: leaves server-side
   parsing on `2.2.1` and permanently hides real `syntax-error` diagnostics on
   valid `3.0.2` forms.
-- **Narrow the filter to other server gaps** — rejected: no remaining exact-token
-  `syntax-error` false positive is established for `1.9.4`; an identity
-  pass-through avoids silently hiding genuine errors.
+- **Narrow the filter to other server gaps** — rejected: no remaining
+  exact-token `syntax-error` false positive is established for `1.9.4`; an
+  identity pass-through avoids silently hiding genuine errors.
 - **Remove `M.filter_diagnostics` and its handler entirely** — rejected for this
   change: the handler wiring and exported function are stable surfaces used by
   tests and consumers; removing them is an unnecessary API change.

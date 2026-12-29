@@ -117,17 +117,6 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
     `strudel-mcp` `RUNTIME_A1_THREAT_MODEL.md` with name and date, choose the
     release grouping, and authorize the tag.
 
-#### R-141 — Reconcile the branch flow (P1, Proposed)
-
-- **Problem:** `main` has 14 commits that `dev` lacks, and `dev` has none that
-  `main` lacks. `docs/VERSIONING.md` describes a `dev` → `main` flow.
-- **Outcome:** A documented branch flow that matches the git history.
-- **Exit criteria:**
-  - [ ] **Operator:** Choose between fast-forwarding `dev` to `main` and
-    changing the documented flow. Each Git command needs its own approval;
-    none has been run.
-  - [ ] **Agent:** Update `docs/VERSIONING.md` to the chosen flow.
-
 #### R-142 — Measure live-coding responsiveness (P1, Proposed)
 
 - **Problem:** The docs reviewed contain no p50/p95/p99 record for evaluation,
@@ -204,6 +193,8 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 
 ## Completed records
 
+- R-141 — Reconcile the branch flow (Done 2026-12-29):
+  [`ROADMAP-2026-12-29-r141.md`](archive/ROADMAP-2026-12-29-r141.md).
 - R-140 — Verify the live context writer (ADR-0082) (Done 2026-12-28):
   [`ROADMAP-2026-12-28-r140.md`](archive/ROADMAP-2026-12-28-r140.md).
 - R-138 — Reconcile R-137 status (Done 2026-12-28):

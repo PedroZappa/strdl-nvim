@@ -111,6 +111,7 @@ deterministic gate never install or download a parser (ADR-0023).
 - Structured health on this machine reports an expected WARN for the installed
   `2.2.1` parser versus the `3.0.2` pin and a query-compile ERROR for the
   new `@operator` tokens against that older parser. The opt-in
-  `make parser-install` and `STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh`
+  `make parser-install` and
+  `STRDL_ABI_CHECK=1 sh tests/integration/abi_check.sh`
   checks remain to be run once `tree-sitter-strudel@3.0.2` is published to npm
   and bootstrapped; no parser was installed or downloaded by this change.
