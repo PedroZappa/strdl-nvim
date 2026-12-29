@@ -116,8 +116,9 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 - **Outcome:** A decision on a minimal entrypoint, which would reduce the
   attack surface. It changes the helper runtime, so it needs an ADR first.
 - **Exit criteria:**
-  - [ ] **Agent:** Write the options and trade-offs as an ADR draft.
-  - [ ] **Operator:** Approve or decline.
+  - [x] **Agent:** Wrote the options and trade-offs in
+    [ADR-0087 draft](adr/0087-minimal-muted-entrypoint.md) (Proposed).
+  - [ ] **Operator:** Approve or decline ADR-0087.
 
 #### R-146 — Server release pin coordination (P2, Proposed)
 
