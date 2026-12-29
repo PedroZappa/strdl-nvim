@@ -5,6 +5,11 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-29
+
+Candidate prepared on `main`; annotated tag and publication pending operator
+authorization.
+
 ### Changed
 
 - Offline reference data now derives upstream prose and mini-notation operator

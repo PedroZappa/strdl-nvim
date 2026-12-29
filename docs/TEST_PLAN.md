@@ -5151,3 +5151,18 @@ the remaining release-precondition defects:
 - `NO_COLOR=1 make verify` passed 1229/1229 checks across 74 specs with 360
   documented files, strict JS types, 80-column Markdown, whitespace and
   structured health clean.
+
+## v1.9.0 candidate preparation (2026-12-29, R-139)
+
+- Operator chose `v1.9.0` minor under `docs/VERSIONING.md`; `CHANGELOG.md`
+  `[1.9.0]` section, `docs/RELEASE.md`, `doc/strdl.txt` and `docs/VERSIONING.md`
+  candidate rows are aligned with published `v1.8.0`.
+- Residual-risk acceptance for ADR-0083 is signed by Zedro on 2026-12-28 in
+  `strudel-mcp/docs/development/RUNTIME_A1_THREAT_MODEL.md`;
+  `make mcp-runtime-manual` recorded 5/5 operator verdicts (R001–R005) and the
+  independent security
+  re-review found no High/Critical issue.
+- `NO_COLOR=1 make verify` passed 1229/1229 checks across 74 specs with 360
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean. Annotated tag authorization and required CI run on
+  the candidate commit remain operator-gated.

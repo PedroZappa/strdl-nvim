@@ -115,9 +115,13 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
     (R001–R005) in `tests/fixtures/mcp-runtime-manual/results/`.
   - [x] **Operator:** Independent security re-review commissioned and
     completed 2026-12-28; no High/Critical issue, F-A1/F-A2 fixed.
-  - [ ] **Operator:** Record explicit residual-risk acceptance in
-    `strudel-mcp` `RUNTIME_A1_THREAT_MODEL.md` with name and date, choose the
-    release grouping, and authorize the tag.
+  - [x] **Operator:** Residual-risk acceptance was recorded by Zedro on
+    2026-12-28 in `strudel-mcp/docs/development/RUNTIME_A1_THREAT_MODEL.md`.
+  - [x] **Operator:** Chose `v1.9.0` minor as the release grouping under
+    `docs/VERSIONING.md` on 2026-12-29; CHANGELOG `[1.9.0]`, RELEASE.md and
+    VERSIONING.md candidate entries prepared.
+  - [ ] **Operator:** Authorize the annotated `v1.9.0` tag and required CI
+    gate on the candidate commit (each Git command needs its own approval).
 
 #### R-142 — Measure live-coding responsiveness (P1, Proposed)
 

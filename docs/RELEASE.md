@@ -1,13 +1,17 @@
 # Release notes and checklist — `strdl.nvim`
 
-**Status:** `v1.7.0` is the current published release (2026-12-23, `5ea3d45`;
-required CI run `51343236625` passed all four required jobs after reruns of
-cancelled macOS runner jobs, advisory skipped). `v1.8.0` is prepared on `dev`
-(2026-12-25) for merge to `main`, tagging and publication. `v1.6.0` was the
-preceding published release (2026-12-22, `bdbfc2b`; required CI run
-`51065263788` passed all four required jobs). This is the sole authority for
-current release status and compatibility pins; earlier release records below
-are historical.
+**Status:** `v1.8.0` is the current published release (2026-12-26, `0844381`).
+`v1.9.0` is prepared on `main` (2026-12-29) for operator tag authorization;
+it carries the opt-in ADR-0082 context writer and ADR-0083 muted runtime
+endpoint, the `strudel-lsp-server@1.9.4` / `tree-sitter-strudel@3.0.2` pins
+(ADR-0084/0085), the Atlas-derived offline reference (ADR-0086), and the
+R-137/R-138/R-140/R-141/R-144/R-145 closures. R-139's residual-risk
+acceptance is signed in `strudel-mcp/docs/development/
+RUNTIME_A1_THREAT_MODEL.md`; release grouping and tag authorization
+remain operator-gated. `v1.7.0` was the
+preceding published release (2026-12-23, `5ea3d45`; required CI run
+`51343236625`). This is the sole authority for current release status and
+compatibility pins; earlier release records below are historical.
 `v1.5.1` was the preceding patch release (LSP pin refresh), tagged on
 2026-12-21; its gate evidence is recorded below.
 `v1.5.0` was tagged
