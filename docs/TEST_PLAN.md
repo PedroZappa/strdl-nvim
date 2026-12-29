@@ -5169,3 +5169,22 @@ the remaining release-precondition defects:
   documented files, strict JS types, 80-column Markdown, whitespace and
   structured health clean. Annotated tag authorization and required CI run on
   the candidate commit remain operator-gated.
+
+## R-142 latency baseline harness (2026-12-29)
+
+- Added the opt-in `make perf-latency` harness (`tests/advisory/perf.lua`
+  extended with auto-eval percentiles and `scripts/latency-baseline.mjs` for
+  the ADR-0083 muted endpoint). It lives outside `tests/run.sh`, `make check`,
+  `make verify` and CI, and sets no performance budget.
+- Measured on this machine (Linux 7.3.9-arch1-1 x64,
+  12th Gen Intel Core i9-12900KF, Neovim 0.13.0, Node v26.15.1),
+  `composition_corpus_v1`, seed 20261129, 120 evaluation and auto-eval samples
+  against the fake runtime: evaluation p50=0.032 ms, p95=0.065 ms, p99=0.095 ms;
+  auto-eval p50=0.051 ms, p95=0.078 ms, p99=0.092 ms. Budget overruns: 0.
+- The muted-endpoint probe could not complete in this sandbox: the Chromium
+  listener started but `evaluate_muted` responses did not arrive within the
+  harness timeouts (10 s request, 30 s start, 10 s close), so no muted
+  p50/p95/p99 is recorded here. This is an environment limitation, not a
+  regression; the operator should run `make perf-latency` on the target machine
+  before any
+  threshold is proposed or approved.

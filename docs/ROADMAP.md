@@ -92,7 +92,7 @@ Opened 2026-12-28 from a cross-project status review of the Strudel
 ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 `v1.8.0` follow-ups are Done and listed under Completed records.
 
-#### R-142 — Measure live-coding responsiveness (P1, Proposed)
+#### R-142 — Measure live-coding responsiveness (P1, In progress)
 
 - **Problem:** The docs reviewed contain no p50/p95/p99 record for evaluation,
   auto-evaluation or the muted endpoint. Latency appears only in ADRs and
@@ -100,12 +100,13 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 - **Outcome:** A reproducible local baseline, measured before any budget is set
   (per `AGENTS.md` §12.6).
 - **Exit criteria:**
-  - [ ] **Agent:** Define a harness outside `check`, `verify` and CI. Record
-    workloads and hardware.
-  - [ ] **Agent:** Record p50/p95/p99 in the evidence owner, which is
-    `docs/TEST_PLAN.md` by default.
-  - [ ] **Operator:** Run the harness on the target machine. Approve any
-    threshold before it gates anything.
+  - [x] **Agent:** Defined `make perf-latency` outside `check`, `verify` and
+    CI; recorded workloads, hardware and fake-runtime eval/auto-eval
+    p50/p95/p99 in `docs/TEST_PLAN.md`.
+  - [ ] **Agent:** Record muted-endpoint p50/p95/p99 once the opt-in probe
+    completes on a machine where the muted Chromium listener responds.
+  - [ ] **Operator:** Run `make perf-latency` on the target machine. Approve any
+    threshold before it gates anything (no budget is set today).
 
 #### R-143 — Decide on a minimal muted entrypoint (P2, Blocked)
 

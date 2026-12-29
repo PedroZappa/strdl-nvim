@@ -229,7 +229,9 @@ vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, COMPOSITIONS)
 
 local pending_eval_start = nil
 local record_eval_sample = false
+local record_auto_eval_sample = false
 local eval_samples = {}
+local auto_eval_samples = {}
 local eval_errors = {}
 local pre_autocmd = vim.api.nvim_create_autocmd('User', {
   pattern = 'StrdlEvalPre',
@@ -243,7 +245,9 @@ local post_autocmd = vim.api.nvim_create_autocmd('User', {
     if pending_eval_start == nil then
       return
     end
-    if record_eval_sample then
+    if record_auto_eval_sample then
+      auto_eval_samples[#auto_eval_samples + 1] = (now_ns() - pending_eval_start) / 1000000
+    elseif record_eval_sample then
       eval_samples[#eval_samples + 1] = (now_ns() - pending_eval_start) / 1000000
     end
     pending_eval_start = nil
@@ -323,6 +327,28 @@ local function run_eval(index)
   end)
   if err then
     eval_errors[#eval_errors + 1] = tostring(err.code or err.message or 'eval_failed') .. ':' .. index
+  end
+end
+
+--- Run one whole-buffer auto-eval and capture any reported error.
+--
+-- Uses the same scratch buffer as `run_eval` with `auto_eval = true`, R-142's
+-- second Lua-side workload. Errors are appended to module-local `eval_errors`.
+---@param index number Sample index used in error identifiers.
+---@private
+---@return nil Nothing; the function acts through side effects.
+local function run_auto_eval(index)
+  local err
+  eval_module.eval({
+    bufnr = bufnr,
+    scope = 'buffer',
+    autostart = false,
+    auto_eval = true,
+  }, function(e)
+    err = e
+  end)
+  if err then
+    eval_errors[#eval_errors + 1] = 'auto_eval_failed:' .. index
   end
 end
 
@@ -410,6 +436,15 @@ local function finish(tick_count, elapsed_ms)
     .. ' eval_samples=' .. #eval_samples .. ' frame_samples=' .. #frame_samples)
   print(string.format('PERF eval Pre->Post ms median=%.3f p95=%.3f budget=%.1f overruns=%d',
     eval_median, eval_p95, eval_budget, count_over(eval_samples, eval_budget)))
+  if #auto_eval_samples > 0 then
+    local auto_sorted = { unpack(auto_eval_samples) }
+    table.sort(auto_sorted)
+    print(string.format(
+      'PERF R-142 percentiles ms eval p50=%.3f p95=%.3f p99=%.3f auto_eval p50=%.3f p95=%.3f p99=%.3f',
+      percentile(eval_samples, 0.5), eval_p95, percentile(eval_samples, 0.99),
+      percentile(auto_sorted, 0.5), percentile(auto_sorted, 0.95),
+      percentile(auto_sorted, 0.99)))
+  end
   print(string.format('PERF frame handle ms median=%.3f p95=%.3f budget=%.1f overruns=%d rejected=%d',
     frame_median, frame_p95, frame_budget, count_over(frame_samples, frame_budget), frame_total - rendered))
   print(string.format('PERF frame throughput fps=%.1f samples=%d elapsed_ms=%.1f',
@@ -456,16 +491,22 @@ perf.reset()
 record_eval_sample = true
 record_frame_sample = true
 eval_samples = {}
+auto_eval_samples = {}
 frame_samples = {}
 eval_errors = {}
 rendered_before = render_calls
 
 run_chunks(eval_total, 10, run_eval, function()
-  run_chunks(frame_total, 250, queue_frame, function()
-    local elapsed_ms = (now_ns() - work_started) / 1000000
-    tick_timer:stop()
-    tick_timer:close()
-    finish(tick_count, elapsed_ms)
+  record_eval_sample = false
+  record_auto_eval_sample = true
+  run_chunks(eval_total, 10, run_auto_eval, function()
+    record_auto_eval_sample = false
+    run_chunks(frame_total, 250, queue_frame, function()
+      local elapsed_ms = (now_ns() - work_started) / 1000000
+      tick_timer:stop()
+      tick_timer:close()
+      finish(tick_count, elapsed_ms)
+    end)
   end)
 end)
 

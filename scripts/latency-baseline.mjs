@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+/**
+ * Opt-in p50/p95/p99 baseline for the ADR-0083 muted evaluation endpoint.
+ *
+ * Never part of `tests/run.sh`, `make check`, `make verify` or CI. Launches the
+ * dedicated muted Chromium listener on an ephemeral loopback port with a
+ * temporary `0600` grant, sends bounded `evaluate_muted` NDJSON requests, and
+ * prints latency percentiles plus hardware/workload context. Use
+ * `make perf-latency` for the full baseline including Lua-side evaluation and
+ * auto-evaluation. No threshold is set by this harness.
+ *
+ * @module scripts.latency-baseline
+ */
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { startListener } from '../runtime-helper/mcp_runtime.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SOURCE = 'note("bd hh [~ sd]").slow(2)';
+const ITERATIONS = Math.max(1, Number(process.env.STRDL_LATENCY_ITERATIONS || 5));
+const MAX_EVENTS = 20;
+const MAX_MS = 200;
+const ENDPOINT = process.env.STRDL_LATENCY_ENDPOINT || '127.0.0.1:43997';
+
+/**
+ * Compute an inclusive percentile from a sorted numeric sample.
+ *
+ * @param {number[]} sorted Non-empty ascending sample.
+ * @param {number} p Percentile in [0, 1].
+ * @returns {number} Nearest-rank percentile value.
+ */
+function percentile(sorted, p) {
+  const index = Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1);
+  return sorted[Math.max(0, index)];
+}
+
+/**
+ * Print a percentile summary for one named workload.
+ *
+ * @param {string} label Workload name.
+ * @param {number[]} samples Durations in milliseconds.
+ * @returns {void}
+ */
+function report(label, samples) {
+  const sorted = [...samples].sort((a, b) => a - b);
+  console.log(
+    `${label}: n=${sorted.length} p50=${percentile(sorted, 0.5).toFixed(2)}ms `
+    + `p95=${percentile(sorted, 0.95).toFixed(2)}ms `
+    + `p99=${percentile(sorted, 0.99).toFixed(2)}ms`,
+  );
+}
+
+/**
+ * Send one NDJSON line and await the matching response line.
+ *
+ * @param {import('node:net').Socket} socket Connected loopback socket.
+ * @param {object} request NDJSON request object.
+ * @returns {Promise<Record<string, any>>} Parsed response object.
+ */
+function roundtrip(socket, request) {
+  return new Promise((resolve, reject) => {
+    socket.setTimeout(10000, () => reject(new Error('muted_endpoint_request_timeout')));
+    let buffer = '';
+    /**
+     * Consume stream chunks until one NDJSON response line is complete.
+     *
+     * @param {Buffer} chunk - Incoming TCP chunk.
+     * @returns {void}
+     */
+    const onData = (chunk) => {
+      buffer += chunk.toString('utf8');
+      const newline = buffer.indexOf('\n');
+      if (newline < 0) return;
+      socket.off('data', onData);
+      try {
+        resolve(JSON.parse(buffer.slice(0, newline)));
+      } catch (error) {
+        reject(error);
+      }
+    };
+    socket.on('data', onData);
+    socket.once('error', reject);
+    socket.write(`${JSON.stringify(request)}\n`);
+  });
+}
+
+/**
+ * Run the opt-in muted endpoint latency baseline and close the listener.
+ *
+ * @returns {Promise<void>} Resolves after the baseline or cleanup completes.
+ */
+async function main() {
+  console.log(`hardware: ${os.platform()} ${os.arch()} cpu=${os.cpus()[0]?.model || 'unknown'} node=${process.version}`);
+  console.log(`muted workload: source=${JSON.stringify(SOURCE)} iterations=${ITERATIONS} max_events=${MAX_EVENTS} max_ms=${MAX_MS}`);
+  const grantDir = fs.mkdtempSync(path.join(os.tmpdir(), 'strdl-latency-'));
+  const grantFile = path.join(grantDir, 'grant.json');
+  const generation = 1;
+  const token = crypto.randomBytes(32).toString('hex');
+  const now = Date.now();
+  fs.writeFileSync(grantFile, JSON.stringify({
+    token,
+    generation,
+    expires_at_ms: now + 120000,
+    endpoint: ENDPOINT,
+  }), { mode: 0o600 });
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
+  let startTimer;
+  const listener = await Promise.race([
+    startListener({ endpoint: ENDPOINT, grantFile, generation }),
+    new Promise((_, reject) => {
+      startTimer = setTimeout(() => reject(new Error('muted_endpoint_start_timeout')), 30000);
+    }),
+  ]).finally(() => clearTimeout(startTimer));
+  const address = /** @type {import('node:net').AddressInfo} */ (listener.server.address());
+  const endpoint = `127.0.0.1:${address.port}`;
+  const samples = [];
+  try {
+    const socket = net.createConnection({ host: '127.0.0.1', port: address.port });
+    await Promise.race([
+      new Promise((resolve, reject) => {
+        socket.once('connect', resolve);
+        socket.once('error', reject);
+      }),
+      new Promise((_, reject) => setTimeout(
+        () => reject(new Error('muted_endpoint_connect_timeout')), 10000,
+      )),
+    ]);
+    for (let index = 0; index < ITERATIONS; index += 1) {
+      const started = performance.now();
+      const response = await roundtrip(socket, {
+        version: 'strdl/1',
+        method: 'evaluate_muted',
+        token,
+        generation,
+        params: { source: SOURCE, max_events: MAX_EVENTS, max_ms: MAX_MS },
+      });
+      samples.push(performance.now() - started);
+      if (response.error || response.result?.audible === true) {
+        throw new Error(`muted evaluation failed: ${JSON.stringify(response.error || response)}`);
+      }
+    }
+    socket.destroy();
+    report('muted endpoint evaluate_muted', samples);
+  } finally {
+    await Promise.race([
+      listener.close(),
+      new Promise((_, reject) => setTimeout(
+        () => reject(new Error('muted_endpoint_close_timeout')), 10000,
+      )),
+    ]).catch((error) => {
+      console.error(`teardown warning: ${error instanceof Error ? error.message : String(error)}`);
+    });
+    fs.rmSync(grantDir, { recursive: true, force: true });
+  }
+}
+
+main().catch((error) => {
+  console.error(`latency baseline failed: ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+});

@@ -41,7 +41,7 @@ _INFO    = [$(BLU)INFO$(D)]
 #                                  RULES                                       #
 #==============================================================================#
 
-.PHONY: help test test-layer syntax shell-check md-width-check check verify health perf-advisory perf-scale \
+.PHONY: help test test-layer syntax shell-check md-width-check check verify health perf-advisory perf-scale perf-latency \
 	dev-session dev-nvim dev-config visual-session visual-matrix \
 	visual-matrix-generate sidebar-session sidebar-manual external-io-manual \
 	hydra-visual-manual mcp-manual label-eval-manual completion-wizard completion-doc-wizard \
@@ -135,6 +135,13 @@ perf-advisory: ## Run local advisory timing measurement; never gates check or ve
 	@$(NVIM) --headless --noplugin -u tests/minimal_init.lua \
 		-c 'luafile tests/advisory/perf.lua' -c 'qa!'
 	@echo "$(YEL)* $(_SUCCESS) Advisory measurement completed$(D)"
+
+perf-latency: ## Opt-in p50/p95/p99 baseline (eval, auto-eval, muted endpoint); never gates
+	@echo "$(YEL)Running opt-in latency baseline (not a CI gate)...$(D)"
+	@$(NVIM) --headless --noplugin -u tests/minimal_init.lua \
+		-c 'luafile tests/advisory/perf.lua' -c 'qa!'
+	@node scripts/latency-baseline.mjs
+	@echo "$(YEL)* $(_SUCCESS) Latency baseline completed$(D)"
 
 perf-scale: ## Run scale-dependent advisory benchmarks; never gates check or verify
 	@echo "$(YEL)Running local scale benchmarks (not a CI gate)...$(D)"
