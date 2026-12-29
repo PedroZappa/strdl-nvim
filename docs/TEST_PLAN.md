@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Last recorded gate (2026-12-29):** `NO_COLOR=1 make verify` passed 1227/1227
+**Last recorded gate (2026-12-29):** `NO_COLOR=1 make verify` passed 1228/1228
 checks across 74 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict
 JS types, 80-column Markdown, whitespace, structured health) after the ADR-0084
 parser pin; helper runtime pins are in
@@ -5070,3 +5070,21 @@ the remaining release-precondition defects:
 - Structured health reports an expected WARN for the locally installed `1.8.0`
   server versus the `1.9.4` pin; no dependency was installed by this change.
   A real-server `1.9.4` smoke and local bootstrap refresh remain opt-in checks.
+
+## Tree-sitter mini-notation span ownership (2026-12-29)
+
+- `lua/strdl/editor/editing.lua`: `M.mini_spans` now walks `strdl.ts.root`
+  for `string` and `template_string` nodes carrying a `mini_pattern` field,
+  removing the second lexical quote scanner (`quoted_spans`) from the editing
+  helpers. `scan_line` remains only for bracket matching.
+- Regression specs in `tests/unit/editor_editing_spec.lua` using the shared
+  `tests/harness/cst_fake.lua` CST fake fail against the previous scanner
+  (single-quoted false positives, untagged template literals ignored, and an
+  off-by-one inner start column) and pass against the Tree-sitter-backed
+  implementation. `tests/unit/editor_advanced_spec.lua` and
+  `tests/unit/editor_providers_spec.lua` use the same deterministic seam.
+- `NO_COLOR=1 make verify` passed 1228/1228 checks across 74 specs with 360
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean. Structured health reported the expected local
+  parser-version query warning against the `3.0.2` pin; no dependency was
+  installed by this change.

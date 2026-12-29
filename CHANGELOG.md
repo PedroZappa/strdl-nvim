@@ -5,6 +5,16 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `strdl.editor.editing.mini_spans` now derives mini-notation spans from the
+  pinned `tree-sitter-strudel@3.0.2` CST (`string` and `template_string` nodes
+  with a `mini_pattern` field) instead of a second line-based quote scanner.
+  Single-quoted JavaScript strings and comment text no longer produce false
+  mini spans, untagged template literals are recognized, and reported columns
+  start at the inner mini text rather than the opening quote. The bracket
+  matcher keeps its separate comment/quote masking pass.
+
 ### Security
 
 - A1 implementation security audit fixes (ADR-0083): `revoke` now sends the

@@ -3,8 +3,8 @@
 -- Covers `strdl.editor.editing` mini-notation spans, step navigation, scope
 -- selection, per-buffer incremental selection opt-in, bracket matching and
 -- indentation, plus the guarantee that no mappings or query files are added.
--- Deterministic and local: `eval.node_range` is injected and no real LSP,
--- browser, network, or visible window is involved.
+-- Deterministic and local: `eval.node_range` and the Tree-sitter root are
+-- injected, and no real LSP, browser, network, or visible window is involved.
 ---@module 'tests.unit.editor_editing_spec'
 
 local root = os.getenv('STRDL_ROOT') or vim.fn.getcwd()
@@ -16,6 +16,7 @@ local config = require('strdl.config')
 local editor = require('strdl.editor')
 local editing = editor.editing
 local eval = require('strdl.eval')
+local cst = require('tests.harness.cst_fake')
 
 local buffers = {}
 local original_node_range = eval.node_range
@@ -40,37 +41,50 @@ editor.shutdown()
 
 test.run('editing helpers require the enabled engine', function()
   local bufnr = scratch({ 'note("c4 e4")' })
-  test.eq(pcall(editing.mini_spans, bufnr), false, 'disabled engine refuses editing helpers')
-  editor.setup({ enable = true })
-  test.eq(editing.is_enabled(), true, 'editing enabled with the engine')
-  test.eq(#editing.mini_spans(bufnr), 1, 'mini span detected once enabled')
+  cst.with_root({ cst.mini('string', 0, 6, 0, 12) }, function()
+    test.eq(pcall(editing.mini_spans, bufnr), false, 'disabled engine refuses editing helpers')
+    editor.setup({ enable = true })
+    test.eq(editing.is_enabled(), true, 'editing enabled with the engine')
+    test.eq(#editing.mini_spans(bufnr), 1, 'mini span detected once enabled')
+  end)
 end)
 
-test.run('mini spans respect quotes and nesting', function()
+test.run('mini spans respect grammar-recognized quotes and nesting', function()
   local bufnr = scratch({
     'note("c4 e4 [g4 b4] sd")',
-    "s('bd sd')",
+    's("bd sd")',
     'let bad = "unclosed',
+    'let url = \'http://example.com/s("fake")\'',
   })
-  local spans = editing.mini_spans(bufnr)
-  test.eq(#spans, 2, 'unclosed quote is ignored')
-  test.eq(spans[1].text, 'c4 e4 [g4 b4] sd', 'double-quoted mini string captured')
-  test.eq(spans[2].text, 'bd sd', 'single-quoted mini string captured')
-  vim.api.nvim_win_set_cursor(0, { 1, 8 })
-  local at = editing.mini_at_cursor(bufnr)
-  test.ok(at ~= nil, 'cursor inside mini string resolves a span')
-  at = assert(at, 'at is available')
-  test.eq(at.text, spans[1].text, 'resolved span matches')
+  cst.with_root({
+    cst.mini('string', 0, 6, 0, 22),
+    cst.mini('string', 1, 3, 1, 8),
+    cst.plain(),
+    cst.plain(),
+  }, function()
+    local spans = editing.mini_spans(bufnr)
+    test.eq(#spans, 2, 'only grammar-recognized mini strings are reported')
+    test.eq(spans[1].text, 'c4 e4 [g4 b4] sd', 'double-quoted mini string captured')
+    test.eq(spans[1].start_col, 6, 'inner text starts after the opening quote')
+    test.eq(spans[2].text, 'bd sd', 'second mini string captured')
+    vim.api.nvim_win_set_cursor(0, { 1, 8 })
+    local at = editing.mini_at_cursor(bufnr)
+    test.ok(at ~= nil, 'cursor inside mini string resolves a span')
+    at = assert(at, 'at is available')
+    test.eq(at.text, spans[1].text, 'resolved span matches')
+  end)
 end)
 
 test.run('mini step navigation handles nested brackets and wraps', function()
   local bufnr = scratch({ 'note("c4 e4 [g4 b4] sd")' })
   vim.api.nvim_win_set_cursor(0, { 1, 8 })
-  test.eq(editing.goto_mini_step(bufnr, 2), 2, 'second step selected')
-  local cursor = vim.api.nvim_win_get_cursor(0)
-  test.eq(cursor[2], 9, 'cursor moves to the second step')
-  test.eq(editing.goto_mini_step(bufnr, 4), 4, 'step after nested bracket selected')
-  test.eq(editing.goto_mini_step(bufnr, 5), 1, 'index wraps')
+  cst.with_root({ cst.mini('string', 0, 6, 0, 22) }, function()
+    test.eq(editing.goto_mini_step(bufnr, 2), 2, 'second step selected')
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    test.eq(cursor[2], 10, 'cursor moves to the second step inside the quotes')
+    test.eq(editing.goto_mini_step(bufnr, 4), 4, 'step after nested bracket selected')
+    test.eq(editing.goto_mini_step(bufnr, 5), 1, 'index wraps')
+  end)
 end)
 
 test.run('structural selection sets marks without mutating the buffer', function()
@@ -91,21 +105,25 @@ test.run('structural selection sets marks without mutating the buffer', function
   line = assert(line, 'line is available')
   test.eq(line.start_row, 1, 'line scope resolves current line')
   vim.api.nvim_win_set_cursor(0, { 2, 8 })
-  local mini = editing.select_scope(bufnr, 'auto')
-  mini = assert(mini, 'mini is available')
-  test.eq(mini.text, 'c4 e4', 'auto scope prefers the mini span')
+  cst.with_root({ cst.mini('string', 1, 6, 1, 11) }, function()
+    local mini = editing.select_scope(bufnr, 'auto')
+    mini = assert(mini, 'mini is available')
+    test.eq(mini.text, 'c4 e4', 'auto scope prefers the mini span')
+  end)
 end)
 
 test.run('incremental selection is opt-in per buffer', function()
   local bufnr = scratch({ 'note("c4 e4")' })
   vim.api.nvim_win_set_cursor(0, { 1, 8 })
-  vim.b[bufnr].strdl_incremental_selection = false
-  test.eq(editing.expand(bufnr), nil, 'no expansion without the buffer flag')
-  vim.b[bufnr].strdl_incremental_selection = true
-  local range = editing.expand(bufnr)
-  test.ok(range ~= nil, 'flag enables structural expansion')
-  range = assert(range, 'range is available')
-  test.eq(range.text, 'c4 e4', 'expansion resolves the mini span')
+  cst.with_root({ cst.mini('string', 0, 6, 0, 11) }, function()
+    vim.b[bufnr].strdl_incremental_selection = false
+    test.eq(editing.expand(bufnr), nil, 'no expansion without the buffer flag')
+    vim.b[bufnr].strdl_incremental_selection = true
+    local range = editing.expand(bufnr)
+    test.ok(range ~= nil, 'flag enables structural expansion')
+    range = assert(range, 'range is available')
+    test.eq(range.text, 'c4 e4', 'expansion resolves the mini span')
+  end)
 end)
 
 test.run('bracket matching skips quoted text and handles nesting', function()
@@ -143,9 +161,11 @@ test.run('mini spans and bracket matching ignore comments and URL strings', func
     '/* block ( with "mini" */',
     'note("bd [hh hh]") // trailing "c4"',
   })
-  local spans = editing.mini_spans(bufnr)
-  test.eq(#spans, 1, 'only the real mini string is reported')
-  test.eq(spans[1].text, 'bd [hh hh]', 'comment strings are excluded')
+  cst.with_root({ cst.mini('string', 3, 6, 3, 16) }, function()
+    local spans = editing.mini_spans(bufnr)
+    test.eq(#spans, 1, 'only the real mini string is reported')
+    test.eq(spans[1].text, 'bd [hh hh]', 'comment strings are excluded')
+  end)
 
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, true, {
     'note("c4") // )',
@@ -157,6 +177,30 @@ test.run('mini spans and bracket matching ignore comments and URL strings', func
   test.ok(match ~= nil, 'opening paren matched')
   match = assert(match, 'match is available')
   test.eq(match.row, 3, 'commented closing paren is ignored')
+end)
+
+test.run('mini spans use grammar-recognized double quotes and template literals', function()
+  local bufnr = scratch({
+    'let url = \'http://site/s("fake")\'',
+    's("bd sd")',
+    'stack(`c4 e4`, `bd [hh hh]`)',
+  })
+  cst.with_root({
+    cst.plain(),
+    cst.mini('string', 1, 3, 1, 8),
+    cst.mini('template_string', 2, 7, 2, 12),
+    cst.mini('template_string', 2, 16, 2, 26),
+  }, function()
+    local spans = editing.mini_spans(bufnr)
+    test.eq(#spans, 3, 'single-quoted strings are excluded and templates included')
+    test.eq(spans[1].text, 'bd sd', 'double-quoted mini string captured')
+    test.eq(spans[1].start_col, 3, 'inner text starts after the opening quote')
+    test.eq(spans[2].text, 'c4 e4', 'static template literal captured')
+    test.eq(spans[2].start_row, 2, 'template row recorded')
+    test.eq(spans[2].start_col, 7, 'template inner text starts after the backtick')
+    test.eq(spans[3].text, 'bd [hh hh]', 'second template literal captured')
+    test.eq(spans[3].end_col, 26, 'template inner text ends before the backtick')
+  end)
 end)
 
 eval.node_range = original_node_range

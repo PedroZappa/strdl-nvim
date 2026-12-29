@@ -2,15 +2,21 @@
 --
 -- Finds mini-notation spans, resolves evaluation scopes, moves between matching
 -- brackets and computes indentation. Opt-in via `config.editor.enable`; every
--- helper first requires the engine to be enabled and a valid buffer. Mini and
--- bracket scans skip quoted text and never rewrite buffer lines; only `indent`
--- changes a single line, keeping that edit small and undoable. These helpers
--- stay separate from the `strudel-lsp-server` contract.
+-- helper first requires the engine to be enabled and a valid buffer. Mini spans
+-- come from the pinned Tree-sitter grammar's `mini_pattern` nodes, while the
+-- bracket scan masks quoted text with its own line pass; none of these helpers
+-- rewrite buffer lines except `indent`, which changes a single line. These
+-- helpers stay separate from the `strudel-lsp-server` contract.
 ---@module 'strdl.editor.editing'
 
 local M = {}
 
 local eval = require('strdl.eval')
+local ts = require('strdl.ts')
+
+local MAX_TREE_DEPTH = 64
+local MAX_NODE_CHILDREN = 1024
+local MINI_STRING_TYPES = { string = true, template_string = true }
 
 local enabled = false
 
@@ -126,38 +132,136 @@ local function scan_line(line, in_block)
   return table.concat(chars), spans, in_block
 end
 
---- Find quoted spans on a single line, ignoring comment regions.
----@param line string The line to scan.
----@return table[] Spans with `start_col`, `end_col` and inner `text`.
+--- Read a Tree-sitter node's type without letting a malformed node abort.
+---@param node table|userdata Tree-sitter node.
+---@return string|nil Node type, or nil when unavailable.
 ---@private
-local function quoted_spans(line)
-  local _, spans = scan_line(line, false)
-  return spans
+local function node_type(node)
+  if type(node) ~= 'table' and type(node) ~= 'userdata' then
+    return nil
+  end
+  local ok, value = pcall(function() return node:type() end)
+  return ok and type(value) == 'string' and value or nil
+end
+
+--- Read a Tree-sitter node's zero-based byte range safely.
+---@param node table|userdata Tree-sitter node.
+---@return number|nil Start row.
+---@return number|nil Start byte column.
+---@return number|nil End row.
+---@return number|nil End byte column.
+---@private
+local function node_range(node)
+  local ok, sr, sc, er, ec = pcall(function() return node:range() end)
+  if not ok or type(sr) ~= 'number' or type(sc) ~= 'number'
+    or type(er) ~= 'number' or type(ec) ~= 'number' then
+    return nil, nil, nil, nil
+  end
+  return sr, sc, er, ec
+end
+
+--- Read the `pattern` field child of a recognized string node.
+---
+--- The pinned grammar attaches `mini_pattern` only to double-quoted strings
+--- and untagged template literals, leaving single-quoted and protected strings
+--- as ordinary JavaScript strings.
+---@param node table|userdata `string` or `template_string` Tree-sitter node.
+---@return table|userdata|nil The `mini_pattern` child, or nil.
+---@private
+local function pattern_child(node)
+  local ok, child = pcall(function() return node:child_by_field_name('pattern') end)
+  if ok and child and node_type(child) == 'mini_pattern' then
+    return child
+  end
+  local count_ok, count = pcall(function() return node:named_child_count() end)
+  if not count_ok or type(count) ~= 'number' then
+    return nil
+  end
+  for index = 0, math.min(count - 1, MAX_NODE_CHILDREN) do
+    local child_ok, candidate = pcall(function() return node:named_child(index) end)
+    if child_ok and candidate and node_type(candidate) == 'mini_pattern' then
+      return candidate
+    end
+  end
+  return nil
+end
+
+--- Extract buffer text covered by a zero-based, byte-column range.
+---@param bufnr bufnr Buffer to read.
+---@param sr number Start row.
+---@param sc number Start byte column.
+---@param er number End row.
+---@param ec number End byte column.
+---@return string|nil Covered text, or nil when a row is unavailable.
+---@private
+local function range_text(bufnr, sr, sc, er, ec)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, sr, er + 1, false)
+  local needed = er - sr + 1
+  if #lines < needed then
+    return nil
+  end
+  if needed == 1 then
+    return lines[1]:sub(sc + 1, ec)
+  end
+  local parts = { lines[1]:sub(sc + 1) }
+  for index = 2, needed - 1 do
+    parts[#parts + 1] = lines[index]
+  end
+  parts[#parts + 1] = lines[needed]:sub(1, ec)
+  return table.concat(parts, '\n')
 end
 
 --- Find every mini-notation string in a buffer.
 --
--- Uses `quoted_spans` on each line, so escaped quotes are respected and an
--- unclosed quote stops the scan for that line.
+-- Walks the pinned Tree-sitter CST for `string` and `template_string` nodes
+-- carrying a `mini_pattern` field, so only the grammar's recognized mini
+-- strings are reported. Returns an empty list when no compatible parser is
+-- available; it never falls back to a second lexical scanner.
 ---@param bufnr bufnr Buffer to scan.
 ---@return table[] Spans with zero-based `start_row`, `start_col`, `end_row`,
---   `end_col` and the `text` between the quotes.
+--   `end_col` and the `text` inside the mini pattern.
 function M.mini_spans(bufnr)
   ensure_enabled()
   check_buffer(bufnr)
+  local root = ts.root(bufnr)
+  if not root then
+    return {}
+  end
   local spans = {}
-  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
-  for row, line in ipairs(lines) do
-    for _, span in ipairs(quoted_spans(line)) do
-      spans[#spans + 1] = {
-        start_row = row - 1,
-        start_col = span.start_col,
-        end_row = row - 1,
-        end_col = span.end_col,
-        text = span.text,
-      }
+  ---@param node table|userdata Current Tree-sitter node.
+  ---@param depth number Current traversal depth.
+  local function visit(node, depth)
+    if depth > MAX_TREE_DEPTH or (type(node) ~= 'table' and type(node) ~= 'userdata') then
+      return
+    end
+    local kind = node_type(node)
+    if kind and MINI_STRING_TYPES[kind] then
+      local pattern = pattern_child(node)
+      if pattern then
+        local sr, sc, er, ec = node_range(pattern)
+        if sr then
+          local text = range_text(bufnr, sr, sc, er, ec)
+          if text then
+            spans[#spans + 1] = {
+              start_row = sr, start_col = sc, end_row = er, end_col = ec,
+              text = text,
+            }
+          end
+        end
+      end
+    end
+    local count_ok, count = pcall(function() return node:named_child_count() end)
+    if not count_ok or type(count) ~= 'number' then
+      return
+    end
+    for index = 0, math.min(count - 1, MAX_NODE_CHILDREN) do
+      local child_ok, child = pcall(function() return node:named_child(index) end)
+      if child_ok and child then
+        visit(child, depth + 1)
+      end
     end
   end
+  visit(root, 0)
   return spans
 end
 

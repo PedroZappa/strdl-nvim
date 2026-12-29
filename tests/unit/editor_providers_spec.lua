@@ -18,6 +18,7 @@ local providers = editor.builtin_providers
 local interactions = editor.interactions
 local decorations = editor.decorations
 local eval = require('strdl.eval')
+local cst = require('tests.harness.cst_fake')
 
 local buffers = {}
 local original_node_range = eval.node_range
@@ -117,15 +118,17 @@ test.run('inspector reads mini notation without a semantic engine', function()
   test.eq(providers.enable('inspector'), true, 'inspector enabled')
   local bufnr = scratch({ 'note("c4 e4 sd")' })
   vim.api.nvim_win_set_cursor(0, { 1, 8 })
-  local sections = collect(bufnr, 0, 7)
-  local found = false
-  for _, section in ipairs(sections) do
-    if section.title == 'inspector' then
-      found = true
-      test.eq(section.lines[2], 'steps: 3', 'mini steps reported')
+  cst.with_root({ cst.mini('string', 0, 6, 0, 14) }, function()
+    local sections = collect(bufnr, 0, 7)
+    local found = false
+    for _, section in ipairs(sections) do
+      if section.title == 'inspector' then
+        found = true
+        test.eq(section.lines[2], 'steps: 3', 'mini steps reported')
+      end
     end
-  end
-  test.eq(found, true, 'inspector section present')
+    test.eq(found, true, 'inspector section present')
+  end)
   providers.disable('inspector')
 end)
 

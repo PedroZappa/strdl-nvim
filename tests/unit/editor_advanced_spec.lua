@@ -21,6 +21,7 @@ local semantic = advanced.semantic
 local panels = advanced.panels
 local interactions = editor.interactions
 local decorations = editor.decorations
+local cst = require('tests.harness.cst_fake')
 
 local buffers = {}
 local original_diagnostics = vim.diagnostic.get
@@ -76,21 +77,26 @@ test.run('structural navigation jumps mini, block, and node units', function()
     's("bd sd")',
   })
   local before = vim.api.nvim_buf_get_lines(bufnr, 0, -1, true)
-  test.eq(#navigation.units(bufnr, 'mini'), 2, 'two mini strings found')
-  test.eq(#navigation.units(bufnr, 'node'), 3, 'top-level statements found')
-  test.eq(#navigation.units(bufnr, 'block'), 2, 'blocks found')
-  vim.api.nvim_win_set_cursor(0, { 1, 0 })
-  local target = navigation.next(bufnr, 'mini')
-  target = assert(target, 'target is available')
-  test.eq(target.row, 0, 'next mini stays on first line')
-  target = assert(target, 'target is available')
-  test.eq(target.col, 5, 'next mini lands on the string')
-  target = navigation.next(bufnr, 'mini')
-  target = assert(target, 'target is available')
-  test.eq(target.row, 3, 'next mini wraps to later line')
-  target = navigation.prev(bufnr, 'mini')
-  target = assert(target, 'target is available')
-  test.eq(target.row, 0, 'previous mini wraps back')
+  cst.with_root({
+    cst.mini('string', 0, 6, 0, 12),
+    cst.mini('string', 3, 3, 3, 8),
+  }, function()
+    test.eq(#navigation.units(bufnr, 'mini'), 2, 'two mini strings found')
+    test.eq(#navigation.units(bufnr, 'node'), 3, 'top-level statements found')
+    test.eq(#navigation.units(bufnr, 'block'), 2, 'blocks found')
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    local target = navigation.next(bufnr, 'mini')
+    target = assert(target, 'target is available')
+    test.eq(target.row, 0, 'next mini stays on first line')
+    target = assert(target, 'target is available')
+    test.eq(target.col, 6, 'next mini lands on the first mini character')
+    target = navigation.next(bufnr, 'mini')
+    target = assert(target, 'target is available')
+    test.eq(target.row, 3, 'next mini wraps to later line')
+    target = navigation.prev(bufnr, 'mini')
+    target = assert(target, 'target is available')
+    test.eq(target.row, 0, 'previous mini wraps back')
+  end)
   test.eq(vim.deep_equal(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), before), true,
     'navigation never mutates lines')
 end)
