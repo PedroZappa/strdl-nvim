@@ -92,37 +92,6 @@ Opened 2026-12-28 from a cross-project status review of the Strudel
 ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 `v1.8.0` follow-ups are Done and listed under Completed records.
 
-#### R-139 — Verify and release the muted runtime path (P0, In progress)
-
-- **Problem:** `main` has unreleased work under ADR-0083: the grant commands
-  (`:StrdlGrantMcpEval`, `:StrdlRevokeMcpEval`), the dedicated muted listener
-  and the audit fixes. The `strudel-mcp` plan
-  (`docs/development/RUNTIME_A1_PLAN.md` in that repository) records a
-  2026-12-27 end-to-end check against this listener. The manual wizard
-  `make mcp-runtime-manual` (5 cases) has no recorded operator verdicts.
-  The audit recorded in that plan was internal to the project workflow.
-- **Outcome:** Operator-verified behaviour, a recorded residual-risk
-  decision, and a release grouping chosen under `docs/VERSIONING.md`.
-- **Dependencies:** ADR-0083 (Accepted); `strudel-mcp` D-12 (Accepted).
-- **Exit criteria:**
-  - [x] **Agent:** `NO_COLOR=1 make verify` passes on the working tree (460
-    helper checks and 1212 correctness checks); commit-candidate gate remains
-    pending commit authorization. The CHANGELOG `Unreleased` entry matches
-    shipped behaviour, and `docs/MCP_RUNTIME_MANUAL.md` matches the wizard.
-  - [x] **Agent:** Fixed findings F-1..F-11, F-A1 and F-A2 and residual risk
-    are recorded in ADR-0083, not in this roadmap.
-  - [x] **Operator:** `make mcp-runtime-manual` recorded 5/5 passing verdicts
-    (R001–R005) in `tests/fixtures/mcp-runtime-manual/results/`.
-  - [x] **Operator:** Independent security re-review commissioned and
-    completed 2026-12-28; no High/Critical issue, F-A1/F-A2 fixed.
-  - [x] **Operator:** Residual-risk acceptance was recorded by Zedro on
-    2026-12-28 in `strudel-mcp/docs/development/RUNTIME_A1_THREAT_MODEL.md`.
-  - [x] **Operator:** Chose `v1.9.0` minor as the release grouping under
-    `docs/VERSIONING.md` on 2026-12-29; CHANGELOG `[1.9.0]`, RELEASE.md and
-    VERSIONING.md candidate entries prepared.
-  - [ ] **Operator:** Authorize the annotated `v1.9.0` tag and required CI
-    gate on the candidate commit (each Git command needs its own approval).
-
 #### R-142 — Measure live-coding responsiveness (P1, Proposed)
 
 - **Problem:** The docs reviewed contain no p50/p95/p99 record for evaluation,
@@ -168,6 +137,8 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 
 ## Completed records
 
+- R-139 — Verify and release the muted runtime path (Done 2026-12-29):
+  [`ROADMAP-2026-12-29-r139.md`](archive/ROADMAP-2026-12-29-r139.md).
 - R-145 — Reconcile post-v1 capability wording (Done 2026-12-29):
   [`ROADMAP-2026-12-29-r145.md`](archive/ROADMAP-2026-12-29-r145.md).
 - R-144 — Reconcile issue #3 diagnostic hint defaults (Done 2026-12-29):
