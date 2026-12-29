@@ -5159,9 +5159,12 @@ the remaining release-precondition defects:
   candidate rows are aligned with published `v1.8.0`.
 - Residual-risk acceptance for ADR-0083 is signed by Zedro on 2026-12-28 in
   `strudel-mcp/docs/development/RUNTIME_A1_THREAT_MODEL.md`;
-  `make mcp-runtime-manual` recorded 5/5 operator verdicts (R001–R005) and the
-  independent security
-  re-review found no High/Critical issue.
+  `make mcp-runtime-manual` recorded 5/5 operator verdicts (R001–R005) and
+  `make mcp-context-manual` recorded 5/5 (C001–C005, with C003–C005 on
+  2026-12-29 in
+  `tests/fixtures/mcp-context-manual/results/2026-12-29T11-11-17-147Z.jsonl`,
+  closing `strudel-mcp` R-18/R-25); the independent security re-review found
+  no High/Critical issue.
 - `NO_COLOR=1 make verify` passed 1229/1229 checks across 74 specs with 360
   documented files, strict JS types, 80-column Markdown, whitespace and
   structured health clean. Annotated tag authorization and required CI run on
