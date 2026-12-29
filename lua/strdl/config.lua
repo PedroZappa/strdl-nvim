@@ -77,9 +77,10 @@ local defaults = {
       strudelLsp = {
         diagnostics = {
           enabled = true,
-          -- Curated R-117 defaults: downgrade informational catalog noise from
-          -- strudel-lsp-server@1.9.4 to hints where upstream facts still omit
-          -- editor-owned markers such as _animate.
+          -- Curated R-117 / R-144 defaults: keep downgrading these two codes
+          -- to hints for runtime-injected names that upstream catalogs may
+          -- still omit. Server 1.9.4 resolves setcps (ADR-188) and S
+          -- (ADR-201); _animate remains editor-owned (ADR-202).
           severity = {
             ['syntax-error'] = 'warning',
             ['unknown-global'] = 'hint',

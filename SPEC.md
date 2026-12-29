@@ -320,11 +320,13 @@ tests/
   CLI >= 0.25 and is opt-in via `parser.auto_install = true` or
   `require('strdl.ts').install()`; no network or compiler side effect occurs by
   default.
-- The LSP contract targets the **published `1.9.4` ** server. Its additive
-  negotiated features (pull diagnostics, semantic-token range/delta,
-  signature-help range) are deliberately not depended on; client gating stays
-  conservative. Formatter-backed formatting is used only through
-  capability-gated standard LSP formatting methods.
+- The LSP contract targets the **published `1.9.4`** server. Server `1.1.0`
+  published pull diagnostics, semantic-token range/delta and signature-help
+  range additively (server ADR-138), negotiated only when the client requests
+  them (server ADR-198); this plugin deliberately does not depend on those
+  additions and keeps capability gating conservative. Formatter-backed
+  formatting is used only through capability-gated standard LSP formatting
+  methods.
 - The Node helper is optional: Tree-sitter and LSP work without it, and
   `provider = 'noop'` / `runtime.enable = false` are first-class modes.
 - Strudel has **no documented HTTP/WebSocket remote-evaluation endpoint**. The
@@ -791,7 +793,9 @@ for onboarding, not enabled by default.
   `refactor.inline`, `refactor.extract`).
 - Do **not** rely on declaration, type definition, implementation, document
   links, colors, code lens, linked editing, inline values, on-type formatting,
-  monikers, or pull diagnostics in the published v1 contract.
+  monikers, or pull diagnostics. Pull diagnostics and semantic-token range/delta
+  exist as additive negotiated server features since `1.1.0` (server
+  ADR-138/198), but this plugin does not request or depend on them.
 - Semantic-token legend is limited to types `function`, `method`, `variable`,
   `parameter`, `number`, `operator` and modifiers `declaration`,
   `defaultLibrary`. Deprecation appears in completion/hover metadata, not as a

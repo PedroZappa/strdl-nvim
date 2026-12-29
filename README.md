@@ -180,7 +180,7 @@ exhaustive reference.
 | Helper or Chromium missing | Run `:StrdlBootstrap` (or helper-only `:StrdlInstallRuntime`), make Chromium available on `PATH` or set `runtime.engine.chromium`, then re-run `:checkhealth strdl` |
 | LSP or parser pin mismatch | Run `:StrdlBootstrap`; version validation rejects anything other than `1.9.4` / `3.0.2`. Avoid hardcoding older `lsp.pin` / `parser.pin` values in your config — omit them to use the current pins |
 | Completion does not trigger while typing | Built-in identifier completion triggers on prefixes of 2+ chars (`lsp.completion.identifier_trigger = true` by default); `<C-x><C-o>` invokes omnifunc manually, `<C-s>` signature help; check `:checkhealth strdl` for competing engines or an overridden `omnifunc` |
-| False `unknown-global` / `unknown-pattern-method` on valid code | LSP `1.9.4` catalog gaps (R-117 / R-144): curated defaults downgrade catalog noise to hints; silence further via `lsp.settings.strudelLsp.diagnostics.severity` or `:StrdlDiagnostics mute`. Real `syntax-error` diagnostics, including on `%`, `??`, `&&`, `||`, `?.` and non-ASCII identifiers, are no longer filtered |
+| False `unknown-global` / `unknown-pattern-method` on valid code | LSP `1.9.4` catalog gaps (R-117; R-144 closed): curated defaults downgrade catalog noise to hints for runtime-injected names; silence further via `lsp.settings.strudelLsp.diagnostics.severity` or `:StrdlDiagnostics mute`. Real `syntax-error` diagnostics, including on `%`, `??`, `&&`, `||`, `?.` and non-ASCII identifiers, are no longer filtered |
 
 ## Command summary
 

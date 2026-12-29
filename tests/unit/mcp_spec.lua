@@ -181,6 +181,8 @@ test.run('lookup performs the MCP handshake before the tool call', function()
   test.eq(#fake.jobstarts, 1, 'one process is started lazily')
   test.eq(fake.jobstarts[1].cmd[1], '/fake/strudel-mcp', 'configured command is used verbatim')
   test.eq(sent(fake, 1).method, 'initialize', 'initialize is first')
+  test.eq(sent(fake, 1).params.protocolVersion, '2026-07-28',
+    'initialize offers the pinned server protocol version')
   test.eq(sent(fake, 2).method, 'notifications/initialized', 'initialized notice follows')
   test.eq(sent(fake, 2).id, nil, 'notifications carry no id')
   local call = sent(fake, 3)

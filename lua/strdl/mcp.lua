@@ -20,8 +20,11 @@ local notify = require('strdl.notify')
 local TOOL_LOOKUP = 'strudel_lookup'
 local TOOL_INSPECT = 'strudel_inspect'
 
---- JSON-RPC protocol version used for the `initialize` handshake.
-local INIT_PROTOCOL = '2025-11-25'
+--- MCP protocol version offered in the `initialize` handshake.
+---
+--- `strudel-mcp` negotiates both `2026-07-28` and the older `2025-11-25`;
+--- offer the latest spec version supported by the pinned server.
+local INIT_PROTOCOL = '2026-07-28'
 
 --- Maximum number of in-flight plus queued requests per client instance.
 local MAX_PENDING = 32

@@ -637,6 +637,33 @@ test.run('tempo mapping ignores commented bpm declarations', function()
     'commented tempos are ignored and the real setcpm(140/4) is used')
 end)
 
+--- Frozen diagnostic code list from `strudel-lsp-server@1.9.4`
+--- `src/configuration/diagnostics.ts` (server ADR-052). Keep this mirror in
+--- sync when the server's frozen code list changes; the contract test below
+--- refuses unknown or missing keys in this client's severity map.
+local SERVER_DIAGNOSTIC_CODES = {
+  'syntax-error', 'unknown-global', 'unknown-pattern-method',
+  'empty-group', 'unmatched-close', 'mismatched-close', 'empty-step',
+}
+
+test.run('diagnostic severity overrides match the server frozen code list', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  local overrides = lsp.config().settings.strudelLsp.diagnostics.severity
+  local expected = {}
+  for _, code in ipairs(SERVER_DIAGNOSTIC_CODES) do
+    expected[code] = true
+    local valid = false
+    for key in pairs(overrides) do
+      if key == code then valid = true end
+    end
+    test.eq(valid, true, code .. ' is covered by the client severity map')
+  end
+  for key in pairs(overrides) do
+    test.eq(expected[key] == true, true,
+      'client severity key ' .. tostring(key) .. ' exists in the server code list')
+  end
+end)
+
 --- Curated diagnostic defaults and pass-through diagnostics handler (R-117, ADR-0085).
 test.run('diagnostics downgrade catalog noise and preserve all server diagnostics', function()
   test.eq(lsp.PIN, '1.9.4', 'LSP client pin matches config defaults')

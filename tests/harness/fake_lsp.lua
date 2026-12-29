@@ -11,9 +11,13 @@ local M = {}
 
 --- Advertised v1 LSP capabilities returned by the fake `initialize` response.
 --
--- Mirrors the published `strudel-lsp-server@1.9.4` surface, including a
--- semantic-token legend pinned independently of `strdl.lsp`. Tests may mutate
--- this table to simulate a server with different capabilities.
+-- Mirrors the conservative capability subset this plugin relies on from
+-- `strudel-lsp-server@1.9.4`, including a semantic-token legend pinned
+-- independently of `strdl.lsp`. Server `1.1.0`+ publishes pull diagnostics and
+-- semantic-token range/delta additively, negotiated only on client request
+-- (server ADR-138/198); this fake intentionally leaves them unadvertised so
+-- negative capability assertions remain intact. Tests may mutate this table to
+-- simulate a server with different capabilities.
 M.capabilities = {
   textDocumentSync = 1,
   completionProvider = { triggerCharacters = { '.' }, resolveProvider = true },

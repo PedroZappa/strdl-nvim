@@ -321,13 +321,15 @@ deliberately.
 non-ASCII identifier parser gaps on both sides. The catalog can still emit
 informational `unknown-global` / `unknown-pattern-method` hints for valid local
 names such as editor-owned markers like `_animate`. These come from the
-published server's generated facts, not from this plugin. Curated defaults
-downgrade those two codes to `hint` (overridable via
-`lsp.settings.strudelLsp.diagnostics.severity`, including `off`). All
-`syntax-error` diagnostics now pass through unchanged, including genuine errors
-on those formerly gapped tokens; see archived R-117 and active R-144 in
-`docs/ROADMAP.md`, ADR-0084 for the parser upgrade, and ADR-0085 for the LSP
-upgrade.
+published server's generated facts, not from this plugin. Server ADR-188
+resolved `setcps` and ADR-201 resolved the Kabelsalat `S` helper; only
+`_animate` remains an editor-owned exception (server ADR-202). Curated
+defaults still downgrade those two codes to `hint` for other runtime-injected
+names (operator decision in archived R-144), overridable via
+`lsp.settings.strudelLsp.diagnostics.severity`, including `off`. All
+`syntax-error` diagnostics pass through unchanged, including genuine errors on
+formerly gapped tokens; see ADR-0084 for the parser upgrade and ADR-0085 for
+the LSP upgrade.
 
 Tree-sitter is syntax-only. The `@local.reference` capture is a blanket
 syntactic capture and must never be used for rename or definition — use the LSP.
@@ -347,8 +349,11 @@ code actions (`quickfix`, `refactor.inline`, `refactor.extract`).
 
 The plugin does **not** depend on declaration, type definition, implementation,
 document links, colors, code lens, linked editing, inline values, on-type
-formatting, monikers, or pull diagnostics from the server. Completion uses
-Neovim's built-in omnifunc (`<C-x><C-o>`); `<C-s>` invokes signature help. The
+formatting, monikers, or pull diagnostics from the server. Pull diagnostics and
+semantic-token range/delta are published additively by the server since `1.1.0`
+and negotiated only on client request, but this plugin does not request them.
+Completion uses Neovim's built-in omnifunc (`<C-x><C-o>`); `<C-s>` invokes
+signature help. The
 published server advertises only `.` as a completion trigger character, so
 built-in autocompletion opens after a dot (for example `note("bd").`). With
 `lsp.completion.identifier_trigger = true` (the default), a throttled

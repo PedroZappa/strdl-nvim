@@ -1,6 +1,6 @@
 # Test and CI Plan — `strdl.nvim`
 
-**Last recorded gate (2026-12-29):** `NO_COLOR=1 make verify` passed 1228/1228
+**Last recorded gate (2026-12-29):** `NO_COLOR=1 make verify` passed 1229/1229
 checks across 74 specs (Lua syntax, `tests/run.sh`, typed in-code docs, strict
 JS types, 80-column Markdown, whitespace, structured health) after the ADR-0084
 parser pin; helper runtime pins are in
@@ -5128,5 +5128,26 @@ the remaining release-precondition defects:
   not mirrored into the case-insensitive offline index to avoid an `s`/`S`
   collision; LSP `1.9.4` hover remains authoritative.
 - `NO_COLOR=1 make verify` passed 1228/1228 checks across 74 specs with 360
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean.
+
+## R-144, R-145 and protocol/code-list drift checks (2026-12-29)
+
+- R-144: operator chose to keep the broad `unknown-global` /
+  `unknown-pattern-method` hint defaults; `config.lua` comments,
+  `docs/USER_MANUAL.md` §5.1 and `README.md` now cite server
+  ADR-188/200/201/202.
+  R-144 is archived in `docs/archive/ROADMAP-2026-12-29-r144.md`.
+- R-145: `SPEC.md`, `docs/USER_MANUAL.md`, `docs/ROADMAP.md` and
+  `tests/harness/fake_lsp.lua` now state that pull diagnostics and
+  semantic-token range/delta are published additively since server `1.1.0`
+  (server ADR-138/198) but are not requested or depended on by this plugin;
+  negative capability assertions remain intact. R-145 is archived in
+  `docs/archive/ROADMAP-2026-12-29-r145.md`.
+- `lua/strdl/mcp.lua` now offers MCP protocol `2026-07-28`;
+  `tests/unit/mcp_spec.lua` asserts the handshake version.
+- `tests/unit/lsp_spec.lua` pins the server's seven frozen diagnostic codes
+  and asserts this client's severity map has no unknown or missing keys.
+- `NO_COLOR=1 make verify` passed 1229/1229 checks across 74 specs with 360
   documented files, strict JS types, 80-column Markdown, whitespace and
   structured health clean.

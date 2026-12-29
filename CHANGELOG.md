@@ -15,6 +15,14 @@ on 2026-12-26 (`0844381`); post-release work is on `main`.
   mini-notation rows from `scripts/build-reference.mjs`. Editor-owned visual
   widget, send-surface and runtime facts remain in `strdl.nvim`; no MCP binary
   or network access is required at runtime.
+- MCP `initialize` now offers protocol `2026-07-28`, the latest version
+  negotiated by `strudel-mcp`, replacing the older `2025-11-25` client pin.
+- R-144 closed: kept the broad `unknown-global` / `unknown-pattern-method`
+  hint defaults by operator decision, with user manual and config comments
+  reconciled against server ADR-188/200/201/202.
+- R-145 closed: documented that pull diagnostics and semantic-token range/delta
+  are published additively by server `1.9.4` but are not requested or depended
+  on by this plugin.
 
 ### Fixed
 

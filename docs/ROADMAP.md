@@ -68,7 +68,9 @@ These remain out of scope and require an explicit decision to reopen:
 - Visible browser-attach/CDP provider — superseded by the hidden engine
   ([ADR-0008](adr/0008-hidden-headless-engine.md), non-goal R-24).
 - Neo-tree sidebar source — deferred by ADR-0040; needs its own ADR.
-- Post-v1 LSP pull diagnostics and semantic-token delta negotiation —
+- LSP pull diagnostics and semantic-token delta negotiation — published
+  additively by `strudel-lsp-server@1.1.0` (server ADR-138/198) but not
+  requested or depended on by this plugin;
   [ADR-0007](adr/0007-published-lsp-v1-contract.md), ADR-0029.
 - Alternate terminal backends (Kitty/Sixel/canvas) and text fallbacks —
   [ADR-0041](adr/0041-image-only-inline-visuals.md), archived R-71. The
@@ -144,37 +146,6 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
   - [ ] **Agent:** Write the options and trade-offs as an ADR draft.
   - [ ] **Operator:** Approve or decline.
 
-#### R-144 — Reconcile issue #3 diagnostic hint defaults (P1, Proposed)
-
-- **Problem:** `strudel-lsp-server` published `1.8.0` fixed `setcps`, and
-  ADR-201 on its `main` branch fixes the documented Kabelsalat `S` helper.
-  This plugin's default `unknown-global` and `unknown-pattern-method` hint
-  remap (`lua/strdl/config.lua`) still cites all three names, while
-  `docs/USER_MANUAL.md` §5.1 now describes `1.9.4` catalog gaps and links to
-  archived R-117 and R-144. Only `strdl.nvim`'s `_animate` marker remains an
-  editor-owned exception (server ADR-202); ADR-0085 closed the former parser
-  gaps and removed the client-side `syntax-error` filter.
-- **Outcome:** updated user manual and diagnostic-default comments reflecting
-  what the server now resolves, with `_animate` still remapped by the client.
-- **Exit criteria:**
-  - [ ] **Agent:** Reconcile `USER_MANUAL.md` and `config.lua` comments
-        against server ADR-188/200/201/202.
-  - [ ] **Operator:** Decide whether to keep the broad hint remap for other
-        runtime-injected names.
-
-#### R-145 — Reconcile post-v1 capability wording (P2, Proposed)
-
-- **Problem:** `SPEC.md:323-327,792-794`, `docs/USER_MANUAL.md:346-348`,
-  `docs/ROADMAP.md:71-72` and `tests/harness/fake_lsp.lua:17-48` describe
-  pull diagnostics and semantic-token range/delta as post-v1 or unused, but
-  those behaviours were published additively in server `1.1.0` (ADR-138)
-  and are negotiated only when the client requests them (server ADR-198).
-- **Outcome:** conservative wording that states this plugin does not depend on
-  the negotiated additions while acknowledging they are published.
-- **Exit criteria:**
-  - [ ] **Agent:** Update docs and note the fake-LSP capability matrix scope;
-        keep negative capability assertions intact.
-
 #### R-146 — Server release pin coordination (P2, Proposed)
 
 - **Problem:** This plugin pins `strudel-lsp-server@1.9.4` (ADR-0085), which
@@ -193,6 +164,10 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 
 ## Completed records
 
+- R-145 — Reconcile post-v1 capability wording (Done 2026-12-29):
+  [`ROADMAP-2026-12-29-r145.md`](archive/ROADMAP-2026-12-29-r145.md).
+- R-144 — Reconcile issue #3 diagnostic hint defaults (Done 2026-12-29):
+  [`ROADMAP-2026-12-29-r144.md`](archive/ROADMAP-2026-12-29-r144.md).
 - R-141 — Reconcile the branch flow (Done 2026-12-29):
   [`ROADMAP-2026-12-29-r141.md`](archive/ROADMAP-2026-12-29-r141.md).
 - R-140 — Verify the live context writer (ADR-0082) (Done 2026-12-28):
