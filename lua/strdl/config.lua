@@ -62,7 +62,7 @@ local defaults = {
 
   parser = {
     abi = 15,
-    pin = '2.2.1',
+    pin = '3.0.2',
     language = 'strudel',
     scope = 'source.strdl',
     auto_install = false,
@@ -71,15 +71,15 @@ local defaults = {
   lsp = {
     enable = true,
     cmd = { 'strudel-lsp-server' },
-    pin = '1.8.0',
+    pin = '1.9.4',
     root_markers = { 'package.json', '.git' },
     settings = {
       strudelLsp = {
         diagnostics = {
           enabled = true,
           -- Curated R-117 defaults: downgrade informational catalog noise from
-          -- strudel-lsp-server@1.8.0 to hints until upstream facts include
-          -- setcps/S and editor-owned markers such as _animate.
+          -- strudel-lsp-server@1.9.4 to hints where upstream facts still omit
+          -- editor-owned markers such as _animate.
           severity = {
             ['syntax-error'] = 'warning',
             ['unknown-global'] = 'hint',
@@ -664,8 +664,8 @@ local function validate(cfg)
   if not string_list(cfg.lsp.cmd) then
     last_errors[#last_errors + 1] = 'lsp.cmd must be a non-empty string list'
   end
-  if cfg.lsp.pin ~= '1.8.0' then
-    last_errors[#last_errors + 1] = 'lsp.pin must be 1.8.0'
+  if cfg.lsp.pin ~= '1.9.4' then
+    last_errors[#last_errors + 1] = 'lsp.pin must be 1.9.4'
   end
   if not string_list(cfg.lsp.root_markers) then
     last_errors[#last_errors + 1] = 'lsp.root_markers must be a non-empty string list'
@@ -991,8 +991,8 @@ local function validate(cfg)
   if cfg.parser.abi ~= 15 then
     last_errors[#last_errors + 1] = 'parser.abi must be 15'
   end
-  if cfg.parser.pin ~= '2.2.1' then
-    last_errors[#last_errors + 1] = 'parser.pin must be 2.2.1'
+  if cfg.parser.pin ~= '3.0.2' then
+    last_errors[#last_errors + 1] = 'parser.pin must be 3.0.2'
   end
   if type(cfg.parser.auto_install) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'parser.auto_install must be a boolean'

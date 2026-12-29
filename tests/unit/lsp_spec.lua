@@ -637,8 +637,9 @@ test.run('tempo mapping ignores commented bpm declarations', function()
     'commented tempos are ignored and the real setcpm(140/4) is used')
 end)
 
---- Curated diagnostic defaults and parser-gap filter (R-117).
-test.run('diagnostics downgrade catalog noise and filter known parser gaps', function()
+--- Curated diagnostic defaults and pass-through diagnostics handler (R-117, ADR-0085).
+test.run('diagnostics downgrade catalog noise and preserve all server diagnostics', function()
+  test.eq(lsp.PIN, '1.9.4', 'LSP client pin matches config defaults')
   test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
   local cfg = lsp.config()
   test.eq(cfg.settings.strudelLsp.diagnostics.severity['unknown-global'], 'hint',
@@ -665,7 +666,7 @@ test.run('diagnostics downgrade catalog noise and filter known parser gaps', fun
   local function diag(code, message, source)
     return { code = code, message = message, source = source or 'strudel', severity = 'warning' }
   end
-  local dropped = {
+  local input = {
     diag('syntax-error', 'Unexpected syntax near `%`'),
     diag('syntax-error', 'Unexpected syntax near `?? 0`'),
     diag('syntax-error', 'Unexpected syntax near `&&`'),
@@ -673,8 +674,6 @@ test.run('diagnostics downgrade catalog noise and filter known parser gaps', fun
     diag('syntax-error', 'Unexpected syntax near `?.`'),
     diag('syntax-error', 'Unexpected syntax near `é`'),
     diag('syntax-error', 'Unexpected syntax near `café`'),
-  }
-  local kept = {
     diag('syntax-error', 'Unexpected syntax near `let x = (`'),
     diag('syntax-error', 'Unexpected syntax near `const a = 1 % {`'),
     diag('syntax-error', 'Unexpected syntax near `%`', 'other-lsp'),
@@ -682,15 +681,36 @@ test.run('diagnostics downgrade catalog noise and filter known parser gaps', fun
     diag('unknown-global', "Unknown Strudel function 'setcps'"),
     diag('unknown-pattern-method', "Unknown pattern method '_animate'"),
   }
-  local input = {}
-  for _, item in ipairs(dropped) do input[#input + 1] = item end
-  for _, item in ipairs(kept) do input[#input + 1] = item end
   local filtered = lsp.filter_diagnostics(input)
-  test.eq(#filtered, #kept, 'only exact parser-gap snippets are dropped')
-  for index, item in ipairs(kept) do
-    test.eq(filtered[index], item, 'kept diagnostic ' .. index .. ' is unchanged')
+  test.eq(#filtered, #input, 'every diagnostic is preserved')
+  for index, item in ipairs(input) do
+    test.eq(filtered[index], item, 'diagnostic ' .. index .. ' is unchanged')
   end
   test.eq(#lsp.filter_diagnostics(nil), 0, 'nil diagnostics yield an empty list')
+end)
+
+--- Regression: server 1.9.4 closed the legacy parser gaps, so real syntax-error
+--- diagnostics on those tokens must never be suppressed by the client (ADR-0085).
+test.run('formerly gapped token syntax errors are not suppressed on server 1.9.4', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  local snippets = {
+    '%', '??', '?? 0', '&&', '||', '?.', 'é', 'café',
+  }
+  local input = {}
+  for _, snippet in ipairs(snippets) do
+    input[#input + 1] = {
+      code = 'syntax-error',
+      source = 'strudel',
+      severity = vim.diagnostic.severity.WARN,
+      message = 'Unexpected syntax near `' .. snippet .. '`',
+    }
+  end
+  local filtered = lsp.filter_diagnostics(input)
+  test.eq(#filtered, #input, 'no formerly gapped syntax-error diagnostic is dropped')
+  for index, item in ipairs(input) do
+    test.eq(filtered[index], item,
+      'syntax-error for `' .. snippets[index] .. '` reaches the user')
+  end
 end)
 
 --- Built-in identifier completion trigger (R-116).

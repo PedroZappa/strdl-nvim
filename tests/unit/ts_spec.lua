@@ -1,7 +1,7 @@
 --- Unit specs for the Tree-sitter contract in `strdl.ts`.
 --
 -- Asserts language `strudel`, scope `source.strdl`, ABI 15 and parser pin
--- `2.2.1`, that only the official `highlights.scm` and `locals.scm` queries
+-- `3.0.2`, that only the official `highlights.scm` and `locals.scm` queries
 -- ship and parse, and that parser installation is opt-in (`auto_install`
 -- defaults off). The spec is deterministic and local: it reads query files
 -- from disk and reports parser status without building or downloading a
@@ -22,7 +22,7 @@ test.run('parser contract is reported', function()
   test.eq(status.language, 'strudel', 'language')
   test.eq(status.scope, 'source.strdl', 'scope')
   test.eq(status.abi, 15, 'ABI')
-  test.eq(status.pin, '2.2.1', 'parser pin')
+  test.eq(status.pin, '3.0.2', 'parser pin')
   test.eq(status.abi_mismatch, false, 'no ABI mismatch with a loadable parser')
 end)
 
@@ -32,7 +32,7 @@ test.run('plugin query files resolve', function()
   test.eq(vim.fn.filereadable(root_path .. '/queries/strudel/locals.scm'), 1, 'locals.scm exists')
 end)
 
-test.run('shipped highlight query matches the official 2.2.1 method capture', function()
+test.run('shipped highlight query matches the official 3.0.2 method capture', function()
   local path = ts.plugin_root() .. '/queries/strudel/highlights.scm'
   local file = assert(io.open(path, 'r'), 'missing highlights.scm')
   local highlights = file:read('*a')
@@ -45,6 +45,12 @@ test.run('shipped highlight query matches the official 2.2.1 method capture', fu
     'no local priority directive variant remains')
   test.ok(highlights:find('(template_chars) @string', 1, true) ~= nil,
     'backtick template literal text is captured as a string')
+  for _, operator in ipairs({
+    '%', '&&', '||', '??', '+=', '-=', '*=', '/=', '%=', '&&=', '||=', '??=',
+  }) do
+    test.ok(highlights:find('  "' .. operator .. '"\n', 1, true) ~= nil,
+      '3.0.2 operator token is captured: ' .. operator)
+  end
 end)
 
 test.run('query status follows parser availability', function()

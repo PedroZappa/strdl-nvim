@@ -12,7 +12,7 @@ checks live in `tests/helper/completion-wizard.test.mjs`.
 `tests/unit/lsp_spec.lua` stubs insert mode to prove that the `TextChangedI`
 trigger, throttle, comment/string exclusion and `LspDetach` cleanup are wired.
 It cannot prove what a human sees in a real Neovim insert-mode session with the
-published `strudel-lsp-server@1.8.0`: popup contents, menu flicker, duplicate
+published `strudel-lsp-server@1.9.4`: popup contents, menu flicker, duplicate
 menus, or editor responsiveness while typing rapidly. This walk closes that
 boundary.
 
@@ -60,7 +60,7 @@ verdicts hard to interpret.
 
 ## 3. Prerequisites (explicit, one-time)
 
-1. Published `strudel-lsp-server@1.8.0` installed via `:StrdlBootstrap` (or on
+1. Published `strudel-lsp-server@1.9.4` installed via `:StrdlBootstrap` (or on
    `PATH`), and `:checkhealth strdl` free of pin and LSP WARN lines.
 2. Neovim 0.11+ with the plugin on `runtimepath`, as provided by
    `scripts/dev-session.sh`. No runtime helper, Chromium or audio device is

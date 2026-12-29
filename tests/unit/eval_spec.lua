@@ -895,7 +895,7 @@ test.run('parse safety accepts grammar-valid comments, regex and upstream parser
   with_parse_error(false, function()
     eval.eval({ bufnr = invalid, override_safety = true })
   end)
-  local gap = new_buffer({ 'const a = 1 % 3;' })
+  local gap = new_buffer({ 'const r = /[)]/; note("c4")' })
   local gap_err
   silence(function()
     with_parse_error(true, function()
@@ -904,7 +904,7 @@ test.run('parse safety accepts grammar-valid comments, regex and upstream parser
       end)
     end)
   end)
-  test.eq(gap_err, nil, 'known upstream parser gaps do not trigger false refusal')
+  test.eq(gap_err, nil, 'remaining upstream parser gaps do not trigger false refusal')
   ui.clear_all()
 end)
 

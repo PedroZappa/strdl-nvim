@@ -36,7 +36,7 @@ installed during `setup()`. If you prefer to install manually, the commands
 below are what the script prints:
 
 ```sh
-npm install --global strudel-lsp-server@1.8.0   # version read from config.lua
+npm install --global strudel-lsp-server@1.9.4   # version read from config.lua
 ```
 
 - Node `^24 || ^26` and npm `>=11 <12`, matching the server's declared engines.
@@ -75,10 +75,11 @@ The generated config uses the default `lsp.cmd = { 'strudel-lsp-server' }` from
 reads its version from package metadata rather than running `--version`, which
 the server does not implement.
 
-The pinned server is `1.8.0` (ADR-0067); its `dist/` tree is byte-identical
-to `1.6.0` except for the parser dependency and metadata, so the conservative
-v1 capability matrix, three-key settings payload and generated language facts
-are unchanged. Earlier pin decisions are recorded in
+The pinned server is `1.9.4` (ADR-0085); it bundles
+`tree-sitter-strudel@3.0.2` and `strudel-formatter@0.3.1`, closing the former
+`%`, `??`, `&&`, `||`, `?.` and non-ASCII identifier parser gaps. The
+conservative v1 capability matrix and three-key settings payload remain
+unchanged. Earlier pin decisions are recorded in
 [`adr/README.md`](adr/README.md).
 
 ## 2. `tree-sitter-strdl`
@@ -87,9 +88,9 @@ are unchanged. Earlier pin decisions are recorded in
 `<stdpath('data')>/strdl/parser/strudel.so`. With `parser.auto_install = true`,
 a missing parser is built from the pinned npm package on first setup; the build
 writes a `strudel.version` file so `:checkhealth strdl` can verify the pin
-(`2.2.1`, ABI 15). Without `auto_install`, use `make parser-install`.
+(`3.0.2`, ABI 15). Without `auto_install`, use `make parser-install`.
 
-The shipped `highlights.scm` is the official `2.2.1` query; upstream now
+The shipped `highlights.scm` reflects the official `3.0.2` query; upstream now
 captures
 only the method's property identifier with the explicit priority, which replaced
 the earlier local `@function.method` tweak. Mini-notation captures remain
@@ -131,12 +132,12 @@ data_parser="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/strdl/parser"
 mkdir -p "$data_parser"
 ln -sfn /absolute/path/to/tree-sitter-strdl/libtree-sitter-strudel.so \
   "$data_parser/strudel.so"
-printf '2.2.1\n' > "$data_parser/strudel.version"
+printf '3.0.2\n' > "$data_parser/strudel.version"
 ```
 
 A version mismatch warning then means the local artifact differs from the pin,
 not that the pin should be changed casually. Both pins were last upgraded
-in ADR-0067; see
+for the parser in ADR-0084 and for the LSP in ADR-0081; see
 [`adr/README.md`](adr/README.md) for the decision history.
 
 ## 5. Dev checkout inside your own Neovim config

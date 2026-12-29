@@ -1,7 +1,8 @@
 # Implementation Plan — `strdl.nvim` (work-package record)
 
 > **Historical record — do not use for current pins.** ADR-0067 (LSP `1.7.0`,
-> parser `2.2.1`) supersedes the pin updates below. Current pins live in
+> parser `2.2.1`), ADR-0081 (LSP `1.8.0`), ADR-0084 (parser `3.0.2`) and
+> ADR-0085 (LSP `1.9.4`) supersede the pin updates below. Current pins live in
 > [`SPEC.md`](../SPEC.md) and `lua/strdl/config.lua`.
 
 **Status:** Work-package record; implementation of WP0–WP13 is complete. This

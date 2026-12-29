@@ -48,8 +48,8 @@ These come from `SPEC.md` and the ADRs and apply to every item:
   gate; tooling provisioning is opt-in via `:StrdlBootstrap` (ADR-0023).
 - Hidden/headless runtime by default; audio consent is `false` or `'prompt'`
   plus an explicit per-session grant (ADR-0008, ADR-0012).
-- Published artifacts only: `strudel-lsp-server@1.8.0` and
-  `tree-sitter-strudel@2.2.1` (ADR-0067); no vendored grammar or parser binary.
+- Published artifacts only: `strudel-lsp-server@1.9.4` (ADR-0085) and
+  `tree-sitter-strudel@3.0.2` (ADR-0084); no vendored grammar or parser binary.
 - Conservative LSP capability gating; no dependence on post-v1 negotiated
   features (ADR-0007, ADR-0022, ADR-0049).
 - Linux and macOS first; Windows later/best-effort (ADR-0017).
@@ -160,10 +160,11 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 - **Problem:** `strudel-lsp-server` published `1.8.0` fixed `setcps`, and
   ADR-201 on its `main` branch fixes the documented Kabelsalat `S` helper.
   This plugin's default `unknown-global` and `unknown-pattern-method` hint
-  remap (`lua/strdl/config.lua:82-86`) still cites all three names, while
-  `docs/USER_MANUAL.md:319-328` describes them as `1.8.0` gaps and links to
-  archived R-117. Only `strdl.nvim`'s `_animate` marker remains an
-  editor-owned exception (server ADR-202).
+  remap (`lua/strdl/config.lua`) still cites all three names, while
+  `docs/USER_MANUAL.md` §5.1 now describes `1.9.4` catalog gaps and links to
+  archived R-117 and R-144. Only `strdl.nvim`'s `_animate` marker remains an
+  editor-owned exception (server ADR-202); ADR-0085 closed the former parser
+  gaps and removed the client-side `syntax-error` filter.
 - **Outcome:** updated user manual and diagnostic-default comments reflecting
   what the server now resolves, with `_animate` still remapped by the client.
 - **Exit criteria:**
@@ -187,9 +188,12 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 
 #### R-146 — Server release pin coordination (P2, Proposed)
 
-- **Problem:** This plugin pins `strudel-lsp-server@1.8.0`. Server `main`
-  carries A-1 narrow formatting edits (ADR-196), A-2/A-5 hardening and CI,
-  and issue #3's Kabelsalat `S` fact (ADR-201); none is released yet.
+- **Problem:** This plugin pins `strudel-lsp-server@1.9.4` (ADR-0085), which
+  upgraded the bundled grammar to `tree-sitter-strudel@3.0.2` and formatter to
+  `strudel-formatter@0.3.1`. Server `main` may carry further A-1 narrow
+  formatting edits (ADR-196), A-2/A-5 hardening and CI, and issue #3's
+  Kabelsalat `S` fact (ADR-201); verify which are included in `1.9.4` before
+  treating any as unreleased.
 - **Outcome:** a pin-bump decision only after a separate server release
   authorization, plus verification of narrow `TextEdit` cursor/undo behaviour
   and `S` hover/completion in this client.

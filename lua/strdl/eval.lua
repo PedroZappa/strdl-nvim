@@ -769,24 +769,17 @@ local function structurally_safe(code)
   return quote == nil and #stack == 0
 end
 
---- Detect syntax that Acorn/krill accept but pinned parser 2.2.1 cannot parse.
+--- Detect syntax that Acorn/krill accept but pinned parser 3.0.2 still cannot parse.
 ---
---- The LSP suppresses mini-internal tree-sitter errors and documents `%` and
---- `??` as upstream parser gaps. Mirror that conservatism here so valid
---- Strudel/ES2022 syntax never triggers a false `parse_unsafe` refusal.
+--- Parser 3.0.2 closes the former `%`, `??`, `&&`, `||`, `?.` and non-ASCII
+--- identifier gaps, so those forms no longer need blanket tolerance here.
+--- Remaining conservatism covers JS regex literals (unsupported by the host
+--- grammar) and mini-internal parse quirks so valid Strudel syntax never
+--- triggers a false `parse_unsafe` refusal.
 ---@param code string Code to inspect.
----@return boolean True when a known upstream grammar gap is present.
+---@return boolean True when a remaining upstream grammar gap is present.
 ---@private
 local function known_parser_gap(code)
-  for index = 1, #code do
-    if code:byte(index) > 127 then
-      return true
-    end
-  end
-  if code:find('%.%.') or code:find('%?%?') or code:find('%?%.')
-    or code:find('&&') or code:find('%||') or code:find('[^%w]%%[^%w]') then
-    return true
-  end
   if code:find('["`][^"`]*![^"`]*["`]') or code:find('["`][^"`]*%-%d') then
     return true
   end

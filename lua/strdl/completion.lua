@@ -1,6 +1,6 @@
 --- Editor-side completion for widget option keys inside `{ ... }` blocks.
 ---
---- The pinned `strudel-lsp-server@1.8.0` completes identifiers and mini
+--- The pinned `strudel-lsp-server@1.9.4` completes identifiers and mini
 --- notation but has no object-literal option context. This module reads the
 --- shared `widget-options.json` schema generated from the curated widget
 --- reference entries and feeds option keys to Neovim's built-in `complete()`.
