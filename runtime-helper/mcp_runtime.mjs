@@ -34,7 +34,9 @@ export const MUTED_ENTRYPOINT = '/muted.html';
 export const MUTED_ASSET_ALLOWLIST = Object.freeze([
   MUTED_ENTRYPOINT,
   '/muted-entrypoint.mjs',
-  '/vendor/',
+  '/vendor/@strudel/web.js',
+  '/vendor/@strudel/web/dist/',
+  '/vendor/fraction.js/dist/',
 ]);
 
 /**
@@ -255,8 +257,13 @@ export function readGrant(grantFile) {
  * @returns {boolean} True when equal.
  */
 export function tokenMatches(expected, actual) {
-  if (typeof actual !== 'string' || actual.length !== expected.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(actual));
+  if (typeof actual !== 'string') return false;
+  const expectedBytes = Buffer.from(expected);
+  const actualBytes = Buffer.from(actual);
+  // Compare UTF-8 byte lengths: a 64-char multibyte token has the same UTF-16
+  // length as a 64-char hex grant but would throw in timingSafeEqual.
+  if (actualBytes.length !== expectedBytes.length) return false;
+  return crypto.timingSafeEqual(expectedBytes, actualBytes);
 }
 
 /**
@@ -638,6 +645,21 @@ export async function startListener(options) {
   let lastRespawn = 0;
   let rateWindow = 0;
   let rateCount = 0;
+  /**
+   * Consume one request from the second-granularity rate budget.
+   *
+   * @returns {{error: {code: string, message: string}}|null} Busy error, or null.
+   */
+  function takeRateBudget() {
+    const now = Date.now();
+    const second = Math.floor(now / 1000);
+    if (rateWindow !== second) { rateWindow = second; rateCount = 0; }
+    rateCount += 1;
+    if (rateCount > CAPS.maxRequestsPerSecond) {
+      return { error: { code: 'busy', message: 'rate limit exceeded' } };
+    }
+    return null;
+  }
   let grantExpired = false;
   let generation = options.generation;
 
@@ -655,10 +677,23 @@ export async function startListener(options) {
     try {
       /** @type {ReturnType<typeof setTimeout>|null} */
       let timer = null;
+      let timedOut = false;
+      const launch = launchMutedBrowser(origin, { chromiumFactory: options.chromiumFactory });
+      // F-A4: kill a browser that finishes booting after the race timed out;
+      // otherwise it becomes an unkillable orphan (teardown sees session null).
+      void launch.then(
+        (/** @type {MutedSession} */ result) => {
+          if (timedOut) void killBrowser(result.browser);
+        },
+        () => {},
+      );
       session = /** @type {MutedSession} */ (/** @type {unknown} */ (await Promise.race([
-        launchMutedBrowser(origin, { chromiumFactory: options.chromiumFactory }),
+        launch,
         new Promise((/** @type {(value?: unknown) => void} */ _resolve, reject) => {
-          timer = setTimeout(() => reject(new Error('browser launch timeout')), 4000);
+          timer = setTimeout(() => {
+            timedOut = true;
+            reject(new Error('browser launch timeout'));
+          }, 4000);
         }),
       ]).finally(() => {
         if (timer) clearTimeout(timer);
@@ -726,25 +761,21 @@ export async function startListener(options) {
    * @returns {Promise<MutedResponse>} Structured result or error.
    */
   async function handle(request, conn) {
+    // Rate budget is charged before parsing/validation (and malformed frames
+    // charge it in drain) so torn forms cannot bypass the 10 req/s cap.
+    const budgetError = takeRateBudget();
+    if (budgetError) return budgetError;
+    const now = Date.now();
+    const backoff = conn.backoff;
+    if (backoff && now < backoff.until) {
+      return { error: { code: 'busy', message: 'invalid-token backoff active' } };
+    }
     assertDepth(request);
     if (!keysAllowed(request)) {
       return { error: { code: 'invalid_params', message: 'unknown request field' } };
     }
     if (request.version !== 'strdl/1') {
       return { error: { code: 'invalid_params', message: 'version must be strdl/1' } };
-    }
-    const now = Date.now();
-    const second = Math.floor(now / 1000);
-    const backoff = conn.backoff;
-    if (backoff && now < backoff.until) {
-      return { error: { code: 'busy', message: 'invalid-token backoff active' } };
-    }
-    // One second-granularity budget covers all requests, including invalid
-    // tokens, so unauthenticated traffic cannot bypass readGrant disk I/O caps.
-    if (rateWindow !== second) { rateWindow = second; rateCount = 0; }
-    rateCount += 1;
-    if (rateCount > CAPS.maxRequestsPerSecond) {
-      return { error: { code: 'busy', message: 'rate limit exceeded' } };
     }
     let grant;
     try {
@@ -755,7 +786,14 @@ export async function startListener(options) {
       return { error: { code: code === 'grant_expired' ? 'token_expired' : 'consent_denied',
         message: 'no active runtime grant' } };
     }
-    if (!tokenMatches(grant.token, request.token)) {
+    /** @type {boolean} */
+    let tokenOk = false;
+    try {
+      tokenOk = tokenMatches(grant.token, request.token);
+    } catch {
+      tokenOk = false;
+    }
+    if (!tokenOk) {
       const failures = (backoff && now < backoff.until + 2000 ? backoff.failures : 0) + 1;
       conn.backoff = { until: now + Math.min(200 * (2 ** failures), 5000), failures };
       return { error: { code: 'consent_denied', message: 'invalid grant token' } };
@@ -869,7 +907,7 @@ export async function startListener(options) {
         try {
           response = await handle(/** @type {MutedRequest} */ (JSON.parse(line)), state);
         } catch (error) {
-          response = { error: { code: 'invalid_params',
+          response = takeRateBudget() ?? { error: { code: 'invalid_params',
             message: error instanceof Error ? error.message : 'malformed request' } };
         } finally {
           inFlight = false;

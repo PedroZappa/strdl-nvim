@@ -56,6 +56,8 @@ export default [
         'transformation is documented');
       assert.ok(Array.isArray(data.entries) && data.entries.length > 100
         && data.entries.length < 1000, 'entry count is bounded');
+      const names = data.entries.map((entry) => entry.name);
+      assert.equal(new Set(names).size, names.length, 'entry names are unique');
 
       const excluded = ['codemirror', 'midi', 'motion', 'osc', 'csound'];
       /** @type {string[]} */

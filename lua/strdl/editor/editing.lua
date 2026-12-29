@@ -223,8 +223,8 @@ end
 function M.mini_spans(bufnr)
   ensure_enabled()
   check_buffer(bufnr)
-  local root = ts.root(bufnr)
-  if not root then
+  local root_ok, root = pcall(ts.root, bufnr)
+  if not root_ok or not root then
     return {}
   end
   local spans = {}
@@ -265,6 +265,27 @@ function M.mini_spans(bufnr)
   return spans
 end
 
+--- Test whether a zero-based position lies inside a half-open mini span.
+--
+-- Handles single-row and multi-row `mini_pattern` ranges: interior rows match
+-- at any column, while start and end rows enforce their byte-column bounds.
+---@param span table Span with `start_row`, `start_col`, `end_row`, `end_col`.
+---@param row number Zero-based row.
+---@param col number Zero-based column.
+---@return boolean True when the position lies inside the span.
+function M.mini_contains(span, row, col)
+  if row < span.start_row or row > span.end_row then
+    return false
+  end
+  if row == span.start_row and col < span.start_col then
+    return false
+  end
+  if row == span.end_row and col >= span.end_col then
+    return false
+  end
+  return true
+end
+
 --- Find the mini-notation span containing a position.
 --
 -- Falls back to the current window cursor when `row` or `col` is omitted.
@@ -280,8 +301,7 @@ function M.mini_at_cursor(bufnr, row, col)
   local target_row = row or cursor[1] - 1
   local target_col = col or cursor[2]
   for _, span in ipairs(M.mini_spans(bufnr)) do
-    if span.start_row == target_row and target_col >= span.start_col
-      and target_col < span.end_col then
+    if M.mini_contains(span, target_row, target_col) then
       return span
     end
   end
@@ -304,7 +324,7 @@ local function steps(text)
       depth = depth + 1
     elseif char == ']' then
       depth = math.max(0, depth - 1)
-    elseif char == ' ' and depth == 0 then
+    elseif char:match('%s') and depth == 0 then
       result[#result + 1] = { start = start, stop = index - 1 }
       start = index + 1
     end

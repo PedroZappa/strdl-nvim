@@ -119,6 +119,25 @@ test.run('source ranges reuse mini notation spans as editor decorations', functi
   viz.editor.shutdown()
 end)
 
+test.run('multi-row mini spans decorate interior rows', function()
+  local bufnr = scratch()
+  local anchor = { bufnr = bufnr, range = { start_row = 0 }, session = 'default' }
+  local spans = { { start_row = 0, start_col = 3, end_row = 2, end_col = 2,
+    text = '\nbd hh\nsd' } }
+  local calls = {}
+  local editor, map = harness(calls, spans, anchor)
+  map.event_range = function()
+    return { start_row = 1, start_col = 0, end_row = 1, end_col = 0 }
+  end
+  test.eq(viz.editor.setup({ enable = true, editor = editor, source_map = map }), true,
+    'bridge enabled')
+  local count = viz.editor.ingest({ events = { event(0, 0) } })
+  test.eq(count, 1, 'interior row event emits one decoration')
+  test.eq(calls[#calls].entries[1].row, 0, 'decoration uses the span start row')
+  test.eq(calls[#calls].entries[1].col, 3, 'decoration uses the span start col')
+  viz.editor.shutdown()
+end)
+
 test.run('duplicate and unresolvable ranges are dropped without guessing', function()
   local bufnr = scratch()
   local anchor = { bufnr = bufnr, range = { start_row = 0 }, session = 'default' }

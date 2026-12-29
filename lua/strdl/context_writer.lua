@@ -193,34 +193,35 @@ end
 
 --- Atomically replace the snapshot file with restricted permissions.
 ---
---- Writes to a sibling temp file, sets mode `0600`, then renames over the
---- target. Failed renames remove the temp file and return a clear error.
+--- Writes to a sibling temp file opened exclusively with mode `0600`, then
+--- renames over the target. `wx` (O_CREAT|O_EXCL) with a random suffix avoids
+--- following a pre-planted symlink or truncating an unrelated file in a
+--- directory writable by another user. Failed writes/renames remove the temp
+--- file and return a clear error.
 ---@param path string Destination snapshot path.
 ---@param payload string Encoded JSON payload.
 ---@return boolean True when the snapshot was replaced.
 ---@return string|nil Error description on failure.
 ---@private
 local function atomic_write(path, payload)
-  local tmp = path .. '.tmp.' .. tostring(vim.fn.getpid())
-  local file, open_err = io_impl.open(tmp, 'wb')
-  if not file then
+  local suffix = tostring(vim.uv.random(6):gsub('.', function(char)
+    return string.format('%02x', char:byte())
+  end))
+  local tmp = path .. '.tmp.' .. tostring(vim.fn.getpid()) .. '.' .. suffix
+  -- 384 decimal == 0600 octal; LuaJIT has no 0o literal syntax.
+  local fd, open_err = uv_impl.fs_open(tmp, 'wx', 384)
+  if not fd then
     return false, 'cannot open temp snapshot: ' .. tostring(open_err)
   end
-  local written, write_err = file:write(payload)
-  local closed = file:close()
-  if not written or not closed then
-    uv_impl.fs_unlink(tmp)
+  local written, write_err = uv_impl.fs_write(fd, payload)
+  local closed = uv_impl.fs_close(fd)
+  if not written or written ~= #payload or not closed then
+    pcall(uv_impl.fs_unlink, tmp)
     return false, 'cannot write temp snapshot: ' .. tostring(write_err)
-  end
-  -- 384 decimal == 0600 octal; LuaJIT has no 0o literal syntax.
-  local chmod_ok, chmod_err = uv_impl.fs_chmod(tmp, 384)
-  if not chmod_ok then
-    uv_impl.fs_unlink(tmp)
-    return false, 'cannot restrict snapshot permissions: ' .. tostring(chmod_err)
   end
   local renamed, rename_err = uv_impl.fs_rename(tmp, path)
   if not renamed then
-    uv_impl.fs_unlink(tmp)
+    pcall(uv_impl.fs_unlink, tmp)
     return false, 'cannot replace snapshot: ' .. tostring(rename_err)
   end
   return true, nil

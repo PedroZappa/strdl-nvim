@@ -112,7 +112,7 @@ end
 ---@private
 local function mini_span_at(bufnr, row, col)
   for _, span in ipairs(editing.mini_spans(bufnr)) do
-    if span.start_row == row and col >= span.start_col and col < span.end_col then
+    if editing.mini_contains(span, row, col) then
       return span
     end
   end

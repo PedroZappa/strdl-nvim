@@ -326,7 +326,12 @@ for (const fact of editorRuntimeFacts) {
     existingNames.add(fact.name);
   }
 }
-filtered.push(...miniEntries);
+for (const entry of miniEntries) {
+  if (!existingNames.has(entry.name)) {
+    filtered.push(entry);
+    existingNames.add(entry.name);
+  }
+}
 for (const entry of [...VISUAL_WIDGET_ENTRIES, ...SEND_SURFACE_ENTRIES]) {
   if (!existingNames.has(entry.name)) {
     filtered.push(entry);

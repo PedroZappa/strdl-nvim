@@ -78,8 +78,10 @@ The operator chose **Option 2**. Implementation:
   print machinery.
 - `runtime-helper/mcp_runtime.mjs` navigates to `/muted.html?sample_maps=0`,
   restricts `startAssetServer` to an allowlist (`/muted.html`,
-  `/muted-entrypoint.mjs`, `/vendor/**`) so `/index.html` and all editor helper
-  modules are never served to the muted browser, and closes the asset server if
+  `/muted-entrypoint.mjs`, `/vendor/@strudel/web.js`,
+  `/vendor/@strudel/web/dist/`, `/vendor/fraction.js/dist/`) so `/index.html`,
+  visual/Hydra vendor bundles and all editor helper modules are never served to
+  the muted browser, and closes the asset server if
   NDJSON port binding fails.
 - All ADR-0083 controls remain unchanged and unweakened: 256-bit `0600` grant,
   generation epoch, strict request/param key allowlists, depth/line/source/event

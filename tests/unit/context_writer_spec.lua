@@ -236,27 +236,57 @@ test.run('failed atomic replace cleans temp file and reports error', function()
   writer.setup({ enable = true, path = path }, {
     notify = function(message) notices[#notices + 1] = tostring(message) end,
     uv = {
-      fs_chmod = function() return nil, 'chmod denied' end,
+      fs_open = vim.uv.fs_open,
+      fs_write = vim.uv.fs_write,
+      fs_close = vim.uv.fs_close,
+      fs_rename = function() return nil, 'rename denied' end,
       fs_unlink = function(target)
         unlinked[#unlinked + 1] = target
         return vim.uv.fs_unlink(target)
       end,
-      fs_rename = function(from, to) return vim.uv.fs_rename(from, to) end,
     },
   })
   local bufnr = scratch_buffer(path:gsub('%.[^./]+$', '') .. '.strudel', {
     's("bd sd")',
   })
   local ok, reason = writer.write_now(bufnr)
-  test.eq(ok, false, 'write fails when chmod fails')
-  test.ok(reason:find('chmod denied', 1, true), 'underlying error propagated')
+  test.eq(ok, false, 'write fails when rename fails')
+  test.ok(reason:find('rename denied', 1, true), 'underlying error propagated')
   test.eq(#notices, 1, 'one warning emitted')
   test.eq(writer.status().last_write_ok, false, 'status records failure')
   test.eq(writer.status().last_error, reason, 'status records reason')
-  local tmp = path .. '.tmp.' .. vim.fn.getpid()
-  test.ok(vim.tbl_contains(unlinked, tmp), 'temp file unlinked')
-  test.eq(vim.uv.fs_stat(tmp), nil, 'no leftover temp file')
+  test.eq(#unlinked, 1, 'temp file unlinked')
+  test.ok(unlinked[1]:find(path .. '.tmp.' .. vim.fn.getpid() .. '.', 1, true) ~= nil,
+    'temp file carries a random suffix')
+  test.eq(vim.uv.fs_stat(unlinked[1]), nil, 'no leftover temp file')
   test.eq(vim.uv.fs_stat(path), nil, 'no partial snapshot at target')
+  writer.stop()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
+--- Temp snapshot files must be opened exclusively with mode 0600.
+test.run('snapshot temp file uses exclusive 0600 creation', function()
+  local path = temp_path()
+  local flags, mode, renames = nil, nil, 0
+  writer.setup({ enable = true, path = path }, {
+    uv = {
+      fs_open = function(_, open_flags, open_mode)
+        flags, mode = open_flags, open_mode
+        return nil, 'file exists'
+      end,
+      fs_rename = function()
+        renames = renames + 1
+        return true
+      end,
+    },
+  })
+  local bufnr = scratch_buffer(path:gsub('%.[^./]+$', '') .. '.strudel', { 's("bd")' })
+  local ok, reason = writer.write_now(bufnr)
+  test.eq(ok, false, 'exclusive-create failure is reported')
+  test.ok(reason:find('file exists', 1, true), 'underlying error propagated')
+  test.eq(flags, 'wx', 'O_CREAT|O_EXCL avoids following pre-planted symlinks')
+  test.eq(mode, 384, 'mode 0600 is set at creation')
+  test.eq(renames, 0, 'rename is never attempted after create failure')
   writer.stop()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)

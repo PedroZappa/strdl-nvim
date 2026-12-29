@@ -318,7 +318,12 @@ end
 ---@return nil Nothing; the function acts through side effects.
 local function on_initialized(err, _result)
   if err then
-    init_error = err
+    -- Only non-retryable protocol rejections latch the client for this
+    -- session. Retryable startup failures (timeout, send failure, early
+    -- child exit) must allow a later call to spawn a fresh process.
+    if err.retryable ~= true then
+      init_error = err
+    end
     fail_queue(err)
     transport.jobstop(jobid)
     reset_state()
@@ -371,7 +376,9 @@ local function start()
     local failure = fail('mcp_unavailable', detail, true)
     fail_queue(failure)
     reset_state()
-    init_error = failure
+    if failure.retryable ~= true then
+      init_error = failure
+    end
     return
   end
   jobid = id_or_error

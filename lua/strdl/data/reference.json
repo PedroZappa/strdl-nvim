@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "source": "strudel-atlas 0.2.0 generated exports + strdl.nvim editor-owned facts",
+  "source": "strudel-atlas 0.2.1 generated exports + strdl.nvim editor-owned facts",
   "license": "AGPL-3.0-or-later",
   "transformation": "canonical upstream prose and bounded params/examples/tags/returns from strudel-atlas generated/live-docs-normalized.json (single owner of HTML normalization); mini-notation operator prose and examples from strudel-atlas generated/dataset.json operator.mini.* records; editor-owned websocket/print prose overrides (ADR-0074/0076), visual widget entries, pinned send-surface notes and runtime facts from scripts/data/editor-runtime-facts.json; see ADR-0086",
   "entries": [

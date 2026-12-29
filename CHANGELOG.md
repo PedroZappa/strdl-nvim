@@ -31,7 +31,14 @@ authorization.
 
 ### Fixed
 
-- `strdl.editor.editing.mini_spans` now derives mini-notation spans from the
+- Audit remediation across the muted runtime, MCP client, context writer and
+  mini spans: UTF-8 byte-length token comparison and backoff, rate budget
+  before validation and malformed frames, late Chromium launch teardown,
+  evaluation-only vendor allowlist, exclusive `0600` context temp files,
+  retryable MCP startup recovery, multi-row mini-span containment,
+  `ts.root()`/parser guards, reference generator dedupe, and opt-in harness
+  cleanup.
+ now derives mini-notation spans from the
   pinned `tree-sitter-strudel@3.0.2` CST (`string` and `template_string` nodes
   with a `mini_pattern` field) instead of a second line-based quote scanner.
   Single-quoted JavaScript strings and comment text no longer produce false

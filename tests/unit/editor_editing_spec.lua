@@ -203,6 +203,39 @@ test.run('mini spans use grammar-recognized double quotes and template literals'
   end)
 end)
 
+test.run('multi-row mini spans use half-open containment and whitespace steps', function()
+  local bufnr = scratch({ 's(`', 'bd hh', 'sd`)' })
+  cst.with_root({ cst.mini('template_string', 0, 3, 2, 2) }, function()
+    local spans = editing.mini_spans(bufnr)
+    test.eq(#spans, 1, 'multi-row mini pattern is reported')
+    test.eq(spans[1].text, '\nbd hh\nsd', 'multi-row text is extracted')
+    test.eq(editing.mini_contains(spans[1], 1, 2), true,
+      'interior row matches at any column')
+    test.eq(editing.mini_contains(spans[1], 2, 0), true,
+      'end row before end_col matches')
+    test.eq(editing.mini_contains(spans[1], 2, 2), false,
+      'end row at end_col is excluded')
+    test.eq(editing.mini_contains(spans[1], 0, 2), false,
+      'start row before start_col is excluded')
+    test.eq(editing.mini_at_cursor(bufnr, 1, 2).text, '\nbd hh\nsd',
+      'cursor on a continuation row resolves the span')
+    vim.api.nvim_win_set_cursor(0, { 2, 1 })
+    test.eq(editing.goto_mini_step(bufnr, 2), 2,
+      'newline-separated steps are counted')
+  end)
+end)
+
+test.run('mini spans degrade safely when the Tree-sitter root is unavailable', function()
+  local ts = require('strdl.ts')
+  local original = ts.root
+  local bufnr = scratch({ 's("bd")' })
+  ts.root = function() error('parser removed') end
+  local ok, spans = pcall(editing.mini_spans, bufnr)
+  ts.root = original
+  test.eq(ok, true, 'unavailable parser does not propagate an error')
+  test.eq(#spans, 0, 'no mini spans are fabricated without a parser')
+end)
+
 eval.node_range = original_node_range
 editor.shutdown()
 config.setup({ config_version = 1 })

@@ -88,9 +88,11 @@ end
 ---@return table|nil The containing span, or nil when none matches.
 ---@private
 local function containing_span(spans, range)
+  local row, col = range.start_row, range.start_col
   for _, span in ipairs(spans) do
-    if span.start_row == range.start_row and range.start_col >= span.start_col
-      and range.start_col < span.end_col then
+    if row >= span.start_row and row <= span.end_row
+      and (row > span.start_row or col >= span.start_col)
+      and (row < span.end_row or col < span.end_col) then
       return span
     end
   end

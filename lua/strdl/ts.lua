@@ -495,11 +495,15 @@ function M.root(bufnr)
   if not state.ready then
     return nil
   end
-  local parser = vim.treesitter.get_parser(bufnr, state.language)
-  if not parser then
+  local parser_ok, parser = pcall(vim.treesitter.get_parser, bufnr, state.language)
+  if not parser_ok or not parser then
     return nil
   end
-  local tree = parser:parse()[1]
+  local parse_ok, trees = pcall(function() return parser:parse() end)
+  if not parse_ok or type(trees) ~= 'table' then
+    return nil
+  end
+  local tree = trees[1]
   return tree and tree:root() or nil
 end
 

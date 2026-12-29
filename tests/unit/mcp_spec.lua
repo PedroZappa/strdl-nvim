@@ -395,6 +395,29 @@ test.run('initialize failure fails queued calls and later ones', function()
   test.eq(#fake.jobstarts, 1, 'no extra process is started')
 end)
 
+test.run('retryable initialize timeout allows a later respawn', function()
+  local fake = new_fake()
+  setup_client(fake)
+  local first = 'unset'
+  mcp.lookup({ query = 'jux' }, function(err)
+    first = err
+  end)
+  fake.timers[#fake.timers].fn()
+  test.eq(first.code, 'mcp_timeout', 'initialize timeout reaches the queued call')
+  test.eq(first.retryable, true, 'timeout is retryable')
+
+  local second = 'unset'
+  local value = nil
+  mcp.lookup({ query = 'gain' }, function(err, result)
+    second, value = err, result
+  end)
+  test.eq(#fake.jobstarts, 2, 'retryable startup failure respawns on a later call')
+  respond(fake, sent(fake, 2).id, { serverInfo = { name = 'strudel-mcp' } })
+  respond(fake, sent(fake, 4).id, { structuredContent = { results = {} } })
+  test.eq(second, nil, 'later call succeeds after respawn')
+  test.ok(value ~= nil, 'structured result is delivered')
+end)
+
 test.run('invalid inputs are rejected before any traffic', function()
   local fake = new_fake()
   setup_client(fake)

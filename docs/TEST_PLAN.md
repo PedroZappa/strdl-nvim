@@ -5190,3 +5190,18 @@ the remaining release-precondition defects:
   These are advisory baselines on one machine, not budgets; the operator should
   run `make perf-latency` on the target machine and approve any threshold before
   it gates anything.
+
+## Audit remediation (2026-12-29)
+
+- Full static code and security audit of HEAD `c5b8b9f` found no High/Critical
+  defects. All four Low and three Medium findings plus three Low robustness
+  items were fixed with regression tests: `tokenMatches` byte lengths and
+  invalid-token backoff, rate budget before parse/validation, late browser
+  launch kill, narrowed evaluation-only vendor allowlist, `O_EXCL|0600`
+  context snapshot temp files, retryable MCP startup respawn, multi-row
+  mini-span containment and whitespace steps, `ts.root()`/`mini_spans` pcall
+  guards, reference generator dedupe with unique-name assertion, and opt-in
+  latency/advisory harness cleanup.
+- `NO_COLOR=1 make verify` passed 1237/1237 checks across 74 specs with 362
+  documented files, strict JS types, 80-column Markdown, whitespace and
+  structured health clean; `make perf-latency` and `make perf-advisory` passed.

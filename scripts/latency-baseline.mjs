@@ -116,28 +116,40 @@ async function main() {
   console.log(`hardware: ${os.platform()} ${os.arch()} cpu=${os.cpus()[0]?.model || 'unknown'} node=${process.version}`);
   console.log(`muted workload: source=${JSON.stringify(SOURCE)} iterations=${ITERATIONS} max_events=${MAX_EVENTS} max_ms=${MAX_MS}`);
   const grantDir = fs.mkdtempSync(path.join(os.tmpdir(), 'strdl-latency-'));
-  const grantFile = path.join(grantDir, 'grant.json');
-  const generation = 1;
-  const token = crypto.randomBytes(32).toString('hex');
-  const now = Date.now();
-  const endpoint = await freeEndpoint();
-  fs.writeFileSync(grantFile, JSON.stringify({
-    token,
-    generation,
-    expires_at_ms: now + 120000,
-    endpoint,
-  }), { mode: 0o600 });
-  /** @type {ReturnType<typeof setTimeout>|undefined} */
-  let startTimer;
-  const listener = await Promise.race([
-    startListener({ endpoint, grantFile, generation }),
-    new Promise((_, reject) => {
-      startTimer = setTimeout(() => reject(new Error('muted_endpoint_start_timeout')), 30000);
-    }),
-  ]).finally(() => clearTimeout(startTimer));
-  const address = /** @type {import('node:net').AddressInfo} */ (listener.server.address());
-  const samples = [];
+  /** @type {Awaited<ReturnType<typeof startListener>>|null} */
+  let listener = null;
   try {
+    const grantFile = path.join(grantDir, 'grant.json');
+    const generation = 1;
+    const token = crypto.randomBytes(32).toString('hex');
+    const now = Date.now();
+    const endpoint = await freeEndpoint();
+    fs.writeFileSync(grantFile, JSON.stringify({
+      token,
+      generation,
+      expires_at_ms: now + 120000,
+      endpoint,
+    }), { mode: 0o600 });
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    let startTimer;
+    let timedOut = false;
+    const starting = startListener({ endpoint, grantFile, generation });
+    void starting.then((late) => {
+      if (timedOut) void late.close();
+    }, () => {});
+    listener = await Promise.race([
+      starting,
+      new Promise((_, reject) => {
+        startTimer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('muted_endpoint_start_timeout'));
+        }, 30000);
+      }),
+    ]).finally(() => clearTimeout(startTimer));
+    const bound = listener;
+    if (!bound) throw new Error('muted endpoint listener unavailable');
+    const address = /** @type {import('node:net').AddressInfo} */ (bound.server.address());
+    const samples = [];
     for (let index = 0; index < ITERATIONS; index += 1) {
       // CAPS.maxRequestsPerConnection is 2; open a fresh connection per sample
       // as MCP clients do, and include connect time in the end-to-end latency.
@@ -167,14 +179,16 @@ async function main() {
     }
     report('muted endpoint evaluate_muted', samples);
   } finally {
-    await Promise.race([
-      listener.close(),
-      new Promise((_, reject) => setTimeout(
-        () => reject(new Error('muted_endpoint_close_timeout')), 10000,
-      )),
-    ]).catch((error) => {
-      console.error(`teardown warning: ${error instanceof Error ? error.message : String(error)}`);
-    });
+    if (listener) {
+      await Promise.race([
+        listener.close(),
+        new Promise((_, reject) => setTimeout(
+          () => reject(new Error('muted_endpoint_close_timeout')), 10000,
+        )),
+      ]).catch((error) => {
+        console.error(`teardown warning: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    }
     fs.rmSync(grantDir, { recursive: true, force: true });
   }
 }

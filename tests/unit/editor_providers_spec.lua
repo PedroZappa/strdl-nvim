@@ -132,6 +132,23 @@ test.run('inspector reads mini notation without a semantic engine', function()
   providers.disable('inspector')
 end)
 
+test.run('inspector resolves a mini span on a continuation row', function()
+  test.eq(providers.enable('inspector'), true, 'inspector enabled')
+  local bufnr = scratch({ 's(`', 'bd hh', 'sd`)' })
+  cst.with_root({ cst.mini('template_string', 0, 3, 2, 2) }, function()
+    local sections = collect(bufnr, 1, 2)
+    local found = false
+    for _, section in ipairs(sections) do
+      if section.title == 'inspector' then
+        found = true
+        test.eq(section.lines[2], 'steps: 3', 'multi-row steps counted')
+      end
+    end
+    test.eq(found, true, 'inspector section present on continuation row')
+  end)
+  providers.disable('inspector')
+end)
+
 test.run('formatter is a capability-gated LSP adapter', function()
   providers.enable('formatter')
   local calls = 0

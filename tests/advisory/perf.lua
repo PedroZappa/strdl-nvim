@@ -385,6 +385,19 @@ local function run_chunks(total, chunk_size, action, done)
 end
 
 local finished = false
+local finished_quit = false
+local tick_timer = nil
+--- Stop the tick timer and remove the temporary PNG on every exit path.
+---@return nil Nothing; the function acts through side effects.
+---@private
+local function cleanup()
+  if tick_timer and not tick_timer:is_closing() then
+    tick_timer:stop()
+    tick_timer:close()
+  end
+  vim.fn.delete(PNG_PATH)
+end
+
 --- Tear down the synthetic run, validate the contract and report results.
 --
 -- Detaches the visual stream, quits the session, deletes autocommands and the
@@ -405,7 +418,9 @@ local function finish(tick_count, elapsed_ms)
   end
 
   visual_runtime.shutdown()
-  session:quit(function() end)
+  session:quit(function() finished_quit = true end)
+  vim.wait(5000, function() return finished_quit end, 10)
+  cleanup()
   vim.api.nvim_del_autocmd(pre_autocmd)
   vim.api.nvim_del_autocmd(post_autocmd)
   vim.api.nvim_buf_delete(bufnr, { force = true })
@@ -469,7 +484,7 @@ end
 
 local tick_count = 0
 local uv = vim.uv or vim.loop
-local tick_timer = uv and uv.new_timer and uv.new_timer() or nil
+tick_timer = uv and uv.new_timer and uv.new_timer() or nil
 if not tick_timer then
   fail('no libuv timer available')
 end
@@ -503,8 +518,6 @@ run_chunks(eval_total, 10, run_eval, function()
     record_auto_eval_sample = false
     run_chunks(frame_total, 250, queue_frame, function()
       local elapsed_ms = (now_ns() - work_started) / 1000000
-      tick_timer:stop()
-      tick_timer:close()
       finish(tick_count, elapsed_ms)
     end)
   end)
@@ -514,6 +527,6 @@ vim.wait(15000, function()
   return finished
 end, 10)
 if not finished then
+  cleanup()
   fail('advisory run did not finish within 15000 ms')
 end
-vim.fn.delete(PNG_PATH)

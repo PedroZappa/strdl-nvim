@@ -863,6 +863,11 @@ export default [
       assert.equal(isAllowedMutedAsset('/muted.html'), true);
       assert.equal(isAllowedMutedAsset('/muted-entrypoint.mjs'), true);
       assert.equal(isAllowedMutedAsset('/vendor/@strudel/web.js'), true);
+      assert.equal(isAllowedMutedAsset('/vendor/@strudel/web/dist/index.mjs'), true);
+      assert.equal(isAllowedMutedAsset('/vendor/fraction.js/dist/fraction.mjs'), true);
+      assert.equal(isAllowedMutedAsset('/vendor/@strudel/draw.js'), false);
+      assert.equal(isAllowedMutedAsset('/vendor/@strudel/hydra.js'), false);
+      assert.equal(isAllowedMutedAsset('/vendor/@strudel/repl.js'), false);
       assert.equal(isAllowedMutedAsset('/index.html'), false, 'operator REPL page is denied');
       assert.equal(isAllowedMutedAsset('/websocket-bridge.mjs'), false);
       assert.equal(isAllowedMutedAsset('/../package.json'), false);
@@ -888,6 +893,51 @@ export default [
         assert.equal(denied.status, 404, 'operator REPL page is not served to muted browser');
       } finally {
         await new Promise((resolve) => server.close(resolve));
+      }
+    },
+  },
+  {
+    name: 'unicode tokens and malformed frames obey backoff and rate budget',
+    async fn() {
+      // S1: 64 UTF-16 code units of multibyte text must not throw in timingSafeEqual.
+      assert.equal(tokenMatches('e'.repeat(64), 'é'.repeat(64)), false);
+      const dir = mkdtempSync(join(tmpdir(), 'strdl-hardening-'));
+      try {
+        const grantFile = join(dir, 'grant.json');
+        writeFileSync(grantFile, JSON.stringify({ token: 'e'.repeat(64), generation: 1,
+          expires_at_ms: Date.now() + 60000 }));
+        chmodSync(grantFile, 0o600);
+        const probe = net.createServer();
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve(undefined)));
+        const port = /** @type {import('node:net').AddressInfo} */ (probe.address()).port;
+        await new Promise((/** @type {(value?: unknown) => void} */ resolve) =>
+          probe.close(() => resolve(undefined)));
+        const endpoint = `127.0.0.1:${port}`;
+        const listener = await startListener({
+          endpoint, grantFile, generation: 1, exitOnRevoke: false,
+        });
+        const unicode = { version: 'strdl/1', generation: 1, token: 'é'.repeat(64),
+          method: 'evaluate_muted',
+          params: { source: 's("bd")', max_events: 1, max_ms: 100 } };
+        const validShape = { version: 'strdl/1', generation: 1, token: 'e'.repeat(64),
+          method: 'evaluate_muted',
+          params: { source: '', max_events: 1, max_ms: 100 } };
+        const [denied, backoff] = await ask_many(endpoint, [unicode, validShape]);
+        assert.equal(denied.error?.code, 'consent_denied', 'unicode token denied cleanly');
+        assert.equal(backoff.error?.code, 'busy', 'invalid-token backoff engaged');
+
+        // S2: invalid-version frames are charged against the 10 req/s budget
+        // before validation rather than parsed without limit.
+        const statuses = [];
+        for (let i = 0; i < 12; i += 1) {
+          const res = await ask(endpoint, { version: 'bad/1', generation: 1 });
+          statuses.push(res.error?.code);
+        }
+        assert.ok(statuses.includes('busy'), 'malformed frames consume the rate budget');
+        await listener.close();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
       }
     },
   },
