@@ -103,12 +103,12 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
   - [x] **Agent:** Defined `make perf-latency` outside `check`, `verify` and
     CI; recorded workloads, hardware and fake-runtime eval/auto-eval
     p50/p95/p99 in `docs/TEST_PLAN.md`.
-  - [ ] **Agent:** Record muted-endpoint p50/p95/p99 once the opt-in probe
-    completes on a machine where the muted Chromium listener responds.
+  - [x] **Agent:** Recorded muted-endpoint p50/p95/p99 against the real minimal
+    ADR-0087 Chromium entrypoint in `docs/TEST_PLAN.md`.
   - [ ] **Operator:** Run `make perf-latency` on the target machine. Approve any
     threshold before it gates anything (no budget is set today).
 
-#### R-143 — Decide on a minimal muted entrypoint (P2, Blocked)
+#### R-143 — Decide on a minimal muted entrypoint (P2, In progress)
 
 - **Problem:** The muted browser loads the operator page, with `--mute-audio`,
   `autostart: false`, CSP and post-boot removal of audio globals, rather than a
@@ -117,9 +117,14 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 - **Outcome:** A decision on a minimal entrypoint, which would reduce the
   attack surface. It changes the helper runtime, so it needs an ADR first.
 - **Exit criteria:**
-  - [x] **Agent:** Wrote the options and trade-offs in
-    [ADR-0087 draft](adr/0087-minimal-muted-entrypoint.md) (Proposed).
-  - [ ] **Operator:** Approve or decline ADR-0087.
+  - [x] **Agent:** Wrote [ADR-0087](adr/0087-minimal-muted-entrypoint.md).
+  - [x] **Operator:** Accepted Option 2 (minimal entrypoint) on 2026-12-29.
+  - [x] **Agent:** Implemented `/muted.html`, `/muted-entrypoint.mjs` and the
+    minimal asset allowlist in `mcp_runtime.mjs`; deterministic tests and a
+    real headless Chromium boot/evaluation check pass.
+  - [ ] **Operator:** Re-run `make mcp-runtime-manual` (5 cases) and commission
+    an independent security re-review before publishing a release carrying this
+    change.
 
 #### R-146 — Server release pin coordination (P2, Proposed)
 

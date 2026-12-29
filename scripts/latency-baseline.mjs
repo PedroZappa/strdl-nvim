@@ -25,7 +25,25 @@ const SOURCE = 'note("bd hh [~ sd]").slow(2)';
 const ITERATIONS = Math.max(1, Number(process.env.STRDL_LATENCY_ITERATIONS || 5));
 const MAX_EVENTS = 20;
 const MAX_MS = 200;
-const ENDPOINT = process.env.STRDL_LATENCY_ENDPOINT || '127.0.0.1:43997';
+const FIXED_ENDPOINT = process.env.STRDL_LATENCY_ENDPOINT || '';
+
+/**
+ * Allocate an unused loopback port for this baseline run.
+ *
+ * @returns {Promise<string>} Literal `127.0.0.1:<port>` endpoint.
+ */
+async function freeEndpoint() {
+  if (FIXED_ENDPOINT) return FIXED_ENDPOINT;
+  const probe = net.createServer();
+  await new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
+    probe.listen({ port: 0, host: '127.0.0.1' }, () => resolve());
+  });
+  const address = /** @type {import('node:net').AddressInfo} */ (probe.address());
+  await new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
+    probe.close(() => resolve());
+  });
+  return `127.0.0.1:${address.port}`;
+}
 
 /**
  * Compute an inclusive percentile from a sorted numeric sample.
@@ -102,36 +120,38 @@ async function main() {
   const generation = 1;
   const token = crypto.randomBytes(32).toString('hex');
   const now = Date.now();
+  const endpoint = await freeEndpoint();
   fs.writeFileSync(grantFile, JSON.stringify({
     token,
     generation,
     expires_at_ms: now + 120000,
-    endpoint: ENDPOINT,
+    endpoint,
   }), { mode: 0o600 });
   /** @type {ReturnType<typeof setTimeout>|undefined} */
   let startTimer;
   const listener = await Promise.race([
-    startListener({ endpoint: ENDPOINT, grantFile, generation }),
+    startListener({ endpoint, grantFile, generation }),
     new Promise((_, reject) => {
       startTimer = setTimeout(() => reject(new Error('muted_endpoint_start_timeout')), 30000);
     }),
   ]).finally(() => clearTimeout(startTimer));
   const address = /** @type {import('node:net').AddressInfo} */ (listener.server.address());
-  const endpoint = `127.0.0.1:${address.port}`;
   const samples = [];
   try {
-    const socket = net.createConnection({ host: '127.0.0.1', port: address.port });
-    await Promise.race([
-      new Promise((resolve, reject) => {
-        socket.once('connect', resolve);
-        socket.once('error', reject);
-      }),
-      new Promise((_, reject) => setTimeout(
-        () => reject(new Error('muted_endpoint_connect_timeout')), 10000,
-      )),
-    ]);
     for (let index = 0; index < ITERATIONS; index += 1) {
+      // CAPS.maxRequestsPerConnection is 2; open a fresh connection per sample
+      // as MCP clients do, and include connect time in the end-to-end latency.
       const started = performance.now();
+      const socket = net.createConnection({ host: '127.0.0.1', port: address.port });
+      await Promise.race([
+        new Promise((resolve, reject) => {
+          socket.once('connect', resolve);
+          socket.once('error', reject);
+        }),
+        new Promise((_, reject) => setTimeout(
+          () => reject(new Error('muted_endpoint_connect_timeout')), 10000,
+        )),
+      ]);
       const response = await roundtrip(socket, {
         version: 'strdl/1',
         method: 'evaluate_muted',
@@ -140,11 +160,11 @@ async function main() {
         params: { source: SOURCE, max_events: MAX_EVENTS, max_ms: MAX_MS },
       });
       samples.push(performance.now() - started);
+      socket.destroy();
       if (response.error || response.result?.audible === true) {
         throw new Error(`muted evaluation failed: ${JSON.stringify(response.error || response)}`);
       }
     }
-    socket.destroy();
     report('muted endpoint evaluate_muted', samples);
   } finally {
     await Promise.race([

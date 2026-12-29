@@ -5178,13 +5178,15 @@ the remaining release-precondition defects:
   `make verify` and CI, and sets no performance budget.
 - Measured on this machine (Linux 7.3.9-arch1-1 x64,
   12th Gen Intel Core i9-12900KF, Neovim 0.13.0, Node v26.15.1),
-  `composition_corpus_v1`, seed 20261129, 120 evaluation and auto-eval samples
-  against the fake runtime: evaluation p50=0.032 ms, p95=0.065 ms, p99=0.095 ms;
-  auto-eval p50=0.051 ms, p95=0.078 ms, p99=0.092 ms. Budget overruns: 0.
-- The muted-endpoint probe could not complete in this sandbox: the Chromium
-  listener started but `evaluate_muted` responses did not arrive within the
-  harness timeouts (10 s request, 30 s start, 10 s close), so no muted
-  p50/p95/p99 is recorded here. This is an environment limitation, not a
-  regression; the operator should run `make perf-latency` on the target machine
-  before any
-  threshold is proposed or approved.
+  `composition_corpus_v1`, seed 20261129: evaluation and auto-eval against
+  the fake runtime (120 samples) and `evaluate_muted` against the real minimal
+  ADR-0087 Chromium entrypoint (5 fresh loopback connections,
+  `note("bd hh [~ sd]").slow(2)`, `max_events=20`, `max_ms=200`):
+  | Workload | p50 (ms) | p95 (ms) | p99 (ms) |
+  | --- | --- | --- | --- |
+  | evaluation (fake runtime) | 0.042 | 0.100 | 0.136 |
+  | auto-eval (fake runtime) | 0.061 | 0.105 | 0.138 |
+  | muted endpoint `evaluate_muted` (real Chromium) | 103.47 | 439.49 | 439.49 |
+  These are advisory baselines on one machine, not budgets; the operator should
+  run `make perf-latency` on the target machine and approve any threshold before
+  it gates anything.

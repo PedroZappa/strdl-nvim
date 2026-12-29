@@ -27,6 +27,16 @@ import { fileURLToPath } from 'node:url';
 /** Absolute path of the local asset root served to the muted page. */
 export const PUBLIC_ROOT = path.resolve(dirname(fileURLToPath(import.meta.url)), 'public');
 
+/** Minimal HTML entrypoint that replaces the operator REPL page (ADR-0087). */
+export const MUTED_ENTRYPOINT = '/muted.html';
+
+/** Asset paths served to the minimal muted entrypoint; all others are denied. */
+export const MUTED_ASSET_ALLOWLIST = Object.freeze([
+  MUTED_ENTRYPOINT,
+  '/muted-entrypoint.mjs',
+  '/vendor/',
+]);
+
 /**
  * Platform-specific `O_CLOEXEC` values; Node's `fs.constants` omits it.
  *
@@ -250,17 +260,36 @@ export function tokenMatches(expected, actual) {
 }
 
 /**
+ * Decide whether a pathname is served by the minimal muted entrypoint.
+ *
+ * @param {string} pathname Decoded request path starting with `/`.
+ * @returns {boolean} True only for the minimal page, its module or vendor assets.
+ */
+export function isAllowedMutedAsset(pathname) {
+  if (pathname.includes('\0') || pathname.split('/').includes('..')) return false;
+  return MUTED_ASSET_ALLOWLIST.some((prefix) => pathname === prefix
+    || (prefix.endsWith('/') && pathname.startsWith(prefix)));
+}
+
+/**
  * Start a loopback-only static asset server with CSP and confinement.
  *
  * @param {string} assetRoot Absolute public asset directory.
+ * @param {{minimal?: boolean}} [options] Asset-surface restriction options.
  * @returns {Promise<{server: import('node:http').Server, origin: string}>} Server.
  */
-export async function startAssetServer(assetRoot) {
+export async function startAssetServer(assetRoot, options = {}) {
   const root = await fs.promises.realpath(assetRoot);
+  const minimal = options.minimal === true;
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
-      const target = path.resolve(root, '.' + decodeURIComponent(url.pathname));
+      const pathname = decodeURIComponent(url.pathname);
+      if (minimal && !isAllowedMutedAsset(pathname)) {
+        res.writeHead(404).end();
+        return;
+      }
+      const target = path.resolve(root, '.' + pathname);
       const real = await fs.promises.realpath(target);
       if (!real.startsWith(root + path.sep) && real !== root) {
         res.writeHead(403).end();
@@ -379,7 +408,7 @@ export async function launchMutedBrowser(origin, options = {}) {
     page.on('requestfailed', () => { blockedEgress = true; });
   }
   try {
-    await page.goto(`${origin}/index.html?sample_maps=0`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${origin}${MUTED_ENTRYPOINT}?sample_maps=0`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => {
       const mirror = /** @type {{unavailable?: boolean}} */ (
         /** @type {unknown} */ (/** @type {any} */ (window).strudelMirror)
@@ -600,7 +629,7 @@ export async function startListener(options) {
   const endpoint = validateEndpoint(options.endpoint);
   const [host, port] = endpoint.split(':');
   const assetRoot = options.assetRoot || PUBLIC_ROOT;
-  const { server: assetServer, origin } = await startAssetServer(assetRoot);
+  const { server: assetServer, origin } = await startAssetServer(assetRoot, { minimal: true });
   /** @type {MutedSession|null} */
   let session = null;
   let busy = false;
@@ -879,10 +908,18 @@ export async function startListener(options) {
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => sockets.delete(socket));
   });
-  await new Promise((/** @type {(value?: unknown) => void} */ resolve, reject) => {
-    server.once('error', reject);
-    server.listen({ port: Number(port), host }, () => resolve());
-  });
+  try {
+    await new Promise((/** @type {(value?: unknown) => void} */ resolve, reject) => {
+      server.once('error', reject);
+      server.listen({ port: Number(port), host }, () => resolve());
+    });
+  } catch (error) {
+    // Do not leak the already-bound asset server when the NDJSON port fails.
+    await new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
+      assetServer.close(() => resolve());
+    });
+    throw error;
+  }
   /** @type {ReturnType<typeof setInterval>|null} */
   let watchdog = null;
   /**

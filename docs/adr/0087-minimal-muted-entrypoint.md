@@ -1,7 +1,8 @@
-# ADR-0087: Minimal muted evaluation entrypoint (draft)
+# ADR-0087: Minimal muted evaluation entrypoint
 
-- **Status:** Proposed (2026-12-29 draft; **operator accept/decline pending**).
-  No implementation is authorized by this document.
+- **Status:** Accepted (2026-12-29, operator chose Option 2). Implementation is
+  complete on `main`; `make mcp-runtime-manual` re-run and independent security
+  re-review remain release gates.
 - **Date:** 2026-12-29
 - **Relates to:** [ADR-0083](0083-opt-in-muted-runtime-evaluation-endpoint.md)
   (opt-in muted runtime evaluation endpoint), R-143,
@@ -62,5 +63,37 @@ that attack surface.
 If the operator wants to reduce the documented A1 residual attack surface,
 choose **Option 2** and authorize a separate implementation phase with its own
 threat-model review. If the signed residual risk is acceptable as-is, choose
-**Option 1** and close R-143 with that recorded decision. This draft alone does
-not change the helper runtime or ADR-0083.
+**Option 1** and close R-143 with that recorded decision.
+
+## Decision and implementation (2026-12-29)
+
+The operator chose **Option 2**. Implementation:
+
+- `runtime-helper/public/muted.html` and `muted-entrypoint.mjs` provide the
+  dedicated minimal entrypoint. It boots the pinned `@strudel/web` evaluator
+  with a suspended `AudioContext` under `--mute-audio` and `MUTED_PAGE_INIT`'s
+  `resume` stub, exposes the same bounded `window.strudelMirror.evaluate`
+  contract, and publishes `window.__strdlPattern` for `evaluateMuted`. It
+  contains no editor UI, CodeMirror, visual/Hydra canvas, slider, websocket or
+  print machinery.
+- `runtime-helper/mcp_runtime.mjs` navigates to `/muted.html?sample_maps=0`,
+  restricts `startAssetServer` to an allowlist (`/muted.html`,
+  `/muted-entrypoint.mjs`, `/vendor/**`) so `/index.html` and all editor helper
+  modules are never served to the muted browser, and closes the asset server if
+  NDJSON port binding fails.
+- All ADR-0083 controls remain unchanged and unweakened: 256-bit `0600` grant,
+  generation epoch, strict request/param key allowlists, depth/line/source/event
+  caps, `MUTED_CSP`, `--mute-audio`, egress route/WebSocket abort, host-resolver
+  rules, WebRTC UDP policy and process-group kill.
+
+**Residual risk:** the Strudel REPL still compiles the request's `source` as
+arbitrary JavaScript; containment continues to rest on Chromium isolation,
+CSP, egress denial and process kill. The reduction is fewer DOM/editor/visual
+surfaces and a restricted asset root.
+
+**Verification:** deterministic asset allowlist and static-audit tests in
+`tests/helper/mcp-runtime.test.mjs`, `NO_COLOR=1 make verify` green, and a real
+headless Chromium boot + bounded `evaluateMuted` smoke check (`note("bd hh")` →
+2 events). `make mcp-runtime-manual` (5 cases), `make perf-latency` muted
+baseline and an independent security re-review are operator/release gates before
+a new publication.

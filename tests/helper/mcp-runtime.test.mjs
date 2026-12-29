@@ -19,14 +19,18 @@ import vm from 'node:vm';
 import {
   CAPS,
   GRANT_OPEN_FLAGS,
+  PUBLIC_ROOT,
   evaluateMuted,
+  isAllowedMutedAsset,
   MUTED_CSP,
+  MUTED_ENTRYPOINT,
   MUTED_LAUNCH_ARGS,
   MUTED_PAGE_INIT,
   hasNetworkSampleMap,
   hasPlaybackEntrypoint,
   killBrowser,
   readGrant,
+  startAssetServer,
   startListener,
   tokenMatches,
   validateEndpoint,
@@ -849,6 +853,41 @@ export default [
         assert.equal(second.blocked, false);
         assert.equal(third.blocked, true, 'late violation attributed to next evaluation');
         assert.equal(third.truncated, true);
+      }
+    },
+  },
+  {
+    name: 'minimal muted entrypoint excludes editor and visual assets',
+    async fn() {
+      assert.equal(MUTED_ENTRYPOINT, '/muted.html');
+      assert.equal(isAllowedMutedAsset('/muted.html'), true);
+      assert.equal(isAllowedMutedAsset('/muted-entrypoint.mjs'), true);
+      assert.equal(isAllowedMutedAsset('/vendor/@strudel/web.js'), true);
+      assert.equal(isAllowedMutedAsset('/index.html'), false, 'operator REPL page is denied');
+      assert.equal(isAllowedMutedAsset('/websocket-bridge.mjs'), false);
+      assert.equal(isAllowedMutedAsset('/../package.json'), false);
+      assert.equal(isAllowedMutedAsset('/muted.html/../index.html'), false);
+
+      const html = readFileSync(join(PUBLIC_ROOT, 'muted.html'), 'utf8');
+      const entry = readFileSync(join(PUBLIC_ROOT, 'muted-entrypoint.mjs'), 'utf8');
+      for (const forbidden of ['@strudel/draw', '@strudel/hydra', 'logical-source.mjs',
+        'websocket-bridge.mjs', 'slider-options.mjs', 'print-sink.mjs', 'full-window-options.mjs']) {
+        assert.ok(!html.includes(forbidden) && !entry.includes(forbidden),
+          `minimal entrypoint omits ${forbidden}`);
+      }
+      assert.ok(entry.includes('audioContext.suspend()'),
+        'uses a suspended AudioContext under --mute-audio');
+      assert.ok(entry.includes('initStrudel'), 'reuses the pinned authoritative evaluator');
+
+      const { server, origin } = await startAssetServer(PUBLIC_ROOT, { minimal: true });
+      try {
+        const allowed = await fetch(`${origin}/muted-entrypoint.mjs`);
+        assert.equal(allowed.status, 200, 'minimal module is served');
+        assert.ok((allowed.headers.get('content-security-policy') || '').includes("connect-src 'none'"));
+        const denied = await fetch(`${origin}/index.html`);
+        assert.equal(denied.status, 404, 'operator REPL page is not served to muted browser');
+      } finally {
+        await new Promise((resolve) => server.close(resolve));
       }
     },
   },
