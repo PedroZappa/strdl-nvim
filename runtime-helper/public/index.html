@@ -53,7 +53,7 @@
     import { spectrumGeometry, spectrumOptions, paintSpectrum } from './spectrum-frame.mjs';
     import { spiralCanvasSize, spiralOptions } from './spiral-options.mjs';
     import { buildSourceOffsetMap } from './source-offset-map.mjs';
-    import { selectMiniLocation } from './mini-location.mjs';
+    import { selectMiniLocation, selectVoiceLocation } from './mini-location.mjs';
     import { isSourceCurrent } from './active-onset.mjs';
 
     const status = document.getElementById('status');
@@ -1219,14 +1219,28 @@
               const location = selectMiniLocation(locations, miniLocations, {
                 source: sourceCode, label: sourceLabel,
               });
+              const toSource = globalThis.__strdlSourceOffsetMap || ((value) => value);
               if (location) {
                 // Locations are relative to the generated stack() program for
                 // multi-line buffers; translate them back to buffer offsets.
-                const toSource = globalThis.__strdlSourceOffsetMap || ((value) => value);
                 event.source_range = {
                   start: toSource(location.start),
                   end: toSource(location.end),
                 };
+              }
+              // The REPL also highlights the sounding synth/sample token, so
+              // emit a separate range for the voice binding when distinct.
+              if (s !== null) {
+                const voice = selectVoiceLocation(locations, {
+                  source: sourceCode, label: s,
+                });
+                if (voice && (!location
+                  || voice.start !== location.start || voice.end !== location.end)) {
+                  event.voice_range = {
+                    start: toSource(voice.start),
+                    end: toSource(voice.end),
+                  };
+                }
               }
               if (Array.isArray(hap.context?.tags)) {
                 const tags = hap.context.tags

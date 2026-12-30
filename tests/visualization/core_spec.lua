@@ -22,6 +22,7 @@ test.run('normalized events preserve timing values tags and source ranges', func
     note = 60, velocity = 0.8, gain = 0.9, freq = 261.6, s = 'piano',
     label = 'c4', activeLabel = 'NOW', color = '#ff0000',
     active = true, source_range = { start = 4, ['end'] = 8 },
+    voice_range = { start = 12, ['end'] = 17 },
     tags = { 'a', 'b' },
   })
   test.eq(err, nil, 'valid event')
@@ -39,6 +40,8 @@ test.run('normalized events preserve timing values tags and source ranges', func
   test.eq(event.active, true, 'active flag preserved')
   test.eq(event.source_start, 4, 'source start preserved')
   test.eq(event.source_end, 8, 'source end preserved')
+  test.eq(event.voice_start, 12, 'voice start preserved')
+  test.eq(event.voice_end, 17, 'voice end preserved')
   test.eq(#event.tags, 2, 'tags preserved')
 end)
 

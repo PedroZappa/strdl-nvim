@@ -103,6 +103,32 @@ test.run('only active events light their exact mini-notation token', function()
   highlight.shutdown()
 end)
 
+--- Both the sounding motif token and the synth binding are highlighted.
+test.run('voice_range adds a second extmark for the synth binding', function()
+  local bufnr = scratch()
+  local voice_calls = {}
+  local voice_decorations, voice_map = harness(bufnr, voice_calls, {
+    [6] = { 6, 7 }, [40] = { 14, 18 },
+  })
+  highlight.setup({ enable = true, decorations = voice_decorations, source_map = voice_map })
+  test.eq(highlight.ingest({ events = {
+    {
+      begin = 1, duration = 1, onset = 1, active = true, color = '#ff0000',
+      source_range = { start = 6, ['end'] = 7 },
+      voice_range = { start = 40, ['end'] = 44 },
+    },
+  } }), 2, 'the motif and voice tokens are both highlighted')
+  local voice_last = voice_calls[#voice_calls]
+  local cols = {}
+  for _, entry in ipairs(voice_last.entries) do
+    cols[#cols + 1] = tostring(entry.col) .. ':' .. tostring(entry.end_col)
+  end
+  table.sort(cols)
+  test.eq(table.concat(cols, ','), '14:18,6:7',
+    'both decoration entries land on the motif and the voice binding')
+  highlight.shutdown()
+end)
+
 --- The earliest onset wins per token and decoration entries stay bounded.
 test.run('earliest onset wins per token and entries stay bounded', function()
   local bufnr = scratch()

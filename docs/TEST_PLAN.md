@@ -5423,3 +5423,50 @@ the remaining release-precondition defects:
   the clock is unavailable (never guesses zero).
 - Verified with `NO_COLOR=1 make verify` (1256/1256 checks) and 15
   `STRDL_REAL_ENGINE=1 make real-scaffold` fixtures with no `eval_error`.
+
+### S010 source-highlight fix (2026-12-30)
+
+- Operator's `make scaffold-wizard` run recorded 4 pass, 1 fail:
+  `S010-section-eval` — "ext marks are appearing on the synth name instead of
+  on the mini notation pattern"
+  (`tests/fixtures/scaffold-wizard/results/2026-12-30T10-17-38-853Z.jsonl`).
+- Real-engine hap inspection showed scale-degree patterns emit locations
+  `["sine", "major", "c", "0"]` and a computed note label (`C3`) that spells no
+  source token, so `selectMiniLocation` fell back to the named `.sound()`
+  argument. `runtime-helper/public/mini-location.mjs` now recognises a numeric
+  scale degree inside `<...>` (excluding repeat, speed, stretch and euclidean
+  counts) and prefers it over the synth argument; primary `n(...)` arguments
+  are also recognised when a chained `.sound()` matches the label.
+- Deterministic regression added in `tests/helper/mini-location.test.mjs`; real
+  engine now resolves `n(introNotes)` to the `"0"` degree token at 45..46.
+- Operator re-ran `make scaffold-wizard ARGS="--only S010"`: 1/1 pass in
+  `tests/fixtures/scaffold-wizard/results/2026-12-30T10-43-55-766Z.jsonl`,
+  confirming the mini-notation token is highlighted in a real terminal.
+- Operator then requested REPL parity for synth highlighting:
+  `selectVoiceLocation` in `runtime-helper/public/mini-location.mjs` selects
+  the voice/synth range,
+  emitted as `voice_range` on pattern events (validated in `visuals.mjs`),
+  normalized to `voice_start`/`voice_end` in `core/events.lua`, and applied as
+  a second extmark spec by `source_highlight.lua`. Real engine confirms both
+  `source_range` (degree token) and `voice_range` (`"sine"`) on decoupled
+  scaffold events; regression specs added in `mini-location.test.mjs`,
+  `visual.test.mjs`, `engine.test.mjs`, `core_spec.lua` and
+  `source_highlight_spec.lua`. Full gate: 1260/1260 checks.
+
+### Wizard prompt clearing and ordering (2026-12-30)
+
+- Operator's `make scaffold-wizard` run recorded 6 pass, 1 fail:
+  `S031-motif-styles` (`2026-12-30T10-48-05-950Z.jsonl` in
+  `tests/fixtures/scaffold-wizard/results/`), reporting stale option
+  accumulation and
+  no `syncopated` option visible at the first prompt.
+- `M.configure` now runs `messages clear` plus a blank `echo` (injectable as
+  `ui.clear`) before every prompt and confirmation. `vim.ui.select` uses
+  `vim.fn.inputlist`, which echoes option lists into message history; a blank
+  echo alone left the previous list stacked above the next prompt. Custom prompt order moved `Motif style` (simple /
+  syncopated / polyrhythmic / progressive / climax) to immediately after
+  `Root note` and `Scale / mode`; prompt labels were shortened. Bundled styles
+  prefill their preset BPM in the tempo prompt.
+- S031/S032/S045/S046 steps in `scripts/scaffold-wizard.mjs` were updated to
+  match the prompt flow; regression added in `tests/unit/scaffold_spec.lua`
+  asserting a clear per prompt and `Motif style` at prompt four.

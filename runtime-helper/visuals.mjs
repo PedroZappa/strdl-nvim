@@ -603,6 +603,15 @@ export function normalizePatternPayload(raw, options = {}) {
       }
       event.source_range = { start: range.start, end: range.end };
     }
+    if (item.voice_range !== undefined && item.voice_range !== null) {
+      const range = /** @type {Record<string, unknown>} */ (item.voice_range);
+      if (!isObject(range) || typeof range.start !== 'number' || typeof range.end !== 'number'
+        || !isFiniteNumber(range.start) || !isFiniteNumber(range.end)
+        || range.start < 0 || range.end < range.start) {
+        throw invalid(`Pattern event ${index} has an invalid voice_range.`);
+      }
+      event.voice_range = { start: range.start, end: range.end };
+    }
     if (item.tags !== undefined && item.tags !== null) {
       const tags = item.tags;
       if (!Array.isArray(tags) || tags.length > 8

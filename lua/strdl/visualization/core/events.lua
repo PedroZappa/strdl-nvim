@@ -152,6 +152,14 @@ function M.normalize(raw)
       event.source_end = stop
     end
   end
+  if type(raw.voice_range) == 'table' then
+    local start = bounded(raw.voice_range.start, MAX_ABS_TIME)
+    local stop = bounded(raw.voice_range['end'], MAX_ABS_TIME)
+    if start and stop and stop >= start then
+      event.voice_start = start
+      event.voice_end = stop
+    end
+  end
   if type(raw.tags) == 'table' then
     for index, tag in ipairs(raw.tags) do
       if index > MAX_TAGS then

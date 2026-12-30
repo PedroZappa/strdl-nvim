@@ -32,6 +32,23 @@
 export const MAX_MINI_LOCATIONS = 512;
 
 /**
+ * Check whether a source range spells a supplied label.
+ *
+ * @param {SourceRange|number[]} range - Candidate source range.
+ * @param {string} source - Source text indexed by the range.
+ * @param {string} label - Note or synth label to match.
+ * @returns {boolean} True when the range text contains the label.
+ * @private
+ */
+function range_matches(range, source, label) {
+  const start = Array.isArray(range) ? range[0] : range.start;
+  const end = Array.isArray(range) ? range[1] : range.end;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || label === '') return false;
+  const text = source.slice(start, end);
+  return text === label || text.includes(label);
+}
+
+/**
  * Build the set key for a source range.
  *
  * @param {SourceRange|number[]} range - `{ start, end }` or `[start, end]` pair.
@@ -80,13 +97,9 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
    * @param {SourceRange} range - Candidate source range.
    * @returns {boolean} True when the range has source and label hints.
    */
-  const labelled = (range) => {
-    if (typeof hints.source !== 'string' || typeof hints.label !== 'string' || hints.label === '') {
-      return false;
-    }
-    const text = hints.source.slice(range.start, range.end);
-    return text === hints.label || text.includes(hints.label);
-  };
+  const labelled = (range) => typeof hints.source === 'string'
+    && typeof hints.label === 'string'
+    && range_matches(range, hints.source, hints.label);
   /**
    * Read the source text of a range.
    * @param {SourceRange} range - Candidate source range.
@@ -144,17 +157,53 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
    * @returns {SourceRange|undefined} Preferred range, if any.
    * @private
    */
+
+  /**
+   * Check whether a numeric token is a scale degree inside `<...>`.
+   *
+   * Excludes repeat, speed, stretch and euclidean counts such as `*2`, `@0.5`
+   * or `(3,8)`, which are numeric but never the sounding note token.
+   *
+   * @param {SourceRange} range - Candidate source range.
+   * @returns {boolean} True when the range spells a mini-notation degree.
+   * @private
+   */
+  const scale_degree = (range) => {
+    if (!numeric(range) || typeof hints.source !== 'string') return false;
+    const before = hints.source.slice(0, range.start);
+    const after = hints.source.slice(range.end);
+    const in_angle = before.lastIndexOf('<') > before.lastIndexOf('>')
+      && after.indexOf('>') !== -1;
+    return in_angle && !/\*\s*$/.test(before)
+      && !/^\s*[*(/@,!?]/.test(after);
+  };
+
+  /**
+   * Select a range while preferring note or degree patterns over synth names.
+   *
+   * @param {SourceRange[]} pool - Candidate ranges.
+   * @param {boolean} [keepFirst=false] - Prefer the first pool entry when no
+   *   source hint names a token.
+   * @returns {SourceRange|undefined} Preferred range, if any.
+   * @private
+   */
   const preferred = (pool, keepFirst = false) => {
     if (pool.length === 0) return undefined;
     const match = pool.find(labelled);
     if (match && chained_argument(match, '(?:s|sound)')) {
-      const notes = pool.filter((range) => range !== match && !numeric(range)
-        && (chained_argument(range, 'n') || (typeof hints.source === 'string'
-          && /(?:^|[^.\w])s\([^)]*$/.test(hints.source.slice(0, range.start)))));
+      const notes = pool.filter((range) => range !== match
+        && (chained_argument(range, 'n')
+          || scale_degree(range)
+          || (typeof hints.source === 'string'
+            && /(?:^|[^.\w])[sn]\([^)]*$/.test(hints.source.slice(0, range.start)))));
       if (notes.length > 0) {
         return notes.reduce((earliest, range) =>
           range.start < earliest.start ? range : earliest);
       }
+    }
+    if (!match) {
+      const degree = pool.find(scale_degree);
+      if (degree) return degree;
     }
     return match || named(pool) || (keepFirst ? pool[0] : undefined) || narrowest(pool);
   };
@@ -195,4 +244,29 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
   }
   const inMini = candidates.filter((range) => mini.has(key_for(range)));
   return preferred(inMini, true) || inMini[0] || narrowest(candidates);
+}
+
+/**
+ * Select the source range spelling the sounding synth or sample name.
+ *
+ * Mirrors the Strudel REPL, which highlights the instrument token as well as
+ * the sounding mini-notation token. Pure and dependency-free.
+ *
+ * @param {Array<{start: number, end: number}>|null} locations - Hap source locations.
+ * @param {object} [options={}] Matching hints.
+ * @param {string} [options.source] Source text indexed by the ranges.
+ * @param {string} [options.label] Synth or sample label to match.
+ * @returns {SourceRange|null} The matching range, or null when absent.
+ */
+export function selectVoiceLocation(locations, options = {}) {
+  if (!Array.isArray(locations) || typeof options?.source !== 'string'
+    || typeof options.label !== 'string' || options.label === '') {
+    return null;
+  }
+  for (const range of locations) {
+    if (key_for(range) !== null && range_matches(range, options.source, options.label)) {
+      return { start: range.start, end: range.end };
+    }
+  }
+  return null;
 }

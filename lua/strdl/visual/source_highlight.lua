@@ -487,25 +487,35 @@ function M.ingest(batch)
     elseif not event.source_start or not event.source_end then
       dropped = dropped + 1
     else
-      local range = state.source_map.event_range(anchor, {
-        start = event.source_start, ['end'] = event.source_end,
-      })
-      if not in_buffer(range) then
-        dropped = dropped + 1
-      else
-        local resolved = range or {}
-        local spec = {
-          row = resolved.start_row,
-          col = resolved.start_col,
-          end_row = resolved.end_row,
-          end_col = resolved.end_col,
-          hl_group = group_for(event.color),
-          priority = state.decorations.PRIORITY and state.decorations.PRIORITY.overlay or nil,
+      local ranges = {
+        { start = event.source_start, ['end'] = event.source_end },
+      }
+      -- Highlight the sounding voice/synth binding too, like the Strudel REPL.
+      if event.voice_start and event.voice_end then
+        ranges[#ranges + 1] = {
+          start = event.voice_start, ['end'] = event.voice_end,
         }
-        local key = entry_key(spec)
-        local previous = by_key[key]
-        if not previous or event.onset < previous.onset then
-          by_key[key] = { spec = spec, onset = event.onset }
+      end
+      for _, source_range in ipairs(ranges) do
+        local range = state.source_map.event_range(anchor, source_range)
+        if not in_buffer(range) then
+          dropped = dropped + 1
+        else
+          local resolved = range or {}
+          local spec = {
+            row = resolved.start_row,
+            col = resolved.start_col,
+            end_row = resolved.end_row,
+            end_col = resolved.end_col,
+            hl_group = group_for(event.color),
+            priority = state.decorations.PRIORITY
+              and state.decorations.PRIORITY.overlay or nil,
+          }
+          local key = entry_key(spec)
+          local previous = by_key[key]
+          if not previous or event.onset < previous.onset then
+            by_key[key] = { spec = spec, onset = event.onset }
+          end
         end
       end
     end

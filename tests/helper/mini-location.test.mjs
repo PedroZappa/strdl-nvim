@@ -9,7 +9,9 @@
  */
 import assert from 'node:assert/strict';
 
-import { MAX_MINI_LOCATIONS, selectMiniLocation } from '../../runtime-helper/public/mini-location.mjs';
+import {
+  MAX_MINI_LOCATIONS, selectMiniLocation, selectVoiceLocation,
+} from '../../runtime-helper/public/mini-location.mjs';
 
 /**
  * Source location selected for a pattern event.
@@ -186,6 +188,60 @@ export default [
         [{ start: 7, end: 8 }, { start: 5000, end: 5001 }], oversized,
       );
       assert.deepEqual(capped, { start: 7, end: 8 }, 'a range beyond the cap is not matched');
+    },
+  },
+  {
+    name: 'mini-location selection prefers a scale-degree token over the synth name',
+    fn() {
+      // Regression: S010-section-eval failed when decoupled scale-degree
+      // patterns highlighted the synth argument instead of the mini-notation.
+      const source = 'const SCALE = "c:major"\n'
+        + 'const introNotes = "<0 2 4 6>"\n'
+        + 'const introVoice = "sine"\n'
+        + 'n(introNotes).scale(SCALE).sound(introVoice)';
+      const degree = source.indexOf('0');
+      const synth = source.indexOf('sine');
+      const locations = [
+        { start: synth, end: synth + 4 },
+        { start: source.indexOf('major'), end: source.indexOf('major') + 5 },
+        { start: source.indexOf(':') + 1, end: source.indexOf(':') + 2 },
+        { start: degree, end: degree + 1 },
+      ];
+      const chosen = pickMini(locations, null, { source, label: 'C3' });
+      assert.deepEqual(chosen, { start: degree, end: degree + 1 },
+        'the degree inside <0 2 4 6> wins over the .sound() argument');
+      const repeat = 'const introNotes = "<0 2 4>*2"; const v = "sine"';
+      const r0 = repeat.indexOf('0');
+      const r2 = repeat.indexOf('*2') + 1;
+      const rv = repeat.indexOf('sine');
+      assert.deepEqual(
+        pickMini([{ start: rv, end: rv + 4 }, { start: r2, end: r2 + 1 },
+          { start: r0, end: r0 + 1 }], null, { source: repeat, label: 'C3' }),
+        { start: r0, end: r0 + 1 },
+        'a repeat count is not mistaken for a scale-degree token',
+      );
+    },
+  },
+  {
+    name: 'voice location selects the synth token for a second extmark',
+    fn() {
+      const source = 'const introNotes = "<0 2 4 6>"; const introVoice = "sine"';
+      const degree = source.indexOf('0');
+      const synth = source.indexOf('sine');
+      const locations = [
+        { start: synth, end: synth + 4 },
+        { start: degree, end: degree + 1 },
+      ];
+      assert.deepEqual(
+        selectVoiceLocation(locations, { source, label: 'sine' }),
+        { start: synth, end: synth + 4 },
+        'the synth binding is selected separately from the note token',
+      );
+      assert.equal(
+        selectVoiceLocation(locations, { source, label: 'C3' }), null,
+        'a computed note label does not select a voice token',
+      );
+      assert.equal(selectVoiceLocation(null, { source, label: 'sine' }), null);
     },
   },
 ];

@@ -410,8 +410,11 @@ export default [
         'multi-line stack offsets are translated back to buffer offsets');
       assert.ok(html.includes('const toSource = globalThis.__strdlSourceOffsetMap'),
         'pattern events use the translated offsets');
-      assert.ok(html.includes("import { selectMiniLocation } from './mini-location.mjs';"),
-        'mini-notation range selection is loaded by the hidden page');
+      assert.ok(html.includes(
+        "import { selectMiniLocation, selectVoiceLocation } from './mini-location.mjs';",
+      ), 'mini-notation and voice range selection are loaded by the hidden page');
+      assert.ok(html.includes('event.voice_range = {'),
+        'pattern events carry a separate voice range for synth highlighting');
       assert.ok(html.includes('selectMiniLocation(locations, miniLocations, {'),
         'pattern events pass source text and the hap label to range selection');
       assert.ok(html.includes('const sourceLabel ='),

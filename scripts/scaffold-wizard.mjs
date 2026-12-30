@@ -223,8 +223,8 @@ export const CASES = Object.freeze([
     title: 'wizard inserts a syncopated motif style',
     lines: [...SCAFFOLD_LINES],
     steps: [
-      'Run :StrdlScaffoldWizard or <leader>sW and choose syncopated at the motif-style prompt',
-      'Complete the prompts and confirm; confirm *Notes lines contain ~, [ and @',
+      'Run :StrdlScaffoldWizard or <leader>sW; choose custom at Starting style, then syncopated at Motif style',
+      'Keep the remaining defaults, confirm the preview; confirm *Notes lines contain ~, [ and @',
       'Run :StrdlEval buffer, confirm syncopated playback, then :StrdlHush',
     ],
     check: 'syncopated mini-notation is inserted with decoupled *Notes lines and evaluates cleanly',
@@ -234,7 +234,7 @@ export const CASES = Object.freeze([
     title: 'wizard inserts polyrhythmic motifs with optional layers',
     lines: [...SCAFFOLD_LINES],
     steps: [
-      'Run :StrdlScaffoldWizard or <leader>sW, choose polyrhythmic and drums + bass',
+      'Run :StrdlScaffoldWizard or <leader>sW; choose custom, polyrhythmic, custom density and drums + bass',
       'Confirm *Notes lines for drums and bass and stack(...) section bindings',
       'Run :StrdlEval buffer, confirm euclidean/polymeter motifs and layers sound, then :StrdlHush',
     ],
@@ -300,7 +300,7 @@ export const CASES = Object.freeze([
     title: 'harmony chords follow key changes and respect hand edits',
     lines: [...SCAFFOLD_LINES],
     steps: [
-      'Run :StrdlScaffoldWizard or <leader>sW, choose custom then chords at the harmony prompt',
+      'Run :StrdlScaffoldWizard or <leader>sW; choose custom, then chords at the harmony prompt',
       'Run :StrdlScaffoldRetune or <leader>sU to a new key; confirm chordsNotes follows automatically',
       'Hand-edit chordsNotes, retune again and choose Keep, then confirm the hand edit survives',
     ],
@@ -311,7 +311,7 @@ export const CASES = Object.freeze([
     title: 'bundled styles carry genre-specific rhythms and harmonies',
     lines: [...SCAFFOLD_LINES],
     steps: [
-      'Run :StrdlScaffoldWizard or <leader>sW and choose jazz in C major at 116 BPM',
+      'Run :StrdlScaffoldWizard or <leader>sW, choose jazz in C major and accept the prefilled 116 BPM',
       'Confirm ii-V-I-vi chords (<Dm7 G7 C^7 Am7>), ride/hat rhythm and walking bass',
       'Run :StrdlEval buffer, listen, then :StrdlHush; repeat with techno or cinematic',
     ],
@@ -450,7 +450,7 @@ function usage() {
     '  --no-launch         record responses without opening Neovim',
     '  --resume            skip cases already passed in the latest result log',
     '  --only <id>         restrict to one case id (or id substring)',
-    '  --tier <id>         restrict to one tier (T1, T2 or STRESS)',
+    '  --tier <id>         restrict to one tier (T1..T4 or STRESS)',
     '  --results <path>    result JSONL path (default: timestamped local file)',
     '  -h, --help          show this help',
     '',

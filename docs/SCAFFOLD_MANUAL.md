@@ -60,6 +60,8 @@ ahead: an early failure makes later playback results hard to interpret.
 
 ```sh
 make scaffold-wizard
+make scaffold-wizard ARGS="--only S010"          # focused rerun via Make
+make wizard WIZARD=scaffold-wizard ARGS="--tier T4"
 node scripts/scaffold-wizard.mjs --list
 node scripts/scaffold-wizard.mjs --only S002-undo --run
 node scripts/scaffold-wizard.mjs --tier T2 --run

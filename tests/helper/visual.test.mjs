@@ -159,6 +159,7 @@ import {
  * @property {string} [color] - Resolved event colour.
  * @property {boolean} [active] - Whether the event is active.
  * @property {{end: number}} source_range - Source range end.
+ * @property {{start: number, end: number}} [voice_range] - Synth/voice range.
  * @property {string[]} [tags] - Widget tags.
  */
 
@@ -1035,7 +1036,8 @@ export default [
           {
             onset: 0.25, begin: 4.25, end: 4.75, duration: 0.5, value: 'bd',
             color: 'red', gain: 0.8, freq: 261.6, s: 'bd', activeLabel: 'BD',
-            active: true, source_range: { start: 1, end: 9 }, tags: ['native-1-widget_0'],
+            active: true, source_range: { start: 1, end: 9 },
+            voice_range: { start: 12, end: 16 }, tags: ['native-1-widget_0'],
           },
         ],
       }, { stream_id: 'native-1', seq: 1 });
@@ -1064,6 +1066,7 @@ export default [
       assert.equal(normalized.events[0].color, 'red');
       assert.equal(normalized.events[0].active, true);
       assert.equal(normalized.events[0].source_range.end, 9);
+      assert.deepEqual(normalized.events[0].voice_range, { start: 12, end: 16 });
       assert.deepEqual(normalized.events[0].tags, ['native-1-widget_0']);
       assert.throws(
         () => normalizeNativeBatch({

@@ -335,7 +335,7 @@ test.run('configure prompts for key/tempo/instruments/layers and inserts once', 
   local bufnr = scratch({ 'note("bd")', '' })
   vim.api.nvim_win_set_cursor(0, { 2, 0 })
   local answers = {
-    'custom', 'band', 'd', 'minor', 'syncopated', 'build',
+    'custom', 'd', 'minor', 'syncopated', 'band', 'build',
     '124', '4', '2 4 8 2', 'square', 'sine', 'sawtooth', 'triangle', 'chords',
     'on', 'Insert',
   }
@@ -403,7 +403,7 @@ test.run('configure cancellation and invalid input never mutate', function()
   test.eq(err.code, 'cancelled', 'cancellation is explicit')
   test.eq(#vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), 1, 'buffer is unchanged')
 
-  local answers = { 'custom', 'custom', 'd', 'minor', 'simple', 'flat',
+  local answers = { 'custom', 'd', 'minor', 'simple', 'custom', 'flat',
     '999', '4', '4 8 8 4', 'sine', 'sine', 'sine', 'sine', 'off', 'off',
     'off', 'Insert' }
   local bad_ui = {
@@ -416,7 +416,7 @@ test.run('configure cancellation and invalid input never mutate', function()
   test.eq(err.code, 'invalid_options', 'invalid input is explicit')
   test.eq(#vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), 1, 'buffer is unchanged')
 
-  local declined = { 'custom', 'custom', 'd', 'minor', 'simple', 'flat',
+  local declined = { 'custom', 'd', 'minor', 'simple', 'custom', 'flat',
     '120', '4', '4 8 8 4', 'sine', 'sine', 'sine', 'sine', 'off', 'off',
     'off', 'Cancel' }
   local decline_ui = {
@@ -905,6 +905,57 @@ test.run('live_section derives the active arrange section from cps and time', fu
     'empty snapshot returns nil')
   test.eq(require('strdl.api').scaffold_section(''), nil,
     'API live mode with no clock returns nil explicitly')
+end)
+
+--- Wizard clears the command line before each prompt and offers Motif style early.
+test.run('configure clears command lines between prompts', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local answers = { 'custom', 'd', 'minor', 'syncopated', 'sketch',
+    'flat', '120', '4', '4 8 8 4', 'sine', 'sine', 'sine', 'sine',
+    'off', 'off', 'Insert' }
+  local prompts, clears = {}, 0
+  local ui = {
+    clear = function() clears = clears + 1 end,
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+    input = function(opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+  }
+  local result, err
+  scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
+  test.eq(err, nil, 'wizard completes')
+  test.eq(clears, #prompts, 'every prompt is preceded by a command-line clear')
+  test.eq(prompts[4], 'Motif style', 'motif style appears right after root and mode')
+  test.ok(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+    :find('const introNotes = "<0 ~ 2 [4 6] ~>"', 1, true) ~= nil,
+    'syncopated choice is applied')
+  test.eq(result.changed, true, 'scaffold was inserted')
+end)
+
+--- Default command-line clearing removes inputlist option history.
+test.run('default wizard clear wipes previous option lists from messages', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  vim.cmd('echomsg "1: custom  2: minimal  3: house"')
+  local answers = { 'minimal', 'd', 'minor', '96', 'Insert' }
+  local ui = {
+    preview = function(_) return function() end end,
+    select = function(_, _, callback) callback(table.remove(answers, 1)) end,
+    input = function(_, callback) callback(table.remove(answers, 1)) end,
+  }
+  local result, err
+  scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
+  test.eq(err, nil, 'wizard completes with default clear')
+  test.eq(result.changed, true, 'scaffold inserted')
+  local messages = vim.fn.execute('messages')
+  test.ok(messages:find('1: custom', 1, true) == nil,
+    'the starting style option list is cleared from the message history')
 end)
 
 test.finish()

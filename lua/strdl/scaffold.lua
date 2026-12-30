@@ -1091,7 +1091,7 @@ end
 local function prompt_steps(answers)
   local steps = {
     { key = 'style', kind = 'select', choices = { unpack(STYLES) },
-      prompt = 'Starting style (custom / minimal / house / techno / breakbeat / ambient / jazz / cinematic)' },
+      prompt = 'Starting style' },
   }
   if answers.style and answers.style ~= 'custom' then
     steps[#steps + 1] = {
@@ -1101,15 +1101,14 @@ local function prompt_steps(answers)
       key = 'mode', kind = 'select', choices = { unpack(MODES) },
       prompt = 'Scale / mode',
     }
+    local preset_bpm = STYLE_PRESETS[answers.style]
+      and STYLE_PRESETS[answers.style].bpm or 120
     steps[#steps + 1] = {
-      key = 'bpm', kind = 'input', prompt = 'Tempo (BPM 40-240)', default = '120',
+      key = 'bpm', kind = 'input', prompt = 'Tempo (BPM 40-240)',
+      default = tostring(preset_bpm),
     }
     return steps
   end
-  steps[#steps + 1] = {
-    key = 'density', kind = 'select', choices = { unpack(DENSITIES) },
-    prompt = 'Instrument density (sketch / duo / band / ensemble / custom)',
-  }
   steps[#steps + 1] = {
     key = 'root', kind = 'select', choices = { unpack(ROOTS) }, prompt = 'Root note',
   }
@@ -1119,11 +1118,15 @@ local function prompt_steps(answers)
   steps[#steps + 1] = {
     key = 'motifs', kind = 'select',
     choices = { 'simple', 'syncopated', 'polyrhythmic', 'progressive', 'climax' },
-    prompt = 'Mini-notation style or per-section arc (simple / syncopated / polyrhythmic / progressive / climax)',
+    prompt = 'Motif style',
+  }
+  steps[#steps + 1] = {
+    key = 'density', kind = 'select', choices = { unpack(DENSITIES) },
+    prompt = 'Instrument density',
   }
   steps[#steps + 1] = {
     key = 'arc', kind = 'select', choices = { unpack(ARCS) },
-    prompt = 'Arrangement arc (flat / build / drop / breakdown)',
+    prompt = 'Arrangement arc',
   }
   steps[#steps + 1] = {
     key = 'bpm', kind = 'input', prompt = 'Tempo (BPM 40-240)', default = '120',
@@ -1145,7 +1148,7 @@ local function prompt_steps(answers)
   if answers.density == nil or answers.density == 'custom' then
     steps[#steps + 1] = {
       key = 'layers', kind = 'select', choices = { unpack(LAYER_CHOICES) },
-      prompt = 'Optional layers (drums / bass / synth / counter)',
+      prompt = 'Optional layers',
     }
   end
   steps[#steps + 1] = {
@@ -1659,6 +1662,13 @@ function M.configure(bufnr, ui, done, mode)
   local prompt_ui = type(ui) == 'table' and ui or {
     select = vim.ui.select, input = vim.ui.input,
   }
+  local clear_prompt = type(prompt_ui.clear) == 'function'
+    and prompt_ui.clear or function()
+      -- vim.ui.select uses vim.fn.inputlist, which echoes options into message
+      -- history; a blank echo alone leaves previous option lists visible.
+      vim.cmd('messages clear')
+      vim.cmd('echo ""')
+    end
   local answers = {}
   local win = vim.fn.win_findbuf(bufnr)[1]
   local row = win and vim.api.nvim_win_get_cursor(win)[1] - 1 or 0
@@ -1673,6 +1683,9 @@ function M.configure(bufnr, ui, done, mode)
   ---@param index integer One-based prompt index.
   ---@return nil Nothing; drives the prompt callbacks.
   local function next_step(index)
+    -- Clear the previous option list / input line before showing the next
+    -- prompt so stale choices do not pile up in Neovim's command area.
+    clear_prompt()
     local steps = steps_for()
     if index > #steps then
       if wizard_mode == 'retune' then
