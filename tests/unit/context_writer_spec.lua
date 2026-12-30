@@ -390,4 +390,29 @@ test.run('default clock uses millisecond epoch precision', function()
   vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
+--- Neovim 0.11 lacks the `vim.uri` module; snapshots must use the legacy API.
+test.run('snapshot URI falls back on Neovim 0.11 without vim.uri', function()
+  local path = temp_path()
+  writer.setup({ enable = true, path = path })
+  local bufnr = scratch_buffer(path:gsub('%.[^./]+$', '') .. '.strudel', {
+    's("bd")',
+  })
+  -- `vim.uri` is lazily loaded on newer Neovim; stubbing the raw key with
+  -- false reproduces the absent module on 0.11 without changing global state.
+  local original_uri = rawget(vim, 'uri')
+  rawset(vim, 'uri', false)
+  local ok, written
+  local status, call_err = pcall(function()
+    ok, written = writer.write_now(bufnr)
+  end)
+  rawset(vim, 'uri', original_uri)
+  test.ok(status, 'write did not raise without vim.uri: ' .. tostring(call_err))
+  test.eq(ok, true, 'snapshot written on Neovim 0.11: ' .. tostring(written))
+  local snap = read_snapshot(path)
+  test.ok(type(snap.uri) == 'string' and snap.uri:match('^file://'),
+    'legacy URI conversion produces an absolute file URI')
+  writer.stop()
+  vim.api.nvim_buf_delete(bufnr, { force = true })
+end)
+
 test.finish()

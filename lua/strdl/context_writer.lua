@@ -129,7 +129,10 @@ local function current_snapshot(bufnr)
   if not STRUDEL_FILETYPES[filetype] then
     return nil, 'not a Strudel buffer'
   end
-  local uri = vim.uri.from_buf(bufnr)
+  -- `vim.uri.from_buf` was renamed from `vim.uri_from_bufnr` after Neovim 0.11.
+  local uri = type(vim.uri) == 'table' and type(vim.uri.from_buf) == 'function'
+    and vim.uri.from_buf(bufnr)
+    or vim.uri_from_bufnr(bufnr)
   if type(uri) ~= 'string' or not uri:match('^%a[%a%d+.%-]+://') then
     return nil, 'buffer URI is not absolute'
   end
