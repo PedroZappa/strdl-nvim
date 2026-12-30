@@ -707,4 +707,130 @@ for _, bufnr in ipairs(buffers) do
   end
 end
 
+--- The active arrange section line is highlighted while the set plays.
+test.run('active arrange section line is highlighted through the timeline', function()
+  local scaffold = require('strdl.scaffold')
+  local lines = scaffold.lines()
+  local bufnr = scratch(lines)
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, { [6] = { 6, 8 } })
+  highlight.setup({ enable = true, decorations = decorations, source_map = map })
+  local rows = {}
+  for index, line in ipairs(lines) do
+    if line:find('[4, intro]', 1, true) then rows.intro = index - 1 end
+    if line:find('[8, verse]', 1, true) then rows.verse = index - 1 end
+    if line:find('[8, chorus]', 1, true) then rows.chorus = index - 1 end
+    if line:find('[4, outro]', 1, true) then rows.outro = index - 1 end
+  end
+  test.eq(highlight.ingest({ events = {}, time = 5, phase = 0, playing = true }),
+    1, 'sparse passage still highlights the playing arrange section')
+  local spec = calls[#calls].entries[1]
+  test.eq(spec.row, rows.verse, 'cycle five highlights the verse arrange line')
+  test.eq(spec.hl_group, 'StrdlVisualArrange', 'arrange uses its own highlight group')
+  test.eq(lines[rows.verse + 1]:sub(spec.col + 1, spec.end_col), 'verse',
+    'only the active section name is marked')
+
+  highlight.ingest({ events = {}, time = 12.5, phase = 0, playing = true })
+  test.eq(calls[#calls].entries[1].row, rows.chorus,
+    'chorus becomes active at cycle twelve')
+  highlight.ingest({ events = {}, time = 25, phase = 0, playing = true })
+  test.eq(calls[#calls].entries[1].row, rows.intro,
+    'timeline wraps back to intro after twenty-four cycles')
+  highlight.ingest({ events = { event(20, 6, true) }, time = 21, phase = 0, playing = true })
+  local found_verse = false
+  for _, entry in ipairs(calls[#calls].entries) do
+    if entry.hl_group == 'StrdlVisualArrange' then
+      found_verse = entry.row == rows.outro
+    end
+  end
+  test.eq(found_verse, true, 'note events and the arrange highlight coexist')
+  highlight.ingest({ events = {}, time = 0, phase = 0, playing = false })
+  test.eq(calls[#calls].kind, 'clear', 'stopping the set clears all decorations')
+  highlight.shutdown()
+end)
+
+--- Voice binding extmarks light only while that synth is actually sounding.
+test.run('voice extmarks clear as soon as the sounding note ends', function()
+  local bufnr = scratch({ string.rep('x', 64) })
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, {
+    [6] = { 6, 8 }, [40] = { 14, 18 }, [50] = { 20, 24 },
+  })
+  local clock = 0
+  highlight.setup({ enable = true, decorations = decorations, source_map = map,
+    fps = 30, now = function() return clock end })
+  local stale = {
+    begin = 1, ['end'] = 2, duration = 1, onset = 1, active = false,
+    color = '#00ff00', source_range = { start = 6, ['end'] = 8 },
+    voice_range = { start = 50, ['end'] = 54 },
+  }
+  local sounding = {
+    begin = 4, ['end'] = 4.25, duration = 0.25, onset = 4, active = true,
+    color = '#ff0000', source_range = { start = 6, ['end'] = 8 },
+    voice_range = { start = 40, ['end'] = 44 },
+  }
+  highlight.ingest({ events = { stale, sounding }, time = 4, phase = 0,
+    playing = true })
+  local cols = {}
+  for _, entry in ipairs(calls[#calls].entries) do
+    cols[#cols + 1] = tostring(entry.col)
+  end
+  table.sort(cols)
+  test.eq(table.concat(cols, ','), '14,6',
+    'only the sounding motif and its own voice binding are marked')
+
+  clock = 900
+  local count = highlight.tick(clock)
+  test.eq(count, 0, 'no token or voice extmark remains after the note ends')
+  test.eq(calls[#calls].kind, 'clear', 'decorations are cleared between notes')
+  highlight.shutdown()
+end)
+
+--- Sustained layers keep their own voice binding lit alongside a faster lead.
+test.run('all sounding voices light together and clear individually', function()
+  local bufnr = scratch({ string.rep('x', 64) })
+  local calls = {}
+  local decorations, map = harness(bufnr, calls, {
+    [6] = { 6, 8 }, [40] = { 14, 18 },
+    [70] = { 24, 26 }, [80] = { 30, 35 },
+  })
+  local clock = 0
+  highlight.setup({ enable = true, decorations = decorations, source_map = map,
+    fps = 30, now = function() return clock end })
+  local synth = {
+    begin = 3.5, ['end'] = 5, duration = 1.5, onset = 3.5, active = true,
+    color = '#00ff00', source_range = { start = 70, ['end'] = 72 },
+    voice_range = { start = 80, ['end'] = 84 },
+  }
+  local lead = {
+    begin = 4, ['end'] = 4.25, duration = 0.25, onset = 4, active = true,
+    color = '#ff0000', source_range = { start = 6, ['end'] = 8 },
+    voice_range = { start = 40, ['end'] = 44 },
+  }
+  highlight.ingest({ events = { synth, lead }, time = 4, phase = 0,
+    playing = true })
+  local function cols()
+    local out = {}
+    for _, entry in ipairs(calls[#calls].entries) do
+      out[#out + 1] = tostring(entry.col)
+    end
+    table.sort(out)
+    return table.concat(out, ',')
+  end
+  test.eq(cols(), '14,24,30,6',
+    'both the lead and the sustained synth light their motif and voice bindings')
+
+  clock = 900
+  highlight.tick(clock)
+  test.eq(cols(), '24,30',
+    'sustained synth stays lit after the faster lead ends')
+  clock = 1800
+  highlight.tick(clock)
+  clock = 2700
+  local count = highlight.tick(clock)
+  test.eq(count, 0, 'all voice extmarks clear once the last voice ends')
+  test.eq(calls[#calls].kind, 'clear', 'the provider namespace is cleared')
+  highlight.shutdown()
+end)
+
 test.finish()

@@ -19,18 +19,44 @@ const chorusVoice = "sawtooth"
 const outroVoice = "triangle"
 
 // --- optional layers ---
+
+// drums
 const drumsNotes = "<bd ~ sd ~>"
 const drums = s(drumsNotes)
+
+// bass
 const bassNotes = "<0 0 4 2>"
 const bass = n(bassNotes).scale(SCALE).transpose(-12).sound("sine").gain(0.8)
+
+// synth
 const synthNotes = "<0 4 7>"
 const synth = n(synthNotes).scale(SCALE).sound("sawtooth").gain(0.25).slow(2)
 
 // --- sections ---
-const intro = stack(n(introNotes).scale(SCALE).sound(introVoice), drums, bass, synth)
-const verse = stack(n(verseNotes).scale(SCALE).sound(verseVoice), drums, bass, synth)
-const chorus = stack(n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), drums, bass, synth)
-const outro = stack(n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7), drums, bass, synth)
+const intro = stack(
+  n(introNotes).scale(SCALE).sound(introVoice), // lead
+  drums, // drums
+  bass, // bass
+  synth // synth
+)
+const verse = stack(
+  n(verseNotes).scale(SCALE).sound(verseVoice), // lead
+  drums, // drums
+  bass, // bass
+  synth // synth
+)
+const chorus = stack(
+  n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), // lead
+  drums, // drums
+  bass, // bass
+  synth // synth
+)
+const outro = stack(
+  n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7), // lead
+  drums, // drums
+  bass, // bass
+  synth // synth
+)
 
 arrange(
   [4, intro],

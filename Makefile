@@ -48,7 +48,8 @@ _INFO    = [$(BLU)INFO$(D)]
 	full-window-wizard extmarks-wizard \
 	slider-wizard browser-policy-wizard \
 	multi-call-wizard chord-audio-parity pianoroll-parity \
-	pitchwheel-parity real-scaffold scaffold-wizard source-highlight-wizard \
+	pitchwheel-parity real-scaffold scaffold-wizard scaffold-style-wizard \
+	source-highlight-wizard \
 	punchcard-parity scope-parity spectrum-parity spectrum-waterfall-wizard \
 	spiral-parity \
 	real-engine-smoke real-engine-perf real-engine-controls real-engine-hydra \
@@ -206,6 +207,7 @@ spectrum-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 spectrum-waterfall-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 spiral-parity: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 scaffold-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
+scaffold-style-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 source-highlight-wizard: ; @node scripts/menu.mjs --menu wizards --select $@ -- $(ARGS)
 
 # Backward-compatible aliases for documented real-engine checks. Hidden from

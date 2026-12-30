@@ -21,6 +21,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
 import { blue, bold, cyan, dim, green, magenta, red, verdict_keys, verdict_prompt, yellow } from './wizard-colors.mjs';
+import { passed_ids } from './wizard-resume.mjs';
 
 /** Repository root, derived from this script's location. */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,7 +38,7 @@ export const CHECKLIST_VERSION = 'strdl/hydra-visual-manual/1';
  * @property {boolean} list - List cases grouped by tier.
  * @property {boolean} run - Run the interactive wizard.
  * @property {boolean} noLaunch - Record responses without launching a case.
- * @property {boolean} resume - Skip cases already passed in the latest log.
+ * @property {boolean} resume - Skip cases already passed in any result log.
  * @property {string|null} only - Case id substring filter; comma-separated ids
  *   select several cases in catalog order.
  * @property {string|null} tier - Tier id filter.
@@ -419,7 +420,7 @@ function usage() {
     '  --run               interactive wizard (default action with no flags)',
     '  --list              list cases grouped by tier',
     '  --no-launch         record responses without launching a case',
-    '  --resume            skip cases already passed in the latest result log',
+    '  --resume            skip cases already passed in any result log',
     '  --only <id>         restrict by case id (substring); comma-separate ids',
     '                      (Neovim cases need H001 first to capture real frames)',
     '  --tier <id>         restrict to one tier (T1..T4 or STRESS)',
@@ -562,18 +563,9 @@ async function wizard(options) {
   const resultsFile = options.results || join(RESULTS_DIR, `${stamp}.jsonl`);
   mkdirSync(dirname(resultsFile), { recursive: true });
 
-  const passed = new Set();
-  if (options.resume) {
-    const files = options.results ? [options.results] : result_files().slice(-1);
-    for (const file of files) {
-      if (!existsSync(file)) continue;
-      for (const line of readFileSync(file, 'utf8').split('\n')) {
-        if (!line.trim()) continue;
-        const record = JSON.parse(line);
-        if (record.status === 'pass') passed.add(record.case_id);
-      }
-    }
-  }
+  const passed = options.resume
+    ? passed_ids(options.results ? [options.results] : result_files())
+    : new Set();
 
   const cases = select_cases(options, passed);
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });

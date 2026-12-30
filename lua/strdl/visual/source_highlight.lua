@@ -24,6 +24,7 @@ local notify = require('strdl.notify')
 
 local decoration_errors = 0
 local decoration_warned = false
+local arrange_cache = {}
 
 --- Record a decoration apply/clear failure and warn once.
 ---@param err any Error raised by the decoration backend.
@@ -39,6 +40,7 @@ end
 
 M.PROVIDER = 'strdl_source_highlight'
 M.HIGHLIGHT = 'StrdlVisualSource'
+M.ARRANGE_HIGHLIGHT = 'StrdlVisualArrange'
 M.MAX_ENTRIES = 256
 M.FPS = 30
 
@@ -54,6 +56,8 @@ local state = {
   augroup = nil,
   bufnr = nil,
   highlight = M.HIGHLIGHT,
+  arrange_highlight = M.ARRANGE_HIGHLIGHT,
+  scaffold = require('strdl.scaffold'),
   max_entries = M.MAX_ENTRIES,
   entries = {},
   dropped = 0,
@@ -76,6 +80,24 @@ local state = {
   playhead_at = nil,
   cps = 0.5,
 }
+
+--- Return the source ranges to decorate for one sounding event.
+---
+--- The mini-notation token and the voice/synth binding carry separate ranges
+--- from the helper; either one alone is enough to light its own extmark.
+---@param event table Normalized pattern event.
+---@return table[] Ranges with `start` and `end` offsets.
+---@private
+local function event_ranges(event)
+  local ranges = {}
+  if event.source_start and event.source_end then
+    ranges[#ranges + 1] = { start = event.source_start, ['end'] = event.source_end }
+  end
+  if event.voice_start and event.voice_end then
+    ranges[#ranges + 1] = { start = event.voice_start, ['end'] = event.voice_end }
+  end
+  return ranges
+end
 
 --- Build a deduplication key for a decoration entry.
 ---@param entry table Entry with `row`, `col`, `end_row` and `end_col`.
@@ -199,6 +221,9 @@ local function ensure_default_group()
   pcall(vim.api.nvim_set_hl, 0, state.highlight, {
     bg = DEFAULT_BG, fg = foreground_for(DEFAULT_BG), bold = true, default = true,
   })
+  pcall(vim.api.nvim_set_hl, 0, state.arrange_highlight, {
+    bg = '#3f5f8f', fg = '#f2f5ff', bold = true, default = true,
+  })
 end
 
 --- Clear source-highlight decorations and cached timing state.
@@ -218,6 +243,7 @@ function M.clear(bufnr)
   state.batch_at = nil
   state.playhead = nil
   state.playhead_at = nil
+  arrange_cache = {}
 
   local target = bufnr or state.bufnr
   if target and vim.api.nvim_buf_is_valid(target) then
@@ -337,6 +363,84 @@ local function apply_entries(entries)
   return #entries
 end
 
+--- Resolve `arrange(...)` entries for the tracked buffer, cached by changedtick.
+---@return table[]|nil Ordered section entries with zero-based `row` fields.
+---@private
+local function arrange_entries()
+  if type(state.bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(state.bufnr) then
+    return nil
+  end
+  local tick = vim.api.nvim_buf_get_changedtick(state.bufnr)
+  if arrange_cache.bufnr == state.bufnr and arrange_cache.tick == tick then
+    return arrange_cache.entries
+  end
+  local entries = type(state.scaffold) == 'table'
+    and type(state.scaffold.arrange_sections) == 'function'
+    and state.scaffold.arrange_sections(state.bufnr) or nil
+  arrange_cache = { bufnr = state.bufnr, tick = tick, entries = entries }
+  return entries
+end
+
+--- Build the decoration for the active `arrange(...)` section name.
+---
+--- Wraps the playhead modulo the timeline length so looping sets keep the
+--- section highlight visible after the last section. Only the section name
+--- token inside `[cycles, name]` is highlighted.
+---@param cycle number|nil Global cycle position from the helper playhead.
+---@return table|nil Decoration spec, or nil when no arrange timeline is active.
+---@private
+local function arrange_spec(cycle)
+  if type(cycle) ~= 'number' or cycle ~= cycle then
+    return nil
+  end
+  local entries = arrange_entries()
+  if not entries or #entries == 0 then
+    return nil
+  end
+  local total = entries[#entries].start + entries[#entries].cycles
+  if total <= 0 then
+    return nil
+  end
+  local at = math.floor(cycle) % total
+  for _, entry in ipairs(entries) do
+    if at >= entry.start and at < entry.start + entry.cycles then
+      local line = vim.api.nvim_buf_get_lines(state.bufnr, entry.row, entry.row + 1, false)[1]
+      local col = entry.name_col
+      if type(line) ~= 'string' or type(col) ~= 'number'
+        or line:sub(col + 1, col + #entry.name) ~= entry.name then
+        return nil
+      end
+      return {
+        row = entry.row,
+        col = col,
+        end_row = entry.row,
+        end_col = col + #entry.name,
+        hl_group = state.arrange_highlight,
+        priority = state.decorations.PRIORITY
+          and state.decorations.PRIORITY.overlay or nil,
+      }
+    end
+  end
+  return nil
+end
+
+--- Append the active arrange-line decoration, reserving one entry slot for it.
+---@param entries table[] Decoration specs collected for this frame.
+---@param cycle number|nil Global cycle position.
+---@return table[] Entries including the arrange highlight when available.
+---@private
+local function append_arrange(entries, cycle)
+  local spec = arrange_spec(cycle)
+  if spec then
+    if #entries >= state.max_entries then
+      entries[state.max_entries] = spec
+    else
+      entries[#entries + 1] = spec
+    end
+  end
+  return entries
+end
+
 --- Start the bounded current-token update loop for timed batches.
 ---@private
 ---@return nil Nothing; the function acts through side effects.
@@ -355,6 +459,7 @@ end
 
 --- Apply one decoration for the token sounding at the interpolated playhead.
 --
+-- Also marks the active `arrange(...)` section line with `StrdlVisualArrange`.
 -- Uses the cached full event batch, so a 30 fps update loop can follow notes
 -- shorter than the 12 fps event poll without any extra protocol traffic. The
 -- playhead is absolute in cycles and advances at a smoothed cycle rate; it is
@@ -379,32 +484,32 @@ function M.tick(now)
   if anchor and vim.api.nvim_buf_is_valid(anchor.bufnr) then
     state.bufnr = anchor.bufnr
     for _, event in ipairs(chosen) do
-      local range = state.source_map.event_range(anchor, {
-        start = event.source_start, ['end'] = event.source_end,
-      })
-      if not range or not in_buffer(range) then
-        dropped = dropped + 1
-      else
-        local spec = {
-          row = range.start_row,
-          col = range.start_col,
-          end_row = range.end_row,
-          end_col = range.end_col,
-          hl_group = group_for(event.color),
-          priority = state.decorations.PRIORITY and state.decorations.PRIORITY.overlay or nil,
-        }
-        local key = entry_key(spec)
-        if seen[key] or #entries >= state.max_entries then
+      for _, source_range in ipairs(event_ranges(event)) do
+        local range = state.source_map.event_range(anchor, source_range)
+        if not range or not in_buffer(range) then
           dropped = dropped + 1
         else
-          seen[key] = true
-          entries[#entries + 1] = spec
+          local spec = {
+            row = range.start_row,
+            col = range.start_col,
+            end_row = range.end_row,
+            end_col = range.end_col,
+            hl_group = group_for(event.color),
+            priority = state.decorations.PRIORITY and state.decorations.PRIORITY.overlay or nil,
+          }
+          local key = entry_key(spec)
+          if seen[key] or #entries >= state.max_entries then
+            dropped = dropped + 1
+          else
+            seen[key] = true
+            entries[#entries + 1] = spec
+          end
         end
       end
     end
   end
   state.dropped = dropped
-  return apply_entries(entries)
+  return apply_entries(append_arrange(entries, state.playhead))
 end
 
 --- Apply a batch of pattern events as source decorations.
@@ -426,12 +531,12 @@ function M.ingest(batch)
     return 0
   end
   local normalized = events.normalize_batch(batch)
+  if normalized.playing == false then
+    M.clear()
+    return 0
+  end
   if type(normalized.phase) == 'number' and type(normalized.time) == 'number'
     and #normalized.events > 0 then
-    if normalized.playing == false then
-      M.clear()
-      return 0
-    end
     local now = state.now()
     if type(state.playhead) == 'number' and state.batch_time and state.batch_at
       and now > state.batch_at then
@@ -473,6 +578,13 @@ function M.ingest(batch)
   -- stale marks between empty batches and the highlight flickers.
   if #normalized.events == 0 then
     M.clear()
+    if type(normalized.time) == 'number' then
+      local anchor = state.source_map.resolve({ bufnr = state.bufnr })
+      if anchor and vim.api.nvim_buf_is_valid(anchor.bufnr) then
+        state.bufnr = anchor.bufnr
+      end
+      return apply_entries(append_arrange({}, normalized.time))
+    end
     return 0
   end
   local anchor = state.source_map.resolve({ bufnr = state.bufnr })
@@ -487,18 +599,12 @@ function M.ingest(batch)
   for _, event in ipairs(normalized.events) do
     if event.active ~= true then
       -- Not sounding: the REPL does not highlight it.
-    elseif not event.source_start or not event.source_end then
-      dropped = dropped + 1
     else
-      local ranges = {
-        { start = event.source_start, ['end'] = event.source_end },
-      }
-      -- Highlight the sounding voice/synth binding too, like the Strudel REPL.
-      if event.voice_start and event.voice_end then
-        ranges[#ranges + 1] = {
-          start = event.voice_start, ['end'] = event.voice_end,
-        }
+      local ranges = event_ranges(event)
+      if #ranges == 0 then
+        dropped = dropped + 1
       end
+      -- Highlight the sounding voice/synth binding too, like the Strudel REPL.
       for _, source_range in ipairs(ranges) do
         local range = state.source_map.event_range(anchor, source_range)
         if not in_buffer(range) then
@@ -533,7 +639,7 @@ function M.ingest(batch)
     end
   end
   state.dropped = dropped
-  return apply_entries(entries)
+  return apply_entries(append_arrange(entries, normalized.time))
 end
 
 --- Install lifecycle autocmds for source highlighting.
@@ -598,7 +704,11 @@ function M.setup(opts)
   end
   state.decorations = opts.decorations or decorations
   state.source_map = opts.source_map or source_map
+  state.scaffold = type(opts.scaffold) == 'table' and opts.scaffold
+    or require('strdl.scaffold')
   state.highlight = type(opts.highlight) == 'string' and opts.highlight or M.HIGHLIGHT
+  state.arrange_highlight = type(opts.arrange_highlight) == 'string'
+    and opts.arrange_highlight or M.ARRANGE_HIGHLIGHT
   state.max_entries = math.max(1, math.floor(tonumber(opts.max_entries) or M.MAX_ENTRIES))
   state.fps = math.max(1, math.floor(tonumber(opts.fps) or M.FPS))
   state.now = opts.now or function()

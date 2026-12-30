@@ -20,6 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import { bold, cyan, dim, magenta, verdict_keys, verdict_prompt } from './wizard-colors.mjs';
+import { passed_ids } from './wizard-resume.mjs';
 
 /** Absolute repository root used as the working directory for launches. */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -218,7 +219,7 @@ function usage() {
     '  --run               interactive wizard (default action with no flags)',
     '  --list              list cases grouped by tier',
     '  --no-launch         record responses without launching a case',
-    '  --resume            skip cases already passed in the latest result log',
+    '  --resume            skip cases already passed in any result log',
     '  --only <id>         restrict by case id (substring); comma-separate ids',
     '  --tier <id>         restrict to one tier (T1..T3 or STRESS)',
     '  --results <path>    result JSONL path (default: timestamped local file)',
@@ -401,18 +402,9 @@ async function wizard(options) {
   const resultsFile = options.results || join(RESULTS_DIR, `${stamp}.jsonl`);
   mkdirSync(dirname(resultsFile), { recursive: true });
 
-  const passed = new Set();
-  if (options.resume) {
-    const files = options.results ? [options.results] : result_files().slice(-1);
-    for (const file of files) {
-      if (!existsSync(file)) continue;
-      for (const line of readFileSync(file, 'utf8').split('\n')) {
-        if (!line.trim()) continue;
-        const record = JSON.parse(line);
-        if (record.status === 'pass') passed.add(record.case_id);
-      }
-    }
-  }
+  const passed = options.resume
+    ? passed_ids(options.results ? [options.results] : result_files())
+    : new Set();
 
   const cases = select_cases(options, passed);
   const prompt = createInterface({ input: process.stdin, output: process.stdout });

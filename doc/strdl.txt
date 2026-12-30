@@ -352,7 +352,9 @@ Key config rules and shortcuts:
 - editor.enable is opt-in (ADR-0032) and adds namespace-owned decorations and
   independently registered providers; it does not replace LSP, Tree-sitter or
   the visual subsystem. editor.runtime_visual is on by default and decorates
-  the sounding mini-notation token while visuals are on.
+  the sounding mini-notation token while visuals are on. With an arrange(...)
+  timeline in the buffer, the active section line is highlighted with
+  StrdlVisualArrange on the playing section name.
 - editor.mcp is off by default; set editor.mcp.enable = true and
   editor.mcp.command to a local strudel-mcp binary to enable read-only
   :StrdlMcpLookup, :StrdlMcpInspect and :StrdlMcpDoc. setup() never starts it.

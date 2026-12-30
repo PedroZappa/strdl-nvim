@@ -60,32 +60,40 @@ function M.select_at(events, time)
   return best
 end
 
---- Choose every event that starts together at the latest onset at or before time.
+--- Choose every event that is sounding at `time`.
 --
--- Sequential notes yield one event, so a fast single line still advances one
--- token at a time. Simultaneous haps from chords or stacked source lines all
--- light their own token; the earlier single-winner tie-break always favoured
--- the first line and left later lines unmarked.
+-- Only haps whose `[begin, end)` interval contains `time` are kept, so
+-- finished haps and historical onsets from the four-cycle query window cannot
+-- leave a stale motif or voice extmark lit between notes or after a section
+-- ends. All overlapping voices are kept, not only the latest onset: a sustained
+-- bass or slow synth keeps its voice binding lit while a faster lead plays.
+-- Events carrying only a voice range are kept too.
 --
 ---@param events table[]|nil Normalized pattern events.
 ---@param time number|nil Absolute cycle time.
----@return table[] Events sharing the latest onset, in source order.
+---@return table[] Sounding events in deterministic source order.
 function M.select_all_at(events, time)
-  local best = M.select_at(events, time)
-  if not best then return {} end
+  if type(events) ~= 'table' or type(time) ~= 'number' then
+    return {}
+  end
   local chosen = {}
-  for _, event in ipairs(events or {}) do
+  for _, event in ipairs(events) do
     if type(event) == 'table' and type(event.begin) == 'number'
-      and math.abs(event.begin - best.begin) < 1e-9
-      and event.source_start and event.source_end then
+      and type(event['end']) == 'number'
+      and event.begin <= time and time < event['end']
+      and ((event.source_start and event.source_end)
+        or (event.voice_start and event.voice_end)) then
       chosen[#chosen + 1] = event
     end
   end
   table.sort(chosen, (function(a, b)
-    if a.source_start == b.source_start then
-      return (a.begin or 0) < (b.begin or 0)
+    if (a.source_start or 0) == (b.source_start or 0) then
+      if (a.voice_start or 0) == (b.voice_start or 0) then
+        return (a.begin or 0) < (b.begin or 0)
+      end
+      return (a.voice_start or 0) < (b.voice_start or 0)
     end
-    return a.source_start < b.source_start
+    return (a.source_start or 0) < (b.source_start or 0)
   end))
   return chosen
 end

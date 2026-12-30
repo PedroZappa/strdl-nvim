@@ -213,14 +213,27 @@ export function selectMiniLocation(locations, miniLocations, options = {}) {
   // miniLocation token (for example Cmaj7 in a synthetic range fixture).
   // Exclude chained method arguments such as .s("sawtooth")
   // or .color("#ff0000").
+  /**
+   * Check whether source text spells a chord symbol such as `C7` or `Am7`.
+   *
+   * @param {string} text - Candidate range text.
+   * @returns {boolean} True for a chord symbol, not a synth or mode word.
+   * @private
+   */
+  const chord_symbol = (text) => /^[A-G][#b]?[A-Za-z0-9^+#-]*$/
+    .test(text.trim().replace(/^<+/, ''));
   const sourceText = hints.source;
   if (typeof sourceText === 'string' && /\.voicing\s*\(/.test(sourceText)
-    && !candidates.some(labelled)) {
+    && !candidates.some(labelled)
+    && candidates.some((range) => chord_symbol(text_of(range)))) {
     /** @type {Array<number[]|SourceRange>} */
     const mini = Array.isArray(miniLocations)
       ? miniLocations.filter((range) => key_for(range) !== null) : [];
-    const chordPool = candidates.filter(
-      (range) => !chained_argument(range, '[\\w$]+'));
+    // A const voice binding (for example `const chordsVoice = "sine"`) is
+    // not a chained argument, so filter to actual chord-symbol ranges before
+    // snapping onto the miniLocation token in `chordsNotes`.
+    const chordPool = candidates.filter((range) =>
+      chord_symbol(text_of(range)) && !chained_argument(range, '[\\w$]+'));
     const direct = chordPool.find((range) =>
       !sourceText.slice(range.start, range.end).includes('<'));
     const chosen = direct || chordPool[0];

@@ -51,6 +51,15 @@ function M.filter(choices, query)
   return out
 end
 
+--- Extract the editable text after the `> ` prompt prefix, preserving spaces.
+---@param line string|nil First line of the picker buffer.
+---@return string Text after the prompt prefix.
+---@private
+local function prompt_text(line)
+  local text = tostring(line or '')
+  return text:sub(1, 2) == '> ' and text:sub(3) or text:gsub('^>', '')
+end
+
 --- Clamp float geometry inside the current editor grid.
 ---@return table Geometry with `row`, `col`, `width` and `height`.
 ---@private
@@ -116,6 +125,12 @@ function M.open(opts)
   local preview_buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_name(picker_buf, 'strdl://scaffold/picker')
   vim.api.nvim_buf_set_name(preview_buf, 'strdl://scaffold/picker-preview')
+  -- Highlight the generated Strudel source with the pinned Tree-sitter parser
+  -- without setting filetype, which would trigger ftplugin keymaps and folds
+  -- inside the read-only preview float.
+  pcall(function()
+    require('strdl.ts').start(preview_buf)
+  end)
   local picker_win = vim.api.nvim_open_win(picker_buf, true, {
     relative = 'editor', row = geom.row, col = geom.col,
     width = geom.width, height = geom.height,
@@ -164,29 +179,36 @@ function M.open(opts)
         end_col = #lines[selected], hl_group = 'StrdlPickerSelected', priority = 100,
       })
     end
-    local current = is_input and query or (choices[selected] and choices[selected].label)
-    local preview_lines = preview(current, query) or { 'No preview.' }
+    local current = is_input and vim.trim(query)
+      or (choices[selected] and choices[selected].label)
+    local preview_lines = preview(current, vim.trim(query)) or { 'No preview.' }
     vim.bo[preview_buf].modifiable = true
     vim.api.nvim_buf_set_lines(preview_buf, 0, -1, false, preview_lines)
     vim.bo[preview_buf].modifiable = false
-    if vim.api.nvim_win_is_valid(picker_win) then
-      vim.api.nvim_win_set_cursor(picker_win,
-        { 1, math.max(0, #('> ' .. query) - 1) })
-    end
+    -- Never move the cursor from TextChangedI / render: Neovim's insert-mode
+    -- cursor state desynchronises and the next character lands in the wrong
+    -- column. Place it once before startinsert! below instead.
   end
 
   --- Confirm the current query or highlighted choice.
+  ---
+  --- Callbacks are deferred to the next event-loop tick so the next wizard
+  --- float can enter insert mode cleanly after this one's keymap finishes.
   ---@private
   local function finish()
-    local value = is_input and query or (choices[selected] and choices[selected].value)
+    -- Read the prompt line directly so the final keystroke is committed even
+    -- when TextChangedI has not fired yet before <CR>.
+    local line = vim.api.nvim_buf_get_lines(picker_buf, 0, 1, false)[1] or ''
+    local value = is_input and vim.trim(prompt_text(line))
+      or (choices[selected] and choices[selected].value)
     close()
-    if is_input then
-      on_choice(value)
-    elseif value ~= nil then
-      on_choice(value)
-    else
-      on_cancel()
-    end
+    vim.schedule(function()
+      if value ~= nil then
+        on_choice(value)
+      else
+        on_cancel()
+      end
+    end)
   end
 
   local map_opts = { buffer = picker_buf, silent = true, nowait = true }
@@ -210,8 +232,18 @@ function M.open(opts)
   end
   vim.keymap.set('i', '<CR>', finish,
     vim.tbl_extend('force', map_opts, { desc = 'Confirm scaffold option' }))
-  vim.keymap.set('i', '<Esc>', function() close(); on_cancel() end,
+  vim.keymap.set('n', '<CR>', finish,
+    vim.tbl_extend('force', map_opts, { desc = 'Confirm scaffold option' }))
+  local function cancel()
+    close()
+    vim.schedule(on_cancel)
+  end
+  vim.keymap.set('i', '<Esc>', cancel,
     vim.tbl_extend('force', map_opts, { nowait = false, desc = 'Cancel scaffold picker' }))
+  vim.keymap.set('n', '<Esc>', cancel,
+    vim.tbl_extend('force', map_opts, { desc = 'Cancel scaffold picker' }))
+  vim.keymap.set('n', 'q', cancel,
+    vim.tbl_extend('force', map_opts, { desc = 'Cancel scaffold picker' }))
 
   group = vim.api.nvim_create_augroup(M.NAME, { clear = true })
   vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {
@@ -221,16 +253,19 @@ function M.open(opts)
         return
       end
       local line = vim.api.nvim_buf_get_lines(picker_buf, 0, 1, false)[1] or ''
-      query = (line:gsub('^>', ''):gsub('^%s+', ''):gsub('%s+$', ''))
+      query = prompt_text(line)
       if not is_input then
-        choices = M.filter(config.choices or {}, query)
+        choices = M.filter(config.choices or {}, vim.trim(query))
         selected = #choices > 0 and 1 or 0
       end
       render()
     end,
   })
-  vim.cmd('startinsert')
+  if vim.api.nvim_win_is_valid(picker_win) then
+    vim.api.nvim_win_set_cursor(picker_win, { 1, #('> ' .. query) })
+  end
   render()
+  vim.cmd('startinsert!')
   return true
 end
 

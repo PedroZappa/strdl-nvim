@@ -41,7 +41,7 @@ export const PLACEHOLDER_CONTEXT = '/nonexistent/strdl-mcp-context.json';
  * @property {boolean} list - List cases grouped by tier.
  * @property {boolean} run - Run the interactive wizard.
  * @property {boolean} noLaunch - Record responses without launching a case.
- * @property {boolean} resume - Skip cases already passed in the latest log.
+ * @property {boolean} resume - Skip cases already passed in any result log.
  * @property {string|null} only - Case id substring filter; comma-separated ids.
  * @property {string|null} tier - Tier id filter.
  * @property {string|null} results - Explicit JSONL results path.
@@ -270,7 +270,7 @@ function usage() {
     '  --run               interactive wizard',
     '  --list              list cases grouped by tier',
     '  --no-launch         record responses without launching a case',
-    '  --resume            skip cases already passed in the latest result log',
+    '  --resume            skip cases already passed in any result log',
     '  --only <id>         restrict by case id (substring); comma-separate ids',
     '  --tier <id>         restrict to one tier (T1..T4 or STRESS)',
     '  --results <path>    result JSONL path (default: timestamped local file)',
@@ -375,12 +375,17 @@ function list_cases() {
  * @returns {Set<string>} Ids of cases already marked passed.
  */
 export function passed_ids(records) {
+  /** @type {Map<string, string>} */
+  const latest = new Map();
+  for (const record of records) {
+    if (record.case_id && record.status && record.status !== 'note') {
+      latest.set(record.case_id, record.status);
+    }
+  }
   /** @type {Set<string>} */
   const ids = new Set();
-  for (const record of records) {
-    if ((record.status === 'p' || record.status === 'pass') && record.case_id) {
-      ids.add(record.case_id);
-    }
+  for (const [caseId, status] of latest) {
+    if (status === 'p' || status === 'pass') ids.add(caseId);
   }
   return ids;
 }

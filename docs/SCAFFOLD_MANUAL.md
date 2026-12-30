@@ -1,6 +1,6 @@
 # Song-structure scaffold walk (manual)
 
-**Status:** Opt-in operator procedure for R-103. It is **not** a gate:
+**Status:** Opt-in technical operator procedure for R-103. It is **not** a gate:
 `tests/run.sh`, `make check`, `make verify` and CI never open Neovim or run this
 wizard. Deterministic catalog checks live in
 [`tests/helper/scaffold-wizard.test.mjs`](../tests/helper/scaffold-wizard.test.mjs).
@@ -27,7 +27,10 @@ surface. This walk covers the boundary a fake cannot: real buffer ergonomics
 and actual whole-buffer playback order at the pinned Strudel packages. The
 opt-in `make real-scaffold` check evaluates the default, all-layers,
 advanced-motif, build-arc and bundled-style fixtures without an error; this
-walk proves human-visible behavior.
+walk proves human-visible technical behavior. Stylistic judgement of the
+bundled starting styles and generated code readability lives in
+[`docs/SCAFFOLD_STYLE_MANUAL.md`](SCAFFOLD_STYLE_MANUAL.md)
+(`make scaffold-style-wizard`).
 
 ## 2. Tiers
 
@@ -36,10 +39,10 @@ walk proves human-visible behavior.
 | T1 | buffer edits | 4 | insert, one-step undo, non-Strudel refusal, keymap |
 | T2 | runtime playback | 2 | section eval, whole-buffer `arrange` with `hush` |
 | T3 | decoupled editing | 3 | motif/voice split, syncopated and polyrhythmic styles, optional layers |
-| T4 | setup modes | 7 | retune, arcs, density, styles, ensemble counter, harmony, bundles |
+| T4 | setup modes | 6 | retune, arcs, density, short prompt flow, ensemble counter, harmony |
 | STRESS | stress | 1 | hand edits and repeated re-evaluation |
 
-Total: **17 cases**. Complexity increases strictly across the catalog; the
+Total: **16 cases**. Complexity increases strictly across the catalog; the
 deterministic test asserts tier order, step order and complexity. Do not skip
 ahead: an early failure makes later playback results hard to interpret.
 

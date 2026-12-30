@@ -1208,10 +1208,11 @@
                 ? globalThis.__strdlEvalCode : '';
               // A numeric note is the sounding mini-notation token; a string `s`
               // names the synth/sample and must not win when both are present.
-              const sourceLabel = typeof value.note === 'string' && value.note !== ''
+              const noteLabel = typeof value.note === 'string' && value.note !== ''
                 ? value.note
-                : (note !== null ? String(note)
-                  : (typeof value.s === 'string' && value.s !== '' ? value.s : null));
+                : (note !== null ? String(note) : null);
+              const sourceLabel = noteLabel
+                ?? (typeof value.s === 'string' && value.s !== '' ? value.s : null);
               // A hap can carry locations from chained methods such as .color()
               // or .s("saw") as well as the note token. Prefer the range that
               // spells the hap's note or sample so neither a sample name nor a

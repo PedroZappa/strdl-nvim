@@ -5485,4 +5485,154 @@ the remaining release-precondition defects:
   voices, layers, harmony and tempo on every prompt including confirm.
 - Pure matching/filtering helpers, float lifecycle and previews are covered by
   `tests/unit/scaffold_picker_spec.lua` and `tests/unit/scaffold_spec.lua`.
-  Full gate: 1266/1266 checks across 75 specs; 15 real-engine fixtures.
+- Preview highlighting starts the pinned Tree-sitter parser via `strdl.ts.start`
+  on the preview buffer without setting `filetype`, avoiding ftplugin keymaps
+  and folds inside the read-only float.
+- Operator reported intermittent stuck floats on the scale/mode step and BPM
+  input not accepting the typed value. `finish` now reads the prompt line
+  directly before closing (so the final keystroke is committed even if
+  `TextChangedI` has not fired yet), defers `on_choice`/`on_cancel` with
+  `vim.schedule` so the next float enters insert mode cleanly, and adds
+  normal-mode `<CR>`/`<Esc>`/`q` mappings. Headless chained-float check drove
+  all 16 prompts including BPM/cycles with no stuck state.
+- Operator reported the float cursor jumping left while typing and characters
+  landing out of order. `render()` no longer calls `nvim_win_set_cursor` from
+  `TextChangedI`; the cursor is placed once before `startinsert!`, and prompt
+  text preserves typed spaces (trimming only for preview and final value).
+  Deterministic regression in `scaffold_picker_spec.lua` asserts the cursor is
+  untouched by render and that space-separated values survive.
+- Full gate: 1267/1267 checks across 75 specs; 15 real-engine fixtures.
+
+### Multi-layer voicing extmark glitch (2026-12-30)
+
+- Operator reported extmarks lighting the synth name and `"pentatonic"` on
+  `SCALE` during section transitions in a multi-layer house buffer containing
+  `chord(...).voicing()` and `SCALE = "c:major:pentatonic"`.
+- Two causes: `index.html` computed `sourceLabel` from numeric `note` only, so
+  named notes like `"C3"` fell back to `s` (`"sine"` / `"pentatonic"`); and
+  `selectMiniLocation`'s `.voicing()` branch hijacked **every** hap whenever
+  `.voicing()` appeared anywhere in the buffer, selecting the first non-`<`
+  candidate. Fixed by preferring string `noteLabel` over `s` and restricting
+  the voicing branch to haps whose locations actually carry chord-symbol text
+  (including coarse `<C` ranges).
+- Real-engine check of the exact reported buffer: 0 `source_range` values on
+  synth/scale words across 40 pattern events; all source ranges are mini-degree
+  tokens with separate `voice_range` extmarks on synth bindings. Regressions
+  added in `mini-location.test.mjs` and `engine.test.mjs`.
+- Full gate: 1269/1269 checks across 75 specs; 15 real-engine fixtures.
+
+### Arrange section highlight and commented instrument stacks (2026-12-30)
+
+- `strdl.scaffold.arrange_sections` now records each entry's zero-based `row`
+  and `name_col`. `strdl.visual.source_highlight` marks only the active section
+  name token inside `arrange(...)` with a distinct `StrdlVisualArrange` group,
+  driven by the helper's global playhead (wrapping modulo the timeline
+  length). Sparse
+  passages keep the section bar visible; `playing = false` clears everything.
+  Parsed entries are cached by buffer changedtick to avoid per-frame rescans.
+- Generated scaffolds now label each optional layer group (`// drums`,
+  `// bass`, `// synth`, `// counter`, `// chords`) and format multi-instrument
+  `stack(...)` section expressions one instrument per line with trailing
+  ` // lead` / ` // <layer>` comments. `M.validate` accepts both the commented
+  multi-line form and hand-edited single-line stacks while rejecting malformed
+  comment blocks; `MAX_LINES` raised to 96, byte cap unchanged.
+- Regressions in `tests/visual/source_highlight_spec.lua` and
+  `tests/unit/scaffold_spec.lua`; `layers.strudel` and `harmony-full.strudel`
+  fixtures updated to the commented format and evaluated by `real-scaffold`.
+
+### Sounding-only voice extmarks (2026-12-30)
+
+- Operator reported voice-name string extmarks lighting up when that synth was
+  not actually playing in a custom G aeolian scaffold with bass and four
+  `*Voice` bindings. `current_token.select_all_at` now requires `[begin, end)`
+  to contain the interpolated playhead, so finished haps and historical onsets
+  from the four-cycle query window cannot leave stale motif or voice extmarks;
+  `source_highlight.event_ranges` handles motif and voice ranges uniformly,
+  including voice-only events. A real-engine location probe confirmed each
+  hap's `voice_range` points at its own synth literal (`introVoice`,
+  `verseVoice`, bass inline `"sine"`, etc.).
+- Operator then reported inconsistent voice-name extmarks on a D dorian
+  scaffold with drums, bass and a slow synth layered under a faster lead.
+  `select_all_at` still selected only the latest-onset group, so sustained
+  layers stayed unmarked while their synth was making sound. It now returns
+  **all** haps whose `[begin, end)` contains the playhead, sorted by source
+  offset, so every sounding voice lights its own binding and clears when that
+  voice ends. A real-engine probe of the reported buffer confirmed distinct
+  `voice_range` offsets for `chorusVoice`, bass inline `"sine"`, `synth`
+  inline `"sawtooth"` and the other section voices.
+- Regressions in `tests/visual/source_highlight_spec.lua` assert both marks
+  clear as soon as the note ends, stale onsets never light, and a sustained
+  synth stays lit alongside a faster lead then clears individually.
+
+### S044 fixture cleanup (2026-12-30)
+
+- Operator failed `S044-ensemble-counter` with the note that `counterNotes` was
+  unused and wizard cases should not start with Strudel code already in the
+  buffer. Root cause: every case fixture preloaded `SCAFFOLD_LINES`, so wizard
+  inserts produced duplicate `const` declarations and the original `arrange`
+  masked the newly generated layers.
+- `scripts/scaffold-wizard.mjs` now uses `BLANK_LINES` for wizard/insert cases
+  (`S030`–`S032`, `S040`–`S046`), `SOURCE_LINES` (one minimal `note("bd")`
+  line plus a comment) for cursor-preservation/undo cases (`S001`–`S004`), and
+  `SCAFFOLD_LINES` only for cases that edit or evaluate an existing scaffold
+  (`S010`, `S011`, `S020`). A real-engine check of the generated ensemble
+  scaffold confirms `counterNotes` produces `triangle` haps in the four-voice
+  stack; regression added in `tests/helper/scaffold-wizard.test.mjs`.
+
+### Voiced chord extmarks (2026-12-30)
+
+- Operator reported `chordNotes` symbols had no extmarks while playing. Real
+  engine probe of `harmony-full.strudel` showed chord hap locations containing
+  the chord symbol (`Dm`) and the const `chordsVoice` binding (`"sine"`); the
+  `.voicing()` branch in `selectMiniLocation` picked the first non-chained
+  candidate (`"sine"`) because a const voice binding is not a chained method
+  argument. Restricted `chordPool` to ranges that actually spell chord symbols
+  before snapping onto the miniLocation token.
+- Real-engine checks now mark chord symbols (`Dm`, `Dm7`) with `source_range`
+  and `chordsVoice` `"sine"` with a separate `voice_range`. Regression in
+  `tests/helper/mini-location.test.mjs`.
+
+### Jazz preset rework (2026-12-30)
+
+- Operator failed `S046-style-bundles` with the note that the jazz preset did
+  not sound like jazz. Reworked `STYLE_PRESETS.jazz` around swing feel and
+  jazz voicings: ride cymbal pattern (`ride*4, [~ ride]*2, hh*2`) with
+  `.swing(4)`, quarter-note walking bass arpeggiating the ii-V-I-vi chord
+  tones (`<[1 3 5 7] [4 6 1 3] [0 2 4 6] [5 0 2 4]>`), `gm_acoustic_bass`,
+  `gm_tenor_sax` / `gm_trumpet` lead voices, `gm_electric_piano_1` comping in
+  time with the bass (no `.slow(2)`), and swung section leads.
+- Added bounded `swing` and `layer_voices` generator options plus a restricted
+  `STYLE_VOICES` allow-list; `M.validate` accepts the optional `.swing(4)`
+  suffix and style voice literals while still rejecting unknown expressions.
+- Real-engine check of the chorus window confirmed all six jazz voices
+  (`gm_trumpet`, `ride`, `hh`, `gm_acoustic_bass`, `gm_tenor_sax`,
+  `gm_electric_piano_1`) with swung ride offbeats and quarter-note walking
+  bass; `style-jazz.strudel` fixture and unit regressions updated.
+
+### Technical / stylistic wizard split (2026-12-30)
+
+- Operator asked for a separate opt-in wizard for stylistic assessment of the
+  generated scaffold styles, leaving `scaffold-wizard` strictly technical.
+- Added `scripts/scaffold-style-wizard.mjs` and
+  `docs/SCAFFOLD_STYLE_MANUAL.md` (`make scaffold-style-wizard`): 10 cases in
+  T1 bundled feel (one per style), T2 readability (instrument comments and
+  arrange section tracking) and STRESS style contrast. Fixtures come from the
+  committed generated style files.
+- Removed the stylistic `S046-style-bundles` case from `scaffold-wizard` (now
+  16 technical cases); wired the new wizard into `scripts/menu.mjs`, `Makefile`
+  and `tests/helper/run.mjs`, with deterministic catalog specs in
+  `tests/helper/scaffold-style-wizard.test.mjs`.
+
+### `--resume` verdict aggregation (2026-12-30)
+
+- Operator reported `make scaffold-wizard ARGS="--resume"` re-offering already
+  passed cases. Root cause: every wizard read only `result_files().slice(-1)`;
+  the latest log held a single stale `S046` failure, so all passes from earlier
+  logs were invisible.
+- Added `scripts/wizard-resume.mjs` (`passed_ids(files)`) aggregating all JSONL
+  logs in chronological order with latest-verdict precedence (`pass`/`p` pass,
+  later `fail`/`f`/`skip`/`s` override, `note` ignored); wired into all 24
+  wizards and aligned the two MCP wizards' local `passed_ids`.
+- Regression spec `tests/helper/wizard-resume.test.mjs` covers multi-log
+  aggregation, later-fail override, notes and missing logs; `--resume` now
+  yields only `S020-edit-reeval` for `scaffold-wizard`.

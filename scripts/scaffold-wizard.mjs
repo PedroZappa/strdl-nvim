@@ -4,10 +4,12 @@
  *
  * @module scripts.scaffold-wizard
  */
-// Progressive, human-executed checks for :StrdlScaffold and <leader>sC. Tiers
-// escalate from buffer edits to real arrange playback and edit-and-re-eval.
-// Opt-in only: never called by tests/run.sh, make check, make verify or CI.
-// See docs/SCAFFOLD_MANUAL.md for the procedure and result contract.
+// Progressive, human-executed technical checks for :StrdlScaffold and
+// <leader>sC. Tiers escalate from buffer edits to real arrange playback and
+// edit-and-re-eval. Stylistic judgement of bundled styles lives in
+// scripts/scaffold-style-wizard.mjs. Opt-in only: never called by
+// tests/run.sh, make check, make verify or CI. See docs/SCAFFOLD_MANUAL.md
+// for the procedure and result contract.
 
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -16,6 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import readline from 'node:readline/promises';
 import { blue, bold, cyan, dim, green, magenta, red, verdict_keys, verdict_prompt, yellow } from './wizard-colors.mjs';
+import { passed_ids } from './wizard-resume.mjs';
 
 /**
  * Paths and protocol tag for this walk.
@@ -37,6 +40,20 @@ export const CHECKLIST_VERSION = 'strdl/scaffold-wizard/1';
  *
  * Kept in sync with `lua/strdl/scaffold.lua` by a deterministic spec that
  * compares this list with the committed fixture.
+ *
+ * @type {ReadonlyArray<string>}
+ */
+export const BLANK_LINES = Object.freeze(['']);
+
+/**
+ * Minimal pre-existing source for insert-at-cursor and undo cases.
+ *
+ * @type {ReadonlyArray<string>}
+ */
+export const SOURCE_LINES = Object.freeze(['note("bd")', '// existing source']);
+
+/**
+ * Fixed scaffold lines used by cases that edit or evaluate an existing scaffold.
  *
  * @type {ReadonlyArray<string>}
  */
@@ -83,7 +100,7 @@ export const SCAFFOLD_LINES = Object.freeze([
  * @property {boolean} list - List cases grouped by tier.
  * @property {boolean} run - Run the interactive wizard.
  * @property {boolean} noLaunch - Record responses without opening Neovim.
- * @property {boolean} resume - Skip cases already passed in the latest log.
+ * @property {boolean} resume - Skip cases already passed in any result log.
  * @property {string|null} only - Case id substring filter.
  * @property {string|null} tier - Tier id filter.
  * @property {string|null} results - Explicit JSONL results path.
@@ -115,7 +132,7 @@ export const TIERS = Object.freeze([
   { id: 'T1', title: 'buffer edits', focus: 'insert, undo, refusal and keymap without runtime' },
   { id: 'T2', title: 'runtime playback', focus: 'section eval, whole-buffer arrange and hush' },
   { id: 'T3', title: 'decoupled editing', focus: 'motif/voice split, motif styles and optional layers' },
-  { id: 'T4', title: 'setup modes', focus: 'retune, arrangement arcs, density and bundled styles' },
+  { id: 'T4', title: 'setup modes', focus: 'retune, arrangement arcs, density and prompt flow' },
   { id: 'STRESS', title: 'stress', focus: 'hand edits and repeated re-evaluation' },
 ]);
 
@@ -144,7 +161,7 @@ export const CASES = Object.freeze([
   {
     id: 'S001-insert', tier: 'T1', step: 1, complexity: 1,
     title: 'command inserts the template at the cursor',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...SOURCE_LINES],
     steps: [
       'Put the cursor on the existing note("bd") line, then run :StrdlScaffold',
       'Confirm the thirty-two generated template lines appear at the cursor, not at the top',
@@ -155,7 +172,7 @@ export const CASES = Object.freeze([
   {
     id: 'S002-undo', tier: 'T1', step: 2, complexity: 2,
     title: 'one undo removes the entire template',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...SOURCE_LINES],
     steps: [
       'Run :StrdlScaffold, then press u exactly once',
       'Confirm all thirty-two inserted lines disappear and the original source returns',
@@ -166,7 +183,7 @@ export const CASES = Object.freeze([
   {
     id: 'S003-refusal', tier: 'T1', step: 3, complexity: 3,
     title: 'non-Strudel buffer is refused',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...SOURCE_LINES],
     steps: [
       'Open a new .lua buffer with :enew and :setfiletype lua',
       'Run :StrdlScaffold and read the non-modal warning',
@@ -177,7 +194,7 @@ export const CASES = Object.freeze([
   {
     id: 'S004-keymap', tier: 'T1', step: 4, complexity: 4,
     title: 'leader sC performs the same insert',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...SOURCE_LINES],
     steps: [
       'Return to the generated Strudel buffer and press Space then s then C (<leader> is Space here)',
       'Confirm the same thirty-two-line template is inserted at the cursor',
@@ -210,7 +227,7 @@ export const CASES = Object.freeze([
   {
     id: 'S030-motif-voice-split', tier: 'T3', step: 1, complexity: 7,
     title: 'edit a motif and its voice independently',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffold, then change only verseNotes to "<0 4 7 9>"',
       'Change only verseVoice to "square"; confirm verseNotes and verseVoice stay separate lines',
@@ -221,7 +238,7 @@ export const CASES = Object.freeze([
   {
     id: 'S031-motif-styles', tier: 'T3', step: 2, complexity: 8,
     title: 'wizard inserts a syncopated motif style',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffoldWizard or <leader>sW; choose custom at Starting style, then syncopated at Motif style',
       'Keep the remaining defaults, confirm the preview; confirm *Notes lines contain ~, [ and @',
@@ -232,7 +249,7 @@ export const CASES = Object.freeze([
   {
     id: 'S032-polyrhythmic-layers', tier: 'T3', step: 3, complexity: 9,
     title: 'wizard inserts polyrhythmic motifs with optional layers',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffoldWizard or <leader>sW; choose custom, polyrhythmic, custom density and drums + bass',
       'Confirm *Notes lines for drums and bass and stack(...) section bindings',
@@ -243,7 +260,7 @@ export const CASES = Object.freeze([
   {
     id: 'S040-retune', tier: 'T4', step: 1, complexity: 10,
     title: 'retune key and tempo without losing hand-edited motifs',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffold, then hand-edit the introNotes line',
       'Run :StrdlScaffoldRetune or <leader>sU and choose a new root, mode, BPM and beats per cycle',
@@ -254,7 +271,7 @@ export const CASES = Object.freeze([
   {
     id: 'S041-arc-density', tier: 'T4', step: 2, complexity: 11,
     title: 'custom density and build arc give per-section layer masks',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffoldWizard or <leader>sW, choose custom then band density and build arc',
       'Confirm intro is lead-only, verse stacks bass, chorus stacks all layers, outro stacks synth',
@@ -265,7 +282,7 @@ export const CASES = Object.freeze([
   {
     id: 'S042-style-bundle', tier: 'T4', step: 3, complexity: 12,
     title: 'bundled house style uses the short five-prompt flow',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffoldWizard or <leader>sW and choose house; then root d, mode minor, BPM 124',
       'Confirm only five prompts appear and the buffer carries house drum/bass patterns and syncopated motifs',
@@ -276,7 +293,7 @@ export const CASES = Object.freeze([
   {
     id: 'S043-sketch-density', tier: 'T4', step: 4, complexity: 13,
     title: 'sketch density renders one lead instrument per section',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffoldWizard or <leader>sW, choose custom then sketch density',
       'Confirm no layer *Notes declarations and no stack(...) appear in the buffer',
@@ -287,7 +304,7 @@ export const CASES = Object.freeze([
   {
     id: 'S044-ensemble-counter', tier: 'T4', step: 5, complexity: 14,
     title: 'ensemble density adds a slower counter-melody layer',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffoldWizard or <leader>sW, choose custom then ensemble density',
       'Confirm counterNotes, counterVoice and counter appear and sections stack drums, bass, synth, counter',
@@ -298,24 +315,13 @@ export const CASES = Object.freeze([
   {
     id: 'S045-harmony-retune', tier: 'T4', step: 6, complexity: 15,
     title: 'harmony chords follow key changes and respect hand edits',
-    lines: [...SCAFFOLD_LINES],
+    lines: [...BLANK_LINES],
     steps: [
       'Run :StrdlScaffoldWizard or <leader>sW; choose custom, then chords at the harmony prompt',
       'Run :StrdlScaffoldRetune or <leader>sU to a new key; confirm chordsNotes follows automatically',
       'Hand-edit chordsNotes, retune again and choose Keep, then confirm the hand edit survives',
     ],
     check: 'key-derived chords retune automatically; hand-edited chords are kept unless updated',
-  },
-  {
-    id: 'S046-style-bundles', tier: 'T4', step: 7, complexity: 16,
-    title: 'bundled styles carry genre-specific rhythms and harmonies',
-    lines: [...SCAFFOLD_LINES],
-    steps: [
-      'Run :StrdlScaffoldWizard or <leader>sW, choose jazz in C major and accept the prefilled 116 BPM',
-      'Confirm ii-V-I-vi chords (<Dm7 G7 C^7 Am7>), ride/hat rhythm and walking bass',
-      'Run :StrdlEval buffer, listen, then :StrdlHush; repeat with techno or cinematic',
-    ],
-    check: 'bundled style emits curated rhythm, harmony and tempo and evaluates cleanly',
   },
   {
     id: 'S020-edit-reeval', tier: 'STRESS', step: 1, complexity: 17,
@@ -448,7 +454,7 @@ function usage() {
     '  --run               interactive wizard (default action with no flags)',
     '  --list              list cases grouped by tier',
     '  --no-launch         record responses without opening Neovim',
-    '  --resume            skip cases already passed in the latest result log',
+    '  --resume            skip cases already passed in any result log',
     '  --only <id>         restrict to one case id (or id substring)',
     '  --tier <id>         restrict to one tier (T1..T4 or STRESS)',
     '  --results <path>    result JSONL path (default: timestamped local file)',
@@ -574,18 +580,9 @@ async function wizard(options) {
   const resultsFile = options.results || join(RESULTS_DIR, `${stamp}.jsonl`);
   mkdirSync(dirname(resultsFile), { recursive: true });
 
-  const passed = new Set();
-  if (options.resume) {
-    const files = options.results ? [options.results] : result_files().slice(-1);
-    for (const file of files) {
-      if (!existsSync(file)) continue;
-      for (const line of readFileSync(file, 'utf8').split('\n')) {
-        if (!line.trim()) continue;
-        const record = JSON.parse(line);
-        if (record.status === 'pass') passed.add(record.case_id);
-      }
-    }
-  }
+  const passed = options.resume
+    ? passed_ids(options.results ? [options.results] : result_files())
+    : new Set();
 
   const cases = select_cases(options, passed);
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });

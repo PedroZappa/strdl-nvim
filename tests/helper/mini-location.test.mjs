@@ -244,4 +244,55 @@ export default [
       assert.equal(selectVoiceLocation(null, { source, label: 'sine' }), null);
     },
   },
+  {
+    name: 'voicing elsewhere in the buffer does not hijack unrelated hap locations',
+    fn() {
+      // Regression: S010 glitched on multi-layer buffers containing chords,
+      // highlighting the synth name or the scale-type word instead of degrees.
+      const source = 'const SCALE = "c:major:pentatonic"\n'
+        + 'const introNotes = "<0 ~ 2 [4 6] ~>"\n'
+        + 'const introVoice = "sine"\n'
+        + 'const chords = chord("<C^7 Am7>").voicing().sound("sine")';
+      const synth = source.indexOf('sine');
+      const mode = source.indexOf('pentatonic');
+      const degree = source.indexOf('0');
+      const locs = [
+        { start: synth, end: synth + 4 },
+        { start: mode, end: mode + 10 },
+        { start: degree, end: degree + 1 },
+      ];
+      assert.deepEqual(
+        pickMini(locs, null, { source, label: 'C3' }),
+        { start: degree, end: degree + 1 },
+        'the scale degree wins over the synth and mode-name locations',
+      );
+    },
+  },
+  {
+    name: 'voiced chord symbols win over a const chordsVoice binding',
+    fn() {
+      // Regression: generated scaffolds bind chordsVoice as a plain const, so
+      // the .voicing() branch picked `"sine"` instead of the chord symbol.
+      const source = 'const chordsNotes = "<Dm7 G7 C^7 Am7>"\n'
+        + 'const chordsVoice = "sine"\n'
+        + 'const chords = chord(chordsNotes).voicing().sound(chordsVoice)';
+      const chord = source.indexOf('Dm7');
+      const sine = source.indexOf('sine');
+      const miniLocations = [[chord, chord + 3], [sine, sine + 4]];
+      const locations = [
+        { start: sine, end: sine + 4 },
+        { start: chord, end: chord + 3 },
+      ];
+      assert.deepEqual(
+        pickMini(locations, miniLocations, { source, label: 'F3' }),
+        { start: chord, end: chord + 3 },
+        'the chord symbol in chordsNotes marks the sounding chord',
+      );
+      assert.deepEqual(
+        selectVoiceLocation(locations, { source, label: 'sine' }),
+        { start: sine, end: sine + 4 },
+        'the const chordsVoice binding gets the separate voice extmark',
+      );
+    },
+  },
 ];

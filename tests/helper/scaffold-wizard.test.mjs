@@ -107,6 +107,14 @@ export default [
       const ids = CASES.map((item) => item.id);
       assert.ok(ids.includes('S001-insert'), 'insert case exists');
       assert.ok(ids.includes('S011-arrange'), 'arrange playback case exists');
+      for (const testCase of CASES) {
+        const inserts = /:StrdlScaffoldWizard|<leader>sW|:StrdlScaffold,/.test(
+          testCase.steps.join(' '));
+        if (inserts) {
+          assert.ok(testCase.lines.every((line) => !/^(const |arrange\(|setcpm\()/.test(line)),
+            `${testCase.id} starts without a scaffold so the insert is the only one`);
+        }
+      }
       assert.ok(ids.includes('S030-motif-voice-split'), 'decoupled editing case exists');
       assert.ok(ids.includes('S031-motif-styles'), 'motif style case exists');
       assert.ok(ids.includes('S032-polyrhythmic-layers'), 'layered motif case exists');
@@ -116,7 +124,6 @@ export default [
       assert.ok(ids.includes('S043-sketch-density'), 'sketch density case exists');
       assert.ok(ids.includes('S044-ensemble-counter'), 'ensemble counter case exists');
       assert.ok(ids.includes('S045-harmony-retune'), 'harmony retune case exists');
-      assert.ok(ids.includes('S046-style-bundles'), 'style bundle case exists');
       assert.ok(ids.includes('S020-edit-reeval'), 'stress case exists');
     },
   },
@@ -159,7 +166,7 @@ export default [
       assert.deepEqual(selectCases({ tier: 'T4' }).map((item) => item.id),
         ['S040-retune', 'S041-arc-density', 'S042-style-bundle',
           'S043-sketch-density', 'S044-ensemble-counter',
-          'S045-harmony-retune', 'S046-style-bundles']);
+          'S045-harmony-retune']);
       assert.deepEqual(selectCases({ tier: 'STRESS' }).map((item) => item.id),
         ['S020-edit-reeval']);
       assert.deepEqual(selectCases({ resume: true }, new Set(['S001-insert']))

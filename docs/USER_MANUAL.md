@@ -841,7 +841,11 @@ group name and the decoration cap. `:StrdlVisual off` clears the highlight, and
 stop, disconnect, and `:q` clean it up. The filled background replaces the
 earlier underline+bold approximation; exact hex colours need a true-colour
 terminal, and you can override `StrdlVisualSource` or the generated per-colour
-groups to restore the old look. See
+groups to restore the old look. When the buffer has an `arrange(...)` timeline,
+the playing `[cycles, section]` line is also filled with the distinct
+`StrdlVisualArrange` group on the section name, so you can see which section
+of the song is live.
+See
 [ADR-0045](adr/0045-current-note-source-highlight.md) and
 [ADR-0046](adr/0046-filled-source-highlight.md).
 

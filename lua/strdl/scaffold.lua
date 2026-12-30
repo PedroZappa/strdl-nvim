@@ -37,6 +37,22 @@ local MODES = {
 ---@type string[]
 local INSTRUMENTS = { 'sine', 'triangle', 'sawtooth', 'square' }
 
+--- Soundfont voices used by bundled style presets (offline in the pinned bundle).
+---@type string[]
+local STYLE_VOICES = {
+  'gm_tenor_sax', 'gm_trumpet', 'gm_acoustic_bass', 'gm_electric_piano_1',
+}
+
+--- Swing suffix applied by bundled styles such as jazz.
+---@type string
+local SWING_SUFFIX = '.swing(4)'
+
+--- All accepted voice literals for generated and hand-edited scaffolds.
+---@type table<string,boolean>
+local VOICE_NAMES = {}
+for _, name in ipairs(INSTRUMENTS) do VOICE_NAMES[name] = true end
+for _, name in ipairs(STYLE_VOICES) do VOICE_NAMES[name] = true end
+
 --- Default lead instrument for each section.
 ---@type table<string,string>
 local DEFAULT_INSTRUMENTS = {
@@ -195,10 +211,21 @@ local STYLE_PRESETS = {
   },
   jazz = {
     motifs = 'syncopated', arc = 'build', bpm = 116, beats_per_cycle = 4,
+    swing = true,
     layers = { drums = true, bass = true, synth = false, counter = true,
       chords = true },
+    instruments = {
+      intro = 'gm_tenor_sax', verse = 'gm_tenor_sax',
+      chorus = 'gm_trumpet', outro = 'gm_tenor_sax',
+    },
+    layer_voices = {
+      bass = 'gm_acoustic_bass', counter = 'gm_tenor_sax',
+      chords = 'gm_electric_piano_1',
+    },
     layer_patterns = {
-      drums = 'hh*8, [- cp]*2', bass = '<0 2 4 5>',
+      -- Jazz ride pattern + walking bass arpeggiating the ii-V-I-vi progression.
+      drums = 'ride*4, [~ ride]*2, hh*2',
+      bass = '<[1 3 5 7] [4 6 1 3] [0 2 4 6] [5 0 2 4]>',
       synth = '<0 4 7>', counter = '<7 6 5 4>',
     },
   },
@@ -242,6 +269,20 @@ local DEFAULT_CHORDS_VOICE = 'sine'
 --- Optional section gains preserving the original dynamic shape.
 ---@type table<string,number>
 local SECTION_GAINS = { chorus = 0.6, outro = 0.7 }
+
+--- Build the canonical lead expression for one section.
+---@param section string Section name from `SECTIONS`.
+---@return string Lead expression binding that section's motif and voice.
+---@private
+local function section_lead(section)
+  local lead = 'n(' .. section .. 'Notes).scale(SCALE).sound('
+    .. section .. 'Voice)'
+  local gain = SECTION_GAINS[section]
+  if gain then
+    lead = lead .. '.gain(' .. gain .. ')'
+  end
+  return lead
+end
 
 --- All optional layers are off by default.
 ---@type table<string,boolean>
@@ -297,6 +338,16 @@ local GROUP_HEADINGS = {
   '// --- sections ---',
 }
 
+--- Instrument separator comments emitted before each optional layer group.
+---@type table<string,string>
+local LAYER_COMMENTS = {
+  drums = '// drums',
+  bass = '// bass',
+  synth = '// synth',
+  counter = '// counter',
+  chords = '// chords',
+}
+
 --- Optional verified mini-notation transformation hint line.
 ---@type string
 local HINT_LINE = '// try: .slow(2)  @0.5  ?0.6  !3  (3,8)  *<1 2>'
@@ -308,7 +359,7 @@ local MAX_BYTES = 4096
 
 --- Maximum accepted template line count.
 ---@type integer
-local MAX_LINES = 48
+local MAX_LINES = 96
 
 --- Minimum and maximum accepted tempo in BPM.
 ---@type integer
@@ -398,9 +449,9 @@ function M.defaults()
   return {
     root = 'c', mode = 'major', bpm = 120, beats_per_cycle = 4,
     motifs = 'simple', motif_arc = 'flat', arc = 'flat',
-    style = 'custom', density = 'custom', hints = false,
+    style = 'custom', density = 'custom', hints = false, swing = false,
     cycles = cycles, instruments = instruments, layers = layers,
-    layer_patterns = layer_patterns,
+    layer_patterns = layer_patterns, layer_voices = {},
   }
 end
 
@@ -457,7 +508,7 @@ function M.normalize_opts(opts)
     root = true, mode = true, bpm = true, beats_per_cycle = true,
     motifs = true, motif_arc = true, arc = true, style = true, density = true,
     cycles = true, instruments = true, layers = true, layer_patterns = true,
-    hints = true,
+    layer_voices = true, hints = true, swing = true,
   }
   for key in pairs(opts) do
     if not allowed[key] then
@@ -486,11 +537,28 @@ function M.normalize_opts(opts)
         result.layer_patterns[name] = pattern
       end
     end
+    if preset.instruments then
+      for name, instrument in pairs(preset.instruments) do
+        result.instruments[name] = instrument
+      end
+    end
+    if preset.layer_voices then
+      for name, voice in pairs(preset.layer_voices) do
+        result.layer_voices[name] = voice
+      end
+    end
+    if preset.swing then
+      result.swing = true
+    end
   end
   if opts.hints ~= nil and type(opts.hints) ~= 'boolean' then
     return nil, fail('invalid_options', 'hints must be a boolean')
   end
+  if opts.swing ~= nil and type(opts.swing) ~= 'boolean' then
+    return nil, fail('invalid_options', 'swing must be a boolean')
+  end
   result.hints = opts.hints == nil and defaults.hints or opts.hints
+  result.swing = opts.swing == nil and result.swing or opts.swing
   result.root = opts.root == nil and defaults.root or opts.root
   result.mode = opts.mode == nil and defaults.mode or opts.mode
   result.motifs = opts.motifs == nil and result.motifs or opts.motifs
@@ -547,10 +615,21 @@ function M.normalize_opts(opts)
     end
     for section, instrument in pairs(opts.instruments) do
       if not vim.tbl_contains(SECTIONS, section)
-          or not vim.tbl_contains(INSTRUMENTS, instrument) then
+          or not VOICE_NAMES[instrument] then
         return nil, fail('invalid_options', 'unsupported section instrument')
       end
       result.instruments[section] = instrument
+    end
+  end
+  if opts.layer_voices ~= nil then
+    if type(opts.layer_voices) ~= 'table' then
+      return nil, fail('invalid_options', 'layer_voices must be a table')
+    end
+    for name, voice in pairs(opts.layer_voices) do
+      if not vim.tbl_contains(LAYER_NAMES, name) or not VOICE_NAMES[voice] then
+        return nil, fail('invalid_options', 'unsupported layer voice')
+      end
+      result.layer_voices[name] = voice
     end
   end
   result.density = opts.density == nil and result.density or opts.density
@@ -696,46 +775,65 @@ function M.generate(opts)
   end
   local has_layers = used.drums or used.bass or used.synth or used.counter
     or used.chords
+  local swing = cfg.swing and SWING_SUFFIX or ''
+  local layer_voices = cfg.layer_voices or {}
   if has_layers then
     lines[#lines + 1] = ''
     lines[#lines + 1] = GROUP_HEADINGS[3]
+    --- Append one labelled instrument group to the generated lines.
+    ---@param name string Key in `LAYER_COMMENTS`.
+    ---@param defs string[] Declarations belonging to that instrument.
+    ---@private
+    local function add_layer(name, defs)
+      lines[#lines + 1] = ''
+      lines[#lines + 1] = LAYER_COMMENTS[name]
+      for _, line in ipairs(defs) do
+        lines[#lines + 1] = line
+      end
+    end
     if used.drums then
-      lines[#lines + 1] = 'const drumsNotes = "' .. cfg.layer_patterns.drums .. '"'
-      lines[#lines + 1] = 'const drums = s(drumsNotes)'
+      add_layer('drums', {
+        'const drumsNotes = "' .. cfg.layer_patterns.drums .. '"',
+        'const drums = s(drumsNotes)' .. swing,
+      })
     end
     if used.bass then
-      lines[#lines + 1] = 'const bassNotes = "' .. cfg.layer_patterns.bass .. '"'
-      lines[#lines + 1] = 'const bass = n(bassNotes).scale(SCALE)'
-        .. '.transpose(-12).sound("sine").gain(0.8)'
+      add_layer('bass', {
+        'const bassNotes = "' .. cfg.layer_patterns.bass .. '"',
+        'const bass = n(bassNotes).scale(SCALE).transpose(-12)'
+          .. '.sound("' .. (layer_voices.bass or 'sine') .. '").gain(0.8)'
+          .. swing,
+      })
     end
     if used.synth then
-      lines[#lines + 1] = 'const synthNotes = "' .. cfg.layer_patterns.synth .. '"'
-      lines[#lines + 1] = 'const synth = n(synthNotes).scale(SCALE)'
-        .. '.sound("sawtooth").gain(0.25).slow(2)'
+      add_layer('synth', {
+        'const synthNotes = "' .. cfg.layer_patterns.synth .. '"',
+        'const synth = n(synthNotes).scale(SCALE)'
+          .. '.sound("sawtooth").gain(0.25).slow(2)' .. swing,
+      })
     end
     if used.counter then
-      lines[#lines + 1] = 'const counterNotes = "'
-        .. cfg.layer_patterns.counter .. '"'
-      lines[#lines + 1] = 'const counterVoice = "triangle"'
-      lines[#lines + 1] = 'const counter = n(counterNotes).scale(SCALE)'
-        .. '.sound(counterVoice).gain(0.35).slow(2)'
+      add_layer('counter', {
+        'const counterNotes = "' .. cfg.layer_patterns.counter .. '"',
+        'const counterVoice = "' .. (layer_voices.counter or 'triangle') .. '"',
+        'const counter = n(counterNotes).scale(SCALE)'
+          .. '.sound(counterVoice).gain(0.35).slow(2)' .. swing,
+      })
     end
     if used.chords then
-      lines[#lines + 1] = 'const chordsNotes = "'
-        .. cfg.layer_patterns.chords .. '"'
-      lines[#lines + 1] = 'const chordsVoice = "' .. DEFAULT_CHORDS_VOICE .. '"'
-      lines[#lines + 1] = 'const chords = chord(chordsNotes).voicing()'
-        .. '.sound(chordsVoice).gain(0.2).slow(2)'
+      add_layer('chords', {
+        'const chordsNotes = "' .. cfg.layer_patterns.chords .. '"',
+        'const chordsVoice = "' .. (layer_voices.chords or DEFAULT_CHORDS_VOICE)
+          .. '"',
+        'const chords = chord(chordsNotes).voicing().sound(chordsVoice)'
+          .. '.gain(0.2)' .. (swing == '' and '.slow(2)' or '') .. swing,
+      })
     end
   end
   lines[#lines + 1] = ''
   lines[#lines + 1] = GROUP_HEADINGS[4]
   for index, section in ipairs(SECTIONS) do
-    local lead = 'n(' .. section .. 'Notes).scale(SCALE).sound('
-      .. section .. 'Voice)'
-    if SECTION_GAINS[section] then
-      lead = lead .. '.gain(' .. SECTION_GAINS[section] .. ')'
-    end
+    local lead = section_lead(section) .. swing
     local section_layers = {}
     for _, name in ipairs(LAYER_NAMES) do
       if masks[index][name] then
@@ -743,9 +841,16 @@ function M.generate(opts)
       end
     end
     if #section_layers > 0 then
-      lead = 'stack(' .. lead .. ', ' .. table.concat(section_layers, ', ') .. ')'
+      lines[#lines + 1] = 'const ' .. section .. ' = stack('
+      lines[#lines + 1] = '  ' .. lead .. ', // lead'
+      for layer_index, name in ipairs(section_layers) do
+        lines[#lines + 1] = '  ' .. name
+          .. (layer_index < #section_layers and ',' or '') .. ' // ' .. name
+      end
+      lines[#lines + 1] = ')'
+    else
+      lines[#lines + 1] = 'const ' .. section .. ' = ' .. lead
     end
-    lines[#lines + 1] = 'const ' .. section .. ' = ' .. lead
   end
   lines[#lines + 1] = ''
   lines[#lines + 1] = 'arrange('
@@ -764,6 +869,15 @@ end
 local function valid_mini(expression)
   local body = expression:match('^"([^"]+)"$')
   return body ~= nil and #body <= 128 and body:match(MINI_PATTERN) ~= nil
+end
+
+--- Accept one expression with or without the style's swing suffix.
+---@param expression string Candidate expression after `=`.
+---@param base string Canonical expression without `.swing(4)`.
+---@return boolean True when the expression matches base or base .. SWING_SUFFIX.
+---@private
+local function swung_variant(expression, base)
+  return expression == base or expression == base .. SWING_SUFFIX
 end
 
 --- Verify one generated const expression against its binding name.
@@ -789,44 +903,52 @@ local function valid_expression(name, expression, enabled_layers)
     return valid_mini(expression)
   end
   if name:match('Voice$') then
-    local voice = expression:match('^"(%w+)"$')
-    return voice ~= nil and vim.tbl_contains(INSTRUMENTS, voice)
+    local voice = expression:match('^"([%w_]+)"$')
+    return voice ~= nil and VOICE_NAMES[voice] == true
   end
   if name == 'drums' then
-    return expression == 's(drumsNotes)'
+    return swung_variant(expression, 's(drumsNotes)')
   end
   if name == 'bass' then
-    return expression == 'n(bassNotes).scale(SCALE).transpose(-12).sound("sine").gain(0.8)'
+    local base = 'n(bassNotes).scale(SCALE).transpose(-12).sound("sine").gain(0.8)'
+    local jazz = 'n(bassNotes).scale(SCALE).transpose(-12)'
+      .. '.sound("gm_acoustic_bass").gain(0.8)'
+    return swung_variant(expression, base) or swung_variant(expression, jazz)
   end
   if name == 'synth' then
-    return expression == 'n(synthNotes).scale(SCALE).sound("sawtooth").gain(0.25).slow(2)'
+    return swung_variant(expression,
+      'n(synthNotes).scale(SCALE).sound("sawtooth").gain(0.25).slow(2)')
   end
   if name == 'counter' then
-    return expression == 'n(counterNotes).scale(SCALE)'
-      .. '.sound(counterVoice).gain(0.35).slow(2)'
+    return swung_variant(expression,
+      'n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).slow(2)')
   end
   if name == 'chords' then
-    return expression == 'chord(chordsNotes).voicing()'
-      .. '.sound(chordsVoice).gain(0.2).slow(2)'
+    local base = 'chord(chordsNotes).voicing().sound(chordsVoice).gain(0.2)'
+    return swung_variant(expression, base .. '.slow(2)')
+      or expression == base .. SWING_SUFFIX
   end
   local section = name:match('^(%w+)$')
   if not section or not vim.tbl_contains(SECTIONS, section) then
     return false
   end
-  local lead = 'n(' .. section .. 'Notes).scale(SCALE).sound('
-    .. section .. 'Voice)'
-  local gain = SECTION_GAINS[section]
-  if gain then
-    lead = lead .. '.gain(' .. gain .. ')'
-  end
-  if expression == lead then
+  local lead = section_lead(section)
+  local swung = swung_variant(expression, lead)
+  if swung then
     return true
   end
   local inner = expression:match('^stack%((.*)%)$')
-  if not inner or inner:sub(1, #lead) ~= lead then
+  if not inner then
     return false
   end
-  local rest = inner:sub(#lead + 1)
+  local rest
+  if inner:sub(1, #lead) == lead then
+    rest = inner:sub(#lead + 1)
+  elseif inner:sub(1, #lead + #SWING_SUFFIX) == lead .. SWING_SUFFIX then
+    rest = inner:sub(#lead + #SWING_SUFFIX + 1)
+  else
+    return false
+  end
   if rest:sub(1, 2) ~= ', ' then
     return false
   end
@@ -837,6 +959,50 @@ local function valid_expression(name, expression, enabled_layers)
     end
   end
   return true
+end
+
+--- Verify a multi-line `stack(...)` section block with instrument comments.
+---
+--- Expects `const <section> = stack(`, an indented lead line ending with
+--- `, // lead`, one indented line per declared layer ending with
+--- ` // <layer>` (comma on every line but the last), and a closing `)`.
+---@param lines string[] Candidate template lines.
+---@param index number One-based index of the `stack(` opening line.
+---@param section string Section name being validated.
+---@param enabled_layers table<string,boolean> Layers declared so far.
+---@return number|nil Number of lines in the block, or nil when malformed.
+---@private
+local function valid_comment_block(lines, index, section, enabled_layers)
+  local cursor = index + 1
+  local lead = section_lead(section)
+  if lines[cursor] ~= '  ' .. lead .. ', // lead'
+    and lines[cursor] ~= '  ' .. lead .. SWING_SUFFIX .. ', // lead' then
+    return nil
+  end
+  cursor = cursor + 1
+  local seen = {}
+  local count = 0
+  local closed = false
+  while cursor <= #lines and lines[cursor] ~= ')' and count <= #LAYER_NAMES do
+    local name, comma, label = lines[cursor]:match('^  (%w+)(,?) // (%w+)$')
+    if not name or name ~= label or seen[name]
+      or not vim.tbl_contains(LAYER_NAMES, name) or not enabled_layers[name] then
+      return nil
+    end
+    if comma == '' then
+      if closed then return nil end
+      closed = true
+    elseif closed then
+      return nil
+    end
+    seen[name] = true
+    count = count + 1
+    cursor = cursor + 1
+  end
+  if lines[cursor] ~= ')' or count == 0 or not closed then
+    return nil
+  end
+  return cursor - index + 1
 end
 
 --- Check a candidate scaffold structurally without running Strudel.
@@ -884,8 +1050,10 @@ function M.validate(lines)
   local arrange_at = nil
   local headings_seen = 0
   local hint_seen = false
-  for index = 8, #lines do
+  local index = 8
+  while index <= #lines do
     local line = lines[index]
+    local advance = 1
     if line == '' then
       -- blank separator
     elseif vim.tbl_contains(GROUP_HEADINGS, line) then
@@ -896,6 +1064,19 @@ function M.validate(lines)
     elseif line == 'arrange(' then
       arrange_at = index
       break
+    elseif line:sub(1, 3) == '// ' and LAYER_COMMENTS[line:sub(4)]
+        and (lines[index + 1] or ''):match('^const ' .. line:sub(4) .. 'Notes = ') then
+      -- instrument separator comment immediately before its layer declarations
+    elseif line:match('^const %w+ = stack%($') then
+      local section = line:match('^const (%w+) = stack%($')
+      local size = section and vim.tbl_contains(SECTIONS, section)
+        and valid_comment_block(lines, index, section, enabled_layers)
+      if not size or bindings[section] then
+        return false, fail('invalid_template', 'scaffold declaration '
+          .. tostring(index) .. ' is malformed')
+      end
+      bindings[section] = { unpack(lines, index, index + size - 1) }
+      advance = size
     elseif line:match('^// ') then
       return false, fail('invalid_template', 'unexpected comment in scaffold')
     else
@@ -909,6 +1090,7 @@ function M.validate(lines)
         enabled_layers[name] = true
       end
     end
+    index = index + advance
   end
   local has_layers = enabled_layers.drums or enabled_layers.bass
     or enabled_layers.synth or enabled_layers.counter or enabled_layers.chords
@@ -942,10 +1124,16 @@ function M.validate(lines)
       expected[#expected + 1] = hint
     end
     for _, name in ipairs(names) do
-      if not bindings[name] then
+      local value = bindings[name]
+      if type(value) == 'table' then
+        for _, block_line in ipairs(value) do
+          expected[#expected + 1] = block_line
+        end
+      elseif type(value) == 'string' then
+        expected[#expected + 1] = value
+      else
         return false
       end
-      expected[#expected + 1] = bindings[name]
     end
     return true
   end
@@ -961,18 +1149,24 @@ function M.validate(lines)
     return false, fail('invalid_template', 'scaffold motifs or voices are missing')
   end
   if has_layers then
-    local layer_names = {}
+    expected[#expected + 1] = ''
+    expected[#expected + 1] = GROUP_HEADINGS[3]
     for _, name in ipairs(LAYER_NAMES) do
       if enabled_layers[name] then
-        layer_names[#layer_names + 1] = name .. 'Notes'
+        local layer_names = { name .. 'Notes' }
         if name == 'counter' or name == 'chords' then
           layer_names[#layer_names + 1] = name .. 'Voice'
         end
         layer_names[#layer_names + 1] = name
+        expected[#expected + 1] = ''
+        expected[#expected + 1] = LAYER_COMMENTS[name]
+        for _, binding in ipairs(layer_names) do
+          if type(bindings[binding]) ~= 'string' then
+            return false, fail('invalid_template', 'scaffold layer declarations are missing')
+          end
+          expected[#expected + 1] = bindings[binding]
+        end
       end
-    end
-    if not append_block(GROUP_HEADINGS[3], layer_names) then
-      return false, fail('invalid_template', 'scaffold layer declarations are missing')
     end
   end
   if not append_block(GROUP_HEADINGS[4], section_names) then
@@ -1526,7 +1720,7 @@ end
 --- Read-only and tolerant of hand edits: returns the `[cycles, name]` pairs in
 --- order without requiring the rest of the buffer to match the generator.
 ---@param bufnr bufnr Target buffer.
----@return table[]|nil Ordered `{ cycles, name, start }` entries, or nil.
+---@return table[]|nil Ordered `{ cycles, name, start, row, name_col }` entries, or nil.
 function M.arrange_sections(bufnr)
   if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
     return nil
@@ -1534,11 +1728,15 @@ function M.arrange_sections(bufnr)
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local entries = {}
   local start = 0
-  for _, line in ipairs(lines) do
-    local cycles, name = line:match('^%s*%[(%d+)%s*,%s*([%w_]+)%s*%],?%s*$')
+  for index, line in ipairs(lines) do
+    local cycles, name_start, name = line:match(
+      '^%s*%[(%d+)%s*,%s*()([%w_]+)%s*%],?%s*$')
     local count = tonumber(cycles)
     if count and count >= 1 and count <= MAX_CYCLES then
-      entries[#entries + 1] = { cycles = count, name = name, start = start }
+      entries[#entries + 1] = {
+        cycles = count, name = name, start = start,
+        row = index - 1, name_col = name_start - 1,
+      }
       start = start + count
     end
   end

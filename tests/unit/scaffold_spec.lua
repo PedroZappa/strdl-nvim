@@ -119,6 +119,73 @@ test.run('validation rejects malformed templates', function()
   test.eq(scaffold.validate(long), false, 'an extra line is rejected')
 end)
 
+--- Commented instrument stacks are checked strictly, not just accepted blindly.
+test.run('validation rejects malformed instrument comments and stack blocks', function()
+  local layered = scaffold.generate({
+    layers = { drums = true, bass = true },
+  })
+  test.eq(scaffold.validate(layered), true, 'commented layered scaffold validates')
+
+  local bad_comment = { unpack(layered) }
+  for index, line in ipairs(bad_comment) do
+    if line == '// drums' then
+      bad_comment[index] = '// unexpected'
+      break
+    end
+  end
+  test.eq(scaffold.validate(bad_comment), false, 'unknown instrument comment is rejected')
+
+  local bad_lead = { unpack(layered) }
+  for index, line in ipairs(bad_lead) do
+    if line:find(', // lead', 1, true) then
+      bad_lead[index] = '  evil(), // lead'
+      break
+    end
+  end
+  test.eq(scaffold.validate(bad_lead), false, 'malformed lead expression is rejected')
+
+  local bad_comma = { unpack(layered) }
+  for index, line in ipairs(bad_comma) do
+    if line == '  drums, // drums' then
+      bad_comma[index] = '  drums // drums'
+      break
+    end
+  end
+  test.eq(scaffold.validate(bad_comma), false, 'missing comma before last layer is rejected')
+
+  local single_line = scaffold.generate({ layers = { drums = true } })
+  for index, line in ipairs(single_line) do
+    if line == '  drums // drums' then
+      single_line[index] = '  drums, // drums'
+      break
+    end
+  end
+  test.eq(scaffold.validate(single_line), false, 'comma on the last layer is rejected')
+
+  -- Hand-edited single-line stack expressions remain accepted for compatibility.
+  local hand_edited = {}
+  local in_block = false
+  for _, line in ipairs(layered) do
+    if in_block then
+      if line == ')' then
+        in_block = false
+      end
+    elseif line:match('^const (%w+) = stack%($') then
+      local section = line:match('^const (%w+) = stack%($')
+      local gain = section == 'chorus' and '.gain(0.6)'
+        or (section == 'outro' and '.gain(0.7)' or '')
+      hand_edited[#hand_edited + 1] = 'const ' .. section .. ' = stack('
+        .. 'n(' .. section .. 'Notes).scale(SCALE).sound(' .. section .. 'Voice)'
+        .. gain .. ', drums, bass)'
+      in_block = true
+    else
+      hand_edited[#hand_edited + 1] = line
+    end
+  end
+  test.eq(scaffold.validate(hand_edited), true,
+    'single-line stack expressions from hand edits still validate')
+end)
+
 --- A scaffold is inserted at the cursor as one undoable, non-evaluating edit.
 test.run('scaffold inserts at the cursor in one undo step', function()
   local bufnr = scratch({ 'note("bd")', 'setCpm(120)' })
@@ -278,6 +345,14 @@ test.run('generate supports key, tempo, meter, instruments and optional layers',
   test.ok(joined:find('const synthNotes = "<0 4 7>"', 1, true) ~= nil,
     'synth motif is decoupled')
   test.ok(joined:find('stack(', 1, true) ~= nil, 'layers are stacked into sections')
+  test.ok(joined:find('// drums', 1, true) ~= nil
+    and joined:find('drums, // drums', 1, true) ~= nil,
+    'drums are labelled with an instrument comment')
+  test.ok(joined:find('// bass', 1, true) ~= nil
+    and joined:find('bass, // bass', 1, true) ~= nil,
+    'bass are labelled with an instrument comment')
+  test.ok(joined:find('// lead', 1, true) ~= nil,
+    'the section lead is labelled with a comment')
   test.ok(joined:find('[4, intro],', 1, true) ~= nil, 'custom cycle length is emitted')
   local ok, validation_err = scaffold.validate(lines)
   test.eq(ok, true, 'generated layered template validates')
@@ -300,10 +375,12 @@ test.run('generate supports key, tempo, meter, instruments and optional layers',
   test.ok(built:find('const intro = n(introNotes)', 1, true) ~= nil,
     'build arc starts with lead only')
   test.ok(built:find('const verse = stack(', 1, true) ~= nil
-    and built:find('sound(verseVoice), bass)', 1, true) ~= nil,
+    and built:find('bass // bass', 1, true) ~= nil,
     'build arc adds bass in verse')
-  test.ok(built:find('sound(chorusVoice).gain(0.6), drums, bass, synth)',
-    1, true) ~= nil, 'build arc stacks all layers in chorus')
+  test.ok(built:find('sound(chorusVoice).gain(0.6), // lead', 1, true) ~= nil
+    and built:find('  bass, // bass', 1, true) ~= nil
+    and built:find('  synth // synth', 1, true) ~= nil,
+    'build arc stacks all layers in chorus with comments')
   test.eq(scaffold.validate(build), true, 'build arc validates')
   test.eq(scaffold.generate({ arc = 'fade' }) == nil, true,
     'unknown arc is refused')
@@ -368,7 +445,7 @@ test.run('configure prompts for key/tempo/instruments/layers and inserts once', 
     'confirmation prompt is shown after preview')
   test.eq(#prompts, 16, 'style, density, harmony, hints and options are prompted')
   test.eq(evals, 0, 'wizard never evaluates')
-  test.eq(result.inserted_lines, 44, 'density, harmony and hint lines are inserted')
+  test.eq(result.inserted_lines, 64, 'density, harmony and commented layer lines are inserted')
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
   local joined = table.concat(lines, '\n')
   test.eq(lines[1], 'note("bd")', 'source above the cursor is preserved')
@@ -531,7 +608,7 @@ test.run('configure bundled style uses a five-prompt flow', function()
   test.eq(started, true, 'bundled flow started')
   test.eq(err, nil, 'bundled flow completed')
   test.eq(#prompts, 5, 'only style, root, mode, BPM and confirmation are prompted')
-  test.eq(result.inserted_lines, 46, 'house style emits a full ensemble scaffold')
+  test.eq(result.inserted_lines, 69, 'house style emits a full commented ensemble scaffold')
   local joined = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
   test.ok(joined:find('const BPM = 124', 1, true) ~= nil, 'house tempo is applied')
   test.ok(joined:find('const drumsNotes = "bd*4, [- cp]*2, [- hh]*4"', 1, true) ~= nil,
@@ -575,8 +652,11 @@ test.run('configure bundled style uses a five-prompt flow', function()
   test.ok(ensemble_text:find(
     'const counter = n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).slow(2)',
     1, true) ~= nil, 'counter layer slows and softens the counter-melody')
-  test.ok(ensemble_text:find('drums, bass, synth, counter)', 1, true) ~= nil,
-    'ensemble stacks all five voices into sections')
+  test.ok(ensemble_text:find('  drums, // drums', 1, true) ~= nil
+    and ensemble_text:find('  bass, // bass', 1, true) ~= nil
+    and ensemble_text:find('  synth, // synth', 1, true) ~= nil
+    and ensemble_text:find('  counter // counter', 1, true) ~= nil,
+    'ensemble stacks all five voices with instrument comments')
   test.eq(scaffold.validate(ensemble), true, 'ensemble template validates')
   local counter_only = scaffold.generate({ layers = { counter = true },
     arc = 'breakdown' })
@@ -723,6 +803,27 @@ test.run('style bundles carry researched rhythms, tags and harmonies', function(
     root = 'c', mode = 'major' }), '\n')
   test.ok(jazz:find('const chordsNotes = "<Dm7 G7 C^7 Am7>"',
     1, true) ~= nil, 'jazz uses a ii-V-I-vi turnaround with ^7 major seventh')
+  test.ok(jazz:find('const drumsNotes = "ride*4, [~ ride]*2, hh*2"',
+    1, true) ~= nil, 'jazz uses a ride cymbal swing pattern')
+  test.ok(jazz:find('const drums = s(drumsNotes).swing(4)',
+    1, true) ~= nil, 'jazz applies triplet swing to the layer bindings')
+  test.ok(jazz:find('const bassNotes = "<[1 3 5 7] [4 6 1 3] '
+    .. '[0 2 4 6] [5 0 2 4]>"', 1, true) ~= nil,
+    'jazz bass walks through the ii-V-I-vi chord tones')
+  test.ok(jazz:find('const bass = n(bassNotes).scale(SCALE)'
+    .. '.transpose(-12).sound("gm_acoustic_bass").gain(0.8).swing(4)',
+    1, true) ~= nil, 'jazz bass uses an acoustic bass voice')
+  test.ok(jazz:find('const introVoice = "gm_tenor_sax"', 1, true) ~= nil
+    and jazz:find('const chorusVoice = "gm_trumpet"', 1, true) ~= nil,
+    'jazz lead voices use horn soundfonts')
+  test.ok(jazz:find('const chordsVoice = "gm_electric_piano_1"', 1, true) ~= nil
+    and jazz:find('const chords = chord(chordsNotes).voicing()'
+      .. '.sound(chordsVoice).gain(0.2).swing(4)', 1, true) ~= nil,
+    'jazz comps electric piano chords in time with the walking bass')
+  test.eq(scaffold.generate({ swing = 'yes' }) == nil, true,
+    'non-boolean swing option is refused')
+  test.eq(scaffold.generate({ layer_voices = { bass = 'evil' } }) == nil, true,
+    'unknown layer voice is refused')
   local ambient = table.concat(scaffold.generate({ style = 'ambient',
     root = 'c', mode = 'major' }), '\n')
   test.ok(ambient:find('const chordsNotes = "<C^7 G^7 Am7 F^7>"',
@@ -872,10 +973,13 @@ end)
 
 --- Arrange-timeline lookup for statusline and script use.
 test.run('arrange_sections and section_at resolve the active section', function()
-  local bufnr = scratch(scaffold.lines())
+  local template = scaffold.lines()
+  local bufnr = scratch(template)
   local entries = scaffold.arrange_sections(bufnr)
   test.eq(#entries, 4, 'four arrange sections are parsed')
   test.eq(entries[1].name, 'intro', 'first section is intro')
+  test.eq(template[entries[1].row + 1]:find('[4, intro]', 1, true) ~= nil, true,
+    'arrange entries carry the zero-based line row')
   test.eq(entries[2].start, 4, 'verse starts at cycle four')
   test.eq(entries[4].start + entries[4].cycles, 24, 'timeline spans 24 cycles')
   test.eq(scaffold.section_at(bufnr, 0).section, 'intro', 'cycle 0 is intro')

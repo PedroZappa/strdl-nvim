@@ -419,7 +419,9 @@ export default [
         'pattern events pass source text and the hap label to range selection');
       assert.ok(html.includes('const sourceLabel ='),
         'note and sample labels disambiguate mini ranges from repeat counts');
-      assert.match(html, /const sourceLabel =[\s\S]{0,200}?note !== null \? String\(note\)/,
+      assert.ok(html.includes('const noteLabel ='),
+        'string note labels are preferred over synth names for source matching');
+      assert.match(html, /const noteLabel =[\s\S]{0,200}?note !== null \? String\(note\)/,
         'numeric notes win over a sample name when choosing the source token');
       assert.ok(html.includes('globalThis.__strdlEvalCode = evalCode;'),
         'the generated program is retained for label matching');
