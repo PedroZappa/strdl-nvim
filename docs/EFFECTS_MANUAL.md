@@ -86,7 +86,7 @@ carrying `version` (`strdl/effects-wizard/1`), ISO-8601 `at`, `case_id`,
   on `TextChanged`; the chain must contain `slider(...)` for slider variants.
 - **Toggle after hand edit fails** — check the content-keyed slot map in
   `effects_apply.lua`.
-- **Strudel control fails** — record the chain name and variant; `make real-effects`
-  checks all registered chains in the pinned engine.
+- **Strudel control fails** — record the chain name and variant;
+  `make real-effects` checks all registered chains in the pinned engine.
 - **Audio unavailable** — record `skip`; deterministic specs and
   `make real-effects` still verify the implementation.
