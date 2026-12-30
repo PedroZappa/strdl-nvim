@@ -69,6 +69,7 @@ import scaffoldStyleWizardTests from './scaffold-style-wizard.test.mjs';
 import wizardResumeTests from './wizard-resume.test.mjs';
 import samplesWizardTests from './samples-wizard.test.mjs';
 import effectsWizardTests from './effects-wizard.test.mjs';
+import mixerWizardTests from './mixer-wizard.test.mjs';
 import sourceHighlightWizardTests from './source-highlight-wizard.test.mjs';
 import pianorollOrderTests from './pianoroll-order.test.mjs';
 import multiCallWizardTests from './multi-call-wizard.test.mjs';
@@ -143,6 +144,7 @@ const suites = {
   'wizard-resume': wizardResumeTests,
   'samples-wizard': samplesWizardTests,
   'effects-wizard': effectsWizardTests,
+  'mixer-wizard': mixerWizardTests,
   'source-highlight-wizard': sourceHighlightWizardTests,
   'pianoroll-order': pianorollOrderTests,
   'multi-call-wizard': multiCallWizardTests,

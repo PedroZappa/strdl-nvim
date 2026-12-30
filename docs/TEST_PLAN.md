@@ -5746,3 +5746,115 @@ the remaining release-precondition defects:
   raised to 128 lines / 8192 bytes. Deterministic spec covers commenting off
   an effect line, and a headless command check confirmed 2 slider bars render
   on the separate line.
+
+### Anchored section HUD and default-on slider mouse (ADR-0088, 2026-12-30)
+
+- Replaced the `◀ <section>` end-of-line arrange virtual text with a
+  `StrdlVisualArrange` range extmark plus an anchored, non-focusable,
+  mouse-transparent top-right HUD float (`lua/strdl/visual/section_float.lua`)
+  showing section name and cycle progress. The float keeps a one-column inset
+  from the code buffer's right edge whether the sidebar is open or closed;
+  its section-name highlight spans exactly the name bytes.
+- `arrange_announce` now accepts `'float'` (and legacy `'virt_text'` as an
+  alias), and `init.lua` forwards the configured value to source highlighting.
+- Enabled `visual.slider.mouse` and `slider.setup()` mouse dragging by default;
+  `false` still opts out, and the `STRDL_SESSION_SLIDER_MOUSE=1` wizard seam
+  remains explicit.
+- Deterministic coverage: `tests/visual/section_float_spec.lua` (sidebar
+  open/closed inset equality, positioning, content update and close),
+  `tests/visual/source_highlight_spec.lua` (extmark-only arrange spec and HUD
+  mode behavior), `tests/unit/config_spec.lua` (defaults and validation) and
+  `tests/unit/slider_spec.lua` (default mouse mappings and drag).
+- `NO_COLOR=1 make verify`: 1308/1308 checks across 77/77 specs; Lua syntax,
+  typed doc coverage, TypeScript types, Markdown width, whitespace and health
+  clean.
+
+### Formatted effect-chain preview (ADR-0089, 2026-12-30)
+
+- Replaced the single wrapped line in the `:StrdlEffect` fuzzy picker preview
+  with a labelled header (`<name>[*]`, title, target, variant), the assignment
+  line, one indented chained call per line, and an aligned slider parameter
+  table (`value`, `min..max`, `step`) for slider variants.
+- Added pure `effects.calls(suffix)` and `effects.format_chain(suffix)` helpers
+  and updated `effects_apply.preview` without mutating buffer text.
+- Deterministic coverage in `tests/unit/effects_spec.lua` for parsed slider
+  descriptors, formatted call lines, parameter table, toggle-off and clear
+  previews; `make effects-wizard` FX010 walks the human-visible formatting.
+- `NO_COLOR=1 make verify`: 1309/1309 checks across 77/77 specs (including the
+  one-column section HUD inset and exact section-name highlight span).
+
+### Named shared-line slider bars (ADR-0090, 2026-12-30)
+
+- `lua/strdl/slider.lua` resolves each `slider(...)` call's enclosing effect
+  method and prefixes the inline EOL bar with that name when a line has more
+  than one slider, keeping single-slider bars compact. The name survives live
+  `slider.set` updates, and mouse hit testing covers the named prefix.
+- Deterministic coverage in `tests/unit/slider_spec.lua` for resolved effect
+  names, named extmark labels, live-update preservation and named-bar hit
+  testing.
+
+### Dot-aligned slider drag (ADR-0091, 2026-12-30)
+
+- Fixed the mouse coordinate offset reported when dragging a slider: `bar_col`
+  now marks the first bar cell after any effect-name prefix and `'['`, so
+  `value_from_col` maps the clicked display cell directly to the value that
+  placed the `●` dot there. `label_col` keeps the wider hit region around the
+  prefix and bracket.
+- Deterministic coverage in `tests/unit/slider_spec.lua` walks all eleven dot
+  cells on both single-slider and named shared-line bars and asserts that
+  clicking each rendered dot reproduces its value.
+
+### Dimmed tag on commented effect lines (ADR-0092, 2026-12-30)
+
+- Added `StrdlEffectInactive` (muted `#2f3540` background, user-overridable)
+  and `effects_apply.refresh_tags` so commenting an effect line switches its
+  `◀ <name>` virtual-text tag from `StrdlVisualArrange` to the dimmed group
+  while keeping the label; uncommenting restores the active group.
+- `init.lua` calls `effects_apply.setup()`, which installs `TextChanged`,
+  `TextChangedI`, `BufEnter` and buffer-cleanup autocmds for `strudel` buffers.
+- Deterministic coverage in `tests/unit/effects_spec.lua` checks active,
+  commented and uncommented tag highlight groups and the inactive background.
+
+### Effect-line cursor resolution (ADR-0093, 2026-12-30)
+
+- Operator's `make effects-wizard` walk failed FX002 (toggle-off) and FX022
+  (comment-reapply) when the cursor stayed on the active or `//`-commented
+  effect line. `resolve_target` now redirects `<var> = <var><registered
+  effect>` rows to the variable's declaration, so `:StrdlEffect` toggles or
+  swaps the underlying instrument rather than stacking an effect on the chain
+  or refusing the buffer.
+- Deterministic coverage in `tests/unit/effects_spec.lua` reproduces both
+  wizard failures with the cursor left on the effect line, asserting one undo
+  step, no `fx_` variable, no residual tag and exactly one active effect line.
+
+### Expanded effects-wizard coverage (2026-12-30)
+
+- Extended `scripts/effects-wizard.mjs` from 12 to 16 cases: FX005
+  (dimmed commented tag and bright restore), FX014 (default-on mouse drag
+  aligned with the rendered dot), FX015 (named shared-line slider bars),
+  FX023 (toggle from the active effect line), plus explicit cursor-on-comment
+  wording in FX022, lingering-tag check in FX012 and formatted slider table
+  check in FX010.
+- Updated `tests/helper/effects-wizard.test.mjs` and `docs/EFFECTS_MANUAL.md`;
+  `NO_COLOR=1 make verify` 1312/1312 checks across 77/77 specs.
+
+### Global mixer presets over Strudel buses (R-147 / ADR-0094, 2026-12-30)
+
+- Phase 0 real-engine probe (`tests/integration/real_mixer.mjs`, opt-in
+  `make real-mixer`) established pinned bus semantics: numeric bus ids,
+  `.bus(id).busgain(level).dry(0)` sends, and `s("bus").n(id)<chain>` bus
+  chains. String bus names and `s("bus", { n })` failed with
+  `u.set is not a function`.
+- Added `lua/strdl/mixer.lua` (built-in `dry`, `studio`, `warm` presets, strict
+  JSON extension validation, bounded generated marker block with dry
+  compensation and one-undo apply/swap/off), `effects.mixer` config,
+  `:StrdlMixer` / `<leader>sP`, and mixer block acceptance in
+  `scaffold.validate`.
+- Deterministic coverage: `tests/unit/mixer_spec.lua` (4 cases), plus updated
+  command, mapping and surface index specs; 1317/1317 checks across 78/78
+  specs in `NO_COLOR=1 make verify`.
+- `make real-mixer` passed 6/6 shapes with zero eval errors, including all
+  generated built-in presets.
+- Added opt-in `make mixer-wizard` (`scripts/mixer-wizard.mjs`,
+  `docs/MIXER_MANUAL.md`, `tests/helper/mixer-wizard.test.mjs`): 6 human cases
+  across T1 apply/inspect, T2 swap/extend and STRESS shared-bus playback.

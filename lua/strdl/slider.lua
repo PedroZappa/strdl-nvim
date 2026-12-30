@@ -4,7 +4,9 @@
 -- renders inline virtual-text bars through extmarks without mutating buffer
 -- text, and pushes live value changes to the hidden runtime via
 -- `strdl.api.set_slider()`. The hidden page reads `sliderValues` at query time,
--- so a playing set responds without re-evaluation (ADR-0070).
+-- so a playing set responds without re-evaluation (ADR-0070). Shared lines
+-- name each bar after its enclosing effect method (ADR-0090), and place bars
+-- on one aligned virtual row below long lines (ADR-0095).
 ---@module 'strdl.slider'
 
 local M = {}
@@ -13,6 +15,8 @@ local NS = vim.api.nvim_create_namespace('strdl_slider')
 local AUGROUP = 'strdl_slider'
 local SLIDER_ID_PREFIX = 'slider_buf_'
 local BAR_WIDTH = 10
+--- Display-column budget for EOL slider bars; wider lines use virtual rows.
+local VIRT_LINE_THRESHOLD = 80
 local DEFAULT_MIN = 0
 local DEFAULT_MAX = 1
 local DEFAULT_STEP_DIVISOR = 1000
@@ -205,11 +209,39 @@ local function split_args(text, masked)
   return parts
 end
 
+--- Resolve the effect method that owns a `slider(...)` call.
+---
+--- Scans backwards from the slider to the nearest enclosing open parenthesis
+--- at depth zero and reads the preceding `.method` name and the zero-based
+--- byte column where that name starts (just after the dot).
+---@param mask string Masked line text.
+---@param from number One-based byte index where `slider` starts.
+---@return string|nil Enclosing method name, or nil.
+---@return number|nil Zero-based byte column of the method name, or nil.
+---@private
+local function enclosing_method(mask, from)
+  local depth = 0
+  for index = from - 1, 1, -1 do
+    local ch = mask:sub(index, index)
+    if ch == ')' then
+      depth = depth + 1
+    elseif ch == '(' then
+      if depth == 0 then
+        local head, name = mask:sub(1, index - 1)
+          :match('^(.*)%.([%w_]+)%s*$')
+        return name, head and #head + 1 or nil
+      end
+      depth = depth - 1
+    end
+  end
+  return nil, nil
+end
+
 --- Find slider calls in buffer lines with hidden-page-compatible ids.
 ---
 ---@param lines string[] Buffer lines.
 ---@return table[] Slider descriptors with `id`, `row`, `col`, `value`, `min`,
----   `max` and `step`.
+---   `max`, `step` and optional enclosing `effect` name and `parent_col`.
 ---@private
 local function find_slider_calls(lines)
   local masked = mask_lines(lines)
@@ -238,6 +270,7 @@ local function find_slider_calls(lines)
         local step = args[4] and math.max(default_step,
           math.abs(finite_or(args[4], default_step))) or default_step
         local id_offset = utf16_offset + utf16_len(line:sub(1, args_start - 1))
+        local effect, parent_col = enclosing_method(mask, from)
         found[#found + 1] = {
           id = SLIDER_ID_PREFIX .. tostring(id_offset),
           row = row - 1,
@@ -247,6 +280,8 @@ local function find_slider_calls(lines)
           min = low,
           max = high,
           step = step,
+          effect = effect,
+          parent_col = parent_col,
         }
         if #found >= MAX_SLIDERS then return found end
       end
@@ -257,16 +292,96 @@ local function find_slider_calls(lines)
   return found
 end
 
+--- Resolve the optional effect-name prefix for one bar label.
+---@param name string|nil Enclosing effect name.
+---@return string Prefix including its trailing space, or ''.
+---@private
+local function bar_prefix(name)
+  return name and name ~= '' and name .. ' ' or ''
+end
+
 --- Format the virtual-text bar label for one slider.
+---
+--- When several sliders share one line, an optional effect name prefixes the
+--- bar so each control is identifiable (ADR-0090).
 ---@param slider table Slider descriptor.
+---@param name string|nil Enclosing effect name, or nil for single-slider lines.
 ---@return string Bar and value label.
 ---@private
-local function format_bar(slider)
+local function format_bar(slider, name)
   local span = slider.max - slider.min
   local ratio = span > 0 and (slider.value - slider.min) / span or 0
   local filled = math.floor(clamp(ratio, 0, 1) * BAR_WIDTH + 0.5)
   local bar = string.rep('━', filled) .. '●' .. string.rep('─', BAR_WIDTH - filled)
-  return string.format('[%s] %.3g', bar, slider.value)
+  return bar_prefix(name) .. string.format('[%s] %.3g', bar, slider.value)
+end
+
+--- Render one aligned virtual row below a long definition line.
+---
+--- Packs every tracked slider on `row` into a shared virtual line, padding
+--- each bar to the display column of its enclosing effect method name (falling
+--- back to the `slider(...)` call). Bars that would overlap move to an
+--- additional virtual row below.
+---@param bufnr bufnr Target buffer.
+---@param row number 0-based definition row.
+---@param tracked table Active slider entries for `bufnr`.
+---@param lines string[] Buffer lines.
+---@param mark_id number|nil Existing extmark id to reuse.
+---@return number|nil Extmark id when creation succeeded.
+---@private
+local function render_below_line(bufnr, row, tracked, lines, mark_id)
+  local line = lines[row + 1] or ''
+  local entries = {}
+  for _, entry in pairs(tracked) do
+    if entry.slider.row == row then
+      entries[#entries + 1] = entry
+    end
+  end
+  table.sort(entries, function(a, b) return a.slider.col < b.slider.col end)
+  --- @type table<number, table[]> Virtual rows of display chunks.
+  local virt_lines = {}
+  local chunks = {}
+  local cursor = 0
+  for _, entry in ipairs(entries) do
+    local anchor = entry.slider.parent_col or entry.slider.col
+    local target = vim.fn.strdisplaywidth(line:sub(1, anchor))
+    if #chunks > 0 and target < cursor + 1 then
+      virt_lines[#virt_lines + 1] = chunks
+      chunks = {}
+      cursor = 0
+    end
+    local pad = math.max(0, target - cursor)
+    if pad > 0 then
+      chunks[#chunks + 1] = { string.rep(' ', pad), 'None' }
+    end
+    local label = format_bar(entry.slider, entry.name)
+    local label_width = vim.fn.strdisplaywidth(label)
+    local prefix_width = vim.fn.strdisplaywidth(bar_prefix(entry.name))
+    chunks[#chunks + 1] = { label, 'StrdlSlider' }
+    entry.label_col = target
+    entry.bar_col = target + prefix_width + 1
+    entry.virt_row = #virt_lines + 1
+    entry.below_line = true
+    cursor = target + label_width
+  end
+  if #chunks > 0 then
+    virt_lines[#virt_lines + 1] = chunks
+  end
+  local opts = { virt_lines = virt_lines, virt_lines_above = false }
+  if mark_id then opts.id = mark_id end
+  local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, row, 0, opts)
+  if ok then
+    for _, entry in ipairs(entries) do
+      entry.extmark = mark
+    end
+    return mark
+  end
+  if not refresh_extmark_warned then
+    refresh_extmark_warned = true
+    vim.notify('strdl.nvim: slider bar extmark failed: ' .. tostring(mark),
+      vim.log.levels.WARN, { title = 'strdl.nvim' })
+  end
+  return nil
 end
 
 --- Pick the slider closest to a column on a given 0-based row.
@@ -318,7 +433,9 @@ end
 --- Refresh slider extmarks and mappings for one buffer.
 ---
 --- Preserves live slider values across unrelated edits, but adopts edited
---- source values or bounds and forwards them to the runtime.
+--- source values or bounds and forwards them to the runtime. When EOL bars
+--- would exceed 80 display columns, sliders on that row share one aligned
+--- virtual row below the definition (ADR-0095).
 ---@param bufnr bufnr Target buffer.
 ---@return table[] Detected slider descriptors.
 ---@note Side effect: creates extmarks and buffer-local mappings; never edits buffer text.
@@ -330,10 +447,20 @@ function M.refresh(bufnr)
   local sliders = find_slider_calls(lines)
   local active = {}
   local edited = {}
-  --- @type table<number, number> Cumulative EOL virtual-text width per row.
-  local row_offsets = {}
+  --- @type table<number, table[]> Slider descriptors grouped by row.
+  local row_sliders = {}
+  --- @type table<number, number> Existing extmark id per row, when present.
+  local row_extmarks = {}
+  for _, entry in pairs(tracked) do
+    if entry.extmark and not row_extmarks[entry.slider.row] then
+      row_extmarks[entry.slider.row] = entry.extmark
+    end
+  end
   for _, slider in ipairs(sliders) do
     active[slider.id] = true
+    local list = row_sliders[slider.row] or {}
+    list[#list + 1] = slider
+    row_sliders[slider.row] = list
     local previous = tracked[slider.id]
     local current = previous and previous.slider or slider
     if previous then
@@ -353,29 +480,78 @@ function M.refresh(bufnr)
         current.value = clamp(current.value, current.min, current.max)
       end
     end
-    local label = format_bar(current)
-    local opts = {
-      virt_text = { { label, 'StrdlSlider' } },
-      virt_text_pos = 'eol',
-      hl_mode = 'combine',
-    }
-    if previous and previous.extmark then opts.id = previous.extmark end
-    local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, slider.row, 0, opts)
-    if ok then
-      local eol = vim.fn.strdisplaywidth(lines[slider.row + 1] or '')
-      local bar_col = eol + (row_offsets[slider.row] or 0)
-      row_offsets[slider.row] = (row_offsets[slider.row] or 0)
-        + vim.fn.strdisplaywidth(label) + 1
-      tracked[slider.id] = { slider = current, extmark = mark, bar_col = bar_col }
-    elseif not ok and not refresh_extmark_warned then
-      refresh_extmark_warned = true
-      vim.notify('strdl.nvim: slider bar extmark failed: ' .. tostring(mark),
-        vim.log.levels.WARN, { title = 'strdl.nvim' })
+  end
+  for row, row_list in pairs(row_sliders) do
+    local count = #row_list
+    local eol_total = 0
+    --- @type table<string, table> Prepared bar entries for this row.
+    local prepared = {}
+    for _, slider in ipairs(row_list) do
+      local previous = tracked[slider.id]
+      local current = previous and previous.slider or slider
+      local name = count > 1 and current.effect or nil
+      local label_width = vim.fn.strdisplaywidth(format_bar(current, name))
+      eol_total = eol_total + label_width + 1
+      prepared[slider.id] = {
+        slider = current, name = name, label_width = label_width,
+        prefix_width = vim.fn.strdisplaywidth(bar_prefix(name)),
+        extmark = previous and previous.extmark or nil,
+      }
+    end
+    local eol = vim.fn.strdisplaywidth(lines[row + 1] or '')
+    if eol + eol_total > VIRT_LINE_THRESHOLD then
+      for _, slider in ipairs(row_list) do
+        local item = prepared[slider.id]
+        local entry = tracked[slider.id] or {}
+        entry.slider = item.slider
+        -- Aligned virtual rows omit the effect prefix; column position already
+        -- identifies the slider's purpose (ADR-0095).
+        entry.name = nil
+        entry.label_width = vim.fn.strdisplaywidth(format_bar(item.slider, nil))
+        tracked[slider.id] = entry
+      end
+      render_below_line(bufnr, row, tracked, lines, row_extmarks[row])
+    else
+      local row_offset = 0
+      for _, slider in ipairs(row_list) do
+        local item = prepared[slider.id]
+        local label = format_bar(item.slider, item.name)
+        local opts = {
+          virt_text = { { label, 'StrdlSlider' } },
+          virt_text_pos = 'eol',
+          hl_mode = 'combine',
+        }
+        if item.extmark then opts.id = item.extmark end
+        local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, row, 0, opts)
+        if ok then
+          local label_col = eol + row_offset
+          -- `bar_col` is the first bar cell after the name prefix and '['; the
+          -- dot sits at `bar_col + filled`, matching value_from_col().
+          tracked[slider.id] = {
+            slider = item.slider, extmark = mark, label_col = label_col,
+            bar_col = label_col + item.prefix_width + 1,
+            label_width = item.label_width, name = item.name,
+            below_line = false, virt_row = nil,
+          }
+          row_offset = row_offset + item.label_width + 1
+        elseif not refresh_extmark_warned then
+          refresh_extmark_warned = true
+          vim.notify('strdl.nvim: slider bar extmark failed: ' .. tostring(mark),
+            vim.log.levels.WARN, { title = 'strdl.nvim' })
+        end
+      end
     end
   end
   for id, entry in pairs(tracked) do
     if not active[id] then
-      if entry.extmark then
+      local shared = false
+      for other_id, other in pairs(tracked) do
+        if other_id ~= id and active[other_id] and other.extmark == entry.extmark then
+          shared = true
+          break
+        end
+      end
+      if entry.extmark and not shared then
         pcall(vim.api.nvim_buf_del_extmark, bufnr, NS, entry.extmark)
       end
       tracked[id] = nil
@@ -431,17 +607,22 @@ function M.set_value(bufnr, id, raw_value)
   local slider = entry.slider
   local next_value = clamp(number, slider.min, slider.max)
   slider.value = next_value
-  local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, slider.row, 0, {
-    id = entry.extmark,
-    virt_text = { { format_bar(slider), 'StrdlSlider' } },
-    virt_text_pos = 'eol',
-    hl_mode = 'combine',
-  })
-  if ok and mark then
-    entry.extmark = mark
-  elseif not ok then
-    vim.notify('strdl.nvim: slider extmark update failed: ' .. tostring(mark),
-      vim.log.levels.WARN, { title = 'strdl.nvim' })
+  if entry.below_line then
+    local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+    render_below_line(bufnr, slider.row, state.buffers[bufnr], lines, entry.extmark)
+  else
+    local ok, mark = pcall(vim.api.nvim_buf_set_extmark, bufnr, NS, slider.row, 0, {
+      id = entry.extmark,
+      virt_text = { { format_bar(slider, entry.name), 'StrdlSlider' } },
+      virt_text_pos = 'eol',
+      hl_mode = 'combine',
+    })
+    if ok and mark then
+      entry.extmark = mark
+    elseif not ok then
+      vim.notify('strdl.nvim: slider extmark update failed: ' .. tostring(mark),
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+    end
   end
   local loaded, load_err = pcall(require, 'strdl.api')
   if not loaded then
@@ -499,21 +680,34 @@ function M.adjust(bufnr, direction, multiplier)
 end
 
 --- Find the tracked slider whose virtual-text bar covers a screen column.
+---
+--- EOL bars live on the real line (`virtnum == 0`); aligned virtual rows below
+--- a definition line require the negative `v:virtnum` of that exact row, so
+--- adjacent definitions never share mouse hit regions.
 ---@param bufnr bufnr Target buffer.
----@param row number 0-based row.
+---@param row number 0-based definition row from `getmousepos()`.
 ---@param col number 0-based screen column from `getmousepos()`.
+---@param virtnum number|nil `v:virtnum` for the click (0 for a real line).
 ---@return table|nil Tracked entry with `bar_col`, or nil outside any bar.
-function M.hit_test_bar(bufnr, row, col)
+function M.hit_test_bar(bufnr, row, col, virtnum)
   if not state.enabled or not vim.api.nvim_buf_is_valid(bufnr) then return nil end
+  local virtual_index = type(virtnum) == 'number' and virtnum < 0
+    and -virtnum or nil
   local hit, best_distance = nil, nil
   for _, entry in pairs(state.buffers[bufnr] or {}) do
     if entry.slider.row == row and entry.bar_col then
-      local center = entry.bar_col + BAR_WIDTH / 2
-      local in_bar = col >= entry.bar_col - 2 and col <= entry.bar_col + BAR_WIDTH + 3
-      local distance = math.abs(col - center)
-      if in_bar and (not hit or distance < best_distance
-        or (distance == best_distance and entry.bar_col < hit.bar_col)) then
-        hit, best_distance = entry, distance
+      local on_row = entry.below_line
+        and virtual_index ~= nil and virtual_index == entry.virt_row
+        or not entry.below_line and virtual_index == nil
+      if on_row then
+        local center = entry.bar_col + BAR_WIDTH / 2
+        local in_bar = col >= (entry.label_col or entry.bar_col) - 1
+          and col <= entry.bar_col + BAR_WIDTH + 3
+        local distance = math.abs(col - center)
+        if in_bar and (not hit or distance < best_distance
+          or (distance == best_distance and entry.bar_col < hit.bar_col)) then
+          hit, best_distance = entry, distance
+        end
       end
     end
   end
@@ -521,8 +715,12 @@ function M.hit_test_bar(bufnr, row, col)
 end
 
 --- Map a 0-based screen column on the virtual-text bar to a stepped value.
+---
+--- `bar_col` is the first bar cell after any effect-name prefix and '['; the
+--- dot sits at `bar_col + floor(ratio * BAR_WIDTH + 0.5)`, so clicking a dot
+--- cell reproduces the value it displays (ADR-0091).
 ---@param slider table Slider descriptor.
----@param bar_col number 0-based screen column of the bar start.
+---@param bar_col number 0-based display column of the first bar cell.
 ---@param col number 0-based screen column.
 ---@return number Clamped and step-quantized value.
 ---@private
@@ -555,14 +753,19 @@ end
 ---@return number 0-based display column relative to the window's text start.
 ---@private
 local function mouse_display_col(pos, win)
-  local first_col = vim.fn.screenpos(win, pos.line or 1, 1).col
+  local line_count = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
+  local row = math.min(math.max(pos.line or 1, 1), line_count)
+  local first_col = vim.fn.screenpos(win, row, 1).col
   return (pos.screencol or pos.wincol or 1) - first_col
 end
 
---- Begin an opt-in mouse drag on the virtual-text bar under the click.
+--- Begin a mouse drag on the virtual-text bar under the click.
+---
+--- Passes through to native mouse when `mouse` is disabled or no bar is hit.
 ---@param bufnr bufnr Target buffer.
+---@param virtnum number|nil Override for `v:virtnum` in deterministic tests.
 ---@return boolean True when a slider drag started.
-function M.mouse_down(bufnr)
+function M.mouse_down(bufnr, virtnum)
   if not state.enabled or not state.mouse_enabled then
     feed_native('<LeftMouse>')
     return false
@@ -573,7 +776,8 @@ function M.mouse_down(bufnr)
   local target = vim.api.nvim_win_get_buf(win)
   if not state.buffers[target] then target = bufnr end
   local row, col = (pos.line or 1) - 1, mouse_display_col(pos, win)
-  local hit = M.hit_test_bar(target, row, col)
+  local hit = M.hit_test_bar(target, row, col,
+    virtnum == nil and (vim.v.virtnum or 0) or virtnum)
   if not hit then
     feed_native('<LeftMouse>')
     return false
@@ -632,15 +836,45 @@ function M.is_enabled()
   return state.enabled
 end
 
+--- Report live slider values for one buffer, keyed by slider id.
+---@param bufnr bufnr Target buffer.
+---@return table<string,number> Live value per tracked slider id.
+function M.live_values(bufnr)
+  local out = {}
+  for id, entry in pairs(state.buffers[bufnr] or {}) do
+    out[id] = entry.slider.value
+  end
+  return out
+end
+
+--- Apply saved live values to tracked sliders by id.
+---
+--- Values are forwarded through `M.set_value` so extmarks and the hidden
+--- runtime stay synchronized; unknown ids are ignored.
+---@param bufnr bufnr Target buffer.
+---@param values table<string,number> Saved values keyed by slider id.
+---@return number Count of restored sliders.
+function M.restore_values(bufnr, values)
+  if type(values) ~= 'table' then return 0 end
+  local tracked = state.buffers[bufnr] or {}
+  local count = 0
+  for id, value in pairs(values) do
+    if tracked[id] and M.set_value(bufnr, id, value) then
+      count = count + 1
+    end
+  end
+  return count
+end
+
 --- Install slider autocmds and highlight group.
 ---
----@param opts table|nil Options: `enabled` (defaults true), `mouse` (defaults false).
+---@param opts table|nil Options: `enabled` (defaults true), `mouse` (defaults true).
 ---@return boolean The resulting enabled state.
 ---@note Side effect: creates the `strdl_slider` augroup and highlight group.
 function M.setup(opts)
   opts = type(opts) == 'table' and opts or {}
   state.enabled = opts.enabled ~= false
-  state.mouse_enabled = opts.mouse == true
+  state.mouse_enabled = opts.mouse ~= false
   if state.augroup then
     pcall(vim.api.nvim_del_augroup_by_id, state.augroup)
     state.augroup = nil

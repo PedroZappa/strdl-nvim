@@ -113,8 +113,8 @@ if [ -n "$devicons_path" ]; then
   devicons_runtime="vim.opt.runtimepath:prepend($(lua_string "$devicons_path"))"
 fi
 
-# Opt-in: controlled wizard cases may enable mouse slider dragging for one
-# session without changing the plugin default (visual.slider.mouse = false).
+# Explicit override for wizard cases: mouse slider dragging defaults on
+# (ADR-0088); the flag keeps the opt-in seam explicit in generated sessions.
 slider_mouse_runtime=
 if [ "${STRDL_SESSION_SLIDER_MOUSE:-0}" = 1 ]; then
   slider_mouse_runtime="visual = { slider = { mouse = true } },"

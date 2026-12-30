@@ -699,12 +699,14 @@ R-134 refinements (ADR-0075): extmarks refresh on `TextChanged`,
 `TextChangedI` and `FileType` for `strudel` buffers, so editing a slider call
 updates or clears its bar without re-evaluation. When multiple sliders share
 one line, `<Left>` / `<Right>` pick the slider nearest the cursor column,
-breaking ties to the leftmost call. `visual.slider.mouse = false` by default;
-set it to `true` to enable opt-in `<LeftMouse>` / `<LeftDrag>` /
-`<LeftRelease>` dragging (column mapped across 10 cells to `[min, max]`,
-quantized to `step`). Mouse events outside a slider pass through to normal
-editing, buffer text is never modified, and `slider.set` validation is
-unchanged.
+breaking ties to the leftmost call, and each visual bar is prefixed with its
+effect method (such as `lpf` or `gain`) so the bars are easy to tell apart
+(ADR-0090). `visual.slider.mouse = true` by default enables
+`<LeftMouse>` / `<LeftDrag>` / `<LeftRelease>` dragging (column mapped across
+10 cells to `[min, max]`, quantized to `step`, aligned with the rendered
+`●` dot cell); set it to `false` to opt out (ADR-0088, ADR-0091). Mouse
+events outside a slider pass through to normal editing, buffer text is never
+modified, and `slider.set` validation is unchanged.
 
 ### 8.3 Visual commands and status
 
@@ -845,12 +847,17 @@ groups to restore the old look. When the buffer has an `arrange(...)` timeline,
 the playing `[cycles, section]` line is also filled with the distinct
 `StrdlVisualArrange` group on the section name, so you can see which section
 of the song is live. `visual.source_highlight.arrange_announce` defaults to
-`'both'`: an end-of-line `◀ <section>` virtual-text cue plus a non-modal notice
-on forward section changes. Notices are suppressed on the first observed
-section, on loop wrap-around and on seeks/jumps, are rate-limited to one per
-500 ms, and use `replace = true` so notification plugins do not stack them;
-set `'virt_text'`, `'notify'` or `'off'` to choose a quieter mode. The active
-section is always exposed as `vim.b.strdl_arrange_section` for statuslines.
+`'both'`: a compact hover-info float at the upper-right of the code buffer
+showing the live section and cycle progress, plus a non-modal notice on
+forward section changes (ADR-0088). The float is non-focusable and
+mouse-transparent, and stays the same distance from the code buffer's right
+edge whether the sidebar is open or closed. Notices are suppressed on the
+first observed section, on loop wrap-around and on seeks/jumps, are
+rate-limited to one per 500 ms, and use `replace = true` so notification
+plugins do not stack them; set `'float'`, `'notify'` or `'off'` to choose a
+quieter mode (`'virt_text'` is accepted as a legacy alias for `'float'`). The
+active section is always exposed as `vim.b.strdl_arrange_section` for
+statuslines.
 See
 [ADR-0045](adr/0045-current-note-source-highlight.md) and
 [ADR-0046](adr/0046-filled-source-highlight.md).
@@ -976,24 +983,59 @@ intro = intro.lpf(slider(1200, 200, 4000, 50)).gain(0.85)
 
 Commenting out that single `intro = intro...` line turns the effect off without
 changing `arrange(...)` or any other reference. An end-of-line `◀ <name>` tag
-(with `*` for the slider variant) marks the active effect line.
+(with `*` for the slider variant) marks the effect line: it uses a bright
+background while active and switches to the dimmed `StrdlEffectInactive`
+background when the line is commented out (ADR-0092).
 
 Calling `:StrdlEffect` with no argument opens a fuzzy float picker over the
 library (`acid`, `dub`, `lofi`, `panned`, `pluck`, `pulse`, `space`, `tape`,
-`warm`) with a preview of the exact line that will be written; `<Tab>` toggles
-between the static and slider variants. Passing `static` or `sliders` selects
+`warm`) with a formatted preview showing the target and variant, the resulting
+assignment with one chained call per line, and a table of slider values, ranges
+and steps for slider variants (ADR-0089); `<Tab>` toggles between the static
+and slider variants. Passing `static` or `sliders` selects
 the variant explicitly, and `:StrdlEffect clear` removes the active chain.
 Re-applying the same chain and variant removes the effect line; a different
 chain swaps the single effect slot. The active effect is remembered by base
 expression and variable name, so toggling still works after hand-editing a
 slider value.
 
-Slider variants embed `slider(value, min, max, step)` calls; the existing
-extmark slider bars appear on the edited line, and `<Left>`/`<Right>` (or
+Slider variants embed `slider(value, min, max, step)` calls; short lines show
+named extmark bars at end of line, while lines whose EOL bars would exceed 80
+display columns place unnamed bars on one aligned virtual row below the
+definition, each at its parent effect method name (ADR-0095).
+`<Left>`/`<Right>` (or
 `<C-Left>`/`<C-Right>` for 10× steps) adjust parameters live in a playing set
 without re-evaluation. An opt-in human walk (`make effects-wizard`) covers the
 command, picker and sliders; see
 [`docs/EFFECTS_MANUAL.md`](EFFECTS_MANUAL.md).
+
+### Global mixer presets (opt-in)
+
+`:StrdlMixer [preset|off|toggle] [static|sliders]` or `<leader>sP` applies an
+opt-in global mixer using the pinned Strudel `bus`, `busgain`, `dry` and
+`s("bus")` controls (ADR-0094, ADR-0095). Built-in presets are `dry`, `studio`
+and `warm`; `toggle` removes the block and restores its remembered preset,
+variant and live bus slider values on the next call, while `off` removes it
+and keeps the same memory. No preset name refreshes an active block after
+tracks are added or removed, or restores the remembered setting when none is
+active. Any apply, swap or removal is one undo step without evaluating or
+starting a set. The optional `static` or `sliders` variant renders bus chains,
+dry stem gains and send `busgain` levels with fixed values or live bounded
+`slider(...)` calls (keeping `.dry(0)` fixed on send stems); long slider lines
+place unnamed bars on one aligned virtual row below their definition, and each
+send stem carries EOL virtual text naming its bus effect chain. Each sent
+instrument gets a `const <name>Mix = stack(...)` definition with a
+dry-compensated stem
+and one `<var>.bus(id).busgain(level).dry(0)` stem per nonzero send in buffer
+declaration order, `arrange` entries reference those mix patterns so only the
+arranged section plays, and each bus renders its vetted chain once via
+`s("bus").n(id)<chain>`.
+
+Projects can add bounded presets in `.strdl/mixer.json` with a `presets`
+object mapping a preset name to `{ "buses": [{ "name", "chain", "variant"? }],
+"sends": { "<instrument>": { "<bus>": 0..1 } } }`. Chain names must come from
+the vetted effect library; no arbitrary code is accepted. See
+[`docs/MIXER_MANUAL.md`](MIXER_MANUAL.md) and the opt-in `make mixer-wizard`.
 
 `:StrdlScaffoldSection` with no argument reports the section currently playing
 using the runtime clock (`cps * time`) once the set is running, or says so
@@ -1671,7 +1713,7 @@ require('strdl').setup({
     enable = false,
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
-    slider = { enable = true, mouse = false },
+    slider = { enable = true, mouse = true },
     -- Readability aids for opt-in full-window background visuals (ADR-0080).
     background = { scrim = true, high_contrast = true },
     source_highlight = {
@@ -1679,7 +1721,12 @@ require('strdl').setup({
       highlight = 'StrdlVisualSource',
       max_entries = 256,
       fps = 30,
+      arrange_announce = 'both',
     },
+  },
+
+  effects = {
+    mixer = { enable = false, preset = 'studio', file = '.strdl/mixer.json' },
   },
 
   snippets = { dirs = {}, builtin = true, trust_external = 'warn' },
@@ -1784,6 +1831,7 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute a layer or `all` without prompts |
 | `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place |
 | `:StrdlEffect [chain] [static\|sliders]` | Apply, toggle, swap or clear a vetted effect chain on the instrument under the cursor; no argument opens the fuzzy picker |
+| `:StrdlMixer [preset\|off\|toggle] [static\|sliders]` | Apply, refresh, toggle, swap or remove an opt-in global mixer preset over shared Strudel buses |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |

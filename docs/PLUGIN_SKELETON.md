@@ -274,7 +274,9 @@ Notes on the file tree:
 | `lua/strdl/visual/runtime.lua` | Image-only visual consumer: subscribes to `visual_image`, resolves widget rows from the shared source anchor, places images through `inline_image`, clears them on stop/disconnect/shutdown, and emits one notice when rendering is unavailable. |
 | `lua/strdl/visual/widgets.lua` | ABI 15 parser-based detection of chained graphics widget calls (`_pianoroll`, `_punchcard`, `_spiral`, `_scope`, `_pitchwheel`, `_spectrum`, plugin-specific `_animate`) for source rows. No text rendering. |
 | `lua/strdl/visual/native_img.lua` | `vim.ui.img` inline PNG placement from local helper-generated paths, with per-widget cleanup and placement refresh. |
-| `lua/strdl/visual/source_highlight.lua` | Standalone editor decoration (ADR-0045) for the currently sounding mini-notation token: filters active helper events, maps exact `source_range` offsets, fills the token background in the hap's colour with readable text, and clears on stop/disconnect. No image backend or Editor Engine dependency. |
+| `lua/strdl/visual/source_highlight.lua` | Standalone editor decoration (ADR-0045) for the currently sounding mini-notation token: filters active helper events, maps exact `source_range` offsets, fills the token background in the hap's colour with readable text, and clears on stop/disconnect. No image backend or Editor Engine dependency. Renders the active arrange section as a range extmark only, without virtual text (ADR-0088). |
+| `lua/strdl/visual/section_float.lua` | Non-focusable, mouse-transparent top-right HUD float showing the live arrange section and cycle progress; anchored a fixed inset from the code buffer's right edge so sidebar open/close moves it with the buffer (ADR-0088). |
+| `lua/strdl/mixer.lua` | Opt-in global mixer presets over upstream numeric Strudel buses (ADR-0094, ADR-0095): vetted chain validation, bounded JSON extension presets, marker-delimited single-undo block generation with dry compensation, declaration-order per-instrument mix stacks wired into `arrange`, active-preset refresh, toggle memory and static/sliders bus variants. |
 | `lua/strdl/visualization/core/` | Renderer-free visualization foundation (ADR-0042/R-65): normalized events, timeline, viewport, coordinates, colors, and update scheduling. No image backend or Neovim window dependency. |
 | `lua/strdl/visualization/core/history.lua` | Bounded event history with deduplication, lookahead/lookbehind pruning, future-event invalidation, and cleanup. |
 | `lua/strdl/visualization/core/painters.lua` | Deterministic painter registry with priority/order, enable/disable, collect, and clear. |
@@ -501,10 +503,17 @@ local defaults = {
     enable = false, -- :StrdlVisual on enables inline frames; eval is audio-only while off
     inline = { image_backend = 'vim.ui.img' }, -- vim.ui.img only; false disables visuals
     image = { fps = 12, max_frame_bytes = 1048576 },
-    slider = { enable = true, mouse = false },
+    slider = { enable = true, mouse = true },
     -- Readability aids for opt-in full-window background visuals (ADR-0080).
     background = { scrim = true, high_contrast = true },
-    source_highlight = { enable = true, highlight = 'StrdlVisualSource', max_entries = 256, fps = 30 },
+    source_highlight = {
+      enable = true, highlight = 'StrdlVisualSource', max_entries = 256,
+      fps = 30, arrange_announce = 'both',
+    },
+  },
+
+  effects = {
+    mixer = { enable = false, preset = 'studio', file = '.strdl/mixer.json' },
   },
 
   snippets = {

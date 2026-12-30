@@ -147,3 +147,5 @@ test.run('visual engine baseline captures a real Hydra pattern', function()
   test.ok(makefile:find('visual-engine-baseline:', 1, true) ~= nil,
     'Makefile exposes the opt-in baseline')
 end)
+
+test.finish()

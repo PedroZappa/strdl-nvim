@@ -257,13 +257,13 @@ Call strdl.setup() once during startup. Defaults:
       enable = false, -- :StrdlVisual on enables inline frames
       inline = { image_backend = 'vim.ui.img' },
       image = { fps = 12, max_frame_bytes = 1048576 },
-      slider = { enable = true, mouse = false },
+      slider = { enable = true, mouse = true },
       -- Readability aids for opt-in full-window background visuals (ADR-0080).
       background = { scrim = true, high_contrast = true },
       -- Decoration of the currently sounding mini-notation token; only draws
-      -- while visuals are on. arrange_announce: 'both', 'virt_text',
-      -- 'notify' or 'off'; the active section is also in
-      -- b:strdl_arrange_section.
+      -- while visuals are on. arrange_announce: 'both', 'float', 'notify'
+      -- or 'off' ('virt_text' is a legacy alias for 'float'); the active
+      -- section is also in b:strdl_arrange_section (ADR-0088).
       source_highlight = {
         enable = true,
         highlight = 'StrdlVisualSource',
@@ -271,6 +271,10 @@ Call strdl.setup() once during startup. Defaults:
         fps = 30,
         arrange_announce = 'both',
       },
+    },
+
+    effects = {
+      mixer = { enable = false, preset = 'studio', file = '.strdl/mixer.json' },
     },
 
     workspace = {
@@ -356,8 +360,11 @@ Key config rules and shortcuts:
   independently registered providers; it does not replace LSP, Tree-sitter or
   the visual subsystem. editor.runtime_visual is on by default and decorates
   the sounding mini-notation token while visuals are on. With an arrange(...)
-  timeline in the buffer, the active section line is highlighted with
-  StrdlVisualArrange on the playing section name.
+  timeline in the buffer, the active section name is highlighted with
+  StrdlVisualArrange, and a non-focusable HUD float at the top-right of the
+  code buffer shows the live section and cycle progress (ADR-0088). The HUD
+  stays the same distance from the buffer's right edge whether the sidebar is
+  open or closed.
 - editor.mcp is off by default; set editor.mcp.enable = true and
   editor.mcp.command to a local strudel-mcp binary to enable read-only
   :StrdlMcpLookup, :StrdlMcpInspect and :StrdlMcpDoc. setup() never starts it.
@@ -770,9 +777,10 @@ VISUAL COMMANDS AND LIFECYCLE                           *strdl-visual-commands*
   and send slider.set to the hidden runtime, which reads it at query time
   (ADR-0070). Extmarks refresh on TextChanged/TextChangedI/FileType as well as
   StrdlEvalPost, and shared-line sliders resolve to the nearest cursor column
-  with a leftmost tie. visual.slider.mouse = false (default) can be set true
-  to enable opt-in <LeftMouse>/<LeftDrag> slider dragging without buffer
-  edits or weaker slider.set validation (R-134, ADR-0075).
+  with a leftmost tie. visual.slider.mouse defaults true for
+  <LeftMouse>/<LeftDrag> slider dragging without buffer edits or weaker
+  slider.set validation; set it false to opt out (R-134, ADR-0075,
+  ADR-0088).
 - Opt-in full-window background visuals place a translucent dark scrim at
   zindex -1 above the visual layers and a high-contrast window-local
   winhighlight profile so source stays legible over any colour; both default on
@@ -1127,7 +1135,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 56 :Strdl* commands below are live thin wrappers over the Lua API in
+All 57 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1174,6 +1182,14 @@ command index see docs/COMMANDS.md.
                                    on the instrument under the cursor. No
                                    argument opens the fuzzy effect picker;
                                    <Tab> toggles static/sliders with preview.
+:StrdlMixer [preset|off|toggle] [variant]
+                                   Apply, refresh, toggle, swap or remove an
+                                   opt-in global mixer over shared buses.
+                                   `toggle` and `off` remember the preset,
+                                   variant and live bus slider values; no name
+                                   refreshes or restores that setting.
+                                   variant is static or sliders (ADR-0095).
+                                   <leader>sP applies, refreshes or restores.
 :StrdlScaffoldSection [cycle]      Report the live arrange section from the
                                    runtime clock (cps * time), or the section
                                    owning an explicit zero-based cycle.

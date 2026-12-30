@@ -243,14 +243,14 @@ export const CASES = Object.freeze([
   },
   {
     id: 'SL011-opt-in-mouse-drag', tier: 'T4', step: 5, complexity: 11,
-    title: 'opt-in mouse dragging moves a slider without editing text',
+    title: 'mouse dragging moves a slider without editing text',
     lines: ['note("c4 e4").gain(slider(0.5, 0, 1, 0.1))'],
     steps: [
       'Confirm the generated dev session started with STRDL_SESSION_SLIDER_MOUSE=1 (visual.slider.mouse = true)',
       'Run :StrdlGo, then drag across the virtual-text slider bar at the end of the line with the left mouse button',
       'Confirm the bar and audio follow the drag while buffer text stays unchanged; click away to verify normal cursor placement',
     ],
-    check: 'visual.slider.mouse = true enables bounded drag; default remains off',
+    check: 'visual.slider.mouse = true enables bounded drag; default is now on',
     launch: 'nvim', command: null,
     shell_commands: [],
     nvim_commands: [':StrdlGo', ':StrdlStop', ':q'],

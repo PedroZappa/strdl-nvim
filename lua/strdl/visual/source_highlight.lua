@@ -1,18 +1,20 @@
 --- Editor-side highlighting of the sounding mini-notation token.
 --
 -- Fills the token that is actually sounding with the hap's colour, mirroring
--- the Strudel REPL. This is an editor decoration only: it never writes buffer
--- text, opens a window, or requires the Editor Engine (ADR-0045). Active notes
--- come from `pattern_events` ranges resolved through `strdl.source_map` and are
--- applied as bounded decorations via `strdl.editor.decorations`.
+-- the Strudel REPL. Source tokens are editor decorations only: never buffer
+-- text edits or visual widgets, and no Editor Engine dependency (ADR-0045).
+-- Active notes come from `pattern_events` ranges resolved through
+-- `strdl.source_map` and are applied via `strdl.editor.decorations`. The
+-- optional arrange section HUD lives in `strdl.visual.section_float`.
 ---@module 'strdl.visual.source_highlight'
 
 local M = {}
 
 -- Editor-side counterpart of the Strudel REPL's source highlight: fill the
 -- mini-notation token that is actually sounding in the hap's colour. This is
--- an editor decoration, not a visual widget: it never writes buffer text, opens
--- a window, or depends on the Editor Engine being enabled (see ADR-0045).
+-- an editor decoration, not a visual widget: it never writes buffer text or
+-- depends on the Editor Engine being enabled (see ADR-0045). Arrange section
+-- announcements use a separate anchored HUD float (ADR-0088).
 
 local events = require('strdl.visualization.core.events')
 local runtime = require('strdl.runtime')
@@ -21,6 +23,7 @@ local decorations = require('strdl.editor.decorations')
 local current_token = require('strdl.visual.current_token')
 local scheduler = require('strdl.visualization.core.scheduler')
 local notify = require('strdl.notify')
+local section_float = require('strdl.visual.section_float')
 
 local decoration_errors = 0
 local decoration_warned = false
@@ -70,6 +73,7 @@ local state = {
   setup_opts = nil,
   decorations = decorations,
   source_map = source_map,
+  section_float = section_float,
   fps = 30,
   now = nil,
   set_timer = nil,
@@ -344,7 +348,7 @@ local function apply_entries(entries)
   if unchanged then
     for index, spec in ipairs(entries) do
       for _, key in ipairs({ 'row', 'col', 'end_row', 'end_col', 'hl_group',
-        'priority', 'virt_text', 'virt_text_pos' }) do
+        'priority' }) do
         if spec[key] ~= state.entries[index][key] then
           unchanged = false
           break
@@ -418,9 +422,8 @@ end
 
 --- Build the decoration for the active `arrange(...)` section name.
 ---
---- Only the section name token inside `[cycles, name]` is highlighted. When
---- `arrange_announce` is `'virt_text'` or `'both'`, an end-of-line cue names
---- the playing section without shifting the source columns.
+--- Only the section name token inside `[cycles, name]` gets a range extmark;
+--- the section HUD float carries the announced name (ADR-0088).
 ---@param cycle number|nil Global cycle position from the helper playhead.
 ---@return table|nil Decoration spec, or nil when no arrange timeline is active.
 ---@private
@@ -435,7 +438,7 @@ local function arrange_spec(cycle)
     or line:sub(col + 1, col + #entry.name) ~= entry.name then
     return nil
   end
-  local spec = {
+  return {
     row = entry.row,
     col = col,
     end_row = entry.row,
@@ -444,23 +447,20 @@ local function arrange_spec(cycle)
     priority = state.decorations.PRIORITY
       and state.decorations.PRIORITY.overlay or nil,
   }
-  if state.arrange_announce == 'virt_text' or state.arrange_announce == 'both' then
-    spec.virt_text = { { ' ◀ ' .. entry.name, state.arrange_highlight } }
-    spec.virt_text_pos = 'eol'
-  end
-  return spec
 end
 
 --- Announce the active arrange section on forward transitions.
 ---
---- Exposes `vim.b.strdl_arrange_section` for statuslines on every frame. The
---- optional notice fires only on a forward step to the next adjacent section,
---- never on the first observed section, loop wrap-around (`outro` → `intro`)
---- or seeks/jumps, and is rate-limited to one notice per 500 ms. Notices use
---- `replace = true` so notification plugins do not stack them in history.
+--- Exposes `vim.b.strdl_arrange_section` for statuslines on every frame, and
+--- drives the anchored section HUD when `arrange_announce` includes `'float'`
+--- (or its legacy `'virt_text'` alias). The optional notice fires only on a
+--- forward step to the next adjacent section, never on the first observed
+--- section, loop wrap-around (`outro` → `intro`) or seeks/jumps, and is
+--- rate-limited to one notice per 500 ms. Notices use `replace = true` so
+--- notification plugins do not stack them in history.
 ---@param cycle number|nil Global cycle position from the helper playhead.
 ---@param now number|nil Millisecond clock used to throttle notices.
----@return nil Nothing; updates buffer state and optional notice.
+---@return nil Nothing; updates buffer state, HUD and optional notice.
 ---@private
 local function announce_section(cycle, now)
   local entry, index = active_arrange_entry(cycle)
@@ -472,6 +472,22 @@ local function announce_section(cycle, now)
   local previous_index = state.arrange_index
   state.arrange_section = name
   state.arrange_index = index
+  local floating = state.arrange_announce == 'float'
+    or state.arrange_announce == 'virt_text'
+    or state.arrange_announce == 'both'
+  if floating and entry and vim.api.nvim_buf_is_valid(state.bufnr) then
+    local entries = arrange_entries() or {}
+    state.section_float.update(state.bufnr, {
+      name = entry.name,
+      cycles = entry.cycles,
+      cycle_in_section = math.floor(cycle or entry.start)
+        - entry.start + 1,
+      index = index,
+      total = #entries,
+    })
+  else
+    state.section_float.close()
+  end
   local notifying = state.arrange_announce == 'notify'
     or state.arrange_announce == 'both'
   local forward = previous and index and previous_index
@@ -764,6 +780,9 @@ local function install_autocmds()
       if STOP_STATES[data.state] then
         M.clear()
         M.detach()
+        if state.section_float and type(state.section_float.close) == 'function' then
+          state.section_float.close()
+        end
       elseif data.state == 'ready' then
         M.attach(runtime.instance())
       end
@@ -784,8 +803,9 @@ end
 -- for tests, resolves the base highlight name and entry cap, defines the
 -- default group, installs autocmds and attaches to a session.
 ---@param opts table|nil Options: `enable`, `decorations`, `source_map`,
---   `highlight`, `max_entries`, `session`, `fps`, and injectable `now`,
---   `set_timer`, `clear_timer` and `fast_event` hooks for tests.
+--   `section_float`, `highlight`, `max_entries`, `arrange_announce`, `session`,
+--   `fps`, and injectable `now`, `set_timer`, `clear_timer` and `fast_event`
+--   hooks for tests.
 ---@return boolean Whether the subsystem was enabled.
 ---@see strdl.visual.source_highlight.set_enabled
 function M.setup(opts)
@@ -797,12 +817,13 @@ function M.setup(opts)
   end
   state.decorations = opts.decorations or decorations
   state.source_map = opts.source_map or source_map
+  state.section_float = opts.section_float or section_float
   state.scaffold = type(opts.scaffold) == 'table' and opts.scaffold
     or require('strdl.scaffold')
   state.highlight = type(opts.highlight) == 'string' and opts.highlight or M.HIGHLIGHT
   state.arrange_highlight = type(opts.arrange_highlight) == 'string'
     and opts.arrange_highlight or M.ARRANGE_HIGHLIGHT
-  state.arrange_announce = ({ both = true, virt_text = true,
+  state.arrange_announce = ({ both = true, float = true, virt_text = true,
     notify = true, off = true })[opts.arrange_announce]
     and opts.arrange_announce or 'both'
   state.max_entries = math.max(1, math.floor(tonumber(opts.max_entries) or M.MAX_ENTRIES))
@@ -820,6 +841,9 @@ function M.setup(opts)
   state.playhead = nil
   state.playhead_at = nil
   ensure_default_group()
+  if type(state.section_float.setup) == 'function' then
+    state.section_float.setup()
+  end
   state.enabled = true
   install_autocmds()
   M.attach(opts.session or runtime.instance())
@@ -884,6 +908,9 @@ function M.shutdown()
   end
   M.detach()
   M.clear()
+  if state.section_float and type(state.section_float.shutdown) == 'function' then
+    state.section_float.shutdown()
+  end
   state.provider = nil
   state.enabled = false
   state.bufnr = nil

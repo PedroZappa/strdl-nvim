@@ -994,6 +994,56 @@ local function valid_effect_line(line, var)
   return require('strdl.effects').suffixes()[line:sub(#prefix + 1)] == true
 end
 
+--- Verify a marker-delimited global mixer block (ADR-0094).
+---
+--- Accepts the bounded `// @strdl mixer: begin <name>` ... `end` block
+--- containing dry stems, numeric bus sends and `s("bus").n(id)` chains whose
+--- suffixes come from the vetted effects library.
+---@param lines string[] Candidate template lines.
+---@param index number One-based index of the begin marker.
+---@return table|nil Block descriptor `{ lines }` when valid, or nil.
+---@private
+local function valid_mixer_block(lines, index)
+  if not lines[index]:match('^// @strdl mixer: begin [%w_%-]+$') then
+    return nil
+  end
+  local suffixes = require('strdl.effects').suffixes()
+  local block = { lines[index] }
+  local mixes = {}
+  local in_stack = false
+  for row = index + 1, math.min(#lines, index + 48) do
+    local line = lines[row]
+    if line == '// @strdl mixer: end' and not in_stack then
+      block[#block + 1] = line
+      return { lines = block, mixes = mixes }
+    end
+    local mix_name = line:match('^const ([%w_]+) = stack%($')
+    if mix_name then
+      mixes[mix_name] = true
+      in_stack = true
+    elseif in_stack and line == ')' then
+      in_stack = false
+    elseif in_stack then
+      local numeric = '[%d%.]+'
+      local slider = 'slider%(' .. numeric .. '%, 0%, 1%, ' .. numeric .. '%)'
+      local valid = line:match('^  [%w_]+%.gain%(' .. numeric .. '%),?$')
+        or line:match('^  [%w_]+%.gain%(' .. slider .. '%),?$')
+        or line:match('^  [%w_]+%.bus%([%d]+%)%.busgain%(' .. numeric
+          .. '%)%.dry%(0%),?$')
+        or line:match('^  [%w_]+%.bus%([%d]+%)%.busgain%(' .. slider
+          .. '%)%.dry%(0%),?$')
+      if not valid then return nil end
+    else
+      local prefix = line:match('^s%("bus"%)%.n%(%d+%)')
+      if not prefix or suffixes[line:sub(#prefix + 1)] ~= true then
+        return nil
+      end
+    end
+    block[#block + 1] = line
+  end
+  return nil
+end
+
 --- Verify a multi-line `stack(...)` section block with instrument comments.
 ---
 --- Expects `const <section> = stack(`, an indented lead line ending with
@@ -1102,6 +1152,8 @@ function M.validate(lines)
   end
   local bindings = {}
   local enabled_layers = {}
+  local mixer_lines = nil
+  local mixer_mixes = {}
   local arrange_at = nil
   local headings_seen = 0
   local hint_seen = false
@@ -1119,6 +1171,15 @@ function M.validate(lines)
     elseif line == 'arrange(' then
       arrange_at = index
       break
+    elseif line:sub(1, #'// @strdl mixer: begin ') == '// @strdl mixer: begin '
+        and not mixer_lines then
+      local block = valid_mixer_block(lines, index)
+      if not block then
+        return false, fail('invalid_template', 'scaffold mixer block is malformed')
+      end
+      mixer_lines = block.lines
+      mixer_mixes = block.mixes
+      advance = #block.lines
     elseif line:sub(1, 3) == '// ' and LAYER_COMMENTS[line:sub(4)]
         and (lines[index + 1] or ''):match('^const ' .. line:sub(4) .. 'Notes = ') then
       -- instrument separator comment immediately before its layer declarations
@@ -1177,7 +1238,9 @@ function M.validate(lines)
       cycles, name = line:match('^  %[(%d+), (%w+)%],?$')
     end
     local count = tonumber(cycles) or 0
-    if not name or name ~= section or count < 1 or count > MAX_CYCLES then
+    local valid_name = name == section
+      or (name == section .. 'Mix' and mixer_mixes[name] == true)
+    if not valid_name or count < 1 or count > MAX_CYCLES then
       return false, fail('invalid_template', 'scaffold arrange pair '
         .. section .. ' is malformed')
     end
@@ -1249,6 +1312,12 @@ function M.validate(lines)
   end
   if not append_block(GROUP_HEADINGS[4], section_names, nil, true) then
     return false, fail('invalid_template', 'scaffold sections are missing')
+  end
+  if mixer_lines then
+    expected[#expected + 1] = ''
+    for _, mixer_line in ipairs(mixer_lines) do
+      expected[#expected + 1] = mixer_line
+    end
   end
   if lines[arrange_at - 1] ~= '' then
     return false, fail('invalid_template', 'scaffold arrange separator is malformed')

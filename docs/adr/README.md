@@ -89,3 +89,11 @@
 | [0085](0085-upgrade-lsp-pin-to-1.9.4.md) | Upgrade LSP pin to `strudel-lsp-server@1.9.4` | Accepted (2026-12-28); supersedes 0081 LSP pin |
 | [0086](0086-atlas-canonical-offline-reference.md) | Canonical offline reference from `strudel-atlas` | Accepted (2026-12-29); supersedes 0039 vendored prose clause |
 | [0087](0087-minimal-muted-entrypoint.md) | Minimal muted evaluation entrypoint | Accepted (2026-12-29); R-143 release gates pending |
+| [0088](0088-section-hud-and-slider-mouse.md) | Anchored arrange section HUD and default-on slider mouse drag | Accepted (2026-12-30); amends 0075 mouse default |
+| [0089](0089-formatted-effect-preview.md) | Formatted effect-chain picker preview | Accepted (2026-12-30) |
+| [0090](0090-named-shared-line-sliders.md) | Name shared-line slider bars after their effect | Accepted (2026-12-30) |
+| [0091](0091-dot-aligned-slider-drag.md) | Dot-aligned slider drag coordinates | Accepted (2026-12-30) |
+| [0092](0092-commented-effect-tag-highlight.md) | Dim effect tag background when its line is commented out | Accepted (2026-12-30) |
+| [0093](0093-effect-line-cursor-resolution.md) | Resolve the instrument when the cursor is on an effect line | Accepted (2026-12-30) |
+| [0094](0094-mixer-presets-and-buses.md) | Global mixer presets over upstream Strudel buses | Accepted (2026-12-30) |
+| [0095](0095-mixer-slider-layout-and-toggle.md) | Aligned virtual slider rows, mixer send labels, arrange rewrite and toggle memory | Accepted (2026-12-30) |

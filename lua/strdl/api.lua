@@ -1164,6 +1164,40 @@ function M.apply_effect(name, use_sliders)
     vim.api.nvim_get_current_buf(), name, use_sliders)
 end
 
+--- Apply, refresh, restore or remove a global mixer preset in the current buffer.
+---
+--- Uses `effects.mixer` config for the default preset and project preset file.
+--- A nil `name` refreshes the active block or restores the remembered setting.
+--- Never evaluates or starts a set.
+---@param name string|nil Preset name, `'off'` to remove, or nil to refresh/restore.
+---@param variant string|nil `'static'` or `'sliders'` for bus chains.
+---@return table|nil Result with `applied`, `name`, `buses` and `sends`.
+---@return table|nil Error descriptor on refusal.
+---@see strdl.mixer.apply
+function M.mixer(name, variant)
+  local cfg = require('strdl.config').get().effects.mixer
+  return require('strdl.mixer').apply(vim.api.nvim_get_current_buf(), name, {
+    default = cfg.preset,
+    file = cfg.file,
+    variant = variant,
+  })
+end
+
+--- Toggle the global mixer in the current buffer, remembering its setting.
+---
+---@param variant string|nil `'static'` or `'sliders'` when restoring a block.
+---@return table|nil Result from `strdl.mixer.toggle`, or nil on error.
+---@return table|nil Error descriptor on refusal.
+---@see strdl.mixer.toggle
+function M.mixer_toggle(variant)
+  local cfg = require('strdl.config').get().effects.mixer
+  return require('strdl.mixer').toggle(vim.api.nvim_get_current_buf(), {
+    default = cfg.preset,
+    file = cfg.file,
+    variant = variant,
+  })
+end
+
 --- Resolve the active `arrange` section for a zero-based global cycle.
 ---@param cycle number|string|nil Zero-based cycle; defaults to 0.
 ---@return table|nil `{ section, index, cycles, position, total_cycles }`, or nil.

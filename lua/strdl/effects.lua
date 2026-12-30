@@ -150,6 +150,78 @@ function M.has_sliders(suffix)
   return type(suffix) == 'string' and suffix:find('slider(', 1, true) ~= nil
 end
 
+--- Split a vetted suffix into its chained calls and slider descriptors.
+---
+--- Scans at parenthesis depth zero so nested `slider(...)` arguments stay with
+--- their owning method. Slider arguments are read in `value, min, max, step`
+--- order, matching `M.LIBRARY`.
+---@param suffix string|nil Vetted suffix such as `.lpf(slider(1200, 200, 4000, 50))`.
+---@return table[] Ordered descriptors `{ method, args, slider }`.
+function M.calls(suffix)
+  local text = type(suffix) == 'string' and suffix or ''
+  local out = {}
+  local index = 1
+  while index <= #text do
+    if text:sub(index, index) ~= '.' then
+      index = index + 1
+    else
+      local rest = text:sub(index)
+      local method = rest:match('^%.([%w_]+)%s*%(')
+      local relative_open = rest:find('(', 1, true)
+      if not method or not relative_open then break end
+      local open = index + relative_open - 1
+      local depth, close = 0, nil
+      for pos = open, #text do
+        local ch = text:sub(pos, pos)
+        if ch == '(' then
+          depth = depth + 1
+        elseif ch == ')' then
+          depth = depth - 1
+          if depth == 0 then
+            close = pos
+            break
+          end
+        end
+      end
+      if not close then break end
+      local args = text:sub(open + 1, close - 1)
+      local slider = nil
+      local inner = args:match('^%s*slider%((.+)%)%s*$')
+      if inner then
+        local values, count = {}, 0
+        for part in inner:gmatch('[^,]+') do
+          local number = tonumber((part:gsub('%s+', '')))
+          if number then
+            count = count + 1
+            values[count] = number
+          end
+        end
+        if count == 4 then
+          slider = { value = values[1], min = values[2],
+            max = values[3], step = values[4] }
+        end
+      end
+      out[#out + 1] = { method = method, args = args, slider = slider }
+      index = close + 1
+    end
+  end
+  return out
+end
+
+--- Format a vetted suffix as one indented chained call per line.
+---
+--- The resulting lines form a valid multi-line Strudel chain, so the preview
+--- stays readable without changing the applied expression.
+---@param suffix string|nil Vetted suffix.
+---@return string[] Indented call lines for a read-only preview buffer.
+function M.format_chain(suffix)
+  local lines = {}
+  for _, call in ipairs(M.calls(suffix)) do
+    lines[#lines + 1] = '  .' .. call.method .. '(' .. call.args .. ')'
+  end
+  return lines
+end
+
 --- Format the short virtual-text tag for an active effect.
 ---@param name string|nil Chain name, or nil when no effect is active.
 ---@param variant string|nil `'sliders'` or `'static'`.

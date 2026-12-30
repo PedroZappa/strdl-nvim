@@ -169,18 +169,30 @@ export const CASES = Object.freeze([
     check: 'stack lead extraction preserves comments, validates and toggles cleanly',
   },
   {
-    id: 'FX010-picker-tab', tier: 'T2', step: 1, complexity: 5,
-    title: 'fuzzy picker previews static and slider variants with Tab',
+    id: 'FX005-comment-tag', tier: 'T1', step: 5, complexity: 5,
+    title: 'commenting an effect line dims its virtual-text tag',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Put the cursor on introVoice and run :StrdlEffect warm static',
+      'Confirm the ◀ warm tag has the bright active background on the effect line',
+      'Comment out the effect line with // and confirm the ◀ warm tag stays but switches to the dimmed StrdlEffectInactive background',
+      'Uncomment the line and confirm the bright active background returns',
+    ],
+    check: 'commented tag keeps its text and changes background; uncommenting restores it',
+  },
+  {
+    id: 'FX010-picker-tab', tier: 'T2', step: 1, complexity: 6,
+    title: 'fuzzy picker previews formatted static and slider variants with Tab',
     lines: [...SCAFFOLD_LINES],
     steps: [
       'Put the cursor on introVoice and press <leader>sp (or run :StrdlEffect)',
-      'Type dub and confirm the preview shows the static chain; press <Tab>',
-      'Confirm the preview switches to slider(...) calls, then press <CR>',
+      'Type dub and confirm the preview labels target/variant and shows one indented call per line; press <Tab>',
+      'Confirm the preview switches to slider(...) calls plus an aligned value/range/step table, then press <CR>',
     ],
-    check: 'picker Tab toggles variants with a live line preview and applies the chosen chain',
+    check: 'picker Tab toggles formatted variants with readable slider parameters',
   },
   {
-    id: 'FX011-slider-live', tier: 'T2', step: 2, complexity: 6,
+    id: 'FX011-slider-live', tier: 'T2', step: 2, complexity: 7,
     title: 'slider bars adjust parameters live without re-evaluation',
     lines: [...SCAFFOLD_LINES],
     steps: [
@@ -191,18 +203,18 @@ export const CASES = Object.freeze([
     check: 'slider bars appear and change the sounding filter while the set runs',
   },
   {
-    id: 'FX012-hand-edit-toggle', tier: 'T2', step: 3, complexity: 7,
+    id: 'FX012-hand-edit-toggle', tier: 'T2', step: 3, complexity: 8,
     title: 'toggling still works after hand-editing a slider value',
     lines: [...SCAFFOLD_LINES],
     steps: [
       'Put the cursor on introVoice and run :StrdlEffect warm sliders',
       'Hand-edit the first slider cutoff value on the effect line',
-      'Run :StrdlEffect warm sliders again and confirm the whole effect line is removed cleanly',
+      'Run :StrdlEffect warm sliders again and confirm the whole effect line and its ◀ warm* tag disappear with no lingering virtual line',
     ],
-    check: 'active-effect slot survives hand edits and toggles off without duplicating',
+    check: 'active-effect slot survives hand edits and toggles off cleanly',
   },
   {
-    id: 'FX013-generic-toggle', tier: 'T2', step: 4, complexity: 8,
+    id: 'FX013-generic-toggle', tier: 'T2', step: 4, complexity: 9,
     title: 'generic $: pattern toggles back to its original line',
     lines: [...PATTERN_LINES],
     steps: [
@@ -213,7 +225,30 @@ export const CASES = Object.freeze([
     check: 'generic extraction and toggle restore leave no wrapper declarations',
   },
   {
-    id: 'FX020-layer-const', tier: 'T3', step: 1, complexity: 9,
+    id: 'FX014-mouse-drag-dot', tier: 'T2', step: 5, complexity: 10,
+    title: 'default-on mouse drag follows the rendered dot without editing text',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Put the cursor on introVoice and run :StrdlEffect warm sliders',
+      'Click directly on the ● dot in the inline bar with the left mouse button (no config change needed)',
+      'Confirm the value shown matches the dot you clicked and the buffer text is unchanged',
+      'Drag left and right across the bar and confirm the bar and sounding filter follow the pointer',
+    ],
+    check: 'mouse drag is enabled by default and aligned with the dot cell',
+  },
+  {
+    id: 'FX015-shared-line-names', tier: 'T2', step: 6, complexity: 11,
+    title: 'multiple sliders on one line are named after their effect methods',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Put the cursor on introVoice and run :StrdlEffect dub sliders',
+      'Confirm three inline bars on one line prefixed with delay, delayfeedback and room',
+      'Drag the room bar and confirm only the room parameter changes; the other two bars stay steady',
+    ],
+    check: 'named bars map each drag to its own effect method',
+  },
+  {
+    id: 'FX020-layer-const', tier: 'T3', step: 1, complexity: 12,
     title: 'layer *Notes constants resolve to their layer binding',
     lines: styleFixture('layers'),
     steps: [
@@ -224,7 +259,7 @@ export const CASES = Object.freeze([
     check: 'layer constants map to their binding and the scaffold still evaluates',
   },
   {
-    id: 'FX021-arbitrary-pattern', tier: 'T3', step: 2, complexity: 10,
+    id: 'FX021-arbitrary-pattern', tier: 'T3', step: 2, complexity: 13,
     title: 'arbitrary Strudel pattern lines accept effect chains',
     lines: [...PATTERN_LINES],
     steps: [
@@ -235,18 +270,29 @@ export const CASES = Object.freeze([
     check: 'hand-written patterns resolve via Tree-sitter and evaluate cleanly',
   },
   {
-    id: 'FX022-comment-reapply', tier: 'T3', step: 3, complexity: 11,
-    title: 'commenting then reapplying a same-control chain leaves one active line',
+    id: 'FX022-comment-reapply', tier: 'T3', step: 3, complexity: 14,
+    title: 'commenting then reapplying with cursor on the commented line swaps cleanly',
     lines: [...SCAFFOLD_LINES],
     steps: [
       'Put the cursor on introVoice and run :StrdlEffect warm static',
-      'Comment out the intro = intro.lpf(1200)... line, then run :StrdlEffect acid static',
-      'Confirm the commented line is replaced by one active acid line and no duplicate effect remains',
+      'Comment out the intro = intro.lpf(1200)... line with gcc (// prefix) and leave the cursor on that commented line',
+      'Run :StrdlEffect acid static without moving the cursor and confirm the dimmed warm line is replaced by one active acid line',
     ],
-    check: 'comment-off plus same-control swap leaves one valid active effect line',
+    check: 'cursor on a commented effect line still resolves the underlying instrument',
   },
   {
-    id: 'FX030-swap-and-play', tier: 'STRESS', step: 1, complexity: 12,
+    id: 'FX023-effect-line-toggle', tier: 'T3', step: 4, complexity: 15,
+    title: 'toggling off with cursor on the active effect line adds no wrapper',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Put the cursor on introVoice and run :StrdlEffect warm static',
+      'Move the cursor onto the intro = intro.lpf(1200).gain(0.85) effect line',
+      'Run :StrdlEffect warm static again and confirm the effect line, ◀ warm tag and let declaration disappear with no fx_ variable',
+    ],
+    check: 'cursor on an active effect line toggles its instrument instead of stacking a chain',
+  },
+  {
+    id: 'FX030-swap-and-play', tier: 'STRESS', step: 1, complexity: 16,
     title: 'swapping effect slots leaves one chain and plays cleanly',
     lines: [...SCAFFOLD_LINES],
     steps: [

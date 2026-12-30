@@ -8,7 +8,7 @@
 > guided tour. `:Telescope strdl snippets` / `samples` are optional third-party
 > extension entries, not plugin-owned commands.
 
-There are **56** `:Strdl*` commands (55 named plus bare `:Strdl`); all are
+There are **57** `:Strdl*` commands (56 named plus bare `:Strdl`); all are
 implemented. Keymaps call the API directly
 ([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)) and own their buffer-local
 keys in a Strudel buffer.
@@ -72,6 +72,7 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place | `scaffold_harmony()` |
 | `:StrdlScaffoldSection [cycle]` | Report the live `arrange` section from cps/time, or for an explicit cycle | `scaffold_section()` |
 | `:StrdlEffect [chain] [static\|sliders]` | Apply, toggle, swap or clear a vetted effect chain on the instrument under the cursor; no argument opens the fuzzy picker | `apply_effect()` |
+| `:StrdlMixer [preset\|off\|toggle] [static\|sliders]` | Apply, refresh, toggle, swap or remove an opt-in global mixer preset over shared Strudel buses | `mixer()`, `mixer_toggle()` |
 | `:StrdlRestartLsp` | Restart the built-in `strudel_lsp` client | `restart_lsp()` |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Change diagnostic display only | `diagnostics()` |
 | `:StrdlMcpLookup <query> [k=v ...]` | Read-only lookup via opt-in local MCP client | `mcp_lookup()` |

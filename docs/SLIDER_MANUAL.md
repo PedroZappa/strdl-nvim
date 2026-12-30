@@ -60,8 +60,9 @@ the target is parsed by `make` itself and never reaches the wizard.
 SL001 runs its shell command with inherited output; SL002–SL014 open an
 isolated dev session on the generated `.strudel` fixture with
 `STRDL_SESSION_FILE` and `STRDL_ROOT`. SL011 also sets
-`STRDL_SESSION_SLIDER_MOUSE=1` so mouse dragging is enabled for that session
-only. Case details print before and after each launch because Neovim's
+`STRDL_SESSION_SLIDER_MOUSE=1` to make mouse dragging explicit for that
+session (mouse dragging is now enabled by default; ADR-0088). Case details
+print before and after each launch because Neovim's
 alternate screen can erase the first print. Per ADR-0079, slider arguments in
 source stay fixed while the extmark bar, audio and full-window visuals share
 the live session value; saving never mutates the buffer.

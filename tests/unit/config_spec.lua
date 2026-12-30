@@ -249,17 +249,32 @@ test.run('user-supplied soundfont directory is opt-in and validated', function()
   config.setup({ config_version = 1 })
 end)
 
-test.run('visual.slider.mouse is opt-in and validated (R-134)', function()
+test.run('visual.slider.mouse defaults on and validates (R-134, ADR-0088)', function()
   test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
-  test.eq(config.get().visual.slider.mouse, false,
-    'mouse slider dragging is off by default')
+  test.eq(config.get().visual.slider.mouse, true,
+    'mouse slider dragging is on by default')
   test.eq(config.setup({ config_version = 1, visual = {
-    slider = { mouse = true },
-  } }), true, 'mouse slider dragging can be enabled')
-  test.eq(config.get().visual.slider.mouse, true, 'mouse toggle is stored')
+    slider = { mouse = false },
+  } }), true, 'mouse slider dragging can be disabled')
+  test.eq(config.get().visual.slider.mouse, false, 'mouse toggle is stored')
   test.eq(config.setup({ config_version = 1, visual = {
     slider = { mouse = 'yes' },
   } }), false, 'non-boolean mouse toggle is rejected')
+  config.setup({ config_version = 1 })
+end)
+
+test.run('visual.source_highlight.arrange_announce validates modes (ADR-0088)', function()
+  test.eq(config.setup({ config_version = 1 }), true, 'config setup succeeds')
+  test.eq(config.get().visual.source_highlight.arrange_announce, 'both',
+    'both HUD and notices are announced by default')
+  for _, mode in ipairs({ 'both', 'float', 'notify', 'off', 'virt_text' }) do
+    test.eq(config.setup({ config_version = 1, visual = {
+      source_highlight = { arrange_announce = mode },
+    } }), true, mode .. ' is accepted')
+  end
+  test.eq(config.setup({ config_version = 1, visual = {
+    source_highlight = { arrange_announce = 'bogus' },
+  } }), false, 'unknown announce mode is rejected')
   config.setup({ config_version = 1 })
 end)
 

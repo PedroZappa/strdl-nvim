@@ -62,7 +62,7 @@ local api_names = {
   'export_wav', 'export_png', 'export_events', 'configure_osc', 'configure_midi',
   'checkhealth', 'on_filetype', 'metadata', 'scaffold', 'scaffold_wizard',
   'scaffold_retune', 'scaffold_tempo', 'scaffold_layer', 'scaffold_harmony',
-  'scaffold_section', 'apply_effect',
+  'scaffold_section', 'apply_effect', 'mixer', 'mixer_toggle', 'preview',
 }
 for _, name in ipairs(api_names) do
   M[name] = api[name]
@@ -179,11 +179,14 @@ function M.setup(opts)
     highlight = cfg.visual.source_highlight.highlight,
     max_entries = cfg.visual.source_highlight.max_entries,
     fps = cfg.visual.source_highlight.fps,
+    arrange_announce = cfg.visual.source_highlight.arrange_announce,
   })
   require('strdl.slider').setup({
     enabled = cfg.visual.slider.enable == true,
     mouse = cfg.visual.slider.mouse == true,
   })
+  require('strdl.mixer_virtual').setup()
+  require('strdl.effects_apply').setup()
   commands.setup(M)
   setup_complete = true
   return M

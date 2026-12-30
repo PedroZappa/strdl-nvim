@@ -92,7 +92,7 @@ export default [
   {
     name: 'effect cases cover commands, picker, sliders and resolution',
     fn() {
-      assert.equal(CASES.length, 12, 'twelve effect-chain cases exist');
+      assert.equal(CASES.length, 16, 'sixteen effect-chain cases exist');
       for (const testCase of CASES) {
         assert.ok(testCase.lines.length > 0, `${testCase.id} has a fixture`);
         assert.ok(testCase.steps.length >= 2, `${testCase.id} has numbered steps`);
@@ -101,9 +101,27 @@ export default [
       const joined = CASES.map((item) => item.steps.join(' ')).join(' ');
       for (const needle of [':StrdlEffect', '<leader>sp', '<Tab>', '<Right>',
         'warm', 'dub', 'tape', 'pluck', 'acid', 'space', 'clear', ':StrdlHush',
-        'let introLead', '//', 'fx_']) {
+        'let introLead', '//', 'fx_', 'StrdlEffectInactive', 'delayfeedback',
+        'room', '●', 'left mouse button', 'commented line', 'effect line']) {
         assert.ok(joined.includes(needle), `walk covers ${needle}`);
       }
+    },
+  },
+  {
+    name: 'effects-wizard covers cursor-on-effect-line and slider presentation fixes',
+    fn() {
+      const byId = new Map(CASES.map((item) => [item.id, item]));
+      assert.ok(byId.has('FX005-comment-tag'), 'dimmed commented tag case exists');
+      assert.ok(byId.has('FX014-mouse-drag-dot'), 'dot-aligned mouse drag case exists');
+      assert.ok(byId.has('FX015-shared-line-names'), 'named shared-line sliders case exists');
+      assert.ok(byId.has('FX022-comment-reapply'), 'commented-line reapply case exists');
+      assert.ok(byId.has('FX023-effect-line-toggle'), 'effect-line toggle case exists');
+      assert.ok((byId.get('FX022-comment-reapply')?.steps.join(' ') ?? '')
+        .includes('leave the cursor on that commented line'),
+        'FX022 keeps the cursor on the commented line');
+      assert.ok((byId.get('FX023-effect-line-toggle')?.steps.join(' ') ?? '')
+        .includes('Move the cursor onto the'),
+        'FX023 toggles from the active effect line');
     },
   },
   {
@@ -132,7 +150,8 @@ export default [
       assert.deepEqual(selectCases({ only: 'FX010' }).map((item) => item.id), ['FX010-picker-tab']);
       assert.deepEqual(selectCases({ tier: 'T2' }).map((item) => item.id),
         ['FX010-picker-tab', 'FX011-slider-live', 'FX012-hand-edit-toggle',
-          'FX013-generic-toggle']);
+          'FX013-generic-toggle', 'FX014-mouse-drag-dot',
+          'FX015-shared-line-names']);
       assert.deepEqual(selectCases({ tier: 'STRESS' }).map((item) => item.id),
         ['FX030-swap-and-play']);
       assert.deepEqual(selectCases({ resume: true }, new Set(['FX001-command-static']))

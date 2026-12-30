@@ -170,7 +170,7 @@ local defaults = {
     enable = false,
     inline = { image_backend = 'vim.ui.img' },
     image = { fps = 12, max_frame_bytes = 1048576 },
-    slider = { enable = true, mouse = false },
+    slider = { enable = true, mouse = true },
     -- Readability aids for opt-in full-window background visuals (ADR-0080).
     background = { scrim = true, high_contrast = true },
     -- Editor decoration for the currently sounding mini-notation token.
@@ -179,7 +179,8 @@ local defaults = {
       highlight = 'StrdlVisualSource',
       max_entries = 256,
       fps = 30,
-      -- Announce arrange() section changes: 'both', 'virt_text', 'notify' or 'off'.
+      -- Announce arrange() sections: 'both', 'float', 'notify' or 'off'.
+      -- Legacy 'virt_text' is accepted as an alias for 'float' (ADR-0088).
       arrange_announce = 'both',
     },
   },
@@ -202,6 +203,15 @@ local defaults = {
     sidebar = {
       enable = true, auto_open = true, width = 54, follow_cursor = true,
       default_section = 'reference', icons = true, relative_numbers = true,
+    },
+  },
+
+  -- Opt-in global mixer over upstream Strudel buses (ADR-0094).
+  effects = {
+    mixer = {
+      enable = false,
+      preset = 'studio',
+      file = '.strdl/mixer.json',
     },
   },
 
@@ -688,6 +698,20 @@ local function validate(cfg)
   if not one_of(cfg.lsp.folding, { 'treesitter', 'lsp' }) then
     last_errors[#last_errors + 1] = 'lsp.folding must be treesitter or lsp'
   end
+  if type(cfg.effects) ~= 'table' or type(cfg.effects.mixer) ~= 'table' then
+    last_errors[#last_errors + 1] = 'effects.mixer must be a table'
+  else
+    local mixer = cfg.effects.mixer
+    if type(mixer.enable) ~= 'boolean' then
+      last_errors[#last_errors + 1] = 'effects.mixer.enable must be a boolean'
+    end
+    if type(mixer.preset) ~= 'string' or mixer.preset == '' then
+      last_errors[#last_errors + 1] = 'effects.mixer.preset must be a non-empty string'
+    end
+    if type(mixer.file) ~= 'string' or mixer.file == '' then
+      last_errors[#last_errors + 1] = 'effects.mixer.file must be a non-empty string'
+    end
+  end
   if type(cfg.editor.enable) ~= 'boolean' then
     last_errors[#last_errors + 1] = 'editor.enable must be a boolean'
   end
@@ -1052,6 +1076,11 @@ local function validate(cfg)
     end
     if not positive_number(cfg.visual.source_highlight.fps) then
       last_errors[#last_errors + 1] = 'visual.source_highlight.fps must be positive'
+    end
+    if not one_of(cfg.visual.source_highlight.arrange_announce,
+      { 'both', 'float', 'notify', 'off', 'virt_text' }) then
+      last_errors[#last_errors + 1] =
+        'visual.source_highlight.arrange_announce must be both, float, notify, off or virt_text'
     end
   end
 

@@ -883,9 +883,18 @@ test.run('arrange announcements avoid loop, seek and rapid-change spam', functio
   local bufnr = scratch(lines)
   local calls = {}
   local decorations, map = harness(bufnr, calls, {})
+  local hud = { updates = {}, closes = 0 }
+  hud.update = function(target, info)
+    hud.updates[#hud.updates + 1] = { bufnr = target, info = info }
+    return true
+  end
+  hud.close = function()
+    hud.closes = hud.closes + 1
+  end
   local clock = 0
   highlight.setup({ enable = true, decorations = decorations, source_map = map,
-    arrange_announce = 'both', now = function() return clock end })
+    section_float = hud, arrange_announce = 'both',
+    now = function() return clock end })
   local function at(cycle, delta)
     clock = clock + (delta or 600)
     highlight.ingest({ events = {}, time = cycle, phase = 0, playing = true })
@@ -895,9 +904,15 @@ test.run('arrange announcements avoid loop, seek and rapid-change spam', functio
     'buffer variable exposes the active section')
   test.eq(#notices, 0, 'first observed section is not announced')
   local arrange_entry = calls[#calls].entries[1]
-  test.eq(arrange_entry.virt_text[1][1], ' ◀ intro',
-    'default mode adds an end-of-line virtual-text cue')
-  test.eq(arrange_entry.virt_text_pos, 'eol', 'virtual text does not shift source columns')
+  test.eq(arrange_entry.virt_text, nil,
+    'arrange cue uses extmarks only, without end-of-line virtual text')
+  test.eq(arrange_entry.virt_text_pos, nil,
+    'no virtual-text position is attached to the arrange extmark')
+  test.eq(#hud.updates, 1, 'default mode updates the section HUD')
+  test.eq(hud.updates[1].bufnr, bufnr, 'HUD follows the active code buffer')
+  test.eq(hud.updates[1].info.name, 'intro', 'HUD displays the active section')
+  test.eq(hud.updates[1].info.cycle_in_section, 1,
+    'HUD reports the first cycle of intro')
 
   at(4)
   test.eq(#notices, 1, 'forward intro to verse emits one notice')
@@ -921,9 +936,13 @@ test.run('arrange announcements avoid loop, seek and rapid-change spam', functio
   at(4)
   test.eq(#notices, 4, 'forward change after the cooldown announces again')
 
+  local updates_before_off = #hud.updates
   highlight.setup({ enable = true, decorations = decorations, source_map = map,
-    arrange_announce = 'off', now = function() return clock end })
+    section_float = hud, arrange_announce = 'off',
+    now = function() return clock end })
   at(4)
+  test.eq(#hud.updates, updates_before_off, 'off mode omits HUD updates')
+  test.ok(hud.closes > 0, 'off mode closes the HUD')
   test.eq(calls[#calls].entries[1].virt_text, nil,
     'off mode omits virtual text')
   test.eq(#notices, 4, 'off mode omits notices')

@@ -1,0 +1,92 @@
+# Global mixer walk (manual)
+
+**Status:** Opt-in operator procedure for `:StrdlMixer` and `<leader>sP`. It is
+**not** a gate: `tests/run.sh`, `make check`, `make verify` and CI never open
+Neovim or play audio. Deterministic catalog checks live in
+[`tests/helper/mixer-wizard.test.mjs`](../tests/helper/mixer-wizard.test.mjs),
+and `make real-mixer` verifies bus shapes and generated presets in the pinned
+headless engine. Human verdicts are recorded locally by the person running the
+walk.
+
+## 1. Purpose
+
+`:StrdlMixer [preset|off|toggle] [static|sliders]` applies an opt-in global
+mixer preset declaring named effect buses and independent per-instrument send
+levels, using the pinned Strudel `bus`, `busgain`, `dry` and `s("bus")`
+controls (ADR-0094, ADR-0095). `toggle` and `off` remember the active preset,
+variant and live bus slider values; no preset name refreshes an active block
+or restores that memory. Arrange entries route through generated mix stacks,
+and each send stem carries an effect-name virtual-text label. This walk
+covers generated bus code, dry compensation, preset swap, off/undo, bounded
+project JSON presets and shared bus playback.
+
+## 2. Tiers
+
+| Tier | Name | Cases | What it adds |
+| --- | --- | --- | --- |
+| T1 | apply and inspect | 2 | studio block, dry stems and send levels |
+| T2 | swap and extend | 3 | preset swap, off/undo, project JSON preset |
+| STRESS | play shared buses | 1 | audible shared sends across sections |
+
+Total: **6 cases**. Complexity increases strictly across the catalog; do not
+skip ahead: send geometry is easier to judge once the static block is solid.
+
+## 3. Prerequisites (one-time, explicit)
+
+1. Neovim 0.11+, audio output available, and a local Chromium discoverable by
+   `scripts/chromium-env.sh` (or `CHROMIUM_PATH` set).
+2. Helper dependencies and vendored Strudel assets already installed. Run
+   `make install-runtime` only with explicit approval; it may use the network.
+3. The controlled session grants audio consent by default; `:StrdlEval buffer`
+   starts a set. With `--no-launch`, grant consent with `:StrdlEnableAudio`.
+
+## 4. Procedure
+
+```sh
+make mixer-wizard
+make mixer-wizard ARGS="--only MX001 --run"
+make mixer-wizard ARGS="--tier T2"
+make mixer-wizard ARGS="--resume"
+node scripts/mixer-wizard.mjs --list
+```
+
+Each case writes a temporary `.strudel` fixture containing the numbered steps,
+the expected check and a repeatable `--only` command. Case details print before
+Neovim opens and again after it closes, because an alternate screen can erase
+the first print.
+
+In the controlled session:
+
+- `:StrdlMixer [preset|off|toggle] [static|sliders]` or `<leader>sP` applies,
+  refreshes, toggles, swaps or removes one marker-delimited mixer block;
+- `<Tab>` completion lists built-in presets (`dry`, `studio`, `warm`), `off`
+  and `toggle`, then `static` or `sliders` for the bus-chain variant;
+- `:StrdlEval buffer`, `:StrdlHush` and `u` evaluate, stop and undo;
+- `:q` returns to the wizard so you can record a verdict.
+
+## 5. Response protocol
+
+- `[p]ass` — the check passed as written.
+- `[f]ail` — wrong bus id, doubled dry level, stale block or eval error; a
+  short reason is requested.
+- `[s]kip` — an environment limit such as missing audio output.
+- `[n]ote` — free-form context that does not change the verdict.
+- `[r]elaunch` — reopen the current case buffer and try again.
+- `[q]uit` — stop early; verdicts already recorded remain saved.
+
+## 6. Result contract
+
+Each response appends one JSON line to
+`tests/fixtures/mixer-wizard/results/<timestamp>.jsonl` (or `--results`)
+carrying `version` (`strdl/mixer-wizard/1`), ISO-8601 `at`, `case_id`,
+`title`, `tier`, `status`, and optional `note`.
+
+## 7. Triage
+
+- **Wrong bus or doubled dry** — inspect `build_block` and `dry` compensation
+  in `lua/strdl/mixer.lua`; pinned bus ids are numeric.
+- **Invalid project preset** — check `M.validate_preset` and the 64 KiB / 16
+  preset caps; chains must resolve through `strdl.effects`.
+- **Scaffold rejected** — check `valid_mixer_block` in `lua/strdl/scaffold.lua`.
+- **Audio or eval error** — record the chain and bus count; `make real-mixer`
+  checks the same shapes in headless Chromium.

@@ -104,7 +104,7 @@ test.run('surface command indexes cover every registered command', function()
     end
   end
   table.sort(names)
-  test.eq(#names, 56, 'all 56 registered commands exist')
+  test.eq(#names, 57, 'all 57 registered commands exist')
   test.ok(read('lua/strdl/commands.lua'):find("local SCOPES = .*'mini'", 1, false) ~= nil,
     'command scope completion includes mini')
 
@@ -220,6 +220,26 @@ test.run('release status owner and historical plan separation stay consistent', 
   local index = read('docs/README.md')
   test.ok(index:find('archive/plans/', 1, true) ~= nil,
     'docs/README.md indexes the historical plans directory')
+end)
+
+--- Public module re-exports every API function proxied by user commands.
+---
+--- `commands.setup` receives the `strdl` module table, so a proxied API name
+--- missing from `init.lua`'s `api_names` fails only when the command runs.
+test.run('public module re-exports every API proxied by commands', function()
+  local strdl = require('strdl')
+  local source = read('lua/strdl/commands.lua')
+  local seen = {}
+  for name in source:gmatch('[^.%w]api%.([%a_][%w_]*)') do
+    if not seen[name] then
+      seen[name] = true
+      test.ok(strdl[name] ~= nil,
+        'strdl exposes ' .. name .. ' proxied by commands.lua')
+    end
+  end
+  test.ok(seen.mixer, 'commands.lua proxies mixer')
+  test.eq(type(strdl.mixer), 'function', 'strdl.mixer is callable')
+  test.eq(type(strdl.preview), 'function', 'strdl.preview is callable')
 end)
 
 test.finish()

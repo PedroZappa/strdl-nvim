@@ -50,8 +50,9 @@ changes are in [`CHANGELOG.md`](CHANGELOG.md).
 - **Live sliders** — `slider(value, min, max, step)` renders an inline
   virtual-text bar in your buffer without mutating it; `<Left>`/`<Right>` on the
   slider line push live values to the hidden engine so a playing set responds
-  without re-evaluation (ADR-0070). `:StrdlSlider` toggles the controls; opt-in
-  `visual.slider.mouse = true` enables dragging.
+  without re-evaluation (ADR-0070). `:StrdlSlider` toggles the controls; mouse
+  dragging is enabled by default and can be disabled with
+  `visual.slider.mouse = false` (ADR-0088).
 - **Completion and readability** — built-in identifier completion, widget
   option-key suggestions inside `{ ... }`, and opt-in `visual.background` scrim
   and high-contrast profile for full-window backgrounds (ADR-0079, ADR-0080).
@@ -184,7 +185,7 @@ exhaustive reference.
 
 ## Command summary
 
-All 56 `:Strdl*` commands are thin wrappers over the Lua API; see the
+All 57 `:Strdl*` commands are thin wrappers over the Lua API; see the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api) and
 [`:help strdl-commands`](doc/strdl.txt) for the full tables.
 
@@ -201,6 +202,7 @@ All 56 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place |
 | `:StrdlScaffoldSection [cycle]` | Report the live `arrange` section, or for an explicit cycle |
 | `:StrdlEffect [chain] [static\|sliders]` | Apply/toggle a vetted effect chain on the instrument under the cursor |
+| `:StrdlMixer [preset\|off\|toggle] [static\|sliders]` | Apply, refresh, toggle, swap or remove an opt-in global mixer of shared effect buses |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `buffer` (default), `node`, `line`, `selection`, or `mini` |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo / mute |

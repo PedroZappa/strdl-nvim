@@ -19,12 +19,12 @@ arbitrary patterns, and audible results after evaluation.
 
 | Tier | Name | Cases | What it adds |
 | --- | --- | --- | --- |
-| T1 | apply and toggle | 4 | static apply, comment-off, toggle/undo, clear, stack lead extraction |
-| T2 | picker and sliders | 4 | `<Tab>` preview, live slider adjustment, hand-edit toggle, generic toggle |
-| T3 | resolution | 3 | layer `*Notes` consts, arbitrary patterns, comment-then-reapply |
+| T1 | apply and toggle | 5 | static apply, comment-off, toggle/undo, clear, stack lead, dimmed comment tag |
+| T2 | picker and sliders | 6 | `<Tab>` formatted preview, keyboard/mouse slider drag, named shared bars, hand-edit toggle, generic toggle |
+| T3 | resolution | 4 | layer `*Notes` consts, arbitrary patterns, commented-line reapply, active-line toggle |
 | STRESS | swap and play | 1 | swapping one slot then evaluating the whole set |
 
-Total: **12 cases**. Complexity increases strictly across the catalog; the
+Total: **16 cases**. Complexity increases strictly across the catalog; the
 deterministic test asserts tier order, step order and complexity. Do not skip
 ahead: slider behavior is easier to judge once static apply is solid.
 
@@ -55,9 +55,12 @@ the first print.
 In the controlled session:
 
 - `:StrdlEffect [chain] [static|sliders]` or `<leader>sp` applies an effect;
-- `<Tab>` in the picker toggles static/slider variants with a live preview;
+- `<Tab>` in the picker toggles static/slider variants with a live formatted
+  preview (target, one chained call per line, slider value/range/step table);
 - `<Left>`/`<Right>` (or `<C-Left>`/`<C-Right>`) on a slider line adjusts the
-  parameter live without re-evaluation;
+  parameter live without re-evaluation; left-mouse dragging is enabled by
+  default and aligned with the rendered `●` dot, and shared lines prefix each
+  bar with its effect method;
 - `:StrdlEval buffer`, `:StrdlHush` and `u` evaluate, stop and undo;
 - `:q` returns to the wizard so you can record the verdict.
 
@@ -82,8 +85,10 @@ carrying `version` (`strdl/effects-wizard/1`), ISO-8601 `at`, `case_id`,
 
 - **Wrong line edited** — record the cursor position and the line changed;
   resolution logic lives in `lua/strdl/effects_apply.lua`.
-- **Tag or slider missing** — check `set_tag` and the `strdl.slider` refresh
-  on `TextChanged`; the chain must contain `slider(...)` for slider variants.
+- **Tag or slider missing** — check `refresh_tags` / `set_tag` and the
+  `strdl.slider` refresh on `TextChanged`; the chain must contain `slider(...)`
+  for slider variants. A commented effect line keeps its tag with the dimmed
+  `StrdlEffectInactive` background (ADR-0092).
 - **Toggle after hand edit fails** — check the content-keyed slot map in
   `effects_apply.lua`.
 - **Strudel control fails** — record the chain name and variant;

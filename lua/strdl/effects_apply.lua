@@ -24,14 +24,22 @@ M.NS = 'strdl_effect'
 --- Highlight group used for active-effect tags (user-overridable).
 ---@type string
 M.HIGHLIGHT = 'StrdlVisualArrange'
+--- Highlight group used for commented-out effect tags (user-overridable).
+---@type string
+M.COMMENT_HIGHLIGHT = 'StrdlEffectInactive'
 --- Maximum length of a single code expression.
 ---@type integer
 local MAX_EXPRESSION = 4096
+local AUGROUP = 'strdl_effects_apply'
+local COMMENT_BG = '#2f3540'
+local COMMENT_FG = '#8d97a6'
 
 local ns = vim.api.nvim_create_namespace(M.NS)
+local augroup = nil
 local SECTIONS = { intro = true, verse = true, chorus = true, outro = true }
 
 local slots
+local slot_key
 
 --- Build an explicit refusal error table.
 ---@param code string Machine-readable reason.
@@ -138,6 +146,35 @@ local function resolve_target(bufnr, row)
       or ('const ' .. var .. ' = ' .. expression)
     return { kind = 'let', row = cursor, var = var, base = expression,
       original = original, generic = is_let and var:match('^fx_') ~= nil }
+  end
+
+  -- Cursor on an effect reassignment line (active or commented out): resolve
+  -- the underlying instrument so re-applying toggles or swaps instead of
+  -- stacking an effect onto the chain itself.
+  local commented_effect = line:match('^%s*//%s*(.+)$')
+    or line:match('^%s*%-%-%s*(.+)$')
+    or line:match('^%s*/%*%s*(.-)%s*%*/%s*$')
+  local effect_body = vim.trim(commented_effect or line)
+  local effect_var, effect_assigned = effect_body:match('^([%w_]+) = ([%w_]+)')
+  if effect_var and effect_var == effect_assigned then
+    local prefix = effect_var .. ' = ' .. effect_var
+    local suffix = effect_body:sub(#prefix + 1)
+    local effect_name = effects.effect_of(suffix)
+    if not effect_name then
+      local normalized = slot_key(suffix)
+      for key, value in pairs(slots(bufnr)) do
+        if key ~= '' and normalized:sub(1, #key) == key then
+          effect_name = value.name
+          break
+        end
+      end
+    end
+    if effect_name then
+      local target_row = declaration_row(lines, effect_var)
+      if target_row then
+        return target_from_row(lines, target_row, cursor)
+      end
+    end
   end
   if line:match('^%s*%-%-') or line:match('^%s*//') then
     return nil
@@ -246,7 +283,7 @@ end
 ---@param expression string Base expression before any effect suffix.
 ---@return string Whitespace-stripped key.
 ---@private
-local function slot_key(expression)
+function slot_key(expression)
   return (tostring(expression or ''):gsub('%s+', ''))
 end
 
@@ -260,8 +297,10 @@ local function active_effect(bufnr, target)
   local prefix = target.var .. ' = ' .. target.var
   local map = slots(bufnr)
   for index, line in ipairs(lines) do
-    local commented = line:match('^// (.+)$')
-    local body = commented or line
+    local commented = line:match('^%s*//%s*(.+)$')
+      or line:match('^%s*%-%-%s*(.+)$')
+      or line:match('^%s*/%*%s*(.-)%s*%*/%s*$')
+    local body = commented and vim.trim(commented) or line
     if body:sub(1, #prefix) == prefix then
       local suffix = body:sub(#prefix + 1)
       local name, variant = effects.effect_of(suffix)
@@ -297,22 +336,79 @@ function M.clear_tags(bufnr)
   return true
 end
 
---- Place the active-effect tag on one row.
+--- Define the dimmed highlight group for commented-out effect tags.
+---
+--- Uses `default = true` so a user's own `StrdlEffectInactive` wins.
+---@return nil Nothing; sets the global highlight group when absent.
+---@private
+local function ensure_highlights()
+  pcall(vim.api.nvim_set_hl, 0, M.COMMENT_HIGHLIGHT, {
+    bg = COMMENT_BG, fg = COMMENT_FG, default = true,
+  })
+end
+
+--- Place the effect tag on one row.
 ---@param bufnr bufnr Target buffer.
 ---@param row number Zero-based row.
 ---@param name string|nil Active chain name.
 ---@param variant string|nil Active variant.
+---@param commented boolean|nil True when the line starts with `//`.
 ---@return nil Nothing; updates extmarks only.
 ---@private
-local function set_tag(bufnr, row, name, variant)
+local function set_tag(bufnr, row, name, variant, commented)
   local tag = effects.tag(name, variant)
   if tag then
+    ensure_highlights()
+    local group = commented and M.COMMENT_HIGHLIGHT or M.HIGHLIGHT
     pcall(vim.api.nvim_buf_set_extmark, bufnr, ns, row, 0, {
-      virt_text = { { tag, M.HIGHLIGHT } },
+      virt_text = { { tag, group } },
       virt_text_pos = 'eol',
       priority = 200,
     })
   end
+end
+
+--- Refresh effect tags from the current buffer text.
+---
+--- Replaces namespace extmarks so a commented-out effect line switches to the
+--- dimmed `M.COMMENT_HIGHLIGHT` background while active lines keep
+--- `M.HIGHLIGHT`. Never mutates buffer text.
+---@param bufnr bufnr Target buffer.
+---@return number Number of tagged effect rows.
+function M.refresh_tags(bufnr)
+  if type(bufnr) ~= 'number' or not vim.api.nvim_buf_is_valid(bufnr) then
+    return 0
+  end
+  M.clear_tags(bufnr)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local map = slots(bufnr)
+  local count = 0
+  for index, line in ipairs(lines) do
+    local commented = line:match('^%s*//%s*(.+)$')
+      or line:match('^%s*%-%-%s*(.+)$')
+      or line:match('^%s*/%*%s*(.-)%s*%*/%s*$')
+    local body = commented and vim.trim(commented) or line
+    local var, assigned = body:match('^([%w_]+) = ([%w_]+)')
+    if var and var == assigned then
+      local prefix = var .. ' = ' .. var
+      local suffix = body:sub(#prefix + 1)
+      local name, variant = effects.effect_of(suffix)
+      if not name then
+        local normalized = slot_key(suffix)
+        for key, value in pairs(map) do
+          if key ~= '' and normalized:sub(1, #key) == key then
+            name, variant = value.name, value.variant
+            break
+          end
+        end
+      end
+      if name then
+        set_tag(bufnr, index - 1, name, variant, commented ~= nil)
+        count = count + 1
+      end
+    end
+  end
+  return count
 end
 
 --- Apply, toggle or clear an effect chain at the cursor's instrument.
@@ -327,7 +423,12 @@ function M.apply(bufnr, name, use_sliders, row)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
   local target = resolve_target(bufnr, row)
   if not target then
-    local err = fail('no_instrument', 'no instrument expression under the cursor')
+    local win = vim.fn.win_findbuf(bufnr)[1]
+    local err_row = type(row) == 'number' and row
+      or (win and vim.api.nvim_win_get_cursor(win)[1] - 1 or 0)
+    local line = vim.api.nvim_buf_get_lines(bufnr, err_row, err_row + 1, false)[1] or ''
+    local err = fail('no_instrument', 'no instrument expression under the cursor'
+      .. ': ' .. (line:gsub('%s+', ' '):sub(1, 80)))
     report(err)
     return nil, err
   end
@@ -431,9 +532,7 @@ function M.apply(bufnr, name, use_sliders, row)
       break
     end
   end
-  if applying then
-    set_tag(bufnr, tag_row, next_name, next_variant)
-  end
+  M.refresh_tags(bufnr)
   return {
     bufnr = bufnr, row = tag_row, name = next_name, variant = next_variant,
     applied = applying, line = applying and block[tag_row - start_row + 1]
@@ -441,7 +540,11 @@ function M.apply(bufnr, name, use_sliders, row)
   }, nil
 end
 
---- Preview the added effect line without mutating the buffer.
+--- Preview the added effect chain without mutating the buffer.
+---
+--- Formats the picker preview as a labelled header, the resulting assignment,
+--- one indented chained call per line, and a compact slider parameter table
+--- for slider variants so bounds and steps are easy to read (ADR-0089).
 ---@param bufnr bufnr Target buffer.
 ---@param name string|nil Chain name or `'clear'`.
 ---@param use_sliders boolean|nil Prefer the slider variant.
@@ -457,15 +560,87 @@ function M.preview(bufnr, name, use_sliders, row)
     return { 'Unknown effect: ' .. tostring(name) }
   end
   local active = active_effect(bufnr, target)
+  local entry = name and effects.get(name) or nil
+  local variant = (use_sliders and entry and entry.slider_chain)
+    and 'sliders' or 'static'
   if suffix then
-    local variant = (use_sliders and effects.get(name).slider_chain)
-      and 'sliders' or 'static'
     if active and active.name == name and active.variant == variant then
-      return { 'Toggle off: ' .. target.var .. ' (remove effect line)' }
+      return {
+        ' ' .. name .. ' (active)  toggle off',
+        ' target: ' .. target.var .. '    variant: ' .. variant,
+        ' ' .. target.var .. ' = ' .. target.var,
+        ' remove the effect line below this binding',
+      }
     end
-    return { target.var .. ' = ' .. target.var .. suffix }
+    local lines = {
+      ' ' .. name .. (variant == 'sliders' and '*' or '')
+        .. '  ' .. tostring(entry.title),
+      ' target: ' .. target.var .. '    variant: ' .. variant,
+      ' result:',
+      ' ' .. target.var .. ' = ' .. target.var,
+    }
+    for _, line in ipairs(effects.format_chain(suffix)) do
+      lines[#lines + 1] = line
+    end
+    if variant == 'sliders' then
+      lines[#lines + 1] = ' sliders (value   min..max   step):'
+      for _, call in ipairs(effects.calls(suffix)) do
+        if call.slider then
+          local slider = call.slider
+          lines[#lines + 1] = string.format('   %-14s %-6s %s..%s   %s',
+            call.method, tostring(slider.value), tostring(slider.min),
+            tostring(slider.max), tostring(slider.step))
+        end
+      end
+    end
+    return lines
   end
-  return { 'Remove effect line for ' .. target.var }
+  return {
+    ' clear  remove the active effect line',
+    ' target: ' .. target.var,
+    ' ' .. target.var .. ' = ' .. target.var,
+  }
+end
+
+--- Install effect-tag autocmds and the default inactive highlight group.
+---
+--- Refreshes tags on buffer edits so commenting or uncommenting an effect line
+--- immediately changes the virtual-text background. Idempotent.
+---@return nil Nothing; defines highlights and registers autocmds.
+---@note Side effect: creates the `strdl_effects_apply` augroup.
+function M.setup()
+  ensure_highlights()
+  if augroup then
+    pcall(vim.api.nvim_del_augroup_by_id, augroup)
+  end
+  augroup = vim.api.nvim_create_augroup(AUGROUP, { clear = true })
+  vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'BufEnter' }, {
+    group = augroup,
+    callback = function(args)
+      if vim.bo[args.buf].filetype == 'strudel' then
+        M.refresh_tags(args.buf)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd({ 'BufWipeout', 'BufDelete' }, {
+    group = augroup,
+    callback = function(args)
+      M.clear_tags(args.buf)
+    end,
+  })
+end
+
+--- Tear down effect-tag autocmds and clear tags from loaded buffers.
+---@return nil Nothing; removes autocmds and extmarks.
+---@note Side effect: deletes the augroup and clears namespace extmarks.
+function M.shutdown()
+  if augroup then
+    pcall(vim.api.nvim_del_augroup_by_id, augroup)
+    augroup = nil
+  end
+  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+    M.clear_tags(bufnr)
+  end
 end
 
 return M

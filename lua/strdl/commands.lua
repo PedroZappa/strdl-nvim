@@ -498,6 +498,52 @@ function M.setup(api)
     end,
   })
 
+  --- Apply, refresh, toggle, swap or remove a global mixer preset (ADR-0094).
+  ---@note Proxies `api.mixer` / `api.mixer_toggle`; no name refreshes or restores.
+  define('StrdlMixer', function(args)
+    local parts = vim.split(args.args, '%s+', { trimempty = true })
+    local name = parts[1]
+    local variant = parts[2]
+    if variant ~= nil and variant ~= 'static' and variant ~= 'sliders' then
+      notify_error({ message = 'mixer variant must be static or sliders' })
+      return
+    end
+    local result, err
+    if name == 'toggle' then
+      result, err = api.mixer_toggle(variant)
+    else
+      result, err = api.mixer(name, variant)
+    end
+    if err then
+      notify_error(err)
+      return
+    end
+    local message = result.applied
+      and ('strdl.nvim mixer: ' .. tostring(result.name) .. ' ('
+        .. result.buses .. ' buses, ' .. result.sends .. ' sends'
+        .. (variant == 'sliders' and ', sliders' or '') .. ')')
+      or 'strdl.nvim mixer: removed (setting remembered)'
+    require('strdl.notify').safe(message, vim.log.levels.INFO,
+      { title = 'strdl.nvim' })
+  end, {
+    nargs = '*',
+    desc = 'Apply, refresh, toggle, swap or remove a global mixer preset',
+    complete = function(arg_lead, cmd_line, _cursor_pos)
+      local parts = vim.split(cmd_line, '%s+', { trimempty = true })
+      local options = {}
+      if #parts <= 2 then
+        options = require('strdl.mixer').names()
+        options[#options + 1] = 'off'
+        options[#options + 1] = 'toggle'
+      else
+        options = { 'static', 'sliders' }
+      end
+      return vim.tbl_filter(function(item)
+        return item:sub(1, #arg_lead) == arg_lead
+      end, options)
+    end,
+  })
+
   --- Show which arrange section owns a given global cycle.
   ---@note Proxies `api.scaffold_section(args)`.
   define('StrdlScaffoldSection', function(args)

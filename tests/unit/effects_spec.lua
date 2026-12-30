@@ -217,9 +217,18 @@ test.run('effect applies to arbitrary Strudel pattern lines and previews safely'
   })
   local row = row_of(bufnr, '$: n(')
   local preview = apply.preview(bufnr, 'space', true, row)
-  test.eq(#preview, 1, 'preview returns one resulting line')
-  test.ok(preview[1]:match('^fx_1 = fx_1%.room%(slider%(') ~= nil,
-    'preview shows the slider variant on its own line before writing')
+  test.ok(preview[1]:find('space*', 1, true) ~= nil,
+    'preview names the slider variant')
+  test.ok(preview[2]:find('target: fx_1', 1, true) ~= nil,
+    'preview names the resolved binding')
+  test.ok(vim.tbl_contains(preview, ' fx_1 = fx_1'),
+    'preview shows the assignment header')
+  test.ok(vim.tbl_contains(preview, '  .room(slider(0.8, 0, 1, 0.05))'),
+    'preview formats one chained call per line')
+  local slider_rows = table.concat(preview, '\n')
+  test.ok(slider_rows:find('roomsize', 1, true) ~= nil
+    and slider_rows:find('1..10', 1, true) ~= nil,
+    'preview lists slider bounds and steps for parsing')
   test.eq(vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1],
     '$: n("<0 2 4>").scale("c:major").s("triangle")',
     'preview does not mutate the buffer')
@@ -243,6 +252,32 @@ test.run('commenting an effect line turns effects off cleanly', function()
   test.ok(vim.tbl_contains(current, 'let intro = n(introNotes).scale(SCALE).sound(introVoice)'),
     'binding becomes a let declaration')
   test.ok(vim.tbl_contains(current, result.line), 'chain has its own line')
+  local tag_ns = vim.api.nvim_create_namespace(apply.NS)
+  local function tag_at(row)
+    local marks = vim.api.nvim_buf_get_extmarks(bufnr, tag_ns,
+      { row, 0 }, { row, 0 }, { details = true })
+    return marks[1] and marks[1][4] or nil
+  end
+  local active_tag = tag_at(result.row)
+  test.ok(active_tag ~= nil, 'active effect line has a tag extmark')
+  test.eq(active_tag.virt_text[1][2], 'StrdlVisualArrange',
+    'active effect tag uses the active highlight group')
+  vim.api.nvim_buf_set_lines(bufnr, result.row, result.row + 1, false,
+    { '// ' .. result.line })
+  test.eq(apply.refresh_tags(bufnr), 1, 'commented line is retagged')
+  local inactive_tag = tag_at(result.row)
+  test.ok(inactive_tag ~= nil, 'commented effect line keeps its tag extmark')
+  test.eq(inactive_tag.virt_text[1][1], active_tag.virt_text[1][1],
+    'commenting keeps the tag text')
+  test.eq(inactive_tag.virt_text[1][2], 'StrdlEffectInactive',
+    'commented effect tag switches to the dimmed highlight group')
+  local inactive_hl = vim.api.nvim_get_hl(0, { name = 'StrdlEffectInactive' })
+  test.ok(inactive_hl.bg ~= nil, 'inactive tag highlight defines a background')
+  vim.api.nvim_buf_set_lines(bufnr, result.row, result.row + 1, false,
+    { result.line })
+  test.eq(apply.refresh_tags(bufnr), 1, 'uncommented line is retagged')
+  test.eq(tag_at(result.row).virt_text[1][2], 'StrdlVisualArrange',
+    'uncommenting restores the active highlight group')
   vim.api.nvim_buf_set_lines(bufnr, result.row, result.row + 1, false,
     { '// ' .. result.line })
   local commented = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
@@ -308,6 +343,134 @@ test.run('separate-line edge cases restore cleanly', function()
     'commented warm line is replaced by the active acid line')
   test.eq(scaffold.validate(vim.api.nvim_buf_get_lines(plain, 0, -1, false)), true,
     'comment-then-reapply keeps the scaffold valid with one active effect')
+end)
+
+--- Cursor on an active or commented effect line still resolves its instrument.
+test.run('effect line cursor toggles off and comment-reapplies cleanly', function()
+  local lines = scaffold.lines()
+  local probe = scratch(lines)
+  local voice_row = row_of(probe, 'const introVoice =') + 1
+  vim.api.nvim_buf_delete(probe, { force = true })
+  -- FX002: leave the cursor on the applied effect row, then re-apply the chain.
+  local toggle_buf = scratch(lines)
+  vim.api.nvim_set_current_buf(toggle_buf)
+  vim.api.nvim_win_set_cursor(0, { voice_row, 0 })
+  local first, first_err = apply.apply(toggle_buf, 'warm', false)
+  test.eq(first_err, nil, 'initial warm apply succeeds')
+  local toggle_lines = vim.api.nvim_buf_get_lines(toggle_buf, 0, -1, false)
+  local effect_row
+  for index, line in ipairs(toggle_lines) do
+    if line:match('^intro = intro%.') then
+      effect_row = index
+      break
+    end
+  end
+  test.ok(effect_row ~= nil, 'warm effect landed on its own line')
+  vim.api.nvim_win_set_cursor(0, { effect_row, 0 })
+  local second, second_err = apply.apply(toggle_buf, 'warm', false)
+  test.eq(second_err, nil, 're-applying from the effect row succeeds')
+  test.eq(second.applied, false, 'same chain toggles off from its own line')
+  local after_toggle = vim.api.nvim_buf_get_lines(toggle_buf, 0, -1, false)
+  test.eq(#after_toggle, #lines, 'toggle-off restores the original line count')
+  test.ok(vim.tbl_contains(after_toggle,
+    'const intro = n(introNotes).scale(SCALE).sound(introVoice)'),
+    'underlying binding is restored to const')
+  test.eq(vim.tbl_contains(after_toggle, first.line), false,
+    'effect line is removed without creating a second variable')
+  test.eq(#vim.api.nvim_buf_get_extmarks(toggle_buf,
+    vim.api.nvim_create_namespace(apply.NS), 0, -1, {}), 0,
+    'no residual tag extmark')
+
+  -- FX022: comment the effect row, leave the cursor there, then apply acid.
+  local swap_buf = scratch(lines)
+  vim.api.nvim_set_current_buf(swap_buf)
+  vim.api.nvim_win_set_cursor(0, { voice_row, 0 })
+  local _, swap_first_err = apply.apply(swap_buf, 'warm', false)
+  test.eq(swap_first_err, nil, 'warm apply succeeds before comment')
+  local swap_lines = vim.api.nvim_buf_get_lines(swap_buf, 0, -1, false)
+  for index, line in ipairs(swap_lines) do
+    if line:match('^intro = intro%.') then
+      vim.api.nvim_buf_set_lines(swap_buf, index - 1, index, false,
+        { '// ' .. line })
+      vim.api.nvim_win_set_cursor(0, { index, 0 })
+      break
+    end
+  end
+  local swapped, swap_err = apply.apply(swap_buf, 'acid', false)
+  test.eq(swap_err, nil, 'applying from a commented effect row succeeds')
+  test.eq(swapped.applied, true, 'new chain is applied')
+  local after_swap = vim.api.nvim_buf_get_lines(swap_buf, 0, -1, false)
+  test.eq(#after_swap, #lines + 1, 'only one effect line remains')
+  test.ok(vim.tbl_contains(after_swap, 'intro = intro.lpf(600).lpq(8).drive(3)'),
+    'commented line is replaced by the active acid chain')
+  test.eq(vim.tbl_contains(after_swap, '// intro = intro.lpf(1200).gain(0.85)'),
+    false, 'commented warm line is gone')
+
+  for _, comment_prefix in ipairs({ '//  ', '-- ', '  // ' }) do
+    local variant_buf = scratch(lines)
+    vim.api.nvim_set_current_buf(variant_buf)
+    vim.api.nvim_win_set_cursor(0, { voice_row, 0 })
+    local _, first_err = apply.apply(variant_buf, 'warm', false)
+    test.eq(first_err, nil, 'warm apply succeeds for ' .. comment_prefix)
+    local variant_lines = vim.api.nvim_buf_get_lines(variant_buf, 0, -1, false)
+    for index, line in ipairs(variant_lines) do
+      if line:match('^intro = intro%.') then
+        vim.api.nvim_buf_set_lines(variant_buf, index - 1, index, false,
+          { comment_prefix .. line })
+        vim.api.nvim_win_set_cursor(0, { index, 0 })
+        break
+      end
+    end
+    local _, comment_err = apply.apply(variant_buf, 'acid', false)
+    test.eq(comment_err, nil,
+      'commented effect with ' .. comment_prefix .. ' still resolves its instrument')
+    vim.api.nvim_buf_delete(variant_buf, { force = true })
+  end
+end)
+
+--- Preview formatting splits vetted suffixes into parseable call and slider rows.
+test.run('effect suffix calls and formatted preview expose parameters', function()
+  local suffix = effects.chain('dub', true)
+  local calls = effects.calls(suffix)
+  test.eq(#calls, 3, 'dub slider chain splits into three calls')
+  test.eq(calls[1].method, 'delay', 'first call method is parsed')
+  test.eq(calls[1].slider.value, 0.5, 'slider value is parsed')
+  test.eq(calls[1].slider.min, 0.1, 'slider minimum is parsed')
+  test.eq(calls[1].slider.max, 1, 'slider maximum is parsed')
+  test.eq(calls[1].slider.step, 0.05, 'slider step is parsed')
+  test.eq(calls[2].method, 'delayfeedback', 'nested slider call keeps its method')
+  test.eq(calls[2].slider.value, 0.4, 'nested slider value is parsed')
+  test.eq(calls[3].method, 'room', 'third call method is parsed')
+  test.eq(effects.calls(effects.chain('warm', false))[1].slider, nil,
+    'plain numeric calls have no slider descriptor')
+
+  local chain_lines = effects.format_chain(effects.chain('warm', false))
+  test.eq(#chain_lines, 2, 'static warm chain formats two call lines')
+  test.eq(chain_lines[1], '  .lpf(1200)', 'first static call is indented')
+  test.eq(chain_lines[2], '  .gain(0.85)', 'second static call is indented')
+
+  local bufnr = scratch(scaffold.lines())
+  local row = row_of(bufnr, 'const introVoice =')
+  local static_preview = apply.preview(bufnr, 'warm', false, row)
+  test.ok(vim.tbl_contains(static_preview, ' warm  warm low-pass and gentle level'),
+    'static preview includes the catalogue title')
+  test.ok(vim.tbl_contains(static_preview, ' target: intro    variant: static'),
+    'static preview names target and variant')
+  test.ok(static_preview[#static_preview]:find('%.gain%(0%.85%)', 1, false) ~= nil,
+    'static preview ends with the indented final call')
+  test.eq(#vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), #scaffold.lines(),
+    'formatted preview never mutates the buffer')
+
+  local applied, err = apply.apply(bufnr, 'warm', false, row)
+  test.eq(err, nil, 'warm applies for toggle-off preview')
+  local toggled = apply.preview(bufnr, 'warm', false, row)
+  test.ok(toggled[1]:find('toggle off', 1, true) ~= nil,
+    'active chain preview says toggle off')
+  test.eq(#toggled, 4, 'toggle-off preview stays compact')
+  local cleared = apply.preview(bufnr, 'clear', false, row)
+  test.ok(cleared[1]:find('clear', 1, true) ~= nil,
+    'clear preview names the clear action')
+  vim.api.nvim_buf_delete(bufnr, { force = true })
 end)
 
 test.finish()
