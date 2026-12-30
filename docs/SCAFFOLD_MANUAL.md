@@ -81,8 +81,8 @@ In the controlled session:
 
 - `:StrdlScaffold` or `<leader>sC` (Space, s, C in the controlled session)
   inserts the template at the cursor;
-- `:StrdlScaffoldWizard` or `<leader>sW` opens the key/motif-style/tempo/
-  instrument/layer setup prompts (cancelling any prompt changes nothing);
+- `:StrdlScaffoldWizard` or `<leader>sW` opens the fuzzy float setup prompts
+  with a live generated-source preview (`<CR>` confirms, `<Esc>` cancels);
 - `:StrdlEval node` evaluates the section under the cursor;
 - `:StrdlEval buffer` evaluates the whole `arrange` timeline;
 - `:StrdlHush` stops the current set;

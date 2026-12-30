@@ -903,6 +903,12 @@ per-section instruments and optional `drums`, `bass` and `synth` layers (each
 with its own decoupled `*Notes` pattern); a confirmation prompt shows the
 choices before inserting.
 
+The setup wizard uses a built-in **fuzzy float picker** (no Telescope needed):
+a query float fuzzy-filters the options while a side preview float shows the
+generated source for the highlighted choice, including numeric prompts such as
+BPM and section cycles. `<Up>`/`<Down>` or `<C-p>`/`<C-n>` move the selection,
+`<CR>` confirms and `<Esc>` cancels; nothing stacks in the command line.
+
 The wizard first offers **bundled starting styles** (`custom`, `minimal`,
 `house`, `techno`, `breakbeat`, `ambient`, `jazz`, `cinematic`): a bundle
 selects motif style, arrangement arc, density, researched layer grooves,

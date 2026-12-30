@@ -115,7 +115,7 @@ local MODE_FAMILY = {
 --- Style-specific chord progressions (semitone offsets and default-dictionary
 --- suffixes). Official Strudel voicing dictionary supports m, o, aug, m7, 7,
 --- ^7, 69, m7b5, 7b9, 7b13, o7, 7#11, 7#9, mM7 and m6.
----@type table<string,table<string,table<integer,{integer,string}>>>
+---@type table<string,table<string,{ [1]: integer, [2]: string }[]>>
 local STYLE_PROGRESSIONS = {
   house = {
     minor_like = { { 0, 'm7' }, { 8, '7' }, { 3, '7' }, { 10, '7' } },
@@ -221,7 +221,7 @@ local DEFAULT_LAYER_PATTERNS = {
 }
 
 --- Four-chord progression intervals (semitones and quality suffix) per mode.
----@type table<string,table<integer,{integer,string}>>
+---@type table<string,{ [1]: integer, [2]: string }[]>
 local PROGRESSIONS = {
   major = { { 0, '' }, { 9, 'm' }, { 5, '' }, { 7, '' } },
   minor = { { 0, 'm' }, { 8, '' }, { 3, '' }, { 10, '' } },
@@ -871,7 +871,7 @@ function M.validate(lines)
   for _, constant in ipairs({ 'SCALE', 'BPM', 'BEATS' }) do
     local row = constant == 'SCALE' and 4 or (constant == 'BPM' and 5 or 6)
     local expression = lines[row]:match('^const ' .. constant .. ' = (.+)$')
-    if not expression or not valid_expression(constant, expression) then
+    if not expression or not valid_expression(constant, expression, {}) then
       return false, fail('invalid_template', 'scaffold ' .. constant
         .. ' constant is malformed')
     end
@@ -1031,7 +1031,7 @@ function M.apply(bufnr, opts)
   end
   local valid, validate_err = M.validate(lines)
   if not valid then
-    report(validate_err.message, 'warn')
+    report(validate_err and validate_err.message or 'invalid scaffold', 'warn')
     return nil, validate_err
   end
 
@@ -1304,7 +1304,7 @@ function M.retune(bufnr, opts, done)
     beats_per_cycle = opts.beats_per_cycle or located.beats,
   })
   if not normalized then
-    report(norm_err.message, 'warn')
+    report(norm_err and norm_err.message or 'invalid options', 'warn')
     finish(nil, norm_err)
     return nil, norm_err
   end
@@ -1521,31 +1521,6 @@ function M.cycle_harmony(bufnr)
   return { bufnr = bufnr, changed = true, style = next_style }
 end
 
---- Show generated lines in a temporary scratch buffer in the current window.
----
---- Returns a cleanup closure that restores the original buffer and deletes the
---- scratch buffer; safe to call once on confirm or cancel.
----@param lines string[] Generated scaffold lines.
----@return callback Cleanup closure restoring the original buffer.
----@private
-local function show_preview(lines)
-  local original = vim.api.nvim_get_current_buf()
-  local win = vim.api.nvim_get_current_win()
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.bo[buf].filetype = 'strudel'
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  vim.api.nvim_win_set_buf(win, buf)
-  return function()
-    if vim.api.nvim_win_is_valid(win) and vim.api.nvim_buf_is_valid(original) then
-      vim.api.nvim_win_set_buf(win, original)
-    end
-    if vim.api.nvim_buf_is_valid(buf) then
-      vim.api.nvim_buf_delete(buf, { force = true })
-    end
-  end
-end
-
 --- Parse the `arrange` timeline from a Strudel buffer.
 ---
 --- Read-only and tolerant of hand edits: returns the `[cycles, name]` pairs in
@@ -1623,6 +1598,109 @@ function M.live_section(bufnr, transport)
   return result
 end
 
+--- Build provisional generator options from answers plus one highlighted choice.
+---@param step_key string Active prompt key, or `'confirm'`.
+---@param choice string|nil Highlighted option or typed value.
+---@param answers table Answers collected so far.
+---@return table|nil Provisional options for `M.generate`.
+---@private
+local function provisional_options(step_key, choice, answers)
+  local opts = { style = answers.style or 'custom' }
+  if opts.style == 'custom' then
+    opts.root = answers.root
+    opts.mode = answers.mode
+    opts.motifs = answers.motifs
+    if answers.motifs and MOTIF_ARCS[answers.motifs] then
+      opts.motif_arc = answers.motifs
+    end
+    opts.density = answers.density
+    opts.arc = answers.arc
+    opts.bpm = tonumber(answers.bpm)
+    opts.beats_per_cycle = tonumber(answers.beats_per_cycle)
+    local instruments = {}
+    for _, section in ipairs(SECTIONS) do
+      instruments[section] = answers['instrument_' .. section]
+    end
+    opts.instruments = instruments
+    opts.hints = answers.hints == 'on'
+    if answers.layers then
+      opts.layers = LAYER_MAP[answers.layers]
+    elseif answers.density and answers.density ~= 'custom' then
+      opts.layers = M.layers_for_density(answers.density)
+    end
+    if answers.harmony == 'chords' and opts.layers then
+      opts.layers.chords = true
+    end
+  end
+  if choice == nil then
+    return opts
+  end
+  if step_key == 'style' then
+    opts.style = choice
+  elseif step_key == 'root' then
+    opts.root = choice
+  elseif step_key == 'mode' then
+    opts.mode = choice
+  elseif step_key == 'motifs' then
+    if MOTIF_ARCS[choice] then
+      opts.motif_arc = choice
+    else
+      opts.motifs = choice
+    end
+  elseif step_key == 'density' then
+    opts.density = choice
+    opts.layers = nil
+  elseif step_key == 'arc' then
+    opts.arc = choice
+  elseif step_key == 'bpm' then
+    opts.bpm = tonumber(choice)
+  elseif step_key == 'beats_per_cycle' then
+    opts.beats_per_cycle = tonumber(choice)
+  elseif step_key == 'harmony' then
+    opts.layers = opts.layers or {}
+    opts.layers.chords = (choice == 'chords')
+  elseif step_key == 'hints' then
+    opts.hints = (choice == 'on')
+  elseif step_key == 'layers' and LAYER_MAP[choice] then
+    opts.layers = LAYER_MAP[choice]
+  elseif step_key:match('^instrument_') then
+    opts.instruments = opts.instruments or {}
+    opts.instruments[step_key:sub(12)] = choice
+  elseif step_key == 'cycles' then
+    local cycles = {}
+    for token in tostring(choice):gmatch('%S+') do
+      cycles[#cycles + 1] = tonumber(token)
+    end
+    if #cycles == #SECTIONS then
+      opts.cycles = cycles
+    end
+  end
+  return opts
+end
+
+--- Render live preview lines for the highlighted wizard option.
+---
+--- Generates the provisional scaffold from the answers collected so far plus
+--- `choice`, then keeps the informative lines (metadata, constants, motifs,
+--- voices, layers and sections) for the floating preview pane.
+---@param step_key string Active prompt key, or `'confirm'`.
+---@param choice string|nil Highlighted option or typed value.
+---@param answers table Answers collected so far.
+---@return string[] Preview lines; never empty.
+function M.preview_for_step(step_key, choice, answers)
+  local lines = M.generate(provisional_options(step_key, choice, answers))
+  if not lines then
+    return { 'Preview unavailable for this value.' }
+  end
+  local out = {}
+  for _, line in ipairs(lines) do
+    if line ~= '' and not line:match('^// %-%-%-') and #out < 40 then
+      out[#out + 1] = line
+    end
+  end
+  return #out > 0 and out or { 'Empty preview.' }
+end
+
 --- Run the Neovim-prompted song setup wizard for one Strudel buffer.
 ---
 --- In `create` mode (default) collects root, mode, motif style, tempo, beats
@@ -1659,17 +1737,46 @@ function M.configure(bufnr, ui, done, mode)
     finish(nil, err)
     return false
   end
-  local prompt_ui = type(ui) == 'table' and ui or {
-    select = vim.ui.select, input = vim.ui.input,
-  }
+  local prompt_ui = type(ui) == 'table' and ui or {}
+  local picker = require('strdl.scaffold_picker')
+  local answers = {}
+  local active_step_key = 'style'
   local clear_prompt = type(prompt_ui.clear) == 'function'
     and prompt_ui.clear or function()
-      -- vim.ui.select uses vim.fn.inputlist, which echoes options into message
-      -- history; a blank echo alone leaves previous option lists visible.
       vim.cmd('messages clear')
       vim.cmd('echo ""')
     end
-  local answers = {}
+  if type(prompt_ui.select) ~= 'function' then
+    prompt_ui.select = function(choices, opts, callback)
+      local items = {}
+      for _, value in ipairs(choices) do
+        items[#items + 1] = { label = tostring(value), value = value }
+      end
+      picker.open({
+        title = ' ' .. tostring(opts.prompt or 'Strdl scaffold') .. ' ',
+        choices = items,
+        preview = function(choice)
+          return M.preview_for_step(active_step_key, choice, answers)
+        end,
+        on_choice = callback,
+        on_cancel = function() callback(nil) end,
+      })
+    end
+  end
+  if type(prompt_ui.input) ~= 'function' then
+    prompt_ui.input = function(opts, callback)
+      picker.open({
+        title = ' ' .. tostring(opts.prompt or 'Strdl value') .. ' ',
+        input = true,
+        initial = tostring(opts.default or ''),
+        preview = function(typed)
+          return M.preview_for_step(active_step_key, typed, answers)
+        end,
+        on_choice = callback,
+        on_cancel = function() callback(nil) end,
+      })
+    end
+  end
   local win = vim.fn.win_findbuf(bufnr)[1]
   local row = win and vim.api.nvim_win_get_cursor(win)[1] - 1 or 0
   --- Resolve the active prompt sequence for the collected answers.
@@ -1705,6 +1812,7 @@ function M.configure(bufnr, ui, done, mode)
         end
         local label = answers.root:upper() .. ':' .. answers.mode .. ' at '
           .. bpm .. ' BPM, ' .. beats .. ' beats/cycle'
+        active_step_key = 'confirm'
         prompt_ui.select({ 'Retune', 'Cancel' }, {
           prompt = 'Update ' .. label .. '?',
         }, function(choice)
@@ -1733,8 +1841,8 @@ function M.configure(bufnr, ui, done, mode)
       else
         numeric, numeric_err = parse_numeric_answers(answers)
       end
-      if numeric_err then
-        report(numeric_err.message, 'warn')
+      if numeric_err or not numeric then
+        report(numeric_err and numeric_err.message or 'invalid numeric answers', 'warn')
         finish(nil, numeric_err)
         return
       end
@@ -1766,7 +1874,7 @@ function M.configure(bufnr, ui, done, mode)
       end
       local lines, gen_err = M.generate(options)
       if not lines then
-        report(gen_err.message, 'warn')
+        report(gen_err and gen_err.message or 'invalid options', 'warn')
         finish(nil, gen_err)
         return
       end
@@ -1781,9 +1889,10 @@ function M.configure(bufnr, ui, done, mode)
           .. tostring(answers.layers or answers.density)
       end
       local close_preview = type(prompt_ui.preview) == 'function'
-        and prompt_ui.preview(lines) or show_preview(lines)
+        and prompt_ui.preview(lines) or function() end
+      active_step_key = 'confirm'
       prompt_ui.select({ 'Insert', 'Cancel' }, {
-        prompt = 'Insert ' .. label .. '? (preview open)',
+        prompt = 'Insert ' .. label .. '?',
       }, function(choice)
         pcall(close_preview)
         if choice ~= 'Insert' then
@@ -1809,6 +1918,7 @@ function M.configure(bufnr, ui, done, mode)
       answers[step.key] = answer
       next_step(index + 1)
     end
+    active_step_key = step.key
     if step.kind == 'select' then
       prompt_ui.select(step.choices, { prompt = step.prompt }, on_answer)
     else

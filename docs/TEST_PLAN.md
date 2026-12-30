@@ -5463,10 +5463,26 @@ the remaining release-precondition defects:
 - `M.configure` now runs `messages clear` plus a blank `echo` (injectable as
   `ui.clear`) before every prompt and confirmation. `vim.ui.select` uses
   `vim.fn.inputlist`, which echoes option lists into message history; a blank
-  echo alone left the previous list stacked above the next prompt. Custom prompt order moved `Motif style` (simple /
-  syncopated / polyrhythmic / progressive / climax) to immediately after
+  echo alone left the previous list stacked above the next prompt.
+  Custom prompt order moved `Motif style` (simple / syncopated /
+  polyrhythmic / progressive / climax) to immediately after
   `Root note` and `Scale / mode`; prompt labels were shortened. Bundled styles
   prefill their preset BPM in the tempo prompt.
 - S031/S032/S045/S046 steps in `scripts/scaffold-wizard.mjs` were updated to
   match the prompt flow; regression added in `tests/unit/scaffold_spec.lua`
   asserting a clear per prompt and `Motif style` at prompt four.
+
+### Floating fuzzy setup picker (2026-12-30)
+
+- Replaced `vim.ui.select` / `vim.ui.input` in the scaffold wizard with a
+  built-in two-float fuzzy picker (`lua/strdl/scaffold_picker.lua`), requiring
+  no Telescope or external dependency. A focusable query float fuzzy-filters
+  option labels (subsequence match) beside a live preview float; `<Up>` /
+  `<Down>` / `<C-p>` / `<C-n>` navigate, `<CR>` confirms and `<Esc>` cancels.
+- Numeric prompts (BPM, section cycles) use the same float in `input` mode.
+- `M.preview_for_step` generates provisional source from the answers so far
+  plus the highlighted choice, giving a live preview of the resulting motifs,
+  voices, layers, harmony and tempo on every prompt including confirm.
+- Pure matching/filtering helpers, float lifecycle and previews are covered by
+  `tests/unit/scaffold_picker_spec.lua` and `tests/unit/scaffold_spec.lua`.
+  Full gate: 1266/1266 checks across 75 specs; 15 real-engine fixtures.

@@ -364,8 +364,8 @@ test.run('configure prompts for key/tempo/instruments/layers and inserts once', 
   end)
   test.eq(err, nil, 'wizard completed without error')
   test.eq(#previewed, result.inserted_lines, 'preview shows the exact generated lines')
-  test.ok(prompts[#prompts]:find('preview open', 1, true) ~= nil,
-    'confirmation announces the preview')
+  test.ok(prompts[#prompts]:find('Insert ', 1, true) ~= nil,
+    'confirmation prompt is shown after preview')
   test.eq(#prompts, 16, 'style, density, harmony, hints and options are prompted')
   test.eq(evals, 0, 'wizard never evaluates')
   test.eq(result.inserted_lines, 44, 'density, harmony and hint lines are inserted')
@@ -956,6 +956,31 @@ test.run('default wizard clear wipes previous option lists from messages', funct
   local messages = vim.fn.execute('messages')
   test.ok(messages:find('1: custom', 1, true) == nil,
     'the starting style option list is cleared from the message history')
+end)
+
+--- Live preview lines follow the highlighted choice at every prompt.
+test.run('preview_for_step renders provisional generated source', function()
+  local style_preview = table.concat(scaffold.preview_for_step('style', 'house', {}), '\n')
+  test.ok(style_preview:find('const BPM = 124', 1, true) ~= nil,
+    'style preview shows the bundle tempo')
+  test.ok(style_preview:find('const chordsNotes = "<C^7 Am7 F^7 G7>"',
+    1, true) ~= nil, 'style preview shows the bundle harmony')
+  local motif_preview = table.concat(scaffold.preview_for_step('motifs', 'syncopated', {}), '\n')
+  test.ok(motif_preview:find('const introNotes = "<0 ~ 2 [4 6] ~>"',
+    1, true) ~= nil, 'motif preview shows the chosen mini-notation')
+  local bpm_preview = table.concat(scaffold.preview_for_step('bpm', '132', {}), '\n')
+  test.ok(bpm_preview:find('const BPM = 132', 1, true) ~= nil,
+    'numeric input preview shows the typed tempo')
+  local confirm_preview = scaffold.preview_for_step('confirm', nil, {
+    style = 'custom', root = 'd', mode = 'minor', motifs = 'simple',
+    density = 'sketch', arc = 'flat', bpm = '112', beats_per_cycle = '4',
+    cycles = '4 8 8 4', harmony = 'off', hints = 'off',
+    instrument_intro = 'sine', instrument_verse = 'triangle',
+    instrument_chorus = 'sawtooth', instrument_outro = 'sine',
+  })
+  test.ok(#confirm_preview > 8, 'confirm preview shows the generated scaffold')
+  test.eq(#scaffold.preview_for_step('bpm', '999', {}), 1,
+    'invalid numeric choice yields a short explicit preview')
 end)
 
 test.finish()

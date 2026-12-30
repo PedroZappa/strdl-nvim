@@ -885,7 +885,8 @@ the existing values; cancelling changes nothing and no code is evaluated.
 outro template with SCALE/BPM/BEATS constants, setcpm, four decoupled mini-
 notation *Notes strings and *Voice instrument bindings, @strdl metadata and
 one arrange timeline at the cursor in one undo step. :StrdlScaffoldWizard or
-<leader>sW prompts (Neovim ui) for a bundled starting style (custom /
+<leader>sW opens a built-in fuzzy float picker with live generated-source
+preview (no Telescope needed) for a bundled starting style (custom /
 minimal / house / techno / breakbeat / ambient / jazz / cinematic) or, in
 custom mode, density (sketch /
 duo / band / ensemble / custom), root, mode, motif style, arrangement arc
