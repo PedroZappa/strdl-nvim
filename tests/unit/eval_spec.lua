@@ -645,6 +645,40 @@ test.run('save eval refreshes the sidebar like pressing R', function()
   ui.clear_all()
 end)
 
+test.run('save eval resets visuals like :StrdlGo before evaluating', function()
+  local original_visual = package.loaded['strdl.visual']
+  local order = {}
+  package.loaded['strdl.visual'] = {
+    reset = function()
+      order[#order + 1] = 'reset'
+      return true
+    end,
+  }
+  local adapter, requests = make_adapter(false)
+  local original_evaluate = adapter.evaluate
+  adapter.evaluate = function(code, meta, callback)
+    order[#order + 1] = 'eval'
+    return original_evaluate(code, meta, callback)
+  end
+  setup_runtime(adapter)
+  local bufnr = new_buffer({ 'note("bd")' })
+
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(#requests, 1, 'save eval still runs')
+  test.eq(table.concat(order, ','), 'reset,eval', 'visuals reset before eval')
+
+  eval.set_save_eval(false)
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(#order, 2, 'disabled save eval does not reset visuals')
+  eval.set_save_eval(true)
+  vim.bo[bufnr].filetype = 'lua'
+  vim.api.nvim_exec_autocmds('BufWritePost', { buffer = bufnr })
+  test.eq(#order, 2, 'non-Strudel saves do not reset visuals')
+
+  package.loaded['strdl.visual'] = original_visual
+  ui.clear_all()
+end)
+
 test.run('explicit line and selection scopes keep the source buffer unchanged', function()
   local adapter, requests = make_adapter(false)
   setup_runtime(adapter)

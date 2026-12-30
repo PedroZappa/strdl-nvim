@@ -184,7 +184,7 @@ exhaustive reference.
 
 ## Command summary
 
-All 49 `:Strdl*` commands are thin wrappers over the Lua API; see the
+All 55 `:Strdl*` commands are thin wrappers over the Lua API; see the
 [User Manual](docs/USER_MANUAL.md#12-commands-keymaps-and-lua-api) and
 [`:help strdl-commands`](doc/strdl.txt) for the full tables.
 
@@ -193,7 +193,13 @@ All 49 `:Strdl*` commands are thin wrappers over the Lua API; see the
 | `:Strdl` / `:StrdlInfo` | Dashboard / combined status |
 | `:StrdlSidebar [section\|word]` / `:StrdlReference [filter]` | Tabbed resource sidebar / offline reference picker |
 | `:StrdlMetadata` | Add or update the `@strdl` title/tags/description header |
-| `:StrdlScaffold` | Insert an intro/verse/chorus/outro `arrange` scaffold |
+| `:StrdlScaffold` | Insert a C major / 120 BPM decoupled motif/voice `arrange` scaffold |
+| `:StrdlScaffoldWizard` | Prompt for key, mode, motif style, BPM, meter, instruments and optional layers, then insert |
+| `:StrdlScaffoldRetune` | Retune key and tempo of an existing scaffold without editing its motifs |
+| `:StrdlScaffoldTempo {bpm}` | Set only the scaffold BPM constant without prompts |
+| `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute drums, bass, synth, counter, chords or all without prompts |
+| `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place |
+| `:StrdlScaffoldSection [cycle]` | Report the live `arrange` section, or for an explicit cycle |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `buffer` (default), `node`, `line`, `selection`, or `mini` |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo / mute |
@@ -222,8 +228,10 @@ Default keymaps are leader-scoped (`<leader>s`): `<leader>se` (auto eval),
 `<leader>sa` (auto-eval), `<leader>ss` (start and grant audio), `<leader>sl`
 (start with audio and visuals), `<leader>sg` (`:StrdlGo`), `<leader>sv` (toggle
 visuals), `<leader>sn` (snippets), `<leader>sM` (metadata), `<leader>sC`
-(scaffold), and `<leader>sb` (sidebar). These are buffer-local and take
-precedence over conflicting mappings in a Strudel buffer; `ic` /`ac` text
+(scaffold), `<leader>sW` (song setup wizard), `<leader>sU` (retune scaffold),
+and `<leader>sb` (sidebar).
+These are buffer-local and take precedence over conflicting mappings in a
+Strudel buffer; `ic` /`ac` text
 objects are opt-in and non-clobbering.
 Neovim 0.11+ built-in `grr`, `grn`, `gra`, `gO` and insert-mode `<C-s>` are
 left untouched; the plugin adds capability-gated `K`, `gd`, and leader LSP

@@ -381,11 +381,60 @@ function M.setup(api)
     api.metadata()
   end, { nargs = 0, desc = 'Add or update the @strdl metadata header in this Strudel buffer' })
 
-  --- Insert a fixed song-structure scaffold in the current Strudel buffer.
+  --- Insert a key/tempo-aware song-structure scaffold in the current buffer.
   ---@note Proxies `api.scaffold()` with no arguments.
   define('StrdlScaffold', function()
     api.scaffold()
   end, { nargs = 0, desc = 'Insert an intro/verse/chorus/outro scaffold in this Strudel buffer' })
+
+  --- Prompt for key, tempo, meter, instruments and layers before inserting.
+  ---@note Proxies `api.scaffold_wizard()`.
+  define('StrdlScaffoldWizard', function()
+    api.scaffold_wizard()
+  end, { nargs = 0, desc = 'Configure and insert a Strudel song scaffold with Neovim prompts' })
+
+  --- Retune an existing Strudel scaffold without editing its motifs.
+  ---@note Proxies `api.scaffold_wizard({ mode = 'retune' })`.
+  define('StrdlScaffoldRetune', function()
+    api.scaffold_wizard({ mode = 'retune' })
+  end, { nargs = 0, desc = 'Retune key and tempo of the current Strudel scaffold' })
+
+  --- Set only the scaffold tempo constant without prompts.
+  ---@note Proxies `api.scaffold_tempo(args)`.
+  define('StrdlScaffoldTempo', function(args)
+    api.scaffold_tempo(args)
+  end, { nargs = 1, desc = 'Set only the scaffold BPM constant without prompts' })
+
+  --- Mute, unmute or toggle one optional scaffold layer without prompts.
+  ---@note Proxies `api.scaffold_layer(...)`.
+  define('StrdlScaffoldLayer', function(args)
+    local parts = vim.split(args.args, '%s+')
+    api.scaffold_layer(parts[1], parts[2])
+  end, { nargs = '+', desc = 'Toggle a scaffold layer: drums, bass, synth, counter, chords or all' })
+
+  --- Cycle the scaffold harmony progression formula in place.
+  ---@note Proxies `api.scaffold_harmony()`.
+  define('StrdlScaffoldHarmony', function()
+    api.scaffold_harmony()
+  end, { nargs = 0, desc = 'Cycle the scaffold chord progression formula without prompts' })
+
+  --- Show which arrange section owns a given global cycle.
+  ---@note Proxies `api.scaffold_section(args)`.
+  define('StrdlScaffoldSection', function(args)
+    local explicit = args.args ~= '' and args.args or nil
+    local result = api.scaffold_section(explicit)
+    if result then
+      require('strdl.notify').safe('strdl.nvim scaffold: cycle '
+        .. tostring(result.cycle or tonumber(explicit) or 0) .. ' = '
+        .. result.section .. ' (' .. result.position + 1 .. '/'
+        .. result.cycles .. ' cycles)',
+        vim.log.levels.INFO, { title = 'strdl.nvim' })
+    else
+      require('strdl.notify').safe(
+        'strdl.nvim scaffold: no arrange section; pass a cycle or start the runtime',
+        vim.log.levels.WARN, { title = 'strdl.nvim' })
+    end
+  end, { nargs = '?', desc = 'Report the live arrange section or the section for a cycle' })
 
   --- Toggle the sidebar, switch a section tab, or show a reference word.
   --

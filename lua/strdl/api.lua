@@ -1097,4 +1097,70 @@ function M.scaffold(opts, callback)
   return result, err
 end
 
+--- Run the Neovim-prompted song setup wizard in the current Strudel buffer.
+---
+--- Prompts for key, mode, tempo, meter, per-section instruments and optional
+--- drums/bass/synth layers, then inserts the generated scaffold in one undo
+--- step on confirmation. Choices are ephemeral; no config is changed and no
+--- evaluation occurs.
+---@param opts table|nil Options with injectable `ui` for tests.
+---@param done callback|nil Called as `(result, err)` when finished or cancelled.
+---@return boolean True when the prompt flow started.
+---@see strdl.scaffold.configure
+function M.scaffold_wizard(opts, done)
+  local options = type(opts) == 'table' and opts or {}
+  return scaffold_mod.configure(vim.api.nvim_get_current_buf(),
+    options.ui, done, options.mode)
+end
+
+--- Update SCALE, BPM and BEATS in the current buffer's valid song scaffold.
+---
+--- Preserves hand-edited mini-notation motifs, voices, layers and arrange
+--- lines in one undo step; no evaluation, consent or config change.
+---@param opts table Bounded overrides: `root`, `mode`, `bpm`, `beats_per_cycle`.
+---@param done callback|nil Called as `(result, err)` on completion.
+---@return table|nil Result when no callback is supplied.
+---@see strdl.scaffold.retune
+function M.scaffold_retune(opts, done)
+  return scaffold_mod.retune(vim.api.nvim_get_current_buf(), opts, done)
+end
+
+--- Set only `const BPM` in the current buffer's scaffold, with no prompts.
+---@param bpm number|string Integer BPM from 40 to 240.
+---@return table|nil Result or nil on refusal.
+---@return table|nil Error descriptor on refusal.
+---@see strdl.scaffold.set_tempo
+function M.scaffold_tempo(bpm)
+  return scaffold_mod.set_tempo(vim.api.nvim_get_current_buf(), bpm)
+end
+
+--- Mute, unmute or toggle one optional scaffold layer or `all` layers.
+---@param layer string Layer name or `'all'`.
+---@param action string|nil `'toggle'` (default), `'on'` or `'off'`.
+---@return table|nil Result or nil on refusal.
+---@return table|nil Error descriptor on refusal.
+---@see strdl.scaffold.toggle_layer
+function M.scaffold_layer(layer, action)
+  return scaffold_mod.toggle_layer(vim.api.nvim_get_current_buf(), layer, action)
+end
+
+--- Cycle the harmony progression formula in the current scaffold.
+---@return table|nil Result or nil on refusal.
+---@return table|nil Error descriptor on refusal.
+---@see strdl.scaffold.cycle_harmony
+function M.scaffold_harmony()
+  return scaffold_mod.cycle_harmony(vim.api.nvim_get_current_buf())
+end
+
+--- Resolve the active `arrange` section for a zero-based global cycle.
+---@param cycle number|string|nil Zero-based cycle; defaults to 0.
+---@return table|nil `{ section, index, cycles, position, total_cycles }`, or nil.
+---@see strdl.scaffold.section_at
+function M.scaffold_section(cycle)
+  if cycle == nil or cycle == '' then
+    return scaffold_mod.live_section(vim.api.nvim_get_current_buf())
+  end
+  return scaffold_mod.section_at(vim.api.nvim_get_current_buf(), cycle)
+end
+
 return M

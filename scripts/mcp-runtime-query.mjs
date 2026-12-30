@@ -14,12 +14,14 @@
  * `strudel-mcp/target/debug/strudel-mcp` build; no machine-specific path is
  * assumed. The endpoint defaults to the wizard's `127.0.0.1:43995` when
  * neither a positional argument nor `STRUDEL_MCP_RUNTIME_ENDPOINT` is supplied.
+ * When no grant file is supplied, the query resolves Neovim's `stdpath('run')`
+ * so it matches the grant written by `strdl.mcp_runtime` across Neovim versions.
  *
  * @module scripts.mcp-runtime-query
  * @see docs/MCP_RUNTIME_MANUAL.md
  */
 
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -156,6 +158,38 @@ export function query_env(endpoint, grantFile, base = process.env) {
 }
 
 /**
+ * Derive the muted grant path from Neovim's `stdpath('run')` directory.
+ *
+ * @param {string} runDir - Neovim `stdpath('run')` directory.
+ * @returns {string} Path to the grant file written by `strdl.mcp_runtime`.
+ */
+export function grant_file_from_run_dir(runDir) {
+  return resolve(runDir, 'strdl-mcp-runtime', 'grant.json');
+}
+
+/**
+ * Resolve the grant file passed to `strudel-mcp`.
+ *
+ * Prefers an explicit positional or `STRUDEL_MCP_RUNTIME_GRANT_FILE` override;
+ * otherwise asks headless Neovim for `stdpath('run')`, which differs between
+ * Neovim 0.11/0.12 (`$XDG_RUNTIME_DIR/nvim`) and 0.13 (`$XDG_RUNTIME_DIR`).
+ * Returns null when Neovim is unavailable so the server default still applies.
+ *
+ * @param {Record<string, string|undefined>} [base=process.env] - Environment to read.
+ * @returns {string|null} Grant file path, or null when undeterminable.
+ */
+export function resolve_grant_file(base = process.env) {
+  if (base.STRUDEL_MCP_RUNTIME_GRANT_FILE) return base.STRUDEL_MCP_RUNTIME_GRANT_FILE;
+  const result = spawnSync('nvim', [
+    '--headless', '-u', 'NONE', '-i', 'NONE',
+    '-c', 'lua io.write(vim.fn.stdpath("run") .. "\\n")', '-c', 'qa!',
+  ], { encoding: 'utf8', timeout: 10000, env: base });
+  if (result.error || result.status !== 0) return null;
+  const runDir = result.stdout.trim().split('\n').pop()?.trim();
+  return runDir ? grant_file_from_run_dir(runDir) : null;
+}
+
+/**
  * Query `strudel_pattern_events` and print the JSON result or error.
  *
  * @param {string[]} argv CLI arguments: `<source> [endpoint] [grant-file]`.
@@ -169,7 +203,7 @@ async function main(argv) {
     return;
   }
   const command = server_command();
-  const env = query_env(endpoint, grantFile);
+  const env = query_env(endpoint, grantFile || resolve_grant_file() || undefined);
   const child = spawn(command, [], { env, stdio: ['pipe', 'pipe', 'ignore'] });
   try {
     send(child, {

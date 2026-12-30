@@ -10,13 +10,24 @@ running the walk.
 
 ## 1. Purpose
 
-`:StrdlScaffold` and `<leader>sC` insert a fixed `intro` / `verse` / `chorus` /
-`outro` template plus one `arrange` timeline. The deterministic gate already
-proves insertion, undo, refusal, zero evaluation and the command/keymap
+`:StrdlScaffold` and `<leader>sC` insert a C major / 120 BPM `intro` / `verse`
+/ `chorus` / `outro` template with `@strdl` metadata, `SCALE` / `BPM` / `BEATS`
+constants, `setcpm(BPM/BEATS)`, four decoupled `introNotes` / `verseNotes` /
+`chorusNotes` / `outroNotes` mini-notation strings, separate `*Voice`
+instrument bindings and one `arrange` timeline. `:StrdlScaffoldWizard` and
+`<leader>sW` additionally offers bundled starting styles (`minimal`, `house`,
+`breakbeat`, `ambient`) or custom mode with density (`sketch`, `duo`, `band`,
+`custom`), motif style, arrangement arc (`flat`, `build`, `drop`,
+`breakdown`), BPM, meter, section cycles, per-section instruments and optional
+`drums` / `bass` / `synth` / `counter` / `chords` layers, then inserts on
+confirmation;
+choices are ephemeral per insert. The deterministic gate proves generation,
+validation, insertion, undo, refusal, zero evaluation and the command/keymap
 surface. This walk covers the boundary a fake cannot: real buffer ergonomics
 and actual whole-buffer playback order at the pinned Strudel packages. The
-opt-in `make real-scaffold` check proves the template evaluates without an
-error; this walk proves the human-visible behavior.
+opt-in `make real-scaffold` check evaluates the default, all-layers,
+advanced-motif, build-arc and bundled-style fixtures without an error; this
+walk proves human-visible behavior.
 
 ## 2. Tiers
 
@@ -24,9 +35,11 @@ error; this walk proves the human-visible behavior.
 | --- | --- | --- | --- |
 | T1 | buffer edits | 4 | insert, one-step undo, non-Strudel refusal, keymap |
 | T2 | runtime playback | 2 | section eval, whole-buffer `arrange` with `hush` |
+| T3 | decoupled editing | 3 | motif/voice split, syncopated and polyrhythmic styles, optional layers |
+| T4 | setup modes | 7 | retune, arcs, density, styles, ensemble counter, harmony, bundles |
 | STRESS | stress | 1 | hand edits and repeated re-evaluation |
 
-Total: **7 cases**. Complexity increases strictly across the catalog; the
+Total: **17 cases**. Complexity increases strictly across the catalog; the
 deterministic test asserts tier order, step order and complexity. Do not skip
 ahead: an early failure makes later playback results hard to interpret.
 
@@ -50,6 +63,8 @@ make scaffold-wizard
 node scripts/scaffold-wizard.mjs --list
 node scripts/scaffold-wizard.mjs --only S002-undo --run
 node scripts/scaffold-wizard.mjs --tier T2 --run
+node scripts/scaffold-wizard.mjs --tier T3 --run
+node scripts/scaffold-wizard.mjs --tier T4 --run
 node scripts/scaffold-wizard.mjs --resume --run
 node scripts/scaffold-wizard.mjs --no-launch --run
 ```
@@ -64,6 +79,8 @@ In the controlled session:
 
 - `:StrdlScaffold` or `<leader>sC` (Space, s, C in the controlled session)
   inserts the template at the cursor;
+- `:StrdlScaffoldWizard` or `<leader>sW` opens the key/motif-style/tempo/
+  instrument/layer setup prompts (cancelling any prompt changes nothing);
 - `:StrdlEval node` evaluates the section under the cursor;
 - `:StrdlEval buffer` evaluates the whole `arrange` timeline;
 - `:StrdlHush` stops the current set;
@@ -108,6 +125,12 @@ exit criteria are met. A failure or an unexplained skip keeps the item open.
 - **Arrange playback fails** — record exactly which section and cycle count
   was wrong; compare with `arrange` in `runtime-helper/public/vendor` before
   blaming the plugin.
+- **T3 motif or layer case fails** — record the chosen style/layers and the
+  exact `*Notes` or `*Voice` line; compare with `advanced.strudel` and
+  `layers.strudel` in `tests/fixtures/scaffold/` before blaming the generator.
+- **T4 setup-mode case fails** — record the chosen style/density/arc or retune
+  values and the exact prompt count; compare with `arc-build.strudel` and
+  `style-house.strudel` before suspecting the generator.
 - **Audio unavailable** — record `skip`; the deterministic and real-engine
   checks still cover evaluation without consent.
 - **No Kitty/image support** — irrelevant to this walk; audio and buffer edits

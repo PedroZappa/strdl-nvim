@@ -1,0 +1,41 @@
+// @strdl title: C major sketch
+// @strdl tags: scaffold, c-major, 72bpm, ambient
+// @strdl description: Four-section live-coding starting point.
+const SCALE = "c:major"
+const BPM = 72
+const BEATS = 4
+setcpm(BPM/BEATS)
+
+// --- motifs (mini-notation only) ---
+const introNotes = "<0 ~ 2 [4 6] ~>"
+const verseNotes = "<0 2 ~ 4 [2 4]>*2"
+const chorusNotes = "<4@2 6 ~ 7 [9 7]>"
+const outroNotes = "<4 ~ 2 [1 0] ~>"
+
+// --- voices (instrument + mix) ---
+const introVoice = "sine"
+const verseVoice = "triangle"
+const chorusVoice = "sawtooth"
+const outroVoice = "sine"
+
+// --- optional layers ---
+const bassNotes = "<0 ~ ~ ~>"
+const bass = n(bassNotes).scale(SCALE).transpose(-12).sound("sine").gain(0.8)
+const synthNotes = "<0 4 7>"
+const synth = n(synthNotes).scale(SCALE).sound("sawtooth").gain(0.25).slow(2)
+const chordsNotes = "<C^7 G^7 Am7 F^7>"
+const chordsVoice = "sine"
+const chords = chord(chordsNotes).voicing().sound(chordsVoice).gain(0.2).slow(2)
+
+// --- sections ---
+const intro = stack(n(introNotes).scale(SCALE).sound(introVoice), bass, synth, chords)
+const verse = stack(n(verseNotes).scale(SCALE).sound(verseVoice), bass, synth, chords)
+const chorus = stack(n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), bass, synth, chords)
+const outro = stack(n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7), bass, synth, chords)
+
+arrange(
+  [4, intro],
+  [8, verse],
+  [8, chorus],
+  [4, outro]
+)

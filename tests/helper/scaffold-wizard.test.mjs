@@ -72,7 +72,7 @@ export default [
   {
     name: 'scaffold-wizard catalog escalates from buffer edits to stress',
     fn() {
-      assert.deepEqual(TIERS.map((tier) => tier.id), ['T1', 'T2', 'STRESS']);
+      assert.deepEqual(TIERS.map((tier) => tier.id), ['T1', 'T2', 'T3', 'T4', 'STRESS']);
       assert.equal(new Set(CASES.map((item) => item.id)).size, CASES.length);
       let previousTier = -1;
       let previousStep = 0;
@@ -107,6 +107,16 @@ export default [
       const ids = CASES.map((item) => item.id);
       assert.ok(ids.includes('S001-insert'), 'insert case exists');
       assert.ok(ids.includes('S011-arrange'), 'arrange playback case exists');
+      assert.ok(ids.includes('S030-motif-voice-split'), 'decoupled editing case exists');
+      assert.ok(ids.includes('S031-motif-styles'), 'motif style case exists');
+      assert.ok(ids.includes('S032-polyrhythmic-layers'), 'layered motif case exists');
+      assert.ok(ids.includes('S040-retune'), 'retune case exists');
+      assert.ok(ids.includes('S041-arc-density'), 'arc and density case exists');
+      assert.ok(ids.includes('S042-style-bundle'), 'style bundle case exists');
+      assert.ok(ids.includes('S043-sketch-density'), 'sketch density case exists');
+      assert.ok(ids.includes('S044-ensemble-counter'), 'ensemble counter case exists');
+      assert.ok(ids.includes('S045-harmony-retune'), 'harmony retune case exists');
+      assert.ok(ids.includes('S046-style-bundles'), 'style bundle case exists');
       assert.ok(ids.includes('S020-edit-reeval'), 'stress case exists');
     },
   },
@@ -126,6 +136,8 @@ export default [
         assert.ok(text.includes('docs/SCAFFOLD_MANUAL.md'), `${testCase.id} links the procedure`);
         assert.ok(text.includes(`--only ${testCase.id} --run`), `${testCase.id} offers a focused rerun`);
         assert.ok(text.includes(':StrdlScaffold'), `${testCase.id} names the command`);
+        assert.ok(text.includes(':StrdlScaffoldWizard'), `${testCase.id} names the wizard`);
+        assert.ok(text.includes(':StrdlScaffoldRetune'), `${testCase.id} names retune`);
       }
     },
   },
@@ -142,6 +154,12 @@ export default [
       assert.deepEqual(selectCases({ only: 'S002' }).map((item) => item.id), ['S002-undo']);
       assert.deepEqual(selectCases({ tier: 'T2' }).map((item) => item.id),
         ['S010-section-eval', 'S011-arrange']);
+      assert.deepEqual(selectCases({ tier: 'T3' }).map((item) => item.id),
+        ['S030-motif-voice-split', 'S031-motif-styles', 'S032-polyrhythmic-layers']);
+      assert.deepEqual(selectCases({ tier: 'T4' }).map((item) => item.id),
+        ['S040-retune', 'S041-arc-density', 'S042-style-bundle',
+          'S043-sketch-density', 'S044-ensemble-counter',
+          'S045-harmony-retune', 'S046-style-bundles']);
       assert.deepEqual(selectCases({ tier: 'STRESS' }).map((item) => item.id),
         ['S020-edit-reeval']);
       assert.deepEqual(selectCases({ resume: true }, new Set(['S001-insert']))

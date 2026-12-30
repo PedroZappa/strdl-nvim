@@ -1,0 +1,32 @@
+// @strdl title: C major sketch
+// @strdl tags: scaffold, c-major, 96bpm, minimal
+// @strdl description: Four-section live-coding starting point.
+const SCALE = "c:major"
+const BPM = 96
+const BEATS = 4
+setcpm(BPM/BEATS)
+
+// --- motifs (mini-notation only) ---
+const introNotes = "<0 2 4 6>"
+const verseNotes = "<0 2 4 2>*2"
+const chorusNotes = "<4 6 7 9>"
+const outroNotes = "<4 2 1 0>"
+
+// --- voices (instrument + mix) ---
+const introVoice = "sine"
+const verseVoice = "triangle"
+const chorusVoice = "sawtooth"
+const outroVoice = "sine"
+
+// --- sections ---
+const intro = n(introNotes).scale(SCALE).sound(introVoice)
+const verse = n(verseNotes).scale(SCALE).sound(verseVoice)
+const chorus = n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6)
+const outro = n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7)
+
+arrange(
+  [4, intro],
+  [8, verse],
+  [8, chorus],
+  [4, outro]
+)

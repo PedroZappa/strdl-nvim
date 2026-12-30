@@ -148,6 +148,36 @@ export default [
     },
   },
   {
+    name: 'completion-doc call-paren cases trigger signature help, not only completion',
+    fn() {
+      // Regression: D002 instructed only <C-space>/<C-x><C-o>, which opens
+      // completion items and produces 0 floats for bare note( on LSP 1.9.4,
+      // so the operator recorded a false plugin failure.
+      const d002 = CASES.find((item) => item.id === 'D002-window-inventory');
+      assert.ok(d002, 'D002 exists');
+      assert.ok(d002.nvim_commands.includes('<C-s>'), 'D002 requests signature help');
+      assert.ok(d002.steps.join(' ').includes('<leader>si'),
+        'D002 offers a terminal-safe normal-mode alternative');
+      assert.ok(d002.steps.join(' ').includes('no signature help for bare note('),
+        'D002 documents the expected 0-float baseline');
+      assert.ok(d002.check.includes('0 floats is expected'),
+        'D002 check states that 0 floats passes');
+      for (const id of ['D003-gain-call-paren', 'D004-pianoroll-call-paren',
+        'D006-stacked-visual-statement', 'D007-disable-widget-options',
+        'D008-disable-all-completion', 'D009-rapid-mixed-typing']) {
+        const testCase = CASES.find((item) => item.id === id);
+        assert.ok(testCase, `${id} exists`);
+        assert.ok(testCase.nvim_commands.includes('<C-s>'),
+          `${id} includes the signature-help trigger`);
+      }
+      const manual = readFileSync(join(REPO_ROOT, 'docs/COMPLETION_DOC_MANUAL.md'), 'utf8');
+      assert.ok(manual.includes('press `<C-s>` (or `<leader>si`)'),
+        'manual distinguishes signature help from completion');
+      assert.ok(manual.includes('No float on bare `note(` in D002'),
+        'manual triages the D002 baseline');
+    },
+  },
+  {
     name: 'completion-doc CLI list and help are deterministic without a terminal',
     fn() {
       const script = join(REPO_ROOT, 'scripts/completion-doc-wizard.mjs');

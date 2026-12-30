@@ -496,8 +496,11 @@ overridden.
   Strudel file it evaluates the whole buffer with manual semantics, so an
   already-granted `:StrdlEnableAudio` consent lets playback update on save.
   Without consent it
-  refreshes visuals only; it never simulates an audio gesture. When the save
-  eval settles, the sidebar is refreshed the same way pressing `R` there is.
+  refreshes visuals only; it never simulates an audio gesture. Before the save
+  eval runs, visuals are reset the same way re-sending `:StrdlGo` does, so
+  stale inline frames, backgrounds, sliders and source marks are cleared. When
+  the save eval settles, the sidebar is refreshed the same way pressing `R`
+  there is.
 - `:StrdlTempo {bpm}` sets the tempo. `<leader>st` only prefills the command
   line from a `bpm = ...` or `setcpm(...)` value found in the buffer; it does
   not evaluate or run the command for you.
@@ -886,13 +889,78 @@ empty `tags` or `description` is omitted, cancellation changes nothing, and no
 code is evaluated.
 
 For a multi-section composition, `:StrdlScaffold` or `<leader>sC` inserts a
-fixed template at the cursor in one undo step: four named top-level sections
-(`intro`, `verse`, `chorus`, `outro`) with placeholder note patterns and one
-`arrange([cycles, section], ...)` call for whole-buffer playback. Each section
-stays evaluable on its own, but fragment evaluation does not hush the previous
-set; use `:StrdlHush` when switching sections by hand. The insert never
-evaluates, grants consent or starts a session, and the numbers and bodies are
-plain text you edit in the buffer.
+C major, 120 BPM template at the cursor in one undo step: `@strdl` metadata,
+`SCALE` / `BPM` / `BEATS` constants with `setcpm(BPM/BEATS)`, four decoupled
+mini-notation `introNotes` / `verseNotes` / `chorusNotes` / `outroNotes`
+strings, four separate `introVoice` / `verseVoice` / `chorusVoice` /
+`outroVoice` instrument bindings, four named section expressions, and one
+`arrange([cycles, section], ...)` timeline. Mini-notation patterns are plain
+strings on their own lines, so rewriting a motif never means editing inside
+`n(...)`, `.scale(...)` or `stack(...)`. For another key or tempo,
+`:StrdlScaffoldWizard` or `<leader>sW` uses Neovim prompts for root note,
+scale mode, motif style, BPM, beats per cycle (4 = 4/4), section cycle counts,
+per-section instruments and optional `drums`, `bass` and `synth` layers (each
+with its own decoupled `*Notes` pattern); a confirmation prompt shows the
+choices before inserting.
+
+The wizard first offers **bundled starting styles** (`custom`, `minimal`,
+`house`, `techno`, `breakbeat`, `ambient`, `jazz`, `cinematic`): a bundle
+selects motif style, arrangement arc, density, researched layer grooves,
+chord progression and tempo, then asks only for root, mode, BPM and
+confirmation. The bundles follow the official Strudel guides and the pinned
+default voicing dictionary: house uses four-on-the-floor drums
+(`bd*4, [- cp]*2, [- hh]*4`) with seventh-chord stabs; techno uses an
+euclidean bass pulse (`0(3,8)`) and pedal harmony; breakbeat uses the
+euclidean `bd(2,8), rim(3,8)` groove; ambient uses slow major-seventh
+progressions; jazz uses a ii-V-I-vi turnaround (`^7`/`m7`/`7`) with a walking
+bass; cinematic uses modal i-bVI-bIII-bVII harmony. The chosen style is
+recorded in `@strdl tags`, so retune keeps using its harmonic formula.
+
+In `custom` mode it asks for **density** (`sketch` = lead only,
+`duo` = lead + drums, `band` = lead + drums/bass/synth, `ensemble` = band plus
+a slower `counter` melody, `custom` = explicit layer combination), root,
+mode, motif style, **arrangement arc** (`flat` =
+same layers everywhere, `build` = layers enter toward the chorus, `drop` =
+layers strip in the outro, `breakdown` = drums-only verse and lead-only
+outro), tempo, meter, section cycles, per-section instruments, layer
+combination and a final harmony prompt (`off` / `chords`). The `chords` layer
+uses `chord(chordsNotes).voicing()` with a root/mode chord progression; all
+layer motifs are editable `*Notes` strings on their own lines. Explicit
+choices override bundle or density defaults.
+
+After insertion, `:StrdlScaffoldRetune` or `<leader>sU` prompts for root,
+mode, BPM and beats per cycle and updates `SCALE` / `BPM` / `BEATS` in place,
+preserving hand-edited motifs, voices, layers and timeline in one undo step.
+Key-derived `chordsNotes` follows the new key automatically; if you have
+hand-edited the chords, retune asks `Keep` or `Update` before touching them.
+Retune detects the `@strdl` header and constants rather than the full generated
+grammar, so hand-written sections and extra declarations survive a retune.
+
+For faster mid-set edits, `:StrdlScaffoldTempo {bpm}` rewrites only `const BPM`;
+`:StrdlScaffoldLayer {drums|bass|synth|counter|chords|all} [on|off|toggle]`
+(and `<leader>s1`..`s5`) appends or removes a trailing `.gain(0)` on the layer
+binding, leaving `stack(...)` references and motifs intact; and
+`:StrdlScaffoldHarmony` cycles the chord progression formula and its `@strdl`
+style tag. Each is one undo step, prompt-free, and never evaluates — follow
+with `<leader>se` or `<leader>sE` to hear the change.
+
+`:StrdlScaffoldSection` with no argument reports the section currently playing
+using the runtime clock (`cps * time`) once the set is running, or says so
+plainly when the clock is unavailable; pass a cycle number to inspect any bar.
+
+**Start-of-set path:** `<leader>sW` (or a bundled style via
+`:StrdlScaffoldWizard`) inserts and previews the scaffold; then `<leader>sg`
+(`:StrdlGo`) enables inline visuals, starts the hidden runtime, grants this
+session's audio consent and evaluates the whole buffer in one chain.
+
+The three motif styles are `simple` (plain scale degrees), `syncopated` (rests
+`~`, nested groups `[...]`, stretch `@`) and `polyrhythmic` (euclidean `(3,8)`,
+`*<1 2>` tempo modulation, simultaneous `[2,4]` events). All choices are
+ephemeral per insert — no config is changed — and cancelling any prompt leaves
+the buffer untouched. Each section stays evaluable on its own, but fragment
+evaluation does not hush the previous set; use `:StrdlHush` when switching
+sections by hand. Neither command evaluates, grants consent or starts a
+session, and the inserted source is plain text you edit in the buffer.
 
 Two shipped entries load official sample maps from URLs; they are tagged
 `network` and say so in their descriptions. Picking never fetches or evaluates
@@ -1658,7 +1726,12 @@ The complete, authoritative default schema and migration notes are in
 | `:StrdlInfo` | Show buffer, parser, LSP, runtime, and visual state in the read-only `strdl://info` scratch buffer |
 | `:StrdlEval [scope] [bufnr]` | Evaluate `auto`, `node`, `line`, `selection`, `mini`, or `buffer` |
 | `:StrdlMetadata` | Insert or update the `@strdl` metadata header in the current buffer |
-| `:StrdlScaffold` | Insert an intro/verse/chorus/outro `arrange` scaffold at the cursor |
+| `:StrdlScaffold` | Insert the C major / 120 BPM intro/verse/chorus/outro `arrange` scaffold at the cursor |
+| `:StrdlScaffoldWizard` | Prompt for key, mode, motif style, tempo, meter, instruments and optional layers, then insert |
+| `:StrdlScaffoldRetune` | Retune key and tempo of an existing scaffold without editing its motifs |
+| `:StrdlScaffoldTempo {bpm}` | Set only the scaffold BPM constant without prompts |
+| `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute a layer or `all` without prompts |
+| `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place |
 | `:StrdlStop` / `:StrdlPause` / `:StrdlHush` / `:StrdlPanic` | Playback control |
 | `:StrdlTempo {bpm}` / `:StrdlMute` | Tempo and mute |
 | `:StrdlStart` / `:StrdlQuit` / `:StrdlConnect` / `:StrdlDisconnect` | Session lifecycle |
@@ -1701,6 +1774,9 @@ The complete, authoritative default schema and migration notes are in
 | Normal | `<leader>sn` | Browse snippets |
 | Normal | `<leader>sM` | Add or update the `@strdl` metadata header |
 | Normal | `<leader>sC` | Insert the song-structure scaffold |
+| Normal | `<leader>sW` | Configure and insert the song-structure scaffold |
+| Normal | `<leader>sU` | Retune the current scaffold's key and tempo |
+| Normal | `<leader>s1`..`s5` | Toggle drums, bass, synth, counter, chords |
 | Normal | `<leader>sb` | Open and focus the sidebar |
 | Normal | `K` / `<leader>sh` | Hover (standard key / alias) |
 | `gd` | Go to definition |

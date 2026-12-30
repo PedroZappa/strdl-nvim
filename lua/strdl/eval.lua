@@ -1253,7 +1253,9 @@ local function ensure_autocmds()
         return
       end
       -- A save-triggered eval is a manual-style eval: it honours consent and
-      -- runtime.eval.autostart so playback can actually update on save.
+      -- runtime.eval.autostart so playback can actually update on save. Reset
+      -- visuals first so stale frames and marks are cleared like `:StrdlGo`.
+      require('strdl.visual').reset()
       M.eval({ scope = 'buffer', bufnr = args.buf }, function(err, result)
         report_eval_error(err, false)
         refresh_sidebar_after_eval()

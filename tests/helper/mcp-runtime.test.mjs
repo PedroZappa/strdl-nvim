@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 
+import { ADVISORY_BUDGET_MS, advisory_warnings } from '../../scripts/latency-baseline.mjs';
 import {
   CAPS,
   GRANT_OPEN_FLAGS,
@@ -939,6 +940,32 @@ export default [
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
+    },
+  },
+  {
+    name: 'advisory latency warnings stay warn-only at n=30',
+    fn() {
+      // Regression: 5-sample p95/p99 was just the slowest sample, so a budget
+      // derived from it was brittle. Warnings are advisory and never fail.
+      const source = readFileSync(
+        new URL('../../scripts/latency-baseline.mjs', import.meta.url), 'utf8');
+      assert.ok(source.includes('STRDL_LATENCY_ITERATIONS || 30'),
+        'defaults to 30 fresh loopback connections');
+      assert.ok(source.includes('if (invokedDirectly)'),
+        'importing the harness never launches a real listener');
+      assert.deepEqual(ADVISORY_BUDGET_MS, { p50: 250, p95: 1000, p99: 1000 });
+      assert.deepEqual(advisory_warnings('warm requests', Array(30).fill(100)), []);
+      const warnings = advisory_warnings('warm requests', [
+        ...Array(28).fill(100), 300, 1200,
+      ]);
+      assert.equal(warnings.length, 1, 'only p99 exceeded');
+      assert.ok(warnings[0].includes('[ADVISORY WARN]') && warnings[0].includes('p99=1200.00ms'),
+        'warning names the percentile and limit');
+      const perf = readFileSync(
+        new URL('../advisory/perf.lua', import.meta.url), 'utf8');
+      assert.ok(perf.includes('R142_ADVISORY_P99_MS = 2.0'),
+        'Lua-side eval/auto-eval p99 has a 2ms advisory ceiling');
+      assert.ok(perf.includes('ADVISORY WARN'), 'Lua-side warning is explicit');
     },
   },
 ];

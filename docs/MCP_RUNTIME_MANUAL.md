@@ -50,6 +50,14 @@ before and after each launch.
    `127.0.0.1:43995` when the variable is unset.
 3. Neovim 0.11+ with `strdl.nvim` on `runtimepath` and Playwright bundled
    Chromium installed. No audio device, network or visible window is needed.
+4. The grant file lives at `stdpath("run")/strdl-mcp-runtime/grant.json`:
+   `/run/user/1000/strdl-mcp-runtime/grant.json` on Neovim 0.13 and
+   `$XDG_RUNTIME_DIR/nvim/strdl-mcp-runtime/grant.json` on 0.11/0.12.
+   `scripts/mcp-runtime-query.mjs` resolves it from headless `nvim`
+   automatically; an explicit third argument or
+   `STRUDEL_MCP_RUNTIME_GRANT_FILE` overrides it. The probe's grant expires
+   after 60 seconds, so run shell queries promptly after
+   `RT_WALK mode=grant ok=true`.
 
 ## 4. Procedure
 
@@ -69,6 +77,23 @@ node scripts/mcp-runtime-manual.mjs --only R003 --run
 node scripts/mcp-runtime-manual.mjs --tier T4 --run
 node scripts/mcp-runtime-manual.mjs --resume --run
 node scripts/mcp-runtime-manual.mjs --no-launch --run
+```
+
+For R003–R005 the wizard exports `STRDL_MCP_RUNTIME_MODE` (`grant` or
+`revoke`). To drive the probe by hand:
+
+```sh
+STRDL_MCP_RUNTIME_MODE=grant \
+STRUDEL_MCP_RUNTIME_ENDPOINT=127.0.0.1:43995 \
+  nvim --headless --noplugin -u tests/minimal_init.lua -i NONE \
+  -c 'luafile tests/integration/mcp_runtime_probe.lua' -c 'qa!'
+```
+
+Shell queries resolve the grant path from Neovim's `stdpath("run")`; the
+explicit form embedded in the R003/R004 case buffers is:
+
+```sh
+node scripts/mcp-runtime-query.mjs 's("bd sd")' 127.0.0.1:43995 "$(nvim --headless -u NONE -i NONE -c 'lua io.write(vim.fn.stdpath("run") .. "\n")' -c 'qa!' 2>/dev/null)/strdl-mcp-runtime/grant.json"
 ```
 
 Responses are `[p]ass`, `[f]ail`, `[s]kip`, `[n]ote`, `[r]elaunch`, `[q]uit`.
@@ -91,6 +116,11 @@ The deterministic test never reads human verdicts as a pass condition.
 - `skip`: state the exact environment limitation (missing local server binary
   or Playwright Chromium). A structured `network_samples_blocked` or
   `sandbox_failure` in R004 is the expected pass condition, not a skip.
+- `backend_unavailable` with `cannot inspect runtime grant: No such file or
+  directory` on R003/R004 means `strudel-mcp` read a different grant path or
+  the 60-second grant expired. Confirm `RT_WALK mode=grant ok=true`, then use
+  the explicit grant-file command from the case buffer. T3 passing while T4
+  fails this way is a grant-path mismatch, not a prefilter failure.
 - Environment skips are separated from real failures when the agent reads the
   log.
 

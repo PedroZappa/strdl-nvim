@@ -1,0 +1,43 @@
+// @strdl title: D minor sketch
+// @strdl tags: scaffold, d-minor, 112bpm
+// @strdl description: Four-section live-coding starting point.
+const SCALE = "d:minor"
+const BPM = 112
+const BEATS = 4
+setcpm(BPM/BEATS)
+
+// --- motifs (mini-notation only) ---
+const introNotes = "<0 2 4 6>"
+const verseNotes = "<0 2 4 2>*2"
+const chorusNotes = "<4 6 7 9>"
+const outroNotes = "<4 2 1 0>"
+
+// --- voices (instrument + mix) ---
+const introVoice = "sine"
+const verseVoice = "triangle"
+const chorusVoice = "sawtooth"
+const outroVoice = "sine"
+
+// --- optional layers ---
+const drumsNotes = "<bd ~ sd ~>"
+const drums = s(drumsNotes)
+const bassNotes = "<0 0 4 2>"
+const bass = n(bassNotes).scale(SCALE).transpose(-12).sound("sine").gain(0.8)
+const synthNotes = "<0 4 7>"
+const synth = n(synthNotes).scale(SCALE).sound("sawtooth").gain(0.25).slow(2)
+const counterNotes = "<7 6 4 2>"
+const counterVoice = "triangle"
+const counter = n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).slow(2)
+
+// --- sections ---
+const intro = stack(n(introNotes).scale(SCALE).sound(introVoice), drums, bass, synth, counter)
+const verse = stack(n(verseNotes).scale(SCALE).sound(verseVoice), drums, bass, synth, counter)
+const chorus = stack(n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6), drums, bass, synth, counter)
+const outro = stack(n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7), drums, bass, synth, counter)
+
+arrange(
+  [4, intro],
+  [8, verse],
+  [8, chorus],
+  [4, outro]
+)

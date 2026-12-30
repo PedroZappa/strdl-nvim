@@ -881,9 +881,19 @@ metadata is accepted (-- @strdl is a compatibility alias), and unreadable or
 malformed files produce non-fatal notices. In a Strudel buffer, :StrdlMetadata
 or <leader>sM inserts or updates this header in one undo step, prefilled from
 the existing values; cancelling changes nothing and no code is evaluated.
-:StrdlScaffold or <leader>sC inserts a fixed intro/verse/chorus/outro template
-with one arrange timeline at the cursor in one undo step. It never evaluates,
-prompts or starts a session; edit the pattern bodies and cycle counts by hand.
+:StrdlScaffold or <leader>sC inserts a C major, 120 BPM intro/verse/chorus/
+outro template with SCALE/BPM/BEATS constants, setcpm, four decoupled mini-
+notation *Notes strings and *Voice instrument bindings, @strdl metadata and
+one arrange timeline at the cursor in one undo step. :StrdlScaffoldWizard or
+<leader>sW prompts (Neovim ui) for a bundled starting style (custom /
+minimal / house / techno / breakbeat / ambient / jazz / cinematic) or, in
+custom mode, density (sketch /
+duo / band / ensemble / custom), root, mode, motif style, arrangement arc
+(flat / build / drop / breakdown), BPM, beats per cycle, section cycles,
+per-section lead instruments, optional drums/bass/synth/counter layers and a
+chords harmony toggle, then inserts the generated scaffold on confirmation.
+Choices are ephemeral per insert; neither command evaluates, grants consent
+or starts a session.
 
 Two shipped entries load official sample maps from URLs. They are tagged
 network and their descriptions say so. Picking never fetches or evaluates;
@@ -1111,7 +1121,7 @@ guessing from a version string alone.
 ==============================================================================
 COMMANDS                                                      *strdl-commands*
 
-All 49 :Strdl* commands below are live thin wrappers over the Lua API in
+All 55 :Strdl* commands below are live thin wrappers over the Lua API in
 lua/strdl/api.lua; definitions are guarded and never overwrite a pre-existing
 user command. Export and external I/O commands are explicit opt-ins; none
 starts recording or opens a peer implicitly. :StrdlVisualStop,
@@ -1130,11 +1140,33 @@ command index see docs/COMMANDS.md.
                                    buffer as one undoable change; prompts use
                                    existing values as defaults, cancelling
                                    changes nothing, and no code is evaluated.
-:StrdlScaffold                     Insert a fixed intro/verse/chorus/outro
-                                   scaffold plus one arrange timeline at the
-                                   cursor as one undoable change. No prompt,
-                                   evaluation or session start; edit the
-                                   numbers and pattern bodies by hand.
+:StrdlScaffold                     Insert a C major, 120 BPM intro/verse/
+                                   chorus/outro scaffold with setcpm, scale
+                                   degrees, metadata and one arrange timeline
+                                   as one undoable change. No prompt,
+                                   evaluation or session start.
+:StrdlScaffoldWizard               Prompt for key, mode, motif style, BPM,
+                                   beats per cycle, section cycles, per-section
+                                   instruments and optional drums/bass/synth
+                                   layers, then insert the generated scaffold
+                                   on confirm. Choices are ephemeral.
+:StrdlScaffoldRetune               Prompt for root, mode, BPM and beats per
+                                   cycle, then update SCALE/BPM/BEATS in an
+                                   existing scaffold without touching
+                                   hand-edited motifs, voices or arrange lines.
+                                   Key-derived chordsNotes follows the new key;
+                                   hand-edited chords require Keep or Update.
+:StrdlScaffoldTempo {bpm}          Set only const BPM in the current scaffold
+                                   without prompts, in one undo step.
+:StrdlScaffoldLayer {layer} [action]
+                                   Mute/unmute drums, bass, synth, counter,
+                                   chords or all by appending/removing
+                                   .gain(0); action defaults to toggle.
+:StrdlScaffoldHarmony              Cycle the scaffold chord progression
+                                   formula and its @strdl style tag in place.
+:StrdlScaffoldSection [cycle]      Report the live arrange section from the
+                                   runtime clock (cps * time), or the section
+                                   owning an explicit zero-based cycle.
 :StrdlStop                         Stop the scheduler.
 :StrdlPause                        Pause while preserving phase where possible
                                   .
@@ -1291,6 +1323,10 @@ Normal        <leader>sd    Toggle diagnostics display.
 Normal        <leader>sn    Browse snippets (Telescope or fallback).
 Normal        <leader>sM    Add or update the @strdl metadata header.
 Normal        <leader>sC    Insert the song-structure scaffold.
+Normal        <leader>sW    Configure key, tempo, meter, instruments and
+                            optional layers, then insert the scaffold.
+Normal        <leader>sU    Retune key and tempo of the current scaffold.
+Normal        <leader>s1..s5 Toggle drums, bass, synth, counter, chords.
 Normal        <leader>sb    Open the sidebar and move the cursor into it
                             (refreshes it when already open).
 Normal        K             LSP hover (capability-gated, added by the plugin).
@@ -1549,7 +1585,9 @@ Auto-eval changed playback unexpectedly:
   Auto-eval is canceled on BufLeave, FocusLost, stop, panic, and error.
   Save-triggered eval is separate and on by default (runtime.eval.on_save);
   :StrdlToggleSaveEval disables or re-enables it. It uses manual eval semantics,
-  so playback updates on save only after :StrdlEnableAudio grants consent. Once
+  so playback updates on save only after :StrdlEnableAudio grants consent.
+  Before the save eval runs, visuals are reset like re-sending :StrdlGo so
+  stale inline frames, backgrounds, sliders and source marks are cleared. Once
   the save eval settles, the sidebar is refreshed just like pressing R there.
 
 A fragment wiped named "$:" patterns:

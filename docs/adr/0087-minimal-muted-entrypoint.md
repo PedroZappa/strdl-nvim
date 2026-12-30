@@ -1,8 +1,9 @@
 # ADR-0087: Minimal muted evaluation entrypoint
 
 - **Status:** Accepted (2026-12-29, operator chose Option 2). Implementation is
-  complete on `main`; `make mcp-runtime-manual` re-run and independent security
-  re-review remain release gates.
+  complete on `main`; `make mcp-runtime-manual` (5/5) and the independent
+  security re-review passed on 2026-12-29 (R-143 Done). Publication remains a
+  separate operator decision.
 - **Date:** 2026-12-29
 - **Relates to:** [ADR-0083](0083-opt-in-muted-runtime-evaluation-endpoint.md)
   (opt-in muted runtime evaluation endpoint), R-143,
@@ -96,6 +97,8 @@ surfaces and a restricted asset root.
 **Verification:** deterministic asset allowlist and static-audit tests in
 `tests/helper/mcp-runtime.test.mjs`, `NO_COLOR=1 make verify` green, and a real
 headless Chromium boot + bounded `evaluateMuted` smoke check (`note("bd hh")` →
-2 events). `make mcp-runtime-manual` (5 cases), `make perf-latency` muted
-baseline and an independent security re-review are operator/release gates before
-a new publication.
+2 events). `make perf-latency` muted baseline recorded on 2026-12-29;
+`make mcp-runtime-manual` 5/5 pass in
+`tests/fixtures/mcp-runtime-manual/results/2026-12-29T17-30-08-291Z.jsonl`;
+independent read-only security re-review PASS (no High/Critical or new Medium
+issue) recorded in `strudel-mcp/docs/development/RUNTIME_A1_PLAN.md`.

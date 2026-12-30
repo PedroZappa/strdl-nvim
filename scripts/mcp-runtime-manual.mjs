@@ -27,6 +27,21 @@ export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const RESULTS_DIR = join(REPO_ROOT, 'tests/fixtures/mcp-runtime-manual/results');
 /** Protocol version stamped into every appended result record. */
 export const CHECKLIST_VERSION = 'strdl/mcp-runtime-manual/1';
+/** Portable shell expression for the grant file written by `strdl.mcp_runtime`. */
+export const GRANT_FILE_EXPR = '"$(nvim --headless -u NONE -i NONE '
+  + '-c \'lua io.write(vim.fn.stdpath("run") .. "\\n")\' -c \'qa!\' 2>/dev/null)'
+  + '/strdl-mcp-runtime/grant.json"';
+
+/**
+ * Build a copyable `strudel_pattern_events` shell query with an explicit grant.
+ *
+ * @param {string} source - Bounded Strudel source to evaluate.
+ * @returns {string} Shell command passing the endpoint and grant file explicitly.
+ * @private
+ */
+function grant_query_command(source) {
+  return `node scripts/mcp-runtime-query.mjs '${source}' 127.0.0.1:43995 ${GRANT_FILE_EXPR}`;
+}
 
 /**
  * Parsed CLI options for the manual walk.
@@ -119,13 +134,17 @@ export const CASES = Object.freeze([
     lines: ['s("bd sd")'],
     steps: [
       'Note the literal loopback Endpoint printed by the wizard (default 127.0.0.1:43995); shell queries use it by default or via STRUDEL_MCP_RUNTIME_ENDPOINT',
-      'Run :luafile tests/integration/mcp_runtime_probe.lua with mode=grant',
+      'Neovim writes the grant to stdpath("run")/strdl-mcp-runtime/grant.json (/run/user/1000/... on Neovim 0.13, $XDG_RUNTIME_DIR/nvim/... on 0.11/0.12); the query resolves it from stdpath("run") or you can pass it as the third argument',
+      'Run :luafile tests/integration/mcp_runtime_probe.lua with STRDL_MCP_RUNTIME_MODE=grant',
       'Confirm RT_WALK mode=grant ok=true and no token is printed',
-      'Run the shell query; confirm evaluated=true, audible=false and two events',
+      'Run the shell query within the 60-second grant TTL; confirm evaluated=true, audible=false and two events',
     ],
     check: 'granted muted evaluation returns bounded real events with no audio',
     mode: 'grant', needsGrant: true,
-    shell_commands: ['node scripts/mcp-runtime-query.mjs \'s("bd sd")\''],
+    shell_commands: [
+      'node scripts/mcp-runtime-query.mjs \'s("bd sd")\'',
+      grant_query_command('s("bd sd")'),
+    ],
     nvim_commands: [':luafile tests/integration/mcp_runtime_probe.lua', ':q'],
   },
   {
@@ -133,15 +152,16 @@ export const CASES = Object.freeze([
     title: 'network maps and playback entrypoints are rejected loudly',
     lines: ['// Prefilter and playback refusals never return empty success'],
     steps: [
-      'Keep the grant active from R003 and run both shell queries',
+      'Keep the grant active from R003 (60-second TTL) and run both shell queries',
+      'If T3 passed but T4 reports cannot inspect runtime grant: No such file or directory, the server used its stale $XDG_RUNTIME_DIR/nvim path on Neovim 0.13; re-grant and use the explicit grant-file commands below',
       'Confirm network_samples_blocked for samples("https://...")',
       'Confirm sandbox_failure for s("bd").play()',
     ],
     check: 'blocked sources produce explicit structured errors, never empty success',
     mode: 'grant', needsGrant: true,
     shell_commands: [
-      'node scripts/mcp-runtime-query.mjs \'samples("https://x/strudel.json")\'',
-      'node scripts/mcp-runtime-query.mjs \'s("bd").play()\'',
+      grant_query_command('samples("https://x/strudel.json")'),
+      grant_query_command('s("bd").play()'),
     ],
     nvim_commands: [],
   },
@@ -151,7 +171,7 @@ export const CASES = Object.freeze([
     lines: ['s("bd sd")', 'stack(s("hh"))'],
     steps: [
       'With a grant active, edit the buffer and move the cursor',
-      'Run :luafile tests/integration/mcp_runtime_probe.lua with mode=revoke',
+      'Run :luafile tests/integration/mcp_runtime_probe.lua with STRDL_MCP_RUNTIME_MODE=revoke',
       'Confirm RT_WALK mode=revoke ok=true and the shell query reports backend_unavailable',
       'Confirm Neovim remains responsive and no muted Chromium process survives',
     ],

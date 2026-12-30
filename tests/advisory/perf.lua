@@ -25,6 +25,7 @@ local fake_runtime = require('tests.harness.fake_runtime')
 
 local PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=='
 local COMPOSITION_FIXTURE = 'composition_corpus_v1'
+local R142_ADVISORY_P99_MS = 2.0
 local PNG_PATH = vim.fn.tempname() .. '.png'
 do
   local png = assert(io.open(PNG_PATH, 'wb'))
@@ -454,11 +455,18 @@ local function finish(tick_count, elapsed_ms)
   if #auto_eval_samples > 0 then
     local auto_sorted = { unpack(auto_eval_samples) }
     table.sort(auto_sorted)
+    local eval_p99 = percentile(eval_samples, 0.99)
+    local auto_p99 = percentile(auto_sorted, 0.99)
     print(string.format(
       'PERF R-142 percentiles ms eval p50=%.3f p95=%.3f p99=%.3f auto_eval p50=%.3f p95=%.3f p99=%.3f',
-      percentile(eval_samples, 0.5), eval_p95, percentile(eval_samples, 0.99),
+      percentile(eval_samples, 0.5), eval_p95, eval_p99,
       percentile(auto_sorted, 0.5), percentile(auto_sorted, 0.95),
-      percentile(auto_sorted, 0.99)))
+      auto_p99))
+    if eval_p99 > R142_ADVISORY_P99_MS or auto_p99 > R142_ADVISORY_P99_MS then
+      print(string.format(
+        'PERF R-142 ADVISORY WARN eval_p99=%.3f auto_eval_p99=%.3f limit=%.1f (not a gate)',
+        eval_p99, auto_p99, R142_ADVISORY_P99_MS))
+    end
   end
   print(string.format('PERF frame handle ms median=%.3f p95=%.3f budget=%.1f overruns=%d rejected=%d',
     frame_median, frame_p95, frame_budget, count_over(frame_samples, frame_budget), frame_total - rendered))

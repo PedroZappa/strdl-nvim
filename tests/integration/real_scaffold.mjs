@@ -25,6 +25,14 @@ import { request } from '../../runtime-helper/protocol.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HELPER_DIR = path.resolve(HERE, '../../runtime-helper');
 const FIXTURE = path.resolve(HERE, '../fixtures/scaffold/basic.strudel');
+const LAYERS_FIXTURE = path.resolve(HERE, '../fixtures/scaffold/layers.strudel');
+const ADVANCED_FIXTURE = path.resolve(HERE, '../fixtures/scaffold/advanced.strudel');
+const ARC_FIXTURE = path.resolve(HERE, '../fixtures/scaffold/arc-build.strudel');
+const FIXTURE_DIR = path.resolve(HERE, '../fixtures/scaffold');
+const ENSEMBLE_FIXTURE = path.resolve(HERE, '../fixtures/scaffold/ensemble.strudel');
+const HARMONY_FIXTURE = path.resolve(HERE, '../fixtures/scaffold/harmony.strudel');
+const HARMONY_FULL_FIXTURE = path.resolve(HERE, '../fixtures/scaffold/harmony-full.strudel');
+const MOTIF_FIXTURE = path.resolve(HERE, '../fixtures/scaffold/motif-progressive.strudel');
 
 /**
  * Decoded helper envelope used by this check.
@@ -61,8 +69,21 @@ try {
 } catch {
   skip('playwright-core is not available to the helper; no install is attempted');
 }
-if (!fs.existsSync(FIXTURE)) {
-  skip('the scaffold fixture is missing');
+if (!fs.existsSync(FIXTURE) || !fs.existsSync(LAYERS_FIXTURE)
+  || !fs.existsSync(ADVANCED_FIXTURE) || !fs.existsSync(ARC_FIXTURE)
+  || !fs.existsSync(ENSEMBLE_FIXTURE) || !fs.existsSync(HARMONY_FIXTURE)
+  || !fs.existsSync(HARMONY_FULL_FIXTURE)
+  || !fs.existsSync(MOTIF_FIXTURE)) {
+  skip('a scaffold fixture is missing');
+}
+/** @type {Array<[string, string]>} */
+const STYLE_FIXTURES = fs.readdirSync(FIXTURE_DIR)
+  .filter((name) => /^style-[\w-]+\.strudel$/.test(name))
+  .sort()
+  .map((name) => [name.replace(/^style-|\.strudel$/g, ''),
+    path.join(FIXTURE_DIR, name)]);
+if (STYLE_FIXTURES.length < 7) {
+  skip('style scaffold fixtures are missing');
 }
 
 /**
@@ -216,21 +237,35 @@ async function main() {
   const started = expectOk(await dispatch('start_visual', {
     source: 'native', view: 'steps', window: 'strdl://visual/native', fps: 4,
   }), 'start_visual');
-  const code = fs.readFileSync(FIXTURE, 'utf8');
-  expectOk(await dispatch('evaluate', {
-    code,
-    meta: {
-      bufnr: 1, scope: 'buffer', autostart: false, should_hush: true,
-      fragment_context: 'buffer', session: 'default',
-    },
-  }), 'evaluate');
-  await waitFor(() => batches.some((batch) => Array.isArray(batch.events)
-    && batch.events.length > 0), 'pattern events from the scaffold');
-  if (evalErrors.length > 0) {
-    throw new Error(`eval_error emitted: ${evalErrors.join(', ')}`);
+  for (const [label, fixture] of [
+    ['default', FIXTURE], ['all layers', LAYERS_FIXTURE],
+    ['advanced motifs', ADVANCED_FIXTURE],
+    ['build arc', ARC_FIXTURE],
+    ['ensemble density', ENSEMBLE_FIXTURE],
+    ['harmony layer', HARMONY_FIXTURE],
+    ['all five layers', HARMONY_FULL_FIXTURE],
+    ['progressive motifs', MOTIF_FIXTURE],
+    ...STYLE_FIXTURES.map(([name, file]) => [`${name} style`, file]),
+  ]) {
+    batches.length = 0;
+    evalErrors.length = 0;
+    const code = fs.readFileSync(fixture, 'utf8');
+    expectOk(await dispatch('evaluate', {
+      code,
+      meta: {
+        bufnr: 1, scope: 'buffer', autostart: false, should_hush: true,
+        fragment_context: 'buffer', session: 'default',
+      },
+    }), 'evaluate');
+    await waitFor(() => batches.some((batch) => Array.isArray(batch.events)
+      && batch.events.length > 0), `pattern events from the ${label} scaffold`);
+    if (evalErrors.length > 0) {
+      throw new Error(`${label} eval_error emitted: ${evalErrors.join(', ')}`);
+    }
+    const events = batches.flatMap((batch) => /** @type {object[]} */ (batch.events || []));
+    console.log(`PASS: ${label} scaffold evaluated with ${events.length} `
+      + 'pattern events and no eval_error');
   }
-  const events = batches.flatMap((batch) => /** @type {object[]} */ (batch.events || []));
-  console.log(`PASS: scaffold evaluated with ${events.length} pattern events and no eval_error`);
 
   if (typeof started.stream_id === 'string') {
     expectOk(await dispatch('stop_visual', { stream_id: started.stream_id }), 'stop_visual');

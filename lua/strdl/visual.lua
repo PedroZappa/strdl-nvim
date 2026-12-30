@@ -340,6 +340,22 @@ function M.clear_backgrounds()
   return runtime_visual.clear_backgrounds()
 end
 
+--- Reset visual bridges to the current enabled state without changing it.
+--
+-- Re-applies the enabled state so cached inline images, full-window
+-- backgrounds, slider extmarks and source-highlight marks are cleared and
+-- reattached, matching the visual reset performed by `:StrdlGo`. A no-op
+-- before `M.setup` has run.
+---@return boolean True when the visual state was reset; false before setup.
+---@see strdl.visual.set_enabled
+function M.reset()
+  if not current then
+    return false
+  end
+  apply_enabled()
+  return true
+end
+
 --- Enable or disable inline visuals at runtime.
 --
 -- Updates the flag and applies the bridge/autocmd changes. When called from a

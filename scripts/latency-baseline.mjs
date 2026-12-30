@@ -7,7 +7,9 @@
  * temporary `0600` grant, sends bounded `evaluate_muted` NDJSON requests, and
  * prints latency percentiles plus hardware/workload context. Use
  * `make perf-latency` for the full baseline including Lua-side evaluation and
- * auto-evaluation. No threshold is set by this harness.
+ * auto-evaluation. Advisory warn-only thresholds (p50 > 250 ms, p95/p99 >
+ * 1000 ms on warm samples at n=30) print a warning and never fail the run;
+ * this harness is never part of check, verify or CI.
  *
  * @module scripts.latency-baseline
  */
@@ -22,10 +24,13 @@ import { startListener } from '../runtime-helper/mcp_runtime.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = 'note("bd hh [~ sd]").slow(2)';
-const ITERATIONS = Math.max(1, Number(process.env.STRDL_LATENCY_ITERATIONS || 5));
+const ITERATIONS = Math.max(1, Number(process.env.STRDL_LATENCY_ITERATIONS || 30));
 const MAX_EVENTS = 20;
 const MAX_MS = 200;
 const FIXED_ENDPOINT = process.env.STRDL_LATENCY_ENDPOINT || '';
+
+/** Advisory warn-only p50/p95/p99 ceilings in milliseconds (never a gate). */
+export const ADVISORY_BUDGET_MS = Object.freeze({ p50: 250, p95: 1000, p99: 1000 });
 
 /**
  * Allocate an unused loopback port for this baseline run.
@@ -71,6 +76,29 @@ function report(label, samples) {
     + `p95=${percentile(sorted, 0.95).toFixed(2)}ms `
     + `p99=${percentile(sorted, 0.99).toFixed(2)}ms`,
   );
+}
+
+/**
+ * Build advisory warning lines for percentile budget overruns.
+ *
+ * @param {string} label Workload name.
+ * @param {number[]} samples Durations in milliseconds.
+ * @param {Record<string, number>} [budget=ADVISORY_BUDGET_MS]
+ *   Advisory percentile ceilings; never a gate.
+ * @returns {string[]} Warning lines; empty when all percentiles are within budget.
+ */
+export function advisory_warnings(label, samples, budget = ADVISORY_BUDGET_MS) {
+  if (samples.length === 0) return [];
+  const sorted = [...samples].sort((a, b) => a - b);
+  /** @type {string[]} */
+  const warnings = [];
+  for (const [name, limit] of Object.entries(budget)) {
+    const value = percentile(sorted, Number(name.slice(1)) / 100);
+    if (value > limit) {
+      warnings.push(`[ADVISORY WARN] ${label} ${name}=${value.toFixed(2)}ms > ${limit}ms`);
+    }
+  }
+  return warnings;
 }
 
 /**
@@ -178,6 +206,15 @@ async function main() {
       }
     }
     report('muted endpoint evaluate_muted', samples);
+    const cold = samples.slice(0, 1);
+    const warm = cold.length < samples.length ? samples.slice(1) : samples;
+    if (cold.length < samples.length) {
+      report('cold first request', cold);
+      report('warm requests', warm);
+    }
+    for (const warning of advisory_warnings('warm requests', warm)) {
+      console.log(warning);
+    }
   } finally {
     if (listener) {
       await Promise.race([
@@ -193,7 +230,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(`latency baseline failed: ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 1;
-});
+const invokedDirectly = process.argv[1]
+  && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  main().catch((error) => {
+    console.error(`latency baseline failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
+}

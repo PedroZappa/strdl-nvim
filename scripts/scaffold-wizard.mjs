@@ -41,10 +41,31 @@ export const CHECKLIST_VERSION = 'strdl/scaffold-wizard/1';
  * @type {ReadonlyArray<string>}
  */
 export const SCAFFOLD_LINES = Object.freeze([
-  'const intro = note("<c4 e4 g4 b4>").sound("sine")',
-  'const verse = note("<c4 d4 e4 g4>*2").sound("triangle")',
-  'const chorus = note("<g4 b4 d5 e5>").sound("sawtooth").gain(0.6)',
-  'const outro = note("<c4 g3 e4 c4>").sound("sine").gain(0.7)',
+  '// @strdl title: C major sketch',
+  '// @strdl tags: scaffold, c-major, 120bpm',
+  '// @strdl description: Four-section live-coding starting point.',
+  'const SCALE = "c:major"',
+  'const BPM = 120',
+  'const BEATS = 4',
+  'setcpm(BPM/BEATS)',
+  '',
+  '// --- motifs (mini-notation only) ---',
+  'const introNotes = "<0 2 4 6>"',
+  'const verseNotes = "<0 2 4 2>*2"',
+  'const chorusNotes = "<4 6 7 9>"',
+  'const outroNotes = "<4 2 1 0>"',
+  '',
+  '// --- voices (instrument + mix) ---',
+  'const introVoice = "sine"',
+  'const verseVoice = "triangle"',
+  'const chorusVoice = "sawtooth"',
+  'const outroVoice = "sine"',
+  '',
+  '// --- sections ---',
+  'const intro = n(introNotes).scale(SCALE).sound(introVoice)',
+  'const verse = n(verseNotes).scale(SCALE).sound(verseVoice)',
+  'const chorus = n(chorusNotes).scale(SCALE).sound(chorusVoice).gain(0.6)',
+  'const outro = n(outroNotes).scale(SCALE).sound(outroVoice).gain(0.7)',
   '',
   'arrange(',
   '  [4, intro],',
@@ -93,6 +114,8 @@ export const SCAFFOLD_LINES = Object.freeze([
 export const TIERS = Object.freeze([
   { id: 'T1', title: 'buffer edits', focus: 'insert, undo, refusal and keymap without runtime' },
   { id: 'T2', title: 'runtime playback', focus: 'section eval, whole-buffer arrange and hush' },
+  { id: 'T3', title: 'decoupled editing', focus: 'motif/voice split, motif styles and optional layers' },
+  { id: 'T4', title: 'setup modes', focus: 'retune, arrangement arcs, density and bundled styles' },
   { id: 'STRESS', title: 'stress', focus: 'hand edits and repeated re-evaluation' },
 ]);
 
@@ -101,7 +124,7 @@ export const TIERS = Object.freeze([
  *
  * @typedef {object} ScaffoldCase
  * @property {string} id - Stable identifier used by --only and result logs.
- * @property {string} tier - Owning tier id, one of T1, T2 or STRESS.
+ * @property {string} tier - Owning tier id, one of T1..T4 or STRESS.
  * @property {number} step - Position of the case within its tier.
  * @property {number} complexity - Escalation annotation; increases across CASES.
  * @property {string} title - Short human-readable case title.
@@ -124,7 +147,7 @@ export const CASES = Object.freeze([
     lines: [...SCAFFOLD_LINES],
     steps: [
       'Put the cursor on the existing note("bd") line, then run :StrdlScaffold',
-      'Confirm the eleven template lines appear at the cursor, not at the top',
+      'Confirm the thirty-two generated template lines appear at the cursor, not at the top',
       'Confirm the source above and below is preserved and no evaluation occurs',
     ],
     check: 'one bounded insert at the cursor, source preserved, no set started',
@@ -135,7 +158,7 @@ export const CASES = Object.freeze([
     lines: [...SCAFFOLD_LINES],
     steps: [
       'Run :StrdlScaffold, then press u exactly once',
-      'Confirm all eleven inserted lines disappear and the original source returns',
+      'Confirm all thirty-two inserted lines disappear and the original source returns',
       'Confirm no second undo is needed and the buffer is not otherwise changed',
     ],
     check: 'the insert is one undo block with no partial leftovers',
@@ -157,7 +180,7 @@ export const CASES = Object.freeze([
     lines: [...SCAFFOLD_LINES],
     steps: [
       'Return to the generated Strudel buffer and press Space then s then C (<leader> is Space here)',
-      'Confirm the same eleven-line template is inserted at the cursor',
+      'Confirm the same thirty-two-line template is inserted at the cursor',
       'Confirm the mapping describes the scaffold in :map output and owns the key',
     ],
     check: 'the shortcut routes through the same API as the command',
@@ -185,11 +208,121 @@ export const CASES = Object.freeze([
     check: 'one whole-buffer eval schedules the four sections in cycle order',
   },
   {
-    id: 'S020-edit-reeval', tier: 'STRESS', step: 1, complexity: 7,
+    id: 'S030-motif-voice-split', tier: 'T3', step: 1, complexity: 7,
+    title: 'edit a motif and its voice independently',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffold, then change only verseNotes to "<0 4 7 9>"',
+      'Change only verseVoice to "square"; confirm verseNotes and verseVoice stay separate lines',
+      'Place the cursor on const verse and run :StrdlEval node, then :StrdlHush',
+    ],
+    check: 'editing motif or instrument needs no change to the section expression; only verse sounds',
+  },
+  {
+    id: 'S031-motif-styles', tier: 'T3', step: 2, complexity: 8,
+    title: 'wizard inserts a syncopated motif style',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffoldWizard or <leader>sW and choose syncopated at the motif-style prompt',
+      'Complete the prompts and confirm; confirm *Notes lines contain ~, [ and @',
+      'Run :StrdlEval buffer, confirm syncopated playback, then :StrdlHush',
+    ],
+    check: 'syncopated mini-notation is inserted with decoupled *Notes lines and evaluates cleanly',
+  },
+  {
+    id: 'S032-polyrhythmic-layers', tier: 'T3', step: 3, complexity: 9,
+    title: 'wizard inserts polyrhythmic motifs with optional layers',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffoldWizard or <leader>sW, choose polyrhythmic and drums + bass',
+      'Confirm *Notes lines for drums and bass and stack(...) section bindings',
+      'Run :StrdlEval buffer, confirm euclidean/polymeter motifs and layers sound, then :StrdlHush',
+    ],
+    check: 'advanced motifs and selected optional layers are inserted and evaluate without error',
+  },
+  {
+    id: 'S040-retune', tier: 'T4', step: 1, complexity: 10,
+    title: 'retune key and tempo without losing hand-edited motifs',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffold, then hand-edit the introNotes line',
+      'Run :StrdlScaffoldRetune or <leader>sU and choose a new root, mode, BPM and beats per cycle',
+      'Confirm SCALE/BPM/BEATS changed, the edited motif survived, and one undo reverts only the retune',
+    ],
+    check: 'retune updates key and tempo in place, preserves motifs and is one undo step',
+  },
+  {
+    id: 'S041-arc-density', tier: 'T4', step: 2, complexity: 11,
+    title: 'custom density and build arc give per-section layer masks',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffoldWizard or <leader>sW, choose custom then band density and build arc',
+      'Confirm intro is lead-only, verse stacks bass, chorus stacks all layers, outro stacks synth',
+      'Run :StrdlEval buffer, listen for the build, then :StrdlHush',
+    ],
+    check: 'per-section stack masks follow the build arc and evaluate without error',
+  },
+  {
+    id: 'S042-style-bundle', tier: 'T4', step: 3, complexity: 12,
+    title: 'bundled house style uses the short five-prompt flow',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffoldWizard or <leader>sW and choose house; then root d, mode minor, BPM 124',
+      'Confirm only five prompts appear and the buffer carries house drum/bass patterns and syncopated motifs',
+      'Run :StrdlEval buffer, confirm playback, then :StrdlHush',
+    ],
+    check: 'house bundle sets motifs, layers and tempo with a short prompt flow',
+  },
+  {
+    id: 'S043-sketch-density', tier: 'T4', step: 4, complexity: 13,
+    title: 'sketch density renders one lead instrument per section',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffoldWizard or <leader>sW, choose custom then sketch density',
+      'Confirm no layer *Notes declarations and no stack(...) appear in the buffer',
+      'Run :StrdlEval buffer, confirm the four lead sections play, then :StrdlHush',
+    ],
+    check: 'sketch density emits a clean single-instrument scaffold',
+  },
+  {
+    id: 'S044-ensemble-counter', tier: 'T4', step: 5, complexity: 14,
+    title: 'ensemble density adds a slower counter-melody layer',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffoldWizard or <leader>sW, choose custom then ensemble density',
+      'Confirm counterNotes, counterVoice and counter appear and sections stack drums, bass, synth, counter',
+      'Run :StrdlEval buffer, listen for the counter-melody under the lead, then :StrdlHush',
+    ],
+    check: 'ensemble density renders and plays a five-voice stack without error',
+  },
+  {
+    id: 'S045-harmony-retune', tier: 'T4', step: 6, complexity: 15,
+    title: 'harmony chords follow key changes and respect hand edits',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffoldWizard or <leader>sW, choose custom then chords at the harmony prompt',
+      'Run :StrdlScaffoldRetune or <leader>sU to a new key; confirm chordsNotes follows automatically',
+      'Hand-edit chordsNotes, retune again and choose Keep, then confirm the hand edit survives',
+    ],
+    check: 'key-derived chords retune automatically; hand-edited chords are kept unless updated',
+  },
+  {
+    id: 'S046-style-bundles', tier: 'T4', step: 7, complexity: 16,
+    title: 'bundled styles carry genre-specific rhythms and harmonies',
+    lines: [...SCAFFOLD_LINES],
+    steps: [
+      'Run :StrdlScaffoldWizard or <leader>sW and choose jazz in C major at 116 BPM',
+      'Confirm ii-V-I-vi chords (<Dm7 G7 C^7 Am7>), ride/hat rhythm and walking bass',
+      'Run :StrdlEval buffer, listen, then :StrdlHush; repeat with techno or cinematic',
+    ],
+    check: 'bundled style emits curated rhythm, harmony and tempo and evaluates cleanly',
+  },
+  {
+    id: 'S020-edit-reeval', tier: 'STRESS', step: 1, complexity: 17,
     title: 'hand edits and repeated re-evaluation stay stable',
     lines: [...SCAFFOLD_LINES],
     steps: [
-      'Change [4, intro] to [2, intro] and the intro note body to note("c5 e5")',
+      'Change [4, intro] to [2, intro] and the introNotes value to "<5 7 9 11>"',
       'Run :StrdlEval buffer twice in quick succession and listen for the edited section',
       'Run :StrdlHush, then :StrdlScaffold again in a fresh buffer to confirm no state leaks',
     ],
@@ -225,6 +358,10 @@ export function render_case_buffer(testCase) {
     '// Commands to test this buffer:',
     '//   :StrdlScaffold       insert the template again in a fresh buffer',
     '//   <leader>sC           same insert through the mapping',
+    '//   :StrdlScaffoldWizard configure key, motif style, tempo and layers',
+    '//   <leader>sW           same setup through the mapping',
+    '//   :StrdlScaffoldRetune retune key and tempo in place',
+    '//   <leader>sU           same retune through the mapping',
     '//   :StrdlEval node      evaluate the section under the cursor',
     '//   :StrdlEval buffer    evaluate the whole arrange timeline',
     '//   :StrdlHush           stop the current set',

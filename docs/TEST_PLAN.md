@@ -5175,7 +5175,8 @@ the remaining release-precondition defects:
 - Added the opt-in `make perf-latency` harness (`tests/advisory/perf.lua`
   extended with auto-eval percentiles and `scripts/latency-baseline.mjs` for
   the ADR-0083 muted endpoint). It lives outside `tests/run.sh`, `make check`,
-  `make verify` and CI, and sets no performance budget.
+  `make verify` and CI; its thresholds are advisory warnings only (see
+  "R-142 advisory latency thresholds" below).
 - Measured on this machine (Linux 7.3.9-arch1-1 x64,
   12th Gen Intel Core i9-12900KF, Neovim 0.13.0, Node v26.15.1),
   `composition_corpus_v1`, seed 20261129: evaluation and auto-eval against
@@ -5205,3 +5206,220 @@ the remaining release-precondition defects:
 - `NO_COLOR=1 make verify` passed 1237/1237 checks across 74 specs with 362
   documented files, strict JS types, 80-column Markdown, whitespace and
   structured health clean; `make perf-latency` and `make perf-advisory` passed.
+
+## Operator R-142 latency baseline run (2026-12-29)
+
+- Operator ran `make perf-latency` on the target machine: `[SUCCESS] Latency
+  baseline completed`, with `muted endpoint evaluate_muted: n=5 p50=102.43ms
+  p95=404.00ms p99=404.00ms`. This confirms the advisory muted-endpoint range
+  recorded above on the operator's own machine (no threshold approved; no
+  performance gate added).
+
+## MCP runtime grant-path fix (2026-12-29)
+
+- Operator reported T3 passing (`RT_WALK mode=grant ok=true`) while T4
+  returned `backend_unavailable` / `cannot inspect runtime grant: No such
+  file or directory (os error 2)`. On Neovim 0.13 `stdpath("run")` is
+  `/run/user/1000`, so the grant is written to
+  `/run/user/1000/strdl-mcp-runtime/grant.json`, whereas `strudel-mcp`'s
+  default assumes `$XDG_RUNTIME_DIR/nvim/strdl-mcp-runtime/grant.json`.
+- `scripts/mcp-runtime-query.mjs` now resolves `stdpath("run")` from headless
+  Neovim when no grant file is supplied, and `scripts/mcp-runtime-manual.mjs`
+  embeds the explicit grant-path commands in the R003/R004 case buffer
+  comments.
+  Live probes of both T4 commands returned `network_samples_blocked` and
+  `sandbox_failure` with the explicit grant path; the test grant was revoked.
+- Operator re-ran `make mcp-runtime-manual` after the fix on 2026-12-29:
+  5/5 pass (R001–R005, 0 fail, 0 skip, 0 note) in
+  `tests/fixtures/mcp-runtime-manual/results/2026-12-29T17-30-08-291Z.jsonl`.
+  The independent security re-review is recorded below.
+
+## R-143 independent security re-review (2026-12-29)
+
+- Fresh read-only review of the minimal entrypoint (`muted.html`,
+  `muted-entrypoint.mjs`), the evaluation-only asset allowlist, and HEAD
+  `3482817` listener controls: no High/Critical or new Medium finding. CSP,
+  `--mute-audio`, egress-abort routes, grant checks, rate budget, token
+  comparison, generation epoch and process-group teardown remain intact; no
+  editor/visual/Hydra module is served to the muted page.
+- Scope and residual risks recorded in
+  `strudel-mcp/docs/development/RUNTIME_A1_PLAN.md` and
+  `RUNTIME_A1_THREAT_MODEL.md`; R-143 archived in
+  `docs/archive/ROADMAP-2026-12-29-r143.md`. Publication remains a separate
+  operator decision.
+
+## R-142 advisory latency thresholds (2026-12-29)
+
+- Operator approved warn-only thresholds on the recorded baselines (agent
+  p50 103.47 / p95 439.49 ms; operator p50 102.43 / p95 404.00 ms, both
+  `n=5`). `scripts/latency-baseline.mjs` now defaults to `n=30` fresh loopback
+  connections (`STRDL_LATENCY_ITERATIONS` override), reports the cold first
+  request separately from warm samples, and prints `[ADVISORY WARN]` lines
+  when warm muted `evaluate_muted` exceeds p50 250 ms or p95/p99 1000 ms.
+- `tests/advisory/perf.lua` prints `[ADVISORY WARN]` when fake-runtime eval or
+  auto-eval p99 exceeds 2 ms. Both warnings are advisory: exit code stays 0,
+  and `make perf-latency` / `make perf-advisory` remain outside `check`,
+  `verify`, `tests/run.sh` and CI. No performance gate is set; revisit only
+  after repeated runs on more than one machine.
+- First `n=30` run on this machine: cold first request 393.09 ms (explaining
+  the earlier `n=5` p95 near 404 ms), warm `n=29` p50 102.34 / p95 103.05 /
+  p99 103.16 ms; fake-runtime eval p99 0.092 ms, auto-eval p99 0.113 ms.
+  No advisory warning was emitted.
+
+## Completion-doc D002 false failure (2026-12-29)
+
+- Operator's first `make completion-doc-wizard` run recorded 1 pass, 1 fail;
+  D002-window-inventory: "no floating windows are showing after typing note("
+  (`tests/fixtures/completion-doc-wizard/results/2026-12-29T17-52-40-261Z.jsonl`,
+  probe `*-probes.jsonl`: `clients=["strudel_lsp"]`, `pumvisible=0`,
+  `complete_items=0`, `floats=[]`).
+- A live LSP 1.9.4 check confirmed bare `note(` has no signature help while
+  `gain(` returns one markdown signature float. The case's steps only named
+  `<C-space>` / `<C-x><C-o>` (completion), never `<C-s>` / `<leader>si`
+  (signature help). Updated D002–D009 triggers and
+  `docs/COMPLETION_DOC_MANUAL.md` triage; D002 now states that 0 floats with
+  `strudel_lsp` attached is the
+  expected baseline. No plugin source changed; deterministic regression added
+  in `tests/helper/completion-doc-wizard.test.mjs`. A follow-up operator run
+  confirmed `<C-s>` after `note(` produces no float (probe: 0 documentation
+  floats, `clients=["strudel_lsp"]`); D002 now states that explicitly and
+  offers `<leader>si` in normal mode for terminals that swallow `<C-s>`.
+- Operator re-ran `make completion-doc-wizard` after the instruction fix on
+  2026-12-29: 9/9 pass (D001–D009, 0 fail, 0 skip, 0 note) in
+  `tests/fixtures/completion-doc-wizard/results/2026-12-29T18-12-26-997Z.jsonl`.
+
+## Save eval resets visuals like `:StrdlGo` (2026-12-29)
+
+- `lua/strdl/visual.lua` exposes `M.reset()`, re-applying the current enabled
+  state to clear and reattach inline images, full-window backgrounds, slider
+  extmarks and source-highlight marks without changing the enabled flag.
+- `lua/strdl/eval.lua`'s `BufWritePost` save-eval handler calls
+  `require('strdl.visual').reset()` before `M.eval`, matching the reset that
+  re-sending `:StrdlGo` performs. Documented in `docs/USER_MANUAL.md` and
+  `doc/strdl.txt`; regression in `tests/unit/eval_spec.lua` asserts the reset
+  precedes eval and is skipped when save eval is disabled or the buffer is not
+  a Strudel file.
+
+## Musical song setup wizard (2026-12-29)
+
+- `lua/strdl/scaffold.lua` gained `M.defaults()`, `M.options()`,
+  `M.normalize_opts()`, `M.generate(opts)` and `M.configure(bufnr, ui, done)`.
+  Generated source carries `@strdl` metadata, `SCALE` / `BPM` / `BEATS`
+  constants with `setcpm(BPM/BEATS)`, decoupled per-section mini-notation
+  `*Notes` strings and `*Voice` instrument bindings
+  (`sine`/`triangle`/`sawtooth`/`square`), optional `drums` / `bass` / `synth`
+  layers (each with its own `*Notes` string; bass uses `.transpose(-12)` so
+  `SCALE` remains the single key constant), named section expressions and one
+  `arrange` timeline. `M.validate` rebuilds the canonical declaration order
+  from bounded expression grammars without running Strudel; `M.apply` accepts
+  generated `opts.lines` in one undo step with no evaluation, consent or
+  session start.
+- `:StrdlScaffoldWizard` / `<leader>sW` drives Neovim `vim.ui.select` /
+  `vim.ui.input` prompts for root, mode, motif style, BPM, beats per cycle,
+  section cycles, per-section instruments and layer combination, then confirms
+  before insert. Three real-engine-verified motif styles: `simple` (scale
+  degrees), `syncopated` (rests `~`, nested groups `[...]`, stretch `@`), and
+  `polyrhythmic` (euclidean `(3,8)`, `*<1 2>` tempo modulation, simultaneous
+  `[2,4]` events). `n(mini(...))` produced 0 events and bare `|` alternation
+  inside `n("...")` raised `eval_error`, so both were excluded. Choices are
+  ephemeral per insert; no config key was added.
+- Deterministic specs in `tests/unit/scaffold_spec.lua` cover option bounds,
+  generated grammar and order, all motif styles, layered output, prompt flow,
+  cancellation and invalid input. `STRDL_REAL_ENGINE=1 make real-scaffold`
+  evaluated `basic.strudel` (4 events), `layers.strudel` (12 events) and
+  `advanced.strudel` (18 events) with no `eval_error`; `NO_COLOR=1 make verify`
+  green.
+
+### Retune, arrangement arcs, density and style bundles (2026-12-29)
+
+- `M.retune` locates a valid scaffold block anywhere in a Strudel buffer via
+  `find_scaffold` and replaces only `SCALE` / `BPM` / `BEATS` in one undo step,
+  preserving hand-edited motifs, voices, layers and `arrange`.
+  `:StrdlScaffoldRetune` / `<leader>sU` drives the four-prompt retune wizard.
+- `M.generate` resolves per-section layer masks for `flat`, `build`, `drop`
+  and `breakdown` arcs, so sections can build and release instead of sharing
+  one flat layer set. `M.validate` accepts any subset of declared layers in a
+  section's `stack(...)`.
+- Density presets (`sketch`, `duo`, `band`, `custom`) and bundled starting
+  styles (`minimal`, `house`, `breakbeat`, `ambient`) set motifs, arcs, layer
+  patterns and tempo; explicit options win over bundle or density defaults.
+  A bundled style asks only for style, root, mode and BPM (5 prompts total).
+- Added `arc-build.strudel`, `style-house.strudel` and
+  `style-ambient.strudel` fixtures. `STRDL_REAL_ENGINE=1 make real-scaffold`
+  evaluated all six fixtures with no `eval_error`; deterministic specs cover
+  retune, arcs, densities, styles, layer-pattern validation and prompt flows.
+
+### E1 — ensemble counter-melody (2026-12-29)
+
+- Added `counter` as a fourth optional layer with decoupled `counterNotes`
+  (`<7 6 4 2>`) and `counterVoice` (`triangle`) bindings and a slowed, quiet
+  expression `n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).
+  slow(2)`. Because it uses scale degrees, `M.retune` needs no chord update.
+- `ensemble` density enables drums, bass, synth and counter; `LAYER_CHOICES`
+  adds counter combinations and `M.validate` accepts `counterVoice` and the
+  counter expression in canonical order. `scripts/scaffold-wizard.mjs` reached
+  15 cases with `S044-ensemble-counter`.
+- `tests/fixtures/scaffold/ensemble.strudel` added; all seven fixtures pass
+  `STRDL_REAL_ENGINE=1 make real-scaffold` with no `eval_error`.
+
+### E2 — chords harmony and chord-aware retune (2026-12-29)
+
+- Added `chords` as a fifth optional layer: `chordsNotes` (root/mode chord
+  progression), `chordsVoice` (`sine`), and
+  `chord(chordsNotes).voicing().sound(chordsVoice).gain(0.2).slow(2)`.
+  `M.chord_progression(root, mode)` derives four chord symbols from
+  semitone/quality tables for all ten supported modes; explicit
+  `layer_patterns.chords` overrides the derived progression.
+- `M.retune` updates key-derived `chordsNotes` automatically in the same
+  contiguous edit; hand-edited chord symbols are preserved by default
+  (`chords_kept = true`). `opts.update_chords = true` or the wizard's
+  `Keep` / `Update` prompt rewrites them explicitly.
+- Custom wizard mode gained a `Harmony (off / chords)` prompt;
+  `M.layers_for_density` lets density and harmony compose without one
+  overriding the other. `scripts/scaffold-wizard.mjs` reached 16 cases.
+- Added `harmony.strudel` and `harmony-full.strudel`; all nine real-engine
+  fixtures pass with no `eval_error`.
+
+### E3 — stylistically complete bundles (2026-12-29)
+
+- **Research sources:** official `strudel.cc` workshop/first-sounds and
+  learn/mini-notation guides (pinned in `sources/strudel-guides-current.json`
+  of `strudel-atlas`), `strudel-docs-current.json` JSDoc for
+  `chord`/`voicing`, and the pinned `@strudel/web` default voicing dictionary.
+  Supported suffixes: `''`, `m`, `o`, `aug`, `m7`, `7`, `^7`, `69`, `m7b5`,
+  `7b9`, `7b13`, `o7`, `7#11`, `7#9`, `mM7`, `m6`.
+- Seven bundled styles (`minimal`, `house`, `techno`, `breakbeat`, `ambient`,
+  `jazz`, `cinematic`) now set genre-specific drum/bass/synth/counter grooves,
+  arrangement arcs, tempos and mode-family chord progressions. Official guide
+  patterns adopted: classic house `bd*4, [- cp]*2, [- hh]*4`, euclidean
+  reggaeton `bd(2,8), rim(3,8)`, `0(3,8)` bass pulse, jazz ii-V-I-vi with
+  `^7`, ambient major-seventh bed, cinematic modal i-bVI-bIII-bVII.
+- `@strdl tags` records the bundle token, so `M.retune` recovers the style and
+  updates key-derived chords using that style's harmonic formula.
+- `real_scaffold.mjs` discovers `style-*.strudel` fixtures; all 14 real-engine
+  fixtures evaluate with no `eval_error`; `scripts/scaffold-wizard.mjs` reached
+  17 cases.
+
+### Live-coding usability pass (2026-12-29)
+
+- **Retune resilience:** `locate_scaffold` replaces full-grammar validation
+  for retune with a bounded prefix scan of the `@strdl` header, `SCALE` /
+  `BPM` / `BEATS`, style tag and optional `chordsNotes`, so hand-written
+  declarations and extra sections survive retune.
+- **Prompt-free commands:** `:StrdlScaffoldTempo {bpm}`,
+  `:StrdlScaffoldLayer {layer} [on|off|toggle]` (`<leader>s1`..`s5`),
+  `:StrdlScaffoldHarmony` and `:StrdlScaffoldSection [cycle]` edit or inspect
+  one thing in one undo step without evaluation or config changes. Layer mute
+  appends/removes `.gain(0)` on the layer binding, keeping `stack(...)` valid.
+- **Per-section motif mixing:** `motif_arc` (`flat`, `progressive`, `climax`)
+  or an explicit section-to-style table assigns different motif styles across
+  `intro` / `verse` / `chorus` / `outro`.
+- **Opt-in hints and preview:** `hints = true` inserts one verified
+  transformation comment line; `M.configure` displays generated lines in a
+  temporary scratch buffer before the `Insert` / `Cancel` confirmation.
+- **Timeline lookup:** `M.arrange_sections` / `M.section_at` resolve the active
+  `arrange` section for a zero-based cycle; `M.live_section` derives the
+  current cycle from a transport `cps * time` snapshot and returns nil when
+  the clock is unavailable (never guesses zero).
+- Verified with `NO_COLOR=1 make verify` (1256/1256 checks) and 15
+  `STRDL_REAL_ENGINE=1 make real-scaffold` fixtures with no `eval_error`.

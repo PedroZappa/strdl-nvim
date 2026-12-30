@@ -46,21 +46,31 @@ local function count_evals(fn)
   return count
 end
 
---- The fixed template matches the bounded arrange contract.
-test.run('fixed template is valid and bounded', function()
+--- The default template decouples motifs, voices and sections.
+test.run('default template is valid and bounded', function()
   local lines = scaffold.lines()
-  test.eq(#lines, 11, 'the template has eleven lines')
+  test.eq(#lines, 32, 'the default template has thirty-two lines')
   local ok, err = scaffold.validate(lines)
   test.eq(ok, true, 'the template validates')
   test.eq(err, nil, 'no validation error is reported')
 
   local joined = table.concat(lines, '\n')
+  test.ok(joined:find('const SCALE = "c:major"', 1, true) ~= nil,
+    'template exposes the scale constant')
+  test.ok(joined:find('const BPM = 120', 1, true) ~= nil,
+    'template exposes the BPM constant')
+  test.ok(joined:find('setcpm(BPM/BEATS)', 1, true) ~= nil, 'template sets default tempo')
   test.ok(joined:find('arrange(', 1, true) ~= nil, 'template uses arrange')
   for _, name in ipairs({ 'intro', 'verse', 'chorus', 'outro' }) do
-    test.ok(joined:find('const ' .. name .. ' =', 1, true) ~= nil,
-      'template declares ' .. name)
+    test.ok(joined:find('const ' .. name .. 'Notes =', 1, true) ~= nil,
+      'template exposes ' .. name .. ' mini-notation separately')
+    test.ok(joined:find('const ' .. name .. 'Voice =', 1, true) ~= nil,
+      'template exposes ' .. name .. ' instrument separately')
+    test.ok(joined:find('const ' .. name .. ' = n(' .. name
+      .. 'Notes).scale(SCALE).sound(' .. name .. 'Voice)', 1, true) ~= nil,
+      'template binds ' .. name .. ' from its motif and voice')
   end
-  test.ok(#joined < 1024, 'template stays under the byte bound')
+  test.ok(#joined < 4096, 'template stays under the byte bound')
 
   local fixture = root .. '/tests/fixtures/scaffold/basic.strudel'
   local handle = io.open(fixture, 'r')
@@ -76,20 +86,36 @@ test.run('validation rejects malformed templates', function()
   test.eq(scaffold.validate({}), false, 'empty lines are rejected')
   test.eq(scaffold.validate({ 'x', 'y' }), false, 'a short template is rejected')
 
+  local bad_header = scaffold.lines()
+  bad_header[1] = '// wrong header'
+  test.eq(scaffold.validate(bad_header), false, 'a bad metadata header is rejected')
+
+  local bad_tempo = scaffold.lines()
+  bad_tempo[5] = 'const BPM = 999'
+  test.eq(scaffold.validate(bad_tempo), false, 'an out-of-range tempo is rejected')
+
+  local bad_motif = scaffold.lines()
+  bad_motif[10] = 'const introNotes = "os.execute(\'rm\')"'
+  test.eq(scaffold.validate(bad_motif), false, 'an unsafe motif literal is rejected')
+
   local bad_section = scaffold.lines()
-  bad_section[1] = 'const intro = evil("code")'
+  bad_section[22] = 'const intro = evil("code")'
   test.eq(scaffold.validate(bad_section), false, 'an unknown section body is rejected')
 
+  local bad_order = scaffold.lines()
+  bad_order[10], bad_order[11] = bad_order[11], bad_order[10]
+  test.eq(scaffold.validate(bad_order), false, 'motif order is enforced')
+
   local bad_cycles = scaffold.lines()
-  bad_cycles[7] = '  [999, intro],'
+  bad_cycles[28] = '  [999, intro],'
   test.eq(scaffold.validate(bad_cycles), false, 'an out-of-range cycle count is rejected')
 
   local bad_tail = scaffold.lines()
-  bad_tail[11] = ') -- extra'
+  bad_tail[32] = ') -- extra'
   test.eq(scaffold.validate(bad_tail), false, 'a malformed arrange tail is rejected')
 
   local long = scaffold.lines()
-  long[12] = ')'
+  long[33] = ')'
   test.eq(scaffold.validate(long), false, 'an extra line is rejected')
 end)
 
@@ -176,7 +202,12 @@ test.run('StrdlScaffold command and leader mapping use the API', function()
   test.ok(found[leader .. 'sC'] ~= nil, 'leader sC is mapped')
   test.ok(found[leader .. 'sC'].desc:find('scaffold', 1, true) ~= nil,
     'mapping describes the scaffold')
+  test.ok(found[leader .. 'sW'] ~= nil, 'leader sW is mapped')
+  test.ok(commands.StrdlScaffoldWizard ~= nil, 'StrdlScaffoldWizard is registered')
+  test.eq(tostring(commands.StrdlScaffoldWizard.nargs), '0',
+    'the setup wizard takes no arguments')
   test.eq(type(api.scaffold), 'function', 'the canonical API exposes scaffold')
+  test.eq(type(api.scaffold_wizard), 'function', 'the API exposes scaffold_wizard')
 
   vim.cmd('StrdlScaffold')
   local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
@@ -210,6 +241,670 @@ test.run('an occupied leader sC mapping is overridden in the Strudel buffer', fu
     end
   end
   test.eq(claimed, true, 'the plugin claims sC')
+end)
+
+--- Generated options stay bounded and musically useful.
+test.run('generate supports key, tempo, meter, instruments and optional layers', function()
+  local lines, err = scaffold.generate({
+    root = 'd', mode = 'minor', bpm = 124, beats_per_cycle = 4,
+    cycles = { 4, 4, 8, 4 },
+    instruments = { intro = 'square', verse = 'sine', chorus = 'sawtooth',
+      outro = 'triangle' },
+    layers = { drums = true, bass = true, synth = true },
+  })
+  test.eq(err, nil, 'generation succeeds')
+  local joined = table.concat(lines, '\n')
+  test.ok(joined:find('const SCALE = "d:minor"', 1, true) ~= nil,
+    'key and mode constants are emitted')
+  test.ok(joined:find('const BPM = 124', 1, true) ~= nil, 'tempo constant is emitted')
+  test.ok(joined:find('setcpm(BPM/BEATS)', 1, true) ~= nil, 'tempo and meter are applied')
+  test.ok(joined:find('const introNotes = "<0 2 4 6>"', 1, true) ~= nil,
+    'intro motif is decoupled')
+  test.ok(joined:find('const verseNotes = "<0 2 4 2>*2"', 1, true) ~= nil,
+    'verse motif is decoupled')
+  test.ok(joined:find('const chorusNotes = "<4 6 7 9>"', 1, true) ~= nil,
+    'chorus motif is decoupled')
+  test.ok(joined:find('const outroNotes = "<4 2 1 0>"', 1, true) ~= nil,
+    'outro motif is decoupled')
+  test.ok(joined:find('const introVoice = "square"', 1, true) ~= nil,
+    'per-section instrument is decoupled')
+  test.ok(joined:find('const drumsNotes = "<bd ~ sd ~>"', 1, true) ~= nil,
+    'drums motif is decoupled')
+  test.ok(joined:find('const drums = s(drumsNotes)', 1, true) ~= nil,
+    'drums layer is emitted')
+  test.ok(joined:find('const bassNotes = "<0 0 4 2>"', 1, true) ~= nil,
+    'bass motif is decoupled')
+  test.ok(joined:find('.transpose(-12)', 1, true) ~= nil, 'bass uses one SCALE constant')
+  test.ok(joined:find('const synthNotes = "<0 4 7>"', 1, true) ~= nil,
+    'synth motif is decoupled')
+  test.ok(joined:find('stack(', 1, true) ~= nil, 'layers are stacked into sections')
+  test.ok(joined:find('[4, intro],', 1, true) ~= nil, 'custom cycle length is emitted')
+  local ok, validation_err = scaffold.validate(lines)
+  test.eq(ok, true, 'generated layered template validates')
+  test.eq(validation_err, nil, 'no validation error')
+
+  local sync, sync_err = scaffold.generate({ motifs = 'syncopated' })
+  test.eq(sync_err, nil, 'syncopated preset generates')
+  test.ok(table.concat(sync, '\n'):find('const introNotes = "<0 ~ 2 [4 6] ~>"',
+    1, true) ~= nil, 'syncopated motifs use rests and subdivision')
+  local poly, poly_err = scaffold.generate({ motifs = 'polyrhythmic' })
+  test.eq(poly_err, nil, 'polyrhythmic preset generates')
+  test.ok(table.concat(poly, '\n'):find('const introNotes = "0(3,8)"',
+    1, true) ~= nil, 'polyrhythmic motifs use euclidean rhythm')
+  test.eq(scaffold.validate(poly), true, 'polyrhythmic template validates')
+
+  local build = scaffold.generate({
+    arc = 'build', layers = { drums = true, bass = true, synth = true },
+  })
+  local built = table.concat(build, '\n')
+  test.ok(built:find('const intro = n(introNotes)', 1, true) ~= nil,
+    'build arc starts with lead only')
+  test.ok(built:find('const verse = stack(', 1, true) ~= nil
+    and built:find('sound(verseVoice), bass)', 1, true) ~= nil,
+    'build arc adds bass in verse')
+  test.ok(built:find('sound(chorusVoice).gain(0.6), drums, bass, synth)',
+    1, true) ~= nil, 'build arc stacks all layers in chorus')
+  test.eq(scaffold.validate(build), true, 'build arc validates')
+  test.eq(scaffold.generate({ arc = 'fade' }) == nil, true,
+    'unknown arc is refused')
+
+  local defaults = scaffold.defaults()
+  test.eq(defaults.root, 'c', 'default root is C')
+  test.eq(defaults.bpm, 120, 'default tempo is 120 BPM')
+  test.eq(defaults.motifs, 'simple', 'default motif style is simple')
+  test.eq(defaults.layers.drums, false, 'drums layer is off by default')
+  test.eq(defaults.layers.bass, false, 'bass layer is off by default')
+  test.eq(defaults.layers.synth, false, 'synth layer is off by default')
+  test.eq(scaffold.generate({ root = 'h' }) == nil, true, 'unknown root is refused')
+  test.eq(scaffold.generate({ bpm = 500 }) == nil, true, 'out-of-range BPM is refused')
+  test.eq(scaffold.generate({ beats_per_cycle = 9 }) == nil, true,
+    'out-of-range beats are refused')
+  test.eq(scaffold.generate({ cycles = { 1, 2 } }) == nil, true,
+    'wrong cycle count is refused')
+  test.eq(scaffold.generate({ instruments = { intro = 'kick' } }) == nil, true,
+    'unknown instrument is refused')
+  test.eq(scaffold.generate({ layers = { guitar = true } }) == nil, true,
+    'unknown layer is refused')
+  test.eq(scaffold.generate({ motifs = 'fragments' }) == nil, true,
+    'unknown motif style is refused')
+  test.eq(scaffold.generate({ bogus = 1 }) == nil, true, 'unknown option is refused')
+end)
+
+--- The interactive wizard uses injected Neovim prompts and never evaluates.
+test.run('configure prompts for key/tempo/instruments/layers and inserts once', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local answers = {
+    'custom', 'band', 'd', 'minor', 'syncopated', 'build',
+    '124', '4', '2 4 8 2', 'square', 'sine', 'sawtooth', 'triangle', 'chords',
+    'on', 'Insert',
+  }
+  local prompts = {}
+  local previewed
+  local ui = {
+    preview = function(lines)
+      previewed = lines
+      return function() end
+    end,
+    select = function(choices, opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+    input = function(opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+  }
+  local result, err
+  local evals = count_evals(function()
+    local started = scaffold.configure(bufnr, ui, function(r, e)
+      result, err = r, e
+    end)
+    test.eq(started, true, 'prompt flow started')
+  end)
+  test.eq(err, nil, 'wizard completed without error')
+  test.eq(#previewed, result.inserted_lines, 'preview shows the exact generated lines')
+  test.ok(prompts[#prompts]:find('preview open', 1, true) ~= nil,
+    'confirmation announces the preview')
+  test.eq(#prompts, 16, 'style, density, harmony, hints and options are prompted')
+  test.eq(evals, 0, 'wizard never evaluates')
+  test.eq(result.inserted_lines, 44, 'density, harmony and hint lines are inserted')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local joined = table.concat(lines, '\n')
+  test.eq(lines[1], 'note("bd")', 'source above the cursor is preserved')
+  test.eq(lines[2], '// @strdl title: D minor sketch', 'generated title is inserted')
+  test.eq(lines[8], 'setcpm(BPM/BEATS)', 'generated tempo is applied')
+  test.ok(joined:find('const introNotes = "<0 ~ 2 [4 6] ~>"', 1, true) ~= nil,
+    'chosen motif style is inserted')
+  test.ok(joined:find('const introVoice = "square"', 1, true) ~= nil,
+    'per-section instrument is inserted')
+  test.ok(joined:find('const drumsNotes = "<bd ~ sd ~>"', 1, true) ~= nil,
+    'density preset emits drums pattern')
+  test.ok(joined:find('const chordsNotes = "<Dm A# F C>"', 1, true) ~= nil,
+    'harmony prompt emits key-aware chords')
+  test.ok(joined:find('// try: .slow(2)', 1, true) ~= nil,
+    'hints prompt emits the transformation line')
+  vim.cmd('undo')
+  local restored = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(#restored, 2, 'one undo removes the entire generated scaffold')
+  test.eq(restored[1], 'note("bd")', 'original source is restored')
+end)
+
+--- Cancellation and invalid numeric answers leave the buffer unchanged.
+test.run('configure cancellation and invalid input never mutate', function()
+  local bufnr = scratch({ 'note("bd")' })
+  local cancel_ui = {
+    select = function(_, _, callback) callback(nil) end,
+    input = function(_, callback) callback('120') end,
+  }
+  local result, err
+  scaffold.configure(bufnr, cancel_ui, function(r, e) result, err = r, e end)
+  test.eq(result, nil, 'cancellation returns no result')
+  test.eq(err.code, 'cancelled', 'cancellation is explicit')
+  test.eq(#vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), 1, 'buffer is unchanged')
+
+  local answers = { 'custom', 'custom', 'd', 'minor', 'simple', 'flat',
+    '999', '4', '4 8 8 4', 'sine', 'sine', 'sine', 'sine', 'off', 'off',
+    'off', 'Insert' }
+  local bad_ui = {
+    preview = function(_) return function() end end,
+    select = function(_, _, callback) callback(table.remove(answers, 1)) end,
+    input = function(_, callback) callback(table.remove(answers, 1)) end,
+  }
+  scaffold.configure(bufnr, bad_ui, function(r, e) result, err = r, e end)
+  test.eq(result, nil, 'invalid BPM returns no result')
+  test.eq(err.code, 'invalid_options', 'invalid input is explicit')
+  test.eq(#vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), 1, 'buffer is unchanged')
+
+  local declined = { 'custom', 'custom', 'd', 'minor', 'simple', 'flat',
+    '120', '4', '4 8 8 4', 'sine', 'sine', 'sine', 'sine', 'off', 'off',
+    'off', 'Cancel' }
+  local decline_ui = {
+    preview = function(_) return function() end end,
+    select = function(_, _, callback) callback(table.remove(declined, 1)) end,
+    input = function(_, callback) callback(table.remove(declined, 1)) end,
+  }
+  scaffold.configure(bufnr, decline_ui, function(r, e) result, err = r, e end)
+  test.eq(result, nil, 'confirm cancel inserts nothing')
+  test.eq(err.code, 'cancelled', 'confirm cancel is explicit')
+  test.eq(#vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), 1, 'buffer is unchanged')
+end)
+
+--- Retune updates only SCALE/BPM/BEATS and preserves hand-edited motifs.
+test.run('retune updates key and tempo in place without touching motifs', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  scaffold.apply(bufnr)
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  lines[11] = 'const introNotes = "<5 7 9 11>"'
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+  vim.cmd('let &undolevels = &undolevels')
+
+  local result, err
+  local evals = count_evals(function()
+    result, err = scaffold.retune(bufnr, {
+      root = 'd', mode = 'minor', bpm = 132, beats_per_cycle = 3,
+    })
+  end)
+  test.eq(err, nil, 'retune succeeds')
+  test.eq(result.updated_lines, 3, 'three constants are updated')
+  test.eq(evals, 0, 'retune never evaluates')
+  local updated = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(updated[5], 'const SCALE = "d:minor"', 'scale is updated')
+  test.eq(updated[6], 'const BPM = 132', 'tempo is updated')
+  test.eq(updated[7], 'const BEATS = 3', 'meter is updated')
+  test.eq(updated[11], 'const introNotes = "<5 7 9 11>"',
+    'hand-edited motif is preserved')
+  test.eq(scaffold.validate({ unpack(updated, 2, #updated - 1) }), true,
+    'retuned scaffold still validates')
+
+  vim.cmd('undo')
+  local restored = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(restored[5], 'const SCALE = "c:major"', 'one undo restores the old key')
+  test.eq(restored[11], 'const introNotes = "<5 7 9 11>"',
+    'one undo keeps the hand edit')
+
+  local plain = scratch({ 'note("bd")' })
+  local absent, absent_err = scaffold.retune(plain, { bpm = 100 })
+  test.eq(absent, nil, 'no result without a scaffold')
+  test.eq(absent_err.code, 'no_scaffold', 'missing scaffold is explicit')
+end)
+
+--- Retune mode in configure uses a short prompt sequence.
+test.run('configure retune mode prompts only for key and tempo', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  scaffold.apply(bufnr)
+  local answers = { 'f', 'dorian', '96', '3', 'Retune' }
+  local prompts = {}
+  local ui = {
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+    input = function(opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+  }
+  local result, err
+  local started = scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end, 'retune')
+  test.eq(started, true, 'retune prompt flow started')
+  test.eq(err, nil, 'retune wizard completed')
+  test.eq(#prompts, 5, 'four options and confirmation are prompted')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(lines[5], 'const SCALE = "f:dorian"', 'chosen mode is applied')
+  test.eq(lines[8], 'setcpm(BPM/BEATS)', 'setcpm stays constant-driven')
+  local strdl = require('strdl')
+  local commands = vim.api.nvim_get_commands({})
+  test.ok(commands.StrdlScaffoldRetune ~= nil, 'StrdlScaffoldRetune is registered')
+  test.eq(tostring(commands.StrdlScaffoldRetune.nargs), '0', 'retune command takes no args')
+  require('strdl.keymaps').setup(bufnr, nil)
+  local leader = vim.g.mapleader ~= nil and vim.g.mapleader ~= '' and vim.g.mapleader or '\\'
+  local found = {}
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    found[mapping.lhs] = mapping
+  end
+  test.ok(found[leader .. 'sU'] ~= nil, 'leader sU is mapped')
+end)
+
+--- Bundled styles and density presets reduce prompt count and set patterns.
+test.run('configure bundled style uses a five-prompt flow', function()
+  local bufnr = scratch({ 'note("bd")', '' })
+  vim.api.nvim_win_set_cursor(0, { 2, 0 })
+  local answers = { 'house', 'd', 'minor', '124', 'Insert' }
+  local prompts = {}
+  local ui = {
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+    input = function(opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+  }
+  local result, err
+  local started = scaffold.configure(bufnr, ui, function(r, e) result, err = r, e end)
+  test.eq(started, true, 'bundled flow started')
+  test.eq(err, nil, 'bundled flow completed')
+  test.eq(#prompts, 5, 'only style, root, mode, BPM and confirmation are prompted')
+  test.eq(result.inserted_lines, 46, 'house style emits a full ensemble scaffold')
+  local joined = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+  test.ok(joined:find('const BPM = 124', 1, true) ~= nil, 'house tempo is applied')
+  test.ok(joined:find('const drumsNotes = "bd*4, [- cp]*2, [- hh]*4"', 1, true) ~= nil,
+    'house drum groove is applied')
+  test.ok(joined:find('const introNotes = "<0 ~ 2 [4 6] ~>"', 1, true) ~= nil,
+    'house syncopated motifs are applied')
+  test.ok(joined:find('const verse = stack(', 1, true) ~= nil,
+    'house build arc is applied')
+
+  local sketch = scaffold.generate({ density = 'sketch' })
+  test.ok(table.concat(sketch, '\n'):find('const drumsNotes') == nil,
+    'sketch density suppresses all optional layers')
+  local overridden = scaffold.generate({ density = 'sketch',
+    layers = { drums = true } })
+  test.ok(table.concat(overridden, '\n'):find('const drumsNotes', 1, true) ~= nil,
+    'explicit layers override a density preset')
+  local duo = scaffold.generate({ density = 'duo' })
+  local duo_text = table.concat(duo, '\n')
+  test.ok(duo_text:find('const drumsNotes', 1, true) ~= nil,
+    'duo density adds drums')
+  test.ok(duo_text:find('const bassNotes') == nil, 'duo density omits bass')
+  local ambient = scaffold.generate({ style = 'ambient' })
+  local ambient_text = table.concat(ambient, '\n')
+  test.ok(ambient_text:find('const bassNotes = "<0 ~ ~ ~>"', 1, true) ~= nil,
+    'ambient bass pattern is applied')
+  test.ok(ambient_text:find('const drumsNotes') == nil, 'ambient omits drums')
+  test.eq(scaffold.generate({ style = 'disco' }) == nil, true,
+    'unknown style is refused')
+  test.eq(scaffold.generate({ density = 'orchestra' }) == nil, true,
+    'unknown density is refused')
+  test.eq(scaffold.generate({ layer_patterns = { drums = 'evil("x")' } }) == nil,
+    true, 'unsafe layer pattern is refused')
+
+  local ensemble = scaffold.generate({ density = 'ensemble', root = 'd',
+    mode = 'minor', bpm = 112 })
+  local ensemble_text = table.concat(ensemble, '\n')
+  test.ok(ensemble_text:find('const counterNotes = "<7 6 4 2>"', 1, true) ~= nil,
+    'ensemble emits a decoupled counter motif')
+  test.ok(ensemble_text:find('const counterVoice = "triangle"', 1, true) ~= nil,
+    'ensemble emits a counter instrument binding')
+  test.ok(ensemble_text:find(
+    'const counter = n(counterNotes).scale(SCALE).sound(counterVoice).gain(0.35).slow(2)',
+    1, true) ~= nil, 'counter layer slows and softens the counter-melody')
+  test.ok(ensemble_text:find('drums, bass, synth, counter)', 1, true) ~= nil,
+    'ensemble stacks all five voices into sections')
+  test.eq(scaffold.validate(ensemble), true, 'ensemble template validates')
+  local counter_only = scaffold.generate({ layers = { counter = true },
+    arc = 'breakdown' })
+  local counter_text = table.concat(counter_only, '\n')
+  test.ok(counter_text:find('const intro = stack(', 1, true) ~= nil
+    and counter_text:find('const verse = n(verseNotes)', 1, true) ~= nil,
+    'counter follows the breakdown arc')
+  test.eq(scaffold.validate(counter_only), true, 'counter-only template validates')
+end)
+
+--- E2: chord-aware harmony and explicit retune preservation.
+test.run('chord progressions follow root and mode and validate', function()
+  test.eq(scaffold.chord_progression('c', 'major'), '<C Am F G>',
+    'major progression uses diatonic triads')
+  test.eq(scaffold.chord_progression('d', 'minor'), '<Dm A# F C>',
+    'minor progression uses sharp spelling consistently')
+  test.eq(scaffold.chord_progression('d', 'dorian'), '<Dm C G Am>',
+    'dorian progression is distinct')
+  test.eq(scaffold.chord_progression('z', 'major'), nil,
+    'invalid root is refused')
+  test.eq(scaffold.chord_progression('c', 'blue'), nil,
+    'invalid mode is refused')
+
+  local lines = scaffold.generate({ root = 'd', mode = 'minor',
+    layers = { chords = true } })
+  local joined = table.concat(lines, '\n')
+  test.ok(joined:find('const chordsNotes = "<Dm A# F C>"', 1, true) ~= nil,
+    'chordsNotes follows root and mode')
+  test.ok(joined:find('const chordsVoice = "sine"', 1, true) ~= nil,
+    'chordsVoice is decoupled')
+  test.ok(joined:find(
+    'const chords = chord(chordsNotes).voicing().sound(chordsVoice).gain(0.2).slow(2)',
+    1, true) ~= nil, 'harmony uses the verified voicing expression')
+  test.eq(scaffold.validate(lines), true, 'harmony template validates')
+
+  local explicit = scaffold.generate({ root = 'd', mode = 'minor',
+    layer_patterns = { chords = '<Dm G Bb A7>' },
+    layers = { chords = true } })
+  test.ok(table.concat(explicit, '\n'):find('const chordsNotes = "<Dm G Bb A7>"',
+    1, true) ~= nil, 'explicit chord progression overrides key defaults')
+  test.eq(scaffold.validate(explicit), true, 'explicit chords validate')
+  test.eq(scaffold.generate({
+    layer_patterns = { chords = 'evil("x")' },
+  }) == nil, true, 'unsafe chord pattern is refused')
+end)
+
+test.run('retune updates key-derived chords and asks before changing hand edits', function()
+  local bufnr = scratch(scaffold.generate({ root = 'c', mode = 'major',
+    layers = { chords = true } }))
+  local first, err = scaffold.retune(bufnr, { root = 'd', mode = 'minor' })
+  test.eq(err, nil, 'retune succeeds')
+  test.eq(first.chords_kept, false, 'key-derived chords are not hand edits')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local chord_line
+  for _, line in ipairs(lines) do
+    if line:match('^const chordsNotes = ') then chord_line = line end
+  end
+  test.eq(chord_line, 'const chordsNotes = "<Dm A# F C>"',
+    'chords follow the new key automatically')
+  test.eq(scaffold.validate(lines), true, 'retuned harmony validates')
+
+  for index, line in ipairs(lines) do
+    if line:match('^const chordsNotes = ') then
+      lines[index] = 'const chordsNotes = "<Dm G Bb A7>"'
+    end
+  end
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+  vim.cmd('let &undolevels = &undolevels')
+
+  local kept, kept_err = scaffold.retune(bufnr, { root = 'f', mode = 'major' })
+  test.eq(kept_err, nil, 'retune with hand-edited chords succeeds')
+  test.eq(kept.chords_kept, true, 'hand-edited chords are preserved by default')
+  local after_keep = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.ok(table.concat(after_keep, '\n'):find('const chordsNotes = "<Dm G Bb A7>"',
+    1, true) ~= nil, 'hand-edited chords remain untouched')
+
+  vim.cmd('let &undolevels = &undolevels')
+  local updated, upd_err = scaffold.retune(bufnr, {
+    root = 'f', mode = 'major', update_chords = true,
+  })
+  test.eq(upd_err, nil, 'explicit chord update succeeds')
+  test.eq(updated.chords_kept, false, 'chords were updated explicitly')
+  local after_update = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.ok(table.concat(after_update, '\n'):find('const chordsNotes = "<F Dm A# C>"',
+    1, true) ~= nil, 'chords match the new key after explicit update')
+
+  -- Wizard retune mode adds one prompt for hand-edited chords.
+  for index, line in ipairs(after_update) do
+    if line:match('^const chordsNotes = ') then
+      after_update[index] = 'const chordsNotes = "<Dm G Bb A7>"'
+    end
+  end
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, after_update)
+  vim.cmd('let &undolevels = &undolevels')
+  local answers = { 'c', 'major', '120', '4', 'Keep', 'Retune' }
+  local prompts = {}
+  local ui = {
+    preview = function(_) return function() end end,
+    select = function(_, opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+    input = function(opts, callback)
+      prompts[#prompts + 1] = opts.prompt
+      callback(table.remove(answers, 1))
+    end,
+  }
+  local result, wiz_err
+  scaffold.configure(bufnr, ui, function(r, e) result, wiz_err = r, e end, 'retune')
+  test.eq(wiz_err, nil, 'retune wizard with chord prompt succeeds')
+  test.eq(#prompts, 6, 'hand-edited chords add one decision prompt')
+  test.eq(result.chords_kept, true, 'Keep decision preserves hand-edited chords')
+end)
+
+--- E3: style-specific rhythms, harmonies and style-aware retune.
+test.run('style bundles carry researched rhythms, tags and harmonies', function()
+  local styles = scaffold.options().styles
+  test.eq(#styles, 8, 'custom plus seven bundled styles')
+  for _, style in ipairs({ 'minimal', 'house', 'techno', 'breakbeat',
+    'ambient', 'jazz', 'cinematic' }) do
+    local lines, err = scaffold.generate({ style = style, root = 'd',
+      mode = 'minor' })
+    test.eq(err, nil, style .. ' style generates')
+    test.eq(scaffold.validate(lines), true, style .. ' style validates')
+    local joined = table.concat(lines, '\n')
+    test.ok(joined:find(', ' .. style, 1, true) ~= nil,
+      style .. ' is recorded in the @strdl tags line')
+  end
+  local house = table.concat(scaffold.generate({ style = 'house',
+    root = 'd', mode = 'minor' }), '\n')
+  test.ok(house:find('const drumsNotes = "bd*4, [- cp]*2, [- hh]*4"',
+    1, true) ~= nil, 'house uses the four-on-the-floor guide pattern')
+  test.ok(house:find('const chordsNotes = "<Dm7 A#7 F7 C7>"',
+    1, true) ~= nil, 'house minor progression uses seventh chords')
+  local techno = table.concat(scaffold.generate({ style = 'techno',
+    root = 'd', mode = 'minor' }), '\n')
+  test.ok(techno:find('const bassNotes = "0(3,8)"', 1, true) ~= nil,
+    'techno bass uses an euclidean pulse')
+  local breakbeat = table.concat(scaffold.generate({ style = 'breakbeat',
+    root = 'd', mode = 'minor' }), '\n')
+  test.ok(breakbeat:find('const drumsNotes = "bd(2,8), rim(3,8)"',
+    1, true) ~= nil, 'breakbeat uses the euclidean reggaeton drum guide')
+  local jazz = table.concat(scaffold.generate({ style = 'jazz',
+    root = 'c', mode = 'major' }), '\n')
+  test.ok(jazz:find('const chordsNotes = "<Dm7 G7 C^7 Am7>"',
+    1, true) ~= nil, 'jazz uses a ii-V-I-vi turnaround with ^7 major seventh')
+  local ambient = table.concat(scaffold.generate({ style = 'ambient',
+    root = 'c', mode = 'major' }), '\n')
+  test.ok(ambient:find('const chordsNotes = "<C^7 G^7 Am7 F^7>"',
+    1, true) ~= nil, 'ambient uses a lush major-seventh progression')
+end)
+
+test.run('retune preserves the bundled style harmony formula', function()
+  local bufnr = scratch(scaffold.generate({ style = 'house', root = 'c',
+    mode = 'major' }))
+  local result, err = scaffold.retune(bufnr, { root = 'd', mode = 'minor',
+    bpm = 126 })
+  test.eq(err, nil, 'style-aware retune succeeds')
+  test.eq(result.chords_kept, false, 'key-derived style chords follow retune')
+  local joined = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+  test.ok(joined:find('const chordsNotes = "<Dm7 A#7 F7 C7>"',
+    1, true) ~= nil, 'house seventh-chord formula follows the new key')
+  test.ok(joined:find('const BPM = 126', 1, true) ~= nil,
+    'tempo is updated in the same edit')
+  test.eq(scaffold.validate(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)),
+    true, 'retuned style buffer validates')
+end)
+
+--- Retune survives hand-edited structures that no longer match the generator.
+test.run('retune survives hand edits that break canonical declaration order', function()
+  local bufnr = scratch(scaffold.generate({ style = 'house',
+    root = 'c', mode = 'major' }))
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  table.insert(lines, 13, 'const fill = n("<4 6>").scale(SCALE).sound("square")')
+  table.insert(lines, 14, '// hand-written note about this section')
+  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+  test.eq(scaffold.validate(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)),
+    false, 'hand-edited buffer no longer passes the strict generator grammar')
+
+  local result, err = scaffold.retune(bufnr, { root = 'd', mode = 'minor',
+    bpm = 130 })
+  test.eq(err, nil, 'retune still succeeds on a hand-edited buffer')
+  local updated = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  test.eq(updated[4], 'const SCALE = "d:minor"', 'scale is updated')
+  test.eq(updated[5], 'const BPM = 130', 'tempo is updated')
+  test.ok(table.concat(updated, '\n'):find(
+    'const fill = n("<4 6>").scale(SCALE).sound("square")', 1, true) ~= nil,
+    'hand-written line survives retune')
+  test.ok(table.concat(updated, '\n'):find(
+    'const chordsNotes = "<Dm7 A#7 F7 C7>"', 1, true) ~= nil,
+    'style-aware chords still follow the new key')
+end)
+
+--- Prompt-free live scaffold edits: tempo, layer mute and harmony cycle.
+test.run('set_tempo, toggle_layer and cycle_harmony edit in place', function()
+  local bufnr = scratch(scaffold.generate({ style = 'house', root = 'c',
+    mode = 'major' }))
+  local evals = count_evals(function()
+    local result, err = scaffold.set_tempo(bufnr, 130)
+    test.eq(err, nil, 'set_tempo succeeds')
+    test.eq(result.updated_lines, 1, 'only BPM is rewritten')
+    local r1, e1 = scaffold.toggle_layer(bufnr, 'drums')
+    test.eq(e1, nil, 'layer mute succeeds')
+    test.eq(r1.updated_lines, 1, 'one layer line is rewritten')
+    local r2, e2 = scaffold.toggle_layer(bufnr, 'drums', 'off')
+    test.eq(r2, nil, 'already muted layer makes no edit')
+    test.eq(e2.code, 'no_layer', 'no-op is reported explicitly')
+  end)
+  test.eq(evals, 0, 'prompt-free edits never evaluate')
+  local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+  local joined = table.concat(lines, '\n')
+  test.ok(joined:find('const BPM = 130', 1, true) ~= nil, 'tempo updated')
+  test.ok(joined:find('const drums = s(drumsNotes).gain(0)', 1, true) ~= nil,
+    'drums muted via trailing gain(0)')
+  local unmuted, uerr = scaffold.toggle_layer(bufnr, 'drums', 'on')
+  test.eq(uerr, nil, 'unmute succeeds')
+  test.eq(unmuted.updated_lines, 1, 'one line restored')
+  test.ok(table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+    :find('const drums = s(drumsNotes)', 1, true) ~= nil,
+    'drums restored without gain(0)')
+
+  local cycled, cerr = scaffold.cycle_harmony(bufnr)
+  test.eq(cerr, nil, 'harmony cycle succeeds')
+  test.eq(cycled.style, 'cinematic', 'progressions advance in order')
+  local after = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n')
+  test.ok(after:find('const chordsNotes = "<C A# G# A#>"', 1, true) ~= nil,
+    'chordsNotes follows the cycled style')
+  test.ok(after:find(', cinematic', 1, true) ~= nil,
+    'style tag is updated for future retunes')
+
+  local bad_tempo, bt_err = scaffold.set_tempo(bufnr, 999)
+  test.eq(bad_tempo, nil, 'invalid tempo is refused')
+  test.eq(bt_err.code, 'invalid_options', 'invalid tempo is explicit')
+  local bad_layer, bl_err = scaffold.toggle_layer(bufnr, 'guitar')
+  test.eq(bad_layer, nil, 'unknown layer is refused')
+  test.eq(bl_err.code, 'invalid_options', 'unknown layer is explicit')
+
+  local strdl = require('strdl')
+  local commands = vim.api.nvim_get_commands({})
+  test.ok(commands.StrdlScaffoldTempo ~= nil, 'StrdlScaffoldTempo registered')
+  test.ok(commands.StrdlScaffoldLayer ~= nil, 'StrdlScaffoldLayer registered')
+  test.ok(commands.StrdlScaffoldHarmony ~= nil, 'StrdlScaffoldHarmony registered')
+  require('strdl.keymaps').setup(bufnr, nil)
+  local leader = vim.g.mapleader ~= nil and vim.g.mapleader ~= '' and vim.g.mapleader or '\\'
+  local found = {}
+  for _, mapping in ipairs(vim.api.nvim_buf_get_keymap(bufnr, 'n')) do
+    found[mapping.lhs] = mapping
+  end
+  test.ok(found[leader .. 's1'] ~= nil, 'leader s1 toggles drums')
+  test.ok(found[leader .. 's5'] ~= nil, 'leader s5 toggles chords')
+end)
+
+--- Per-section motif-style mixing via arcs and explicit section maps.
+test.run('motif arcs mix styles across sections', function()
+  local lines = assert(scaffold.generate({ motif_arc = 'progressive' }))
+  test.eq(scaffold.validate(lines), true, 'progressive arc validates')
+  local joined = table.concat(lines, '\n')
+  test.ok(joined:find('const introNotes = "<0 2 4 6>"', 1, true) ~= nil,
+    'intro stays simple')
+  test.ok(joined:find('const verseNotes = "<0 2 ~ 4 [2 4]>*2"',
+    1, true) ~= nil, 'verse becomes syncopated')
+  test.ok(joined:find('const chorusNotes = "<0 [2,4] 6 7>"',
+    1, true) ~= nil, 'chorus becomes polyrhythmic')
+  local climax = table.concat(assert(scaffold.generate({ motif_arc = 'climax' })), '\n')
+  test.ok(climax:find('const verseNotes = "<0 2 4 2>*2"',
+    1, true) ~= nil, 'climax keeps the verse simple')
+
+  local custom = assert(scaffold.generate({ motifs = {
+    intro = 'simple', verse = 'polyrhythmic',
+    chorus = 'syncopated', outro = 'simple',
+  } }))
+  test.eq(scaffold.validate(custom), true, 'explicit section motif map validates')
+  test.ok(table.concat(custom, '\n'):find('const verseNotes = "<0 2 4>*<1 2>"',
+    1, true) ~= nil, 'explicit section motif is applied')
+  test.eq(scaffold.generate({ motif_arc = 'chaos' }) == nil, true,
+    'unknown motif arc is refused')
+  test.eq(scaffold.generate({ motifs = { intro = 'chaos' } }) == nil, true,
+    'unknown section motif style is refused')
+end)
+
+--- Opt-in live-coding hint comments.
+test.run('hints insert a verified transformation line and validate', function()
+  local lines = assert(scaffold.generate({ hints = true }))
+  local joined = table.concat(lines, '\n')
+  test.ok(joined:find('// try: .slow(2)  @0.5  ?0.6  !3  (3,8)  *<1 2>',
+    1, true) ~= nil, 'verified hint line is emitted')
+  test.eq(scaffold.validate(lines), true, 'hinted template validates')
+  test.ok(table.concat(scaffold.lines(), '\n'):find('// try:', 1, true) == nil,
+    'hints stay off by default')
+  local bad = scaffold.generate({ hints = 'yes' })
+  test.eq(bad, nil, 'non-boolean hints are refused')
+end)
+
+--- Arrange-timeline lookup for statusline and script use.
+test.run('arrange_sections and section_at resolve the active section', function()
+  local bufnr = scratch(scaffold.lines())
+  local entries = scaffold.arrange_sections(bufnr)
+  test.eq(#entries, 4, 'four arrange sections are parsed')
+  test.eq(entries[1].name, 'intro', 'first section is intro')
+  test.eq(entries[2].start, 4, 'verse starts at cycle four')
+  test.eq(entries[4].start + entries[4].cycles, 24, 'timeline spans 24 cycles')
+  test.eq(scaffold.section_at(bufnr, 0).section, 'intro', 'cycle 0 is intro')
+  test.eq(scaffold.section_at(bufnr, 4).section, 'verse', 'cycle 4 is verse')
+  test.eq(scaffold.section_at(bufnr, 12).section, 'chorus', 'cycle 12 is chorus')
+  test.eq(scaffold.section_at(bufnr, 20).section, 'outro', 'cycle 20 is outro')
+  test.eq(scaffold.section_at(bufnr, 20).position, 0, 'position is local to section')
+  test.eq(scaffold.section_at(bufnr, 24), nil, 'cycle past the timeline is nil')
+  test.eq(scaffold.section_at(bufnr, -1), nil, 'negative cycle is nil')
+  local commands = vim.api.nvim_get_commands({})
+  test.ok(commands.StrdlScaffoldSection ~= nil, 'StrdlScaffoldSection registered')
+  test.eq(tostring(commands.StrdlScaffoldSection.nargs), '?',
+    'section command takes an optional cycle')
+end)
+
+--- Live section lookup from a transport clock snapshot.
+test.run('live_section derives the active arrange section from cps and time', function()
+  local bufnr = scratch(scaffold.lines())
+  local live = scaffold.live_section(bufnr, { cps = 0.5, time = 10 })
+  test.eq(live.cycle, 5, 'time * cps gives the global cycle')
+  test.eq(live.section, 'verse', 'cycle 5 is in verse')
+  local later = scaffold.live_section(bufnr, { cps = 0.5, time = 26 })
+  test.eq(later.section, 'chorus', 'cycle 13 is in chorus')
+  test.eq(scaffold.live_section(bufnr, { cps = 0, time = 10 }), nil,
+    'unavailable cps returns nil, never a guessed section')
+  test.eq(scaffold.live_section(bufnr, {}), nil,
+    'empty snapshot returns nil')
+  test.eq(require('strdl.api').scaffold_section(''), nil,
+    'API live mode with no clock returns nil explicitly')
 end)
 
 test.finish()

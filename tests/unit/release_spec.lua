@@ -584,9 +584,13 @@ test.run('advisory performance tool stays outside required gates', function()
   local verify = makefile:match('verify:[^\n]*\n(.-)\n\n') or ''
   test.ok(check:find('perf-advisory', 1, true) == nil, 'check does not gate on advisory timing')
   test.ok(verify:find('perf-advisory', 1, true) == nil, 'verify does not gate on advisory timing')
+  test.ok(makefile:find('perf-latency:', 1, true) ~= nil, 'Makefile exposes perf-latency')
+  test.ok(check:find('perf-latency', 1, true) == nil, 'check does not gate on latency percentiles')
+  test.ok(verify:find('perf-latency', 1, true) == nil, 'verify does not gate on latency percentiles')
 
   local runner = read(root .. '/tests/run.sh')
   test.ok(runner:find('tests/advisory', 1, true) == nil, 'test runner excludes the advisory tool')
+  test.ok(runner:find('latency-baseline', 1, true) == nil, 'test runner excludes latency baseline')
 
   test.ok(makefile:find('visual-engine-baseline:', 1, true) ~= nil,
     'Makefile exposes the visual engine baseline')

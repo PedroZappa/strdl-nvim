@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import {
   CASES,
   CHECKLIST_VERSION,
+  GRANT_FILE_EXPR,
   REPO_ROOT,
   TIERS,
   append_result,
@@ -26,7 +27,13 @@ import {
   select_cases,
   server_env_prefix,
 } from '../../scripts/mcp-runtime-manual.mjs';
-import { extract_payload, query_env, server_command } from '../../scripts/mcp-runtime-query.mjs';
+import {
+  extract_payload,
+  grant_file_from_run_dir,
+  query_env,
+  resolve_grant_file,
+  server_command,
+} from '../../scripts/mcp-runtime-query.mjs';
 
 /** Structural, CLI and result-helper cases for the MCP runtime wizard. */
 export default [
@@ -186,6 +193,41 @@ export default [
       assert.ok(CASES.some((item) => item.shell_commands.some((command) =>
         command.includes('mcp-runtime-query.mjs'))),
       'query commands exist for prefix injection');
+    },
+  },
+  {
+    name: 'MCP runtime grant path follows Neovim stdpath(run) and is documented',
+    fn() {
+      // Regression: Neovim 0.13 stdpath("run") is $XDG_RUNTIME_DIR, while the
+      // server default assumed $XDG_RUNTIME_DIR/nvim, so T3 could pass while
+      // T4 failed with "cannot inspect runtime grant".
+      assert.equal(grant_file_from_run_dir('/run/user/1000'),
+        '/run/user/1000/strdl-mcp-runtime/grant.json');
+      assert.equal(grant_file_from_run_dir('/run/user/1000/nvim'),
+        '/run/user/1000/nvim/strdl-mcp-runtime/grant.json');
+      assert.equal(resolve_grant_file({ STRUDEL_MCP_RUNTIME_GRANT_FILE: '/tmp/grant.json' }),
+        '/tmp/grant.json');
+      assert.equal(query_env(undefined, '/tmp/grant.json', {})
+        .STRUDEL_MCP_RUNTIME_GRANT_FILE, '/tmp/grant.json');
+      for (const id of ['R003-muted-evaluation', 'R004-explicit-failures']) {
+        const testCase = CASES.find((item) => item.id === id);
+        assert.ok(testCase, `${id} exists`);
+        assert.ok(testCase.shell_commands.some(
+          (command) => command.includes(GRANT_FILE_EXPR)),
+        `${id} embeds the explicit grant-path command`);
+        assert.ok(render_case_buffer(testCase).includes('stdpath("run")'),
+          `${id} buffer comment names stdpath("run")`);
+      }
+      const r004 = CASES.find((item) => item.id === 'R004-explicit-failures');
+      assert.ok(r004, 'R004 case exists');
+      assert.ok(r004.steps.join(' ').includes('T3 passed but T4'),
+        'R004 triages the T3-pass/T4-fail grant mismatch');
+      const wizard = readFileSync(
+        new URL('../../scripts/mcp-runtime-manual.mjs', import.meta.url), 'utf8');
+      assert.ok(wizard.includes('STRDL_MCP_RUNTIME_MODE: testCase.mode'),
+        'wizard exports the probe\'s STRDL_ mode variable');
+      assert.ok(!wizard.includes('STRUDEL_MCP_RUNTIME_MODE'),
+        'wizard does not export the nonexistent STRUDEL_ mode variable');
     },
   },
   {

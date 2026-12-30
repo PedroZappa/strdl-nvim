@@ -8,7 +8,7 @@
 > guided tour. `:Telescope strdl snippets` / `samples` are optional third-party
 > extension entries, not plugin-owned commands.
 
-There are **49** `:Strdl*` commands (48 named plus bare `:Strdl`); all are
+There are **55** `:Strdl*` commands (54 named plus bare `:Strdl`); all are
 implemented. Keymaps call the API directly
 ([`lua/strdl/keymaps.lua`](../lua/strdl/keymaps.lua)) and own their buffer-local
 keys in a Strudel buffer.
@@ -64,7 +64,13 @@ adds an opt-in Hydra inline or whole-window background presentation.
 | Command | Purpose | API |
 | --- | --- | --- |
 | `:StrdlMetadata` | Insert/update `@strdl` title/tags/description header | `metadata()` |
-| `:StrdlScaffold` | Insert intro/verse/chorus/outro + `arrange` scaffold | `scaffold()` |
+| `:StrdlScaffold` | Insert C major / 120 BPM intro/verse/chorus/outro + `arrange` scaffold | `scaffold()` |
+| `:StrdlScaffoldWizard` | Prompt for key, mode, motif style, BPM, meter, instruments and optional layers, then insert | `scaffold_wizard()` |
+| `:StrdlScaffoldRetune` | Prompt for new key/tempo and update an existing scaffold's constants in place | `scaffold_wizard({ mode = 'retune' })` |
+| `:StrdlScaffoldTempo {bpm}` | Set only the scaffold BPM constant without prompts | `scaffold_tempo()` |
+| `:StrdlScaffoldLayer {layer} [on\|off\|toggle]` | Mute/unmute a layer (`drums`, `bass`, `synth`, `counter`, `chords`, `all`) | `scaffold_layer()` |
+| `:StrdlScaffoldHarmony` | Cycle the scaffold chord progression formula in place | `scaffold_harmony()` |
+| `:StrdlScaffoldSection [cycle]` | Report the live `arrange` section from cps/time, or for an explicit cycle | `scaffold_section()` |
 | `:StrdlRestartLsp` | Restart the built-in `strudel_lsp` client | `restart_lsp()` |
 | `:StrdlDiagnostics mute\|unmute\|toggle` | Change diagnostic display only | `diagnostics()` |
 | `:StrdlMcpLookup <query> [k=v ...]` | Read-only lookup via opt-in local MCP client | `mcp_lookup()` |

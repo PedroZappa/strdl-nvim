@@ -86,9 +86,18 @@ node scripts/completion-doc-wizard.mjs --no-launch --run
 
 In Neovim, source the probe file once with the printed `:lua dofile(...)`,
 trigger completion with `<C-space>` or `<C-x><C-o>`, type the call paren, then
-run `:StrdlDocProbe`. When two docs appear, run `:StrdlDocClose <winid>` on
-each window in turn and note which documentation disappears. Include the probe
-log path and window ids in the verdict reason.
+press `<C-s>` (or `<leader>si`) to request LSP signature help documentation
+before running `:StrdlDocProbe`. `<C-space>` opens completion items, not the
+method-documentation float. `strudel-lsp-server@1.9.4` returns no signature
+help for bare `note(`, so D002's baseline is 0 floats with
+`clients=["strudel_lsp"]`; `gain(` and `pianoroll(` do produce a signature
+float. Some terminals swallow `<C-s>` as flow control; in that case leave
+insert mode and press `<leader>si` (`:lua vim.lsp.buf.signature_help()`)
+instead. Startup sidebar (`ft=strdl-sidebar`) and "Press ? for help" floats
+are not documentation windows. When two docs appear, run
+`:StrdlDocClose <winid>` on each window in
+turn and note which documentation disappears. Include the probe log path and
+window ids in the verdict reason.
 
 Responses: `p` pass, `f` fail, `s` skip, `n` note, `r` relaunch, `q` quit.
 Verdicts append as JSONL under
@@ -98,6 +107,13 @@ a sibling `*-probes.jsonl` file. Both are gitignored like all wizard logs.
 
 ## 5. Triage
 
+- **No float on bare `note(` in D002:** expected with
+  `strudel-lsp-server@1.9.4`, which advertises no signature help for `note`.
+  Confirm `:StrdlDocProbe` logged `clients=["strudel_lsp"]`, `pumvisible=0`
+  and 0 documentation floats (ignore startup `strdl-sidebar` and "Press ? for
+  help" floats), then record `[p]ass`; use `<C-s>` or `<leader>si` after
+  `gain(` in D003 to observe the signature float. A missing LSP client is a
+  `[s]kip`.
 - **Two identical method docs on `(`:** compare float `win`, `filetype`,
   `zindex`, `anchor` and first lines. `ft=blink-cmp-signature` and `ft=noice`
   both auto-rendering `textDocument/signatureHelp` is the confirmed duplicate

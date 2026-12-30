@@ -92,40 +92,6 @@ Opened 2026-12-28 from a cross-project status review of the Strudel
 ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 `v1.8.0` follow-ups are Done and listed under Completed records.
 
-#### R-142 — Measure live-coding responsiveness (P1, In progress)
-
-- **Problem:** The docs reviewed contain no p50/p95/p99 record for evaluation,
-  auto-evaluation or the muted endpoint. Latency appears only in ADRs and
-  archives.
-- **Outcome:** A reproducible local baseline, measured before any budget is set
-  (per `AGENTS.md` §12.6).
-- **Exit criteria:**
-  - [x] **Agent:** Defined `make perf-latency` outside `check`, `verify` and
-    CI; recorded workloads, hardware and fake-runtime eval/auto-eval
-    p50/p95/p99 in `docs/TEST_PLAN.md`.
-  - [x] **Agent:** Recorded muted-endpoint p50/p95/p99 against the real minimal
-    ADR-0087 Chromium entrypoint in `docs/TEST_PLAN.md`.
-  - [ ] **Operator:** Run `make perf-latency` on the target machine. Approve any
-    threshold before it gates anything (no budget is set today).
-
-#### R-143 — Decide on a minimal muted entrypoint (P2, In progress)
-
-- **Problem:** The muted browser loads the operator page, with `--mute-audio`,
-  `autostart: false`, CSP and post-boot removal of audio globals, rather than a
-  minimal HTML entrypoint. The `strudel-mcp` plan lists this as a known
-  limitation.
-- **Outcome:** A decision on a minimal entrypoint, which would reduce the
-  attack surface. It changes the helper runtime, so it needs an ADR first.
-- **Exit criteria:**
-  - [x] **Agent:** Wrote [ADR-0087](adr/0087-minimal-muted-entrypoint.md).
-  - [x] **Operator:** Accepted Option 2 (minimal entrypoint) on 2026-12-29.
-  - [x] **Agent:** Implemented `/muted.html`, `/muted-entrypoint.mjs` and the
-    minimal asset allowlist in `mcp_runtime.mjs`; deterministic tests and a
-    real headless Chromium boot/evaluation check pass.
-  - [ ] **Operator:** Re-run `make mcp-runtime-manual` (5 cases) and commission
-    an independent security re-review before publishing a release carrying this
-    change.
-
 #### R-146 — Server release pin coordination (P2, Proposed)
 
 - **Problem:** This plugin pins `strudel-lsp-server@1.9.4` (ADR-0085), which
@@ -144,6 +110,10 @@ ecosystem. Items are `Proposed` until their evidence is recorded. Earlier
 
 ## Completed records
 
+- R-142 — Measure live-coding responsiveness (Done 2026-12-29):
+  [`ROADMAP-2026-12-29-r142.md`](archive/ROADMAP-2026-12-29-r142.md).
+- R-143 — Decide on a minimal muted entrypoint (Done 2026-12-29):
+  [`ROADMAP-2026-12-29-r143.md`](archive/ROADMAP-2026-12-29-r143.md).
 - R-139 — Verify and release the muted runtime path (Done 2026-12-29):
   [`ROADMAP-2026-12-29-r139.md`](archive/ROADMAP-2026-12-29-r139.md).
 - R-145 — Reconcile post-v1 capability wording (Done 2026-12-29):
